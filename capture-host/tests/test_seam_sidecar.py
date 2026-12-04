@@ -11,6 +11,7 @@ import datetime as dt
 import os
 import re
 import sys
+import time
 
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -156,7 +157,14 @@ def test_a_broken_clock_value_does_not_reach_the_capture_path(tmp_path, monkeypa
     sc.feed(T0, 1_000_000_000)
 
     class Bad:
-        def timestamp(self):
+        """Whatever the producer reads off `phone`, this object refuses it.
+
+        Deliberately keyed to NO single method: `_phone_ms` reads `timetuple` and `microsecond`, and
+        `_phone_ts` reads `isoformat`. A stub that broke only `timestamp()` stopped exercising the
+        failure path on 2026-12-04, when the host half moved onto the floating axis, and this test
+        went green over a sample that never raised."""
+
+        def __getattr__(self, name):
             raise ValueError("not a clock")
 
     with caplog.at_level("WARNING"):
@@ -278,7 +286,10 @@ def test_last_row_clocks_hands_over_NOTHING_rather_than_a_fabricated_clock(tmp_p
     f.write_text("Phone timestamp;a;b\n2026-09-21T21:20:35.988;599616098054140718;1\n")
     ns, ms = writers._last_row_clocks(str(f))
     assert ns == 599616098054140718
-    assert abs(ms - dt.datetime(2026, 9, 21, 21, 20, 35, 988000).timestamp() * 1000.0) < 0.001
+    # The seed hands over the host half on the axis the ROWS use, so the expectation reads the one
+    # producer rather than a second expression (Clock Contract §1; residue
+    # `2026-12-02-a-session-opened-in-the-repeated-hour-reads-its-stamps-at-fold-0`).
+    assert abs(ms - writers._phone_ms(dt.datetime(2026, 9, 21, 21, 20, 35, 988000))) < 0.001
 
 
 def test_a_torn_last_row_is_skipped_for_the_seed_too(tmp_path):
@@ -438,7 +449,9 @@ def test_the_seam_row_publishes_its_two_DERIVED_columns_exactly(tmp_path):
     cols = row.split(";")
     at_rel, host_off = float(cols[6]), float(cols[5])
     assert at_rel == pytest.approx((seam_ns - base_ns) / 1e6, abs=1e-6), ("ns since the FIRST sample, in ms", at_rel)
-    expected_off = (T0 + dt.timedelta(milliseconds=32)).timestamp() * 1000.0 - seam_ns / 1e6
+    # `host_offset_ms` is host MINUS device, and the host half sits on the floating wall-clock axis
+    # the file's own column 0 is parsed on. The expectation calls the producer, never a copy of it.
+    expected_off = writers._phone_ms(T0 + dt.timedelta(milliseconds=32)) - seam_ns / 1e6
     assert host_off == pytest.approx(expected_off, abs=1e-3), ("host minus device, in ms", host_off)
 
 
@@ -602,3 +615,113 @@ def test_an_open_that_FAILS_reports_failure_and_closes_quietly(tmp_path):
     sc.feed(T0, 1_000_000_000)
     sc.close()
     assert sc.seams == 0
+
+
+# ── THE HOST HALF SITS ON AN AXIS, AND THE REPEATED HOUR IS WHERE THAT SHOWS (2026-12-04) ─────────
+# Residue `2026-12-02-a-session-opened-in-the-repeated-hour-reads-its-stamps-at-fold-0`. A
+# `host_offset_ms` is a DIFFERENCE of two clocks, so the host half needs an axis a reader can
+# reproduce. Until 2026-12-04 the writer took `.timestamp()`: a real epoch in the HOST's own zone,
+# which no consumer of these files parses anything else on, and which resolves an ambiguous civil
+# time at FOLD 0. The JS nodes read column 5 into `rows[].hostOffsetMs` while parsing column 0
+# through `parseTimestamp`, so the two halves of one row sat on two axes.
+#
+# Every leg below is pinned to a fall-back morning. Elsewhere in the year the two expressions agree
+# in a UTC-running test box, so a case keyed to an ordinary day passes against the broken writer.
+_FALL_BACK_ZONE = "Europe/Prague"
+_AMBIGUOUS = dt.datetime(2026, 10, 25, 2, 30, 0)  # 02:00-02:59 runs twice that morning
+
+
+def _in_zone(tz, fn):
+    """Run `fn` with the process in `tz`, and put the old zone back whatever `fn` does."""
+    keep = os.environ.get("TZ")
+    try:
+        os.environ["TZ"] = tz
+        time.tzset()
+        return fn()
+    finally:
+        if keep is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = keep
+        time.tzset()
+
+
+def test_the_HOST_half_is_zone_independent_even_in_a_REPEATED_civil_hour(tmp_path):
+    """One set of civil stamps, two process zones, one `host_offset_ms`."""
+    base_ns = 1_000_000_000
+    seam_ns = base_ns + 400_000_000_000
+
+    def run(tag):
+        d = tmp_path / tag
+        d.mkdir()
+        sc = writers._SeamSidecar(str(d / "X_PPG.txt"), "ppg")
+        for i in range(4):
+            sc.feed(_AMBIGUOUS + dt.timedelta(milliseconds=8 * i), base_ns + 8_000_000 * i)
+        sc.feed(_AMBIGUOUS + dt.timedelta(milliseconds=32), seam_ns)
+        sc.close()
+        (row,) = _rows(sc)
+        return float(row.split(";")[5]), open(sc.path).read().split("\n")[0]
+
+    utc_off, utc_head = _in_zone("UTC", lambda: run("utc"))
+    zone_off, zone_head = _in_zone(_FALL_BACK_ZONE, lambda: run("zone"))
+
+    assert utc_off == zone_off, ("the viewer's zone must not move a clock difference", utc_off, zone_off)
+    assert utc_off == writers._phone_ms(_AMBIGUOUS + dt.timedelta(milliseconds=32)) - seam_ns / 1e6
+    assert "host_axis=floating-civil-ms" in utc_head, utc_head
+    assert "host_axis=floating-civil-ms" in zone_head, zone_head
+
+    # 🔴 ANTI-VACUITY. The equality above also holds if the two zones agree, or if this hour runs
+    # once. The old basis is zone-keyed by 2 h here, and the hour really does run twice.
+    old_utc = _in_zone("UTC", _AMBIGUOUS.timestamp)
+    old_zone = _in_zone(_FALL_BACK_ZONE, _AMBIGUOUS.timestamp)
+    assert old_utc - old_zone == 7200.0, (old_utc, old_zone)
+    gap = _in_zone(_FALL_BACK_ZONE, lambda: _AMBIGUOUS.replace(fold=1).timestamp() - _AMBIGUOUS.timestamp())
+    assert gap == 3600.0, gap
+
+
+def test_the_RESUMED_SEED_reads_the_host_clock_on_the_axis_the_ROWS_use(tmp_path):
+    """`_last_row_clocks` seeds a resumed sidecar, so it is the sibling of the row writer.
+
+    The two must move together. A seed on one axis and rows on another make the FIRST delta after
+    every reconnect a fabricated step, which in a non-UTC zone is a whole zone offset wide."""
+    f = tmp_path / "s.txt"
+    f.write_text("Phone timestamp;a;b\n2026-10-25T02:30:00.500;599616098054140718;1\n")
+    stamp = dt.datetime(2026, 10, 25, 2, 30, 0, 500000)
+
+    def seed():
+        ns, ms = writers._last_row_clocks(str(f))
+        assert ns == 599616098054140718
+        return ms
+
+    utc_ms = _in_zone("UTC", seed)
+    zone_ms = _in_zone(_FALL_BACK_ZONE, seed)
+    assert utc_ms == zone_ms == writers._phone_ms(stamp), (utc_ms, zone_ms)
+
+    # 🔴 ANTI-VACUITY: the old expression separates these two zones by 2 h of milliseconds.
+    old_utc = _in_zone("UTC", lambda: stamp.timestamp() * 1000.0)
+    old_zone = _in_zone(_FALL_BACK_ZONE, lambda: stamp.timestamp() * 1000.0)
+    assert old_utc - old_zone == 7200000.0, (old_utc, old_zone)
+
+
+def test_a_RESUMED_sidecar_SAYS_which_axis_the_rows_it_appends_sit_on(tmp_path):
+    """A resumed file can hold rows from two writers, and its header is already written.
+
+    One file may therefore carry an older epoch-based offset above a floating one, and nothing in the
+    bytes would say so. The resume note is the only place that can."""
+    stream = str(tmp_path / "X_PPG.txt")  # the CONSTRUCTOR takes the stream path, not the sidecar's
+    sc = writers._SeamSidecar(stream, "ppg")
+    sc.feed(T0, 1_000_000_000)
+    sc.close()
+    sc2 = writers._SeamSidecar(stream, "ppg")  # same path, now non-empty
+    sc2.feed(T0 + dt.timedelta(milliseconds=8), 1_000_000_000 + 8_000_000)
+    sc2.close()
+
+    read = open(sc.path).read()
+    assert read.count("rule=clock-seam") == 1, "the parameter line is written once"
+    assert read.count("phone_ts;idx;device_step_ms") == 1, "and the column header once"
+    assert "# host_axis=floating-civil-ms rows=appended-at-resume" in read, read
+
+    # The note must not read as a SECOND parameter line: a consumer keys that line on the pair
+    # `stream=` plus `bound_ms=`, so neither token may appear here.
+    (note,) = [ln for ln in read.split("\n") if "rows=appended-at-resume" in ln]
+    assert "stream=" not in note and "bound_ms=" not in note, note

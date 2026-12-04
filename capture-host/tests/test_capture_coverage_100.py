@@ -2495,16 +2495,19 @@ def test_resumable_set_legacy_finds_the_set_inside_the_window(tmp_path):
     f = tmp_path / f"Polar_H10_02849638_{stamp}_ECG.txt"
     f.write_text("hdr\n1;2;3;4\n")
     now = dt.datetime.now()
-    got = writers.resumable_set(d, "Polar", "H10", "02849638", now, 300.0)
+    got = writers.resumable_set(d, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp())
     assert got[0] == dt.datetime.strptime(stamp, "%Y%m%d%H%M%S"), got
     # DENY twin: age the file past the window — a true outage must fragment
     old = time.time() - 400
     os.utime(str(f), (old, old))
-    assert writers.resumable_set(d, "Polar", "H10", "02849638", now, 300.0) is None
+    assert writers.resumable_set(d, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp()) is None
     # and a different device's set is never adopted
-    assert writers.resumable_set(d, "Polar", "H10", "DEADBEEF", now, 300.0) is None
+    assert writers.resumable_set(d, "Polar", "H10", "DEADBEEF", now, 300.0, now_epoch=now.timestamp()) is None
     # missing dir refuses rather than raising
-    assert writers.resumable_set(str(tmp_path / "nope"), "Polar", "H10", "x", now, 300.0) is None
+    assert (
+        writers.resumable_set(str(tmp_path / "nope"), "Polar", "H10", "x", now, 300.0, now_epoch=now.timestamp())
+        is None
+    )
 
 
 def test_resumable_set_legacy_ignores_stampless_and_unparseable_names(tmp_path):
@@ -2643,6 +2646,77 @@ def _mkset(d, stamp, now, age_s=0.0, dev="02849638", stream="ECG"):
     return f
 
 
+def test_resumable_set_window_judges_INSTANTS_inside_a_repeated_civil_hour(tmp_path):
+    """A session that opens in the SECOND pass of a fall-back hour must not resume an hour-old set.
+
+    The defect (residue `2026-12-02-a-session-opened-in-the-repeated-hour-reads-its-stamps-at-fold-0`):
+    `now` is a floating civil stamp, and `.timestamp()` resolves an ambiguous civil time at FOLD 0.
+    Inside the repeated hour that is one hour EARLY, so `now - mtime` read 3 600 s short and a dead set
+    looked live. MTIME is a real epoch, so the reference must be one too.
+
+    Every leg below is pinned to the fall-back morning, because the rest of the year cannot separate the
+    two implementations: outside an ambiguous hour `.timestamp()` and the true instant agree."""
+    import writers
+    import datetime as dt
+    import os as _o
+    import time as _t
+    from zoneinfo import ZoneInfo
+
+    keep = _o.environ.get("TZ")
+    try:
+        _o.environ["TZ"] = "Europe/Prague"
+        _t.tzset()
+        tz = ZoneInfo("Europe/Prague")
+        civil = dt.datetime(2026, 10, 25, 2, 30, 0)  # 02:00-02:59 runs twice that morning
+        first = civil.replace(tzinfo=tz, fold=0).timestamp()
+        second = civil.replace(tzinfo=tz, fold=1).timestamp()
+
+        # 🔴 ANTI-VACUITY FIRST. If this hour does not repeat, every leg below proves nothing.
+        assert second - first == 3600.0, (first, second)
+        assert civil.timestamp() == first, "`.timestamp()` on a naive civil stamp takes fold 0"
+
+        cap = tmp_path / "captures"
+        today = str(cap / "2026-10-25")
+        _mkset(today, "20261025022500", civil, age_s=0.0)
+        # The set last WROTE half an hour before the session opened, in the second pass.
+        stale = second - 1800.0
+        _o.utime(_newest_member(today), (stale, stale))
+
+        # The stamp is 5 civil minutes old, well inside `window_s * 12`, so the stale-STAMP guard
+        # cannot be what refuses here. Only the MTIME window can.
+        assert (civil - dt.datetime(2026, 10, 25, 2, 25, 0)).total_seconds() == 300.0
+        assert writers.resumable_set(today, "Polar", "H10", "02849638", civil, 300.0, now_epoch=second) is None
+
+        # 🔴 THE DENY TWIN: the OLD reference resumed it. Reading the age from the civil stamp puts
+        # `now` an hour before the write, so the subtraction goes NEGATIVE and the window passes.
+        assert (civil.timestamp() - stale) < 0.0
+        assert (
+            writers.resumable_set(today, "Polar", "H10", "02849638", civil, 300.0, now_epoch=civil.timestamp())
+            is not None
+        )
+
+        # And a set that really did write 60 s ago still resumes in that same hour.
+        live = second - 60.0
+        _o.utime(_newest_member(today), (live, live))
+        got = writers.resumable_set(today, "Polar", "H10", "02849638", civil, 300.0, now_epoch=second)
+        assert got is not None and got[0] == dt.datetime(2026, 10, 25, 2, 25, 0)
+    finally:
+        if keep is None:
+            _o.environ.pop("TZ", None)
+        else:
+            _o.environ["TZ"] = keep
+        _t.tzset()
+
+
+def _newest_member(d):
+    """The one file `_mkset` just wrote into `d`. A helper so a test never re-derives the name."""
+    import os as _o
+
+    names = sorted(_o.listdir(d))
+    assert len(names) == 1, names
+    return _o.path.join(d, names[0])
+
+
 def test_prev_night_dir_is_civil_date_arithmetic_across_dst(tmp_path):
     """The folder name is a CIVIL date, so the arithmetic that produces it must be civil.
 
@@ -2693,7 +2767,7 @@ def test_resumable_set_finds_the_set_across_the_folder_boundary(tmp_path):
     now = dt.datetime(2026, 9, 12, 0, 1, 0)
     _mkset(yday, "20260911235800", now, age_s=60.0)  # written 60 s ago, just before midnight
     os.makedirs(today, exist_ok=True)  # today's folder exists and is EMPTY
-    got = writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0)
+    got = writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp())
     assert got is not None, "the set written 60 s ago must be resumable across the boundary"
     stamp, where = got
     assert stamp == dt.datetime(2026, 9, 11, 23, 58, 0)
@@ -2712,7 +2786,7 @@ def test_resumable_set_window_still_bounds_the_previous_folder(tmp_path):
     now = dt.datetime(2026, 9, 12, 0, 1, 0)
     _mkset(yday, "20260911200000", now, age_s=4000.0)  # last wrote over an hour ago
     os.makedirs(today, exist_ok=True)
-    assert writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0) is None
+    assert writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp()) is None
 
 
 def test_resumable_set_newest_write_wins_not_newest_folder(tmp_path):
@@ -2728,11 +2802,11 @@ def test_resumable_set_newest_write_wins_not_newest_folder(tmp_path):
     now = dt.datetime(2026, 9, 12, 0, 7, 0)
     _mkset(yday, "20260911235800", now, age_s=5.0)  # yesterday's folder, 5 s ago  <- live
     _mkset(today, "20260912000500", now, age_s=120.0)  # today's folder, 2 min ago    <- staler
-    stamp, where = writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0)
+    stamp, where = writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp())
     assert (stamp, where) == (dt.datetime(2026, 9, 11, 23, 58, 0), yday)
     # the mirror: when today's is the live one, today's wins and no boundary hop happens
     _mkset(today, "20260912000500", now, age_s=1.0)
-    stamp, where = writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0)
+    stamp, where = writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp())
     assert (stamp, where) == (dt.datetime(2026, 9, 12, 0, 5, 0), today)
 
 
@@ -2746,7 +2820,7 @@ def test_resumable_set_ignores_another_devices_set_in_the_previous_folder(tmp_pa
     now = dt.datetime(2026, 9, 12, 0, 1, 0)
     _mkset(yday, "20260911235800", now, age_s=5.0, dev="DEADBEEF")
     os.makedirs(today, exist_ok=True)
-    assert writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0) is None
+    assert writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp()) is None
 
 
 def test_resumable_set_rejects_a_junk_stamp_in_the_previous_folder(tmp_path):
@@ -2761,7 +2835,7 @@ def test_resumable_set_rejects_a_junk_stamp_in_the_previous_folder(tmp_path):
     now = dt.datetime(2026, 9, 12, 0, 1, 0)
     _mkset(yday, "20261345995959", now, age_s=5.0)  # 14 digits, not a calendar instant
     os.makedirs(today, exist_ok=True)
-    assert writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0) is None
+    assert writers.resumable_set(today, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp()) is None
 
 
 def test_resumable_set_works_when_the_folder_has_no_previous_day(tmp_path):
@@ -2772,7 +2846,7 @@ def test_resumable_set_works_when_the_folder_has_no_previous_day(tmp_path):
     d = str(tmp_path / "captures" / "scratch")
     now = dt.datetime(2026, 9, 12, 0, 7, 0)
     _mkset(d, "20260912000500", now, age_s=5.0)
-    stamp, where = writers.resumable_set(d, "Polar", "H10", "02849638", now, 300.0)
+    stamp, where = writers.resumable_set(d, "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp())
     assert (stamp, where) == (dt.datetime(2026, 9, 12, 0, 5, 0), d)
 
 
@@ -2783,7 +2857,9 @@ def test_resumable_set_legacy_survives_races_and_junk_dates(tmp_path, monkeypatc
 
     (tmp_path / "Polar_H10_02849638_20261340000000_ECG.txt").write_text("h\n")  # month 13
     now = dt.datetime.now()
-    assert writers.resumable_set(str(tmp_path), "Polar", "H10", "02849638", now, 300.0) is None
+    assert (
+        writers.resumable_set(str(tmp_path), "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp()) is None
+    )
     (tmp_path / "Polar_H10_02849638_20260819210000_ECG.txt").write_text("h\n")
     real = _os.path.getmtime
 
@@ -2794,7 +2870,9 @@ def test_resumable_set_legacy_survives_races_and_junk_dates(tmp_path, monkeypatc
 
     monkeypatch.setattr(writers.os.path, "getmtime", flaky)
     # the raced file is skipped; the junk-date one is newest-by-mtime and then refuses on strptime
-    assert writers.resumable_set(str(tmp_path), "Polar", "H10", "02849638", now, 300.0) is None
+    assert (
+        writers.resumable_set(str(tmp_path), "Polar", "H10", "02849638", now, 300.0, now_epoch=now.timestamp()) is None
+    )
 
 
 def test_resumed_ecg_anchor_skips_comments_and_junk_rows(tmp_path):
