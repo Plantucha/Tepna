@@ -6622,6 +6622,94 @@
       }
     );
 
+    /* ── 2026-12-02 BADGE/NULL ROW — A REFUSED FIGURE NAMES ITS OWN ABSENCE ───────────────────────
+       Residue row `2026-12-02-a-badge-disc-sits-beside-a-null-value-with-no-absence-reason`: the
+       card drew an evidence disc on every label and one em dash on every absent value, so a single
+       glyph stood for a clock seam, for a figure the export never carried, and for an envelope with
+       no clock behind it. Board #11508 decided the shape: the disc STAYS on the label, because it
+       grades the metric and not the value, and the reason goes in the title beside the dash.
+       These pins hold the three reason sources apart, and hold the dash to the export's own story:
+       `hrvReason` refuses exactly the five figures `_pdRefuses` nulls, a null coverage belongs to
+       the absent envelope, and mean HR publishes THROUGH an HRV refusal, so a null there borrows
+       no part of it. */
+    group('🎫∅ PulseDex review card — a refused figure names its absence reason beside the dash (2026-12-02 badge/null row)', 'pulsedex-render · absence · badges · render-harness', function (T) {
+      var PD = env.PulseDex || null;
+      if (!(PD && typeof PD.reviewView === 'function')) {
+        T.skip('PulseDex.reviewView executed', 'Node-lane only (run-tests.mjs executes pulsedex-render.js headless); the browser lane runs it in iframe rigs');
+        return;
+      }
+      var card = function (rec, time, pc) {
+        return PD.reviewView({ recording: rec, hrv: { time: time || {}, poincare: pc || {} }, events: [] });
+      };
+      /* The KPI cell of one label, and the title it carries. A measured cell holds its number, so
+           the same reader returns the number and the assertions below tell the two apart. */
+      var kpiCell = function (html, label) {
+        var m = new RegExp('<div class="k-lab">(?:<[^>]*>)*' + label + '</div><div class="k-val">(.*?)</div>').exec(html);
+        if (!m) return 'KPI-ABSENT';
+        var t = /title="([^"]*)"/.exec(m[1]);
+        return t ? t[1] : m[1];
+      };
+      var NULLS = { rmssd: null, sdnn: null, hr: null, meanRR: null, pnn50: null };
+      var seam = card({ durationMin: 30, beats: 2000, spanMin: 30, coveragePct: 97, hrvReason: 'clock-seam' }, NULLS, { sd1: null, sd2: null });
+
+      T.ok(
+        'the refused rMSSD states that it is absent, and names the token the export carried',
+        /^Absent — the whole-record HRV refused with clock-seam\./.test(kpiCell(seam, 'rMSSD')),
+        kpiCell(seam, 'rMSSD')
+      );
+      T.ok('…and the sentence beside the token is the one that token means', kpiCell(seam, 'SDNN').indexOf('not one continuous stretch of signal') > 0, kpiCell(seam, 'SDNN'));
+      T.ok(
+        'the Poincare pair refuses with the trio, so it carries the same reason',
+        kpiCell(seam, 'SD1') === kpiCell(seam, 'rMSSD') && kpiCell(seam, 'SD2') === kpiCell(seam, 'rMSSD'),
+        kpiCell(seam, 'SD1') + ' | ' + kpiCell(seam, 'SD2')
+      );
+      T.ok(
+        'a null mean HR borrows no word of the HRV refusal it published through',
+        kpiCell(seam, 'Mean HR').indexOf('clock-seam') < 0 && kpiCell(seam, 'Mean HR').indexOf('HRV refused') < 0,
+        kpiCell(seam, 'Mean HR')
+      );
+      T.eq('…it says the export carries no value and names no reason', kpiCell(seam, 'Mean HR'), 'Absent — the export carries no value for this figure and names no reason for it.');
+      T.ok(
+        'the disc stays on the label of a refused figure, where it grades the metric',
+        /<div class="k-lab"><span class="ev ev-[a-z]+"[^>]*><\/span>rMSSD<\/div>/.test(seam),
+        seam.slice(seam.indexOf('prv-kpis'), seam.indexOf('prv-kpis') + 180)
+      );
+      T.ok(
+        'the impression line titles its refused figure too, not the KPI grid alone',
+        /rMSSD <span class="prv-abs" role="img" title="Absent — the whole-record HRV refused/.test(seam),
+        seam.slice(seam.indexOf('prv-imp'), seam.indexOf('prv-imp') + 200)
+      );
+
+      // ── the envelope's own absence, which is not the HRV refusal's
+      var noClock = card({ durationMin: 30, beats: 2000, spanMin: null, coveragePct: null, hrvReason: null }, { rmssd: 41, sdnn: 52, hr: 61, meanRR: 980, pnn50: 12 }, { sd1: 29, sd2: 68 });
+      T.eq(
+        'a null coverage names the absent envelope, never a refusal the record did not have',
+        kpiCell(noClock, 'Coverage'),
+        'Absent — the stream carries no wall clock, so the record has no envelope for its beats to cover.'
+      );
+      T.eq('CONTROL · a measured figure prints its number and carries no title', kpiCell(noClock, 'rMSSD'), '41');
+      T.ok('CONTROL · …and draws no dash span at all', noClock.indexOf('prv-abs') === noClock.lastIndexOf('prv-abs'), String(noClock.split('prv-abs').length - 1));
+
+      // ── the other two tokens, and one the dictionary does not hold
+      var ect = card({ durationMin: 30, beats: 2000, spanMin: 30, coveragePct: 97, hrvReason: 'ectopic-run' }, NULLS, {});
+      T.ok(
+        'the ectopic token takes its own sentence, never the clock one',
+        kpiCell(ect, 'rMSSD').indexOf('clean neighbour to correct from') > 0 && kpiCell(ect, 'rMSSD').indexOf('continuous stretch') < 0,
+        kpiCell(ect, 'rMSSD')
+      );
+      var unknown = card({ durationMin: 30, beats: 2000, spanMin: 30, coveragePct: 97, hrvReason: 'a-token-from-later' }, NULLS, {});
+      T.ok(
+        'a token this card does not hold still reaches the reader verbatim, with no borrowed story',
+        kpiCell(unknown, 'rMSSD').indexOf('a-token-from-later') > 0 && kpiCell(unknown, 'rMSSD').indexOf('continuous stretch') < 0,
+        kpiCell(unknown, 'rMSSD')
+      );
+      T.ok(
+        'a token carrying markup reaches the title escaped, never as live tags',
+        card({ durationMin: 3, beats: 99, spanMin: 3, coveragePct: 9, hrvReason: '<b>x</b>' }, NULLS, {}).indexOf('<b>x</b>') < 0,
+        'raw tags in a title attribute'
+      );
+    });
+
     /* ── THE REST OF THE SAME SWEEP ────────────────────────────────────────────────────────────────
        The group above added `_kc` and `_kn` to `renderKpiGridPx` and its comment said one grader and
        one formatter keep absence as absence on every refusable card. Seven tiles in the same array
@@ -42992,7 +43080,23 @@
 
       // ── 6 · pulsedex-render: one escaper (canonical), review-mode sinks covered ──
       T.ok('pulsedex-render · local _pesc deleted (routes to canonical escapeHTML)', pulseRender.indexOf('function _pesc') === -1, '_pesc still defined — a divergent escaper');
-      T.ok('pulsedex-render · review-mode impression values escaped', /escapeHTML\(\s*nv\(t\.rmssd\)\s*\)/.test(pulseRender), 'nv(t.rmssd) written raw (user JSON is not trusted numeric)');
+      /* The review card writes its values through `vh`, the absence-aware cell writer that replaced
+         `nv` (residue 2026-12-02-a-badge-disc-sits-beside-a-null-value-with-no-absence-reason). `nv`
+         returned the value unchanged and the CALL SITE escaped it; `vh` escapes INSIDE, because it
+         also returns markup for a null — a titled dash. So the pin reads both halves: the call site
+         routes through `vh`, and `vh` escapes the value and the reason text it puts in the title.
+         A title attribute is a sink of its own: an imported `hrvReason` is untrusted text. */
+      T.ok(
+        'pulsedex-render · review-mode impression values escaped',
+        /vh\(t\.rmssd, hrvWhy\)/.test(pulseRender) && /return escapeHTML\(String\(v\)\);/.test(pulseRender),
+        'a review-mode impression value reaches the markup with no escapeHTML (user JSON is not trusted numeric)'
+      );
+      T.ok(
+        'pulsedex-render · the absence title escapes the reason it states',
+        /title="' \+ escapeHTML\(txt\) \+ '" aria-label="' \+ escapeHTML\(txt\)/.test(pulseRender),
+        'an imported refusal token reaches a title attribute raw'
+      );
+      T.ok('pulsedex-render · the KPI value cell routes through the same writer', /vh\(k\[1\], k\[3\]\)/.test(pulseRender), 'a KPI value is written raw, or escaped twice');
       T.ok('pulsedex-render · review-mode event conf escaped', /escapeHTML\(\s*e\.conf/.test(pulseRender) || /escapeHTML\(\(\s*e\.conf/.test(pulseRender), 'e.conf written raw');
       T.ok('pulsedex-render · Welltory CSV cells escaped', /escapeHTML\(\s*c\s*\)/.test(pulseRender), 'CSV cells written raw into <td>');
 
