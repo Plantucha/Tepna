@@ -6426,11 +6426,16 @@
           /triIdx = _pdRefuses \? null : triangularIndex\(a\)/.test(app),
         'a fragmentation index, a PRSA capacity or the triangular index still reads across the seam'
       );
+      /* RX-1 · THE LEG PINS THE REFUSAL GATE, NEVER THE ARITY. 142 F3 gave `dfaAlpha1` an optional
+         second parameter, the basis out-object, so the call reads `dfaAlpha1(repSeg, _dfa1Basis)`
+         here. A back-compatible parameter last in the list is what the contract allows, and the
+         discriminator this leg owns is the `_repRefused ? null :` gate in front of the call. The
+         character class accepts both call shapes and still fails an ungated call. */
       T.ok(
         'the two window-scale rows refuse only when the representative window IS the whole record',
         /const _repIsWindow = !!\(longRec && win && win\.wins\.length >= 3\)/.test(app) &&
           /const _repRefused = _pdRefuses && !_repIsWindow/.test(app) &&
-          /dfa1 = _repRefused \? null : dfaAlpha1\(repSeg\)/.test(app) &&
+          /dfa1 = _repRefused \? null : dfaAlpha1\(repSeg[,)]/.test(app) &&
           /sampen = _repRefused \? null : sampEn\(repSeg/.test(app),
         'DFA α1 and SampEn either refuse over a published window or publish over the whole refused record'
       );
