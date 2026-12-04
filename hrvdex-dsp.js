@@ -28,8 +28,8 @@
      A `localStorage` restore replays seeds whose original parse counts are gone, so the sum is
      genuinely unknown from there on; an unknown total is `null`, never the partial sum of the
      imports that happened to carry a counter. */
-  /** @type {{ total: number, short: number, stamp: number } | null} */
-  let droppedAcc = { total: 0, short: 0, stamp: 0 };
+  /** @type {{ total: number, short: number, stamp: number, fields: number } | null} */
+  let droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
   let windowDays = 7;
   let charts = {};
   // AGE is read dynamically inside computeDerived via _ui.getProfile().age
@@ -192,6 +192,10 @@
     if (cell == null) return null;
     var s = String(cell).trim();
     if (!s) return null;
+    /* ∅ — a cell that keeps a comma after the quote-aware split is a decimal comma (`12,5`) or a
+       thousands mark (`1,234`). `parseFloat` read the integer part, 12 or 1. Neither reading is
+       safe without the file's locale, so the cell refuses (Tern batch 139 F2, second arm). */
+    if (s.indexOf(',') >= 0) return null;
     var v = parseFloat(s);
     return isFinite(v) ? v : null;
   }
@@ -233,9 +237,44 @@
     }
     return null;
   }
+  /* ∅ — A QUOTED CELL KEEPS ITS COMMA (Tern batch 139 F2, HS-1). A bare `split(',')` cut a quoted
+     note such as `"felt ok, tired"` in two, so every later cell moved one column right and a blank
+     rMSSD cell read the SDNN value. This split keeps a comma inside double quotes in its cell,
+     reads `""` as one quote, and drops the enclosing quotes. It is node-local on purpose: the
+     shipped `splitCsvLine` lives in `nsrr-adapter.js`, which the HRVDex bundle does not carry, and a
+     spine move would shift a shared hash for one reader (Kestrel #12191). */
+  function _hrvSplitCsv(line) {
+    const src = String(line),
+      out = [];
+    let cur = '',
+      inQ = false;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inQ) {
+        if (ch !== '"') cur += ch;
+        else if (src[i + 1] === '"') {
+          cur += '"'; // `""` inside a quoted cell is one quote
+          i++;
+        } else inQ = false;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ',') {
+        out.push(cur);
+        cur = '';
+      } else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  /* The cell count a row declares against a header of `n` names. Empty cells past the header are a
+     trailing comma, not a column, so they do not count. */
+  function _hrvFieldCount(cells, n) {
+    let k = cells.length;
+    for (; k > n && !String(cells[k - 1]).trim(); k--);
+    return k;
+  }
   function _hrvParseSummaryRows(text) {
     const lines = text.trim().split('\n');
-    const headers = lines[0].split(',').map((h) => h.trim().replace(/\r/g, ''));
+    const headers = _hrvSplitCsv(lines[0]).map((h) => h.trim().replace(/\r/g, ''));
     const rows = [];
     // CLOCK CONTRACT §3 — resolve the file's date order ONCE, up front (DEEP-AUDIT-II §1.10).
     // `{ preferDMY: true }` alone is a PREFERENCE, not the lock: it only breaks genuinely ambiguous
@@ -247,8 +286,8 @@
       _tIdx = headers.indexOf('Time');
     const _stamps = [];
     for (let _si = 1; _si < lines.length; _si++) {
-      const _sc = lines[_si].split(',');
-      if (_sc.length < 5) continue;
+      const _sc = _hrvSplitCsv(lines[_si]);
+      if (_sc.length < 5 || _hrvFieldCount(_sc, headers.length) !== headers.length) continue;
       const _sd = _dIdx >= 0 && _sc[_dIdx] ? _sc[_dIdx].trim().replace(/\r/g, '') : '';
       const _st = _tIdx >= 0 && _sc[_tIdx] ? _sc[_tIdx].trim().replace(/\r/g, '') : '';
       _stamps.push(_st && !/\d{1,2}:\d{2}/.test(_sd) ? (_sd + ' ' + _st).trim() : _sd || _st);
@@ -263,14 +302,22 @@
        ⚠ A BLANK LINE IS NOT A DROPPED ROW, so the short arm reads the raw line first.
        The counter rides the ARRAY this function returns. A `map`, `filter` or spread returns a plain
        array and loses it, so `hrvBuildNodeExport` reads it before its own filter. */
-    const _dropped = { total: 0, short: 0, stamp: 0 };
+    const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
     for (let i = 1; i < lines.length; i++) {
-      const cells = lines[i].split(',');
+      const cells = _hrvSplitCsv(lines[i]);
       if (cells.length < 5) {
         if (lines[i].trim()) {
           _dropped.total++;
           _dropped.short++;
         }
+        continue;
+      }
+      /* ∅ — a row whose cell count differs from the header has lost its columns: an unquoted comma
+         adds a cell, so every cell right of it reads its neighbour's column. Refuse the row and count
+         it under `fields`, never shift it. Empty cells past the header do not count (a trailing comma). */
+      if (_hrvFieldCount(cells, headers.length) !== headers.length) {
+        _dropped.total++;
+        _dropped.fields++;
         continue;
       }
       const r = {};
@@ -556,15 +603,16 @@
     newRows = (newRows || []).filter((r) => isFinite(r._tMs));
     if (opts.replace) {
       allRows = [];
-      droppedAcc = { total: 0, short: 0, stamp: 0 };
+      droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
     }
     /* A member that is not a NUMBER is not a zero: a contribution with no counter, or a foreign
        rider shape, makes the whole sum unknown. No `|| 0` here — that is the defect, not the fix. */
     if (droppedAcc) {
-      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number') {
+      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number' && typeof _rider.fields === 'number') {
         droppedAcc.total += _rider.total;
         droppedAcc.short += _rider.short;
         droppedAcc.stamp += _rider.stamp;
+        droppedAcc.fields += _rider.fields;
       } else {
         droppedAcc = null;
       }
@@ -1139,8 +1187,12 @@
          downstream; it gives those guards back the absence they were written for.
          ⚠️ The day gap defaulted to 1 when either stamp was unparseable, so two undated rows were
          treated as CONSECUTIVE DAYS and got a day-to-day reactivity reading they had no basis for.
-         An unknown gap is null, and `null === 1` is false, so the column refuses. */
-      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.round((r._tMs - prev._tMs) / 86400000) : null;
+         An unknown gap is null, and `null === 1` is false, so the column refuses.
+         ∅ — THE GAP COUNTS CALENDAR DAYS (Tern batch 139 F1, HS-1). `Math.round` of the elapsed
+         time gave 1 to every pair 12 h to 36 h apart, so a morning and an evening reading of one
+         date published a "day-to-day" delta that was the within-day difference. The gap now reads
+         the day keys of the floating `tMs`, as `_dayWindow` does: one date gives 0 and refuses. */
+      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
       r.d_rmssd_delta_pct = dayGap === 1 && prev._rmssd > 0 && r._rmssd > 0 ? ((r._rmssd - prev._rmssd) / prev._rmssd) * 100 : NaN;
     });
 
