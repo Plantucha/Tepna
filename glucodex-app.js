@@ -182,8 +182,7 @@ import './glucodex-profile.js';
           ' · ' +
           r.pctActive +
           '% sensor active · GMI ' +
-          r.gmi +
-          '%'
+          UI.pctText(r.gmi)
       );
       setTimeout(() => {
         $('prog').classList.remove('show');
@@ -439,8 +438,7 @@ import './glucodex-profile.js';
       ' readings · ' +
       UI.cadText(r) +
       ' · GMI ' +
-      r.gmi +
-      '%' +
+      UI.pctText(r.gmi) +
       '<br>' +
       r.pctActive +
       '% sensor active';
@@ -496,7 +494,7 @@ import './glucodex-profile.js';
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
       { l: 'Stability Score', v: r.stabilityScore, sub: 'TIR+CV+hypo · 0–100', s: r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad' },
-      { l: 'GMI', v: r.gmi + '%', sub: 'lab-A1c proxy', s: r.gmi < 6 ? 'ok' : r.gmi < 6.5 ? 'warn' : 'bad' },
+      { l: 'GMI', v: UI.pctText(r.gmi), sub: 'lab-A1c proxy', s: UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')) },
       { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad' }
     ];
     if (r.gmiCheck)
@@ -706,7 +704,7 @@ import './glucodex-profile.js';
 
   function renderAGP(r) {
     $('tirBody').innerHTML =
-      UI.tirBar(r.tir) +
+      UI.tirBar(r.tir, r.nReadings) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
       `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter((b) => b.p50 != null).length + ' of ' + r.hourly.length + ' half-hour columns hold data' : ''}</span></div>` +
@@ -1387,7 +1385,8 @@ import './glucodex-profile.js';
     vec.push(`<div class="gang-pill" style="border-color:${col};color:${col}"><b>autonomic risk ${f.autoRisk != null ? f.autoRisk : '—'}</b></div>`);
 
     // 2D plane point (autonomic × glycemic)
-    const scatter = UI.fusionScatter([{ x: f.autoRisk != null ? f.autoRisk : 0.5, y: f.glyVar, label: 'this night', col }], {
+    const scatter = UI.fusionScatter([{ x: f.autoRisk, y: f.glyVar, label: 'this night', col }], {
+      absentMsg: 'No point drawn — the autonomic risk of this night was not measured, so it has no place on the x axis.',
       xmn: 0,
       xmx: 1,
       ymn: 0,
@@ -1511,7 +1510,7 @@ import './glucodex-profile.js';
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.cmp('<', 154), r.mean < 140 ? 'ok' : r.mean < 160 ? 'warn' : 'bad', 'Average sensor glucose'],
-      ['GMI', r.gmi, '%', '<6.0', r.gmi < 6 ? 'ok' : r.gmi < 6.5 ? 'warn' : 'bad', '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
+      ['GMI', r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
       ['Est. HbA1c', r.ea1c, '%', '<6.0', r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad', '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', r.sd < 50 ? 'ok' : 'warn', 'Standard deviation'],
       ['CV', r.cv, '%', '<36', r.cv < 36 ? 'ok' : r.cv < 42 ? 'warn' : 'bad', 'SD/mean — stability threshold'],

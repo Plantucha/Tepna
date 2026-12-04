@@ -619,8 +619,21 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
+  /* A refusal states that nothing was drawn, and why. It is never an empty chart. */
+  function refusalBlock(msg) {
+    return '<div class="ctx-note" style="color:var(--amber)">\u26a0 ' + msg + '</div>';
+  }
+  /* A6 · a value that was not measured prints a dash and grades neutral. `null < 6` is true in JS, so an absent
+     number graded ok and printed `null%`. */
+  function pctText(v) {
+    return v == null || !Number.isFinite(v) ? '\u2014' : v + '%';
+  }
+  function gradeOf(v, fn) {
+    return v == null || !Number.isFinite(v) ? 'neutral' : fn(v);
+  }
+
   // TIR stacked horizontal bar (HTML — crisp text, easy legend)
-  function tirBar(tir) {
+  function tirBar(tir, nReadings) {
     const segs = [
       { k: 'tar2', reg: 'TAR >250', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
       { k: 'tar1', reg: 'TAR 181–250', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
@@ -635,7 +648,9 @@ window.evBadge = evBadge;
           `<div class="tir-leg">${evBadge(s.reg)}<span class="tir-dot" style="background:${s.col}"></span><span class="tir-leg-l">${s.lbl}</span><span class="tir-leg-s">${s.sub} ${GluDisp.label()}</span><b>${s.v}%</b></div>`
       )
       .join('');
-    return `<div class="tir-bar">${bar}</div><div class="tir-legend">${legend}</div>`;
+    /* A5 · the share is only as good as the count behind it: print the readings it was taken over. */
+    const n = nReadings == null || !Number.isFinite(nReadings) ? '\u2014' : nReadings.toLocaleString();
+    return `<div class="tir-bar">${bar}</div><div class="q-note tir-n">over <b>${n}</b> readings</div><div class="tir-legend">${legend}</div>`;
   }
 
   // generic line chart (for daily trend / fusion overlays)
@@ -727,6 +742,8 @@ window.evBadge = evBadge;
   // glucose distribution histogram with TIR zones
   function distribution(vals, opts) {
     opts = opts || {};
+    /* A7 · no readings is no histogram. An empty list drew 28 empty bars, which read as a measured flat zero. */
+    if (!vals || !vals.length) return refusalBlock('No glucose readings to draw — the distribution needs at least one measured value.');
     const W = opts.W || 340,
       H = opts.H || 200,
       P = { l: 34, r: 10, t: 10, b: 24 };
@@ -769,6 +786,10 @@ window.evBadge = evBadge;
       H = opts.H || 300,
       P = 38;
     // items: {x,y,label,col}
+    /* A4 · a point with an absent coordinate is not drawn. A null y mapped to the axis floor and an app-written
+       0.5 stood in for a missing x; both read as measurements. */
+    items = (items || []).filter((i) => Number.isFinite(i.x) && Number.isFinite(i.y));
+    if (!items.length) return refusalBlock(opts.absentMsg || 'No point to draw — an axis value was not measured for this night.');
     const xs = items.map((i) => i.x),
       ys = items.map((i) => i.y);
     const xmn = Math.min(...xs, opts.xmn ?? 0),
@@ -809,6 +830,9 @@ window.evBadge = evBadge;
     riskGauge,
     cadToken,
     hypoCountHtml,
+    refusalBlock,
+    pctText,
+    gradeOf,
     excursionCountHtml,
     cadState,
     cadText,
