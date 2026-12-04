@@ -1021,7 +1021,14 @@ import { PPGUI } from './ppgdex-render.js';
           ? `<div class="q-note" style="padding:20px 8px">A device <code>*_PPI.txt</code> was loaded and is <b>empty</b> — the Polar Sense wrote a header and no intervals. Nothing to cross-validate against. <b>This is a capture-mode fact, not a hardware limit:</b> in this corpus every header-only file is phone-captured, while box captures do carry intervals. PpgDex's <b>self-PPI</b> from the raw waveform stands alone here. <span class="dim">Its two fiducials (foot vs peak) still cross-check each other — see PPI fiducials above.</span></div>`
           : `<div class="q-note" style="padding:20px 8px">No firmware interval series available. PpgDex's <b>self-PPI</b> from the raw waveform stands alone; load a device <code>*_PPI.txt</code> to cross-validate. <span class="dim">An O2Ring finger recording needs no companion file — its <code>156</code> beat markers are read from the PPG file itself. This is a validation lane only — self-PPI is never replaced by firmware PPI, and PPI is never handed to PulseDex.</span></div>`;
     } else if (!v.usable) {
-      body = `<div class="q-note" style="padding:20px 8px">Firmware intervals present (${v.nDevice}) but too sparse / blocker-flagged to validate against. Showing self-PPI only.</div>`;
+      /* ∅ THE CONTACT REFUSAL NAMES ITSELF. "Too sparse" told a reader to find more data, while the
+         device had reported that it touched no skin — a different fact with a different action. The
+         DSP publishes `reason: 'device-reports-no-skin-contact'` and `nDeviceContactZero`, and this
+         branch is the surface that explains them (PG-2, Tern batch 53 C6). */
+      body =
+        v.reason === 'device-reports-no-skin-contact'
+          ? `<div class="q-note" style="padding:20px 8px">Firmware intervals present, and the device reported <b>no skin contact</b> on ${v.nDeviceContactZero} of them. Those rows measured nothing, so they are out of the comparison and ${v.nDevice} remain — too few to validate against. Showing self-PPI only.</div>`
+          : `<div class="q-note" style="padding:20px 8px">Firmware intervals present (${v.nDevice}) but too sparse / blocker-flagged to validate against${v.nDeviceContactZero ? `, after ${v.nDeviceContactZero} row(s) the device reported off-skin` : ''}. Showing self-PPI only.</div>`;
     } else {
       /* The ECGDex `valCard` shape (Metric · Self · Firmware · Δ · Verdict), because a per-metric Δ is
          the thing a reader can act on and a single blended "agreement %" is not — that number is
