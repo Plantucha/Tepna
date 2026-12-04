@@ -64,6 +64,13 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # `refutation_witnessed`, which reads its third argument through `if not node_ids` and never reads an
 # id's text, so `[] -> None` and two rewrites of a node-id literal are all the same input to it. Each
 # was planted by hand: selftest() returns 0 and the covering file passes.
+# nightqc.py went 51 -> 49 and jitterfloor.py 6 -> 5 on 2026-12-04 (LS-1): the three entries keyed on
+# `folds.setdefault(..., LocalStampResolver()).resolve_ms(` are gone, because that LINE is gone. The
+# resolver now takes the night's recorded UTC offset, so the keyed text exists in neither module and the
+# entries excuse nothing. Their claims were about `row.get("device", "")`'s default and `first_ns / 1e6`'s
+# divisor, and this change touched neither. If the diff-scoped gate reports the same mutants on the NEW
+# lines they come back with the keys that run prints, carrying the same probe text, which git history
+# holds. A key re-written by hand would be an orphan: no run would ever generate it.
 # THE RATCHET: entries per module, committed. It may only go UP without a reason stated in the commit —
 # a drop is either a deliberate removal (say which entry and why it excuses nothing) or the merge defect
 # above. Restored 2026-09-29 after #3237; the numbers are the file's own, not a target.
@@ -268,7 +275,7 @@ RATCHET = {
     "ecgdex-dsp.js": 1,
     "glucodex-dsp.js": 48,
     "hrvdex-dsp.js": 62,
-    "jitterfloor.py": 6,
+    "jitterfloor.py": 5,
     # localstamp.py ENTERS at 1 on 2026-12-02 (Tern batch 33 row LS1, #6603). Counting a guessed
     # fold put `resolve_ms` in diff scope, and the flag that carries the decision is read by ONE
     # truthiness test, so `undecided = False` -> `None` moves nothing. Probed over 6174 call
@@ -292,7 +299,7 @@ RATCHET = {
     "mutation_triage.py": 2,
     "night_report.py": 8,
     "nightarchive.py": 1,
-    "nightqc.py": 51,
+    "nightqc.py": 49,
     # nightcheck.py ENTERS at 4 on 2026-11-29 (NIGHTCHECK-2026-11-01 §5 item 1, the box check moving
     # into capture-host/). All four are falsy initialisers or resets read only through a truthiness test
     # or an equality against a string already proved non-empty. The ten encoding survivors the same diff
