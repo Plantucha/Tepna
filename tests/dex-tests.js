@@ -21468,16 +21468,13 @@
       }
     });
 
-    group(
-      'PpgDex device PPI — a contact bit the device never supported is null, and a measured 0 leaves the comparison (PG-2)',
-      'ppgdex-dsp · absence',
-      function (T) {
-        var P = env.PPGDSP || (env.PpgDex && env.PpgDex._bare);
-        if (!P || typeof P.parseDevicePPI !== 'function' || typeof P.validatePPI !== 'function') {
-          T.skip('PPGDSP.parseDevicePPI + validatePPI exposed', 'PpgDex not co-loaded in this runner');
-          return;
-        }
-        /* THE HEADER SPELLS TWO DIFFERENT QUANTITIES WITH ONE WORD. The Polar PPI flag byte is
+    group('PpgDex device PPI — a contact bit the device never supported is null, and a measured 0 leaves the comparison (PG-2)', 'ppgdex-dsp · absence', function (T) {
+      var P = env.PPGDSP || (env.PpgDex && env.PpgDex._bare);
+      if (!P || typeof P.parseDevicePPI !== 'function' || typeof P.validatePPI !== 'function') {
+        T.skip('PPGDSP.parseDevicePPI + validatePPI exposed', 'PpgDex not co-loaded in this runner');
+        return;
+      }
+      /* THE HEADER SPELLS TWO DIFFERENT QUANTITIES WITH ONE WORD. The Polar PPI flag byte is
            `bit0 blocker, bit1 skinContact, bit2 skinContactSupported`
            (`capture-host/telemetry.py:84`, `capture-host/polar_pmd.py:743`), and PSL writes the last
            two as `…;blocker;contact;contact;hr [bpm]`. A last-match-wins header loop stored the
@@ -21485,104 +21482,97 @@
            quantity. No number ever moved, because the capture-host contract pins every real row at
            `0;1;1` (`capture-host/tests/test_rec_to_psl.py:276`) — the two bits differ only when the
            sensor leaves the skin, which is the row this unit is about. */
-        var PSL =
-          'Phone Data RX timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact;hr [bpm]\n' +
-          '2026-08-04T22:51:38.680;822;12;0;1;1;73\n' +
-          '2026-08-04T22:51:39.502;845;10;0;0;1;71\n' +
-          '2026-08-04T22:51:40.347;860;10;0;1;0;70\n';
-        var rows = P.parseDevicePPI(PSL);
-        T.eq(
-          'the status bit and the capability bit are resolved to SEPARATE columns',
-          JSON.stringify(
-            (rows || []).map(function (r) {
-              return [r.contact, r.contactSupported];
-            })
-          ),
-          JSON.stringify([
-            [1, 1],
-            [0, 1],
-            [null, 0]
-          ])
-        );
-        /* ∅ A DEVICE THAT DOES NOT OFFER THE BIT MEASURED NOTHING. `skinContactSupported 0` is the
+      var PSL =
+        'Phone Data RX timestamp;PP-interval [ms];error estimate [ms];blocker;contact;contact;hr [bpm]\n' +
+        '2026-08-04T22:51:38.680;822;12;0;1;1;73\n' +
+        '2026-08-04T22:51:39.502;845;10;0;0;1;71\n' +
+        '2026-08-04T22:51:40.347;860;10;0;1;0;70\n';
+      var rows = P.parseDevicePPI(PSL);
+      T.eq(
+        'the status bit and the capability bit are resolved to SEPARATE columns',
+        JSON.stringify(
+          (rows || []).map(function (r) {
+            return [r.contact, r.contactSupported];
+          })
+        ),
+        JSON.stringify([
+          [1, 1],
+          [0, 1],
+          [null, 0]
+        ])
+      );
+      /* ∅ A DEVICE THAT DOES NOT OFFER THE BIT MEASURED NOTHING. `skinContactSupported 0` is the
            device saying it cannot tell, so the status beside it is `null` and never the 0 or 1 the
            column happens to hold. `capture-host/telemetry.py:109` returns `None` for the same
            reason, and the H10 has no contact bit at all. */
-        T.eq('an unsupported contact bit is null, not the raw column value', rows[2].contact, null);
+      T.eq('an unsupported contact bit is null, not the raw column value', rows[2].contact, null);
 
-        // The BOX layout names both columns in full and was always read correctly — the CONTROL.
-        var BOX =
-          'Phone timestamp;sensor timestamp [ns];HR [bpm];PP-interval [ms];error estimate [ms];blocker;skin contact;skin contact supported\n' +
-          '2026-08-04T22:51:40.094;0;0;820;12;0;1;1\n';
-        var box = P.parseDevicePPI(BOX);
-        T.eq(
-          'the explicit box layout still resolves both bits, byte-for-byte as before',
-          JSON.stringify([box[0].contact, box[0].contactSupported]),
-          JSON.stringify([1, 1])
-        );
+      // The BOX layout names both columns in full and was always read correctly — the CONTROL.
+      var BOX = 'Phone timestamp;sensor timestamp [ns];HR [bpm];PP-interval [ms];error estimate [ms];blocker;skin contact;skin contact supported\n' + '2026-08-04T22:51:40.094;0;0;820;12;0;1;1\n';
+      var box = P.parseDevicePPI(BOX);
+      T.eq('the explicit box layout still resolves both bits, byte-for-byte as before', JSON.stringify([box[0].contact, box[0].contactSupported]), JSON.stringify([1, 1]));
 
-        // ── validatePPI now READS the bit (C6) ────────────────────────────────────────────────
-        var self = [];
-        for (var i = 0; i < 40; i++) self.push(900 + (i % 5) * 10);
-        var mk = function (n, contact) {
-          var a = [];
-          for (var k = 0; k < n; k++) {
-            var d = { ppi: 900 + (k % 5) * 10, blocker: 0 };
-            if (contact !== undefined) d.contact = contact;
-            a.push(d);
-          }
-          return a;
-        };
+      // ── validatePPI now READS the bit (C6) ────────────────────────────────────────────────
+      var self = [];
+      for (var i = 0; i < 40; i++) self.push(900 + (i % 5) * 10);
+      var mk = function (n, contact) {
+        var a = [];
+        for (var k = 0; k < n; k++) {
+          var d = { ppi: 900 + (k % 5) * 10, blocker: 0 };
+          if (contact !== undefined) d.contact = contact;
+          a.push(d);
+        }
+        return a;
+      };
 
-        /* THE DEFECT: the parser stored the bit and nothing read it, so a night the device spent off
+      /* THE DEFECT: the parser stored the bit and nothing read it, so a night the device spent off
            the skin published the same device rMSSD, SDNN and agreement as a worn one. */
-        var off = P.validatePPI(self, mk(40, 0), { source: 'device-ppi' });
-        T.eq(
-          'a series the device reports as off-skin refuses with ITS OWN reason',
-          JSON.stringify({ usable: off.usable, n: off.nDevice, z: off.nDeviceContactZero, reason: off.reason }),
-          JSON.stringify({ usable: false, n: 0, z: 40, reason: 'device-reports-no-skin-contact' })
-        );
+      var off = P.validatePPI(self, mk(40, 0), { source: 'device-ppi' });
+      T.eq(
+        'a series the device reports as off-skin refuses with ITS OWN reason',
+        JSON.stringify({ usable: off.usable, n: off.nDevice, z: off.nDeviceContactZero, reason: off.reason }),
+        JSON.stringify({ usable: false, n: 0, z: 40, reason: 'device-reports-no-skin-contact' })
+      );
 
-        /* A FEW off-skin rows inside a worn night are absence, so they leave the series. The leg
+      /* A FEW off-skin rows inside a worn night are absence, so they leave the series. The leg
            asserts the EQUIVALENCE: dropping them equals never having written them. */
-        var mixed = mk(37, 1).concat(mk(3, 0));
-        var vMixed = P.validatePPI(self, mixed, { source: 'device-ppi' });
-        var vWorn = P.validatePPI(self, mk(37, 1), { source: 'device-ppi' });
-        var shape = function (v) {
-          return JSON.stringify({
-            usable: v.usable,
-            n: v.nDevice,
-            mean: v.devMean,
-            rmssd: v.devRMSSD,
-            sdnn: v.devSDNN
-          });
-        };
-        T.eq('three off-skin rows leave the comparison, and the rest of it is unchanged', shape(vMixed), shape(vWorn));
-        T.eq('…and the count that left is published beside the result', vMixed.nDeviceContactZero, 3);
+      var mixed = mk(37, 1).concat(mk(3, 0));
+      var vMixed = P.validatePPI(self, mixed, { source: 'device-ppi' });
+      var vWorn = P.validatePPI(self, mk(37, 1), { source: 'device-ppi' });
+      var shape = function (v) {
+        return JSON.stringify({
+          usable: v.usable,
+          n: v.nDevice,
+          mean: v.devMean,
+          rmssd: v.devRMSSD,
+          sdnn: v.devSDNN
+        });
+      };
+      T.eq('three off-skin rows leave the comparison, and the rest of it is unchanged', shape(vMixed), shape(vWorn));
+      T.eq('…and the count that left is published beside the result', vMixed.nDeviceContactZero, 3);
 
-        /* ∅ AN ABSENT BIT IS NO ACCUSATION. The O2Ring marker road writes no contact field at all,
+      /* ∅ AN ABSENT BIT IS NO ACCUSATION. The O2Ring marker road writes no contact field at all,
            and the PSL writer leaves the column empty where it measured nothing, so a `contact` of
            null stays in the series. */
-        var noBit = P.validatePPI(self, mk(40), { source: 'o2ring-marker' });
-        T.ok('a series with NO contact field is still fully usable', noBit.usable === true && noBit.nDevice > 3);
-        T.eq(
-          'a clean series publishes NEITHER new key, so every fixture keeps its bytes',
-          JSON.stringify(['nDeviceContactZero' in noBit, 'nDeviceContactZero' in vWorn, 'reason' in vWorn]),
-          JSON.stringify([false, false, false])
-        );
+      var noBit = P.validatePPI(self, mk(40), { source: 'o2ring-marker' });
+      T.ok('a series with NO contact field is still fully usable', noBit.usable === true && noBit.nDevice > 3);
+      T.eq(
+        'a clean series publishes NEITHER new key, so every fixture keeps its bytes',
+        JSON.stringify(['nDeviceContactZero' in noBit, 'nDeviceContactZero' in vWorn, 'reason' in vWorn]),
+        JSON.stringify([false, false, false])
+      );
 
-        // CONTROL — the blocker road is untouched: a flagged row still drops, with no contact bit involved.
-        var blocked = mk(40, 1).map(function (d, k) {
-          return k < 38 ? { ppi: d.ppi, blocker: 1, contact: 1 } : d;
-        });
-        var vBlocked = P.validatePPI(self, blocked, { source: 'device-ppi' });
-        T.eq(
-          'a blocker-flagged row still drops, and that refusal names no contact reason',
-          JSON.stringify({ usable: vBlocked.usable, n: vBlocked.nDevice, z: vBlocked.nDeviceContactZero || null, reason: vBlocked.reason || null }),
-          JSON.stringify({ usable: false, n: 2, z: null, reason: null })
-        );
-      }
-    );
+      // CONTROL — the blocker road is untouched: a flagged row still drops, with no contact bit involved.
+      var blocked = mk(40, 1).map(function (d, k) {
+        return k < 38 ? { ppi: d.ppi, blocker: 1, contact: 1 } : d;
+      });
+      var vBlocked = P.validatePPI(self, blocked, { source: 'device-ppi' });
+      T.eq(
+        'a blocker-flagged row still drops, and that refusal names no contact reason',
+        JSON.stringify({ usable: vBlocked.usable, n: vBlocked.nDevice, z: vBlocked.nDeviceContactZero || null, reason: vBlocked.reason || null }),
+        JSON.stringify({ usable: false, n: 2, z: null, reason: null })
+      );
+    });
 
     group('PpgDex device PPI — columns BY NAME, because position read the wrong one for four days', 'ppgdex-dsp · absence', function (T) {
       var P = env.PPGDSP || (env.PpgDex && env.PpgDex._bare);

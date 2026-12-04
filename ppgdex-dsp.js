@@ -5992,8 +5992,7 @@
          capture-host contract test pins every real row at `0;1;1`
          (`capture-host/tests/test_rec_to_psl.py:276`), so a capability of 1 and a contact of 1 are
          the same byte in this corpus. A detached sensor is where they differ, and that is exactly
-         the row C6 is about. */
-      else if (/contact/.test(h)) {
+         the row C6 is about. */ else if (/contact/.test(h)) {
         if (/support/.test(h) || contact >= 0) contactSupported = i;
         else contact = i;
       } else if (/^hr\b|heart\s*rate/.test(h)) hr = i;
@@ -6712,8 +6711,7 @@
       dC = _ppiCorrect(dev);
     const self = sC.out,
       devc = dC.out;
-    if (self.length < 3 || devc.length < 3)
-      return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length, ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {}) };
+    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length, ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {}) };
     const sM = mean(self),
       dM = mean(devc);
     const sR = rmssdOf(self),
