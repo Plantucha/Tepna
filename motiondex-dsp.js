@@ -1361,6 +1361,69 @@
     if (ay >= 0.55) return 'upright';
     return gx < 0 ? 'left' : 'right';
   }
+  /* MZ-1 (residue 2026-12-03-motiondex-constant-zero-axis-reads-as-posture) — AN AXIS THAT NEVER
+     MOVES IS NOT A MEASURED AXIS. `classifyGravity` asks only for a magnitude over 0.4 g, so with Z
+     dead a propped-supine night at 0.6 g on X and on Y normalized to an upright vector: `supineFrac 0`,
+     `dwellFrac.upright 1`, `sqi` 1 with no flag, and an `upright` export event. The value cannot tell
+     a dead axis from a resting one (0 is a legal sample, §∅), so the test is RUN LENGTH against the
+     stream's own other axes: an axis is stuck when one unbroken run of one value covers
+     MD_STUCK_RUN_FRAC of its finite samples WHILE another axis of the same rows is not stuck. A real
+     sensor carries noise on every axis, and the still axes of this corpus hold a value for a few
+     samples. All three axes stuck is the flatline that `motionSQI` already measures, and it is not
+     this defect. Under MD_STUCK_MIN_SAMPLES the question has no answer and the result is null.
+     Returns the stuck axis names, [] when none, or null when it could not ask.
+
+     A STUCK AXIS ALONE DOES NOT REFUSE. An axis that lies across gravity reads near 0 for a whole
+     night, and a stream drawn on one axis is this suite's own idiom. The second witness is physical:
+     a resting accelerometer reads 1 g, and a dead axis can only HIDE a part of it. `axisStuckRefusal`
+     refuses when an axis is stuck AND the median magnitude of the rows is under
+     MD_STUCK_GRAVITY_FLOOR. The probe of the residue row reads 0.85 g there; a live stream reads 1 g. */
+  var MD_STUCK_RUN_FRAC = 0.9;
+  var MD_STUCK_MIN_SAMPLES = 60;
+  var MD_STUCK_GRAVITY_FLOOR = 0.9; // g
+  var MD_AXES = ['x', 'y', 'z'];
+  function stuckAxes(accRows) {
+    if (!accRows || !accRows.length) return null;
+    var stuck = [],
+      undecided = 0;
+    for (var a = 0; a < MD_AXES.length; a++) {
+      var k = MD_AXES[a],
+        run = 0,
+        best = 0,
+        nFinite = 0,
+        prev = null;
+      for (var i = 0; i < accRows.length; i++) {
+        var v = accRows[i][k];
+        if (v == null || !isFinite(v)) continue;
+        nFinite++;
+        run = v === prev ? run + 1 : 1;
+        prev = v;
+        if (run > best) best = run;
+      }
+      if (nFinite < MD_STUCK_MIN_SAMPLES) undecided++;
+      else if (best >= Math.ceil(MD_STUCK_RUN_FRAC * nFinite)) stuck.push(k);
+    }
+    if (undecided === MD_AXES.length) return null;
+    // every axis stuck is a flatline, and an axis too short to ask is not a live witness
+    if (stuck.length + undecided >= MD_AXES.length) return [];
+    return stuck;
+  }
+  function axisStuckRefusal(accRows, unit) {
+    var stuck = stuckAxes(accRows);
+    if (!stuck || !stuck.length || !unit) return null;
+    var mags = [];
+    for (var i = 0; i < accRows.length; i++) {
+      var gx = toG(accRows[i].x, unit),
+        gy = toG(accRows[i].y, unit),
+        gz = toG(accRows[i].z, unit);
+      var m = Math.sqrt(gx * gx + gy * gy + gz * gz);
+      if (isFinite(m)) mags.push(m);
+    }
+    if (!mags.length) return null;
+    var medG = median(mags);
+    if (!(medG < MD_STUCK_GRAVITY_FLOOR)) return null;
+    return { reason: 'axis-stuck', stuckAxes: stuck, medianG: Math.round(medG * 1000) / 1000 };
+  }
   function bodyPosition(accRows, t0Ms, durSec, unit) {
     if (!accRows || accRows.length < 10) return { hasData: false };
     // ∅ no unit ⇒ no magnitude means anything; `toG` would read the stream as already-in-g
@@ -1375,6 +1438,9 @@
        refusal names why this one has none (§∅). The `covered === 0` refusal below is the sibling
        case — there the axis was measured and no epoch held a sample. */
     if (!(durSec > 0)) return { hasData: false, reason: 'duration-unknown' };
+    /* MZ-1 — a gravity vector needs three measured axes. With one stuck, no epoch has a posture. */
+    var stuckP = axisStuckRefusal(accRows, unit);
+    if (stuckP) return { hasData: false, reason: stuckP.reason, stuckAxes: stuckP.stuckAxes, medianG: stuckP.medianG };
     var baseMs = streamBaseMs(accRows); // §7.2 anchor
     var epoch = 30; // s
     var nE = Math.max(1, Math.ceil(durSec / epoch));
@@ -1468,6 +1534,10 @@
        that fabrication (see the `hz` line below). Measured: `durSec: null` beside `hz: 400` — the
        ROW COUNT published as a sample rate — and `immobileFrac: 1` over one epoch. */
     if (!(durSec > 0)) return { hasData: false, reason: 'duration-unknown' };
+    /* MZ-1 — the activity count is a magnitude over three axes. With one stuck it undercounts, and
+       an undercount reads as stillness. */
+    var stuckA = axisStuckRefusal(accRows, unit);
+    if (stuckA) return { hasData: false, reason: stuckA.reason, stuckAxes: stuckA.stuckAxes, medianG: stuckA.medianG };
     var baseMs = streamBaseMs(accRows); // §7.2 anchor
     var hz = sampleHz(accRows, t0Ms);
     /* Reachable only over a MEASURED span now that the guard above refuses a zero one, so this
@@ -2438,6 +2508,10 @@
     if (!accRows || accRows.length < 10) return { conf: null, flags: ['no-data'] };
     // a quality score over magnitudes of unknown scale is not a quality score
     if (!unit) return { conf: null, flags: ['unit-unknown'] };
+    /* MZ-1 — every term below reads the three-axis magnitude. With one axis stuck that magnitude was
+       not measured, so the score is absent and the flag names why. */
+    var stuckQ = axisStuckRefusal(accRows, unit);
+    if (stuckQ) return { conf: null, flags: [stuckQ.reason], stuckAxes: stuckQ.stuckAxes, medianG: stuckQ.medianG };
     var flags = [],
       n = accRows.length,
       clip = 0,
@@ -2479,7 +2553,7 @@
 
      The value and the node's OWN reason token travel together. A measured conf keeps its number and
      reads `reason: null` — A MEASURED 0 IS A MEASUREMENT and stays published. */
-  var MD_SQI_ABSENT_FLAGS = ['no-data', 'unit-unknown'];
+  var MD_SQI_ABSENT_FLAGS = ['no-data', 'unit-unknown', 'axis-stuck'];
   function sqiExportPair(s) {
     if (!s || typeof s !== 'object') return { value: null, reason: 'no-sqi-block' };
     var flags = Array.isArray(s.flags) ? s.flags : [];
@@ -3161,6 +3235,8 @@
     streamKindFromName: streamKindFromName,
     bodyPosition: bodyPosition,
     classifyGravity: classifyGravity,
+    stuckAxes: stuckAxes,
+    axisStuckRefusal: axisStuckRefusal,
     actigraphy: actigraphy,
     respiratoryEffort: respiratoryEffort,
     respiratoryRate: respiratoryRate,
