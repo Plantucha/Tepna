@@ -1071,7 +1071,7 @@ function renderAll() {
       var _ecg = typeof oxyEcgForNight === 'function' ? oxyEcgForNight(last) : null;
       html += '<div id="heroTop">';
       html += '<div class="readiness-hero" id="sec-readiness" style="--readiness-color:' + rCls + '"' + (rColor === 'good' ? ' data-pulse="true"' : '') + '>';
-      html += '<div class="readiness-hero-label">Recovery Readiness · Last Night</div>';
+      html += '<div class="readiness-hero-label">' + (last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block') + ' · Last Night</div>';
       html += '<div class="readiness-date-badge">' + escHTML(last.date) + '</div>';
       html += '<div class="readiness-score">' + (rScore != null ? rScore + '<span class="rs-unit">%</span>' : '—') + '</div>';
       html += '<div class="readiness-tier">' + (rTier || 'Upload overnight data') + '</div>';
@@ -4226,8 +4226,10 @@ function nightDetail(n, idx) {
   } else {
     html += '<div class="spike-list">';
     (n.spikes || []).forEach(function (sp) {
-      var rise = sp.peak - sp.baseline,
-        bw = Math.min(100, (rise / 60) * 100);
+      /* ∅ RG-1: a spike imported with no detail has no peak or baseline. The subtraction would print
+         `null → null bpm · +0`; no rise means no bar width, no number and no badge. */
+      var rise = sp.peak != null && sp.baseline != null ? sp.peak - sp.baseline : null,
+        bw = rise == null ? 0 : Math.min(100, (rise / 60) * 100);
       html +=
         '<div class="spike-item">' +
         '<div class="spike-time">' +
@@ -4235,23 +4237,23 @@ function nightDetail(n, idx) {
         '</div>' +
         '<div class="spike-bar-wrap">' +
         '<div class="spike-lbl">' +
-        sp.baseline +
+        nzv(sp.baseline) +
         ' → ' +
-        sp.peak +
-        ' bpm · +' +
-        rise +
+        nzv(sp.peak) +
+        ' bpm · ' +
+        (rise == null ? '—' : '+' + rise) +
         ' · ' +
-        sp.duration +
-        's</div>' +
+        nzv(sp.duration, 's') +
+        '</div>' +
         '<div class="spike-mini"><div class="spike-fill" style="width:' +
         bw +
         '%"></div></div>' +
         '</div>' +
-        '<div><div class="spike-badge">+' +
-        rise +
-        '</div><div class="spike-spo2">SpO₂ ' +
-        sp.spo2 +
-        '%</div></div>' +
+        '<div>' +
+        (rise == null ? '' : '<div class="spike-badge">+' + rise + '</div>') +
+        '<div class="spike-spo2">SpO₂ ' +
+        nzv(sp.spo2, '%') +
+        '</div></div>' +
         '</div>';
     });
     html += '</div>';
@@ -4532,6 +4534,11 @@ function sev(v, fn) {
   return v == null ? '' : fn(v); // '' → ssKPI/metric fall back to their neutral class
 }
 function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
+  /* ∅ RG-1: a refused value prints the em-dash and the coverage word, never `null min` under a disc. */
+  if (value == null) {
+    value = '—';
+    unit = 'not measured';
+  }
   var tc = tier || 'primary';
   var wc = tc === 'hero' ? 'metric-hero' : tc === 'secondary' ? 'metric-secondary' : tc === 'research' ? 'metric-research' : 'metric-primary';
   return (
