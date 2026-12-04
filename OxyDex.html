@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e16ca7a0a6f5" data-compute-hash="1336a9c1be71">
+<html lang="en" data-manifest-hash="b5c9dc1ce355" data-compute-hash="5fb19ed6e528">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-25B5cY5XGQePv0IbyfGSkYDIY/aiGa5KPQulVTJti7I=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ChnguPG96qXTfmS56SiB4mej8Wc0jm79fgqUIYQWG3s=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Otx2BYaVOTwB+8eqt89wpJ5k+8Y2GSnXnvH5sP1iXLE=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cmOJ76Qbyjb4NAduCdbUsLiwYN+hDh6ZlCgWHNMx+Ww=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-25B5cY5XGQePv0IbyfGSkYDIY/aiGa5KPQulVTJti7I=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ChnguPG96qXTfmS56SiB4mej8Wc0jm79fgqUIYQWG3s=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Otx2BYaVOTwB+8eqt89wpJ5k+8Y2GSnXnvH5sP1iXLE=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-SKnCWpFMR+rYvfX4evExdASrgXomu1XlZVj7u2DX0GU=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cmOJ76Qbyjb4NAduCdbUsLiwYN+hDh6ZlCgWHNMx+Ww=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.5.0</title>
@@ -16404,6 +16404,18 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   // ═══════════════════════════════════════════
   // PARSE
   // ═══════════════════════════════════════════
+  /* ∅ (OX-3) — the band the body can hold, in bpm. A pulse outside it is NOT a reading of the
+     pulse, so every ingestion road writes `null` for it: `parseCSV` for a CSV cell, `_oxyEnsureRows`
+     for a rows array, a SignalFrame or a self-ingested export. Both roads read ONE band, because a
+     0 bpm row used to delete the whole row on the first and survive as a measured 0 on the second.
+     This is WIDER than `SELFGATE.PULSE_MIN`/`PULSE_MAX`: a pulse of 25 bpm is implausibly low and
+     still MEASURED, so the self-gate may read it as a real perfusion collapse. */
+  var PULSE_PLAUSIBLE_MIN = 20,
+    PULSE_PLAUSIBLE_MAX = 250;
+  function _pulseOrNull(v) {
+    if (v == null || !isFinite(v)) return null;
+    return v < PULSE_PLAUSIBLE_MIN || v > PULSE_PLAUSIBLE_MAX ? null : v;
+  }
   function parseCSV(text, fileMeta) {
     text = text.replace(/^\uFEFF/, '');
     var lines = text.split(/\r?\n/);
@@ -16524,6 +16536,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        blank one would report a drop on every file that ends with a newline, which is every file.
        The counter rides the ARRAY beside `columnSource`, under the same limit documented there. */
     var _dropped = { total: 0, short: 0, unreadable: 0, outOfRange: 0, stamp: 0 };
+    var _pulseNulled = 0;
     for (var i = firstDataIdx; i < lines.length; i++) {
       var p = lines[i].trim().split(DELIM);
       if (p.length < 3) {
@@ -16602,10 +16615,19 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         _dropped.outOfRange++;
         continue; // sanity check
       }
-      if (_hv != null && (_hv < 20 || _hv > 250)) {
-        _dropped.total++;
-        _dropped.outOfRange++;
-        continue; // sanity check
+      /* 🔴 ∅ (OX-3, Tern batch 168 F2) — AN IMPLAUSIBLE PULSE NULLS THE PULSE; IT DOES NOT
+         DELETE THE ROW. A ring that loses contact writes 0 bpm, and that row still carries a
+         MEASURED SpO₂. The drop took the SpO₂ with it: on a 30-row file whose 10 pulse-0 rows read
+         SpO₂ 88, parseCSV returned 20 rows all at 97, so the desaturation was gone before any
+         detector ran. This is the treatment the SpO₂ and Motion cells in this same loop already
+         get — the absence travels as `null`, and the row keeps what it does carry.
+         THE SPLIT HOLDS: an UNPARSEABLE pulse still drops the row at the `Number.isFinite` test
+         above. `'zz'` is a reading the file claims and we cannot read, which is not the same as a
+         reading the body cannot hold. `_pulseNulled` is published only when it fires, so a healthy
+         night's `rowsDropped` is byte-identical. */
+      if (_hv != null && _pulseOrNull(_hv) == null) {
+        _hv = null;
+        _pulseNulled++;
       }
       var spo2 = _sv,
         hr = _hv;
@@ -16642,6 +16664,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     /* ∅ — the drop count rides the same array, with the same limit: a `map`, `slice`, `filter` or
        spread returns a plain array and loses it, so a consumer reads it BEFORE it reshapes. Both call
        sites in this file hand `rows` straight to `processNight`, which copies it onto the night. */
+    if (_pulseNulled > 0) /** @type {any} */ (_dropped).pulseNulled = _pulseNulled;
     /** @type {any} */ (rows).rowsDropped = _dropped;
     return rows;
   }
@@ -19328,6 +19351,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     // ODI-4 event; subtract them so a probe-squeeze "67% cliff" never inflates ODI.
     // ∅ `(odi4.count || 0) - artifactCount` clamps a refused count to 0 and then re-rates it as
     // 0.0/hr, which is how a refusal became the most reassuring reading on the next line down.
+    var _odi4CountUngated = odi4 && _has(odi4.count) ? odi4.count : null;
     if (odi4 && _has(odi4.count) && desat && desat.artifactCount) {
       odi4.count = Math.max(0, (odi4.count || 0) - desat.artifactCount);
       // §5 (DEEP-AUDIT-2026-07-14): re-rate on the SAME sample basis detectODI/computeODI1/nadir/crashRate
@@ -19339,6 +19363,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       // sparse-cadence oximeter would surface it. Gated by a committed gap+artifact synthetic twin.
       odi4.rate = +(odi4.count / Math.max(_measuredN / 3600, 0.01)).toFixed(1);
       odi4.artifactExcluded = desat.artifactCount;
+      /* ∅ (OX-3, Tern batch 168 F2) — THE UNGATED COUNT RIDES BESIDE THE GATED ONE. `odi4 0` with
+         `artifactExcluded 12` and `odi4 0` over a night that held no desaturation are the same two
+         numbers to every consumer that reads `count` alone, and the first one is a gate verdict
+         about 12 real events. `countUngated` is what the detector found before the self-gate
+         subtracted anything. It is written only inside this branch, which fires only when the gate
+         excluded at least one event, so a night with no artifact exports neither key. */
+      odi4.countUngated = _odi4CountUngated;
     }
     // OXYDEX-NADIR-HONESTY (RUNAWAY-FIX-FOLLOWUPS §1/§2): route the HEADLINE nadir through the artifact
     // gate. computeStats' raw Math.min can be a single-second dropout or the opening settling ramp;
@@ -21095,7 +21126,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
        measured row at all there is no verdict: `pulseValid` is null and the perfusion test does not fire. */
     var valid = 0,
       tot = 0,
-      spo2Absent = 0;
+      spo2Absent = 0,
+      pulseAbsent = 0;
     var haveS = !!(spo2Series && spo2Series.length);
     for (var i = lo; i <= hi; i++) {
       if (haveS) {
@@ -21105,9 +21137,24 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
           continue;
         }
       }
-      tot++;
       var p = pulseSeries[i];
-      if (p != null && isFinite(p) && p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
+      /* 🔴 ∅ (OX-3, Tern batch 168 F2) — A ROW WHOSE PULSE WAS NEVER MEASURED IS NOT A DEAD
+         PULSE. It used to enter `tot` and fail the in-band test, so `pulseValid` read 0 and the
+         floor test below stamped EVERY real desaturation `perfusion-collapse`. A three-column CSV
+         with the header `Time,Oxygen Level,Motion` published `odi4 0`, `odi4.rate 0`,
+         `artifactExcluded 12` and `minSpo2 94` from 88, over a night that held 12 desaturations.
+         A2 (#11983) fixed the SpO₂ half of this same sum; this is the pulse half.
+         The denominator now counts the rows that CARRY a pulse, and the absent ones are published
+         beside it. With no measured pulse in the window `tot` is 0, so `pulseValid` is null and the
+         perfusion test does not fire — the same no-verdict arm the empty-series guard above takes.
+         The CPAPDex mirror fixed this exact shape and recorded the cost: an all-zero pulse lane made
+         every genuine desaturation `perfusion-collapse` and published `ODI 0.00`. */
+      if (p == null || !isFinite(p)) {
+        pulseAbsent++;
+        continue;
+      }
+      tot++;
+      if (p >= SELFGATE.PULSE_MIN && p <= SELFGATE.PULSE_MAX) valid++;
     }
     var pulseValid = tot > 0 ? valid / tot : null;
     // (2) kinetics: steepest 1-second SpO2 fall over the leading edge (%/s, 1 Hz)
@@ -21133,7 +21180,12 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       var pBefore = pulseSeries[Math.max(0, onset - 2)];
       var pAt = pulseSeries[Math.min(N - 1, nadir)];
       var beforeOk = pBefore != null && isFinite(pBefore) && pBefore >= SELFGATE.PULSE_MIN && pBefore <= SELFGATE.PULSE_MAX;
-      var atBad = pAt == null || !isFinite(pAt) || pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP);
+      /* ∅ (OX-3) — an ABSENT pulse at the edge is no verdict, so it cannot be the bad half of a
+         collapse. `pAt == null` used to read as `atBad`, which turned one unwritten row at the
+         nadir into an optical occlusion. A MEASURED out-of-band pulse, and a measured 40 bpm step,
+         still stamp the collapse. */
+      var atMeasured = pAt != null && isFinite(pAt);
+      var atBad = atMeasured && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
     if (fallRate > SELFGATE.FALL_RATE_MAX) {
@@ -21148,6 +21200,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     desat.fallRate = +fallRate.toFixed(3);
     desat.pulseValid = pulseValid != null ? +pulseValid.toFixed(2) : null;
     if (spo2Absent > 0) desat.pulseWindowSpo2Absent = spo2Absent;
+    /* ∅ (OX-3) — published only when it fires, so a healthy night's export is byte-identical.
+       `pulseLaneAbsent` is the window's own token: it says the perfusion test had nothing to read,
+       which `pulseValid: null` alone cannot separate from a window the gate never entered. */
+    if (pulseAbsent > 0) desat.pulseWindowPulseAbsent = pulseAbsent;
+    if (tot === 0 && pulseAbsent > 0) desat.pulseLaneAbsent = true;
     return desat;
   }
 
@@ -25666,7 +25723,13 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
          carrying a reading and returns null when none do — correct, and unreachable here, because the
          key never survived the copy. Carried through now; absent stays absent (undefined ⇒ the same
          null-ish the parser writes), so a source without perfusion still reports `meanPi: null`. */
-      out.push({ tMs: r.tMs, t: new Date(r.tMs), spo2: r.spo2, hr: r.hr, motion: r.motion == null ? null : r.motion, pi: r.pi == null ? null : r.pi });
+      /* ∅ (OX-3, Tern batch 168 F2) — `hr: r.hr` copied a 0 bpm row through as a MEASURED pulse,
+         exactly the fabrication the `motion` clause above records. A 10-min stretch at 0 bpm then
+         published `meanHr 55`, `minHr 0`, `hrv.hrFloor 0` and BRADYCARDIA, and it deleted one real
+         desaturation: the self-gate stamped it `perfusion-collapse` and `processNight` subtracted it
+         from the ODI-4 count, so the night read `odi4.count 11` against 12 for the same rows without
+         the zeros. `_pulseOrNull` is the SAME band `parseCSV` reads, so the two roads now agree. */
+      out.push({ tMs: r.tMs, t: new Date(r.tMs), spo2: r.spo2, hr: _pulseOrNull(r.hr), motion: r.motion == null ? null : r.motion, pi: r.pi == null ? null : r.pi });
     }
     return out;
   }

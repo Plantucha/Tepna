@@ -12221,12 +12221,30 @@ window.IntegratorDSP = {
     // fabricates stillness. `moving` is therefore TRI-STATE (true / false / null-for-no-coverage) and
     // uncovered epochs leave the immobileFrac denominator entirely.
     var seen = new Uint32Array(nE);
+    /* ∅ IM-2 · a constant-magnitude epoch. A device lying on a table reports one value for every row, so
+       its dynamic-g is ~0 and the epoch scored `moving:false`, immobile, from a span nobody wore it. A
+       WORN still wrist still shows sensor noise, so the test is the longest run of identical (x, y, z)
+       rows as a share of the epoch's rows, never the value 1 g. `runLen[e]` is the longest run so far
+       and `curRun` the run in progress. */
+    var runLen = new Uint32Array(nE);
+    var curRun = 0,
+      curIdx = -1,
+      px = null,
+      py = null,
+      pz = null;
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
       if (s == null || s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
       seen[idx]++;
+      if (idx === curIdx && accRows[i].x === px && accRows[i].y === py && accRows[i].z === pz) curRun++;
+      else curRun = 1;
+      curIdx = idx;
+      px = accRows[i].x;
+      py = accRows[i].y;
+      pz = accRows[i].z;
+      if (curRun > runLen[idx]) runLen[idx] = curRun;
       var dyn = Math.abs(mags[i] - base[i]);
       if (dyn > MOVE_G) counts[idx] += dyn;
     }
@@ -12264,10 +12282,24 @@ window.IntegratorDSP = {
         for (var ee = Math.max(0, be0); ee <= Math.min(nE - 1, be1); ee++) blanked[ee] = 1;
       }
     }
+    /* The stream's own noise floor: the median, over the epochs that hold rows, of the longest-run share.
+       A stream whose epochs normally carry noise has a low median, and an epoch at or above
+       CONST_RUN_SHARE then stands out as the odd one. A stream that is flat in most epochs has no noise
+       to compare against (a coarse sensor, or a night off the wrist), so it flags nothing. */
+    var CONST_RUN_SHARE = 0.9,
+      CONST_REF_MAX = 0.5;
+    var runShare = [];
+    for (var re = 0; re < nE; re++) if (seen[re]) runShare.push(runLen[re] / seen[re]);
+    runShare.sort(function (a, b) {
+      return a - b;
+    });
+    var refShare = runShare.length ? runShare[Math.floor(runShare.length / 2)] : 1;
+    var constRefOk = refShare < CONST_REF_MAX;
     var epochs = [],
       immobile = 0,
       covered = 0,
       nLowCovEpochs = 0,
+      nConstEpochs = 0,
       total = 0;
     for (var e = 0; e < nE; e++) {
       var tEp = t0Ms != null ? t0Ms + e * epoch * 1000 : null;
@@ -12293,6 +12325,12 @@ window.IntegratorDSP = {
         epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'blanking-run' });
         continue;
       }
+      if (constRefOk && runLen[e] / seen[e] >= CONST_RUN_SHARE) {
+        // WORN-LOOKING noise is absent here: the device reported one value, so stillness is unmeasured.
+        nConstEpochs++;
+        epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'constant-magnitude' });
+        continue;
+      }
       covered++;
       var moving = counts[e] > 1.0; // counts are Σ dynamic-g in the 30 s epoch
       if (!moving) immobile++;
@@ -12310,6 +12348,7 @@ window.IntegratorDSP = {
       totalCounts: covered ? total : null,
       totalCountsReason: covered ? null : 'no-covered-epoch',
       lowCoverageEpochs: nLowCovEpochs,
+      constantMagnitudeEpochs: nConstEpochs,
       /* ── §∅ REFUSE-VS-ANNOTATE (CLAUDE.md §∅, owner ruling 2026-09-17) ──────────────────────
          "A DISCONTINUITY refuses; reduced COVERAGE annotates. The line is whether the window still
          describes ONE continuous stretch of signal."
@@ -13702,6 +13741,7 @@ window.IntegratorDSP = {
            blanked nothing, and `null` when no activity ran. */
         lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
         blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : 0) : null,
+        constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so
