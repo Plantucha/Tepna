@@ -213,7 +213,8 @@ function hrvRmssdClass(v) {
    the headline "Upload data to analyze", over four measured subscores, and an ECGDex envelope of
    eight all-night records drew the same string. The absence now reads in the neutral hue, and the
    headline names the column it lacks (Tern decision, board #11586 A1). */
-function hrvHeroTier(score) {
+function hrvHeroTier(score, reason) {
+  if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${reason})` };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
   if (score >= 55) return { color: 'good', tier: 'Primed · Peak readiness' };
   if (score >= 45) return { color: 'good', tier: 'Ready · Train as planned' };
@@ -241,7 +242,8 @@ function hrvHeroCss(color) {
    permissive test converted that careful red into an equally fabricated GREEN, on a recommendation to
    train harder. Requiring the measurement positively drops those rows to the next arm, "Balanced
    autonomic state", which rests only on `score`, is measured, and claims nothing about recovery. */
-function hrvHeroNote(score, ari) {
+function hrvHeroNote(score, ari, reason) {
+  if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
   if (score >= 55 && ari != null && ari >= 1) return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
   if (score >= 45) return 'Balanced autonomic state — proceed with your planned training load.';
@@ -351,13 +353,13 @@ function renderHero(r, prev) {
 
   // Headline = HRV Score (the app's primary "today" readiness indicator)
   const score = num(r._hrv);
-  const band = hrvHeroTier(score);
+  const band = hrvHeroTier(score, r._valueReason);
   const tier = band.tier;
   const cssColor = hrvHeroCss(band.color);
 
   // Recommendation note
   const ari = num(r.d_ari);
-  const note = hrvHeroNote(score, ari);
+  const note = hrvHeroNote(score, ari, r._valueReason);
 
   // Subscores (mirror KPI thresholds)
   const subs = [
@@ -454,7 +456,7 @@ function renderHrvBench(r) {
     hr = num(r._hr),
     si = num(r.d_si);
   const exp = 30;
-  const sev = rm == null ? 'proj-warn' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
+  const sev = rm == null ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
   const vc = rm == null ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
   const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
   const f = (lbl, sub, val, unit, cls) =>
@@ -928,14 +930,14 @@ function renderAlerts(rows) {
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
     alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy')}Low Energy ${r._energy}</strong> — Energy below 30. Recovery priority day.` });
-  if (r.d_si > 250)
+  if (Number.isFinite(r.d_si) && r.d_si > 250)
     alerts.push({
       type: 'red',
       icon: '⚠️',
       msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — Stress Index exceeds 250. Elevated autonomic load.`
     });
   // Baevsky unit guard (DexUnits.guardBaevsky) — surface ms-vs-s normalization instead of silently scaling (-III §1)
-  if (r.d_si_flagged)
+  if (r.d_si_flagged && Number.isFinite(r.d_si))
     alerts.push({
       type: 'yellow',
       icon: '📐',
