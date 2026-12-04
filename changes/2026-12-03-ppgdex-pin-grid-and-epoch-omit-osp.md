@@ -14,6 +14,6 @@ The new null path needs a name. An epoch whose kept intervals mostly stand over 
 
 46 new assertions. Both sites are local to `analyze`, so each lifts out by anchored slice and runs in a realm over hand-built ranges, fiducials and intervals. 15 of the 46 red against `origin/main`.
 
-Corpus: 26 PPG files of the primary checkout, 1 of them with pinned intervals. The pin count holds at 4 on that file, so the snap excludes no further interval there. Its one epoch moves: mean 1247 to 1246 ms, dispersion 42.2 to 42.5 ms. No whole-record number moves, and 1 of 82 epochs moves. PpgDex `manifestHash 165d1a94723d → af3678bdf692` and `computeHash 1422e0c7ddc5 → 0d7a2b5730c5`. The 8 fixtures carry the new stamps and no moved metric.
+Corpus: 26 PPG files of the primary checkout, 1 of them with pinned intervals. The pin count holds at 4 on that file, so the snap excludes no further interval there. Its one epoch moves: mean 1247 to 1246 ms, dispersion 42.2 to 42.5 ms. No whole-record number moves, and 1 of 82 epochs moves. PpgDex `manifestHash 98c21e361827 → 7745c26395bb` and `computeHash 9d4718e5d187 → 901504d6653a`. The 8 fixtures carry the new stamps and no moved metric.
 
 Source: Tern batch 53 (board #11441), rows C4 and C9.

@@ -19649,7 +19649,37 @@
       T.ok('…and the pinned runs omit the whole-record base, so HR and SDNN refuse', clip.hr == null && clip.sdnn == null, 'hr=' + clip.hr + ' sdnn=' + clip.sdnn);
       T.eq('🔴 …and the record no longer grades that refusal as confidence', clip.hrvLowConfidence, true);
       T.ok('🔴 …and it names the omitted population as the cause', String(clip.hrvLowConfidenceReason).indexOf('omit') >= 0, 'reason=' + clip.hrvLowConfidenceReason);
-      T.ok('…while the epoch pool survives, so the refusal is not a blanket', clip.sdnnRobust != null, 'sdnnRobust=' + clip.sdnnRobust);
+      /* ∅ PG-1 (Tern batch 53 C9) REPLACED the leg that stood here. It read `sdnnRobust != null`
+         — "the epoch pool survives, so the refusal is not a blanket". The premise is false for
+         THIS fixture: it clips channel 1 over the whole record, so 299 of the 299 intervals stand
+         inside the pinned run. Before C9 the epoch walk took a hardcoded null for `omit`, ignored
+         the record's own omit channel, and published `sdnn 4.7` ms over intervals the record
+         itself had refused — one record carrying two grids. Measured on this exact input:
+             main → sdnnRobust 4.7, 1 of 1 epoch with an sdnn, no reason stated
+             C9   → sdnnRobust null, 0 of 1 epoch with an sdnn, reason omit-leaves-under-2-intervals
+         The blanket is EARNED here, not accidental, and the two legs below prove it is earned:
+         the pinned population covers every interval, and each refusing epoch names its own cause.
+         The conditionality control that leg carried lives on in `base` above, which measures a
+         whole-record HR and SDNN on the unclipped twin. */
+      T.ok(
+        '…and the epoch pool refuses too, because the pinned run covers every interval',
+        clip.sdnnRobust == null,
+        'sdnnRobust=' + clip.sdnnRobust + ' pinned=' + clip.nPinSpanIntervals + ' of ' + (clip.nBeats - 1)
+      );
+      T.eq('🔴 …and that blanket is earned, never a default', clip.nPinSpanIntervals, clip.nBeats - 1);
+      T.ok(
+        '🔴 …and each refusing epoch names its OWN cause, never a borrowed one',
+        (clip.epochs || []).length > 0 &&
+          (clip.epochs || []).every(function (e) {
+            return e.sdnn == null && String(e.dispersionReason || '').indexOf('omit') >= 0;
+          }),
+        'reasons=' +
+          JSON.stringify(
+            (clip.epochs || []).map(function (e) {
+              return e.dispersionReason;
+            })
+          )
+      );
       var short = run(file({ sec: 1.6 }));
       T.ok('A6 · a record under two intervals carries no interval series', short && short.nBeats != null && short.nBeats < 3, 'nBeats=' + (short && short.nBeats) + ' err=' + (short && short.error));
       /* `JSON.stringify` maps `undefined` INSIDE AN ARRAY to null, so an array round-trip passes
