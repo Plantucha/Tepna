@@ -80633,7 +80633,7 @@
           'smoothVals',
           'sanitizeFname',
           src +
-            '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+            '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
           win,
           docStub,
@@ -80683,6 +80683,55 @@
          The mutant (`!imp` → `imp`) printed "No flags raised — all scored metrics within range"
          directly under an impression that said the opposite. */
       T.ok('L330 · no flags and no impression still says so', /No flags raised/.test(M.oxyClinicalSummary({ events: [] }, [NA])));
+      /* OX-6 S1 — the struck count is printed beside the ODI figure it was subtracted from. */
+      T.eq('OX-6 · a night with no struck desaturation gets no note', M.oxyStruckNote({ rate: 4.5, count: 36 }) + M.oxyStruckNote(null) + M.oxyStruckNote({ artifactExcluded: 0 }), '');
+      T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 struck as artifact');
+      var NS = { date: '2026-11-03', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36, artifactExcluded: 12 }, flags: [] };
+      var NC = { date: '2026-11-04', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36 }, flags: [] };
+      T.ok(
+        'OX-6 · the clinical ODI tile prints the struck count beside the events',
+        /36 events · 12 struck as artifact/.test(M.oxyClinicalSummary({ events: [] }, [NS])),
+        'no struck count on the tile'
+      );
+      T.ok(
+        'CONTROL · a night with none struck prints the events alone',
+        /36 events/.test(M.oxyClinicalSummary({ events: [] }, [NC])) && !/struck/.test(M.oxyClinicalSummary({ events: [] }, [NC])),
+        'a struck note on a clean night'
+      );
+      T.eq('OX-6 · the trend legend names the night whose point sits below its raw count', M.oxyStruckLegend([NC, NS]), '<div class="legend-item">2026-11-03: 12 struck as artifact</div>');
+      T.eq('CONTROL · a trend with no struck night adds no legend line', M.oxyStruckLegend([NC, NC]), '');
+      T.ok(
+        'OX-6 · the trend chart and the night-detail tile call the same helpers',
+        /html \+= oxyStruckLegend\(nights\)/.test(src) && /' total' \+ \(oxyStruckNote\(n\.odi4\)/.test(src),
+        'a site prints the rate alone'
+      );
+      /* OX-6 S3 — the recorded time is named wherever the envelope is printed. */
+      T.eq('OX-6 · a night with no recordedMin gets no note', M.oxyRecordedNote({ durationMin: 400 }), '');
+      T.eq('OX-6 · a night recorded within a minute of its envelope gets no note', M.oxyRecordedNote({ durationMin: 400, recordedMin: 399.5 }), '');
+      T.eq('OX-6 · a 3 h hole in 8 h is named as 5h00m recorded', M.oxyRecordedNote({ durationMin: 480, recordedMin: 300 }), '5h00m recorded');
+      T.eq('OX-6 · a refused envelope still names the recorded time', M.oxyRecordedNote({ durationMin: null, recordedMin: 120 }), '2h00m recorded');
+      T.eq('OX-6 · minutes are padded and 59.6 rolls into the hour', M.oxyFmtHm(59.6) + ' ' + M.oxyFmtHm(65), '1h00m 1h05m');
+      var NH = { date: '2026-11-02', stats: { durationMin: 480, recordedMin: 300, meanSpo2: 96, minSpo2: 91 }, flags: [] };
+      T.ok(
+        'OX-6 · the clinical summary prints the envelope total and the recorded total',
+        /14h40m total \(11h40m recorded\)/.test(M.oxyClinicalSummary({ events: [] }, [NH, NA])),
+        'no recorded total beside the span'
+      );
+      T.ok('CONTROL · two contiguous nights print no recorded total', !/recorded\)/.test(M.oxyClinicalSummary({ events: [] }, [NA, NB])), 'a recorded note on contiguous nights');
+      T.ok(
+        'OX-6 · the readiness tile grades the recorded time and labels it',
+        M.oxySleepGradeMin({ durationMin: 480, recordedMin: 300 }) === 300 &&
+          M.oxySleepGradeMin({ durationMin: 480 }) === 480 &&
+          M.oxySleepGradeMin({ durationMin: 480, recordedMin: 479.5 }) === 480 &&
+          /sev\(oxySleepGradeMin\(s0\)/.test(src) &&
+          /\(recNote \? ' · ' \+ recNote : ''\)/.test(src),
+        'the Sleep tile still grades the envelope'
+      );
+      T.ok(
+        'OX-6 · the night header and the Duration tile name it too',
+        /_dur \+ \(_rec \? ' · ' \+ _rec : ''\)/.test(src) && /min recorded' : 'min'/.test(src),
+        'a duration site prints the envelope alone'
+      );
       var withImp = M.oxyClinicalSummary({ events: [] }, [
         { date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [], summary: { impression: 'Min SpO₂ 91% — review with a clinician' } }
       ]);
@@ -154710,6 +154759,155 @@
         }),
         'a downgrade is not a write'
       );
+    });
+
+    group('OxyDex OX-6 — an impossible reading is absent on the rows path, and a hole in the night is named', 'oxydex-dsp · absence · §∅ · coverage · clock', function (T) {
+      var _od6 = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_od6 && _od6._bare) || _od6;
+      if (!OD || typeof OD.processNight !== 'function') {
+        T.skip('the OxyDex DSP is loaded in this lane', 'no processNight');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* `spans` is a list of [fromSec, toSec) stretches at 1 Hz; `over` maps a row index to field overrides. */
+      var mk = function (spans, over) {
+        var rows = [];
+        for (var k = 0; k < spans.length; k++) {
+          for (var sec = spans[k][0]; sec < spans[k][1]; sec++) {
+            var ms = t0 + sec * 1000;
+            rows.push({ tMs: ms, t: new Date(ms), spo2: 96, hr: 60, motion: 0 });
+          }
+        }
+        for (var key in over || {}) for (var f in over[key]) rows[+key][f] = over[key][f];
+        return rows;
+      };
+      var st = function (spans, over) {
+        return OD.processNight(mk(spans, over), 'ox6.csv');
+      };
+
+      /* S1 partial — the struck count travels. Six sloped desaturations (1 %/s) and six square-edged
+         ones (7 % in one second, a probe squeeze) share one night; the self-gate strikes the square
+         six, and the export said `{ rate, count }` with no word about them. */
+      var dipNight = function (nSquare) {
+        var rows = mk([[0, 7200]]);
+        for (var d = 0; d < 12; d++) {
+          var at = 400 + d * 500;
+          var square = d < nSquare;
+          for (var q = 0; q < 30; q++) {
+            var depth = square ? 7 : Math.min(7, q + 1, 30 - q);
+            rows[at + q].spo2 = 96 - depth;
+          }
+        }
+        return OD.processNight(rows, 'ox6-dips.csv');
+      };
+      var mixed = dipNight(6),
+        sloped = dipNight(0);
+      var bne = OD.buildNightElement || OD.oxyBuildNightElement || _od6.buildNightElement || _od6.oxyBuildNightElement;
+      var elM = bne(mixed, {}),
+        elS = bne(sloped, {});
+      T.eq('CONTROL · twelve sloped desaturations are all counted', sloped.odi4.count, 12);
+      T.ok('CONTROL · …and the export of that night carries no struck key', elS.odi4 && !('artifactExcluded' in elS.odi4), JSON.stringify(elS.odi4));
+      T.eq('S1 · six square-edged drops are struck on the night object', mixed.odi4.artifactExcluded, 6);
+      T.eq('S1 · …and the struck count reaches the exported odi4 object', elM.odi4.artifactExcluded, 6);
+      T.eq('S1 · …beside the count that survived', elM.odi4.count, 6);
+      T.eq('S1 · …and the rate is unchanged by the new key', elM.odi4.rate, mixed.odi4.rate);
+
+      var clean = st([[0, 1800]]).stats;
+      T.eq('CONTROL · a clean rows night reads its minimum', clean.minSpo2, 96);
+      T.ok('CONTROL · …and carries neither out-of-range count', clean.spo2OutOfRange === undefined && clean.hrOutOfRange === undefined, JSON.stringify([clean.spo2OutOfRange, clean.hrOutOfRange]));
+      T.ok('CONTROL · …so its serialised stats gain no key', !/OutOfRange|recordedMin/.test(JSON.stringify(clean)), 'a clean night grew a key');
+      var z = st([[0, 1800]], { 900: { spo2: 0 } }).stats;
+      T.eq('S2 · a row with spo2 0 does not set the minimum', z.minSpo2, 96);
+      T.eq('S2 · …nor pull the mean', z.meanSpo2, 96);
+      T.eq('S2 · …and the refused reading is counted', z.spo2OutOfRange, 1);
+      T.ok('S2 · …under its own name, not as a heart-rate refusal', z.hrOutOfRange === undefined, String(z.hrOutOfRange));
+      var edge = st([[0, 1800]], { 100: { spo2: 50 }, 200: { spo2: 49 }, 300: { spo2: 101 }, 400: { spo2: 100 } }).stats;
+      T.eq('S2 · 50 % is inside the range and is the minimum', edge.minSpo2, 50);
+      T.eq('S2 · 100 % is inside the range and is the maximum', edge.maxSpo2, 100);
+      T.eq('S2 · 49 % and 101 % are the two refused', edge.spo2OutOfRange, 2);
+      /* The heart-rate half is pinned on `computeStats` itself: `processNight` runs the HR artifact
+         cleaner first, and that cleaner rewrites an isolated spike before the stats pass reads it. */
+      if (typeof OD.computeStats === 'function') {
+        var hz = OD.computeStats(mk([[0, 1800]], { 100: { hr: 0 }, 200: { hr: 20 }, 300: { hr: 19 }, 400: { hr: 250 }, 500: { hr: 251 } }));
+        T.eq('S2 · a heart rate of 20 is kept as the minimum, and 0 and 19 are not', hz.minHr, 20);
+        T.eq('S2 · 250 is kept as the maximum, and 251 is not', hz.maxHr, 250);
+        T.eq('S2 · three heart-rate cells are refused and counted', hz.hrOutOfRange, 3);
+        T.ok('S2 · …and no SpO2 cell with them', hz.spo2OutOfRange === undefined, String(hz.spo2OutOfRange));
+        var sz = OD.computeStats(mk([[0, 1800]], { 7: { spo2: 0 } }));
+        T.eq('S2 · the stats pass refuses a 0 by itself, for a caller that skips processNight', JSON.stringify([sz.minSpo2, sz.spo2OutOfRange]), '[96,1]');
+      } else T.skip('S2 · computeStats is exported in this lane', 'not on the bare object');
+      var zN = OD.processNight(mk([[0, 1800]], { 900: { spo2: 0 } }), 'zero.csv');
+      T.ok('S2 · the night raises no desaturation on the impossible reading', !zN.desat || !(zN.desat.eventsAll || []).length, JSON.stringify(zN.desat && (zN.desat.eventsAll || []).length));
+      T.ok(
+        'S2 · …and no critical-dip flag',
+        !(zN.flags || []).some(function (f) {
+          return /CRITICAL/.test(String(f && (f.code || f.id || f)));
+        }),
+        JSON.stringify(zN.flags)
+      );
+      /* P2-C, the CSV twin: the parser refuses the same cell, under the same bound. */
+      if (typeof OD.parseCSV === 'function') {
+        var csv = 'Time,Oxygen Level,Pulse Rate,Motion\n20:21:36 13/08/2026,96,52,0\n20:21:37 13/08/2026,0,53,0\n20:21:38 13/08/2026,50,53,0\n20:21:39 13/08/2026,49,53,0\n';
+        var pr = OD.parseCSV(csv, { fname: 'x_SPO2.csv' });
+        T.eq('S2 twin · the CSV parser drops the 0 and the 49 as outOfRange', pr.rowsDropped && pr.rowsDropped.outOfRange, 2);
+        T.eq('S2 twin · …and keeps the 96 and the 50', pr.length, 2);
+      } else T.skip('S2 twin · parseCSV is exported in this lane', 'not on the bare object');
+      var src6 = (env.sources || {})['oxydex-dsp.js'] || '';
+      if (src6)
+        T.ok(
+          'S2 · one named bound serves the parser and the stats',
+          (src6.match(/_sv < OX_SPO2_MIN \|\| _sv > OX_SPO2_MAX/g) || []).length === 2 && /_hv < PULSE_PLAUSIBLE_MIN \|\| _hv > PULSE_PLAUSIBLE_MAX/.test(src6),
+          'the two sites no longer share the constants'
+        );
+
+      /* S3 — an 8 h wall with a 3 h hole. */
+      var holeN = OD.processNight(
+        mk([
+          [0, 7200],
+          [18000, 28800]
+        ]),
+        'hole.csv'
+      );
+      var hs = holeN.stats;
+      T.eq('S3 · the envelope is still the 8 h wall', hs.durationMin, 480);
+      T.ok('S3 · the recorded time is the 5 h the rows hold', Math.abs(hs.recordedMin - 300) < 0.2, String(hs.recordedMin));
+      T.ok('S3 · a hole is not a clock failure', hs.clockNonMonotonic === undefined && hs.durationInflated === undefined, JSON.stringify([hs.clockNonMonotonic, hs.durationInflated]));
+      T.eq('S3 · …and its coverage reads sparse', holeN.coverage && holeN.coverage.kind, 'sparse');
+      var contN = OD.processNight(mk([[0, 7200]]), 'cont.csv');
+      T.ok(
+        'CONTROL · a contiguous night has no coverage block and no recordedMin',
+        contN.coverage == null && contN.stats.recordedMin === undefined,
+        JSON.stringify([contN.coverage, contN.stats.recordedMin])
+      );
+      /* An inflated span on a clock that runs forward: 1 h, a 30 h jump, 1 h. */
+      var infN = OD.processNight(
+        mk([
+          [0, 3600],
+          [111600, 115200]
+        ]),
+        'inflated.csv'
+      );
+      var is = infN.stats;
+      T.eq('S3 · an inflated span is flagged as inflated', is.durationInflated, true);
+      T.ok('S3 · …and refuses the envelope', is.durationMin === null, String(is.durationMin));
+      T.ok('S3 · …but is NOT non-monotonic: the clock ran forward', is.clockNonMonotonic === undefined, String(is.clockNonMonotonic));
+      T.eq('S3 · …so its coverage stays sparse, not discontinuous', infN.coverage && infN.coverage.kind, 'sparse');
+      T.ok('S3 · …and the recorded 2 h are still measured', Math.abs(is.recordedMin - 120) < 0.2, String(is.recordedMin));
+      /* A negative span: the second stretch sits BEFORE the first. */
+      var negN = OD.processNight(
+        mk([
+          [7200, 10800],
+          [0, 3600]
+        ]),
+        'negative.csv'
+      );
+      T.eq('S3 · a negative span is still non-monotonic', negN.stats.clockNonMonotonic, true);
+      T.ok(
+        'S3 · …with no duration and no inflation claim',
+        negN.stats.durationMin === null && negN.stats.durationInflated === undefined,
+        JSON.stringify([negN.stats.durationMin, negN.stats.durationInflated])
+      );
+      T.ok('S3 · …and a coverage block there reads discontinuous', negN.coverage == null || negN.coverage.kind === 'discontinuous', JSON.stringify(negN.coverage && negN.coverage.kind));
     });
 
     group('OxyDex app · mutation-kill · 4 real survivors of the CSV and envelope writers', 'oxydex-app · mutation-kill · absence · §∅', function (T) {

@@ -249,6 +249,43 @@ function oxyEventTimeline(events, multiNight, t0Ms) {
 
 // §4 · the clinical "bring-to-doctor" summary. Findings → KPIs → event timeline (each badged) →
 // provenance + intended-use disclaimer + dxl- stamp. Faithfully renders the EXPORT's stored values.
+/* OX-6 S3 — `durationMin` is the envelope, first stamp to last. When the night holds less recorded
+   time than that (`stats.recordedMin`, written by the DSP beside a coverage block), every summary
+   site names it. Returns '' for a contiguous night, so a clean night's page does not change. */
+function oxyFmtHm(min) {
+  var m = Math.round(min);
+  return Math.floor(m / 60) + 'h' + (m % 60 < 10 ? '0' : '') + (m % 60) + 'm';
+}
+function oxyRecordedNote(s) {
+  if (!s || s.recordedMin == null || !isFinite(s.recordedMin)) return '';
+  if (s.durationMin != null && !(s.recordedMin < s.durationMin - 1)) return '';
+  return oxyFmtHm(s.recordedMin) + ' recorded';
+}
+
+/* OX-6 S1 — the desaturations the perfusion self-gate struck from ODI-4, named beside the rate
+   they were subtracted from. Empty when the gate struck none, so a clean night prints nothing new. */
+function oxyStruckNote(odi4) {
+  var k = odi4 ? odi4.artifactExcluded : null;
+  if (k == null || !isFinite(k) || !(k > 0)) return '';
+  return k + ' struck as artifact';
+}
+
+/* The trend twin: one legend line that names each night whose point sits below its raw count. */
+function oxyStruckLegend(nights) {
+  var parts = [];
+  for (var i = 0; i < nights.length; i++) {
+    var note = oxyStruckNote(nights[i] && nights[i].odi4);
+    if (note) parts.push(escHTML(String(nights[i].date || '—')) + ': ' + note);
+  }
+  return parts.length ? '<div class="legend-item">' + parts.join(' · ') + '</div>' : '';
+}
+
+/* OX-6 S3 — the minutes the Sleep tile grades: the recorded time when the envelope holds a hole,
+   and the envelope when the night is contiguous. A 3 h hole in an 8 h wall is 5 h of sleep data. */
+function oxySleepGradeMin(s) {
+  return oxyRecordedNote(s) ? s.recordedMin : s ? s.durationMin : null;
+}
+
 function oxyClinicalSummary(review, nights) {
   var asc = nights.slice().reverse(); // nights is DESC (newest first) → ascending for date range
   var first = asc[0],
@@ -274,6 +311,17 @@ function oxyClinicalSummary(review, nights) {
       (nights.length > 1 ? ' total' : '') +
       (timed.length < nights.length ? ' (' + timed.length + ' of ' + nights.length + ' nights timed)' : '')
     : '';
+  // OX-6 S3: the total is the sum of envelopes; name the recorded time when a timed night holds less.
+  var _recTot = 0,
+    _recLess = false;
+  nights.forEach(function (n) {
+    var st = n.stats;
+    if (!st || st.durationMin == null || !isFinite(st.durationMin)) return;
+    var note = oxyRecordedNote(st);
+    _recTot += note ? st.recordedMin : st.durationMin;
+    if (note) _recLess = true;
+  });
+  if (durTxt && _recLess) durTxt += ' (' + oxyFmtHm(_recTot) + ' recorded)';
   var recent = nights[0] || {}; // newest night for the headline KPIs
 
   var h = '<section class="oxy-clinical" aria-label="Clinical summary (from export · review mode)">';
@@ -353,7 +401,7 @@ function oxyClinicalSummary(review, nights) {
     h += kpi(
       'ODI-4',
       (recent.odi4.rate != null ? recent.odi4.rate : '—') + '/hr',
-      recent.odi4.count != null ? recent.odi4.count + ' events' : '',
+      (recent.odi4.count != null ? recent.odi4.count + ' events' : '') + (oxyStruckNote(recent.odi4) ? ' · ' + oxyStruckNote(recent.odi4) : ''),
       sev(recent.odi4.rate, function (v) {
         return v < 5 ? 'ok' : v < 15 ? 'warn' : 'bad';
       })
@@ -1091,10 +1139,23 @@ function renderAll() {
       if (s0.durationMin) {
         var dh = Math.floor(s0.durationMin / 60),
           dm = Math.round(s0.durationMin % 60);
-        var durCls = sev(s0.durationMin, function (v) {
+        // OX-6 S3: grade the recorded time when the envelope holds a hole, and name it in the label.
+        var recNote = oxyRecordedNote(s0);
+        var durCls = sev(oxySleepGradeMin(s0), function (v) {
           return v >= 360 ? 'ok' : v >= 300 ? 'warn' : 'bad';
         });
-        html += '<div class="readiness-subscore"><div class="rs-val ' + durCls + '">' + evBadge('Sleep') + dh + 'h' + (dm < 10 ? '0' : '') + dm + 'm</div><div class="rs-label">Sleep</div></div>';
+        html +=
+          '<div class="readiness-subscore"><div class="rs-val ' +
+          durCls +
+          '">' +
+          evBadge('Sleep') +
+          dh +
+          'h' +
+          (dm < 10 ? '0' : '') +
+          dm +
+          'm</div><div class="rs-label">Sleep' +
+          (recNote ? ' · ' + recNote : '') +
+          '</div></div>';
       }
       if (last.hrv && last.hrv.hrFloor != null) {
         var hrfCls = last.hrv.hrFloor <= 52 ? 'ok' : last.hrv.hrFloor <= 60 ? 'warn' : 'bad';
@@ -1255,6 +1316,7 @@ function renderAll() {
       );
       html += '<div class="chart-legend">';
       html += '<div class="legend-item"><div class="legend-line" style="background:' + C.amber + '"></div>ODI-4 events/hr</div>';
+      html += oxyStruckLegend(nights);
       html += '</div></div>';
 
       // Chart 5: HRV trend — pNN3 and HR floor
@@ -3433,7 +3495,8 @@ function nightDetail(n, idx) {
   var _dur = s.durationMin != null ? Math.floor(s.durationMin / 60) + 'h' + (Math.round(s.durationMin % 60) < 10 ? '0' : '') + Math.round(s.durationMin % 60) + 'm' : '';
   html += '<div class="night-detail-header">';
   html += '<div class="ndh-date">' + _dh + '</div>';
-  if (_dur) html += '<div class="ndh-dur">' + (typeof evBadge === 'function' ? evBadge('Duration') : '') + _dur + '</div>';
+  var _rec = oxyRecordedNote(s); // OX-6 S3
+  if (_dur) html += '<div class="ndh-dur">' + (typeof evBadge === 'function' ? evBadge('Duration') : '') + _dur + (_rec ? ' · ' + _rec : '') + '</div>';
   html += '<div class="ndh-file">📄 ' + sanitizeFname(n.fname) + '</div>';
   html += '</div>';
 
@@ -3665,7 +3728,7 @@ function nightDetail(n, idx) {
   html +=
     '<div class="grid grid-3">' +
     metric('Date', n.date, '', '', 'primary') +
-    metric('Duration', s.durationMin, 'min', '', 'primary') +
+    metric('Duration', s.durationMin, s.recordedMin != null && oxyRecordedNote(s) ? 'min · ' + s.recordedMin + ' min recorded' : 'min', '', 'primary') +
     metric('Start', (s.start || '').substr(0, 5), '→ ' + (s.end || '').substr(0, 5), '', 'primary') +
     '</div>';
   html += '<div class="sec-label">SpO₂</div>';
@@ -4147,7 +4210,7 @@ function nightDetail(n, idx) {
       ? metric(
           'ODI-4',
           nzv(n.odi4.rate),
-          'evt/hr · ' + nzv(n.odi4.count) + ' total',
+          'evt/hr · ' + nzv(n.odi4.count) + ' total' + (oxyStruckNote(n.odi4) ? ' · ' + oxyStruckNote(n.odi4) : ''),
           sev(n.odi4.rate, function (v) {
             return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
           })
