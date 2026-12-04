@@ -10,6 +10,7 @@
     "nodeVersion": "1.0",
     "bus": "ganglior",
     "generated": "2026-07-04T16:29:36.292Z",
+    "provenance": null,
     "doc": "HRVDex per-measurement HRV (Welltory-style) → Ganglior events. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated. stress_high derives from a vendor black-box composite (meta.derived:true, heuristic tier). `crossNight` carries a ganglior.crossnight v1.0 envelope over the measurement series; null when hrvdex-cross.js is not in the realm."
   },
   "recording": {
@@ -21,7 +22,8 @@
     "rowsDropped": {
       "total": 0,
       "short": 0,
-      "stamp": 0
+      "stamp": 0,
+      "fields": 0
     },
     "firstTMs": 1779254174000,
     "lastTMs": 1781674922000,

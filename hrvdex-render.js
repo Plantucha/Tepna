@@ -260,9 +260,19 @@ function hrvRestingHrClass(hr) {
    answered the whole history while the hero, the charts and the table answered the selected window:
    a 7-day view published 90-day KPIs. The filter now runs over the SCOPE's rows, and the fewer-than-3
    fallback falls back to that same scope and never to the history. */
+/* A whole-night row that STARTS before 10:00 is not a morning reading (Tern batch 152 F1). The DSP
+   publishes `d_all_night` for exactly this, and its own morning scope reads the same flag. */
 function hrvKpiRows(rows) {
-  const morning = rows.filter((r) => r._date.getUTCHours() < 10);
+  const morning = rows.filter((r) => r.d_all_night !== true && r._date.getUTCHours() < 10);
   return morning.length >= 3 ? morning : rows;
+}
+
+/* The day of the row a tile draws, from the floating `_date` read in UTC (Clock Contract §5). The
+   strip draws the latest row of its scope, which can be an older morning, so the tile never says
+   "Today" (Tern batch 152 F2). */
+function hrvRowDay(r) {
+  const d = r && r._date;
+  return d && typeof d.getTime === 'function' && isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : 'no date';
 }
 
 /* ∅ Shrike A2 — a scope that holds no measurement used to RETURN and clear nothing, so the previous
@@ -508,6 +518,13 @@ const OTR_CAUTION = 5;
 const OTR_HIGH = 15;
 const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v < OTR_HIGH ? 1 : 2);
 
+/* ∅ HS-1 (Tern batch 144 R2) — the SDNN tile printed `vs 7d baseline` and no count, so a z-score
+   over two readings read like one over seven. The count is `d_sdnn7_n` (HT-1). With no count, the
+   caption says so, never a bare label that implies a full week. */
+function hrvBaselineSub(n) {
+  return Number.isFinite(n) ? 'vs 7d baseline · n=' + n : 'vs 7d baseline · no count';
+}
+
 function renderKPIs(rows) {
   const r = rows[rows.length - 1];
   const prev = rows.length > 1 ? rows[rows.length - 2] : null;
@@ -520,7 +537,7 @@ function renderKPIs(rows) {
     {
       label: 'HRV Score',
       val: r._hrv != null ? r._hrv.toFixed(1) : undefined,
-      sub: 'Today',
+      sub: hrvRowDay(r),
       color: kgrade(r._hrv, (x) => (x > 45 ? 'good' : x > 30 ? 'warn' : 'bad')),
       delta: prev ? kdelta(r._hrv, prev._hrv, 1) : null,
       unit: ''
@@ -606,7 +623,7 @@ function renderKPIs(rows) {
     {
       label: 'SDNN Z-score',
       val: r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined,
-      sub: 'vs 7d baseline',
+      sub: hrvBaselineSub(r.d_sdnn7_n),
       color: kgrade(r.d_sdnn_z, (x) => (x > -0.5 ? 'good' : x > -1.5 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
@@ -2005,6 +2022,22 @@ function renderCardiovascularResearch(rows) {
   // ch_map_est (HRV→MAP regression) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
 }
 
+/* HS-1 (Tern batch 144 F1) — the CAMQ card names three bands in its legend, and the chart drew
+   none: `drawSimpleLine` never read `opts.bands`. This gives one rectangle per band, clipped to the
+   plot area. `yPix` maps a value to a pixel row, so the suite reads the geometry with a stub scale. */
+function hrvBandRects(bands, yPix, area) {
+  if (!Array.isArray(bands) || typeof yPix !== 'function' || !area) return [];
+  const out = [];
+  bands.forEach((b) => {
+    if (!b || !Number.isFinite(b.from) || !Number.isFinite(b.to)) return;
+    const y0 = Math.max(area.top, Math.min(area.bottom, yPix(Math.max(b.from, b.to))));
+    const y1 = Math.max(area.top, Math.min(area.bottom, yPix(Math.min(b.from, b.to))));
+    if (!(y1 > y0)) return;
+    out.push({ x: area.left, y: y0, w: area.right - area.left, h: y1 - y0, color: b.color });
+  });
+  return out;
+}
+
 // Minimal Chart.js-compatible line renderer (uses existing Chart.js if loaded)
 function drawSimpleLine(canvasId, dates, values, opts) {
   var canvas = document.getElementById(canvasId);
@@ -2042,6 +2075,29 @@ function drawSimpleLine(canvasId, dates, values, opts) {
         }
       ]
     },
+    // The band fills paint before the series, so the line and its points sit on top of them.
+    plugins: opts.bands
+      ? [
+          {
+            id: 'hrvBands',
+            beforeDatasetsDraw: function (chart) {
+              const c = chart.ctx;
+              c.save();
+              hrvBandRects(
+                opts.bands,
+                function (v) {
+                  return chart.scales.y.getPixelForValue(v);
+                },
+                chart.chartArea
+              ).forEach(function (rc) {
+                c.fillStyle = rc.color;
+                c.fillRect(rc.x, rc.y, rc.w, rc.h);
+              });
+              c.restore();
+            }
+          }
+        ]
+      : [],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -2084,7 +2140,10 @@ Object.assign(window, {
   hrvHeroCss,
   hrvHeroNote,
   hrvRestingHrClass, // Shrike A6
-  hrvKpiRows, // Shrike A9
+  hrvKpiRows, // Shrike A9; HS-1, Tern batch 152 F1
+  hrvRowDay, // HS-1, Tern batch 152 F2
+  hrvBaselineSub, // HS-1, Tern batch 144 R2
+  hrvBandRects, // HS-1, Tern batch 144 F1
   hrvClearSurfaces, // Shrike A2
   hrvClearReviewCard, // Shrike A12
   hrvDestroyCharts,
