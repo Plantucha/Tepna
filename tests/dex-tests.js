@@ -65937,7 +65937,8 @@
           }),
         'a clean epoch lost its reason key'
       );
-      T.eq('MX-2 control · and refuses no epoch', [clean.lowCoverageEpochs, clean.blankedEpochs], [0, 0]);
+      /* MX-3 (Tern batch 187 F1): this control meets no ACCRUNS sidecar, so the blank count is absent, not 0. */
+      T.eq('MX-2 control · and refuses no epoch, with no sidecar to count blanks', [clean.lowCoverageEpochs, clean.blankedEpochs], [0, null]);
       /* ten epochs blanked by the box's sidecar */
       var b = rows();
       b._blankSpans = [{ t0Ms: 0, t1Ms: 299000 }];
@@ -66030,6 +66031,37 @@
       T.eq('MX-3 F1 · the prone burst does not enter the shares', burst.motion.supineFrac, 1);
       T.eq('MX-3 F1 · the same ten epochs leave the activity floor', burst.motion.lowCoverageEpochs, 10);
       T.eq('MX-3 F1 · the export states the covered share of the night', burst.motion.coveredFrac, 0.75);
+      // ── F1 (batch 187) · blankedEpochs is a count only when a usable ACCRUNS sidecar arrived ──
+      var t0S = Date.UTC(2026, 5, 1, 22, 0, 0),
+        hzS = 25,
+        textRows = [];
+      for (var q = 0; q < hzS * 120; q++) {
+        textRows.push(
+          new Date(t0S + Math.round((q * 1000) / hzS)).toISOString().replace('Z', '') +
+            ';' +
+            q * Math.round(1e9 / hzS) +
+            ';' +
+            (900 + Math.round(40 * Math.sin(q / 3))) +
+            ';' +
+            Math.round(30 * Math.cos(q / 5)) +
+            ';0'
+        );
+      }
+      var accText = textRows.join('\n');
+      var HDR = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule';
+      var bk = function (runs) {
+        var m = M.buildNodeExport(runs == null ? M.compute({ acc: accText }) : M.compute({ acc: accText, accRuns: runs }), {}).motion;
+        return [m.blankedEpochs, m.blankedEpochsReason];
+      };
+      T.eq('MX-3 F1 · no sidecar at all: null, named', bk(null), [null, 'no-runs-sidecar']);
+      T.eq('MX-3 F1 · a header-only sidecar with no rule line: null, named', bk(HDR), [null, 'sidecar-empty']);
+      T.eq('MX-3 F1 · a 0-byte sidecar: null, named', bk(''), [null, 'sidecar-empty']);
+      T.eq('MX-3 F1 control · a sidecar that states its rule and found no run: a measured 0', bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR), [0, null]);
+      T.eq(
+        'MX-3 F1 control · a sidecar with one blanked span keeps its count and no reason',
+        bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR + '\n' + new Date(t0S + 30000).toISOString().replace('Z', '') + ';X [mg];900;750;750;30000;1;stuck')[1],
+        null
+      );
       // ── F2 · the fold weighs a night by its covered share ──
       var night = function (i, supine, cov) {
         return { recording: { startEpochMs: Date.UTC(2026, 5, 1 + i) }, motion: { supineFrac: supine, coveredFrac: cov } };

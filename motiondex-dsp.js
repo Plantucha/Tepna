@@ -2501,7 +2501,9 @@
     // it, this is the exact single-argument call as before and no stream's bytes move.
     // `seams` is the `…_ACCSEAMS.txt` clock-seam sidecar on the same footing — bytes on the text road,
     // an already-parsed sidecar on the frame road, and `attachAccSeams` reads both (§4).
-    if (typeof v === 'string') return runsText || seams ? parseSensorXYZ(v, { runsText: runsText, seamsText: seams }) : parseSensorXYZ(v);
+    /* MX-3 (Tern batch 187 F1): a 0-byte sidecar is the EMPTY STRING, which `runsText ||` read as no
+       sidecar, so `parseAccRuns`'s named refusal for it never ran. Test the type, not the truth. */
+    if (typeof v === 'string') return typeof runsText === 'string' || seams ? parseSensorXYZ(v, { runsText: runsText, seamsText: seams }) : parseSensorXYZ(v);
     /* A PRE-PARSED stream arrives from the orchestrated road, where the adapter already ran the
        parser — so the sidecar attaches HERE for that road rather than being lost at the boundary. */
     if (Array.isArray(v)) return seams ? attachAccSeams(v, seams) : v;
@@ -2549,6 +2551,18 @@
       }
     }
     return null;
+  }
+
+  /* MX-3 (Tern batch 187 F1) — `blankedEpochs` read `: 0` for every stream with no counted blank, so a
+     night that never met an ACCRUNS sidecar published "no epoch blanked" as a measurement. Three
+     inputs, kept apart: no sidecar (`no-runs-sidecar`), an empty or rule-less one (`sidecar-empty`),
+     and a sidecar that states its rule, where zero blanks IS a count. `usable` is true only for the
+     last. */
+  function _mdRunsSidecarState(rows) {
+    var rs = rows && rows._runsSidecar;
+    if (rs && rs.comparable) return { usable: true, reason: null };
+    if (rs || (rows && rows._runsSidecarReason)) return { usable: false, reason: 'sidecar-empty' };
+    return { usable: false, reason: 'no-runs-sidecar' };
   }
 
   function _mdIngestCounts(rows) {
@@ -2645,6 +2659,9 @@
       hostAxis: _mdDomAx ? _mdPubAxis(_mdDomAx.rows._hostAxis) : null,
       exportAxis: _mdExportAxis(_mdDomAx),
       durSec: durMeasured == null ? null : Math.round(durMeasured),
+      /* MX-3 (Tern batch 187 F1) — whether the activity stream arrived with a USABLE run sidecar. The
+         export reads it to tell a counted zero from a count nobody could make. */
+      runsSidecar: _mdRunsSidecarState(actiSrc),
       streams: {
         acc: acc ? acc.length : 0,
         gyro: gyro ? gyro.length : 0,
@@ -3019,7 +3036,10 @@
            reader read it. The blanking count is a measured zero when activity ran and the sidecar
            blanked nothing, and `null` when no activity ran. */
         lowCoverageEpochs: summary.activity ? summary.activity.lowCoverageEpochs : null,
-        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : 0) : null,
+        blankedEpochs: summary.activity ? (summary.activity.blankedEpochs != null ? summary.activity.blankedEpochs : summary.runsSidecar && summary.runsSidecar.usable ? 0 : null) : null,
+        /* MX-3 (Tern batch 187 F1) — why `blankedEpochs` is null: no usable sidecar arrived. Null on a
+           night that has a count, and on a night with no activity block. */
+        blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
         constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
