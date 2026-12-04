@@ -967,9 +967,9 @@ self.onmessage = async (e) => {
       const rmPts = r.epochs.map((e) => ({ x: e.tMin, y: e.rmssd }));
       const hrPts = r.epochs.map((e) => ({ x: e.tMin, y: e.hr }));
       $('trendBody').innerHTML =
-        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${r.dispRm} ms</span></div>` +
+        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${pv(r.dispRm, ' ms')}</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.dispRm, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' ms' }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">median ${r.dispHr} bpm</span></div>` +
+        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">median ${pv(r.dispHr, ' bpm')}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' });
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
@@ -2976,9 +2976,10 @@ self.onmessage = async (e) => {
             '<div class="ri-sub">' +
             durTxt(s.durSec) +
             ' · ' +
-            s.dispHr +
-            ' bpm · rMSSD ' +
-            s.dispRm +
+            // ∅ — the unit rides inside the measured arm: an absent median reads `—`, never `null bpm`.
+            pv(s.dispHr, ' bpm') +
+            ' · rMSSD ' +
+            pv(s.dispRm) +
             '</div></button>'
           );
         })
@@ -3041,11 +3042,15 @@ self.onmessage = async (e) => {
       if (series.length < 2) return;
       const st = CN.crossNight(series, { good: m.good });
       const col = st.trendLabel === 'improving' ? UI2.COLORS.green : st.trendLabel === 'declining' ? UI2.COLORS.red : UI2.COLORS.blue;
-      const spark = UI2.lineChart(
-        series.map((p) => ({ x: p.x, y: p.v })),
-        col,
-        { W: 200, H: 52, med: st.mean }
-      );
+      /* ∅ — THE SPARK KEEPS EVERY RECORDING ON ITS AXIS. The statistics above read the measured
+         recordings only, and the spark drew that same filtered list, so its line joined the two
+         neighbours of a recording with no value. The spark now reads the whole list: a recording
+         with no value is a point with a null `y`, and `lineChart` lifts the line there. */
+      const sparkPts = list.map((s, i) => {
+        const v = m.get(s);
+        return { x: i, y: v != null && isFinite(v) ? v : null };
+      });
+      const spark = UI2.lineChart(sparkPts, col, { W: 200, H: 52, med: st.mean });
       const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
       rows +=
         '<tr><td class="cn-metric fmt-m">' +

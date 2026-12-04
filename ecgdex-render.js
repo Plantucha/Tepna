@@ -531,6 +531,13 @@ window.evBadge = evBadge;
     }
     if (cur.length) runs.push(cur);
     const line = runs.map((r) => r.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ')).join(' ');
+    /* ∅ — A LONE MEASURED POINT BETWEEN TWO GAPS IS STILL A MEASUREMENT. A one-point run gives the
+       path a bare `M x y`, which draws nothing, so the point disappeared with the gaps beside it.
+       Each one-point run is drawn as a dot. */
+    const dots = runs
+      .filter((r) => r.length === 1)
+      .map((r) => `<circle class="lc-dot" cx="${sx(r[0].x).toFixed(1)}" cy="${sy(r[0].y).toFixed(1)}" r="1.8" fill="${color}"/>`)
+      .join('');
     const area = runs
       .map((r) => `M${sx(r[0].x).toFixed(1)} ${H - P.b} ` + r.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(r[r.length - 1].x).toFixed(1)} ${H - P.b} Z`)
       .join(' ');
@@ -553,6 +560,7 @@ window.evBadge = evBadge;
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
+    ${dots}
   </svg>`;
   }
 

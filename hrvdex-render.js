@@ -1833,18 +1833,18 @@ function renderPatterns() {
 /* ===== TABLE ===== */
 const TABLE_COLS = [
   { key: '_date', label: 'Date', fmt: (v) => (v instanceof Date ? v.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' }) : '') },
-  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmt1(v) + '%', color: (v) => (v > 7 ? 'green' : v > 4 ? 'yellow' : 'red') },
+  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: (v) => (v > 7 ? 'green' : v > 4 ? 'yellow' : 'red') },
   { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: (v) => (v > 65 ? 'red' : v > 45 ? 'yellow' : 'green') },
   { key: '_energy', label: 'Energy', fmt: (v) => fmt1(v), color: (v) => (v < 35 ? 'red' : v < 55 ? 'yellow' : 'green') },
-  { key: '_sdnn', label: 'SDNN', fmt: (v) => fmt1(v) + 'ms' },
-  { key: '_rmssd', label: 'rMSSD', fmt: (v) => fmt1(v) + 'ms' },
+  { key: '_sdnn', label: 'SDNN', fmt: (v) => fmtU(fmt1, v, 'ms') },
+  { key: '_rmssd', label: 'rMSSD', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_lnrmssd', label: 'ln(rMSSD)', fmt: (v) => fmt2(v) },
   { key: 'd_si', label: 'Baevsky SI', fmt: (v) => fmt0(v), color: (v) => (v < 150 ? 'green' : v < 250 ? 'yellow' : 'red') },
   { key: 'd_rmssd_sdnn', label: 'rMSSD/SDNN', fmt: (v) => fmt2(v) },
   { key: 'd_lfhf', label: 'LF/HF', fmt: (v) => fmt2(v), color: (v) => (v > 0.4 && v < 2.5 ? 'green' : 'yellow') },
-  { key: 'd_hfnu', label: 'HFnu', fmt: (v) => fmt1(v) + '%' },
-  { key: 'd_lfnu', label: 'LFnu', fmt: (v) => fmt1(v) + '%' },
-  { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmt1(v) + '%', color: (v) => (v > 50 ? 'red' : v > 35 ? 'yellow' : 'green') },
+  { key: 'd_hfnu', label: 'HFnu', fmt: (v) => fmtU(fmt1, v, '%') },
+  { key: 'd_lfnu', label: 'LFnu', fmt: (v) => fmtU(fmt1, v, '%') },
+  { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmtU(fmt1, v, '%'), color: (v) => (v > 50 ? 'red' : v > 35 ? 'yellow' : 'green') },
   { key: 'd_svi', label: 'SVI', fmt: (v) => fmt2(v) },
   { key: 'd_spectral_ent', label: 'SpectralEnt', fmt: (v) => fmt3(v) },
   { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v), color: (v) => (v < 1 ? 'green' : v < 2 ? 'yellow' : 'red') },
@@ -1857,7 +1857,7 @@ const TABLE_COLS = [
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
   { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd7_n', label: 'rMSSD 7d n', fmt: (v) => fmt0(v) },
-  { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmt1(v) + '%' },
+  { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
   { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },
   { key: 'd_sd1', label: 'SD1 (ms)', fmt: (v) => fmt1(v) },
@@ -1871,7 +1871,7 @@ const TABLE_COLS = [
   { key: 'd_sfd', label: 'Stress-Focus Δ', fmt: (v) => fmt1(v) },
   { key: 'd_focus_eff', label: 'Focus Eff', fmt: (v) => fmt3(v) },
   { key: 'd_otr', label: 'OTR Index', fmt: (v) => fmt1(v), color: (v) => ['green', 'yellow', 'red'][otrRank(v)] },
-  { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmt1(v) + 'ms' },
+  { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_nn50', label: 'NN50 est.', fmt: (v) => fmt0(v) },
   /* d_auto_age (Auto Age) row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
   { key: 'd_dfa_proxy', label: 'DFA α1~', fmt: (v) => fmt3(v), color: (v) => (v > 0.85 ? 'green' : v > 0.75 ? 'yellow' : 'red') },
@@ -1892,7 +1892,7 @@ const TABLE_COLS = [
      rows were already removed. See hrvdex-dsp.js removal note + DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
   { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: (v) => (v > 45 ? 'green' : v > 30 ? 'yellow' : 'red') },
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
-  { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
+  { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
@@ -1905,6 +1905,13 @@ const fmt4 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(4));
 const fmt1 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(1));
 const fmt2 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(2));
 const fmt3 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(3));
+/* ∅ — THE UNIT BELONGS TO THE MEASURED ARM. `fmt1(v) + 'ms'` printed `—ms` for a day with no value:
+   the dash said "absent" and the unit said "a quantity". `fmtU` adds the unit only to a formatted
+   value. */
+const fmtU = (f, v, u) => {
+  const t = f(v);
+  return t === '—' ? t : t + u;
+};
 
 /* §∅ A MEASURED `0` IS NOT AN UNMEASURED DAY. `d_hile` is 1 (high-stress and low-energy), 0 (measured
    and neither) or NaN (no subjective scores that day, hrvdex-dsp.js). The cell's truthy ternary
