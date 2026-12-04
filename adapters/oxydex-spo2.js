@@ -80,6 +80,12 @@
           { usable: false, reason: 'oxydex-spo2: no usable SpO₂ rows parsed (need time + SpO₂ + pulse columns)' },
           { adapter: 'oxydex-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null }
         );
+      /* SO-1 F1 (Tern batch 100) — `usable` counts READINGS, not rows. 300 rows with a blank SpO₂ cell
+         were usable before. A row with a null cell stays in `samples`, so the DSP can still report the
+         coverage loss; only the count decides. */
+      var nSpo2 = rows.filter(function (r) {
+        return r && typeof r.spo2 === 'number' && isFinite(r.spo2);
+      }).length;
       var t0 = rows[0] && rows[0].tMs != null ? rows[0].tMs : null;
       var tsMs = rows.map(function (r) {
         return r.tMs;
@@ -91,8 +97,8 @@
           fs: 1,
           t0Ms: t0,
           tsMs: tsMs,
-          usable: rows.length >= 10,
-          reason: rows.length >= 10 ? null : 'only ' + rows.length + ' usable SpO₂ sample' + (rows.length === 1 ? '' : 's') + ' (need ≥10)'
+          usable: nSpo2 >= 10,
+          reason: nSpo2 >= 10 ? null : 'only ' + nSpo2 + ' of ' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' carry a SpO₂ reading (need ≥10)'
         },
         { adapter: 'oxydex-spo2', vendor: VENDOR, device: DEVICE, files: ctx.files || null, warnings: [] }
       );

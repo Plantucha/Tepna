@@ -132,6 +132,11 @@
          parsed and then thrown away, so an orchestrated night would read seams UNKNOWN although its drop
          carried the file. Present only when a sidecar parsed, so a drop without one builds a
          byte-identical frame. */
+      /* ∅ THE RATE'S PROVENANCE crosses the boundary too (Tern batch 162 F2). `compute()` labelled every
+         frame rate `caller`, so a file whose counters were blank published an ASSUMED 130 Hz as a
+         caller's measurement. The parser already said which counter it read; carry that label. */
+      if (rec.fsSource != null) frame.fsSource = rec.fsSource;
+
       if (rec.seamsSidecar) {
         frame.seamsSidecar = rec.seamsSidecar;
         frame.recordedSeams = rec.recordedSeams;
