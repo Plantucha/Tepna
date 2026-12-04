@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f36e4e4a284d" data-compute-hash="59d659cb4a16">
+<html lang="en" data-manifest-hash="e61b50e44277" data-compute-hash="3d33b2bf78e1">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-25B5cY5XGQePv0IbyfGSkYDIY/aiGa5KPQulVTJti7I=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ChnguPG96qXTfmS56SiB4mej8Wc0jm79fgqUIYQWG3s=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cmOJ76Qbyjb4NAduCdbUsLiwYN+hDh6ZlCgWHNMx+Ww=' 'sha256-dnp19/FpVzlH+zKZD3kxV6rlxkPtHd9fFhlbF+mJLZY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kogxgAURoJjSdvjhma5g7v+DK+7n/TuvlnIb1fz6zBs=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-25B5cY5XGQePv0IbyfGSkYDIY/aiGa5KPQulVTJti7I=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-ChnguPG96qXTfmS56SiB4mej8Wc0jm79fgqUIYQWG3s=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E1IsN6aDCUvHb/53fIyPoB7AQMLdRp5olYowv/ZbZ6A=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-Jln/CVJr5Bl8digu2p+u+wNY6yqGcc7Mz/BhkBIF73w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cmOJ76Qbyjb4NAduCdbUsLiwYN+hDh6ZlCgWHNMx+Ww=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gEfLlNr4qKGjPpaq81L4DBS5Nu4yXA6ikEOisj8Xfm8=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.6.0</title>
@@ -19950,6 +19950,10 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
               100
             ).toFixed(1)
           : null,
+      /* OX-7 S2 — the denominator of `t95pct` and `t90pct`, published beside them. Both are shares
+         of the measured seconds, and 0 % of three seconds is not 0 % of a night. A count of rows
+         that carry an SpO2, at the ring's one row per second; a night with none reports 0. */
+      spo2MeasuredSec: spo2.length,
       meanHr: isFinite(mHr) ? +mHr.toFixed(1) : null,
       minHr: hr.length ? Math.min.apply(null, hr) : null,
       maxHr: hr.length ? Math.max.apply(null, hr) : null,
@@ -27962,6 +27966,69 @@ function oxySpo2NightCV(sd, mean) {
   return +((sd / mean) * 100).toFixed(2);
 }
 
+/* OX-7 S2 — T90 is a share of the MEASURED seconds, and the share alone does not say how many
+   seconds that was: 0 % over three measured seconds printed the same green as 0 % over a night.
+   The node now publishes `stats.spo2MeasuredSec`, and this note prints it beside the share. */
+function oxyMeasuredNote(s) {
+  var sec = s ? s.spo2MeasuredSec : null;
+  if (sec == null || !isFinite(sec)) return '';
+  if (sec < 120) return sec + ' s measured';
+  if (sec < 3600) return Math.round(sec / 60) + ' min measured';
+  return oxyFmtHm(sec / 60) + ' measured';
+}
+/* The same note as the small span the night row prints after its share; empty when there is none. */
+function oxyMeasuredSpan(s) {
+  var note = oxyMeasuredNote(s);
+  return note ? ' <span style="opacity:.65;font-size:.7em">' + note + '</span>' : '';
+}
+/* A night the node flagged `NOT_FULLY_ASSESSED` takes no good class on its T90: the flag says the
+   measured share is under the node's own floor, so a reassuring hue would grade what was not read.
+   A warn or a bad class stays, because a desaturation that WAS measured is still one. */
+function oxyT90Cls(n, cls) {
+  var flagged =
+    !!(n && Array.isArray(n.flags)) &&
+    n.flags.some(function (f) {
+      return f && f.code === 'NOT_FULLY_ASSESSED';
+    });
+  return flagged && (cls === 'g' || cls === 'good' || cls === 'ok') ? '' : cls;
+}
+
+/* OX-7 S3 — the 7-night rolling mean, with the number of nights each point averaged. `nights` is
+   newest first, so the window of night `i` is that night and the six OLDER ones, `i .. i + 6`.
+   (The window read `i - 6 .. i`, the six NEWER nights: each point was a mean of the nights after
+   it.) A night with no value leaves the mean and the count; a window with none is null and count 0.
+   The point is kept at every count, and `oxyRollCountLegend` prints the counts. */
+function oxyRoll7(nights, get, round) {
+  var values = [],
+    counts = [];
+  for (var i = 0; i < nights.length; i++) {
+    var sum = 0,
+      k = 0;
+    for (var j = i; j < nights.length && j < i + 7; j++) {
+      var v = get(nights[j]);
+      if (v != null && isFinite(v)) {
+        sum += v;
+        k++;
+      }
+    }
+    values.push(k ? round(sum / k) : null);
+    counts.push(k);
+  }
+  return { values: values, counts: counts };
+}
+/* The counts, oldest first as the chart draws them, with a run of one count folded to `7 ×24`. */
+function oxyRollCountLegend(counts) {
+  var chrono = counts.slice().reverse(),
+    parts = [];
+  for (var i = 0; i < chrono.length; ) {
+    var j = i;
+    while (j < chrono.length && chrono[j] === chrono[i]) j++;
+    parts.push(j - i > 1 ? chrono[i] + ' ×' + (j - i) : String(chrono[i]));
+    i = j;
+  }
+  return '<div class="legend-item">Nights averaged per point, oldest first: ' + parts.join(' · ') + '</div>';
+}
+
 /* The stability overview of the Multi-Night Summary: Best, Worst, the fit and the trend line.
    HOISTED out of `renderAll` so a test calls it with a night list and reads the string. `nights` is
    the page's list, newest first. Returns the opening of the `.mns-card` block; `renderAll` closes it. */
@@ -27976,10 +28043,19 @@ function oxyMnsOverview(nights) {
   var mnsScored = nights.filter(function (n) {
     return n.stab && n.stab.score != null && isFinite(n.stab.score);
   });
-  var stabs = mnsScored.map(function (n) {
+  /* OX-7 S1 — THE FIT READS THE NIGHTS IN DATE ORDER. `nights` is newest first, and `linReg` over
+     that order fits score against "nights ago": a series that rises night after night came back
+     with a negative slope and the pill said Declining. The scored nights are sorted oldest first
+     here, by their own date, so the sign of the slope is the sign of the change over time. The
+     fit also says how many nights it read, because one unscored night out of five leaves four. */
+  var mnsChrono = mnsScored.slice().sort(function (a, b) {
+    return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+  });
+  var stabs = mnsChrono.map(function (n) {
     return n.stab.score;
   });
   var lr = linReg(stabs);
+  var mnsFitN = ' · ' + mnsChrono.length + ' scored nights';
   var bestNight = mnsScored.length
     ? mnsScored.reduce(function (a, b) {
         return b.stab.score > a.stab.score ? b : a;
@@ -27999,10 +28075,14 @@ function oxyMnsOverview(nights) {
     '<div class="grid">' +
     (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good') : '') +
     (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad') : '') +
-    (lr ? metric('Stability R²', lr.r2, 'regression fit', '') + metric('Trend', lr.slope > 0 ? '+' + lr.slope : lr.slope, 'pts/night', lr.slope > 0 ? 'good' : lr.slope > -1 ? 'warn' : 'bad') : '') +
+    (lr
+      ? metric('Stability R²', lr.r2, 'regression fit' + mnsFitN, '') +
+        metric('Trend', lr.slope > 0 ? '+' + lr.slope : lr.slope, 'pts/night' + mnsFitN, lr.slope > 0 ? 'good' : lr.slope > -1 ? 'warn' : 'bad')
+      : '') +
     '</div>';
   if (lr) {
-    var trend = lr.slope > 0.5 ? '📈 Improving (+' + lr.slope + '/night)' : lr.slope < -0.5 ? '📉 Declining (' + lr.slope + '/night)' : '➡ Stable (' + lr.slope + '/night)';
+    var mnsOver = '/night over ' + mnsChrono.length + ' scored nights)';
+    var trend = lr.slope > 0.5 ? '📈 Improving (+' + lr.slope + mnsOver : lr.slope < -0.5 ? '📉 Declining (' + lr.slope + mnsOver : '➡ Stable (' + lr.slope + mnsOver;
     h +=
       '<div class="mns-trend-pill">' +
       '<span class="mns-trend-icon">' +
@@ -28584,54 +28664,47 @@ function renderAll() {
            refuses (§∅'s 2026-09-17 ruling: the window is sparse, not discontinuous), so the mean is
            taken over the nights that HAVE a value; a window with none is null and the renderer drops
            the point, exactly as the other series do since #2938's chart pass. */
-        var roll7spo2 = nights.map(function (n, i) {
-          var w = nights.slice(Math.max(0, i - 6), i + 1);
-          var vals = w
-            .map(function (x) {
-              return x.stats ? x.stats.meanSpo2 : null;
-            })
-            .filter(function (v) {
-              return v != null && isFinite(v);
-            });
-          if (!vals.length) return null;
-          return +(
-            vals.reduce(function (s, v) {
-              return s + v;
-            }, 0) / vals.length
-          ).toFixed(2);
-        });
+        var _r7s = oxyRoll7(
+          nights,
+          function (x) {
+            return x.stats ? x.stats.meanSpo2 : null;
+          },
+          function (m) {
+            return +m.toFixed(2);
+          }
+        );
+        var roll7spo2 = _r7s.values;
         html += '<div class="chart-wrap">';
         html += chartTitle('7-Day Rolling Mean SpO₂ (%)', 'Mean SpO₂');
         html += lineChart([{ label: '7d SpO₂', color: C.blue, fill: true, values: roll7spo2 }], dates, { yMin: 93, yMax: 100, dec: 2 });
-        html += '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>Chronic drift indicator — flag if trending down</div></div></div>';
+        html +=
+          '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' +
+          C.blue +
+          '"></div>Chronic drift indicator — flag if trending down</div>' +
+          oxyRollCountLegend(_r7s.counts) +
+          '</div></div>';
       }
 
       // Chart: 7-day rolling PB burden (total crossings)
       if (nights.length >= 3) {
-        var roll7pb = nights.map(function (n, i) {
-          var w = nights.slice(Math.max(0, i - 6), i + 1);
-          // ∅ a night with no oscillation computation is not a night with 0 crossings — it leaves the mean (cf. 7d SpO₂)
-          var vals = w
-            .map(function (x) {
-              return x.osc ? x.osc.totalCrossings : null;
-            })
-            .filter(function (v) {
-              return v != null && isFinite(v);
-            });
-          if (!vals.length) return null;
-          return Math.round(
-            vals.reduce(function (s, v) {
-              return s + v;
-            }, 0) / vals.length
-          );
-        });
+        // ∅ a night with no oscillation computation is not a night with 0 crossings — it leaves the mean (cf. 7d SpO₂)
+        var _r7p = oxyRoll7(
+          nights,
+          function (x) {
+            return x.osc ? x.osc.totalCrossings : null;
+          },
+          Math.round
+        );
+        var roll7pb = _r7p.values;
         html += '<div class="chart-wrap">';
         html += chartTitle('7-Day Rolling PB Burden (avg crossings)', 'PB Episodes');
         html += lineChart([{ label: 'PB Burden', color: C.purple, fill: true, values: roll7pb }], dates, { yMin: 0, dec: 0 });
         html +=
           '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' +
           C.purple +
-          '"></div>Rolling avg oscillation crossings — rising = worsening PB trend</div></div></div>';
+          '"></div>Rolling avg oscillation crossings — rising = worsening PB trend</div>' +
+          oxyRollCountLegend(_r7p.counts) +
+          '</div></div>';
       }
 
       // Chart: WtDSI per Night
@@ -29634,7 +29707,7 @@ function nightRowInner(n) {
   var _sAdj = upSpo2Adj();
   if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', s.meanSpo2 >= 95 - _sAdj ? 'g' : s.meanSpo2 >= 92 - _sAdj ? 'w' : 'r');
   if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', s.minSpo2 >= 90 - _sAdj ? 'g' : s.minSpo2 >= 85 - _sAdj ? 'w' : 'r');
-  if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', s.t90pct === 0 ? 'g' : s.t90pct < 0.5 ? 'w' : 'r');
+  if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), oxyT90Cls(n, s.t90pct === 0 ? 'g' : s.t90pct < 0.5 ? 'w' : 'r'));
   if (n.odi4)
     centerHtml += nrKpi(
       'ODI-4',
@@ -30741,10 +30814,13 @@ function nightDetail(n, idx) {
     metric(
       'T90',
       nzv(s.t90pct, '%'),
-      'time <90%',
-      sev(s.t90pct, function (v) {
-        return v > 1 ? 'bad' : v > 0 ? 'warn' : 'good';
-      }),
+      'time <90%' + (oxyMeasuredNote(s) ? ' · ' + oxyMeasuredNote(s) : ''),
+      oxyT90Cls(
+        n,
+        sev(s.t90pct, function (v) {
+          return v > 1 ? 'bad' : v > 0 ? 'warn' : 'good';
+        })
+      ),
       'primary'
     ) +
     '</div>';

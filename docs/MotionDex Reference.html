@@ -440,7 +440,7 @@ epochs with &lt; 3 samples read null and leave the denominator</div></div><div c
 <tr class="nm"><td class="nr">clip</td><td>|mag| &gt; 7.5 g (impact range)</td><td class="nr">clipFrac &gt; 2%</td></tr>
 <tr class="nm"><td class="nr">flatline</td><td>successive &#x394;mag &lt; 1e-4</td><td class="nr">flatFrac &gt; 50%</td></tr>
 <tr class="nm"><td class="nr">sensor-off</td><td>|mag| &lt; 0.05 g (near-zero)</td><td class="nr">offFrac &gt; 20%</td></tr>
-</table></div><div class="fn">Fewer than 10 rows, or a unit that cannot be determined, returns conf 0 with a named flag (&#x201C;no-data&#x201D; / &#x201C;unit-unknown&#x201D;) instead of a quiet number. An undetermined ACC unit is never defaulted to milli-g: every magnitude-derived output refuses with that reason, while time-only facts are unaffected.</div>
+</table></div><div class="fn">Fewer than 10 rows, or a unit that cannot be determined, returns conf 0 with a named flag (&#x201C;no-data&#x201D; / &#x201C;unit-unknown&#x201D;) instead of a quiet number. An undetermined ACC unit is never defaulted to milli-g: every magnitude-derived output refuses with that reason, while time-only facts are unaffected. An axis that holds one value for 90% of the recording, beside an axis that moves, is stuck. When the median magnitude of that recording is also under 0.9 g, the stuck axis hides a part of gravity: posture, actigraphy and the quality score refuse with &#x201C;axis-stuck&#x201D; and name the axis.</div>
 <span class="ev-corner ev-measured" title="Measured &#x2014; Signal quality &#x2014; motion SQI (clip / flatline / sensor-off) &#x2192; Ganglior conf; direct quality statistic"></span></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>

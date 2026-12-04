@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9c7ae30cb941" data-compute-hash="12c4fb867679"><head>
+<html lang="en" data-manifest-hash="91181ee056be" data-compute-hash="2448a3b4e7e1"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-glp7JbHhcXp864z/xcvOpf3yYPwWJJvMaHIQGA+kcCs=' 'sha256-noyvsS0VY/HXyPov3x0iyZClxnAfOUe+PyXaQfqquNU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OdnUFrADxzFJ8Zzuqw9se/WHl7HKXCwo6DS1fnjsq5A=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-glp7JbHhcXp864z/xcvOpf3yYPwWJJvMaHIQGA+kcCs=' 'sha256-noyvsS0VY/HXyPov3x0iyZClxnAfOUe+PyXaQfqquNU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.6.0</title>
@@ -12823,6 +12823,20 @@ function _pbDissenter(rec) {
     coverage: w ? { startMs: w.startMs, endMs: w.endMs } : null
   };
 }
+/* ∅ · WHICH OF TWO OBSERVERS OF ONE NODE HOLDS MORE EVIDENCE (row
+   `2026-12-01-four-integrator-fusion-sites-weigh-an-absent-input-as-a-number`, site 4). The pick read
+   an absent episode count as 0, so two ECGDex recordings (which carry `episodes: null` and a
+   `cvhrIndex`) never compared on their evidence and the first one in file order won. A stated count
+   beats an absent one; two counts compare as numbers; two absent counts compare on `cvhrIndex`.
+   A tie, or no evidence on either side, keeps the one already held. */
+function _pbRicher(cand, held) {
+  var ce = typeof cand.episodes === 'number' && isFinite(cand.episodes) ? cand.episodes : null;
+  var he = typeof held.episodes === 'number' && isFinite(held.episodes) ? held.episodes : null;
+  if (ce != null || he != null) return he == null || (ce != null && ce > he);
+  var ci = typeof cand.cvhrIndex === 'number' && isFinite(cand.cvhrIndex) ? cand.cvhrIndex : null;
+  var hi = typeof held.cvhrIndex === 'number' && isFinite(held.cvhrIndex) ? held.cvhrIndex : null;
+  return ci != null && (hi == null || ci > hi);
+}
 function fusePeriodicBreathing(recs) {
   var pool = (recs || []).filter(function (r) {
     return !r.dateUnknown;
@@ -12856,7 +12870,7 @@ function fusePeriodicBreathing(recs) {
       var byNode = {};
       g.forEach(function (s) {
         var ex = byNode[s.obs.node];
-        if (!ex || (s.obs.episodes || 0) > (ex.episodes || 0)) byNode[s.obs.node] = s.obs;
+        if (!ex || _pbRicher(s.obs, ex)) byNode[s.obs.node] = s.obs;
       });
       var obs = Object.keys(byNode).map(function (k) {
         return byNode[k];
@@ -12912,7 +12926,15 @@ function fusePeriodicBreathing(recs) {
              skips a null for us. The 0 that stood here read as a stated zero: it set that
              function's `any` flag, so a group where no observer stated a confidence published a
              fused `conf: 0` instead of null. */
-          return o.conf != null ? o.conf * (PB_TIER_WEIGHT[o.tier] || 0.6) : null;
+          /* ∅ · AN UNGRADED TIER IS NOT `experimental` (Tern/Magpie row
+             `2026-12-01-four-integrator-fusion-sites-weigh-an-absent-input-as-a-number`, site 1). The
+             `|| 0.6` here graded a tier the table does not know as `experimental`, on a grade nobody
+             stated. Dead today, because the three observer constructors write only the three tiers in
+             `PB_TIER_WEIGHT`. A node or a renamed grade added later would have been weighed down
+             silently. An observer whose tier has no weight contributes NOTHING, as one with no
+             confidence does. */
+          var tw = Object.prototype.hasOwnProperty.call(PB_TIER_WEIGHT, o.tier) ? PB_TIER_WEIGHT[o.tier] : null;
+          return o.conf != null && tw != null ? o.conf * tw : null;
         })
       );
       var note =
