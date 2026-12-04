@@ -667,6 +667,9 @@ function _pulseInjectReviewCSS() {
     /* A7 — the refusal note on a reloaded export. It reads as a caveat, not as a metric card. */
     '.prv-refused{margin:10px 0 0;padding:11px 15px;border-radius:10px;background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.26);font-size:12.5px;line-height:1.55;color:var(--text2,#9FB0C3)}' +
     '.prv-refused code{font-family:ui-monospace,monospace;color:var(--amber,#F59E0B)}' +
+    /* A dash that holds its absence reason in a title must LOOK like it holds one, or no reader
+       hovers it. The dotted underline is that affordance, and `cursor:help` is its twin. */
+    '.prv-abs{border-bottom:1px dotted var(--text3,#5E7187);cursor:help}' +
     '.prv-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}' +
     '.prv-kpi{padding:12px 14px;border-radius:10px;background:var(--surface2,#0C0F15);border:1px solid var(--border,#1f2e45)}' +
     '.prv-kpi .k-lab{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3,#5E7187);margin-bottom:5px}' +
@@ -764,8 +767,34 @@ function pulseReviewView(review) {
   var prov = review.provenance || {},
     bh = prov.buildHash || (review.derivedFrom && review.derivedFrom.buildHash) || null,
     gen = _pulseFmtGen(prov.generated || review.generated);
-  var nv = function (v, d) {
-    return v == null || Number.isNaN(v) ? d || '—' : v;
+  /* 🎫∅ 2026-12-02-a-badge-disc-sits-beside-a-null-value-with-no-absence-reason — THE DASH STATES
+     WHY IT IS A DASH. Every figure on this card wears an evidence disc on its label, and a refused
+     figure printed a bare em dash, so the disc graded a metric the reader could not tell from a
+     reading the device never took. The shape is the one board #11508 decided: the disc STAYS on the
+     label, because the disc grades the metric and not the value, and the absence reason goes in the
+     title beside the dash. Hiding the disc was rejected there — an absent badge reads as a bug.
+     THE REASON IS THE EXPORT'S OWN, never one this layer invents. `recording.hrvReason` refuses
+     exactly five figures (`pulsedex-dsp.js` nulls sdnn, rmssd, pnn50, sd1 and sd2 under
+     `_pdRefuses`); mean HR and mean RR publish THROUGH that refusal, so a null there is a different
+     absence and takes no part of its story. A null the export explains nowhere says that much and
+     stops — the same discipline the timeline takes with an impulse it cannot grade. */
+  var ABS_WHY = {
+    'clock-seam': 'A record that carries a clock seam is not one continuous stretch of signal.',
+    'clock-gap': 'A record that carries a clock gap is not one continuous stretch of signal.',
+    'ectopic-run': 'One run of flagged beats filled the artifact window, so no beat in it had a clean neighbour to correct from.'
+  };
+  var hrvWhy = rec.hrvReason
+    ? 'Absent — the whole-record HRV refused with ' + rec.hrvReason + '. ' + (ABS_WHY[rec.hrvReason] || 'The export names that reason and no sentence here explains it.')
+    : null;
+  /* `coveragePct` is null when the stream carried no wall clock, because then the record has no
+     envelope for the beats to cover (`pulsedex-dsp.js` ties the two nulls together through
+     `spanMin`). That absence is the envelope's, not the HRV refusal's. */
+  var covWhy = rec.spanMin == null ? 'Absent — the stream carries no wall clock, so the record has no envelope for its beats to cover.' : null;
+  var NO_WHY = 'Absent — the export carries no value for this figure and names no reason for it.';
+  var vh = function (v, why) {
+    if (v != null && !Number.isNaN(v)) return escapeHTML(String(v));
+    var txt = why || NO_WHY;
+    return '<span class="prv-abs" role="img" title="' + escapeHTML(txt) + '" aria-label="' + escapeHTML(txt) + '">\u2014</span>';
   };
   var h =
     '<div class="prv-banner" role="status">' +
@@ -792,28 +821,28 @@ function pulseReviewView(review) {
     '<div class="prv-imp">' +
     evBadge('rMSSD') +
     'rMSSD ' +
-    escapeHTML(nv(t.rmssd)) +
+    vh(t.rmssd, hrvWhy) +
     ' ms · ' +
     evBadge('SDNN') +
     'SDNN ' +
-    escapeHTML(nv(t.sdnn)) +
+    vh(t.sdnn, hrvWhy) +
     ' ms · ' +
     evBadge('Mean HR') +
     'mean HR ' +
-    escapeHTML(nv(t.hr)) +
+    vh(t.hr, null) +
     ' bpm' +
     (rec.coveragePct != null ? ' · ' + evBadge('Coverage') + 'coverage ' + escapeHTML(rec.coveragePct) + '%' : '') +
     '. Rendered from the export\u2019s stored values — no waveform recomputation.</div>';
   h += pulseReviewRefusal(rec);
   var kpis = [
-    ['rMSSD', nv(t.rmssd), 'ms'],
-    ['SDNN', nv(t.sdnn), 'ms'],
-    ['Mean HR', nv(t.hr), 'bpm'],
-    ['Mean RR', nv(t.meanRR), 'ms'],
-    ['SD1', nv(pc.sd1), 'ms'],
-    ['SD2', nv(pc.sd2), 'ms'],
-    ['pNN50', nv(t.pnn50), '%'],
-    ['Coverage', nv(rec.coveragePct), '%']
+    ['rMSSD', t.rmssd, 'ms', hrvWhy],
+    ['SDNN', t.sdnn, 'ms', hrvWhy],
+    ['Mean HR', t.hr, 'bpm', null],
+    ['Mean RR', t.meanRR, 'ms', null],
+    ['SD1', pc.sd1, 'ms', hrvWhy],
+    ['SD2', pc.sd2, 'ms', hrvWhy],
+    ['pNN50', t.pnn50, '%', hrvWhy],
+    ['Coverage', rec.coveragePct, '%', covWhy]
   ];
   h +=
     '<div class="prv-sec">Key metrics</div><div class="prv-kpis">' +
@@ -824,7 +853,7 @@ function pulseReviewView(review) {
           (typeof evBadge === 'function' ? evBadge(k[0]) : '') +
           escapeHTML(k[0]) +
           '</div><div class="k-val">' +
-          escapeHTML(k[1]) +
+          vh(k[1], k[3]) +
           '</div><div class="k-sub">' +
           escapeHTML(k[2]) +
           '</div></div>'
