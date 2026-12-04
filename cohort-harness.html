@@ -15195,6 +15195,7 @@ const OxyDex = window.OxyDex;
       intervalCol = -1,
       blockerCol = -1,
       nBlocked = 0,
+      nCellUnread = 0,
       headerLine = null;
 
     if (delimHits >= 2) {
@@ -15236,7 +15237,10 @@ const OxyDex = window.OxyDex;
         if (parts.length < 2) continue;
         const col = intervalCol >= 0 && intervalCol < parts.length ? intervalCol : parts.length - 1;
         const v = parseFloat((parts[col] || '').replace(',', '.').trim());
-        if (!isFinite(v)) continue; // leftover header / label rows fall out here
+        if (!isFinite(v)) {
+          nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
+          continue;
+        }
         // The device says this interval is not valid — see _pdBlockerColFromHeader. Counted, not
         // silently discarded: a night where a third of the beats were blocked is a different night
         // from one where none were, and a caller that cannot see the difference cannot say so.
@@ -15265,7 +15269,13 @@ const OxyDex = window.OxyDex;
       }
     }
 
-    if (!vals.length) {
+    /* ∅ — THE BARE-NUMBER ROAD IS FOR A FILE THAT HOLDS NUMBERS AND NOTHING ELSE. It ran whenever the
+       delimited block gave no value, so a delimited file whose interval column was blank on every
+       row was read a second time as free text: each stamp `2026-11-01 22:00:10` became the six
+       "intervals" 2026, -11, -1, 22, 0, 10. The year sits inside the 250–3000 ms band, so the usable
+       count equalled the ROW count and ten rows passed as a beat series. A delimited file now never
+       takes this road. It keeps its empty series, and the reason below says why. */
+    if (!vals.length && delimHits < 2) {
       // fallback: scrape bare RR numbers (no timestamps)
       const m = raw.match(/-?\d+(\.\d+)?/g);
       if (m) m.forEach((s) => vals.push(Number(s)));
@@ -15317,6 +15327,10 @@ const OxyDex = window.OxyDex;
         /** @type {number} */ (timeRatio).toFixed(1) +
         "× the recording's elapsed time (intervals must SUM to the time they span). " +
         'This is what a non-beat sensor channel (e.g. an accelerometer axis in mg) looks like when read as RR — set aside, never guessed';
+    else if (!vals.length && headerLine && intervalCol >= 0 && nBlocked === 0)
+      /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
+         by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
+      reason = 'rr-column-empty — the header names the interval column, and none of the ' + nCellUnread + ' rows holds a readable value in it; no beat series is built';
     else if (!vals.length) reason = headerLine || delimHits >= 2 ? 'columns present but no interval rows — the device logged no usable beats' : 'no numeric intervals found in the file';
     else if (nUsable === 0) reason = 'all ' + vals.length + ' values are outside the physiological range (e.g. an all-zero HR/PPI stream) — the device logged no usable beats';
     else if (!usable) reason = 'only ' + nUsable + ' usable interval' + (nUsable === 1 ? '' : 's') + ' found (need ≥10)';
@@ -15473,7 +15487,10 @@ const OxyDex = window.OxyDex;
       mode = 'exercise';
       conf = 0.75;
       why = 'mean HR ' + hr.toFixed(0) + ' bpm' + (rising > 15 ? ', HR rising ' + rising.toFixed(0) : '');
-    } else if (durMin <= 8 && (hour == null || hour < 11)) {
+    } else if (durMin <= 8 && hour != null && hour < 11) {
+      /* ∅ — `morning` NAMES A TIME OF DAY, so it needs one. A record with no stamp has a null hour,
+         and the old `hour == null ||` arm read that absence as a licence: 400 bare intervals
+         published `🌅 Morning spot` beside a null start. An absent hour now falls to `spot`. */
       mode = 'morning';
       conf = 0.7;
       why = durMin.toFixed(1) + ' min' + (hour != null ? ' at ' + String(hour).padStart(2, '0') + ':00' : '') + ' spot';

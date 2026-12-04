@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="32d7284e1931" data-compute-hash="bb772ff1d0e3">
+<html lang="en" data-manifest-hash="09f9082a6612" data-compute-hash="6d11c34729ff">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MgK1oh+BBf0lR7YSwApCoRYEoO36fymuKnKCarkdrAw=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Y5G/u9QJRbfPpbh5bcWeVqbUxOImB0C7cD76nSA29yI=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.5.0</title>
@@ -8897,9 +8897,16 @@ global.EegRegistry = {
 
   /* Per second k < S: the power of each 0.5 Hz bin in EEGBLOCK.band (a sine of amplitude A on a bin gives A^2/2 over its
    three bins). ok[k] = 0 when the window leaves the record, holds a sample that is not finite, or is flat. */
+  /* The one test of a rate the block can window: at least 100 Hz, and a whole number of samples in
+     the 2 s window. `eegdex-dsp.js stagePreflight` reads it to refuse before the block throws. */
+  function secondBinsRateOk(fs) {
+    const N = Math.round(EEG_SEC_WIN_S * fs);
+    return fs >= 100 && Math.abs(N - EEG_SEC_WIN_S * fs) <= 1e-9;
+  }
+
   function secondBins(x, fs, S) {
     const N = Math.round(EEG_SEC_WIN_S * fs);
-    if (!(fs >= 100) || Math.abs(N - EEG_SEC_WIN_S * fs) > 1e-9) throw new Error(`secondBins: ${fs} Hz, expected >= 100 Hz and a whole number of samples per window`);
+    if (!secondBinsRateOk(fs)) throw new Error(`secondBins: ${fs} Hz, expected >= 100 Hz and a whole number of samples per window`);
     const df = fs / N,
       m0 = Math.round(EEGBLOCK.band[0] / df),
       m1 = Math.round(EEGBLOCK.band[1] / df),
@@ -9114,6 +9121,7 @@ global.EegRegistry = {
     detectEyeMovements: detectEyeMovements,
     epochEvidence: epochEvidence,
     secondBins: secondBins,
+    secondBinsRateOk: secondBinsRateOk,
     epochSpectral: epochSpectral,
     eegBlockExtract: eegBlockExtract
   };
@@ -12143,7 +12151,9 @@ global.EegRegistry = {
         /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` is the formula
            evaluator's reason, and the net may not borrow it (brief §8): a reader who reads the
            formula's name over a net's refusal looks for the defect in the wrong module. */
-        var rWhy = opts.model.schema === 'tepna.stage-net/1' ? 'stage-net-refused' : 'stage-model-refused';
+        /* A preflight refusal that names its own cause keeps it: a rate the block cannot window is
+           not a refusal by the model, so it may not borrow the engine's reason. */
+        var rWhy = fs2.reason || (opts.model.schema === 'tepna.stage-net/1' ? 'stage-net-refused' : 'stage-model-refused');
         for (i = 0; i < nEp; i++) {
           stages.push(null);
           confs.push(null);
@@ -12465,7 +12475,11 @@ global.EegRegistry = {
       }
       if (rows) rows.push({ epoch: i, reason: null, rel: b.rel, total: b.total, sef95: b.sef95, bins: b.bins, flatShare: sh.flatShare, railShare: sh.railShare });
       for (k in per) per[k].push(b.rel[k]);
-      if (b.rel.theta > 0) ratio.push(b.rel.alpha / b.rel.theta);
+      /* ∅ · A THETA SHARE THAT PRINTS AS 0.0 % IS NO DIVISOR. The θ row publishes the share at
+         `pct1` precision, so a share under 0.05 % reads 0.0 % there, and α over it published a ratio
+         of tens of thousands beside that row (Tern batch 167 F2). The epoch leaves the ratio's
+         population, and a night with no such epoch keeps `no-epoch-with-theta-power`. */
+      if (pct1(b.rel.theta) > 0) ratio.push(b.rel.alpha / b.rel.theta);
     }
     if (sink) sink.series = rows;
     out.population.withBands = tot.length;
@@ -14065,6 +14079,17 @@ global.EegRegistry = {
     var fs = rec.fs,
       nEp = Math.floor(sig.length / Math.round(EPOCH_SEC * fs));
     if (nEp < 2) return { err: 'under two epochs of EEG' };
+    /* ∅ · THE FEATURE BLOCK READS ONLY A RATE IT CAN WINDOW. `secondBins` needs at least 100 Hz and
+       a whole number of samples in its 2 s window, and it throws otherwise. The Muse ingest measures
+       its rate to four decimals, so 255.8748 Hz reached that throw, `compute` did not catch it, and
+       the page kept the previous night (Tern batch 167 F1). The preflight refuses first, and it
+       names the rate, so every epoch reads absent with a reason of its own. */
+    if (F && typeof F.secondBinsRateOk === 'function' && !F.secondBinsRateOk(fs)) {
+      return {
+        err: 'the feature block windows 2 s at a whole number of samples from 100 Hz up, and this EEG runs at ' + fs + ' Hz',
+        reason: 'sample-rate-unsupported'
+      };
+    }
     if (shortNightErr) {
       var se = shortNightErr(nEp);
       if (se) return { err: se };
@@ -14123,7 +14148,7 @@ global.EegRegistry = {
         '. Give it the whole night, or score with a one-pass model'
       );
     });
-    if (pre.err) return { err: pre.err };
+    if (pre.err) return { err: pre.err, reason: pre.reason || null };
     var rows = pre.rows,
       nEp = pre.nEp;
     var out;
@@ -14185,7 +14210,7 @@ global.EegRegistry = {
         '. Give it the whole night'
       );
     });
-    if (pre.err) return { err: pre.err };
+    if (pre.err) return { err: pre.err, reason: pre.reason || null };
     var out;
     try {
       out = N.stages(model, pre.rows);
