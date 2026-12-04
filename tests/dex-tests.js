@@ -44349,6 +44349,96 @@
       T.eq('UNKNOWN is reached only by an undecidable record, never by a silent one', v.status === 'UNKNOWN' ? undecidable.length > 0 : undecidable.length === 0, true);
     });
 
+    /* ════ 8d¹ · VERIFIED-BY — a DONE brief names the test that proves it (BRIEF-TEST-LINKS) ════════
+       A DONE brief says "this holds", and nothing re-read that after the merge. A later PR could
+       delete the test that proved it, and the brief still read DONE. `VERIFIED-BY <path>#<needle>`
+       names ONE test, and this group resolves every such line in `briefs/` against the tree. The
+       parser and the resolver live in `tools/verified-by-core.mjs`; the requirement that a NEW DONE
+       stamp carries a link is `tools/brief-verified-by.mjs`, which never resolves a pointer.
+       Node-lane only (env.claudeMdClaims is fs-read); the browser lane SKIPs, as the claims do. */
+    group('Brief VERIFIED-BY links name a test that still exists (8d¹, BRIEF-TEST-LINKS)', 'docs · briefs · verified-by · claims', function (T) {
+      var C = env.claudeMdClaims;
+      if (!C || !C.verifiedBy || !C.verifiedByCore) {
+        T.skip('env.claudeMdClaims.verifiedBy provided to the runner', 'Node-lane only — run-tests.mjs readClaudeMdClaims scans briefs/ for VERIFIED-BY');
+        return;
+      }
+      var V = C.verifiedByCore;
+      T.ok('the scan read briefs/ (else every leg below is vacuous)', (C.verifiedByFiles || 0) > 0, 'brief files scanned: ' + (C.verifiedByFiles || 0));
+
+      /* ── the live population ─────────────────────────────────────────────────────────────── */
+      var links = C.verifiedBy.filter(function (r) {
+        return r.kind === 'link';
+      });
+      var nones = C.verifiedBy.filter(function (r) {
+        return r.kind === 'none';
+      });
+      T.ok(
+        'at least one live link exists (a resolver with nothing to resolve is not a gate)',
+        links.length > 0,
+        links.length + ' link(s) and ' + nones.length + ' none-form line(s) in ' + C.verifiedByFiles + ' brief(s)'
+      );
+      var bad = C.verifiedBy.filter(function (r) {
+        return r.kind === 'malformed' || (r.kind === 'link' && r.reason);
+      });
+      T.ok(
+        'every VERIFIED-BY line resolves to exactly one test (a gone file or test REDS, never skips)',
+        bad.length === 0,
+        bad
+          .map(function (r) {
+            return r.where + ':' + r.line + ' ' + (r.kind === 'malformed' ? 'malformed' : r.path + '#' + r.needle + ' — ' + r.reason + (r.matches > 1 ? ' (' + r.matches + ' matches)' : ''));
+          })
+          .join('; ') || links.length + ' resolved'
+      );
+
+      /* ── the resolver, on a fixed tree ───────────────────────────────────────────────────── */
+      var TREE = {
+        'tests/dex-tests.js': "group('Alpha one', 'k', f);\ngroup('Alpha two', 'k', f);\ngroup('Beta \\'q\\' three', 'k', f);\n",
+        'capture-host/tests/test_x.py': 'def test_one():\n    pass\nclass K:\n    def test_two(self):\n        pass\n    def test_two(self):\n        pass\n',
+        'docs/x.md': 'once here. twice, and twice.'
+      };
+      function read(p) {
+        return Object.prototype.hasOwnProperty.call(TREE, p) ? TREE[p] : null;
+      }
+      function why(line) {
+        var l = V.parseVerifiedBy(line)[0];
+        return l ? V.resolveVerifiedBy(l, read).reason : 'not-parsed';
+      }
+      T.eq('missing-file · a link to an absent file reds', why('VERIFIED-BY tests/gone.js#Alpha one'), 'missing-file');
+      T.eq('test-gone · a needle that names no group reds', why('VERIFIED-BY tests/dex-tests.js#Gamma'), 'test-gone');
+      T.eq('ambiguous-needle · a needle inside two group titles reds', why('VERIFIED-BY tests/dex-tests.js#Alpha'), 'ambiguous-needle');
+      T.eq('CONTROL · a needle inside one group title resolves', why('VERIFIED-BY tests/dex-tests.js#Alpha one'), null);
+      T.eq('a title with an escaped quote matches its unescaped text', why("VERIFIED-BY tests/dex-tests.js#Beta 'q'"), null);
+      T.eq('pytest · an exact def test_ name resolves', why('VERIFIED-BY capture-host/tests/test_x.py#test_one'), null);
+      T.eq('pytest · a prefix of a name is not the name', why('VERIFIED-BY capture-host/tests/test_x.py#test_on'), 'test-gone');
+      T.eq('pytest · a name defined twice is ambiguous', why('VERIFIED-BY capture-host/tests/test_x.py#test_two'), 'ambiguous-needle');
+      T.eq('any other file · a substring that occurs once resolves', why('VERIFIED-BY docs/x.md#once here'), null);
+      T.eq('any other file · a substring that occurs twice is ambiguous', why('VERIFIED-BY docs/x.md#twice'), 'ambiguous-needle');
+
+      /* ── the parser ──────────────────────────────────────────────────────────────────────── */
+      var P = V.parseVerifiedBy(
+        [
+          'Prose that names a `VERIFIED-BY` line is not a link.',
+          '```',
+          'VERIFIED-BY <path>#<needle>',
+          '```',
+          'VERIFIED-BY none — the brief records a decision, not a behaviour',
+          'VERIFIED-BY none',
+          'VERIFIED-BY tests/dex-tests.js',
+          '- VERIFIED-BY tests/dex-tests.js#Alpha one'
+        ].join('\n')
+      );
+      T.eq(
+        'the parser skips prose and a fenced example, and reads the rest in order',
+        P.map(function (r) {
+          return r.line + ':' + r.kind;
+        }).join(' '),
+        '5:none 6:malformed 7:malformed 8:link'
+      );
+      T.eq('the none form keeps its reason for a reviewer', P[0].reason, 'the brief records a decision, not a behaviour');
+      T.eq('a bare none with no reason is malformed (ANTI-VACUITY: the reason is the point)', P[1].kind, 'malformed');
+      T.eq('a list-item link keeps its path and needle', P[3].path + '#' + P[3].needle, 'tests/dex-tests.js#Alpha one');
+    });
+
     group('CLAUDE.md claims match the tree (CLAIM markers)', 'docs · claude-md · claims', function (T) {
       var C = env.claudeMdClaims;
       if (!C) {
