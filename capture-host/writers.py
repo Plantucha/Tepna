@@ -2712,7 +2712,7 @@ class OxyFrameLogWriter:
             return "" if v is None else str(v)
 
         p = ppg or {}
-        stamp = when.strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}"
+        stamp = _phone_ts(when)
         landed = self._health.put(
             self._fh,
             ";".join(
@@ -2851,7 +2851,7 @@ class HostClockLogWriter:
                 return "1" if v else "0"
             return str(v)
 
-        stamp = when.strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}"
+        stamp = _phone_ts(when)
         landed = self._health.put(
             self._fh,
             ";".join(
