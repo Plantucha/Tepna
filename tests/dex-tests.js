@@ -18786,7 +18786,14 @@
         }
       });
       T.eq('an empty accumulator is no template, and no correlation rests on it', JSON.stringify({ t: b2.template, c: b2.corrMeasured }), JSON.stringify({ t: null, c: 0 }));
-      T.eq('so no beat is called ectopic on arithmetic', JSON.stringify({ v: b2.nPVC, s: b2.nPAC, u: b2.beatsUnassessed }), JSON.stringify({ v: 0, s: 0, u: 40 }));
+      /* UPDATED 2026-12-04 by EQ-1, same residue: a count over zero assessed beats is null now, as
+         the burdens beside it already were. The 0 the two counts read here reached the export and
+         three tiles, where it stood for an absence. */
+      T.eq(
+        'so no beat is called ectopic on arithmetic, and neither count stands over nothing assessed',
+        JSON.stringify({ v: b2.nPVC, s: b2.nPAC, u: b2.beatsUnassessed }),
+        JSON.stringify({ v: null, s: null, u: 40 })
+      );
       T.ok(
         'the width and the local median are still measured here — only the template is absent',
         b2.medW != null && b2.widthsPlausible === 40,
@@ -18822,6 +18829,85 @@
         'control: the same beat among plausible neighbours types normal',
         c3full.types[20] === 'N' && c3full.beatsUnassessed === 2,
         'type ' + c3full.types[20] + ' unassessed ' + c3full.beatsUnassessed
+      );
+    });
+
+    group('ECGDex QT ∅ — a median beat with no T wave measures no QT, and a count over nothing assessed is null', 'ecgdex-morph · absence · qt · ectopy · EQ-1', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.delineate !== 'function' || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGMorph.delineate exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      /* F1. The T search takes the largest absolute deviation from baseline inside a fixed window
+         after the J point, so it ALWAYS returns a peak. `qtSaturated` asks three questions about the
+         TANGENT and none about the WAVE, so a flat ST-T under ordinary noise published a QT and a
+         Bazett QTc, and the tile graded that QTc `ok` under 450 ms. */
+      var fs = 130,
+        R = 40,
+        L = 130;
+      function beatOf(withT) {
+        var b = new Array(L);
+        for (var i = 0; i < L; i++) b[i] = 8 * Math.sin(i * 1.7); // ±8 µV ripple, baseline and ST-T alike
+        var qrs = [200, 500, 900, 1000, 900, 500, 200];
+        for (var q = 0; q < qrs.length; q++) b[R - 3 + q] += qrs[q];
+        if (withT) {
+          for (var t = 55; t <= 85; t++) b[t] += (250 * (1 - Math.cos((2 * Math.PI * (t - 55)) / 30))) / 2;
+        }
+        return { beat: b, pre: R, post: L - R, L: L, fs: fs, nUsed: 120, medRR: 1000, valid: true };
+      }
+      var flat = M.delineate(beatOf(false)),
+        real = M.delineate(beatOf(true));
+      T.ok(
+        'the plant is not vacuous — the tangent gate reads clear on the flat beat, so the old path published its QT',
+        flat.valid === true && flat.qtSaturated === false,
+        'valid ' + flat.valid + ' saturated ' + flat.qtSaturated
+      );
+      T.eq(
+        'a T that clears neither the beat noise nor the QRS share measures no QT, and the reason travels',
+        JSON.stringify([flat.tPresent, flat.qt, flat.qtcBazett, flat.qtcFrid, flat.qtReason]),
+        JSON.stringify([false, null, null, null, 't-wave-absent'])
+      );
+      T.ok(
+        'control: a real T wave on the same beat measures a QT and a QTc, and refuses nothing',
+        real.tPresent === true && real.qtReason === null && real.qt > 0 && real.qtcBazett > 0,
+        'qt ' + real.qt + ' qtc ' + real.qtcBazett + ' reason ' + real.qtReason
+      );
+      T.eq('a beat the delineator never saw names that, rather than an absent T', JSON.stringify(M.delineate(null).qtReason), JSON.stringify('no-median-beat'));
+      /* F2. Every QRS below is one sample wide, so the 30-200 ms width filter keeps nothing and no
+         beat can be typed. The two raw counts read 0 over a denominator of 0, and the export and
+         three tiles carried that 0 past the burdens, which already refused. */
+      var n = 20,
+        refIdx = [],
+        rr = [],
+        sqi = [];
+      for (var k = 0; k < n; k++) {
+        refIdx.push(5 * fs + k * fs);
+        rr.push(1000);
+        sqi.push(0.9);
+      }
+      var len = refIdx[n - 1] + 5 * fs;
+      function train(w) {
+        var ecg = new Int16Array(len),
+          bp = new Int16Array(len);
+        for (var b = 0; b < n; b++) {
+          for (var j = -w; j <= w; j++) {
+            ecg[refIdx[b] + j] = 900;
+            bp[refIdx[b] + j] = 900;
+          }
+        }
+        return M.classifyBeats(ecg, bp, fs, refIdx, rr, sqi);
+      }
+      var none = train(0),
+        some = train(2);
+      T.eq(
+        'a count over zero assessed beats is null, and the denominator travels beside it',
+        JSON.stringify([none.beatsAssessed, none.beatsUnassessed, none.nPVC, none.nPAC, none.pvcBurden]),
+        JSON.stringify([0, n, null, null, null])
+      );
+      T.ok(
+        'control: a measurable width makes the counts numbers again, so the null is the absence and not the guard',
+        some.beatsAssessed > 0 && some.nPVC != null && some.nPAC != null,
+        'assessed ' + some.beatsAssessed + ' pvc ' + some.nPVC + ' pac ' + some.nPAC
       );
     });
 
@@ -126466,12 +126552,16 @@
          The burden's envelope is NOT dropped from this suite — it is asserted below over the
          committed `ECGDex_2026-06-27_equiv` fixture, a repo artifact with 274 assessed beats, so
          the ectopy block keeps a five-leg validation that needs no corpus. */
-      var IDS = ['hr', 'rmssd', 'sdnn', 'pvc'];
-      T.eq('exactly the four recording-level metrics this input can measure, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
+      /* RECONCILED AGAIN 2026-12-04 by EQ-1 (Tern batch 147 F2). The count left this map too. A
+         `pvc` of 0 over 0 assessed beats states that the classifier looked and found none, which is
+         the claim this very plant disproves, so `nPVC` is null now and `mk` emits no block for it.
+         The control is the committed equiv fixture below, where 274 beats WERE assessed. */
+      var IDS = ['hr', 'rmssd', 'sdnn'];
+      T.eq('exactly the three recording-level metrics this input can measure, keyed by registry id', Object.keys(m).sort().join(','), IDS.slice().sort().join(','));
       var _mo = (typeof ED.analyze === 'function' && typeof ED.parseECG === 'function' ? ED.analyze(ED.parseECG(input), null).morph : null) || {};
       T.ok(
-        'the burden is ABSENT because the classifier judged no beat, and the basis says so',
-        !('ectopy' in m) && m.pvc && m.pvc.quality && m.pvc.quality.n === 0,
+        'the burden AND the count are ABSENT, because the classifier judged no beat',
+        !('ectopy' in m) && !('pvc' in m),
         JSON.stringify({
           assessed: _mo.beatsAssessed,
           unassessed: _mo.beatsUnassessed,
@@ -126482,9 +126572,9 @@
         })
       );
       T.ok(
-        'the plant is not vacuous — the count of 0 PVCs is still published beside that basis',
-        !!m.pvc && m.pvc.value === 0,
-        m.pvc ? JSON.stringify({ value: m.pvc.value, n: m.pvc.quality.n }) : 'no pvc block'
+        'the plant is not vacuous — the classifier judged no beat here, so the count it would have published is null',
+        _mo.beatsAssessed === 0 && _mo.nPVC === null && _mo.nPAC === null,
+        JSON.stringify({ assessed: _mo.beatsAssessed, pvc: _mo.nPVC, pac: _mo.nPAC })
       );
       var LEGS = ['metricId resolves', 'window', 'code identity', 'evidence join', 'basis'];
       IDS.forEach(function (id) {
@@ -127052,7 +127142,9 @@
            a denominator of 0. The adapter contract is unchanged — the emitter carries one block
            fewer. The burden's own envelope is asserted in the emitter group, over the committed
            equiv fixture. */
-        T.eq('every block the emitter carries is consumed and RESOLVED — an invented metricId would show here', M.resolved + '/' + M.unresolved, '4/0');
+        /* RECONCILED 2026-12-04 by EQ-1: this synthetic input assesses no beat, so the emitter
+           carries three blocks and no `pvc`. The count is what the emitter publishes, not a target. */
+        T.eq('every block the emitter carries is consumed and RESOLVED — an invented metricId would show here', M.resolved + '/' + M.unresolved, '3/0');
         T.eq('summary.rmssd (the consensus axis) ≡ the rmssd block value — the scalar walks back', rec.summary.rmssd, M.blocks.rmssd.value);
         T.eq('summary.sdnn ≡ the sdnn block value', rec.summary.sdnn, M.blocks.sdnn.value);
         T.eq('the ref carries the input join (= recording.contentId)', M.blocks.rmssd.evidence.inputHash, rec.contentId);
@@ -127060,7 +127152,7 @@
         var card = BE(r.recs, RF(r.recs, {})).nodes[0];
         T.ok(
           'fusion export node card carries the consumed refs',
-          !!card && !!card.measurements && card.measurements.resolved === 4,
+          !!card && !!card.measurements && card.measurements.resolved === 3,
           card ? JSON.stringify(card.measurements && { resolved: card.measurements.resolved }) : 'no card'
         );
         // the LIGHT export: no hrv block → no scalars to disagree with; the block's own legs still resolve
@@ -127068,8 +127160,8 @@
         var rl = NF(JSON.parse(JSON.stringify(light)), 'ecg-light.json');
         var recL = rl && rl.recs && rl.recs[0];
         T.ok(
-          'the LIGHT export also adapts with its blocks resolved 4/0',
-          !!recL && !!recL.measurements && recL.measurements.resolved === 4 && recL.measurements.unresolved === 0,
+          'the LIGHT export also adapts with its blocks resolved 3/0',
+          !!recL && !!recL.measurements && recL.measurements.resolved === 3 && recL.measurements.unresolved === 0,
           recL && recL.measurements ? JSON.stringify(recL.measurements.blocks.rmssd) : 'no measurements'
         );
         // legacy tolerance
@@ -127084,8 +127176,8 @@
         p1.measurement.rmssd.evidence.inputHash = 'deadbeef0000';
         var m1 = NF(p1, 'ecg-p1.json').recs[0].measurements;
         T.ok(
-          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other three resolved',
-          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 3,
+          'PLANT · inputHash ≠ recording.contentId → rmssd unresolved naming the contentId, the other two resolved',
+          m1.blocks.rmssd.provenance === 'unresolved' && /different input/.test(m1.blocks.rmssd.unresolvedReason) && m1.resolved === 2,
           m1.blocks.rmssd.unresolvedReason
         );
         var p2 = JSON.parse(JSON.stringify(rich));

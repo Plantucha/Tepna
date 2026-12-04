@@ -6615,6 +6615,9 @@
             ectopy: {
               pvc: r.morph.nPVC,
               pac: r.morph.nPAC,
+              // The two counts above are null when nothing was assessable, so the denominator travels.
+              beatsAssessed: r.morph.beatsAssessed,
+              beatsUnassessed: r.morph.beatsUnassessed,
               pvcBurdenPct: r.morph.pvcBurden,
               pacBurdenPct: r.morph.pacBurden,
               couplets: r.morph.couplets,
@@ -6646,6 +6649,10 @@
                     qt: r.morph.delin.qt,
                     qtcBazett: r.morph.delin.qtcBazett,
                     qtcFridericia: r.morph.delin.qtcFrid,
+                    // Why the three above read null: 't-wave-absent', 't-end-saturated',
+                    // 'qrs-implausible' or 'no-median-beat'. Null when they stand.
+                    qtWithheldReason: r.morph.delin.qtReason,
+                    tWaveResolved: r.morph.delin.tPresent,
                     // The beats the median template was built from: a QT off 8 beats reads like one off 808 otherwise.
                     nBeats: r.morph.medianBeat && r.morph.medianBeat.nUsed != null ? r.morph.medianBeat.nUsed : null,
                     pr: r.morph.delin.pr,
