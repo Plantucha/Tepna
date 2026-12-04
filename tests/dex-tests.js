@@ -64916,6 +64916,59 @@
       T.eq('an absent n publishes null on the node road', glu(bare).n, null);
       T.eq('an absent nTir publishes null on the summary road', gly(bare).nTir, null);
     });
+    /* GD-2 · Residue `2026-12-02-glucodex-a-bridged-cell-counts-as-a-measured-reading`. A short-gap cell is
+       interpolated and admitted by `_ana`, so `n` counted it as a reading. The record now states how many
+       of its `n` cells the sensor read (`nMeasured`) and how many the bridge drew (`nBridged`), on the
+       result, the node export and the summary export. Annotation only: `n`, the mean and the GMI do not move.
+       The design decision on the bound itself (`gapThresh`) stays with Kestrel and the owner. */
+    group('GlucoDex · the record splits n into measured and bridged cells (GD-2)', 'glucodex-dsp · absence-null · gd2', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var X = env.GlucoDex || G;
+      var buildNode = X && (X.buildNodeExport || X._build);
+      var buildSum = X && X.buildSummaryExport;
+      if (!G || typeof G.analyze !== 'function' || typeof buildNode !== 'function' || typeof buildSum !== 'function') {
+        T.skip('GlucoDex analyze and both export builders available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function rec(n, dropIdx) {
+        var tMs = [],
+          v = [];
+        for (var i = 0; i < n; i++) {
+          if (dropIdx && dropIdx.indexOf(i) >= 0) continue;
+          tMs.push(T0 + i * 5 * M);
+          v.push(110 + (i % 5) * 4);
+        }
+        return { tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: tMs[0], censored: [] };
+      }
+      var whole = G.analyze(rec(288), null, {});
+      var one = G.analyze(rec(288, [100]), null, {});
+      var two = G.analyze(rec(288, [100, 101]), null, {});
+      T.eq('CONTROL · a record with no hole bridges nothing', whole.nBridged, 0);
+      T.eq('CONTROL · …and measures all of its n', whole.nMeasured, whole.n);
+      T.eq('GD-2 · one missing reading is one bridged cell', one.nBridged, 1);
+      T.eq('GD-2 · …and n still counts the bridge, as it did before', one.n, 288);
+      T.eq('GD-2 · …and nMeasured is the readings the sensor made', one.nMeasured, 287);
+      T.ok(
+        'GD-2 · a two-reading hole bridges its cells, and the split adds up to n',
+        two.nBridged >= 1 && two.nMeasured + two.nBridged === two.n,
+        JSON.stringify({ n: two.n, b: two.nBridged, m: two.nMeasured })
+      );
+      var node = buildNode(one, {}).glucose || {};
+      var sum = buildSum(one, {}).glycemic || {};
+      T.eq('GD-2 · the node export carries nBridged', node.nBridged, 1);
+      T.eq('GD-2 · the node export carries nMeasured', node.nMeasured, 287);
+      T.eq('GD-2 · the summary export carries nBridged', sum.nBridged, 1);
+      T.eq('GD-2 · the summary export carries nMeasured', sum.nMeasured, 287);
+      var bare = Object.assign({}, one);
+      delete bare.nMeasured;
+      delete bare.nBridged;
+      T.eq('an absent nMeasured publishes null on the node road, never 0', (buildNode(bare, {}).glucose || {}).nMeasured, null);
+      T.eq('an absent nBridged publishes null on the node road, never 0', (buildNode(bare, {}).glucose || {}).nBridged, null);
+      T.eq('an absent nMeasured publishes null on the summary road, never 0', (buildSum(bare, {}).glycemic || {}).nMeasured, null);
+      T.eq('an absent nBridged publishes null on the summary road, never 0', (buildSum(bare, {}).glycemic || {}).nBridged, null);
+    });
     /* GD-1 (Tern batch 153, #12302) — three GlucoDex rows. D1: the per-day floor counted a bridged
        cell as a reading, so a day of four readings and three interpolated cells took a row. It counts
        measured cells now and publishes `nMeasured` beside `n`. D2: the record GMI carries `gmiDays`

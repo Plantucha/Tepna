@@ -116,6 +116,8 @@
     "gmi": 5.8,
     "gmiDays": 3,
     "n": 864,
+    "nMeasured": 864,
+    "nBridged": 0,
     "nTir": 864,
     "estA1c": 5.2,
     "sd": 15,
