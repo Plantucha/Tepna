@@ -19,7 +19,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "e6efbc5a6dea",
+      "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
@@ -30,7 +30,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "e6efbc5a6dea",
+      "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
       "pulsedex-dsp.js": "d96aedc673cf"
     }
@@ -620,11 +620,18 @@
       "old": "769f652c20be",
       "new": "e2e9b13238d6",
       "reason": "OX-2 (Tern #11983 A1, A2): selfGateDesat skips an SPO2 pair with an absent side when it measures the fall, and counts only rows with a present SPO2 in the pulse window. It publishes pulseWindowSpo2Absent beside the window. THE COUNTS DID NOT CHANGE: the paper-scale re-cut left every pinned yield as it was, and only the digest moved."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "clock.js",
+      "old": "e6efbc5a6dea",
+      "new": "ec45b7c6d1df",
+      "reason": "CK-1 (residue rows 2026-12-03-clock-hostaxis-casts-a-blank-host-stamp-to-zero, -reads-a-zero-device-stamp-as-time and -parsetimestamp-accepts-a-zero-date-anchor): hostAxis drops an anchor whose host or device field is absent instead of coercing it to 0, reads a REPEATED device stamp rather than a zero value, and parseTimestamp refuses an implausible dateAnchorMs. All three publish the counts they dropped. THE COUNTS DID NOT CHANGE: the paper-scale re-cut read 233 tx and 239 flat with 667 and 661 skipped, which the pin already held, and only the digest moved."
     }
   ],
-  "measuredAt": "2026-12-03T19:02:31.168Z",
+  "measuredAt": "2026-12-04T07:15:45.078Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e28f104fa"
+    "commit": "51cbccd95"
   }
 }
