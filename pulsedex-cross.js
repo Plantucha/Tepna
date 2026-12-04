@@ -207,14 +207,28 @@
         n,
         mean: n ? r2(pts[0].v) : null,
         sd: null,
+        // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
+        // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
+        median: null,
+        iqr: null,
+        min: null,
+        max: null,
         cv: null,
+        slope: null,
         slopePerDay: null,
         slopePerRecording: null,
         slopeBasis: null,
+        r2: null,
+        r2date: null,
         tau: null,
         p: null,
+        trendDirDisagree: null,
         zLatest: null,
         zSaturated: false,
+        baselineMean: null,
+        baselineSd: null,
+        deltaHalves: null,
+        ci: null,
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
@@ -388,6 +402,15 @@
   // (shape only) — MATH is PulseDex's local crossNight(). Falls back to a legacy
   // shape if the shared builder isn't bundled. `unit:'recording'` (PulseDex sessions
   // are daily readings / overnight files, not strictly nights).
+  /* XC-2 (Tern batch 78, A4) — the fallback row date comes from this local helper. It reads the floating
+     stamp through getUTC* (Clock Contract §5) and needs no other module. A stamp that is absent or
+     not finite has no date, as in the envelope. */
+  function _fmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
   function crossNightBlock(list) {
     if (window.CrossNightEnvelope) {
       return window.CrossNightEnvelope.build({
@@ -421,6 +444,17 @@
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
     out.weightAbsentCount = covAbsent.filter(Boolean).length;
+    /* XC-2 (Tern batch 78, A4) — the fallback publishes its rows, as the ECGDex and PPGDex fallbacks
+       do. A row carries EVERY metric of the list, under the metric id. A metric with no finite value
+       on the row is `null`, so the key stays in the JSON. */
+    out.nights = sorted.map((s, i) => {
+      const row = { t0Ms: s.t0Ms, date: _fmtDateUTC(s.t0Ms), coverage: s.coverage, ...(covAbsent[i] ? { weightAbsent: true } : {}) };
+      for (const m of METRICS) {
+        const v = m.get(s);
+        row[m.id] = typeof v === 'number' && isFinite(v) ? v : null;
+      }
+      return row;
+    });
     return out;
   }
 
