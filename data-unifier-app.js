@@ -144,10 +144,35 @@
 
     var body = '';
     if (f) {
-      var n = f.kind === 'intervals' ? (f.intervals ? f.intervals.length : 0) : f.samples ? f.samples.length : 0;
+      /* ∅ Tern batch 157 S4 — AN ABSENT PAYLOAD IS NOT A COUNT OF ZERO. `toSignalFrame` stores
+         `null` whenever the adapter sent no array at all (SF-1 F1 stores null for any other shape
+         too), and this row printed that null as `0`, in the same row a parsed file with no data
+         row earns. The two are different facts: one file was never read into a payload, the other
+         was read and held nothing. The row now prints a dash, the way the `t0Ms` row below does,
+         and the reason the card already shows names the cause. A parsed-but-empty payload keeps
+         its measured 0. */
+      var payload = f.kind === 'intervals' ? f.intervals : f.samples;
+      var n = payload ? payload.length : null;
       var unit = window.SignalSpec.unitOf(f.signalType);
       body += '<div class="kv"><span>signal</span><b>' + esc(f.signalType) + ' / ' + esc(f.kind) + '</b></div>';
-      body += '<div class="kv"><span>' + (f.kind === 'intervals' ? 'intervals' : 'samples') + '</span><b>' + n + ' ' + esc(unit || '') + '</b></div>';
+      body +=
+        '<div class="kv"><span>' + (f.kind === 'intervals' ? 'intervals' : 'samples') + '</span><b>' + (n == null ? '<i class="muted">— no payload</i>' : n + ' ' + esc(unit || '')) + '</b></div>';
+      /* Tern batch 88 L1 — THE SURVIVORS ALONE DO NOT SAY WHAT THE PARSER REMOVED. The row above
+         is `nUsable`, so 300 clean intervals and 300 kept out of 3000 read the same. The counts
+         the parser reported travel on the frame, so the card states all three beside the payload.
+         A count the parser did not report prints `null`, never 0 (§∅), and a blocked count above
+         zero marks the row. */
+      if (f.counts) {
+        var cTerm = function (key, label) {
+          return label + ' ' + (f.counts[key] == null ? '<i class="muted">null</i>' : f.counts[key]);
+        };
+        body +=
+          '<div class="kv"><span>parser counts</span><b class="' +
+          (f.counts.nBlocked ? 'bad' : '') +
+          '">' +
+          [cTerm('nRaw', 'raw'), cTerm('nUsable', 'usable'), cTerm('nBlocked', 'blocked')].join(' <span class="muted">·</span> ') +
+          '</b></div>';
+      }
       body += '<div class="kv"><span>t0Ms (floating)</span><b>' + (f.t0Ms == null ? '<i class="muted">null — no stamp</i>' : fmtClock(f.t0Ms)) + '</b></div>';
       body += '<div class="kv"><span>offsetMin</span><b>' + (f.offsetMin == null ? 'null' : f.offsetMin) + '</b></div>';
       body += '<div class="kv"><span>usable</span><b class="' + (f.usable ? 'good' : 'bad') + '">' + f.usable + '</b></div>';
@@ -160,6 +185,11 @@
     }
 
     var canEmit = f && f.usable && res.valid.ok && !!(window.SignalOrchestrate && window.SignalOrchestrate.canEmit(f.signalType));
+    /* Tern batch 88 L3 — A CARD WITH NO FOOT EXPLAINS NOTHING. Three adapters route a file the
+       orchestrator cannot emit, so the frame reads usable and valid and the export button simply
+       never appears. The reader cannot tell that card from a page that failed to draw its button.
+       The foot now names the one thing that is missing, and the type it is missing for. */
+    var noComputePath = !!(f && f.usable && res.valid && res.valid.ok && !canEmit);
     card.innerHTML =
       '<div class="reshead"><span class="dot"></span><span class="fname">' +
       esc(res.file.name) +
@@ -170,7 +200,11 @@
       '<div class="resbody">' +
       body +
       '</div>' +
-      (canEmit ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">emit ganglior.node-export →</button><span class="emitnote"></span></div>' : '');
+      (canEmit
+        ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">emit ganglior.node-export →</button><span class="emitnote"></span></div>'
+        : noComputePath
+          ? '<div class="resfoot"><span class="emitnote">no compute path for signalType ' + esc(f.signalType) + '</span></div>'
+          : '');
     return card;
   }
 
@@ -223,6 +257,14 @@
         entries.push({ name: files[ri].name, text: '', __err: e.message });
       }
     }
+    /* Tern batch 88 L2 — AN UNREADABLE FILE IS NOT AN EMPTY COMPANION. A read failure stores an
+       entry with `__err` and `text: ''`, and the whole list went on to `pairCompanions`. The
+       sidecar then paired, carrying no rows, so the join reported a companion that was present and
+       empty rather than one nobody could read. The pairing list holds the entries that READ; the
+       failed file keeps its own card below, with its own read-error note. */
+    var readable = entries.filter(function (e) {
+      return e.__err == null;
+    });
     var results = [];
     for (var i = 0; i < files.length; i++) {
       var ent = entries[i];
@@ -231,7 +273,7 @@
         continue;
       }
       try {
-        results.push(processOne(files[i], ent.text, wins, entries));
+        results.push(processOne(files[i], ent.text, wins, readable));
       } catch (e) {
         results.push({ file: files[i], route: { unknown: true, best: null }, frame: null, valid: null, note: 'process error: ' + e.message });
       }

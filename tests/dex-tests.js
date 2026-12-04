@@ -2991,6 +2991,230 @@
       /* A1 :117, A4 :201 and A5 :69 are not pinned: no input reaches them (an epoch-0 stamp the adapters
          refuse; a File always carries `size`; `route` reports `unknown` whenever nothing wins). */
     });
+    /* ══ DU-1 — Tern batch 88 L1, L2, L3 and batch 157 S4 (Kestrel #12347) ══════════════════════
+       The Data Unifier card is the only reader of a routed frame that a person sees before the
+       export, and four of its rows stated a fact the frame does not carry. */
+    group(
+      'Data Unifier card — an absent payload, the parser counts, an unreadable companion and a missing compute path (Tern batch 88, batch 157 S4)',
+      'data-unifier-app · §∅ · absence · known-answer',
+      function (T) {
+        var src = (env.sources || {})['data-unifier-app.js'] || '';
+        var esc0 = env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML);
+        if (src.length < 1000 || typeof esc0 !== 'function') {
+          T.skip('data-unifier-app.js and escapeHTML readable', 'env.sources / env.escapeHTML missing in this lane');
+          return;
+        }
+        var sl = function (n, pre) {
+          return _appSlice(T, src, n, pre);
+        };
+        var hf = sl('handleFiles', 'async ');
+        T.eq('handleFiles awaits exactly twice (the rewrite below assumes it)', (hf.match(/\bawait /g) || []).length, 2);
+        var hfSync = hf.replace('async function', 'function').replace(/\bawait /g, '');
+        var st = { statuses: [], ctx: null, routes: {}, frames: {}, valids: {}, hosts: [], emit: false, kinds: [], paired: null };
+        function el() {
+          var e = {
+            style: {},
+            className: '',
+            children: [],
+            appendChild: function (c) {
+              e.children.push(c);
+            }
+          };
+          return e;
+        }
+        var doc = {
+          createElement: function () {
+            return el();
+          },
+          getElementById: function (id) {
+            if (id === 'status') {
+              return {
+                set textContent(v) {
+                  st.statuses.push(v);
+                },
+                className: ''
+              };
+            }
+            return null;
+          }
+        };
+        var win = {
+          SignalAdapters: {
+            route: function (f) {
+              return st.routes[f.name];
+            },
+            runAdapter: function (a, text, ctx) {
+              st.ctx = ctx;
+              return st.frames[ctx.files[0]];
+            }
+          },
+          SignalFrame: {
+            validateFrame: function (fr) {
+              return st.valids[fr.id];
+            }
+          },
+          SignalSpec: {
+            unitOf: function () {
+              return 'u';
+            }
+          },
+          SignalOrchestrate: {
+            bootHosts: function () {
+              return st.hosts;
+            },
+            emittableTypes: function () {
+              return [];
+            },
+            canEmit: function () {
+              return st.emit;
+            },
+            companionKinds: function () {
+              return st.kinds;
+            },
+            /* The list this receives IS the finding: a pairing over an unreadable entry reports a
+             companion that is present and empty. */
+            pairCompanions: function (type, name, list) {
+              st.paired = list;
+              return { seen: list.length };
+            }
+          }
+        };
+        var F = new Function(
+          'window',
+          'document',
+          'escapeHTML',
+          'readText',
+          'ORCH',
+          'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
+            ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'rerender', 'setStatus']
+              .map(function (n) {
+                return sl(n);
+              })
+              .join('\n') +
+            '\n' +
+            hfSync +
+            '\nreturn {handle:handleFiles,esc:esc,one:processOne,render:renderResult};'
+        )(
+          win,
+          doc,
+          esc0,
+          function (file) {
+            if (file && file.__unreadable) throw new Error('could not read');
+            return 'txt';
+          },
+          win.SignalOrchestrate
+        );
+        var route = function (sig) {
+          return { best: { vendor: 'v', signalType: sig, confidence: 0.9, adapter: 'ad' } };
+        };
+        var draw = function (fr, valid) {
+          return F.render({ frame: fr, valid: valid || { ok: true }, route: route(fr.signalType), file: { name: 'a.csv' } }, 0).innerHTML;
+        };
+        var mkFrame = function (over) {
+          var fr = {
+            id: 'f',
+            signalType: 'rr',
+            kind: 'intervals',
+            intervals: [1, 2, 3],
+            t0Ms: Date.UTC(2026, 5, 13, 22, 0, 0),
+            offsetMin: null,
+            usable: true,
+            reason: null,
+            counts: null,
+            provenance: { adapter: 'ad' }
+          };
+          for (var k in over) fr[k] = over[k];
+          return fr;
+        };
+
+        /* ── batch 157 S4 · an absent payload is not a count of zero ── */
+        var absent = draw(mkFrame({ intervals: null, usable: false, reason: 'no interval column' }));
+        T.ok('S4 · an interval frame with NO payload prints a dash, not 0', /<span>intervals<\/span><b><i class="muted">— no payload<\/i><\/b>/.test(absent), absent.slice(0, 400));
+        T.eq('S4 · …and no row claims a measured zero', /<span>intervals<\/span><b>0 /.test(absent), false);
+        T.ok('S4 · …and the reason the frame carries still prints beside it', absent.indexOf('no interval column') > 0, absent.slice(0, 600));
+        var emptyRows = draw(mkFrame({ intervals: [] }));
+        T.ok('S4 · CONTROL · a parsed payload with no row keeps its measured 0', /<span>intervals<\/span><b>0 u<\/b>/.test(emptyRows), emptyRows.slice(0, 400));
+        var three = draw(mkFrame({}));
+        T.ok('S4 · CONTROL · a payload of three prints 3', /<span>intervals<\/span><b>3 u<\/b>/.test(three), three.slice(0, 400));
+        var noSamples = draw(mkFrame({ kind: 'samples', intervals: null, samples: null, usable: false, reason: 'no numeric column' }));
+        T.ok('S4 · the samples road reads the same way', /<span>samples<\/span><b><i class="muted">— no payload<\/i><\/b>/.test(noSamples), noSamples.slice(0, 400));
+        var someSamples = draw(mkFrame({ kind: 'samples', intervals: null, samples: [1, 2] }));
+        T.ok('S4 · CONTROL · a samples payload of two prints 2', /<span>samples<\/span><b>2 u<\/b>/.test(someSamples), someSamples.slice(0, 400));
+
+        /* ── batch 88 L1 · the survivors alone do not say what the parser removed ── */
+        var kept = draw(mkFrame({ counts: { nRaw: 3000, nUsable: 300, nBlocked: 2700, timeRatio: null } }));
+        T.ok('L1 · the card states the three parser counts beside the payload', /raw 3000/.test(kept) && /usable 300/.test(kept) && /blocked 2700/.test(kept), kept.slice(0, 600));
+        T.ok('L1 · …and a blocked count above zero marks the row', /<b class="bad">raw 3000/.test(kept), kept.slice(0, 600));
+        var clean = draw(mkFrame({ counts: { nRaw: 300, nUsable: 300, nBlocked: 0, timeRatio: null } }));
+        T.ok('L1 · CONTROL · 300 clean intervals read differently from 300 kept out of 3000', /raw 300 /.test(clean) && clean.indexOf('3000') === -1, clean.slice(0, 600));
+        T.eq('L1 · CONTROL · …and a blocked count of zero marks nothing', /<b class="bad">raw 300/.test(clean), false);
+        var unreported = draw(mkFrame({ counts: { nRaw: null, nUsable: null, nBlocked: null, timeRatio: null } }));
+        T.ok(
+          'L1 · a count the parser did not report prints null, never 0',
+          /raw <i class="muted">null<\/i>/.test(unreported) && /blocked <i class="muted">null<\/i>/.test(unreported),
+          unreported.slice(0, 600)
+        );
+        T.eq('L1 · …and an unreported blocked count does not mark the row', /<b class="bad">raw <i/.test(unreported), false);
+        var samplesFrame = draw(mkFrame({ kind: 'samples', intervals: null, samples: [1, 2], counts: null }));
+        T.eq('L1 · CONTROL · a samples frame carries no counts, so the card draws no row', samplesFrame.indexOf('parser counts'), -1);
+
+        /* ── batch 88 L3 · a card with no foot explains nothing ── */
+        st.emit = false;
+        var noPath = draw(mkFrame({}));
+        T.ok('L3 · a usable and valid frame the orchestrator cannot emit names the missing path', noPath.indexOf('no compute path for signalType rr') > 0, noPath.slice(-300));
+        T.eq('L3 · …and draws no export button', noPath.indexOf('class="emit"'), -1);
+        var refusedFrame = draw(mkFrame({ usable: false, reason: 'no interval column' }));
+        T.eq('L3 · CONTROL · an UNUSABLE frame states its own reason, not a missing compute path', refusedFrame.indexOf('no compute path'), -1);
+        var invalid = draw(mkFrame({}), { ok: false, errors: ['missing unit'] });
+        T.eq('L3 · CONTROL · a frame the validator rejected states its errors, not a missing path', invalid.indexOf('no compute path'), -1);
+        st.emit = true;
+        var emits = draw(mkFrame({}));
+        T.ok('L3 · CONTROL · an emittable frame keeps the export button', emits.indexOf('class="emit"') > 0, emits.slice(-300));
+        T.eq('L3 · CONTROL · …and states no missing path', emits.indexOf('no compute path'), -1);
+        st.emit = false;
+
+        /* ── batch 88 L2 · an unreadable file is not an empty companion ── */
+        st.kinds = ['acc'];
+        st.routes['ecg.txt'] = route('ecg');
+        st.routes['acc.txt'] = route('ecg');
+        st.frames['ecg.txt'] = mkFrame({ id: 'E', signalType: 'ecg' });
+        st.frames['acc.txt'] = mkFrame({ id: 'A', signalType: 'ecg' });
+        st.valids.E = { ok: true };
+        st.valids.A = { ok: true };
+        st.hosts = [];
+        st.paired = null;
+        st.statuses.length = 0;
+        var got = F.handle([
+          { name: 'ecg.txt', size: 1 },
+          { name: 'acc.txt', size: 1, __unreadable: true }
+        ]);
+        T.ok('L2 · the pairing list holds only the entries that READ', st.paired !== null && st.paired.length === 1, JSON.stringify(st.paired));
+        T.eq(
+          'L2 · …so no unreadable file pairs as an empty companion',
+          (st.paired || []).filter(function (e) {
+            return e.__err != null;
+          }).length,
+          0
+        );
+        T.ok('L2 · …and the failed file still gets its own card with its read error', st.statuses[st.statuses.length - 1] === '1/2 → valid SignalFrame', JSON.stringify(st.statuses));
+        st.paired = null;
+        F.handle([
+          { name: 'ecg.txt', size: 1 },
+          { name: 'acc.txt', size: 1 }
+        ]);
+        T.ok('L2 · CONTROL · two readable files pair both', st.paired !== null && st.paired.length === 2, JSON.stringify(st.paired));
+        void got;
+
+        var fileSrc = src;
+        T.ok(
+          'L2 · the pairing list is built once, from the entries that read',
+          /var readable = entries\.filter/.test(fileSrc) && /processOne\(files\[i\], ent\.text, wins, readable\)/.test(fileSrc),
+          'the whole entry list reaches processOne again'
+        );
+        T.ok('S4 · the payload row reads one body for both kinds', /var payload = f\.kind === 'intervals' \? f\.intervals : f\.samples;/.test(fileSrc), 'a second payload expression is back');
+      }
+    );
+
     /*@@NEWGROUPS@@*/
 
     /* ── §∅ · THE 2026-11-30 MUTATION SWEEP, PINNED ───────────────────────────────────────────────
