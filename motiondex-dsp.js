@@ -1386,6 +1386,11 @@
       by[idx].push(toG(accRows[i].y, unit));
       bz[idx].push(toG(accRows[i].z, unit));
     }
+    /* MP-1 (Tern batch 117 M1) — the sample rate the coverage floor reads, measured the way
+       `actigraphy` measures it. */
+    var hzP = sampleHz(accRows, t0Ms);
+    if (!isFinite(hzP) || hzP <= 0) hzP = accRows.length / Math.max(1, durSec);
+    var nLowCovPos = 0;
     var track = [],
       covered = 0, // epochs that HAD accelerometer samples — the dwell-fraction denominator
       dwell = { supine: 0, prone: 0, left: 0, right: 0, upright: 0, unknown: 0 };
@@ -1397,6 +1402,17 @@
         // the CLEAN mirror of the seen/covered fix `actigraphy` already carries (:298-323). The track
         // keeps 'unknown' so the timeline stays dense and the posture_change export skips it.
         track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown' });
+        continue;
+      }
+      /* MP-1 (Tern batch 117 M1) — ONE SAMPLE IS NOT COVERAGE HERE EITHER. The epoch counted as
+         covered on its first row and carried a posture for the full 30 s, so a dropout with one row
+         per epoch published `supineFrac 1` and a `posture_change` event. An epoch under
+         ACT_MIN_EPOCH_COVERAGE of the rows its own length should hold is refused at the epoch, with
+         the reason beside it, and counted at the night. `actigraphy` reads the same floor. */
+      var epLenP = Math.min(epoch, durSec - e * epoch);
+      if (epLenP > 0 && bx[e].length < ACT_MIN_EPOCH_COVERAGE * hzP * epLenP) {
+        nLowCovPos++;
+        track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown', reason: 'low-coverage' });
         continue;
       }
       covered++;
@@ -1421,6 +1437,7 @@
       track: track,
       dwellEpochs: dwell,
       coveredEpochs: covered,
+      lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
       supineFrac: supineFrac,
       dwellFracReason: noCover ? 'no-covered-epoch' : null
@@ -2897,6 +2914,10 @@
         ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
+        /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
+           coverage floor refused, so a reader sees the denominator beside the fraction. */
+        dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
            `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`). `bodyPosition` nulls
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex
