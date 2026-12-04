@@ -157,18 +157,26 @@ It is self-describing and never depends on its surrounding wrapper.
   (`p < 0.10` and `|tau| > 0.15`) **and** resolved against `goodDirection`; else `stable`;
   `insufficient` when `n < 4`. At `n = 3` the test cannot pass: the most extreme ordering gives
   `p = 0.30`. At `n = 4` it gives `p = 0.089` (Tern batch 58 IN-6, 2026-12-02).
+- **An undated order has no trend** (Tern batch 81 C1, 2026-12-03). When `trend.slopeBasis` is not
+  `"day"`, at least one point carries no stamp, so the engine read the points in sort order. That
+  order is not a measured sequence. `trend.label` is then `insufficient` with
+  `trend.labelReason: "undated-item"`, and `change` is `null`. `labelReason` is additive and
+  optional, so §4 holds the shape at v1.0.
 - **`refused`** (optional, additive) is present only when the metric definition carries a
   `reason(item)` getter. It counts the items whose value is absent: `n` with a stated reason,
   `byReason` keyed by that reason, and `unexplained` for the absent items whose getter answered
   nothing. A metric without the block cannot tell a refusal from a value the node never computed
   (Tern batch 58 IN-2, 2026-12-02).
-- **`change`** is `null` for `n < 7` (bootstrap CI not meaningful on tiny samples).
+- **`change`** is `null` for `n < 7` (bootstrap CI not meaningful on tiny samples), and `null` over
+  an undated order (see above).
+- **`baseline.window`** is `prior-<n − 1>` from `n = 3`, and `null` below it. At `n = 2` the block
+  holds no mean and no SD, so it names no baseline (Tern batch 81 C2, 2026-12-03).
 - **`baseline.zLatest`** uses prior-items mean±SD over the items that hold the metric. It describes
   the LAST item that holds the metric, which `zItem` and `zT0Ms` name. That item is not always the
   newest item. A headline callout fires only when `zItem` is the newest DATED item, and it counts
   the baseline as the `n − 1` prior items. `flag` set when `|z| ≥ 1`.
 - **An undated item is never the z subject** (Tern batch 76 A4, 2026-12-03). The undated item stays
-  in `central`, `trend` and the baseline mean and SD. When the last item that holds the metric is
+  in `central` and the baseline mean and SD. When the last item that holds the metric is
   undated, the envelope gives the engine the undated items first, so `zItem` names the newest dated
   item. With no dated item, `zLatest` and `zItem` are `null` and `baseline.zReason` is
   `"no-dated-item"`. `zReason` is additive and optional, so §4 holds the shape at v1.0.
