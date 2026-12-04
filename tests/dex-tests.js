@@ -87789,6 +87789,237 @@
       }
     });
 
+    /* ∅ A WINDOW WHOSE BEATS WERE REPLACED IS NOT SCORED (Tern batch 170 F1, unit EP-1). `buildNN`
+       replaces a beat below the quality floor with the local median. A 5-min rail span flags every
+       beat, so the epoch row summarised the filler: `sqi` 0.068 beside `hr` 60.1, `rmssd` 90.4 and
+       `sdnn` 45.8, with an empty refusal list. The engine now refuses that window as `low-sqi` and
+       the refusal row carries the `sqi` that convicted it. The floor is the last, optional
+       parameter, so the control arm calls the same engine without it. */
+    group(
+      'ECGDex epoch engine — a window below the beat-quality floor is refused as low-sqi, and both exports say how clean a window was (Tern batch 170 F1, EP-1)',
+      'ecgdex-dsp · epochs · absence',
+      function (T) {
+        var D = env.ECGDSP;
+        if (!(D && typeof D.epochEngine === 'function' && typeof D.buildNN === 'function' && typeof D.buildNodeExport === 'function')) {
+          T.skip('ECGDSP.epochEngine + buildNN + buildNodeExport available', 'not loaded');
+          return;
+        }
+        /* 30 min at 60 bpm with a 0.25 Hz modulation. `q(t)` gives each beat its quality. */
+        function plant(q) {
+          var nn = [],
+            tt = [],
+            sq = [],
+            t = 0,
+            prev = 0;
+          for (;;) {
+            var rr = 1000 + 40 * Math.sin(2 * Math.PI * 0.25 * t);
+            t += rr / 1000;
+            if (t >= 1800) break;
+            nn.push((t - prev) * 1000);
+            tt.push(t);
+            sq.push(q(t));
+            prev = t;
+          }
+          return { nn: nn, tt: tt, sq: sq };
+        }
+        function run(p, floor, seams, sq) {
+          var ref = [];
+          var ep = D.epochEngine(p.nn, p.tt, 300, sq === undefined ? p.sq : sq, null, seams || [], ref, [], floor);
+          return { ep: ep, ref: ref };
+        }
+        var tMins = function (rows) {
+          return rows
+            .map(function (e) {
+              return e.tMin;
+            })
+            .join(',');
+        };
+        var rail = plant(function (t) {
+          return t >= 600 && t < 900 ? 0.068 : 0.9;
+        });
+        var nRail = rail.tt.filter(function (t) {
+          return t >= 600 && t < 900;
+        }).length;
+
+        var off = run(rail, undefined);
+        T.eq('CONTROL · a caller that passes no floor keeps all 6 windows', tMins(off.ep), '0,5,10,15,20,25');
+        T.eq('CONTROL · and refuses none', off.ref.length, 0);
+        T.eq('CONTROL · the rail window reads its own quality', off.ep[2].sqi, 0.068);
+        T.ok('CONTROL · and that row carries a rate, which is the defect', off.ep[2].hr > 50 && off.ep[2].rmssd > 0, JSON.stringify([off.ep[2].hr, off.ep[2].rmssd]));
+        var nan = run(rail, NaN);
+        T.eq('a floor that is not a number convicts nothing', tMins(nan.ep) + '|' + nan.ref.length, '0,5,10,15,20,25|0');
+
+        var on = run(rail, 0.3);
+        T.eq('with the floor · the rail window leaves the series', tMins(on.ep), '0,5,15,20,25');
+        T.eq('with the floor · the refusal names low-sqi and carries the beat count and the quality', JSON.stringify(on.ref), JSON.stringify([{ tMin: 10, n: nRail, reason: 'low-sqi', sqi: 0.068 }]));
+        T.eq('with the floor · a clean window keeps its numbers', JSON.stringify(on.ep[0]), JSON.stringify(off.ep[0]));
+        T.eq('with the floor · and the window after the refusal keeps its numbers', JSON.stringify(on.ep[2]), JSON.stringify(off.ep[3]));
+
+        /* the edge: a mean AT the floor is kept, as `buildNN` keeps a beat at the floor */
+        var at = run(
+          plant(function (t) {
+            return t >= 600 && t < 900 ? 0.3 : 0.9;
+          }),
+          0.3
+        );
+        T.eq('a window whose mean quality equals the floor is kept', tMins(at.ep) + '|' + at.ref.length, '0,5,10,15,20,25|0');
+        var under = run(
+          plant(function (t) {
+            return t >= 600 && t < 900 ? 0.299 : 0.9;
+          }),
+          0.3
+        );
+        T.eq(
+          'a window whose mean quality is under the floor is refused',
+          JSON.stringify(
+            under.ref.map(function (e) {
+              return [e.tMin, e.reason, e.sqi];
+            })
+          ),
+          '[[10,"low-sqi",0.299]]'
+        );
+        /* the MEAN decides, not one beat: half the beats at 0.1 and half at 0.9 give 0.5 */
+        var half = plant(function (t) {
+          return t >= 600 && t < 900 && Math.floor(t) % 2 === 0 ? 0.1 : 0.9;
+        });
+        var hf = run(half, 0.3);
+        T.ok(
+          'a window with some low beats and a mean above the floor is kept',
+          hf.ep.length === 6 && hf.ref.length === 0 && hf.ep[2].sqi > 0.3 && hf.ep[2].sqi < 0.9,
+          JSON.stringify([hf.ep.length, hf.ep[2] && hf.ep[2].sqi])
+        );
+
+        /* an absent quality is not a low quality */
+        var noQ = run(rail, 0.3, [], null);
+        T.eq('no per-beat quality · every window is kept', tMins(noQ.ep) + '|' + noQ.ref.length, '0,5,10,15,20,25|0');
+        T.ok(
+          'no per-beat quality · and each `sqi` is a published null',
+          noQ.ep.every(function (e) {
+            return e.sqi === null;
+          }),
+          JSON.stringify(
+            noQ.ep.map(function (e) {
+              return e.sqi;
+            })
+          )
+        );
+
+        /* precedence: the harder state keeps its own name, and only the low-sqi row carries `sqi` */
+        var seam = run(rail, 0.3, [700]);
+        T.eq('a clock seam in the rail window keeps the clock-seam name, with no sqi key', JSON.stringify(seam.ref), JSON.stringify([{ tMin: 10, n: nRail, reason: 'clock-seam' }]));
+        var thin = plant(function () {
+          return 0.068;
+        });
+        var few = { nn: thin.nn.slice(0, 12), tt: thin.tt.slice(0, 12), sq: thin.sq.slice(0, 12) };
+        T.eq('under 20 beats keeps the too-few-beats name, with no sqi key', JSON.stringify(run(few, 0.3).ref), JSON.stringify([{ tMin: 0, n: 12, reason: 'too-few-beats' }]));
+        T.eq(
+          '20 low beats are enough to name low-sqi',
+          JSON.stringify(run({ nn: thin.nn.slice(0, 20), tt: thin.tt.slice(0, 20), sq: thin.sq.slice(0, 20) }, 0.3).ref),
+          JSON.stringify([{ tMin: 0, n: 20, reason: 'low-sqi', sqi: 0.068 }])
+        );
+        var all = run(thin, 0.3);
+        T.eq('a record that is rail from end to end scores no window and refuses all 6', all.ep.length + '|' + tMins(all.ref), '0|0,5,10,15,20,25');
+
+        /* the floor the engine reads is the floor `buildNN` replaces a beat under */
+        var bt = [],
+          brr = [],
+          bq = [];
+        for (var bi = 0; bi < 40; bi++) {
+          bt.push(bi + 1);
+          brr.push(1000);
+          bq.push(bi === 10 ? 0.299 : bi === 20 ? 0.3 : 0.9);
+        }
+        var bn = D.buildNN(bt, brr, bq);
+        T.eq('buildNN replaces the beat under 0.3 and keeps the beat at 0.3', JSON.stringify([bn.corrected[10], bn.corrected[20], bn.corrected[5]]), '[1,0,0]');
+
+        /* the node export: the refusal row carries `sqi` only where the engine wrote it */
+        var base = { nn: [], tt: [], events: [], fs: 130, n: 400, durSec: 1800, t0Ms: Date.UTC(2026, 10, 1) };
+        var nx = D.buildNodeExport(Object.assign({}, base, { epochs: on.ep, epochsRefused: on.ref.concat([{ tMin: 30, n: 40, reason: 'clock-seam' }]) }), {});
+        T.eq(
+          'node export · the low-sqi refusal carries its quality, and the seam refusal carries none',
+          JSON.stringify(nx.recording.epochsRefused),
+          JSON.stringify([
+            { tMin: 10, n: nRail, reason: 'low-sqi', sqi: 0.068 },
+            { tMin: 30, n: 40, reason: 'clock-seam' }
+          ])
+        );
+        T.eq(
+          'node export · no epoch row sits at the refused minute',
+          (nx.epochs || (nx.timeseries && nx.timeseries.epochs) || []).filter(function (e) {
+            return e.tMin === 10;
+          }).length,
+          0
+        );
+
+        /* the shipped road: `analyze` passes the floor, and the summary export row carries `sqi` */
+        if (typeof D.analyze !== 'function' || typeof D.genSynthetic !== 'function' || typeof D.buildSummaryExport !== 'function') {
+          T.skip('ECGDSP.analyze + genSynthetic + buildSummaryExport available', 'not loaded');
+          return;
+        }
+        var SYN = D.genSynthetic({ durSec: 900, fs: 130, scenario: 'overnight' });
+        var clean = D.analyze({ int16: SYN.int16, fs: 130, source: 'synthetic', t0Ms: Date.UTC(2026, 10, 1) });
+        var railed = new Int16Array(SYN.int16);
+        for (var si = 300 * 130; si < 600 * 130; si++) railed[si] = Math.floor(si / 65) % 2 ? 32767 : -32768;
+        var bad = D.analyze({ int16: railed, fs: 130, source: 'synthetic', t0Ms: Date.UTC(2026, 10, 1) });
+        T.eq('CONTROL · the clean 15-min record scores its 3 windows and refuses none', clean.epochs.length + '|' + clean.epochsRefused.length, '3|0');
+        T.eq('analyze · the rail window leaves the series', tMins(bad.epochs), '0,10');
+        var br = bad.epochsRefused;
+        T.ok(
+          'analyze · and it is refused as low-sqi, with a quality under the floor beside its beat count',
+          br.length === 1 && br[0].tMin === 5 && br[0].reason === 'low-sqi' && br[0].sqi < 0.3 && br[0].sqi >= 0 && br[0].n >= 20,
+          JSON.stringify(br)
+        );
+        var sx = D.buildSummaryExport(bad, {});
+        var sEp = (sx && sx.timeseries && sx.timeseries.epochs) || [];
+        T.eq(
+          'summary export · each epoch row carries the quality of its window',
+          JSON.stringify(
+            sEp.map(function (e) {
+              return [e.tMin, e.sqi];
+            })
+          ),
+          JSON.stringify(
+            bad.epochs.map(function (e) {
+              return [e.tMin, e.sqi];
+            })
+          )
+        );
+        T.ok(
+          'summary export · and every one of them is a number above the floor',
+          sEp.length === 2 &&
+            sEp.every(function (e) {
+              return typeof e.sqi === 'number' && e.sqi >= 0.3;
+            }),
+          JSON.stringify(
+            sEp.map(function (e) {
+              return e.sqi;
+            })
+          )
+        );
+        var sNull = D.buildSummaryExport(
+          Object.assign({}, bad, {
+            epochs: bad.epochs.map(function (e) {
+              return Object.assign({}, e, { sqi: null });
+            })
+          }),
+          {}
+        );
+        T.ok(
+          'summary export · an epoch with no quality publishes a null, never a default',
+          sNull.timeseries.epochs.every(function (e) {
+            return 'sqi' in e && e.sqi === null;
+          }),
+          JSON.stringify(
+            sNull.timeseries.epochs.map(function (e) {
+              return e.sqi;
+            })
+          )
+        );
+        var bx = D.buildNodeExport(bad, {});
+        T.eq('node export of the same record · the refusal row is the engine row', JSON.stringify(bx.recording.epochsRefused), JSON.stringify(br));
+      }
+    );
+
     group(
       'ECGDex and HRVDex pages — the cross-night spark lifts at a recording with no value, a caption and a table cell keep the unit in the measured arm (Tern batch 131 F2 to F4, EK-1)',
       'ecgdex-app · ecgdex-render · hrvdex-render · absence · §∅',
@@ -89994,7 +90225,7 @@
           T.ok('one constant carries the node epoch', /var _SQ_EPOCH_SEC = 300;/.test(src2));
           T.ok('…and the drift strip is cut on it, never on a literal of its own', /_ecgDriftProfile\(ecgAxisAnchors, ecgHostAx, t0Ms, ECG_AXIS_MAX_STEP_MS, _SQ_EPOCH_SEC\)/.test(src2));
           T.ok('the before pass reads the node’s own seams alone, snapshotted before the box’s rows join them', /const _seamSecNode = _seamSec\.slice\(\);/.test(src2));
-          T.ok('…and it is a second engine pass, never a subtraction of counts', /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\]\)/.test(src2));
+          T.ok('…and it is a second engine pass, never a subtraction of counts', /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\], EC_SQI_FLOOR\)/.test(src2));
           T.ok(
             'the origin is read from the filename, and the comment cites the writer that proves the text cannot say',
             /capture-host\/writers\.py:1888/.test(spine2) && /function _sqCaptureOrigin\(name\)/.test(spine2)
