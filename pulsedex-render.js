@@ -46,6 +46,18 @@ function tierBadge(tier, cite) {
    while using them in another is a ReferenceError at render time — browser-gates caught exactly that. */
 const _ansTxt = (v) => (v == null ? '—' : v);
 const _ansPct = (v) => (v == null ? 0 : Math.min(100, v));
+/* 179 S2 — A BAND THE SPECTRUM REFUSED PRINTS AN EM-DASH, NEVER THE WORD "null". The card
+   interpolated `r.hf` straight into the template, so a refused spectrum wrote `null` beside a bar
+   of width NaN. `_ansTxt` already prints the dash for the two bars above it. */
+const _bandPct = (v, tp) => (v == null || !(tp > 0) ? 0 : Math.min(100, (v / tp) * 100));
+/* 198 S3 — A VLF BAND SAYS WHAT IT WAS DRAWN OVER WHEN NO CYCLE IN IT RESOLVES. The grid's
+   slowest bin sits at 0.003 Hz, whose one cycle runs 333 s, and every bin under 0.04 Hz sums into
+   VLF. A shorter span therefore publishes a VLF band that no cycle inside it can resolve, and the
+   reader held no number that told it apart from a resolved one. The note annotates and refuses
+   nothing, as the owner ruling of 2026-09-17 asks for reduced coverage. */
+const VLF_RESOLVE_SEC = 333;
+const _vlfSpanNote = (r) =>
+  r.vlf != null && r.specSpanSec != null && r.specSpanSec < VLF_RESOLVE_SEC ? ' \u2014 drawn over ' + r.specSpanSec + ' s, under the ' + VLF_RESOLVE_SEC + ' s one cycle of the slowest bin' : '';
 
 /* ── WHY A WHOLE-RECORD FIGURE IS ABSENT (D17, owner 2026-11-06) ──────────────────────────────
    `renderKpiGridPx` prints an em-dash for a refused figure, and an em-dash is the same glyph for a clock
@@ -74,16 +86,21 @@ function seamContextNote(r) {
        one continuous stretch. `ectopic-run` refuses for the opposite kind of fault: the stretch IS
        continuous and the BEATS inside one run of it could not be corrected, because the run filled the
        cleaner's own median pool. Printing the seam sentence under that token would explain the absence
-       with a fault the record does not have, which is the half-refusal this note exists to close. */
-    const _clockSeam = r.hrvReason !== 'ectopic-run';
+       with a fault the record does not have, which is the half-refusal this note exists to close.
+       142 F1 added a THIRD kind: `zero-variance`, where every interval of the record is the same
+       number. Nothing is discontinuous and nothing was flagged — the series carries no variability to
+       summarise, so a reader needs its own sentence rather than either of the two above. A token this
+       layer does not know keeps the neutral glyph and the generic line, which says only what the
+       node said. */
+    const _zeroVar = r.hrvReason === 'zero-variance';
+    const _clockSeam = !_zeroVar && r.hrvReason !== 'ectopic-run';
+    const _why = _clockSeam
+      ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
+      : _zeroVar
+        ? 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
+        : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.';
     parts.push(
-      (_clockSeam ? '⏱' : '∅') +
-        ' <b>Whole-record HRV refused</b> — <code>' +
-        escapeHTML(String(r.hrvReason)) +
-        '</code>. The figures below that read “—” are absent for that reason, not low. ' +
-        (_clockSeam
-          ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-          : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.')
+      (_clockSeam ? '⏱' : '∅') + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _why
     );
     /* A3 — THE REFUSAL COVERS THE RESEARCH ROWS, AND THE BANNER NAMES THE ONES THAT SURVIVE. The
        fragmentation indices, the two PRSA capacities and the triangular index integrate over the
@@ -278,14 +295,14 @@ function renderANS(r) {
   <div class="ans-card">
     <div class="ans-title">Spectral Power</div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('HF')}HF</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (r.hf / (r.tp || 1)) * 100)}%;background:var(--teal)"></div></div>
-      <div class="bar-v" style="color:var(--teal)">${r.hf}</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${_bandPct(r.hf, r.tp)}%;background:var(--teal)"></div></div>
+      <div class="bar-v" style="color:var(--teal)">${_ansTxt(r.hf)}</div></div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('LF')}LF</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (r.lf / (r.tp || 1)) * 100)}%;background:var(--blue)"></div></div>
-      <div class="bar-v" style="color:var(--blue)">${r.lf}</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${_bandPct(r.lf, r.tp)}%;background:var(--blue)"></div></div>
+      <div class="bar-v" style="color:var(--blue)">${_ansTxt(r.lf)}</div></div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('Total Power')}Total</div>
-      <div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--surface3)"></div></div>
-      <div class="bar-v">${r.tp}</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${r.tp == null ? 0 : 100}%;background:var(--surface3)"></div></div>
+      <div class="bar-v">${_ansTxt(r.tp)}</div></div>
   </div>`;
   wrap.classList.add('show');
   document.getElementById('slANS').style.display = 'flex';
@@ -341,11 +358,18 @@ function renderTable(r) {
     ['Total Power', r.tp, 'ms²', '—', 'neutral', 'Lomb–Scargle total power (∫PSD=variance)'],
     ['HF Power', r.hf, 'ms²', '≥100', sc(r.hf, 100, 50), 'Lomb–Scargle HF (parasympathetic)'],
     ['LF Power', r.lf, 'ms²', '—', 'neutral', 'Lomb–Scargle LF'],
-    ['VLF Power', r.vlf, 'ms²', '—', 'neutral', 'Lomb–Scargle VLF'],
+    ['VLF Power', r.vlf, 'ms²', '—', 'neutral', 'Lomb–Scargle VLF' + _vlfSpanNote(r)],
     // "VLF (night)"/"Total Pwr (night)" rows REMOVED 2026-06-30 (DEEP-AUDIT-FIXES §1): they surfaced
     // the crude spectral() rmssd²-proxy (VLF 4–11× the real LS row) under a borrowed `validated` grade.
     // The LS "VLF Power" row above is the single VLF source; whole-night ULF isn't recoverable from the proxy.
-    ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', 'Sympathovagal balance'],
+    [
+      'LF/HF',
+      r.lfhf,
+      'ratio',
+      '0.5–2.0',
+      'neutral',
+      'Sympathovagal balance' + (r.specWindows != null && r.specBasis === 'window-median' ? ' — median of ' + r.specWindows + ' window ratios, the same windows the bands above summarise' : '')
+    ],
     ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized units'],
     ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized units'],
     ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short-axis'],

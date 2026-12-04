@@ -458,5 +458,70 @@
     return out;
   }
 
-  global.PulseCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, PULSE_DEFS };
+  /* 166 F3 — THE CARD AND THE EXPORT READ ONE BLOCK. `renderCrossNightPx` held its own list of
+     seven metrics, its own weights and its own engine calls, while the export read `METRICS` through
+     `crossNightBlock`. So the surface omitted `ln rMSSD`, which the export publishes, and it printed
+     a raw trend label over a sort order the envelope refuses as `insufficient` with the reason
+     `undated-item`. This projects the block the export writes onto the flat fields the card reads,
+     so one computation feeds both surfaces.
+
+     The projection normalises the two block shapes, because a bundle without
+     `crossnight-envelope.js` takes the legacy arm, whose `metrics[id]` is the raw engine answer.
+     It is HAND-PICKED, as the envelope's own projection is: a field the card wants to print stays
+     invisible to the card until this function names it. */
+  function _cardStat(M) {
+    if (!M) return {};
+    const c = M.central || {},
+      t = M.trend || {},
+      b = M.baseline || {},
+      ch = M.change || null;
+    return {
+      n: M.n,
+      mean: c.mean,
+      sd: c.sd,
+      cv: c.cv,
+      slopePerDay: t.slopePerDay,
+      tau: t.mannKendall ? t.mannKendall.tau : null,
+      p: t.mannKendall ? t.mannKendall.p : null,
+      trendLabel: t.label,
+      trendLabelReason: t.labelReason || null,
+      zLatest: b.zLatest,
+      zSaturated: !!b.zSaturated,
+      deltaHalves: ch ? ch.deltaFirstHalfToSecond : null,
+      ci: ch ? ch.ci95 : null
+    };
+  }
+  function crossNightCard(list) {
+    const block = crossNightBlock(list);
+    const envelope = !!(block && block.schema && block.schema.name === 'ganglior.crossnight');
+    const rows = (envelope ? block.series : block.nights) || [];
+    const metrics = METRICS.map((m) => {
+      const M = (block.metrics || {})[m.id] || null;
+      const st = envelope ? _cardStat(M) : M || {};
+      const values = rows.map((row) => (envelope ? (row.values ? row.values[m.id] : null) : row[m.id])).filter((v) => typeof v === 'number' && isFinite(v));
+      return { id: m.id, label: m.label, unit: m.unit || '', goodDirection: m.goodDirection, evidence: m.evidence, st: st, values: values };
+    });
+    /* The envelope ranks its own callouts, so the card prints the ranking the export published. The
+       legacy arm has none, and these are the two rules the envelope applies, over the flat stats. */
+    const headline = envelope
+      ? block.headline || []
+      : metrics.reduce((acc, m) => {
+          const s = m.st;
+          if (s.zLatest != null && Math.abs(s.zLatest) >= DexKernel.K.Z_HEADLINE) acc.push(m.label + ' ' + _zTxt(s) + 'σ vs your ' + (s.n - 1) + '-recording baseline');
+          if (s.ci && (s.ci[0] > 0 || s.ci[1] < 0) && s.n >= 7) acc.push(m.label + ' shifted ' + (s.deltaHalves > 0 ? '+' : '') + s.deltaHalves + m.unit + ' (95% CI excludes 0)');
+          return acc;
+        }, []);
+    return {
+      count: envelope ? block.window.count : rows.length,
+      weightAbsentCount: (envelope ? block.window.weightAbsentCount : block.weightAbsentCount) ?? null,
+      metrics: metrics,
+      headline: headline
+    };
+  }
+  /* ∅ — AT the clamp bound the published z is a FLOOR on the sigma, not the ratio (residue
+     `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so every reader prints the inequality. */
+  function _zTxt(s) {
+    return s.zSaturated ? (s.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(s.zLatest) : (s.zLatest > 0 ? '+' : '') + s.zLatest;
+  }
+  global.PulseCross = { crossNight, crossNightBlock, crossNightCard, cardZText: _zTxt, ols, mannKendall, bootstrapDeltaCI, METRICS, PULSE_DEFS };
 })(window);
