@@ -66329,7 +66329,8 @@
           }),
         'a clean epoch lost its reason key'
       );
-      T.eq('MX-2 control · and refuses no epoch', [clean.lowCoverageEpochs, clean.blankedEpochs], [0, 0]);
+      /* MX-3 (Tern batch 187 F1): this control meets no ACCRUNS sidecar, so the blank count is absent, not 0. */
+      T.eq('MX-2 control · and refuses no epoch, with no sidecar to count blanks', [clean.lowCoverageEpochs, clean.blankedEpochs], [0, null]);
       /* ten epochs blanked by the box's sidecar */
       var b = rows();
       b._blankSpans = [{ t0Ms: 0, t1Ms: 299000 }];
@@ -66389,6 +66390,82 @@
         return t.reason === 'low-coverage' && t.pos === 'unknown';
       }).length;
       T.eq('MP-1 · each refused epoch is unknown with a named reason', refused, 10);
+    });
+
+    group('MotionDex MX-3 — a stamp burst is not coverage, and a thin night weighs what it measured', 'motiondex-dsp · motiondex-cross · absence · coverage · MX-3', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      var MX = env.MotionCross;
+      if (!M || typeof M.compute !== 'function' || typeof M.buildNodeExport !== 'function' || !MX || typeof MX.crossNightBlock !== 'function') {
+        T.skip('MOTIONDSP and MotionCross available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      /* 1200 s at 1 Hz, supine (z = +1). With `burst`, epochs 10 to 19 keep all 30 rows, but every row
+         of an epoch carries the stamp of the epoch start and reads prone (z = -1). The row count
+         passes the floor; the stamps span none of the window. */
+      var rows = function (burst) {
+        var r = [];
+        for (var i = 0; i < 1200; i++) {
+          var ep = Math.floor(i / 30);
+          if (burst && ep >= 10 && ep < 20) r.push({ tMs: ep * 30000, x: 0, y: 0, z: -1 });
+          else r.push({ tMs: i * 1000, x: 0, y: 0, z: 1 });
+        }
+        r._unit = 'g';
+        return r;
+      };
+      var exOf = function (acc) {
+        var sum = M.compute({ acc: acc });
+        return { sum: sum, motion: M.buildNodeExport(sum, {}).motion };
+      };
+      var clean = exOf(rows(false)),
+        burst = exOf(rows(true));
+      T.eq('MX-3 control · a spread stream refuses no epoch and covers all 40', [clean.motion.dwellLowCoverageEpochs, clean.motion.dwellCoveredEpochs, clean.motion.coveredFrac], [0, 40, 1]);
+      T.eq('MX-3 F1 · ten burst epochs leave the posture floor', [burst.motion.dwellLowCoverageEpochs, burst.motion.dwellCoveredEpochs], [10, 30]);
+      T.eq('MX-3 F1 · the prone burst does not enter the shares', burst.motion.supineFrac, 1);
+      T.eq('MX-3 F1 · the same ten epochs leave the activity floor', burst.motion.lowCoverageEpochs, 10);
+      T.eq('MX-3 F1 · the export states the covered share of the night', burst.motion.coveredFrac, 0.75);
+      // ── F1 (batch 187) · blankedEpochs is a count only when a usable ACCRUNS sidecar arrived ──
+      var t0S = Date.UTC(2026, 5, 1, 22, 0, 0),
+        hzS = 25,
+        textRows = [];
+      for (var q = 0; q < hzS * 120; q++) {
+        textRows.push(
+          new Date(t0S + Math.round((q * 1000) / hzS)).toISOString().replace('Z', '') +
+            ';' +
+            q * Math.round(1e9 / hzS) +
+            ';' +
+            (900 + Math.round(40 * Math.sin(q / 3))) +
+            ';' +
+            Math.round(30 * Math.cos(q / 5)) +
+            ';0'
+        );
+      }
+      var accText = textRows.join('\n');
+      var HDR = 'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule';
+      var bk = function (runs) {
+        var m = M.buildNodeExport(runs == null ? M.compute({ acc: accText }) : M.compute({ acc: accText, accRuns: runs }), {}).motion;
+        return [m.blankedEpochs, m.blankedEpochsReason];
+      };
+      T.eq('MX-3 F1 · no sidecar at all: null, named', bk(null), [null, 'no-runs-sidecar']);
+      T.eq('MX-3 F1 · a header-only sidecar with no rule line: null, named', bk(HDR), [null, 'sidecar-empty']);
+      T.eq('MX-3 F1 · a 0-byte sidecar: null, named', bk(''), [null, 'sidecar-empty']);
+      T.eq('MX-3 F1 control · a sidecar that states its rule and found no run: a measured 0', bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR), [0, null]);
+      T.eq(
+        'MX-3 F1 control · a sidecar with one blanked span keeps its count and no reason',
+        bk('# stream=acc rule=stuck min_run=200 examined=3000\n' + HDR + '\n' + new Date(t0S + 30000).toISOString().replace('Z', '') + ';X [mg];900;750;750;30000;1;stuck')[1],
+        null
+      );
+      // ── F2 · the fold weighs a night by its covered share ──
+      var night = function (i, supine, cov) {
+        return { recording: { startEpochMs: Date.UTC(2026, 5, 1 + i) }, motion: { supineFrac: supine, coveredFrac: cov } };
+      };
+      var blk = MX.crossNightBlock([night(0, 0.2, 0.02), night(1, 0.6, 1)]);
+      T.eq('MX-3 F2 · the window says the fold is coverage-weighted', blk.window.coverageWeighted, true);
+      var wm = blk.metrics.supineFrac.central.mean;
+      T.ok('MX-3 F2 · a 2 % night at 20 % and a full night at 60 % fold near the full night (58.1, not 40)', Math.abs(wm - 58.0952) < 0.01, 'mean=' + wm);
+      var blkFull = MX.crossNightBlock([night(0, 0.2, 1), night(1, 0.6, 1)]);
+      T.approx('MX-3 F2 control · two full nights fold to the plain mean (40)', blkFull.metrics.supineFrac.central.mean, 40, 1e-9);
+      var blkAbs = MX.crossNightBlock([night(0, 0.2, null), night(1, 0.6, 1)]);
+      T.ok('MX-3 F2 · a night with no covered share is weightAbsent, not a full night', JSON.stringify(blkAbs).indexOf('weightAbsent') >= 0, 'no weightAbsent key in the block');
     });
 
     /* ════ MotionDex host-disciplined axis — DEVICE-TIME-HANDLING U4, Clock Contract §7 ═══════════
@@ -117362,7 +117439,7 @@
       var MX = env.MotionCross;
       if (MX && typeof MX.crossNightBlock === 'function') {
         var mxEnv = function (i, over) {
-          var m = { movementIndex: 3 + i, immobileFrac: (73 + i) / 100, sqi: 0.9, supineFrac: (40 + i) / 100, respRateBrpm: 15 };
+          var m = { movementIndex: 3 + i, immobileFrac: (73 + i) / 100, sqi: 0.9, supineFrac: (40 + i) / 100, respRateBrpm: 15, coveredFrac: 1 };
           if (over) for (var k in over) m[k] = over[k];
           return { recording: { startEpochMs: day(i) }, motion: m };
         };
@@ -117375,7 +117452,7 @@
         T.eq('MotionDex MOTION_DEFS is the id-keyed projection of METRICS', Object.keys(MX.MOTION_DEFS || {}).sort(), ['immobileFrac', 'movementIndex', 'respRate', 'sqiConf', 'supineFrac']);
         T.eq('MotionDex n flows through (8 sessions)', mxB.metrics.movementIndex.n, 8);
         T.eq("MotionDex unit is 'session' (one loaded IMU file — not a night, and not a recording)", mxB.window.unit, 'session');
-        T.eq('MotionDex window.coverageWeighted = false (a session states no coverage fraction)', mxB.window.coverageWeighted, false);
+        T.eq('MotionDex window.coverageWeighted = true (MX-3: a session weighs by the epoch share its floors kept)', mxB.window.coverageWeighted, true);
         T.eq('MotionDex window.count = 8 sessions', mxB.window.count, 8);
         T.eq('MotionDex window.spanDays = 7 (first to last of 8 consecutive days)', mxB.window.spanDays, 7);
         // ── THE UNIT CONVERSION, pinned on both % metrics: stored 0.73..0.80 → published 73..80 ──
@@ -141804,9 +141881,18 @@
       T.eq('the refusal is the node own, called directly', (MD.bodyPosition(frozenRows, frozenRows[0].tMs, 0, 'mg') || {}).reason, 'duration-unknown');
       T.eq('…and for actigraphy directly', (MD.actigraphy(frozenRows, frozenRows[0].tMs, 0, 'mg') || {}).reason, 'duration-unknown');
       // CONTROL — the SAME bytes over a measured span keep their distribution: the duration decides.
+      /* MX-3 (Tern batch 175 F1): the 400 rows still share ONE stamp, so a passed span of 60 s does not
+         make them an observation of those 60 s. The stamp-span term refuses both epochs. The control
+         moved to rows whose stamps spread over the span: the duration still decides, once the rows
+         sit where the span says they do. */
       var withDur = MD.bodyPosition(frozenRows, frozenRows[0].tMs, 60, 'mg') || {};
-      T.eq('CONTROL · the same rows over a passed span publish their distribution', withDur.hasData, true);
-      T.ok('CONTROL · …and it is supine, because that is the gravity in the bytes', withDur.supineFrac === 1, 'supineFrac=' + withDur.supineFrac);
+      T.eq('the same rows over a passed span refuse: one stamp covers none of the 60 s', withDur.supineFrac, null);
+      var spreadRows = frozenRows.map(function (r, k) {
+        return Object.assign({}, r, { tMs: frozenRows[0].tMs + Math.round(k * 150) });
+      });
+      var spreadDur = MD.bodyPosition(spreadRows, spreadRows[0].tMs, 60, 'mg') || {};
+      T.eq('CONTROL · the same rows with stamps spread over the span publish their distribution', spreadDur.hasData, true);
+      T.ok('CONTROL · …and it is supine, because that is the gravity in the bytes', spreadDur.supineFrac === 1, 'supineFrac=' + spreadDur.supineFrac);
       var synthSum = MD.compute({ acc: MD.genSyntheticACC({ sec: 120, hz: 26, brpm: 15, seed: 7 }) }) || {};
       T.eq('CONTROL · a timed synthetic night measures its duration', synthSum.durSec, 120);
       T.ok(

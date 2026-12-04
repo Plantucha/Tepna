@@ -468,8 +468,14 @@
         unit: 'session',
         items: list,
         t0Of: _t0,
-        weightOf: () => 1,
-        coverageWeighted: false,
+        /* MX-3 (Tern batch 175 F2) — a night enters the fold at the share of its epochs the floors kept.
+           A 2 % night no longer weighs what a 100 % night weighs. The 0.05 floor matches the ECGDex
+           and PulseDex folds; an export with no `coveredFrac` answers null (unmeasured), never 1. */
+        weightOf: (s) => {
+          const f = s && s.motion ? s.motion.coveredFrac : null;
+          return typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null;
+        },
+        coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
       });
