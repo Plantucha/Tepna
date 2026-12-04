@@ -20116,6 +20116,71 @@
       }
     });
 
+    group('Integrator IFS-1 — an ungraded tier is no grade, and the richer pick compares stated evidence', 'integrator-dsp · absence · IFS-1', function (T) {
+      var A = env.adaptEnvelopeNode,
+        FPB = env.fusePeriodicBreathing;
+      if (typeof FPB !== 'function' || typeof A !== 'function') {
+        T.skip('fusePeriodicBreathing and adaptEnvelopeNode available', 'Integrator not co-loaded in this runner');
+        return;
+      }
+      var t0 = U(2026, 5, 7, 22, 0, 0);
+      var oxy = function () {
+        return A(
+          {
+            schema: { node: 'OxyDex' },
+            recording: { startEpochMs: t0, durationMin: 480, offsetMin: null },
+            ganglior_events: [{ t: '22:30:00', tMs: t0 + 1800000, impulse: 'periodic_breathing', node: 'OxyDex', conf: 0.62, meta: { cycleLen: 52 } }]
+          },
+          'OxyDex',
+          'oxy.json'
+        );
+      };
+      var ecg = function (idx, name) {
+        return A(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: t0, durationMin: 480, offsetMin: null },
+            apnea: { cvhrIndex: idx },
+            hrv: { time: { rmssd: 35, sdnn: 50 } },
+            ganglior_events: [{ t: '22:40:00', tMs: t0 + 2400000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.7 }]
+          },
+          'ECGDex',
+          name
+        );
+      };
+      var ecgOf = function (blk) {
+        return blk.sources.filter(function (s) {
+          return s.node === 'ECGDex';
+        });
+      };
+      /* Site 4. Two ECGDex recordings of one night carry no episode count, so the old pick read both as
+         0 and kept the first in file order. The recording with the higher CVHR index holds more. */
+      var lowFirst = FPB(oxy().concat(ecg(8, 'a.json'), ecg(25, 'b.json')));
+      var highFirst = FPB(oxy().concat(ecg(25, 'b.json'), ecg(8, 'a.json')));
+      T.ok('IFS-1 control · both orders fuse to one corroborated block', !!(lowFirst && lowFirst.blocks.length === 1 && highFirst && highFirst.blocks.length === 1));
+      T.eq(
+        'IFS-1 site 4 · the ECGDex source is the higher CVHR index, low recording first',
+        ecgOf(lowFirst.blocks[0]).map((s) => s.cvhrIndex),
+        [25]
+      );
+      T.eq(
+        'IFS-1 site 4 · …and high recording first, so file order no longer decides',
+        ecgOf(highFirst.blocks[0]).map((s) => s.cvhrIndex),
+        [25]
+      );
+      // Site 1. The tier table has no fallback grade; the source carries no `|| 0.6` on the tier lookup.
+      var srcI = (env.sources || {})['integrator-dsp.js'];
+      if (srcI) {
+        T.ok(
+          'IFS-1 site 1 · the tier weight is read by own-property, with no `|| 0.6` fallback grade',
+          /hasOwnProperty\.call\(PB_TIER_WEIGHT, o\.tier\)/.test(srcI) && !/PB_TIER_WEIGHT\[o\.tier\]\s*\|\|/.test(srcI),
+          'tier lookup still falls back'
+        );
+      } else {
+        T.skip('IFS-1 site 1 · source pin', 'Node lane only: the browser runner does not hold integrator-dsp.js source');
+      }
+    });
+
     /* ════ 5b · INTEGRATOR periodic-breathing cross-node corroboration (OXYDEX-…-II §2) ════
      PB observed by ≥2 INDEPENDENT signals (OxyDex SpO₂ oscillation · CPAPDex device flow ·
      ECGDex cardiac CVHR) corroborates; a LONE observer surfaces NO fused finding; confidence is
