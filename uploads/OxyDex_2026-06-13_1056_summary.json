@@ -41,6 +41,7 @@
       "spo2Std": 1.35,
       "t95pct": 10.1,
       "t90pct": 0.2,
+      "spo2MeasuredSec": 26145,
       "meanHr": 50.7,
       "minHr": 42,
       "maxHr": 79,
@@ -400,8 +401,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "f36e4e4a284d",
-          "computeHash": "59d659cb4a16"
+          "manifestHash": "e61b50e44277",
+          "computeHash": "3d33b2bf78e1"
         },
         "evidence": {
           "envelopeRef": null,
@@ -429,8 +430,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "f36e4e4a284d",
-          "computeHash": "59d659cb4a16"
+          "manifestHash": "e61b50e44277",
+          "computeHash": "3d33b2bf78e1"
         },
         "evidence": {
           "envelopeRef": null,
@@ -458,8 +459,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "f36e4e4a284d",
-          "computeHash": "59d659cb4a16"
+          "manifestHash": "e61b50e44277",
+          "computeHash": "3d33b2bf78e1"
         },
         "evidence": {
           "envelopeRef": null,
@@ -487,8 +488,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "f36e4e4a284d",
-          "computeHash": "59d659cb4a16"
+          "manifestHash": "e61b50e44277",
+          "computeHash": "3d33b2bf78e1"
         },
         "evidence": {
           "envelopeRef": null,

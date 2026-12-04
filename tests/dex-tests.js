@@ -87043,7 +87043,8 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            src + '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail };'
+            src +
+              '\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyMeasuredSpan: oxyMeasuredSpan, oxyT90Cls: oxyT90Cls, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
           )(
             { OxyDex: { _bare: bare, setHooks: function () {} }, OxyRegistry: OR },
             docStub,
@@ -87119,12 +87120,102 @@
         T.eq('extremes · Worst prints its score', unitOf(mixed, 'Worst Night'), 'score 42');
         T.ok('extremes · no em dash score on either card', mixed.indexOf('score —') < 0);
         T.eq('CONTROL · three scores draw all four cards', JSON.stringify(cards(mixed)), '["Best Night","Worst Night","Stability R²","Trend"]');
-        var fit = bare.linReg([60, 88, 42]);
+        /* OX-7 S1 — the list is newest first (60, 88, 42), and the fit reads it oldest first. */
+        var fit = bare.linReg([42, 88, 60]);
         T.eq('CONTROL · the Trend card prints the slope of the scored nights only', valOf(mixed, 'Trend'), String(fit.slope > 0 ? '+' + fit.slope : fit.slope));
         T.eq('CONTROL · the R² card prints that fit', valOf(mixed, 'Stability R²'), String(fit.r2));
         T.ok('CONTROL · a fitted block prints its trend line and no refusal', /mns-trend-icon/.test(mixed) && mixed.indexOf('data-refused') < 0);
         var nonFinite = M.oxyMnsOverview([night('2026-11-03', NaN), night('2026-11-02', 50), night('2026-11-01', 70)]);
         T.eq('extremes · a NaN score is not a scored night', JSON.stringify([valOf(nonFinite, 'Best Night'), valOf(nonFinite, 'Worst Night')]), '["2026-11-01","2026-11-02"]');
+
+        // ── OX-7 S1 · the fit reads the nights in date order ──
+        var rising = M.oxyMnsOverview([night('2026-11-05', 90), night('2026-11-04', 80), night('2026-11-03', 70), night('2026-11-02', 60), night('2026-11-01', 50)]);
+        T.eq('OX-7 S1 · a series that rises 10 points a night has a slope of +10', valOf(rising, 'Trend'), '+10');
+        T.ok('OX-7 S1 · …and reads Improving', /📈 Improving \(\+10\/night over 5 scored nights\)/.test(rising), (/mns-trend-txt">([^<]*)/.exec(rising) || [])[1]);
+        T.ok('OX-7 S1 · …and never Declining', rising.indexOf('Declining') < 0, 'a rising series reads Declining');
+        var falling = M.oxyMnsOverview([night('2026-11-03', 50), night('2026-11-02', 60), night('2026-11-01', 70)]);
+        T.ok('CONTROL · a series that falls 10 points a night reads Declining', /📉 Declining \(-10\/night over 3 scored nights\)/.test(falling), (/mns-trend-txt">([^<]*)/.exec(falling) || [])[1]);
+        var shuffled = M.oxyMnsOverview([night('2026-11-02', 60), night('2026-11-05', 90), night('2026-11-01', 50), night('2026-11-04', 80), night('2026-11-03', 70)]);
+        T.eq('OX-7 S1 · the order is the date of each night, not the order of the list', valOf(shuffled, 'Trend'), '+10');
+        var holed = M.oxyMnsOverview([night('2026-11-05', 90), night('2026-11-04'), night('2026-11-03', 70), night('2026-11-02', 60), night('2026-11-01', 50)]);
+        T.eq('OX-7 S1 · the slope card says how many nights the fit read', unitOf(holed, 'Trend'), 'pts/night · 4 scored nights');
+        T.eq('OX-7 S1 · …and so does the fit card', unitOf(holed, 'Stability R²'), 'regression fit · 4 scored nights');
+
+        // ── OX-7 S2 · T90 names its measured seconds, and a flagged night takes no good class ──
+        T.eq('OX-7 S2 · three measured seconds are named in seconds', M.oxyMeasuredNote({ t90pct: 0, spo2MeasuredSec: 3 }), '3 s measured');
+        T.eq(
+          'OX-7 S2 · 119 s stays in seconds and 120 s reads in minutes',
+          M.oxyMeasuredNote({ spo2MeasuredSec: 119 }) + ' | ' + M.oxyMeasuredNote({ spo2MeasuredSec: 120 }),
+          '119 s measured | 2 min measured'
+        );
+        T.eq(
+          'OX-7 S2 · an hour and more reads in hours and minutes',
+          M.oxyMeasuredNote({ spo2MeasuredSec: 3599 }) + ' | ' + M.oxyMeasuredNote({ spo2MeasuredSec: 3600 }) + ' | ' + M.oxyMeasuredNote({ spo2MeasuredSec: 28800 }),
+          '60 min measured | 1h00m measured | 8h00m measured'
+        );
+        T.eq('OX-7 S2 · a measured zero is named, not hidden', M.oxyMeasuredNote({ spo2MeasuredSec: 0 }), '0 s measured');
+        T.eq('OX-7 S2 · the night row carries the note in its small span', M.oxyMeasuredSpan({ spo2MeasuredSec: 3 }), ' <span style="opacity:.65;font-size:.7em">3 s measured</span>');
+        T.eq('CONTROL · no count gives the night row no span', M.oxyMeasuredSpan({ t90pct: 0 }), '');
+        T.ok('OX-7 S2 · the night row prints the span after its share', src.indexOf("nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), oxyT90Cls(n,") >= 0);
+        T.eq('CONTROL · a night with no count gets no note', M.oxyMeasuredNote({ t90pct: 0 }) + M.oxyMeasuredNote(null) + M.oxyMeasuredNote({ spo2MeasuredSec: NaN }), '');
+        var NFA = {
+          flags: [
+            { code: 'ODI4_BORDERLINE', sev: 'warn' },
+            { code: 'NOT_FULLY_ASSESSED', sev: 'info' }
+          ]
+        };
+        var FULL = { flags: [{ code: 'OK', sev: 'ok' }] };
+        T.eq('OX-7 S2 · a flagged night takes no good class', JSON.stringify([M.oxyT90Cls(NFA, 'g'), M.oxyT90Cls(NFA, 'good'), M.oxyT90Cls(NFA, 'ok')]), '["","",""]');
+        T.eq(
+          'OX-7 S2 · …and keeps a warn and a bad class',
+          JSON.stringify([M.oxyT90Cls(NFA, 'w'), M.oxyT90Cls(NFA, 'r'), M.oxyT90Cls(NFA, 'warn'), M.oxyT90Cls(NFA, 'bad')]),
+          '["w","r","warn","bad"]'
+        );
+        T.eq(
+          'CONTROL · a fully assessed night keeps its good class',
+          JSON.stringify([M.oxyT90Cls(FULL, 'g'), M.oxyT90Cls(FULL, 'good'), M.oxyT90Cls({}, 'g'), M.oxyT90Cls(null, 'good')]),
+          '["g","good","g","good"]'
+        );
+        T.ok(
+          'OX-7 S2 · the night row and the T90 tile call both helpers',
+          /oxyT90Cls\(n, s\.t90pct === 0 \? 'g'/.test(src) && /'time <90%' \+ \(oxyMeasuredNote\(s\)/.test(src) && (src.match(/(?<!function )oxyT90Cls\(\s*n,/g) || []).length === 2,
+          'a T90 site grades with no flag test'
+        );
+
+        // ── OX-7 S3 · each rolling point carries the number of nights it averaged ──
+        var mean2 = function (m) {
+          return +m.toFixed(2);
+        };
+        var getS = function (x) {
+          return x.stats ? x.stats.meanSpo2 : null;
+        };
+        var rollN = function (vals) {
+          // newest first, as the page holds them
+          return vals.map(function (v) {
+            return v === undefined ? {} : { stats: { meanSpo2: v } };
+          });
+        };
+        var r3 = M.oxyRoll7(rollN([99, 96, 93]), getS, mean2);
+        T.eq('OX-7 S3 · the oldest night is a window of one and keeps its point', JSON.stringify([r3.values[2], r3.counts[2]]), '[93,1]');
+        T.eq('OX-7 S3 · the newest night averages itself and the two OLDER nights', JSON.stringify([r3.values[0], r3.counts[0]]), '[96,3]');
+        T.eq('OX-7 S3 · the middle night does not read the newer one', JSON.stringify([r3.values[1], r3.counts[1]]), '[94.5,2]');
+        var r9 = M.oxyRoll7(rollN([90, 91, 92, 93, 94, 95, 96, 97, 98]), getS, mean2);
+        T.eq('OX-7 S3 · a window holds seven nights and no more', JSON.stringify([r9.values[0], r9.counts[0]]), '[93,7]');
+        T.eq('OX-7 S3 · the counts grow from one to seven', JSON.stringify(r9.counts), '[7,7,7,6,5,4,3,2,1]');
+        var rGap = M.oxyRoll7(rollN([97, undefined, 95, undefined]), getS, mean2);
+        T.eq('OX-7 S3 · a night with no value leaves the mean and the count', JSON.stringify([rGap.values, rGap.counts]), '[[96,95,95,null],[2,1,1,0]]');
+        T.eq('OX-7 S3 · the rounding is the caller\u2019s', JSON.stringify(M.oxyRoll7(rollN([3, 4]), getS, Math.round).values), '[4,4]');
+        T.eq(
+          'OX-7 S3 · the legend prints the counts oldest first, with a run folded',
+          M.oxyRollCountLegend(r9.counts),
+          '<div class="legend-item">Nights averaged per point, oldest first: 1 · 2 · 3 · 4 · 5 · 6 · 7 ×3</div>'
+        );
+        T.eq('OX-7 S3 · a window with no value prints its 0', M.oxyRollCountLegend(rGap.counts), '<div class="legend-item">Nights averaged per point, oldest first: 0 · 1 ×2 · 2</div>');
+        T.ok(
+          'OX-7 S3 · both rolling charts print their counts',
+          /oxyRollCountLegend\(_r7s\.counts\)/.test(src) && /oxyRollCountLegend\(_r7p\.counts\)/.test(src),
+          'a rolling chart draws points with no count'
+        );
 
         // ── A3 · an absent night breaks the line ──
         function strokes(svg) {
@@ -144351,13 +144442,21 @@
         T.ok('R · one night ⇒ no "total" (> 1 is strict)', hdr([{ date: '2026-01-02', stats: { durationMin: 420 } }]).indexOf('7h00m ·') >= 0);
         T.ok('R · 10 minutes is two digits ⇒ 7h10m, not 7h010m', hdr([{ date: '2026-01-02', stats: { durationMin: 430 } }]).indexOf('7h10m ·') >= 0);
       }
-      // c0a215f14576 — the 7-day PB mean averages the nights that were computed
-      var pb = block('var roll7pb = nights.map(', '});');
+      // c0a215f14576 — the 7-day PB mean averages the nights that were computed.
+      /* OX-7 moved the window into `oxyRoll7`, and turned it: the list is newest first, so a night's
+         window is that night and the six OLDER ones. The first expectation below read `[10, 10, 15]`,
+         which is the mean of each night and the NEWER ones. */
+      var pb = block('function oxyRoll7(nights, get, round) {', '}');
       T.ok('R · the rolling PB-burden block extracted', !!pb);
       if (pb) {
-        var roll = new Function('nights', pb + ' return roll7pb;');
-        T.eq('R · 10, not computed, 20 ⇒ [10, 10, 15], not [10, 5, 10]', JSON.stringify(roll([{ osc: { totalCrossings: 10 } }, {}, { osc: { totalCrossings: 20 } }])), '[10,10,15]');
+        var roll = new Function('nights', pb + ' return oxyRoll7(nights, function (x) { return x.osc ? x.osc.totalCrossings : null; }, Math.round).values;');
+        T.eq(
+          'R · 10, not computed, 20 ⇒ [15, 20, 20], not [10, 0, 20] and not [10, 10, 15]',
+          JSON.stringify(roll([{ osc: { totalCrossings: 10 } }, {}, { osc: { totalCrossings: 20 } }])),
+          '[15,20,20]'
+        );
         T.eq('R · no night computed in the window ⇒ null, not 0', JSON.stringify(roll([{}, {}, {}])), '[null,null,null]');
+        T.ok('R · the PB chart reads the shared window', /var _r7p = oxyRoll7\(/.test(R) && /x\.osc \? x\.osc\.totalCrossings : null/.test(R));
       }
       // 1f2b2af07670 — an unmeasured AAI prints a dash and earns no colour
       var aai = R.match(/metric\(\s*'AAI',[\s\S]*?'bad'\s*\)/);
@@ -154759,6 +154858,29 @@
         }),
         'a downgrade is not a write'
       );
+    });
+
+    group('OxyDex OX-7 — the time-in-range shares publish the seconds they were measured over', 'oxydex-dsp · absence · §∅ · coverage', function (T) {
+      var _od7 = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_od7 && _od7._bare) || _od7;
+      if (!OD || typeof OD.computeStats !== 'function') {
+        T.skip('the OxyDex DSP is loaded in this lane', 'no computeStats');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var rowsOf = function (spo2s) {
+        return spo2s.map(function (v, i) {
+          return { tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: v, hr: 60, motion: 0 };
+        });
+      };
+      var three = OD.computeStats(rowsOf([96, null, 97, null, null, 95, null]));
+      T.eq('S2 · three measured rows among seven are three measured seconds', three.spo2MeasuredSec, 3);
+      T.eq('S2 · …and T90 keeps its value over them', three.t90pct, 0);
+      var low = OD.computeStats(rowsOf([96, 89, 88, 97]));
+      T.eq('S2 · the share is over the count beside it', JSON.stringify([low.t90pct, low.spo2MeasuredSec]), '[50,4]');
+      var none = OD.computeStats(rowsOf([null, null, null]));
+      T.eq('S2 · a night with no reading reports 0 measured seconds', none.spo2MeasuredSec, 0);
+      T.eq('S2 · …and no share', none.t90pct, null);
     });
 
     group('OxyDex OX-6 — an impossible reading is absent on the rows path, and a hole in the night is named', 'oxydex-dsp · absence · §∅ · coverage · clock', function (T) {
