@@ -1709,7 +1709,7 @@
       /* Tern batch 144, joined to HS-1 (Kestrel #12226). F1: the CAMQ legend names three bands and
          the chart drew none. R2: the SDNN tile printed `vs 7d baseline` with no count. */
       if (typeof env.HrvBandRects !== 'function' || typeof env.HrvBaselineSub !== 'function') {
-        T.skip('HRVDex render helpers reachable', 'hrvdex-render.js is not executed by this lane');
+        T.skip('HRVDex render helpers reachable', 'Node-lane only (run-tests.mjs executes hrvdex-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
       } else {
         var camqBands = [
           { from: 60, to: 100, color: 'g' },
@@ -1780,7 +1780,7 @@
         /* Tern batch 152, joined to HS-1 (Kestrel #12273). F1: the strip counted a whole-night row that
            starts at 01:10 as a morning reading. F2: the HRV Score tile said "Today" over an older row. */
         if (typeof env.HrvKpiRows !== 'function' || typeof env.HrvRowDay !== 'function') {
-          T.skip('HRVDex KPI helpers reachable', 'hrvdex-render.js is not executed by this lane');
+          T.skip('HRVDex KPI helpers reachable', 'Node-lane only (run-tests.mjs executes hrvdex-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
         } else {
           var kRow = function (day, hh, mm, allNight) {
             return { _date: new Date(Date.UTC(2026, 5, day, hh, mm)), d_all_night: allNight };
