@@ -6849,6 +6849,14 @@
       // `idx` is a contiguous run of `nn` (tt is monotone), so the record-level adjacency slices 1:1
       const segAdj = adj ? idx.map((i) => adj[i]) : null;
       const segOmit = omit ? idx.map((i) => omit[i]) : null;
+      /* ∅ THE SHARE THIS WINDOW LOST (row 2026-12-02-ppgdex-no-epoch-carries-its-excluded-share).
+         `pinnedCoverage` published the rail census once per CHANNEL for the whole record, so a
+         saturated run left no trace at the scale of the statistic it moved: 180 s at the ceiling in
+         epoch 0 of a 600 s record gave that epoch `sdnn 19.8` against a clean 0.9, and nothing on
+         the epoch said which of its intervals the omission took. The count travels with the
+         population it came from, because a share with no denominator is not a measurement. An
+         absent mask is `null` and names itself — never 0, which is the measured "nothing omitted". */
+      const nOmitHere = segOmit ? segOmit.reduce((n, o) => n + (o ? 1 : 0), 0) : null;
       const td = timeDomain(seg, segMask, segOmit, segAdj);
       if (!td) continue;
       const ls = lombScargle(
@@ -6893,10 +6901,12 @@
            A ±0.5 uniform rounding is SD 0.289 bpm on a hat leg resolving σ≈1.5. Labelled, not
            changed — un-rounding moves every epoch and the fleet has not chosen a precision
            (R5-FOLLOWUPS).
-           ⚠️ THIS COMMENT CLAIMED A GATE THE CODE DOES NOT HAVE: "an epoch whose clean population
-           falls under two intervals is `null`" describes `dispersionReason`, which keys on `omit`,
-           and this builder passes `omit = null`. So no epoch rate has ever refused on its clean
-           population, which is what `acceptedBeats` and `hrBasis` below now disclose (F4). */
+           ⚠️ THIS COMMENT ONCE CLAIMED A GATE THE CODE DID NOT HAVE: "an epoch whose clean
+           population falls under two intervals is `null`" describes `dispersionReason`, which keys
+           on `omit`, and this builder was CALLED with `omit = null`. The caller passes `spansOmit`
+           now, so the refusal does reach an epoch — and `omittedPct` below states the share that
+           reached it, which is the half the refusal alone never told. `acceptedBeats` and `hrBasis`
+           disclose the clean population the rate rests on (F4). */
         hrStat: 'rate-of-mean',
         /* F4 · THE POPULATION BEHIND THE RATE. `acceptedBeats` is this epoch's own accepted-mask
            count, `null` on a single-channel session that scored nothing, and `hrBasis` names the set
@@ -6927,6 +6937,13 @@
            A null needs its reason, so the reason rides along — present only on a refusal, like
            `bandReason` above, so a fully measured epoch keeps a byte-stable shape. */
         ...(td.dispersionReason ? { dispersionReason: td.dispersionReason } : {}),
+        /* ∅ The excluded share of THIS window, with its own population beside it. `omittedOf` is
+           this epoch's kept-interval count, which is what `beats` above counts, stated again here so
+           the share never has to borrow a denominator from another field. */
+        omittedIntervals: nOmitHere,
+        omittedOf: nOmitHere == null ? null : idx.length,
+        omittedPct: nOmitHere == null ? null : r1((100 * nOmitHere) / idx.length),
+        ...(nOmitHere == null ? { omittedPctReason: 'no-omit-mask' } : {}),
         // §1.6 link 2 — was a hardcoded `null` sitting among computed siblings, which is why the
         // modulation showed up as hf power on every epoch and never as a rate.
         respRate: ls ? ls.respRate : null,
@@ -7984,6 +8001,28 @@
        reason names the unmeasured correction rate. A4 is the case where a base EXISTED and the
        omission emptied it, so the arm reads that one reason by name. */
     const hrvOmitRefusal = td.dispersionReason === 'omit-leaves-under-2-intervals';
+    /* ∅ THE SHARE THE OMISSION TOOK FROM THE WHOLE-RECORD BASE, and the population it came from.
+       Row 2026-12-02-ppgdex-no-epoch-carries-its-excluded-share: the rail census published once per
+       CHANNEL, so no figure carried what the exclusion took from ITS OWN base. The count travels
+       with its population, because a share with no denominator is not a measurement — and here the
+       denominator is the load-bearing half, measured on a true twin (one carrier, one seed, the rail
+       the only difference; a 180 s ceiling run inside epoch 0 of a 600 s record):
+
+         epoch 0, rail   omittedIntervals 2 of  58  (3.4 %)   sdnn 163.0
+         epoch 0, clean  omittedIntervals 2 of 160  (1.3 %)   sdnn 163.7
+         epoch 1, both   omittedIntervals 2 of 176  (1.1 %)   sdnn 188.7   ← untouched control
+
+       A saturated span REMOVES BEATS, so there are no intervals inside it to flag: the flagged
+       share barely moves while the population falls 64 %. That is why NO GATE ARM READS THIS SHARE.
+       A floor on `omittedPct` — at `correctionRate`'s 20 %, or anywhere else — would have been an
+       arm that cannot fire on the one case it was written for, which is worse than no arm, and the
+       threshold would have looked principled while measuring the wrong population. The disclosure
+       is `omittedOf` beside every share, and a consumer compares it against a clean window. The
+       population is the kept series, so an empty one is `null`, never 0 % — nothing reports an
+       absence it could not measure. */
+    const hrvOmittedOf = spansOmit.length || null;
+    const hrvOmittedIntervals = hrvOmittedOf == null ? null : nOmitKept;
+    const hrvOmittedPct = hrvOmittedOf == null ? null : r1((100 * nOmitKept) / hrvOmittedOf);
     const hrvLowConfidence = hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
@@ -8447,6 +8486,12 @@
       nPinSpanIntervals,
       hrvLowConfidence,
       hrvLowConfidenceReason,
+      /* ∅ The excluded share of the kept interval series, with the population it came from. A
+         reader tells "no span was excluded" (0 over a real series) from "there was no series to
+         exclude from" (null) without reading another field. */
+      hrvOmittedIntervals,
+      hrvOmittedOf,
+      hrvOmittedPct,
       // §2 — WHY the confidence dropped, as a field rather than a substring of the reason. Coverage
       // and shape call for different consumer responses: a sparse night can still be down-weighted
       // and pooled, an alternating one must be discarded outright.
@@ -10313,6 +10358,12 @@
           units: 'ms',
           lowConfidence: !!r.hrvLowConfidence,
           lowConfidenceReason: r.hrvLowConfidenceReason || null,
+          /* ∅ The exclusion the figures above already applied, stated where a reader reads them. The
+             rail census travels per CHANNEL, so nothing here said what the omission took from THIS
+             base, and a saturated run moved `sdnnRobust` with nothing beside it. */
+          omittedIntervals: nz(r.hrvOmittedIntervals),
+          omittedOf: nz(r.hrvOmittedOf),
+          omittedPct: nz(r.hrvOmittedPct),
           // \u00a72 \u2014 additive: absent on every clean night, so no existing export moves.
           ...(r.hrvShapeViolation ? { shapeViolation: true } : {}),
           windowNote:
@@ -10438,6 +10489,12 @@
             coveredSpanSec: nz(e.coveredSpanSec),
             maxBeatGapSec: nz(e.maxBeatGapSec),
             ...(e.bandReason ? { bandReason: e.bandReason } : {}),
+            /* The seam is a whitelist, so the share leaves the node only because it is named here.
+               `omittedOf` travels with it: a share with no population is not a measurement. */
+            omittedIntervals: nz(e.omittedIntervals),
+            omittedOf: nz(e.omittedOf),
+            omittedPct: nz(e.omittedPct),
+            ...(e.omittedPctReason ? { omittedPctReason: e.omittedPctReason } : {}),
             motionIndex: nz(e.motionIndex),
             ledAgreementPct: nz(e.ledAgreementPct),
             position: e.position || 'unknown',

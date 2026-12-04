@@ -93,8 +93,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "abab69c85c75",
-        "computeHash": "f1e397b0c0dc"
+        "manifestHash": "e52e1d9023c5",
+        "computeHash": "ce091291bfad"
       },
       "evidence": {
         "envelopeRef": null,
@@ -123,8 +123,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "abab69c85c75",
-        "computeHash": "f1e397b0c0dc"
+        "manifestHash": "e52e1d9023c5",
+        "computeHash": "ce091291bfad"
       },
       "evidence": {
         "envelopeRef": null,
@@ -596,6 +596,9 @@
       "units": "ms",
       "lowConfidence": false,
       "lowConfidenceReason": null,
+      "omittedIntervals": 0,
+      "omittedOf": 42,
+      "omittedPct": 0,
       "windowNote": "sdnn/rmssd are whole-record (single-site PPG); per-5-min values live in epochs[]. Directly comparable to another node’s wholeRecord SDNN/RMSSD. hr is the DISPLAY rate instead: the 5-min epoch median on a record over 90 min, the whole-record rate below that. hrWindow names which one this export carries, and wholeRecordHR is the cross-node HR axis.",
       "sdnnNote": "whole-record sdnn runs high on optical — SDANN/baseline-wander inflation the chest ECG does not carry. sdnnIndex (mean of per-5-min SDNN) and sdnnRobust (quality-gated MEDIAN of per-5-min SDNN) both remove it, sdnnRobust the most; use sdnnRobust for cross-node SDNN comparison. Bias magnitudes are deliberately not quoted here: the earlier figures came from a single paired night and did not reproduce on the multi-night corpus."
     },
@@ -661,6 +664,9 @@
         "spanSec": 37.35,
         "coveredSpanSec": 37.35,
         "maxBeatGapSec": 0.95,
+        "omittedIntervals": 0,
+        "omittedOf": 42,
+        "omittedPct": 0,
         "motionIndex": null,
         "ledAgreementPct": 100,
         "position": "unknown",
