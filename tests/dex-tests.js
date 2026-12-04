@@ -7076,8 +7076,8 @@
         var sr = n.ls(rsa);
         /* ∅ EQ-2 (Kestrel #12623) — A BAND UNDER 1 ms² IS NOT A BAND OF ZERO. This modulation puts
            0.498 ms² in HF, and `Math.round` published it as 0. ECGDex's `_ecBandMs2` now keeps three
-           significant figures below 1 ms²; PpgDex and PulseDex each owe the same rule in a unit of
-           their own. So this leg reads what the group is about — a real modulation publishes a
+           significant figures below 1 ms², and PpgDex keeps it too since PQ-1; PulseDex still owes
+           the same rule in a unit of its own. So this leg reads what the group is about — a real modulation publishes a
            measured band, a rate and a ratio — and the rounding rule is pinned per node, beside each
            node's own engine. */
         T.ok('CONTROL · ' + n.id + ' · a 1 ms modulation at 0.25 Hz keeps its 15 br/min', Math.abs(sr.respRate - 15) < 0.1, JSON.stringify([sr.respRate, sr.hf]));
@@ -21597,7 +21597,21 @@
       T.ok('the all-zero file places NO beats (anti-vacuity for every leg below)', dead && dead.nBeats === 0, 'nBeats=' + (dead && dead.nBeats) + ' err=' + (dead && dead.error));
       T.ok('...and the control carries a real beat train', live && live.nBeats > 40, 'nBeats=' + (live && live.nBeats));
       T.eq('🔴 the DSP refuses the mean over no beats, rather than publishing a 0', dead.meanSQI, null);
-      T.eq('...and names the cause, so a consumer that cannot read `sqi` still learns why', dead.meanSQIReason, 'no beats were detected — no pulse population to score');
+      /* PQ-1 S2 · THE ALL-ZERO FILE IS THE NO-VOTER STATE, and the old sentence told the reader the
+         DETECTOR found nothing on a record whose columns the voter test had already declared
+         unreadable. Three states reach `nBeats 0` and each now names itself; the consequence clause
+         is unchanged, so a consumer parsing the old tail still matches. */
+      T.eq(
+        '...and names the cause, so a consumer that cannot read `sqi` still learns why',
+        dead.meanSQIReason,
+        'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran — no pulse population to score'
+      );
+      T.eq(
+        '…and the cause rides beside the beat COUNT too, which is the field a consumer reads first',
+        dead.nBeatsReason,
+        'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran'
+      );
+      T.eq('CONTROL · a record with beats carries no cause beside its count', live.nBeatsReason === undefined || live.nBeatsReason === null, true);
       T.eq('control: a record with beats carries no cause beside its mean', live.meanSQIReason, null);
       /* A8 — THE TWO CAUSES OF AN EMPTY SCORE POPULATION ARE DIFFERENT FAULTS. Above, no detector
          placed a beat. Here every detector placed a plausible 60 bpm train, and the three trains sit
@@ -21919,7 +21933,10 @@
       T.eq('...and `coveragePct`, which republishes the clean-beat share, is null too', dead.coveragePct, null);
       T.ok(
         'the two reasons are DIFFERENT, and each names its own cause rather than the other one',
-        dead.cleanBeatPctReason !== dead.analyzablePctReason && /no beats were detected/.test(dead.cleanBeatPctReason || '') && /clean-beat share is unmeasured/.test(dead.analyzablePctReason || ''),
+        dead.cleanBeatPctReason !== dead.analyzablePctReason &&
+          /no pulse population to score/.test(dead.cleanBeatPctReason || '') &&
+          /no optical channel was usable/.test(dead.cleanBeatPctReason || '') &&
+          /clean-beat share is unmeasured/.test(dead.analyzablePctReason || ''),
         'clean=' + dead.cleanBeatPctReason + ' | analyzable=' + dead.analyzablePctReason
       );
 
@@ -22023,6 +22040,217 @@
       }
     });
 
+    /* ── PQ-1 · THE POPULATION BEHIND EVERY SCORE ──────────────────────────────────────────────
+       Tern #12537 S1-S3, batch 189 F1, and Heron's band-rounding finding (#12618). Four defects of
+       one family: a score, a share, a rate and a span each published a number whose POPULATION the
+       reader could not see, and three of them counted an unmeasured cell as a measured best case. */
+    group('PpgDex quality block — the population behind every score, and a sub-1 ms² band (PQ-1)', 'ppgdex-dsp · absence · pq-1', function (T) {
+      var P = env.PPGDSP || (env.PpgDex && env.PpgDex._bare);
+      if (!P || typeof P.beatSQI !== 'function' || typeof P.ppgSpanSupport !== 'function' || typeof P.ppgBandMs2 !== 'function' || typeof P.lombScargle !== 'function') {
+        T.skip('PPGDSP.beatSQI + ppgSpanSupport + ppgBandMs2 + lombScargle exposed', 'PpgDex not co-loaded in this runner');
+        return;
+      }
+
+      // ── S1 · A BEAT NO INERTIAL SAMPLE REACHED HAS NO MOTION SCORE ──────────────────────────
+      /* `motionAt` is numeric, so an unreached cell answers 0 and `motFactor` reads that as perfect
+         stillness: the beat scored as if the sensor had watched it lie still. The coverage question
+         is tri-state and now comes FIRST, so such a beat carries `null` and leaves the population. */
+      var fs = 100,
+        bp = [];
+      for (var i = 0; i < 1200; i++) {
+        var ph = (i % fs) / fs;
+        bp.push(Math.exp(-Math.pow((ph - 0.2) / 0.06, 2)) + 0.3 * Math.exp(-Math.pow((ph - 0.45) / 0.1, 2)));
+      }
+      var peaks = [];
+      for (var k = 1; k <= 10; k++) peaks.push(k * fs + 20);
+      var still = function () {
+        return 0;
+      };
+      var covered = P.beatSQI(bp, peaks, fs, still, null, null, function () {
+        return true;
+      });
+      T.ok(
+        'ANTI-VACUITY · every beat of the control scores a number',
+        covered.length === 10 &&
+          covered.every(function (q) {
+            return typeof q === 'number' && q > 0;
+          }),
+        JSON.stringify(covered)
+      );
+      var blank = [peaks[3], peaks[4], peaks[5]];
+      var partial = P.beatSQI(bp, peaks, fs, still, null, null, function (samp) {
+        return blank.indexOf(samp) < 0;
+      });
+      T.eq(
+        '🔴 the three beats inside the inertial blank carry null, not a score over a fabricated stillness',
+        JSON.stringify(
+          partial.map(function (q) {
+            return q == null ? null : 1;
+          })
+        ),
+        JSON.stringify([1, 1, 1, null, null, null, 1, 1, 1, 1])
+      );
+      T.eq(
+        '…and no covered beat moved a digit',
+        JSON.stringify(
+          partial.filter(function (q, j) {
+            return blank.indexOf(peaks[j]) < 0;
+          })
+        ),
+        JSON.stringify(
+          covered.filter(function (q, j) {
+            return blank.indexOf(peaks[j]) < 0;
+          })
+        )
+      );
+      var legacy = P.beatSQI(bp, peaks, fs, still, null, null);
+      T.eq('CONTROL · a caller with no coverage function scores every beat, byte-for-byte as before', JSON.stringify(legacy), JSON.stringify(covered));
+      T.ok(
+        'CONTROL · the retired rule read the unreached cell as the BEST motion score',
+        typeof legacy[4] === 'number' && legacy[4] > 0 && partial[4] === null,
+        'old=' + legacy[4] + ' new=' + partial[4]
+      );
+
+      // ── F1 · A BEATLESS STRETCH IS NOT SUPPORT ──────────────────────────────────────────────
+      var t = [];
+      for (var a = 0; a < 60; a++) t.push(a);
+      for (var b = 0; b < 60; b++) t.push(240 + b);
+      var sup = P.ppgSpanSupport(t);
+      T.eq('the span still runs first beat to last', Math.round(sup.spanSec), 299);
+      T.eq('🔴 the covered span subtracts the beatless stretch', Math.round(sup.coveredSpanSec), 118);
+      T.eq('…and the largest gap travels beside it, because thirty 6 s gaps are not one 181 s gap', Math.round(sup.maxBeatGapSec), 181);
+      T.eq('…with the gap COUNT, so a reader can tell those two apart', sup.nBeatGaps, 1);
+      T.eq('CONTROL · the retired rule published the whole window as support', Math.round(t[t.length - 1] - t[0]), 299);
+      var dense = P.ppgSpanSupport([0, 1, 2, 3, 4, 5]);
+      T.eq('a fully covered series reports its whole span as covered', JSON.stringify([dense.spanSec, dense.coveredSpanSec, dense.nBeatGaps]), JSON.stringify([5, 5, 0]));
+      T.eq('∅ one beat carries no span at all — null, never 0', JSON.stringify(P.ppgSpanSupport([7])), JSON.stringify({ spanSec: null, coveredSpanSec: null, maxBeatGapSec: null, nBeatGaps: null }));
+      /* The spectrum itself carries the pair, which is the road the node-export frequency block and
+         every epoch read. The series is 8 intervals, the guard's floor, split by one 120 s gap. */
+      var lsT = [0, 1, 2, 3, 4, 125, 126, 127, 128, 129],
+        lsV = [900, 920, 880, 910, 900, 905, 915, 885, 920, 900];
+      var ls = P.lombScargle(lsT, lsV);
+      T.ok(
+        'the spectrum publishes a covered span under its span, and names the gap',
+        ls && ls.coveredSpanSec < ls.spanSec && Math.round(ls.maxBeatGapSec) === 121,
+        JSON.stringify(ls && { s: ls.spanSec, c: ls.coveredSpanSec, g: ls.maxBeatGapSec })
+      );
+
+      // ── HERON #12618 · A SUB-1 ms² BAND IS A MEASUREMENT ────────────────────────────────────
+      T.eq('🔴 a 0.498 ms² band keeps three significant figures', P.ppgBandMs2(0.498), 0.498);
+      T.eq('CONTROL · the retired rounding published that band as 0, which reads as absence', Math.round(0.498), 0);
+      T.eq('a band three orders below the integer keeps three figures too', P.ppgBandMs2(0.000123456), 0.000123);
+      T.eq('at or above 1 ms² the published integer holds the value', P.ppgBandMs2(12.6), 13);
+      T.eq('an EXACT 0 stays 0 — the variance floor sets the three bands to zero deliberately', P.ppgBandMs2(0), 0);
+      T.eq('∅ a non-finite input refuses', JSON.stringify([P.ppgBandMs2(NaN), P.ppgBandMs2(Infinity), P.ppgBandMs2(null)]), JSON.stringify([null, null, null]));
+      var dsT = [],
+        dsV = [];
+      for (var m = 0; m < 240; m++) {
+        dsT.push(m * 0.9);
+        dsV.push(900 + 40 * Math.sin((2 * Math.PI * m) / 12) + 15 * Math.sin((2 * Math.PI * m) / 60));
+      }
+      var ds = P.lombScargle(dsT, dsV);
+      T.ok('ANTI-VACUITY · the control spectrum reports three bands', ds && ds.vlf != null && ds.lf != null && ds.hf != null, JSON.stringify(ds && { v: ds.vlf, l: ds.lf, h: ds.hf }));
+      T.eq('the Task-Force identity still holds EXACTLY on the published parts', ds.vlf + ds.lf + ds.hf, ds.totalPower);
+
+      // ── S2 / S3 · THE RECORD, OVER TWO SYNTHETIC RECORDINGS ─────────────────────────────────
+      var D = env.PpgDex || null;
+      if (!D || typeof P.analyze !== 'function' || typeof P.parsePPG !== 'function') {
+        T.skip('the analyze road', 'PpgDex.analyze not reachable in this runner');
+        return;
+      }
+      var p2 = function (v) {
+        return String(v).padStart(2, '0');
+      };
+      var mkFile = function (sec, pulse) {
+        var sfs = 55,
+          rows = Math.round(sec * sfs),
+          stepMs = 1000 / sfs,
+          out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var q = 0; q < rows; q++) {
+          var tt = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + Math.round(q * stepMs));
+          var ts =
+            tt.getUTCFullYear() +
+            '-' +
+            p2(tt.getUTCMonth() + 1) +
+            '-' +
+            p2(tt.getUTCDate()) +
+            ' ' +
+            p2(tt.getUTCHours()) +
+            ':' +
+            p2(tt.getUTCMinutes()) +
+            ':' +
+            p2(tt.getUTCSeconds()) +
+            '.' +
+            String(tt.getUTCMilliseconds()).padStart(3, '0');
+          var phi = (q / sfs) % 1;
+          var wv = Math.exp(-Math.pow((phi - 0.15) / 0.07, 2)) + 0.35 * Math.exp(-Math.pow((phi - 0.42) / 0.1, 2)) - 0.15 * Math.exp(-Math.pow((phi - 0.75) / 0.25, 2));
+          var v = pulse ? 20000 + 800 * wv : 0;
+          out.push(ts + ';' + Math.round(q * stepMs * 1e6) + ';' + Math.round(v) + ';' + Math.round(v * 0.95 + 30) + ';' + Math.round(v * 1.03 - 25) + ';400');
+        }
+        return out.join('\n');
+      };
+      var runFile = function (txt) {
+        try {
+          return P.analyze(P.parsePPG(txt, undefined), null);
+        } catch (e) {
+          return { error: String(e.message) };
+        }
+      };
+      var zero = runFile(mkFile(300, false)),
+        beats = runFile(mkFile(600, true));
+      T.ok(
+        'ANTI-VACUITY · the all-zero file places no beat and the control carries a train',
+        zero.nBeats === 0 && beats.nBeats > 400,
+        'zero=' + zero.nBeats + ' live=' + beats.nBeats + ' err=' + zero.error + '/' + beats.error
+      );
+      /* S2 · the all-zero file is the NO-VOTER state: every column failed the voter test, so no vote
+         ran at all. The old single sentence sent a reader to the detector. */
+      T.eq(
+        '🔴 S2 · the cause beside a 0 beat count names the unusable CHANNEL, not the detector',
+        zero.nBeatsReason,
+        'no optical channel was usable — no column carried a plausible pulse cadence, so no vote ran'
+      );
+      T.ok('…and the refusal that consumes it keeps the consequence clause every consumer reads', /— no pulse population to score$/.test(String(zero.meanSQIReason)), String(zero.meanSQIReason));
+      T.ok('CONTROL · a record with beats publishes no cause beside its count', beats.nBeatsReason == null, String(beats.nBeatsReason));
+      /* S3 · the rate kept the whole record and dropped the set it rests on. */
+      T.eq('🔴 S3 · the display rate names the set it rests on', beats.dispHrBasis, 'kept-intervals');
+      T.ok(
+        '…and carries the accepted count behind it, under the detected beat count',
+        typeof beats.dispHrAcceptedBeats === 'number' && beats.dispHrAcceptedBeats > 0 && beats.dispHrAcceptedBeats <= beats.nBeats,
+        'accepted=' + beats.dispHrAcceptedBeats + ' of ' + beats.nBeats
+      );
+      T.eq('∅ a record with no rate publishes no basis and no count — null, never 0', JSON.stringify([zero.dispHr, zero.dispHrBasis, zero.dispHrAcceptedBeats]), JSON.stringify([null, null, null]));
+      T.ok(
+        'the epoch population is absent on a record under the epoch-median threshold',
+        beats.dispHrEpochs == null && beats.dispHrWindow === 'wholeRecord',
+        beats.dispHrWindow + ' / ' + beats.dispHrEpochs
+      );
+      /* F1 · the epoch and the whole record both carry the covered span. This control is gapless, so
+         the covered span EQUALS the span — the leg that proves the subtraction is the unit above. */
+      T.ok(
+        'every epoch carries a covered span and a largest gap beside its span',
+        (beats.epochs || []).length > 0 &&
+          beats.epochs.every(function (e) {
+            return typeof e.spanSec === 'number' && typeof e.coveredSpanSec === 'number' && typeof e.maxBeatGapSec === 'number';
+          }),
+        JSON.stringify((beats.epochs || [])[0])
+      );
+      T.eq('a gapless record reports its whole span as covered', beats.freq.spanSec, beats.freq.coveredSpanSec);
+      // ── THE EXPORT ROAD · a cause the producer computes and the export drops reaches no reader ──
+      if (typeof D.buildSummaryExport === 'function') {
+        var sum = D.buildSummaryExport(beats, {});
+        T.eq('the summary export carries the basis beside the rate', sum.hrv.time.hrBasis, 'kept-intervals');
+        T.eq('…and the accepted count the record measured', sum.hrv.time.hrAcceptedBeats, beats.dispHrAcceptedBeats);
+        T.eq(
+          '…and the span support behind the five band figures',
+          JSON.stringify([sum.hrv.frequency.spanSec, sum.hrv.frequency.coveredSpanSec]),
+          JSON.stringify([beats.freq.spanSec, beats.freq.coveredSpanSec])
+        );
+        var zsum = D.buildSummaryExport(zero, {});
+        T.eq('…and a refused rate exports its absence with no basis', JSON.stringify([zsum.hrv.time.hr, zsum.hrv.time.hrBasis, zsum.hrv.time.hrAcceptedBeats]), JSON.stringify([null, null, null]));
+        T.eq('…and the no-beat cause reaches the export quality block', zsum.quality.beatsReason, zero.nBeatsReason);
+      } else T.skip('the summary export road', 'buildSummaryExport not exposed in this runner');
+    });
     group('PpgDex device PPI — a contact bit the device never supported is null, and a measured 0 leaves the comparison (PG-2)', 'ppgdex-dsp · absence', function (T) {
       var P = env.PPGDSP || (env.PpgDex && env.PpgDex._bare);
       if (!P || typeof P.parseDevicePPI !== 'function' || typeof P.validatePPI !== 'function') {
@@ -61322,6 +61550,12 @@
           'function lombScargle(){return null;}',
           'var _PPG_EPOCH_SEC = 300;'
         ].join('\n');
+        /* PQ-1 · `buildEpochs` now calls the span-support rule, so the realm carries the REAL one
+           sliced out of the source rather than a stub that could drift from it. */
+        var s0 = src.indexOf('  const PPG_BEAT_GAP_SEC = 5;'),
+          s1 = src.indexOf('  function lombScargle(tt, nn) {');
+        T.ok('anti-vacuity · the span-support rule slices out', s0 > 0 && s1 > s0, 'slice ' + s0 + '…' + s1);
+        stubs = stubs + '\n' + src.slice(s0, s1);
         runEp = new Function('nn', 'tt', 'omit', stubs + '\n' + src.slice(t0, t1) + '\n' + src.slice(b0, b1) + '\nreturn buildEpochs(nn, tt, null, null, null, null, null, omit);');
       }
       if (!runEp) T.ok('the epoch realm builds', false, 'anchors moved');
@@ -72126,7 +72360,10 @@
       );
 
       // ── THE PRODUCER, DRIVEN ──
-      var a0 = dsp.indexOf('const motionRejected = motion.hasData');
+      /* PQ-1 moved the START of this block: the share now runs over the beats the inertial gate
+         COULD READ, so `_motionExamined` is the first declaration of the producer and
+         `motionCoveredAt` plus the no-beat cause come in as arguments. */
+      var a0 = dsp.indexOf('const _motionExamined = motion.hasData');
       var a1 = dsp.indexOf(';', dsp.indexOf('no pulse population to gate for motion'));
       T.ok('the rate and its cause are declared together', a0 > 0 && a1 > a0, 'start=' + a0 + ' end=' + a1);
       if (a0 < 0 || a1 < a0) return;
@@ -72134,9 +72371,27 @@
       var r1 = function (v) {
         return Math.round(v * 10) / 10;
       };
-      var run = function (motion, peaks, motionAt) {
-        var fn = new Function('motion', 'det', 'motionAt', 'r1', block + '\nreturn { pct: motionRejectedPct, reason: motionRejectedPctReason, rejected: motionRejected };');
-        return fn(motion, { peaks: peaks }, motionAt, r1);
+      var run = function (motion, peaks, motionAt, motionCoveredAt) {
+        var fn = new Function(
+          'motion',
+          'det',
+          'motionAt',
+          'r1',
+          'motionCoveredAt',
+          'noBeatCause',
+          block + '\nreturn { pct: motionRejectedPct, reason: motionRejectedPctReason, rejected: motionRejected, examined: nBeatsMotionExamined };'
+        );
+        return fn(
+          motion,
+          { peaks: peaks },
+          motionAt,
+          r1,
+          motionCoveredAt ||
+            function () {
+              return true;
+            },
+          'no beats were detected'
+        );
       };
       var noMotion = run({ hasData: false }, [10, 20, 30], null);
       T.eq('no inertial stream refuses the rate', noMotion.pct, null);
