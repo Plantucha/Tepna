@@ -55,6 +55,16 @@
 
     /* ── VALIDATED — CGM consensus metrics + established risk indices ───────── */
     gmi: { label: 'GMI', unit: '%', goodDirection: 'down', depth: 'basic', evidence: 'validated', cite: 'Glucose Management Indicator — 3.31 + 0.02392·mean (Bergenstal 2018)' },
+    /* GD-1 D2 · the same number over fewer than 14 days of wear. The suite's own length tier (`tierOf`) ties a robust GMI to
+       14 d, so a short record is graded one rung down and the tile says how many days stand behind it. */
+    gmiShort: {
+      label: 'GMI (under 14 d)',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'basic',
+      evidence: 'emerging',
+      cite: 'GMI = 3.31 + 0.02392·mean over under 14 days of wear — the suite length tier (tierOf) reads a robust GMI from 14 d'
+    },
     ea1c: { label: 'Est. HbA1c', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'ADAG estimated HbA1c — (mean+46.7)/28.7' },
     cv: { label: 'CV', unit: '%', goodDirection: 'down', depth: 'basic', evidence: 'validated', cite: 'Coefficient of variation — stability threshold <36% (consensus 2019)' },
     tir: { label: 'Time in Range', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'TIR 70–180 mg/dL — primary CGM consensus metric (2019)' },
@@ -115,6 +125,7 @@
     'nocturnal hypos': 'nocHypo',
     excursions: 'excursions',
     gmi: 'gmi',
+    'gmi (under 14 d)': 'gmiShort',
     'est. hba1c': 'ea1c',
     'est hba1c': 'ea1c',
     cv: 'cv',

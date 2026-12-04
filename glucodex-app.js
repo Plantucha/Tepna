@@ -197,6 +197,13 @@ import './glucodex-profile.js';
   //  stored `glucose` summary block (mean/GMI/CV/TIR/MODD/ADRR/dawn) + events.
   //  No recompute, no re-stamp; the full-resolution per-reading trace is greyed.
   // ════════════════════════════════════════════════════════════════════════
+  /* GD-1 D2 · under 14 d of wear the GMI reads the registry's short-record label, so it carries the badge `gmiShort`
+     holds. The literal stands when the registry is absent. */
+  function gmiLabel(r) {
+    if (r.gmiDays == null || r.gmiDays >= 14) return 'GMI';
+    const R = window.GlucoRegistry;
+    return (R && R.REGISTRY && R.REGISTRY.gmiShort && R.REGISTRY.gmiShort.label) || 'GMI (under 14 d)';
+  }
   function _gesc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -494,7 +501,12 @@ import './glucodex-profile.js';
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
       { l: 'Stability Score', v: r.stabilityScore, sub: 'TIR+CV+hypo · 0–100', s: r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad' },
-      { l: 'GMI', v: UI.pctText(r.gmi), sub: 'lab-A1c proxy', s: UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')) },
+      {
+        l: gmiLabel(r),
+        v: UI.pctText(r.gmi),
+        sub: 'lab-A1c proxy' + (r.gmiDays == null ? '' : ' · ' + r.gmiDays + ' d of wear'),
+        s: UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad'))
+      },
       { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad' }
     ];
     if (r.gmiCheck)
@@ -1510,7 +1522,14 @@ import './glucodex-profile.js';
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.cmp('<', 154), r.mean < 140 ? 'ok' : r.mean < 160 ? 'warn' : 'bad', 'Average sensor glucose'],
-      ['GMI', r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
+      [
+        gmiLabel(r),
+        r.gmi == null ? '\u2014' : r.gmi,
+        r.gmi == null ? '' : '%',
+        '<6.0',
+        UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')),
+        '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'
+      ],
       ['Est. HbA1c', r.ea1c, '%', '<6.0', r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad', '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', r.sd < 50 ? 'ok' : 'warn', 'Standard deviation'],
       ['CV', r.cv, '%', '<36', r.cv < 36 ? 'ok' : r.cv < 42 ? 'warn' : 'bad', 'SD/mean — stability threshold'],
