@@ -1954,7 +1954,12 @@ function renderAll() {
             if (!def) return;
             var ser = _chrono
               .map(function (n, i) {
-                return { x: i, t: window.OXYCross.nightTms(n), v: def.get(n), w: window.OXYCross.nightWeight(n) };
+                /* IN-3 (Tern batch 58) — `nightWeight` answers null for a night that states neither
+                   coverage nor an analysed share, and `crossNight` reads a null weight as 1. An
+                   unmeasured night then outweighed one measured at 20 %. The card floors the null at
+                   0.05, the envelope's `W_FLOOR`, the way `crossNightBlock` does in oxydex-cross.js. */
+                var nw = window.OXYCross.nightWeight(n);
+                return { x: i, t: window.OXYCross.nightTms(n), v: def.get(n), w: nw == null || !isFinite(nw) ? 0.05 : nw };
               })
               .filter(function (p) {
                 return p.v != null && isFinite(p.v);
