@@ -1036,7 +1036,19 @@ function regenerate(wt, nowMs) {
   }
 }
 
-export function regenDecision({ mainSha, last, regenOpen, dryRun }) {
+/* RB-1 · ONE REGENERATION PR PER WINDOW, NOT ONE PER SOURCE MERGE (owner decision, Kestrel #12492).
+   Each regen PR takes a queue slot and a full CI run. Measured over the 300 merges of 2026-12-01 → 12-04:
+   33 regen PRs, 11 per 100 merges, a median 77 min apart and a median 67 min from open to merge. The
+   one-in-flight rule above already spaces them. A replay of those merge times under a minimum spacing
+   from one opening to the next gave regens per 100 merges of 14.3 at 0 min, 9.0 at 120 min and 6.7 at
+   180 min. The replay over-counts at 0 min (43 against the 33 that merged), so read it for the ratio.
+   180 min halves the regen PRs. The price is staleness: main's built outputs lag its source for longer,
+   by a modelled mean of about 100 min more. CI's build-first step judges every PR on a fresh build, so
+   the price falls only on a local run that skips `build.mjs`. A `current` or failed pass opens nothing,
+   so it starts no window. */
+export const REGEN_WINDOW_MIN = 180;
+
+export function regenDecision({ mainSha, last, regenOpen, dryRun, nowMs = null, windowMin = REGEN_WINDOW_MIN }) {
   if (!mainSha) return { run: false, line: 'REGEN not planned: origin/main unreadable in the walker checkout' };
   if (last?.main === mainSha) {
     /* The sha stays recorded, so a stopped build does not re-run every pass. The outcome stays on the page
@@ -1047,6 +1059,12 @@ export function regenDecision({ mainSha, last, regenOpen, dryRun }) {
     return { run: false, line: `ALERT regen: main@${mainSha.slice(0, 9)} was not rebuilt — ${res} — standing until a later main builds` };
   }
   if (regenOpen) return { run: false, line: `REGEN waits: walker regeneration PR #${regenOpen.number} is open` };
+  /* An unread clock or an unrecorded opening starts no wait: the window only ever delays a build. */
+  const since = Number.isFinite(nowMs) && Number.isFinite(last?.openedAt) ? (nowMs - last.openedAt) / 60000 : null;
+  if (since !== null && since >= 0 && since < windowMin) {
+    const next = new Date(last.openedAt + windowMin * 60000).toISOString().slice(11, 16);
+    return { run: false, line: `REGEN waits: the last regeneration PR opened ${Math.round(since)} min ago — one per ${windowMin} min, next at ${next}Z` };
+  }
   if (dryRun) return { run: false, line: `REGEN would build main@${mainSha.slice(0, 9)}` };
   return { run: true, line: null };
 }
@@ -1435,11 +1453,13 @@ export function pass(opts) {
     mainSha = null;
   }
   const regenOpen = snap.prs.find((p) => (p.branch || '').startsWith(REGEN_BRANCH_PREFIX));
-  const rd = regenDecision({ mainSha, last: state.regen, regenOpen, dryRun: opts.dryRun });
+  const rd = regenDecision({ mainSha, last: state.regen, regenOpen, dryRun: opts.dryRun, nowMs: now });
   if (rd.line) resLines.push(rd.line);
   if (rd.run) {
     const rr = regenerate(opts.worktree, now);
-    state.regen = { main: rr.sha || mainSha, result: rr.result, at: now };
+    /* `openedAt` survives a pass that opened nothing, so the window counts from the last real opening. */
+    const openedAt = /^opened:/.test(rr.result) ? now : (state.regen.openedAt ?? null);
+    state.regen = { main: rr.sha || mainSha, result: rr.result, at: now, openedAt };
     resLines.push(`REGEN main@${String(rr.sha || mainSha).slice(0, 9)} → ${rr.result}`);
   }
   /* Wakes: one addressed note to a rig bird that a merge left idle. */
@@ -2139,6 +2159,15 @@ function selftest() {
     eq(regenDecision({ mainSha: S, last: {}, regenOpen: { number: 9 } }).run, false, 'regen: one PR in flight');
     eq(regenDecision({ mainSha: S, last: {}, dryRun: true }).run, false, 'regen: a dry run builds nothing');
     eq(regenDecision({ mainSha: S, last: { main: 'b' } }).run, true, 'regen: a new sha builds');
+    const H = 3600000;
+    eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 10 * H }, nowMs: 11 * H }).run, false, 'regen: inside the window it waits');
+    eq(/one per 180 min, next at 13:00Z/.test(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 10 * H }, nowMs: 11 * H }).line), true, 'regen: the wait names the window and the next slot');
+    eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 10 * H }, nowMs: 13 * H }).run, true, 'regen: at the window edge it builds');
+    eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: null }, nowMs: 11 * H }).run, true, 'regen: no recorded opening starts no wait');
+    eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 10 * H } }).run, true, 'regen: an unread clock starts no wait');
+    eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 12 * H }, nowMs: 11 * H }).run, true, 'regen: an opening in the future starts no wait');
+    eq(regenDecision({ mainSha: S, last: { main: 'b', openedAt: 10 * H }, nowMs: 11 * H, windowMin: 30 }).run, true, 'regen: the window is a parameter');
+    eq(regenDecision({ mainSha: S, last: {}, regenOpen: { number: 9 }, nowMs: 11 * H }).line.includes('#9'), true, 'regen: an open PR still answers before the window');
     eq(REGEN_SUBJECT.startsWith('regen:'), true, 'regen: the subject carries the commit-shape prefix');
     eq(/^Rule 0: /.test(regenBody(['OxyDex.html'], S)), true, 'regen: the body opens with Rule 0');
     eq(/Fleet-Session: /.test(regenBody(['OxyDex.html'], S)), true, 'regen: the body carries the trailer');
