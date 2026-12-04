@@ -262,8 +262,28 @@ import { EEGUI } from './eegdex-render.js';
       } catch (e) {
         frame = { ok: false, reason: 'edf-header-refused — ' + ((e && e.message) || String(e)) };
       }
-      showFrame(frame, file.name, 'edf-unreadable', frame && frame.truncated ? ' · the last data record is truncated' : '', ignored);
+      showFrame(frame, file.name, 'edf-unreadable', edfNote(frame), ignored);
     });
+  }
+
+  /* THE STATUS NOTE NAMES ONLY A POSITION THE READER MEASURED (Tern batch 190 F1). A payload that
+     ends inside a record lost its end. A payload of whole records that falls short of the declared
+     count says nothing about where the absent records sat, so the note says the position is unknown.
+     An EDF+D file with declared gaps names their count and length. */
+  function edfNote(frame) {
+    if (!frame) return '';
+    var note = '';
+    if (frame.truncated) {
+      if (frame.lossPosition === 'end') note += ' · the last data record is truncated';
+      else {
+        var absent = frame.numRecords != null && frame.recordsRead != null ? frame.numRecords - frame.recordsRead : null;
+        note += ' · ' + (absent != null ? absent + ' of ' + frame.numRecords + ' records absent' : 'records absent') + ', position not measured';
+      }
+    }
+    var rt = frame.recordTime;
+    if (rt && rt.gapCount) note += ' · ' + rt.gapCount + ' declared gap(s), ' + Math.round(rt.gapSec) + ' s without signal';
+    if (rt && rt.reason) note += ' · record onsets not used (' + rt.reason + ')';
+    return note;
   }
 
   /* One path from a frame to the screen, for the EDF and the Muse reader alike. A refusal names the

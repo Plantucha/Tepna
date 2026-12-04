@@ -155,6 +155,22 @@
     return out;
   }
 
+  /* The onset of the FIRST TAL in an annotation lane's record bytes, which EDF+ makes the record's
+     timekeeping TAL: `+<onset>\x14\x14\x00`. Returns seconds, or `null` when the bytes hold no
+     signed decimal onset before the first 0x14 or 0x15. Never a guessed onset. */
+  function talRecordOnset(bytes) {
+    var t = '';
+    for (var i = 0; i < bytes.length && i < 64; i++) {
+      var b = bytes[i];
+      if (b === 0x14 || b === 0x15) break;
+      if (b === 0x00) return null;
+      t += String.fromCharCode(b);
+    }
+    if (!/^[+-]\d+(\.\d+)?$/.test(t)) return null;
+    var v = parseFloat(t);
+    return isFinite(v) ? v : null;
+  }
+
   /* Map vendor annotation text → canonical class (ResMed AirSense EVE/CSL). */
   function classifyAnnotation(text) {
     var s = String(text || '').toLowerCase();
@@ -210,6 +226,12 @@
     var recDurSec = asciiNum(buf, 244, 8);
     var ns = asciiInt(buf, 252, 4);
     var edfPlus = /EDF\+/.test(reserved);
+    /* THE LETTER AFTER THE PLUS (Tern batch 190 F1, EF-1). `EDF+C` is continuous: the header stamp
+       places every record. `EDF+D` is discontinuous: each record states its own onset in the first
+       TAL of its annotation lane, and the time between two records can hold a gap. The test above
+       read the plus and not the letter, so both forms took one road. `null` for plain EDF, or for an
+       EDF+ header that names neither letter. */
+    var continuity = edfPlus ? (/EDF\+D/.test(reserved) ? 'D' : /EDF\+C/.test(reserved) ? 'C' : null) : null;
 
     if (!ns || ns < 1) throw new Error('EDF: bad signal count ns=' + ns);
     if (!headerBytes) headerBytes = 256 + ns * 256;
@@ -367,12 +389,19 @@
     var annotations = [];
     var clock = parseEdfClock(startdate, starttime);
 
+    /* ∅ THE RECORD ONSETS OF AN EDF+D FILE, one per record read, in seconds after the header stamp.
+       `parseTAL` drops the timekeeping TAL because its text is empty, so this reads its onset here,
+       from the first annotation lane of each record. A record whose onset does not parse holds
+       `null`, never its index times the record duration. `null` for every other form. */
+    var recordOnsets = continuity === 'D' ? [] : null;
+
     for (var r = 0; r < recordsRead; r++) {
       var p = dataStart + r * bytesPerRecord;
       for (var sg = 0; sg < ns; sg++) {
         var spr2 = sampPerRec[sg]; // non-null by the geometry guard above
         if (annIdx[sg]) {
           var annBytes = new Uint8Array(buf, p, spr2 * 2);
+          if (recordOnsets && recordOnsets.length === r) recordOnsets.push(talRecordOnset(annBytes));
           var tals = parseTAL(annBytes);
           for (var k = 0; k < tals.length; k++) {
             var cls = classifyAnnotation(tals[k].text);
@@ -405,6 +434,7 @@
           sig.data[sig._w++] = scale === null ? NaN : (dig - dMin) * scale + pMin;
         }
       }
+      if (recordOnsets && recordOnsets.length === r) recordOnsets.push(null); // no annotation lane: no onset
     }
 
     // drop the timekeeping-only empty annotations already handled (text-empty skipped in parseTAL)
@@ -419,6 +449,12 @@
       numRecords: numRecords,
       recordsRead: recordsRead,
       truncated: truncated,
+      /* A payload that ends inside a record: the loss sits at the END of the file. When the payload
+         divides into whole records and still falls short of the declared count, the bytes do not say
+         where the absent records were (Tern batch 190 F1). */
+      partialTail: partialTail,
+      continuity: continuity,
+      recordOnsets: recordOnsets,
       recDurSec: recDurSec,
       ns: ns,
       signals: signals,

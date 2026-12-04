@@ -1360,6 +1360,81 @@
      file has no EEG", which is the same class of lie one layer up. */
   var EEG_LABEL_RE = /\b(EEG|C3|C4|O1|O2|F3|F4|F7|F8|Fp1|Fp2|Fpz|Cz|Pz|AF7|AF8|TP9|TP10)\b/i;
 
+  /* ── EDF+D: EACH RECORD AT ITS OWN ONSET (Tern batch 190 F1, EF-1) ──────────────────────────
+     An `EDF+D` file states the onset of every data record, and the reader decodes the records end to
+     end. Placed by index, a 637 s gap the file declares became four adjacent epochs and a 120 s night.
+     This places each record at its onset and writes NaN over the declared gap, as `ingestMuseRaw`
+     does for a lost record. `epochAbsence` then names an epoch over the gap `partial-hole` or
+     `signal-absent`, and the band and spectrogram paths refuse it through the rules they carry.
+     A discontinuity refuses and reduced coverage annotates (owner ruling 2026-09-17).
+     The repair is the NARROW one Kestrel accepted (#12634). An onset list that does not parse,
+     overlaps or spans more than `EDF_ONSET_SPAN_MAX_SEC` keeps the records end to end and names the
+     reason in `recordTime.reason`. It does not refuse the file. An `EDF+D` file with no gap keeps
+     every sample. */
+  var EDF_ONSET_SPAN_MAX_SEC = 72 * 3600;
+  function edfPlaceRecords(edf, ch) {
+    var cont = edf.continuity == null ? null : edf.continuity;
+    var out = { samples: ch.data, shiftSec: 0, time: { continuity: cont, placed: 'end-to-end', reason: null, gapCount: 0, gapSec: 0, gaps: [] } };
+    if (cont !== 'D') return out;
+    var on = edf.recordOnsets,
+      nRec = edf.recordsRead,
+      spr = ch._spr,
+      dur = edf.recDurSec,
+      fs = ch.fs,
+      r;
+    if (!Array.isArray(on) || !(nRec > 0) || on.length !== nRec || !(spr > 0) || !(dur > 0) || !(fs > 0)) {
+      out.time.reason = 'record-onsets-unreadable';
+      return out;
+    }
+    var half = 0.5 / fs;
+    for (r = 0; r < nRec; r++) {
+      if (on[r] == null || !isFinite(on[r])) {
+        out.time.reason = 'record-onset-unreadable';
+        return out;
+      }
+      if (r > 0 && on[r] < on[r - 1] + dur - half) {
+        out.time.reason = 'record-onsets-overlap';
+        return out;
+      }
+    }
+    var span = on[nRec - 1] - on[0] + dur;
+    if (span > EDF_ONSET_SPAN_MAX_SEC) {
+      out.time.reason = 'record-onset-span-implausible';
+      return out;
+    }
+    out.time.placed = 'onsets';
+    out.shiftSec = on[0];
+    var gaps = [],
+      gapCount = 0,
+      gapSec = 0;
+    for (r = 1; r < nRec; r++) {
+      var g = on[r] - (on[r - 1] + dur);
+      if (g <= half) continue;
+      gapCount++;
+      gapSec += g;
+      if (gaps.length < 64) gaps.push({ afterRecord: r - 1, firstSample: Math.round((on[r - 1] + dur - on[0]) * fs), samples: Math.round(g * fs), sec: +g.toFixed(6) });
+    }
+    out.time.gapCount = gapCount;
+    out.time.gapSec = +gapSec.toFixed(6);
+    out.time.gaps = gaps;
+    if (!gapCount) return out;
+    var placed = new Float32Array(Math.round((on[nRec - 1] - on[0]) * fs) + spr);
+    placed.fill(NaN);
+    for (r = 0; r < nRec; r++) placed.set(ch.data.subarray(r * spr, (r + 1) * spr), Math.round((on[r] - on[0]) * fs));
+    out.samples = placed;
+    return out;
+  }
+
+  /* WHERE A TRUNCATED FILE LOST ITS RECORDS (Tern batch 190 F1). A payload that ends inside a
+     record lost its end, so the position is `end`, the case the power-loss flag exists for. A payload of whole
+     records that falls short of the declared count does not say where the absent records sat:
+     the position is `null` and the reason says the bytes did not measure it. */
+  function edfLossPosition(edf) {
+    if (edf.truncated !== true) return { position: null, reason: null };
+    if (edf.partialTail === true) return { position: 'end', reason: null };
+    return { position: null, reason: 'record-loss-position-unmeasured' };
+  }
+
   function ingestEDF(arrayBuffer, opts) {
     opts = opts || {};
     var lib = opts.edf || (typeof global !== 'undefined' && global ? global.CpapEdf : null);
@@ -1396,15 +1471,20 @@
     if (!ch || !(ch.fs > 0)) return { ok: false, reason: 'no-sample-rate', channel: pick, channels: labels };
     if (!ch.data || !ch.data.length) return { ok: false, reason: 'channel-empty', channel: pick, channels: labels };
     var clk = typeof lib.parseEdfClock === 'function' ? lib.parseEdfClock(edf.startDate, edf.startTime) : null;
+    var place = edfPlaceRecords(edf, ch),
+      loss = edfLossPosition(edf);
     return {
       ok: true,
-      samples: ch.data,
+      samples: place.samples,
       fs: ch.fs,
       /* §🔒.6 — an unparseable header stamp is `null`, never now() and never a date invented from the
          file. Each epoch's `tMs` is then null too, and the export says so rather than guessing. */
-      t0Ms: clk ? clk.t0Ms : null,
+      t0Ms: clk ? clk.t0Ms + Math.round(place.shiftSec * 1000) : null,
       offsetMin: clk ? clk.offsetMin : null,
       t0Reason: clk ? null : 'edf-header-stamp-unparseable',
+      recordTime: place.time,
+      lossPosition: loss.position,
+      lossReason: loss.reason,
       channel: pick,
       channels: labels,
       channelRule: rule,
@@ -1800,6 +1880,11 @@
     res.truncated = typeof frame.truncated === 'boolean' ? frame.truncated : null;
     res.recordsRead = frame.recordsRead == null ? null : frame.recordsRead;
     res.numRecords = frame.numRecords == null ? null : frame.numRecords;
+    /* EF-1: where a truncated file lost its records, and how the reader placed the records in time.
+       `null` on a frame that states neither. */
+    res.lossPosition = frame.lossPosition == null ? null : frame.lossPosition;
+    res.lossReason = frame.lossReason == null ? null : frame.lossReason;
+    res.recordTime = frame.recordTime && typeof frame.recordTime === 'object' ? frame.recordTime : null;
     res.source = frame.source || null;
     /* EVERY LABEL THE FILE CARRIES, not only the one this node staged. The signal-quality table
        draws a column per channel, and a label this node did not read is a fact about the file that
@@ -2648,6 +2733,17 @@
        stream a reader downloads does not move a byte, so the bus contract is untouched and the
        object is built where a surface asks for it (SIGNAL-QUALITY-TABLE §7, board #9464). */
     if (opts.rich) out.signalQuality = eegSignalQuality(summary);
+    /* EF-1. A truncated night states where it lost its records, or that the bytes did not say.
+       An EDF+D night states how the reader placed its records and the gaps it declared. Each key is
+       present only where it applies, so the export of a whole EDF+C night keeps its bytes. */
+    if (summary.truncated === true) {
+      out.quality.lossPosition = summary.lossPosition == null ? null : summary.lossPosition;
+      out.quality.lossReason = summary.lossReason || null;
+    }
+    if (summary.recordTime && summary.recordTime.continuity === 'D') {
+      var rt = summary.recordTime;
+      out.quality.recordTime = { placed: rt.placed, reason: rt.reason, gapCount: rt.gapCount, gapSec: rt.gapSec };
+    }
     return out;
   }
 
