@@ -548,13 +548,18 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   const xfmtHour = (h) => (h % 24 === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' : h - 12 + 'p');
 
+  /* RG-1 F1 · a half-hour column draws only over this many readings. The engine publishes a median from 2,
+     which the band then drew as if it stood on a night of data. A column under the floor is absent here. */
+  const AGP_MIN_COLUMN_N = 10;
+  const agpColumnDrawn = (b) => b.p50 != null && b.n != null && b.n >= AGP_MIN_COLUMN_N;
+
   // AGP percentile envelope — median line, IQR band, 10–90 band across the 24h clock
   function agpChart(hourly, opts) {
     opts = opts || {};
     const W = opts.W || 720,
       H = opts.H || 230,
       P = { l: 42, r: 14, t: 14, b: 24 };
-    const pts = hourly.filter((b) => b.p50 != null);
+    const pts = hourly.filter(agpColumnDrawn);
     if (pts.length < 4) return '<div style="padding:30px;text-align:center;color:var(--text3);font-size:12px">Not enough coverage across the 24-h clock to build an AGP envelope yet.</div>';
     const ymn = 40,
       ymx = Math.max(260, Math.ceil((Math.max(...pts.map((b) => b.p90)) + 20) / 20) * 20);
@@ -565,7 +570,7 @@ window.evBadge = evBadge;
     const runs = [];
     let cur = [];
     for (const b of hourly) {
-      if (b.p50 != null) cur.push(b);
+      if (agpColumnDrawn(b)) cur.push(b);
       else if (cur.length) {
         runs.push(cur);
         cur = [];
@@ -594,8 +599,8 @@ window.evBadge = evBadge;
     const clock = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
     const cols = hourly
       .map((b) => {
-        const absent = b.p50 == null;
-        const tip = clock(b.h) + ' · ' + (absent ? 'no median (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
+        const absent = !agpColumnDrawn(b);
+        const tip = clock(b.h) + ' · ' + (absent ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
         return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
       })
       .join('');
@@ -661,11 +666,25 @@ window.evBadge = evBadge;
       P = { l: 46, r: 14, t: 14, b: 24 },
       n = pts.length;
     if (!n) return '';
+    /* RG-1 A1 · a point with no y is a HOLE. It never reaches toFixed, never draws at 0 mg/dL, and the
+       path breaks there, so no stroke joins the two measured neighbours across it. */
+    const runs = [];
+    let curRun = [];
+    for (const p of pts) {
+      if (p.y != null && isFinite(p.y)) curRun.push(p);
+      else if (curRun.length) {
+        runs.push(curRun);
+        curRun = [];
+      }
+    }
+    if (curRun.length) runs.push(curRun);
+    if (!runs.length) return '';
     let ymn = opts.ymn != null ? opts.ymn : Infinity,
       ymx = opts.ymx != null ? opts.ymx : -Infinity,
       xmn = Infinity,
       xmx = -Infinity;
     for (const p of pts) {
+      if (p.y == null || !isFinite(p.y)) continue;
       if (opts.ymn == null && p.y < ymn) ymn = p.y;
       if (opts.ymx == null && p.y > ymx) ymx = p.y;
       if (p.x < xmn) xmn = p.x;
@@ -675,8 +694,10 @@ window.evBadge = evBadge;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r),
       sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
-    const line = pts.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ');
-    const area = `M${sx(pts[0].x).toFixed(1)} ${H - P.b} ` + pts.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(pts[n - 1].x).toFixed(1)} ${H - P.b} Z`;
+    const line = runs.map((run) => run.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ')).join(' ');
+    const area = runs
+      .map((run) => `M${sx(run[0].x).toFixed(1)} ${H - P.b} ` + run.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(run[run.length - 1].x).toFixed(1)} ${H - P.b} Z`)
+      .join(' ');
     const xt = [];
     for (let i = 0; i <= 5; i++) xt.push(xmn + (i * (xmx - xmn)) / 5);
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
@@ -752,6 +773,8 @@ window.evBadge = evBadge;
     const nb = 28,
       bins = new Array(nb).fill(0);
     for (const v of vals) {
+      /* RG-1 A2 · an absent reading is in no bin. `null - lo` is a number, and it landed in the lowest one. */
+      if (v == null || !Number.isFinite(v)) continue;
       const b = Math.min(nb - 1, Math.max(0, Math.floor(((v - lo) / (hi - lo)) * nb)));
       bins[b]++;
     }
@@ -815,12 +838,16 @@ window.evBadge = evBadge;
 
   // risk gauge bar (directional IR-risk band)
   function riskGauge(pct, band, col) {
+    /* RG-1 A3 · no value draws no gauge. `Math.max(3, null)` drew the 3 % sliver a measured zero gets. */
+    if (pct == null || !Number.isFinite(pct)) return '<div class="rg-track" title="not measured"></div>';
     return `<div class="rg-track"><div class="rg-fill" style="width:${Math.max(3, Math.min(100, pct))}%;background:${col}"></div><div class="rg-marker" style="left:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
   }
 
   global.GLUUI = {
     GlucoScope,
     agpChart,
+    agpColumnDrawn,
+    AGP_MIN_COLUMN_N,
     tirBar,
     lineChart,
     dayOverlay,

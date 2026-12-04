@@ -151465,7 +151465,8 @@
 
       /* R8 · an hour with no median draws nothing: it is neither a point on the line nor a count toward coverage. */
       var hr = function (h, p) {
-        return { h: h, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
+        /* RG-1: a column is drawn over 10 or more readings, so a measured column here holds 40. */
+        return { h: h, n: 40, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
       };
       var medianPath = function (svg) {
         var m = /<path d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="2.4"/.exec(svg);
@@ -151489,7 +151490,7 @@
         return;
       }
       var hr = function (h, p, n) {
-        return { h: h, n: n == null ? 4 : n, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
+        return { h: h, n: n == null ? 40 : n, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
       };
       var count = function (re, s) {
         return (s.match(re) || []).length;
@@ -151501,7 +151502,7 @@
       T.eq('A1 · …and every one of the five measured columns is still a point', count(/[ML]/g, med), 5);
       T.eq('A1 · the 10-90 and IQR bands each break there too', count(/M/g, /<path d="([^"]*)" fill="[^"]*" opacity="\.12"/.exec(agp)[1]), 2);
       /* A8 · each column states its own n, and the absent one says it has no median. */
-      T.ok('A8 · a measured column states its n', /00:30 · median 105 · n=4/.test(agp), 'no column title');
+      T.ok('A8 · a measured column states its n', /00:30 · median 105 · n=40/.test(agp), 'no column title');
       T.ok('A8 · the absent column says so, with its n', /01:00 · no median \(n=1\)/.test(agp), 'no absent title');
       var lone = GU.agpChart([hr(0, 100), hr(0.5, null), hr(1, 105), hr(1.5, null), hr(2, 110), hr(2.5, null), hr(3, 115)]);
       T.eq('A1 · a measured column between two holes is a dot, not an invisible path', count(/<circle /g, lone), 4);
@@ -151646,6 +151647,54 @@
       T.eq('A7 · an empty list draws no bar', (empty.match(/<rect /g) || []).length, 0);
       T.ok('A7 · …and says so', /No glucose readings/.test(empty), empty.slice(0, 80));
       T.ok('A7 · a list with one reading still draws bars', /<rect /.test(GU.distribution([110])), 'no bars');
+    });
+
+    group('GlucoDex RG-1 — the line chart breaks at a hole, the histogram skips a null, the gauge refuses a null, the AGP names a column floor', 'glucodex-render · render-harness · absence · RG-1', function (T) {
+      var GU = env.GLUUI;
+      if (!(GU && GU.lineChart && GU.distribution && GU.riskGauge && GU.agpChart && GU.agpColumnDrawn)) {
+        T.skip('env.GLUUI lineChart, distribution, riskGauge, agpChart and agpColumnDrawn wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var strokeD = function (svg) {
+        var m = svg.match(/<path d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="1\.8"/);
+        return m ? m[1] : '';
+      };
+      var moves = function (d) {
+        return (d.match(/M/g) || []).length;
+      };
+      /* A1 */
+      var holed = GU.lineChart([{ x: 0, y: 100 }, { x: 1, y: null }, { x: 2, y: 120 }, { x: 3, y: 130 }], '#0af', { ymn: 0 });
+      T.ok('A1 · a null point does not throw and does not print `null` or `NaN`', holed.indexOf('null') < 0 && holed.indexOf('NaN') < 0, holed.slice(0, 80));
+      T.eq('A1 · the stroke breaks at the hole: two runs, two moves', moves(strokeD(holed)), 2);
+      T.eq('A1 control · four measured points draw one run', moves(strokeD(GU.lineChart([{ x: 0, y: 100 }, { x: 1, y: 110 }, { x: 2, y: 120 }, { x: 3, y: 130 }], '#0af', { ymn: 0 }))), 1);
+      T.eq('A1 · a series of only holes draws nothing', GU.lineChart([{ x: 0, y: null }, { x: 1, y: null }], '#0af'), '');
+      /* A2 */
+      var barsOf = function (svg) {
+        return svg.length;
+      };
+      var withNull = GU.distribution([100, 110, 120, null, null, null]);
+      var without = GU.distribution([100, 110, 120]);
+      T.eq('A2 · three absent readings leave the histogram as the three measured ones draw it', barsOf(withNull), barsOf(without));
+      T.ok('A2 control · the histogram does change when a measured reading is added', GU.distribution([100, 110, 120, 45, 45, 45]).length !== barsOf(without) || GU.distribution([100, 110, 120, 45, 45, 45]) !== without, 'no change');
+      /* A3 */
+      var gNull = GU.riskGauge(null, 'low', '#0f0');
+      T.ok('A3 · a null score draws no fill and no marker', gNull.indexOf('rg-fill') < 0 && gNull.indexOf('rg-marker') < 0, gNull);
+      T.ok('A3 control · a measured zero still draws its sliver', GU.riskGauge(0, 'low', '#0f0').indexOf('rg-fill') >= 0, 'zero lost its fill');
+      /* F1 */
+      var floor = GU.AGP_MIN_COLUMN_N;
+      T.ok('F1 · the floor is named and above the engine minimum of 2', typeof floor === 'number' && floor > 2, String(floor));
+      var col = function (n) {
+        return { h: 3, n: n, p10: 90, p25: 100, p50: 110, p75: 120, p90: 130 };
+      };
+      T.eq('F1 · a column of 2 readings is not drawn', GU.agpColumnDrawn(col(2)), false);
+      T.eq('F1 · a column one under the floor is not drawn', GU.agpColumnDrawn(col(floor - 1)), false);
+      T.eq('F1 control · a column at the floor is drawn', GU.agpColumnDrawn(col(floor)), true);
+      var hours = [];
+      for (var h = 0; h < 48; h++) hours.push({ h: h / 2, n: h % 2 ? 2 : 40, p10: 90, p25: 100, p50: 110, p75: 120, p90: 130 });
+      var agp = GU.agpChart(hours, {});
+      T.ok('F1 · the chart draws, and the thin columns read as under the floor', agp.indexOf('<svg') === 0 && agp.indexOf('-reading floor') > 0, agp.slice(0, 60));
+      var thinAll = GU.agpChart(hours.map(function (b) { return Object.assign({}, b, { n: 2 }); }), {});
+      T.ok('F1 · a night where every column is thin refuses the envelope', thinAll.indexOf('Not enough coverage') >= 0, thinAll.slice(0, 80));
     });
 
     group('Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals', 'ppgdex-render · render-harness · known-answer · §∅', function (T) {
