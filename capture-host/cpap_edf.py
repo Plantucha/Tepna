@@ -397,7 +397,7 @@ def build_pld(channels, start, serial, *, record_seconds=60, mid=46, vid=3):
 # direction — put the O2Ring's SpO2 into the channel the machine leaves empty — is open precisely
 # because CPAP-SA2-OXIMETRY-SOURCE-2026-08-01 refuted the forward one.
 #
-#   [HW] over 294 SA2 files on this card: 2 signals + Crc16, record_seconds 60.00, spr 60 (1 Hz),
+#   [HW] over 386 SA2 files on this card (2026-12-02 read; 294 at the first): 2 signals + Crc16, record_seconds 60.00, spr 60 (1 Hz),
 #        Pulse.1s bpm phys 0..300 dig 0..300, SpO2.1s % phys 0..100 dig 0..100 — both 1:1.
 #   [HW] the absent-sample sentinel is -1, on every sample of every file.
 #   [INF] the encoding of REAL samples. The 1:1 mapping below is taken from the DECLARED ranges, not

@@ -18,8 +18,8 @@ SOURCE_CARD = "cpap"
 TYPES = {
     "BRP": {
         "record_seconds": "60.00",
-        "files": 294,
-        "records": 96920,
+        "files": 386,
+        "records": 132849,
         "variants": 1,
         "header_const": {"version": "0", "header_bytes": "1024", "reserved": "EDF"},
         # header fields that differ between files — recorded, never guessed:
@@ -32,8 +32,8 @@ TYPES = {
     },
     "CSL": {
         "record_seconds": "0.00",
-        "files": 303,
-        "records": 343,
+        "files": 395,
+        "records": 443,
         "variants": 1,
         "header_const": {"version": "0", "header_bytes": "768", "reserved": "EDF+D"},
         # header fields that differ between files — recorded, never guessed:
@@ -45,8 +45,8 @@ TYPES = {
     },
     "EVE": {
         "record_seconds": "0.00",
-        "files": 303,
-        "records": 5581,
+        "files": 395,
+        "records": 7180,
         "variants": 1,
         "header_const": {"version": "0", "header_bytes": "768", "reserved": "EDF+D"},
         # header fields that differ between files — recorded, never guessed:
@@ -58,8 +58,8 @@ TYPES = {
     },
     "PLD": {
         "record_seconds": "60.00",
-        "files": 294,
-        "records": 96931,
+        "files": 386,
+        "records": 132858,
         "variants": 1,
         "header_const": {"version": "0", "header_bytes": "2816", "reserved": "EDF"},
         # header fields that differ between files — recorded, never guessed:
@@ -79,8 +79,8 @@ TYPES = {
     },
     "SA2": {
         "record_seconds": "60.00",
-        "files": 294,
-        "records": 96928,
+        "files": 386,
+        "records": 132848,
         "variants": 1,
         "header_const": {"version": "0", "header_bytes": "1024", "reserved": "EDF"},
         # header fields that differ between files — recorded, never guessed:
@@ -94,11 +94,11 @@ TYPES = {
     "STR": {
         "record_seconds": "86400.00",
         "files": 1,
-        "records": 37,
+        "records": 125,
         "variants": 1,
         "header_const": {
             "version": "0",
-            "patient": "X X X X 0DF4 D197",
+            "patient": "X X X X 02FB D197",
             "recording": "Startdate 29-JUL-2026 X X X SRN=23221590541 MID=46 VID=3",
             "header_bytes": "20224",
             "reserved": "EDF",
