@@ -3939,6 +3939,7 @@ async function main() {
     HrvKpiRows: ctx.hrvKpiRows,
     HrvBaselineSub: ctx.hrvBaselineSub,
     HrvBandRects: ctx.hrvBandRects,
+    HrvRowDay: ctx.hrvRowDay,
     HrvClearSurfaces: ctx.hrvClearSurfaces,
     HrvClearReviewCard: ctx.hrvClearReviewCard,
     HrvDestroyCharts: ctx.hrvDestroyCharts,

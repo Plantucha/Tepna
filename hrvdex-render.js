@@ -260,9 +260,19 @@ function hrvRestingHrClass(hr) {
    answered the whole history while the hero, the charts and the table answered the selected window:
    a 7-day view published 90-day KPIs. The filter now runs over the SCOPE's rows, and the fewer-than-3
    fallback falls back to that same scope and never to the history. */
+/* A whole-night row that STARTS before 10:00 is not a morning reading (Tern batch 152 F1). The DSP
+   publishes `d_all_night` for exactly this, and its own morning scope reads the same flag. */
 function hrvKpiRows(rows) {
-  const morning = rows.filter((r) => r._date.getUTCHours() < 10);
+  const morning = rows.filter((r) => r.d_all_night !== true && r._date.getUTCHours() < 10);
   return morning.length >= 3 ? morning : rows;
+}
+
+/* The day of the row a tile draws, from the floating `_date` read in UTC (Clock Contract §5). The
+   strip draws the latest row of its scope, which can be an older morning, so the tile never says
+   "Today" (Tern batch 152 F2). */
+function hrvRowDay(r) {
+  const d = r && r._date;
+  return d && typeof d.getTime === 'function' && isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : 'no date';
 }
 
 /* ∅ Shrike A2 — a scope that holds no measurement used to RETURN and clear nothing, so the previous
@@ -527,7 +537,7 @@ function renderKPIs(rows) {
     {
       label: 'HRV Score',
       val: r._hrv != null ? r._hrv.toFixed(1) : undefined,
-      sub: 'Today',
+      sub: hrvRowDay(r),
       color: kgrade(r._hrv, (x) => (x > 45 ? 'good' : x > 30 ? 'warn' : 'bad')),
       delta: prev ? kdelta(r._hrv, prev._hrv, 1) : null,
       unit: ''
@@ -2130,7 +2140,8 @@ Object.assign(window, {
   hrvHeroCss,
   hrvHeroNote,
   hrvRestingHrClass, // Shrike A6
-  hrvKpiRows, // Shrike A9
+  hrvKpiRows, // Shrike A9; HS-1, Tern batch 152 F1
+  hrvRowDay, // HS-1, Tern batch 152 F2
   hrvBaselineSub, // HS-1, Tern batch 144 R2
   hrvBandRects, // HS-1, Tern batch 144 F1
   hrvClearSurfaces, // Shrike A2

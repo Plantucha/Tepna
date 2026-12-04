@@ -1777,6 +1777,27 @@
         T.ok('drawSimpleLine paints the bands through hrvBandRects before the series', /beforeDatasetsDraw: function \(chart\) \{[\s\S]{0,120}hrvBandRects\(\s*opts\.bands/.test(rsrcHs));
         T.ok('the SDNN tile reads its caption from hrvBaselineSub(r.d_sdnn7_n)', /sub: hrvBaselineSub\(r\.d_sdnn7_n\)/.test(rsrcHs));
         T.ok('no tile still prints the bare baseline label (ANTI-VACUITY)', !/sub: 'vs 7d baseline'/.test(rsrcHs));
+        /* Tern batch 152, joined to HS-1 (Kestrel #12273). F1: the strip counted a whole-night row that
+           starts at 01:10 as a morning reading. F2: the HRV Score tile said "Today" over an older row. */
+        if (typeof env.HrvKpiRows !== 'function' || typeof env.HrvRowDay !== 'function') {
+          T.skip('HRVDex KPI helpers reachable', 'hrvdex-render.js is not executed by this lane');
+        } else {
+          var kRow = function (day, hh, mm, allNight) {
+            return { _date: new Date(Date.UTC(2026, 5, day, hh, mm)), d_all_night: allNight };
+          };
+          var withNight = [kRow(1, 7, 0, false), kRow(2, 7, 5, false), kRow(3, 6, 50, false), kRow(4, 1, 10, true)];
+          var kpi = env.HrvKpiRows(withNight);
+          T.eq('the strip keeps the three mornings and drops the 480 min row at 01:10', kpi.length, 3);
+          T.ok('…and the whole-night row is not among them (ANTI-VACUITY)', kpi.indexOf(withNight[3]) < 0, 'the 01:10 row read as a morning');
+          var week = [];
+          for (var dd = 1; dd <= 7; dd++) week.push(kRow(dd, 7, 0, false));
+          week.push(kRow(8, 21, 0, false));
+          var drawn = env.HrvKpiRows(week);
+          T.eq('the strip draws the latest morning, not the evening row', env.HrvRowDay(drawn[drawn.length - 1]), '2026-06-07');
+          T.eq('∅ a row with no date prints no date', env.HrvRowDay({ _date: null }), 'no date');
+          T.ok("the HRV Score tile prints the drawn row's day", /sub: hrvRowDay\(r\),\s*color: kgrade\(r\._hrv/.test(rsrcHs), 'the tile still prints a constant');
+          T.ok("no tile prints a constant 'Today' (ANTI-VACUITY)", !/sub: 'Today'/.test(rsrcHs), "a constant 'Today' survives");
+        }
       }
     });
     /* ── §∅ · THE BUS EXPORT'S DROP COUNT SURVIVES THE APP'S OWN FILTER ─────────────────────────

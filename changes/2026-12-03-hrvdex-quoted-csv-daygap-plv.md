@@ -10,3 +10,5 @@ A bare comma split cut a quoted note such as `"felt ok, tired"` in two. Every la
 The day-to-day rMSSD delta took its gap from the rounded elapsed time. Two readings of one date 12 h to 36 h apart thus read as consecutive days, and the delta was the within-day difference. The gap now reads the calendar-day keys of the floating `tMs`, so one date gives 0 and refuses.
 
 The HRVDex trend chart now draws the reference bands that its caller passes (Tern batch 144 F1). A chart plugin fills each band, clipped to the chart area, before the line draws. The SDNN tile prints the count behind its 7-day baseline, or says that no count exists.
+
+The KPI strip no longer counts a whole-night row that starts before 10:00 as a morning reading (Tern batch 152 F1). It reads the `d_all_night` flag, which the DSP already publishes. The HRV Score tile now prints the day of the row it draws, not a constant "Today" (Tern batch 152 F2).
