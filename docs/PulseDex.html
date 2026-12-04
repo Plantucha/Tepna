@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c8871221eeb4" data-compute-hash="915f9241faef"><head>
+<html lang="en" data-manifest-hash="f768e75ea2ee" data-compute-hash="ae47405ce5bd"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+Of3T016PpK7HJeo9ETYuU9m1lAjaAbFf81CJCLiaz8=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Neb9Ao2fQtw7fSYWHVewqYoeTXN8kk2UZU1P1gbePQQ=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-o0vYxk4h0HWtUTH/TB25uKJqWx/bZ57xuSM5DKbFeH4=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+Of3T016PpK7HJeo9ETYuU9m1lAjaAbFf81CJCLiaz8=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-Neb9Ao2fQtw7fSYWHVewqYoeTXN8kk2UZU1P1gbePQQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-o0vYxk4h0HWtUTH/TB25uKJqWx/bZ57xuSM5DKbFeH4=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.5.0</title>
@@ -3355,7 +3355,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   function buildHash() {
     if (_buildHash) return Promise.resolve(_buildHash);
     if (_buildPromise) return _buildPromise;
-    _buildPromise = sha256(buildSource()).then(function (h) {
+    // An empty source is an unreadable one: SHA-256 of '' is a real digest (e3b0c44298fc), and it would stamp
+    // every empty read as one build (Tern batch 85 I1). Absent stays null.
+    var src = buildSource();
+    if (!src) {
+      _buildPromise = Promise.resolve(null);
+      return _buildPromise;
+    }
+    _buildPromise = sha256(src).then(function (h) {
       _buildHash = h ? h.slice(0, 12) : null;
       return _buildHash;
     });
@@ -3418,20 +3425,33 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     return ext ? stem + '.' + ext : stem;
   }
 
-  function noteInput(file, content) {
+  // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
+  // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
+  // written as null beside `origin` (Tern batch 85 L1, I3).
+  function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
       if (_inputs[key]) return;
+      var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
         bytes: file.size != null ? file.size : null,
-        lastModifiedMs: file.lastModified ? floatMs(file.lastModified) : null,
+        lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
         sha256: null
       };
+      if (generated) rec.origin = 'generated';
       _inputs[key] = rec;
+      if (content == null) {
+        rec.sha256Reason = 'not-hashed';
+        return;
+      }
+      rec.sha256Reason = 'pending';
       sha256(content).then(function (h) {
-        if (h) rec.sha256 = h.slice(0, 16);
+        if (h) {
+          rec.sha256 = h.slice(0, 16);
+          delete rec.sha256Reason;
+        } else rec.sha256Reason = 'unavailable';
       });
     } catch {}
   }
@@ -3495,8 +3515,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     // resolved well before any user-triggered export (it runs at load), and
     // input hashes resolve during analysis — both ready by export time.
     stamp: function () {
+      // COPIES: a record still being digested must not change under an export that already holds it, and a
+      // digest in flight reads `sha256Reason: 'pending'`, never a bare null (Tern batch 85 L2).
       var ins = Object.keys(_inputs).map(function (k) {
-        return _inputs[k];
+        return Object.assign({}, _inputs[k]);
       });
       return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
     },
@@ -12687,9 +12709,18 @@ Object.assign(window, {
     })(zs.zLatest);
     /* A8 (Tern batch 63) — an engine answer with no `n` read `n: 0` and a `stable` trend. An absent
        count is `null`, and a trend over an absent count is `insufficient`. */
-    const label = st.n == null || st.n < MK_MIN_N ? 'insufficient' : st.trendLabel || 'stable';
+    /* C1 (Tern batch 81, CN-F) — an engine that cannot place every point on a day reads the points in
+       sort order, and the sort puts an undated item last. That order is not a measured sequence, so
+       a trend label and a first-half-to-second-half change over it describe the sort, not the
+       nights. The basis is `day` only when every point carries a stamp; any other basis refuses the
+       label with the reason `undated-item` and writes no change block. The n<2 early return carries
+       `slopeBasis: null` and is already `insufficient` by count, so it keeps its count reason. */
+    const undated = st.n != null && st.n >= MK_MIN_N && st.slopeBasis !== 'day';
+    const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
     const change =
-      st.n != null && st.n >= 7 && st.deltaHalves != null ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) } : null;
+      !undated && st.n != null && st.n >= 7 && st.deltaHalves != null
+        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) }
+        : null;
     const out = {
       label: m.label,
       unit: m.unit || '',
@@ -12718,7 +12749,10 @@ Object.assign(window, {
       },
       change,
       baseline: {
-        window: st.n != null && st.n > 1 ? 'prior-' + (st.n - 1) : null,
+        /* C2 (Tern batch 81, CN-F) — a baseline needs at least two prior items for a mean and an sd,
+           and the engines publish neither below n 3. A window at n 2 named a one-item baseline that
+           no figure in this block describes. */
+        window: st.n != null && st.n >= 3 ? 'prior-' + (st.n - 1) : null,
         mean: _safe(zs.baselineMean),
         sd: _safe(zs.baselineSd),
         zLatest: zs.zLatest != null ? zs.zLatest : null,
@@ -12732,6 +12766,8 @@ Object.assign(window, {
         flag: zFlag
       }
     };
+    // C1 — additive, present only when the trend refused for want of a dated order.
+    if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
     // IN-2 — present only when the definition carries `reason`; see `_refusals`.
@@ -12768,7 +12804,8 @@ Object.assign(window, {
       E(m.label != null && m.unit != null, `metric "${id}" missing label/unit`);
       E(m.goodDirection === 'up' || m.goodDirection === 'down', `metric "${id}" goodDirection must be up|down`);
       E(m.trend && m.trend.mannKendall, `metric "${id}" missing trend.mannKendall`);
-      W(!(m.n >= 7) || m.change != null, `metric "${id}" n≥7 but change block is null`);
+      // C1 — an undated order refuses the change block by design, and names the reason.
+      W(!(m.n >= 7) || m.change != null || (m.trend && m.trend.labelReason === 'undated-item'), `metric "${id}" n≥7 but change block is null`);
       W(!(m.n < 7) || m.change == null, `metric "${id}" n<7 but change block present (should be null)`);
       if (m.n != null && m.n < MK_MIN_N) W(m.trend.label === 'insufficient', `metric "${id}" n<${MK_MIN_N} should label trend "insufficient"`);
     });
