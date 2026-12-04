@@ -1251,6 +1251,15 @@
     if (isFinite(r.relNs)) return r.relNs / 1e9; // no wall-clock anchor available — stream-relative fallback
     return null;
   }
+  /* MX-3 (Tern batch 175 F1) — A ROW COUNT IS NOT A SPAN. A burst of rows that share one stamp passes
+     the row-count floor, because the floor counts rows and never asks where they sit. Twenty such
+     epochs published `supineFrac 0.5`. An epoch whose stamps cover under `frac` of its own length
+     (one sample interval of slack, so a window cut at the edge still passes) did not observe that
+     window, whatever its count. `lo` and `hi` are the first and last stamp, in seconds. */
+  function stampSpanShort(lo, hi, epLen, hz, frac) {
+    if (!(epLen > 0) || lo === Infinity || hi === -Infinity) return false;
+    return hi - lo + 1 / hz < frac * epLen;
+  }
   // convert an ACC row's XYZ to g (gravity units) given its unit
   function toG(v, unit) {
     // DEEP-AUDIT-II §7.9 — mg is matched CASE-INSENSITIVELY (a `[mG]` header is still milli-g; the old
@@ -1373,6 +1382,8 @@
     var bx = [],
       by = [],
       bz = [];
+    var pLo = new Float64Array(nE).fill(Infinity),
+      pHi = new Float64Array(nE).fill(-Infinity);
     for (var e = 0; e < nE; e++) {
       bx.push([]);
       by.push([]);
@@ -1382,6 +1393,8 @@
       var s = relSecOf(accRows[i], t0Ms, baseMs);
       if (s == null || s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
+      if (s < pLo[idx]) pLo[idx] = s;
+      if (s > pHi[idx]) pHi[idx] = s;
       bx[idx].push(toG(accRows[i].x, unit));
       by[idx].push(toG(accRows[i].y, unit));
       bz[idx].push(toG(accRows[i].z, unit));
@@ -1410,7 +1423,7 @@
          ACT_MIN_EPOCH_COVERAGE of the rows its own length should hold is refused at the epoch, with
          the reason beside it, and counted at the night. `actigraphy` reads the same floor. */
       var epLenP = Math.min(epoch, durSec - e * epoch);
-      if (epLenP > 0 && bx[e].length < ACT_MIN_EPOCH_COVERAGE * hzP * epLenP) {
+      if (epLenP > 0 && (bx[e].length < ACT_MIN_EPOCH_COVERAGE * hzP * epLenP || stampSpanShort(pLo[e], pHi[e], epLenP, hzP, ACT_MIN_EPOCH_COVERAGE))) {
         nLowCovPos++;
         track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown', reason: 'low-coverage' });
         continue;
@@ -1490,6 +1503,8 @@
       px = null,
       py = null,
       pz = null;
+    var aLo = new Float64Array(nE).fill(Infinity),
+      aHi = new Float64Array(nE).fill(-Infinity);
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
@@ -1503,6 +1518,8 @@
       py = accRows[i].y;
       pz = accRows[i].z;
       if (curRun > runLen[idx]) runLen[idx] = curRun;
+      if (s < aLo[idx]) aLo[idx] = s;
+      if (s > aHi[idx]) aHi[idx] = s;
       var dyn = Math.abs(mags[i] - base[i]);
       if (dyn > MOVE_G) counts[idx] += dyn;
     }
@@ -1572,7 +1589,7 @@
          refused at the EPOCH and annotated at the NIGHT, by the RR_MIN_WIN_COVERAGE precedent. The
          last epoch is judged against its own, shorter span. */
       var epLen = Math.min(epoch, durSec - e * epoch);
-      if (epLen > 0 && seen[e] < ACT_MIN_EPOCH_COVERAGE * hz * epLen) {
+      if (epLen > 0 && (seen[e] < ACT_MIN_EPOCH_COVERAGE * hz * epLen || stampSpanShort(aLo[e], aHi[e], epLen, hz, ACT_MIN_EPOCH_COVERAGE))) {
         nLowCovEpochs++;
         epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'low-coverage' });
         continue;
@@ -2963,6 +2980,10 @@
            had no wrist ACC". The stream arrived; no epoch of it carried a readable stamp. The
            `immobileFracReason` discipline five keys up: unconditional, and null on a measured night. */
         dwellFracReason: summary.position ? summary.position.dwellFracReason || null : null,
+        /* MX-3 (Tern batch 175 F2) — the share of the night's 30 s epochs the actigraphy floor kept, so
+           the cross-session fold can weight a night by what it measured. Null when no epoch grid
+           exists (no activity block, or a refused duration): an absent grid is not a covered 0. */
+        coveredFrac: summary.activity && summary.activity.epochs && summary.activity.epochs.length ? summary.activity.coveredEpochs / summary.activity.epochs.length : null,
         immobileFrac: summary.activity ? summary.activity.immobileFrac : null,
         /* THE REASON BESIDE THE REFUSAL (row
            `2026-11-08-the-motiondex-clock-seam-reason-is-lost-in-the-export`). `:1089` nulls
