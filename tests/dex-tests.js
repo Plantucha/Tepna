@@ -136632,6 +136632,47 @@
       T.ok('toDisplay refuses a null, so an absent weight never renders as 0 lb', Q.Quantity(null, 'kg').as('lb') === null, 'got ' + nanOrNull(Q.Quantity(null, 'kg').as('lb')));
       T.ok('toDisplay refuses a NaN at a transforming unit', Q.toDisplay(NaN, 'cm') === null, 'got ' + nanOrNull(Q.toDisplay(NaN, 'cm')));
 
+      /* QU-1 — A NAMED UNIT OUTSIDE THE VOCABULARY HAS NO SCALE. The default arms read `lbs` as
+         "already metric", so 176 lbs stored 176 and the quantity became dimensionless. The value is
+         absent now, and the Quantity names the reason. A call with no unit is a declared
+         dimensionless number and passes, as does a clinical unit the vocabulary names. */
+      T.eq('QU-1 · toMetric gives null for a misspelt unit', Q.toMetric(176, 'lbs'), null);
+      T.eq('QU-1 · toDisplay gives null for a misspelt unit', Q.toDisplay(80, 'lbs'), null);
+      T.eq('QU-1 · toMetric gives null for an empty unit name', Q.toMetric(5, ''), null);
+      T.eq('QU-1 · toDisplay gives null for an empty unit name', Q.toDisplay(5, ''), null);
+      T.eq('QU-1 · toMetric gives null for a unit that is not a string', Q.toMetric(5, 7), null);
+      T.eq('QU-1 · an inherited property name is no unit (toString)', Q.toMetric(5, 'toString'), null);
+      T.eq('QU-1 · …and toDisplay agrees (constructor)', Q.toDisplay(5, 'constructor'), null);
+      T.eq('QU-1 · toMetric with no unit passes the number', Q.toMetric(5), 5);
+      T.eq('QU-1 · toMetric with a null unit passes the number', Q.toMetric(5, null), 5);
+      T.eq('QU-1 · toDisplay with no unit passes the number', Q.toDisplay(5), 5);
+      T.eq('QU-1 · a clinical unit of the vocabulary passes toMetric (bpm)', Q.toMetric(62, 'bpm'), 62);
+      T.eq('QU-1 · …and toDisplay (mmHg)', Q.toDisplay(120, 'mmHg'), 120);
+      T.eq('QU-1 · knownUnit names a unit of the vocabulary', Q.knownUnit('kg'), true);
+      T.eq('QU-1 · knownUnit refuses a misspelt unit', Q.knownUnit('lbs'), false);
+      T.eq('QU-1 · knownUnit refuses an inherited name', Q.knownUnit('hasOwnProperty'), false);
+      T.eq('QU-1 · knownUnit refuses an absent unit', Q.knownUnit(undefined), false);
+      var qBad = Q.Quantity(176, 'lbs');
+      T.eq('QU-1 · a Quantity in an unknown unit stores no value', qBad.value, null);
+      T.eq('QU-1 · …and names the reason', qBad.reason, 'unknown-unit');
+      T.eq('QU-1 · …and is dimensionless, so it adds to no mass', qBad.dim, 'dimensionless');
+      T.eq('QU-1 · a Quantity in an inherited name stores no value', Q.Quantity(5, 'toString').value, null);
+      T.eq('QU-1 · …with the dimension as a string, not a function', Q.Quantity(5, 'toString').dim, 'dimensionless');
+      T.eq('QU-1 · a Quantity in a known unit carries no reason', Q.Quantity(80, 'kg').reason, null);
+      T.eq('QU-1 · a Quantity with no unit carries no reason', Q.Quantity(5).reason, null);
+      T.eq('QU-1 · …and keeps its number', Q.Quantity(5).value, 5);
+      var asThrew = false;
+      try {
+        Q.Quantity(80, 'kg').as('toString');
+      } catch (_e) {
+        asThrew = true;
+      }
+      T.eq('QU-1 · a mass does not read out in an inherited name', asThrew, true);
+      T.eq('QU-1 · an unknown-unit Quantity reads out as null in the same name', qBad.as('lbs'), null);
+      T.eq('QU-1 · a one-item list that spells a unit is no unit', Q.toMetric(5, ['lb']), null);
+      T.eq('QU-1 · …and knownUnit agrees', Q.knownUnit(['kg']), false);
+      T.eq('QU-1 · a dimensionless Quantity reads out as null in an inherited name, and does not throw', Q.Quantity(5).as('toString'), null);
+
       // ── asSecondsRR: seconds pass through, ms band is converted + tagged ──
       var s = Q.asSecondsRR(0.8),
         ms = Q.asSecondsRR(800),
