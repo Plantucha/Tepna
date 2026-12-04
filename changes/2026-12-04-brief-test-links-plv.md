@@ -22,4 +22,4 @@ DONE stamp without a link. It binds a brief whose DONE date is on or after 2026-
 reads DONE now and did not at the base ref. The 494 DONE briefs that existed before stay
 grandfathered and need no back-fill. Both halves emit one `tepna.verdict/1` object.
 
-The brief itself moves to DONE and carries the first live link.
+The brief itself moves to DONE and carries the first live link. `CPAP-CLOCK-CONSUMER` gains two links too, because #7067 stamped it DONE on the same day and the date rule binds it.
