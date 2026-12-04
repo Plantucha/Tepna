@@ -243,8 +243,7 @@ function hrvHeroCss(color) {
    train harder. Requiring the measurement positively drops those rows to the next arm, "Balanced
    autonomic state", which rests only on `score`, is measured, and claims nothing about recovery. */
 function hrvHeroNote(score, ari, reason) {
-  if (score == null && typeof reason === 'string' && reason)
-    return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
+  if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
   if (score >= 55 && ari != null && ari >= 1) return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
   if (score >= 45) return 'Balanced autonomic state — proceed with your planned training load.';
