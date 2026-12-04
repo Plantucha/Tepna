@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "c5b2f65e47db"
+      "oxydex-dsp.js": "96517942dee2"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -662,11 +662,18 @@
       "old": "54ba4007027a",
       "new": "8513b0512b49",
       "reason": "PR-3 (Tern batch 69 A7 and A8): pdBuildNodeExport copies recording.hrvReason, so a whole-record refusal reaches a reloaded export. The change writes one more field into the export object and reads no sample, so it cannot move a detector result. The paper-scale re-cut over this change (analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale) read 233 tx and 239 flat from 900 and 900 candidates at 05:10 on 83892bd74, which is the yield block this pin holds. Each base move between that cut and this one reported the same block. Only the digest moved, so this pin keeps the base measuredAt at 10:38 on 85c40fc8f."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "oxydex-dsp.js",
+      "old": "c5b2f65e47db",
+      "new": "96517942dee2",
+      "reason": "OX-6 (Tern batch 178 S1 partial, S2, S3): processNight reads an SpO2 outside 50 to 100 % as absent and the stats pass holds the same range; stats.recordedMin sits beside durationMin; clockNonMonotonic is true only for a backward span; the exported odi4 object carries artifactExcluded. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, the same counts the pin held before."
     }
   ],
-  "measuredAt": "2026-12-04T10:23:53.301Z",
+  "measuredAt": "2026-12-04T18:54:12.162Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "8c795d239"
+    "commit": "db492d123"
   }
 }
