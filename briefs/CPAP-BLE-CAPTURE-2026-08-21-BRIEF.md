@@ -61,12 +61,23 @@ PullSpoolFragments, SubscribeEvent). No state/therapy-changing method (`Set`, `S
 
 ## Done when (this increment = the pull core)
 
-- [ ] `as11_link.py` + `as11_pull.py` land with 100 % statement+branch coverage (`capture-host/check.sh`).
+- [x] `as11_link.py` + `as11_pull.py` land with 100 % statement+branch coverage (`capture-host/check.sh`).
+      ✅ **met, re-read 2026-12-04 (Crane, BS-1)** — both files are on main (#1628) and `check.sh` runs pytest with
+      `--cov --cov-branch --cov-fail-under=100` over the whole of `capture-host`, so a file below the floor reds the gate.
 - [ ] The pull state machine is exercised against a fake AS11 replaying canned encrypted frames: a
       multi-fragment spool reassembles in `seq` order; a `SPOOL_COMPLETE_MORE_DATA_PENDING` round
       continues from `nextSpoolAddress`; `SPOOL_COMPLETE_NO_MORE_DATA` terminates; an `ERROR_DATA_UNAVAILABLE`
       and a decrypt failure surface as errors, never as silent empty output.
-- [ ] SRP round-trip proven against a simulated device (M1/M2/K agree), matching the live pairing.
+      ⚠️ **Four of five clauses hold; the box stays open (Crane, BS-1, 2026-12-04).** `test_as11_pull.py` pins multi-fragment
+      reassembly by `seq` (`test_round_reassembles_multiple_fragments_by_seq`), a pending round that reports `nextSpoolAddress`
+      (`test_round_more_pending_reports_next_address`), the terminal round, and `ERROR_DATA_UNAVAILABLE`
+      (`test_round_raises_on_data_unavailable`). I found no test that feeds a frame the cipher cannot decrypt and asserts an
+      error, only `test_read_json_encrypted_without_cipher_is_an_error`, which covers an absent cipher. Pin the corrupt-frame
+      case, then tick.
+- [x] SRP round-trip proven against a simulated device (M1/M2/K agree), matching the live pairing.
+      ✅ **met, re-read 2026-12-04 (Crane, BS-1)** — `test_as11_link.py::test_srp_client_and_device_agree_on_key_and_proofs`
+      and `test_as11_pair.py::test_pair_agrees_with_the_device_on_k_and_stores_its_client_id` hold it, and
+      `test_a_device_that_fakes_m2_is_refused_even_though_it_accepted_m1` pins the M2 check.
 - [ ] **THE UNMET ITEM — this brief is IN-PROGRESS because of this box (2026-09-25).** `cpap_ble_pull.py` delivered as an operator probe; the operator's live run against the CPAP prints
       the stratum-1 timeline + measured `clock_drift`.
 

@@ -55,6 +55,9 @@ Every row is a verified defect. "State" is the PR that fixes it or the decision 
       #3254), `bucket_stream` at `timeline.py:238` carrying no `fs` (E6, #3329), and
       `tests/test_cpap_stream_watch.py:325` (E7, #3238). The four #3222 rows read fixed.
 - [ ] E8, E9, E10, E14, E16 rows appended to `briefs/RESIDUE.md` and fixed.
+      Re-read 2026-12-04 (Crane, BS-1) against origin/main: E8's row exists and reads `fixed #4190`
+      (`2026-10-29-one-live-writer-holds-a-settled-night-active-and-blocks-every-offload`). I found no row
+      for E9, E10 or E14, so the box stays open. E16's row is `2026-10-03-the-reconnect-budget-was-stated-and-never-measured`.
 - [ ] E13 script half landed; the unit file changed by the owner.
 - [ ] E3 and E15 ruled by the owner and the ruling recorded on this status line.
 - [x] **E12 ruled by the owner 2026-10-05: INSTALL THE TIMER** (16:30 · own worktree · `--skip-existing` ·
