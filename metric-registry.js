@@ -134,6 +134,21 @@
     }
     return fallback;
   }
+  /* MR-1 — A FIELD THE REGISTRY DOES NOT STATE IS REPORTED ONCE, and the entry names it.
+     An absent label published the raw id, an absent unit published '' (which is also what a
+     dimensionless metric declares), and an absent grade published `experimental`, each with no
+     report. The default is a claim the node never made, so each one prints once per id and field,
+     and the entry carries `_absent` with the field names. A registry that states all three carries
+     no `_absent` key. An absent DEPTH keeps its quiet default: a depth is a display tier, not a
+     claim about the metric. */
+  function _absentReport(id, field, fallback) {
+    var k = id + '::' + field + '::absent';
+    if (_warned[k]) return;
+    _warned[k] = true;
+    try {
+      console.warn('[MetricRegistry] "' + id + '" declares no ' + field + ' \u2014 publishing ' + field + ':' + (fallback === '' ? "''" : fallback));
+    } catch {}
+  }
   function entry(registry, id) {
     /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
     var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
@@ -146,7 +161,20 @@
       }
       return { id: id, label: id, unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '', _missing: true };
     }
-    return {
+    var absent = [];
+    if (r.label == null) {
+      absent.push('label');
+      _absentReport(id, 'label', id);
+    }
+    if (r.unit == null) {
+      absent.push('unit');
+      _absentReport(id, 'unit', '');
+    }
+    if (r.evidence == null) {
+      absent.push('evidence');
+      _absentReport(id, 'evidence', 'experimental');
+    }
+    var out = {
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
@@ -155,6 +183,8 @@
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
     };
+    if (absent.length) out._absent = absent;
+    return out;
   }
 
   /* ── evClass(evidence) → the badge CSS class (defensive) ── */
@@ -171,11 +201,25 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   }
+  /* MR-1 — a value that is no grade still draws the lowest disc, because an unbadged number is
+     the worse fault. The disc then SAYS it is ungraded: its title and its label read "Ungraded",
+     it carries `data-ev-ungraded`, and the engine reports the value once. A reader could not tell
+     an ungraded metric from an experimental one before. */
   function badge(evidence, cite) {
-    var e = _isGrade(evidence) ? evidence : 'experimental';
-    var name = EVIDENCE[e].label;
+    var graded = _isGrade(evidence);
+    var e = graded ? evidence : 'experimental';
+    var name = graded ? EVIDENCE[e].label : 'Ungraded';
+    if (!graded) {
+      var seen = 'badge::' + (evidence == null ? String(evidence) : typeof evidence + ':' + String(evidence).slice(0, 40));
+      if (!_warned[seen]) {
+        _warned[seen] = true;
+        try {
+          console.warn('[MetricRegistry] badge() got no grade (' + seen.slice(7) + ') \u2014 drawing the experimental disc, marked ungraded');
+        } catch {}
+      }
+    }
     var title = name + (cite ? ' \u2014 ' + cite : '');
-    return '<span class="ev ev-' + e + '" title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
+    return '<span class="ev ev-' + e + '"' + (graded ? '' : ' data-ev-ungraded="1"') + ' title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
   }
 
   /* ── legend(opts) → one strip per view ────────────────────────────────────
@@ -184,11 +228,27 @@
     opts = opts || {};
     var keys = opts.only && opts.only.length ? opts.only : EVIDENCE_ORDER;
     var parts = ['<span class="lg-title">Evidence</span>'];
-    keys.forEach(function (k, i) {
-      if (!_isGrade(k)) return;
-      if (i) parts.push('<span class="ev-sep"></span>');
+    /* MR-1 — the separator counts the DISCS DRAWN, not the place in the request: a list that
+       starts with a key that is no grade led with a divider. A key that is no grade is reported
+       once. A request that draws no disc returns no strip, because a titled strip with no grade
+       reads as a legend that explains nothing. */
+    var drawn = 0;
+    keys.forEach(function (k) {
+      if (!_isGrade(k)) {
+        var seenKey = 'legend::' + (typeof k === 'string' ? k.slice(0, 40) : typeof k);
+        if (!_warned[seenKey]) {
+          _warned[seenKey] = true;
+          try {
+            console.warn('[MetricRegistry] legend() got a key that is no grade (' + seenKey.slice(8) + ') \u2014 drawing no disc for it');
+          } catch {}
+        }
+        return;
+      }
+      if (drawn) parts.push('<span class="ev-sep"></span>');
+      drawn++;
       parts.push('<span class="lg-item"><span class="ev ev-' + k + '"></span><b>' + EVIDENCE[k].label + '</b></span>');
     });
+    if (!drawn) return '';
     parts.push('<span class="lg-note">one strip per view \u00b7 cite on hover</span>');
     return '<div class="ev-legend" role="group" aria-label="Evidence legend">' + parts.join('') + '</div>';
   }
