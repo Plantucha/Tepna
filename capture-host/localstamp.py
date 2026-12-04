@@ -62,22 +62,47 @@ def fold_candidates_ms(dt: datetime) -> tuple[float, float]:
 class LocalStampResolver:
     """Per-series state: the previous host stamp and, when a device stamp rides along, the previous
     `host − device` offset. Keep ONE per stream — mixing streams would let one stream's offset decide
-    another's fold."""
+    another's fold.
 
-    __slots__ = ("prev_host_ms", "prev_offset_ms", "ambiguous", "ambiguous_unresolved")
+    TWO KINDS OF SEAM LABEL, counted apart. A fall-back label (01:xx twice) had two candidate
+    instants. A spring-forward label (02:xx on the night the clock jumps ahead) had NONE — that civil
+    time never happened. Both take the same three rules, because both arrive with two candidates in
+    hand, and a reader of one count must not read the other's stamps in it."""
+
+    __slots__ = (
+        "prev_host_ms",
+        "prev_offset_ms",
+        "ambiguous",
+        "ambiguous_unresolved",
+        "gap_labels",
+        "gap_labels_unresolved",
+    )
 
     def __init__(self) -> None:
         self.prev_host_ms: float | None = None
         self.prev_offset_ms: float | None = None
         self.ambiguous = 0  # stamps that had two candidate instants
         self.ambiguous_unresolved = 0  # ...of which nothing could decide, so fold=0 was taken
+        self.gap_labels = 0  # stamps that named NO instant (a spring-forward label)
+        self.gap_labels_unresolved = 0  # ...of which nothing could decide, so fold=0 was taken
 
     def resolve_ms(self, dt: datetime, dev_ms: float | None = None) -> float:
         a, b = fold_candidates_ms(dt)
         if a == b:
             host = a
         else:
-            self.ambiguous += 1
+            # WHICH SEAM THIS LABEL SITS IN, read from the two candidates and never from the zone
+            # database. `fold=0` means the offset BEFORE the transition and `fold=1` the one after.
+            # On a fall-back night the first pass is the EARLIER instant, so a < b. A spring-forward
+            # label names no instant, and its before-offset reading is the LATER one, so a > b.
+            # The counts stay apart because `ambiguous` says a stamp had two candidate instants, and
+            # this one had none. The chosen instant is the same either way: the three rules below
+            # read the candidates, not the kind of seam.
+            gap = a > b
+            if gap:
+                self.gap_labels += 1
+            else:
+                self.ambiguous += 1
             prev_offset = self.prev_offset_ms
             if dev_ms is not None and prev_offset is not None:
                 host = min((a, b), key=lambda h: abs((h - dev_ms) - prev_offset))
@@ -113,7 +138,14 @@ class LocalStampResolver:
             # excusing it — and the text of the two statements was identical, so one equivalence
             # entry would have spoken for the live sibling in the same function as well.
             if undecided:
-                self.ambiguous_unresolved += 1
+                # ROUTED BY THE KIND OF SEAM, at the one counting site above. A gap label that
+                # nothing could decide stays OUTSIDE `ambiguous_unresolved`, because that counter is
+                # a subset of `ambiguous` by its own comment. The guess is the same either way:
+                # `host` is fold 0 in every arm that leaves `undecided` true.
+                if gap:
+                    self.gap_labels_unresolved += 1
+                else:
+                    self.ambiguous_unresolved += 1
         self.prev_host_ms = host
         if dev_ms is not None:
             self.prev_offset_ms = host - dev_ms

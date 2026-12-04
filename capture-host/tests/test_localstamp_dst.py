@@ -772,3 +772,70 @@ def test_the_span_reader_still_takes_an_aware_stamp_at_its_own_instant(new_york,
     """`_host_ms_at` reads the instant of a zoned stamp itself, so the guard never reaches it."""
     assert nightqc._host_ms_at("2026-11-01T01:30:00.000-04:00;;1", 0) == (1793511000000.0, False)
     assert nightqc._host_ms_at("2026-11-01T01:30:00.000;;1", 0) == (None, True)
+
+
+# ── the spring-forward label — row 2026-12-02-a-spring-forward-label-counts-as-an-ambiguous-stamp ──
+#
+# On 2026-03-08 the New York clock steps 01:59:59 straight to 03:00:00, so every 02:xx label names NO
+# instant. `fold_candidates_ms` still answers two epochs 3600 s apart, so the resolver counted such a
+# label in `ambiguous` — defined as "stamps that had two candidate instants". The instant it chose was
+# right and the count was wrong. These tests pin the counts apart, and they pin the instant.
+
+GAP_LABEL = datetime(2026, 3, 8, 2, 30, 0)  # 02:xx never happens: the clock jumps 02:00 -> 03:00
+
+
+def test_a_spring_forward_label_reads_its_before_offset_candidate_LATER(new_york):
+    """The discriminator, measured and not assumed. A gap label answers a > b, because `fold=0` means
+    the offset BEFORE the jump. The repeated hour answers a < b, because its first pass is earlier.
+    Every count below rests on this one fact, so it stands as its own test."""
+    gap_a, gap_b = L.fold_candidates_ms(GAP_LABEL)
+    rep_a, rep_b = L.fold_candidates_ms(datetime(2026, 11, 1, 1, 30, 0))
+    plain_a, plain_b = L.fold_candidates_ms(datetime(2026, 6, 1, 12, 0, 0))
+    assert gap_a - gap_b == 3_600_000.0
+    assert rep_a - rep_b == -3_600_000.0
+    assert plain_a == plain_b, "an ordinary label has one instant, and no seam branch may read it"
+
+
+def test_a_spring_forward_label_counts_as_a_gap_label_and_never_as_ambiguous(new_york):
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 3, 8, 1, 59, 59))
+    r.resolve_ms(GAP_LABEL)
+    assert (r.gap_labels, r.ambiguous) == (1, 0), "a label that names no instant had no two candidates"
+    assert (r.gap_labels_unresolved, r.ambiguous_unresolved) == (0, 0), "monotonicity decided it"
+
+
+def test_the_spring_forward_label_resolves_to_the_SAME_instant_as_before_the_split(new_york):
+    """The repair moves a counter and no stamp. Monotonicity takes the before-offset candidate, which
+    is what it took while the label counted as ambiguous."""
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 3, 8, 1, 59, 59))
+    assert r.resolve_ms(GAP_LABEL) == L.fold_candidates_ms(GAP_LABEL)[0]
+
+
+def test_a_file_that_STARTS_on_a_spring_forward_label_counts_its_own_unresolved(new_york):
+    """`ambiguous_unresolved` is a SUBSET of `ambiguous` by its own comment. A gap label that nothing
+    could decide must land outside it, or the subset relation stops holding."""
+    r = L.LocalStampResolver()
+    assert r.resolve_ms(GAP_LABEL) == L.fold_candidates_ms(GAP_LABEL)[0]
+    assert (r.gap_labels, r.gap_labels_unresolved) == (1, 1)
+    assert (r.ambiguous, r.ambiguous_unresolved) == (0, 0)
+
+
+def test_a_device_stamp_decides_a_spring_forward_label_and_counts_it_once(new_york):
+    """Rule 1 reads the candidates and not the kind of seam, so the device arm counts a gap label the
+    same way. The before-offset candidate is the one that keeps `host - device` where it was."""
+    r = L.LocalStampResolver()
+    first = r.resolve_ms(datetime(2026, 3, 8, 1, 59, 58), dev_ms=0.0)
+    want = L.fold_candidates_ms(GAP_LABEL)[0]
+    assert r.resolve_ms(GAP_LABEL, dev_ms=want - first) == want
+    assert (r.gap_labels, r.gap_labels_unresolved, r.ambiguous) == (1, 0, 0)
+
+
+def test_the_repeated_hour_still_counts_as_ambiguous_with_no_gap_label(new_york):
+    """The control. A discriminator that called every seam a gap would pass every test above."""
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 11, 1, 0, 59, 59))
+    r.resolve_ms(datetime(2026, 11, 1, 1, 30, 0))
+    r.resolve_ms(datetime(2026, 11, 1, 1, 30, 1))
+    assert (r.ambiguous, r.gap_labels) == (2, 0)
+    assert (r.ambiguous_unresolved, r.gap_labels_unresolved) == (0, 0)
