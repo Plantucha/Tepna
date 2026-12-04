@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2a56402a081e" data-compute-hash="1ef9e47ce4a2"><head>
+<html lang="en" data-manifest-hash="8b2989a6f8b0" data-compute-hash="3a6be4981bf6"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9S1McUQv8uMcRsddB1zeozxMNoNnqTEUzVjGod6XW08=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MVNtvft3m4tovFD+l1wPxEsbxOtL3D5aVB60cAdeyEw=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-mt1QxysOHRSxMq0DDdgCZ6fCSVivfOU6XCAZa2sOog0=' 'sha256-n6CEvCr8lp5MoHk///iENRtJ7MUDKRYn7Y2O2tQ5FpQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W6rNKLdx8RrueJCR1/kcW9iLeCJyUdxkPcMF6kc36kc=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-flGsLmdgTd2JpxI1E1ZwjadLjJWS+9rFDDE4fF1vBYQ=' 'sha256-gHf8u9hxxJr9dtHBEPnnoNoGA5rwz9L14f7cEx2LAW0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-mt1QxysOHRSxMq0DDdgCZ6fCSVivfOU6XCAZa2sOog0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qGLN1Hllz9wMlul6YhomAtdg/qOQUIAEnKJffM/m3Og=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -32401,12 +32401,26 @@ __exports.OxyDex = window.OxyDex;
   function _hrvNum(v) {
     return typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : '';
   }
-  // Identity = floating tMs + the core metric tuple → distinct same-minute sessions both survive,
-  // only true value-duplicates collapse ("skip if the values of the measurement are duplicate").
+  // Identity = the floating stamp TO THE MINUTE + the span + the core metric tuple. Only true
+  // value-duplicates collapse ("skip if the values of the measurement are duplicate").
+  // HS-2 (Tern batch 155 D1, D3): a re-encoded copy of one morning (`09:00` against `09:00:07`) keyed
+  // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
+  // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
+  // its minute and its values.
   function _hrvSig(r) {
-    return [Math.round(r._tMs), _hrvNum(r._hr), _hrvNum(r._meanRR), _hrvNum(r._sdnn), _hrvNum(r._rmssd), _hrvNum(r._pnn50), _hrvNum(r._hf), _hrvNum(r._lf), _hrvNum(r._vlf), _hrvNum(r._stress)].join(
-      '|'
-    );
+    return [
+      Math.floor(r._tMs / 60000),
+      _hrvNum(r._spanMin),
+      _hrvNum(r._hr),
+      _hrvNum(r._meanRR),
+      _hrvNum(r._sdnn),
+      _hrvNum(r._rmssd),
+      _hrvNum(r._pnn50),
+      _hrvNum(r._hf),
+      _hrvNum(r._lf),
+      _hrvNum(r._vlf),
+      _hrvNum(r._stress)
+    ].join('|');
   }
   function _seedFromRow(r) {
     const s = { tMs: r._tMs, offsetMin: r._offsetMin == null ? null : r._offsetMin };
@@ -32763,12 +32777,27 @@ __exports.OxyDex = window.OxyDex;
     else if (data && Array.isArray(data.recordings))
       envs = data.recordings; // multiRecording payload
     else if (data && (data.recording || data.hrv)) envs = [data]; // single envelope
-    const seeds = envs.map(_envToSeed).filter(Boolean);
+    /* ∅ HS-2 (Tern batch 155 D2): an envelope that `_envToSeed` refuses leaves with a COUNT, in the
+       shape the summary reader publishes. `.filter(Boolean)` dropped it silently, and the export
+       then published `rowsDropped: null`. An envelope with no finite start stamp counts under
+       `stamp`; a member that is not an object counts in `total` only. */
+    const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
+    const seeds = [];
+    envs.forEach((e) => {
+      const sd = _envToSeed(e);
+      if (sd) {
+        seeds.push(sd);
+        return;
+      }
+      _dropped.total++;
+      if (e && typeof e === 'object') _dropped.stamp++;
+    });
     if (!seeds.length) {
       _ui.setStatus('⚠ No ECGDex/Ganglior HRV recordings found in that JSON (need recording.startEpochMs + hrv.time).');
       return;
     }
     const rows = seeds.map(_rowFromSeed).filter((r) => isFinite(r._tMs));
+    /** @type {any} */ (rows).rowsDropped = _dropped;
     commitRows(rows, opts || {});
   }
 
@@ -35179,6 +35208,133 @@ __exports.HRVDex = window.HRVDex;
     return merged;
   }
 
+  /* ONE BODY for the TWO-CLOCK cross-check, because a detector that one road runs and the other
+     does not is TWO verdicts on one recording (Tern batch 69 A1). This loop sat inline in
+     `pdComputeResult`, so the drop road in `pulsedex-app.js` ran no detector at all: it read the
+     recorded sidecar alone and published whole-record variability over a step or a hole that the
+     export road had already refused. Pure, and it names what it could not examine: with no stamp
+     column there is no second clock, so `examined` is false and the counts stay 0 — absence, never
+     a measured zero (∅).
+*/
+  function pdClockCross(a, tsMs) {
+    const N = Array.isArray(a) ? a.length : 0;
+    const examined = !!(Array.isArray(tsMs) && tsMs.length >= N && N > 0 && isFinite(tsMs[0]) && isFinite(tsMs[N - 1]));
+    /* ∅ CLOCK SEAM — the TWO-CLOCK discriminator, and the same one ECGDex states in its own words:
+     "through a real BLE dropout both clocks keep ticking, so the device delta ≈ the phone delta;
+     only a clock step makes them disagree". PulseDex has both clocks and never compared them: the
+     RR INTERVAL is the device's measure of elapsed time between two beats, and the `tsMs` delta is
+     the host's. A capture-side resync moves one and not the other.
+
+     This matters because `rmssd`/`sdnn`/`pnn50` read the RR VALUES ONLY and never touch `tsMs`, so
+     a clock step is INVISIBLE to them by construction — measured on a planted 7-year seam with
+     physiological RR throughout, every one came back byte-identical to the continuous record while
+     `coverage` collapsed 100 → 0 beside them. A number computable from broken input, reporting no
+     problem (§∅). They are correct about the RR series and wrong about the RECORDING: the window
+     no longer describes one continuous stretch of signal, so per the 2026-09-17 ruling a
+     DISCONTINUITY refuses while reduced coverage annotates.
+
+     The bound is NOT a new constant. 60000 ms is `ECG_RESYNC_BOUND_MS` = `PPG_RESYNC_BOUND_MS` =
+     `MOTION_RESYNC_BOUND_MS`, shared because all these nodes read the same step in the same
+     device's several files; the `ppgdex-clock-seam` parity group asserts this one equal to them. */
+    const PD_RESYNC_BOUND_MS = 60000;
+    /* ⚠️ AND THE DIRECTION OF THE DISAGREEMENT IS WHAT IT PROVES — residue
+     `2026-11-06-the-pulsedex-seam-detector-reads-the-cleaned-rr-axis-as-a-device-clock` is about
+     this loop, and the premise in that row's own text is corrected here: `tsMs` is the host arrival
+     column, never a cumulated interval sum (`parseRRInput` stamps every row through
+     `parseTimestamp`). What the loop got wrong is the OTHER clock. An RR interval measures the time
+     between two DELIVERED beats, so it does not tick while nothing is delivered: through a BLE
+     dropout the host advances and the interval does not, and an absolute disagreement read every
+     dropout as a clock step.
+
+     MEASURED on the real corpus (889 Polar `_RR.txt`/`_PPI.txt` files under `uploads/`,
+     5 198 132 intervals, 2026-11-06): 45 files carry a forward disagreement over the bound, the
+     largest hole 104.6 min inside an 11.9 h night, and the box recorded no decidable clock step on
+     either stream (`SEAM-SIDECAR-NODE-COVERAGE-2026-11-06-BRIEF`). All 45 refused whole-record
+     sdnn/rmssd/pnn50, against the 2026-09-17 ruling that reduced COVERAGE annotates.
+
+       · host BEHIND the beats (negative, beyond the bound) → a STEP, and it refuses. Non-delivery
+         only ever ADDS host time, so nothing physical makes the host clock retreat relative to the
+         beats. Delivery re-ordering does, 1.2 s to 2.1 s of it on the real corpus, which is three
+         orders under this bound.
+       · host AHEAD of the beats (positive, beyond the bound) → a HOLE whose cause this road cannot
+         decide. One clock, and `clock-seam.js`'s header states it: a forward step and a dropout of
+         the same length are the same column of stamps. It is counted and published, the metrics
+         keep their values with `coverage` beside them, and no `clock-seam` is attributed to a cause
+         nobody measured (§∅).
+
+     THE ONE HOLE THAT STILL REFUSES is one no single recording can contain. `PD_MAX_HOLE_MS` is the
+     top of this node's OWN duration vocabulary — `classifyRecording` calls 20 h and over
+     'continuous' — so a hole longer than the longest recording the classifier recognises makes the
+     file two recordings rather than one with a gap. It is a shape decision, not a tuned knob, and it
+     is the only criterion here with margin on both sides: the corpus's largest real hole sits 11x
+     under it, and the suite's planted 7-year jump 3000x over. A coverage floor or a hole-share floor
+     would have no margin at all — real nights measure 42.6 % coverage and a 0.498 hole share. */
+    const PD_MAX_HOLE_MS = 20 * 3600 * 1000;
+    let _seamN = 0,
+      _seamMaxMs = 0,
+      _gapN = 0,
+      _gapMaxMs = 0,
+      _gapTotalMs = 0;
+    if (examined) {
+      for (let i = 0; i + 1 < N; i++) {
+        const hostDelta = tsMs[i + 1] - tsMs[i],
+          devDelta = a[i];
+        if (!isFinite(hostDelta) || !isFinite(devDelta)) continue;
+        const disagree = hostDelta - devDelta;
+        if (disagree < -PD_RESYNC_BOUND_MS) {
+          _seamN++;
+          if (-disagree > _seamMaxMs) _seamMaxMs = -disagree;
+        } else if (disagree > PD_RESYNC_BOUND_MS) {
+          _gapN++;
+          _gapTotalMs += disagree;
+          if (disagree > _gapMaxMs) _gapMaxMs = disagree;
+        }
+      }
+    }
+    /* A hole this long is not reduced coverage, so it refuses — under its OWN name, because the
+     instrument cannot say which cause made it. */
+
+    return {
+      examined,
+      seamN: _seamN,
+      seamMaxMs: _seamMaxMs,
+      gapN: _gapN,
+      gapMaxMs: _gapMaxMs,
+      gapTotalMs: _gapTotalMs,
+      recordSplit: _gapMaxMs > PD_MAX_HOLE_MS,
+      boundMs: PD_RESYNC_BOUND_MS,
+      limitMs: PD_MAX_HOLE_MS
+    };
+  }
+
+  /* ONE VERDICT for both roads. The two instruments are the distribution scan over the stamp column
+     and the cross-check above; the sidecar the box hung is the third, and `pdSeamVerdict` reads it.
+     `reason` carries the SAME three tokens in the SAME order both roads published before, so a
+     consumer that reads one road reads the other. `windowScan` is what `windowAnalysis` consumes,
+     and the real scan travels untouched beside it for the export. */
+  function pdDropVerdict(a, tsMs, src, opts) {
+    opts = opts || {};
+    const scan = seamScan(Array.isArray(tsMs) ? tsMs : [], { label: 'pulsedex' });
+    const seam = pdSeamVerdict(src, tsMs);
+    const cross = pdClockCross(a, tsMs);
+    const clockSeam = cross.seamN > 0 || seam.refuses;
+    const ectopicRun = !!opts.runRefuses;
+    return {
+      scan,
+      seam,
+      cross,
+      clockSeam,
+      recordSplit: cross.recordSplit,
+      ectopicRun,
+      refuses: clockSeam || cross.recordSplit || ectopicRun,
+      reason: clockSeam ? 'clock-seam' : cross.recordSplit ? 'record-discontinuous' : ectopicRun ? 'ectopic-run' : null,
+      windowScan: _pdSeamScanWith(scan, seam.seamIdx, tsMs),
+      /* The export's own view of the distribution scan, from the same body, so the drop road
+         publishes what it scanned instead of a scan it never ran. */
+      summary: seamSummary(scan)
+    };
+  }
+
   function parseRRInput(raw, opts) {
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
@@ -36005,100 +36161,30 @@ __exports.HRVDex = window.HRVDex;
     const mode = cls.mode;
     const longRec = mode === 'overnight' || mode === 'continuous';
 
-    /* ∅ CLOCK SEAM — the TWO-CLOCK discriminator, and the same one ECGDex states in its own words:
-       "through a real BLE dropout both clocks keep ticking, so the device delta ≈ the phone delta;
-       only a clock step makes them disagree". PulseDex has both clocks and never compared them: the
-       RR INTERVAL is the device's measure of elapsed time between two beats, and the `tsMs` delta is
-       the host's. A capture-side resync moves one and not the other.
-
-       This matters because `rmssd`/`sdnn`/`pnn50` read the RR VALUES ONLY and never touch `tsMs`, so
-       a clock step is INVISIBLE to them by construction — measured on a planted 7-year seam with
-       physiological RR throughout, every one came back byte-identical to the continuous record while
-       `coverage` collapsed 100 → 0 beside them. A number computable from broken input, reporting no
-       problem (§∅). They are correct about the RR series and wrong about the RECORDING: the window
-       no longer describes one continuous stretch of signal, so per the 2026-09-17 ruling a
-       DISCONTINUITY refuses while reduced coverage annotates.
-
-       The bound is NOT a new constant. 60000 ms is `ECG_RESYNC_BOUND_MS` = `PPG_RESYNC_BOUND_MS` =
-       `MOTION_RESYNC_BOUND_MS`, shared because all these nodes read the same step in the same
-       device's several files; the `ppgdex-clock-seam` parity group asserts this one equal to them. */
-    const PD_RESYNC_BOUND_MS = 60000;
-    /* ⚠️ AND THE DIRECTION OF THE DISAGREEMENT IS WHAT IT PROVES — residue
-       `2026-11-06-the-pulsedex-seam-detector-reads-the-cleaned-rr-axis-as-a-device-clock` is about
-       this loop, and the premise in that row's own text is corrected here: `tsMs` is the host arrival
-       column, never a cumulated interval sum (`parseRRInput` stamps every row through
-       `parseTimestamp`). What the loop got wrong is the OTHER clock. An RR interval measures the time
-       between two DELIVERED beats, so it does not tick while nothing is delivered: through a BLE
-       dropout the host advances and the interval does not, and an absolute disagreement read every
-       dropout as a clock step.
-
-       MEASURED on the real corpus (889 Polar `_RR.txt`/`_PPI.txt` files under `uploads/`,
-       5 198 132 intervals, 2026-11-06): 45 files carry a forward disagreement over the bound, the
-       largest hole 104.6 min inside an 11.9 h night, and the box recorded no decidable clock step on
-       either stream (`SEAM-SIDECAR-NODE-COVERAGE-2026-11-06-BRIEF`). All 45 refused whole-record
-       sdnn/rmssd/pnn50, against the 2026-09-17 ruling that reduced COVERAGE annotates.
-
-         · host BEHIND the beats (negative, beyond the bound) → a STEP, and it refuses. Non-delivery
-           only ever ADDS host time, so nothing physical makes the host clock retreat relative to the
-           beats. Delivery re-ordering does, 1.2 s to 2.1 s of it on the real corpus, which is three
-           orders under this bound.
-         · host AHEAD of the beats (positive, beyond the bound) → a HOLE whose cause this road cannot
-           decide. One clock, and `clock-seam.js`'s header states it: a forward step and a dropout of
-           the same length are the same column of stamps. It is counted and published, the metrics
-           keep their values with `coverage` beside them, and no `clock-seam` is attributed to a cause
-           nobody measured (§∅).
-
-       THE ONE HOLE THAT STILL REFUSES is one no single recording can contain. `PD_MAX_HOLE_MS` is the
-       top of this node's OWN duration vocabulary — `classifyRecording` calls 20 h and over
-       'continuous' — so a hole longer than the longest recording the classifier recognises makes the
-       file two recordings rather than one with a gap. It is a shape decision, not a tuned knob, and it
-       is the only criterion here with margin on both sides: the corpus's largest real hole sits 11x
-       under it, and the suite's planted 7-year jump 3000x over. A coverage floor or a hole-share floor
-       would have no margin at all — real nights measure 42.6 % coverage and a 0.498 hole share. */
-    const PD_MAX_HOLE_MS = 20 * 3600 * 1000;
-    let _seamN = 0,
-      _seamMaxMs = 0,
-      _gapN = 0,
-      _gapMaxMs = 0,
-      _gapTotalMs = 0;
-    if (_axisEnds && f.tsMs && f.tsMs.length >= N) {
-      for (let i = 0; i + 1 < N; i++) {
-        const hostDelta = f.tsMs[i + 1] - f.tsMs[i],
-          devDelta = a[i];
-        if (!isFinite(hostDelta) || !isFinite(devDelta)) continue;
-        const disagree = hostDelta - devDelta;
-        if (disagree < -PD_RESYNC_BOUND_MS) {
-          _seamN++;
-          if (-disagree > _seamMaxMs) _seamMaxMs = -disagree;
-        } else if (disagree > PD_RESYNC_BOUND_MS) {
-          _gapN++;
-          _gapTotalMs += disagree;
-          if (disagree > _gapMaxMs) _gapMaxMs = disagree;
-        }
-      }
-    }
-    /* A hole this long is not reduced coverage, so it refuses — under its OWN name, because the
-       instrument cannot say which cause made it. */
-    const _recordSplit = _gapMaxMs > PD_MAX_HOLE_MS;
+    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
+       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
+       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
+       (Tern batch 69 A1). */
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: cleanR.runRefuses });
+    const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
        cannot see: it compares two clocks that both kept ticking, while the sidecar was written at the
        moment they disagreed (see `parsePdSeams`). Both instruments feed ONE verdict, so a recorded
        seam refuses exactly what a detected one refuses. A row the reader could not place, or one on a
        flat device axis, refuses nothing — an over-refusal reads exactly like a correct one, and
        `_pdSeamState` names those rows instead. */
-    const _pdSeam = pdSeamVerdict(f, f.tsMs);
-    const clockSeam = _seamN > 0 || _pdSeam.refuses;
+    const _pdSeam = _drop.seam;
     /* …AND THE CLEANER'S OWN CONTAMINATION (Tern batch 57 B1, decision accepted at #11487). A flag
        run as long as the median pool leaves its centre beat no clean neighbour, so every beat of the
        run is replaced by the run's own median. The whole-record variability metrics then describe a
        series this file manufactured, not one the heart beat (§∅). No second pass over `flags` can
        repair it, because no clean neighbour exists to draw from. So the family refuses, under its
        own name, with the run and the pool width published beside it. */
-    const _ectopicRun = !!cleanR.runRefuses;
+    const _ectopicRun = _drop.ectopicRun;
     /* ONE refusal, THREE reasons. A proven step keeps `clock-seam`; an undecidable hole and a
        contaminated correction each get their own name, so a reader never reads an attribution out of
        an absence. */
-    const _pdRefuses = clockSeam || _recordSplit || _ectopicRun;
+    const _pdRefuses = _drop.refuses;
     /* `meanRR`/`hr` are PER-BEAT averages, not window statistics over the axis, and they are kept
        deliberately: `classifyRecording` and `adaptEnvelopeNode` consume the duration immediately, and
        collapsing them is the DEEP-AUDIT-III §6.2 regression the envelope comment above already
@@ -36119,9 +36205,9 @@ __exports.HRVDex = window.HRVDex;
       winSpec = null;
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
-    const _seamScan = seamScan(Array.isArray(f.tsMs) ? f.tsMs : [], { label: 'pulsedex' });
+    const _seamScan = _drop.scan;
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(_seamScan, _pdSeam.seamIdx, f.tsMs), t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
+      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
@@ -36246,7 +36332,7 @@ __exports.HRVDex = window.HRVDex;
          name — it is the two-clock discriminator against the shared 60 s resync bound, and a second
          key of that name here would silently shadow it (one object, one winner). This one reports the
          distribution scan and the windows it refused. */
-      clockSeamScan: seamSummary(_seamScan),
+      clockSeamScan: _drop.summary,
       clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
       shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
       ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
@@ -36291,7 +36377,7 @@ __exports.HRVDex = window.HRVDex;
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
       pnn50: pn == null ? null : +pn.toFixed(1),
-      hrvReason: clockSeam ? 'clock-seam' : _recordSplit ? 'record-discontinuous' : _ectopicRun ? 'ectopic-run' : null,
+      hrvReason: _drop.reason,
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
          width is the ordinary night: the metrics are published and `artifactPct` carries the cost.
          `medianWindowBeats` travels so a reader sees which bound judged the run. */
@@ -36299,11 +36385,21 @@ __exports.HRVDex = window.HRVDex;
       /* THIS BLOCK IS THE CROSS-CHECK'S OWN, keyed on its own count — a recorded seam publishes in
          `seamState` below, and `n: 0` here beside `hrvReason: 'clock-seam'` would read as a
          disagreement nobody measured. One verdict, two instruments, two blocks of evidence. */
-      clockSeams: _seamN > 0 ? { n: _seamN, maxDisagreeMs: Math.round(_seamMaxMs), boundMs: PD_RESYNC_BOUND_MS } : null,
+      clockSeams: _drop.cross.seamN > 0 ? { n: _drop.cross.seamN, maxDisagreeMs: Math.round(_drop.cross.seamMaxMs), boundMs: _drop.cross.boundMs } : null,
       /* THE HOLES, AND WHETHER ONE OF THEM REFUSED. `refuses: false` beside a non-zero `n` is the
          ordinary night the ruling describes: the metrics are published and `coverage` carries the
          cost. `limitMs` travels so a reader sees which bound judged the hole. */
-      clockGaps: _gapN > 0 ? { n: _gapN, maxMs: Math.round(_gapMaxMs), totalMs: Math.round(_gapTotalMs), boundMs: PD_RESYNC_BOUND_MS, limitMs: PD_MAX_HOLE_MS, refuses: _recordSplit } : null,
+      clockGaps:
+        _drop.cross.gapN > 0
+          ? {
+              n: _drop.cross.gapN,
+              maxMs: Math.round(_drop.cross.gapMaxMs),
+              totalMs: Math.round(_drop.cross.gapTotalMs),
+              boundMs: _drop.cross.boundMs,
+              limitMs: _drop.cross.limitMs,
+              refuses: _drop.recordSplit
+            }
+          : null,
       seamState: _pdSeam.ann,
       tp: sp.tp,
       hf: sp.hf,
@@ -36749,6 +36845,8 @@ __exports.HRVDex = window.HRVDex;
     attachPdSeams,
     placeRecordedPdSeams,
     pdSeamVerdict,
+    pdClockCross,
+    pdDropVerdict,
     _pdSeamState,
     _pdSeamScanWith,
     arrMin,
@@ -41159,6 +41257,17 @@ __exports.GlucoDex = window.GlucoDex;
      step in the same device's several files and a second constant would eventually disagree with the
      first. Gate-asserted equal to ECGDex's in the `ppgdex-clock-seam` group. */
   const PPG_RESYNC_BOUND_MS = 60000;
+  /* ── THE HOST-SPAN ARM'S OWN BOUND (F2) ─────────────────────────────────────────────────────────
+     A file whose counter is absent on every row has one clock left, the host stamp, and the rate can
+     only be the span over the rows. That span averages over every hole in the file, so the arm
+     publishes the holes it found: the largest single host gap, the row it sits at, and the share of
+     the span it takes. The share also carries the one refusal, and the bound is not tuned to the
+     data: at a half, one gap is larger than every other gap added together, so the rows are two
+     recordings with a majority-length hole between them rather than one stretch (§∅: a
+     DISCONTINUITY refuses, reduced COVERAGE annotates). MEASURED over the whole optical corpus on
+     2026-12-03, 654 files of 5584 carry a dead counter on every row. Their median gap share is 0.097,
+     so the median file keeps its rate with the hole published, and 35 of the 654 read over a half. */
+  const PPG_HOST_GAP_SHARE = 0.5;
   const PPG_GAP_CEIL_MS = 86400000;
   /* ── THE OFFSET-STEP BOUND — A DIFFERENT EVENT, A DIFFERENT NUMBER ──────────────────────────────
      The two constants above find a step in the DEVICE COUNTER. This one finds a step in the OFFSET
@@ -41715,6 +41824,20 @@ __exports.GlucoDex = window.GlucoDex;
     const rawHostMs = []; // one host stamp per row, kept for the ring's raw file alone (`ringRawAxis`)
     let rawSec = '',
       rawSecMs = NaN;
+    /* ── F1 · A SUCCESSFUL PARSE SAID NOTHING ABOUT THE ROWS IT LOST ─────────────────────────────
+       The refusal below publishes `rowsSeen`, `rowsShaped` and a named cause; a parse that SUCCEEDS
+       published neither, and the validation above is row-atomic BY DESIGN. So a blank cell in one
+       column removes that row from EVERY channel, and a 60 s blank on ch1 took 3300 rows out of a
+       Verity night while the record still read `coveragePct 100`. These counters ride the record in
+       the shape the refusal already builds, per cause and per column. A column THIS layout does not
+       carry publishes `null`, never `0` (§∅): a `0` would claim a column was checked. */
+    const drop = { short: 0, layout: 0, ch0: 0, ch1: 0, ch2: 0, ambient: 0 };
+    /* The counter census is NOT a drop count — a row whose counter is absent keeps its sample and
+       nulls its own `relNs`. `nsAbsentRows` counts an absent cell (or a layout with no counter
+       column); `nsBadRows` counts a cell whose arithmetic failed. */
+    let nsAbsentRows = 0,
+      nsBadRows = 0;
+    const NS_ABSENT = {}; // a pre-allocated throw target, so an absent counter costs no stack
     const axisAnchors = []; // { devMs, hostMs } — host-disciplined axis, see PPG_AXIS_EVERY
     let ns0 = null,
       t0Ms = null,
@@ -41761,7 +41884,8 @@ __exports.GlucoDex = window.GlucoDex;
     let minFields = 6;
     let nCh = 3,
       dual = false,
-      ch0Col = 2;
+      ch0Col = 2,
+      ambCol = -1;
     for (let li = 0; li < lines.length; li++) {
       const line = lines[li].trim();
       if (!line) continue;
@@ -41786,7 +41910,10 @@ __exports.GlucoDex = window.GlucoDex;
         }
       }
       rowsSeen++;
-      if (p.length < minFields) continue;
+      if (p.length < minFields) {
+        drop.short++;
+        continue;
+      }
       /* ONE LAYOUT PER FILE. A header resolves `pcols` once; with no header the ballot locks `tailCols`
          once, and no later row re-resolves. A row that disagrees with the locked layout now fails the
          row-atomic validation below and drops, exactly as it does under a header. When the walk's bound
@@ -41814,16 +41941,21 @@ __exports.GlucoDex = window.GlucoDex;
         }
       }
       const pc = pcols || tailCols;
-      if (!pc) continue;
+      if (!pc) {
+        drop.layout++;
+        continue;
+      }
       rowsShaped++;
       // The layout the ACCEPTED rows carry: a header names it once, a headerless file votes for it once.
       nCh = pc.chIdx.length;
       dual = !!pc.dual;
       ch0Col = pc.chIdx[0];
+      ambCol = pc.amb;
       if (nCh === 1) minFields = 3;
       else if (dual) minFields = 5;
       const v0 = parseFloat(p[pc.chIdx[0]]);
       if (!isFinite(v0)) {
+        drop.ch0++;
         continue;
       } // header / junk
       // ROW-ATOMIC COLUMN VALIDATION (PPGDEX-ALGORITHM-DEEP-DIVE §4 #4). Only ch0 was validated; ch1,
@@ -41843,24 +41975,38 @@ __exports.GlucoDex = window.GlucoDex;
       // row is still dropped whole if either fails.
       if (pc.chIdx.length >= 2) {
         v1 = parseFloat(p[pc.chIdx[1]]);
-        if (!isFinite(v1)) continue;
+        if (!isFinite(v1)) {
+          drop.ch1++;
+          continue;
+        }
       }
       if (pc.chIdx.length === 3) {
         v2 = parseFloat(p[pc.chIdx[2]]);
-        if (!isFinite(v2)) continue;
+        if (!isFinite(v2)) {
+          drop.ch2++;
+          continue;
+        }
       }
       // Ambient is DELIBERATELY NaN when the layout carries no ambient column (the O2Ring finger site,
       // which AC-couples on-device). Only a column that EXISTS and fails to parse makes the row bad —
       // committing a 0 there would be a fabricated measurement, per the layout note above.
       const va = pc.amb >= 0 ? parseFloat(p[pc.amb]) : NaN;
-      if (pc.amb >= 0 && !isFinite(va)) continue;
+      if (pc.amb >= 0 && !isFinite(va)) {
+        drop.ambient++;
+        continue;
+      }
       ch0.push(v0);
       if (pc.chIdx.length >= 2) ch1.push(v1);
       if (pc.chIdx.length === 3) ch2.push(v2);
       amb.push(va);
-      if (dual && rawHostMs.length === ch0.length - 1) {
-        // an absent counter is an empty field, or the 0 an older writer put there
-        const cell = (p[pcols && pcols.ns >= 0 ? pcols.ns : 1] || '').trim();
+      /* The stamp is kept for EVERY layout whose counter is absent, not the ring's raw file alone:
+         an absent counter means the host stamps are the only clock this file carries, and the rate
+         arm below measures them rather than spanning the first and last row blind (F2). The guard
+         costs one comparison per row on a healthy file, where nothing is ever pushed. */
+      if (rawHostMs.length === ch0.length - 1) {
+        // an absent counter is an empty field, the 0 an older writer put there, or a layout that
+        // names no counter column at all — see the F3 note at the counter read below
+        const cell = pc.ns >= 0 ? (p[pc.ns] || '').trim() : '';
         const sec = p[0].slice(0, 19);
         if (sec !== rawSec) {
           const at = parseTimestamp(sec);
@@ -41873,7 +42019,23 @@ __exports.GlucoDex = window.GlucoDex;
       // sensor ns → relative seconds (BigInt: values exceed Number safe range)
       let relNs = 0;
       try {
-        const b = BigInt(p[pcols && pcols.ns >= 0 ? pcols.ns : 1].trim());
+        /* ── F3 · A LAYOUT THAT NAMES NO COUNTER COLUMN HAS NO COUNTER ───────────────────────────
+           This line read `pcols && pcols.ns >= 0 ? pcols.ns : 1`, so a header that matched no
+           `sensor timestamp` cell fell back to field 1 — `channel 0`. Measured on a 60 s plant with
+           a sixth column to clear the row floor: `fs 66666666.67`, `durSec 0.0000495`, `relSecSpan
+           0`, and `recording.timing.rate 66666666.67` in the export, with `hostAxis` refusing beside
+           the number rather than gating it. The file's own note twelve lines above `ppgColsFromHeader`
+           forbids exactly this: resolve by NAME, fall back to the tail, never to a fixed index. The
+           tail vote carries its own `ns`, so `pc.ns` is the locked layout's answer on both roads.
+           AND AN EMPTY CELL IS THE SAME ABSENCE (F2): `BigInt('')` answers `0n`, the value a live
+           counter would mean, so every `relNs` read 0 and the axis became a lattice. Both route to
+           the catch below, which nulls `relNs` — the file's own unreadable-counter path. */
+        const nsRaw = pc.ns >= 0 ? (p[pc.ns] || '').trim() : '';
+        if (!nsRaw) {
+          nsAbsentRows++;
+          throw NS_ABSENT;
+        }
+        const b = BigInt(nsRaw);
         if (ns0 === null) ns0 = b;
         /* ── MID-FILE CLOCK RESYNC on the DEVICE counter (BLE-TIMEBASE-AT-THE-EDGE-2026-09-16) ──────
            `Number(b - ns0)` anchors every sample to the FIRST row of the file, so when the counter
@@ -41965,6 +42127,7 @@ __exports.GlucoDex = window.GlucoDex;
         relNs = segNs0 === null ? Number(b - ns0) : segBaseNs + Number(b - segNs0);
         prevRelNs = relNs;
       } catch (_e) {
+        if (_e !== NS_ABSENT) nsBadRows++;
         relNs = NaN;
       }
       prevPhoneRaw = p[0];
@@ -42086,6 +42249,11 @@ __exports.GlucoDex = window.GlucoDex;
        realm that loads `ppgdex-dsp.js` without `clock.js` still exists (a worker or a tool), so the
        constant stays duplicated ON PURPOSE and the two must be moved together. */
     let quantizedShare = null;
+    /* WHICH ESTIMATOR PRODUCED `fs`. The app printed the note 'median ns delta' beside every rate,
+       including rates no median of deltas produced — the report's own words, that the note names an
+       estimator the number did not use. Four roads reach `fs`, so the record says which one. */
+    let fsBasis = /** @type {string|null} */ (null);
+    let hostSpan = /** @type {any} */ (null);
     /* Scan BACKWARD for the last row the main loop would have ACCEPTED and whose stamp parses —
        byte-identical to an eager `lastTs`, but paid for only where it is read. The row filter must
        mirror the main loop's exactly (>= minFields fields, finite ch0); both `minFields` and `ch0Col`
@@ -42108,10 +42276,15 @@ __exports.GlucoDex = window.GlucoDex;
       return t;
     };
     const rawAx = dual && rawHostMs.length === n ? ringRawAxis(rawHostMs) : null;
-    if (rawAx && rawAx.ok) fs = rawAx.fs;
-    else if (deltas.length) {
+    if (rawAx && rawAx.ok) {
+      fs = rawAx.fs;
+      fsBasis = 'ring-reply-arrivals';
+    } else if (deltas.length) {
       const md = median(deltas);
-      if (md > 0) fs = 1e9 / md;
+      if (md > 0) {
+        fs = 1e9 / md;
+        fsBasis = 'device-delta-median';
+      }
       /* TWO QUESTIONS, TWO FLOORS. The RATE needs one delta; the delta CONCENTRATION is a share over a
          population and keeps its 20-delta floor — a 20-delta share is a sample of one, and the
          drawn-axis contract (and its group) publish `quantizedShare: null` rather than a share over
@@ -42122,12 +42295,93 @@ __exports.GlucoDex = window.GlucoDex;
         for (let i = 0; i < deltas.length; i++) if (deltas[i] === md) same++;
         quantizedShare = same / deltas.length;
       }
+    } else if (rawHostMs.length === n && n > 1) {
+      /* ── F2 · A DEAD COUNTER SENT THE RATE TO THE HOST SPAN, AND THE AXIS WAS DRAWN OVER A HOLE ──
+         Every device delta is zero here, so that column is not a clock and the host stamps are the
+         only timing this file carries. The arm below spanned the FIRST and LAST stamp and published
+         `fs = (n-1)/span`; `relSec[i] = i/fs` then spread the samples evenly across that span.
+         Measured on a 600 s plant whose rows are absent from 120 s to 240 s: `fs 44` against the
+         true 55, `durSec 599.98` against 479.98, `dispHr 48` against 60, and no `recording.coverage`
+         at all — a uniform axis over a span the device never covered, while the export's own
+         `rateReason` quoted the host axis saying no rate exists.
+         A SPAN CANNOT SAY WHETHER IT IS ONE STRETCH, so this arm measures that. `maxGapMs` is the
+         largest step between two neighbouring host stamps, and `drawMaxMs` is the worst distance
+         between where the uniform axis puts a sample and where that sample's own host stamp says it
+         was. A file with a hole keeps its rate and PUBLISHES the hole; a file whose largest gap
+         outweighs the rest of the span REFUSES, because the rows are then two stretches.
+         The stamps are `rawHostMs`, collected in the row loop for exactly the rows this parse
+         accepted, so the arm costs one pass and no second read of the file. */
+      const spanMs = rawHostMs[n - 1] - rawHostMs[0];
+      if (spanMs > 0) {
+        const cand = ((n - 1) * 1000) / spanMs;
+        let drawMaxMs = 0,
+          drawAtRow = 0,
+          maxGapMs = 0,
+          gapAtRow = 0;
+        for (let i = 1; i < n; i++) {
+          const dev = Math.abs(rawHostMs[i] - rawHostMs[0] - (i * spanMs) / (n - 1));
+          if (dev > drawMaxMs) {
+            drawMaxMs = dev;
+            drawAtRow = i;
+          }
+          const gap = rawHostMs[i] - rawHostMs[i - 1];
+          if (gap > maxGapMs) {
+            maxGapMs = gap;
+            gapAtRow = i;
+          }
+        }
+        const gapShare = maxGapMs / spanMs;
+        if (gapShare > PPG_HOST_GAP_SHARE) {
+          const err = /** @type {any} */ (
+            new Error(
+              'PpgDex.parsePPG: this stream carries no device counter (' +
+                nsAbsentRows +
+                ' of ' +
+                rowsShaped +
+                ' shaped row(s) read an absent cell), so a rate can only come from the host stamps — and one host gap of ' +
+                Math.round(maxGapMs) +
+                ' ms at row ' +
+                gapAtRow +
+                ' of ' +
+                n +
+                ' takes ' +
+                Math.round(gapShare * 100) +
+                ' % of the ' +
+                Math.round(spanMs / 1000) +
+                ' s span (bound ' +
+                Math.round(PPG_HOST_GAP_SHARE * 100) +
+                ' %). One gap outweighs every other gap added together, so these rows are two recordings rather than one stretch, and a rate over the whole span would be drawn rather than measured (CLAUDE.md §∅: a DISCONTINUITY refuses, reduced COVERAGE annotates).'
+            )
+          );
+          err.reason = 'host-span-split';
+          err.hostSpanSec = spanMs / 1000;
+          err.maxGapMs = maxGapMs;
+          err.gapAtRow = gapAtRow;
+          err.samples = n;
+          throw err;
+        }
+        fs = cand;
+        fsBasis = 'host-span-rows';
+        hostSpan = {
+          rows: n,
+          spanSec: spanMs / 1000,
+          maxGapMs,
+          gapAtRow,
+          gapShare: Math.round(gapShare * 10000) / 10000,
+          drawMaxMs: Math.round(drawMaxMs * 1000) / 1000,
+          drawAtRow
+        };
+      }
     } else {
       /* Lazy `lastTs` (§P1): the backward scan is paid for only where it is needed — this degenerate fs
          fallback, and `endEpochMs` below. See `_ppgLastTs`. */
       const lastTs = _ppgLastTs();
       if (firstTs && lastTs && lastTs.tMs > firstTs.tMs) {
         fs = (n - 1) / ((lastTs.tMs - firstTs.tMs) / 1000);
+        /* NAMED APART from the arm above on purpose: this road holds two stamps, so it cannot say
+           whether the rows between them are one stretch. The arm above holds every row's stamp and
+           measures that. */
+        fsBasis = 'host-span-ends';
       }
     }
     if (fs == null || !(fs > 0)) {
@@ -42615,6 +42869,30 @@ __exports.GlucoDex = window.GlucoDex;
         return lt && lt.tMs != null ? lt.tMs : null;
       })(),
       durSec: (n - 1) / fs,
+      /* ── F1 · WHAT THE PARSE LOST, ON THE ROAD THAT SUCCEEDED ───────────────────────────────────
+         `rowsSeen` and `rowsShaped` rode the refusal alone. A reader could not tell a whole night
+         from one that dropped a quarter of its rows, because the channel arrays are positional and a
+         dropped row leaves no hole in them. Published per cause and per column; a column this layout
+         does not carry reads `null`, never `0`, because a `0` would claim the column was checked. */
+      rowsSeen,
+      rowsShaped,
+      rowsDropped: drop.short + drop.layout + drop.ch0 + drop.ch1 + drop.ch2 + drop.ambient,
+      rowsDroppedBy: {
+        short: drop.short,
+        layout: drop.layout,
+        ch0: drop.ch0,
+        ch1: nCh >= 2 ? drop.ch1 : null,
+        ch2: nCh === 3 ? drop.ch2 : null,
+        ambient: ambCol >= 0 ? drop.ambient : null
+      },
+      /* The counter census is not a drop count: these rows kept their sample and nulled their own
+         `relNs`. `counterAbsentRows` counts an absent cell or a layout with no counter column (F2
+         and F3), `counterBadRows` a cell whose arithmetic failed. */
+      counterAbsentRows: nsAbsentRows,
+      counterBadRows: nsBadRows,
+      // WHICH ESTIMATOR PRODUCED `fs`, and the host-span arm's own measurement where it ran.
+      fsBasis,
+      hostSpan,
       site,
       /* PROVENANCE, published so the frame-routed path can reach the same site verdict as this one.
          `deriveSiteFromLayout` cannot re-derive it from the samples — two real wavelengths are not
@@ -44779,6 +45057,22 @@ __exports.GlucoDex = window.GlucoDex;
     const rmssd = beatPairReason ? null : Math.sqrt(sumSq / cnt),
       pnn50 = beatPairReason ? null : (100 * nn50) / cnt;
     const hr = meanRR == null ? null : 60000 / meanRR;
+    /* ── F4 · THE RATE DID NOT SAY WHICH POPULATION IT RESTS ON ──────────────────────────────────
+       `hr` is `60000/meanRR` over `keep` — the intervals that survived `omit` — and never over
+       `cleanMask`, the ACCEPTED set. That is the deliberate rule of the dispersion arm above, and
+       the suite pins it (`sdnn 265.9` beside `no-clean-adjacent-pair`, "the dispersion arm keeps its
+       own population and says so"), so the count travels here rather than the rule changing.
+       Measured: a five-minute ACC motion window caps every beat at `sqi <= 0.4` by construction, so
+       that epoch holds NO accepted beat and still published `hr 60`, `beats 300` and `sdnn 0` with
+       `rmssd` and `pnn50` null beside them. A consumer reading the rate could not see that.
+       `nAcceptedIntervals` is `null` with no mask, because nothing was scored then and a `0` would
+       claim the scoring ran and found none (§∅). */
+    let nAcceptedIntervals = /** @type {number|null} */ (null);
+    if (cleanMask) {
+      nAcceptedIntervals = 0;
+      for (let i = 0; i < nn.length; i++) if (cleanMask[i] && !(omit && omit[i])) nAcceptedIntervals++;
+    }
+    const hrBasis = hr == null ? null : nAcceptedIntervals === 0 ? 'kept-intervals-no-accepted-beat' : 'kept-intervals';
     // triangular index
     const bins = {};
     for (const v of keep) {
@@ -44802,6 +45096,8 @@ __exports.GlucoDex = window.GlucoDex;
       lnRMSSD: rmssd == null ? null : r2n(Math.log(rmssd)),
       triIdx: triIdx ? r1(triIdx) : null,
       nDispersionIntervals: keep.length,
+      nAcceptedIntervals,
+      hrBasis,
       nBeatPairs: cnt,
       nBeatPairsOmitted: omittedPairs,
       dispersionReason,
@@ -46932,11 +47228,21 @@ __exports.GlucoDex = window.GlucoDex;
         beats: idx.length,
         hr: td.hr,
         /* Same STATISTIC as ECGDex (60000/mean(RR)) but a different PRECISION: `td.hr` is
-           `Math.round(hr)`, so every MEASURED epoch here is an integer where ECGDex keeps a decimal,
-           and an epoch whose clean population falls under two intervals is `null` (2026-11-15). A ±0.5
-           uniform rounding is SD 0.289 bpm on a hat leg resolving σ≈1.5. Labelled, not changed —
-           un-rounding moves every epoch and the fleet has not chosen a precision (R5-FOLLOWUPS). */
+           `Math.round(hr)`, so every MEASURED epoch here is an integer where ECGDex keeps a decimal.
+           A ±0.5 uniform rounding is SD 0.289 bpm on a hat leg resolving σ≈1.5. Labelled, not
+           changed — un-rounding moves every epoch and the fleet has not chosen a precision
+           (R5-FOLLOWUPS).
+           ⚠️ THIS COMMENT CLAIMED A GATE THE CODE DOES NOT HAVE: "an epoch whose clean population
+           falls under two intervals is `null`" describes `dispersionReason`, which keys on `omit`,
+           and this builder passes `omit = null`. So no epoch rate has ever refused on its clean
+           population, which is what `acceptedBeats` and `hrBasis` below now disclose (F4). */
         hrStat: 'rate-of-mean',
+        /* F4 · THE POPULATION BEHIND THE RATE. `acceptedBeats` is this epoch's own accepted-mask
+           count, `null` on a single-channel session that scored nothing, and `hrBasis` names the set
+           `hr` rests on — `kept-intervals-no-accepted-beat` where the accepted count is 0 and the
+           rate is still a number. */
+        acceptedBeats: td.nAcceptedIntervals,
+        hrBasis: td.hrBasis,
         meanRR: td.meanRR,
         rmssd: td.rmssd,
         sdnn: td.sdnn,
@@ -55139,7 +55445,15 @@ __exports.PpgDex = window.PpgDex;
       dispPn = _rmOrNull(pn, 1),
       sdann = null,
       sdnnIdx = null;
-    if (longRec && epochs.length >= 3) {
+    /* ∅ S1 (Tern batch 156) — THE LABEL IS PART OF THE NUMBER. The branch below publishes per-epoch
+       medians, and the tiles read `longRec` to add "(med)" to the label. The two are not the same
+       test: a long record whose epochs nearly all refused keeps the whole-record value and still
+       read "(med)", so the tile named a median of 5-min epochs over a number that is not one. The
+       value itself is honest either way — the whole-record path masks its gap-straddling pairs — so
+       this is a COVERAGE annotation and not a refusal: the basis travels with the number, and the
+       count of scored epochs beside it. */
+    const dispBasis = longRec && epochs.length >= 3 ? 'epoch-median' : 'whole-record';
+    if (dispBasis === 'epoch-median') {
       /* Absence does not VOTE. An epoch whose pairs were all gapped now reports `rmssd: null`, and
          median() over an array holding nulls sorts them as neither high nor low — so the measured
          epochs are selected first and the median is null only when NONE was measured. Before this,
@@ -55381,7 +55695,11 @@ __exports.PpgDex = window.PpgDex;
             _maskedBeats++;
           }
         }
-        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph);
+        /* §∅ S2 (Tern batch 156) — the AF screen reads the same mask every other window engine
+           reads. `nnRes.spansGap` is rr-aligned and was already on hand here, exactly as it was at
+           the `detectCVHR` call above. Without it a 32-beat window that straddles a lead-off hole
+           scored the absence as an irregular beat, which is the pattern the screen flags. */
+        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap);
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
@@ -55636,6 +55954,8 @@ __exports.PpgDex = window.PpgDex;
       q25: _zs(+quant(_base, 0.25).toFixed(0)),
       q75: _zs(+quant(_base, 0.75).toFixed(0)),
       dispRm: _zs(dispRm),
+      dispBasis,
+      dispEpochsScored: epochs.length,
       dispSd: _zs(dispSd),
       dispHr: _zs(dispHr),
       dispPn: _zs(dispPn),
@@ -57723,7 +58043,15 @@ __exports.PpgDex = window.PpgDex;
                   note: 'MTWA ≥47 µV flags repolarisation instability; co-travels with hypoglycemic QTc stress. Single-lead MMA screen, not the spectral clinical test.'
                 }
               : null,
-            afScreen: { verdict: r.morph.af.verdict, flaggedWindowsPct: r.morph.af.suspiciousPct, deltaRREntropy: r.morph.af.shannon, note: 'RR-irregularity screen only — P-wave weak at 130 Hz' }
+            afScreen: {
+              verdict: r.morph.af.verdict,
+              flaggedWindowsPct: r.morph.af.suspiciousPct,
+              deltaRREntropy: r.morph.af.shannon,
+              /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
+                 refused because a dropout ran through them. `null` means the mask never arrived. */
+              windowsSpanningGap: r.morph.af.windowsSpanningGap == null ? null : r.morph.af.windowsSpanningGap,
+              note: 'RR-irregularity screen only — P-wave weak at 130 Hz'
+            }
           }
         : null,
       sleep: r.ambulatory

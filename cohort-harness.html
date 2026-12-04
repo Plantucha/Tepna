@@ -15177,6 +15177,133 @@ const OxyDex = window.OxyDex;
     return merged;
   }
 
+  /* ONE BODY for the TWO-CLOCK cross-check, because a detector that one road runs and the other
+     does not is TWO verdicts on one recording (Tern batch 69 A1). This loop sat inline in
+     `pdComputeResult`, so the drop road in `pulsedex-app.js` ran no detector at all: it read the
+     recorded sidecar alone and published whole-record variability over a step or a hole that the
+     export road had already refused. Pure, and it names what it could not examine: with no stamp
+     column there is no second clock, so `examined` is false and the counts stay 0 — absence, never
+     a measured zero (∅).
+*/
+  function pdClockCross(a, tsMs) {
+    const N = Array.isArray(a) ? a.length : 0;
+    const examined = !!(Array.isArray(tsMs) && tsMs.length >= N && N > 0 && isFinite(tsMs[0]) && isFinite(tsMs[N - 1]));
+    /* ∅ CLOCK SEAM — the TWO-CLOCK discriminator, and the same one ECGDex states in its own words:
+     "through a real BLE dropout both clocks keep ticking, so the device delta ≈ the phone delta;
+     only a clock step makes them disagree". PulseDex has both clocks and never compared them: the
+     RR INTERVAL is the device's measure of elapsed time between two beats, and the `tsMs` delta is
+     the host's. A capture-side resync moves one and not the other.
+
+     This matters because `rmssd`/`sdnn`/`pnn50` read the RR VALUES ONLY and never touch `tsMs`, so
+     a clock step is INVISIBLE to them by construction — measured on a planted 7-year seam with
+     physiological RR throughout, every one came back byte-identical to the continuous record while
+     `coverage` collapsed 100 → 0 beside them. A number computable from broken input, reporting no
+     problem (§∅). They are correct about the RR series and wrong about the RECORDING: the window
+     no longer describes one continuous stretch of signal, so per the 2026-09-17 ruling a
+     DISCONTINUITY refuses while reduced coverage annotates.
+
+     The bound is NOT a new constant. 60000 ms is `ECG_RESYNC_BOUND_MS` = `PPG_RESYNC_BOUND_MS` =
+     `MOTION_RESYNC_BOUND_MS`, shared because all these nodes read the same step in the same
+     device's several files; the `ppgdex-clock-seam` parity group asserts this one equal to them. */
+    const PD_RESYNC_BOUND_MS = 60000;
+    /* ⚠️ AND THE DIRECTION OF THE DISAGREEMENT IS WHAT IT PROVES — residue
+     `2026-11-06-the-pulsedex-seam-detector-reads-the-cleaned-rr-axis-as-a-device-clock` is about
+     this loop, and the premise in that row's own text is corrected here: `tsMs` is the host arrival
+     column, never a cumulated interval sum (`parseRRInput` stamps every row through
+     `parseTimestamp`). What the loop got wrong is the OTHER clock. An RR interval measures the time
+     between two DELIVERED beats, so it does not tick while nothing is delivered: through a BLE
+     dropout the host advances and the interval does not, and an absolute disagreement read every
+     dropout as a clock step.
+
+     MEASURED on the real corpus (889 Polar `_RR.txt`/`_PPI.txt` files under `uploads/`,
+     5 198 132 intervals, 2026-11-06): 45 files carry a forward disagreement over the bound, the
+     largest hole 104.6 min inside an 11.9 h night, and the box recorded no decidable clock step on
+     either stream (`SEAM-SIDECAR-NODE-COVERAGE-2026-11-06-BRIEF`). All 45 refused whole-record
+     sdnn/rmssd/pnn50, against the 2026-09-17 ruling that reduced COVERAGE annotates.
+
+       · host BEHIND the beats (negative, beyond the bound) → a STEP, and it refuses. Non-delivery
+         only ever ADDS host time, so nothing physical makes the host clock retreat relative to the
+         beats. Delivery re-ordering does, 1.2 s to 2.1 s of it on the real corpus, which is three
+         orders under this bound.
+       · host AHEAD of the beats (positive, beyond the bound) → a HOLE whose cause this road cannot
+         decide. One clock, and `clock-seam.js`'s header states it: a forward step and a dropout of
+         the same length are the same column of stamps. It is counted and published, the metrics
+         keep their values with `coverage` beside them, and no `clock-seam` is attributed to a cause
+         nobody measured (§∅).
+
+     THE ONE HOLE THAT STILL REFUSES is one no single recording can contain. `PD_MAX_HOLE_MS` is the
+     top of this node's OWN duration vocabulary — `classifyRecording` calls 20 h and over
+     'continuous' — so a hole longer than the longest recording the classifier recognises makes the
+     file two recordings rather than one with a gap. It is a shape decision, not a tuned knob, and it
+     is the only criterion here with margin on both sides: the corpus's largest real hole sits 11x
+     under it, and the suite's planted 7-year jump 3000x over. A coverage floor or a hole-share floor
+     would have no margin at all — real nights measure 42.6 % coverage and a 0.498 hole share. */
+    const PD_MAX_HOLE_MS = 20 * 3600 * 1000;
+    let _seamN = 0,
+      _seamMaxMs = 0,
+      _gapN = 0,
+      _gapMaxMs = 0,
+      _gapTotalMs = 0;
+    if (examined) {
+      for (let i = 0; i + 1 < N; i++) {
+        const hostDelta = tsMs[i + 1] - tsMs[i],
+          devDelta = a[i];
+        if (!isFinite(hostDelta) || !isFinite(devDelta)) continue;
+        const disagree = hostDelta - devDelta;
+        if (disagree < -PD_RESYNC_BOUND_MS) {
+          _seamN++;
+          if (-disagree > _seamMaxMs) _seamMaxMs = -disagree;
+        } else if (disagree > PD_RESYNC_BOUND_MS) {
+          _gapN++;
+          _gapTotalMs += disagree;
+          if (disagree > _gapMaxMs) _gapMaxMs = disagree;
+        }
+      }
+    }
+    /* A hole this long is not reduced coverage, so it refuses — under its OWN name, because the
+     instrument cannot say which cause made it. */
+
+    return {
+      examined,
+      seamN: _seamN,
+      seamMaxMs: _seamMaxMs,
+      gapN: _gapN,
+      gapMaxMs: _gapMaxMs,
+      gapTotalMs: _gapTotalMs,
+      recordSplit: _gapMaxMs > PD_MAX_HOLE_MS,
+      boundMs: PD_RESYNC_BOUND_MS,
+      limitMs: PD_MAX_HOLE_MS
+    };
+  }
+
+  /* ONE VERDICT for both roads. The two instruments are the distribution scan over the stamp column
+     and the cross-check above; the sidecar the box hung is the third, and `pdSeamVerdict` reads it.
+     `reason` carries the SAME three tokens in the SAME order both roads published before, so a
+     consumer that reads one road reads the other. `windowScan` is what `windowAnalysis` consumes,
+     and the real scan travels untouched beside it for the export. */
+  function pdDropVerdict(a, tsMs, src, opts) {
+    opts = opts || {};
+    const scan = seamScan(Array.isArray(tsMs) ? tsMs : [], { label: 'pulsedex' });
+    const seam = pdSeamVerdict(src, tsMs);
+    const cross = pdClockCross(a, tsMs);
+    const clockSeam = cross.seamN > 0 || seam.refuses;
+    const ectopicRun = !!opts.runRefuses;
+    return {
+      scan,
+      seam,
+      cross,
+      clockSeam,
+      recordSplit: cross.recordSplit,
+      ectopicRun,
+      refuses: clockSeam || cross.recordSplit || ectopicRun,
+      reason: clockSeam ? 'clock-seam' : cross.recordSplit ? 'record-discontinuous' : ectopicRun ? 'ectopic-run' : null,
+      windowScan: _pdSeamScanWith(scan, seam.seamIdx, tsMs),
+      /* The export's own view of the distribution scan, from the same body, so the drop road
+         publishes what it scanned instead of a scan it never ran. */
+      summary: seamSummary(scan)
+    };
+  }
+
   function parseRRInput(raw, opts) {
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
@@ -16003,100 +16130,30 @@ const OxyDex = window.OxyDex;
     const mode = cls.mode;
     const longRec = mode === 'overnight' || mode === 'continuous';
 
-    /* ∅ CLOCK SEAM — the TWO-CLOCK discriminator, and the same one ECGDex states in its own words:
-       "through a real BLE dropout both clocks keep ticking, so the device delta ≈ the phone delta;
-       only a clock step makes them disagree". PulseDex has both clocks and never compared them: the
-       RR INTERVAL is the device's measure of elapsed time between two beats, and the `tsMs` delta is
-       the host's. A capture-side resync moves one and not the other.
-
-       This matters because `rmssd`/`sdnn`/`pnn50` read the RR VALUES ONLY and never touch `tsMs`, so
-       a clock step is INVISIBLE to them by construction — measured on a planted 7-year seam with
-       physiological RR throughout, every one came back byte-identical to the continuous record while
-       `coverage` collapsed 100 → 0 beside them. A number computable from broken input, reporting no
-       problem (§∅). They are correct about the RR series and wrong about the RECORDING: the window
-       no longer describes one continuous stretch of signal, so per the 2026-09-17 ruling a
-       DISCONTINUITY refuses while reduced coverage annotates.
-
-       The bound is NOT a new constant. 60000 ms is `ECG_RESYNC_BOUND_MS` = `PPG_RESYNC_BOUND_MS` =
-       `MOTION_RESYNC_BOUND_MS`, shared because all these nodes read the same step in the same
-       device's several files; the `ppgdex-clock-seam` parity group asserts this one equal to them. */
-    const PD_RESYNC_BOUND_MS = 60000;
-    /* ⚠️ AND THE DIRECTION OF THE DISAGREEMENT IS WHAT IT PROVES — residue
-       `2026-11-06-the-pulsedex-seam-detector-reads-the-cleaned-rr-axis-as-a-device-clock` is about
-       this loop, and the premise in that row's own text is corrected here: `tsMs` is the host arrival
-       column, never a cumulated interval sum (`parseRRInput` stamps every row through
-       `parseTimestamp`). What the loop got wrong is the OTHER clock. An RR interval measures the time
-       between two DELIVERED beats, so it does not tick while nothing is delivered: through a BLE
-       dropout the host advances and the interval does not, and an absolute disagreement read every
-       dropout as a clock step.
-
-       MEASURED on the real corpus (889 Polar `_RR.txt`/`_PPI.txt` files under `uploads/`,
-       5 198 132 intervals, 2026-11-06): 45 files carry a forward disagreement over the bound, the
-       largest hole 104.6 min inside an 11.9 h night, and the box recorded no decidable clock step on
-       either stream (`SEAM-SIDECAR-NODE-COVERAGE-2026-11-06-BRIEF`). All 45 refused whole-record
-       sdnn/rmssd/pnn50, against the 2026-09-17 ruling that reduced COVERAGE annotates.
-
-         · host BEHIND the beats (negative, beyond the bound) → a STEP, and it refuses. Non-delivery
-           only ever ADDS host time, so nothing physical makes the host clock retreat relative to the
-           beats. Delivery re-ordering does, 1.2 s to 2.1 s of it on the real corpus, which is three
-           orders under this bound.
-         · host AHEAD of the beats (positive, beyond the bound) → a HOLE whose cause this road cannot
-           decide. One clock, and `clock-seam.js`'s header states it: a forward step and a dropout of
-           the same length are the same column of stamps. It is counted and published, the metrics
-           keep their values with `coverage` beside them, and no `clock-seam` is attributed to a cause
-           nobody measured (§∅).
-
-       THE ONE HOLE THAT STILL REFUSES is one no single recording can contain. `PD_MAX_HOLE_MS` is the
-       top of this node's OWN duration vocabulary — `classifyRecording` calls 20 h and over
-       'continuous' — so a hole longer than the longest recording the classifier recognises makes the
-       file two recordings rather than one with a gap. It is a shape decision, not a tuned knob, and it
-       is the only criterion here with margin on both sides: the corpus's largest real hole sits 11x
-       under it, and the suite's planted 7-year jump 3000x over. A coverage floor or a hole-share floor
-       would have no margin at all — real nights measure 42.6 % coverage and a 0.498 hole share. */
-    const PD_MAX_HOLE_MS = 20 * 3600 * 1000;
-    let _seamN = 0,
-      _seamMaxMs = 0,
-      _gapN = 0,
-      _gapMaxMs = 0,
-      _gapTotalMs = 0;
-    if (_axisEnds && f.tsMs && f.tsMs.length >= N) {
-      for (let i = 0; i + 1 < N; i++) {
-        const hostDelta = f.tsMs[i + 1] - f.tsMs[i],
-          devDelta = a[i];
-        if (!isFinite(hostDelta) || !isFinite(devDelta)) continue;
-        const disagree = hostDelta - devDelta;
-        if (disagree < -PD_RESYNC_BOUND_MS) {
-          _seamN++;
-          if (-disagree > _seamMaxMs) _seamMaxMs = -disagree;
-        } else if (disagree > PD_RESYNC_BOUND_MS) {
-          _gapN++;
-          _gapTotalMs += disagree;
-          if (disagree > _gapMaxMs) _gapMaxMs = disagree;
-        }
-      }
-    }
-    /* A hole this long is not reduced coverage, so it refuses — under its OWN name, because the
-       instrument cannot say which cause made it. */
-    const _recordSplit = _gapMaxMs > PD_MAX_HOLE_MS;
+    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
+       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
+       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
+       (Tern batch 69 A1). */
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: cleanR.runRefuses });
+    const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
        cannot see: it compares two clocks that both kept ticking, while the sidecar was written at the
        moment they disagreed (see `parsePdSeams`). Both instruments feed ONE verdict, so a recorded
        seam refuses exactly what a detected one refuses. A row the reader could not place, or one on a
        flat device axis, refuses nothing — an over-refusal reads exactly like a correct one, and
        `_pdSeamState` names those rows instead. */
-    const _pdSeam = pdSeamVerdict(f, f.tsMs);
-    const clockSeam = _seamN > 0 || _pdSeam.refuses;
+    const _pdSeam = _drop.seam;
     /* …AND THE CLEANER'S OWN CONTAMINATION (Tern batch 57 B1, decision accepted at #11487). A flag
        run as long as the median pool leaves its centre beat no clean neighbour, so every beat of the
        run is replaced by the run's own median. The whole-record variability metrics then describe a
        series this file manufactured, not one the heart beat (§∅). No second pass over `flags` can
        repair it, because no clean neighbour exists to draw from. So the family refuses, under its
        own name, with the run and the pool width published beside it. */
-    const _ectopicRun = !!cleanR.runRefuses;
+    const _ectopicRun = _drop.ectopicRun;
     /* ONE refusal, THREE reasons. A proven step keeps `clock-seam`; an undecidable hole and a
        contaminated correction each get their own name, so a reader never reads an attribution out of
        an absence. */
-    const _pdRefuses = clockSeam || _recordSplit || _ectopicRun;
+    const _pdRefuses = _drop.refuses;
     /* `meanRR`/`hr` are PER-BEAT averages, not window statistics over the axis, and they are kept
        deliberately: `classifyRecording` and `adaptEnvelopeNode` consume the duration immediately, and
        collapsing them is the DEEP-AUDIT-III §6.2 regression the envelope comment above already
@@ -16117,9 +16174,9 @@ const OxyDex = window.OxyDex;
       winSpec = null;
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
-    const _seamScan = seamScan(Array.isArray(f.tsMs) ? f.tsMs : [], { label: 'pulsedex' });
+    const _seamScan = _drop.scan;
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(_seamScan, _pdSeam.seamIdx, f.tsMs), t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
+      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
@@ -16244,7 +16301,7 @@ const OxyDex = window.OxyDex;
          name — it is the two-clock discriminator against the shared 60 s resync bound, and a second
          key of that name here would silently shadow it (one object, one winner). This one reports the
          distribution scan and the windows it refused. */
-      clockSeamScan: seamSummary(_seamScan),
+      clockSeamScan: _drop.summary,
       clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
       shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
       ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
@@ -16289,7 +16346,7 @@ const OxyDex = window.OxyDex;
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
       pnn50: pn == null ? null : +pn.toFixed(1),
-      hrvReason: clockSeam ? 'clock-seam' : _recordSplit ? 'record-discontinuous' : _ectopicRun ? 'ectopic-run' : null,
+      hrvReason: _drop.reason,
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
          width is the ordinary night: the metrics are published and `artifactPct` carries the cost.
          `medianWindowBeats` travels so a reader sees which bound judged the run. */
@@ -16297,11 +16354,21 @@ const OxyDex = window.OxyDex;
       /* THIS BLOCK IS THE CROSS-CHECK'S OWN, keyed on its own count — a recorded seam publishes in
          `seamState` below, and `n: 0` here beside `hrvReason: 'clock-seam'` would read as a
          disagreement nobody measured. One verdict, two instruments, two blocks of evidence. */
-      clockSeams: _seamN > 0 ? { n: _seamN, maxDisagreeMs: Math.round(_seamMaxMs), boundMs: PD_RESYNC_BOUND_MS } : null,
+      clockSeams: _drop.cross.seamN > 0 ? { n: _drop.cross.seamN, maxDisagreeMs: Math.round(_drop.cross.seamMaxMs), boundMs: _drop.cross.boundMs } : null,
       /* THE HOLES, AND WHETHER ONE OF THEM REFUSED. `refuses: false` beside a non-zero `n` is the
          ordinary night the ruling describes: the metrics are published and `coverage` carries the
          cost. `limitMs` travels so a reader sees which bound judged the hole. */
-      clockGaps: _gapN > 0 ? { n: _gapN, maxMs: Math.round(_gapMaxMs), totalMs: Math.round(_gapTotalMs), boundMs: PD_RESYNC_BOUND_MS, limitMs: PD_MAX_HOLE_MS, refuses: _recordSplit } : null,
+      clockGaps:
+        _drop.cross.gapN > 0
+          ? {
+              n: _drop.cross.gapN,
+              maxMs: Math.round(_drop.cross.gapMaxMs),
+              totalMs: Math.round(_drop.cross.gapTotalMs),
+              boundMs: _drop.cross.boundMs,
+              limitMs: _drop.cross.limitMs,
+              refuses: _drop.recordSplit
+            }
+          : null,
       seamState: _pdSeam.ann,
       tp: sp.tp,
       hf: sp.hf,
@@ -16747,6 +16814,8 @@ const OxyDex = window.OxyDex;
     attachPdSeams,
     placeRecordedPdSeams,
     pdSeamVerdict,
+    pdClockCross,
+    pdDropVerdict,
     _pdSeamState,
     _pdSeamScanWith,
     arrMin,
