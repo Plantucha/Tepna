@@ -12,6 +12,7 @@ produces on the same rows.
 
 import os
 import time
+import zoneinfo
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -521,6 +522,9 @@ def test_a_frame_counts_the_rows_the_live_zone_disagreed_with(new_york):
     assert frame.shifted_rows == 2
     assert frame.telemetry() == {
         "anchor_epoch_s": seam - 60,
+        # 0.0: this frame named no zone, so `offset_s` is a property of the PROCESS that read it
+        # (residue 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone).
+        "zone_stated": 0.0,
         "offset_s": -14400.0,
         "shifted_rows": 2.0,
     }, "offset_s names the frame the file is IN, which a reader needs to recover instants"
@@ -548,7 +552,12 @@ def test_a_frame_in_a_zone_without_DST_is_exactly_the_plain_render(utc):
     frame = L.CivilFrame(seam - 3600)
     for delta in (-3600.0, -1.0, 0.0, 1.0, 3600.0, 7200.0):
         assert frame.civil(seam + delta) == datetime.fromtimestamp(seam + delta)
-    assert frame.telemetry() == {"anchor_epoch_s": seam - 3600, "offset_s": 0.0, "shifted_rows": 0.0}
+    assert frame.telemetry() == {
+        "anchor_epoch_s": seam - 3600,
+        "zone_stated": 0.0,
+        "offset_s": 0.0,
+        "shifted_rows": 0.0,
+    }
 
 
 def test_a_frame_anchors_on_the_instant_it_is_GIVEN_not_on_now(new_york):
@@ -867,3 +876,280 @@ def test_two_UNDECIDED_gap_labels_ACCUMULATE_across_two_spring_forwards(new_york
     assert second == L.fold_candidates_ms(datetime(2027, 3, 14, 2, 30, 0))[0]
     assert (r.gap_labels, r.gap_labels_unresolved) == (2, 2)
     assert (r.ambiguous, r.ambiguous_unresolved) == (0, 0)
+
+
+# ══ THE READER'S OWN ZONE ══════════════════════════════════════════════════════════════════════════
+# Residue 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone. EVERY test above this line
+# runs under `new_york`, and that is the defect rather than a coincidence: `.timestamp()` on a naive
+# value reads the PROCESS zone, so the whole module was only ever exercised where the reader's zone
+# happened to be the capture zone. `check.sh` launches the suite with no `TZ` at all, so it runs in
+# the box's zone; CI runs UTC. Measured on `2026-11-01 01:30` before the fix — the two fold candidates
+# sit 3 600 000 ms apart under `America/New_York` and 0 ms apart under both `UTC` and `Europe/Prague`,
+# so off the box the guard reported "unambiguous" about a question it could not ask.
+#
+# These tests state the capture zone instead, and each one runs in BOTH process zones.
+
+NY = "America/New_York"
+
+
+@pytest.fixture
+def capture_tz(monkeypatch):
+    """Name the capture zone the way a deployed reader would: one environment variable, read by
+    `localstamp.capture_zone`. No `tzset()` here, and that is the point — `ZoneInfo` never touches the
+    process zone, so stating the zone is what makes the answer independent of the reader."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", NY)
+
+
+def test_capture_zone_is_NONE_when_nothing_names_it(monkeypatch):
+    """The default every reader has today, and the one the suite itself runs under. `None` keeps the
+    pre-fix behaviour, so landing this changes no deployed answer until the box names its zone."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    assert L.capture_zone() is None
+
+
+def test_capture_zone_reads_a_BLANK_variable_as_UNSET(monkeypatch):
+    """A unit file that writes `TEPNA_CAPTURE_TZ=` has named no zone. `ZoneInfo("")` raises, so
+    without the strip a blank value would take down every reader instead of falling back."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "   ")
+    assert L.capture_zone() is None
+
+
+def test_capture_zone_RAISES_on_a_zone_it_cannot_load(monkeypatch):
+    """Loud, never silent. A reader configured with a zone it cannot load believes it states the
+    capture zone and reads the PROCESS zone — the exact defect, now with a false witness in front of
+    it. A startup read that raises is cheap; a night resolved against the wrong zone is not."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "Mars/Olympus_Mons")
+    with pytest.raises(zoneinfo.ZoneInfoNotFoundError):
+        L.capture_zone()
+
+
+def test_capture_zone_returns_the_zone_it_was_given(capture_tz):
+    assert str(L.capture_zone()) == NY
+
+
+@pytest.mark.parametrize("process_zone", ["new_york", "utc"])
+def test_a_STATED_zone_gives_the_SAME_two_candidates_in_EVERY_process_zone(process_zone, request):
+    """The Clock Contract's own verification item: an identical clock under a changed `TZ`. The
+    fall-back label names two instants 3 600 000 ms apart, and a stated zone says so whether the
+    reader sits on the box or in UTC. The absolute value is pinned, not just the difference — a
+    reader that agreed on the GAP and disagreed on the instant would still misplace the night."""
+    request.getfixturevalue(process_zone)
+    a, b = L.fold_candidates_ms(datetime(2026, 11, 1, 1, 30, 0), zone=zoneinfo.ZoneInfo(NY))
+    assert a == 1793511000000.0, "the EDT instant, read the same by every reader"
+    assert b - a == 3600000.0
+
+
+def test_an_UNSTATED_zone_reads_the_READERS_zone_and_sees_no_seam(utc):
+    """The fallback, pinned so a later reader knows it is deliberate rather than overlooked. In UTC
+    the two candidates for a New York fall-back label are EQUAL, so nothing downstream can refuse.
+    `unzoned` below is what keeps that visible instead of silent."""
+    a, b = L.fold_candidates_ms(datetime(2026, 11, 1, 1, 30, 0))
+    assert a == b
+
+
+@pytest.mark.parametrize("process_zone", ["new_york", "utc"])
+def test_the_resolver_COUNTS_every_stamp_it_answered_with_no_stated_zone(process_zone, request):
+    """`unzoned` counts answers, not seams, and it is counted before the work rather than inside a
+    branch. A reader of `ambiguous` needs it: with no stated zone a 0 means "this reader saw no
+    seam", and it says nothing at all about the series."""
+    request.getfixturevalue(process_zone)
+    r = L.LocalStampResolver()
+    for minute in (29, 30, 31):
+        r.resolve_ms(datetime(2026, 11, 1, 1, minute, 0))
+    t = r.telemetry()
+    assert (t["zone_stated"], t["unzoned"]) == (0.0, 3.0)
+
+
+@pytest.mark.parametrize("process_zone", ["new_york", "utc"])
+def test_a_ZONED_resolver_walks_the_fall_back_hour_IDENTICALLY_in_both_zones(process_zone, request):
+    """One resolver, two process zones, one set of instants. Three 01:xx rows on the fall-back night
+    are all ambiguous, and only the first has nothing before it to decide with. The instants are
+    pinned absolutely, so a zone that shifted them all by an hour together would still fail."""
+    request.getfixturevalue(process_zone)
+    r = L.LocalStampResolver(zoneinfo.ZoneInfo(NY))
+    walked = [r.resolve_ms(datetime(2026, 11, 1, 1, minute, 0)) for minute in (29, 30, 31)]
+    assert walked == [1793510940000.0, 1793511000000.0, 1793511060000.0]
+    t = r.telemetry()
+    assert (t["zone_stated"], t["unzoned"]) == (1.0, 0.0)
+    assert (t["ambiguous"], t["ambiguous_unresolved"]) == (3.0, 1.0)
+    assert (t["gap_labels"], t["gap_labels_unresolved"]) == (0.0, 0.0)
+
+
+@pytest.mark.parametrize("process_zone", ["new_york", "utc"])
+def test_the_WRITER_direction_anchors_its_frame_in_the_STATED_zone(process_zone, request):
+    """`CivilFrame` is the same defect pointing the other way: `_utcoffset_at` read the process zone,
+    so a reader elsewhere computed a frame the capture box never used. With the zone stated the
+    anchor offset is EDT in both process zones, the row two hours later is still rendered in that
+    offset rather than repeating 01:30, and `shifted_rows` says the live zone had moved under it."""
+    request.getfixturevalue(process_zone)
+    z = zoneinfo.ZoneInfo(NY)
+    anchor = 1793511000.0  # 01:30 EDT, inside the repeated hour
+    assert L._utcoffset_at(anchor, z) == timedelta(hours=-4)
+    assert L._utcoffset_at(anchor + 7200, z) == timedelta(hours=-5)
+    f = L.CivilFrame(anchor, z)
+    assert f.telemetry()["zone_stated"] == 1.0
+    assert f.telemetry()["offset_s"] == -14400.0
+    assert f.civil(anchor + 7200) == datetime(2026, 11, 1, 3, 30, 0)
+    assert f.telemetry()["shifted_rows"] == 1.0
+
+
+def test_an_UNSTATED_frame_zone_is_reported_as_unstated(utc):
+    """`offset_s` without a stated zone is a property of the PROCESS, not of the file, so two readers
+    can publish different frames for one anchor. The field says which kind of number it is."""
+    f = L.CivilFrame(1793511000.0)
+    assert f.telemetry()["zone_stated"] == 0.0
+    assert f.telemetry()["offset_s"] == 0.0, "UTC reader, so no offset at all"
+
+
+def test_file_host_span_sec_REFUSES_the_repeated_hour_OFF_the_capture_box(utc, capture_tz, tmp_path):
+    """The defect's visible consequence, and the test the fix exists for. This is the same file as
+    `test_file_host_span_sec_REFUSES_a_stamp_inside_the_repeated_hour`, read by a process in UTC.
+    Before the fix it returned a confident 3600.0 — the span shortened by exactly the hour it could
+    not see. With the capture zone named it refuses, in UTC, as it always did on the box."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261101003000_ACCRAW.txt"
+    _raw_host_file(p, "2026-11-01T00:30:00.000", "2026-11-01T00:45:00.000", "2026-11-01T01:30:00.000")
+    assert nightqc.file_host_span_sec(str(p)) is None
+
+
+def test_file_host_span_sec_still_ANSWERS_off_the_box_where_there_is_no_seam(utc, capture_tz, tmp_path):
+    """The control for the test above: naming the zone refuses a seam, and it refuses nothing else."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    _raw_host_file(p, "2026-10-31T22:00:00.000", "2026-10-31T23:30:00.000")
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+# ── THE TAIL READ, THE DECODE AND THE ZONE EVERY SITE ASKS FOR ───────────────────────────────────
+# PR #6980 put `file_host_span_sec`, `_host_ms_at`, `fold_candidates_ms`, `_utcoffset_at` and both
+# `__init__` bodies in the diff-scoped mutation gate's scope, and it reported 26 survivors over them.
+# Thirteen of the 26 were rewritten out of existence (a dead sentinel, a ternary whose two arms are
+# the same call, two line-level strips that no reader can observe, and a hoisted tail budget). The
+# tests below are the other thirteen: each one is a value the mutant cannot produce.
+
+HEADER = "Phone timestamp;sensor timestamp [ns];X [raw];Y [raw];Z [raw]\n"
+ROW = "%s;;1;2;3\n"
+
+
+def test_file_host_span_sec_reads_a_line_of_only_SPACES_as_a_blank_line(new_york, tmp_path):
+    """A line of spaces is a BLANK line, not the header. Reading it as the header made the file
+    report "no host column" and refuse — the same failure the leading-comment test records, one
+    character apart. `strip()` and not `rstrip("\\r\\n")` is what reads it as blank."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_text("   \n" + HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T23:30:00.000")
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_survives_INVALID_UTF8_in_the_header(new_york, tmp_path):
+    """`decode("utf-8", "replace")` and not the strict default. A torn flush can leave a byte that is
+    no character, and the strict decode raises `UnicodeDecodeError` — which the `except OSError`
+    around the read does not catch, so the caller gets an exception where it asked for a span."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_bytes(
+        b"Phone timestamp;sensor timestamp [ns];X \xff[raw];Y [raw];Z [raw]\n"
+        + (ROW % "2026-10-31T22:00:00.000").encode()
+        + (ROW % "2026-10-31T23:30:00.000").encode()
+    )
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_survives_INVALID_UTF8_in_the_FIRST_row(new_york, tmp_path):
+    """The same byte in the row the first-stamp scan reads."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_bytes(HEADER.encode() + b"2026-10-31T22:00:00.000;;1;2;\xff\n" + (ROW % "2026-10-31T23:30:00.000").encode())
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_survives_INVALID_UTF8_in_the_TAIL(new_york, tmp_path):
+    """And in a row only the TAIL read reaches. The first-stamp scan stops at row 1, so the byte in
+    row 2 is decoded by the tail read alone — a different call with the same argument."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_bytes(HEADER.encode() + (ROW % "2026-10-31T22:00:00.000").encode() + b"2026-10-31T23:30:00.000;;1;2;\xff\n")
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_reads_only_the_TAIL_BUDGET_from_the_end(new_york, tmp_path):
+    """The O(1) promise, stated as a value. The last usable row sits BEFORE the tail budget, so the
+    only rows this reads carry no stamp and the file cannot state its extent. A reader that walked
+    back further would answer 5400.0 — and would read an ECG night whole to do it."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    junk = "x;x;x;x;x\n" * 1200  # 12 000 bytes, no parseable stamp, well past the 8 KiB budget
+    p.write_text(HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T23:30:00.000" + junk)
+    assert len(junk) > nightqc._HOST_SPAN_TAIL_BYTES, "the junk must OUTLAST the budget"
+    assert nightqc.file_host_span_sec(str(p)) is None
+
+
+def test_file_host_span_sec_keeps_the_row_the_budget_lands_ON(new_york, tmp_path):
+    """The budget steps back EXACTLY `_HOST_SPAN_TAIL_BYTES`, so the row that begins at that offset is
+    whole. One byte later and its first character is gone, `fromisoformat` refuses it, and the only
+    stamp in the window is lost — a 5400 s span read as no span at all."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    last = (ROW % "2026-10-31T23:30:00.000").encode()
+    junk = b"x" * (nightqc._HOST_SPAN_TAIL_BYTES - len(last) - 1) + b"\n"
+    body = HEADER.encode() + (ROW % "2026-10-31T22:00:00.000").encode()
+    p.write_bytes(body + last + junk)
+    assert p.stat().st_size - nightqc._HOST_SPAN_TAIL_BYTES == len(body), "the row must start AT the budget"
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_refuses_a_tail_whose_LAST_row_repeats_the_first(new_york, tmp_path):
+    """The last row is the endpoint, even when an earlier row is later. A file whose stamps go
+    backwards has no span to state: walking past the repeated endpoint to the larger row would
+    publish 5400 s for a file that ended where it began. Zero is not a duration, so this refuses."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_text(
+        HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T23:30:00.000" + ROW % "2026-10-31T22:00:00.000"
+    )
+    assert nightqc.file_host_span_sec(str(p)) is None
+
+
+def test_file_host_span_sec_answers_a_SUB_SECOND_span(new_york, tmp_path):
+    """Zero refuses and anything above it answers, so the floor is zero and not one second. A 500 ms
+    buffer is a real extent, and reporting it as absent would read as a file that never advanced."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_text(HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T22:00:00.500")
+    assert nightqc.file_host_span_sec(str(p)) == 0.5
+
+
+def test_fold_candidates_ms_forces_FOLD_0_on_the_first_candidate(utc):
+    """The pair is (first pass, second pass) by construction, and the caller's `a == b` test for
+    ambiguity depends on it. A `dt` that already carries `fold=1` — which `datetime.fromisoformat`
+    never produces but `replace` and `combine` do — would otherwise answer the second pass TWICE,
+    and a stamp naming two instants would read as unambiguous."""
+    ny = zoneinfo.ZoneInfo(NY)
+    a, b = L.fold_candidates_ms(datetime(2026, 11, 1, 1, 30, fold=1), zone=ny)
+    assert b - a == 3_600_000.0, "the two passes are an hour apart"
+    assert a == datetime(2026, 11, 1, 1, 30, fold=0, tzinfo=ny).timestamp() * 1000.0
+
+
+def test_LocalStampResolver_asks_for_the_CAPTURE_zone_when_none_is_named(utc, capture_tz):
+    """`None` means ASK. Every construction site in the repo writes `LocalStampResolver()`, so the
+    deployment names the zone once; a resolver that kept `None` would read the READER's zone, and in
+    UTC the repeated hour is not repeated at all. The stamp below names two instants on the box."""
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 11, 1, 1, 30))
+    assert r.ambiguous == 1, "the capture zone makes this stamp ambiguous; UTC does not"
+    assert r.unzoned == 0, "a zone was stated, so nothing was resolved without one"
+
+
+def test_CivilFrame_asks_for_the_CAPTURE_zone_when_none_is_named(utc, capture_tz):
+    """The same reading on the writer side. A frame that kept `None` would anchor on the reader's
+    offset, and `zone_stated` — which tells a reader whether `offset_s` describes the FILE — would
+    say so while the attribute it reports on was never asked for."""
+    anchor = datetime(2026, 10, 31, 22, 0, tzinfo=zoneinfo.ZoneInfo(NY)).timestamp()
+    t = L.CivilFrame(anchor).telemetry()
+    assert t["zone_stated"] == 1.0
+    assert t["offset_s"] == -14400.0, "EDT, the capture zone's offset — not the reader's 0"
+
+
+def test_CivilFrame_civil_counts_a_shift_against_the_FRAMES_own_zone(utc):
+    """`shifted_rows` counts rows rendered while the live zone disagreed with the frame, so the
+    comparison must read the FRAME's zone. A frame anchored at a zero offset read through the
+    reader's zone — also zero here — would see agreement at every instant and count nothing, which
+    reports a night that crossed a transition as a night that did not."""
+    london = zoneinfo.ZoneInfo("Europe/London")
+    anchor = datetime(2026, 1, 15, 12, 0, tzinfo=london).timestamp()
+    frame = L.CivilFrame(anchor, zone=london)
+    assert frame.telemetry()["offset_s"] == 0.0, "GMT in January, the same offset the reader is in"
+    frame.civil(anchor)
+    assert frame.shifted_rows == 0, "the anchor agrees with itself"
+    frame.civil(datetime(2026, 7, 15, 12, 0, tzinfo=london).timestamp())
+    assert frame.shifted_rows == 1, "BST is an hour from the frame; the reader's zone is not"
