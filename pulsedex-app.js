@@ -897,11 +897,20 @@ function calculate() {
      1.2295*null term vanishes into its clamp, `hrvEst` returns 0, `energyEst` 1, `focusEst` 0,
      `cohEst` NaN. The composite is null and `hrvReason` below names why. */
   const _hrvRefused = cRm == null || cSd == null;
-  const stress = _hrvRefused ? null : stressEst(cSd, cRm),
-    hrv = _hrvRefused ? null : hrvEst(cSd, cRm, cPn),
-    energy = _hrvRefused ? null : energyEst(cSd, cRm),
-    focus = _hrvRefused ? null : focusEst(cSd, cRm),
-    coh = _hrvRefused ? null : cohEst(cRm, cSd);
+  /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF EVERY SCORE SCALE. A series with no
+     dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. Each
+     estimator then returns the end of its own range: `stressEst` 100, `hrvEst` 0, `energyEst` 1,
+     `focusEst` 0, `cohEst` 0. A reader sees maximal stress and no readiness, which describes the
+     scale's endpoint rather than the heart. The five scores refuse under their own name, and
+     `scoreReason` carries it to the banner. The variability rows above KEEP the measured zero, which
+     is a real answer about a real series (§∅: a measured zero keeps its grade). */
+  const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
+  const _scoreRefused = _hrvRefused || _constantTrain;
+  const stress = _scoreRefused ? null : stressEst(cSd, cRm),
+    hrv = _scoreRefused ? null : hrvEst(cSd, cRm, cPn),
+    energy = _scoreRefused ? null : energyEst(cSd, cRm),
+    focus = _scoreRefused ? null : focusEst(cSd, cRm),
+    coh = _scoreRefused ? null : cohEst(cRm, cSd);
   const satP = ans.psns >= 100,
     satE = energy >= 100; // ceiling-saturation flags
   const sd1v = rm == null ? null : +sd1(rm).toFixed(2),
@@ -965,14 +974,14 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const altFactor = alt.altFactor; // already rounded to the published three decimals
   const vo2b = alt.vo2base;
   const vo2a = lnrm == null || vo2b == null ? null : +vo2Adj(vo2b, lnrm).toFixed(1);
-  const efc = _hrvRefused ? null : +efcIdx(energy, focus, coh).toFixed(1);
+  const efc = _scoreRefused ? null : +efcIdx(energy, focus, coh).toFixed(1);
   const crs = _r1(crsIdx(coh, cRm, cPn, stress), 4);
   const absV = _r1(absIdx(ans.psns, ans.sns), 3);
   /* `fe` divides by `ans.sns + 1`, and `null + 1 === 1` — so an absent sympathetic estimate silently
      became a divisor of 1 and `fe` came out equal to `focus`, a real-looking number derived from a
      measurement that does not exist (DA-V §2.6 F16, same family as absIdx above). */
-  const sfg = _hrvRefused ? null : stress - focus,
-    fe = _hrvRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
+  const sfg = _scoreRefused ? null : stress - focus,
+    fe = _scoreRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
   // PNS Efficiency = rMSSD/(SDNN·pNN50-fraction) — divide by the pNN50 FRACTION (cPn/100),
   // matching HRVDex's reference formula (hrvdex-dsp.js d_pns_eff). Omitting the /100 rendered
   // values 100× too small (0.0140 vs HRVDex's 1.3955 on identical RR truth). Guard mirrors
@@ -982,12 +991,22 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const rsa = +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2);
 
   progress(70, 'Advanced / research metrics…');
-  const dfa1 = dfaAlpha1(repSeg); // on representative window (caps cost)
-  const sampen = sampEn(repSeg, 2, 0.2 * std(repSeg)); // r scaled to the analyzed window
-  const frag = fragmentation(a) || { pip: null, ials: null, pss: null, pas: null };
-  const dc = prsaCapacity(a, +1),
-    ac = prsaCapacity(a, -1),
-    triIdx = triangularIndex(a);
+  /* A3 (Tern batch 69) — THE REFUSAL COVERS EVERY FIGURE OVER THE REFUSED SERIES. The whole-record
+     variability trio already refuses on `_pdRefuses`, and these five families read the SAME series:
+     the fragmentation indices, the two PRSA capacities and the triangular index integrate over `a`,
+     end to end. DFA and sample entropy read `repSeg`, which is a PUBLISHED 5-min window whenever the
+     window pass adopted one — a window the pass refused is not among them — so those two SURVIVE a
+     refused record and refuse only when `repSeg` IS the whole record. That is the owner's
+     2026-09-17 split: a per-window figure over an unrefused window stays. `researchReason` carries
+     the name to the banner, which lists the rows that survived. */
+  const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
+  const _repRefused = _pdRefuses && !_repIsWindow;
+  const dfa1 = _repRefused ? null : dfaAlpha1(repSeg); // on representative window (caps cost)
+  const sampen = _repRefused ? null : sampEn(repSeg, 2, 0.2 * std(repSeg)); // r scaled to the analyzed window
+  const frag = (!_pdRefuses && fragmentation(a)) || { pip: null, ials: null, pss: null, pas: null };
+  const dc = _pdRefuses ? null : prsaCapacity(a, +1),
+    ac = _pdRefuses ? null : prsaCapacity(a, -1),
+    triIdx = _pdRefuses ? null : triangularIndex(a);
   // Span of the beats triIdx was actually computed over — the norm's precondition is about how many
   // intervals went in, so this measures the analysed series, not the file's wall-clock length.
   const triIdxSpanMin = a.length ? a.reduce((s, v) => s + v, 0) / 60000 : null;
@@ -1131,6 +1150,12 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     dc,
     ac,
     triIdx,
+    /* A3 and A9 — each refusal names itself, and the two are independent: a record can hold a seam
+       and a constant stretch at once, so the banner reads both lines. `repSurvives` tells the banner
+       which rows stayed, rather than leaving the reader to infer it from an em-dash. */
+    researchReason: _pdRefuses ? _drop.reason : null,
+    repSurvives: _pdRefuses ? _repIsWindow : null,
+    scoreReason: _constantTrain ? 'constant-train' : null,
     triIdxSpanMin: triIdxSpanMin == null ? null : +triIdxSpanMin.toFixed(1),
     triIdxNorm,
     pip: frag.pip,
