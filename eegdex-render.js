@@ -395,6 +395,12 @@
     if (!b.rel && b.relReason) return '<p class="eg-empty">' + esc('No band shares — ' + b.relReason + ': the five bands hold none of this night’s power') + '</p>';
     var rel = b.rel || {},
       pop = b.population || {},
+      /* ∅ · the five medians rest on `shareEpochs`, never on `withBands`. An epoch with a spectrum but
+         too little power in the five bands gives no share, so the note names how many there are. */
+      noBandNote =
+        pop.noBandPowerEpochs > 0
+          ? pop.noBandPowerEpochs + ' of the ' + (pop.withBands == null ? '—' : pop.withBands) + ' epochs with a spectrum hold too little power in the five bands, so they give no share. '
+          : '',
       bar = '',
       rows = '',
       i,
@@ -420,10 +426,12 @@
       '<div class="eg-bar">' +
       bar +
       '</div><p class="chart-note">Each width is that band’s own median share of (0, 45] Hz power, over ' +
-      (pop.withBands == null ? '—' : pop.withBands) +
+      (pop.shareEpochs == null ? '—' : pop.shareEpochs) +
       ' of ' +
       (pop.epochs == null ? '—' : pop.epochs) +
-      ' epochs. The five medians are independent, and the bands stop at 30 Hz. They sum to ' +
+      ' epochs. ' +
+      noBandNote +
+      'The five medians are independent, and the bands stop at 30 Hz. They sum to ' +
       num(b.relSum, 1) +
       ' %, not 100 %. The unfilled part of the bar is the share that no band claims.</p>' +
       rows

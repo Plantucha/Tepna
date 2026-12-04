@@ -46807,6 +46807,19 @@
       T.ok('…and its alpha share is the alpha epochs’ share, not diluted by the pickup', m.rel.alpha > 90, String(m.rel.alpha));
       var a = D.nightBands(night([10, 10, 10, 10]), fs);
       T.ok('a clean alpha night covers nearly all of its power', a.bandCover > 99, String(a.bandCover));
+      /* EB-1 (Tern batch 150 F1): the band note counts the epochs behind the five medians. On the
+         mixed night two of four epochs give shares, so the note must not say "over 4 of 4". */
+      var U = env.EEGUI;
+      if (U && U.bandHtml) {
+        var noteM = U.bandHtml({ bands: m });
+        T.ok('the band note counts the epochs behind the medians (EB-1)', noteM.indexOf('over 2 of 4 epochs') >= 0, noteM.slice(0, 400));
+        T.ok('…and names the epochs with a spectrum but no share (EB-1)', noteM.indexOf('2 of the 4 epochs with a spectrum hold too little power in the five bands') >= 0, noteM.slice(0, 400));
+        T.ok('…and never counts the pickup epochs under the medians (ANTI-VACUITY)', noteM.indexOf('over 4 of 4 epochs') < 0, 'the note still counts withBands');
+        var noteA = U.bandHtml({ bands: a });
+        T.ok('a clean night carries no such sentence (EB-1)', noteA.indexOf('over 4 of 4 epochs') >= 0 && noteA.indexOf('epochs with a spectrum') < 0, noteA.slice(0, 400));
+      } else {
+        T.skip('env.EEGUI publishes bandHtml', 'eegdex-render.js did not load in this lane');
+      }
     });
 
     group('An EEGDex epoch with a flat or rail span refuses through compute, and every row carries its flat share', 'eegdex · epoch · flat-run', function (T) {
