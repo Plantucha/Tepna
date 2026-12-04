@@ -798,6 +798,168 @@
       T.ok('A3 · Clear leaves it as well', /_hrvLeaveReviewMode\(\); \/\/ A1\/A2/.test(src));
     });
 
+    /* ── RC-1 · THE PULSEDEX AND GLUCODEX REVIEW-CARD PRINT RULES (residue
+       2026-12-03-review-card-print-rule-spares-only-a-child-of-body) ─────────────────────────────
+       Both rules read `body.has-data > *:not(#<card>)`, but each card sits under `.app-shell` and
+       `main`. So the rule hid the card's ancestor, and a print of a review printed none of the card.
+       The helpers are SLICED OUT OF EACH APP AND RUN against a stub shell with the real parent
+       chain. The rule itself is then APPLIED to that stub, so a leg reads which elements print. */
+    group(
+      'PulseDex and GlucoDex review cards stay on the printed page, because the print rule keeps every ancestor of the card (RC-1)',
+      'pulsedex-render · glucodex-app · review-mode · print',
+      function (T) {
+        var APPS = [
+          {
+            name: 'PulseDex',
+            file: 'pulsedex-render.js',
+            ind: '',
+            pfx: 'prv',
+            card: 'pulseReviewCard',
+            mark: '_pulseMarkPrintChain',
+            clear: '_pulseClearPrintChain',
+            render: 'pulseRenderReview',
+            wipe: 'pulseClearReview'
+          },
+          {
+            name: 'GlucoDex',
+            file: 'glucodex-app.js',
+            ind: '  ',
+            pfx: 'grv',
+            card: 'glucoReviewCard',
+            mark: '_glucoMarkPrintChain',
+            clear: '_glucoClearPrintChain',
+            render: 'glucoRenderReview',
+            wipe: 'glucoClearReview'
+          }
+        ];
+        APPS.forEach(function (A) {
+          var src = (env.sources || {})[A.file] || '';
+          if (src.length < 1000) {
+            T.skip(A.file + ' readable', 'env.sources entry missing in this lane');
+            return;
+          }
+          function slice(name) {
+            var head = '\n' + A.ind + 'function ' + name + '(';
+            var i = src.indexOf(head);
+            var j = i < 0 ? -1 : src.indexOf('\n' + A.ind + '}\n', i);
+            T.ok(A.name + ' · the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
+            return i < 0 || j < 0 ? '' : src.slice(i + 1, j + A.ind.length + 3);
+          }
+          var KEEP = A.pfx + '-print-keep';
+          var CARD = A.pfx + '-print-card';
+          var MODE = A.pfx + '-reviewing';
+          var ALL = [];
+          function mkEl(id) {
+            var cls = {};
+            var el = {
+              id: id || '',
+              nodeType: 1,
+              parentNode: null,
+              _cls: cls,
+              classList: {
+                add: function (c) {
+                  cls[c] = true;
+                },
+                remove: function (c) {
+                  delete cls[c];
+                },
+                contains: function (c) {
+                  return !!cls[c];
+                }
+              }
+            };
+            ALL.push(el);
+            return el;
+          }
+          /* The REAL chain, read from the app's .src.html: body > .app-shell > main > card. A sidebar
+           sits beside main, and the app's other sections sit beside the card. */
+          var body = mkEl('');
+          var shell = mkEl('');
+          var side = mkEl('sidebar');
+          var main = mkEl('');
+          var other = mkEl('section');
+          var card = mkEl(A.card);
+          var kid = mkEl('');
+          var stray = mkEl('exportBar');
+          shell.parentNode = body;
+          stray.parentNode = body;
+          side.parentNode = shell;
+          main.parentNode = shell;
+          other.parentNode = main;
+          card.parentNode = main;
+          kid.parentNode = card;
+          var qsSeen = [];
+          var doc = {
+            body: body,
+            querySelectorAll: function (sel) {
+              qsSeen.push(sel);
+              return ALL.filter(function (el) {
+                return el._cls[KEEP] || el._cls[CARD];
+              });
+            }
+          };
+          var H = {};
+          try {
+            H = new Function('document', slice(A.mark) + slice(A.clear) + '\nreturn { mark: ' + A.mark + ', clear: ' + A.clear + ' };')(doc);
+          } catch (e) {
+            T.ok(A.name + ' · the helpers evaluate', false, String(e));
+          }
+          /* The print rule, applied: an element is hidden when the rule hides it or an ancestor. */
+          function hiddenBy(rule, el) {
+            for (var n = el; n && n !== body; n = n.parentNode) {
+              if (rule(n)) return true;
+            }
+            return false;
+          }
+          var NEW = function (n) {
+            if (!body._cls[MODE]) return false;
+            if (n.parentNode === body) return !n._cls[KEEP];
+            return !!(n.parentNode && n.parentNode._cls[KEEP]) && !n._cls[KEEP] && !n._cls[CARD];
+          };
+          var OLD = function (n) {
+            return n.parentNode === body && n.id !== A.card;
+          };
+          T.ok(A.name + ' · the old rule hid the card through its ancestor (the defect, applied)', hiddenBy(OLD, card) && hiddenBy(OLD, kid));
+
+          /* Source shape — the CSS and the call SITES, which no value leg below can reach. */
+          var esc = A.pfx;
+          T.ok(
+            A.name + ' · the print rule keys on the marked chain',
+            new RegExp('body\\.' + esc + '-reviewing > \\*:not\\(\\.' + esc + '-print-keep\\)').test(src) &&
+              new RegExp('\\.' + esc + '-print-keep > \\*:not\\(\\.' + esc + '-print-keep\\):not\\(\\.' + esc + '-print-card\\)').test(src)
+          );
+          T.ok(A.name + ' · the rule that hid the card is gone (ANTI-VACUITY — the comment quotes it, so this reads the RULE)', src.indexOf('print{body.has-data > *:not(#' + A.card + ')') < 0);
+          T.ok(A.name + ' · the renderer marks the chain of the card it just filled', new RegExp("host\\.style\\.display = '';\\s*\\n\\s*" + A.mark + '\\(host\\);').test(src));
+          var w = src.indexOf('function ' + A.wipe + '(');
+          var wEnd = w < 0 ? -1 : src.indexOf('\n' + A.ind + '}\n', w);
+          T.ok(A.name + ' · the clear removes the chain', w >= 0 && src.slice(w, wEnd).indexOf(A.clear + '();') >= 0);
+
+          if (typeof H.mark !== 'function') return;
+          var marked = H.mark(card);
+          T.eq(A.name + ' · the chain marks the shell and the main, and stops below body', marked, 2);
+          T.ok(A.name + ' · body carries the mode class, never the keeper class', body.classList.contains(MODE) && !body.classList.contains(KEEP));
+          T.ok(A.name + ' · the card is the card, never a keeper', card.classList.contains(CARD) && !card.classList.contains(KEEP));
+          T.ok(A.name + ' · the card prints, and so does its content', !hiddenBy(NEW, card) && !hiddenBy(NEW, kid));
+          T.ok(A.name + ' · the sidebar, the other sections and the stray bar do not print', hiddenBy(NEW, side) && hiddenBy(NEW, other) && hiddenBy(NEW, stray));
+
+          H.clear();
+          T.ok(
+            A.name + ' · clear removes every mark and the mode class',
+            !ALL.some(function (el) {
+              return el._cls[KEEP] || el._cls[CARD] || el._cls[MODE];
+            })
+          );
+          T.ok(
+            A.name + ' · CONTROL · with no card shown, the rule hides nothing',
+            !ALL.some(function (el) {
+              return el !== body && hiddenBy(NEW, el);
+            })
+          );
+          T.ok(A.name + ' · the clear asked the DOM for the marks it removes (ANTI-VACUITY)', qsSeen.indexOf('.' + KEEP + ',.' + CARD) >= 0, qsSeen.join(' | '));
+        });
+      }
+    );
+
     /* ── HV-A2 · THE FOUR SILENT OUTPUTS (Shrike ABS-hrvdex-app-2 A4 to A8) ──────────────────────
        A4 both view exports wrote a file over no row, and threw over an empty store. A5 a load that
        found no row left the progress bar at 10 %, and a read error had no arm at all. A6 the bus
