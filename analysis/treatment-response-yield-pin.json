@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "96517942dee2"
+      "oxydex-dsp.js": "e6c7839fada5"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -669,11 +669,18 @@
       "old": "c5b2f65e47db",
       "new": "96517942dee2",
       "reason": "OX-6 (Tern batch 178 S1 partial, S2, S3): processNight reads an SpO2 outside 50 to 100 % as absent and the stats pass holds the same range; stats.recordedMin sits beside durationMin; clockNonMonotonic is true only for a backward span; the exported odi4 object carries artifactExcluded. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, the same counts the pin held before."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "oxydex-dsp.js",
+      "old": "96517942dee2",
+      "new": "e6c7839fada5",
+      "reason": "OX-7 (Tern batch 193 S2): computeStats publishes stats.spo2MeasuredSec, the measured count that t95pct and t90pct divide by. No detector reads the new key. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, the same counts the pin held before."
     }
   ],
-  "measuredAt": "2026-12-04T18:54:12.162Z",
+  "measuredAt": "2026-12-04T19:40:10.350Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "db492d123"
+    "commit": "d286a29dd"
   }
 }

@@ -993,6 +993,69 @@ function oxySpo2NightCV(sd, mean) {
   return +((sd / mean) * 100).toFixed(2);
 }
 
+/* OX-7 S2 — T90 is a share of the MEASURED seconds, and the share alone does not say how many
+   seconds that was: 0 % over three measured seconds printed the same green as 0 % over a night.
+   The node now publishes `stats.spo2MeasuredSec`, and this note prints it beside the share. */
+function oxyMeasuredNote(s) {
+  var sec = s ? s.spo2MeasuredSec : null;
+  if (sec == null || !isFinite(sec)) return '';
+  if (sec < 120) return sec + ' s measured';
+  if (sec < 3600) return Math.round(sec / 60) + ' min measured';
+  return oxyFmtHm(sec / 60) + ' measured';
+}
+/* The same note as the small span the night row prints after its share; empty when there is none. */
+function oxyMeasuredSpan(s) {
+  var note = oxyMeasuredNote(s);
+  return note ? ' <span style="opacity:.65;font-size:.7em">' + note + '</span>' : '';
+}
+/* A night the node flagged `NOT_FULLY_ASSESSED` takes no good class on its T90: the flag says the
+   measured share is under the node's own floor, so a reassuring hue would grade what was not read.
+   A warn or a bad class stays, because a desaturation that WAS measured is still one. */
+function oxyT90Cls(n, cls) {
+  var flagged =
+    !!(n && Array.isArray(n.flags)) &&
+    n.flags.some(function (f) {
+      return f && f.code === 'NOT_FULLY_ASSESSED';
+    });
+  return flagged && (cls === 'g' || cls === 'good' || cls === 'ok') ? '' : cls;
+}
+
+/* OX-7 S3 — the 7-night rolling mean, with the number of nights each point averaged. `nights` is
+   newest first, so the window of night `i` is that night and the six OLDER ones, `i .. i + 6`.
+   (The window read `i - 6 .. i`, the six NEWER nights: each point was a mean of the nights after
+   it.) A night with no value leaves the mean and the count; a window with none is null and count 0.
+   The point is kept at every count, and `oxyRollCountLegend` prints the counts. */
+function oxyRoll7(nights, get, round) {
+  var values = [],
+    counts = [];
+  for (var i = 0; i < nights.length; i++) {
+    var sum = 0,
+      k = 0;
+    for (var j = i; j < nights.length && j < i + 7; j++) {
+      var v = get(nights[j]);
+      if (v != null && isFinite(v)) {
+        sum += v;
+        k++;
+      }
+    }
+    values.push(k ? round(sum / k) : null);
+    counts.push(k);
+  }
+  return { values: values, counts: counts };
+}
+/* The counts, oldest first as the chart draws them, with a run of one count folded to `7 ×24`. */
+function oxyRollCountLegend(counts) {
+  var chrono = counts.slice().reverse(),
+    parts = [];
+  for (var i = 0; i < chrono.length; ) {
+    var j = i;
+    while (j < chrono.length && chrono[j] === chrono[i]) j++;
+    parts.push(j - i > 1 ? chrono[i] + ' ×' + (j - i) : String(chrono[i]));
+    i = j;
+  }
+  return '<div class="legend-item">Nights averaged per point, oldest first: ' + parts.join(' · ') + '</div>';
+}
+
 /* The stability overview of the Multi-Night Summary: Best, Worst, the fit and the trend line.
    HOISTED out of `renderAll` so a test calls it with a night list and reads the string. `nights` is
    the page's list, newest first. Returns the opening of the `.mns-card` block; `renderAll` closes it. */
@@ -1007,10 +1070,19 @@ function oxyMnsOverview(nights) {
   var mnsScored = nights.filter(function (n) {
     return n.stab && n.stab.score != null && isFinite(n.stab.score);
   });
-  var stabs = mnsScored.map(function (n) {
+  /* OX-7 S1 — THE FIT READS THE NIGHTS IN DATE ORDER. `nights` is newest first, and `linReg` over
+     that order fits score against "nights ago": a series that rises night after night came back
+     with a negative slope and the pill said Declining. The scored nights are sorted oldest first
+     here, by their own date, so the sign of the slope is the sign of the change over time. The
+     fit also says how many nights it read, because one unscored night out of five leaves four. */
+  var mnsChrono = mnsScored.slice().sort(function (a, b) {
+    return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+  });
+  var stabs = mnsChrono.map(function (n) {
     return n.stab.score;
   });
   var lr = linReg(stabs);
+  var mnsFitN = ' · ' + mnsChrono.length + ' scored nights';
   var bestNight = mnsScored.length
     ? mnsScored.reduce(function (a, b) {
         return b.stab.score > a.stab.score ? b : a;
@@ -1030,10 +1102,14 @@ function oxyMnsOverview(nights) {
     '<div class="grid">' +
     (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good') : '') +
     (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad') : '') +
-    (lr ? metric('Stability R²', lr.r2, 'regression fit', '') + metric('Trend', lr.slope > 0 ? '+' + lr.slope : lr.slope, 'pts/night', lr.slope > 0 ? 'good' : lr.slope > -1 ? 'warn' : 'bad') : '') +
+    (lr
+      ? metric('Stability R²', lr.r2, 'regression fit' + mnsFitN, '') +
+        metric('Trend', lr.slope > 0 ? '+' + lr.slope : lr.slope, 'pts/night' + mnsFitN, lr.slope > 0 ? 'good' : lr.slope > -1 ? 'warn' : 'bad')
+      : '') +
     '</div>';
   if (lr) {
-    var trend = lr.slope > 0.5 ? '📈 Improving (+' + lr.slope + '/night)' : lr.slope < -0.5 ? '📉 Declining (' + lr.slope + '/night)' : '➡ Stable (' + lr.slope + '/night)';
+    var mnsOver = '/night over ' + mnsChrono.length + ' scored nights)';
+    var trend = lr.slope > 0.5 ? '📈 Improving (+' + lr.slope + mnsOver : lr.slope < -0.5 ? '📉 Declining (' + lr.slope + mnsOver : '➡ Stable (' + lr.slope + mnsOver;
     h +=
       '<div class="mns-trend-pill">' +
       '<span class="mns-trend-icon">' +
@@ -1615,54 +1691,47 @@ function renderAll() {
            refuses (§∅'s 2026-09-17 ruling: the window is sparse, not discontinuous), so the mean is
            taken over the nights that HAVE a value; a window with none is null and the renderer drops
            the point, exactly as the other series do since #2938's chart pass. */
-        var roll7spo2 = nights.map(function (n, i) {
-          var w = nights.slice(Math.max(0, i - 6), i + 1);
-          var vals = w
-            .map(function (x) {
-              return x.stats ? x.stats.meanSpo2 : null;
-            })
-            .filter(function (v) {
-              return v != null && isFinite(v);
-            });
-          if (!vals.length) return null;
-          return +(
-            vals.reduce(function (s, v) {
-              return s + v;
-            }, 0) / vals.length
-          ).toFixed(2);
-        });
+        var _r7s = oxyRoll7(
+          nights,
+          function (x) {
+            return x.stats ? x.stats.meanSpo2 : null;
+          },
+          function (m) {
+            return +m.toFixed(2);
+          }
+        );
+        var roll7spo2 = _r7s.values;
         html += '<div class="chart-wrap">';
         html += chartTitle('7-Day Rolling Mean SpO₂ (%)', 'Mean SpO₂');
         html += lineChart([{ label: '7d SpO₂', color: C.blue, fill: true, values: roll7spo2 }], dates, { yMin: 93, yMax: 100, dec: 2 });
-        html += '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>Chronic drift indicator — flag if trending down</div></div></div>';
+        html +=
+          '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' +
+          C.blue +
+          '"></div>Chronic drift indicator — flag if trending down</div>' +
+          oxyRollCountLegend(_r7s.counts) +
+          '</div></div>';
       }
 
       // Chart: 7-day rolling PB burden (total crossings)
       if (nights.length >= 3) {
-        var roll7pb = nights.map(function (n, i) {
-          var w = nights.slice(Math.max(0, i - 6), i + 1);
-          // ∅ a night with no oscillation computation is not a night with 0 crossings — it leaves the mean (cf. 7d SpO₂)
-          var vals = w
-            .map(function (x) {
-              return x.osc ? x.osc.totalCrossings : null;
-            })
-            .filter(function (v) {
-              return v != null && isFinite(v);
-            });
-          if (!vals.length) return null;
-          return Math.round(
-            vals.reduce(function (s, v) {
-              return s + v;
-            }, 0) / vals.length
-          );
-        });
+        // ∅ a night with no oscillation computation is not a night with 0 crossings — it leaves the mean (cf. 7d SpO₂)
+        var _r7p = oxyRoll7(
+          nights,
+          function (x) {
+            return x.osc ? x.osc.totalCrossings : null;
+          },
+          Math.round
+        );
+        var roll7pb = _r7p.values;
         html += '<div class="chart-wrap">';
         html += chartTitle('7-Day Rolling PB Burden (avg crossings)', 'PB Episodes');
         html += lineChart([{ label: 'PB Burden', color: C.purple, fill: true, values: roll7pb }], dates, { yMin: 0, dec: 0 });
         html +=
           '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' +
           C.purple +
-          '"></div>Rolling avg oscillation crossings — rising = worsening PB trend</div></div></div>';
+          '"></div>Rolling avg oscillation crossings — rising = worsening PB trend</div>' +
+          oxyRollCountLegend(_r7p.counts) +
+          '</div></div>';
       }
 
       // Chart: WtDSI per Night
@@ -2665,7 +2734,7 @@ function nightRowInner(n) {
   var _sAdj = upSpo2Adj();
   if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', s.meanSpo2 >= 95 - _sAdj ? 'g' : s.meanSpo2 >= 92 - _sAdj ? 'w' : 'r');
   if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', s.minSpo2 >= 90 - _sAdj ? 'g' : s.minSpo2 >= 85 - _sAdj ? 'w' : 'r');
-  if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', s.t90pct === 0 ? 'g' : s.t90pct < 0.5 ? 'w' : 'r');
+  if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%' + oxyMeasuredSpan(s), oxyT90Cls(n, s.t90pct === 0 ? 'g' : s.t90pct < 0.5 ? 'w' : 'r'));
   if (n.odi4)
     centerHtml += nrKpi(
       'ODI-4',
@@ -3772,10 +3841,13 @@ function nightDetail(n, idx) {
     metric(
       'T90',
       nzv(s.t90pct, '%'),
-      'time <90%',
-      sev(s.t90pct, function (v) {
-        return v > 1 ? 'bad' : v > 0 ? 'warn' : 'good';
-      }),
+      'time <90%' + (oxyMeasuredNote(s) ? ' · ' + oxyMeasuredNote(s) : ''),
+      oxyT90Cls(
+        n,
+        sev(s.t90pct, function (v) {
+          return v > 1 ? 'bad' : v > 0 ? 'warn' : 'good';
+        })
+      ),
       'primary'
     ) +
     '</div>';

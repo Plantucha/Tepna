@@ -4381,6 +4381,10 @@
               100
             ).toFixed(1)
           : null,
+      /* OX-7 S2 — the denominator of `t95pct` and `t90pct`, published beside them. Both are shares
+         of the measured seconds, and 0 % of three seconds is not 0 % of a night. A count of rows
+         that carry an SpO2, at the ring's one row per second; a night with none reports 0. */
+      spo2MeasuredSec: spo2.length,
       meanHr: isFinite(mHr) ? +mHr.toFixed(1) : null,
       minHr: hr.length ? Math.min.apply(null, hr) : null,
       maxHr: hr.length ? Math.max.apply(null, hr) : null,
