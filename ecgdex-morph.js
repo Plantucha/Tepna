@@ -275,7 +275,28 @@
   //  MEDIAN-BEAT TEMPLATE  (full P-QRS-T window) from high-SQI NORMAL beats
   //  → used for delineation. Robust per-sample median across a subset of beats.
   // ════════════════════════════════════════════════════════════════════════
-  function medianBeat(int16, fs, refIdx, rr, sqi, types) {
+  /* ∅ F2 (Tern batch 186) — A BLANKED SAMPLE IS NOT A WAVEFORM. The optical and ECG sidecars mark
+     a run of samples the device did not measure (`<base>RUNS.txt`, `PPG-ABSENCE-AS-VALUE`), and the
+     beat detector still finds a peak at the edge of such a run. Every morphology figure here reads
+     the SAMPLES around a beat, so one blanked beat in a template contributes a manufactured
+     waveform. The runs arrive in SAMPLES on the raw axis, which is the axis `refIdx` indexes — the
+     folded beat-axis seconds the epoch engine reads would sit a whole dead time early.
+     THE OVERLAP RULE KEEPS ONE BODY, `ECGDSP.intersectsRun`. The capture-host trio worker is held to
+     the same call by its own leg, for the reason that applies here too: a mirrored half-open
+     predicate is the line no gate ever compares. An empty run list answers before the call, so a
+     direct caller of `medianBeat` needs no node beside it.
+     @param {{first:number,n:number}[]} spans @param {number} i0 @param {number} len */
+  function _runHit(spans, i0, len) {
+    if (!spans.length) return false;
+    return global.ECGDSP.intersectsRun(spans, i0, len);
+  }
+  /** @param {any} opt @returns {{first:number,n:number}[]} the runs, in SAMPLES as the box wrote them */
+  function _blankSpans(opt) {
+    if (!Array.isArray(opt)) return [];
+    return opt.filter((b) => b && Number.isFinite(b.first) && b.n > 0);
+  }
+  function medianBeat(int16, fs, refIdx, rr, sqi, types, blankSpans) {
+    const _blank = _blankSpans(blankSpans);
     const pre = Math.round(0.32 * fs),
       post = Math.round(0.46 * fs),
       L = pre + post + 1;
@@ -304,6 +325,7 @@
         }
         i = bi;
         if (i - pre < 0 || i + post >= int16.length) continue;
+        if (_runHit(_blank, i - pre, pre + post + 1)) continue; // ∅ F2 — the beat's own window meets a blanking run
         const b = median([int16[i - pre], int16[i - pre + 1], int16[i - pre + 2], int16[i - pre + 3]]);
         for (let j = 0; j < L; j++) cols[j].push(int16[i - pre + j] - b);
         used++;
@@ -321,7 +343,8 @@
   }
 
   // ─── median beat restricted to a SUBSET of beat indices (for the QTc trend) ───
-  function medianBeatFrom(int16, fs, refIdx, rr, sqi, types, kList) {
+  function medianBeatFrom(int16, fs, refIdx, rr, sqi, types, kList, blankSpans) {
+    const _blank = _blankSpans(blankSpans);
     const pre = Math.round(0.32 * fs),
       post = Math.round(0.46 * fs),
       L = pre + post + 1;
@@ -349,6 +372,7 @@
         }
         i = bi;
         if (i - pre < 0 || i + post >= int16.length) continue;
+        if (_runHit(_blank, i - pre, pre + post + 1)) continue; // ∅ F2 — the beat's own window meets a blanking run
         const b = median([int16[i - pre], int16[i - pre + 1], int16[i - pre + 2], int16[i - pre + 3]]);
         for (let j = 0; j < L; j++) cols[j].push(int16[i - pre + j] - b);
         used++;
@@ -371,7 +395,9 @@
   //  (rising QTc as glucose falls = the beat-level hypoglycemia⟷repolarisation link).
   //  Tier 3 — within-subject TREND, single lead ≠ 12-lead.
   // ════════════════════════════════════════════════════════════════════════
-  function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, medW) {
+  function qtcTrend(int16, fs, refIdx, rr, sqi, types, winMin, medW, opts) {
+    const _blank = _blankSpans(opts && opts.blankSpans);
+    const _refused = opts && Array.isArray(opts.refused) ? opts.refused : [];
     winMin = winMin || 15;
     const n = refIdx.length;
     if (n < 60) return null;
@@ -389,7 +415,16 @@
       const idxs = [];
       for (let k = k0; k < n && tSec(k) < w1; k++) idxs.push(k);
       if (idxs.length >= 40) {
-        const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs);
+        /* ∅ F2 — A WINDOW THAT MEETS A BLANKING RUN REFUSES, AND IT SAYS SO. The template below
+           reads the samples of 40 or more beats, so one blanked stretch inside the window delineates
+           a QT the device never recorded. Dropping the window silently left a trend whose gap a
+           reader took for a quiet hour. The reason is the one the epoch engine already publishes. */
+        const _ws0 = Math.round(w0 * fs);
+        if (_runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
+          _refused.push({ tMin: +(w0 / 60).toFixed(1), nBeats: idxs.length, reason: 'blanking-run' });
+          continue;
+        }
+        const mb = medianBeatFrom(int16, fs, refIdx, rr, sqi, types, idxs, _blank);
         if (medW != null) mb.medW = medW;
         const d = delineate(mb);
         if (d.valid && d.qtcBazett != null) {
@@ -804,17 +839,21 @@
   // ════════════════════════════════════════════════════════════════════════
   //  ORCHESTRATOR
   // ════════════════════════════════════════════════════════════════════════
-  function analyze(int16, bp, fs, refIdx, rr, sqi, spansGap) {
+  function analyze(int16, bp, fs, refIdx, rr, sqi, spansGap, opts) {
     const rrArr = Array.isArray(rr) ? rr : Array.from(rr);
+    /* ∅ F2 — the blanking runs reach every morphology road that reads samples. `opts` is last and
+       optional, so a caller that holds no sidecar keeps today's bytes. */
+    const _blank = _blankSpans(opts && opts.blankSpans);
+    const _qtcRefused = [];
     const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi);
-    const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types);
+    const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
     mb.medW = cls.medW; // validated energy-median QRS width → delineate anchor
     const del = delineate(mb);
     const af = afScreen(rrArr, sqi, cls.types, spansGap);
     let qtcTr = null,
       twa = null;
     try {
-      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, cls.medW);
+      qtcTr = qtcTrend(int16, fs, refIdx, rrArr, sqi, cls.types, 15, cls.medW, { blankSpans: _blank, refused: _qtcRefused });
     } catch {
       qtcTr = null;
     }
@@ -823,7 +862,7 @@
     } catch {
       twa = null;
     }
-    return { ...cls, medianBeat: mb, delin: del, af, qtcTrend: qtcTr, twa };
+    return { ...cls, medianBeat: mb, delin: del, af, qtcTrend: qtcTr, qtcTrendRefused: _qtcRefused, blankSpansSeen: _blank.length, twa };
   }
 
   global.ECGMorph = { analyze, classifyBeats, medianBeat, medianBeatFrom, delineate, afScreen, qtcTrend, tWaveAlternans };

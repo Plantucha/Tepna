@@ -6875,7 +6875,14 @@
         var rsa = [];
         for (var i = 0; i < 300; i++) rsa.push(800 + Math.sin(i * 0.4 * Math.PI)); // 1 ms at 0.25 Hz
         var sr = n.ls(rsa);
-        T.ok('CONTROL · ' + n.id + ' · a 1 ms modulation at 0.25 Hz keeps its 15 br/min, though HF prints 0', Math.abs(sr.respRate - 15) < 0.1 && sr.hf === 0, JSON.stringify([sr.respRate, sr.hf]));
+        /* ∅ EQ-2 (Kestrel #12623) — A BAND UNDER 1 ms² IS NOT A BAND OF ZERO. This modulation puts
+           0.498 ms² in HF, and `Math.round` published it as 0. ECGDex's `_ecBandMs2` now keeps three
+           significant figures below 1 ms²; PpgDex and PulseDex each owe the same rule in a unit of
+           their own. So this leg reads what the group is about — a real modulation publishes a
+           measured band, a rate and a ratio — and the rounding rule is pinned per node, beside each
+           node's own engine. */
+        T.ok('CONTROL · ' + n.id + ' · a 1 ms modulation at 0.25 Hz keeps its 15 br/min', Math.abs(sr.respRate - 15) < 0.1, JSON.stringify([sr.respRate, sr.hf]));
+        T.ok('CONTROL · ' + n.id + ' · and its HF band is a measured number under 1 ms²', typeof sr.hf === 'number' && sr.hf >= 0 && sr.hf < 1, String(sr.hf));
         T.ok('CONTROL · ' + n.id + ' · …and its ratio is a number', typeof sr.lfhf === 'number', String(sr.lfhf));
         T.ok('CONTROL · ' + n.id + ' · …and its DFA is a number', typeof n.dfa(rsa) === 'number', String(n.dfa(rsa)));
       });
@@ -87445,7 +87452,12 @@
             'the branch and the published basis must not drift apart'
           );
         else T.skip('ecgdex-dsp.js source', 'not in env.sources');
-        if (dsp) T.ok('S2 · the caller hands the mask to the morphology analyzer', /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap\)/.test(dsp));
+        if (dsp)
+          T.ok(
+            'S2 · the caller hands the mask to the morphology analyzer, and the blanking runs beside it',
+            /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap, \{ blankSpans: rec\.blankingSpans \}\)/.test(dsp),
+            '∅ F2 (Tern batch 186) added the runs as an eighth argument, and the gap mask is still the seventh'
+          );
 
         // ── S3 · the strip marker names only what the classifier named ────────────
         T.eq('S3 · a ventricular beat is PVC', EU.beatMarkLabel('V'), 'PVC');
@@ -88027,6 +88039,416 @@
         T.ok('median beat · and no QT key (nothing to grade)', noQt.indexOf('QT</span>') < 0);
         T.eq('median beat · exactly the QT bar left: three line elements fewer', (withQt.match(/<line /g) || []).length - (noQt.match(/<line /g) || []).length, 3);
         T.ok('median beat · the QRS bar and the PR bar stay', noQt.indexOf('QRS 96ms') >= 0 && noQt.indexOf('PR 160ms') >= 0);
+      }
+    );
+
+    /* ∅ A RECORD WHOSE EVERY INTERVAL IS A COVERAGE GAP, AND A BAND UNDER 1 ms² (Tern batch 186 F1,
+       batch 194 S2, Kestrel #12623). `_rrOnly` drops every interval that crosses a removed span.
+       When fewer than two survive, the record hands the whole gap-carrying series back, so the rate
+       family read the spans BETWEEN the windows: a measured `hr 12`, `meanRR 5007.7` and
+       `sdnn 185.8` over beats five seconds apart. The arms below space 24 beats 15 s apart, over the
+       10 s `GAP_S`, so every interval is a gap. The control is the same generator at its own rate.
+       The band arms drive `lombScargle` directly, because the rounding is a function fact. */
+    group(
+      'ECGDex a record with no interval series — the rate family refuses under its own name, and a sub-ms² band keeps three figures (EQ-2, Tern batch 186 F1 · 194 S2 · #12623)',
+      'ecgdex-dsp · absence · §∅',
+      function (T) {
+        var E = env.ECGDSP || env.EcgDsp;
+        if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function' || typeof E.lombScargle !== 'function') {
+          T.skip('ECGDSP.analyze + genSynthetic + lombScargle available', 'not loaded');
+          return;
+        }
+        var FS = 130,
+          T0 = Date.UTC(2026, 6, 31, 0, 0, 0);
+        var SYN = E.genSynthetic({ durSec: 60, fs: FS, scenario: 'overnight' });
+        var peak = 0;
+        for (var i = 0; i < 2000; i++) if (Math.abs(SYN.int16[i]) > Math.abs(SYN.int16[peak])) peak = i;
+        var tpl = SYN.int16.slice(Math.max(0, peak - 40), peak + 90);
+        var tplMax = 0;
+        for (var j = 0; j < tpl.length; j++) if (tpl[j] > tplMax) tplMax = tpl[j];
+        T.ok('ANTI-VACUITY · the beat template carries a real R peak', tpl.length === 130 && tplMax > 100, tpl.length + ' samples, max ' + tplMax);
+        /* One template every `stepSec`, nothing between them — a detectable beat and a dead span. */
+        var sparse = function (stepSec, nB) {
+          var step = Math.round(stepSec * FS),
+            a = new Int16Array(step * nB);
+          for (var k = 0; k < nB; k++) for (var m = 0; m < tpl.length; m++) a[k * step + m] = tpl[m];
+          return a;
+        };
+        var sp = E.analyze({ int16: sparse(15, 24), fs: FS, source: 'synthetic', t0Ms: T0 });
+        var ctrl = E.analyze({ int16: SYN.int16, fs: FS, source: 'synthetic', t0Ms: T0 });
+        T.eq('F1 · the record names the refusal', sp.hrvAbsentReason, 'no-interval-series');
+        var FAMILY = 'hr meanRR sdnn cv minRR maxRR medianRR q25 q75 triIdx dispSd dispHr'.split(' ');
+        FAMILY.forEach(function (k) {
+          T.ok('F1 · `' + k + '` refuses rather than measuring a gap', k in sp && sp[k] === null, k + ' = ' + JSON.stringify(sp[k]));
+        });
+        T.ok('F1 · the beat count and the span stay measured', sp.nBeats === 24 && sp.spanMin > 5, sp.nBeats + ' beats, ' + sp.spanMin + ' min');
+        T.ok('F1 · the gap-spanning maximum stays, under its own name', sp.maxRRGapSpanning > 14000, String(sp.maxRRGapSpanning));
+        T.eq('F1 CONTROL · a record with a real interval series names no refusal', ctrl.hrvAbsentReason, null);
+        T.ok('F1 CONTROL · and publishes its rate family', ctrl.hr > 0 && ctrl.meanRR > 0 && ctrl.sdnn != null, ctrl.hr + ' bpm, meanRR ' + ctrl.meanRR);
+        var sumSp = E.buildSummaryExport(sp);
+        T.eq('F1 · the summary export carries the same name', sumSp.hrv.absentReason, 'no-interval-series');
+        T.eq('F1 · and no rate, spread or histogram index', JSON.stringify([sumSp.hrv.time.hr, sumSp.hrv.time.sdnn, sumSp.hrv.time.meanRR]), '[null,null,null]');
+
+        // ── S2 · the bands owe a reason of their own ──
+        var few = E.lombScargle([900, 910, 905, 895], [0, 0.9, 1.81, 2.71], 300);
+        T.eq('S2 · the bands name their own floor and the accepted-interval count', few.bandsAbsentReason, 'fewer than 12 accepted intervals (4) — the series cannot be transformed');
+        T.eq('S2 · the respiratory rate keeps its own reason', few.respRateReason, 'fewer than 12 beats — the series cannot be transformed');
+        T.eq('S2 · and every band refuses', JSON.stringify([few.tp, few.vlf, few.lf, few.hf, few.lfhf]), '[null,null,null,null,null]');
+
+        // ── the band rule · a band under 1 ms² is not a band of zero ──
+        /* A respiratory modulation at 0.25 Hz, at four amplitudes the device really reaches. */
+        var series = function (amp, hz, n) {
+          var nn = [],
+            t = [],
+            acc = 0;
+          for (var q = 0; q < n; q++) {
+            var v = 900 + amp * Math.sin(2 * Math.PI * hz * (acc / 1000));
+            nn.push(v);
+            t.push(acc / 1000);
+            acc += v;
+          }
+          return [nn, t];
+        };
+        var BANDS = [
+          [0.02, 0.000199],
+          [0.05, 0.00125],
+          [0.1, 0.00499],
+          [0.3, 0.0449]
+        ];
+        BANDS.forEach(function (c) {
+          var s = series(c[0], 0.25, 300),
+            o = E.lombScargle(s[0], s[1], 300);
+          T.ok('band rule · an HF band near ' + c[1] + ' ms² keeps three significant figures', Math.abs(o.hf - c[1]) < c[1] * 0.05, String(o.hf));
+          T.ok('band rule · ANTI-VACUITY the old `Math.round` published that band as 0', Math.round(c[1]) === 0 && o.hf > 0, String(o.hf));
+          T.eq('band rule · and the Task-Force identity holds under a strict comparison', o.vlf + o.lf + o.hf, o.tp);
+          T.ok('band rule · a band at or above 1 ms² stays a whole ms²', o.lf === Math.round(o.lf) || o.lf < 1, String(o.lf));
+        });
+        var big = series(40, 0.25, 300),
+          bigO = E.lombScargle(big[0], big[1], 300);
+        T.ok('band rule CONTROL · a band of real size is a whole ms², as it was', bigO.hf >= 1 && bigO.hf === Math.round(bigO.hf), String(bigO.hf));
+      }
+    );
+
+    /* ∅ THE SPECTRUM NAMES THE TRANSFORM THAT RAN, AND A BLANKED BEAT LEAVES THE MORPHOLOGY
+       (Tern batch 194 S3 HIGH, batch 186 F2). Three roads reach the band block, and one name
+       travelled with all three: `specWindow` read the record's SHAPE, never the transform. A long
+       night whose windows all refused published a whole-record periodogram labelled
+       `epochMedian5min`. Morphology took the gap mask and nothing else, so a median beat and a QTc
+       window were built over samples the device never measured. One 91-min record carries all four
+       arms, and only the blanking runs differ between them. */
+    group(
+      'ECGDex the spectrum names its own basis and population, and a blanking run leaves the median beat (EQ-2, Tern batch 194 S3 · 186 F2)',
+      'ecgdex-dsp · ecgdex-morph · ecgdex-app · absence · §∅',
+      function (T) {
+        var E = env.ECGDSP || env.EcgDsp,
+          EU = env.ECGUI;
+        if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function' || !EU) {
+          T.skip('ECGDSP.analyze + genSynthetic + ECGUI available', 'not loaded');
+          return;
+        }
+        var FS = 100,
+          T0 = Date.UTC(2026, 6, 31, 0, 0, 0);
+        var L = E.genSynthetic({ durSec: 91 * 60, fs: FS, scenario: 'overnight' });
+        var N = L.int16.length;
+        var run = function (spans) {
+          return E.analyze({ int16: L.int16, fs: FS, source: 'synthetic', t0Ms: T0, blankingSpans: spans });
+        };
+        var k0 = Math.round(40 * 60 * FS),
+          k1 = Math.round(45 * 60 * FS),
+          r0 = Math.round(20 * 60 * FS),
+          r1 = Math.round(21 * 60 * FS);
+        var clean = run(undefined);
+        var allBlank = run([{ first: 0, n: N, value: 0 }]);
+        var oneWin = run([
+          { first: 0, n: k0, value: 0 },
+          { first: k1, n: N - k1, value: 0 }
+        ]);
+        var oneRun = run([{ first: r0, n: r1 - r0, value: 0 }]);
+        T.ok('ANTI-VACUITY · the record is long enough for the epoch road', clean.longRec === true && N === 546000, clean.longRec + ', ' + N + ' samples');
+        T.ok('ANTI-VACUITY · the four arms differ only in their blanking runs', clean.nBeats > 5000 && clean.epochs.length === 19, clean.nBeats + ' beats, ' + clean.epochs.length + ' epochs');
+
+        // ── S3 · the epoch road, scored ──
+        T.eq(
+          'S3 · a scored long record names the epoch median, its basis and its population',
+          JSON.stringify([clean.specWindow, clean.specBasis, clean.specWindows, clean.specRefusedWindows]),
+          '["epochMedian5min","epoch-median",19,0]'
+        );
+        T.ok('S3 · and publishes its bands', clean.tp > 0 && clean.hf > 0, 'tp ' + clean.tp + ', hf ' + clean.hf);
+        T.eq('S3 · the Task-Force identity holds on the epoch road too', clean.vlf + clean.lf + clean.hf, clean.tp);
+
+        // ── S3 · no window scored, so the night holds no spectrum ──
+        T.eq('S3 · a long record with no scored window refuses the bands', JSON.stringify([allBlank.tp, allBlank.vlf, allBlank.lf, allBlank.hf, allBlank.lfhf]), '[null,null,null,null,null]');
+        T.eq('S3 · and names that refusal rather than borrowing the rate reason', allBlank.bandsAbsentReason, 'no 5-min window scored — a long record takes no whole-record transform');
+        T.eq(
+          'S3 · the window name goes with the transform that never ran (was `epochMedian5min`)',
+          JSON.stringify([allBlank.specWindow, allBlank.specBasis, allBlank.specWindows, allBlank.specRefusedWindows]),
+          '[null,null,0,19]'
+        );
+        T.eq('S3 · every window refused under the blanking name', JSON.stringify(allBlank.sidecarEpochEffect.population), '{"analysed":0,"refused":19,"byReason":{"blanking-run":19}}');
+
+        // ── S3 · one scored window ANNOTATES, it does not refuse (owner ruling 2026-09-17) ──
+        T.eq(
+          'S3 · one scored window publishes its bands and states its population',
+          JSON.stringify([oneWin.specBasis, oneWin.specWindows, oneWin.specRefusedWindows, oneWin.tp > 0]),
+          '["epoch-median",1,18,true]'
+        );
+        T.eq('S3 · and that road carries no band refusal', oneWin.bandsAbsentReason, null);
+
+        // ── S3 · the short road names the transform it ran ──
+        var SH = E.genSynthetic({ durSec: 60, fs: 130, scenario: 'overnight' });
+        var shortRec = E.analyze({ int16: SH.int16, fs: 130, source: 'synthetic', t0Ms: T0 });
+        T.ok(
+          'S3 · a 60 s record adopts no 5-min window, and says so (was `representative5min`)',
+          shortRec.specWindow === 'wholeRecord' && shortRec.specBasis === 'whole-record' && shortRec.specWindows === 0,
+          shortRec.specWindow + ' / ' + shortRec.specBasis + ' / ' + shortRec.specWindows
+        );
+
+        // ── S3 · the node export carries the basis and the population ──
+        var richA = E.buildNodeExport(allBlank, { rich: true }),
+          richC = E.buildNodeExport(clean, { rich: true });
+        T.eq(
+          'S3 · the export frequency block names the basis, the population and the refusal',
+          JSON.stringify([richA.hrv.frequency.window, richA.hrv.frequency.basis, richA.hrv.frequency.windows, richA.hrv.frequency.refusedWindows, richA.hrv.frequency.bandsAbsentReason]),
+          '[null,null,0,19,"no 5-min window scored — a long record takes no whole-record transform"]'
+        );
+        T.eq(
+          'S3 CONTROL · a scored night names its own basis and takes no refusal key',
+          JSON.stringify([richC.hrv.frequency.basis, richC.hrv.frequency.windows, 'bandsAbsentReason' in richC.hrv.frequency]),
+          '["epoch-median",19,false]'
+        );
+
+        // ── F2 · a blanked beat leaves the median beat, and a met window refuses ──
+        T.eq('F2 · the module sees the runs the capture sidecar wrote', oneRun.morph.blankSpansSeen, 1);
+        T.eq('F2 CONTROL · a clean record sees none', clean.morph.blankSpansSeen, 0);
+        T.ok(
+          'F2 · the median beat drops the beats inside the run',
+          oneRun.morph.medianBeat.nUsed < clean.morph.medianBeat.nUsed,
+          oneRun.morph.medianBeat.nUsed + ' of ' + clean.morph.medianBeat.nUsed
+        );
+        T.ok(
+          'F2 · one QTc window fewer, because one window met the run',
+          oneRun.morph.qtcTrend.length === clean.morph.qtcTrend.length - 1,
+          oneRun.morph.qtcTrend.length + ' of ' + clean.morph.qtcTrend.length
+        );
+        T.eq(
+          'F2 · the refused window travels with its minute and its reason',
+          JSON.stringify(
+            (oneRun.morph.qtcTrendRefused || []).map(function (w) {
+              return [w.tMin, w.reason, w.nBeats > 100];
+            })
+          ),
+          '[[15,"blanking-run",true]]'
+        );
+        T.eq('F2 CONTROL · a clean record refuses no QTc window', JSON.stringify(clean.morph.qtcTrendRefused), '[]');
+        T.ok(
+          'F2 · a wholly blanked record builds no median beat at all',
+          allBlank.morph.medianBeat.valid === false && allBlank.morph.qtcTrend === null,
+          String(allBlank.morph.medianBeat.valid) + ' / ' + JSON.stringify(allBlank.morph.qtcTrend)
+        );
+        T.eq(
+          'F2 · and every QTc window refuses under the same name',
+          (allBlank.morph.qtcTrendRefused || []).length +
+            ' ' +
+            (allBlank.morph.qtcTrendRefused || []).every(function (w) {
+              return w.reason === 'blanking-run';
+            }),
+          '7 true'
+        );
+        var sumR = E.buildSummaryExport(oneRun),
+          sumC = E.buildSummaryExport(clean);
+        T.eq('F2 · the summary export carries the refused window', JSON.stringify(sumR.morphology.qtcTrendRefused), JSON.stringify(oneRun.morph.qtcTrendRefused));
+        T.ok('F2 CONTROL · a clean night keeps its own bytes', !('qtcTrendRefused' in sumC.morphology));
+        // ── 3 · the page ──
+        var src = String((env.sources || {})['ecgdex-app.js'] || '');
+        var body = src.replace(/^import .*$/gm, '');
+        var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
+        T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
+        if (body.indexOf(MARK) < 0) return;
+        body = body.replace(MARK, '  __cap.renderKPI = renderKPI; __cap.renderQuality = renderQuality; __cap.renderTable = renderTable; __cap.hrStat = hrStat;\n' + MARK);
+        var noop = function () {};
+        var els = {};
+        var mkEl = function () {
+          return {
+            innerHTML: '',
+            textContent: '',
+            style: {},
+            dataset: {},
+            children: [],
+            classList: {
+              add: noop,
+              remove: noop,
+              toggle: noop,
+              contains: function () {
+                return false;
+              }
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            querySelector: function () {
+              return null;
+            },
+            append: noop,
+            appendChild: noop,
+            insertBefore: noop,
+            closest: function () {
+              return null;
+            },
+            addEventListener: noop,
+            setAttribute: noop,
+            getAttribute: function () {
+              return null;
+            }
+          };
+        };
+        var el = function (id) {
+          return els[id] || (els[id] = mkEl());
+        };
+        var docStub = {
+          getElementById: el,
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: mkEl,
+          body: mkEl(),
+          head: mkEl(),
+          documentElement: mkEl(),
+          readyState: 'loading',
+          addEventListener: noop
+        };
+        var Ing = { ecgKind: noop, deviceKey: noop, planIngest: noop, sniffFirstLine: noop, stampMs: noop, pickNearestByStamp: noop };
+        var win = {
+          DexIngest: Ing,
+          ECGDSP: E,
+          ECGUI: EU,
+          matchMedia: function () {
+            return { addEventListener: noop };
+          },
+          addEventListener: noop,
+          localStorage: {
+            getItem: function () {
+              return null;
+            },
+            setItem: noop
+          },
+          alert: noop,
+          requestAnimationFrame: noop
+        };
+        win.window = win;
+        var cap = {};
+        try {
+          new Function(
+            'window',
+            'document',
+            'ECGDSP',
+            'ECGUI',
+            'DexIngest',
+            'evBadge',
+            'DexClock',
+            'DexActions',
+            'DexKernel',
+            'localStorage',
+            'IntersectionObserver',
+            'FileReader',
+            'Worker',
+            'Blob',
+            'URL',
+            'matchMedia',
+            'addEventListener',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'navigator',
+            '__cap',
+            body
+          )(
+            win,
+            docStub,
+            E,
+            EU,
+            Ing,
+            function () {
+              return '<span class="ev">b</span>';
+            },
+            {
+              sortEventsByClock: function (a) {
+                return a;
+              }
+            },
+            { registerAll: noop },
+            { K: { Z_BAD: 2, Z_WARN: 1, Z_HEADLINE: 2 } },
+            win.localStorage,
+            function () {
+              this.observe = noop;
+            },
+            noop,
+            noop,
+            noop,
+            {
+              createObjectURL: function () {
+                return '';
+              },
+              revokeObjectURL: noop
+            },
+            win.matchMedia,
+            noop,
+            function () {
+              return 0;
+            },
+            noop,
+            function () {
+              return 0;
+            },
+            {},
+            cap
+          );
+        } catch (_appErr) {
+          T.ok('the app module evaluates in the isolated realm', false, String(_appErr && _appErr.stack).slice(0, 300));
+          return;
+        }
+        T.ok('ANTI-VACUITY · the three renderers were captured', typeof cap.renderKPI === 'function' && typeof cap.renderQuality === 'function' && typeof cap.renderTable === 'function');
+        if (typeof cap.renderKPI !== 'function') return;
+
+        // ── S3 · the page names the basis and the population it drew (`_specNote`) ──
+        var rowOf = function (r, label) {
+          cap.renderTable(r);
+          var rows = String(el('tblBody').innerHTML).split('<tr>');
+          for (var z = 0; z < rows.length; z++) {
+            var mm =
+              /<td class="ecg-tbl-m"[^>]*>(?:<span[^>]*>[^<]*<\/span>)?([^<]*)<\/td>\s*<td class="(\w+)">([^<]*)<\/td><td[^>]*>[^<]*<\/td><td[^>]*>[^<]*<\/td>\s*<td class="\w+">([^<]*)<\/td>\s*<td[^>]*>([^<]*)<\/td>/.exec(
+                rows[z]
+              );
+            if (mm && mm[1] === label) return [mm[2], mm[3], mm[4], mm[5]];
+          }
+          return null;
+        };
+        T.ok('ANTI-VACUITY · the Total power row resolves on every arm', !!rowOf(clean, 'Total power') && !!rowOf(allBlank, 'Total power') && !!rowOf(oneWin, 'Total power'));
+        T.eq('S3 app · a scored night names the basis and the windows it took the median over', (rowOf(clean, 'Total power') || [])[3], 'Lomb–Scargle ∫PSD · median over 19 scored 5-min windows');
+        T.eq('S3 app · one window reads as one window, with the refused count beside it', (rowOf(oneWin, 'Total power') || [])[3], 'Lomb–Scargle ∫PSD · median over 1 scored 5-min window, 18 refused');
+        T.eq(
+          'S3 app · an absent band names its own refusal, not a static sub-line',
+          (rowOf(allBlank, 'Total power') || [])[3],
+          'no 5-min window scored — a long record takes no whole-record transform'
+        );
+        T.eq('S3 app · and the band rows carry the same annotation', (rowOf(oneWin, 'HF power') || [])[3], 'Parasympathetic band · median over 1 scored 5-min window, 18 refused');
+        T.eq('S3 app · an absent HF band names the refusal too', (rowOf(allBlank, 'HF power') || [])[3], 'no 5-min window scored — a long record takes no whole-record transform');
+        T.ok(
+          'S3 app · the short road names the transform it ran',
+          String((rowOf(shortRec, 'Total power') || [])[3]).indexOf('whole-record transform, no 5-min window adopted') >= 0,
+          String((rowOf(shortRec, 'Total power') || [])[3])
+        );
+        T.ok(
+          'S3 app · no spectrum note prints `null`, `NaN` or `undefined`',
+          !/null|NaN|undefined/.test(String((rowOf(allBlank, 'Total power') || [])[3]) + String((rowOf(oneWin, 'LF/HF') || [])[3]))
+        );
+        T.eq(
+          'S3 app CONTROL · a family refusal still wins over the spectrum note',
+          (rowOf(Object.assign({}, allBlank, { hrvAbsentReason: 'zero-span' }), 'Total power') || [])[3],
+          'unmeasured · zero-span'
+        );
       }
     );
 
