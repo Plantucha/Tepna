@@ -1758,10 +1758,16 @@ import { PPGUI } from './ppgdex-render.js';
     const r = DexPatientGen.fromControls('genScenario', 'genDays');
     if (!r) return;
     const files = [];
+    // A File the app builds carries its build time as mtime: record it as generated, with its own digest.
+    const synthFile = (text, name) => {
+      const f = new File([text], name, { type: 'text/plain' });
+      if (window.GangliorProvenance) GangliorProvenance.noteInput(f, text, { origin: 'generated' });
+      return f;
+    };
     r.tls.forEach((tl) => {
       const win = SYNTH.pickWindow(tl);
       const base = 'Polar_Sense_synthetic_' + r.profile + '_' + tl.cfg.date;
-      files.push(new File([SYNTH.renderPPG(tl, win)], base + '_PPG.txt', { type: 'text/plain' }));
+      files.push(synthFile(SYNTH.renderPPG(tl, win), base + '_PPG.txt'));
       // Companion device *_PPI.txt — the Polar Sense's own on-board pulse-pulse
       // intervals, so the Pulse-Interval Validation lane has a reference to check
       // PpgDex's self-extracted PPI against. Built from the SAME window's ground-truth
@@ -1788,7 +1794,7 @@ import { PPGUI } from './ppgdex-render.js';
             const ts = new Date(b.tMs).toISOString().replace('Z', '');
             ppiTxt += ts + ';' + ppi + ';' + Math.round(Math.abs(noise)) + ';0;1;1;' + Math.round(60000 / ppi) + '\n';
           }
-          files.push(new File([ppiTxt], base + '_PPI.txt', { type: 'text/plain' }));
+          files.push(synthFile(ppiTxt, base + '_PPI.txt'));
         }
       }
     });

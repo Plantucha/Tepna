@@ -128187,6 +128187,121 @@
       }
     });
 
+    /* ════ Tern batch 85 · PV-2 — GangliorProvenance names why a digest is null ════
+       The module is browser-only, so the group runs its source in a function with stub globals. The digest
+       is a hand-settled thenable, so every step is synchronous and the test controls when it lands. ════ */
+    group('Tern batch 85 · PV-2 — provenance inputs say why a digest is null', 'ganglior-provenance · absence · known-answer', function (T) {
+      var src = (env.sources || {})['ganglior-provenance.js'] || '';
+      if (!src) {
+        T.ok('ganglior-provenance.js source available (env.sources)', false, 'add it to both runners');
+        return;
+      }
+      function Def() {
+        this.cbs = [];
+        this.done = false;
+        this.v = null;
+      }
+      Def.prototype.settle = function (v) {
+        this.v = v;
+        this.done = true;
+        this.cbs.splice(0).forEach(function (c) {
+          c();
+        });
+      };
+      Def.prototype.then = function (ok, bad) {
+        var d = new Def(),
+          self = this;
+        var fire = function () {
+          d.settle(ok ? ok(self.v) : self.v);
+        };
+        if (self.done) fire();
+        else self.cbs.push(fire);
+        return d;
+      };
+      var bytes = function () {
+        var b = new Uint8Array(32);
+        b[0] = 0xab;
+        return b.buffer;
+      };
+      /* mode 'hold' leaves each digest unsettled in `held`; 'now' settles it at once; 'none' has no crypto. */
+      var boot = function (outerHTML, mode, held) {
+        var win = {
+          crypto:
+            mode === 'none'
+              ? {}
+              : {
+                  subtle: {
+                    digest: function () {
+                      var d = new Def();
+                      if (mode === 'now') d.settle(bytes());
+                      else held.push(d);
+                      return d;
+                    }
+                  }
+                }
+        };
+        function FR() {}
+        FR.prototype.readAsText = function () {};
+        FR.prototype.readAsArrayBuffer = function () {};
+        function BL() {}
+        BL.prototype.text = function () {
+          return Promise.resolve('');
+        };
+        BL.prototype.arrayBuffer = function () {
+          return Promise.resolve(new ArrayBuffer(0));
+        };
+        function FL() {}
+        var doc = {
+          readyState: 'complete',
+          addEventListener: function () {},
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          documentElement: { outerHTML: outerHTML }
+        };
+        var TE = function () {
+          this.encode = function (s) {
+            return new Uint8Array(String(s).length).buffer;
+          };
+        };
+        new Function('window', 'crypto', 'document', 'FileReader', 'Blob', 'File', 'TextEncoder', src)(win, win.crypto, doc, FR, BL, FL, TE);
+        return win.GangliorProvenance;
+      };
+      var f = { name: 'RR.txt', size: 12, lastModified: 1781390000777 };
+      var held = [];
+      var gp = boot('<html>x</html>', 'hold', held);
+      gp.noteInput(f);
+      var s1 = gp.stamp().inputs[0];
+      T.eq('L1 · a record with no content says not-hashed', s1.sha256Reason, 'not-hashed');
+      T.eq('L1 · …beside a null digest', s1.sha256, null);
+      T.eq('L1 · …and the File was never digested', held.length, 1); /* the build source only */
+      var held2 = [];
+      var gq = boot('<html>x</html>', 'hold', held2);
+      gq.noteInput(f, 'abc');
+      var early = gq.stamp();
+      T.eq('L2 · a digest in flight reads pending, not a bare null', early.inputs[0].sha256Reason, 'pending');
+      T.eq('L2 · …with the digest still null', early.inputs[0].sha256, null);
+      held2[held2.length - 1].settle(bytes());
+      var late = gq.stamp().inputs[0];
+      T.eq('L2 · a settled digest is the 16-hex prefix', late.sha256, 'ab00000000000000');
+      T.eq('L2 · …and the reason is gone', 'sha256Reason' in late, false);
+      T.eq('L2 · a stamp taken earlier keeps what it held (copies)', early.inputs[0].sha256Reason, 'pending');
+      var gg = boot('<html>x</html>', 'now');
+      gg.noteInput(f, 'abc', { origin: 'generated' });
+      var g1 = gg.stamp().inputs[0];
+      T.eq('I3 · a generated File writes origin', g1.origin, 'generated');
+      T.eq('I3 · …and no build time as mtime', g1.lastModifiedMs, null);
+      var gk = boot('<html>x</html>', 'now');
+      gk.noteInput(f, 'abc');
+      var k1 = gk.stamp().inputs[0];
+      T.eq('I3 · control: a read File keeps a floating mtime and no origin', k1.lastModifiedMs !== null && !('origin' in k1), true);
+      T.eq('I1 · a non-empty source gives a 12-hex build', /^[0-9a-f]{12}$/.test(gg.stamp().buildHash || ''), true);
+      T.eq('I1 · an empty source is unreadable: buildHash is null, not the empty digest', boot('', 'now').stamp().buildHash, null);
+    });
+
     /* ════ EXPORT-IDENTITY-FOLLOWUPS §1 — node adoption of recording.contentId ════
      PulseDex is the first node to surface the CORE content-addressed handle in its
      ganglior export. pdComputeResult computes it via SignalFrame.computeContentId
