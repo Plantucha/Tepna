@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e905eb04570b" data-compute-hash="519ed089f1eb">
+<html lang="en" data-manifest-hash="bf4ae919ce8a" data-compute-hash="519ed089f1eb">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DXH4+UoVJTH45g4x89sgbP67eoYKL38CwM0YtW6AVTk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-n6cUNZw7eVBiHZwzXTCtOMkkYUPDJhL0mdJpFGn6W7M=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DXH4+UoVJTH45g4x89sgbP67eoYKL38CwM0YtW6AVTk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-OhpJ0jDjZiBYM4xw0laT8Hxxv3b6uluQLKCkUMD6MUA=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TSthM/EukKDymbzxsi/YGTKA3BRk5nq+BR4pb6toUc4=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kbfSG5AxsWZZ3nUevlrC42KIeFI+t3HaR24CrL0dQ6Q=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-sXp1ppi004p9SRNwn/7X2TGAfdx4xjJ3HPLqk2Wxikc=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.5.0</title>
@@ -11569,7 +11569,17 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         night.nSessions + ' session' + (night.nSessions === 1 ? '' : 's') + (night.therapyHours != null ? ' \u00b7 ' + fnum(night.therapyHours, 1) + ' h recorded' : '')
       );
     out += kpiTile('medianPressure', fnum(nm.medianPressure, 1) + '<span class="kpi-u">cmH₂O</span>', 'neutral', (s0.mode || '—') + ' · p95 ' + fnum(nm.p95Pressure, 1));
-    out += kpiTile('largeLeakPct', fnum(nm.largeLeakPct, 1) + '<span class="kpi-u">%</span>', sev(2, 5, nm.largeLeakPct, true), 'median ' + fnum(nm.medianLeak, 1) + ' L/min');
+    /* ∅ The KPI carries the same gap as the card below it (Tern batch 130 F2): the pooled figure
+       with no population, and an em dash with no reason. Both now travel with the number. */
+    out +=
+      nm.largeLeakPct == null && nm.leakReason
+        ? kpiTile('largeLeakPct', '—', 'neutral', _cpReason(nm.leakReason))
+        : kpiTile(
+            'largeLeakPct',
+            fnum(nm.largeLeakPct, 1) + '<span class="kpi-u">%</span>',
+            sev(2, 5, nm.largeLeakPct, true),
+            'median ' + fnum(nm.medianLeak, 1) + ' L/min' + (_cpLeakPopulation(night) ? ' · ' + _cpLeakPopulation(night) : '')
+          );
     if (cross && cross.oximetryAvailable) out += kpiTile('odi', fnum(cross.odi, 1) + '<span class="kpi-u">/hr</span>', sev(5, 15, cross.odi, true), 'SA2 · self-gated');
     else
       out +=
@@ -11641,13 +11651,55 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
      The untimed count travels beside the buckets, so the chart can state it. A TIMED event outside
      the bars is a different case: it has a time and falls past the window, so it counts as `outside`.
      Pure and exported, because the bars need a canvas and this decision does not. */
+  /* ∅ THE AXIS IS A SPAN, AND `therapyHours` IS A SUM. The bar count read
+     `ceil(therapyHours)`, which sums each session's own mask-on minutes
+     (`cpapdex-dsp.js:553`), while the bucket index below is a CLOCK OFFSET from `t0Ms`. On a night
+     of two sessions with a mask-off gap between them, the two numbers differ by exactly the gap: the
+     gap hours drew inside the axis as quiet bars, and the last hours of therapy fell past the end
+     and counted as `outside`. Measured on a 22:00–00:00 + 02:00–06:00 night: 6 bars for an 8 h
+     span, two of them over no therapy at all, and two real therapy hours with no bar.
+     The axis is now the SPAN from `t0Ms` to the last session end, whenever a session states an end.
+     `therapyHours` stays the fallback, because a night with no stated end has no span to read, and
+     `axisBasis` names which of the two answered. The one-hour floor stays for both arms.
+     Each bucket also carries its COVERED minutes, so the drawer can tell an hour that carried
+     therapy and no event from an hour that carried no therapy. `coverageKnown` is false when no
+     session states both an anchor and an end — then `coveredMin` is null and the drawer keeps its
+     old glyph, rather than painting every hour as unmeasured. Tern batch 130 F1. */
   function ahiByHourBuckets(night) {
-    var hours = Math.max(1, Math.ceil((night && night.therapyHours) || 1));
+    var t0 = night && night.t0Ms;
+    var hasT0 = t0 != null && isFinite(t0);
+    var spans = ((night && night.sessions) || [])
+      .map(function (s) {
+        var a = s && s.t0Ms,
+          b = s && s.endMs;
+        if (a == null || !isFinite(a) || b == null || !isFinite(b) || b <= a) return null;
+        return { a: a, b: b };
+      })
+      .filter(function (x) {
+        return !!x;
+      });
+    var lastEnd = spans.length
+      ? spans.reduce(function (m, x) {
+          return x.b > m ? x.b : m;
+        }, spans[0].b)
+      : null;
+    var coverageKnown = hasT0 && lastEnd != null;
+    var hours = coverageKnown ? Math.max(1, Math.ceil((lastEnd - t0) / 3600000)) : Math.max(1, Math.ceil((night && night.therapyHours) || 1));
+    var axisBasis = coverageKnown ? 'session-span' : 'therapy-hours';
+    var coveredMin = coverageKnown
+      ? new Array(hours).fill(0).map(function (_z, i) {
+          var lo = t0 + i * 3600000,
+            hi = lo + 3600000;
+          return +spans
+            .reduce(function (m, x) {
+              return m + Math.max(0, Math.min(hi, x.b) - Math.max(lo, x.a)) / 60000;
+            }, 0)
+            .toFixed(1);
+        })
+      : null;
     var buckets = new Array(hours).fill(0),
       untimed = 0,
-      outside = 0,
-      t0 = night && night.t0Ms;
-    var hasT0 = t0 != null && isFinite(t0);
+      outside = 0;
     ((night && night.sessions) || []).forEach(function (s) {
       (s.events || []).forEach(function (ev) {
         if (ev.type === 'RE') return;
@@ -11663,7 +11715,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         else outside++;
       });
     });
-    return { hours: hours, buckets: buckets, untimed: untimed, outside: outside };
+    return { hours: hours, buckets: buckets, untimed: untimed, outside: outside, coveredMin: coveredMin, coverageKnown: coverageKnown, axisBasis: axisBasis };
   }
   function drawAhiByHour(cv, night) {
     if (!cv) return;
@@ -11702,17 +11754,40 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var bw = gw / hours;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
+    /* ∅ AN HOUR THAT CARRIED NO THERAPY IS NOT A QUIET HOUR. The 2 px grey bar said “this hour
+       held no event”, and an hour with the mask off drew the SAME glyph — so a mask-off gap read as
+       two hours of event-free sleep. An unmeasured hour now draws as an outline over the whole plot
+       height, and the note below counts them. `coveredMin` is null when no session states an anchor
+       and an end: the chart then cannot tell the two apart, and keeps the old bar rather than
+       claiming either. Tern batch 130 F1. */
+    var unmeasuredHours = 0;
     for (var i = 0; i < hours; i++) {
       var v = buckets[i],
         bh = (v / max) * gh,
         x = padL + i * bw;
-      ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : v <= 1 ? green : v <= 3 ? amber : red;
       var rw = bw * 0.62,
         rx = x + (bw - rw) / 2,
         ry = padT + gh - Math.max(bh, 2);
-      ctx.fillRect(rx, ry, rw, Math.max(bh, 2));
+      var unmeasured = B.coveredMin != null && B.coveredMin[i] === 0;
+      if (unmeasured) {
+        /* A SHADED SLOT, not a bar: the glyph spans the whole plot height at a tenth of the bars'
+           opacity, so it reads as a band with no value rather than as a tall measurement. A fill is
+           also the only op every lane records, so the suite can assert the glyph. */
+        unmeasuredHours++;
+        ctx.fillStyle = 'rgba(125,133,144,.10)';
+        ctx.fillRect(rx, padT, rw, gh);
+      } else {
+        ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : v <= 1 ? green : v <= 3 ? amber : red;
+        ctx.fillRect(rx, ry, rw, Math.max(bh, 2));
+      }
       ctx.fillStyle = txt;
       ctx.fillText('h' + (i + 1), x + bw / 2, padT + gh + 5);
+    }
+    if (unmeasuredHours) {
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = txt;
+      ctx.fillText(unmeasuredHours + ' hour' + (unmeasuredHours === 1 ? '' : 's') + ' off mask', padL + 2, padT);
     }
     /* The bars say where events fell. This says how many carried no time, so an untimed event is
        a stated absence rather than a bar. */
@@ -11821,16 +11896,33 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     );
   }
 
+  /* ∅ THE DSP SHIPS THE DENOMINATOR AND THE REASON, AND THIS CARD DROPPED BOTH. Four tiles read
+     four numbers, so a night whose mask came off for the whole recording
+     (`leakReason: 'no-mask-on-leak-sample'`) rendered byte-identical to a device that carries no
+     leak lane at all (`'no-leak-lane'`): 488 B, four em dashes, no sentence. A pooled percentile
+     from one of three sessions (`leakObservedSessions`) read as a whole-night figure, which is the
+     defect `CX-2 C1` fixed one layer in (`cpapdex-dsp.js:1925`) and this layer then hid again.
+     `_cpReason` already prints both tokens, so the sentence needs no new vocabulary.
+     Tern batch 130 F2. */
+  function _cpLeakPopulation(night) {
+    var nm = (night && night.metrics) || {};
+    var obs = nm.leakObservedSessions,
+      tot = night && night.nSessions;
+    if (obs == null || !isFinite(obs) || tot == null || !isFinite(tot) || tot < 1) return null;
+    return obs + ' of ' + tot + ' session' + (tot === 1 ? '' : 's') + ' carried a leak lane';
+  }
   function leakCard(night) {
     var nm = night.metrics || {};
+    var pop = _cpLeakPopulation(night);
     return (
       '<div class="card">' +
       cardHead('Leak Dynamics', 'mask seal · drives signal-quality (sqi)', 'medianLeak') +
+      (nm.leakReason ? '<div class="legend-row">leak unmeasured · ' + esc(_cpReason(nm.leakReason)) + '</div>' : '') +
       '<div class="metric-grid">' +
-      metricTile('medianLeak', fnum(nm.medianLeak, 1), sev(12, 24, nm.medianLeak, true)) +
-      metricTile('p95Leak', fnum(nm.p95Leak, 1), sev(18, 24, nm.p95Leak, true)) +
-      metricTile('largeLeakPct', fnum(nm.largeLeakPct, 1), sev(2, 5, nm.largeLeakPct, true)) +
-      metricTile('leakCV', fnum(nm.leakCV, 1)) +
+      metricTile('medianLeak', fnum(nm.medianLeak, 1), sev(12, 24, nm.medianLeak, true), pop) +
+      metricTile('p95Leak', fnum(nm.p95Leak, 1), sev(18, 24, nm.p95Leak, true), pop) +
+      metricTile('largeLeakPct', fnum(nm.largeLeakPct, 1), sev(2, 5, nm.largeLeakPct, true), pop) +
+      metricTile('leakCV', fnum(nm.leakCV, 1), 'neutral', pop) +
       '</div></div>'
     );
   }
@@ -12081,18 +12173,55 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     col = col || '#58a6ff';
     ctx.strokeStyle = col;
     ctx.lineWidth = 1.6;
+    /* ∅ A LINE ACROSS AN ABSENT NIGHT ASSERTS A CONTINUITY NOBODY MEASURED. The loop skipped a null
+       with `continue`, so the next `lineTo` joined the two measured nights either side of it: three
+       nights reading 12, null, 20 drew ONE stroke from x 4 to x 116, straight through the absent
+       night's slot at x 60, with no break and no mark. The stroke now ENDS at a null and a new one
+       begins after it, and the absent slot carries a faint tick, so the gap is a drawn fact. A
+       measured night left alone between two absent ones would stroke nothing, so it keeps a dot.
+       Tern batch 130 F3. */
+    var gapCol = 'rgba(125,133,144,.38)';
+    var segLen = 0,
+      segX = 0,
+      segY = 0;
     ctx.beginPath();
     var started = false;
     for (var i = 0; i < n; i++) {
-      if (vals[i] == null) continue;
-      var x = pad + (n === 1 ? gw / 2 : (gw * i) / (n - 1));
+      var xi = pad + (n === 1 ? gw / 2 : (gw * i) / (n - 1));
+      if (vals[i] == null) {
+        if (started) {
+          ctx.stroke();
+          if (segLen === 1) {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(segX, segY, 1.6, 0, 7);
+            ctx.fill();
+          }
+          ctx.beginPath();
+          started = false;
+          segLen = 0;
+        }
+        ctx.fillStyle = gapCol;
+        ctx.fillRect(xi - 0.5, pad, 1, gh);
+        continue;
+      }
+      var x = xi;
       var y = pad + gh - ((vals[i] - mn) / rng) * gh;
+      segLen++;
+      segX = x;
+      segY = y;
       if (!started) {
         ctx.moveTo(x, y);
         started = true;
       } else ctx.lineTo(x, y);
     }
     ctx.stroke();
+    if (started && segLen === 1) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(segX, segY, 1.6, 0, 7);
+      ctx.fill();
+    }
     // last-point dot
     var li = lastIdx(vals);
     if (li >= 0) {
@@ -12257,9 +12386,12 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           '</span>' +
           '<span class="sess-ev">AHI ' +
           fnum(nm.residualAHI, 1) +
+          /* ∅ The sign was glued to `fnum`'s em dash, so an unmeasured leak printed `leak —%` — a
+             unit over no value. The session row above already keeps the sign inside the measured
+             arm, and this row now matches it. Tern batch 130 F4. */
           ' · leak ' +
-          fnum(nm.largeLeakPct, 0) +
-          '% · ' +
+          (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%') +
+          ' · ' +
           ((n.sessions || []).some(function (s) {
             return s.oximetry && s.oximetry.available;
           })
