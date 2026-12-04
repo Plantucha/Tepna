@@ -45327,8 +45327,12 @@
          so `relSum` is PUBLISHED and the surface names the remainder instead. */
       T.eq('the five shares sum to 51.7 %, not 100 %', b.relSum, 51.7);
       T.eq('alphaRel and thetaRel are the same two medians, not a second calculation', JSON.stringify([b.alphaRel, b.thetaRel]), JSON.stringify([b.rel.alpha, b.rel.theta]));
-      T.eq('the alpha-over-theta ratio', b.alphaTheta, 0.991);
-      T.eq('the ratio names the epochs it covers', JSON.stringify(b.population), JSON.stringify({ epochs: 60, withBands: 60, shareEpochs: 60, noBandPowerEpochs: 0, ratioEpochs: 60, sefEpochs: 60 }));
+      /* EG-6 (Tern batch 167 F2) moved both pins. The 12 epochs of the `alpha-beta-high-tone` block
+         carry no theta component, so their theta share is the noise floor and prints as 0.0 %. Each
+         one divided alpha by that floor and entered a ratio in the hundreds, which lifted the night's
+         median to 0.991. They now leave the ratio, and the median of the other 48 reads 0.551. */
+      T.eq('the alpha-over-theta ratio', b.alphaTheta, 0.551);
+      T.eq('the ratio names the epochs it covers', JSON.stringify(b.population), JSON.stringify({ epochs: 60, withBands: 60, shareEpochs: 60, noBandPowerEpochs: 0, ratioEpochs: 48, sefEpochs: 60 }));
       T.eq(
         'a nothing-to-band input refuses with its own reason, not a zero',
         JSON.stringify([D.nightBands(null, 100).reason, D.nightBands(fr.samples, 0).reason]),
@@ -45340,6 +45344,87 @@
         JSON.stringify([null, null, null])
       );
     });
+    /* EG-6 · Tern batch 167 (Kestrel #12432). F1: the feature block threw on a rate it cannot
+       window, `compute` did not catch it, and the page kept the previous night. F2: α/θ divided by a
+       theta share that prints as 0.0 %, and published a ratio of tens of thousands beside that row. */
+    group(
+      'EEGDex refuses a rate the feature block cannot window, and divides no ratio by a theta share that prints as zero (EG-6)',
+      'eegdex-dsp · eegdex-stage-features · absence · sample rate · ratio',
+      function (T) {
+        var D = env.EEGDSP;
+        if (!D || typeof D.stageSeries !== 'function' || typeof D.nightBands !== 'function' || !env.stageModel) {
+          T.skip('env.EEGDSP + env.stageModel available', 'eegdex-dsp.js or the formula file is not executed by this lane');
+          return;
+        }
+        var M = env.stageModel;
+        var base = D.genOvernight({ durSec: 1800, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
+        var at = function (fs) {
+          return { samples: base.samples || base.eeg, fs: fs, t0Ms: base.t0Ms };
+        };
+        [255.8748, 50].forEach(function (fs) {
+          var st = null,
+            thrown = null;
+          try {
+            st = D.stageSeries(at(fs), M);
+          } catch (e) {
+            thrown = (e && e.message) || String(e);
+          }
+          T.eq('∅ the stager does not throw at ' + fs + ' Hz', thrown, null);
+          T.eq('∅ …it refuses, and names the rate as the cause', st && st.reason, 'sample-rate-unsupported');
+          T.ok('…and its message states the rate it was given', !!st && typeof st.err === 'string' && st.err.indexOf(fs + ' Hz') >= 0, st ? String(st.err) : 'no answer');
+          var res = null,
+            cThrown = null;
+          try {
+            res = D.compute(at(fs), { model: M });
+          } catch (e) {
+            cThrown = (e && e.message) || String(e);
+          }
+          T.eq('∅ compute answers at ' + fs + ' Hz instead of throwing', cThrown, null);
+          var hyp = (res && res.hypnogram) || [];
+          T.ok('…with a hypnogram to read', hyp.length > 0, 'epochs=' + hyp.length);
+          T.eq(
+            '∅ …and every epoch reads stage null with the rate reason, never a reason the model gave',
+            hyp.filter(function (e) {
+              return e.stage === null && e.absentReason === 'sample-rate-unsupported';
+            }).length,
+            hyp.length
+          );
+        });
+        var ok = D.stageSeries(at(base.fs), M);
+        T.ok('CONTROL · the same samples at the rate they carry do not refuse for the rate', !ok || ok.reason !== 'sample-rate-unsupported', ok ? String(ok.err) : 'no answer');
+
+        /* F2 · a pure 10 Hz rhythm holds next to no theta, so its θ share prints as 0.0 %. */
+        var fsr = 100,
+          n = fsr * 90;
+        var mk = function (fn) {
+          var x = new Float64Array(n);
+          for (var i = 0; i < n; i++) x[i] = fn(i / fsr);
+          return x;
+        };
+        var pure = D.nightBands(
+          mk(function (t) {
+            return Math.sin(2 * Math.PI * 10 * t);
+          }),
+          fsr
+        );
+        T.eq('the pure alpha rhythm prints its theta share as 0.0 %', pure.rel && pure.rel.theta, 0);
+        T.eq('∅ …so no epoch enters the ratio', pure.population.ratioEpochs, 0);
+        T.eq('∅ …and the night publishes no α/θ', pure.alphaTheta, null);
+        T.eq('∅ …and names the absence', pure.ratioReason, 'no-epoch-with-theta-power');
+        var mixed = D.nightBands(
+          mk(function (t) {
+            return Math.sin(2 * Math.PI * 10 * t) + 0.5 * Math.sin(2 * Math.PI * 6 * t);
+          }),
+          fsr
+        );
+        T.ok(
+          'CONTROL · a rhythm with theta keeps every epoch in the ratio',
+          mixed.population.ratioEpochs === mixed.population.shareEpochs && mixed.population.ratioEpochs > 0,
+          JSON.stringify(mixed.population)
+        );
+        T.ok('CONTROL · …and publishes a finite α/θ', typeof mixed.alphaTheta === 'number' && isFinite(mixed.alphaTheta) && mixed.alphaTheta < 100, String(mixed.alphaTheta));
+      }
+    );
 
     /* Tern batch 52 C2 (Shrike ABS-eegdex-dsp C2). The five bands stop at 30 Hz and the total runs to
        45 Hz, so a night of pure 40 Hz pickup published five measured 0.0 % shares, `reason: null` and
