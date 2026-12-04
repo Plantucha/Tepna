@@ -643,9 +643,16 @@
 
   /* Per second k < S: the power of each 0.5 Hz bin in EEGBLOCK.band (a sine of amplitude A on a bin gives A^2/2 over its
    three bins). ok[k] = 0 when the window leaves the record, holds a sample that is not finite, or is flat. */
+  /* The one test of a rate the block can window: at least 100 Hz, and a whole number of samples in
+     the 2 s window. `eegdex-dsp.js stagePreflight` reads it to refuse before the block throws. */
+  function secondBinsRateOk(fs) {
+    const N = Math.round(EEG_SEC_WIN_S * fs);
+    return fs >= 100 && Math.abs(N - EEG_SEC_WIN_S * fs) <= 1e-9;
+  }
+
   function secondBins(x, fs, S) {
     const N = Math.round(EEG_SEC_WIN_S * fs);
-    if (!(fs >= 100) || Math.abs(N - EEG_SEC_WIN_S * fs) > 1e-9) throw new Error(`secondBins: ${fs} Hz, expected >= 100 Hz and a whole number of samples per window`);
+    if (!secondBinsRateOk(fs)) throw new Error(`secondBins: ${fs} Hz, expected >= 100 Hz and a whole number of samples per window`);
     const df = fs / N,
       m0 = Math.round(EEGBLOCK.band[0] / df),
       m1 = Math.round(EEGBLOCK.band[1] / df),
@@ -860,6 +867,7 @@
     detectEyeMovements: detectEyeMovements,
     epochEvidence: epochEvidence,
     secondBins: secondBins,
+    secondBinsRateOk: secondBinsRateOk,
     epochSpectral: epochSpectral,
     eegBlockExtract: eegBlockExtract
   };

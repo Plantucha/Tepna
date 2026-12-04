@@ -509,7 +509,7 @@
       "totalPower": 21.261,
       "alphaRel": 9.3,
       "thetaRel": 20.7,
-      "alphaTheta": 0.99,
+      "alphaTheta": 0.551,
       "rel": {
         "delta": 21.3,
         "theta": 20.7,
@@ -529,7 +529,7 @@
         "withBands": 60,
         "shareEpochs": 60,
         "noBandPowerEpochs": 0,
-        "ratioEpochs": 60,
+        "ratioEpochs": 48,
         "sefEpochs": 60
       }
     }
