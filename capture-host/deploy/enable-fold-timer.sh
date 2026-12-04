@@ -23,11 +23,16 @@
 # direction on tepna-capture.service. The brief's failure mode holds: "tonight's fold is missing",
 # never "tonight's recording is lost".
 #
-# ⚠️ THE FIRST FIRING FOLDS THE WHOLE CORPUS — 72 night folders at the 2026-11-29 reading. The unit
-# carries TimeoutStartSec=10800 and SuccessExitStatus=0 4, so a timeout is a FAILURE rather than an
-# excused exit: if the first pass needs more than three hours, systemd kills it, and the next day's
-# firing resumes where it stopped because the wrapper passes `--skip-existing`. That is a slow start,
-# not a lost fold.
+# ⚠️ THE FIRST FIRING FOLDS THE WHOLE CORPUS — 99 night folders at the 2026-12-02 reading. The unit
+# carries TimeoutStartSec=9900 and SuccessExitStatus=0 4. The wrapper reads that cap and stops the
+# fold 120 s under it, so a first pass that needs longer ENDS with a verdict, newest night first, and
+# the next firing resumes where it stopped because the wrapper passes `--skip-existing`. That is a
+# slow start, not a lost fold.
+#
+# ⚠️ AND A MOVED CODE DIGEST VOIDS EVERY NIGHT'S STAMP, so a day whose fold modules changed re-folds
+# from scratch and the cap truncates it again. A deploy DURING a fold is worse: 2026-12-02 the run
+# stopped at a code split after 4 of 58 planned nights, 2 h 45 min under the cap. Keep deploys out
+# of the fold's hours.
 #
 # ⚠️ AND WHY THE DEFAULT WRITES A STAMP FIRST. The timer is `Persistent=true`, so starting it after the
 # day's 10:00 has passed replays the missed firing IMMEDIATELY — a full-corpus fold in the evening,
