@@ -1516,6 +1516,9 @@ class _RunSidecar:
         self._idx: dict[str, int] = {}  # per-channel samples THIS session fed — the `examined` census
         self._held: dict[str, list] = {}  # a closed run awaiting a possible merge across a gap
         self._gap: dict[str, list] = {}  # the candidate interruption RUN itself, if one is pending
+        # A MERGED span's own samples that reached `_recent`. `held[2]` cannot answer that after a
+        # merge, because it counts the interrupting samples too and those never enter the deque.
+        self._own_dq: dict[str, int] = {}
         self._merges: dict[str, int] = {}  # spans joined across an interruption, per channel
         # Hold classification, PER CHANNEL. Pooling channels was measured wrong on the very first
         # Verity test: one noisy channel's singleton runs dominated the histogram and classified the
@@ -1583,10 +1586,16 @@ class _RunSidecar:
                 cur[4] = phone
                 if cur[2] == self.min_run and cur[6] is None:
                     # The run just became reportable; the samples BEFORE it are still in the deque —
-                    # everything but the run's own `min_run` values (the run has no annotation inside it,
-                    # or it would have closed). Classified NOW, because by the time the run closes the
-                    # deque holds only the run.
-                    cur[6] = self._before_from_recent(channel, cur[2] - 1)
+                    # everything but the run's own values (the run has no annotation inside it, or it
+                    # would have closed). Classified NOW, because by the time the run closes the deque
+                    # holds only the run.
+                    #
+                    # THE SAME COUNT AS THE MERGE PATH USES. `_note_sample` runs below this line, so
+                    # the deque holds one fewer of the run's samples than `cur[2]`. A run OF an
+                    # annotation value holds NONE there, and `cur[2] - 1` would walk the window
+                    # `min_run - 1` samples back over the signal that preceded it.
+                    own = self._own_in_recent(cur)
+                    cur[6] = self._before_from_recent(channel, own - 1 if own else 0)
                 self._note_sample(channel, value)
                 return
             if cur is not None:
@@ -1643,6 +1652,15 @@ class _RunSidecar:
             if not pend:
                 self._pending.pop(channel, None)
 
+    def _own_in_recent(self, run: list) -> int:
+        """How many of one run's samples are sitting in `_recent`.
+
+        An annotation value never enters the deque (`_note_sample` returns on one), so such a run
+        contributes NOTHING to it however long it ran. A run's `n` is therefore never the count
+        `_before_from_recent` asks for, and the two differ on every span that merged.
+        """
+        return 0 if run[0] in self.annotations else run[2]
+
     def _before_from_recent(self, channel: str, own: int) -> str:
         """The class of the BRACKET_WINDOW samples preceding a span whose last `own` samples are the
         newest entries of the deque. Fewer than a full window before it ⇒ unavailable."""
@@ -1682,7 +1700,13 @@ class _RunSidecar:
             # span INCLUDING the interrupting samples, because the span is what was not measured,
             # not a tally of samples at one value.
             gap = self._gap.pop(channel)
-            own_before = held[2] + run[2]  # the merged span's own NON-annotation samples in the deque
+            # THE DEQUE'S OWN COUNT, NEVER THE SPAN'S `n`. After one merge `held[2]` carries that
+            # interruption's samples, and `_note_sample` never appended them. Reading `n` here
+            # subtracts too much from the deque length, so a span that needs a SECOND merge reads its
+            # window `gapsum` samples early, or reports it `unavailable` with the window at hand
+            # (residue 2026-12-03-a-second-span-merge-counts-annotation-samples-as-deque-samples).
+            own_before = self._own_dq.get(channel, self._own_in_recent(held)) + self._own_in_recent(run)
+            self._own_dq[channel] = own_before
             held[2] += gap[2] + run[2]
             held[4] = run[4]
             held[5] = run[5]  # the span inherits the last component's fate
@@ -1718,6 +1742,7 @@ class _RunSidecar:
                 # such a stream every run is short and half of them never arrived.
                 self._emit(channel, stale, closed=1, after_seed=seed)
         self._held[channel] = run
+        self._own_dq.pop(channel, None)  # a fresh span: `_own_in_recent` answers for it on its own
 
     def _emit(self, channel: str, run: list, closed: int, after_seed=None) -> None:
         value, first_index, n, first_phone, last_phone, _eof, before = run
@@ -1875,6 +1900,7 @@ class _RunSidecar:
                 self._emit(channel, held, closed=0 if held[5] else 1)
             self._held.clear()
             self._gap.clear()
+            self._own_dq.clear()
             # Rows still waiting for their after-window: the recording ended first, so that side was
             # NOT examined — `unavailable`, never `flat`.
             for channel, pend in list(self._pending.items()):

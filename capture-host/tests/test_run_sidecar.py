@@ -2040,8 +2040,8 @@ def test_the_BEFORE_window_is_taken_from_the_spans_OWN_sample_count_never_one_sa
     one day counted as 0, so both readings are `varied` and only a window decided one sample into the
     span (own=1) reads `flat`."""
     seq = _cycling(400)
-    seq[22] = 7777  # the first sample of the window as it is taken today (own = min_run - 1 = 3)
-    seq[399] = 7777  # the last sample before the span: in the window under own = 0, never under own = 1
+    seq[22] = 7777  # the first sample of the window under the retired count (own = min_run - 1 = 3)
+    seq[399] = 7777  # the last sample before the span: in the window under today's own = 0, never under 1
     sc = _RunSidecar(str(tmp_path / "A_PPG.txt"), "ppg1", 4, frozenset({9999}))
     t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
     _feed_seq(sc, seq + [9999] * 5, t0=t0)
@@ -2102,14 +2102,15 @@ def test_a_span_reportable_ONLY_BY_MERGING_reads_its_window_at_the_MERGE_not_at_
     samples — a window decided at the first component's second sample reads two samples further into
     the span.
 
-    PINS TODAY'S COUNT. `own_before` is `held[2] + run[2]`, and after the first merge `held[2]`
-    already counts the interrupting samples, which never entered the deque — so the window sits
-    `gapsum` samples early (2 here: two one-sample gaps precede the merge that captures it). The
-    planted value is at exactly that edge. A change to the count is a deliberate change to this
-    assertion, not a test defect: the fleet logs the count itself as residue.
+    PINS THE COUNT AT THE DEQUE'S OWN. The span runs 2+1+2+1+2+1+2 = 11, and only 8 of those samples
+    ever reached `_recent` — the three interrupting annotation values did not. So `own_before` reads 8
+    and the window ends at the deque entry just before the span. It read 10 through 2026-12-03, because
+    `held[2]` carries each earlier merge's interrupting samples, and that put the window 2 samples
+    early (residue 2026-12-03-a-second-span-merge-counts-annotation-samples-as-deque-samples). The
+    planted value sits at exactly that old far edge, so this row reads `flat` only while the count is 8.
     """
     seq = _cycling(400)
-    seq[23] = 7777  # inside the window as it is counted today; outside it from the span's first sample
+    seq[23] = 7777  # 2 samples outside the window under own=8, and inside it under the old own=10
     sc = _RunSidecar(str(tmp_path / "D_PPG.txt"), "ppg1", 10, frozenset({9999}))
     t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
     _feed_seq(sc, seq + [555, 555, 9999] * 3 + [555, 555], t0=t0)
@@ -2126,10 +2127,115 @@ def test_a_span_reportable_ONLY_BY_MERGING_reads_its_window_at_the_MERGE_not_at_
             "80.0",
             "0",
             "stuck",
-            "varied/unavailable",
+            "flat/unavailable",
             "none",
         ]
     ], _rows(sc.path)
+
+
+def test_a_TWICE_merged_window_still_reaches_the_sample_BESIDE_the_span(tmp_path):
+    """The near edge of the same count. An `own_before` of 8 puts the window's last entry at the sample
+    immediately before the span, which is the sample that says what the signal did as the span began.
+
+    The old count of 10 pushed that edge 2 samples back and dropped it. So the planted value here is
+    the last sample before the span, and this row reads `varied` only while the near edge holds."""
+    seq = _cycling(400)
+    seq[399] = 7777  # the sample beside the span: in the window under own=8, out of it under own=10
+    sc = _RunSidecar(str(tmp_path / "E_PPG.txt"), "ppg1", 10, frozenset({9999}))
+    _feed_seq(sc, seq + [555, 555, 9999] * 3 + [555, 555])
+    sc.close()
+    assert sc.errors == 0
+    assert sc._merges == {"channel 0": 3}, sc._merges
+    assert [(r[2], r[4], r[8]) for r in _rows(sc.path)] == [("555", "11", "varied/unavailable")]
+
+
+def test_a_TWICE_merged_window_HOLDS_NO_SAMPLE_of_the_span_itself(tmp_path):
+    """The count's lower bound, read without a plant. `_cycling` gives 19 distinct values, one short of
+    `varied`, so one leaked span sample is a 20th and tips the window.
+
+    An `own_before` under 8 would end the window inside the span and read `varied` on a window the span
+    itself widened. This row therefore reads `flat` only while the count is at least 8."""
+    sc = _RunSidecar(str(tmp_path / "F_PPG.txt"), "ppg1", 10, frozenset({9999}))
+    _feed_seq(sc, _cycling(400) + [555, 555, 9999] * 3 + [555, 555])
+    sc.close()
+    assert sc.errors == 0
+    assert [(r[2], r[4], r[8]) for r in _rows(sc.path)] == [("555", "11", "flat/unavailable")]
+
+
+def test_a_span_of_ANNOTATION_VALUES_counts_NONE_of_itself_in_the_deque(tmp_path):
+    """`_note_sample` returns on a declared annotation value, so a run of one leaves the deque
+    untouched however long it ran. Its `n` is therefore not even close to its count in `_recent`: the
+    count is 0.
+
+    Two annotation values are declared here, so a 9999 span can be interrupted by an 8888 and merge.
+    None of the 19 span samples is in the deque, so the window is the last 375 cycling samples and its
+    near edge is the sample beside the span. The planted value sits where only an `own_before` of 0
+    reads it: a count of 18 — the two components' own `n`, which is what a count blind to annotations
+    gives — moves the window 18 samples back and drops it."""
+    seq = _cycling(400)
+    seq[398] = 7777  # inside the window under own=0, and outside it under own=18
+    sc = _RunSidecar(str(tmp_path / "H_PPG.txt"), "ppg1", 10, frozenset({9999, 8888}))
+    _feed_seq(sc, seq + [9999] * 9 + [8888] + [9999] * 9 + [111] * 4)
+    sc.close()
+    assert sc.errors == 0
+    assert sc._merges == {"channel 0": 1}, sc._merges
+    got = [(r[2], r[4], r[8]) for r in _rows(sc.path)]
+    assert ("9999", "19", "varied/unavailable") in got, got
+
+
+def test_the_MERGED_COUNT_RESETS_when_a_new_span_takes_the_held_slot(tmp_path):
+    """`_own_dq` holds one channel's count, so a span that merged must not lend its count to the next
+    one. A different value taking the held slot drops it, and the next span counts its own components.
+
+    Read at the near edge once more. The second span owns 4 deque samples, so a leftover 4 from the
+    first span would add to them, push the window 2 samples back, and drop the sample beside the
+    span."""
+    seq = _cycling(400) + [555, 555, 9999, 555, 555] + [111] * 6 + _cycling(390)
+    seq[-1] = 7777  # the sample beside the SECOND span, inside its window under its own count only
+    sc = _RunSidecar(str(tmp_path / "I_PPG.txt"), "ppg1", 4, frozenset({9999}))
+    _feed_seq(sc, seq + [777, 777, 9999, 777, 777] + [222] * 4)
+    sc.close()
+    assert sc.errors == 0
+    assert sc._merges == {"channel 0": 2}, sc._merges
+    got = [(r[2], r[4], r[8]) for r in _rows(sc.path)]
+    assert ("777", "5", "varied/unavailable") in got, got
+
+
+def test_a_RUN_of_an_annotation_value_counts_NONE_of_itself_in_the_deque(tmp_path):
+    """The same count on `feed`'s own path, which decides the window for a run that reaches `min_run`
+    without any merge. `_note_sample` skips a declared annotation value, so such a run puts nothing in
+    the deque and its count there is 0, not `min_run - 1`.
+
+    The planted value is the third sample from the end of the signal before the span. It sits inside
+    the window under a count of 0, and outside it under a count of 9, which is what `cur[2] - 1`
+    gives."""
+    seq = _cycling(400)
+    seq[398] = 7777  # inside the window under own=0, and outside it under own=9
+    sc = _RunSidecar(str(tmp_path / "J_PPG.txt"), "ppg1", 10, frozenset({9999}))
+    _feed_seq(sc, seq + [9999] * 12 + [111] * 4)
+    sc.close()
+    assert sc.errors == 0
+    assert sc._merges == {}, sc._merges
+    got = [(r[2], r[4], r[8]) for r in _rows(sc.path)]
+    assert ("9999", "12", "varied/unavailable") in got, got
+
+
+def test_a_MEASURED_span_still_counts_its_OWN_samples_ONE_SHORT_of_its_length(tmp_path):
+    """The other half of `feed`'s count, and the half an annotation-valued span cannot read. A span of
+    a REAL value does enter the deque, and at the sample that makes it reportable the deque holds one
+    fewer than `cur[2]` — `_note_sample` runs after the decision.
+
+    So the count is 9 here, not 10. The planted value is the sample beside the span: a count of 10
+    moves the window one sample back and drops it."""
+    seq = _cycling(400)
+    seq[399] = 7777  # the sample beside the span: in the window under own=9, out of it under own=10
+    sc = _RunSidecar(str(tmp_path / "K_PPG.txt"), "ppg1", 10, frozenset({9999}))
+    _feed_seq(sc, seq + [555] * 12 + [111] * 4)
+    sc.close()
+    assert sc.errors == 0
+    assert sc._merges == {}, sc._merges
+    got = [(r[2], r[4], r[8]) for r in _rows(sc.path)]
+    assert ("555", "12", "varied/unavailable") in got, got
 
 
 # ── CLOCK_GAP_RULE · absence on the ring's stamped ~1 Hz SpO2 stream (decision, board #11414) ────────
