@@ -753,7 +753,9 @@
         /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` is the formula
            evaluator's reason, and the net may not borrow it (brief §8): a reader who reads the
            formula's name over a net's refusal looks for the defect in the wrong module. */
-        var rWhy = opts.model.schema === 'tepna.stage-net/1' ? 'stage-net-refused' : 'stage-model-refused';
+        /* A preflight refusal that names its own cause keeps it: a rate the block cannot window is
+           not a refusal by the model, so it may not borrow the engine's reason. */
+        var rWhy = fs2.reason || (opts.model.schema === 'tepna.stage-net/1' ? 'stage-net-refused' : 'stage-model-refused');
         for (i = 0; i < nEp; i++) {
           stages.push(null);
           confs.push(null);
@@ -1075,7 +1077,11 @@
       }
       if (rows) rows.push({ epoch: i, reason: null, rel: b.rel, total: b.total, sef95: b.sef95, bins: b.bins, flatShare: sh.flatShare, railShare: sh.railShare });
       for (k in per) per[k].push(b.rel[k]);
-      if (b.rel.theta > 0) ratio.push(b.rel.alpha / b.rel.theta);
+      /* ∅ · A THETA SHARE THAT PRINTS AS 0.0 % IS NO DIVISOR. The θ row publishes the share at
+         `pct1` precision, so a share under 0.05 % reads 0.0 % there, and α over it published a ratio
+         of tens of thousands beside that row (Tern batch 167 F2). The epoch leaves the ratio's
+         population, and a night with no such epoch keeps `no-epoch-with-theta-power`. */
+      if (pct1(b.rel.theta) > 0) ratio.push(b.rel.alpha / b.rel.theta);
     }
     if (sink) sink.series = rows;
     out.population.withBands = tot.length;
@@ -2675,6 +2681,17 @@
     var fs = rec.fs,
       nEp = Math.floor(sig.length / Math.round(EPOCH_SEC * fs));
     if (nEp < 2) return { err: 'under two epochs of EEG' };
+    /* ∅ · THE FEATURE BLOCK READS ONLY A RATE IT CAN WINDOW. `secondBins` needs at least 100 Hz and
+       a whole number of samples in its 2 s window, and it throws otherwise. The Muse ingest measures
+       its rate to four decimals, so 255.8748 Hz reached that throw, `compute` did not catch it, and
+       the page kept the previous night (Tern batch 167 F1). The preflight refuses first, and it
+       names the rate, so every epoch reads absent with a reason of its own. */
+    if (F && typeof F.secondBinsRateOk === 'function' && !F.secondBinsRateOk(fs)) {
+      return {
+        err: 'the feature block windows 2 s at a whole number of samples from 100 Hz up, and this EEG runs at ' + fs + ' Hz',
+        reason: 'sample-rate-unsupported'
+      };
+    }
     if (shortNightErr) {
       var se = shortNightErr(nEp);
       if (se) return { err: se };
@@ -2733,7 +2750,7 @@
         '. Give it the whole night, or score with a one-pass model'
       );
     });
-    if (pre.err) return { err: pre.err };
+    if (pre.err) return { err: pre.err, reason: pre.reason || null };
     var rows = pre.rows,
       nEp = pre.nEp;
     var out;
@@ -2795,7 +2812,7 @@
         '. Give it the whole night'
       );
     });
-    if (pre.err) return { err: pre.err };
+    if (pre.err) return { err: pre.err, reason: pre.reason || null };
     var out;
     try {
       out = N.stages(model, pre.rows);
