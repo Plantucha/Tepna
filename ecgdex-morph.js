@@ -247,8 +247,10 @@
       medW: medW != null ? +medW.toFixed(0) : null,
       widthsPlausible: wPlausible.length,
       corrMeasured: corr.reduce((c, v) => c + (v != null ? 1 : 0), 0),
-      nPVC: nV,
-      nPAC: nS,
+      /* ∅ A count over nothing assessed is not 0. The burdens below already refuse, and these
+         two raw counts travelled past that refusal into the export and onto three tiles. */
+      nPVC: nAssessed > 0 ? nV : null,
+      nPAC: nAssessed > 0 ? nS : null,
       /* ∅ A burden is a rate over the beats that were ASSESSED. Dividing by every beat counted the
          unclassifiable ones in the denominator while they could never appear in the numerator, so
          each one strictly diluted the burden — and these figures drive severity bands at 0.5 % and
@@ -479,6 +481,8 @@
         baseline: null,
         qrsDur: null,
         qrsSaturated: false,
+        tPresent: false, // never searched — no median beat to delineate
+        qtReason: 'no-median-beat',
         prSaturated: false, // never searched — no median beat to delineate
         qt: null,
         qtcBazett: null,
@@ -557,6 +561,8 @@
         qrsDur: null,
         qrsSaturated: qrsSaturated,
         qtSaturated: null, // never assessed — we withhold before reaching T-end delineation
+        tPresent: null, // never assessed — the T window is never searched
+        qtReason: 'qrs-implausible',
         prSaturated: null, // never assessed — we withhold before reaching the P window
         qt: null,
         qtcBazett: null,
@@ -584,6 +590,22 @@
       }
     }
     const Tamp = beat[Tpk] - B;
+    /* ∅ — THE T SEARCH ALWAYS RETURNS A PEAK, SO A FLAT ST-T PUBLISHED A QT.
+       The loop above takes the largest absolute deviation from baseline inside a fixed window, so a
+       dead or saturated repolarisation stretch still yields a `Tpk` and a `Tamp` of a few µV.
+       `qtSaturated` asks three questions about the TANGENT and none about the WAVE, so a median beat
+       with no T wave published a QT and a Bazett QTc, and the tile graded it `ok` under 450 ms.
+       The P path beside this one already carries the test this one lacked: `pPresent` holds the
+       amplitude against a floor and against a share of the QRS peak. T gets the same two halves.
+       The floor is the median beat's OWN baseline noise, over the same early window the baseline
+       came from, so no outside number enters here: a deviation under 3 sd of that noise is noise.
+       The share is the 4 % the P test uses. A T wave stands taller than a P wave, so the P share is
+       a FLOOR for T and not a threshold tuned to any corpus. */
+    const _bN = Math.round(0.05 * fs);
+    let _bVar = 0;
+    for (let i = 0; i < _bN; i++) _bVar += (beat[i] - B) * (beat[i] - B);
+    const bNoise = Math.sqrt(_bVar / Math.max(1, _bN));
+    const tPresent = Math.abs(Tamp) > 3 * bNoise && Math.abs(Tamp) > 0.04 * qrsPk;
     // T-end via tangent method: steepest slope after Tpk, extrapolate to baseline
     let Tend = Tpk,
       steep = 0,
@@ -612,6 +634,8 @@
       steep === 0 || // no repolarisation downslope inside the search window at all
       _tRaw >= _tEdge || // tangent extrapolates past the window → clamped to the edge
       Tpk >= te; // T peak itself sits on the truncated search boundary
+    // One named reason for every withheld QT, so each explaining surface prints the same cause.
+    const qtReason = qtSaturated ? 't-end-saturated' : tPresent ? null : 't-wave-absent';
     const qt = ms(Tend - Qon);
     const rrS = mb.medRR / 1000;
     const qtcB = rrS > 0 ? qt / Math.sqrt(rrS) : null; // Bazett
@@ -668,10 +692,12 @@
       qrsDur: +qrsDur.toFixed(0),
       qrsSaturated: qrsSaturated,
       qtSaturated: qtSaturated,
+      tPresent, // did the T clear the beat's own noise and the P-wave share of the QRS peak?
+      qtReason, // why QT and QTc read null, and null when they stand
       prSaturated: prSaturated, // the P-onset walk reached the window edge — PR withheld
-      qt: qtSaturated ? null : +qt.toFixed(0),
-      qtcBazett: qtSaturated || qtcB == null ? null : +qtcB.toFixed(0),
-      qtcFrid: qtSaturated || qtcF == null ? null : +qtcF.toFixed(0),
+      qt: qtReason != null ? null : +qt.toFixed(0),
+      qtcBazett: qtReason != null || qtcB == null ? null : +qtcB.toFixed(0),
+      qtcFrid: qtReason != null || qtcF == null ? null : +qtcF.toFixed(0),
       pr: pPresent && !prSaturated ? +pr.toFixed(0) : null,
       st: +st.toFixed(0),
       Ramp: +Ramp.toFixed(0),

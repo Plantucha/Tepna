@@ -78,8 +78,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "49cc19355b79",
-        "computeHash": "ecaff8596fa1"
+        "manifestHash": "b926b047f36a",
+        "computeHash": "65a47a27ba54"
       },
       "evidence": {
         "envelopeRef": null,
@@ -108,8 +108,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "49cc19355b79",
-        "computeHash": "ecaff8596fa1"
+        "manifestHash": "b926b047f36a",
+        "computeHash": "65a47a27ba54"
       },
       "evidence": {
         "envelopeRef": null,
@@ -138,8 +138,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "49cc19355b79",
-        "computeHash": "ecaff8596fa1"
+        "manifestHash": "b926b047f36a",
+        "computeHash": "65a47a27ba54"
       },
       "evidence": {
         "envelopeRef": null,
@@ -152,39 +152,6 @@
         "durationMin": 1,
         "analyzablePct": 100,
         "coveragePct": 100
-      },
-      "uncertainty": null,
-      "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)"
-    },
-    "pvc": {
-      "metricId": "pvc",
-      "value": 0,
-      "window": {
-        "startTMs": 1781658377723,
-        "endTMs": 1781658437715,
-        "clockDomain": "device",
-        "timingSource": "device",
-        "spreadMs": 0.9232177734375
-      },
-      "sourceChannel": "H10:ecg",
-      "code": {
-        "manifestHash": "49cc19355b79",
-        "computeHash": "ecaff8596fa1"
-      },
-      "evidence": {
-        "envelopeRef": null,
-        "inputHash": "efacf3c08839",
-        "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
-      },
-      "basis": "derived",
-      "quality": {
-        "n": 0,
-        "durationMin": 1,
-        "analyzablePct": 100,
-        "coveragePct": 100,
-        "unassessedBeats": 60,
-        "artifactMaskedBeats": 0,
-        "artifactMaskedBeatsReason": null
       },
       "uncertainty": null,
       "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the firmware cross-check in `validation` is a comparison, not an interval)"
