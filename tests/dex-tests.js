@@ -3797,9 +3797,21 @@
       T.eq('an out-of-range run of 12 fills the pool too', rOor.runMax, 12);
       T.eq('an out-of-range run that fills the pool refuses', rOor.runRefuses, true);
 
-      /* END TO END, on the shipped `pdComputeResult`. */
-      var pClean = P.pdComputeResult({ intervals: flat(600) }),
+      /* END TO END, on the shipped `pdComputeResult`.
+         🔴 142 F1 — THE CONTROL CARRIES REAL VARIATION NOW, and this leg changed on purpose. It read
+         `flat(600)`: 600 identical 1000 ms intervals, which this unit's zero-variance refusal now
+         reads as a writer's output rather than a heart's, and names `zero-variance`. A control that
+         refuses for ANOTHER reason proves nothing about the ectopic-run refusal this group tests, so
+         the base varies by ±40 ms around 1000. No beat of it is flagged, which the legs below pin. */
+      var varied = function (q) {
+        var v = [];
+        for (var i = 0; i < q; i++) v.push(1000 + (i % 5) * 20 - 40);
+        return v;
+      };
+      var pClean = P.pdComputeResult({ intervals: varied(600) }),
         pRun = P.pdComputeResult({ intervals: alt(600, 300, 20) });
+      T.eq('control: the varying base flags no beat, so the control refuses nothing of its own', P.artifactClean(varied(600)).nArt, 0);
+      T.eq('control: …and it is not the flat record the zero-variance refusal catches', P.pdComputeResult({ intervals: flat(600) }).hrvReason, 'zero-variance');
       T.ok(
         'control: a record with no run keeps the whole HRV family',
         pClean && pClean.sdnn != null && pClean.rmssd != null && pClean.pnn50 != null,
@@ -7182,6 +7194,72 @@
       }
     });
 
+    /* 179 S3 — AND THE LONG ROAD REFUSES THEM TOO. The group above runs 120 beats, where the
+       composites read the whole-record rMSSD and the old `cRm == null` test already caught the
+       refusal. Over 90 minutes they read the MEDIAN over 300 s windows instead, and a seam drops
+       only the windows it falls in. Measured 2026-12-04: a 3 h record with one backward 180 s step
+       dropped 1 window of 36 and published `lnRMSSD 1.723`, `stress 94`, `hrv 0` and `focus 39`
+       beside an `rmssd` refused as `clock-seam`.
+       The owner's ruling of 2026-09-17 draws the line: a DISCONTINUITY refuses, reduced COVERAGE
+       annotates. So the two discontinuity reasons null the window medians, and the two coverage
+       cases below keep them — a FORWARD gap of the same 180 s, which the detector reads as a gap
+       rather than a seam, and an `ectopic-run`, whose own convention (PU-4) is pinned above. */
+    group('∅ clock seam — the composites refuse on the LONG road as well (179 S3)', 'pulsedex-dsp · absence', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!P || typeof P.pdComputeResult !== 'function') {
+        T.skip('PulseDex._bare.pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+      } else {
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+        var rec = function (n, stepMs, at) {
+          var rr = new Array(n),
+            ts = [],
+            acc = t0;
+          for (var i = 0; i < n; i++) rr[i] = 900 + 40 * Math.sin(i / 5);
+          for (var k = 0; k < n; k++) {
+            if (k === at && stepMs) acc += stepMs;
+            ts.push(acc);
+            acc += rr[k];
+          }
+          return P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
+        };
+        var fam = function (R) {
+          return [R.rmssd, R.sdnn, R.pnn50, R.lnrmssd, R.stress, R.hrv, R.energy, R.focus, R.coherence]
+            .map(function (v) {
+              return v === null ? 'null' : typeof v;
+            })
+            .join(',');
+        };
+        var back = rec(12000, -180000, 6000);
+        T.eq('a 3 h record with one backward 180 s step names the seam', back.hrvReason, 'clock-seam');
+        T.ok(
+          '…over a grid that still holds 35 of its 36 windows, so the refusal is not an empty grid',
+          back.windows && back.windows.length === 35 && back.clockSeamWindows && back.clockSeamWindows.length === 1,
+          JSON.stringify({ nWin: back.windows && back.windows.length, seam: back.clockSeamWindows })
+        );
+        T.eq('…and every variability figure refuses, the window medians included (raw, not JSON-masked)', fam(back), 'null,null,null,null,null,null,null,null,null');
+        var clean = rec(12000, 0, 0);
+        T.eq('control · the same record with no step publishes the whole family', fam(clean), 'number,number,number,number,number,number,number,number,number');
+        T.eq('control · …with the measured figures it had before this change', JSON.stringify([clean.rmssd, clean.lnrmssd, clean.stress]), '[5.65,1.723,94]');
+        var fwd = rec(12000, 180000, 6000);
+        T.eq(
+          'control · a FORWARD 180 s gap is reduced coverage, so it annotates and refuses nothing',
+          JSON.stringify([fwd.hrvReason, fam(fwd)]),
+          '[null,"number,number,number,number,number,number,number,number,number"]'
+        );
+        /* CONTROL · PU-4, pinned in the drop-lane group above: an ectopic run drops the windows it
+           touches and the composites read the median over the rest. This change must not reach it. */
+        var runRec = new Array(7200);
+        for (var m = 0; m < 7200; m++) runRec[m] = 900;
+        for (var q = 0; q < 20; q++) runRec[3000 + q] = q % 2 ? 1300 : 700;
+        var pRun = P.pdComputeResult({ intervals: runRec });
+        T.eq('control · an ectopic run still names itself, and still refuses the whole-record rmssd', JSON.stringify([pRun.hrvReason, pRun.rmssd]), '["ectopic-run",null]');
+        /* `lnRMSSD` refuses on this fixture for a different reason: the base is a 900 ms train, so
+           most windows hold a 0 rMSSD, the median is 0, and `lnR(0)` refuses by N1-35. `stress` reads
+           the median pair and is the leg that says the medians survived the run. */
+        T.ok('control · …and its composites still read the median over the windows the run did not touch', pRun.stress != null, JSON.stringify({ stress: pRun.stress, lnrmssd: pRun.lnrmssd }));
+      }
+    });
+
     /* ∅ N1-35 — a MEASURED ZERO rMSSD, which the group above never reaches. The seam group passes
        `cRm = null`, and the old `cRm == null ? null : …` guard already caught that, so no leg here
        exercised the path that TRANSFORMS the value. A perfectly regular RR series is a real 0 rMSSD,
@@ -7209,14 +7287,25 @@
         );
         T.eq('…while a real rMSSD still returns its logarithm — the guard refuses, it does not disable', sv(lnR(40)), String(Math.log(40)));
 
-        /* END TO END over the shipped function. 600 identical 1000 ms intervals give a rMSSD of
-           exactly 0 that the device really measured, so §∅ keeps it: `!= 0` is never the fix. */
+        /* END TO END over the shipped function.
+           🔴 142 F1 — THIS LEG REVERSED ON PURPOSE. It read "a measured 0 rMSSD is PUBLISHED as 0",
+           on 600 identical 1000 ms intervals. No heart emits 28 800 identical intervals, so a sample
+           variance of exactly 0 is our path or the writer's, never the device's measurement, and the
+           record now refuses the whole variability family under `zero-variance`. The §∅ rule that a
+           measured 0 is a measurement still holds, and `!= 0` is still never the fix: the refusal
+           keys on the VARIANCE of the series, not on any value in it.
+           The value-TRANSFORM path the group was written to pin stays pinned by the direct `lnR(0)`
+           leg above. In the pipeline it is now reachable only through a window median, where a
+           record that varies between windows can still hand `lnR` a 0. */
         var flat = [];
         for (var i = 0; i < 600; i++) flat.push(1000);
         var r0 = P.pdComputeResult({ intervals: flat });
         T.ok('a constant RR record computes at all', !!r0, 'pdComputeResult returned null over 600 intervals');
         if (r0) {
-          T.eq('a measured 0 rMSSD is PUBLISHED as 0 — the zero is the measurement, not absence', sv(r0.rmssd), '0');
+          T.eq('a constant RR record refuses rMSSD and names the zero variance', [sv(r0.rmssd), sv(r0.hrvReason)].join(','), 'null,zero-variance');
+          T.eq('…and the refusal reaches SDNN, pNN50 and the composites with it', [sv(r0.sdnn), sv(r0.pnn50), sv(r0.stress), sv(r0.hrv)].join(','), 'null,null,null,null');
+          T.eq('…and the spectrum refuses with them, rather than publishing a band with no reason', [sv(r0.tp), sv(r0.hf), sv(r0.lf), sv(r0.lfhf)].join(','), 'null,null,null,null');
+          T.eq('…and the run-length tripwire names what it measured: one run of 600', JSON.stringify([r0.flatRuns.maxRun, r0.flatRuns.nRuns, r0.flatRuns.pct, r0.zeroVariance]), '[600,1,100,true]');
           T.eq('…and its logarithm refuses, raw, never −Infinity dressed as null by the serializer', sv(r0.lnrmssd), 'null');
           var bad = [];
           for (var k in r0) {
@@ -7382,14 +7471,15 @@
         var rsa = [];
         for (var i = 0; i < 300; i++) rsa.push(800 + Math.sin(i * 0.4 * Math.PI)); // 1 ms at 0.25 Hz
         var sr = n.ls(rsa);
-        /* ∅ EQ-2 (Kestrel #12623) — A BAND UNDER 1 ms² IS NOT A BAND OF ZERO. This modulation puts
-           0.498 ms² in HF, and `Math.round` published it as 0. ECGDex's `_ecBandMs2` now keeps three
-           significant figures below 1 ms², and PpgDex keeps it too since PQ-1; PulseDex still owes
-           the same rule in a unit of its own. So this leg reads what the group is about — a real modulation publishes a
-           measured band, a rate and a ratio — and the rounding rule is pinned per node, beside each
-           node's own engine. */
+        /* ∅ EQ-2 (Kestrel #12623) + 179 S2 — A BAND UNDER 1 ms² IS NOT A BAND OF ZERO. This
+           modulation puts 0.498 ms² in HF, and `Math.round` published it as 0. ECGDex's
+           `_ecBandMs2` (EQ-2), PpgDex's own rule (PQ-1) and PulseDex's `_pdBandMs2` (this PR) each
+           keep three significant figures below 1 ms², each in a unit of its own. All three nodes
+           therefore publish the measured band, so this leg reads the figure rather than its
+           presence, and the rounding rule stays pinned beside each node's own engine. */
+        var _hfBand = Math.abs(sr.hf - 0.498) < 0.002;
         T.ok('CONTROL · ' + n.id + ' · a 1 ms modulation at 0.25 Hz keeps its 15 br/min', Math.abs(sr.respRate - 15) < 0.1, JSON.stringify([sr.respRate, sr.hf]));
-        T.ok('CONTROL · ' + n.id + ' · and its HF band is a measured number under 1 ms²', typeof sr.hf === 'number' && sr.hf >= 0 && sr.hf < 1, String(sr.hf));
+        T.ok('CONTROL · ' + n.id + ' · and its HF band says what it measured', _hfBand, String(sr.hf));
         T.ok('CONTROL · ' + n.id + ' · …and its ratio is a number', typeof sr.lfhf === 'number', String(sr.lfhf));
         T.ok('CONTROL · ' + n.id + ' · …and its DFA is a number', typeof n.dfa(rsa) === 'number', String(n.dfa(rsa)));
       });
@@ -58885,12 +58975,99 @@
 
       // ── 2 · AN ALL-ZERO STREAM (the Verity onboard _HR.txt shape) is counted as 0 usable, and the
       //      reason distinguishes "outside range" from "not numeric" — the `===0` vs `!==0` branch.
+      /* 169 F2 — the zeros no longer sit in `vals` as members, so the reason carries what the series
+         used to carry badly. This leg read "all 3 values are outside the physiological range" until
+         2026-12-04, with three 0 ms members still in the beat list behind it. */
       var zeros = P.parseRRInput('0\n0\n0');
       T.eq('an all-zero device stream has zero usable intervals', zeros.nUsable, 0);
+      T.eq('…and it places NO beat at all, because 0 ms is absence', zeros.vals.length, 0);
+      T.eq('…and the count of refused zeros travels with the parse result', zeros.nZeroIn, 3);
       T.eq(
-        '…and the reason names the range, not a parse failure',
+        '…and the reason names the zeros, not a range and not a parse failure',
         zeros.reason,
-        'all 3 values are outside the physiological range (e.g. an all-zero HR/PPI stream) — the device logged no usable beats'
+        'all 3 intervals are 0 ms or less — a 0 ms interval is absence, not a beat (e.g. an all-zero HR/PPI stream); no beat series is built'
+      );
+      T.eq('a clean bare-number file reports a MEASURED 0 zeros', P.parseRRInput('800\n810\n790').nZeroIn, 0);
+      /* 169 F2 · THE DELIMITED ROAD TAKES THE SAME RULE, and a strap loss is the shape that matters:
+         a run of zeros among real beats. The kept series holds the real beats only, and `nZeroIn`
+         says how many rows said nothing. A negative interval conserves no time, so it goes too. */
+      var _pdStrapText = [
+        'Phone timestamp;RR-interval [ms]',
+        '2026-06-17T01:00:00.000;800',
+        '2026-06-17T01:00:00.800;0',
+        '2026-06-17T01:00:01.600;0',
+        '2026-06-17T01:00:02.400;810',
+        '2026-06-17T01:00:03.210;-5',
+        '2026-06-17T01:00:04.000;790'
+      ].join('\n');
+      var _pdStrap = P.parseRRInput(_pdStrapText);
+      T.eq('a run of 0 ms rows leaves the beat series, and the real beats stay', JSON.stringify(_pdStrap.vals), '[800,810,790]');
+      T.eq('…and the parser counts the zeros and the negative together', _pdStrap.nZeroIn, 3);
+      T.eq('…and the stamp axis still matches the kept beats one for one', _pdStrap.tsMs.length, 3);
+      /* …and the metrics then describe DELIVERED beats. The pre-fix road read the zeros as members,
+         `artifactClean` replaced each one with the local median, and `N`, `meanRR` and `hr` counted
+         beats the device never delivered. Here the zero run moves none of the three. */
+      var _pdKept = [800, 810, 790, 805, 795, 800, 810, 800, 790, 815, 785, 805, 795, 800];
+      var _pdStrapR = B.pdComputeResult({ vals: [800, 0, 0, 0].concat(_pdKept.slice(1)) });
+      var _pdCleanR = B.pdComputeResult({ vals: _pdKept });
+      T.eq('a strap-loss run moves neither N nor meanRR nor hr', JSON.stringify([_pdStrapR.N, _pdStrapR.meanRR, _pdStrapR.hr]), JSON.stringify([_pdCleanR.N, _pdCleanR.meanRR, _pdCleanR.hr]));
+      T.eq('…and the result reports the zeros it refused, apart from the absences', JSON.stringify([_pdStrapR.nZeroIn, _pdStrapR.nAbsentIn]), '[3,0]');
+      T.eq('…while the clean twin reports a measured 0 zeros', _pdCleanR.nZeroIn, 0);
+      /* 142 F2 · A COUNT CANNOT SAY HOW LONG A HOLE WAS. Both records below carry exactly ONE
+         flagged beat, so `nArtifact` and `artifactPct` are identical on each. One is a 36 s strap
+         hole and the other a single 1.9 s beat, and `repairedSec` is the only published figure that
+         tells them apart. It reads the PRE-CLEAN interval, so the ~800 ms replacement cannot hide
+         the span it stood in for. */
+      var _pdArtBase = function (q) {
+        return new Array(q).fill(0).map(function (_, i) {
+          return 800 + (i % 7) * 10;
+        });
+      };
+      var _pdHole = _pdArtBase(300);
+      _pdHole[150] = 36000;
+      var _pdScatter = _pdArtBase(300);
+      _pdScatter[50] = 1900;
+      var _pdHoleC = B.artifactClean(_pdHole),
+        _pdScatterC = B.artifactClean(_pdScatter);
+      T.eq('a 36 s hole and a 1.9 s beat flag the same ONE beat', JSON.stringify([_pdHoleC.nArt, _pdScatterC.nArt, _pdHoleC.pct, _pdScatterC.pct]), '[1,1,0.33,0.33]');
+      T.eq('…and only the repaired span tells the 36 s hole from the 1.9 s beat', JSON.stringify([_pdHoleC.repairedSec, _pdScatterC.repairedSec]), '[36,1.9]');
+      T.eq('…and the longest single repair names the hole length', _pdHoleC.repairedMaxSec, 36);
+      T.eq('a record the cleaner left alone reports a MEASURED 0 s repaired', JSON.stringify([B.artifactClean(_pdArtBase(300)).repairedSec, B.artifactClean(_pdArtBase(300)).nArt]), '[0,0]');
+      T.eq('…and the result object carries the span beside the count', JSON.stringify([B.pdComputeResult({ vals: _pdHole }).nArtifact, B.pdComputeResult({ vals: _pdHole }).repairedSec]), '[1,36]');
+      /* 169 F1 · EVERY WINDOW ROW SAYS WHAT SHARE OF ITS BEATS IS OURS. A night replaced in runs of
+         three publishes rows the run refusal is right to keep — a run of 3 is corrected from clean
+         neighbours — so what was absent is the annotation, not a refusal. The flag column is
+         OPTIONAL: a caller that hands none reads null, never a 0 that says "clean". */
+      var _pdWinN = 1000;
+      var _pdWinA = new Array(_pdWinN).fill(0).map(function (_, i) {
+        return 900 + (i % 5) * 20;
+      });
+      var _pdWinT = [];
+      var _pdWinAcc = 0;
+      for (var _pdWk = 0; _pdWk < _pdWinN; _pdWk++) {
+        _pdWinT.push(_pdWinAcc / 1000);
+        _pdWinAcc += _pdWinA[_pdWk];
+      }
+      var _pdWinF = new Uint8Array(_pdWinN);
+      for (var _pdWj = 0; _pdWj < _pdWinN; _pdWj++) if (_pdWj % 10 < 3) _pdWinF[_pdWj] = 1;
+      var _pdWinRep = B.windowAnalysis(_pdWinA, _pdWinT, 300, { flags: _pdWinF });
+      var _pdWinBare = B.windowAnalysis(_pdWinA, _pdWinT, 300, {});
+      T.eq('a window row carries the count and the share the cleaner replaced inside it', JSON.stringify([_pdWinRep.wins[0].nReplaced, _pdWinRep.wins[0].replacedPct]), '[96,30]');
+      T.eq(
+        '…and the metrics are the same numbers either way — this annotates, it sets no floor',
+        JSON.stringify([_pdWinRep.wins.length, _pdWinRep.wins[0].rmssd, _pdWinRep.wins[0].hr]),
+        JSON.stringify([_pdWinBare.wins.length, _pdWinBare.wins[0].rmssd, _pdWinBare.wins[0].hr])
+      );
+      T.eq('…and a caller that hands no flag column reads null, not a clean 0', JSON.stringify([_pdWinBare.wins[0].nReplaced, _pdWinBare.wins[0].replacedPct]), '[null,null]');
+      T.eq(
+        '…while an all-clean flag column reads a MEASURED 0',
+        JSON.stringify(
+          (function () {
+            var w = B.windowAnalysis(_pdWinA, _pdWinT, 300, { flags: new Uint8Array(_pdWinN) });
+            return [w.wins[0].nReplaced, w.wins[0].replacedPct];
+          })()
+        ),
+        '[0,0]'
       );
 
       // ── 3 · GUARDS RETURN NULL, NEVER THROW — the `||` guards read null.length as `&&`.
@@ -58899,7 +59076,7 @@
       T.eq(
         '_pdNormalizeRRInput(null) normalizes to honest nulls',
         JSON.stringify(B._pdNormalizeRRInput(null)),
-        '{"vals":null,"tsMs":null,"t0Ms":null,"offsetMin":null,"nAbsentIn":null,"nBlocked":null}'
+        '{"vals":null,"tsMs":null,"t0Ms":null,"offsetMin":null,"nAbsentIn":null,"nZeroIn":null,"nBlocked":null}'
       );
       /* ∅ ABSENCE IS NOT A BEAT, AND THE COUNT TRAVELS OUT OF BAND. `pdComputeResult` is published as
          `PulseDex.computeResult`, and its object road took `input.intervals` verbatim — where
@@ -58939,8 +59116,24 @@
         });
       };
       T.eq('dfaAlpha1 refuses 15 VARYING beats — a constant series nulls either way and proves nothing', B.dfaAlpha1(alt(15)), null);
-      T.eq('…and 16 is already enough: the floor is < 16, not <= 16', B.dfaAlpha1(alt(16)), 0.051);
+      // 142 F3 — A SCALE NEEDS FOUR BOXES. This leg read 0.051 at 16 beats until 2026-12-04, and the
+      // DEGENERATE SCALES earned that number: box width 16 over 16 beats is ONE box, so `linfit`
+      // detrended the only data it had and `F` measured the series against its own fit. The `N < 16`
+      // floor stays, and `DFA_MIN_BOXES` now refuses every scale above it that reads fewer than four
+      // boxes. Pinned from both sides below: 23 beats gives two scales, and 24 gives the third.
+      T.eq('…and 16 beats gives ONE scale, under the three-point minimum, so the fit refuses', B.dfaAlpha1(alt(16)), null);
+      T.eq('…and 23 beats still refuses — two scales is not three', B.dfaAlpha1(alt(23)), null);
+      T.eq('…and 24 beats is the shortest series that measures', B.dfaAlpha1(alt(24)), 0.174);
       T.eq('…and measures an alternating 64-beat series', B.dfaAlpha1(alt(64)), 0.051);
+      var _dfaShort = {};
+      B.dfaAlpha1(alt(16), _dfaShort);
+      T.eq('the optional basis names the refusal, the beats read and the box floor', JSON.stringify(_dfaShort), '{"beats":16,"scales":1,"minBoxes":4,"reason":"too-few-scales"}');
+      var _dfaLong = {};
+      var _dfaLongVal = B.dfaAlpha1(alt(64), _dfaLong);
+      T.eq('and a measured series reports no reason beside its scale count', JSON.stringify([_dfaLongVal, _dfaLong.reason, _dfaLong.scales]), '[0.051,null,13]');
+      var _dfaTiny = {};
+      B.dfaAlpha1(alt(15), _dfaTiny);
+      T.eq('and a series under the beat floor says short-series, not too-few-scales', _dfaTiny.reason, 'short-series');
       T.eq('periodicBreathingIndex refuses 119 beats (floor is 120)', B.periodicBreathingIndex(rr(800, 119)), null);
 
       // ── 5 · COLUMN DISCOVERY IS BY PHYSIOLOGICAL RANGE — zeroing the 300 ms bound admits junk.
@@ -59637,10 +59830,14 @@
          is enough to stop the same two-copies trap from shipping twice. */
       var appSrc = env.sources && env.sources['pulsedex-app.js'];
       if (appSrc) {
+        /* 179 S2 widened this anchor by one clause. The app guards the sum with the window count,
+           so the expression now reads `tp: sh.length ? _wv + _wl + _wh : null`. The identity the
+           leg defends is the SUM, so the anchor allows a guard in front of it and nothing else. */
+        var _appTp = /tp:[^,]*_wv \+ _wl \+ _wh/.test(appSrc);
         T.ok(
           '§5.1 · the APP assembles tp as the SUM of the bands it renders',
-          /tp:\s*_wv \+ _wl \+ _wh/.test(appSrc),
-          /tp:\s*_wv \+ _wl \+ _wh/.test(appSrc) ? 'tp: _wv + _wl + _wh present in pulsedex-app.js' : 'winSpec tp expression NOT FOUND in pulsedex-app.js'
+          _appTp,
+          _appTp ? 'tp: _wv + _wl + _wh present in pulsedex-app.js' : 'winSpec tp expression NOT FOUND in pulsedex-app.js'
         );
         T.ok(
           '§5.1 · …and no longer takes a fourth independent median of per-window tp',
@@ -72840,15 +73037,21 @@
          `Math.max(0.05, NaN / 100)`, which is NaN, so a coverage the wall clock produced as NaN never
          reached the floor at all. Both arms now route through one TOTAL absence predicate. */
       T.eq('the `!= null` weight arm survives at no site, in either road', ((crs + app).match(/coverage != null \? Math\.max\(0\.05, s\.coverage \/ 100\) : 0\.05/g) || []).length, 0);
+      /* 🔴 166 F3 CHANGED THESE TWO LEGS, and the change is deliberate. The paragraph above
+         names THREE weighting sites, and the third was the card's own: `renderCrossNightPx` held a
+         `covAbsent` predicate and built a weight array beside the two in `pulsedex-cross.js`. The
+         card now reads `crossNightCard`, which projects the block the export writes, so the block's
+         weights ARE the card's weights. The population of weighting sites is two, and the legs below
+         pin the absence of the third rather than its shape. */
       T.ok(
-        'the app fallback array takes the floor through a total absence predicate',
-        /covAbsent\(s\.coverage\) \? 0\.05 : Math\.max\(0\.05, s\.coverage \/ 100\)/.test(app),
-        'the app fallback arm is not the predicate one'
+        'the app weights no recording of its own, so the card cannot weight one the export does not',
+        !/covAbsent\(/.test(app) && !/covAbsent = \(/.test(app) && !/Math\.max\(0\.05, s\.coverage \/ 100\)/.test(app),
+        'a weighting site is back in pulsedex-app.js'
       );
       T.ok(
-        'and that predicate rejects a NaN, never nullity alone',
-        /covAbsent = \(v\) => v == null \|\| typeof v !== 'number' \|\| !isFinite\(v\)/.test(app),
-        'the app absence predicate reads nullity alone'
+        'and the card reads the block, which is where the predicate it used to hold now lives',
+        /CN\.crossNightCard\(list\)/.test(app) && /typeof s\.coverage === 'number' && isFinite\(s\.coverage\)/.test(crs),
+        'the card does not read the block, or the provider lost its predicate'
       );
       T.ok(
         'the cross provider answers null for a share nobody measured',
@@ -77596,10 +77799,18 @@
         if (!pApp) {
           T.skip('pulsedex-app.js source not wired in this lane', 'add it to the runner source list');
         } else {
-          T.ok('∅ · pulsedex-app tests the coverage share for a NUMBER, not for `!= null`', /covAbsent = \(v\) => v == null \|\| typeof v !== 'number' \|\| !isFinite\(v\)/.test(pApp));
+          /* 🔴 166 F3 CHANGED THESE THREE LEGS, and the change is deliberate. The app no
+             longer builds the weight array: the card reads `crossNightCard`, which projects the
+             block the export writes, so the predicate and the share these legs pinned live in
+             `pulsedex-cross.js` and in the envelope. What reaches the card is now the block's own
+             count, so the legs pin that road instead of a deleted one. */
+          T.ok('∅ · pulsedex-app holds no coverage predicate of its own to get wrong', !/covAbsent\(/.test(pApp) && !/covAbsent = \(/.test(pApp));
           T.ok('∅ · …so no `s.coverage != null` weight arm can hand NaN to crossNight', !/s\.coverage != null \? Math\.max\(0\.05/.test(pApp));
-          T.ok('∅ · …and the reported absent count uses the SAME predicate as the weight', /covAbsentPx = list\.filter\(\(s\) => covAbsent\(s\.coverage\)\)/.test(pApp));
-          T.ok('∅ · …while a share that IS a number still divides by 100', /covAbsent\(s\.coverage\) \? 0\.05 : Math\.max\(0\.05, s\.coverage \/ 100\)/.test(pApp));
+          T.ok('∅ · …and the count the card prints is the block count, under one predicate', /covAbsentPx = card\.weightAbsentCount/.test(pApp));
+          T.ok(
+            '∅ · …while the share that IS a number still divides by 100, in the provider',
+            /typeof s\.coverage === 'number' && isFinite\(s\.coverage\) \? Math\.max\(0\.05, s\.coverage \/ 100\) : null/.test(src['pulsedex-cross.js'] || '')
+          );
         }
         var gApp = src['ppgdex-app.js'] || '';
         T.ok(
@@ -87447,6 +87658,17 @@
           eps[0].hr === r.windows[0].hr && eps[0].rmssd === r.windows[0].rmssd && eps[0].tMin === r.windows[0].tMin,
           JSON.stringify([eps[0], r.windows[0]])
         );
+        /* 169 F1 — AND THE EPOCH CARRIES THE REPLACED SHARE, from the row rather than a second
+             computation. A consumer fusing one epoch can then weight it by how much of it is ours. */
+        T.eq(
+          'every epoch carries the replaced share its window measured',
+          eps.filter(function (e, q) {
+            return e.nReplaced === r.windows[q].nReplaced && e.replacedPct === r.windows[q].replacedPct;
+          }).length,
+          eps.length,
+          JSON.stringify([eps[0].nReplaced, eps[0].replacedPct, r.windows[0].nReplaced, r.windows[0].replacedPct])
+        );
+        T.ok('…and on this clean fixture that share is a measured number, not null', isFinite(eps[0].replacedPct), String(eps[0].replacedPct));
         /* §∅ — an RR stream carries no accelerometer, so the key is ABSENT. A `motionIndex: 0`
              would read as a measured still minute and would enter the co-motion rho as data. */
         T.eq(
@@ -147471,6 +147693,183 @@
       }
     });
 
+    /* 179 S2 — THE NIGHT BANDS AND THE NIGHT RATIO SUMMARISE ONE WINDOW POPULATION.
+       A window under the variance floor zeroed its four bands and produced no ratio, so the bands
+       were a median over every window and the ratio a median over the rest. Measured on main
+       2026-12-04 with the fixture below: a 100-minute record of 20 windows, 12 of them flat,
+       published `tp 0`, `hf 0`, `lf 0`, `vlf 0` beside `lfhf 2.804`. A floored window now carries
+       its measured 0 and no ratio, ONE test admits a window to both night medians, and
+       `specWindows` publishes how many windows those medians summarise.
+       The per-window 0 is a measurement and it stays one — the fleet pins `0,0,0` for a constant
+       train on all three spectral nodes. What moved is the night median, which is defined as the
+       median over the windows the night ratio summarises.
+       The band rounder is the second half. `Math.round` published a 0.4 ms2 median as 0, which is
+       the same unreadable pair one rounding step later, so a band below 1 ms2 keeps three
+       significant figures. The identity vlf+lf+hf==tp sums the PUBLISHED values, so it still holds
+       exactly. */
+    group('∅ PulseDex spectrum — the bands and the ratio summarise ONE window population (179 S2)', 'pulsedex-dsp · spectral · absence', function (T) {
+      var _PD = env.PulseDex || null;
+      var P = _PD && (typeof _PD.lombScargle === 'function' ? _PD : _PD._bare);
+      if (!P || typeof P.lombScargle !== 'function' || typeof P.pdComputeResult !== 'function') {
+        T.skip('PulseDex.lombScargle and pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
+      } else {
+        var flat = new Array(300);
+        for (var i = 0; i < 300; i++) flat[i] = 1000;
+        var vary = new Array(300);
+        for (var j = 0; j < 300; j++) vary[j] = 1000 + (j % 7) * 25 - 75;
+        var F = P.lombScargle(flat, 256);
+        T.eq('a window under the variance floor keeps its measured 0 bands, and names the 0', JSON.stringify([F.tp, F.hf, F.lf, F.vlf, F.lfhf, F.specReason]), '[0,0,0,0,null,"below-variance-floor"]');
+        var V = P.lombScargle(vary, 256);
+        T.eq('a window above the floor publishes all four, and no reason', JSON.stringify([V.tp, V.hf, V.lf, V.vlf, V.specReason]), '[2187,542,1642,3,null]');
+        T.ok('…and its three bands sum EXACTLY to its total power', V.vlf + V.lf + V.hf === V.tp, 'vlf+lf+hf=' + (V.vlf + V.lf + V.hf) + ' tp=' + V.tp);
+        var segs = [];
+        for (var k = 0; k < 20; k++) segs.push(k < 12 ? flat : vary);
+        var a = [].concat.apply([], segs);
+        var R = P.pdComputeResult({ intervals: a });
+        T.eq('the night counts the windows that measured a spectrum, and names the road', JSON.stringify([R.specWindows, R.specBasis]), '[8,"window-median"]');
+        T.eq('…and the bands are the median over those 8, never dragged to 0 by the 12 that refused', JSON.stringify([R.tp, R.hf, R.lf, R.vlf, R.lfhf]), '[2184.799,574,1610,0.799,2.804]');
+        T.ok('…so a published ratio always sits beside a published denominator', R.hf > 0 && R.lfhf > 0, 'hf=' + R.hf + ' lfhf=' + R.lfhf);
+        T.ok('…and the identity vlf+lf+hf==tp holds over the published values', R.vlf + R.lf + R.hf === R.tp, 'sum=' + (R.vlf + R.lf + R.hf) + ' tp=' + R.tp);
+        T.ok('a band under 1 ms2 keeps its figures, because a rounded 0 reads as no denominator', R.vlf > 0 && R.vlf < 1, 'vlf=' + R.vlf);
+        T.eq('control · the record itself refuses nothing, so the absence is the floor and nothing else', JSON.stringify([R.hrvReason, R.zeroVariance]), '[null,false]');
+        var _clean = [];
+        for (var m = 0; m < 20; m++) _clean.push(vary);
+        var C = P.pdComputeResult({ intervals: [].concat.apply([], _clean) });
+        T.eq('control · 20 measuring windows count 20, and every band is published', JSON.stringify([C.specWindows, C.hf > 0, C.lf > 0, C.vlf > 0, C.lfhf > 0]), '[20,true,true,true,true]');
+      }
+    });
+
+    /* 198 S3 — THE SPAN THE SPECTRUM WAS DRAWN OVER REACHES THE READER.
+       `lombScargle` computes the series' own elapsed time, and the record-level spectrum dropped it.
+       The grid's slowest bin sits at 0.003 Hz, whose one cycle runs 333 s, and every bin under
+       0.04 Hz sums into VLF. So a 120 s record published a VLF band that no cycle in it resolves.
+       These legs pin the number on both roads: the window road publishes the MEDIAN span of the
+       windows it admitted, and the whole-record road publishes the record's own span. */
+    group('∅ PulseDex spectrum — the span travels with the bands on both roads (198 S3)', 'pulsedex-dsp · spectral · absence', function (T) {
+      var _PD = env.PulseDex || null;
+      var P = _PD && (typeof _PD.lombScargle === 'function' ? _PD : _PD._bare);
+      if (!P || typeof P.lombScargle !== 'function' || typeof P.pdComputeResult !== 'function' || typeof P.pdBuildNodeExport !== 'function') {
+        T.skip('PulseDex.lombScargle, pdComputeResult and pdBuildNodeExport exposed', 'PulseDex not co-loaded in this runner');
+      } else {
+        var flat = new Array(300);
+        for (var i = 0; i < 300; i++) flat[i] = 1000;
+        var vary = new Array(300);
+        for (var j = 0; j < 300; j++) vary[j] = 1000 + (j % 7) * 25 - 75;
+        T.eq('a window reports the elapsed time its own bands were drawn over', P.lombScargle(flat, 256).spanSec, 300);
+        T.eq('…and the span is the SUM of the intervals, because an RR interval is the gap between two beats', P.lombScargle(vary, 256).spanSec, 299.9);
+        var segs = [];
+        for (var k = 0; k < 20; k++) segs.push(k < 12 ? flat : vary);
+        var R = P.pdComputeResult({ intervals: [].concat.apply([], segs) });
+        T.eq('the window road publishes the MEDIAN span of the windows it admitted, beside their count', JSON.stringify([R.specWindows, R.specBasis, R.specSpanSec]), '[8,"window-median",299.9]');
+        var W = P.pdComputeResult({ intervals: vary });
+        T.eq('the whole-record road publishes the record it drew, not a window', JSON.stringify([W.specWindows, W.specBasis, W.specSpanSec]), '[1,"whole-record",299.9]');
+        var S = P.pdComputeResult({ intervals: vary.slice(0, 120) });
+        T.eq('a 120 s record says so, so a reader of its VLF band knows no cycle in it resolves', JSON.stringify([S.specBasis, S.specSpanSec]), '["whole-record",119.9]');
+        T.ok('…and the VLF band is still published, because reduced coverage annotates', S.vlf != null, 'vlf=' + JSON.stringify(S.vlf));
+        var X = P.pdBuildNodeExport(W, {});
+        var F = X && X.hrv ? X.hrv.frequency : null;
+        T.eq('the export carries the span beside the bands and the basis', F && JSON.stringify([F.windows, F.basis, F.spanSec]), '[1,"whole-record",299.9]');
+        /* A refused spectrum publishes no span either, because the span describes bands that are
+           absent. The fixture is a 180 s backward step, which is the seam the 179 S3 group pins. */
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+        var rr = new Array(400),
+          ts = [],
+          acc = t0;
+        for (var q = 0; q < 400; q++) rr[q] = 900 + 40 * Math.sin(q / 5);
+        for (var u = 0; u < 400; u++) {
+          if (u === 200) acc -= 180000;
+          ts.push(acc);
+          acc += rr[u];
+        }
+        var Z = P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
+        T.eq('control · a refused spectrum publishes no span, because the span describes absent bands', JSON.stringify([Z.specBasis, Z.specSpanSec, Z.tp]), '[null,null,null]');
+        T.ok(
+          'control · a published span is a positive number, never a 0 standing in for one',
+          R.specSpanSec > 0 && S.specSpanSec > 0 && W.specSpanSec > 0,
+          JSON.stringify([R.specSpanSec, S.specSpanSec, W.specSpanSec])
+        );
+      }
+    });
+
+    /* 166 F3 — THE CROSS-RECORDING CARD AND THE EXPORT SUMMARISE ONE COMPUTATION.
+       `renderCrossNightPx` held a second metric list of seven, a second weighting and a second
+       engine call, while the export read the eight of `METRICS` through `crossNightBlock`. So the
+       table omitted `ln rMSSD`, which the export publishes, and it printed a raw trend label over a
+       sort order the envelope refuses. `crossNightCard` projects the export's own block onto the
+       flat fields the card reads, and these legs pin the projection against the block. */
+    group('∅ PulseDex cross-recording — the card reads the block the export writes (166 F3)', 'pulsedex-cross · surface', function (T) {
+      var CN = env.PulseCross || null;
+      if (!CN || typeof CN.crossNightCard !== 'function' || typeof CN.crossNightBlock !== 'function') {
+        T.skip('PulseCross.crossNightCard and crossNightBlock exposed', 'PulseCross not co-loaded in this runner');
+      } else {
+        var mk = function (i, t0) {
+          return { t0Ms: t0, coverage: 90, dispRm: 30 + i, dispSd: 50 + i, lnrmssd: 3 + i / 10, dispHr: 60 - i, stress: 40 + i, hrv: 70 - i, dfa1: 1 + i / 20, si: 100 + i };
+        };
+        var list = [];
+        for (var i = 0; i < 9; i++) list.push(mk(i, Date.UTC(2026, 5, 10 + i, 22, 0, 0)));
+        var card = CN.crossNightCard(list),
+          block = CN.crossNightBlock(list);
+        var ids = card.metrics.map(function (m) {
+          return m.id;
+        });
+        T.eq(
+          'the card draws the metric population the export publishes, never a second list',
+          ids.join(','),
+          CN.METRICS.map(function (m) {
+            return m.id;
+          }).join(',')
+        );
+        T.ok('…so `ln rMSSD` has a row, which the card of seven metrics omitted', ids.indexOf('lnRMSSD') >= 0, ids.join(','));
+        var rm = card.metrics[0].st,
+          B = block.metrics.rmssd;
+        T.eq(
+          'a row reads its central figures off the block, not off a second engine call',
+          JSON.stringify([rm.mean, rm.sd, rm.cv, rm.n]),
+          JSON.stringify([B.central.mean, B.central.sd, B.central.cv, B.n])
+        );
+        T.eq(
+          '…and its trend and its z too',
+          JSON.stringify([rm.trendLabel, rm.slopePerDay, rm.tau, rm.p, rm.zLatest, rm.zSaturated]),
+          JSON.stringify([B.trend.label, B.trend.slopePerDay, B.trend.mannKendall.tau, B.trend.mannKendall.p, B.baseline.zLatest, B.baseline.zSaturated])
+        );
+        T.eq(
+          '…and the sparkline draws the series the block carries',
+          JSON.stringify(card.metrics[0].values),
+          JSON.stringify(
+            block.series.map(function (r) {
+              return r.values.rmssd;
+            })
+          )
+        );
+        T.eq('the callouts are the block RANKING, so the surface prints what the export published', JSON.stringify(card.headline), JSON.stringify(block.headline));
+        T.eq('the recordings weighted at the floor for an absent coverage are the block count', card.weightAbsentCount, block.window.weightAbsentCount);
+        var undated = list.map(function (s, k) {
+          return k === 4 ? { t0Ms: null, coverage: 90, dispRm: s.dispRm, dispSd: s.dispSd, lnrmssd: s.lnrmssd, dispHr: s.dispHr, stress: s.stress, hrv: s.hrv, dfa1: s.dfa1, si: s.si } : s;
+        });
+        var CU = CN.crossNightCard(undated);
+        T.eq(
+          'one undated recording refuses the trend label on the CARD, with the export reason',
+          JSON.stringify([CU.metrics[0].st.trendLabel, CU.metrics[0].st.trendLabelReason]),
+          '["insufficient","undated-item"]'
+        );
+        var noCov = list.map(function (s, k) {
+          return k < 2 ? { t0Ms: s.t0Ms, coverage: null, dispRm: s.dispRm, dispSd: s.dispSd, lnrmssd: s.lnrmssd, dispHr: s.dispHr, stress: s.stress, hrv: s.hrv, dfa1: s.dfa1, si: s.si } : s;
+        });
+        T.eq('control · two recordings with no coverage count as two, never as a full pair', CN.crossNightCard(noCov).weightAbsentCount, 2);
+        var appSrc = (env.sources && env.sources['pulsedex-app.js']) || '';
+        if (!appSrc) {
+          T.skip('pulsedex-app.js source in env.sources', 'the runner exposes no app source');
+        } else {
+          T.ok('the app CALLS the projection rather than the engine', /CN\.crossNightCard\(list\)/.test(appSrc), 'crossNightCard call present');
+          T.ok(
+            '…and it holds no second metric list, so neither population can drift',
+            !/\{ label: 'rMSSD', unit: 'ms'/.test(appSrc) && !/CN\.crossNight\(ser/.test(appSrc),
+            'no second list and no second engine call in pulsedex-app.js'
+          );
+        }
+      }
+    });
+
     /* REM-STAGING-REDESIGN §4a/§4b — THE ORACLE, pinned.
        `genSynthetic` is the only ground truth this suite has for sleep staging, and until 2026-07-28 it
        was wrong about REM in the feature that matters most: `act` was 0.5 against N2/N3's 0.07, making
@@ -156586,8 +156985,11 @@
       );
 
       /* A6 :801 — the per-segment LF/HF median. Mutant: `if (w.lfhf)`. A window with LF power and
-         no HF has a ratio of 0; dropping it biases the published median UPWARD. */
-      var a6 = site('A6', /if \((w\.lfhf != null && isFinite\(w\.lfhf\))\) slh\.push\(w\.lfhf\);/, 'w');
+         no HF has a ratio of 0; dropping it biases the published median UPWARD.
+         179 S2 MOVED THE SITE, not the predicate: the same test now admits a window to the band
+         medians as well, so it reads as an early `continue` at the top of the loop. The captured
+         expression and both legs below are unchanged. */
+      var a6 = site('A6', /if \(!\((w\.lfhf != null && isFinite\(w\.lfhf\))\)\) continue;/, 'w');
       T.ok(
         '🔴 A6 · a window whose LF/HF is exactly 0 ENTERS the median — dropping it biases the median upward',
         a6.all(function (f) {

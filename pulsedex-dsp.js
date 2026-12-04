@@ -393,9 +393,34 @@
   }
 
   // DFA short-term scaling exponent alpha1 (Peng et al., classic linear-detrend; box 4..16)
-  function dfaAlpha1(a) {
+  /* 142 F3 — A SCALE NEEDS FOUR BOXES, OR IT FITS ITS OWN LENGTH.
+     The loop below walks box widths 4 to 16 beats and reads `nB = floor(N / n)` boxes at each one.
+     With the old guard `nB < 1` a 16-beat series took n = 16 as a scale, which is ONE box holding
+     the whole series: `linfit` then detrends the only data it has, so `F` at that scale measures
+     the fit residual of the series against itself rather than a fluctuation. The same arithmetic
+     gave 2 boxes at n = 8 on a 17-beat series. DFA needs several non-overlapping boxes per scale
+     for `F(n)` to be an average over anything, so a scale with fewer than four boxes now gives no
+     point. The `N < 16` floor stays, and this rule is what refuses the degenerate scales above it:
+     n = 16 needs 64 beats, and the three-point minimum below needs 24. */
+  const DFA_MIN_BOXES = 4;
+
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis]
+      `basis` is an OPTIONAL out-object (new param last, so every existing caller is unchanged). It
+      carries what the fit was drawn from, and a reason when the answer is null — an absent alpha
+      names its cause rather than reading as a flat scaling exponent. */
+  function dfaAlpha1(a, basis) {
     const N = a.length;
-    if (N < 16) return null;
+    const _b = basis || null;
+    if (_b) {
+      _b.beats = N;
+      _b.scales = 0;
+      _b.minBoxes = DFA_MIN_BOXES;
+      _b.reason = null;
+    }
+    if (N < 16) {
+      if (_b) _b.reason = 'short-series';
+      return null;
+    }
     const m = mean(a);
     let acc = 0;
     const y = [];
@@ -407,7 +432,7 @@
       logF = [];
     for (let n = 4; n <= 16; n++) {
       const nB = Math.floor(N / n);
-      if (nB < 1) continue;
+      if (nB < DFA_MIN_BOXES) continue;
       let sumSq = 0,
         cnt = 0;
       const xs = [];
@@ -428,7 +453,11 @@
         logF.push(Math.log10(F));
       }
     }
-    if (logn.length < 3) return null;
+    if (_b) _b.scales = logn.length;
+    if (logn.length < 3) {
+      if (_b) _b.reason = 'too-few-scales';
+      return null;
+    }
     return +linfit(logn, logF).slope.toFixed(3);
   }
 
@@ -581,6 +610,14 @@
      residue as power: 300 intervals of 807.6923 ms published LF/HF 3.82 and a breath rate of 9 beside
      LF 0 and HF 0. The floor is 1 µs of SD, about a thousandth of the 1/1024 s interval step. */
   const RR_VAR_MIN_MS2 = 1e-6;
+  /* 179 S2 — A POSITIVE BAND STAYS DISTINGUISHABLE FROM ZERO. `Math.round` turned a 0.4 ms2 HF
+     median into 0, and a 0 band beside a finite LF/HF ratio reads as a ratio over no denominator.
+     A band of 1 ms2 or more rounds to a whole ms2, which is the precision a reader uses. Below
+     that the value keeps three significant figures, so the reader can see it is not zero. */
+  function _pdBandMs2(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
+  }
   function lombScargle(a, nf) {
     const N = a.length;
     const t = [];
@@ -684,19 +721,46 @@
       }
     }
     const variance = x.reduce((s, v) => s + v * v, 0) / N;
-    if (variance < RR_VAR_MIN_MS2) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = 0; // residue is not power
+    /* 179 S2 — THE FLOOR'S 0 IS A MEASUREMENT, AND IT STAYS ONE. A constant train holds no
+       fluctuation power, and the fleet pins that as `0,0,0` on all three spectral nodes (the group
+       "a constant RR train has no spectrum and no scaling exponent"). The floor nulls only what it
+       cannot measure: the ratio, the two shares and the breath rate. What 179 S2 moves is the NIGHT
+       median below, which mixed these measured zeros into a band median while the ratio median
+       excluded them. The reason travels on `specReason`, so a reader of a 0 band knows which 0 it
+       is holding. */
+    const _belowFloor = variance < RR_VAR_MIN_MS2;
+    if (_belowFloor) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = 0; // residue is not power
     const sc = tpFull > 0 ? variance / tpFull : 1; // calibrate ∫PSD = variance over the FULL support (§3.1)
     // DEEP-AUDIT-2026-07-14 §3: tp is the band SUM, so vlf+lf+hf==totalPower holds EXACTLY rather than to
     // within rounding — mirrors ECGDex:601 / PpgDex. (Immaterial here vs the ±1–2 ms² rounding, but keeps
     // the definition identical on both PulseDex spectral paths so the identity can never drift back.)
-    const _v = Math.round(vlf * sc),
-      _l = Math.round(lf * sc),
-      _h = Math.round(hf * sc);
+    const _v = _pdBandMs2(vlf * sc),
+      _l = _pdBandMs2(lf * sc),
+      _h = _pdBandMs2(hf * sc);
+    /* 198 S3 — THE SPAN TRAVELS WITH THE SPECTRUM, AND IT TAKES NO FLOOR.
+       The grid starts at 0.003 Hz, whose one cycle is 333 s, and every bin below 0.04 Hz sums into
+       VLF. So a 300 s series published a VLF band that no cycle in it could resolve, and a reader
+       held no number that told it apart from a resolved one. The span is the series' OWN elapsed
+       time, which is the sum of its intervals, because an RR interval IS the gap between two beats.
+       Batch 57 B3 chose annotation over a floor for the window case, and the owner ruling of
+       2026-09-17 says reduced coverage annotates, so this adds a number and refuses nothing. */
+    const _spanSec = +(function () {
+      let t = 0;
+      for (let i = 0; i < a.length; i++) if (isFinite(a[i])) t += a[i];
+      return t / 1000;
+    })().toFixed(1);
+    /* The three bands are null together: `_pdBandMs2` refuses exactly a non-finite input, and the
+       three share one scale factor. So the sum is published when all three are. */
     return {
-      tp: _v + _l + _h,
+      tp: _v != null && _l != null && _h != null ? _v + _l + _h : null,
       vlf: _v,
       lf: _l,
       hf: _h,
+      /* Why the bands are absent, beside them. `null` on a published spectrum means it ran. */
+      specReason: _belowFloor ? 'below-variance-floor' : null,
+      /* The elapsed time the bands were drawn over, in seconds. A consumer divides it into a band's
+         lowest frequency to learn how many cycles it holds: below one, the band is unresolved. */
+      spanSec: _spanSec,
       /* §5.2 — `hf || 1` FABRICATES a ratio when HF is zero: it silently substitutes 1 ms² and reports
          lf/1 as if it were a measurement. PpgDex already does the honest thing (`hf > 0 ? lf/hf : null`).
          A ratio with no denominator is not a small ratio, it is no ratio. */
@@ -1369,6 +1433,12 @@
     const cross = pdClockCross(a, tsMs);
     const clockSeam = cross.seamN > 0 || seam.refuses;
     const ectopicRun = !!opts.runRefuses;
+    /* 142 F1 — THE FOURTH REFUSAL, LAST IN THE ORDER. The three above describe the record's SHAPE,
+       and this one describes its CONTENT: every interval identical, so the variability family is 0
+       by construction. It ranks last because a record that is both discontinuous and flat is
+       better explained by the discontinuity. The caller measures it, because the caller holds the
+       cleaned series. */
+    const zeroVariance = !!opts.zeroVariance;
     return {
       scan,
       seam,
@@ -1376,8 +1446,15 @@
       clockSeam,
       recordSplit: cross.recordSplit,
       ectopicRun,
-      refuses: clockSeam || cross.recordSplit || ectopicRun,
-      reason: clockSeam ? 'clock-seam' : cross.recordSplit ? 'record-discontinuous' : ectopicRun ? 'ectopic-run' : null,
+      zeroVariance,
+      refuses: clockSeam || cross.recordSplit || ectopicRun || zeroVariance,
+      /* 179 S3 — WHICH REFUSALS SAY THE RECORD IS NOT ONE CONTINUOUS STRETCH. The owner's ruling
+         of 2026-09-17 refuses a DISCONTINUITY and annotates reduced COVERAGE, and the two sides
+         fall differently on the window medians: a seam or a split refuses them, while an
+         `ectopic-run` drops the windows it touches and PU-4 keeps the median over the rest. The
+         judgment is published here, so neither road names a reason of its own. */
+      discontinuous: clockSeam || cross.recordSplit,
+      reason: clockSeam ? 'clock-seam' : cross.recordSplit ? 'record-discontinuous' : ectopicRun ? 'ectopic-run' : zeroVariance ? 'zero-variance' : null,
       windowScan: _pdSeamScanWith(scan, seam.seamIdx, tsMs),
       /* The export's own view of the distribution scan, from the same body, so the drop road
          publishes what it scanned instead of a scan it never ran. */
@@ -1410,6 +1487,7 @@
       intervalCol = -1,
       blockerCol = -1,
       nBlocked = 0,
+      nZeroIn = 0,
       nCellUnread = 0,
       colRefused = false,
       nColsSeen = 0,
@@ -1468,6 +1546,15 @@
           nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
           continue;
         }
+        /* 169 F2 — A 0 ms INTERVAL IS ABSENCE, NOT A BEAT, and the parser is the first place that
+           can say so. The cell held a number, so the guard above passed it, and a strap loss writes
+           long runs of them. The count leaves with the parse result, so a consumer reads the beats
+           the device DELIVERED and still sees how many rows said nothing. A negative interval takes
+           the same road: it conserves no time, so it is no gap between two beats. */
+        if (v <= 0) {
+          nZeroIn++;
+          continue;
+        }
         // The device says this interval is not valid — see _pdBlockerColFromHeader. Counted, not
         // silently discarded: a night where a third of the beats were blocked is a different night
         // from one where none were, and a caller that cannot see the difference cannot say so.
@@ -1508,7 +1595,13 @@
     if (!vals.length && delimHits < 2) {
       // fallback: scrape bare RR numbers (no timestamps)
       const m = raw.match(/-?\d+(\.\d+)?/g);
-      if (m) m.forEach((s) => vals.push(Number(s)));
+      if (m)
+        m.forEach((s) => {
+          // 169 F2 — the same rule on this road: the all-zero onboard `_HR.txt` shape places no beat.
+          const _v = Number(s);
+          if (_v <= 0) nZeroIn++;
+          else vals.push(_v);
+        });
     }
     /* The axis stands when at least one stamp parsed. `pdComputeResult` already reads a NaN stamp
        as an untimed beat (PU-2), so the parser no longer throws the whole axis away for one. */
@@ -1575,6 +1668,11 @@
         ' ms) over the ' +
         nRowsSeen +
         ' rows; the last column is not read in its place, and no beat series is built';
+    else if (!vals.length && nZeroIn > 0)
+      /* 169 F2 — the all-zero device stream, which used to read as "outside the physiological
+         range" while its zeros sat in `vals` as members. The zeros are gone, so the count has to
+         carry the explanation the series no longer can. */
+      reason = 'all ' + nZeroIn + ' intervals are 0 ms or less — a 0 ms interval is absence, not a beat (e.g. an all-zero HR/PPI stream); no beat series is built';
     else if (!vals.length && headerLine && intervalCol >= 0 && nBlocked === 0)
       /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
          by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
@@ -1608,7 +1706,10 @@
       /* A1 — kept rows whose stamp did not parse, and the file line of the first one. null on the
          bare-number road, which has no stamp column to be absent. */
       nStampAbsent: delimHits >= 2 ? nStampAbsent : null,
-      stampAbsentLine: stampAbsentLine
+      stampAbsentLine: stampAbsentLine,
+      /* 169 F2 — intervals the writer wrote as 0 ms or less, which this parser dropped. Additive,
+         and it reads 0 on a clean file, because the loop ran over every row. */
+      nZeroIn: nZeroIn
     };
     /* `opts.seamsText` is the clock-seam sidecar's BYTES, or an already-parsed sidecar. LAST and
        OPTIONAL, so every existing caller keeps its object exactly; a stream with no sidecar leaves
@@ -1678,6 +1779,21 @@
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
+    /* 142 F2 — HOW MUCH TIME THE CORRECTION TOOK OUT, read from the PRE-CLEAN intervals. A 36 s
+       strap hole arrives as ONE interval of 36 000 ms. It fails the [RR_MIN, RR_MAX] test, so the
+       line above replaces it with the ~800 ms local median, and `nArt` then reports it as 1 beat of
+       several hundred — 0.3 % corrected, with 36 s of the record gone. The count cannot say that,
+       because a hole is one member however long it is. `repairedSec` sums the raw span of every
+       flagged beat, and `repairedMaxSec` names the longest single one, which IS the hole length a
+       reader asks for. Both read `vals`, never `out`, so the replacement cannot hide the hole. */
+    let repairedMs = 0,
+      repairedMaxMs = 0;
+    for (let i = 0; i < n; i++) {
+      if (!flags[i]) continue;
+      const _raw = typeof vals[i] === 'number' && isFinite(vals[i]) && vals[i] > 0 ? vals[i] : 0;
+      repairedMs += _raw;
+      if (_raw > repairedMaxMs) repairedMaxMs = _raw;
+    }
     /* THE LONGEST RUN, measured here because this is where the flags are made (Tern batch 57 B1).
        A run of in-range ectopic beats passes the [RR_MIN, RR_MAX] filter, so it enters the pool of
        the very beats it contaminates. Both roads read `runRefuses` rather than deriving a second
@@ -1700,11 +1816,58 @@
       flags,
       nArt,
       pct: +((nArt / n) * 100).toFixed(2),
+      /* 142 F2 · seconds, measured over every flagged beat. A clean record reads 0, and that 0 is
+         measured: the loop ran over every beat. */
+      repairedSec: +(repairedMs / 1000).toFixed(1),
+      repairedMaxSec: +(repairedMaxMs / 1000).toFixed(1),
       runMax,
       medWinBeats: ART_MED_WIN,
       runRefuses: runMax >= ART_MED_WIN,
       refusedRuns
     };
+  }
+
+  /* 142 F1 — IDENTICAL NEIGHBOURS, COUNTED BY RUN LENGTH. A run of identical intervals passes
+     `artifactClean` untouched: each beat IS the local median, so the deviation is 0 and the flag
+     never sets. An 8 h night of one repeated value then published rMSSD 0, SDNN 0 and no reason at
+     all — three numbers that describe a writer, not a heart.
+     The detector is a RUN-LENGTH test against the stream's own members, never a value-keyed one
+     (§∅): a single repeated pair is ordinary at millisecond resolution, so only a run of
+     `PD_FLAT_MIN_RUN` or more is counted, and the count travels as a tripwire with no floor. The
+     refusal it feeds is the separate, stronger statement below — a sample variance of exactly 0
+     over the whole record. */
+  const PD_FLAT_MIN_RUN = 4;
+  /** @param {number[]} vals @returns {{minRun:number,maxRun:number,nRuns:number,beats:number,pct:number|null}} */
+  function _pdFlatRunStats(vals) {
+    const n = Array.isArray(vals) ? vals.length : 0;
+    if (!n) return { minRun: PD_FLAT_MIN_RUN, maxRun: 0, nRuns: 0, beats: 0, pct: null };
+    let maxRun = 1,
+      nRuns = 0,
+      beats = 0,
+      run = 1;
+    for (let i = 1; i <= n; i++) {
+      if (i < n && vals[i] === vals[i - 1]) {
+        run++;
+        continue;
+      }
+      if (run > maxRun) maxRun = run;
+      if (run >= PD_FLAT_MIN_RUN) {
+        nRuns++;
+        beats += run;
+      }
+      run = 1;
+    }
+    return { minRun: PD_FLAT_MIN_RUN, maxRun, nRuns, beats, pct: +((beats / n) * 100).toFixed(2) };
+  }
+
+  /* 142 F1 — THE REFUSAL ITSELF: a sample variance of exactly 0. Every interval is the same number,
+     so rMSSD, SDNN and pNN50 are 0 by construction and none of them measured a heart. A record of
+     one beat has no sample variance to read, so it is not this refusal either. */
+  function _pdZeroVariance(vals) {
+    const n = Array.isArray(vals) ? vals.length : 0;
+    if (n < 2) return false;
+    for (let i = 1; i < n; i++) if (vals[i] !== vals[0]) return false;
+    return true;
   }
 
   // Beat times (seconds): real wall-clock if present, else cumulative RR.
@@ -1795,6 +1958,11 @@
       shortWins = [],
       runWins = [];
     const _runs = opts && Array.isArray(opts.runs) && opts.runs.length ? opts.runs : null;
+    /* 169 F1 — THE CLEANER'S FLAG COLUMN, so each row can say what share of its own beats the
+       cleaner replaced. `a` is the CLEAN series, so `flags` indexes it one for one. It is optional
+       and LAST in `opts`, so a caller that hands none gets `null` on the rows rather than a 0 that
+       would read as a clean window (§∅). */
+    const _flags = opts && opts.flags && opts.flags.length === N ? opts.flags : null;
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
@@ -1843,6 +2011,14 @@
            window. The row now states that span beside its metrics; no floor is set here. */
         let _ms = 0;
         for (const v of seg) _ms += v;
+        /* 169 F1 — THE REPLACED SHARE, PER WINDOW. A night with 60 % of its intervals replaced in
+           runs of 3 publishes 87 window rows, `rmssd 12.23` against the pre-clean 9.22, and no row
+           that says the beats are ours. The run refusal above catches a run of `ART_MED_WIN`; a run
+           of 3 is corrected from clean neighbours and is right to publish. What was absent is the
+           ANNOTATION, which is the owner's 2026-09-17 ruling: reduced coverage annotates. No floor
+           is set here, and no row is dropped on this count. */
+        let _nRep = 0;
+        if (_flags) for (let k = _i0; k < i; k++) _nRep += _flags[k] ? 1 : 0;
         wins.push({
           tMin: +(w0 / 60).toFixed(1),
           hr: +(60000 / m).toFixed(1),
@@ -1851,7 +2027,9 @@
           pnn: +pnn50(seg).toFixed(1),
           meanRR: +m.toFixed(1),
           measuredSec: +(_ms / 1000).toFixed(1),
-          beats: seg.length // A3: a refused window states its beat count, and a published one does too
+          beats: seg.length, // A3: a refused window states its beat count, and a published one does too
+          nReplaced: _flags ? _nRep : null,
+          replacedPct: _flags ? +((_nRep / seg.length) * 100).toFixed(1) : null
         });
         segs.push(seg);
       } else {
@@ -2158,13 +2336,29 @@
     const keptV = [];
     /** @type {number[] | null} */
     const keptT = tsMs ? [] : null;
+    let nAbsent = 0,
+      nZero = 0;
     for (let i = 0; i < vals.length; i++) {
       const v = vals[i];
-      if (typeof v !== 'number' || !isFinite(v)) continue;
+      if (typeof v !== 'number' || !isFinite(v)) {
+        nAbsent++;
+        continue;
+      }
+      /* 169 F2 — A 0 ms INTERVAL IS NOT A BEAT. It is finite, so the guard above passed it through
+         as a member, and `artifactClean` then read it as out of range and REPLACED it with the local
+         median. A 30 min strap loss on a real night added 1 800 such members, moved `hr` by 4.4 bpm
+         and left `rmssd` null. A negative interval is the same impossibility with a sign. Both leave
+         here, and `nZero` carries the count out of band, so `beats`, `meanRR` and `hr` describe the
+         beats the device DELIVERED. The count is apart from `nAbsent`, because the two name
+         different events: a member the writer never wrote against one the writer wrote as zero. */
+      if (v <= 0) {
+        nZero++;
+        continue;
+      }
       keptV.push(v);
       if (keptT) keptT.push(tsMs[i]);
     }
-    return { vals: keptV, tsMs: keptT, nAbsent: vals.length - keptV.length };
+    return { vals: keptV, tsMs: keptT, nAbsent: nAbsent, nZero: nZero };
   }
 
   /** A count that was measured, or null. @param {*} v @returns {number|null} */
@@ -2175,7 +2369,7 @@
   function _pdNormalizeRRInput(input) {
     if (Array.isArray(input)) {
       const d = _pdDropAbsent(input, null);
-      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nBlocked: null };
+      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nZeroIn: d.nZero, nBlocked: null };
     }
     if (input && typeof input === 'object') {
       const vals = input.intervals || input.vals || null;
@@ -2190,6 +2384,11 @@
             vals: _d.vals,
             tsMs: _d.tsMs,
             nAbsentIn: _d.nAbsent,
+            /* 169 F2 — the zeros this boundary dropped, PLUS the zeros the parser already dropped
+               on the way in. The two roads see different members, so one count alone understates
+               the loss: a parse result arrives with its zeros gone and its tally on `nZeroIn`. This
+               road always measured something, so it reads a number rather than null. */
+            nZeroIn: (_pdCount(input.nZeroIn) || 0) + _d.nZero,
             /* The parser's device-blocked count (B5). null when the caller carried none: a bare
                interval list never passed the parser, so nothing measured a count for it (§∅). */
             nBlocked: _pdCount(input.nBlocked),
@@ -2201,7 +2400,7 @@
           input._seamsSidecar || input.seamsSidecar || null
         );
     }
-    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nBlocked: null };
+    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nZeroIn: null, nBlocked: null };
   }
 
   // Pure reproduction of the EXPORT-relevant subset of calculate(): artifact-clean
@@ -2268,7 +2467,10 @@
        the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
        two-clock loop and its two bounds used to sit here, where the drop road could not reach them
        (Tern batch 69 A1). */
-    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: cleanR.runRefuses });
+    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
+    const _pdFlat = _pdFlatRunStats(a);
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: cleanR.runRefuses, zeroVariance: _pdZeroVariance(a) });
+    const _pdZeroVar = _drop.zeroVariance === true;
     const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
        cannot see: it compares two clocks that both kept ticking, while the sidecar was written at the
@@ -2310,18 +2512,39 @@
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = _drop.scan;
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
+      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
           pnA = win.wins.map((w) => w.pnn);
-        dispRm = +medianOf(rmA).toFixed(2);
-        dispSd = +medianOf(sdA).toFixed(2);
-        dispPn = +medianOf(pnA).toFixed(1);
+        /* 142 F1 — THE WINDOW MEDIANS CANNOT REPAIR THIS ONE. The other three refusals drop the
+           windows they describe, so a median over the windows that remain is a real measurement
+           and §2e below is right to let it stand. A flat record has no such window: every window
+           is the same repeated value, so a median over them is 0 and would put a number back where
+           the whole-record statistic refused. */
+        /* 179 S3 — A DISCONTINUOUS RECORD REFUSES THE WINDOW MEDIANS TOO. The composite road below
+           says a seam carries into `dispRm` and `dispSd`, because `windowAnalysis` drops the windows the
+           seam falls in. It does not. A 3 h record with one backward 180 s step drops ONE window of 36
+           and leaves 35, so the median came back a number and the record published `lnRMSSD 1.723`,
+           `stress 94`, `hrv 0` and `focus 39` beside an `rmssd` refused as `clock-seam` (measured
+           2026-12-04). The owner's ruling of 2026-09-17 is that a DISCONTINUITY refuses and that reduced
+           COVERAGE annotates, and a record in two stretches is the first case. An `ectopic-run` is the
+           second: PU-4 keeps the median over the windows the run did not touch, so the test names the two
+           discontinuity reasons and nothing else. The cross-night trend reads `dispRm`, `dispSd` and
+           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
+        /* The representative window is a PICK over the window population, never a published
+           figure, so it reads the median even where the record refuses to publish one. A null here
+           made `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
+        const _rmMedian = +medianOf(rmA).toFixed(2);
+        const _pdDiscont = _drop.discontinuous === true;
+        const _pdNoMedian = _pdZeroVar || _pdDiscont;
+        dispRm = _pdNoMedian ? null : _rmMedian;
+        dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
+        dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
         let bi = 0,
           bd = Infinity;
         for (let i = 0; i < rmA.length; i++) {
-          const d = Math.abs(rmA[i] - dispRm);
+          const d = Math.abs(rmA[i] - _rmMedian);
           if (d < bd) {
             bd = d;
             bi = i;
@@ -2332,13 +2555,22 @@
           sl = [],
           sv = [],
           srr = [],
+          ss = [],
           slh = [];
+        /* 179 S2 — ONE POPULATION FOR THE BANDS AND FOR THE RATIO. This loop used to push every
+           window's bands and only the windows that produced a ratio. So 12 flat windows of 20 held
+           the band medians at 0 while `lfhf` summarised the other 8, and the night published
+           `tp 0`, `hf 0` beside `lfhf 75.556`. A window whose spectrum refused now carries `null`
+           bands and no ratio, so one test governs both, and `specWindows` publishes how many
+           windows the medians summarise. */
         for (const seg of win.segs) {
           const w = lombScargle(seg, 256);
+          if (!(w.lfhf != null && isFinite(w.lfhf))) continue; // the admission test for BOTH the bands and the ratio
           sh.push(w.hf);
           sl.push(w.lf);
           sv.push(w.vlf);
-          if (w.lfhf != null && isFinite(w.lfhf)) slh.push(w.lfhf); // §5.2 — per-segment RATIO
+          slh.push(w.lfhf); // §5.2 — per-segment RATIO
+          if (w.spanSec != null) ss.push(w.spanSec); // 198 S3 — the span this window's own bands were drawn over
           if (w.respRate != null && w.respRate > 0) srr.push(w.respRate); // ∅ N1-34: a window with no HF peak carries null, and null is not a rate
         }
         // DEEP-AUDIT-2026-07-14 §3: define tp as the band SUM, not a 4th independent median — the
@@ -2346,9 +2578,9 @@
         // mirroring ECGDex:601 / PpgDex. Otherwise Total Power + the HF/LF fraction bars (hf/(tp||1))
         // surface numbers that don't reconcile with the bands beside them (~5–20 % on overnight). The
         // per-segment tp (w.tp) is therefore no longer collected — it never survived the median anyway.
-        const _wh = Math.round(medianOf(sh)),
-          _wl = Math.round(medianOf(sl)),
-          _wv = Math.round(medianOf(sv));
+        const _wh = sh.length ? _pdBandMs2(medianOf(sh)) : null,
+          _wl = sh.length ? _pdBandMs2(medianOf(sl)) : null,
+          _wv = sh.length ? _pdBandMs2(medianOf(sv)) : null;
         /* §5.2 — LF/HF IS A PER-SEGMENT QUANTITY, so a night is the MEDIAN OF THE RATIOS, never the
          ratio of the band medians. The Task Force defines LF/HF within one stationary ~5-min spectrum;
          aggregating a night therefore means summarising per-segment ratios, and by Jensen a
@@ -2358,12 +2590,32 @@
          ECGDex (`median(epochs.map(e => e.lfhf))`) and PpgDex (`median(lhA)`) already do this; PulseDex
          was the 1-of-3 outlier, and the Integrator read all three into ONE `hrvConsensus.lfhf` spread —
          publishing a purely DEFINITIONAL gap as sensor disagreement on identical beat truth. */
-        winSpec = { hf: _wh, lf: _wl, vlf: _wv, tp: _wv + _wl + _wh, lfhf: slh.length ? +medianOf(slh).toFixed(3) : null, respRate: srr.length ? +medianOf(srr).toFixed(1) : null }; // ∅ N1-34: no window produced a rate, which is not a rate of 0
+        winSpec = {
+          hf: _wh,
+          lf: _wl,
+          vlf: _wv,
+          tp: sh.length && _wv != null && _wl != null && _wh != null ? _wv + _wl + _wh : null,
+          lfhf: slh.length ? +medianOf(slh).toFixed(3) : null,
+          respRate: srr.length ? +medianOf(srr).toFixed(1) : null,
+          windows: sh.length,
+          spanSec: ss.length ? +medianOf(ss).toFixed(1) : null,
+          segs: win.segs.length
+        }; // ∅ N1-34: no window produced a rate, which is not a rate of 0
       }
     }
 
     const ls = lombScargle(longRec ? repSeg : a);
-    const sp = winSpec ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf } : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf };
+    /* 198 S2 — THE SPECTRUM REFUSES WITH THE TIME-DOMAIN FAMILY. `_pdRefuses` nulled `rmssd`,
+       `sdnn` and `pnn50` and left `tp`, `vlf`, `lf`, `hf` and `lfhf` published with no reason beside
+       them, so a record refused for a clock seam or an ectopic run still shipped a frequency block a
+       reader would read as measured. The spectrum is drawn from the same intervals the time-domain
+       family refused, so one refusal governs both, and the export carries `hrvReason` on the block
+       (`frequency.reason`). This is the half of B1 that PR #6719 left published. */
+    const sp = _pdRefuses
+      ? { tp: null, hf: null, lf: null, vlf: null, windows: null, basis: null, spanSec: null }
+      : winSpec
+        ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
+        : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf, windows: ls.tp == null ? 0 : 1, basis: 'whole-record', spanSec: ls.spanSec };
     const ans = ansBalance(sp.hf, sp.lf);
 
     /* ∅ CONVENTION — THIS NODE PUBLISHES THE WHOLE-RECORD RATE, AND THE EXPORT SAYS SO.
@@ -2414,7 +2666,8 @@
        `null.toFixed` throws. The app road carries the same two lines. */
     const _lnRm = lnR(cRm);
     const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
-    const lfhfv = winSpec ? winSpec.lfhf : ls.lfhf;
+    // 198 S2 — the ratio is drawn from the same spectrum, so it refuses with the bands above.
+    const lfhfv = _pdRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
 
     // EXPORT-IDENTITY §2.1 / -FOLLOWUPS §1: deterministic, identity-free recording handle.
     // If the input was already a SignalFrame the adapter stamped its contentId (toSignalFrame);
@@ -2466,10 +2719,16 @@
          always ran over every parsed interval — a clean record reads 0, and 0 here is measured. */
       artifactPct: cleanR.pct,
       nArtifact: cleanR.nArt,
+      /* 142 F2 — the span the correction replaced, beside the count of what it replaced. */
+      repairedSec: cleanR.repairedSec,
+      repairedMaxSec: cleanR.repairedMaxSec,
       /* ∅ THE ABSENCE REPORTS ITSELF. `_pdDropAbsent` removed this many non-finite members before the
          cleaner ran, so a consumer can tell 610 beats out of 610 from 610 out of 900. It is null, not
          0, when the input carried no array to count (§∅: a number that was not measured is not 0). */
       nAbsentIn: f.nAbsentIn != null ? f.nAbsentIn : null,
+      /* 169 F2 — the 0 ms members the boundary and the parser refused, counted apart from the
+         non-finite ones above. null means that no step measured the count (§∅). */
+      nZeroIn: f.nZeroIn != null ? f.nZeroIn : null,
       nBlocked: f.nBlocked != null ? f.nBlocked : null,
       blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
       nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
@@ -2506,10 +2765,28 @@
             }
           : null,
       seamState: _pdSeam.ann,
+      /* 142 F1 — THE TRIPWIRE TRAVELS WHETHER OR NOT IT REFUSED. `maxRun` is the longest run of
+         identical neighbouring intervals, `nRuns` counts the runs of at least `minRun`, and `pct` is
+         the share of the record those runs hold. A clean night reads `maxRun` 1 or 2 and `nRuns` 0,
+         which is a measurement; `null` would say nobody looked. `zeroVariance` is the stronger
+         statement that refused the family above. */
+      flatRuns: { minRun: _pdFlat.minRun, maxRun: _pdFlat.maxRun, nRuns: _pdFlat.nRuns, beats: _pdFlat.beats, pct: _pdFlat.pct },
+      zeroVariance: _pdZeroVar,
       tp: sp.tp,
       hf: sp.hf,
       lf: sp.lf,
       vlf: sp.vlf,
+      /* 179 S2 — THE POPULATION TRAVELS WITH THE MEDIANS. `specWindows` counts the windows whose
+         spectrum produced both bands and a ratio, and `specBasis` names which road drew them.
+         A reader of `lfhf` beside `hf` now holds the count the two summarise. */
+      specWindows: sp.windows,
+      specBasis: sp.basis,
+      /* 198 S3 — THE SPAN REACHES THE READER, NOT ONLY THE WINDOW. `lombScargle` returns the
+         elapsed time its own bands were drawn over, and the record-level spectrum dropped it. So a
+         300 s whole-record road published a VLF band whose slowest grid bin needs 333 s, and the
+         number that says so stayed inside the function. The window road publishes the MEDIAN window
+         span, which is the span each admitted band median was drawn over. */
+      specSpanSec: sp.spanSec,
       stress,
       hrv,
       energy,
@@ -2648,7 +2925,11 @@
         pnn50: _pdEpNz(w.pnn),
         meanRR: _pdEpNz(w.meanRR),
         measuredSec: _pdEpNz(w.measuredSec),
-        beats: _pdCount(w.beats)
+        beats: _pdCount(w.beats),
+        /* 169 F1 — the share of this epoch's beats the cleaner replaced, carried from the window
+           row. A consumer that fuses an epoch can then weight it by how much of it is ours. */
+        nReplaced: _pdEpNz(w.nReplaced),
+        replacedPct: _pdEpNz(w.replacedPct)
       }));
     return {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
@@ -2658,6 +2939,14 @@
         contentId: r.contentId ?? null,
         startEpochMs: r.t0Ms ?? null,
         offsetMin: r.offsetMin ?? null,
+        /* 169 F3 — WHERE THE START CAME FROM, BESIDE THE START ITSELF.
+           `content` means a stamp in the rows, `filename` means a 14-digit stamp in the file name
+           (Clock Contract §4 anchor 2), and `none` means the app looked in both and found neither.
+           `null` is a FOURTH answer and not a synonym for `none`: it says no step measured the
+           source, which is what `pdComputeResult` reports, because the pure road never sees a file
+           name. A reader that cannot tell a filename anchor from a content stamp cannot judge the
+           fusion weight of the night. */
+        t0Source: r.t0Source ?? null,
         durationMin: r.durMin,
         clockSeamScan: r.clockSeamScan ?? null,
         ...(r.clockSeams ? { clockSeams: r.clockSeams } : {}),
@@ -2667,6 +2956,13 @@
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        /* 142 F1 — identical-neighbour runs, counted by run length. A reader can then tell a flat
+           night from a measured one without re-deriving it from the intervals. */
+        flatRuns: r.flatRuns ?? null,
+        /* 142 F2 — a count of corrected beats hides a hole's LENGTH, so the span travels beside it.
+           null means that no step measured it, never a record the cleaner left alone. */
+        repairedSec: r.repairedSec ?? null,
+        repairedMaxSec: r.repairedMaxSec ?? null,
         /* B5: the two removals BEFORE the cleaner, named by where each happened. `nBlocked` is the
            device's own invalid flag, counted by the parser; `nAbsent` is the non-finite members the
            boundary dropped. null means that no step measured the count, never a clean record. */
@@ -2676,6 +2972,9 @@
         blockerColumnAbsent: r.blockerColumnAbsent ?? null,
         nCellUnread: r.nCellUnread ?? null,
         nAbsent: r.nAbsentIn ?? null,
+        /* 169 F2 — a third removal, named by what it was: an interval the writer wrote as 0 ms or
+           less. It is not a beat, so it never reaches `beats`, `meanRR` or `hr`. */
+        nZero: r.nZeroIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
         ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),
         ...(r.ectopicRunWindows ? { ectopicRunWindows: r.ectopicRunWindows } : {}),
@@ -2752,7 +3051,9 @@
           windowNote:
             'rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
         },
-        frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf },
+        /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
+           band is explained where it sits. `null` on a published record means the spectrum ran. */
+        frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf, windows: r.specWindows ?? null, basis: r.specBasis ?? null, spanSec: r.specSpanSec ?? null, reason: r.hrvReason ?? null },
         poincare: { sd1: r.sd1, sd2: r.sd2 }
       },
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
@@ -2964,6 +3265,10 @@
     pdSeamVerdict,
     pdClockCross,
     pdDropVerdict,
+    _pdFlatRunStats, // 142 F1 — identical-neighbour runs, counted by run length
+    _pdZeroVariance,
+    _pdBandMs2, // 179 S2 — one band rounder, so the app and the DSP publish the same ms2
+
     _pdSeamState,
     _pdSeamScanWith,
     arrMin,
