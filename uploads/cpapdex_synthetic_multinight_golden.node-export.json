@@ -246,6 +246,14 @@
           "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
+        },
+        "ownWeight": {
+          "weightAbsentCount": 0
+        },
+        "poolExcluded": {
+          "sessions": 0,
+          "nights": 0,
+          "reason": "no-denominator"
         }
       },
       "periodicBreathingPct": {
@@ -305,6 +313,9 @@
           "centralIndex": 6,
           "odi": 6,
           "periodicBreathingPct": 20
+        },
+        "metricWeights": {
+          "odi": 0.05
         }
       },
       {
@@ -320,6 +331,9 @@
           "centralIndex": 6,
           "odi": 6,
           "periodicBreathingPct": 20
+        },
+        "metricWeights": {
+          "odi": 0.05
         }
       },
       {
@@ -335,6 +349,9 @@
           "centralIndex": 6,
           "odi": 6,
           "periodicBreathingPct": 20
+        },
+        "metricWeights": {
+          "odi": 0.05
         }
       }
     ],
