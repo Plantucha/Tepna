@@ -873,7 +873,13 @@ def prev_night_dir(ndir: str) -> str | None:
 
 
 def resumable_set(
-    ndir: str, vendor: str, model: str, device_id: str, now: _dt.datetime, window_s: float
+    ndir: str,
+    vendor: str,
+    model: str,
+    device_id: str,
+    now: _dt.datetime,
+    window_s: float,
+    now_epoch: float | None = None,
 ) -> tuple[_dt.datetime, str] | None:
     """`(stamp, directory)` of this device's newest resumable set, searching `ndir` AND the previous
     day's folder — or None, meaning mint a fresh set.
@@ -908,7 +914,14 @@ def resumable_set(
 
     No extra time guard is needed for cost or correctness: `window_s` (default 300 s) already means a
     set in yesterday's folder can only win within minutes of midnight. The price is one `os.listdir` of
-    a directory that is nearly always either the right answer or empty."""
+    a directory that is nearly always either the right answer or empty.
+
+    -- `now_epoch`: THE WINDOW IS JUDGED ON INSTANTS ----------------------------------------------
+    `now` is the session's floating civil stamp, and it answers the stale-STAMP guard below, which is
+    civil arithmetic on both sides. The MTIME window is a different question — how long ago did this
+    set last WRITE — and MTIME is a real epoch. `now_epoch` is that reference, defaulting to the clock.
+    A test that ages its files from a synthetic `now` passes its own, which is what keeps the window
+    check able to fail at all."""
     prefix = f"{vendor}_{model}_{device_id}_"
     prev = prev_night_dir(ndir)
     cands: list[tuple[float, str, str]] = []
@@ -923,7 +936,16 @@ def resumable_set(
     # Newest WRITE wins, never newest folder: the entire judgement is "did this set write recently",
     # and a stale set in today's folder must not outrank a live one still being written last night.
     mtime, stamp, where = max(cands, key=lambda c: c[0])
-    if (now.timestamp() - mtime) >= window_s:
+    # THE AGE IS AN INSTANT QUESTION, AND `now` IS NOT AN INSTANT (2026-12-04, residue
+    # `2026-12-02-a-session-opened-in-the-repeated-hour-reads-its-stamps-at-fold-0`). `now` is the
+    # session's FLOATING civil stamp (Clock Contract §1), and `.timestamp()` resolves an AMBIGUOUS
+    # civil time at FOLD 0. A session that opens inside the second pass of a fall-back hour carries no
+    # absorbed shift, so every age read 3 600 s short: a set that last wrote an hour ago looked fresh
+    # and was resumed. The stale-stamp guard below does not catch it, because a fresh stamp passes it.
+    # MTIME is a real epoch, so its reference must be one too. `now_epoch` exists for a test that ages
+    # its own files from a synthetic clock — production passes nothing and reads the instant here.
+    ref_epoch = _time.time() if now_epoch is None else now_epoch
+    if (ref_epoch - mtime) >= window_s:
         return None
     try:
         stamp_dt = _dt.datetime.strptime(stamp, "%Y%m%d%H%M%S")
@@ -1036,7 +1058,7 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
             when = _dt.datetime.strptime(cols[0], "%Y-%m-%dT%H:%M:%S.%f")
         except ValueError:
             return None
-        return int(cols[1]), when.timestamp() * 1000.0
+        return int(cols[1]), _phone_ms(when)
     return None
 
 
@@ -1137,6 +1159,10 @@ def _phone_ms(when: _dt.datetime) -> float:
 # ⚠️ If this and the ECGDex constant ever diverge, the detector and the emitter disagree about what a
 # seam IS, and the node's cross-check (which reads this file) becomes a false alarm generator.
 SEAM_BOUND_MS = 60000
+
+# THE AXIS `host_offset_ms` IS DRAWN ON, written into every sidecar header. One token, so the writer
+# and the test that reads it cannot drift apart. `_phone_ms` is the producer (Clock Contract §1).
+_HOST_AXIS = "floating-civil-ms"
 
 # THE ENTRY POINTS THAT CARRY A DEVICE CLOCK, named rather than counted. A count would encode "seven"
 # as the invariant; the question a reader actually has is WHICH, and the gate asserts this set feeds
@@ -1320,11 +1346,25 @@ class _SeamSidecar:
             if not resumed:
                 # The file reproduces itself: a consumer reads the bound that PRODUCED these rows
                 # rather than whatever the default has moved to since.
+                # `host_axis=` NAMES THE AXIS `host_offset_ms` IS DRAWN ON, for the same reason
+                # `device_axis=` names the device column: the number is a DIFFERENCE of two clocks, and
+                # it means nothing until a reader knows which axis the host half sits on. Before
+                # 2026-12-04 this writer took `.timestamp()`, a real epoch in the HOST's own zone — a
+                # value no reader elsewhere can reproduce, and one that resolved an ambiguous civil
+                # time at fold 0. It is now `_phone_ms`, the floating wall-clock ms of Clock Contract
+                # §1 — the SAME axis every reader already parses column 0 on. A file with no
+                # `host_axis=` key was written by the older code.
                 self._fh.write(
                     f"# stream={self.stream} rule=clock-seam bound_ms={SEAM_BOUND_MS} unit=ms"
-                    f" basis=device-minus-host device_axis={self.device_axis}\n"
+                    f" basis=device-minus-host device_axis={self.device_axis}"
+                    f" host_axis={_HOST_AXIS}\n"
                 )
                 self._fh.write("phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n")
+            else:
+                # A RESUMED FILE CAN HOLD TWO AXES, and its header is already written, so the note is
+                # the only place that can say so. Deliberately carries neither `stream=` nor
+                # `bound_ms=`: a reader keys the parameter line on that pair, and this is not it.
+                self._fh.write(f"# host_axis={_HOST_AXIS} rows=appended-at-resume\n")
             self._flush_pmd_note()  # negotiated before the first sample; write it under the header
         except OSError as e:  # a sidecar that cannot open must not stop the recording it annotates
             # The open is the one failure with no file of its own to record it, so the log is its only
@@ -1405,7 +1445,7 @@ class _SeamSidecar:
         fh = self._fh
         assert fh is not None  # only reachable when `_ensure` opened it — same narrowing as
         try:  # `_RunSidecar.feed`, which is reachable only from an open writer
-            phone_ms = phone.timestamp() * 1000.0
+            phone_ms = _phone_ms(phone)
             if self._first_ns is None:
                 self._first_ns = sensor_ns
             if self._prev_ns is not None and self._prev_phone_ms is not None:
