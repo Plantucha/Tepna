@@ -245,13 +245,24 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return 'CSR↔PB corroborate (Δ' + fnum(c.delta, 1) + 'pp)';
   }
 
+  /* ∅ Tern batch 180 (189 A1 = 219 S1) — THE TILE NAMES THE SPAN THE RATE WAS MEASURED OVER. Four
+   events over ten mask-on minutes publish `residualAHI 24`, and over eight hours the same four
+   events publish 0.5. The tile printed only "device-scored", so the two reads were indistinguishable
+   on the card that leads with the number. The owner's 2026-09-17 ruling makes reduced coverage
+   ANNOTATE rather than refuse, so the value stays and the span travels beside it. When the node
+   refused the rate it already states its own token, and that token is the honest sub. */
+  function _cpAhiSub(nm) {
+    if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason || 'device-scored';
+    return nm.usageHours == null ? 'device-scored \u00b7 mask-on span unstated' : 'device-scored over ' + fnum(nm.usageHours, 2) + ' h mask-on';
+  }
+
   function renderKPIs(night) {
     var nm = night.metrics || {};
     var s0 = (night.sessions && night.sessions[0]) || {};
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
     var out = '';
     var ahiS = sev(5, 15, nm.residualAHI, true);
-    out += kpiTile('residualAHI', fnum(nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, 'device-scored');
+    out += kpiTile('residualAHI', fnum(nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, _cpAhiSub(nm));
     /* §∅ — `usageHours` is mask-on hours (pressure > 0). When the DSP could not measure
        them it publishes `usageReason` and nulls the pooled figure; drawing the recording
        envelope under this label would answer the refused question with a different one.
@@ -400,11 +411,37 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var coverageKnown = hasT0 && lastEnd != null;
     var hours = coverageKnown ? Math.max(1, Math.ceil((lastEnd - t0) / 3600000)) : Math.max(1, Math.ceil((night && night.therapyHours) || 1));
     var axisBasis = coverageKnown ? 'session-span' : 'therapy-hours';
+    /* ∅ Tern batch 180 (189 A2) — COVERAGE IS THE MASK-ON TIME, NOT THE RECORD'S WALL SPAN. The
+       overlap below ran over the session spans, and the EDF road's span is the record length. A
+       mask-off stretch INSIDE one session therefore drew as a covered hour, and only the gaps
+       BETWEEN sessions ever read as off-mask. The session now states its own mask-on runs, so the
+       same overlap body answers over them whenever it has them.
+
+       The AXIS keeps the wall span: the night did extend that far, and an hour with no therapy must
+       still exist to be drawn as unmeasured. The codegen road's span IS its mask-on time (its
+       `durMin` comes from `usageHours`), so the fallback below is that road's own measurement and
+       not a guess. `coverageBasis` names which of the two answered. */
+    var covSpans = [];
+    var sessionsWithRuns = 0;
+    ((night && night.sessions) || []).forEach(function (sn) {
+      var runs = sn && sn.maskOnSpans;
+      if (runs && runs.length) {
+        sessionsWithRuns++;
+        runs.forEach(function (r) {
+          if (r && isFinite(r.a) && isFinite(r.b) && r.b > r.a) covSpans.push({ a: r.a, b: r.b });
+        });
+        return;
+      }
+      var a = sn && sn.t0Ms,
+        b = sn && sn.endMs;
+      if (a != null && isFinite(a) && b != null && isFinite(b) && b > a) covSpans.push({ a: a, b: b });
+    });
+    var coverageBasis = coverageKnown ? (sessionsWithRuns ? 'mask-on-runs' : 'session-span') : null;
     var coveredMin = coverageKnown
       ? new Array(hours).fill(0).map(function (_z, i) {
           var lo = t0 + i * 3600000,
             hi = lo + 3600000;
-          return +spans
+          return +covSpans
             .reduce(function (m, x) {
               return m + Math.max(0, Math.min(hi, x.b) - Math.max(lo, x.a)) / 60000;
             }, 0)
@@ -429,7 +466,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         else outside++;
       });
     });
-    return { hours: hours, buckets: buckets, untimed: untimed, outside: outside, coveredMin: coveredMin, coverageKnown: coverageKnown, axisBasis: axisBasis };
+    return { hours: hours, buckets: buckets, untimed: untimed, outside: outside, coveredMin: coveredMin, coverageKnown: coverageKnown, axisBasis: axisBasis, coverageBasis: coverageBasis };
   }
   function drawAhiByHour(cv, night) {
     if (!cv) return;
@@ -810,6 +847,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
           trunc +
           '</span>' +
           '</div>';
+        /* ∅ Tern batch 180 (189 A2) — THE ROW NAMES THE MASK-OFF MINUTES IT HOLDS. The row printed
+           the wall minutes beside the mask-on hours, and only the gap BETWEEN two sessions ever
+           said "off-mask". A session that ran four hours with the mask off for one of them read as
+           four covered hours with a smaller number beside it, and no line named the stretch. The
+           figure is the session's own, and the row stays silent when the session states none or
+           when it measured nothing off. */
+        if (s.maskOffMin) line += '<div class="sess-gap">⟂ mask off ' + fnum(s.maskOffMin, 1) + ' min inside this session</div>';
         if (gap) line += '<div class="sess-gap">⟂ off-mask gap ' + fnum(gap.gapMin, 1) + ' min before next session</div>';
         return line;
       })
@@ -995,6 +1039,19 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return n + (n === 1 ? ' night' : ' nights') + (span != null ? ' over ' + span + (span === 1 ? ' calendar day' : ' calendar days') : '');
   }
 
+  /* ∅ Tern batch 180 (219 T1) — THE TILE NAMES THE BASIS OF THE MEAN. A residual-AHI mean is a
+   mean of RATES, and the node now weighs each night by its mask-on hours, so the number on this
+   tile is the pooled events over the pooled hours. A reader cannot tell that from the figure alone,
+   and the two bases differ by a factor on any month holding one short night. The sub also names the
+   nights the node could not weigh, and it carries the node's own reason when no night of the window
+   stated its mask-on hours. */
+  function ahiTrendSub(a) {
+    if (a.mean == null) return a.meanReason || 'not scored';
+    var sub = 'over ' + fnum(a.weightHours, 1) + ' mask-on hours';
+    var k = a.nAbsentWeight;
+    return k ? sub + ' · ' + k + (k === 1 ? ' night unweighed' : ' nights unweighed') : sub;
+  }
+
   function renderHistory(nights) {
     if (!nights || nights.length < 2 || !D.buildLongitudinal) return '';
     var lng = D.buildLongitudinal(nights);
@@ -1032,6 +1089,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           'AHI ' +
           lng.ahiTrend30d.n +
           '-night' +
+          '</div><div class="kpi-sub">' +
+          esc(ahiTrendSub(lng.ahiTrend30d)) +
           '</div></div>'
         : '');
     // trend rows from the cross-night block
@@ -1267,6 +1326,21 @@ import { CpapDsp } from './cpapdex-dsp.js';
       color = 'neutral';
       tier = 'AHI unavailable';
       note = 'No device-scored events parsed for this night.';
+    } else if (nm.usageHours == null || nm.usageHours < 4) {
+      /* ∅ Tern batch 180 (189 A1 = 219 S1) — A TIER IS A VERDICT ON THE THERAPY, AND TEN MINUTES OF
+         MASK-ON TIME DO NOT CARRY ONE. Four events over 10 min read "Poorly controlled", and the
+         same four events over 8 h read "Well-controlled": the headline word came from a rate with
+         no exposure beside it. The number stays, because reduced coverage annotates (the owner's
+         2026-09-17 ruling), and the hero withholds the TIER below the same 4 h adherence floor this
+         card already applies to usage. The span travels in the note, so a reader sees why. */
+      color = 'neutral';
+      tier = 'Control not scored';
+      note =
+        'Residual AHI reads ' +
+        fnum(ahi, 1) +
+        '/hr over ' +
+        (nm.usageHours == null ? 'a mask-on span this night never stated' : fnum(nm.usageHours, 2) + ' h of mask-on time') +
+        '. That is below the 4 h adherence floor this card applies, so no control tier is scored for it.';
     } else if (ahi < 5) {
       color = 'good';
       tier = 'Well-controlled';
