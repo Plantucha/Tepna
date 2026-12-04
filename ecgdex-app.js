@@ -711,7 +711,11 @@ self.onmessage = async (e) => {
         l: 'AF Screen',
         v: { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag', insufficient: '—' }[af],
         /* §∅ — an insufficient screen has no percentage; printing "null% irregular" states one. */
-        sub: r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened',
+        /* S2 — a screen that refused windows states how many, so "not screened" and "nothing to
+           screen through the dropouts" are not the same sentence. */
+        sub:
+          (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
+          (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' window(s) over a dropout' : ''),
         s: { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af]
       });
     }
@@ -724,24 +728,36 @@ self.onmessage = async (e) => {
         s: hs.severity
       });
     }
+    /* ∅ S1 (Tern batch 156) — "(med)" IS A CLAIM ABOUT THE BASIS, SO IT READS THE BASIS. These
+       labels keyed on `r.longRec`, which is a duration test, while the per-epoch medians are
+       published only when at least three epochs survived. A long record whose epochs nearly all
+       refused therefore printed the whole-record value under a label naming a median of 5-min
+       epochs. `analyze` now states the basis it used, and when a long record fell back, the
+       sub-line says so and gives the number of epochs that scored. */
+    const _epMed = r.dispBasis === 'epoch-median';
+    /* The count is the DSP's own `epochs.length`, so an absent count is a path fault, not a
+       short night. It says so rather than printing a 0 nobody counted (§∅). */
+    const _nEpScored = r.dispEpochsScored;
+    const _epWord = _nEpScored == null ? 'epochs scored not counted' : _nEpScored + ' epoch' + (_nEpScored === 1 ? '' : 's') + ' scored';
+    const _basisSub = r.longRec && !_epMed ? 'whole record · ' + _epWord + ' · ' : '';
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
          arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
          name as that tile's sub-line when `analyze` named one. */
-      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: r.longRec ? 'bpm · median' : 'bpm', s: hrStat(r.dispHr) },
+      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: _epMed ? 'bpm · median' : 'bpm', s: hrStat(r.dispHr) },
       {
-        l: 'rMSSD' + (r.longRec ? ' (med)' : ''),
+        l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, 'ms'),
         hv: r.dispRm,
-        sub: r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good',
+        sub: _basisSub + (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
         s: r.ageEntered && r.expRmssd ? (r.dispRm == null ? 'neutral' : r.dispRm >= r.expRmssd ? 'ok' : r.dispRm > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.dispRm, 30, 20)
       },
       {
-        l: 'SDNN' + (r.longRec ? ' (med)' : ''),
+        l: 'SDNN' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispSd, 'ms'),
         hv: r.dispSd,
-        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : '≥50 good',
+        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : _basisSub + '≥50 good',
         s: r.tier === 'ultra-short' ? 'neutral' : sc(r.dispSd, 50, 30)
       },
       {
@@ -964,12 +980,24 @@ self.onmessage = async (e) => {
       (r.poincareRep ? ` <span style="opacity:.6">· representative 5-min window</span>` : '');
     // rMSSD trend (epochs)
     if (r.epochs.length >= 3) {
-      const rmPts = r.epochs.map((e) => ({ x: e.tMin, y: e.rmssd }));
-      const hrPts = r.epochs.map((e) => ({ x: e.tMin, y: e.hr }));
+      /* ∅ S4 (Tern batch 156) — the series comes from `ECGUI.epochSeries`, which merges the refused
+         windows in as null points so the line breaks where the evidence does. The app keeps no
+         second copy of that merge. The caption names the refusals, because a gap that no sentence
+         explains is read as a drawing fault. */
+      const _ser = UI.epochSeries(r.epochs, r.epochsRefused);
+      const rmPts = _ser.rm;
+      const hrPts = _ser.hr;
+      const _refNote = _ser.refused
+        ? ` · ${_ser.refused} refused (${Object.keys(_ser.byReason)
+            .sort()
+            .map((k) => `${k} ${_ser.byReason[k]}`)
+            .join(', ')})`
+        : '';
+      const _medWord = r.dispBasis === 'epoch-median' ? 'median' : 'whole record';
       $('trendBody').innerHTML =
-        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${pv(r.dispRm, ' ms')}</span></div>` +
+        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${_medWord} ${pv(r.dispRm, ' ms')}${_refNote}</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.dispRm, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' ms' }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">median ${pv(r.dispHr, ' bpm')}</span></div>` +
+        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' });
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
@@ -1105,7 +1133,7 @@ self.onmessage = async (e) => {
       ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
-    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, QRS width (${m.medW != null ? 'median ' + m.medW + ' ms' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue). ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
+    <div class="q-note">Beats classified <b>N / PVC / PAC</b> from prematurity, QRS width (${m.medW != null ? 'median ' + m.medW + ' ms' : 'no plausible width measured'}) &amp; template correlation; ectopic beats are tagged on the waveform above (PVC purple, PAC blue), and a beat the classifier could not assess carries <b>?</b> rather than an ectopic label. ${m.runsGE3 > 0 ? '<b style="color:var(--red)">⚠ Ventricular run(s) ≥3 beats detected — review.</b>' : 'No ventricular runs ≥3.'}</div>`;
 
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
@@ -1151,7 +1179,7 @@ self.onmessage = async (e) => {
       <div class="gang-pill" style="border-color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'ok' ? 'green' : afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})"><b>AF screen:</b> ${afLabel}</div>
       <div class="gang-pill">irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
       <div class="gang-pill">ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
-      <div class="gang-pill">${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}</div>
+      <div class="gang-pill">${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}</div>
     </div>
     <div class="q-note" style="margin-top:10px"><b>Directional, not diagnostic.</b> A single lead at 130 Hz resolves QRS/QT/PR/ST as <b>within-subject overnight trends</b>, not 12-lead clinical measurements. AF screen is RR-irregularity-based — P-wave morphology is weak at this rate, so it screens only and never diagnoses.</div>`;
     $('morphSection').style.display = 'block';

@@ -85072,6 +85072,313 @@
       } else T.skip('pulsedex-render.js / pulsedex-app.js source unavailable');
     });
 
+    /* ∅ ECGDex — EVERY WINDOW ENGINE READS THE SAME MASK, AND EVERY READER NAMES WHAT IT DREW
+       (Tern batch 156, unit EV-1: rows S1 to S4). Four surfaces over one record: the AF screen scored
+       32-beat windows that a lead-off hole ran through, the KPI tiles labelled a whole-record value
+       "(med)", the strip labelled an unassessed beat PAC, and the rMSSD trend ruled a straight line
+       across a refused epoch. The two render helpers are executed, the DSP basis comes off a real
+       `analyze`, and the tiles are drawn by the SHIPPED `renderKPI` in an isolated realm over the
+       REAL `ECGDSP` and `ECGUI`. */
+    group(
+      '∅ ECGDex — the AF screen refuses a window over a dropout, and each reader names its own basis (Tern batch 156 S1-S4)',
+      'ecgdex-dsp · ecgdex-morph · ecgdex-render · ecgdex-app · absence',
+      function (T) {
+        var E = env.ECGDSP || env.EcgDsp,
+          M = env.ECGMorph,
+          EU = env.ECGUI;
+        if (
+          !E ||
+          typeof E.analyze !== 'function' ||
+          typeof E.genSynthetic !== 'function' ||
+          !M ||
+          typeof M.afScreen !== 'function' ||
+          !EU ||
+          typeof EU.epochSeries !== 'function' ||
+          typeof EU.beatMarkLabel !== 'function'
+        ) {
+          T.skip('ECGDSP.analyze + genSynthetic, ECGMorph.afScreen, ECGUI.epochSeries + beatMarkLabel available', 'not loaded');
+          return;
+        }
+        var dsp = String((env.sources || {})['ecgdex-dsp.js'] || ''),
+          rnd = String((env.sources || {})['ecgdex-render.js'] || ''),
+          app = String((env.sources || {})['ecgdex-app.js'] || '');
+
+        // ── S2 · the AF screen over a lead-off hole ───────────────────────────────
+        var NB = 32 * 4,
+          rr = [],
+          sq = [],
+          ty = [];
+        for (var i = 0; i < NB; i++) {
+          rr.push((i < 40 ? 900 : 1300) + (i % 2 ? 12 : -12));
+          sq.push(0.9);
+          ty.push('N');
+        }
+        /* One interval inside the SECOND window is a 74 s absence, and the rate on the far side of
+           it is a different rate. The raw value is the honest one — that much time really did pass —
+           and the range gate already drops it from the sample, so the harm is not the value: it is
+           that beat 39 and beat 41 are then treated as consecutive, and the step between two
+           separate stretches of signal is scored as a beat-to-beat change. */
+        var mask = new Uint8Array(NB);
+        rr[40] = 74000;
+        mask[40] = 1;
+        var free = M.afScreen(rr, sq, ty),
+          held = M.afScreen(rr, sq, ty, mask);
+        T.eq('ANTI-VACUITY · the record holds four 32-beat windows', Math.floor(NB / 32), 4);
+        T.eq('S2 CONTROL · without the mask every window is scored, and no count is claimed', free.windowsSpanningGap, null);
+        T.eq('S2 · the window the dropout ran through is refused, and its count is stated', held.windowsSpanningGap, 1);
+        T.ok('S2 · and the refused window took its manufactured irregularity with it', free.irregIndex > held.irregIndex, 'free ' + free.irregIndex + ' · held ' + held.irregIndex);
+        var allMask = new Uint8Array(NB);
+        for (var k = 0; k < NB; k++) allMask[k] = 1;
+        var none = M.afScreen(rr, sq, ty, allMask);
+        T.eq('S2 · when every window straddles a dropout the verdict is insufficient, never `no-af`', none.verdict, 'insufficient');
+        T.eq('S2 · and the three metrics are null, never a 0 % all-clear', JSON.stringify([none.suspiciousPct, none.irregIndex, none.shannon]), '[null,null,null]');
+        T.eq('S2 · the count says how many windows the dropouts took', none.windowsSpanningGap, 4);
+        var tiny = M.afScreen([900, 900, 900], [0.9, 0.9, 0.9], ['N', 'N', 'N'], new Uint8Array(3));
+        T.eq('S2 · a record too short to hold one window reports 0 refused, not null', tiny.windowsSpanningGap, 0);
+
+        // ── S1 · the basis travels with the number ────────────────────────────────
+        var SYN = E.genSynthetic({ durSec: 60, fs: 130, scenario: 'overnight' });
+        var ctrl = E.analyze({ int16: SYN.int16, fs: 130, source: 'synthetic', t0Ms: Date.UTC(2026, 6, 31, 0, 0, 0) });
+        T.ok('ANTI-VACUITY · the synthetic arm analysed beats', ctrl.nBeats > 12, 'nBeats=' + ctrl.nBeats);
+        T.eq('S1 · a 60 s record states the basis of its display values', ctrl.dispBasis, 'whole-record');
+        T.ok('S1 · and the scored-epoch count is a number, never absent', typeof ctrl.dispEpochsScored === 'number', String(ctrl.dispEpochsScored));
+        if (dsp)
+          T.ok(
+            'S1 · one test decides the basis and the branch that fills it',
+            /const dispBasis = longRec && epochs\.length >= 3 \? 'epoch-median' : 'whole-record';/.test(dsp) && /if \(dispBasis === 'epoch-median'\) \{/.test(dsp),
+            'the branch and the published basis must not drift apart'
+          );
+        else T.skip('ecgdex-dsp.js source', 'not in env.sources');
+        if (dsp) T.ok('S2 · the caller hands the mask to the morphology analyzer', /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap\)/.test(dsp));
+
+        // ── S3 · the strip marker names only what the classifier named ────────────
+        T.eq('S3 · a ventricular beat is PVC', EU.beatMarkLabel('V'), 'PVC');
+        T.eq('S3 · an atrial beat is PAC', EU.beatMarkLabel('S'), 'PAC');
+        T.eq('S3 · an unassessed beat says nobody read it, never PAC', EU.beatMarkLabel('U'), '?');
+        T.eq('S3 CONTROL · a normal beat carries no marker', EU.beatMarkLabel('N'), null);
+        T.eq('S3 CONTROL · and a label this reader does not know carries none either', EU.beatMarkLabel('X'), null);
+        if (rnd)
+          T.ok(
+            'S3 · the strip draws through the one marker body, and the old two-way test is gone',
+            /const _mark = beatMarkLabel\(typ\);/.test(rnd) && !/typ === 'V' \? 'PVC' : 'PAC'/.test(rnd),
+            'the render road must keep no second label table'
+          );
+        else T.skip('ecgdex-render.js source', 'not in env.sources');
+        if (app) T.ok('S3 · the ectopy card explains the ? marker it now draws', /could not assess carries <b>\?<\/b>/.test(app));
+
+        // ── S4 · a refused epoch is a hole in the series ──────────────────────────
+        var ser = EU.epochSeries(
+          [
+            { tMin: 0, rmssd: 40, hr: 60 },
+            { tMin: 10, rmssd: 44, hr: 61 }
+          ],
+          [{ tMin: 5, n: 7, reason: 'clock-seam' }]
+        );
+        T.eq('S4 · the refused window enters the series at its own minute, as a null', JSON.stringify(ser.rm), '[{"x":0,"y":40},{"x":5,"y":null},{"x":10,"y":44}]');
+        T.eq('S4 · the heart-rate series breaks at the same minute', JSON.stringify(ser.hr), '[{"x":0,"y":60},{"x":5,"y":null},{"x":10,"y":61}]');
+        T.eq('S4 · the tally names the reason the caption prints', JSON.stringify(ser.byReason), '{"clock-seam":1}');
+        T.eq('S4 · and the published windows are counted apart from the refused ones', JSON.stringify([ser.published, ser.refused]), '[2,1]');
+        var clean = EU.epochSeries(
+          [
+            { tMin: 0, rmssd: 40, hr: 60 },
+            { tMin: 10, rmssd: 44, hr: 61 }
+          ],
+          []
+        );
+        T.eq('S4 CONTROL · with no refusal every point is finite', JSON.stringify(clean.rm), '[{"x":0,"y":40},{"x":10,"y":44}]');
+        T.eq('S4 CONTROL · an absent refusal list is not an error', EU.epochSeries([], null).refused, 0);
+        var svgRef = String(EU.lineChart(ser.rm, '#00ffff', { W: 200, H: 100 })),
+          svgAll = String(EU.lineChart(clean.rm, '#00ffff', { W: 200, H: 100 }));
+        T.ok(
+          'S4 · the drawn path lifts at the refusal, so no line is ruled across it',
+          (svgRef.match(/M\d/g) || []).length > (svgAll.match(/M\d/g) || []).length,
+          'refused ' + (svgRef.match(/M\d/g) || []).length + ' subpath marks · clean ' + (svgAll.match(/M\d/g) || []).length
+        );
+        if (app)
+          T.ok(
+            'S4 · the app keeps no second copy of the merge',
+            /UI\.epochSeries\(r\.epochs, r\.epochsRefused\)/.test(app) && !/concat\(\s*_epRef/.test(app),
+            'the trend series has one body, in ecgdex-render.js'
+          );
+
+        // ── S1 · the shipped tiles, in an isolated realm ──────────────────────────
+        var src = String((env.sources || {})['ecgdex-app.js'] || '');
+        var body = src.replace(/^import .*$/gm, '');
+        var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
+        T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
+        if (body.indexOf(MARK) < 0) return;
+        body = body.replace(MARK, '  __cap.renderKPI = renderKPI; __cap.renderQuality = renderQuality; __cap.renderTable = renderTable; __cap.hrStat = hrStat;\n' + MARK);
+        var noop = function () {};
+        var els = {};
+        var mkEl = function () {
+          return {
+            innerHTML: '',
+            textContent: '',
+            style: {},
+            dataset: {},
+            children: [],
+            classList: {
+              add: noop,
+              remove: noop,
+              toggle: noop,
+              contains: function () {
+                return false;
+              }
+            },
+            querySelectorAll: function () {
+              return [];
+            },
+            querySelector: function () {
+              return null;
+            },
+            append: noop,
+            appendChild: noop,
+            insertBefore: noop,
+            closest: function () {
+              return null;
+            },
+            addEventListener: noop,
+            setAttribute: noop,
+            getAttribute: function () {
+              return null;
+            }
+          };
+        };
+        var el = function (id) {
+          return els[id] || (els[id] = mkEl());
+        };
+        var docStub = {
+          getElementById: el,
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: mkEl,
+          body: mkEl(),
+          head: mkEl(),
+          documentElement: mkEl(),
+          readyState: 'loading',
+          addEventListener: noop
+        };
+        var Ing = { ecgKind: noop, deviceKey: noop, planIngest: noop, sniffFirstLine: noop, stampMs: noop, pickNearestByStamp: noop };
+        var win = {
+          DexIngest: Ing,
+          ECGDSP: E,
+          ECGUI: EU,
+          matchMedia: function () {
+            return { addEventListener: noop };
+          },
+          addEventListener: noop,
+          localStorage: {
+            getItem: function () {
+              return null;
+            },
+            setItem: noop
+          },
+          alert: noop,
+          requestAnimationFrame: noop
+        };
+        win.window = win;
+        var cap = {};
+        try {
+          new Function(
+            'window',
+            'document',
+            'ECGDSP',
+            'ECGUI',
+            'DexIngest',
+            'evBadge',
+            'DexClock',
+            'DexActions',
+            'DexKernel',
+            'localStorage',
+            'IntersectionObserver',
+            'FileReader',
+            'Worker',
+            'Blob',
+            'URL',
+            'matchMedia',
+            'addEventListener',
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'navigator',
+            '__cap',
+            body
+          )(
+            win,
+            docStub,
+            E,
+            EU,
+            Ing,
+            function () {
+              return '<span class="ev">b</span>';
+            },
+            {
+              sortEventsByClock: function (a) {
+                return a;
+              }
+            },
+            { registerAll: noop },
+            { K: { Z_BAD: 2, Z_WARN: 1, Z_HEADLINE: 2 } },
+            win.localStorage,
+            function () {
+              this.observe = noop;
+            },
+            noop,
+            noop,
+            noop,
+            {
+              createObjectURL: function () {
+                return '';
+              },
+              revokeObjectURL: noop
+            },
+            win.matchMedia,
+            noop,
+            function () {
+              return 0;
+            },
+            noop,
+            function () {
+              return 0;
+            },
+            {},
+            cap
+          );
+        } catch (_appErr) {
+          T.ok('the app module evaluates in the isolated realm', false, String(_appErr && _appErr.stack).slice(0, 300));
+          return;
+        }
+        T.ok('ANTI-VACUITY · the three renderers were captured', typeof cap.renderKPI === 'function' && typeof cap.renderQuality === 'function' && typeof cap.renderTable === 'function');
+        if (typeof cap.renderKPI !== 'function') return;
+        /* One tile, by its label: [grade class, value, sub-line]. */
+        var tile = function (html, label) {
+          var m = new RegExp(
+            '<div class="kpi (\\w+)">\\s*<div class="kpi-label">(?:<span[^>]*>[^<]*</span>)?' +
+              label.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') +
+              '</div><div class="kpi-val \\w+">([^<]*)</div><div class="kpi-sub">([^<]*)</div>'
+          ).exec(html);
+          return m ? [m[1], m[2], m[3]] : null;
+        };
+        var kpi = function (r) {
+          cap.renderKPI(r);
+          return String(el('kpiGrid').innerHTML);
+        };
+        var longMed = Object.assign({}, ctrl, { longRec: true, dispBasis: 'epoch-median', dispEpochsScored: 96 }),
+          longRaw = Object.assign({}, ctrl, { longRec: true, dispBasis: 'whole-record', dispEpochsScored: 1 });
+        var kM = kpi(longMed),
+          kR = kpi(longRaw);
+        T.ok('S1 · an epoch-median basis keeps the (med) label', !!tile(kM, 'rMSSD (med)'), 'the label the basis earns');
+        T.ok('S1 · a long record that fell back to the whole record drops that label', !tile(kR, 'rMSSD (med)') && !!tile(kR, 'rMSSD'));
+        T.eq('S1 · and the sub-line names the basis and the epochs that scored', (tile(kR, 'rMSSD') || [])[2], 'whole record · 1 epoch scored · ≥30 good');
+        T.eq('S1 · the Mean HR unit line reads median only on the epoch-median basis', (tile(kM, 'Mean HR') || [])[2], 'bpm · median');
+        T.eq('S1 CONTROL · and reads the bare unit when the value is the whole record', (tile(kR, 'Mean HR') || [])[2], 'bpm');
+      }
+    );
+
     /* ∅ A RECORD WHOSE BEATS SPAN NO TIME — THE DSP REFUSAL AND THE PAGE THAT DRAWS IT (Tern batch 68,
        unit EC-R1: rows A2, A3, A4, A5). The duration group above stops at the span fields. This group
        reads the statistics `analyze` published beside that refusal, and then drives the SHIPPED
@@ -86628,11 +86935,22 @@
           });
           return out;
         };
-        T.eq('caption · CONTROL measured medians print value and unit', JSON.stringify(caps({ dispRm: 31, dispHr: 61 })), JSON.stringify(['median 31 ms', 'median 61 bpm']));
-        T.eq('caption · an absent rMSSD median prints a dash and no unit (was "median null ms")', JSON.stringify(caps({ dispRm: null, dispHr: 61 })), JSON.stringify(['median —', 'median 61 bpm']));
-        T.eq('caption · an absent HR median prints a dash and no unit (was "median null bpm")', JSON.stringify(caps({ dispRm: 31, dispHr: null })), JSON.stringify(['median 31 ms', 'median —']));
-        T.eq('caption · a NaN median reads as an absent one', JSON.stringify(caps({ dispRm: NaN, dispHr: NaN })), JSON.stringify(['median —', 'median —']));
-        T.eq('caption · a measured zero keeps its unit', JSON.stringify(caps({ dispRm: 0, dispHr: 0 })), JSON.stringify(['median 0 ms', 'median 0 bpm']));
+        /* Batch 156 S1 moved the word: this `ctrl` is a 60 s record, so `dispRm` and `dispHr` ARE the
+           whole-record values and the caption now says so. Each leg below still reads the UNIT beside a
+           measured value, and no unit beside a dash, which is what EK-1 pinned. */
+        T.eq('caption · CONTROL measured medians print value and unit', JSON.stringify(caps({ dispRm: 31, dispHr: 61 })), JSON.stringify(['whole record 31 ms', 'whole record 61 bpm']));
+        T.eq(
+          'caption · an absent rMSSD median prints a dash and no unit (was "median null ms")',
+          JSON.stringify(caps({ dispRm: null, dispHr: 61 })),
+          JSON.stringify(['whole record —', 'whole record 61 bpm'])
+        );
+        T.eq(
+          'caption · an absent HR median prints a dash and no unit (was "median null bpm")',
+          JSON.stringify(caps({ dispRm: 31, dispHr: null })),
+          JSON.stringify(['whole record 31 ms', 'whole record —'])
+        );
+        T.eq('caption · a NaN median reads as an absent one', JSON.stringify(caps({ dispRm: NaN, dispHr: NaN })), JSON.stringify(['whole record —', 'whole record —']));
+        T.eq('caption · a measured zero keeps its unit', JSON.stringify(caps({ dispRm: 0, dispHr: 0 })), JSON.stringify(['whole record 0 ms', 'whole record 0 bpm']));
 
         // ── F4 · the HRVDex table cells ──
         var rnd = String((env.sources || {})['hrvdex-render.js'] || '');
@@ -121440,11 +121758,11 @@
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
       T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'label guard missing');
       T.eq('both Rest-HR grades read neutral otherwise (KPI + table row)', (appSrc.match(/!r\.rhrEff \|\| !r\.ageEntered \? 'neutral'/g) || []).length, 2);
-      T.ok(
-        'the rMSSD tile and its grade read the same field',
-        /sub: r\.ageEntered && r\.expRmssd \? 'age norm ~'/.test(appSrc) && /s: r\.ageEntered && r\.expRmssd \?/.test(appSrc),
-        'rMSSD guard missing'
-      );
+      /* The `sub:` prefix left this pin when the tile learned to name its display basis (Tern batch
+         156 S1): the sub-line is now `_basisSub` plus the age-norm clause. The GUARD is what this
+         leg is about, so it reads the clause and not the property it sits on — the leg below still
+         refuses the unguarded label in either position. */
+      T.ok('the rMSSD tile and its grade read the same field', /r\.ageEntered && r\.expRmssd \? 'age norm ~'/.test(appSrc) && /s: r\.ageEntered && r\.expRmssd \?/.test(appSrc), 'rMSSD guard missing');
       T.ok('the Rest-HR table row prints no target over an unentered age', /r\.ageEntered && r\.expRHR \? '~' \+ r\.expRHR : '—'/.test(appSrc), 'table target guard missing');
       T.ok('the rMSSD table row prints no prior as a target either', /r\.ageEntered \? r\.expRmssd : '—'/.test(appSrc), 'rMSSD row guard missing');
       T.ok('no card surface reintroduces the unguarded age-norm label', !/sub: r\.expRHR \? 'age norm/.test(appSrc) && !/sub: r\.expRmssd \? 'age norm/.test(appSrc), 'unguarded label present');
