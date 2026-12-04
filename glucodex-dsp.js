@@ -59,6 +59,38 @@
     if (lo === hi) return sorted[lo];
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
   }
+  /* §∅ — a percentile over a population that holds censored cells (Residue
+     `2026-12-02-glucodex-p10-stays-numeric-under-censored-lows`). A `Low` cell lies below every
+     numeric reading and a `High` cell above every one, so they rank at the two ends of the
+     population even though they carry no value. The rank runs over all of them; a percentile
+     whose interpolation touches a censored cell is unknowable and reads `null`. With no censored
+     cell this is `quantile` exactly. */
+  function censoredQuantile(sorted, nBelow, nAbove, q) {
+    if (!nBelow && !nAbove) return quantile(sorted, q);
+    if (!sorted.length) return null;
+    const N = nBelow + sorted.length + nAbove;
+    const i = (N - 1) * q,
+      lo = Math.floor(i),
+      hi = Math.ceil(i);
+    if (lo < nBelow || hi > nBelow + sorted.length - 1) return null;
+    const a = sorted[lo - nBelow],
+      b = sorted[hi - nBelow];
+    return lo === hi ? a : a + (b - a) * (i - lo);
+  }
+  /* The keys of a percentile set that the censored ends refused, each under the end that refused
+     it. `qs` maps a key to its quantile. `null` when no censored cell exists or none reached a rank. */
+  function _pctRefused(qs, nNum, nBelow, nAbove) {
+    if ((!nBelow && !nAbove) || !nNum) return null;
+    const N = nBelow + nNum + nAbove;
+    const below = [],
+      above = [];
+    for (const k of Object.keys(qs)) {
+      const i = (N - 1) * qs[k];
+      if (Math.floor(i) < nBelow) below.push(k);
+      else if (Math.ceil(i) > nBelow + nNum - 1) above.push(k);
+    }
+    return below.length || above.length ? { below, above, reason: 'censored-rank' } : null;
+  }
   function median(a) {
     const s = [...a].filter(isFinite).sort((x, y) => x - y);
     return quantile(s, 0.5);
@@ -1204,6 +1236,7 @@
         median: null,
         p75: null,
         p90: null,
+        pctRefused: null,
         tir: { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null },
         tirN: { tbr2: 0, tbr1: 0, tir: 0, tar1: 0, tar2: 0 },
         n: 0,
@@ -1245,6 +1278,9 @@
       nTir = n + nBelow + nAbove;
     const pct = (x) => +((x / nTir) * 100).toFixed(1);
     const sorted = [...vals].sort((a, b) => a - b);
+    const PQ = { p10: 0.1, p25: 0.25, median: 0.5, p75: 0.75, p90: 0.9 };
+    const pcts = {};
+    for (const k of Object.keys(PQ)) pcts[k] = round(censoredQuantile(sorted, nBelow, nAbove, PQ[k]), 0);
     return {
       mean: round(m, 0),
       sd: round(sd, 0),
@@ -1254,11 +1290,8 @@
       titr: pct(tight),
       min: nBelow ? null : round(sorted[0], 0),
       max: nAbove ? null : round(sorted[sorted.length - 1], 0),
-      p10: round(quantile(sorted, 0.1), 0),
-      p25: round(quantile(sorted, 0.25), 0),
-      median: round(quantile(sorted, 0.5), 0),
-      p75: round(quantile(sorted, 0.75), 0),
-      p90: round(quantile(sorted, 0.9), 0),
+      ...pcts,
+      pctRefused: _pctRefused(PQ, sorted.length, nBelow, nAbove),
       tir: { tbr2: pct(tbr2), tbr1: pct(tbr1), tir: pct(tir), tar1: pct(tar1), tar2: pct(tar2) },
       tirN: { tbr2, tbr1, tir, tar1, tar2 },
       n,
@@ -1825,29 +1858,39 @@
     // 48 half-hour bins across the 24h clock
     const NB = 48;
     const bins = /** @type {number[][]} */ (Array.from({ length: NB }, () => []));
+    /* §∅ — the censored cells of each bin rank at its ends (`censoredQuantile`), so a `Low` run at
+       03:00 nulls that bin's lower band instead of leaving the band on the numeric survivors. */
+    const cBelow = new Array(NB).fill(0),
+      cAbove = new Array(NB).fill(0);
     for (let i = 0; i < c.N; i++) {
-      if (!_ana(c, i)) continue;
       const h = hourOf(c.gT[i]);
       const b = Math.min(NB - 1, Math.floor(h * 2));
+      const cen = _censoredIn(c, [i]);
+      cBelow[b] += cen.below;
+      cAbove[b] += cen.above;
+      if (!_ana(c, i)) continue;
       bins[b].push(c.gV[i]);
     }
+    const AQ = { p10: 0.1, p25: 0.25, p50: 0.5, p75: 0.75, p90: 0.9 };
     const hourly = bins.map((arr, b) => {
-      if (arr.length < 2) return { h: b / 2, n: arr.length, p10: null, p25: null, p50: null, p75: null, p90: null };
+      const nB = cBelow[b],
+        nA = cAbove[b];
+      const cen = nB || nA ? { nBelow: nB, nAbove: nA } : {};
+      if (arr.length < 2) return { h: b / 2, n: arr.length, ...cen, p10: null, p25: null, p50: null, p75: null, p90: null };
       const s = arr.sort((a, b) => a - b);
-      return {
-        h: b / 2,
-        n: arr.length,
-        p10: round(quantile(s, 0.1), 0),
-        p25: round(quantile(s, 0.25), 0),
-        p50: round(quantile(s, 0.5), 0),
-        p75: round(quantile(s, 0.75), 0),
-        p90: round(quantile(s, 0.9), 0)
-      };
+      const row = /** @type {Record<string, any>} */ ({ h: b / 2, n: arr.length, ...cen });
+      for (const k of Object.keys(AQ)) row[k] = round(censoredQuantile(s, nB, nA, AQ[k]), 0);
+      const ref = _pctRefused(AQ, s.length, nB, nA);
+      if (ref) row.pctRefused = ref;
+      return row;
     });
     return hourly;
   }
 
-  function perDay(c) {
+  /* §∅ — `refused` (optional) collects each day the floor drops, with its measured count and the
+     reason (Residue `2026-12-03-glucodex-cross-window-has-no-count-of-refused-days`). Reduced
+     coverage annotates: the window keeps the days it can describe, and names the ones it cannot. */
+  function perDay(c, refused) {
     const days = byDay(c);
     const out = [];
     for (const [k, cells] of days) {
@@ -1855,11 +1898,17 @@
       for (const i of cells) {
         if (_ana(c, i)) vals.push(c.gV[i]);
       }
-      if (vals.length < 6) continue;
+      if (vals.length < 6) {
+        if (refused) refused.push({ day: k, n: vals.length, reason: 'under-6-readings' });
+        continue;
+      }
       const cm = coreMetrics(vals, _censoredIn(c, cells));
       // §∅ — the day's count is its MEASURED readings; a day of fewer than 6 is skipped as before.
       const { tbr1, tbr2, tar1, tar2 } = cm.tir;
-      if (cm.n < 6 || tbr1 == null || tbr2 == null || tar1 == null || tar2 == null) continue;
+      if (cm.n < 6 || tbr1 == null || tbr2 == null || tar1 == null || tar2 == null) {
+        if (refused) refused.push({ day: k, n: cm.n, reason: cm.n < 6 ? 'under-6-readings' : 'no-tir' });
+        continue;
+      }
       out.push({
         day: k,
         startMs: c.gT[cells[0]],
@@ -2147,7 +2196,9 @@
     }
     progress && progress(84, 'AGP aggregation…');
     const hourly = agp(c);
-    const daily = perDay(c);
+    const dailyRefusedDays = [];
+    const daily = perDay(c, dailyRefusedDays);
+    const dailyRefused = { count: dailyRefusedDays.length, days: dailyRefusedDays };
     // §∅ — a rate we never measured yields no day count either; NaN would read as a number downstream.
     const activeDays = c.activeMin == null ? null : c.activeMin / 1440;
     const t = tierOf(activeDays, c.pctActive);
@@ -2244,6 +2295,7 @@
       excursions: exc,
       hourly,
       daily,
+      dailyRefused,
       TIR_CUT
     };
     /** @type {any} */ (r).events = buildEvents(r);
@@ -2764,6 +2816,8 @@
         p25: r.p25,
         p75: r.p75,
         p90: r.p90,
+        // §∅ — the percentiles a censored Low/High end refused (null when none), so a null p10 names its cause.
+        pctRefused: r.pctRefused || null,
         min: r.min,
         max: r.max,
         timeInRanges: { tbr2_under54: r.tir.tbr2, tbr1_54to69: r.tir.tbr1, tir_70to180: r.tir.tir, tar1_181to250: r.tir.tar1, tar2_over250: r.tir.tar2 },
@@ -2993,7 +3047,9 @@
         cellsNote:
           'ONE entry per cell in time order; WARMUP cells dropped. tMs = absolute floating wall-clock ms (NOT reconstructed from a string); v = mg/dL; f = clean flag (0 OK · 2 gap-interp SHORT · 3 compression-low · 4 gap-interp LONG · 5 Low, below the sensor range · 6 High, above it). A consumer computing glucose statistics MUST exclude 3 and 4: flag 4 is a long gap (sensor change / dropout) where the value is straight-line interpolation the sensor never saw, and counting it inflates TIR/CV and any coverage figure derived from the cell count. Flags 5 and 6 carry v null: the time is measured and the value is not. Native cadence — no downsampling.',
         agpHourly: r.hourly,
-        perDay: r.daily
+        perDay: r.daily,
+        // §∅ — the days the per-day floor refused, with their count and reason; the window above omits them.
+        perDayRefused: r.dailyRefused || null
       },
       nutrition: r.nutrition
         ? {
@@ -3246,6 +3302,9 @@
          `tools/regen-glucodex-goldens.mjs` carries both files for that reason, because a truthful
          `null` in a committed fixture still reds GATE C against the suite realm, which has them. */
       crossNight: r.daily && r.daily.length && global && global.GluCross && global.CrossNightEnvelope ? global.GluCross.crossNightBlock(r.daily) : null,
+      /* §∅ — reduced coverage annotates (owner ruling 2026-09-17). The envelope above sees only the
+         days that passed `perDay`'s floor; this names each day it refused, with its count and reason. */
+      crossNightRefused: r.dailyRefused || null,
       ganglior_events: events,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.' }
     };

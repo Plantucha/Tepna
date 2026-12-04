@@ -4788,6 +4788,10 @@
     ],
     "headline": []
   },
+  "crossNightRefused": {
+    "count": 0,
+    "days": []
+  },
   "ganglior_events": [
     {
       "t": "12:55:00",
