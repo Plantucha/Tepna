@@ -428,7 +428,23 @@
      `unit:'day'` — a GlucoDex item is one calendar day of a continuous wear. It is not a `session`,
      because a GlucoDex wear SESSION spans many days and the registry grades it with its own metrics
      (`sessionSpread`, `sessionDrift`). */
+  /* GH-1 S1 (Tern batch 195) · the GMI trend carries the days of wear behind each record and the short-record label
+     under 14 days. The value and its registry grade stay (`validated`): the tier is a node fact, so it never moves
+     with the window. The label rides beside the number. */
+  const GMI_FULL_DAYS = 14;
+  function _withGmiDays(block, list) {
+    if (!block || !block.metrics || !block.metrics.gmi) return block;
+    const days = (list || []).map((r) => _v(r && r.gmiDays));
+    const short = days.filter((d) => d != null && d < GMI_FULL_DAYS).length;
+    block.metrics.gmi.gmiDays = days;
+    block.metrics.gmi.gmiShortRecords = short;
+    block.metrics.gmi.gmiLabel = short > 0 ? 'GMI (under 14 d)' : 'GMI';
+    return block;
+  }
   function crossNightBlock(list) {
+    return _withGmiDays(_crossNightBlock(list), list);
+  }
+  function _crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       return global.CrossNightEnvelope.build({
         node: 'GlucoDex',

@@ -4570,7 +4570,14 @@
           "zT0Ms": 1777939200000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "gmiDays": [
+          null,
+          null,
+          null
+        ],
+        "gmiShortRecords": 0,
+        "gmiLabel": "GMI"
       },
       "cv": {
         "label": "CV",

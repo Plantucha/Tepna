@@ -3130,7 +3130,13 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "gmiDays": [
+          null,
+          null
+        ],
+        "gmiShortRecords": 0,
+        "gmiLabel": "GMI"
       },
       "cv": {
         "label": "CV",
