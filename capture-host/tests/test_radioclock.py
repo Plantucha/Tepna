@@ -2561,6 +2561,10 @@ def test_a_FALL_BACK_NIGHT_does_not_rewind_the_sidecar_mid_file(tmp_path):
         )
         assert got["civil_frame"] == {
             "anchor_epoch_s": (seam_ns - 60_000_000_000) / 1e9,
+            # 0.0: `capture_zone()` reads `TEPNA_CAPTURE_TZ`, which the suite leaves unset, so this
+            # frame followed the PROCESS zone (residue
+            # 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone).
+            "zone_stated": 0.0,
             "offset_s": -14400.0,
             "shifted_rows": 1.0,
         }, (

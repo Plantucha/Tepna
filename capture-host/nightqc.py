@@ -28,7 +28,8 @@ import polar_pmd
 import writers
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
-from localstamp import LocalStampResolver, fold_candidates_ms
+from zoneinfo import ZoneInfo
+from localstamp import LocalStampResolver, capture_zone, fold_candidates_ms
 
 log = logging.getLogger("tepna-capture")
 
@@ -1257,18 +1258,25 @@ def file_host_span_sec(path: str) -> float | None:
     O(1) by design — header, a bounded look for the first usable row, and one tail read; an ECG night is
     hundreds of MB and must never be read whole to state its span.
     """
+    # ONE read for the whole file: the zone that WROTE these stamps. It makes the ambiguity test
+    # below a property of the file rather than of the reader's own zone (residue
+    # 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone).
+    zone = capture_zone()
     try:
         with open(path, "rb") as fh:
             # LEADING COMMENTS COME FIRST IN THESE FILES, and skipping them is not cosmetic: the ring's
             # host-disciplined streams open with `# timebase=host-disciplined`, so reading line 1 as the
             # header made every one of them report "no host column" — measured on the real 2026-09-09
             # `_PPG2W.txt`, which refused while its sibling `_PLETHA.txt` (no comment line) answered.
-            header = ""
             for _ in range(_HOST_SPAN_SCAN_ROWS):
                 raw_head = fh.readline()
                 if not raw_head:
                     return None
-                header = raw_head.decode("utf-8", "replace").rstrip("\r\n")
+                # `strip()` and not `rstrip("\r\n")`: a line of only spaces is a BLANK line, and
+                # reading it as the header made the file report "no host column". It also lets the
+                # `#` test below see an indented comment. Neither form is observable through `cols`,
+                # which strips every field anyway.
+                header = raw_head.decode("utf-8", "replace").strip()
                 if header and not header.startswith("#"):
                     break
             else:
@@ -1278,12 +1286,11 @@ def file_host_span_sec(path: str) -> float | None:
                 idx = cols.index("phone timestamp")
             except ValueError:
                 return None  # no host column either — the file genuinely cannot say
-            first = None
             for _ in range(_HOST_SPAN_SCAN_ROWS):
                 raw_row = fh.readline()
                 if not raw_row:
                     return None
-                first, amb = _host_ms_at(raw_row.decode("utf-8", "replace"), idx)
+                first, amb = _host_ms_at(raw_row.decode("utf-8", "replace"), idx, zone)
                 if amb:
                     return None
                 if first is not None:
@@ -1291,12 +1298,15 @@ def file_host_span_sec(path: str) -> float | None:
             if first is None:
                 return None
             size = fh.seek(0, os.SEEK_END)
-            fh.seek(max(0, size - (1 << 13)))
-            tail = fh.read().decode("utf-8", "replace").split("\n")
+            # Step back AT MOST the tail budget, so a file smaller than it reads from 0 with no
+            # clamp of its own. `splitlines()` and not `split("\n")`: it also ends a line on a bare
+            # `\r`, which a torn tail can carry.
+            fh.seek(size - min(size, _HOST_SPAN_TAIL_BYTES))
+            tail = fh.read().decode("utf-8", "replace").splitlines()
     except OSError:
         return None
     for text in reversed(tail):
-        last, amb = _host_ms_at(text, idx)
+        last, amb = _host_ms_at(text, idx, zone)
         if amb:
             return None  # see the docstring: shortening is worse than refusing
         if last is not None and last >= first:
@@ -1311,16 +1321,28 @@ def file_host_span_sec(path: str) -> float | None:
 #: whole just to conclude it cannot say.
 _HOST_SPAN_SCAN_ROWS = 64
 
+#: How much of the file's END `file_host_span_sec` reads to find the last usable row. The span is a
+#: DIFFERENCE, so only the first and the last row matter, and an ECG night is hundreds of MB. A file
+#: shorter than this budget is read whole.
+_HOST_SPAN_TAIL_BYTES = 1 << 13
 
-def _host_ms_at(line: str, idx: int) -> tuple[float | None, bool]:
+
+def _host_ms_at(line: str, idx: int, zone: ZoneInfo | None = None) -> tuple[float | None, bool]:
     """`(epoch_ms, ambiguous)` for the host stamp in column `idx`.
 
     `(None, False)` is "this line has no readable stamp" — a comment, a header, a torn row — and the
     caller may walk past it. `(None, True)` is "this stamp names two instants": Clock Contract §3/§4,
     a naive local stamp inside a DST fall-back hour. `fold_candidates_ms` returns both candidates and
     equality means unambiguous. The two are separated because one is safe to skip and the other is not.
+
+    `zone` names the zone that WROTE the stamp, and without it `fold_candidates_ms` reads the process
+    zone. A reader outside the capture zone then sees equal candidates for a fall-back stamp and gets
+    `(value, False)` — a confident instant for a label naming two. Pass `capture_zone()`.
     """
-    parts = line.rstrip("\r\n").split(";")
+    # `strip()` and not `rstrip("\r\n")`: the line-level strip is observable only through the
+    # NUMBER of fields, which no strip changes because it removes no `;`, and through the field at
+    # `idx`, which is stripped on the next line regardless.
+    parts = line.strip().split(";")
     if len(parts) <= idx:
         return (None, False)
     raw = parts[idx].strip()
@@ -1332,7 +1354,7 @@ def _host_ms_at(line: str, idx: int) -> tuple[float | None, bool]:
         return (None, False)
     if dt.tzinfo is not None:
         return (dt.timestamp() * 1000.0, False)  # a real zone was carried: nothing to resolve
-    a, b = fold_candidates_ms(dt)
+    a, b = fold_candidates_ms(dt, zone=zone)
     return (a, False) if a == b else (None, True)
 
 
