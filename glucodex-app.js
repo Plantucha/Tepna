@@ -592,7 +592,7 @@ import './glucodex-profile.js';
     const rows = ss
       .map(
         (s) => `<tr>
-    <td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">#${s.idx}</td>
+    <td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600" title="${s.boundarySource === 'declared' ? 'Opened by a sensor change the file declares' : s.boundarySource === 'gap' ? 'Opened after a data gap of 90 min or more' : s.boundarySource === 'warm-up' ? 'Opened by a sensor warm-up block' : 'First wear in the file'}">#${s.idx}</td>
     <td class="mono">${new Date(s.startMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}–${new Date(s.endMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
     <td class="mono">${s.days == null ? '—' : s.days + 'd'}</td>
     <td class="mono">${s.median == null ? '—' : window.GluDisp.val(s.median)}</td>
