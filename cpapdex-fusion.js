@@ -267,6 +267,14 @@
     return n.therapyHours != null ? n.therapyHours : null;
   }
 
+  /* A session read a record when its `recordsRead` is above 0. A session with no stated count
+     (a back-compat stub) counts as read, because absence of the field is not a count of 0. */
+  function _readSessionCount(night) {
+    return (night.sessions || []).filter(function (s) {
+      return !s || s.recordsRead == null || s.recordsRead > 0;
+    }).length;
+  }
+
   function cpapBuildExport(night) {
     if (!night) return null;
     var events = cpapEvents(night);
@@ -295,6 +303,11 @@
         // deterministic, identity-free (source is a generic device family, no serial), single-sourced here
         // (both cpapdex-app.js exportNight + headless CPAPDex.compute reach this builder; the multi-night
         // wrapper maps it per night, so each night element carries its own contentId).
+        /* ∅ A frame is usable only when a session read a record. A session that read 0 records
+           measured nothing, so a night of such sessions has no frame to identify, and
+           `computeContentId` answers null over `usable: false`. A session that does not state its
+           record count (a back-compat stub) keeps the old frame. Row
+           `2026-12-02-cpapdex-export-claims-a-usable-frame-for-a-night-with-no-record`. */
         contentId:
           typeof SignalFrame !== 'undefined' && SignalFrame && SignalFrame.computeContentId && (night.sessions || []).length
             ? SignalFrame.computeContentId({
@@ -304,7 +317,8 @@
                   return { t: s.t0Ms, dur: s.durMin, usage: s.usageHours, rec: s.recordsRead, num: s.numRecords, mode: s.mode };
                 }),
                 t0Ms: night.t0Ms != null ? night.t0Ms : null,
-                usable: true
+                usable: _readSessionCount(night) > 0,
+                reason: _readSessionCount(night) > 0 ? null : 'no session read a record'
               })
             : null,
         startEpochMs: night.t0Ms, // floating t0Ms (first session)
@@ -334,7 +348,9 @@
         dateAnchorMs: night.dateAnchorMs,
         offsetMin: null, // EDF carries no zone
         therapyHours: night.therapyHours,
-        sessionCount: night.nSessions,
+        /* ∅ Counts the sessions that read a record. `sessions` below still lists every session,
+           and an empty one shows `recordsRead: 0` there. */
+        sessionCount: (night.sessions || []).length ? _readSessionCount(night) : night.nSessions,
         sessions: (night.sessions || []).map(function (s, i) {
           return {
             idx: i,
