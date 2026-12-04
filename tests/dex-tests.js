@@ -1645,6 +1645,67 @@
       T.eq('…and not re-labelled a stamp drop', parsed.rowsDropped.stamp, 0);
       T.eq('CONTROL · the well-formed row survives', parsed.length, 1);
     });
+    /* HS-1 — Tern batch 139 F1 and F2, the HRVDex summary reader. F1: the day-to-day delta took its
+       gap from `Math.round` of the elapsed time, so two readings of one date 12 h to 36 h apart read
+       as consecutive days. F2: a bare `split(',')` cut a quoted cell with a comma in two, so every
+       later cell moved one column and a blank rMSSD cell read the SDNN value. */
+    group('HRVDex summary reader — a quoted comma stays in its cell, and the day-to-day gap counts calendar days (HS-1)', 'hrvdex-dsp · absence · csv quotes · day gap', function (T) {
+      var H = env.HRVDex;
+      var B = (H && H._bare) || H;
+      if (!H || typeof H.parseRows !== 'function' || !B || typeof B.computeDerived !== 'function') {
+        T.skip('HRVDex parseRows and computeDerived reachable', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      function row(tMs, rmssd) {
+        return { _tMs: tMs, _rmssd: rmssd, _sdnn: 50, _hr: 62, _meanRR: 960, _pnn50: 18, _spanMin: null };
+      }
+      // F1 · a morning and an evening reading of one date
+      var same = [row(Date.UTC(2026, 5, 10, 9), 40), row(Date.UTC(2026, 5, 10, 23), 50)];
+      B.computeDerived(same);
+      T.ok('∅ two readings of one date 14 h apart publish no day-to-day delta', Number.isNaN(same[1].d_rmssd_delta_pct), 'got ' + same[1].d_rmssd_delta_pct);
+      var same12 = [row(Date.UTC(2026, 5, 10, 9), 40), row(Date.UTC(2026, 5, 10, 21), 44)];
+      B.computeDerived(same12);
+      T.ok('…and 12 h apart on one date neither', Number.isNaN(same12[1].d_rmssd_delta_pct), 'got ' + same12[1].d_rmssd_delta_pct);
+      var next = [row(Date.UTC(2026, 5, 10, 9), 40), row(Date.UTC(2026, 5, 11, 15), 44)];
+      B.computeDerived(next);
+      T.eq('CONTROL · readings on consecutive dates 30 h apart keep the delta', Math.round(next[1].d_rmssd_delta_pct), 10);
+      var three = [row(Date.UTC(2026, 5, 10, 9), 40), row(Date.UTC(2026, 5, 10, 20), 44), row(Date.UTC(2026, 5, 11, 9), 55)];
+      B.computeDerived(three);
+      T.ok(
+        'a second reading of the date refuses, and the next date compares with the reading before it',
+        Number.isNaN(three[1].d_rmssd_delta_pct) && Math.round(three[2].d_rmssd_delta_pct) === 25,
+        three[1].d_rmssd_delta_pct + ' / ' + three[2].d_rmssd_delta_pct
+      );
+
+      // F2 · a quoted note left of the metrics
+      var head = 'Date,Time,Note,Measurement HR,Mean RR,SDNN,rMSSD,pNN50';
+      var rows = H.parseRows(
+        [
+          head,
+          '2026-06-25,07:00:00,"felt ok, tired",58,1030,62,,28',
+          '2026-06-26,07:00:00,felt ok, tired,59,1020,61,44,27',
+          '2026-06-27,07:00:00,"he said ""fine"", ok",57,1040,63,46,29',
+          '2026-06-28,07:00:00,plain,56,1050,64,47,30,',
+          '2026-06-29,07:00:00,plain,55,"1060,5",65,48,31'
+        ].join('\n')
+      );
+      var byDay = {};
+      rows.forEach(function (r) {
+        byDay[new Date(r._tMs).getUTCDate()] = r;
+      });
+      var q = byDay[25];
+      T.ok('the row with a quoted comma survives', !!q, JSON.stringify(Object.keys(byDay)));
+      if (q) {
+        T.eq('∅ its blank rMSSD cell reads null, never the SDNN value beside it', q._rmssd, null);
+        T.eq('…and its SDNN and HR read their own columns', q._sdnn + '/' + q._hr, '62/58');
+        T.eq('…and the note keeps its comma, without the quotes', q.Note, 'felt ok, tired');
+      }
+      T.eq('∅ an unquoted comma adds a cell, so the row refuses instead of shifting', byDay[26], undefined);
+      T.eq('an escaped quote reads as one quote inside its cell', byDay[27] ? byDay[27].Note : null, 'he said "fine", ok');
+      T.eq('a trailing comma is not a column, so that row stays', byDay[28] ? byDay[28]._rmssd : null, 47);
+      T.eq('∅ a decimal comma in a quoted number cell refuses, never its integer part', byDay[29] ? byDay[29]._meanRR : 'row lost', null);
+      T.eq('the reader counts the refused row under its own reason', JSON.stringify(rows.rowsDropped), '{"total":1,"short":0,"stamp":0,"fields":1}');
+    });
     /* ── §∅ · THE BUS EXPORT'S DROP COUNT SURVIVES THE APP'S OWN FILTER ─────────────────────────
        Shrike's `ABS-2026-12-01-hrvdex-app.md` read `hrvdex-app.js:473` as dropping an undatable
        measurement and reporting the filtered count as the total. The filter drops NOTHING: a probe
@@ -1774,12 +1835,13 @@
       T.ok('the accumulator block is extractable from hrvdex-dsp.js', !!ma, ma ? 'found' : 'the anchor stopped matching — this group tested nothing');
       if (ma) {
         var acc = new Function('droppedAcc', '_rider', ma[1] + '\n return droppedAcc;');
-        var sum = acc({ total: 1, short: 1, stamp: 0 }, { total: 2, short: 0, stamp: 2 });
+        var sum = acc({ total: 1, short: 1, stamp: 0, fields: 0 }, { total: 2, short: 0, stamp: 2, fields: 0 });
         T.eq('two counted imports sum their totals', sum.total, 3);
         T.eq('…and keep the two drop reasons apart', sum.short + '/' + sum.stamp, '1/2');
-        T.eq('an UNCOUNTED contribution makes the sum unknown, not a partial', acc({ total: 5, short: 5, stamp: 0 }, undefined), null);
-        T.eq('…and a rider whose member is not a number is uncounted too, never a 0 addend', acc({ total: 5, short: 5, stamp: 0 }, { total: 1, short: null, stamp: 0 }), null);
-        T.eq('CONTROL · once unknown it stays unknown, even for a counted import', acc(null, { total: 1, short: 0, stamp: 1 }), null);
+        T.eq('an UNCOUNTED contribution makes the sum unknown, not a partial', acc({ total: 5, short: 5, stamp: 0, fields: 0 }, undefined), null);
+        T.eq('…and a rider whose member is not a number is uncounted too, never a 0 addend', acc({ total: 5, short: 5, stamp: 0, fields: 0 }, { total: 1, short: null, stamp: 0, fields: 0 }), null);
+        T.eq('…and a rider with no `fields` member is uncounted too (HS-1)', acc({ total: 5, short: 5, stamp: 0, fields: 0 }, { total: 1, short: 0, stamp: 1 }), null);
+        T.eq('CONTROL · once unknown it stays unknown, even for a counted import', acc(null, { total: 1, short: 0, stamp: 1, fields: 0 }), null);
       }
 
       /* 5 · the status line distinguishes a measured 0 from an unknown. The suffix is the only place
@@ -100878,9 +100940,9 @@
         var hgood = ['2026-06-25,07:00:00,58,1030,62,45,28', '2026-06-26,07:00:00,59,1020,61,44,27', '2026-06-29,07:00:00,57,1040,63,46,29'];
         var hdirty = H.parseRows([hhead, hgood[0], '2026-06-27,07:00:00', '', hgood[1], 'not-a-date,xx,58,1030,62,45,28', hgood[2]].join('\n'));
         T.eq('HRVDex · the three readable measurements survive', hdirty.length, 3);
-        T.eq('HRVDex · the short row and the unplaceable stamp are counted; the blank line is not', JSON.stringify(hdirty.rowsDropped), '{"total":2,"short":1,"stamp":1}');
+        T.eq('HRVDex · the short row and the unplaceable stamp are counted; the blank line is not', JSON.stringify(hdirty.rowsDropped), '{"total":2,"short":1,"stamp":1,"fields":0}');
         var hclean = H.parseRows([hhead].concat(hgood).join('\n'));
-        T.eq('HRVDex · a clean file counts zero', JSON.stringify(hclean.rowsDropped), '{"total":0,"short":0,"stamp":0}');
+        T.eq('HRVDex · a clean file counts zero', JSON.stringify(hclean.rowsDropped), '{"total":0,"short":0,"stamp":0,"fields":0}');
         T.eq(
           'HRVDex · the count does NOT survive a filter (the same rider limit)',
           typeof hdirty.filter(function () {
@@ -100894,7 +100956,7 @@
           var hrec = hex && hex.recording;
           T.ok('HRVDex · compute({text}) publishes a recording block', !!hrec, hrec ? 'ok' : hex ? 'recording absent' : 'export absent');
           if (hrec) {
-            T.eq('HRVDex · …carrying the reader\u2019s count', JSON.stringify(hrec.rowsDropped), '{"total":2,"short":1,"stamp":1}');
+            T.eq('HRVDex · …carrying the reader\u2019s count', JSON.stringify(hrec.rowsDropped), '{"total":2,"short":1,"stamp":1,"fields":0}');
             T.eq('HRVDex · …and the three measurements it kept', hrec.measurements, 3);
           }
           /* The app path hands `allRows`, which no single parse produced. The export says `null`
