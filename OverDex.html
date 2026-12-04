@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8b2989a6f8b0" data-compute-hash="3a6be4981bf6"><head>
+<html lang="en" data-manifest-hash="6c4653d97f27" data-compute-hash="697354df64df"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W6rNKLdx8RrueJCR1/kcW9iLeCJyUdxkPcMF6kc36kc=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-flGsLmdgTd2JpxI1E1ZwjadLjJWS+9rFDDE4fF1vBYQ=' 'sha256-gHf8u9hxxJr9dtHBEPnnoNoGA5rwz9L14f7cEx2LAW0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-mt1QxysOHRSxMq0DDdgCZ6fCSVivfOU6XCAZa2sOog0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qGLN1Hllz9wMlul6YhomAtdg/qOQUIAEnKJffM/m3Og=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9SrxaqZgjloljnbZmgHr4AVICfqAtUJwGM6f3wQYAbw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-I5Km/Fc+kVyLkGN1Eoa0L73ZbieSzi4pqgtpRGRiKTo=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-NX3pmGQEW/oWBmo22FaUpbBPy9rmztttK1Mn80Wii40=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-flGsLmdgTd2JpxI1E1ZwjadLjJWS+9rFDDE4fF1vBYQ=' 'sha256-gHf8u9hxxJr9dtHBEPnnoNoGA5rwz9L14f7cEx2LAW0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qGLN1Hllz9wMlul6YhomAtdg/qOQUIAEnKJffM/m3Og=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -15315,7 +15315,7 @@ window.IntegratorDSP = {
  *   · toSignalFrame(type, raw, ctx) — thin normalizer mapping a node's ad-hoc
  *     parser output (e.g. parseRRInput's {vals,t0Ms,offsetMin,tsMs,usable,reason})
  *     onto the SignalFrame shape + stamps provenance incl. DexKernel.HASH.
- *   · validateFrame(frame) → {ok, errors[]} — the schema authority for §2.2.
+ *   · validateFrame(frame) → {ok, errors[], warnings[]} — the schema authority for §2.2.
  *
  * INVARIANTS (CLAUDE.md + brief §5/§6): a missing value is `null`, NEVER
  * fabricated. t0Ms obeys the floating wall-clock law (read back only via getUTC*).
@@ -15326,14 +15326,19 @@ window.IntegratorDSP = {
  * IRREGULAR-tsMs CONTRACT (SIGNAL-ADAPTER-FOLLOWUPS-II §6 — CGM/HRV spot-reads).
  * A `kind:'samples'` frame may be sampled either regularly (carries `fs > 0`) OR
  * irregularly (carries per-sample `tsMs[]`, no `fs` — the CGM / Welltory-HRV case).
- * For the irregular case validateFrame guarantees EXACTLY: (a) `tsMs[]` is present
- * and non-empty; (b) its finite stamps are MONOTONIC NON-DECREASING — gaps are
- * allowed (uneven cadence, dropped samples), equal stamps are allowed (a repeated
- * sample), but a backwards step is REJECTED (floating `tMs` only ever advances —
- * Clock Contract §1); (c) non-finite entries are skipped (a missing stamp is its
- * own gap, not a fabrication); (d) `t0Ms` is the recording anchor = the first
- * finite stamp, never fabricated. OxyDex (1 Hz nominal, drops/repeats) and GlucoDex
- * (CGM, ~5 min cadence) both rely on this; the rule is enforced below + tested.
+ * Whenever a usable frame of EITHER kind carries `tsMs[]`, validateFrame guarantees
+ * EXACTLY (SF-1, Tern batch 95): (a) `tsMs.length` equals the payload length;
+ * (b) non-finite entries are skipped (a missing stamp is its own gap, not a
+ * fabrication); (c) `t0Ms` is the first finite stamp, never fabricated; (d) gaps and
+ * equal stamps are allowed. A backwards step is REJECTED on a samples frame (floating
+ * `tMs` only ever advances — Clock Contract §1). On an intervals frame it is COUNTED
+ * in `warnings[]` and passes: the Polar Sensor Logger writes a stamp ~2 s back after a
+ * missed beat, and the intervals, not the stamps, carry the beat sequence.
+ * PAYLOAD (SF-1 F1): a numeric payload holds finite numbers or null; a row payload
+ * holds plain objects, and their key values are NOT checked; any other object (the
+ * PPG channel container) is outside the member check. A declared `fs` is a finite
+ * number > 0 (F3). OxyDex (1 Hz nominal, drops/repeats) and GlucoDex (CGM, ~5 min
+ * cadence) both rely on this; the rule is enforced below + tested.
  * ──────────────────────────────────────────────────────────────────────── */
 /**
  * @typedef {Object} SignalFrameProvenance
@@ -15531,6 +15536,11 @@ window.IntegratorDSP = {
   function _count(v) {
     return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v ? v : null;
   }
+  // SF-1 — a typed array (Float64Array …) is a numeric payload; a DataView is not.
+  function _isTyped(v) {
+    return typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(v) && !(typeof DataView !== 'undefined' && v instanceof DataView);
+  }
+
   function toSignalFrame(signalType, raw, ctx) {
     ctx = ctx || {};
     raw = raw || {};
@@ -15565,7 +15575,10 @@ window.IntegratorDSP = {
 
     if (kind === 'intervals') {
       var iv = raw.intervals != null ? raw.intervals : raw.vals;
-      frame.intervals = iv && iv.length != null ? Array.prototype.slice.call(iv) : null;
+      /* SF-1 F1 (Tern batch 95) — only an array or a typed array is a payload. A string carries a
+         `length` too, so `slice` split it into one-character intervals. The gate sees what the
+         adapter sent: any other shape stores null, and validateFrame refuses a usable frame over it. */
+      frame.intervals = iv && (Array.isArray(iv) || _isTyped(iv)) ? Array.prototype.slice.call(iv) : null;
       // THE COUNTS THAT SAY HOW MANY INTERVALS THE PARSER REMOVED travel with the intervals it kept
       // (residue 2026-11-08-tosignalframe-drops-the-pulsedex-artifact-counts). The frame used to
       // carry the survivors alone, so a consumer could not tell 300 clean intervals from 300 left
@@ -15578,7 +15591,9 @@ window.IntegratorDSP = {
       };
     } else if (kind === 'samples') {
       frame.samples = raw.samples != null ? raw.samples : null;
-      frame.fs = raw.fs === undefined ? null : raw.fs;
+      /* SF-1 F3 — `fs` stores only a number. A blank cell arrived as '' and passed whenever tsMs
+         stood. `Number(raw.fs)` would turn '' into 0, so any other value stores null (§∅). */
+      frame.fs = typeof raw.fs === 'number' ? raw.fs : null;
     }
     frame.contentId = computeContentId(frame); // EXPORT-IDENTITY §2.1: additive, optional, identity-free
     return frame;
@@ -15590,10 +15605,13 @@ window.IntegratorDSP = {
   /** @param {SignalFrame} frame */
   function validateFrame(frame) {
     var errors = [];
+    // SF-1 F2 — additive: what the gate counted and did not refuse. Always present, so an empty
+    // list is a measured "nothing counted", never a missing field.
+    var warnings = [];
     var push = function (m) {
       errors.push(m);
     };
-    if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'] };
+    if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'], warnings: warnings };
 
     var spec = _spec(frame.signalType);
     if (!frame.signalType || !spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
@@ -15635,32 +15653,83 @@ window.IntegratorDSP = {
           push('intervals[] has non-finite values');
       } else if (frame.kind === 'samples') {
         if (!frame.samples || frame.samples.length == null || frame.samples.length === 0) push('usable samples frame needs samples');
+        else {
+          var bad = _badSampleMember(frame.samples);
+          if (bad) push(bad);
+        }
         // A regularly-sampled signal carries fs>0; an irregularly-sampled one (CGM,
         // HRV summary spot-reads) carries per-sample tsMs instead. One is required.
         var hasFs = typeof frame.fs === 'number' && isFinite(frame.fs) && frame.fs > 0;
         var hasTs = Array.isArray(frame.tsMs) && frame.tsMs.length > 0;
         if (!hasFs && !hasTs) push('usable samples frame needs fs > 0 or per-sample tsMs');
-        // Irregular-tsMs contract (§6): gaps OK, but the finite stamps must be monotonic
-        // non-decreasing — a backwards step violates the floating-tMs law. Non-finite
-        // entries are skipped (their own gap). Equal stamps (repeats) pass.
-        if (hasTs && frame.tsMs) {
-          var _tsA = frame.tsMs;
-          var _prev = null,
-            _mono = true;
-          for (var _i = 0; _i < _tsA.length; _i++) {
-            var _t = _tsA[_i];
-            if (typeof _t !== 'number' || !isFinite(_t)) continue;
-            if (_prev !== null && _t < _prev) {
-              _mono = false;
-              break;
-            }
-            _prev = _t;
-          }
-          if (!_mono) push('tsMs must be monotonic non-decreasing (gaps allowed, no backwards step)');
+      }
+      /* SF-1 F2 (Tern batch 95, Crane #11891) — the stamp checks run for BOTH kinds. The intervals
+         frame is the published input to PulseDex.compute (signal-orchestrate.js), and this leg
+         never read its tsMs. */
+      if (Array.isArray(frame.tsMs) && frame.tsMs.length > 0) {
+        var pay = frame.kind === 'intervals' ? frame.intervals : frame.samples;
+        if (pay && pay.length != null && frame.tsMs.length !== pay.length) push('tsMs.length ' + frame.tsMs.length + ' must equal the payload length ' + pay.length);
+        // Gaps OK, equal stamps (repeats) OK; non-finite entries are skipped (their own gap).
+        var _prev = null,
+          _first = null,
+          _back = 0;
+        for (var _i = 0; _i < frame.tsMs.length; _i++) {
+          var _t = frame.tsMs[_i];
+          if (typeof _t !== 'number' || !isFinite(_t)) continue;
+          if (_first === null) _first = _t;
+          if (_prev !== null && _t < _prev) _back++;
+          _prev = _t;
+        }
+        if (_first !== null && frame.t0Ms !== _first) push('t0Ms ' + frame.t0Ms + ' must equal the first finite tsMs stamp ' + _first);
+        /* A backwards step violates the floating-tMs law, so a samples frame refuses it. An RR
+           frame COUNTS it instead: the Polar Sensor Logger writes a stamp about 2 s back after a
+           missed beat on 11 of 27 corpus H10 nights, and the captured bytes are immutable. The
+           intervals carry the beat sequence, and PulseDex reads them, not the stamps. */
+        if (_back) {
+          if (frame.kind === 'samples') push('tsMs must be monotonic non-decreasing (gaps allowed, no backwards step)');
+          else warnings.push('tsMs steps backwards ' + _back + ' time(s); the intervals stand, the stamps there do not');
         }
       }
     }
-    return { ok: errors.length === 0, errors: errors };
+    // SF-1 F3 — a declared fs is a finite rate above 0, on either path.
+    if (frame.kind === 'samples' && frame.fs != null && !(typeof frame.fs === 'number' && isFinite(frame.fs) && frame.fs > 0))
+      push('fs must be null or a finite number > 0, got ' + JSON.stringify(frame.fs));
+    return { ok: errors.length === 0, errors: errors, warnings: warnings };
+  }
+
+  /* SF-1 F1 (Tern batch 95, Crane #11891) — the samples payload is inspected by its SHAPE, because
+     no signal spec names which row keys hold values:
+       · a typed array, or an array of primitives: every member is a finite number or null;
+       · an array of rows: every member is a plain object. Its key values are NOT checked — an
+         OxyDex row carries its stamp `t`, and a Welltory row carries every value as a string;
+       · any other object (the PPG channel container { ch, amb, relSec, … }) is outside this check.
+     The first bad member is named by index. */
+  function _badSampleMember(S) {
+    var i;
+    if (_isTyped(S)) {
+      for (i = 0; i < S.length; i++) if (!isFinite(S[i])) return 'samples[' + i + '] is not a finite number';
+      return null;
+    }
+    if (!Array.isArray(S)) return null;
+    var rows = false;
+    for (i = 0; i < S.length; i++)
+      if (S[i] !== null && S[i] !== undefined) {
+        rows = typeof S[i] === 'object';
+        break;
+      }
+    for (i = 0; i < S.length; i++) {
+      var v = S[i];
+      if (rows) {
+        if (!(v && typeof v === 'object' && !Array.isArray(v))) return 'samples[' + i + '] is not a row object, got ' + _show(v);
+      } else if (!(v === null || (typeof v === 'number' && isFinite(v)))) return 'samples[' + i + '] is not a finite number or null, got ' + _show(v);
+    }
+    return null;
+  }
+  function _show(v) {
+    if (v === undefined) return 'undefined';
+    if (typeof v === 'number') return String(v);
+    var j = JSON.stringify(v);
+    return j === undefined ? typeof v : j.length > 24 ? j.slice(0, 24) + '…' : j;
   }
 
   // A one-line human summary the unifier/OverDex print under each routed file.
@@ -15672,6 +15741,8 @@ window.IntegratorDSP = {
     var head = frame.signalType + '/' + frame.kind + ' · ' + n + (unit ? ' ' + unit : '') + ' · ' + (frame.usable ? 'usable' : 'UNUSABLE');
     if (!frame.usable && frame.reason) head += ' — ' + frame.reason;
     if (!v.ok) head += '  [INVALID: ' + v.errors.join('; ') + ']';
+    // SF-1 F2 — a counted warning reaches the line the reader sees, so it is never silent.
+    if (v.warnings.length) head += '  [NOTE: ' + v.warnings.join('; ') + ']';
     return head;
   }
 
@@ -34745,6 +34816,8 @@ __exports.HRVDex = window.HRVDex;
     }
     return -1;
   }
+  const PD_RR_MIN_MS = 250,
+    PD_RR_MAX_MS = 3000;
   function _pdIntervalColByRange(rows, headerLine) {
     if (!rows.length) return -1;
     let ncol = 0;
@@ -34755,13 +34828,20 @@ __exports.HRVDex = window.HRVDex;
       if (_pdForeignUnitCol(headerLine, c)) continue; // §B1: a declared [mg]/[dps]/[uV] column is never RR
       const nums = [];
       for (const r of rows) {
-        const v = parseFloat(String(r[c] || '').replace(',', '.'));
-        if (isFinite(v)) nums.push(v);
+        /* A CELL IS A NUMBER ONLY WHEN THE WHOLE CELL IS ONE. `parseFloat` reads the year off a stamp
+           (`2026-11-01 22:00:10` → 2026), and 2026 sits inside the band, so the stamp column would
+           qualify as the interval column. The old 2000 ms median cap hid that by accident. */
+        const cell = String(r[c] || '').trim();
+        if (!/^-?\d+(?:[.,]\d+)?$/.test(cell)) continue;
+        nums.push(parseFloat(cell.replace(',', '.')));
       }
       if (nums.length < rows.length * 0.5) continue;
       const med = medianOf(nums);
-      if (med >= 300 && med <= 2000) {
-        const inRange = nums.filter((v) => v >= 250 && v <= 2500).length / nums.length; // interval-like fraction
+      /* F2 — THE PICK SCORES ON THE BAND THE PARSER ACCEPTS (250–3000 ms). The median gate was
+         300–2000 ms and the fraction 250–2500 ms, so a slow record (median 2100 ms) qualified no
+         column, and the caller then read the last column unasked. One band now serves both. */
+      if (med >= PD_RR_MIN_MS && med <= PD_RR_MAX_MS) {
+        const inRange = nums.filter((v) => v >= PD_RR_MIN_MS && v <= PD_RR_MAX_MS).length / nums.length; // interval-like fraction
         if (inRange > bestScore) {
           bestScore = inRange;
           best = c;
@@ -35339,14 +35419,21 @@ __exports.HRVDex = window.HRVDex;
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
     const lines = raw.split(/\r?\n/);
-    const nonEmpty = lines.filter((l) => l.trim());
+    const nonEmpty = [];
+    const lineNo = []; // the file line of each kept line, so a refusal can name the row
+    for (const [i, l] of lines.entries()) {
+      if (!l.trim()) continue;
+      nonEmpty.push(l);
+      lineNo.push(i + 1);
+    }
     // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
     const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
     const vals = [];
     const tsMs = [];
     let t0Ms = null,
       offsetMin = null,
-      tsOK = true;
+      nStampAbsent = 0,
+      stampAbsentLine = null;
     let prevTMs = null,
       dateAnchorMs = null;
     let sourceFormat = 'rr',
@@ -35354,6 +35441,9 @@ __exports.HRVDex = window.HRVDex;
       blockerCol = -1,
       nBlocked = 0,
       nCellUnread = 0,
+      colRefused = false,
+      nColsSeen = 0,
+      nRowsSeen = 0,
       headerLine = null;
 
     if (delimHits >= 2) {
@@ -35374,6 +35464,13 @@ __exports.HRVDex = window.HRVDex;
         // no usable header → pick by physiological range
         const dataRows = rows.filter((p) => p !== headerLine && p.length >= 2 && isFinite(parseFloat((p[p.length - 1] || '').replace(',', '.'))));
         intervalCol = _pdIntervalColByRange(dataRows, headerLine); // §B1: never pick a [mg]/[dps]/[uV] column
+        /* F2 — NO COLUMN QUALIFIED, SO NO COLUMN IS READ. The loop below used to fall back to the
+           LAST column here, and published whatever that column held as the beat series. */
+        if (intervalCol < 0 && dataRows.length) {
+          colRefused = true;
+          nRowsSeen = dataRows.length;
+          for (const r of dataRows) nColsSeen = Math.max(nColsSeen, r.length);
+        }
       }
 
       // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row (mirror of
@@ -35390,11 +35487,13 @@ __exports.HRVDex = window.HRVDex;
       // §1.1 — pass the contradiction through so the ambiguous slash shapes refuse instead of guessing
       const _tsOpts = { preferDMY: _order.dmy, dmyLocked: _order.locked, dmyContradictory: _order.contradictory === true };
 
-      for (const parts of rows) {
+      for (const [ri, parts] of rows.entries()) {
         if (parts === headerLine) continue;
         if (parts.length < 2) continue;
-        const col = intervalCol >= 0 && intervalCol < parts.length ? intervalCol : parts.length - 1;
-        const v = parseFloat((parts[col] || '').replace(',', '.').trim());
+        /* A row too short to hold the interval column has no interval cell. It counts as unread;
+           its last field (often the stamp) is never read in its place. After a refused column pick
+           `intervalCol` is -1, so no row gives a value. */
+        const v = intervalCol >= 0 && intervalCol < parts.length ? parseFloat((parts[intervalCol] || '').replace(',', '.').trim()) : NaN;
         if (!isFinite(v)) {
           nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
           continue;
@@ -35421,8 +35520,11 @@ __exports.HRVDex = window.HRVDex;
             offsetMin = p.offsetMin;
           } // anchor + capture zone (Polar RR is zoned ISO)
         } else {
-          tsMs.push(NaN);
-          tsOK = false; // missing stamp → NaN, NEVER fabricate now()
+          /* A1 — ONE UNREADABLE STAMP IS ONE UNTIMED BEAT, NOT A FILE WITH NO CLOCK. The row keeps
+             its interval and holds NaN on the axis; the count and the first file line say where. */
+          tsMs.push(NaN); // missing stamp → NaN, NEVER fabricate now()
+          nStampAbsent++;
+          if (stampAbsentLine === null) stampAbsentLine = lineNo[ri];
         }
       }
     }
@@ -35438,7 +35540,9 @@ __exports.HRVDex = window.HRVDex;
       const m = raw.match(/-?\d+(\.\d+)?/g);
       if (m) m.forEach((s) => vals.push(Number(s)));
     }
-    const tsValid = !!(tsOK && tsMs.length === vals.length && tsMs.length);
+    /* The axis stands when at least one stamp parsed. `pdComputeResult` already reads a NaN stamp
+       as an untimed beat (PU-2), so the parser no longer throws the whole axis away for one. */
+    const tsValid = !!(tsMs.length === vals.length && tsMs.length > nStampAbsent);
     // §3 ingest honesty: a device onboard stream that logged no usable beats
     // (header-only PPI, all-zero HR/PPI) must surface explicitly — never a
     // silently-empty or fabricated analysis. Count physiological RR/PPI intervals.
@@ -35463,11 +35567,16 @@ __exports.HRVDex = window.HRVDex;
      it can only ever fire on the IMPOSSIBLE side: dropped beats and paused recordings make the sum
      SMALLER than the span, never larger, so a gappy-but-genuine file cannot trip it. */
     let timeRatio = null;
-    if (tsOK && tsMs.length === vals.length && tsMs.length >= 10) {
-      const spanMs = tsMs[tsMs.length - 1] - tsMs[0];
+    if (tsValid && tsMs.length - nStampAbsent >= 10) {
+      // the span runs between the first and the last stamp that parsed, and so does the sum
+      let iA = 0,
+        iB = tsMs.length - 1;
+      for (; iA < iB; iA++) if (isFinite(tsMs[iA])) break;
+      for (; iB > iA; iB--) if (isFinite(tsMs[iB])) break;
+      const spanMs = tsMs[iB] - tsMs[iA];
       if (isFinite(spanMs) && spanMs > 0) {
         let sumMs = 0;
-        for (let i = 0; i < vals.length; i++) {
+        for (let i = iA; i <= iB; i++) {
           const v = vals[i];
           if (isFinite(v) && v >= 250 && v <= 3000) sumMs += v;
         }
@@ -35485,6 +35594,17 @@ __exports.HRVDex = window.HRVDex;
         /** @type {number} */ (timeRatio).toFixed(1) +
         "× the recording's elapsed time (intervals must SUM to the time they span). " +
         'This is what a non-beat sensor channel (e.g. an accelerometer axis in mg) looks like when read as RR — set aside, never guessed';
+    else if (colRefused)
+      reason =
+        'rr-column-unidentified — no header names the interval column, and none of the ' +
+        nColsSeen +
+        ' columns qualifies as one (each declares a foreign unit, or holds no median inside ' +
+        PD_RR_MIN_MS +
+        '–' +
+        PD_RR_MAX_MS +
+        ' ms) over the ' +
+        nRowsSeen +
+        ' rows; the last column is not read in its place, and no beat series is built';
     else if (!vals.length && headerLine && intervalCol >= 0 && nBlocked === 0)
       /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
          by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
@@ -35508,7 +35628,17 @@ __exports.HRVDex = window.HRVDex;
       // file, which has no such column). Additive — nothing existing reads it. Surfaced because the
       // count IS the quality signal: 2.76 % on a real sleeping night, far higher awake, and a
       // consumer that cannot see it cannot tell a still night from one spent tossing.
-      nBlocked: nBlocked
+      nBlocked: nBlocked,
+      /* F1 — `nBlocked 0` IS A MEASURED ZERO ONLY WHEN A BLOCKER COLUMN WAS READ. A headerless PPI
+         file names no column, so the veto never runs; this flag says so beside the count. */
+      blockerColumnAbsent: blockerCol < 0,
+      /* A2 — the rows whose interval cell held no number, counted beside `nRaw`. null when no
+         delimited row was read (the bare-number road, a refused column pick): nothing counted. */
+      nCellUnread: delimHits >= 2 && !colRefused ? nCellUnread : null,
+      /* A1 — kept rows whose stamp did not parse, and the file line of the first one. null on the
+         bare-number road, which has no stamp column to be absent. */
+      nStampAbsent: delimHits >= 2 ? nStampAbsent : null,
+      stampAbsentLine: stampAbsentLine
     };
     /* `opts.seamsText` is the clock-seam sidecar's BYTES, or an already-parsed sidecar. LAST and
        OPTIONAL, so every existing caller keeps its object exactly; a stream with no sidecar leaves
@@ -35750,7 +35880,8 @@ __exports.HRVDex = window.HRVDex;
           sdnn: _pdOrNull(std(seg), 1),
           pnn: +pnn50(seg).toFixed(1),
           meanRR: +m.toFixed(1),
-          measuredSec: +(_ms / 1000).toFixed(1)
+          measuredSec: +(_ms / 1000).toFixed(1),
+          beats: seg.length // A3: a refused window states its beat count, and a published one does too
         });
         segs.push(seg);
       } else {
@@ -36092,6 +36223,8 @@ __exports.HRVDex = window.HRVDex;
             /* The parser's device-blocked count (B5). null when the caller carried none: a bare
                interval list never passed the parser, so nothing measured a count for it (§∅). */
             nBlocked: _pdCount(input.nBlocked),
+            blockerColumnAbsent: typeof input.blockerColumnAbsent === 'boolean' ? input.blockerColumnAbsent : null,
+            nCellUnread: _pdCount(input.nCellUnread),
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
@@ -36368,6 +36501,8 @@ __exports.HRVDex = window.HRVDex;
          0, when the input carried no array to count (§∅: a number that was not measured is not 0). */
       nAbsentIn: f.nAbsentIn != null ? f.nAbsentIn : null,
       nBlocked: f.nBlocked != null ? f.nBlocked : null,
+      blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
+      nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
       windows: win ? win.wins : null,
       meanRR: +meanRR.toFixed(1),
       hr,
@@ -36542,7 +36677,8 @@ __exports.HRVDex = window.HRVDex;
         sdnn: _pdEpNz(w.sdnn),
         pnn50: _pdEpNz(w.pnn),
         meanRR: _pdEpNz(w.meanRR),
-        measuredSec: _pdEpNz(w.measuredSec)
+        measuredSec: _pdEpNz(w.measuredSec),
+        beats: _pdCount(w.beats)
       }));
     return {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
@@ -36565,6 +36701,10 @@ __exports.HRVDex = window.HRVDex;
            device's own invalid flag, counted by the parser; `nAbsent` is the non-finite members the
            boundary dropped. null means that no step measured the count, never a clean record. */
         nBlocked: r.nBlocked ?? null,
+        /* RW-1: `blockerColumnAbsent` true means that no blocker column was read, so `nBlocked 0`
+           is no measured zero. `nCellUnread` counts the rows whose interval cell held no number. */
+        blockerColumnAbsent: r.blockerColumnAbsent ?? null,
+        nCellUnread: r.nCellUnread ?? null,
         nAbsent: r.nAbsentIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
         ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),
@@ -37229,6 +37369,9 @@ __exports.PulseDex = window.PulseDex;
     return isFinite(n) ? n : NaN;
   }
 
+  /* A vendor event row that states a new sensor went on (Dexcom Clarity `Sensor Change`, `Sensor Start`). */
+  const _SENSOR_CHANGE_RE = /sensor[\s_-]*(change|start|insert|replac)/i;
+
   // Find which column is the glucose value & which is the timestamp.
   function locateColumns(rows, delim) {
     // Scan up to ~40 rows; a glucose column is mostly numeric in a physiologic band,
@@ -37369,6 +37512,9 @@ __exports.PulseDex = window.PulseDex;
        different row type (a meal or insulin event), so it is not counted, and neither is the text
        above the first reading, which is the header block. */
     const rowsDropped = { value: 0, stamp: 0 };
+    /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
+       The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
+    const declaredChanges = [];
     let started = false;
     for (const line of nonEmpty) {
       const cells = line.split(delim);
@@ -37378,6 +37524,10 @@ __exports.PulseDex = window.PulseDex;
       const side = _gCensorSide(gRaw);
       if (!isFinite(g) && !side) {
         if (started && gRaw) rowsDropped.value++;
+        if (!gRaw && _SENSOR_CHANGE_RE.test(line)) {
+          const dp = _ckParse((cells[tsCol] || '').trim(), tsOpts);
+          if (dp && isFinite(dp.tMs)) declaredChanges.push(dp.tMs);
+        }
         continue; // header / non-numeric / a cell that is not a number at all
       }
       const tRaw = (cells[tsCol] || '').trim();
@@ -37412,7 +37562,7 @@ __exports.PulseDex = window.PulseDex;
       vals = Vs.map((v) => v * MGDL_PER_MMOL);
     } // normalise everything to mg/dL internally
 
-    return { tMs: Ts, vMgdl: vals, unit, t0Ms: censored.length ? Math.min(Ts[0], censored[0].tMs) : Ts[0], censored, rowsDropped };
+    return { tMs: Ts, vMgdl: vals, unit, t0Ms: censored.length ? Math.min(Ts[0], censored[0].tMs) : Ts[0], censored, rowsDropped, declaredChanges: declaredChanges.sort((a, b) => a - b) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -37832,6 +37982,8 @@ __exports.PulseDex = window.PulseDex;
     return {
       unit,
       t0Ms,
+      // GS-1 · wear boundaries the file declared, as floating wall-clock ms; [] when it declared none.
+      declaredChanges: Array.isArray(parsed.declaredChanges) ? parsed.declaredChanges : [],
       cadence,
       // null unless the cadence was unmeasurable; then the step the grid used, named as an assumption.
       cadenceAssumed,
@@ -37963,31 +38115,51 @@ __exports.PulseDex = window.PulseDex;
     const boundaryGapMin = 90; // a ≥90-min gap ⇒ likely sensor change
     const minSessionCells = Math.round(360 / c.cadence); // ≥6 h to count
     const bounds = [];
-    let start = 0,
+    /* GS-1 · `boundarySource` is how the wear OPENED: `gap`, `warm-up` or `declared`. The first wear has no
+       opening boundary, so it reads null. A declared change splits at its first cell even inside the 90-min floor. */
+    const declared = [];
+    for (const dMs of c.declaredChanges || []) {
+      let d = 0;
+      while (d < c.N && c.gT[d] < dMs) d++;
+      if (d > 0 && d < c.N && declared[declared.length - 1] !== d) declared.push(d);
+    }
+    let nd = 0,
+      start = 0,
+      startSrc = null,
       i = 0;
     while (i < c.N) {
+      while (nd < declared.length && declared[nd] <= i) {
+        const d = declared[nd++];
+        if (d > start) {
+          if (d - start > minSessionCells) bounds.push([start, d, startSrc]);
+          start = d;
+          startSrc = 'declared';
+        }
+      }
       if (_absent(c, i)) {
         let j = i;
         while (j < c.N && _absent(c, j)) j++;
         if ((j - i) * c.cadence >= boundaryGapMin) {
-          if (i - start > minSessionCells) bounds.push([start, i]);
+          if (i - start > minSessionCells) bounds.push([start, i, startSrc]);
           start = j;
+          startSrc = 'gap';
         }
         i = j;
       } else if (c.gF[i] === c.FLAG.WARMUP && i > start + minSessionCells) {
         // a warm-up block mid-stream also marks a new sensor
-        bounds.push([start, i]);
+        bounds.push([start, i, startSrc]);
         start = i;
+        startSrc = 'warm-up';
         i++;
       } else i++;
     }
-    if (c.N - start > minSessionCells) bounds.push([start, c.N]);
-    if (!bounds.length) bounds.push([0, c.N]);
+    if (c.N - start > minSessionCells) bounds.push([start, c.N, startSrc]);
+    if (!bounds.length) bounds.push([0, c.N, null]);
     // Per-session stats + drift slope (mg/dL per day) via least squares on MEASURED cells.
     // _ana, not a WARMUP/COMPRESSION-only mask (DEEP-AUDIT-2026-07-14 §4 — the residue §1 left here):
     // the drawn GAP_LONG line was feeding this fit, so a sensor-change hole bent the drift slope and
     // pulled the session mean/median toward hours the sensor never saw. Interpolation is not evidence.
-    return bounds.map(([s, e], k) => {
+    return bounds.map(([s, e, boundarySource], k) => {
       const xs = [],
         ys = [];
       const dayMs = 86400000;
@@ -37996,7 +38168,7 @@ __exports.PulseDex = window.PulseDex;
         xs.push((c.gT[p] - c.gT[s]) / dayMs);
         ys.push(c.gV[p]);
       }
-      if (ys.length < 10) return { idx: k + 1, s, e, startMs: c.gT[s], endMs: c.gT[e - 1], days: sessionDays(c, e - s), n: ys.length, mean: null, median: null, driftPerDay: null };
+      if (ys.length < 10) return { idx: k + 1, s, e, startMs: c.gT[s], endMs: c.gT[e - 1], days: sessionDays(c, e - s), n: ys.length, mean: null, median: null, driftPerDay: null, boundarySource };
       const m = meanOf(ys),
         md = quantile(
           ys.slice().sort((a, b) => a - b),
@@ -38036,7 +38208,8 @@ __exports.PulseDex = window.PulseDex;
         n: ys.length,
         mean: Math.round(m),
         median: Math.round(md),
-        driftPerDay: slope == null ? null : +slope.toFixed(1)
+        driftPerDay: slope == null ? null : +slope.toFixed(1),
+        boundarySource
       };
     });
   }
@@ -39700,7 +39873,15 @@ __exports.PulseDex = window.PulseDex;
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
         dataQualityLabel: r.dqLabel,
-        sensorSessions: (r.sessions || []).map((s) => ({ idx: s.idx, startEpochMs: s.startMs, days: s.days, median: s.median, mean: s.mean, driftMgdlPerDay: s.driftPerDay })),
+        sensorSessions: (r.sessions || []).map((s) => ({
+          idx: s.idx,
+          startEpochMs: s.startMs,
+          days: s.days,
+          median: s.median,
+          mean: s.mean,
+          driftMgdlPerDay: s.driftPerDay,
+          boundarySource: s.boundarySource == null ? null : s.boundarySource
+        })),
         sessionCount: r.nSessions,
         sessionCorrections: {
           leveled: r.sessionCorr && r.sessionCorr.leveled,
