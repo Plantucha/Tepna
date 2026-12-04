@@ -39909,12 +39909,12 @@
        from "nobody looked", which are different facts and only one of them is a measurement.
 
        The remedy is one builder (`dex-export.js timingBlock`) and this group is what keeps it one.
-       It checks the SHAPE, not the values: fourteen keys, in order, on every node-export the repo
+       It checks the SHAPE, not the values: fifteen keys, in order, on every node-export the repo
        commits, with the vocabulary closed and §∅'s rule enforced — a null measurement owes a reason,
        and so does an axis that ran and answered negative (section 4b). A node that goes back to hand-rolling fails the source leg
        before any fixture moves. */
-    group('one shared timing block — fourteen keys, one vocabulary, every node-export', 'dex-export · timing-parity · clock · §∅ · DEVICE-TIME-HANDLING', function (T) {
-      var KEYS = ['timingSource', 'independent', 'anchors', 'spanMs', 'ppm', 'spanPpm', 'ppmEstimator', 'ppmUncertainty', 'resyncs', 'seams', 'rate', 'rateRaw', 'rateApplied', 'reason'];
+    group('one shared timing block — fifteen keys, one vocabulary, every node-export', 'dex-export · timing-parity · clock · §∅ · DEVICE-TIME-HANDLING', function (T) {
+      var KEYS = ['timingSource', 'independent', 'anchors', 'spanMs', 'ppm', 'spanPpm', 'ppmEstimator', 'ppmUncertainty', 'resyncs', 'seams', 'rate', 'rateRaw', 'rateApplied', 'fsSource', 'reason'];
       var SOURCES = ['device+host', 'host', 'device', 'device-only', 'none'];
       var MEASURED = ['anchors', 'spanMs', 'ppm', 'spanPpm', 'ppmUncertainty', 'resyncs', 'seams'];
       var src = env.sources || {};
@@ -39936,7 +39936,7 @@
 
       // ── 2 · the shape is fixed, including the key ORDER a parity claim rests on ──
       var bare = DE.timingBlock();
-      T.ok('a no-argument call still returns all fourteen keys, in order', String(Object.keys(bare)) === String(KEYS), String(Object.keys(bare)));
+      T.ok('a no-argument call still returns all fifteen keys, in order', String(Object.keys(bare)) === String(KEYS), String(Object.keys(bare)));
       T.ok('a node with no host column reads device-only, never silence', bare.timingSource === 'device-only' && bare.independent === false, JSON.stringify(bare));
       T.ok('…and says WHY every number is absent', typeof bare.reason === 'string' && bare.reason.length > 0, String(bare.reason));
 
@@ -39998,7 +39998,7 @@
       var measuredVerdict = DE.timingBlock({ hostAxis: { ok: true, n: 40, spanMs: 2.8e4, ppm: 12.5, spanPpm: 11.9, independent: false }, resyncs: [], seams: [] });
       T.ok('CONTROL · a measured non-clock verdict stays false, not null', measuredVerdict.independent === false, String(measuredVerdict.independent));
       T.ok('CONTROL · …and a node-supplied drawn:false quotes it over a drawn axis, as the source does', DE.timingBlock({ hostAxis: axDrawnTrue, drawn: false, resyncs: [], seams: [] }).ppm === 12.5);
-      T.ok('CONTROL · the fourteen keys are unchanged — the guard adds no conditional key', String(Object.keys(drawnOut)) === String(KEYS), String(Object.keys(drawnOut)));
+      T.ok('CONTROL · the fifteen keys are unchanged — the guard adds no conditional key', String(Object.keys(drawnOut)) === String(KEYS), String(Object.keys(drawnOut)));
       /* A REFUSED AXIS IS A THIRD STATE, and it was already null: the guard must not borrow its
          sentence, because "the spine refused" and "the column is not a clock" have different
          remedies. */
@@ -40148,7 +40148,7 @@
         JSON.stringify(drawnOut)
       );
       T.ok(
-        'CONTROL · the key set stays fourteen, in order — both additions are unconditional',
+        'CONTROL · the key set stays fifteen, in order — both additions are unconditional',
         String(Object.keys(unsized)) === String(KEYS) && String(Object.keys(drawnOut)) === String(KEYS),
         String(Object.keys(unsized))
       );
@@ -40260,7 +40260,7 @@
           if (required) T.ok(where + ' carries recording.timing', false, 'absent — a builder stopped reaching the shared block');
           return;
         }
-        T.ok(where + ' · fourteen keys, in order', String(Object.keys(tb)) === String(KEYS), String(Object.keys(tb)));
+        T.ok(where + ' · fifteen keys, in order', String(Object.keys(tb)) === String(KEYS), String(Object.keys(tb)));
         T.ok(where + ' · timingSource is in the vocabulary', SOURCES.indexOf(tb.timingSource) >= 0, String(tb.timingSource));
         var absent = MEASURED.filter(function (k) {
           return tb[k] == null;
@@ -46586,7 +46586,7 @@
          per RUN of one class, so the count is the model's own transition count over this frame and
          not the number of authored blocks. */
       /* The six keys that describe the INPUT are pinned whole. `recording.timing` is the shared block
-         every node-export carries (`dex-export.js timingBlock`), and its fourteen keys, its vocabulary
+         every node-export carries (`dex-export.js timingBlock`), and its fifteen keys, its vocabulary
          and its null discipline are gated for all ten nodes at once by the export-parity group. So
          this group pins that the block is REACHED and what it says, never its sentence byte for byte. */
       var recNoTiming = {};
@@ -57728,6 +57728,12 @@
       T.eq('A2 CONTROL · a caller-stated rate carries its own label, so the field is not a constant', exCaller.recording.sampleRateSource, 'caller');
       T.eq('A2 CONTROL · …and the caller`s number with it', exCaller.recording.sampleRateHz, 100);
       T.ok('A2 · the word `assumed` was absent from the whole summary before this field', JSON.stringify(exAssumed).indexOf('"sampleRateSource":"assumed"') > 0, 'not found');
+      // DW-1 (board #12144): the SHARED timing block carries the same label, so a consumer that reads
+      // `recording.timing` alone also learns the rate was assumed.
+      var tA = exAssumed.recording.timing || {},
+        tC = exCaller.recording.timing || {};
+      T.eq('A2 DW-1 · the shared timing block says the 130 Hz was assumed', tA.fsSource, 'assumed');
+      T.eq('A2 DW-1 CONTROL · …and carries the caller`s label for a stated rate', tC.fsSource, 'caller');
 
       // ── A3 · the seconds a 5-min window actually covers ──────────────────────────────────────
       function beats(holeAt, holeSec, endSec) {
@@ -108608,6 +108614,7 @@
             rate: 1,
             rateRaw: 1,
             rateApplied: false,
+            fsSource: null,
             reason: 'no host column on this input'
           },
           validity: { n: 27599, seams: 0, seamsReason: null, upstreamNodes: ['OxyDex'] },
@@ -108643,7 +108650,7 @@
       var el = scr.nights[0];
 
       // ── the five declarations SURVIVE, read back by value, never by key presence ──
-      T.eq('recording.timing survives whole, fourteen keys', Object.keys(scr.recording.timing).length, 14);
+      T.eq('recording.timing survives whole, fifteen keys', Object.keys(scr.recording.timing).length, 15);
       T.eq('…and its timingSource reads back', scr.recording.timing.timingSource, 'device-only');
       T.eq('recording.validity survives', scr.recording.validity.n, 27599);
       T.eq('recording.clockSeamScan survives', scr.recording.clockSeamScan.n, 27599);
@@ -144905,6 +144912,98 @@
        left 16 survivors; three are pinned here. These tests
        pin the correct behavior so the mutants stay dead. */
 
+    /* DW-1 (Tern batch 122 A2) — an open segment is a point, never a dropped row and never a guessed
+       end. Before DW-1 the writer dropped a segment with no `endMs` and counted nothing, so an open
+       tail at 9 h published `spanSec` for 6 h. It also could not read its own `{ startMs, durSec }`
+       output. Each leg below names the rule it holds. */
+    /* DW-1, Tern batch 121 A2 — THE RATE'S OWN PROVENANCE RIDES THE SHARED TIMING BLOCK.
+       ECGDex falls back to 130 Hz with `fsSource:'assumed'`, and the block dropped the label, because
+       its return is a fixed literal. The block now carries the node's label verbatim, and `null`
+       when the node states none. The fifteen-key shape is pinned by the timing-parity group. */
+    group("DW-1 — timingBlock carries the node's fsSource label, and null when the node states none", 'dex-export · timing · clock · §∅ · DW-1', function (T) {
+      var DE = env.DexExport;
+      T.ok('DexExport.timingBlock is reachable', !!(DE && typeof DE.timingBlock === 'function'));
+      if (!DE || typeof DE.timingBlock !== 'function') return;
+      T.eq('an assumed rate publishes its label', DE.timingBlock({ fsSource: 'assumed' }).fsSource, 'assumed');
+      T.eq('a measured label passes verbatim', DE.timingBlock({ fsSource: 'ns-counter' }).fsSource, 'ns-counter');
+      T.eq('no label → null, never a guessed one', DE.timingBlock({}).fsSource, null);
+      T.ok('…and the key is present on a bare call', Object.prototype.hasOwnProperty.call(DE.timingBlock(), 'fsSource'));
+      T.eq('an empty string is no label', DE.timingBlock({ fsSource: '' }).fsSource, null);
+      T.eq('a number is no label', DE.timingBlock({ fsSource: 130 }).fsSource, null);
+      var a = DE.timingBlock({ fsSource: 'assumed' }),
+        b = DE.timingBlock({});
+      T.eq('CONTROL · the label changes no other key', JSON.stringify(Object.assign({}, a, { fsSource: null })), JSON.stringify(b));
+      T.ok('CONTROL · the label adds no clause to reason', a.reason === b.reason, String(a.reason));
+    });
+
+    group('DW-1 — coverageFromSegments keeps an open segment as a counted point and reads its own output', 'dex-export · coverage · absence · DW-1', function (T) {
+      var DE = env.DexExport;
+      var C = DE && DE.coverageFromSegments;
+      T.ok('DexExport.coverageFromSegments available', typeof C === 'function');
+      if (typeof C !== 'function') return;
+      var t0 = U(2026, 6, 23, 22, 0, 0),
+        H = 3600000;
+
+      var tail = C([[t0, t0 + 3 * H], [t0 + 4 * H, t0 + 6 * H], { startMs: t0 + 9 * H }], { source: 'ble-dropout' });
+      T.ok('an open tail keeps the block sparse', !!tail && tail.kind === 'sparse', JSON.stringify(tail));
+      T.eq('…spanSec reaches the open start at 9 h, not the last closed end at 6 h', tail && tail.spanSec, 9 * 3600);
+      T.eq('…n counts the open segment', tail && tail.n, 3);
+      T.eq('…nWithDuration counts only the closed ones', tail && tail.nWithDuration, 2);
+      T.eq('…the open segment publishes durSec null, not a length', tail && (tail.segments[2] || {}).durSec, null);
+      T.eq('…and keeps its own start', tail && (tail.segments[2] || {}).startMs, t0 + 9 * H);
+      T.eq('…recordedSec sums the closed segments only', tail && tail.recordedSec, 5 * 3600);
+
+      var arr = C([
+        [t0, t0 + H],
+        [t0 + 5 * H, null]
+      ]);
+      T.eq('an array pair with a null end is an open point too: n', arr && arr.n, 2);
+      T.eq('…nWithDuration', arr && arr.nWithDuration, 1);
+      T.eq('…spanSec', arr && arr.spanSec, 5 * 3600);
+
+      var closed = C(
+        [
+          [t0, t0 + H],
+          [t0 + 5 * H, t0 + 6 * H]
+        ],
+        { source: 'x' }
+      );
+      T.eq('CONTROL: closed pairs keep nWithDuration equal to n', closed && closed.nWithDuration, closed && closed.n);
+      T.eq('CONTROL: closed pairs keep the envelope at the last end', closed && closed.spanSec, 6 * 3600);
+      T.eq('the writer reads its own { startMs, durSec } output back to the same block', JSON.stringify(C(closed.segments, { source: 'x' })), JSON.stringify(closed));
+      T.eq('…and the same holds for a block with an open point', JSON.stringify(C(tail.segments, { source: 'ble-dropout' })), JSON.stringify(tail));
+      T.eq(
+        'an object with endMs reads as a closed segment',
+        JSON.stringify(
+          C(
+            [
+              { startMs: t0, endMs: t0 + H },
+              { startMs: t0 + 5 * H, endMs: t0 + 6 * H }
+            ],
+            { source: 'x' }
+          )
+        ),
+        JSON.stringify(closed)
+      );
+
+      T.eq('an open start inside a closed segment opens no hole, so the block stays null', C([[t0, t0 + H], { startMs: t0 + H / 2 }]), null);
+      var dup = C([[t0, t0 + H], { startMs: t0 + 5 * H }, { startMs: t0 + 5 * H }]);
+      T.eq('two open segments at one start publish one point', dup && dup.n, 2);
+      var pts = C([{ startMs: t0 }, { startMs: t0 + 5 * H }]);
+      T.eq('two open points alone still declare coverage: nWithDuration', pts && pts.nWithDuration, 0);
+      T.eq('…and recordedSec is null, not 0, because no length is known', pts ? pts.recordedSec : 'no-block', null);
+
+      T.eq(
+        'a string start is not a number, so that segment drops (§∅)',
+        C([
+          [String(t0), t0 + H],
+          [t0 + 5 * H, t0 + 6 * H]
+        ]),
+        null
+      );
+      var sdur = C([[t0, t0 + H], { startMs: t0 + 5 * H, durSec: '3600' }]);
+      T.eq('a string durSec gives no end, so the segment stays an open point', sdur && (sdur.segments[1] || {}).durSec, null);
+    });
     group('ECG mutant survivors \u2014 the guards that must not weaken', 'ecgdex-dsp \u00b7 mutation \u00b7 regression', function (T) {
       var E = env.ECGDex;
 

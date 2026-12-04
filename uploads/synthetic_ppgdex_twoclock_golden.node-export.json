@@ -37,6 +37,7 @@
       "rate": 134.98,
       "rateRaw": 135,
       "rateApplied": true,
+      "fsSource": null,
       "reason": "nothing here sizes the published ppm: the spine measured no sigma-y curve on this axis, so the rate travels without its spread"
     },
     "validity": {
@@ -92,8 +93,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "68a104484944",
-        "computeHash": "b49086d4640c"
+        "manifestHash": "493a4873a052",
+        "computeHash": "73992d099300"
       },
       "evidence": {
         "envelopeRef": null,
@@ -122,8 +123,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "68a104484944",
-        "computeHash": "b49086d4640c"
+        "manifestHash": "493a4873a052",
+        "computeHash": "73992d099300"
       },
       "evidence": {
         "envelopeRef": null,

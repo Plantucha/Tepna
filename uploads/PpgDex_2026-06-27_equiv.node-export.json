@@ -37,6 +37,7 @@
       "rate": 176.38,
       "rateRaw": 176.38,
       "rateApplied": false,
+      "fsSource": null,
       "reason": "host ≡ device — residual spread 0.99 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the rate correction did not reach the published rate: the correction rounded out at the 0.01 Hz step the published rate carries — 0.4 ppm is under the ~57 ppm that step spans at 176.38 Hz; nothing here sizes the published ppm: the spine measured no sigma-y curve on this axis, so the rate travels without its spread"
     },
     "validity": {
@@ -92,8 +93,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "68a104484944",
-        "computeHash": "b49086d4640c"
+        "manifestHash": "493a4873a052",
+        "computeHash": "73992d099300"
       },
       "evidence": {
         "envelopeRef": null,
@@ -122,8 +123,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "68a104484944",
-        "computeHash": "b49086d4640c"
+        "manifestHash": "493a4873a052",
+        "computeHash": "73992d099300"
       },
       "evidence": {
         "envelopeRef": null,

@@ -32,6 +32,7 @@
       "rate": 129.95770788823395,
       "rateRaw": 129.95770788823395,
       "rateApplied": false,
+      "fsSource": "ns-counter",
       "reason": "host ≡ device — residual spread 1.00 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the rate correction did not reach the published rate: host column is not a second clock (residual spread 1.00 ms, within one stamp quantum — the host stamp is the device stamp rounded), fs left on the device clock; nothing here sizes the published ppm: the spine measured no sigma-y curve on this axis, so the rate travels without its spread"
     },
     "hostAxis": {
@@ -78,8 +79,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "b926b047f36a",
-        "computeHash": "65a47a27ba54"
+        "manifestHash": "35bc6cf83e4e",
+        "computeHash": "63728a6e5bbe"
       },
       "evidence": {
         "envelopeRef": null,
@@ -108,8 +109,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "b926b047f36a",
-        "computeHash": "65a47a27ba54"
+        "manifestHash": "35bc6cf83e4e",
+        "computeHash": "63728a6e5bbe"
       },
       "evidence": {
         "envelopeRef": null,
@@ -138,8 +139,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "b926b047f36a",
-        "computeHash": "65a47a27ba54"
+        "manifestHash": "35bc6cf83e4e",
+        "computeHash": "63728a6e5bbe"
       },
       "evidence": {
         "envelopeRef": null,
@@ -168,8 +169,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "b926b047f36a",
-        "computeHash": "65a47a27ba54"
+        "manifestHash": "35bc6cf83e4e",
+        "computeHash": "63728a6e5bbe"
       },
       "evidence": {
         "envelopeRef": null,
@@ -201,8 +202,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "b926b047f36a",
-        "computeHash": "65a47a27ba54"
+        "manifestHash": "35bc6cf83e4e",
+        "computeHash": "63728a6e5bbe"
       },
       "evidence": {
         "envelopeRef": null,

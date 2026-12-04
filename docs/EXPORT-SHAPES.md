@@ -121,7 +121,7 @@ were read back off names the spine never wrote, so both exported as permanent `n
 own trace. The other five nodes published no timing provenance at all, so a consumer could not tell
 "this input carries one clock" from "nobody looked" — different facts, and only one is a measurement.
 
-**The fourteen keys, always all fourteen, in this order.**
+**The fifteen keys, always all fifteen, in this order.**
 
 | key | type | meaning |
 |---|---|---|
@@ -138,6 +138,7 @@ own trace. The other five nodes published no timing provenance at all, so a cons
 | `rate` | number \| null | the published sample rate in Hz, after any correction |
 | `rateRaw` | number \| null | the same rate before the correction |
 | `rateApplied` | `true \| false \| null` | did the `ppm` correction reach the published rate? |
+| `fsSource` | string \| null | where the node's sample rate came from, in the node's own words: `'assumed'` for a nominal fallback, a measured label otherwise; `null` when the node states none (DW-1) |
 | `reason` | string \| null | why anything above is `null`; `null` only when nothing is |
 
 **`'device-only'` is not `'device'`.** `'device'` means a host column was present and carried nothing the
@@ -168,7 +169,7 @@ column, the ones whose block is all absence. `dex-export.js` is inlined in all n
 CONSUMES a `hostAxis` result and never produces one, so it needs the spine no more than
 `coverageFromSegments` does.
 
-**Gate.** The suite group `one shared timing block — fourteen keys, one vocabulary, every node-export` pins the
+**Gate.** The suite group `one shared timing block — fifteen keys, one vocabulary, every node-export` pins the
 key set and its ORDER, the closed `timingSource` vocabulary, the ∅ rule, and a source leg asserting all
 eight node-export builders reach `DexExport.timingBlock`. A node that goes back to hand-rolling reds there
 before a single fixture moves.
