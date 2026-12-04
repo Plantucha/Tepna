@@ -786,6 +786,8 @@
     }
     return -1;
   }
+  const PD_RR_MIN_MS = 250,
+    PD_RR_MAX_MS = 3000;
   function _pdIntervalColByRange(rows, headerLine) {
     if (!rows.length) return -1;
     let ncol = 0;
@@ -796,13 +798,20 @@
       if (_pdForeignUnitCol(headerLine, c)) continue; // §B1: a declared [mg]/[dps]/[uV] column is never RR
       const nums = [];
       for (const r of rows) {
-        const v = parseFloat(String(r[c] || '').replace(',', '.'));
-        if (isFinite(v)) nums.push(v);
+        /* A CELL IS A NUMBER ONLY WHEN THE WHOLE CELL IS ONE. `parseFloat` reads the year off a stamp
+           (`2026-11-01 22:00:10` → 2026), and 2026 sits inside the band, so the stamp column would
+           qualify as the interval column. The old 2000 ms median cap hid that by accident. */
+        const cell = String(r[c] || '').trim();
+        if (!/^-?\d+(?:[.,]\d+)?$/.test(cell)) continue;
+        nums.push(parseFloat(cell.replace(',', '.')));
       }
       if (nums.length < rows.length * 0.5) continue;
       const med = medianOf(nums);
-      if (med >= 300 && med <= 2000) {
-        const inRange = nums.filter((v) => v >= 250 && v <= 2500).length / nums.length; // interval-like fraction
+      /* F2 — THE PICK SCORES ON THE BAND THE PARSER ACCEPTS (250–3000 ms). The median gate was
+         300–2000 ms and the fraction 250–2500 ms, so a slow record (median 2100 ms) qualified no
+         column, and the caller then read the last column unasked. One band now serves both. */
+      if (med >= PD_RR_MIN_MS && med <= PD_RR_MAX_MS) {
+        const inRange = nums.filter((v) => v >= PD_RR_MIN_MS && v <= PD_RR_MAX_MS).length / nums.length; // interval-like fraction
         if (inRange > bestScore) {
           bestScore = inRange;
           best = c;
@@ -1380,14 +1389,21 @@
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
     const lines = raw.split(/\r?\n/);
-    const nonEmpty = lines.filter((l) => l.trim());
+    const nonEmpty = [];
+    const lineNo = []; // the file line of each kept line, so a refusal can name the row
+    for (const [i, l] of lines.entries()) {
+      if (!l.trim()) continue;
+      nonEmpty.push(l);
+      lineNo.push(i + 1);
+    }
     // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
     const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
     const vals = [];
     const tsMs = [];
     let t0Ms = null,
       offsetMin = null,
-      tsOK = true;
+      nStampAbsent = 0,
+      stampAbsentLine = null;
     let prevTMs = null,
       dateAnchorMs = null;
     let sourceFormat = 'rr',
@@ -1395,6 +1411,9 @@
       blockerCol = -1,
       nBlocked = 0,
       nCellUnread = 0,
+      colRefused = false,
+      nColsSeen = 0,
+      nRowsSeen = 0,
       headerLine = null;
 
     if (delimHits >= 2) {
@@ -1415,6 +1434,13 @@
         // no usable header → pick by physiological range
         const dataRows = rows.filter((p) => p !== headerLine && p.length >= 2 && isFinite(parseFloat((p[p.length - 1] || '').replace(',', '.'))));
         intervalCol = _pdIntervalColByRange(dataRows, headerLine); // §B1: never pick a [mg]/[dps]/[uV] column
+        /* F2 — NO COLUMN QUALIFIED, SO NO COLUMN IS READ. The loop below used to fall back to the
+           LAST column here, and published whatever that column held as the beat series. */
+        if (intervalCol < 0 && dataRows.length) {
+          colRefused = true;
+          nRowsSeen = dataRows.length;
+          for (const r of dataRows) nColsSeen = Math.max(nColsSeen, r.length);
+        }
       }
 
       // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row (mirror of
@@ -1431,11 +1457,13 @@
       // §1.1 — pass the contradiction through so the ambiguous slash shapes refuse instead of guessing
       const _tsOpts = { preferDMY: _order.dmy, dmyLocked: _order.locked, dmyContradictory: _order.contradictory === true };
 
-      for (const parts of rows) {
+      for (const [ri, parts] of rows.entries()) {
         if (parts === headerLine) continue;
         if (parts.length < 2) continue;
-        const col = intervalCol >= 0 && intervalCol < parts.length ? intervalCol : parts.length - 1;
-        const v = parseFloat((parts[col] || '').replace(',', '.').trim());
+        /* A row too short to hold the interval column has no interval cell. It counts as unread;
+           its last field (often the stamp) is never read in its place. After a refused column pick
+           `intervalCol` is -1, so no row gives a value. */
+        const v = intervalCol >= 0 && intervalCol < parts.length ? parseFloat((parts[intervalCol] || '').replace(',', '.').trim()) : NaN;
         if (!isFinite(v)) {
           nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
           continue;
@@ -1462,8 +1490,11 @@
             offsetMin = p.offsetMin;
           } // anchor + capture zone (Polar RR is zoned ISO)
         } else {
-          tsMs.push(NaN);
-          tsOK = false; // missing stamp → NaN, NEVER fabricate now()
+          /* A1 — ONE UNREADABLE STAMP IS ONE UNTIMED BEAT, NOT A FILE WITH NO CLOCK. The row keeps
+             its interval and holds NaN on the axis; the count and the first file line say where. */
+          tsMs.push(NaN); // missing stamp → NaN, NEVER fabricate now()
+          nStampAbsent++;
+          if (stampAbsentLine === null) stampAbsentLine = lineNo[ri];
         }
       }
     }
@@ -1479,7 +1510,9 @@
       const m = raw.match(/-?\d+(\.\d+)?/g);
       if (m) m.forEach((s) => vals.push(Number(s)));
     }
-    const tsValid = !!(tsOK && tsMs.length === vals.length && tsMs.length);
+    /* The axis stands when at least one stamp parsed. `pdComputeResult` already reads a NaN stamp
+       as an untimed beat (PU-2), so the parser no longer throws the whole axis away for one. */
+    const tsValid = !!(tsMs.length === vals.length && tsMs.length > nStampAbsent);
     // §3 ingest honesty: a device onboard stream that logged no usable beats
     // (header-only PPI, all-zero HR/PPI) must surface explicitly — never a
     // silently-empty or fabricated analysis. Count physiological RR/PPI intervals.
@@ -1504,11 +1537,16 @@
      it can only ever fire on the IMPOSSIBLE side: dropped beats and paused recordings make the sum
      SMALLER than the span, never larger, so a gappy-but-genuine file cannot trip it. */
     let timeRatio = null;
-    if (tsOK && tsMs.length === vals.length && tsMs.length >= 10) {
-      const spanMs = tsMs[tsMs.length - 1] - tsMs[0];
+    if (tsValid && tsMs.length - nStampAbsent >= 10) {
+      // the span runs between the first and the last stamp that parsed, and so does the sum
+      let iA = 0,
+        iB = tsMs.length - 1;
+      for (; iA < iB; iA++) if (isFinite(tsMs[iA])) break;
+      for (; iB > iA; iB--) if (isFinite(tsMs[iB])) break;
+      const spanMs = tsMs[iB] - tsMs[iA];
       if (isFinite(spanMs) && spanMs > 0) {
         let sumMs = 0;
-        for (let i = 0; i < vals.length; i++) {
+        for (let i = iA; i <= iB; i++) {
           const v = vals[i];
           if (isFinite(v) && v >= 250 && v <= 3000) sumMs += v;
         }
@@ -1526,6 +1564,17 @@
         /** @type {number} */ (timeRatio).toFixed(1) +
         "× the recording's elapsed time (intervals must SUM to the time they span). " +
         'This is what a non-beat sensor channel (e.g. an accelerometer axis in mg) looks like when read as RR — set aside, never guessed';
+    else if (colRefused)
+      reason =
+        'rr-column-unidentified — no header names the interval column, and none of the ' +
+        nColsSeen +
+        ' columns qualifies as one (each declares a foreign unit, or holds no median inside ' +
+        PD_RR_MIN_MS +
+        '–' +
+        PD_RR_MAX_MS +
+        ' ms) over the ' +
+        nRowsSeen +
+        ' rows; the last column is not read in its place, and no beat series is built';
     else if (!vals.length && headerLine && intervalCol >= 0 && nBlocked === 0)
       /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
          by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
@@ -1549,7 +1598,17 @@
       // file, which has no such column). Additive — nothing existing reads it. Surfaced because the
       // count IS the quality signal: 2.76 % on a real sleeping night, far higher awake, and a
       // consumer that cannot see it cannot tell a still night from one spent tossing.
-      nBlocked: nBlocked
+      nBlocked: nBlocked,
+      /* F1 — `nBlocked 0` IS A MEASURED ZERO ONLY WHEN A BLOCKER COLUMN WAS READ. A headerless PPI
+         file names no column, so the veto never runs; this flag says so beside the count. */
+      blockerColumnAbsent: blockerCol < 0,
+      /* A2 — the rows whose interval cell held no number, counted beside `nRaw`. null when no
+         delimited row was read (the bare-number road, a refused column pick): nothing counted. */
+      nCellUnread: delimHits >= 2 && !colRefused ? nCellUnread : null,
+      /* A1 — kept rows whose stamp did not parse, and the file line of the first one. null on the
+         bare-number road, which has no stamp column to be absent. */
+      nStampAbsent: delimHits >= 2 ? nStampAbsent : null,
+      stampAbsentLine: stampAbsentLine
     };
     /* `opts.seamsText` is the clock-seam sidecar's BYTES, or an already-parsed sidecar. LAST and
        OPTIONAL, so every existing caller keeps its object exactly; a stream with no sidecar leaves
@@ -1791,7 +1850,8 @@
           sdnn: _pdOrNull(std(seg), 1),
           pnn: +pnn50(seg).toFixed(1),
           meanRR: +m.toFixed(1),
-          measuredSec: +(_ms / 1000).toFixed(1)
+          measuredSec: +(_ms / 1000).toFixed(1),
+          beats: seg.length // A3: a refused window states its beat count, and a published one does too
         });
         segs.push(seg);
       } else {
@@ -2133,6 +2193,8 @@
             /* The parser's device-blocked count (B5). null when the caller carried none: a bare
                interval list never passed the parser, so nothing measured a count for it (§∅). */
             nBlocked: _pdCount(input.nBlocked),
+            blockerColumnAbsent: typeof input.blockerColumnAbsent === 'boolean' ? input.blockerColumnAbsent : null,
+            nCellUnread: _pdCount(input.nCellUnread),
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
@@ -2409,6 +2471,8 @@
          0, when the input carried no array to count (§∅: a number that was not measured is not 0). */
       nAbsentIn: f.nAbsentIn != null ? f.nAbsentIn : null,
       nBlocked: f.nBlocked != null ? f.nBlocked : null,
+      blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
+      nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
       windows: win ? win.wins : null,
       meanRR: +meanRR.toFixed(1),
       hr,
@@ -2583,7 +2647,8 @@
         sdnn: _pdEpNz(w.sdnn),
         pnn50: _pdEpNz(w.pnn),
         meanRR: _pdEpNz(w.meanRR),
-        measuredSec: _pdEpNz(w.measuredSec)
+        measuredSec: _pdEpNz(w.measuredSec),
+        beats: _pdCount(w.beats)
       }));
     return {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
@@ -2606,6 +2671,10 @@
            device's own invalid flag, counted by the parser; `nAbsent` is the non-finite members the
            boundary dropped. null means that no step measured the count, never a clean record. */
         nBlocked: r.nBlocked ?? null,
+        /* RW-1: `blockerColumnAbsent` true means that no blocker column was read, so `nBlocked 0`
+           is no measured zero. `nCellUnread` counts the rows whose interval cell held no number. */
+        blockerColumnAbsent: r.blockerColumnAbsent ?? null,
+        nCellUnread: r.nCellUnread ?? null,
         nAbsent: r.nAbsentIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
         ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),

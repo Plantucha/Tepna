@@ -37,6 +37,8 @@
     "artifactPct": 0,
     "nArtifact": 0,
     "nBlocked": null,
+    "blockerColumnAbsent": null,
+    "nCellUnread": null,
     "nAbsent": 0,
     "spanMin": 30,
     "recordedMin": 30,

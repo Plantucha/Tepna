@@ -1017,6 +1017,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     /* B5: the parser's device-blocked count travels to the export. This road parses text, and the
        parser emits finite intervals only, so no boundary drop is measured here (null, §∅). */
     nBlocked: typeof parsed.nBlocked === 'number' && isFinite(parsed.nBlocked) ? parsed.nBlocked : null,
+    blockerColumnAbsent: typeof parsed.blockerColumnAbsent === 'boolean' ? parsed.blockerColumnAbsent : null,
+    nCellUnread: typeof parsed.nCellUnread === 'number' && isFinite(parsed.nCellUnread) ? parsed.nCellUnread : null,
     /* A4: the window pass on this road refuses a window over a seam, and the result must list it,
        as the export road does. Without the list the trend cannot show where the window was. */
     clockSeamWindows: win && win.seamWins && win.seamWins.length ? win.seamWins : null,
