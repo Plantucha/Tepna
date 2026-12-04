@@ -1725,7 +1725,8 @@
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
       fname: meta.fname || null,
-      truncated: !!therapy.truncated,
+      /* ∅ A file that carried no record has no tail to call partial or whole, so the flag is null. */
+      truncated: hasRecords ? !!therapy.truncated : null,
       recordsRead: therapy.recordsRead,
       numRecords: therapy.numRecords,
       metrics: metrics,
