@@ -806,6 +806,17 @@
      step in the same device's several files and a second constant would eventually disagree with the
      first. Gate-asserted equal to ECGDex's in the `ppgdex-clock-seam` group. */
   const PPG_RESYNC_BOUND_MS = 60000;
+  /* ── THE HOST-SPAN ARM'S OWN BOUND (F2) ─────────────────────────────────────────────────────────
+     A file whose counter is absent on every row has one clock left, the host stamp, and the rate can
+     only be the span over the rows. That span averages over every hole in the file, so the arm
+     publishes the holes it found: the largest single host gap, the row it sits at, and the share of
+     the span it takes. The share also carries the one refusal, and the bound is not tuned to the
+     data: at a half, one gap is larger than every other gap added together, so the rows are two
+     recordings with a majority-length hole between them rather than one stretch (§∅: a
+     DISCONTINUITY refuses, reduced COVERAGE annotates). MEASURED over the whole optical corpus on
+     2026-12-03, 654 files of 5584 carry a dead counter on every row. Their median gap share is 0.097,
+     so the median file keeps its rate with the hole published, and 35 of the 654 read over a half. */
+  const PPG_HOST_GAP_SHARE = 0.5;
   const PPG_GAP_CEIL_MS = 86400000;
   /* ── THE OFFSET-STEP BOUND — A DIFFERENT EVENT, A DIFFERENT NUMBER ──────────────────────────────
      The two constants above find a step in the DEVICE COUNTER. This one finds a step in the OFFSET
@@ -1362,6 +1373,20 @@
     const rawHostMs = []; // one host stamp per row, kept for the ring's raw file alone (`ringRawAxis`)
     let rawSec = '',
       rawSecMs = NaN;
+    /* ── F1 · A SUCCESSFUL PARSE SAID NOTHING ABOUT THE ROWS IT LOST ─────────────────────────────
+       The refusal below publishes `rowsSeen`, `rowsShaped` and a named cause; a parse that SUCCEEDS
+       published neither, and the validation above is row-atomic BY DESIGN. So a blank cell in one
+       column removes that row from EVERY channel, and a 60 s blank on ch1 took 3300 rows out of a
+       Verity night while the record still read `coveragePct 100`. These counters ride the record in
+       the shape the refusal already builds, per cause and per column. A column THIS layout does not
+       carry publishes `null`, never `0` (§∅): a `0` would claim a column was checked. */
+    const drop = { short: 0, layout: 0, ch0: 0, ch1: 0, ch2: 0, ambient: 0 };
+    /* The counter census is NOT a drop count — a row whose counter is absent keeps its sample and
+       nulls its own `relNs`. `nsAbsentRows` counts an absent cell (or a layout with no counter
+       column); `nsBadRows` counts a cell whose arithmetic failed. */
+    let nsAbsentRows = 0,
+      nsBadRows = 0;
+    const NS_ABSENT = {}; // a pre-allocated throw target, so an absent counter costs no stack
     const axisAnchors = []; // { devMs, hostMs } — host-disciplined axis, see PPG_AXIS_EVERY
     let ns0 = null,
       t0Ms = null,
@@ -1408,7 +1433,8 @@
     let minFields = 6;
     let nCh = 3,
       dual = false,
-      ch0Col = 2;
+      ch0Col = 2,
+      ambCol = -1;
     for (let li = 0; li < lines.length; li++) {
       const line = lines[li].trim();
       if (!line) continue;
@@ -1433,7 +1459,10 @@
         }
       }
       rowsSeen++;
-      if (p.length < minFields) continue;
+      if (p.length < minFields) {
+        drop.short++;
+        continue;
+      }
       /* ONE LAYOUT PER FILE. A header resolves `pcols` once; with no header the ballot locks `tailCols`
          once, and no later row re-resolves. A row that disagrees with the locked layout now fails the
          row-atomic validation below and drops, exactly as it does under a header. When the walk's bound
@@ -1461,16 +1490,21 @@
         }
       }
       const pc = pcols || tailCols;
-      if (!pc) continue;
+      if (!pc) {
+        drop.layout++;
+        continue;
+      }
       rowsShaped++;
       // The layout the ACCEPTED rows carry: a header names it once, a headerless file votes for it once.
       nCh = pc.chIdx.length;
       dual = !!pc.dual;
       ch0Col = pc.chIdx[0];
+      ambCol = pc.amb;
       if (nCh === 1) minFields = 3;
       else if (dual) minFields = 5;
       const v0 = parseFloat(p[pc.chIdx[0]]);
       if (!isFinite(v0)) {
+        drop.ch0++;
         continue;
       } // header / junk
       // ROW-ATOMIC COLUMN VALIDATION (PPGDEX-ALGORITHM-DEEP-DIVE §4 #4). Only ch0 was validated; ch1,
@@ -1490,24 +1524,38 @@
       // row is still dropped whole if either fails.
       if (pc.chIdx.length >= 2) {
         v1 = parseFloat(p[pc.chIdx[1]]);
-        if (!isFinite(v1)) continue;
+        if (!isFinite(v1)) {
+          drop.ch1++;
+          continue;
+        }
       }
       if (pc.chIdx.length === 3) {
         v2 = parseFloat(p[pc.chIdx[2]]);
-        if (!isFinite(v2)) continue;
+        if (!isFinite(v2)) {
+          drop.ch2++;
+          continue;
+        }
       }
       // Ambient is DELIBERATELY NaN when the layout carries no ambient column (the O2Ring finger site,
       // which AC-couples on-device). Only a column that EXISTS and fails to parse makes the row bad —
       // committing a 0 there would be a fabricated measurement, per the layout note above.
       const va = pc.amb >= 0 ? parseFloat(p[pc.amb]) : NaN;
-      if (pc.amb >= 0 && !isFinite(va)) continue;
+      if (pc.amb >= 0 && !isFinite(va)) {
+        drop.ambient++;
+        continue;
+      }
       ch0.push(v0);
       if (pc.chIdx.length >= 2) ch1.push(v1);
       if (pc.chIdx.length === 3) ch2.push(v2);
       amb.push(va);
-      if (dual && rawHostMs.length === ch0.length - 1) {
-        // an absent counter is an empty field, or the 0 an older writer put there
-        const cell = (p[pcols && pcols.ns >= 0 ? pcols.ns : 1] || '').trim();
+      /* The stamp is kept for EVERY layout whose counter is absent, not the ring's raw file alone:
+         an absent counter means the host stamps are the only clock this file carries, and the rate
+         arm below measures them rather than spanning the first and last row blind (F2). The guard
+         costs one comparison per row on a healthy file, where nothing is ever pushed. */
+      if (rawHostMs.length === ch0.length - 1) {
+        // an absent counter is an empty field, the 0 an older writer put there, or a layout that
+        // names no counter column at all — see the F3 note at the counter read below
+        const cell = pc.ns >= 0 ? (p[pc.ns] || '').trim() : '';
         const sec = p[0].slice(0, 19);
         if (sec !== rawSec) {
           const at = parseTimestamp(sec);
@@ -1520,7 +1568,23 @@
       // sensor ns → relative seconds (BigInt: values exceed Number safe range)
       let relNs = 0;
       try {
-        const b = BigInt(p[pcols && pcols.ns >= 0 ? pcols.ns : 1].trim());
+        /* ── F3 · A LAYOUT THAT NAMES NO COUNTER COLUMN HAS NO COUNTER ───────────────────────────
+           This line read `pcols && pcols.ns >= 0 ? pcols.ns : 1`, so a header that matched no
+           `sensor timestamp` cell fell back to field 1 — `channel 0`. Measured on a 60 s plant with
+           a sixth column to clear the row floor: `fs 66666666.67`, `durSec 0.0000495`, `relSecSpan
+           0`, and `recording.timing.rate 66666666.67` in the export, with `hostAxis` refusing beside
+           the number rather than gating it. The file's own note twelve lines above `ppgColsFromHeader`
+           forbids exactly this: resolve by NAME, fall back to the tail, never to a fixed index. The
+           tail vote carries its own `ns`, so `pc.ns` is the locked layout's answer on both roads.
+           AND AN EMPTY CELL IS THE SAME ABSENCE (F2): `BigInt('')` answers `0n`, the value a live
+           counter would mean, so every `relNs` read 0 and the axis became a lattice. Both route to
+           the catch below, which nulls `relNs` — the file's own unreadable-counter path. */
+        const nsRaw = pc.ns >= 0 ? (p[pc.ns] || '').trim() : '';
+        if (!nsRaw) {
+          nsAbsentRows++;
+          throw NS_ABSENT;
+        }
+        const b = BigInt(nsRaw);
         if (ns0 === null) ns0 = b;
         /* ── MID-FILE CLOCK RESYNC on the DEVICE counter (BLE-TIMEBASE-AT-THE-EDGE-2026-09-16) ──────
            `Number(b - ns0)` anchors every sample to the FIRST row of the file, so when the counter
@@ -1612,6 +1676,7 @@
         relNs = segNs0 === null ? Number(b - ns0) : segBaseNs + Number(b - segNs0);
         prevRelNs = relNs;
       } catch (_e) {
+        if (_e !== NS_ABSENT) nsBadRows++;
         relNs = NaN;
       }
       prevPhoneRaw = p[0];
@@ -1733,6 +1798,11 @@
        realm that loads `ppgdex-dsp.js` without `clock.js` still exists (a worker or a tool), so the
        constant stays duplicated ON PURPOSE and the two must be moved together. */
     let quantizedShare = null;
+    /* WHICH ESTIMATOR PRODUCED `fs`. The app printed the note 'median ns delta' beside every rate,
+       including rates no median of deltas produced — the report's own words, that the note names an
+       estimator the number did not use. Four roads reach `fs`, so the record says which one. */
+    let fsBasis = /** @type {string|null} */ (null);
+    let hostSpan = /** @type {any} */ (null);
     /* Scan BACKWARD for the last row the main loop would have ACCEPTED and whose stamp parses —
        byte-identical to an eager `lastTs`, but paid for only where it is read. The row filter must
        mirror the main loop's exactly (>= minFields fields, finite ch0); both `minFields` and `ch0Col`
@@ -1755,10 +1825,15 @@
       return t;
     };
     const rawAx = dual && rawHostMs.length === n ? ringRawAxis(rawHostMs) : null;
-    if (rawAx && rawAx.ok) fs = rawAx.fs;
-    else if (deltas.length) {
+    if (rawAx && rawAx.ok) {
+      fs = rawAx.fs;
+      fsBasis = 'ring-reply-arrivals';
+    } else if (deltas.length) {
       const md = median(deltas);
-      if (md > 0) fs = 1e9 / md;
+      if (md > 0) {
+        fs = 1e9 / md;
+        fsBasis = 'device-delta-median';
+      }
       /* TWO QUESTIONS, TWO FLOORS. The RATE needs one delta; the delta CONCENTRATION is a share over a
          population and keeps its 20-delta floor — a 20-delta share is a sample of one, and the
          drawn-axis contract (and its group) publish `quantizedShare: null` rather than a share over
@@ -1769,12 +1844,93 @@
         for (let i = 0; i < deltas.length; i++) if (deltas[i] === md) same++;
         quantizedShare = same / deltas.length;
       }
+    } else if (rawHostMs.length === n && n > 1) {
+      /* ── F2 · A DEAD COUNTER SENT THE RATE TO THE HOST SPAN, AND THE AXIS WAS DRAWN OVER A HOLE ──
+         Every device delta is zero here, so that column is not a clock and the host stamps are the
+         only timing this file carries. The arm below spanned the FIRST and LAST stamp and published
+         `fs = (n-1)/span`; `relSec[i] = i/fs` then spread the samples evenly across that span.
+         Measured on a 600 s plant whose rows are absent from 120 s to 240 s: `fs 44` against the
+         true 55, `durSec 599.98` against 479.98, `dispHr 48` against 60, and no `recording.coverage`
+         at all — a uniform axis over a span the device never covered, while the export's own
+         `rateReason` quoted the host axis saying no rate exists.
+         A SPAN CANNOT SAY WHETHER IT IS ONE STRETCH, so this arm measures that. `maxGapMs` is the
+         largest step between two neighbouring host stamps, and `drawMaxMs` is the worst distance
+         between where the uniform axis puts a sample and where that sample's own host stamp says it
+         was. A file with a hole keeps its rate and PUBLISHES the hole; a file whose largest gap
+         outweighs the rest of the span REFUSES, because the rows are then two stretches.
+         The stamps are `rawHostMs`, collected in the row loop for exactly the rows this parse
+         accepted, so the arm costs one pass and no second read of the file. */
+      const spanMs = rawHostMs[n - 1] - rawHostMs[0];
+      if (spanMs > 0) {
+        const cand = ((n - 1) * 1000) / spanMs;
+        let drawMaxMs = 0,
+          drawAtRow = 0,
+          maxGapMs = 0,
+          gapAtRow = 0;
+        for (let i = 1; i < n; i++) {
+          const dev = Math.abs(rawHostMs[i] - rawHostMs[0] - (i * spanMs) / (n - 1));
+          if (dev > drawMaxMs) {
+            drawMaxMs = dev;
+            drawAtRow = i;
+          }
+          const gap = rawHostMs[i] - rawHostMs[i - 1];
+          if (gap > maxGapMs) {
+            maxGapMs = gap;
+            gapAtRow = i;
+          }
+        }
+        const gapShare = maxGapMs / spanMs;
+        if (gapShare > PPG_HOST_GAP_SHARE) {
+          const err = /** @type {any} */ (
+            new Error(
+              'PpgDex.parsePPG: this stream carries no device counter (' +
+                nsAbsentRows +
+                ' of ' +
+                rowsShaped +
+                ' shaped row(s) read an absent cell), so a rate can only come from the host stamps — and one host gap of ' +
+                Math.round(maxGapMs) +
+                ' ms at row ' +
+                gapAtRow +
+                ' of ' +
+                n +
+                ' takes ' +
+                Math.round(gapShare * 100) +
+                ' % of the ' +
+                Math.round(spanMs / 1000) +
+                ' s span (bound ' +
+                Math.round(PPG_HOST_GAP_SHARE * 100) +
+                ' %). One gap outweighs every other gap added together, so these rows are two recordings rather than one stretch, and a rate over the whole span would be drawn rather than measured (CLAUDE.md §∅: a DISCONTINUITY refuses, reduced COVERAGE annotates).'
+            )
+          );
+          err.reason = 'host-span-split';
+          err.hostSpanSec = spanMs / 1000;
+          err.maxGapMs = maxGapMs;
+          err.gapAtRow = gapAtRow;
+          err.samples = n;
+          throw err;
+        }
+        fs = cand;
+        fsBasis = 'host-span-rows';
+        hostSpan = {
+          rows: n,
+          spanSec: spanMs / 1000,
+          maxGapMs,
+          gapAtRow,
+          gapShare: Math.round(gapShare * 10000) / 10000,
+          drawMaxMs: Math.round(drawMaxMs * 1000) / 1000,
+          drawAtRow
+        };
+      }
     } else {
       /* Lazy `lastTs` (§P1): the backward scan is paid for only where it is needed — this degenerate fs
          fallback, and `endEpochMs` below. See `_ppgLastTs`. */
       const lastTs = _ppgLastTs();
       if (firstTs && lastTs && lastTs.tMs > firstTs.tMs) {
         fs = (n - 1) / ((lastTs.tMs - firstTs.tMs) / 1000);
+        /* NAMED APART from the arm above on purpose: this road holds two stamps, so it cannot say
+           whether the rows between them are one stretch. The arm above holds every row's stamp and
+           measures that. */
+        fsBasis = 'host-span-ends';
       }
     }
     if (fs == null || !(fs > 0)) {
@@ -2262,6 +2418,30 @@
         return lt && lt.tMs != null ? lt.tMs : null;
       })(),
       durSec: (n - 1) / fs,
+      /* ── F1 · WHAT THE PARSE LOST, ON THE ROAD THAT SUCCEEDED ───────────────────────────────────
+         `rowsSeen` and `rowsShaped` rode the refusal alone. A reader could not tell a whole night
+         from one that dropped a quarter of its rows, because the channel arrays are positional and a
+         dropped row leaves no hole in them. Published per cause and per column; a column this layout
+         does not carry reads `null`, never `0`, because a `0` would claim the column was checked. */
+      rowsSeen,
+      rowsShaped,
+      rowsDropped: drop.short + drop.layout + drop.ch0 + drop.ch1 + drop.ch2 + drop.ambient,
+      rowsDroppedBy: {
+        short: drop.short,
+        layout: drop.layout,
+        ch0: drop.ch0,
+        ch1: nCh >= 2 ? drop.ch1 : null,
+        ch2: nCh === 3 ? drop.ch2 : null,
+        ambient: ambCol >= 0 ? drop.ambient : null
+      },
+      /* The counter census is not a drop count: these rows kept their sample and nulled their own
+         `relNs`. `counterAbsentRows` counts an absent cell or a layout with no counter column (F2
+         and F3), `counterBadRows` a cell whose arithmetic failed. */
+      counterAbsentRows: nsAbsentRows,
+      counterBadRows: nsBadRows,
+      // WHICH ESTIMATOR PRODUCED `fs`, and the host-span arm's own measurement where it ran.
+      fsBasis,
+      hostSpan,
       site,
       /* PROVENANCE, published so the frame-routed path can reach the same site verdict as this one.
          `deriveSiteFromLayout` cannot re-derive it from the samples — two real wavelengths are not
@@ -4426,6 +4606,22 @@
     const rmssd = beatPairReason ? null : Math.sqrt(sumSq / cnt),
       pnn50 = beatPairReason ? null : (100 * nn50) / cnt;
     const hr = meanRR == null ? null : 60000 / meanRR;
+    /* ── F4 · THE RATE DID NOT SAY WHICH POPULATION IT RESTS ON ──────────────────────────────────
+       `hr` is `60000/meanRR` over `keep` — the intervals that survived `omit` — and never over
+       `cleanMask`, the ACCEPTED set. That is the deliberate rule of the dispersion arm above, and
+       the suite pins it (`sdnn 265.9` beside `no-clean-adjacent-pair`, "the dispersion arm keeps its
+       own population and says so"), so the count travels here rather than the rule changing.
+       Measured: a five-minute ACC motion window caps every beat at `sqi <= 0.4` by construction, so
+       that epoch holds NO accepted beat and still published `hr 60`, `beats 300` and `sdnn 0` with
+       `rmssd` and `pnn50` null beside them. A consumer reading the rate could not see that.
+       `nAcceptedIntervals` is `null` with no mask, because nothing was scored then and a `0` would
+       claim the scoring ran and found none (§∅). */
+    let nAcceptedIntervals = /** @type {number|null} */ (null);
+    if (cleanMask) {
+      nAcceptedIntervals = 0;
+      for (let i = 0; i < nn.length; i++) if (cleanMask[i] && !(omit && omit[i])) nAcceptedIntervals++;
+    }
+    const hrBasis = hr == null ? null : nAcceptedIntervals === 0 ? 'kept-intervals-no-accepted-beat' : 'kept-intervals';
     // triangular index
     const bins = {};
     for (const v of keep) {
@@ -4449,6 +4645,8 @@
       lnRMSSD: rmssd == null ? null : r2n(Math.log(rmssd)),
       triIdx: triIdx ? r1(triIdx) : null,
       nDispersionIntervals: keep.length,
+      nAcceptedIntervals,
+      hrBasis,
       nBeatPairs: cnt,
       nBeatPairsOmitted: omittedPairs,
       dispersionReason,
@@ -6579,11 +6777,21 @@
         beats: idx.length,
         hr: td.hr,
         /* Same STATISTIC as ECGDex (60000/mean(RR)) but a different PRECISION: `td.hr` is
-           `Math.round(hr)`, so every MEASURED epoch here is an integer where ECGDex keeps a decimal,
-           and an epoch whose clean population falls under two intervals is `null` (2026-11-15). A ±0.5
-           uniform rounding is SD 0.289 bpm on a hat leg resolving σ≈1.5. Labelled, not changed —
-           un-rounding moves every epoch and the fleet has not chosen a precision (R5-FOLLOWUPS). */
+           `Math.round(hr)`, so every MEASURED epoch here is an integer where ECGDex keeps a decimal.
+           A ±0.5 uniform rounding is SD 0.289 bpm on a hat leg resolving σ≈1.5. Labelled, not
+           changed — un-rounding moves every epoch and the fleet has not chosen a precision
+           (R5-FOLLOWUPS).
+           ⚠️ THIS COMMENT CLAIMED A GATE THE CODE DOES NOT HAVE: "an epoch whose clean population
+           falls under two intervals is `null`" describes `dispersionReason`, which keys on `omit`,
+           and this builder passes `omit = null`. So no epoch rate has ever refused on its clean
+           population, which is what `acceptedBeats` and `hrBasis` below now disclose (F4). */
         hrStat: 'rate-of-mean',
+        /* F4 · THE POPULATION BEHIND THE RATE. `acceptedBeats` is this epoch's own accepted-mask
+           count, `null` on a single-channel session that scored nothing, and `hrBasis` names the set
+           `hr` rests on — `kept-intervals-no-accepted-beat` where the accepted count is 0 and the
+           rate is still a number. */
+        acceptedBeats: td.nAcceptedIntervals,
+        hrBasis: td.hrBasis,
         meanRR: td.meanRR,
         rmssd: td.rmssd,
         sdnn: td.sdnn,
