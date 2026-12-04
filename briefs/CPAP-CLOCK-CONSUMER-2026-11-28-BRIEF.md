@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-12-02 (#6546 landed unit 2 on 2026-12-02, verified on origin/main 2026-12-02 by Plover: `CpapDsp.clockAlignment` is present and the §4 test group passes 28 of 28; unit 3 is built and gated, verified 2026-12-02; the night 20261127 check is open) · **Created:** 2026-11-28
+**Status:** DONE — 2026-12-04 (#6546 landed unit 2 and #6666 landed unit 3; verified on origin/main 93984a792 on 2026-12-04 by Wren: night 20261127 exports `offsetSec` 1305.798 s on rung 1, 0.002 s from the CPAP row of board #9606; `verify-fixtures.mjs` green; `npm run check` 75 of 76, with `verify:shellcheck` NOT_RUN because the worktree has no shellcheck; browser gates PASS) · **Created:** 2026-11-28
 
 **Follows:** `AS11-CLOCK-DISCIPLINE-2026-08-24-BRIEF.md`, `POOLED-CLOCK-FIT-2026-07-31-BRIEF.md`, `CPAP-CLOCK-LONGITUDINAL-SEGMENT-2026-08-21-BRIEF.md` · **Affects:** `cpapdex-dsp.js`, `cpapdex-app.js`, `cpapdex-fusion.js`, `cpapdex-render.js`, `integrator-dsp.js`, `integrator-render.js`, `tests/dex-tests.js`
 
@@ -146,11 +146,13 @@ else rung 3 from the pooled fit. The Combinator does not compute a CPAP offset o
 ## 7 · Done when
 
 - [x] Unit 2 merged (#6546, 2026-12-02): CPAPDex names the rung on the page and in the export, and the tests of §4 pass.
-- [ ] Unit 3 merged: the Integrator prefers rung 1 or 2, shows the pooled residual, and flags a
+- [x] Unit 3 merged (#6666, 2026-12-02): the Integrator prefers rung 1 or 2, shows the pooled residual, and flags a
       residual over 10 s.
-- [ ] On night 20261127 the CPAPDex export reads `offsetSec` within 1 s of the CPAP row of board #9606
+- [x] On night 20261127 the CPAPDex export reads `offsetSec` within 1 s of the CPAP row of board #9606
       (+1305.8 s) and rung 1.
-- [ ] The gates of §4 pass on the final state of each unit.
+- [x] The gates of §4 pass on the final state of each unit. Verified 2026-12-04 on origin/main 93984a792:
+      `verify-fixtures.mjs` green, `npm run check` 75 of 76 (`verify:shellcheck` NOT_RUN, no shellcheck
+      in the worktree), `npm run gates:browser:local` PASS.
 
 ## 8 · Out of scope
 
