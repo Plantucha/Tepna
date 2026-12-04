@@ -41,6 +41,10 @@
     return M && typeof M.parseSensorXYZ === 'function' ? M.parseSensorXYZ : null;
   }
 
+  /* One MotionDex epoch (30 s). An ACC stream shorter than this holds no epoch, so the adapter
+     refuses it (SO-1, Tern batch 162 F1). */
+  var ACC_MIN_SPAN_SEC = 30;
+
   // rows → measured rate over the device span (relNs), else the stamped span; null when neither spans
   // two rows. Never a nominal rate: the delivered ACC rate runs 20.9–202.7 Hz across the corpus.
   function measuredFs(rows) {
@@ -104,7 +108,19 @@
         }
       }
       var fs = measuredFs(rows);
-      var usable = rows.length > 10 && fs != null;
+      /* SO-1 (Tern batch 162 F1) — the frame carries its own span beside `fs`. Eleven stamped rows
+         gave a measured rate, so a 0.2 s stub was usable, took the arm slot and anchored the merged
+         recording. A stream shorter than one 30 s epoch holds no epoch of MotionDex output, so it
+         refuses here and takes no slot. `spanSec` is null when no two rows carry a stamp. */
+      var tLast = null;
+      for (var j = rows.length - 1; j >= 0; j--) {
+        if (rows[j] && rows[j].tMs != null) {
+          tLast = rows[j].tMs;
+          break;
+        }
+      }
+      var spanSec = t0 != null && tLast != null ? (tLast - t0) / 1000 : null;
+      var usable = rows.length > 10 && fs != null && spanSec != null && spanSec >= ACC_MIN_SPAN_SEC;
       var frame = root.SignalFrame.toSignalFrame(
         'acc',
         {
@@ -112,11 +128,18 @@
           fs: fs,
           t0Ms: t0,
           usable: usable,
-          reason: usable ? null : rows.length > 10 ? 'ACC rows carry no stamped span (rate unmeasurable)' : 'only ' + rows.length + ' ACC row' + (rows.length === 1 ? '' : 's')
+          reason: usable
+            ? null
+            : rows.length <= 10
+              ? 'only ' + rows.length + ' ACC row' + (rows.length === 1 ? '' : 's')
+              : fs == null || spanSec == null
+                ? 'ACC rows carry no stamped span (rate unmeasurable)'
+                : 'ACC span ' + spanSec.toFixed(1) + ' s is shorter than one ' + ACC_MIN_SPAN_SEC + ' s epoch'
         },
         prov
       );
       frame.site = site;
+      frame.spanSec = spanSec;
       /* THE PARSED SIDECAR, CARRIED ACROSS THE FRAME BOUNDARY (§4). `emitAccNodeExport` rebuilds the
          compute input from this frame, so a key hung only on the row array would be a sidecar read
          and then discarded on the orchestrated road. */

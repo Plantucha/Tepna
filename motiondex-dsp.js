@@ -2543,14 +2543,23 @@
     for (var i = 0; i < list.length; i++) if (list[i] != null && (best == null || list[i] > best)) best = list[i];
     return best;
   }
+  /* SO-1 (Tern batch 157 S2) — the start of the EARLIEST stream, never the first non-empty slot. A merged
+     recording whose arm file starts after its chest file took the arm's clock, so every chest epoch
+     before it fell off the axis and the export named no offset. Each stream contributes its own first
+     stamp; an epoch-0 stamp is a stamp (`!= null`), and no stamp in any stream stays null. */
   function firstTMs(rowsList) {
+    var best = null;
     for (var i = 0; i < rowsList.length; i++) {
       var r = rowsList[i];
-      if (r && r.length) {
-        for (var j = 0; j < r.length; j++) if (r[j].tMs != null) return r[j].tMs;
+      if (!(r && r.length)) continue;
+      for (var j = 0; j < r.length; j++) {
+        if (r[j].tMs != null) {
+          if (best === null || r[j].tMs < best) best = r[j].tMs;
+          break;
+        }
       }
     }
-    return null;
+    return best;
   }
 
   /* MX-3 (Tern batch 187 F1) — `blankedEpochs` read `: 0` for every stream with no counted blank, so a
