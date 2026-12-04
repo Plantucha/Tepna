@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="01eae25832c8" data-compute-hash="f3d37806578b"><head>
+<html lang="en" data-manifest-hash="afa88df4584f" data-compute-hash="044e3decdb94"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MVNtvft3m4tovFD+l1wPxEsbxOtL3D5aVB60cAdeyEw=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-diEPnnZL940DqJww+Wyv7Wolh9qLmpu1FFu9cXq1jsQ=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-mt1QxysOHRSxMq0DDdgCZ6fCSVivfOU6XCAZa2sOog0=' 'sha256-n6CEvCr8lp5MoHk///iENRtJ7MUDKRYn7Y2O2tQ5FpQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2c3velFfSLNAC5jrCyn6cBTvi048ZOdXnJBmosvpvTE=' 'sha256-3IxiUhUnwJl4nhtyiH6FUa95ijTBXJwrqkzFWx0lSLc=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9S1McUQv8uMcRsddB1zeozxMNoNnqTEUzVjGod6XW08=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FUVU7Y1r3+KOeE96M26NSxydq1r+PINO6+V5WF1ciiM=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GxKS1kDdGS9ahv8SnzOBcd7Jp7r6MuvRZajqVM3eZIc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MVNtvft3m4tovFD+l1wPxEsbxOtL3D5aVB60cAdeyEw=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-Tjdfo5t9CyGQGDL6gFpdXepIBtgCWcAiyB8XHfO4IUU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-a6eZPEPpzhbYN9/SnoiRk63E8aUp6UmvQgyM0PS2c5o=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cumr3An7W+Q6iJlTfa/0x/W0WcDr47x/lyahofIzqPo=' 'sha256-d4GJ9MxI/OTYDWqcqWOVYRG8PJTEeDUGZX7qtppaRsc=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lFrVv/63w3lrdGcy1cnsR/dajSldoIzD3bwgeMm13yI=' 'sha256-lVuAqN73Yf2GxGbC5Lsk1x8xQiRwpPAvjppKPhhEgJw=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-mt1QxysOHRSxMq0DDdgCZ6fCSVivfOU6XCAZa2sOog0=' 'sha256-n6CEvCr8lp5MoHk///iENRtJ7MUDKRYn7Y2O2tQ5FpQ=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rS+0lJmUELVmNC70dDEfvRbW27yGaH/v66gAQAc69Bc=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -23600,6 +23600,7 @@ __exports.HRVDex = window.HRVDex;
       intervalCol = -1,
       blockerCol = -1,
       nBlocked = 0,
+      nCellUnread = 0,
       headerLine = null;
 
     if (delimHits >= 2) {
@@ -23641,7 +23642,10 @@ __exports.HRVDex = window.HRVDex;
         if (parts.length < 2) continue;
         const col = intervalCol >= 0 && intervalCol < parts.length ? intervalCol : parts.length - 1;
         const v = parseFloat((parts[col] || '').replace(',', '.').trim());
-        if (!isFinite(v)) continue; // leftover header / label rows fall out here
+        if (!isFinite(v)) {
+          nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
+          continue;
+        }
         // The device says this interval is not valid — see _pdBlockerColFromHeader. Counted, not
         // silently discarded: a night where a third of the beats were blocked is a different night
         // from one where none were, and a caller that cannot see the difference cannot say so.
@@ -23670,7 +23674,13 @@ __exports.HRVDex = window.HRVDex;
       }
     }
 
-    if (!vals.length) {
+    /* ∅ — THE BARE-NUMBER ROAD IS FOR A FILE THAT HOLDS NUMBERS AND NOTHING ELSE. It ran whenever the
+       delimited block gave no value, so a delimited file whose interval column was blank on every
+       row was read a second time as free text: each stamp `2026-11-01 22:00:10` became the six
+       "intervals" 2026, -11, -1, 22, 0, 10. The year sits inside the 250–3000 ms band, so the usable
+       count equalled the ROW count and ten rows passed as a beat series. A delimited file now never
+       takes this road. It keeps its empty series, and the reason below says why. */
+    if (!vals.length && delimHits < 2) {
       // fallback: scrape bare RR numbers (no timestamps)
       const m = raw.match(/-?\d+(\.\d+)?/g);
       if (m) m.forEach((s) => vals.push(Number(s)));
@@ -23722,6 +23732,10 @@ __exports.HRVDex = window.HRVDex;
         /** @type {number} */ (timeRatio).toFixed(1) +
         "× the recording's elapsed time (intervals must SUM to the time they span). " +
         'This is what a non-beat sensor channel (e.g. an accelerometer axis in mg) looks like when read as RR — set aside, never guessed';
+    else if (!vals.length && headerLine && intervalCol >= 0 && nBlocked === 0)
+      /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
+         by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
+      reason = 'rr-column-empty — the header names the interval column, and none of the ' + nCellUnread + ' rows holds a readable value in it; no beat series is built';
     else if (!vals.length) reason = headerLine || delimHits >= 2 ? 'columns present but no interval rows — the device logged no usable beats' : 'no numeric intervals found in the file';
     else if (nUsable === 0) reason = 'all ' + vals.length + ' values are outside the physiological range (e.g. an all-zero HR/PPI stream) — the device logged no usable beats';
     else if (!usable) reason = 'only ' + nUsable + ' usable interval' + (nUsable === 1 ? '' : 's') + ' found (need ≥10)';
@@ -23878,7 +23892,10 @@ __exports.HRVDex = window.HRVDex;
       mode = 'exercise';
       conf = 0.75;
       why = 'mean HR ' + hr.toFixed(0) + ' bpm' + (rising > 15 ? ', HR rising ' + rising.toFixed(0) : '');
-    } else if (durMin <= 8 && (hour == null || hour < 11)) {
+    } else if (durMin <= 8 && hour != null && hour < 11) {
+      /* ∅ — `morning` NAMES A TIME OF DAY, so it needs one. A record with no stamp has a null hour,
+         and the old `hour == null ||` arm read that absence as a licence: 400 bare intervals
+         published `🌅 Morning spot` beside a null start. An absent hour now falls to `spot`. */
       mode = 'morning';
       conf = 0.7;
       why = durMin.toFixed(1) + ' min' + (hour != null ? ' at ' + String(hour).padStart(2, '0') + ':00' : '') + ' spot';
