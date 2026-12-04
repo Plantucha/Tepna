@@ -16681,6 +16681,13 @@ const OxyDex = window.OxyDex;
         longRecording: r.longRec,
         windows: r.windows ? r.windows.length : 0,
         beats: r.N,
+        /* ∅ A7 (Tern batch 69) — THE REASON TRAVELS WITH THE ABSENCE. `hrv.time` below carries six
+           nulls on a refused record, and this block carried the seam COUNT alone, so a consumer had
+           to infer the refusal from `validity.seams` and the review card inferred nothing. The key
+           is UNCONDITIONAL, under the same ruling the seam channel takes: a key that appears only on
+           a refused record lets a reader count an absent key as a clean record. A published record
+           reads `null`, which is the honest shape of "nothing refused". */
+        hrvReason: r.hrvReason ?? null,
         coveragePct: r.coverage,
         /* ∅ `coveragePct` says how much of the envelope the beats filled. It cannot say that the
            envelope itself was measured over a stamp column with holes in it, so the count travels
