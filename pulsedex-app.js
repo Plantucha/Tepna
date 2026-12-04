@@ -52,8 +52,7 @@ const {
   lombScargle,
   mergeMultipart,
   parseRRInput,
-  pdSeamVerdict, // SEAM-SIDECAR-CONSUMPTION §4 — the box's clock-seam sidecar on the drop road
-  _pdSeamScanWith,
+  pdDropVerdict, // Tern batch 69 A1 — ONE verdict for both roads: the distribution scan, the two-clock cross-check and the box's clock-seam sidecar
   arrMin,
   arrMax,
   medianOf,
@@ -765,13 +764,16 @@ function calculate() {
      because a record carrying a seam is not one continuous stretch of signal (owner ruling
      2026-09-17). `pulsedex-dsp.js` reads this same `refuses` field into its own `clockSeam`, so the
      two roads of this node refuse together instead of disagreeing on one recording.
-     `_pdSeamScanWith` returns the scan it was given when nothing was placed, so a stream with no
-     sidecar keeps today's numbers byte-for-byte. */
-  const _pdSeam = pdSeamVerdict(parsed, parsed.tsMs);
-  /* Tern batch 57 B1 — the SAME refusal `pulsedex-dsp.js` makes, read from the same producer rather
-     than re-derived here. `artifactClean` owns the rule, because it owns the pool the rule is about. */
-  const _ectopicRun = !!clean.runRefuses;
-  const _pdRefuses = _pdSeam.refuses || _ectopicRun;
+     The verdict's `windowScan` is the scan it started from when nothing was placed, so a stream
+     with no sidecar keeps today's numbers byte-for-byte. */
+  const _drop = pdDropVerdict(a, parsed.tsMs, parsed, { runRefuses: clean.runRefuses });
+  const _pdSeam = _drop.seam;
+  /* Tern batch 57 B1 and batch 69 A1 — the SAME refusal `pulsedex-dsp.js` makes, from the SAME
+     body, not re-derived here. This road ran the sidecar reader ALONE: no distribution scan and
+     no two-clock cross-check, so a step or a hole the export road refused published whole-record
+     variability here. `pdDropVerdict` owns all three instruments and both roads call it. */
+  const _ectopicRun = _drop.ectopicRun;
+  const _pdRefuses = _drop.refuses;
 
   // ── whole-record metrics ──
   const meanRR = mean(a),
@@ -798,7 +800,10 @@ function calculate() {
     dispMeanRR = meanRR;
   if (longRec) {
     progress(50, 'Windowing ' + (durSec / 3600).toFixed(1) + ' h into 5-min epochs…');
-    win = windowAnalysis(a, times, 300, { scan: _pdSeamScanWith(null, _pdSeam.seamIdx, parsed.tsMs), t0Ms: parsed.t0Ms, runs: clean.refusedRuns });
+    /* The REAL distribution scan, merged with the placed sidecar rows. This passed `null` as the
+       scan, so `windowVerdict` had no distribution to judge a window against and every window
+       over a detected seam was kept (Tern batch 69 A1). */
+    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns });
     if (win.wins.length >= 3) {
       const rmA = win.wins.map((w) => w.rmssd),
         sdA = win.wins.map((w) => w.sdnn),
@@ -1027,9 +1032,25 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     seamState: _pdSeam.ann,
     /* ∅ the reason NAMED beside the absence — an absent HRV figure a reader cannot explain is only
        half of the refusal, and `pulsedex-dsp.js` publishes the same key. */
-    /* ONE refusal, TWO names on this road. `_pdRefuses` carried only the seam before, so an
-       ectopic-run refusal would have published a clock seam nobody measured. */
-    hrvReason: _pdSeam.refuses ? 'clock-seam' : _ectopicRun ? 'ectopic-run' : null,
+    /* ONE refusal, THREE names, from the one body `pulsedex-dsp.js` reads too — so a reader who
+       compares the two roads of this node reads one token, never two verdicts. */
+    hrvReason: _drop.reason,
+    /* THE EVIDENCE BEHIND THAT TOKEN, in the shapes the export road already publishes. Each
+       block is keyed on its OWN count, so an absent block is an instrument that measured
+       nothing, never a zero it did not measure (∅). */
+    clockSeamScan: _drop.summary,
+    clockSeams: _drop.cross.seamN > 0 ? { n: _drop.cross.seamN, maxDisagreeMs: Math.round(_drop.cross.seamMaxMs), boundMs: _drop.cross.boundMs } : null,
+    clockGaps:
+      _drop.cross.gapN > 0
+        ? {
+            n: _drop.cross.gapN,
+            maxMs: Math.round(_drop.cross.gapMaxMs),
+            totalMs: Math.round(_drop.cross.gapTotalMs),
+            boundMs: _drop.cross.boundMs,
+            limitMs: _drop.cross.limitMs,
+            refuses: _drop.recordSplit
+          }
+        : null,
     ectopicRuns: clean.runMax > 0 ? { maxBeats: clean.runMax, medianWindowBeats: clean.medWinBeats, refuses: _ectopicRun } : null,
     N,
     meanRR: +meanRR.toFixed(1),
