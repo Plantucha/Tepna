@@ -79,6 +79,7 @@
   "glucose": {
     "mean": 102,
     "gmi": 5.8,
+    "gmiDays": 3,
     "n": 864,
     "nTir": 864,
     "ea1c": 5.2,

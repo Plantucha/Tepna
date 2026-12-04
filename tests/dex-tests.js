@@ -62886,6 +62886,92 @@
       T.eq('an absent n publishes null on the node road', glu(bare).n, null);
       T.eq('an absent nTir publishes null on the summary road', gly(bare).nTir, null);
     });
+    /* GD-1 (Tern batch 153, #12302) — three GlucoDex rows. D1: the per-day floor counted a bridged
+       cell as a reading, so a day of four readings and three interpolated cells took a row. It counts
+       measured cells now and publishes `nMeasured` beside `n`. D2: the record GMI carries `gmiDays`
+       on both export roads. D3: a declared warm-up block leaves `nTir` whatever its mean. */
+    group('GlucoDex ∅ — the day floor counts measured cells, the GMI names its days, a declared warm-up leaves nTir (GD-1)', 'glucodex-dsp · absence · day-floor', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var X = env.GlucoDex || G;
+      var buildNode = X && (X.buildNodeExport || X._build);
+      var buildSum = X && X.buildSummaryExport;
+      if (!G || typeof G.analyze !== 'function' || typeof buildNode !== 'function' || typeof buildSum !== 'function') {
+        T.skip('GlucoDex analyze and both export builders available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function recAt(cells, warmupMin, valueAt) {
+        var tMs = cells.map(function (i) {
+          return T0 + i * 5 * M;
+        });
+        var f = {
+          tMs: tMs,
+          vMgdl: cells.map(function (i) {
+            return valueAt ? valueAt(i) : 100 + (i % 20);
+          }),
+          unit: 'mg/dL',
+          t0Ms: tMs[0],
+          censored: []
+        };
+        if (warmupMin != null) f.warmupMin = warmupMin;
+        return f;
+      }
+      function range(a, b) {
+        var o = [];
+        for (var i = a; i < b; i++) o.push(i);
+        return o;
+      }
+      function glu(r) {
+        return buildNode(r, {}).glucose || {};
+      }
+      function gly(r) {
+        return buildSum(r, {}).glycemic || {};
+      }
+
+      // D1 — day one holds 5 readings and 3 bridged cells; day two holds 20 readings
+      var d1cells = [0, 1, 2, 3, 7].concat(range(288, 308));
+      var d1 = G.analyze(recAt(d1cells, 0), null, {});
+      var days = d1.daily || [];
+      var refused = (d1.dailyRefused || {}).days || [];
+      T.eq('D1: the day of 5 readings and 3 bridged cells takes no row', days.length, 1);
+      T.eq('…and the refusal names the measured count, not the bridged one', refused.length === 1 && refused[0].n, 5);
+      T.eq('…under its reason', refused.length === 1 && refused[0].reason, 'under-6-readings');
+      T.eq('the day that stays publishes nMeasured', days[0] && days[0].nMeasured, 20);
+      T.ok('…and n never reads below nMeasured', days[0] && days[0].n >= days[0].nMeasured);
+
+      // a day of 6 readings clears the floor
+      var d6 = G.analyze(recAt(range(0, 6).concat(range(288, 308)), 0), null, {});
+      T.eq('D1: a day of 6 measured readings takes its row', (d6.daily || []).length, 2);
+
+      // D2 — a 6-h record: the GMI stays, and the days behind it travel on both roads
+      var sh = G.analyze(recAt(range(0, 72), 0), null, {});
+      T.ok('D2: the 6-h record keeps its GMI', sh.gmi != null, 'gmi = ' + sh.gmi);
+      T.ok('…and names its days, under 14', sh.gmiDays != null && sh.gmiDays > 0 && sh.gmiDays < 14, 'gmiDays = ' + sh.gmiDays);
+      T.eq('the node road carries gmiDays', glu(sh).gmiDays, sh.gmiDays);
+      T.eq('the summary road carries gmiDays', gly(sh).gmiDays, sh.gmiDays);
+      var wk = G.analyze(recAt(range(0, 288 * 15), 0), null, {});
+      T.ok('a 15-day record reads gmiDays of 14 or more', wk.gmiDays >= 14, 'gmiDays = ' + wk.gmiDays);
+
+      // D3 — a declared 120-min warm-up: 60 min at 50, 60 min at 120, then 120 mg/dL
+      var warm = G.analyze(
+        recAt(range(0, 288), 120, function (i) {
+          return i < 12 ? 50 : 120;
+        }),
+        null,
+        {}
+      );
+      var full = G.analyze(
+        recAt(range(0, 288), 0, function (i) {
+          return i < 12 ? 50 : 120;
+        }),
+        null,
+        {}
+      );
+      T.eq('D3: a declared warm-up takes 120 min', warm.warmupMin, 120);
+      T.ok('…and the 50 mg/dL cells leave nTir', warm.nTir <= full.nTir - 12, 'warm ' + warm.nTir + ' / full ' + full.nTir);
+      T.eq('…so no time below 54 survives', warm.tir.tbr2, 0);
+    });
     /* GR-3 — two GlucoDex residue rows. (1) `2026-12-02-glucodex-p10-stays-numeric-under-censored-lows`:
        `min` refused under a censored Low, but the percentiles ranked only the numeric cells, so the
        lower band hid the region the Low cells held. A censored cell now ranks at its end, and a
