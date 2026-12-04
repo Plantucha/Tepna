@@ -693,13 +693,19 @@ self.onmessage = async (e) => {
     if (r.morph) {
       personalized.push({
         l: 'Ectopy',
-        v: r.morph.nPVC + r.morph.nPAC,
-        /* ∅ a null burden printed `null%` and graded `ok`, because `null < 0.5` is true */
-        sub: pv(r.morph.ectopyBurden, '%') + ' · ' + r.morph.nPVC + 'V/' + r.morph.nPAC + 'S',
+        /* ∅ a null burden printed `null%` and graded `ok`, because `null < 0.5` is true. Each count
+           is null over zero assessed beats, and `null + null` reads 0, so the sum asks first. */
+        v: r.morph.nPVC == null || r.morph.nPAC == null ? '—' : r.morph.nPVC + r.morph.nPAC,
+        sub: pv(r.morph.ectopyBurden, '%') + ' · ' + pv(r.morph.nPVC) + 'V/' + pv(r.morph.nPAC) + 'S · ' + pv(r.morph.beatsAssessed) + ' assessed',
         s: scLo(r.morph.ectopyBurden, 0.5, 3)
       });
       const qtc = r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
-      personalized.push({ l: 'QTc', v: qtc == null ? '—' : qtc, sub: r.morph.delin.valid ? 'ms · Bazett' : 'withheld', s: qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'ok' });
+      personalized.push({
+        l: 'QTc',
+        v: qtc == null ? '—' : qtc,
+        sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'ms · Bazett',
+        s: qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'ok'
+      });
       const af = r.morph.af.verdict;
       personalized.push({
         l: 'AF Screen',
@@ -1057,6 +1063,16 @@ self.onmessage = async (e) => {
      return-to-baseline walk reaches its window edge. The export publishes the flag; the page printed
      the width beside a grade with no word about it. */
   const qrsSatNote = (d) => (d && d.qrsSaturated ? ' · saturated: the baseline walk reached its window edge' : '');
+  /* One table for the four reasons `delineate` gives for a null QT, so each surface that explains the
+     refusal prints the same cause. A reason this table does not know prints its own key. */
+  const QT_WHY = {
+    't-wave-absent': 'no T wave cleared the beat noise and the QRS share',
+    't-end-saturated': 'the T-end tangent reached its window edge',
+    'qrs-implausible': 'the QRS width was implausible, so the T window went unsearched',
+    'no-median-beat': 'no median beat was built'
+  };
+  const qtWhy = (d) => (d && d.qtReason ? QT_WHY[d.qtReason] || d.qtReason : '');
+  const qtWhyNote = (d) => (qtWhy(d) ? ' · withheld: ' + qtWhy(d) : '');
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -1070,7 +1086,7 @@ self.onmessage = async (e) => {
     if (delinOK && m.medianBeat && m.medianBeat.valid) {
       $('medianBeatBody').innerHTML = UI.medianBeatChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV · T <b>${d.Tamp}</b>µV${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}`;
+        `median of <b>${m.medianBeat.nUsed}</b> normal beats · R <b>${d.Ramp}</b>µV${d.tPresent ? ` · T <b>${d.Tamp}</b>µV` : ' · T not resolved'}${d.pPresent ? ` · P <b>${d.Pamp}</b>µV` : ' · P not resolved'}`;
     } else {
       $('medianBeatBody').innerHTML =
         `<div class="q-note" style="padding:24px 8px;text-align:center">⚠ Median beat could not be built — too few clean, well-aligned normal beats in this recording. Interval delineation (QRS/QT/QTc/PR/ST) is withheld rather than reported as unreliable values.</div>`;
@@ -1080,11 +1096,12 @@ self.onmessage = async (e) => {
     // ectopy / rhythm summary cards
     const eb = (label, val, sub, sev) =>
       `<div class="q-stat">${typeof evBadge === 'function' ? evBadge(label) : ''}<div class="q-val ${sev}">${val}</div><div class="q-lbl">${label}</div><div class="q-sub">${sub}</div></div>`;
-    const pvcSev = m.pvcBurden < 0.5 ? 'ok' : m.pvcBurden < 3 ? 'warn' : 'bad';
-    const pacSev = m.pacBurden < 0.5 ? 'ok' : m.pacBurden < 3 ? 'warn' : 'bad';
+    const pvcSev = scLo(m.pvcBurden, 0.5, 3);
+    const pacSev = scLo(m.pacBurden, 0.5, 3);
+    const assessedSub = ' · ' + pv(m.beatsAssessed) + ' of ' + pv(m.beatsAssessed + m.beatsUnassessed) + ' beats assessed';
     $('ectopyBody').innerHTML = `<div class="q-grid">
-      ${eb('PVCs (V)', m.nPVC, m.pvcBurden + '% burden', pvcSev)}
-      ${eb('PACs (S)', m.nPAC, m.pacBurden + '% burden', pacSev)}
+      ${eb('PVCs (V)', pv(m.nPVC), pv(m.pvcBurden, '% burden') + assessedSub, pvcSev)}
+      ${eb('PACs (S)', pv(m.nPAC), pv(m.pacBurden, '% burden') + assessedSub, pacSev)}
       ${eb('Couplets', m.couplets, m.runsGE3 + ' run(s) ≥3', m.runsGE3 > 0 ? 'bad' : m.couplets > 0 ? 'warn' : 'ok')}
       ${eb('Bigeminy', m.bigeminyCycles, 'N-V cycles', m.bigeminyCycles > 3 ? 'warn' : 'ok')}
     </div>
@@ -1101,9 +1118,9 @@ self.onmessage = async (e) => {
     const intervalsRows = delinOK
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
-      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)')}
-      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT')}
-      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased')}
+      ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(d))}
+      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + qtWhyNote(d))}
+      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(d))}
       ${cell('PR', d.pr, 'ms', '120–200', prSev, d.pPresent ? 'P-onset → QRS-onset' : 'P-wave not resolved @130 Hz')}
       ${cell('ST level', d.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline')}`
       : `<tr><td colspan="5" style="color:var(--text3);font-family:Inter,sans-serif;padding:14px">Intervals withheld — no valid median beat (insufficient clean, aligned normal beats).</td></tr>`;
@@ -2120,24 +2137,31 @@ self.onmessage = async (e) => {
       ...(r.morph
         ? [
             ['— Morphology / Rhythm —', '', '', '', 'neutral', 'single lead @130 Hz · directional trends, not 12-lead'],
-            ['PVCs (V)', r.morph.nPVC, 'beats', '—', r.morph.pvcBurden < 0.5 ? 'ok' : r.morph.pvcBurden < 3 ? 'warn' : 'bad', r.morph.pvcBurden + '% burden · wide/early + compensatory pause'],
-            ['PACs (S)', r.morph.nPAC, 'beats', '—', r.morph.pacBurden < 0.5 ? 'ok' : r.morph.pacBurden < 3 ? 'warn' : 'bad', r.morph.pacBurden + '% burden · narrow/early'],
+            [
+              'PVCs (V)',
+              r.morph.nPVC,
+              'beats',
+              '—',
+              scLo(r.morph.pvcBurden, 0.5, 3),
+              pv(r.morph.pvcBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
+            ],
+            ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pv(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
             ['Couplets', r.morph.couplets, 'count', '0', r.morph.couplets > 0 ? 'warn' : 'ok', 'Consecutive PVC pairs'],
             ['Ventr. runs ≥3', r.morph.runsGE3, 'count', '0', r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
             ['Bigeminy', r.morph.bigeminyCycles, 'cycles', '—', 'neutral', 'N-V alternation'],
             ...(D.valid
               ? [
                   ['QRS duration', D.qrsDur, 'ms', '<110', D.qrsDur > 120 ? 'bad' : D.qrsDur > 110 ? 'warn' : 'ok', 'Ventricular depolarisation width' + qrsSatNote(D)],
-                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)'],
+                  ['QT', D.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (tangent)' + qtWhyNote(D)],
                   [
                     'QTc (Bazett)',
                     D.qtcBazett == null ? '—' : D.qtcBazett,
                     'ms',
                     '<450M/460F',
                     D.qtcBazett == null ? 'neutral' : D.qtcBazett > 470 ? 'bad' : D.qtcBazett > 450 ? 'warn' : 'ok',
-                    'Rate-corrected QT'
+                    'Rate-corrected QT' + qtWhyNote(D)
                   ],
-                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '<450', D.qtcFrid == null ? 'neutral' : D.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased'],
+                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '<450', D.qtcFrid == null ? 'neutral' : D.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(D)],
                   [
                     'PR interval',
                     D.pr == null ? '—' : D.pr,

@@ -211,8 +211,10 @@
   },
   "morphology": {
     "ectopy": {
-      "pvc": 0,
-      "pac": 0,
+      "pvc": null,
+      "pac": null,
+      "beatsAssessed": 0,
+      "beatsUnassessed": 60,
       "pvcBurdenPct": null,
       "pacBurdenPct": null,
       "couplets": 0,
