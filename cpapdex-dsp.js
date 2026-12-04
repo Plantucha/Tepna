@@ -165,6 +165,22 @@
     for (var i = 0; i < f.length; i++) s += (f[i] - m) * (f[i] - m);
     return Math.sqrt(s / (f.length - 1));
   }
+  /* ∅ ONE BODY FOR THE WEIGHTED RATE MEAN AND ITS DISPERSION (Tern batch 180, 219 T1). Each datum
+     is `{ v, w }`: a rate and the exposure it was measured over. The caller filters the absent
+     weights out and hands over their sum, so neither body decides what an absent weight means. */
+  function _wmean(d, wSum) {
+    var s = 0;
+    for (var i = 0; i < d.length; i++) s += d[i].v * d[i].w;
+    return s / wSum;
+  }
+  /* The frequency-weight dispersion, with the same n-1 correction `_sd` applies: the effective
+     count is the weighed night count, so one night still answers NaN and the caller refuses. */
+  function _wsd(d, wSum, m) {
+    if (d.length < 2) return NaN;
+    var s = 0;
+    for (var i = 0; i < d.length; i++) s += d[i].w * (d[i].v - m) * (d[i].v - m);
+    return Math.sqrt((s / wSum) * (d.length / (d.length - 1)));
+  }
   function _cov(a) {
     var m = _mean(a);
     return m === 0 || isNaN(m) ? NaN : (_sd(a) / Math.abs(m)) * 100;
@@ -570,6 +586,32 @@
     return Math.max(0, Math.min(1, 1 - ll / 100));
   }
 
+  /* ∅ Tern batch 180 (189 A2) — ONE BODY FOR THE MASK-ON RUNS OF A SESSION. The EDF road's
+     `durMin` is the WALL span of the record, so a mask-off stretch INSIDE one session sat inside a
+     covered span: `offMaskGaps` models only the gaps BETWEEN sessions, and every consumer that
+     read the span read that stretch as therapy. The runs below are the mask-on sample runs of the
+     same `maskOn` series the metrics pool, carried as wall-clock ms so a consumer needs no rate.
+
+     A run is CLOSED at the last mask-on sample, so a session that ends with the mask on gives a
+     run that ends one sample short of its own `endMs`; that is the measurement, not a rounding
+     choice. An absent anchor or an unusable rate yields `null`, never a run over a fabricated
+     stamp (Clock Contract §4). */
+  function _cpMaskOnSpans(maskOn, fs, t0Ms) {
+    if (!maskOn || !maskOn.length || !(fs > 0) || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return null;
+    var out = [],
+      run = -1;
+    for (var i = 0; i < maskOn.length; i++) {
+      if (maskOn[i]) {
+        if (run === -1) run = i;
+      } else if (run !== -1) {
+        out.push({ a: t0Ms + (run / fs) * 1000, b: t0Ms + ((i - 1) / fs) * 1000 });
+        run = -1;
+      }
+    }
+    if (run !== -1) out.push({ a: t0Ms + (run / fs) * 1000, b: t0Ms + ((maskOn.length - 1) / fs) * 1000 });
+    return out;
+  }
+
   /* ════════════════════════════════════════════════════════════════════════
    SESSION + NIGHT  (Clock Contract §2/§4)
    A "session" is one mask-on file-set (its own t0Ms). A "night" is N sessions
@@ -757,12 +799,33 @@
     var usageTrend7d = _olsSlope(winUsage, winDays);
     var usageTrend7dSpanDays = fitDays.length ? Math.max.apply(null, fitDays) - Math.min.apply(null, fitDays) + 1 : null;
     var usageTrend7dReason = usageTrend7d != null ? null : fitDays.length < 2 ? 'fewer-than-two-fitted-nights' : 'one-calendar-day';
+    /* ∅ Tern batch 180 (219 T1) — THE MONTH'S AHI IS A RATE, SO ITS MEAN CARRIES THE EXPOSURE.
+       Each night's `residualAHI` is already events per mask-on hour, and the trailing-30 block gave
+       every night the weight 1. One 3-min night therefore moved the mean from 2.00 to 4.60 and the
+       SD from 0.00 to 14.24: a reading the subject never lived. The weight is the mask-on hours
+       themselves, so the mean below equals the pooled events over the pooled hours — the figure
+       "the month's AHI" names. `nightWeight` in `cpapdex-cross.js` caps its own weight at six hours
+       on purpose, because a regression slope must not let one long night carry the fit; a rate mean
+       has the opposite need, and the two weights answer different questions.
+
+       A night that states no mask-on hours carries no exposure, so it leaves the weighted mean, as
+       it already leaves the adherence denominator. `usageH` above is the one reader of that figure
+       on both roads, and `nAbsentWeight` publishes how many nights it could not weigh. */
     var last30 = chrono
       .slice(-30)
-      .map(ahiOf)
-      .filter(function (v) {
-        return v != null && isFinite(v);
+      .map(function (n) {
+        return { v: ahiOf(n), w: usageH(n) };
+      })
+      .filter(function (d) {
+        return d.v != null && isFinite(d.v);
       });
+    var weighed = last30.filter(function (d) {
+      return d.w != null && isFinite(d.w) && d.w > 0;
+    });
+    var wSum = 0;
+    for (var wi2 = 0; wi2 < weighed.length; wi2++) wSum += weighed[wi2].w;
+    var wMean = wSum > 0 ? _wmean(weighed, wSum) : null;
+    var wSd = weighed.length > 1 && wSum > 0 ? _wsd(weighed, wSum, wMean) : null;
     /* ∅ A DISPERSION OVER ONE NIGHT WAS NEVER MEASURED. The SD read `0` at `n: 1`, which is the
        value a perfectly stable month earns, so a single loaded night reported ideal night-to-night
        consistency. Reduced coverage ANNOTATES (CLAUDE.md §∅): the mean and `n` still publish over
@@ -770,10 +833,21 @@
        `2026-11-15-cpapdex-longitudinal-sd-zero-over-one-night`. */
     var ahiTrend30d = last30.length
       ? {
-          mean: +_mean(last30).toFixed(2),
-          sd: last30.length > 1 ? +_sd(last30).toFixed(2) : null,
-          sdReason: last30.length > 1 ? null : 'single-night',
-          n: last30.length
+          mean: wMean == null ? null : +wMean.toFixed(2),
+          /* ∅ The mean refuses when NO night of the window states its mask-on hours: an
+             equal-weight mean over rates is not the month's AHI, and this file may not publish one
+             number under the name of another. */
+          meanReason: wMean == null ? 'no-mask-on-hours' : null,
+          sd: wSd == null ? null : +wSd.toFixed(2),
+          /* ∅ A DISPERSION OVER ONE WEIGHED NIGHT WAS NEVER MEASURED (the row below), and a window
+             with no weight at all cannot disperse either. Each absence keeps its own token. */
+          sdReason: wSd != null ? null : wSum > 0 ? 'single-night' : 'no-mask-on-hours',
+          n: last30.length,
+          /* The basis every consumer must print beside the mean, and the population it covers. */
+          basis: wMean == null ? null : 'mask-on-hours',
+          weightHours: wSum > 0 ? +wSum.toFixed(2) : null,
+          nWeighed: weighed.length,
+          nAbsentWeight: last30.length - weighed.length
         }
       : null;
     // CPAPCross resolution mirrors the EDF dep at the top of this file: browser global
@@ -1857,6 +1931,12 @@
          and `+(null / 60).toFixed(1)` is `0`, so both fields would publish a zero-length session. */
       endMs: durSec == null ? null : t0Ms + durSec * 1000, // WALL duration (for off-mask gap math)
       durMin: durSec == null ? null : +(durSec / 60).toFixed(1),
+      /* ∅ Tern batch 180 (189 A2) — THE MASK-ON RUNS INSIDE THE WALL SPAN, and the minutes of that
+         span the mask was off. Every consumer that drew coverage from `endMs − t0Ms` painted an
+         in-session mask-off stretch as therapy. `maskOffMin` is the span minus the pooled mask-on
+         time, so it is a measured figure and it is null whenever either side is absent. */
+      maskOnSpans: _cpMaskOnSpans(maskOn, fs, t0Ms),
+      maskOffMin: durSec == null || usageHours == null ? null : +Math.max(0, durSec / 60 - usageHours * 60).toFixed(1),
       usageHours: usageHours == null ? null : +usageHours.toFixed(3),
       mode: mode,
       fname: meta.fname || null,
