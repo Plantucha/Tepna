@@ -13795,11 +13795,21 @@
          parser must refuse, not quietly resolve it through the platform parser and return a
          confident timestamp built on a value it was never given. */
       T.eq('a STRING dateAnchorMs is refused (§2.4 — never locale-parse an anchor)', C.parseTimestamp('23:45', { dateAnchorMs: '2026-01-01' }), null);
-      /* A Date object is NOT refused — `isFinite(new Date(0))` coerces to 0 and passes. Recorded as
-         found rather than asserted as intended: the value it coerces to IS the documented unit, so
-         this is leniency and not a fabricated instant, but nothing had ever pinned it either way. */
-      var dateObj = C.parseTimestamp('23:45', { dateAnchorMs: new Date(0) });
-      T.ok('…a Date object anchor is ACCEPTED, coercing to its ms value (leniency, pinned as found)', dateObj && dateObj.tMs === 85500000, 'got ' + JSON.stringify(dateObj));
+      /* ∅ AN IMPLAUSIBLE ANCHOR IS ABSENCE, NOT A DATE. The old guard was `!= null && isFinite(v)`,
+         so `0`, `false` and `new Date(0)` all coerced to 0 and built a confident 1970 stamp from a
+         value the caller never supplied. The anchor now reads the module's OWN plausible-epoch
+         window, the same one `_ckNumEpoch` applies to a numeric stamp, so one rule serves both.
+         Row `2026-12-03-clock-parsetimestamp-accepts-a-zero-date-anchor`. */
+      T.eq('…a `0` anchor is refused — the epoch is not a capture date', C.parseTimestamp('23:45', { dateAnchorMs: 0 }), null);
+      T.eq('…and `false` is refused rather than coerced to 0', C.parseTimestamp('23:45', { dateAnchorMs: false }), null);
+      T.eq('…and `new Date(0)` is refused for the same reason, by its ms value', C.parseTimestamp('23:45', { dateAnchorMs: new Date(0) }), null);
+      /* The DATE leniency itself stays. `dateAnchorMs` is documented as milliseconds, and a `Date`
+         carries exactly that, so the module reads it through `getTime` rather than refusing it. The
+         read is deliberately NOT `instanceof Date`: the suite evaluates `clock.js` in a `vm` realm,
+         and `instanceof` is false across a realm boundary, which would turn this leniency into a
+         silent refusal in the one harness that checks it. */
+      var dateObj = C.parseTimestamp('23:45', { dateAnchorMs: new Date(Date.UTC(2026, 6, 4)) });
+      T.ok('…a PLAUSIBLE Date object anchor is still ACCEPTED, read through its ms value', dateObj && dateObj.tMs === Date.UTC(2026, 6, 4, 23, 45), 'got ' + JSON.stringify(dateObj));
       T.eq('…NaN is refused', C.parseTimestamp('23:45', { dateAnchorMs: NaN }), null);
       T.eq('…and null stays refused', C.parseTimestamp('23:45', { dateAnchorMs: null }), null);
       var good = C.parseTimestamp('23:45', { dateAnchorMs: Date.UTC(2026, 6, 4) });
@@ -14554,6 +14564,150 @@
       /* THE DIAGNOSTIC GATES NOTHING — 287 real accepted axes sit on today's answer, so the correction
          is untouched and a reader decides. */
       T.ok('the correction itself is unchanged \u2014 this addition refuses nothing', ax.ok === true && Math.abs(ax.correctionAt(SPAN / 2)) < 1e-12, 'correction=' + ax.correctionAt(SPAN / 2));
+    });
+
+    /* ∅ ABSENCE IN AN ANCHOR SET IS COUNTED AND DROPPED, NEVER CAST TO A NUMBER.
+       Three defects shared one shape: `hostAxis` read `h - d` after a `!= null` test that only
+       `undefined` passed, so `null`, `''` and `false` reached arithmetic as 0 and became a REAL
+       anchor at the origin. A placeholder device stamp did the same on the device side. The repair
+       drops such a row and PUBLISHES the count, so a consumer can see what the axis did not use.
+       Rows `2026-12-03-clock-hostaxis-casts-a-blank-host-stamp-to-zero`,
+       `2026-12-03-clock-hostaxis-reads-a-zero-device-stamp-as-time` and
+       `2026-12-03-clock-parsetimestamp-accepts-a-zero-date-anchor`. */
+    group('hostAxis counts the anchors it dropped — an absent field is never a zero', 'clock · host-axis · absence-counts', function (T) {
+      var C = env.DexClock;
+      if (!C || typeof C.hostAxis !== 'function') {
+        T.skip('DexClock.hostAxis available', 'clock.js not loaded');
+        return;
+      }
+      // 11 anchors, device and host both exact, host ahead by a constant 1000 ms → a 0 ppm rate.
+      var mk = function () {
+        var a = [];
+        for (var i = 0; i < 11; i++) a.push({ devMs: i * 4000, hostMs: i * 4000 + 1000 });
+        return a;
+      };
+      var clean = C.hostAxis(mk(), {});
+      T.ok('the clean control reads 11 anchors and a 0 ppm rate', clean.ok === true && clean.n === 11 && Math.abs(clean.ppm) < 1e-9, JSON.stringify({ ok: clean.ok, n: clean.n, ppm: clean.ppm }));
+      T.eq('…and all three drop counts read 0, so a count is never merely absent', [clean.nAnchorsAbsent, clean.nDeviceRepeats, clean.nDeviceContradictions].join(','), '0,0,0');
+
+      /* ANTI-VACUITY: a dropped head and an ADMITTED head differ by the whole rate. With the head
+         admitted as 0 the first anchor's residual reads 0 against the others' 1000, and the measured
+         rate came back 25000 ppm — a 2.5 % correction invented out of a blank cell. */
+      var nullHost = mk();
+      nullHost[0].hostMs = null;
+      var rNull = C.hostAxis(nullHost, {});
+      T.ok(
+        'a `null` host stamp DROPS its row rather than anchoring the axis at the origin',
+        rNull.ok === true && rNull.n === 10 && Math.abs(rNull.ppm) < 1e-9,
+        JSON.stringify({ ok: rNull.ok, n: rNull.n, ppm: rNull.ppm })
+      );
+      T.eq('…and the drop is published as a count, so the absence travels out', rNull.nAnchorsAbsent, 1);
+      var emptyHost = mk();
+      emptyHost[0].hostMs = '';
+      var rEmpty = C.hostAxis(emptyHost, {});
+      T.ok(
+        'an empty-string host stamp is treated the same as `null`',
+        rEmpty.ok === true && rEmpty.n === 10 && rEmpty.nAnchorsAbsent === 1 && Math.abs(rEmpty.ppm) < 1e-9,
+        JSON.stringify({ n: rEmpty.n, absent: rEmpty.nAnchorsAbsent, ppm: rEmpty.ppm })
+      );
+      var falseDev = mk();
+      falseDev[3].devMs = false;
+      var rFalse = C.hostAxis(falseDev, {});
+      T.ok(
+        '…and a `false` DEVICE stamp drops its row too — both sides read the same rule',
+        rFalse.ok === true && rFalse.n === 10 && rFalse.nAnchorsAbsent === 1,
+        JSON.stringify({ n: rFalse.n, absent: rFalse.nAnchorsAbsent })
+      );
+
+      /* A NUMERIC STRING IS NOT ABSENCE. The capture-host rows arrive as CSV text, so the collector
+         must keep reading `'4000'`. Without this leg the repair could refuse every string and still
+         pass every assertion above. */
+      var strAnchors = mk().map(function (o) {
+        return { devMs: String(o.devMs), hostMs: String(o.hostMs) };
+      });
+      var rStr = C.hostAxis(strAnchors, {});
+      T.ok(
+        'ANTI-VACUITY · a NUMERIC STRING still reads — only absence was removed',
+        rStr.ok === true && rStr.n === 11 && rStr.nAnchorsAbsent === 0 && Math.abs(rStr.ppm) < 1e-9,
+        JSON.stringify({ n: rStr.n, absent: rStr.nAnchorsAbsent, ppm: rStr.ppm })
+      );
+
+      /* ∅ A REPEATED DEVICE STAMP IS A PLACEHOLDER, AND THE TELL IS THE REPEAT, NEVER THE VALUE.
+         The first anchor of a relative axis legitimately carries `devMs: 0`, so no value test can
+         find a placeholder. A group that AGREES on the host side loses only its copies; a group
+         that DISAGREES loses every member, because nothing can say which row carried the clock. */
+      var repeat = mk();
+      repeat[5] = { devMs: repeat[4].devMs, hostMs: repeat[4].hostMs };
+      var rRep = C.hostAxis(repeat, {});
+      T.ok(
+        'an exact duplicate anchor loses only its copy',
+        rRep.ok === true && rRep.n === 10 && rRep.nDeviceRepeats === 1 && rRep.nDeviceContradictions === 0,
+        JSON.stringify({ n: rRep.n, rep: rRep.nDeviceRepeats, con: rRep.nDeviceContradictions })
+      );
+
+      // 120 anchors over 8 minutes, host running 30 ppm SLOW — a real rate the stray must not move.
+      var drift = [];
+      for (var k = 0; k < 120; k++) drift.push({ devMs: k * 4000, hostMs: k * 4000 - k * 4000 * 30e-6 });
+      var driftClean = C.hostAxis(
+        drift.map(function (o) {
+          return { devMs: o.devMs, hostMs: o.hostMs };
+        }),
+        {}
+      );
+      var strayed = drift.map(function (o, i) {
+        return i === 60 ? { devMs: 0, hostMs: 240000 } : { devMs: o.devMs, hostMs: o.hostMs };
+      });
+      var rStray = C.hostAxis(strayed, {});
+      T.ok('the clean 120-anchor set measures the planted −30 ppm', driftClean.ok === true && Math.abs(driftClean.ppm + 30) < 1e-6, String(driftClean.ppm));
+      T.ok(
+        'a placeholder `devMs: 0` mid-run drops BOTH members of its contradicting group, and the rate survives',
+        rStray.ok === true && rStray.n === 118 && rStray.nDeviceContradictions === 2 && rStray.nDeviceRepeats === 0 && Math.abs(rStray.ppm + 30) < 1e-6,
+        JSON.stringify({ n: rStray.n, con: rStray.nDeviceContradictions, ppm: rStray.ppm })
+      );
+
+      /* A REFUSAL CARRIES THE COUNTS TOO. A consumer that reads only `ok` learns nothing about WHY
+         the floor was missed, and the two floors differ: one is reached before the group scan and
+         one after it. */
+      var fewAbsent = C.hostAxis(
+        [
+          { devMs: 0, hostMs: null },
+          { devMs: 4000, hostMs: '' },
+          { devMs: 8000, hostMs: 9000 },
+          { devMs: 12000, hostMs: 13000 }
+        ],
+        {}
+      );
+      T.ok(
+        'a refusal caused by absence names the anchor count and publishes the drop counts',
+        fewAbsent.ok === false && fewAbsent.n === 2 && fewAbsent.nAnchorsAbsent === 2 && /got 2/.test(String(fewAbsent.reason)),
+        JSON.stringify({ n: fewAbsent.n, absent: fewAbsent.nAnchorsAbsent, reason: fewAbsent.reason })
+      );
+      var fewContra = C.hostAxis(
+        [
+          { devMs: 0, hostMs: 1000 },
+          { devMs: 4000, hostMs: 2000 },
+          { devMs: 4000, hostMs: 9999 },
+          { devMs: 8000, hostMs: 3000 }
+        ],
+        {}
+      );
+      /* THE ROW SCAN MUST NOT STEAL THE COLUMN'S REFUSAL. A device column that never ticks is one
+         repeated stamp from end to end, so the scan would collapse it to a single point and answer
+         an anchor shortfall. The caller is owed `device axis has zero span`, which names the stuck
+         clock. Seven legs of this suite read the borrowed reason before the guard went in. */
+      var stuck = [];
+      for (var z = 0; z < 6; z++) stuck.push({ devMs: 1000, hostMs: 1000 + z * 10 });
+      var rStuck = C.hostAxis(stuck, {});
+      T.ok(
+        'a device column that NEVER TICKS keeps its own refusal, not an anchor shortfall',
+        rStuck.ok === false && /zero span/.test(String(rStuck.reason)) && rStuck.n === 6,
+        JSON.stringify({ n: rStuck.n, reason: rStuck.reason })
+      );
+      T.ok(
+        '…and a refusal caused by a contradicting group SAYS SO, rather than reporting a bare shortfall',
+        fewContra.ok === false && fewContra.n === 2 && fewContra.nDeviceContradictions === 2 && /contradicting/.test(String(fewContra.reason)),
+        JSON.stringify({ n: fewContra.n, con: fewContra.nDeviceContradictions, reason: fewContra.reason })
+      );
     });
 
     group('hostAxis — recover a planted device drift without disturbing the intervals', 'clock · host-axis', function (T) {
