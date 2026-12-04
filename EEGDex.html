@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5afc5683c8c5" data-compute-hash="47cc531790b1">
+<html lang="en" data-manifest-hash="8bbfab56e9db" data-compute-hash="21f60f9ae9ef">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-72ZKW7UysmC6wOZu8owmWsC/PZAZ9wE4Ro1/GYhcNDk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-grH46tZTeUBW3qKuTAzr+F01931EU9rr5c9vsP3PwBc=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6WekU4pX9TggO/HE1XKlUwkQKYTu7pA55Br40TAHmiU=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-NBEJf4VBg7h1nTYbc0TaA2g50Q4CzGUoOgNiHzx1oIU=' 'sha256-QwiPH2DzDu86yJxF9wU/7Psun57i7J3qsamrzjfkFy4=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZEPRtIQDL6Wm/z8Coh9cv/tGQKMk/RPFqlg0RPOmnmw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ihM5jTN4kvm/WXAwi+BZxdfDvKJHKqvx3rjPC+4keeU=' 'sha256-m5NYnAPwv9HAtAPj4nXMIAMwr28mAapuwxKXeuPfpJU=' 'sha256-mRHuPYy6acpEV/0YqPpSoZj6P8ELEeNnwrp2H1cStYE=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-ynTJtpa64wiamQfkPulfxG/Sc+qfphaXdq71EdPJ18E=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.5.0</title>
@@ -11389,13 +11389,26 @@ global.EegRegistry = {
       run = 1,
       railRun = 0,
       i;
+    /* A2 (Tern batch 112) — a flat run is counted at its FULL length, across the window edge. A 0.6 s
+       run split 0.3 s and 0.3 s by an epoch edge fell under the 0.5 s limit on both sides and read as
+       signal. The limit is tested on the whole run; only the samples INSIDE the window are counted,
+       the way `eegQualityCensus` counts a run over the whole record. The look-behind and look-ahead
+       stop at the limit, so a long run costs no more than one limit's worth of samples. */
+    var lead = 0,
+      trail = 0;
+    if (from > 0 && from < to && isFinite(sig[from])) {
+      for (i = from - 1; i >= 0 && lead < flatLimit && sig[i] === sig[from]; i--) lead++;
+    }
+    if (to < sig.length && to > from && isFinite(sig[to - 1])) {
+      for (i = to; i < sig.length && trail < flatLimit && sig[i] === sig[to - 1]; i++) trail++;
+    }
     for (i = from; i < to; i++) {
       var v = sig[i],
         ok = isFinite(v);
       if (ok) finite++;
       if (i > from && ok && v === sig[i - 1]) run++;
       else {
-        if (run >= flatLimit) {
+        if (run + (i - run === from ? lead : 0) >= flatLimit) {
           flatSamples += run;
           flatRuns++;
         }
@@ -11410,7 +11423,7 @@ global.EegRegistry = {
         railRun = 0;
       }
     }
-    if (run >= flatLimit) {
+    if (run + (to - run === from ? lead : 0) + (isFinite(sig[to - 1]) ? trail : 0) >= flatLimit) {
       flatSamples += run;
       flatRuns++;
     }
@@ -12010,7 +12023,13 @@ global.EegRegistry = {
     }
     /* The twelve architecture numbers come from ONE function over the stage series, so the four
        this engine published before unit B and the eight it adds now cannot drift apart. */
-    var archPair = sleepArchitecture(stages),
+    /* A1 (Tern batch 112) — the architecture reads the series AFTER the hypnogram nulls it. `stages`
+       is the fit's raw answer, so an epoch the table refused over a hole still counted as a scored
+       stage in TST, SE, the shares and the latencies. */
+    var staged = hypnogram.map(function (h) {
+      return h.stage;
+    });
+    var archPair = sleepArchitecture(staged),
       arch = archPair.arch;
 
     return {
@@ -12029,6 +12048,8 @@ global.EegRegistry = {
       architecture: arch,
       /* ∅ · one entry per architecture key that is null, each naming its own reason. */
       architectureAbsence: archPair.absence,
+      /* The epochs the architecture did NOT count, so TST and SE read against a stated denominator. */
+      architectureUnscoredEpochs: nNull,
       /* The SWA fall across NREM stretches, measured over the per-epoch bands this function
          already computed, so the night is spectrally analysed exactly once. */
       swa: swaTrend(bands, stages),
@@ -13993,6 +14014,7 @@ global.EegRegistry = {
     nightPlan: nightPlan,
     epochAbsence: epochAbsence,
     sleepArchitecture: sleepArchitecture,
+    epochRunShares: epochRunShares,
     swaTrend: swaTrend,
     remPeriodSpans: remPeriodSpans,
     detectSpindles: detectSpindles,
@@ -14730,6 +14752,8 @@ __exports.EEGDSP = window.EEGDSP;
       cw = (CH.W - P.l - P.r) / bks.length,
       body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
       absentCols = 0,
+      partialCols = 0,
+      refusedEpochs = 0,
       cells = 0;
     /* ONE GROUP PER LEVEL, so the fill and the opacity are written ten times rather than once per
        rect. The merged runs of an 8 h night number in the hundreds, and those two attributes cost
@@ -14749,6 +14773,10 @@ __exports.EEGDSP = window.EEGDSP;
         lv = [],
         withBins = 0;
       for (e = from; e < to; e++) if (rows[e].bins) withBins++;
+      /* F1 (Tern batch 128) — a column with one refused epoch of eight still paints, so the note counts
+         the refused EPOCHS and the columns that average over a refusal, beside the column count. */
+      refusedEpochs += to - from - withBins;
+      if (withBins && withBins < to - from) partialCols++;
       if (!withBins) {
         var why = rows[from].reason || 'no-spectrum';
         absentCols++;
@@ -14821,6 +14849,12 @@ __exports.EEGDSP = window.EEGDSP;
           ' of ' +
           bks.length +
           ' columns carry no spectrum and are drawn in their own reason’s colour. ' +
+          refusedEpochs +
+          ' of ' +
+          n +
+          ' epochs carry no spectrum; ' +
+          partialCols +
+          ' painted columns average over at least one of them. ' +
           cells +
           ' rects paint the rest, merged from ' +
           (bks.length - absentCols) * nb +
@@ -14881,6 +14915,7 @@ __exports.EEGDSP = window.EEGDSP;
        with no spectrum, so `meanOf` drops it and an all-absent group stays null. */
     var series = {},
       ymx = 0,
+      refusedCols = 0,
       drawn = 0;
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
@@ -14893,6 +14928,15 @@ __exports.EEGDSP = window.EEGDSP;
       var pts = [];
       for (i = 0; i < bks.length; i++) {
         v = meanOf(vals, bks[i][0], bks[i][1]);
+        /* F2 (Tern batch 128) — a column holding a refused epoch is null, so the line lifts over it
+           rather than averaging the rest as if the group were whole. */
+        for (var ge = bks[i][0]; ge < bks[i][1]; ge++) {
+          if (vals[ge] == null) {
+            v = null;
+            if (j === 0) refusedCols++;
+            break;
+          }
+        }
         if (v != null && v > ymx) ymx = v;
         pts.push(v);
       }
@@ -14936,7 +14980,11 @@ __exports.EEGDSP = window.EEGDSP;
           num(ymx, 1) +
           ' %. The five are independent shares of (0, ' +
           sp.ceilHz +
-          '] Hz power and do not sum to 100 %. A line LIFTS over a group whose every epoch is absent, because a segment drawn across it would claim a share this night never measured.'
+          '] Hz power and do not sum to 100 %. A line LIFTS over a group that holds any absent epoch (' +
+          refusedCols +
+          ' of ' +
+          bks.length +
+          ' groups), because a segment drawn across it would claim a share this night never measured.'
       ) +
       '</p>'
     );
@@ -15134,12 +15182,22 @@ __exports.EEGDSP = window.EEGDSP;
        the export, which is where a reader can hold them. */
     var tickD = {};
     for (i = 0; i < ev.length; i++) {
-      kk = STAGE_DEPTH[ev[i].stage] == null ? 'wake' : ev[i].stage;
+      /* F3 (Tern batch 128) — a detection with no stage is NOT a wake detection. It takes its own key
+         and is drawn in the absence grey below, with a title naming the absence. */
+      kk = STAGE_DEPTH[ev[i].stage] == null ? (ev[i].stage == null ? 'absent' : 'wake') : ev[i].stage;
       tickD[kk] = (tickD[kk] || '') + 'M' + sxSec(ev[i].atSec).toFixed(1) + ',' + (detRow - 7) + 'v8';
     }
     for (ki = 0; ki < stageKeys.length; ki++) {
       kk = stageKeys[ki];
       if (tickD[kk]) body += '<path d="' + tickD[kk] + '" fill="none" stroke="' + (STAGE_COLOR[kk] || C.dim) + '" stroke-width="1.1"/>';
+    }
+    if (tickD.absent) {
+      body +=
+        '<path d="' +
+        tickD.absent +
+        '" fill="none" stroke="' +
+        C.dim +
+        '" stroke-width="1.1" opacity=".6"><title>Detections with no stage: the hypnogram holds no scored epoch there, so no stage is claimed.</title></path>';
     }
     body += tx(P.l - 5, detRow - 1, 'found', 'end');
     var planted = truth && truth.spindles ? truth.spindles : null;
