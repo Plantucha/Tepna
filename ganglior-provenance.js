@@ -116,7 +116,14 @@
   function buildHash() {
     if (_buildHash) return Promise.resolve(_buildHash);
     if (_buildPromise) return _buildPromise;
-    _buildPromise = sha256(buildSource()).then(function (h) {
+    // An empty source is an unreadable one: SHA-256 of '' is a real digest (e3b0c44298fc), and it would stamp
+    // every empty read as one build (Tern batch 85 I1). Absent stays null.
+    var src = buildSource();
+    if (!src) {
+      _buildPromise = Promise.resolve(null);
+      return _buildPromise;
+    }
+    _buildPromise = sha256(src).then(function (h) {
       _buildHash = h ? h.slice(0, 12) : null;
       return _buildHash;
     });
@@ -179,20 +186,33 @@
     return ext ? stem + '.' + ext : stem;
   }
 
-  function noteInput(file, content) {
+  // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
+  // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
+  // written as null beside `origin` (Tern batch 85 L1, I3).
+  function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
       if (_inputs[key]) return;
+      var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
         bytes: file.size != null ? file.size : null,
-        lastModifiedMs: file.lastModified ? floatMs(file.lastModified) : null,
+        lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
         sha256: null
       };
+      if (generated) rec.origin = 'generated';
       _inputs[key] = rec;
+      if (content == null) {
+        rec.sha256Reason = 'not-hashed';
+        return;
+      }
+      rec.sha256Reason = 'pending';
       sha256(content).then(function (h) {
-        if (h) rec.sha256 = h.slice(0, 16);
+        if (h) {
+          rec.sha256 = h.slice(0, 16);
+          delete rec.sha256Reason;
+        } else rec.sha256Reason = 'unavailable';
       });
     } catch {}
   }
@@ -256,8 +276,10 @@
     // resolved well before any user-triggered export (it runs at load), and
     // input hashes resolve during analysis — both ready by export time.
     stamp: function () {
+      // COPIES: a record still being digested must not change under an export that already holds it, and a
+      // digest in flight reads `sha256Reason: 'pending'`, never a bare null (Tern batch 85 L2).
       var ins = Object.keys(_inputs).map(function (k) {
-        return _inputs[k];
+        return Object.assign({}, _inputs[k]);
       });
       return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
     },
