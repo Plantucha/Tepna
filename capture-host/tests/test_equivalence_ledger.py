@@ -273,7 +273,11 @@ RATCHET = {
     # fold put `resolve_ms` in diff scope, and the flag that carries the decision is read by ONE
     # truthiness test, so `undecided = False` -> `None` moves nothing. Probed over 6174 call
     # sequences, 0 differing. Its two sibling assignments ARE killable, and each has a test.
-    "localstamp.py": 1,
+    # localstamp.py RISES to 2 on 2026-12-04 (#6946): naming the spring-forward seam added a
+    # discriminator, `gap = a > b`, inside the `else` of `if a == b`. `a != b` holds wherever it
+    # runs, so `>` and `>=` agree over the whole reachable space. Probed over 27930 call
+    # sequences, 0 differing. Its two counters ARE killable, and each has an accumulation test.
+    "localstamp.py": 2,
     "loss_audit.py": 19,
     "mmeta.py": 9,
     "motiondex-dsp.js": 100,
