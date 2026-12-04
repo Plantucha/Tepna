@@ -46982,6 +46982,168 @@
       T.eq('the EDF provenance reaches the summary', JSON.stringify([res.channel, res.source, res.unit, res.durSec]), JSON.stringify(['EEG C4-A1', 'edf', 'uV', 60]));
     });
 
+    group('EF-1 — an EDF+D record sits at its own onset, and a loss states its position (Tern batch 190 F1)', 'eegdex · edf · ef-1', function (T) {
+      var D = env.EEGDSP;
+      if (!D || !env.CpapEdf) {
+        T.skip('env.EEGDSP and env.CpapEdf available', 'eegdex-dsp.js or cpapdex-edf.js is not executed by this lane');
+        return;
+      }
+      var opt = env.stageModel ? { model: env.stageModel } : {};
+      /* One EEG lane at 100 samples per 1 s record, and one annotation lane whose first TAL in each
+         record is the timekeeping TAL `+<onset>` 0x14 0x14 0x00 (EDF+ §2.2.4). The signal is a 10 Hz
+         and 2.3 Hz mix, so a clean epoch carries band power. `onsetOf` writes each record's onset. */
+      function buildDEdf(o) {
+        var records = o.records,
+          spr = 100,
+          annB = 32,
+          ns = 2,
+          headerBytes = 256 + ns * 256,
+          bpr = spr * 2 + annB;
+        var buf = new ArrayBuffer(headerBytes + bpr * records);
+        var u8 = new Uint8Array(buf),
+          dv = new DataView(buf),
+          p = 256,
+          j;
+        function put(str, at, len) {
+          var x = String(str);
+          for (var i = 0; i < len; i++) u8[at + i] = i < x.length ? x.charCodeAt(i) : 0x20;
+        }
+        function each(f, width) {
+          for (j = 0; j < ns; j++) put(f(j), p + j * width, width);
+          p += ns * width;
+        }
+        put('0', 0, 8);
+        put('X X X X', 8, 80);
+        put('Startdate', 88, 80);
+        put('04.12.26', 168, 8);
+        put('22.30.00', 176, 8);
+        put(String(headerBytes), 184, 8);
+        put(o.reserved, 192, 44);
+        put(String(records), 236, 8);
+        put('1', 244, 8);
+        put(String(ns), 252, 4);
+        each(function (i) {
+          return i === 0 ? 'EEG C4-A1' : 'EDF Annotations';
+        }, 16);
+        p += ns * 80;
+        each(function (i) {
+          return i === 0 ? 'uV' : '';
+        }, 8);
+        each(function (i) {
+          return i === 0 ? '-200' : '-1';
+        }, 8);
+        each(function (i) {
+          return i === 0 ? '200' : '1';
+        }, 8);
+        each(function () {
+          return '-32768';
+        }, 8);
+        each(function () {
+          return '32767';
+        }, 8);
+        p += ns * 80;
+        each(function (i) {
+          return i === 0 ? String(spr) : String(annB / 2);
+        }, 8);
+        p += ns * 32;
+        var q = headerBytes;
+        for (var r = 0; r < records; r++) {
+          for (var k = r * spr; k < (r + 1) * spr; k++) {
+            var t = k / 100;
+            dv.setInt16(q, Math.round((60 * Math.sin(2 * Math.PI * 10 * t) + 40 * Math.sin(2 * Math.PI * 2.3 * t)) * 160), true);
+            q += 2;
+          }
+          put('+' + o.onsetOf(r) + '\x14\x14\x00', q, annB);
+          q += annB;
+        }
+        return buf;
+      }
+      var gapAt = function (r) {
+        return r < 60 ? r : r + 637;
+      };
+      var flat = function (r) {
+        return r;
+      };
+      var fD = D.ingestEDF(buildDEdf({ records: 120, reserved: 'EDF+D', onsetOf: gapAt })),
+        fC = D.ingestEDF(buildDEdf({ records: 120, reserved: 'EDF+C', onsetOf: gapAt })),
+        fD0 = D.ingestEDF(buildDEdf({ records: 120, reserved: 'EDF+D', onsetOf: flat }));
+      T.ok('ANTI-VACUITY · the three files ingest', fD.ok && fC.ok && fD0.ok, [fD.reason, fC.reason, fD0.reason].join(' '));
+      if (!(fD.ok && fC.ok && fD0.ok)) return;
+
+      /* 1 · THE DECLARED GAP. Record 59 starts at 59 s and record 60 at 697 s: a 637 s gap and a 757 s span. */
+      T.eq('the reader reads the D letter', fD.recordTime.continuity, 'D');
+      T.eq('the records sit at their onsets, with one gap of 637 s', JSON.stringify([fD.recordTime.placed, fD.recordTime.gapCount, fD.recordTime.gapSec]), JSON.stringify(['onsets', 1, 637]));
+      T.eq('the sample array spans the declared 757 s', fD.samples.length, 75700);
+      T.ok('the gap holds NaN, never a sample', isNaN(fD.samples[6000]) && isNaN(fD.samples[69699]) && !isNaN(fD.samples[5999]) && !isNaN(fD.samples[69700]));
+      T.eq('record 60 keeps its own bytes at its onset', fD.samples[69700], fC.samples[6000]);
+      var rD = D.compute(fD, opt);
+      T.ok('the gapped night computes', !rD.err, rD.err || '');
+      if (rD.err) return;
+      T.eq('25 whole epochs over 757 s, never 4 over 120 s', rD.nEpochs, 25);
+      var rows = (rD.spectra && rD.spectra.series) || [];
+      var withBand = [];
+      for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].rel) withBand.push(i);
+      T.eq('a band row publishes only for an epoch with no declared gap in it', JSON.stringify(withBand), JSON.stringify([0, 1, 24]));
+      T.ok('epoch 23 straddles the gap edge at 697 s and refuses', !!(rows[23] && rows[23].rel == null && rows[23].reason), JSON.stringify(rows[23] && rows[23].reason));
+      T.eq('epoch 24 sits on the record clock, 720 s after the start', rD.hypnogram[24] ? rD.hypnogram[24].tMs - rD.hypnogram[0].tMs : null, 720000);
+      var xD = D.buildNodeExport(rD);
+      T.eq('the export states the placement and the gap', JSON.stringify(xD.quality.recordTime), JSON.stringify({ placed: 'onsets', reason: null, gapCount: 1, gapSec: 637 }));
+
+      /* 2 · CONTROL. The same bytes under EDF+C keep the records end to end, as the standard says. */
+      T.eq('CONTROL · EDF+C keeps its records end to end', JSON.stringify([fC.recordTime.continuity, fC.recordTime.placed, fC.samples.length]), JSON.stringify(['C', 'end-to-end', 12000]));
+      T.ok('CONTROL · an EDF+C export carries no recordTime key', !('recordTime' in D.buildNodeExport(D.compute(fC, opt)).quality));
+
+      /* 3 · AN EDF+D FILE WITH NO GAP KEEPS EVERY SAMPLE. */
+      var same = fD0.samples.length === fC.samples.length;
+      for (var k = 0; same && k < fC.samples.length; k++) if (fD0.samples[k] !== fC.samples[k]) same = false;
+      T.ok('an EDF+D file with no gap keeps every sample of the EDF+C twin', same);
+      T.eq('…and states 0 gaps', JSON.stringify([fD0.recordTime.placed, fD0.recordTime.gapCount]), JSON.stringify(['onsets', 0]));
+
+      /* 4 · AN ONSET LIST THIS READER CANNOT USE ANNOTATES, AND DOES NOT REFUSE (the narrow repair, #12634). */
+      var fOv = D.ingestEDF(
+        buildDEdf({
+          records: 120,
+          reserved: 'EDF+D',
+          onsetOf: function (r) {
+            return r === 60 ? 30 : r;
+          }
+        })
+      );
+      T.eq(
+        'an overlapping onset keeps the records end to end and names why',
+        JSON.stringify([fOv.ok, fOv.recordTime.placed, fOv.recordTime.reason, fOv.samples.length]),
+        JSON.stringify([true, 'end-to-end', 'record-onsets-overlap', 12000])
+      );
+      var fBad = D.ingestEDF(
+        buildDEdf({
+          records: 120,
+          reserved: 'EDF+D',
+          onsetOf: function (r) {
+            return r === 7 ? 'x' : r;
+          }
+        })
+      );
+      T.eq('an onset that does not parse names its reason', fBad.recordTime.reason, 'record-onset-unreadable');
+
+      /* 5 · WHERE A TRUNCATED FILE LOST ITS RECORDS. One signal, 100 samples per record: 200 bytes a record. */
+      var whole = buildEegEdfBytes({ records: 120 });
+      var spliced = new Uint8Array(512 + 110 * 200);
+      spliced.set(new Uint8Array(whole, 0, 512 + 45 * 200), 0);
+      spliced.set(new Uint8Array(whole, 512 + 55 * 200), 512 + 45 * 200);
+      var fL = D.ingestEDF(spliced.buffer),
+        fT = D.ingestEDF(whole.slice(0, 512 + 119 * 200 + 77));
+      T.eq(
+        'a payload of whole records short of the count: the position is null, with its reason',
+        JSON.stringify([fL.truncated, fL.recordsRead, fL.lossPosition, fL.lossReason]),
+        JSON.stringify([true, 110, null, 'record-loss-position-unmeasured'])
+      );
+      T.eq('CONTROL · a payload that ends inside a record lost its end', JSON.stringify([fT.truncated, fT.lossPosition, fT.lossReason]), JSON.stringify([true, 'end', null]));
+      var xL = D.buildNodeExport(D.compute(fL, opt));
+      T.eq('the export carries the null position and the reason', JSON.stringify([xL.quality.lossPosition, xL.quality.lossReason]), JSON.stringify([null, 'record-loss-position-unmeasured']));
+      var xW = D.buildNodeExport(D.compute(D.ingestEDF(whole), opt));
+      T.ok('CONTROL · a whole night carries no loss keys', !('lossPosition' in xW.quality) && !('lossReason' in xW.quality));
+    });
+
     group('EG-3 — an EEGDex export states a cut file, its dropped tail and why each epoch is unscored', 'eegdex · export · eg-3', function (T) {
       var D = env.EEGDSP;
       if (!D || !env.CpapEdf) {
@@ -48182,7 +48344,7 @@
       }
       var body =
         'var RESULT = null, FRAME = null, MODEL = null, BUILTIN = null, BUILTIN_NET = null, BUILTIN_WHY = null, BUILTIN_NET_WHY = null, ENGINE = "formula";\n' +
-        ['activeModel', 'engineWord', 'rescore', 'ingestFiles', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        ['activeModel', 'engineWord', 'rescore', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
