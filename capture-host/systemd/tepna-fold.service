@@ -54,9 +54,24 @@ IOSchedulingClass=idle
 # the shipped state of a box whose Node install is still owed, and a daily failure mail for a decision
 # nobody has taken is noise that trains the operator to ignore the unit.
 SuccessExitStatus=0 4
-# A full corpus fold is minutes per night, serialized under the fence. Three hours is a wide margin
-# that still ends a wedged run instead of holding the timer's next firing behind it.
-TimeoutStartSec=10800
+# THE CAP IS THE DEAD ZONE, AND NOT A ROUND NUMBER. tepna-fold.timer's own header says this unit
+# fires "well before the 13:00 SD harvest and the 13:30 archive pull". The timer fires at 10:00 with
+# RandomizedDelaySec=10min, and `cpap.at_hour: 13` starts the harvest at 13:00. The latest firing
+# therefore has 2 h 50 min before that tenant, and this cap is that window less a 5 min guard. The
+# cap is what makes the timer's claim true of the RUN as well as of the firing. Measured at the old 10800: the folds of 2026-11-30 and 2026-12-01 ended 13:09:56 and
+# 13:02:22, both INSIDE the harvest hour that tepna-fold.timer's own header says this unit stays well
+# before. tests/test_fold_unit.py holds the three files to that one arithmetic.
+#
+# A RAISE BUYS FOLDING TIME FROM THE HARVEST HOUR, so it is not free. The fold is the yielding tenant
+# by design (Nice=19, IOSchedulingClass=idle, OOMScoreAdjust=500), and it touches no radio, so an
+# overlap is a scheduling decision rather than a measured collision. Take that decision deliberately,
+# and do not reach it by a cap that outruns its own window. The cap also ends a wedged run instead of
+# holding the timer's next firing behind it. deploy/tepna-fold.sh
+# reads this cap and stops the fold 120 s under it, so a capped run ends with a verdict rather than a
+# SIGTERM, and the newest-first dispatch decides which nights a capped run folds. A deploy inside the
+# fold's hours ends a run sooner than this cap does: 2026-12-02 the fold stopped at a code split
+# after 4 of 58 planned nights, 2 h 45 min under the cap.
+TimeoutStartSec=9900
 
 # ── Writable paths ────────────────────────────────────────────────────────────────────────────────
 # /srv/tepna — the captures to read and the trio exports to write.
