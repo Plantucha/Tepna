@@ -152,6 +152,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'leak-unit-unstated': 'the leak channel states no unit, so L/min and L/s cannot be told apart',
     'leak-unit-unrecognised': 'the leak channel states a unit this reader does not convert',
     'no-mask-on-leak-sample': 'the mask was never on while the leak channel ran',
+    /* The four tokens the degenerate header and the unpaired cadence can write (Tern batch 118 L1,
+       L2, batch 137 F1, F2). A lane of only non-finite cells is not an empty lane, and a lane this
+       reader cannot pair to the mask is neither. */
+    'pressure-lane-no-finite-sample': 'the pressure lane holds cells and no number, so no mask-on time was measured',
+    'leak-lane-no-finite-sample': 'the leak channel holds cells and no number, so no leak was measured',
+    'leak-cadence-unpaired': 'the leak channel runs at an unstated cadence, so no sample pairs with the mask',
+    'too-few-pressure-samples': 'one mask-on sample, so the spread is not estimable',
     unstated: 'the lane refused and stated no reason'
   };
   function _cpReason(token) {
@@ -179,6 +186,23 @@ import { CpapDsp } from './cpapdex-dsp.js';
       if (tokens.indexOf(t) < 0) tokens.push(t);
     });
     return { kind: tokens.length ? 'refused' : 'unexamined', tokens: tokens, missing: missing, n: ss.length };
+  }
+  /* ∅ Tern batch 161 F1 — one body for the leak refusal sentence. A single token reads as itself.
+     A mixture names every token the night met, because `mixed-absences` alone states no fact a
+     reader can act on. */
+  function _cpLeakReasonText(nm) {
+    var set = (nm && nm.leakReasonSet) || [];
+    if (set.length > 1)
+      return (
+        _cpReason(nm.leakReason) +
+        ' · ' +
+        set
+          .map(function (t) {
+            return _cpReason(t);
+          })
+          .join('; ')
+      );
+    return _cpReason(nm.leakReason);
   }
   function _cpTokenList(st) {
     return st.tokens
@@ -575,11 +599,22 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return (
       '<div class="card">' +
       cardHead('Pressure & EPR', 'delivered therapy (mask-on)', 'medianPressure') +
+      /* ∅ Tern batch 172 F1 — the median and the p95 refuse with the spread, and only the spread
+         tile carried a reason. A lane of cells with no number drew three em dashes that read as a
+         night nobody wore the mask on. The card states the lane fact once, above the tiles. */
+      (nm.medianPressure == null && nm.pressureRangeReason
+        ? '<div class="legend-row">pressure unmeasured · ' +
+          esc(_cpReason(nm.pressureRangeReason)) +
+          (nm.pressureNoFiniteSessions ? ' · ' + nm.pressureNoFiniteSessions + ' session' + (nm.pressureNoFiniteSessions === 1 ? '' : 's') : '') +
+          '</div>'
+        : '') +
       '<canvas class="chart" data-chart="pressure" style="width:100%;height:70px;display:block;margin:8px 0"></canvas>' +
       '<div class="metric-grid" style="margin-top:10px">' +
       metricTile('medianPressure', fnum(nm.medianPressure, 1)) +
       metricTile('p95Pressure', fnum(nm.p95Pressure, 1)) +
-      metricTile('pressureRange', fnum(nm.pressureRange, 1)) +
+      /* §∅ L2 — the DSP refuses a spread over one sample and names it. Without the reason the tile
+         drew the same em dash a night with no pressure channel draws. */
+      metricTile('pressureRange', fnum(nm.pressureRange, 1), null, nm.pressureRange == null ? _cpReason(nm.pressureRangeReason) || null : null) +
       metricTile('eprDelta', fnum(nm.eprDelta, 1)) +
       metricTile('epap95', fnum(nm.epap95, 1)) +
       '</div></div>'
@@ -607,7 +642,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return (
       '<div class="card">' +
       cardHead('Leak Dynamics', 'mask seal · drives signal-quality (sqi)', 'medianLeak') +
-      (nm.leakReason ? '<div class="legend-row">leak unmeasured · ' + esc(_cpReason(nm.leakReason)) + '</div>' : '') +
+      /* ∅ Tern batch 161 F1 — the night now carries the SET of session tokens, so `mixed-absences`
+         has a reader. Without the list the legend named a mixture and not one fact in it. */
+      (nm.leakReason ? '<div class="legend-row">leak unmeasured · ' + esc(_cpLeakReasonText(nm)) + '</div>' : '') +
       '<div class="metric-grid">' +
       metricTile('medianLeak', fnum(nm.medianLeak, 1), sev(12, 24, nm.medianLeak, true), pop) +
       metricTile('p95Leak', fnum(nm.p95Leak, 1), sev(18, 24, nm.p95Leak, true), pop) +
@@ -1962,6 +1999,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
     residualCard: residualCard,
     pressureCard: pressureCard,
     leakCard: leakCard,
+    /* ∅ Tern batch 161 F1 — the sentence has one body, and the Node lane drives it here rather
+       than pinning the card's source text. */
+    leakReasonText: _cpLeakReasonText,
     ventCard: ventCard,
     oximetryCard: oximetryCard,
     crossCard: crossCard,

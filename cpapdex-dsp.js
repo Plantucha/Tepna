@@ -169,6 +169,14 @@
     var m = _mean(a);
     return m === 0 || isNaN(m) ? NaN : (_sd(a) / Math.abs(m)) * 100;
   }
+  /* ∅ ONE BODY FOR A POOLED REFUSAL TOKEN (Tern batch 161 F1). A night reports the set of session
+     tokens it met: one token when every refusing session gave the same one, `mixed-absences` when
+     they gave several, and `unstated` when a session refused and named nothing. The usage road and
+     the leak road read this one function, so neither keeps a second spelling of the rule. */
+  function _cpTokenPick(tokens) {
+    var t = tokens || [];
+    return t.length === 1 ? t[0] : t.length > 1 ? 'mixed-absences' : 'unstated';
+  }
   function _p(a, q) {
     var f = _finite(a).sort(function (x, y) {
       return x - y;
@@ -192,6 +200,31 @@
     var o = [];
     for (var i = 0; i < a.length; i++) if (mask[i]) o.push(a[i]);
     return o;
+  }
+  /* ∅ A MASK IS A TIME WINDOW, NOT AN INDEX SET (Tern batch 118 L1). The mask is built from the
+     PRESSURE lane, and `_filterBy` pairs it to another lane by raw index. EDF gives every signal its
+     own samples per record, so a leak lane at a different cadence read the wrong span of its own
+     recording: a session whose mask-on half leaked 4.8 L/min published `medianLeak 0` and the
+     perfect `sqi 1`, because the indices the pressure mask marked fell in the lane's mask-off half.
+     This pairs the two lanes by TIME: lane sample j sits at j / laneFs seconds, which is mask sample
+     floor(j * maskFs / laneFs). Equal lengths need no rate and keep the exact index pairing. Without
+     both rates and without equal lengths no pairing holds, and the caller gets the refusal rather
+     than a wrong span. */
+  function _maskByTime(lane, laneFs, mask, maskFs) {
+    if (!lane || !mask) return { values: [], reason: null };
+    var o = [],
+      i;
+    if (lane.length === mask.length) {
+      for (i = 0; i < lane.length; i++) if (mask[i]) o.push(lane[i]);
+      return { values: o, reason: null };
+    }
+    var ok = laneFs > 0 && isFinite(laneFs) && maskFs > 0 && isFinite(maskFs);
+    if (!ok) return { values: [], reason: 'leak-cadence-unpaired' };
+    for (i = 0; i < lane.length; i++) {
+      var mi = Math.floor((i * maskFs) / laneFs);
+      if (mi < mask.length && mask[mi]) o.push(lane[i]);
+    }
+    return { values: o, reason: null };
   }
   /* F8 — block-mean decimation of a high-rate channel down to `targetFs`. Used to stand the BRP
      `Press.40ms` lane (25 Hz) in for a missing PLD `Press` (0.5 Hz): the fallback must arrive at
@@ -346,8 +379,20 @@
        The sibling `buildSessionFromEdf(null)` refuses with null; this one keeps its pinned shape,
        because callers read `.pressureMaskOn` off it. Every `raw.*` read below is guarded. */
     var n = raw && raw.pressure ? raw.pressure.length : 0;
+    /* ∅ `Infinity > 0` IS NOT A MASK THAT CAME ON (Tern batch 172 F1). A header whose declared
+       physical maximum scales the lane out of range fills it with `Infinity`, and every cell passed
+       this criterion. `_p` then dropped all of them and answered `NaN`, so the three pressure fields
+       published a number-typed absence from behind a length guard that read the lane as measured.
+       Mask-on now needs a FINITE sample above zero. The cells this criterion drops are counted, so
+       the reason below names the LANE and never blames the mask. */
     var maskOn = new Uint8Array(n);
-    for (var i = 0; i < n; i++) maskOn[i] = raw.pressure[i] > 0 ? 1 : 0;
+    var nPressNonFinite = 0;
+    for (var i = 0; i < n; i++) {
+      var pCell = raw.pressure[i];
+      if (isFinite(pCell)) {
+        if (pCell > 0) maskOn[i] = 1;
+      } else nPressNonFinite++;
+    }
     /* ∅ AN ABSENT LEAK LANE IS NOT A SEALED MASK. This line read `raw.leak || new Float32Array(n)`,
        so a session with no leak channel carried one ZERO per sample into `leakMaskOn`, and
        `computeMetrics` then published `medianLeak: 0`, `p95Leak: 0` and `largeLeakPct: 0` with
@@ -373,8 +418,14 @@
        LANE, then a lane with no sample in it, then an absent RATE. A caller that passes nothing at all
        keeps the pinned legacy shape. */
     var hasPressureLane = !!(raw && raw.pressure);
-    var hasPressureSample = hasPressureLane && n > 0;
-    var usageReason = !raw ? null : !hasPressureLane ? 'no-pressure-channel' : !hasPressureSample ? 'empty-pressure-lane' : !hasRate ? 'no-sample-rate' : null;
+    /* ∅ Tern batch 172 F1 — a lane of cells with no number in it measured no therapy time. The
+       count is the criterion, as the EDF sibling's `nFinitePress` is (:1506), and the token is the
+       sibling's own so one node keeps one spelling of this absence. */
+    var laneNoFinite = hasPressureLane && n > 0 && nPressNonFinite === n;
+    var hasPressureSample = hasPressureLane && n > 0 && !laneNoFinite;
+    var usageReason = !raw ? null : !hasPressureLane ? 'no-pressure-channel' : n === 0 ? 'empty-pressure-lane' : laneNoFinite ? 'pressure-lane-no-finite-sample' : !hasRate ? 'no-sample-rate' : null;
+    // ∅ L1 — one declared rate covers both lanes here, so equal lengths pair and a mismatch does not.
+    var leakPair = _maskByTime(leak, raw && raw.fs, maskOn, raw && raw.fs);
     return {
       t0Ms: raw ? raw.t0Ms : null,
       fs: hasRate ? raw.fs : raw ? null : 1,
@@ -384,16 +435,19 @@
       events: (raw && raw.events) || [],
       maskOn: maskOn,
       pressureMaskOn: _filterBy((raw && raw.pressure) || [], maskOn),
-      leakMaskOn: leak ? _filterBy(leak, maskOn) : [],
+      leakMaskOn: leakPair.values,
+      leakPairReason: leakPair.reason,
       usageHours: !raw
         ? 0
         : hasPressureSample && hasRate
           ? _countWhere(raw.pressure, function (v) {
-              return v > 0;
+              return isFinite(v) && v > 0;
             }) /
             (raw.fs * 3600)
           : null,
-      usageReason: usageReason
+      usageReason: usageReason,
+      // ∅ Tern batch 172 F1 — out of band, so the reader below names the lane and not the mask.
+      pressureNonFiniteCells: nPressNonFinite
     };
   }
 
@@ -460,7 +514,15 @@
       // ── Pressure Profile ──
       medianPressure: num(_p(d.pressureMaskOn, 50)),
       p95Pressure: num(_p(d.pressureMaskOn, 95)),
-      pressureRange: num(_iqr(d.pressureMaskOn)),
+      /* ∅ A SPREAD NEEDS TWO SAMPLES (Tern batch 118 L2). `_iqr` subtracts two percentiles of one
+         sample and answers exactly 0, so a single mask-on sample published a measured zero spread.
+         The three sites that publish this metric now refuse below two samples and name it. */
+      pressureRange: d.pressureMaskOn.length > 1 ? num(_iqr(d.pressureMaskOn)) : null,
+      ...(d.pressureMaskOn.length > 1
+        ? {}
+        : {
+            pressureRangeReason: d.pressureMaskOn.length ? 'too-few-pressure-samples' : d.pressureNonFiniteCells ? 'pressure-lane-no-finite-sample' : 'no-mask-on-pressure-sample'
+          }),
       // ── Residual Events ──
       residualAHI: _eventRate(d.events, ['OA', 'CA', 'H', 'UA'], uh),
       centralIndex: _eventRate(d.events, ['CA'], uh),
@@ -479,13 +541,20 @@
       leakCV: _leakCV(d.leakMaskOn), // floor-guarded like the real paths (§ near-zero-leak); raw _cov blows up on a well-sealed mask
       /* One condition empties the pressure percentiles and the event denominator together, and a
          second empties the leak lane. Named here, they leave the node with the nulls they explain. */
-      maskOnReason: nMaskOn ? null : 'no-mask-on-pressure-sample',
+      /* ∅ Tern batch 172 F1 — a lane of cells with no number in it is not a mask that stayed
+         off. The lane fact comes first, because the mask cannot be read through a lane that
+         measured nothing. */
+      maskOnReason: nMaskOn ? null : d.pressureNonFiniteCells ? 'pressure-lane-no-finite-sample' : 'no-mask-on-pressure-sample',
+      /* ∅ `prepare` already decided WHY the therapy time is absent, and this road published the null
+         without it. The key is conditional, so a measured session adds no field and every golden
+         holds; a caller that hands over a hand-built `d` carries no token and reads none. */
+      ...(d.usageReason ? { usageReason: d.usageReason } : {}),
       /* An absent LANE and a lane whose mask never came on are different facts, and the sibling
          names both. A mask-on sample proves a lane, so a caller that hands this function a
          hand-built `leakMaskOn` without the channel still reads the mask reason. */
       /* ∅ (Tern batch 111 A3) — a lane the caller hands over EMPTY takes its own token, so the
          mask is not blamed for the lane. A caller with no array-like lane keeps the mask reason. */
-      leakReason: nLeakOn ? null : d.leak == null ? 'no-leak-lane' : d.leak.length === 0 ? 'leak-lane-empty' : 'no-mask-on-leak-sample'
+      leakReason: nLeakOn ? null : d.leak == null ? 'no-leak-lane' : d.leak.length === 0 ? 'leak-lane-empty' : d.leakPairReason || 'no-mask-on-leak-sample'
     };
   }
 
@@ -1463,17 +1532,41 @@
        `brpPress.data.length`, and the PLD arm requires only that the channel exists, so a PLD lane
        that carries no sample set `pressureSource` and then counted zero mask-on samples over a
        denominator. One sample is what a mask-on count needs, so the count is the criterion here. */
-    var hasPressureSample = !!pressureSource && pressure.length > 0;
+    /* ∅ A CELL IS NOT A SAMPLE (Tern batch 137 F1). A header whose `digMin` equals its `digMax`
+       makes the reader's scale 0/0, so `readEDF` writes NaN into every cell and marks the channel
+       `calibrated:false`. The count above read the CELL count, so the lane passed as present, the
+       mask-on scan found no sample over 0, and the session published `usageHours 0.000` beside
+       `usageReason: null` and `maskOnLatencyReason: 'therapy-never-started'` — a therapy time of
+       zero and a named cause, over a lane that measured nothing. A `0` is a legal pressure sample,
+       so the criterion is finiteness and it is counted here once for every reader below. */
+    var nFinitePress = 0;
+    for (var pf = 0; pf < pressure.length; pf++) if (isFinite(pressure[pf])) nFinitePress++;
+    var hasPressureSample = !!pressureSource && nFinitePress > 0;
+    var pressureLaneUnusable = !!pressureSource && pressure.length > 0 && nFinitePress === 0;
 
-    // mask-on = delivered pressure > 0
+    /* mask-on = a FINITE delivered pressure above 0 (Tern batch 172 F1). `Infinity > 0` passed the
+       bare criterion, so a lane scaled out of range by its own header read as mask-on for every
+       cell and the three pressure fields answered `NaN` from behind a length guard. */
     var maskOn = new Uint8Array(pressure.length);
-    for (var i = 0; i < pressure.length; i++) maskOn[i] = pressure[i] > 0 ? 1 : 0;
+    for (var i = 0; i < pressure.length; i++) maskOn[i] = isFinite(pressure[i]) && pressure[i] > 0 ? 1 : 0;
     var pressureMaskOn = pressureSource === 'BRP' ? [] : _filterBy(pressure, maskOn); // F8 — mask pressure is not set pressure
-    var leakMaskOn = leak ? _filterBy(leak, maskOn) : [];
+    /* ∅ A NaN IS NOT A SEALED MASK (Tern batch 137 F2). The same degenerate header on the leak
+       lane filled it with NaN, and every reader below guarded on LENGTH: `largeLeakPct` divided a
+       count of 0 by the cell count and published `0`, `leakSqi(0)` answered the perfect `1`, and the
+       fusion sentence read that the leak was within the validity threshold. The mask-on filter now
+       keeps the FINITE cells only, so a lane with no finite cell reaches every reader as empty and
+       takes its own reason. A lane with some finite cells keeps its values, and the covered share
+       travels beside them. */
+    var leakPair = _maskByTime(leak, leakCh ? leakCh.fs : null, maskOn, fs);
+    var leakMaskOnAll = leakPair.values;
+    var leakMaskOn = leakMaskOnAll.filter(function (v) {
+      return isFinite(v);
+    });
+    var leakLaneUnusable = !!(leak && leak.length > 0 && leakMaskOnAll.length > 0 && leakMaskOn.length === 0);
     var usageHours =
       hasPressureSample && fsOk
         ? _countWhere(pressure, function (v) {
-            return v > 0;
+            return isFinite(v) && v > 0;
           }) /
           (fs * 3600)
         : null;
@@ -1488,9 +1581,11 @@
         ? 'no-sample-rate'
         : hasPressureSample
           ? null
-          : hasRecords
-            ? 'empty-pressure-lane'
-            : 'no-records';
+          : pressureLaneUnusable
+            ? 'pressure-lane-no-finite-sample'
+            : hasRecords
+              ? 'empty-pressure-lane'
+              : 'no-records';
     // the index denominator: measured hours, or 0 when there is no measurement (every index → null)
     var idxHours = usageHours == null ? 0 : usageHours;
 
@@ -1581,7 +1676,20 @@
       maskOnLatency: pressOnset === -1 || !fsOk ? null : +(pressOnset / (fs * 60)).toFixed(2),
       /* ∅ `therapy-never-started` IS A HUMAN FACT, so only a lane with a sample in it may carry
          that reason. An empty lane and a file with no record each name themselves instead. */
-      maskOnLatencyReason: pressOnset !== -1 ? null : !pressureSource ? 'no-pressure-lane' : hasPressureSample ? 'therapy-never-started' : hasRecords ? 'empty-pressure-lane' : 'no-records',
+      /* ∅ (Tern batch 137 F1) — a lane the file carried with no finite cell never started and never
+         failed to start: the question is unanswerable, and it takes its own token. */
+      maskOnLatencyReason:
+        pressOnset !== -1
+          ? null
+          : !pressureSource
+            ? 'no-pressure-lane'
+            : hasPressureSample
+              ? 'therapy-never-started'
+              : pressureLaneUnusable
+                ? 'pressure-lane-no-finite-sample'
+                : hasRecords
+                  ? 'empty-pressure-lane'
+                  : 'no-records',
       // Pressure
       /* ∅ A PERCENTILE OVER AN EMPTY LANE IS NOT A PRESSURE. `_p` answers `NaN` over no
          sample and `_iqr` subtracts two of them. The F8 note above leaves `pressureMaskOn` EMPTY
@@ -1590,8 +1698,16 @@
          own length. Row `2026-11-15-cpapdex-computemetrics-nan-panel-on-empty-lanes`. */
       medianPressure: pressureMaskOn.length ? +_p(pressureMaskOn, 50).toFixed(2) : null,
       p95Pressure: pressureMaskOn.length ? +_p(pressureMaskOn, 95).toFixed(2) : null,
-      pressureRange: pressureMaskOn.length ? +pressIqr.toFixed(2) : null,
-      maskOnReason: pressureMaskOn.length ? null : pressureSource === 'BRP' ? 'pressure-source-brp' : 'no-mask-on-pressure-sample',
+      // ∅ L2 — one sample gives an IQR of exactly 0, which reads as a measured spread.
+      pressureRange: pressureMaskOn.length > 1 ? +pressIqr.toFixed(2) : null,
+      maskOnReason: pressureMaskOn.length
+        ? null
+        : pressureSource === 'BRP'
+          ? 'pressure-source-brp'
+          : // ∅ Tern batch 172 F1 — the lane fact before the mask, as `usageReason` above orders them.
+            pressureLaneUnusable
+            ? 'pressure-lane-no-finite-sample'
+            : 'no-mask-on-pressure-sample',
       // the EPR-immune, minutes-scale spread the mode call is actually made on (§F2). Surfaced so a
       // consumer can see WHY mode is CPAP/APAP/null instead of trusting a bare label.
       pressureEnvIqr: modeCls.envIqr,
@@ -1665,7 +1781,17 @@
          and a lane that holds no sample is not a mask that never came on — 300 mask-on pressure
          samples beside an empty leak lane read `no-mask-on-leak-sample`, which blames the mask for
          the lane's absence. */
-      leakReason: !leak ? leakUnitWhy || 'no-leak-lane' : !leak.length ? 'leak-lane-empty' : leakMaskOn.length ? null : 'no-mask-on-leak-sample',
+      leakReason: !leak
+        ? leakUnitWhy || 'no-leak-lane'
+        : !leak.length
+          ? 'leak-lane-empty'
+          : leakMaskOn.length
+            ? null
+            : leakPair.reason
+              ? leakPair.reason
+              : leakLaneUnusable
+                ? 'leak-lane-no-finite-sample'
+                : 'no-mask-on-leak-sample',
       // Ventilation
       respRateMedian: rrMaskOn.length ? +_p(rrMaskOn, 50).toFixed(1) : null,
       respRateRange: rrMaskOn.length ? +_iqr(rrMaskOn).toFixed(1) : null,
@@ -1708,12 +1834,21 @@
        dropped it, so the tile that reads `metrics.breathRateReason` drew the same em dash for a
        refusal and for a session with no flow channel. Both keys are conditional, like `usageReason`
        above, so a measured session's export does not move. */
+    /* A dropout annotates: the share of the mask-on leak cells that carried a number, written only
+       when it is not all of them, so a measured session's export does not move. */
+    if (leakMaskOnAll.length && leakMaskOn.length < leakMaskOnAll.length) metrics.leakFiniteShare = +(leakMaskOn.length / leakMaskOnAll.length).toFixed(3);
     if (breath && breath.breathRateReason) metrics.breathRateReason = breath.breathRateReason;
     if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
     if (pressureSource === 'BRP') metrics.pressureSource = 'BRP';
     if (usageReason) metrics.usageReason = usageReason;
+    /* ∅ A SPREAD NEEDS TWO SAMPLES (Tern batch 118 L2) — conditional, like the keys above, so a
+       session that measured a spread keeps its export bytes. */
+    if (pressureMaskOn.length === 1) metrics.pressureRangeReason = 'too-few-pressure-samples';
+    /* ∅ Tern batch 172 F1 — the three pressure fields are null here, so the panel carries the lane
+       token beside them rather than leaving `maskOnReason` to explain a pressure it never read. */
+    if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = 'pressure-lane-no-finite-sample';
 
     var sqi = leakSqi(metrics);
     return {
@@ -1785,7 +1920,15 @@
            carries a pressure lane and no record published a sentence about a lane it holds. The
            comment above states the mechanism: a field on `metrics` alone never reaches the night.
            The token travels here, and the night reports the set it actually met. */
-        usageReason: usageReason
+        usageReason: usageReason,
+        /* ∅ Tern batch 161 F1 — the SESSION's own leak token, on the same argument the usage token
+           above makes. The night picked from two pooled booleans, so a session whose lane stated no
+           unit (`leak-unit-unstated`) reported `no-leak-lane`, and a mask-on session with no lane
+           reported `no-mask-on-leak-sample`. Both are facts the file does not support. */
+        leakReason: metrics.leakReason,
+        /* ∅ Tern batch 172 F1 — the pressure LANE fault, which an empty pooled slice cannot answer:
+           a lane of cells with no number reads the same as a mask that never came on. */
+        pressureLaneNoFinite: pressureLaneUnusable
       }
     };
   }
@@ -1826,6 +1969,9 @@
       ieWsum = 0;
     var usageUnknown = 0; // F8 — sessions whose usage is null (no pressure lane), not zero
     var usageTokens = {}; // the DISTINCT reasons those sessions gave, so the night borrows none
+    // ∅ Tern batch 161 F1 / 172 F1 — the same shape for the leak and the pressure lane.
+    var leakTokens = {};
+    var pressNoFiniteSessions = 0;
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
        from the night's duration. `totHours` stays the night's USAGE, which every session carries
        whether or not a scorer looked at it. */
@@ -1835,7 +1981,6 @@
     // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
     var leakSessions = 0,
       pressSessions = 0,
-      leakLanes = 0,
       pressLanes = 0,
       brpLanes = 0;
     pools.forEach(function (p) {
@@ -1866,9 +2011,17 @@
         }
       }
       if (p.eveObserved) eveLanes++;
-      if (p.leakMaskOn && p.leakMaskOn.length) leakSessions++;
+      if (p.leakMaskOn && p.leakMaskOn.length) {
+        leakSessions++;
+      } else {
+        /* A pool this node built always carries the session's own token. A pool a CALLER hands
+           over carries the lane boolean only, so the night names THAT fact rather than claiming
+           the session refused and said nothing. The lane count this replaced could state one of
+           the two absences, never both. */
+        leakTokens[p.leakReason || (p.leakLane ? 'no-mask-on-leak-sample' : 'no-leak-lane')] = 1;
+      }
       if (p.pressureMaskOn && p.pressureMaskOn.length) pressSessions++;
-      if (p.leakLane) leakLanes++;
+      if (p.pressureLaneNoFinite) pressNoFiniteSessions++;
       if (p.pressureLane) pressLanes++;
       if (p.pressureLane === 'BRP') brpLanes++;
       /* §3a — a session with no CSL lane leaves the PB DENOMINATOR, it does not merely add
@@ -1948,7 +2101,8 @@
          `2026-11-15-cpapdex-computemetrics-nan-panel-on-empty-lanes`. */
       medianPressure: P.length ? +_p(P, 50).toFixed(2) : null,
       p95Pressure: P.length ? +_p(P, 95).toFixed(2) : null,
-      pressureRange: P.length ? +_iqr(P).toFixed(2) : null,
+      // ∅ L2 — the pooled twin of the session refusal above.
+      pressureRange: P.length > 1 ? +_iqr(P).toFixed(2) : null,
       // ∅ CX-2 C1 — the twin of `leakObservedSessions` above, for the same reason.
       pressureObservedSessions: pressSessions,
       /* ∅ CX-2 C1 — `no-mask-on-pressure-sample` was a LITERAL here, so a night whose sessions
@@ -1998,8 +2152,13 @@
       medianLeak: L.length ? +_p(L, 50).toFixed(2) : null,
       p95Leak: L.length ? +_p(L, 95).toFixed(2) : null,
       leakObservedSessions: leakSessions,
-      /* The tokens are the session twin's own (`:1604`), never a second spelling of one fact. */
-      leakReason: L.length ? null : leakLanes ? 'no-mask-on-leak-sample' : 'no-leak-lane',
+      /* ∅ Tern batch 161 F1 — the tokens are the session twin's own, and the night reports the SET
+         it met, exactly as `usageReasonSet` does below. Two pooled booleans could not express a
+         refused unit or a mixture, so this line stated a fact the file does not support. A session
+         that nulled its leak and named nothing reads `unstated`, and several tokens read
+         `mixed-absences`. */
+      leakReason: L.length ? null : _cpTokenPick(Object.keys(leakTokens)),
+      leakReasonSet: L.length ? null : Object.keys(leakTokens).sort(),
       maxLeak: L.length ? +Math.max.apply(null, L).toFixed(2) : null,
       largeLeakPct: L.length
         ? +(
@@ -2060,9 +2219,17 @@
       /* One token when every unmeasured session gave the same one, `mixed-absences` when they gave
          several, and `unstated` when a session nulled its usage and named nothing. */
       var uTok = Object.keys(usageTokens);
-      night.usageReason = uTok.length === 1 ? uTok[0] : uTok.length > 1 ? 'mixed-absences' : 'unstated';
+      night.usageReason = _cpTokenPick(uTok);
       night.usageUnknownSessions = usageUnknown;
       night.usageReasonSet = uTok.length ? uTok.slice().sort() : null;
+    }
+    // ∅ The night twin of the session key above, and conditional for the same reason.
+    if (P.length === 1) night.pressureRangeReason = 'too-few-pressure-samples';
+    /* ∅ Tern batch 172 F1 — the pooled twin: the three pressure fields are null, so the panel
+       carries the lane token and the count of sessions that met it. */
+    if (!P.length && pressNoFiniteSessions) {
+      night.pressureRangeReason = 'pressure-lane-no-finite-sample';
+      night.pressureNoFiniteSessions = pressNoFiniteSessions;
     }
     return night;
   }
