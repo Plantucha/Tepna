@@ -235,6 +235,7 @@
       "verdict": "no-af",
       "flaggedWindowsPct": 0,
       "deltaRREntropy": 0.4,
+      "windowsSpanningGap": 0,
       "note": "RR-irregularity screen only — P-wave weak at 130 Hz"
     }
   },
