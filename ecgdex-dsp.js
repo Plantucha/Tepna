@@ -1595,6 +1595,17 @@
      residue as power: 300 intervals of 807.6923 ms published LF/HF 3.87 and a breath rate of 9 beside
      LF 0 and HF 0. The floor is 1 µs of SD, about a thousandth of the 1/1024 s interval step. */
   const RR_VAR_MIN_MS2 = 1e-6;
+  /* ∅ EQ-2 (Kestrel #12623) — A BAND UNDER 1 ms² IS NOT A BAND OF ZERO. `Math.round` published a
+     0.498 ms² HF band as 0, and the reader then held a 0 band beside the finite `lfhf` that the same
+     power produced. A 0 band also reads as the refusal `lombScargle` publishes under 12 intervals,
+     which is a different fact. The rule is PulseDex's `_pdBandMs2` (RX-1): a whole ms² at 1 ms² and
+     above, which is the precision a reader uses, and three significant figures below it. Every
+     caller keeps `tp` as the plain sum of the three published bands, so the Task-Force identity
+     holds under a strict comparison.
+     @param {number} v @returns {number} */
+  function _ecBandMs2(v) {
+    return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
+  }
   function lombScargle(nn, times, nf) {
     const N = nn.length;
     /* REFUSE, DO NOT FABRICATE (Clock Contract §2.6, applied to the spectral path). Returning zeros
@@ -1604,7 +1615,22 @@
        object, because callers read `spec.respRate` on the result and a bare null would crash them;
        the absence has to be visible without breaking the shape. Same discipline `sqi` already uses
        a few hundred lines below — "an absent measurement, never a default". */
-    if (N < 12) return { tp: null, vlf: null, lf: null, hf: null, lfhf: null, respRate: null, respRateReason: 'fewer than 12 beats — the series cannot be transformed' };
+    /* ∅ S2 (Tern batch 194) — THE BANDS OWE A REASON OF THEIR OWN. The four band fields refused
+       here from the first version, and `respRateReason` was the only name on the object, so every
+       surface explained a refused BAND with the reason of the respiratory RATE. The count below is
+       the ACCEPTED-interval count this function received, which is the population the floor judges
+       — the record's beat count stands above it and is a different number. */
+    if (N < 12)
+      return {
+        tp: null,
+        vlf: null,
+        lf: null,
+        hf: null,
+        lfhf: null,
+        bandsAbsentReason: 'fewer than 12 accepted intervals (' + N + ') — the series cannot be transformed',
+        respRate: null,
+        respRateReason: 'fewer than 12 beats — the series cannot be transformed'
+      };
     const t = times.slice(0, N);
     const dt = linfit(Array.from(t), Array.from(nn));
     const x = [];
@@ -1698,9 +1724,9 @@
     if (variance < RR_VAR_MIN_MS2) vlf = lf = hf = peakP = peakF = 0; // residue is not power
     // DEEP-AUDIT §10: the sub-bands tile [fLo,fHi) exactly, so tp IS vlf+lf+hf. Round the bands FIRST and
     // define tp as their sum, so the Task-Force identity holds EXACTLY rather than to within rounding.
-    const _v = Math.round(vlf * sc),
-      _l = Math.round(lf * sc),
-      _h = Math.round(hf * sc);
+    const _v = _ecBandMs2(vlf * sc),
+      _l = _ecBandMs2(lf * sc),
+      _h = _ecBandMs2(hf * sc);
     /* §3.1 companion finding — at slow heart rates the beat series' own Nyquist falls BELOW the
        0.4 Hz HF edge (40 bpm ⇒ mean RR 1.5 s ⇒ fNyq 0.33 Hz), so part of the HF band is defined
        above what the series can represent. That is true of the Task-Force definition itself and
@@ -1715,6 +1741,7 @@
          lf/1 as if it were a measurement. PpgDex already does the honest thing (`hf > 0 ? lf/hf : null`).
          A ratio with no denominator is not a small ratio, it is no ratio. */
       lfhf: hf > 0 ? +(lf / hf).toFixed(3) : null,
+      bandsAbsentReason: null,
       /* ∅ THE SAME REFUSAL ONE BRANCH ALONG. `peakF` holds 0 until a bin beats `peakP`, which
          starts at 0 — so a series with NO power anywhere in the HF band (a flat or near-flat RR
          record) left it at 0 and published `respRate: 0.0` br/min. A zero breath rate is not a
@@ -3873,6 +3900,14 @@
        array describes index j of the other. A transform that reads real stamps (`lombScargle`) takes
        this axis, never `tt`, whose extra entries would pair a kept value with a dropped beat's time. */
     const _rrT = nnSpansGap.some((v) => v) ? tt.filter((_, i) => !nnSpansGap[i]) : tt;
+    /* ∅ F1 (Tern batch 186) — A FALLBACK THAT KEEPS THE COUNT MUST NOT KEEP THE RATE. `_rrOnly`
+       drops every interval that crosses a removed span. When fewer than two survive, the line below
+       hands the whole gap-carrying `nn` back, and the DISTRIBUTION rows then read spans that are no
+       heartbeat intervals. Measured on a record whose every window holds one or two beats: `hr 0.3`,
+       `meanRR 180000` and `sdnn 0`, each one a statistic of the gaps BETWEEN the windows. The
+       fallback stays, because the beat counts and the span rows below need a non-empty array. The
+       interval family refuses instead, under its own name, beside the `zero-span` refusal below. */
+    const noInterval = _rrOnly.length < 2;
     const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -3956,11 +3991,31 @@
        unless a sidecar was ingested, so this is [] on every existing path and moves no fixture.
        The box's own sampling rate is used, never the 130 Hz fallback: a fabricated rate would place
        the refusal on the wrong seconds, which is worse than not refusing at all. */
+    /* §∅ S1 (Tern batch 194) — THE SPANS BELONG ON THE AXIS THE WINDOWS CUT. The sidecar writes a run
+       in SAMPLES, so `b.first / fs` is its second on the RAW sample axis. The epoch windows cut on
+       `tt`, which the dead-time fold above moves forward by the excess of every dropped-sample gap
+       that precedes a beat. The two frames therefore disagree by the whole dead time before the run:
+       a run behind one 40 s dropout sat 40 s early, and the window it had to refuse kept its figures.
+       `_foldToBeatSec` carries a span endpoint through that same fold, so both frames agree by
+       construction. A record on a stamped axis takes no fold, and the conversion stays the plain
+       rate — the fold above is the `beatAxis === 'index'` branch and nothing else. */
+    const _blankFoldStepMs = fs > 0 ? 1000 / fs : 0;
+    const _blankGaps =
+      beatAxis === 'index' && Array.isArray(rec.gaps) && rec.gaps.length ? rec.gaps.filter((g) => g && Number.isFinite(g.idx) && Number.isFinite(g.ms)).sort((a, b) => a.idx - b.idx) : [];
+    /** @param {number} sample @returns {number} the sample's second on the folded beat axis `tt` */
+    function _foldToBeatSec(sample) {
+      let dead = 0;
+      for (const g of _blankGaps) {
+        if (g.idx > sample) break;
+        dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
+      }
+      return sample / fs + dead;
+    }
     const _blankSec = [];
-    if (rec && rec.fs > 0 && Array.isArray(rec.blankingSpans)) {
+    if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
       for (const b of rec.blankingSpans) {
         if (!b || !(b.n > 0) || !Number.isFinite(b.first)) continue;
-        _blankSec.push({ t0: b.first / rec.fs, t1: (b.first + b.n) / rec.fs });
+        _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
       }
     }
     /* …AND THE SEAMS THE BOX ITSELF RECORDED (`<base>ECGSEAMS.txt`; SEAM-SIDECAR-CONSUMPTION §4,
@@ -4148,6 +4203,15 @@
       sdann = +(/** @type {number} */ (std(epochs.map((e) => e.meanRR))).toFixed(1)); // epochs.length >= 3
       sdnnIdx = +mean(epochs.map((e) => e.sdnn)).toFixed(1);
     }
+    /* ∅ F1 — THE FAMILY THAT READS `_base` REFUSES UNDER EITHER NAME. `_zs` keeps the rows that
+       read `nn` with its own pair mask, and the cut-span row, because each of those measures what
+       the record holds. `_dw` governs the two DISPLAY values, which are honest on the
+       `epoch-median` road — every epoch refused there on its own floor — and are the whole-record
+       figures on the other one. */
+    /** @type {<T>(v: T) => T | null} */
+    const _iv = (v) => (zeroSpan || noInterval ? null : v);
+    /** @type {<T>(v: T) => T | null} */
+    const _dw = (v) => (zeroSpan || (noInterval && dispBasis === 'whole-record') ? null : v);
 
     prog(80, 'Spectral (Lomb–Scargle)…');
     // Robust whole-record respiratory-rate scalar = MEDIAN of per-epoch EDR estimates.
@@ -4160,7 +4224,18 @@
     const _respMedian = _respEpoch.length >= 3 ? +median(_respEpoch).toFixed(1) : null;
 
     let spec;
-    if (longRec && epochs.length >= 3) {
+    /* ∅ S3 (Tern batch 194) — THE BASIS IS PART OF THE SPECTRUM. Three roads reach `spec`, and one
+       name travelled with all three: `specWindow` read `longRec ? 'epochMedian5min' : …`, which is
+       the record's shape and never the transform that ran. A long record whose windows all refused
+       fell to the whole-record arm below and published a single whole-night periodogram under the
+       name of a 5-min epoch median. The §11 note below measures what that transform is worth: one
+       bin count swung LF/HF 44 % and it does not converge. So a long record with NO scored window
+       refuses the bands, and the name now comes off the arm that ran.
+       The admission also drops from three windows to one. A median over one or two scored 5-min
+       windows is a median of what the record measured, and each window is a Task-Force spectrum in
+       its own right — reduced coverage ANNOTATES (owner ruling 2026-09-17). The population travels
+       as `specWindows` and `specRefused`, so a reader never takes two windows for a night. */
+    if (longRec && epochs.length >= 1) {
       /* ONE TIME SCALE (DEEP-AUDIT-2026-07-11 §10/§11).
        This block used to build hf/lf from the 5-MIN EPOCH MEDIANS and then OVERWRITE tp and vlf with a
        WHOLE-NIGHT Lomb–Scargle. Four numbers shipped side by side in one `hrv.frequency` block on two
@@ -4180,7 +4255,7 @@
        construction (df = 0.0025 Hz is finer than the epoch's own 1/300 s = 0.0033 Hz resolution), so the
        lottery cannot arise — and every band comes from the same transform on the same window.
        tp is DEFINED as the sum of the reported bands, so vlf+lf+hf == tp exactly, by construction. */
-      const _med = (k) => Math.round(median(epochs.map((e) => e[k])));
+      const _med = (k) => _ecBandMs2(median(epochs.map((e) => e[k])));
       const _vlf = _med('vlf'),
         _lf = _med('lf'),
         _hf = _med('hf');
@@ -4202,14 +4277,42 @@
         // Downstream is unaffected: cardiorespCoupling's respHint guard (`respHint && 6..24`)
         // already falls back to 15 for BOTH 0 and null.
         respRate: _respMedian,
-        window: 'epochMedian5min'
+        window: 'epochMedian5min',
+        basis: 'epoch-median',
+        windows: epochs.length,
+        refusedWindows: epochsRefused.length,
+        bandsAbsentReason: null
       };
       // (§10/§11: the whole-record `lombScargle(nn, tt, 220)` overwrite of vlf/tp is GONE — it was the
       //  two-scale mix AND the grid lottery. Every band above now comes from the same 5-min transform.)
+    } else if (longRec) {
+      /* ∅ S3 — NO WINDOW SCORED, SO THE NIGHT HOLDS NO SPECTRUM. The bands refuse under their own
+         name, and the window population states what the engine saw. The respiratory rate keeps its
+         own road, because it reads the per-epoch EDR estimates and refuses on its own count. */
+      spec = {
+        tp: null,
+        vlf: null,
+        lf: null,
+        hf: null,
+        lfhf: null,
+        respRate: _respMedian,
+        window: null,
+        basis: null,
+        windows: 0,
+        refusedWindows: epochsRefused.length,
+        bandsAbsentReason: 'no 5-min window scored — a long record takes no whole-record transform'
+      };
     } else {
       spec = lombScargle(repSeg, repT, 300);
       // prefer the per-epoch median over the single representative-window HF peak
       if (_respMedian != null) spec.respRate = _respMedian;
+      /* ∅ S3 — the short road runs ONE transform, over the adopted window when the loop above
+         adopted one (`repIdx`) and over the whole record when it did not. The two are different
+         scales, so each carries its own name rather than the record's shape. */
+      spec.window = repIdx != null ? 'representative5min' : 'wholeRecord';
+      spec.basis = repIdx != null ? 'representative-window' : 'whole-record';
+      spec.windows = repIdx != null ? 1 : 0;
+      spec.refusedWindows = epochsRefused.length;
     }
 
     prog(86, 'Non-linear (DFA · SampEn · fragmentation)…');
@@ -4377,7 +4480,12 @@
            reads. `nnRes.spansGap` is rr-aligned and was already on hand here, exactly as it was at
            the `detectCVHR` call above. Without it a 32-beat window that straddles a lead-off hole
            scored the absence as an irregular beat, which is the pattern the screen flags. */
-        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap);
+        /* ∅ F2 — the blanking runs travel to morphology too. Until now the module took the gap mask
+           and nothing else, so a median beat and a QTc window were built over samples the device
+           never measured. The runs go in as the box wrote them, in SAMPLES on the raw axis that
+           `refIdx` indexes — never the folded beat-axis seconds the epoch engine reads, which sit a
+           whole dead time early. The module tests them through `ECGDSP.intersectsRun`. */
+        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, { blankSpans: rec.blankingSpans });
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
@@ -4607,35 +4715,35 @@
       // time domain
       /* ∅ `hrvAbsentReason` names the one refusal that takes the whole statistic family at once. It is
          null on every record whose beats span time, so a reader tells that state from a measured 0. */
-      hrvAbsentReason: zeroSpan ? 'zero-span' : null,
-      hr: _zs(hr),
-      meanRR: _zs(+meanRR.toFixed(1)),
-      sdnn: _zs(+sdnn.toFixed(1)),
+      hrvAbsentReason: zeroSpan ? 'zero-span' : noInterval ? 'no-interval-series' : null,
+      hr: _iv(hr),
+      meanRR: _iv(+meanRR.toFixed(1)),
+      sdnn: _iv(+sdnn.toFixed(1)),
       /* The rich `ganglior.node-export` already routed this through `nz()` (null-or-non-finite → null,
          :6561), so the export shape was protected while `analyze`'s OWN return — what the renderer
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
       rmssd: _zs(_rmOrNull(rm, 1)),
       pnn50: _zs(_rmOrNull(pn, 1)),
       nn50: _zs(nn50c(nn, _gapPair)),
-      cv: _zs(+((sdnn / meanRR) * 100).toFixed(2)),
+      cv: _iv(+((sdnn / meanRR) * 100).toFixed(2)),
       /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
          longest DROPOUT as the longest heart-beat interval — 74 000 ms on the 2026-08-25 H10 night —
          and `ecgdex-registry.js` describes the field as "Longest NN (post-clean)", which only the cut
          train makes true. The median and the quartiles carry the same spans in their upper tail. This
          is `meanRR`/`sdnn`'s own argument (`_base`, 300 lines above) applied to the rest of the row. */
-      minRR: _zs(+arrMin(_base).toFixed(0)),
-      maxRR: _zs(+arrMax(_base).toFixed(0)),
+      minRR: _iv(+arrMin(_base).toFixed(0)),
+      maxRR: _iv(+arrMax(_base).toFixed(0)),
       /* The removed extreme, under its OWN name and never inside `maxRR`. `null` when the record is
          contiguous, so a reader can tell "nothing was cut" from "a span was cut". */
       maxRRGapSpanning: _zs(_cutRR.length ? +arrMax(_cutRR).toFixed(0) : null),
-      medianRR: _zs(+median(_base).toFixed(0)),
-      q25: _zs(+quant(_base, 0.25).toFixed(0)),
-      q75: _zs(+quant(_base, 0.75).toFixed(0)),
+      medianRR: _iv(+median(_base).toFixed(0)),
+      q25: _iv(+quant(_base, 0.25).toFixed(0)),
+      q75: _iv(+quant(_base, 0.75).toFixed(0)),
       dispRm: _zs(dispRm),
       dispBasis,
       dispEpochsScored: epochs.length,
-      dispSd: _zs(dispSd),
-      dispHr: _zs(dispHr),
+      dispSd: _dw(dispSd),
+      dispHr: _dw(dispHr),
       dispPn: _zs(dispPn),
       sdann,
       sdnnIdx,
@@ -4668,9 +4776,16 @@
       respRate: spec.respRate,
       /* The reason travels with the refusal, so a surface prints WHY rather than a blank. The epoch
          path builds its own `spec`, so an absent median carries its own sentence. */
+      /* ∅ S2 — the PUBLISHED band is what the reason explains, so the family refusals come first.
+         `lfhf` keeps its own refusal, because a ratio over a measured zero HF is a third fact. */
+      bandsAbsentReason: zeroSpan ? 'zero-span' : noInterval ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
       respStats,
-      specWindow: /** @type {any} */ (spec).window || (longRec ? 'epochMedian5min' : 'representative5min'), // §10: name the scale
+      // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
+      specWindow: /** @type {any} */ (spec).window || null,
+      specBasis: /** @type {any} */ (spec).basis || null,
+      specWindows: /** @type {any} */ (spec).windows != null ? /** @type {any} */ (spec).windows : null,
+      specRefusedWindows: /** @type {any} */ (spec).refusedWindows != null ? /** @type {any} */ (spec).refusedWindows : null,
       /* 🔴 THE `|| 1` WAS THE WHOLE DEFECT, and it is worth naming precisely. With hf and lf both
          absent the expression read `null / (null + null || 1) * 100` — `null + null` is 0, `0 || 1`
          is 1, `null / 1` is 0 — producing a clean `0.0 %` on a `validated`-tier metric from an
@@ -4690,7 +4805,7 @@
       dfa1Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa1Reason,
       sampenReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : sampenReason,
       repLongestRun: repSeg.length ? _repLongest : null,
-      triIdx: _zs(triIdx),
+      triIdx: _iv(triIdx),
       dc: _zs(dc),
       ac: _zs(ac),
       pip: _zs(frag.pip),
@@ -6707,8 +6822,12 @@
                 })()
               : { withheld: true, reason: 'no valid median beat (insufficient clean aligned normal beats)' },
             qtcTrend: r.morph.qtcTrend ? r.morph.qtcTrend : null,
+            /* ∅ F2 — a window the blanking runs took is a NAMED absence, so it rides beside the
+               trend rather than leaving a hole the note below has to explain in prose. The key
+               appears only when a window refused, so a clean night keeps today's bytes. */
+            ...(Array.isArray(r.morph.qtcTrendRefused) && r.morph.qtcTrendRefused.length ? { qtcTrendRefused: r.morph.qtcTrendRefused } : {}),
             qtcTrendNote: r.morph.qtcTrend
-              ? 'Per-15-min windowed median-beat QTc (Bazett). The cross-node feed GlucoDex lines up against overnight glucose — rising QTc as glucose falls is the beat-level hypoglycemia⟷repolarisation link. Within-subject trend, single lead ≠ 12-lead. A window whose T-end could not be delineated inside the median-beat window (`qtSaturated` — tangent extrapolating past the window edge, no repolarisation downslope, or a T peak on the truncated search boundary) is WITHHELD entirely rather than reported at the window edge, so a shorter trend means those windows were dropped, not that the night was quiet. Of the windows that remain, `unstable:true` deviates >60 ms from their median — a residual delineation artifact (lead-vector or T-end flip), NOT physiology; exclude them before reading a QTc trend or correlating against glucose.'
+              ? 'Per-15-min windowed median-beat QTc (Bazett). The cross-node feed GlucoDex lines up against overnight glucose — rising QTc as glucose falls is the beat-level hypoglycemia⟷repolarisation link. Within-subject trend, single lead ≠ 12-lead. A window whose T-end could not be delineated inside the median-beat window (`qtSaturated` — tangent extrapolating past the window edge, no repolarisation downslope, or a T peak on the truncated search boundary) is WITHHELD entirely rather than reported at the window edge, so a shorter trend means those windows were dropped, not that the night was quiet. Of the windows that remain, `unstable:true` deviates >60 ms from their median — a residual delineation artifact (lead-vector or T-end flip), NOT physiology; exclude them before reading a QTc trend or correlating against glucose. A window that met a blanking run from the capture sidecar is listed in `qtcTrendRefused` with its minute, its beat count and the reason `blanking-run`.'
               : 'Withheld — recording too short / too few clean windows for a QTc trend (single summary QTc in `intervals` only).',
             twa: r.morph.twa ? r.morph.twa.uv : null,
             tWaveAlternans: r.morph.twa
@@ -10762,6 +10881,12 @@
           totalPower: nz(r.tp),
           lfhf: nz(r.lfhf),
           window: r.specWindow || null,
+          /* ∅ S3 — the basis and its window population ride beside the bands, so a consumer tells a
+             night's median from a two-window one, and a refused block from a measured zero. */
+          basis: r.specBasis || null,
+          windows: r.specWindows != null ? r.specWindows : null,
+          refusedWindows: r.specRefusedWindows != null ? r.specRefusedWindows : null,
+          ...(r.tp == null && r.bandsAbsentReason ? { bandsAbsentReason: r.bandsAbsentReason } : {}),
           method: 'Lomb–Scargle',
           respRate: nz(r.respRate),
           /* …and WHY, when there is no rate. The key rides the same conditional idiom
