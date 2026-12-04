@@ -53,6 +53,7 @@
     "longRecording": false,
     "windows": 0,
     "beats": 534,
+    "hrvReason": null,
     "coveragePct": 100,
     "untimedBeats": 0,
     "timing": {

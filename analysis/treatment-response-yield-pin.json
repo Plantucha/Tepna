@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "54ba4007027a"
+      "pulsedex-dsp.js": "8513b0512b49"
     }
   },
   "yield": {
@@ -655,6 +655,13 @@
       "old": "e2e9b13238d6",
       "new": "c5b2f65e47db",
       "reason": "OX-3 (Tern batch 168 F2): a row whose pulse was never measured leaves the self-gate pulse window, instead of entering the denominator as a dead pulse. An unwritten pulse at the nadir is no edge collapse. Both ingestion roads null a pulse outside 20 to 250 bpm and keep the row with its measured SpO2. THE COUNTS DID NOT CHANGE: the paper-scale re-cut holds 233 tx / 239 flat, and only the digest moved. The re-cut ran on 8c795d239, before the pulse realm digest moved again; each of those re-cuts holds the same 233 / 239."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "pulsedex-dsp.js",
+      "old": "54ba4007027a",
+      "new": "8513b0512b49",
+      "reason": "PR-3 (Tern batch 69 A7 and A8): pdBuildNodeExport copies recording.hrvReason, so a whole-record refusal reaches a reloaded export. The change writes one more field into the export object and reads no sample, so it cannot move a detector result. The paper-scale re-cut over this change (analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale) read 233 tx and 239 flat from 900 and 900 candidates at 05:10 on 83892bd74, which is the yield block this pin holds. Each base move between that cut and this one reported the same block. Only the digest moved, so this pin keeps the base measuredAt at 10:38 on 85c40fc8f."
     }
   ],
   "measuredAt": "2026-12-04T10:23:53.301Z",

@@ -257,7 +257,9 @@
       "PulseDex trend — the line breaks at a refused window and the caption counts it (Tern batch 69 A4, PR-4) :: a clean night keeps the caption it had",
       "PulseDex trend — the line breaks at a refused window and the caption counts it (Tern batch 69 A4, PR-4) :: 🔴 the caption states the published windows against all of them and names each refusal",
       "PulseDex trend — the line breaks at a refused window and the caption counts it (Tern batch 69 A4, PR-4) :: two windows with one reason are one count of 2",
-      "CW-1 · a skipped CGM day, a skipped night and an inadmissible subject are counted (§∅) :: cohort-worker.js is readable"
+      "CW-1 · a skipped CGM day, a skipped night and an inadmissible subject are counted (§∅) :: cohort-worker.js is readable",
+      "∅ PulseDex review card — the reload states its refusal, and a row states its own tier (Tern batch 69 A7/A8) :: PulseDex.reviewRefusal executed",
+      "∅ PulseDex review card — the reload states its refusal, and a row states its own tier (Tern batch 69 A7/A8) :: PulseDex.reviewView executed"
     ],
     "corpusPins": [
       "HRVDex recording block — startEpochMs earliest, spanDays ≥ 0 (VII §1) :: HRVDex recording block (committed Welltory CSV)",
