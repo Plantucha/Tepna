@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="45943d89438e" data-compute-hash="fbce5a69421c">
+<html lang="en" data-manifest-hash="598f1391e89b" data-compute-hash="41ae7d2b16c5">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-HpOhkY6OqQnGijJYgmWCWtbmKNen6FzhlU1Z4v2bEMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-aGnGQ5bgRNbXUce64RgIuTfniv+gbx1vCBwSJ2UASLU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-r0Pgup+rb8bic6TuP/hONbG9l91VUa9ang6aWZrcvA4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-HpOhkY6OqQnGijJYgmWCWtbmKNen6FzhlU1Z4v2bEMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-r0Pgup+rb8bic6TuP/hONbG9l91VUa9ang6aWZrcvA4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.5.0</title>
@@ -9249,6 +9249,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       by[idx].push(toG(accRows[i].y, unit));
       bz[idx].push(toG(accRows[i].z, unit));
     }
+    /* MP-1 (Tern batch 117 M1) — the sample rate the coverage floor reads, measured the way
+       `actigraphy` measures it. */
+    var hzP = sampleHz(accRows, t0Ms);
+    if (!isFinite(hzP) || hzP <= 0) hzP = accRows.length / Math.max(1, durSec);
+    var nLowCovPos = 0;
     var track = [],
       covered = 0, // epochs that HAD accelerometer samples — the dwell-fraction denominator
       dwell = { supine: 0, prone: 0, left: 0, right: 0, upright: 0, unknown: 0 };
@@ -9260,6 +9265,17 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         // the CLEAN mirror of the seen/covered fix `actigraphy` already carries (:298-323). The track
         // keeps 'unknown' so the timeline stays dense and the posture_change export skips it.
         track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown' });
+        continue;
+      }
+      /* MP-1 (Tern batch 117 M1) — ONE SAMPLE IS NOT COVERAGE HERE EITHER. The epoch counted as
+         covered on its first row and carried a posture for the full 30 s, so a dropout with one row
+         per epoch published `supineFrac 1` and a `posture_change` event. An epoch under
+         ACT_MIN_EPOCH_COVERAGE of the rows its own length should hold is refused at the epoch, with
+         the reason beside it, and counted at the night. `actigraphy` reads the same floor. */
+      var epLenP = Math.min(epoch, durSec - e * epoch);
+      if (epLenP > 0 && bx[e].length < ACT_MIN_EPOCH_COVERAGE * hzP * epLenP) {
+        nLowCovPos++;
+        track.push({ tStartMs: t0Ms != null ? t0Ms + e * epoch * 1000 : null, pos: 'unknown', reason: 'low-coverage' });
         continue;
       }
       covered++;
@@ -9284,6 +9300,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       track: track,
       dwellEpochs: dwell,
       coveredEpochs: covered,
+      lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
       supineFrac: supineFrac,
       dwellFracReason: noCover ? 'no-covered-epoch' : null
@@ -10760,6 +10777,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
+        /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
+           coverage floor refused, so a reader sees the denominator beside the fraction. */
+        dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
            `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`). `bodyPosition` nulls
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex

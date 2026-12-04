@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="39fede79c411" data-compute-hash="8036402a4b30">
+<html lang="en" data-manifest-hash="36718540b105" data-compute-hash="910009139213">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E91bY8pAEZbbQIkZe81fWze+6f6n68a1c3K+6iiD0f8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-pI6mBG6lCfGJCkXbdwMXVUuvVjcFfQjCZpM0tSqYTu0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-5u+8Wm3qJ3rhZ1Ske7OWeC4L+Jell4H/ljI5PUv632A=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-MVNtvft3m4tovFD+l1wPxEsbxOtL3D5aVB60cAdeyEw=' 'sha256-Pgh7FjRTAa6CkSumQLya2Xnx09XWNMlKf/0rGgRLUyA=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.5.0</title>
@@ -11523,8 +11523,8 @@ body.light .topbar::after{ opacity:.25; }
      A `localStorage` restore replays seeds whose original parse counts are gone, so the sum is
      genuinely unknown from there on; an unknown total is `null`, never the partial sum of the
      imports that happened to carry a counter. */
-  /** @type {{ total: number, short: number, stamp: number } | null} */
-  let droppedAcc = { total: 0, short: 0, stamp: 0 };
+  /** @type {{ total: number, short: number, stamp: number, fields: number } | null} */
+  let droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
   let windowDays = 7;
   let charts = {};
   // AGE is read dynamically inside computeDerived via _ui.getProfile().age
@@ -11687,6 +11687,10 @@ body.light .topbar::after{ opacity:.25; }
     if (cell == null) return null;
     var s = String(cell).trim();
     if (!s) return null;
+    /* ∅ — a cell that keeps a comma after the quote-aware split is a decimal comma (`12,5`) or a
+       thousands mark (`1,234`). `parseFloat` read the integer part, 12 or 1. Neither reading is
+       safe without the file's locale, so the cell refuses (Tern batch 139 F2, second arm). */
+    if (s.indexOf(',') >= 0) return null;
     var v = parseFloat(s);
     return isFinite(v) ? v : null;
   }
@@ -11728,9 +11732,44 @@ body.light .topbar::after{ opacity:.25; }
     }
     return null;
   }
+  /* ∅ — A QUOTED CELL KEEPS ITS COMMA (Tern batch 139 F2, HS-1). A bare `split(',')` cut a quoted
+     note such as `"felt ok, tired"` in two, so every later cell moved one column right and a blank
+     rMSSD cell read the SDNN value. This split keeps a comma inside double quotes in its cell,
+     reads `""` as one quote, and drops the enclosing quotes. It is node-local on purpose: the
+     shipped `splitCsvLine` lives in `nsrr-adapter.js`, which the HRVDex bundle does not carry, and a
+     spine move would shift a shared hash for one reader (Kestrel #12191). */
+  function _hrvSplitCsv(line) {
+    const src = String(line),
+      out = [];
+    let cur = '',
+      inQ = false;
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inQ) {
+        if (ch !== '"') cur += ch;
+        else if (src[i + 1] === '"') {
+          cur += '"'; // `""` inside a quoted cell is one quote
+          i++;
+        } else inQ = false;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ',') {
+        out.push(cur);
+        cur = '';
+      } else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  /* The cell count a row declares against a header of `n` names. Empty cells past the header are a
+     trailing comma, not a column, so they do not count. */
+  function _hrvFieldCount(cells, n) {
+    let k = cells.length;
+    for (; k > n && !String(cells[k - 1]).trim(); k--);
+    return k;
+  }
   function _hrvParseSummaryRows(text) {
     const lines = text.trim().split('\n');
-    const headers = lines[0].split(',').map((h) => h.trim().replace(/\r/g, ''));
+    const headers = _hrvSplitCsv(lines[0]).map((h) => h.trim().replace(/\r/g, ''));
     const rows = [];
     // CLOCK CONTRACT §3 — resolve the file's date order ONCE, up front (DEEP-AUDIT-II §1.10).
     // `{ preferDMY: true }` alone is a PREFERENCE, not the lock: it only breaks genuinely ambiguous
@@ -11742,8 +11781,8 @@ body.light .topbar::after{ opacity:.25; }
       _tIdx = headers.indexOf('Time');
     const _stamps = [];
     for (let _si = 1; _si < lines.length; _si++) {
-      const _sc = lines[_si].split(',');
-      if (_sc.length < 5) continue;
+      const _sc = _hrvSplitCsv(lines[_si]);
+      if (_sc.length < 5 || _hrvFieldCount(_sc, headers.length) !== headers.length) continue;
       const _sd = _dIdx >= 0 && _sc[_dIdx] ? _sc[_dIdx].trim().replace(/\r/g, '') : '';
       const _st = _tIdx >= 0 && _sc[_tIdx] ? _sc[_tIdx].trim().replace(/\r/g, '') : '';
       _stamps.push(_st && !/\d{1,2}:\d{2}/.test(_sd) ? (_sd + ' ' + _st).trim() : _sd || _st);
@@ -11758,14 +11797,22 @@ body.light .topbar::after{ opacity:.25; }
        ⚠ A BLANK LINE IS NOT A DROPPED ROW, so the short arm reads the raw line first.
        The counter rides the ARRAY this function returns. A `map`, `filter` or spread returns a plain
        array and loses it, so `hrvBuildNodeExport` reads it before its own filter. */
-    const _dropped = { total: 0, short: 0, stamp: 0 };
+    const _dropped = { total: 0, short: 0, stamp: 0, fields: 0 };
     for (let i = 1; i < lines.length; i++) {
-      const cells = lines[i].split(',');
+      const cells = _hrvSplitCsv(lines[i]);
       if (cells.length < 5) {
         if (lines[i].trim()) {
           _dropped.total++;
           _dropped.short++;
         }
+        continue;
+      }
+      /* ∅ — a row whose cell count differs from the header has lost its columns: an unquoted comma
+         adds a cell, so every cell right of it reads its neighbour's column. Refuse the row and count
+         it under `fields`, never shift it. Empty cells past the header do not count (a trailing comma). */
+      if (_hrvFieldCount(cells, headers.length) !== headers.length) {
+        _dropped.total++;
+        _dropped.fields++;
         continue;
       }
       const r = {};
@@ -12051,15 +12098,16 @@ body.light .topbar::after{ opacity:.25; }
     newRows = (newRows || []).filter((r) => isFinite(r._tMs));
     if (opts.replace) {
       allRows = [];
-      droppedAcc = { total: 0, short: 0, stamp: 0 };
+      droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
     }
     /* A member that is not a NUMBER is not a zero: a contribution with no counter, or a foreign
        rider shape, makes the whole sum unknown. No `|| 0` here — that is the defect, not the fix. */
     if (droppedAcc) {
-      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number') {
+      if (_rider && typeof _rider.total === 'number' && typeof _rider.short === 'number' && typeof _rider.stamp === 'number' && typeof _rider.fields === 'number') {
         droppedAcc.total += _rider.total;
         droppedAcc.short += _rider.short;
         droppedAcc.stamp += _rider.stamp;
+        droppedAcc.fields += _rider.fields;
       } else {
         droppedAcc = null;
       }
@@ -12634,8 +12682,12 @@ body.light .topbar::after{ opacity:.25; }
          downstream; it gives those guards back the absence they were written for.
          ⚠️ The day gap defaulted to 1 when either stamp was unparseable, so two undated rows were
          treated as CONSECUTIVE DAYS and got a day-to-day reactivity reading they had no basis for.
-         An unknown gap is null, and `null === 1` is false, so the column refuses. */
-      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.round((r._tMs - prev._tMs) / 86400000) : null;
+         An unknown gap is null, and `null === 1` is false, so the column refuses.
+         ∅ — THE GAP COUNTS CALENDAR DAYS (Tern batch 139 F1, HS-1). `Math.round` of the elapsed
+         time gave 1 to every pair 12 h to 36 h apart, so a morning and an evening reading of one
+         date published a "day-to-day" delta that was the within-day difference. The gap now reads
+         the day keys of the floating `tMs`, as `_dayWindow` does: one date gives 0 and refuses. */
+      const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.floor(r._tMs / 86400000) - Math.floor(prev._tMs / 86400000) : null;
       r.d_rmssd_delta_pct = dayGap === 1 && prev._rmssd > 0 && r._rmssd > 0 ? ((r._rmssd - prev._rmssd) / prev._rmssd) * 100 : NaN;
     });
 
@@ -13722,9 +13774,19 @@ function hrvRestingHrClass(hr) {
    answered the whole history while the hero, the charts and the table answered the selected window:
    a 7-day view published 90-day KPIs. The filter now runs over the SCOPE's rows, and the fewer-than-3
    fallback falls back to that same scope and never to the history. */
+/* A whole-night row that STARTS before 10:00 is not a morning reading (Tern batch 152 F1). The DSP
+   publishes `d_all_night` for exactly this, and its own morning scope reads the same flag. */
 function hrvKpiRows(rows) {
-  const morning = rows.filter((r) => r._date.getUTCHours() < 10);
+  const morning = rows.filter((r) => r.d_all_night !== true && r._date.getUTCHours() < 10);
   return morning.length >= 3 ? morning : rows;
+}
+
+/* The day of the row a tile draws, from the floating `_date` read in UTC (Clock Contract §5). The
+   strip draws the latest row of its scope, which can be an older morning, so the tile never says
+   "Today" (Tern batch 152 F2). */
+function hrvRowDay(r) {
+  const d = r && r._date;
+  return d && typeof d.getTime === 'function' && isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : 'no date';
 }
 
 /* ∅ Shrike A2 — a scope that holds no measurement used to RETURN and clear nothing, so the previous
@@ -13970,6 +14032,13 @@ const OTR_CAUTION = 5;
 const OTR_HIGH = 15;
 const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v < OTR_HIGH ? 1 : 2);
 
+/* ∅ HS-1 (Tern batch 144 R2) — the SDNN tile printed `vs 7d baseline` and no count, so a z-score
+   over two readings read like one over seven. The count is `d_sdnn7_n` (HT-1). With no count, the
+   caption says so, never a bare label that implies a full week. */
+function hrvBaselineSub(n) {
+  return Number.isFinite(n) ? 'vs 7d baseline · n=' + n : 'vs 7d baseline · no count';
+}
+
 function renderKPIs(rows) {
   const r = rows[rows.length - 1];
   const prev = rows.length > 1 ? rows[rows.length - 2] : null;
@@ -13982,7 +14051,7 @@ function renderKPIs(rows) {
     {
       label: 'HRV Score',
       val: r._hrv != null ? r._hrv.toFixed(1) : undefined,
-      sub: 'Today',
+      sub: hrvRowDay(r),
       color: kgrade(r._hrv, (x) => (x > 45 ? 'good' : x > 30 ? 'warn' : 'bad')),
       delta: prev ? kdelta(r._hrv, prev._hrv, 1) : null,
       unit: ''
@@ -14068,7 +14137,7 @@ function renderKPIs(rows) {
     {
       label: 'SDNN Z-score',
       val: r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined,
-      sub: 'vs 7d baseline',
+      sub: hrvBaselineSub(r.d_sdnn7_n),
       color: kgrade(r.d_sdnn_z, (x) => (x > -0.5 ? 'good' : x > -1.5 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
@@ -15278,18 +15347,18 @@ function renderPatterns() {
 /* ===== TABLE ===== */
 const TABLE_COLS = [
   { key: '_date', label: 'Date', fmt: (v) => (v instanceof Date ? v.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' }) : '') },
-  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmt1(v) + '%', color: (v) => (v > 7 ? 'green' : v > 4 ? 'yellow' : 'red') },
+  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: (v) => (v > 7 ? 'green' : v > 4 ? 'yellow' : 'red') },
   { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: (v) => (v > 65 ? 'red' : v > 45 ? 'yellow' : 'green') },
   { key: '_energy', label: 'Energy', fmt: (v) => fmt1(v), color: (v) => (v < 35 ? 'red' : v < 55 ? 'yellow' : 'green') },
-  { key: '_sdnn', label: 'SDNN', fmt: (v) => fmt1(v) + 'ms' },
-  { key: '_rmssd', label: 'rMSSD', fmt: (v) => fmt1(v) + 'ms' },
+  { key: '_sdnn', label: 'SDNN', fmt: (v) => fmtU(fmt1, v, 'ms') },
+  { key: '_rmssd', label: 'rMSSD', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_lnrmssd', label: 'ln(rMSSD)', fmt: (v) => fmt2(v) },
   { key: 'd_si', label: 'Baevsky SI', fmt: (v) => fmt0(v), color: (v) => (v < 150 ? 'green' : v < 250 ? 'yellow' : 'red') },
   { key: 'd_rmssd_sdnn', label: 'rMSSD/SDNN', fmt: (v) => fmt2(v) },
   { key: 'd_lfhf', label: 'LF/HF', fmt: (v) => fmt2(v), color: (v) => (v > 0.4 && v < 2.5 ? 'green' : 'yellow') },
-  { key: 'd_hfnu', label: 'HFnu', fmt: (v) => fmt1(v) + '%' },
-  { key: 'd_lfnu', label: 'LFnu', fmt: (v) => fmt1(v) + '%' },
-  { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmt1(v) + '%', color: (v) => (v > 50 ? 'red' : v > 35 ? 'yellow' : 'green') },
+  { key: 'd_hfnu', label: 'HFnu', fmt: (v) => fmtU(fmt1, v, '%') },
+  { key: 'd_lfnu', label: 'LFnu', fmt: (v) => fmtU(fmt1, v, '%') },
+  { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmtU(fmt1, v, '%'), color: (v) => (v > 50 ? 'red' : v > 35 ? 'yellow' : 'green') },
   { key: 'd_svi', label: 'SVI', fmt: (v) => fmt2(v) },
   { key: 'd_spectral_ent', label: 'SpectralEnt', fmt: (v) => fmt3(v) },
   { key: 'd_ans_load', label: 'ANS Load', fmt: (v) => fmt2(v), color: (v) => (v < 1 ? 'green' : v < 2 ? 'yellow' : 'red') },
@@ -15302,7 +15371,7 @@ const TABLE_COLS = [
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
   { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd7_n', label: 'rMSSD 7d n', fmt: (v) => fmt0(v) },
-  { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmt1(v) + '%' },
+  { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
   { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },
   { key: 'd_sd1', label: 'SD1 (ms)', fmt: (v) => fmt1(v) },
@@ -15316,7 +15385,7 @@ const TABLE_COLS = [
   { key: 'd_sfd', label: 'Stress-Focus Δ', fmt: (v) => fmt1(v) },
   { key: 'd_focus_eff', label: 'Focus Eff', fmt: (v) => fmt3(v) },
   { key: 'd_otr', label: 'OTR Index', fmt: (v) => fmt1(v), color: (v) => ['green', 'yellow', 'red'][otrRank(v)] },
-  { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmt1(v) + 'ms' },
+  { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_nn50', label: 'NN50 est.', fmt: (v) => fmt0(v) },
   /* d_auto_age (Auto Age) row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
   { key: 'd_dfa_proxy', label: 'DFA α1~', fmt: (v) => fmt3(v), color: (v) => (v > 0.85 ? 'green' : v > 0.75 ? 'yellow' : 'red') },
@@ -15337,7 +15406,7 @@ const TABLE_COLS = [
      rows were already removed. See hrvdex-dsp.js removal note + DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
   { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: (v) => (v > 45 ? 'green' : v > 30 ? 'yellow' : 'red') },
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
-  { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
+  { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
@@ -15350,6 +15419,13 @@ const fmt4 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(4));
 const fmt1 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(1));
 const fmt2 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(2));
 const fmt3 = (v) => (v == null || isNaN(v) ? '—' : v.toFixed(3));
+/* ∅ — THE UNIT BELONGS TO THE MEASURED ARM. `fmt1(v) + 'ms'` printed `—ms` for a day with no value:
+   the dash said "absent" and the unit said "a quantity". `fmtU` adds the unit only to a formatted
+   value. */
+const fmtU = (f, v, u) => {
+  const t = f(v);
+  return t === '—' ? t : t + u;
+};
 
 /* §∅ A MEASURED `0` IS NOT AN UNMEASURED DAY. `d_hile` is 1 (high-stress and low-energy), 0 (measured
    and neither) or NaN (no subjective scores that day, hrvdex-dsp.js). The cell's truthy ternary
@@ -15467,6 +15543,22 @@ function renderCardiovascularResearch(rows) {
   // ch_map_est (HRV→MAP regression) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
 }
 
+/* HS-1 (Tern batch 144 F1) — the CAMQ card names three bands in its legend, and the chart drew
+   none: `drawSimpleLine` never read `opts.bands`. This gives one rectangle per band, clipped to the
+   plot area. `yPix` maps a value to a pixel row, so the suite reads the geometry with a stub scale. */
+function hrvBandRects(bands, yPix, area) {
+  if (!Array.isArray(bands) || typeof yPix !== 'function' || !area) return [];
+  const out = [];
+  bands.forEach((b) => {
+    if (!b || !Number.isFinite(b.from) || !Number.isFinite(b.to)) return;
+    const y0 = Math.max(area.top, Math.min(area.bottom, yPix(Math.max(b.from, b.to))));
+    const y1 = Math.max(area.top, Math.min(area.bottom, yPix(Math.min(b.from, b.to))));
+    if (!(y1 > y0)) return;
+    out.push({ x: area.left, y: y0, w: area.right - area.left, h: y1 - y0, color: b.color });
+  });
+  return out;
+}
+
 // Minimal Chart.js-compatible line renderer (uses existing Chart.js if loaded)
 function drawSimpleLine(canvasId, dates, values, opts) {
   var canvas = document.getElementById(canvasId);
@@ -15504,6 +15596,29 @@ function drawSimpleLine(canvasId, dates, values, opts) {
         }
       ]
     },
+    // The band fills paint before the series, so the line and its points sit on top of them.
+    plugins: opts.bands
+      ? [
+          {
+            id: 'hrvBands',
+            beforeDatasetsDraw: function (chart) {
+              const c = chart.ctx;
+              c.save();
+              hrvBandRects(
+                opts.bands,
+                function (v) {
+                  return chart.scales.y.getPixelForValue(v);
+                },
+                chart.chartArea
+              ).forEach(function (rc) {
+                c.fillStyle = rc.color;
+                c.fillRect(rc.x, rc.y, rc.w, rc.h);
+              });
+              c.restore();
+            }
+          }
+        ]
+      : [],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -15546,7 +15661,10 @@ Object.assign(window, {
   hrvHeroCss,
   hrvHeroNote,
   hrvRestingHrClass, // Shrike A6
-  hrvKpiRows, // Shrike A9
+  hrvKpiRows, // Shrike A9; HS-1, Tern batch 152 F1
+  hrvRowDay, // HS-1, Tern batch 152 F2
+  hrvBaselineSub, // HS-1, Tern batch 144 R2
+  hrvBandRects, // HS-1, Tern batch 144 F1
   hrvClearSurfaces, // Shrike A2
   hrvClearReviewCard, // Shrike A12
   hrvDestroyCharts,
