@@ -1722,7 +1722,7 @@
       if (!(hourOf(c.gT[i]) < 6)) continue;
       if (c.gF[i] === c.FLAG.BELOW || _ana(c, i)) {
         const k = dayKey(c.gT[i]);
-        per[k] = (per[k] || 0) + 1;
+        per[k] = per[k] === undefined ? 1 : per[k] + 1;
       }
     }
     return Object.keys(per)
