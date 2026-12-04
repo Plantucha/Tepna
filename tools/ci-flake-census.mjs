@@ -148,7 +148,7 @@ export function census({ runs, attempts, unread = [] }) {
       if (j.conclusion !== 'cancelled') continue;
       const c = classifyCancelledJob(j);
       cancels[c.cls]++;
-      if (c.cls === 'mid-step' && c.step) midSteps[c.step] = (midSteps[c.step] || 0) + 1;
+      if (c.cls === 'mid-step' && c.step) midSteps[c.step] = (midSteps[c.step] || 0) + 1; // absence-ok: a tally starts at zero; an unseen step has no row, never a 0 row
     }
   }
   const noGateRule = [...new Set(attempts.map((a) => a.workflow))].filter((w) => !GATE_JOBS[w]);
