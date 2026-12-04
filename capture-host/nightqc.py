@@ -1268,12 +1268,15 @@ def file_host_span_sec(path: str) -> float | None:
             # host-disciplined streams open with `# timebase=host-disciplined`, so reading line 1 as the
             # header made every one of them report "no host column" — measured on the real 2026-09-09
             # `_PPG2W.txt`, which refused while its sibling `_PLETHA.txt` (no comment line) answered.
-            header = ""
             for _ in range(_HOST_SPAN_SCAN_ROWS):
                 raw_head = fh.readline()
                 if not raw_head:
                     return None
-                header = raw_head.decode("utf-8", "replace").rstrip("\r\n")
+                # `strip()` and not `rstrip("\r\n")`: a line of only spaces is a BLANK line, and
+                # reading it as the header made the file report "no host column". It also lets the
+                # `#` test below see an indented comment. Neither form is observable through `cols`,
+                # which strips every field anyway.
+                header = raw_head.decode("utf-8", "replace").strip()
                 if header and not header.startswith("#"):
                     break
             else:
@@ -1283,7 +1286,6 @@ def file_host_span_sec(path: str) -> float | None:
                 idx = cols.index("phone timestamp")
             except ValueError:
                 return None  # no host column either — the file genuinely cannot say
-            first = None
             for _ in range(_HOST_SPAN_SCAN_ROWS):
                 raw_row = fh.readline()
                 if not raw_row:
@@ -1296,8 +1298,11 @@ def file_host_span_sec(path: str) -> float | None:
             if first is None:
                 return None
             size = fh.seek(0, os.SEEK_END)
-            fh.seek(max(0, size - (1 << 13)))
-            tail = fh.read().decode("utf-8", "replace").split("\n")
+            # Step back AT MOST the tail budget, so a file smaller than it reads from 0 with no
+            # clamp of its own. `splitlines()` and not `split("\n")`: it also ends a line on a bare
+            # `\r`, which a torn tail can carry.
+            fh.seek(size - min(size, _HOST_SPAN_TAIL_BYTES))
+            tail = fh.read().decode("utf-8", "replace").splitlines()
     except OSError:
         return None
     for text in reversed(tail):
@@ -1316,6 +1321,11 @@ def file_host_span_sec(path: str) -> float | None:
 #: whole just to conclude it cannot say.
 _HOST_SPAN_SCAN_ROWS = 64
 
+#: How much of the file's END `file_host_span_sec` reads to find the last usable row. The span is a
+#: DIFFERENCE, so only the first and the last row matter, and an ECG night is hundreds of MB. A file
+#: shorter than this budget is read whole.
+_HOST_SPAN_TAIL_BYTES = 1 << 13
+
 
 def _host_ms_at(line: str, idx: int, zone: ZoneInfo | None = None) -> tuple[float | None, bool]:
     """`(epoch_ms, ambiguous)` for the host stamp in column `idx`.
@@ -1329,7 +1339,10 @@ def _host_ms_at(line: str, idx: int, zone: ZoneInfo | None = None) -> tuple[floa
     zone. A reader outside the capture zone then sees equal candidates for a fall-back stamp and gets
     `(value, False)` — a confident instant for a label naming two. Pass `capture_zone()`.
     """
-    parts = line.rstrip("\r\n").split(";")
+    # `strip()` and not `rstrip("\r\n")`: the line-level strip is observable only through the
+    # NUMBER of fields, which no strip changes because it removes no `;`, and through the field at
+    # `idx`, which is stripped on the next line regardless.
+    parts = line.strip().split(";")
     if len(parts) <= idx:
         return (None, False)
     raw = parts[idx].strip()

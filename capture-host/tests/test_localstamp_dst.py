@@ -1016,3 +1016,140 @@ def test_file_host_span_sec_still_ANSWERS_off_the_box_where_there_is_no_seam(utc
     p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
     _raw_host_file(p, "2026-10-31T22:00:00.000", "2026-10-31T23:30:00.000")
     assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+# ── THE TAIL READ, THE DECODE AND THE ZONE EVERY SITE ASKS FOR ───────────────────────────────────
+# PR #6980 put `file_host_span_sec`, `_host_ms_at`, `fold_candidates_ms`, `_utcoffset_at` and both
+# `__init__` bodies in the diff-scoped mutation gate's scope, and it reported 26 survivors over them.
+# Thirteen of the 26 were rewritten out of existence (a dead sentinel, a ternary whose two arms are
+# the same call, two line-level strips that no reader can observe, and a hoisted tail budget). The
+# tests below are the other thirteen: each one is a value the mutant cannot produce.
+
+HEADER = "Phone timestamp;sensor timestamp [ns];X [raw];Y [raw];Z [raw]\n"
+ROW = "%s;;1;2;3\n"
+
+
+def test_file_host_span_sec_reads_a_line_of_only_SPACES_as_a_blank_line(new_york, tmp_path):
+    """A line of spaces is a BLANK line, not the header. Reading it as the header made the file
+    report "no host column" and refuse — the same failure the leading-comment test records, one
+    character apart. `strip()` and not `rstrip("\\r\\n")` is what reads it as blank."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_text("   \n" + HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T23:30:00.000")
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_survives_INVALID_UTF8_in_the_header(new_york, tmp_path):
+    """`decode("utf-8", "replace")` and not the strict default. A torn flush can leave a byte that is
+    no character, and the strict decode raises `UnicodeDecodeError` — which the `except OSError`
+    around the read does not catch, so the caller gets an exception where it asked for a span."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_bytes(
+        b"Phone timestamp;sensor timestamp [ns];X \xff[raw];Y [raw];Z [raw]\n"
+        + (ROW % "2026-10-31T22:00:00.000").encode()
+        + (ROW % "2026-10-31T23:30:00.000").encode()
+    )
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_survives_INVALID_UTF8_in_the_FIRST_row(new_york, tmp_path):
+    """The same byte in the row the first-stamp scan reads."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_bytes(HEADER.encode() + b"2026-10-31T22:00:00.000;;1;2;\xff\n" + (ROW % "2026-10-31T23:30:00.000").encode())
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_survives_INVALID_UTF8_in_the_TAIL(new_york, tmp_path):
+    """And in a row only the TAIL read reaches. The first-stamp scan stops at row 1, so the byte in
+    row 2 is decoded by the tail read alone — a different call with the same argument."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_bytes(HEADER.encode() + (ROW % "2026-10-31T22:00:00.000").encode() + b"2026-10-31T23:30:00.000;;1;2;\xff\n")
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_reads_only_the_TAIL_BUDGET_from_the_end(new_york, tmp_path):
+    """The O(1) promise, stated as a value. The last usable row sits BEFORE the tail budget, so the
+    only rows this reads carry no stamp and the file cannot state its extent. A reader that walked
+    back further would answer 5400.0 — and would read an ECG night whole to do it."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    junk = "x;x;x;x;x\n" * 1200  # 12 000 bytes, no parseable stamp, well past the 8 KiB budget
+    p.write_text(HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T23:30:00.000" + junk)
+    assert len(junk) > nightqc._HOST_SPAN_TAIL_BYTES, "the junk must OUTLAST the budget"
+    assert nightqc.file_host_span_sec(str(p)) is None
+
+
+def test_file_host_span_sec_keeps_the_row_the_budget_lands_ON(new_york, tmp_path):
+    """The budget steps back EXACTLY `_HOST_SPAN_TAIL_BYTES`, so the row that begins at that offset is
+    whole. One byte later and its first character is gone, `fromisoformat` refuses it, and the only
+    stamp in the window is lost — a 5400 s span read as no span at all."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    last = (ROW % "2026-10-31T23:30:00.000").encode()
+    junk = b"x" * (nightqc._HOST_SPAN_TAIL_BYTES - len(last) - 1) + b"\n"
+    body = HEADER.encode() + (ROW % "2026-10-31T22:00:00.000").encode()
+    p.write_bytes(body + last + junk)
+    assert p.stat().st_size - nightqc._HOST_SPAN_TAIL_BYTES == len(body), "the row must start AT the budget"
+    assert nightqc.file_host_span_sec(str(p)) == 5400.0
+
+
+def test_file_host_span_sec_refuses_a_tail_whose_LAST_row_repeats_the_first(new_york, tmp_path):
+    """The last row is the endpoint, even when an earlier row is later. A file whose stamps go
+    backwards has no span to state: walking past the repeated endpoint to the larger row would
+    publish 5400 s for a file that ended where it began. Zero is not a duration, so this refuses."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_text(
+        HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T23:30:00.000" + ROW % "2026-10-31T22:00:00.000"
+    )
+    assert nightqc.file_host_span_sec(str(p)) is None
+
+
+def test_file_host_span_sec_answers_a_SUB_SECOND_span(new_york, tmp_path):
+    """Zero refuses and anything above it answers, so the floor is zero and not one second. A 500 ms
+    buffer is a real extent, and reporting it as absent would read as a file that never advanced."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW2100_20261031220000_ACCRAW.txt"
+    p.write_text(HEADER + ROW % "2026-10-31T22:00:00.000" + ROW % "2026-10-31T22:00:00.500")
+    assert nightqc.file_host_span_sec(str(p)) == 0.5
+
+
+def test_fold_candidates_ms_forces_FOLD_0_on_the_first_candidate(utc):
+    """The pair is (first pass, second pass) by construction, and the caller's `a == b` test for
+    ambiguity depends on it. A `dt` that already carries `fold=1` — which `datetime.fromisoformat`
+    never produces but `replace` and `combine` do — would otherwise answer the second pass TWICE,
+    and a stamp naming two instants would read as unambiguous."""
+    ny = zoneinfo.ZoneInfo(NY)
+    a, b = L.fold_candidates_ms(datetime(2026, 11, 1, 1, 30, fold=1), zone=ny)
+    assert b - a == 3_600_000.0, "the two passes are an hour apart"
+    assert a == datetime(2026, 11, 1, 1, 30, fold=0, tzinfo=ny).timestamp() * 1000.0
+
+
+def test_LocalStampResolver_asks_for_the_CAPTURE_zone_when_none_is_named(utc, capture_tz):
+    """`None` means ASK. Every construction site in the repo writes `LocalStampResolver()`, so the
+    deployment names the zone once; a resolver that kept `None` would read the READER's zone, and in
+    UTC the repeated hour is not repeated at all. The stamp below names two instants on the box."""
+    r = L.LocalStampResolver()
+    r.resolve_ms(datetime(2026, 11, 1, 1, 30))
+    assert r.ambiguous == 1, "the capture zone makes this stamp ambiguous; UTC does not"
+    assert r.unzoned == 0, "a zone was stated, so nothing was resolved without one"
+
+
+def test_CivilFrame_asks_for_the_CAPTURE_zone_when_none_is_named(utc, capture_tz):
+    """The same reading on the writer side. A frame that kept `None` would anchor on the reader's
+    offset, and `zone_stated` — which tells a reader whether `offset_s` describes the FILE — would
+    say so while the attribute it reports on was never asked for."""
+    anchor = datetime(2026, 10, 31, 22, 0, tzinfo=zoneinfo.ZoneInfo(NY)).timestamp()
+    t = L.CivilFrame(anchor).telemetry()
+    assert t["zone_stated"] == 1.0
+    assert t["offset_s"] == -14400.0, "EDT, the capture zone's offset — not the reader's 0"
+
+
+def test_CivilFrame_civil_counts_a_shift_against_the_FRAMES_own_zone(utc):
+    """`shifted_rows` counts rows rendered while the live zone disagreed with the frame, so the
+    comparison must read the FRAME's zone. A frame anchored at a zero offset read through the
+    reader's zone — also zero here — would see agreement at every instant and count nothing, which
+    reports a night that crossed a transition as a night that did not."""
+    london = zoneinfo.ZoneInfo("Europe/London")
+    anchor = datetime(2026, 1, 15, 12, 0, tzinfo=london).timestamp()
+    frame = L.CivilFrame(anchor, zone=london)
+    assert frame.telemetry()["offset_s"] == 0.0, "GMT in January, the same offset the reader is in"
+    frame.civil(anchor)
+    assert frame.shifted_rows == 0, "the anchor agrees with itself"
+    frame.civil(datetime(2026, 7, 15, 12, 0, tzinfo=london).timestamp())
+    assert frame.shifted_rows == 1, "BST is an hour from the frame; the reader's zone is not"

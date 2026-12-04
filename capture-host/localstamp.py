@@ -236,7 +236,9 @@ def _utcoffset_at(epoch_s: float, zone: ZoneInfo | None = None) -> timedelta:
     # `zone` names the zone the file is WRITTEN in. Without it `fromtimestamp` reads the PROCESS
     # zone, so a reader elsewhere computes a frame the capture box never used — the writer-side half
     # of residue 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone.
-    local = datetime.fromtimestamp(epoch_s) if zone is None else datetime.fromtimestamp(epoch_s, tz=zone)
+    # ONE call covers both readings: `tz=None` IS the no-argument form, so a stated zone answers
+    # and an absent one falls through to the process zone. A ternary here states no second path.
+    local = datetime.fromtimestamp(epoch_s, tz=zone)
     return local.replace(tzinfo=None) - datetime.fromtimestamp(epoch_s, tz=timezone.utc).replace(tzinfo=None)
 
 
