@@ -40,6 +40,8 @@
     "artifactPct": 0,
     "nArtifact": 0,
     "nBlocked": null,
+    "blockerColumnAbsent": null,
+    "nCellUnread": null,
     "nAbsent": 0,
     "spanMin": 92,
     "recordedMin": 92,
@@ -112,7 +114,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900,
-        "measuredSec": 300.6
+        "measuredSec": 300.6,
+        "beats": 334
       },
       {
         "tMin": 5,
@@ -122,7 +125,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 899.9,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 10,
@@ -132,7 +136,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900.1,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 15,
@@ -142,7 +147,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900,
-        "measuredSec": 300.6
+        "measuredSec": 300.6,
+        "beats": 334
       },
       {
         "tMin": 20,
@@ -152,7 +158,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 899.9,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 25,
@@ -162,7 +169,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900.1,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 30,
@@ -172,7 +180,8 @@
         "sdnn": 5,
         "pnn50": 0,
         "meanRR": 850,
-        "measuredSec": 300
+        "measuredSec": 300,
+        "beats": 353
       },
       {
         "tMin": 35,
@@ -182,7 +191,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900,
-        "measuredSec": 300.6
+        "measuredSec": 300.6,
+        "beats": 334
       },
       {
         "tMin": 40,
@@ -192,7 +202,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900.1,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 45,
@@ -202,7 +213,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 899.9,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 50,
@@ -212,7 +224,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900,
-        "measuredSec": 300.6
+        "measuredSec": 300.6,
+        "beats": 334
       },
       {
         "tMin": 55,
@@ -222,7 +235,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900.1,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 60,
@@ -232,7 +246,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 899.9,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 65,
@@ -242,7 +257,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900,
-        "measuredSec": 300.6
+        "measuredSec": 300.6,
+        "beats": 334
       },
       {
         "tMin": 70,
@@ -252,7 +268,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900.1,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 75,
@@ -262,7 +279,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 899.9,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 80,
@@ -272,7 +290,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900,
-        "measuredSec": 300.6
+        "measuredSec": 300.6,
+        "beats": 334
       },
       {
         "tMin": 85,
@@ -282,7 +301,8 @@
         "sdnn": 22,
         "pnn50": 0,
         "meanRR": 900.1,
-        "measuredSec": 299.7
+        "measuredSec": 299.7,
+        "beats": 333
       },
       {
         "tMin": 90,
@@ -292,7 +312,8 @@
         "sdnn": 22.1,
         "pnn50": 0,
         "meanRR": 899.8,
-        "measuredSec": 119.7
+        "measuredSec": 119.7,
+        "beats": 133
       }
     ]
   },

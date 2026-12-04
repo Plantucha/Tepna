@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "235748dced64"
+      "pulsedex-dsp.js": "54ba4007027a"
     }
   },
   "yield": {
@@ -641,11 +641,18 @@
       "old": "0fe9c8289eb5",
       "new": "235748dced64",
       "reason": "PR-1 (Tern batch 69 A1): pdClockCross and pdDropVerdict hold the three drop-lane detectors, and pdComputeResult reads one verdict from them instead of deriving the same three results inline. The export road computes exactly what it computed before. THE COUNTS DID NOT CHANGE: the paper-scale re-cut (analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale) left every pinned yield as it was, and only the digest moved. Re-cut after the rebase over RC-1: 233 tx / 239 flat from 900 / 900 candidates, as before."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "pulsedex-dsp.js",
+      "old": "235748dced64",
+      "new": "54ba4007027a",
+      "reason": "RW-1 (Tern batch 120 A1 to A3, batch 135 F1 and F2): parseRRInput keeps a partial stamp axis, counts unread cells and absent stamps, and reads no column when the range pick qualifies none; a window row carries beats. The paper-scale re-cut gives the same counts, 233 tx and 239 flat from 900 and 900 candidates."
     }
   ],
-  "measuredAt": "2026-12-04T10:10:46.650Z",
+  "measuredAt": "2026-12-04T10:38:19.246Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "ee1c28bb6"
+    "commit": "7f20252f7"
   }
 }
