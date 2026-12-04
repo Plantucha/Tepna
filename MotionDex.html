@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="02ef1f8276bc" data-compute-hash="8b770bca91d5">
+<html lang="en" data-manifest-hash="c43c58e64fcb" data-compute-hash="84c09c381bb7">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-HpOhkY6OqQnGijJYgmWCWtbmKNen6FzhlU1Z4v2bEMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MRDzVV8Vi9fbS1NvsdEHrI79x85hiavP+sbVzLf4mmQ=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-r0Pgup+rb8bic6TuP/hONbG9l91VUa9ang6aWZrcvA4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZspdtfpRHZqJvxpHNcQlkB9DINur60NnfRF7gybVBY=' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-iit5DTBKrdDDUpgOcvT3DP4P1Ux7wpFqdF2zKV/rnBc=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.5.0</title>
@@ -3334,7 +3334,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
  *   · toSignalFrame(type, raw, ctx) — thin normalizer mapping a node's ad-hoc
  *     parser output (e.g. parseRRInput's {vals,t0Ms,offsetMin,tsMs,usable,reason})
  *     onto the SignalFrame shape + stamps provenance incl. DexKernel.HASH.
- *   · validateFrame(frame) → {ok, errors[]} — the schema authority for §2.2.
+ *   · validateFrame(frame) → {ok, errors[], warnings[]} — the schema authority for §2.2.
  *
  * INVARIANTS (CLAUDE.md + brief §5/§6): a missing value is `null`, NEVER
  * fabricated. t0Ms obeys the floating wall-clock law (read back only via getUTC*).
@@ -3345,14 +3345,19 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
  * IRREGULAR-tsMs CONTRACT (SIGNAL-ADAPTER-FOLLOWUPS-II §6 — CGM/HRV spot-reads).
  * A `kind:'samples'` frame may be sampled either regularly (carries `fs > 0`) OR
  * irregularly (carries per-sample `tsMs[]`, no `fs` — the CGM / Welltory-HRV case).
- * For the irregular case validateFrame guarantees EXACTLY: (a) `tsMs[]` is present
- * and non-empty; (b) its finite stamps are MONOTONIC NON-DECREASING — gaps are
- * allowed (uneven cadence, dropped samples), equal stamps are allowed (a repeated
- * sample), but a backwards step is REJECTED (floating `tMs` only ever advances —
- * Clock Contract §1); (c) non-finite entries are skipped (a missing stamp is its
- * own gap, not a fabrication); (d) `t0Ms` is the recording anchor = the first
- * finite stamp, never fabricated. OxyDex (1 Hz nominal, drops/repeats) and GlucoDex
- * (CGM, ~5 min cadence) both rely on this; the rule is enforced below + tested.
+ * Whenever a usable frame of EITHER kind carries `tsMs[]`, validateFrame guarantees
+ * EXACTLY (SF-1, Tern batch 95): (a) `tsMs.length` equals the payload length;
+ * (b) non-finite entries are skipped (a missing stamp is its own gap, not a
+ * fabrication); (c) `t0Ms` is the first finite stamp, never fabricated; (d) gaps and
+ * equal stamps are allowed. A backwards step is REJECTED on a samples frame (floating
+ * `tMs` only ever advances — Clock Contract §1). On an intervals frame it is COUNTED
+ * in `warnings[]` and passes: the Polar Sensor Logger writes a stamp ~2 s back after a
+ * missed beat, and the intervals, not the stamps, carry the beat sequence.
+ * PAYLOAD (SF-1 F1): a numeric payload holds finite numbers or null; a row payload
+ * holds plain objects, and their key values are NOT checked; any other object (the
+ * PPG channel container) is outside the member check. A declared `fs` is a finite
+ * number > 0 (F3). OxyDex (1 Hz nominal, drops/repeats) and GlucoDex (CGM, ~5 min
+ * cadence) both rely on this; the rule is enforced below + tested.
  * ──────────────────────────────────────────────────────────────────────── */
 /**
  * @typedef {Object} SignalFrameProvenance
@@ -3550,6 +3555,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   function _count(v) {
     return typeof v === 'number' && isFinite(v) && v >= 0 && Math.floor(v) === v ? v : null;
   }
+  // SF-1 — a typed array (Float64Array …) is a numeric payload; a DataView is not.
+  function _isTyped(v) {
+    return typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(v) && !(typeof DataView !== 'undefined' && v instanceof DataView);
+  }
+
   function toSignalFrame(signalType, raw, ctx) {
     ctx = ctx || {};
     raw = raw || {};
@@ -3584,7 +3594,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 
     if (kind === 'intervals') {
       var iv = raw.intervals != null ? raw.intervals : raw.vals;
-      frame.intervals = iv && iv.length != null ? Array.prototype.slice.call(iv) : null;
+      /* SF-1 F1 (Tern batch 95) — only an array or a typed array is a payload. A string carries a
+         `length` too, so `slice` split it into one-character intervals. The gate sees what the
+         adapter sent: any other shape stores null, and validateFrame refuses a usable frame over it. */
+      frame.intervals = iv && (Array.isArray(iv) || _isTyped(iv)) ? Array.prototype.slice.call(iv) : null;
       // THE COUNTS THAT SAY HOW MANY INTERVALS THE PARSER REMOVED travel with the intervals it kept
       // (residue 2026-11-08-tosignalframe-drops-the-pulsedex-artifact-counts). The frame used to
       // carry the survivors alone, so a consumer could not tell 300 clean intervals from 300 left
@@ -3597,7 +3610,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       };
     } else if (kind === 'samples') {
       frame.samples = raw.samples != null ? raw.samples : null;
-      frame.fs = raw.fs === undefined ? null : raw.fs;
+      /* SF-1 F3 — `fs` stores only a number. A blank cell arrived as '' and passed whenever tsMs
+         stood. `Number(raw.fs)` would turn '' into 0, so any other value stores null (§∅). */
+      frame.fs = typeof raw.fs === 'number' ? raw.fs : null;
     }
     frame.contentId = computeContentId(frame); // EXPORT-IDENTITY §2.1: additive, optional, identity-free
     return frame;
@@ -3609,10 +3624,13 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   /** @param {SignalFrame} frame */
   function validateFrame(frame) {
     var errors = [];
+    // SF-1 F2 — additive: what the gate counted and did not refuse. Always present, so an empty
+    // list is a measured "nothing counted", never a missing field.
+    var warnings = [];
     var push = function (m) {
       errors.push(m);
     };
-    if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'] };
+    if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'], warnings: warnings };
 
     var spec = _spec(frame.signalType);
     if (!frame.signalType || !spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
@@ -3654,32 +3672,83 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
           push('intervals[] has non-finite values');
       } else if (frame.kind === 'samples') {
         if (!frame.samples || frame.samples.length == null || frame.samples.length === 0) push('usable samples frame needs samples');
+        else {
+          var bad = _badSampleMember(frame.samples);
+          if (bad) push(bad);
+        }
         // A regularly-sampled signal carries fs>0; an irregularly-sampled one (CGM,
         // HRV summary spot-reads) carries per-sample tsMs instead. One is required.
         var hasFs = typeof frame.fs === 'number' && isFinite(frame.fs) && frame.fs > 0;
         var hasTs = Array.isArray(frame.tsMs) && frame.tsMs.length > 0;
         if (!hasFs && !hasTs) push('usable samples frame needs fs > 0 or per-sample tsMs');
-        // Irregular-tsMs contract (§6): gaps OK, but the finite stamps must be monotonic
-        // non-decreasing — a backwards step violates the floating-tMs law. Non-finite
-        // entries are skipped (their own gap). Equal stamps (repeats) pass.
-        if (hasTs && frame.tsMs) {
-          var _tsA = frame.tsMs;
-          var _prev = null,
-            _mono = true;
-          for (var _i = 0; _i < _tsA.length; _i++) {
-            var _t = _tsA[_i];
-            if (typeof _t !== 'number' || !isFinite(_t)) continue;
-            if (_prev !== null && _t < _prev) {
-              _mono = false;
-              break;
-            }
-            _prev = _t;
-          }
-          if (!_mono) push('tsMs must be monotonic non-decreasing (gaps allowed, no backwards step)');
+      }
+      /* SF-1 F2 (Tern batch 95, Crane #11891) — the stamp checks run for BOTH kinds. The intervals
+         frame is the published input to PulseDex.compute (signal-orchestrate.js), and this leg
+         never read its tsMs. */
+      if (Array.isArray(frame.tsMs) && frame.tsMs.length > 0) {
+        var pay = frame.kind === 'intervals' ? frame.intervals : frame.samples;
+        if (pay && pay.length != null && frame.tsMs.length !== pay.length) push('tsMs.length ' + frame.tsMs.length + ' must equal the payload length ' + pay.length);
+        // Gaps OK, equal stamps (repeats) OK; non-finite entries are skipped (their own gap).
+        var _prev = null,
+          _first = null,
+          _back = 0;
+        for (var _i = 0; _i < frame.tsMs.length; _i++) {
+          var _t = frame.tsMs[_i];
+          if (typeof _t !== 'number' || !isFinite(_t)) continue;
+          if (_first === null) _first = _t;
+          if (_prev !== null && _t < _prev) _back++;
+          _prev = _t;
+        }
+        if (_first !== null && frame.t0Ms !== _first) push('t0Ms ' + frame.t0Ms + ' must equal the first finite tsMs stamp ' + _first);
+        /* A backwards step violates the floating-tMs law, so a samples frame refuses it. An RR
+           frame COUNTS it instead: the Polar Sensor Logger writes a stamp about 2 s back after a
+           missed beat on 11 of 27 corpus H10 nights, and the captured bytes are immutable. The
+           intervals carry the beat sequence, and PulseDex reads them, not the stamps. */
+        if (_back) {
+          if (frame.kind === 'samples') push('tsMs must be monotonic non-decreasing (gaps allowed, no backwards step)');
+          else warnings.push('tsMs steps backwards ' + _back + ' time(s); the intervals stand, the stamps there do not');
         }
       }
     }
-    return { ok: errors.length === 0, errors: errors };
+    // SF-1 F3 — a declared fs is a finite rate above 0, on either path.
+    if (frame.kind === 'samples' && frame.fs != null && !(typeof frame.fs === 'number' && isFinite(frame.fs) && frame.fs > 0))
+      push('fs must be null or a finite number > 0, got ' + JSON.stringify(frame.fs));
+    return { ok: errors.length === 0, errors: errors, warnings: warnings };
+  }
+
+  /* SF-1 F1 (Tern batch 95, Crane #11891) — the samples payload is inspected by its SHAPE, because
+     no signal spec names which row keys hold values:
+       · a typed array, or an array of primitives: every member is a finite number or null;
+       · an array of rows: every member is a plain object. Its key values are NOT checked — an
+         OxyDex row carries its stamp `t`, and a Welltory row carries every value as a string;
+       · any other object (the PPG channel container { ch, amb, relSec, … }) is outside this check.
+     The first bad member is named by index. */
+  function _badSampleMember(S) {
+    var i;
+    if (_isTyped(S)) {
+      for (i = 0; i < S.length; i++) if (!isFinite(S[i])) return 'samples[' + i + '] is not a finite number';
+      return null;
+    }
+    if (!Array.isArray(S)) return null;
+    var rows = false;
+    for (i = 0; i < S.length; i++)
+      if (S[i] !== null && S[i] !== undefined) {
+        rows = typeof S[i] === 'object';
+        break;
+      }
+    for (i = 0; i < S.length; i++) {
+      var v = S[i];
+      if (rows) {
+        if (!(v && typeof v === 'object' && !Array.isArray(v))) return 'samples[' + i + '] is not a row object, got ' + _show(v);
+      } else if (!(v === null || (typeof v === 'number' && isFinite(v)))) return 'samples[' + i + '] is not a finite number or null, got ' + _show(v);
+    }
+    return null;
+  }
+  function _show(v) {
+    if (v === undefined) return 'undefined';
+    if (typeof v === 'number') return String(v);
+    var j = JSON.stringify(v);
+    return j === undefined ? typeof v : j.length > 24 ? j.slice(0, 24) + '…' : j;
   }
 
   // A one-line human summary the unifier/OverDex print under each routed file.
@@ -3691,6 +3760,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     var head = frame.signalType + '/' + frame.kind + ' · ' + n + (unit ? ' ' + unit : '') + ' · ' + (frame.usable ? 'usable' : 'UNUSABLE');
     if (!frame.usable && frame.reason) head += ' — ' + frame.reason;
     if (!v.ok) head += '  [INVALID: ' + v.errors.join('; ') + ']';
+    // SF-1 F2 — a counted warning reaches the line the reader sees, so it is never silent.
+    if (v.warnings.length) head += '  [NOTE: ' + v.warnings.join('; ') + ']';
     return head;
   }
 
@@ -5577,6 +5648,27 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     },
     movementIndex: { label: 'Movement index', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean per-epoch activity count — direct (lower = more restful)' },
     immobileFrac: { label: 'Immobile time', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of 30 s epochs below the movement threshold — direct' },
+    /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
+       `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
+       out of that list (O-5, tests/dex-tests.js:51167): a row that prints a measurement carries a
+       grade, and the deny list keeps only the rows that print none. Both are direct parser counts,
+       so both are `measured`, and the two labels leave `_META_DENY` below in the same change. */
+    streams: {
+      label: 'Streams',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Rows the parser kept per IMU stream (ACC / GYRO / MAGN / chest ACC) — a direct count'
+    },
+    durSec: {
+      label: 'Recording span',
+      unit: 's',
+      goodDirection: 'up',
+      depth: 'basic',
+      evidence: 'measured',
+      cite: 'First to last kept sample — a direct span, never a scheduled or requested duration'
+    },
     /* 🔗 EMITTED AT A NESTED PATH, not under this id's name — so it is NOT dormant: a compute site
        exists and its value reaches the export. `motionSQI()` computes it (motiondex-dsp.js:1314,
        `clamp(1 − clipFrac·5 − flatFrac − offFrac·2, 0, 1)`) and the node export surfaces it at
@@ -5715,7 +5807,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     'respiratory rate': 'respRate',
     'resp rate': 'respRate',
     'effort amplitude': 'effortAmp',
-    'effort present': 'effortPresent'
+    'effort present': 'effortPresent',
+    'recording span': 'durSec',
+    span: 'durSec'
   };
 
   function _norm(s) {
@@ -5777,8 +5871,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     'sample rate': 1,
     recording: 1,
     duration: 1,
-    'recording span': 1,
-    streams: 1,
+    /* A5 (Tern batch 62): `recording span` and `streams` left this list for the registry above. Both
+       rows print a measured count, and a measurement carries a grade. The four `* samples` keys stay,
+       because no surface prints them today. */
     'acc samples': 1,
     'gyro samples': 1,
     'magn samples': 1,
@@ -11182,6 +11277,16 @@ __exports.MotionDex = window.MotionDex;
     return '<div class="mx-row"><span>' + evBadge(label) + ' ' + esc(label) + '</span><b>' + esc(val) + (sub ? '</b> <span class="kpi-sub">' + esc(sub) + '</span>' : '</b>') + '</div>';
   }
 
+  /* ∅ F1 (Tern batch 154) — THE REFUSED COUNT NOBODY READ. `activity()` and `bodyPosition()` have
+     published `lowCoverageEpochs` since they shipped (motiondex-dsp.js:1570, :1440), and the export
+     carries it (:2961), but no render surface read it. A reader saw 120 epochs of a 480-epoch span and
+     could not tell a short recording from one whose epochs the engine REFUSED for coverage. The count
+     annotates the population beside it, under the owner ruling that reduced coverage annotates. A count
+     the producer never made prints nothing: a 0 refusal is a measured fact, and an absent one is not. */
+  function refusedPop(n) {
+    return typeof n === 'number' && isFinite(n) && n > 0 ? ', ' + n + ' refused for low coverage' : '';
+  }
+
   /* ∅ — THE STATED POPULATION IS THE DENOMINATOR THAT WAS USED, NEVER THE TRACK LENGTH.
      `bodyPosition()` divides every dwell fraction by COVERED epochs (motiondex-dsp.js:1008), and its
      track keeps a dense `unknown` entry for each NON-RECORDING epoch, so `track.length` is the SPAN.
@@ -11191,10 +11296,49 @@ __exports.MotionDex = window.MotionDex;
      still worth the reader's attention, so it stays BESIDE the population, never as it. An absent
      `coveredEpochs` is NAMED here, because a substituted span is a population nobody measured. */
   function positionPop(pos) {
+    var ref = refusedPop(pos && pos.lowCoverageEpochs);
     var cov = pos && pos.coveredEpochs;
-    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent';
+    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent' + ref;
     var span = pos.track ? pos.track.length : null;
-    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '');
+    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '') + ref;
+  }
+
+  /* ∅ A7 (Tern batch 62) — the immobile row divided by `coveredEpochs` and, where that was absent,
+     printed `epochs.length`. That length is the SPAN: `activity()` keeps a dense entry for every
+     non-recording epoch (motiondex-dsp.js:1486 pushes one per blanking run), so the substitute
+     overstates the population the percent describes. No producer reaches the fallback today, which
+     is why it must NAME the absence rather than fill it. `positionPop` above answers the same
+     question for the posture half, and this reads its shape deliberately. */
+  function actigraphyPop(act) {
+    var ref = refusedPop(act && act.lowCoverageEpochs);
+    var cov = act && act.coveredEpochs;
+    if (typeof cov !== 'number' || !isFinite(cov)) return 'recorded epoch count absent' + ref;
+    var span = act && act.epochs ? act.epochs.length : null;
+    return cov + ' recorded epochs' + (typeof span === 'number' && span > cov ? ' of ' + span + ' in the span' : '') + ref;
+  }
+
+  /* A5 (Tern batch 62) — the span printed `(durSec / 60).toFixed(0) + ' min'`, so a 24 s recording
+     read `0 min` and a reader saw a span of nothing. Under a minute the span prints seconds. An
+     absent or non-finite `durSec` stays an em dash, because a span nobody measured is not a zero. */
+  function mxSpan(durSec) {
+    if (typeof durSec !== 'number' || !isFinite(durSec) || durSec < 0) return '—';
+    if (durSec < 60) return durSec.toFixed(0) + ' s';
+    return (durSec / 60).toFixed(0) + ' min';
+  }
+
+  /* ∅ A5 (Tern batch 62) — the Streams row read each count through `|| 0`, so a stream the parser
+     never counted published as a stream of zero kept rows. A count the parser DID make is printed,
+     including a measured 0, and an absent one is named with the em dash every other row uses. */
+  function mxRows(n) {
+    return typeof n === 'number' && isFinite(n) ? String(n) : '—';
+  }
+
+  /* A6 (Tern batch 62) — an epoch with no `moving` verdict read "not recording" whatever the cause.
+     The node names the cause on the epoch itself (`reason: 'blanking-run'`, motiondex-dsp.js:1486),
+     so the tooltip carries it and the reader can tell a blanked span from a stream that stopped. */
+  function absentEpochWhy(e) {
+    var r = e && e.reason;
+    return r ? 'not recording · ' + r : 'not recording';
   }
 
   // fraction of RECORDED (present!=null) epochs in which effort was present — coverage-honest:
@@ -11237,8 +11381,12 @@ __exports.MotionDex = window.MotionDex;
     for (i = 0; i < epochs.length; i++) {
       var e = epochs[i];
       var cls = e.moving == null ? 'mx-sp mx-sp-nul' : e.moving ? 'mx-sp' : 'mx-sp mx-sp-off';
-      var h = e.count != null && maxC > 0 ? Math.max(8, Math.round((e.count / maxC) * 100)) : 100;
-      var ttl = e.moving == null ? 'not recording' : (e.moving ? 'moving' : 'still') + ' · ' + num(e.count, 2);
+      /* A2 (Tern batch 62) — a still night has `maxC` 0, so every MEASURED count of 0 took the
+         `: 100` arm and the chart drew a full bar for each epoch: the one input where stillness
+         reads as maximum movement. A measured count now takes the 8 % floor whatever the maximum,
+         and the 100 arm belongs to `count: null` alone, where `mx-sp-nul` already hatches the bar. */
+      var h = e.count == null ? 100 : maxC > 0 ? Math.max(8, Math.round((e.count / maxC) * 100)) : 8;
+      var ttl = e.moving == null ? absentEpochWhy(e) : (e.moving ? 'moving' : 'still') + ' · ' + num(e.count, 2);
       bars += '<span class="' + cls + '" style="height:' + h + '%" title="' + esc(ttl) + '"></span>';
     }
     return '<div class="mx-spark">' + bars + '</div>' + sparkKey('Activity counts', 'per 30 s epoch');
@@ -11359,8 +11507,35 @@ __exports.MotionDex = window.MotionDex;
     return head + (lost.length ? ' Rows dropped by the parser: ' + lost.join(', ') + '.' : '');
   }
 
+  /* A1 (Tern batch 62) — THE SURFACE'S OWN MEMORY. `fill` reveals a card and nothing hid one again,
+     and `motiondex-app.js` clears no panel before it calls the render. A second drop therefore kept
+     the first drop's numbers under a KPI grid that described the new file, and the empty-state return
+     cleared the grid alone. Every panel starts hidden in `MotionDex.src.html`, so this restores the
+     first-load state. `mxKpiGrid` carries no `display:none` of its own, which is why the empty-state
+     sentence still shows after this clear. */
+  var MX_PANELS = [
+    ['mxPositionCard', 'mxPosition'],
+    ['mxEffortCard', 'mxEffort'],
+    ['mxActivityCard', 'mxActivity'],
+    ['mxQualityCard', 'mxQuality']
+  ];
+  function hidePanels() {
+    for (var i = 0; i < MX_PANELS.length; i++) {
+      var c = $(MX_PANELS[i][0]);
+      if (c) {
+        c.innerHTML = '';
+        c.style.display = 'none';
+      }
+      var t = $(MX_PANELS[i][1]);
+      if (t) t.style.display = 'none';
+    }
+    var kt = $('mxKPI');
+    if (kt) kt.style.display = 'none';
+  }
+
   // renderSummary(summary) → paints every section of the shared scaffold
   function renderSummary(summary) {
+    hidePanels(); // A1 — BEFORE the empty-state return, which clears the grid alone
     var grid = $('mxKpiGrid');
     if (!summary || !summary.streams || (!summary.streams.acc && !summary.streams.chestAcc)) {
       if (grid) grid.innerHTML = '<div class="mx-empty">' + esc(emptyNote(summary)) + ' Drop Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> files (Verity or H10).</div>';
@@ -11414,7 +11589,7 @@ __exports.MotionDex = window.MotionDex;
       var a = activitySpark(act.epochs);
       a += row('Activity counts', num(act.totalCounts, 1), 'Σ dynamic g');
       a += row('Movement index', num(act.movementIndex, 2), 'per 30 s epoch');
-      a += row('Immobile time', pct(act.immobileFrac), (act.coveredEpochs != null ? act.coveredEpochs : (act.epochs || []).length) + ' recorded epochs');
+      a += row('Immobile time', pct(act.immobileFrac), actigraphyPop(act));
       fill('mxActivityCard', 'mxActivity', a);
     }
 
@@ -11427,23 +11602,38 @@ __exports.MotionDex = window.MotionDex;
       var q = prov;
       if (sqi.conf != null) {
         q += row('Signal quality', num(sqi.conf, 2) + '×', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
-        q +=
-          '<div class="mx-row"><span>Streams</span><b>ACC ' +
-          (summary.streams.acc || 0) +
-          ' · GYRO ' +
-          (summary.streams.gyro || 0) +
-          ' · MAGN ' +
-          (summary.streams.mag || 0) +
-          ' · chest ' +
-          (summary.streams.chestAcc || 0) +
-          '</b></div>';
-        q += '<div class="mx-row"><span>Recording span</span><b>' + (summary.durSec ? (summary.durSec / 60).toFixed(0) + ' min' : '—') + '</b></div>';
+        /* A5 (Tern batch 62) — these two rows were hand-built `.mx-row` markup, so they carried no
+           evidence badge at all, on labels no registry could resolve. `row()` is the badged path,
+           and `motiondex-registry.js` now declares both labels. §🎫: an unbadged number is a bug
+           of wrong-unit severity, and a new surface inherits nothing. */
+        q += row(
+          'Streams',
+          'ACC ' + mxRows(summary.streams.acc) + ' · GYRO ' + mxRows(summary.streams.gyro) + ' · MAGN ' + mxRows(summary.streams.mag) + ' · chest ' + mxRows(summary.streams.chestAcc),
+          'rows the parser kept, per stream'
+        );
+        q += row('Recording span', mxSpan(summary.durSec), 'first to last kept sample');
       }
       fill('mxQualityCard', 'mxQuality', q);
     }
   }
 
-  global.MOTIONUI = { renderSummary: renderSummary, positionBar: positionBar, effortSpark: effortSpark, activitySpark: activitySpark, effortPresentPct: effortPresentPct, positionPop: positionPop };
+  /* The helpers A1, A5, A6 and A7 added are EXPORTED, for the reason `positionPop` is: the node
+     lane executes this file with a document that returns null for every id, so a helper the
+     harness cannot call is a helper no gate judges. */
+  global.MOTIONUI = {
+    renderSummary: renderSummary,
+    positionBar: positionBar,
+    effortSpark: effortSpark,
+    activitySpark: activitySpark,
+    effortPresentPct: effortPresentPct,
+    positionPop: positionPop,
+    actigraphyPop: actigraphyPop,
+    refusedPop: refusedPop,
+    mxSpan: mxSpan,
+    mxRows: mxRows,
+    absentEpochWhy: absentEpochWhy,
+    hidePanels: hidePanels
+  };
 })(window);
 
 // ESM-from-birth dual-mode (mirrors glucodex-render): the IIFE attaches window.MOTIONUI for the
