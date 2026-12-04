@@ -57281,6 +57281,110 @@
       T.eq('a clean PPI night reports zero blocked', PR(clean).nBlocked, 0);
     });
 
+    /* ════ SF-1 · validateFrame inspects the payload, the stamps and fs (Tern batch 95) ═══════════════
+       Crane #11891, accepted by Kestrel #11896. The gate read only the payload's length, so a NaN, a
+       blank or an undefined passed into the compute (F1). The intervals leg never read tsMs (F2), and
+       `fs` stored whatever arrived, so a blank cell passed whenever tsMs stood (F3).
+       The rules follow the shipped frames, measured before the edit on 161 usable frames (0 refused):
+         · a numeric payload holds finite numbers or null; a row payload holds plain objects (key
+           values unchecked: an OxyDex row carries its stamp `t`, a Welltory row carries strings);
+         · both kinds refuse a tsMs whose length differs from the payload, and a t0Ms that is not the
+           first finite stamp. A samples frame refuses a backward step. An RR frame COUNTS it in
+           `warnings`: the Polar Sensor Logger writes a stamp ~2 s back after a missed beat on 11 of
+           27 corpus H10 nights, and captured bytes are immutable. */
+    group('SF-1 — validateFrame refuses a non-finite member, a mismatched stamp axis and a non-numeric fs (Tern batch 95)', 'signal-frame · validate · regression', function (T) {
+      var SF = env.SignalFrame;
+      if (!SF || typeof SF.toSignalFrame !== 'function' || typeof SF.validateFrame !== 'function') {
+        T.ok('env.SignalFrame.toSignalFrame + validateFrame available', false, 'not wired');
+        return;
+      }
+      var CTX = { adapter: 'sf1-test' };
+      var T0 = Date.UTC(2026, 5, 17, 22, 0, 0);
+      function spo2(samples, extra) {
+        var raw = { samples: samples, fs: 1, t0Ms: T0, usable: true };
+        for (var k in extra || {}) raw[k] = extra[k];
+        return SF.toSignalFrame('spo2', raw, CTX);
+      }
+      function rr(iv, ts, t0) {
+        return SF.toSignalFrame('rr', { intervals: iv, tsMs: ts, t0Ms: t0 === undefined ? (ts ? ts[0] : null) : t0, offsetMin: null, usable: true }, CTX);
+      }
+      function verdict(fr) {
+        var v = SF.validateFrame(fr);
+        return (v.ok ? 'ok' : 'refused') + '|' + v.errors.join('; ');
+      }
+
+      // ── F1 · Shrike's six inputs, each refused at the member it names ──
+      T.ok('F1 · a NaN sample is refused at its index', /^refused\|.*samples\[1\] is not a finite number/.test(verdict(spo2([97, NaN, 96]))), verdict(spo2([97, NaN, 96])));
+      T.ok('F1 · a blank sample is refused at its index', /^refused\|.*samples\[2\] is not a finite number or null, got ""/.test(verdict(spo2([97, 96, '']))), verdict(spo2([97, 96, ''])));
+      T.ok(
+        'F1 · a NaN inside a typed array is refused',
+        /^refused\|.*samples\[0\] is not a finite number/.test(verdict(spo2(new Float64Array([NaN, 97])))),
+        verdict(spo2(new Float64Array([NaN, 97])))
+      );
+      T.ok('F1 · a NaN among row objects is refused as a non-row', /^refused\|.*samples\[1\] is not a row object, got NaN/.test(verdict(spo2([{ v: 97 }, NaN]))), verdict(spo2([{ v: 97 }, NaN])));
+      T.ok('F1 · a string among row objects is refused as a non-row', /^refused\|.*samples\[1\] is not a row object, got "x"/.test(verdict(spo2([{ v: 97 }, 'x']))), verdict(spo2([{ v: 97 }, 'x'])));
+      T.ok(
+        'F1 · an undefined sample is refused',
+        /^refused\|.*samples\[1\] is not a finite number or null, got undefined/.test(verdict(spo2([97, undefined, 96]))),
+        verdict(spo2([97, undefined, 96]))
+      );
+      // controls · the shipped payload shapes pass
+      T.eq('F1 control · a null member is an absence and passes', verdict(spo2([97, null, 96])), 'ok|');
+      T.eq('F1 control · a finite typed array passes', verdict(spo2(new Float64Array([97, 96]))), 'ok|');
+      T.eq('F1 control · a row with string values passes (Welltory writes every value as a string)', verdict(spo2([{ rmssd: '42' }, { rmssd: '' }])), 'ok|');
+      T.eq('F1 control · a row with a non-numeric stamp passes (OxyDex writes `t`)', verdict(spo2([{ t: '22:00:01', spo2: 97 }])), 'ok|');
+      T.eq('F1 control · a channel object is outside the member check (PpgDex)', verdict(spo2({ ch: [[1, 2]], amb: null, relSec: [0, 1], n: 2, durSec: 1, length: 2 })), 'ok|');
+
+      // ── F1 · toSignalFrame takes only an array or a typed array as intervals ──
+      var strFr = SF.toSignalFrame('rr', { vals: '812', t0Ms: null, usable: true }, CTX);
+      T.eq('F1 · a string vals is not split into one-character intervals', strFr.intervals, null);
+      T.ok('…and the usable frame over it is refused', /^refused\|usable intervals frame needs a non-empty intervals/.test(verdict(strFr)), verdict(strFr));
+      var typFr = SF.toSignalFrame('rr', { vals: new Float64Array([812, 830]), t0Ms: null, usable: true }, CTX);
+      T.eq('F1 control · a typed-array vals is copied into a plain array', JSON.stringify(typFr.intervals), '[812,830]');
+
+      // ── F2 · the stamp axis, on BOTH kinds ──
+      var ts = [T0, T0 + 1000, T0 + 2000];
+      T.ok(
+        'F2 · an RR tsMs one short of the intervals is refused',
+        /tsMs\.length 2 must equal the payload length 3/.test(verdict(rr([1000, 1000, 1000], ts.slice(0, 2)))),
+        verdict(rr([1000, 1000, 1000], ts.slice(0, 2)))
+      );
+      T.ok('F2 · a samples tsMs one short is refused', /tsMs\.length 2 must equal the payload length 3/.test(verdict(spo2([97, 96, 95], { fs: null, tsMs: ts.slice(0, 2) }))));
+      T.ok(
+        'F2 · an RR t0Ms that is not the first stamp is refused',
+        /t0Ms .* must equal the first finite tsMs stamp/.test(verdict(rr([1000, 1000, 1000], ts, T0 - 1000))),
+        verdict(rr([1000, 1000, 1000], ts, T0 - 1000))
+      );
+      T.ok('F2 · a samples t0Ms that is not the first stamp is refused', /t0Ms .* must equal the first finite tsMs stamp/.test(verdict(spo2([97, 96, 95], { fs: null, tsMs: ts, t0Ms: T0 - 1000 }))));
+      T.eq('F2 control · t0Ms equal to the first FINITE stamp passes (a leading NaN stamp is its own gap)', verdict(rr([1000, 1000, 1000], [NaN, T0 + 1000, T0 + 2000], T0 + 1000)), 'ok|');
+      // The measured Polar Sensor Logger shape: a doubled RR (missed beat), then a stamp ~2 s back.
+      var polIv = [1000, 1000, 2000, 1000, 1000],
+        polTs = [T0, T0 + 1000, T0 + 3000, T0 + 1850, T0 + 2850];
+      var pv = SF.validateFrame(rr(polIv, polTs));
+      T.eq('F2 · an RR frame with a backward stamp step still passes', pv.ok + '|' + pv.errors.join('; '), 'true|');
+      T.eq('…and the step is COUNTED in warnings, never silent', pv.warnings.join('; '), 'tsMs steps backwards 1 time(s); the intervals stand, the stamps there do not');
+      T.ok(
+        '…and describeFrame prints it on the line the Data Unifier and OverDex show',
+        /\[NOTE: tsMs steps backwards 1 time\(s\)/.test(SF.describeFrame(rr(polIv, polTs))),
+        SF.describeFrame(rr(polIv, polTs))
+      );
+      T.ok('F2 control · a monotonic RR frame prints no NOTE', !/NOTE/.test(SF.describeFrame(rr([1000, 1000, 1000], ts))));
+      T.ok('F2 · the same backward step on a samples frame is refused', /tsMs must be monotonic non-decreasing/.test(verdict(spo2([97, 96, 95, 94, 93], { fs: null, tsMs: polTs }))));
+      T.eq('F2 control · a monotonic RR frame carries an EMPTY warnings list, never a missing field', JSON.stringify(SF.validateFrame(rr([1000, 1000, 1000], ts)).warnings), '[]');
+      T.eq('F2 control · the not-an-object refusal carries warnings too', JSON.stringify(SF.validateFrame(null).warnings), '[]');
+
+      // ── F3 · fs is a number or null ──
+      T.eq('F3 · a blank fs stores null', spo2([97], { fs: '' }).fs, null);
+      T.eq('F3 · a numeric string fs stores null (never coerced)', spo2([97], { fs: '25' }).fs, null);
+      T.eq('F3 control · a numeric fs is kept', spo2([97], { fs: 25 }).fs, 25);
+      var blankFs = spo2([97, 96], { tsMs: [T0, T0 + 1000] });
+      blankFs.fs = '';
+      T.ok('F3 · a frame built by hand with a blank fs is refused even with tsMs', /fs must be null or a finite number > 0, got ""/.test(verdict(blankFs)), verdict(blankFs));
+      var zeroFs = spo2([97, 96], { fs: 0, tsMs: [T0, T0 + 1000] });
+      T.ok('F3 · fs 0 is refused even with tsMs', /fs must be null or a finite number > 0, got 0/.test(verdict(zeroFs)), verdict(zeroFs));
+      T.eq('F3 control · fs null with tsMs passes', verdict(spo2([97, 96], { fs: null, tsMs: [T0, T0 + 1000] })), 'ok|');
+    });
+
     /* ════ SignalFrame keeps the parser's removal counts beside the intervals ═══════════════════════
        Residue 2026-11-08-tosignalframe-drops-the-pulsedex-artifact-counts. toSignalFrame copied the
        surviving intervals and dropped nRaw, nUsable, nBlocked and timeRatio, so a frame could not say
@@ -113833,7 +113937,8 @@
             acc += nn[i];
             ts.push(acc);
           }
-          return SF.toSignalFrame('rr', { intervals: nn, tsMs: ts, t0Ms: t0, offsetMin: null, usable: true }, { adapter: 'synthetic' });
+          // SF-1 F2 — t0Ms is the first stamp, as parseRRInput writes it; the fake once started one interval earlier.
+          return SF.toSignalFrame('rr', { intervals: nn, tsMs: ts, t0Ms: ts[0], offsetMin: null, usable: true }, { adapter: 'synthetic' });
         },
         spo2: function () {
           var t0 = U2(2026, 5, 17, 23, 0, 0),
@@ -130215,7 +130320,9 @@
           var nUse = a.filter(function (v) {
             return v >= 250 && v <= 3000;
           }).length;
-          return { vals: a, t0Ms: stamped ? t0 : null, offsetMin: null, tsMs: ts, sourceFormat: 'rr', nRaw: a.length, nUsable: nUse, usable: nUse >= 10, reason: null };
+          /* SF-1 F2 — t0Ms is the FIRST stamp, as parseRRInput writes it (pulsedex-dsp.js, `if (t0Ms === null) t0Ms = p.tMs`).
+             This fake once set t0Ms one interval before its first stamp, a shape no shipped parser writes. */
+          return { vals: a, t0Ms: stamped ? ts[0] : null, offsetMin: null, tsMs: ts, sourceFormat: 'rr', nRaw: a.length, nUsable: nUse, usable: nUse >= 10, reason: null };
         }
         var bad = 0;
         for (var s = 1; s <= 30; s++) {
