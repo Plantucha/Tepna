@@ -66207,6 +66207,118 @@
       T.approx('…while a real list is unchanged', G._mean([120, 130]), 125, 1e-9);
     });
 
+    /* ════ ∅ · GC-1 · A DAY ROW CARRIES THE SHARE OF THE DAY IT COVERS ════════════════════════════
+       Residue `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`, Shrike ABS-glucodex-dsp G4.
+       `perDay` kept every day over a 6-reading floor and published `mean`, `tir`, `gmi` and `cv`
+       with no coverage figure, so four days of 30 minutes each took four rows reading `tir 100`.
+       The owner rule says a reduced coverage annotates, so the row now carries `coveragePct` over
+       `coverageOf`, and the floor stays where it was.
+
+       THE DENOMINATOR IS THE FULL CALENDAR DAY, AND C BELOW IS WHY. A record of one 60-minute day
+       holds 12 grid cells, so `nMeasured / cellsInDay` reads 100 % on exactly the day the figure
+       exists for. `coverageOf` is 1440 minutes at the MEASURED cadence, and a day of 12 cells reads
+       4.2 %. `cellsInDay` rides beside it as the grid's own count, never as the population.
+
+       ADRR takes the same disclosure. Its floor is 20 readings in a day, which is under two hours at
+       a 5-minute cadence, and each day that clears it counts as one full day in the mean. D reads a
+       mean over 2 days of the 4 the record holds, and `adrrDays` of `adrrDaysOf` says so. */
+    group('GlucoDex ∅ — a day row carries the share of the day it covers, and ADRR names the days it averaged', 'glucodex-dsp · absence · day-coverage', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.analyze !== 'function') {
+        T.skip('GLUDSP.analyze available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0),
+        DAY = 1440;
+      // one carrier for every plant: minutes-from-T0 → a frame the DSP accepts, so the plants differ
+      // in their stamps alone.
+      function frame(pairs) {
+        var tMs = [],
+          vMgdl = [];
+        for (var i = 0; i < pairs.length; i++) {
+          tMs.push(T0 + pairs[i][0] * M);
+          vMgdl.push(pairs[i][1]);
+        }
+        return { tMs: tMs, vMgdl: vMgdl, unit: 'mg/dL', t0Ms: tMs[0] };
+      }
+      function days(nDays, minsPerDay, startMin, dayOffset) {
+        var out = [];
+        for (var d = 0; d < nDays; d++) for (var m = 0; m < minsPerDay; m += 5) out.push([(d + (dayOffset || 0)) * DAY + (startMin || 0) + m, 110 + (m % 20)]);
+        return out;
+      }
+      function rowsOf(r) {
+        return (r && r.daily) || [];
+      }
+
+      /* A — the row's own shape: four days holding 08:00–08:30 each. Every row still publishes
+         `tir 100` over 6 readings, and every row now states that it covers 2.1 % of its day. */
+      var a = G.analyze(frame(days(4, 30, 480)), null, {});
+      var aR = rowsOf(a);
+      T.eq('four 30-minute days still take four rows — the floor did not move', aR.length, 4);
+      T.eq('…and each row still publishes a time in range', aR[0].tir + '/' + aR[3].tir, '100/100');
+      T.eq('∅ …with the share of the day it covers', aR[0].coveragePct, 2.1);
+      T.eq('∅ …over the population that share came from', aR[0].coverageOf, 288);
+      T.eq('∅ …which is 1440 minutes at the measured cadence', 1440 / a.cadence, aR[0].coverageOf);
+      var aShares = [];
+      for (var ai = 0; ai < aR.length; ai++) aShares.push(aR[ai].coveragePct);
+      T.eq('∅ …on every row, not the first alone', aShares.join(','), '2.1,2.1,2.1,2.1');
+      T.eq('…and the readings behind the share are the MEASURED ones', aR[0].nMeasured, 6);
+
+      /* B — the control. The same carrier over full days reads 100 %, so the figure is a coverage
+         measurement and not a constant. */
+      var b = G.analyze(frame(days(4, DAY, 0)), null, {});
+      var bR = rowsOf(b);
+      T.eq('a full day reads full coverage', bR[0].coveragePct, 100);
+      T.eq('…over the same population', bR[0].coverageOf, 288);
+      T.ok('…so the short day and the full day are separated by the figure', aR[0].coveragePct < 5 && bR[0].coveragePct === 100);
+
+      /* C — the denominator pin. The grid spans the record, so a record of one 60-minute day holds
+         12 cells. A share over the grid's cells would read 100 % here. */
+      var c = G.analyze(frame(days(1, 60, 480)), null, {});
+      var cR = rowsOf(c);
+      T.eq('a record of one 60-minute day holds 12 grid cells', cR[0].cellsInDay, 12);
+      T.eq('…and the grid count equals the readings, so a share over it could only read 100 %', cR[0].nMeasured, cR[0].cellsInDay);
+      T.eq('∅ …while the share over the full day reads what the day holds', cR[0].coveragePct, 4.2);
+      T.ok('∅ …so the published share is NOT the grid-cell share', cR[0].coveragePct !== 100);
+
+      /* D — ADRR over 2 of 4 days: two full days clear the 20-reading floor, two 30-minute days do
+         not, and the mean is still published. The disclosure is the pair of counts beside it. */
+      var dPairs = days(2, DAY, 0).concat(days(2, 30, 480, 2));
+      var d = G.analyze(frame(dPairs), null, {});
+      T.ok('ADRR over a mixed record is still published', d.adrr != null, 'adrr=' + d.adrr);
+      T.eq('∅ …and it names the days it averaged', d.adrrDays, 2);
+      T.eq('∅ …of the days the record holds', d.adrrDaysOf, 4);
+      T.ok('∅ …so a reader sees a 2-of-4 mean as one', d.adrrDays < d.adrrDaysOf);
+      T.eq('a record of four full days averages all four', b.adrrDays + '/' + b.adrrDaysOf, '4/4');
+      T.eq('…and a record under the floor on every day publishes no mean', a.adrr, null);
+      T.eq('∅ …and says it averaged no day at all, over the four it held', a.adrrDays + '/' + a.adrrDaysOf, '0/4');
+
+      /* E — the cadence is the share's basis, so an unmeasurable cadence refuses the share and names
+         why. Twelve readings 241 minutes apart leave no delta inside the detector's window, and the
+         first calendar day still holds six of them, so the row exists and the share does not. */
+      var eRows = ['Timestamp,Glucose'];
+      for (var k = 0; k < 12; k++) eRows.push(new Date(T0 + k * 241 * M).toISOString().slice(0, 19) + ',' + (120 + (k % 5)));
+      var e = G.analyze(G.parseCSV(eRows.join('\n')), null, {});
+      var eR = rowsOf(e);
+      T.eq('a record with no delta under 4 h measures no cadence', e.cadence, null);
+      T.ok('…and its days still take rows', eR.length > 0, 'rows=' + eR.length);
+      T.eq('∅ a day whose cadence was never measured publishes no share', eR[0].coveragePct, null);
+      T.eq('∅ …and no population for it', eR[0].coverageOf, null);
+      T.eq('∅ …and names why, so a reader never reads the null as a clean day', eR[0].coverageReason, 'cadence-unmeasured');
+      T.ok('∅ …while a measured day carries no reason, because there is nothing to explain', aR[0].coverageReason === undefined);
+      T.ok('…and the row keeps the count it did measure', eR[0].n > 0 && eR[0].nMeasured > 0, 'n=' + eR[0].n + ' nMeasured=' + eR[0].nMeasured);
+
+      /* F — the export road. `perDay` rides into the summary export whole, so the disclosure reaches
+         a consumer that never calls `analyze`. */
+      T.ok('the summary-export builder sits in the same realm as analyze', typeof G.glucoBuildSummaryExport === 'function');
+      var ex = typeof G.glucoBuildSummaryExport === 'function' ? G.glucoBuildSummaryExport(a, {}) : null;
+      var exRow = ex && ex.timeseries && ex.timeseries.perDay && ex.timeseries.perDay[0];
+      T.ok('the summary export carries the per-day rows', !!exRow);
+      T.eq('∅ …with the share', exRow && exRow.coveragePct, 2.1);
+      T.eq('∅ …and its population', exRow && exRow.coverageOf, 288);
+    });
+
     /* ════ ∅ · GW-1 · THE WARM-UP WINDOW IS TIME, AND AN OFF-GRID `Low` STILL HOLDS ITS TIME ════
        (Tern batch 116 B1 and B3, from ABS-glucodex-tir-gmi-warmup.)
        B3 — the pass read `Math.round(60 / step)` cells with a `> 4` cell floor. A 2-h warm-up then
@@ -67108,8 +67220,15 @@
       var r = build(cells);
       T.eq('ANTI-VACUITY · the rate is measured', r.cadence, 5);
       T.eq('two day rows publish', r.daily.length, 2);
-      T.eq('a full day reads coveredFrac 1', r.daily[0].coveredFrac, 1);
-      T.eq('35 minutes of readings read coveredFrac 0.024, never a bare TIR 100 %', r.daily[1].coveredFrac, 0.024);
+      /* GC-1 resolved the duplicate: `coveredFrac` and `coveragePct` named one figure over one
+         denominator, so the row keeps `coveragePct`, which publishes `coverageOf` beside it
+         (Kestrel #12998, and the board decision that followed the flipped landing order). */
+      T.eq('a full day reads coveragePct 100', r.daily[0].coveragePct, 100);
+      T.eq('35 minutes of readings read coveragePct 2.4, never a bare TIR 100 %', r.daily[1].coveragePct, 2.4);
+      /* THE DENOMINATOR IS THE DEFECT. `cellsInDay` reads 7, the cells this day holds, and
+         `nMeasured / cellsInDay` would read 100 % on exactly the day the figure exists for. The
+         share divides by `coverageOf`, the 288 cells a full day holds at the measured cadence. */
+      T.eq('…and the share divides by the full day, never by the cells this day holds', [r.daily[1].coverageOf, r.daily[1].cellsInDay], [288, 7]);
       T.eq('…and the row still carries its n beside it', r.daily[1].n, 7);
       // a rate-less record has no cell count for a day
       var t0 = Date.UTC(2026, 4, 10, 2, 0, 0),
@@ -67125,7 +67244,7 @@
         'CONTROL · an unmeasured rate leaves no day row to mislabel',
         JSON.stringify(
           (slow.daily || []).map(function (d) {
-            return d.coveredFrac;
+            return d.coveragePct;
           })
         ),
         JSON.stringify(
