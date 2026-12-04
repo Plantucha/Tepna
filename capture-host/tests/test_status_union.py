@@ -4,6 +4,8 @@
 import json
 import os
 
+import pytest
+
 import status_union as SU
 
 CFG = {"adapters": {"sena": "00:01:95:CC:53:02", "ub500": "AC:A7:F1:29:9D:1D", "intel": "F0:D5:BF:1E:79:21"}}
@@ -93,3 +95,22 @@ def test_an_unsplit_box_reads_the_single_status_file(tmp_path):
     assert u["instances"]["(single)"]["state"] == "live"
     assert u["degraded"] is False
     assert [x["name"] for x in u["devices"]] == ["H10"]
+
+
+@pytest.mark.parametrize("payload", ["[1]", '"x"', "3", "[]", "null"])
+def test_a_top_level_that_is_not_an_object_is_dead_not_an_exception(tmp_path, payload):
+    """`merge` asked each parsed doc for keys through `(doc or {}).get`. A non-empty list, a string or
+    a number carries no `get`, so the union raised AttributeError over a file the box can really
+    write. An empty list and `null` escaped that only because `or {}` replaces a falsy value, which is
+    luck rather than a guard. `read_instance` now answers None for every one of these shapes, so the
+    row reads DEAD and the union stays degraded."""
+    d = os.path.join(str(tmp_path), "captures")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "status.sena.json"), "w") as f:
+        f.write(payload)
+    assert SU.read_instance(str(tmp_path), "sena") is None
+    u = SU.merge(str(tmp_path), CFG, now_ms=NOW)
+    assert u["instances"]["sena"] == {"state": "dead", "age_ms": None, "adapter": None, "device_count": 0}
+    assert u["degraded"] is True
+    assert u["missing"] == ["intel", "sena", "ub500"]
+    assert u["devices"] == [] and u["streams"] == []
