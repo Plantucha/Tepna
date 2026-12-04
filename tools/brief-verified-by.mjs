@@ -30,15 +30,20 @@
  *
  * ⚠️ PRESENCE ONLY, BY DESIGN. A malformed line is not a link, so it does not satisfy the
  * requirement. Whether a well-formed link still names a test is §8d¹'s question, not this tool's.
+ *
+ * THE JUDGE READING (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md` §6.4). The tool reads `briefs/` and
+ * asks git for the base copy of each brief and for `producedBy.commit`. A run from another checkout
+ * would judge that work-unit's briefs and stamp this tree's commit, so the root comes from
+ * `judgeRootOrDie`.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { parseVerifiedBy } from './verified-by-core.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = judgeRootOrDie(import.meta.url);
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 
 /** The first DONE date the requirement binds. It is the date of BRIEF-TEST-LINKS itself. */
