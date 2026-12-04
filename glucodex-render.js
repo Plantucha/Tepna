@@ -600,7 +600,10 @@ window.evBadge = evBadge;
     const cols = hourly
       .map((b) => {
         const absent = !agpColumnDrawn(b);
-        const tip = clock(b.h) + ' · ' + (absent ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
+        const tip =
+          clock(b.h) +
+          ' · ' +
+          (absent ? (b.p50 == null ? 'no median' : 'under the ' + AGP_MIN_COLUMN_N + '-reading floor') + ' (n=' + (b.n == null ? 0 : b.n) + ')' : 'median ' + b.p50 + ' · n=' + b.n);
         return `<rect x="${sx(b.h).toFixed(1)}" y="${P.t}" width="${colW.toFixed(1)}" height="${H - P.t - P.b}" fill="${absent ? C.axis : 'transparent'}" opacity="${absent ? '.14' : '1'}"><title>${tip}</title></rect>`;
       })
       .join('');
@@ -696,7 +699,9 @@ window.evBadge = evBadge;
       sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     const line = runs.map((run) => run.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ')).join(' ');
     const area = runs
-      .map((run) => `M${sx(run[0].x).toFixed(1)} ${H - P.b} ` + run.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(run[run.length - 1].x).toFixed(1)} ${H - P.b} Z`)
+      .map(
+        (run) => `M${sx(run[0].x).toFixed(1)} ${H - P.b} ` + run.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(run[run.length - 1].x).toFixed(1)} ${H - P.b} Z`
+      )
       .join(' ');
     const xt = [];
     for (let i = 0; i <= 5; i++) xt.push(xmn + (i * (xmx - xmn)) / 5);
