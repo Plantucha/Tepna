@@ -1472,7 +1472,7 @@ function renderCrossNightPx() {
   const tCol = (l) => (l === 'improving' ? 'ok' : l === 'declining' ? 'bad' : 'neutral');
   const C = { green: '#34d399', red: '#f87171', blue: '#60a5fa' };
   let rows = '';
-  const headline = card.headline.slice();
+  const headline = [];
   card.metrics.forEach((m) => {
     const st = m.st;
     /* A metric the engine could not summarise draws no row. The count is the engine's own, over the
@@ -1521,9 +1521,16 @@ function renderCrossNightPx() {
       // ∅ — AT the clamp bound the z is a FLOOR on |z|, not a sigma (residue `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so the card prints the inequality.
       (st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
       '</span></td></tr>';
-    /* 166 F3 — the callouts are RANKED by the block, so the card no longer builds a second set
-       beside it. The export published the ranking and the card published an unranked copy of the
-       same two rules, which diverged the moment either side gained a rule. */
+    /* 166 F3 — the callouts stay HERE, over the block's own metric population. Three peer
+       surfaces (ppgdex-app, ecgdex-app, oxydex-render) build this headline in the same place under
+       one kernel threshold, and a suite-wide drift gate compares the four. So the card reads the
+       block for its metrics, its stats and its weights, and it keeps the two callout rules beside
+       its peers. The population now carries `ln rMSSD`, which the hand-written list omitted. */
+    if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
+      headline.push(
+        m.label + ' ' + (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ vs your ' + (st.n - 1) + '-recording baseline'
+      );
+    if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(m.label + ' shifted ' + (st.deltaHalves > 0 ? '+' : '') + st.deltaHalves + m.unit + ' (95% CI excludes 0)');
   });
   document.getElementById('crossNightTablePx').innerHTML =
     '<table class="cn-table-px"><thead><tr>' +

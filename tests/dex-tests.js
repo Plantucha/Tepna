@@ -91892,7 +91892,21 @@
             HDR
           )
         );
-        T.ok('CONTROL · a header that names the column keeps the all-zero reason', /outside the physiological range/.test(String(zerosH.reason)) && zerosH.nRaw === 40, String(zerosH.reason));
+        /* 🔴 169 F2 CHANGED THIS LEG, and the change is deliberate. The leg read the reason
+           `outside the physiological range`, which is the sentence 169 F2 names as wrong: a 0 ms
+           interval is an ABSENCE, not a value the physiological range rejects. The zeros no longer
+           sit in `vals` as members, so the count carries the explanation the series cannot. The
+           leg still pins that a NAMED column reads a different reason from a refused one, which is
+           what RW-1 wrote it for.
+
+           `nRaw` moved with it, from 40 to 0: it reads `vals.length`, and the zeros are no longer
+           members of `vals`. The 40 rows the parser read are not lost, because `nZeroIn` counts
+           them, which is the half ∅ asks for. */
+        T.ok(
+          'CONTROL · a header that names the column names the zeros, not the range',
+          /intervals are 0 ms or less/.test(String(zerosH.reason)) && zerosH.nRaw === 0 && zerosH.nZeroIn === 40,
+          String(zerosH.reason) + ' nRaw=' + zerosH.nRaw + ' nZeroIn=' + zerosH.nZeroIn
+        );
         var hdrOnly = P.parseRRInput('2026-11-01 22:00:00;a\n2026-11-01 22:00:01;b\n');
         T.ok('CONTROL · a file with no numeric row keeps the reason it had', /columns present but no interval rows/.test(String(hdrOnly.reason)), String(hdrOnly.reason));
       }
