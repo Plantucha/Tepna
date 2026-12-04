@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "8513b0512b49"
+      "pulsedex-dsp.js": "46970a78d5fc"
     }
   },
   "yield": {
@@ -676,6 +676,13 @@
       "old": "96517942dee2",
       "new": "e6c7839fada5",
       "reason": "OX-7 (Tern batch 193 S2): computeStats publishes stats.spo2MeasuredSec, the measured count that t95pct and t90pct divide by. No detector reads the new key. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, the same counts the pin held before."
+    },
+    {
+      "date": "2026-12-04",
+      "file": "pulsedex-dsp.js",
+      "old": "8513b0512b49",
+      "new": "46970a78d5fc",
+      "reason": "RX-1 (Tern batches 142, 166, 169, 179 and 198), rebased onto PR-3. One admission test governs the band medians and the LF/HF median, lombScargle returns the span its bands were drawn over, pdDropVerdict publishes discontinuous, _pdBandMs2 keeps three significant figures under 1 ms2, and _pdZeroTally keeps a caller with no nZeroIn key apart from a key that holds no count. Three paper-scale re-cuts over these changes each read 233 tx and 239 flat from 900 and 900 candidates, so only the digest moved. The rebase onto PR-3 moved the base digest from 54ba4007027a to 8513b0512b49, so this one note replaces the three the branch recorded against the older base."
     }
   ],
   "measuredAt": "2026-12-04T19:40:10.350Z",
