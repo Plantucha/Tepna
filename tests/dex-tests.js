@@ -45856,12 +45856,21 @@
         }).length,
         0
       );
-      /* A MODEL THAT NAMES NO DEEP CLASS. The index comes from the file's own class list, so this
-         model still stages the night and simply has no deep score to publish. A constant index 2
-         would have published the posterior of whatever class sat there. */
+      /* A MODEL THAT NAMES NO DEEP CLASS. The index comes from the file's own class list, and a constant
+         index 2 would have published the posterior of whatever class sat there. Since EG-7 the stager
+         refuses such a file, so no epoch carries a deep score. */
       var noDeep = Object.assign({}, N, { id: N.id + '-nodeep', classes: ['wake', 'light', 'N3', 'REM'] });
       var resND = D.compute(night, { model: noDeep });
-      T.ok('a model that names no deep class still stages the night', !resND.err && resND.quality.analyzablePct > 0, String(resND.err));
+      /* EG-7 (Tern batch 177 S2) — this leg asserted that the night staged. Every epoch the model called
+         `N3` then left TST, SE and the shares with no reason, so the stager now refuses the file instead. */
+      T.ok('a model that names N3 for deep is refused, not staged', /exactly wake, light, deep and REM/.test(String(resND.stageSource.err)), String(resND.stageSource.err));
+      T.eq(
+        '…and every epoch names the net that refused',
+        resND.hypnogram.filter(function (e) {
+          return e.absentReason === 'stage-net-refused';
+        }).length,
+        resND.hypnogram.length
+      );
       T.eq(
         '…and publishes no deep score at all rather than another class’s posterior',
         resND.hypnogram.filter(function (e) {
@@ -64233,6 +64242,37 @@
       // a 120-min hole splits by itself and names the gap
       var gap = run({ holeMin: 120 });
       T.eq('a 120-min hole opens the second wear as a gap', JSON.stringify(sources(gap.r)), '[null,"gap"]');
+    });
+    /* EG-7 (Tern batch 177, #12543 S2 + report 199 S3) — the stager seam and `sleepArchitecture`. A model file
+       that named `N3` in place of `deep` passed the class-count check, and `tally[st]` skipped the unknown name,
+       so 296 epochs left every total. The stager now refuses the file, and `sleepArchitecture` refuses a series
+       that carries a scored epoch with no key. A REM latency of 0 over an onset that no scored epoch witnessed
+       now reads null with its reason. */
+    group('EEGDex ∅ — an unknown stage name refuses at the stager and in the architecture, and an unwitnessed onset has no REM latency (EG-7)', 'eegdex-dsp · absence · stage-names', function (T) {
+      var D = env.EEGDSP || env.EEGDex || env.EEGDexDSP;
+      if (!D || typeof D.sleepArchitecture !== 'function') {
+        T.skip('EEGDex sleepArchitecture available', 'EEGDex not co-loaded in this runner');
+        return;
+      }
+      // the architecture seam
+      var good = D.sleepArchitecture(['wake', 'light', 'deep', 'REM', 'light']);
+      T.eq('EG-7 control: four known names publish a TST', good.arch.TST, 0.033);
+      T.eq('…and count no unkeyed epoch', good.unkeyedEpochs, 0);
+      var bad = D.sleepArchitecture(['wake', 'light', 'N3', 'N3', 'REM']);
+      T.eq('a scored epoch named N3 is counted as unkeyed', bad.unkeyedEpochs, 2);
+      T.eq('…and TST reads null, not the total over the keyed epochs', bad.arch.TST, null);
+      T.eq('…with its own reason', bad.absence.TST, 'unknown-stage-name');
+      T.eq('…and the deep share reads null with the same reason', bad.absence.deepPct, 'unknown-stage-name');
+      T.eq('…and SE reads null', bad.arch.SE, null);
+
+      // the REM latency
+      var remFirst = D.sleepArchitecture([null, null, 'REM', 'light']);
+      T.eq('REM at onset behind an unscored epoch reads null', remFirst.arch.latencyRemMin, null);
+      T.eq('…and names why', remFirst.absence.latencyRemMin, 'onset-unobserved');
+      var remMeasured = D.sleepArchitecture(['wake', 'REM', 'light']);
+      T.eq('control: REM at onset behind a scored wake epoch keeps its measured 0', remMeasured.arch.latencyRemMin, 0);
+      var remLater = D.sleepArchitecture([null, 'light', 'light', 'REM']);
+      T.eq('control: REM after a light onset keeps its distance, unscored epoch or not', remLater.arch.latencyRemMin, 1);
     });
     /* GR-3 — two GlucoDex residue rows. (1) `2026-12-02-glucodex-p10-stays-numeric-under-censored-lows`:
        `min` refused under a censored Low, but the percentiles ranked only the numeric cells, so the

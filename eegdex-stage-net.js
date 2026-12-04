@@ -81,6 +81,15 @@
     if (!Array.isArray(model.classes) || model.classes.length !== NCLASS) {
       throw new Error('the model file names ' + (model.classes || []).length + ' classes, ' + NCLASS + ' expected');
     }
+    /* EG-7 · the COUNT is not the NAMES. A file that names `N3` in place of `deep` still has four classes, and
+       `sleepArchitecture` tallies only the four keys it knows, so every epoch the model called `N3` left the
+       totals with no reason. The stager refuses a file whose class list is not the set it stages into. */
+    const want = ['wake', 'light', 'deep', 'REM'];
+    for (const w of want) {
+      if (model.classes.indexOf(w) < 0) {
+        throw new Error('the model file names classes ' + JSON.stringify(model.classes) + ', and the stager reads exactly wake, light, deep and REM');
+      }
+    }
     return H;
   }
 
