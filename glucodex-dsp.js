@@ -1646,7 +1646,20 @@
 
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
-  function hypoQtcRead(hypos, qtc, qtcBorderline, qtcLong, sex) {
+  /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
+     earlier text byte for byte. It carries WHY the caller holds no episode list, and whether the list
+     it does hold was scoped to the ECG night. Without it every refusal printed the cadence reason, so
+     an ECG export with no duration read as "no measured cadence" — a reason that was not the one. */
+  function hypoQtcRead(hypos, qtc, qtcBorderline, qtcLong, sex, scope) {
+    const scopeReason = (scope && scope.reason) || null;
+    const noCount =
+      scopeReason === 'ecg-span-unknown'
+        ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export declares no duration)'
+        : scopeReason === 'ecg-start-absent'
+          ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export carries no start timestamp)'
+          : 'the nocturnal hypos could not be counted (no measured cadence)';
+    const scoped = !!scope && scopeReason == null;
+    const window_ = scoped ? 'on the ECG night' : 'this period';
     const qtcProlonged = qtc != null && qtc > qtcBorderline;
     const nNocturnalHypo = hypos ? hypos.length : null;
     // an episode that left the sensor range has no nadir, so the night has no minimum either
@@ -1676,17 +1689,20 @@
           qtcBorderline +
           ' ms for ' +
           (sex === 'F' ? 'F' : 'M') +
-          (nNocturnalHypo == null ? ') and the nocturnal hypos could not be counted (no measured cadence)' : ') but no nocturnal hypos were measured this period') +
+          (nNocturnalHypo == null ? ') and ' + noCount : ') but no nocturnal hypos were measured ' + window_) +
           ' — repolarisation watch, not a glucose-linked flag.';
       } else if (nNocturnalHypo > 0) {
         hypoQtcRisk = 'hypo-only';
         hypoQtcNote =
-          'Nocturnal hypos present but QTc (' + qtc + ' ms) is within range — no repolarisation amplification seen on this (possibly different) night. Keep aligned-night data to watch the pair.';
+          'Nocturnal hypos present but QTc (' +
+          qtc +
+          ' ms) is within range — no repolarisation amplification seen ' +
+          (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.');
       } else if (nNocturnalHypo == null) {
-        hypoQtcNote = 'QTc ' + qtc + ' ms within range. The nocturnal hypos could not be counted (no measured cadence), so the hypo⟷QTc pattern is not assessed.';
+        hypoQtcNote = 'QTc ' + qtc + ' ms within range. ' + noCount.charAt(0).toUpperCase() + noCount.slice(1) + ', so the hypo⟷QTc pattern is not assessed.';
       } else {
         hypoQtcRisk = 'clear';
-        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos — the hypo⟷QTc arrhythmic pattern is absent.';
+        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + (scoped ? 'on the ECG night' : 'this period') + ' — the hypo⟷QTc arrhythmic pattern is absent.';
       }
     }
     return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote };
@@ -2925,6 +2941,12 @@
                   hypoQtcRisk: f.morph.hypoQtcRisk,
                   nocturnalHypos: f.morph.nNocturnalHypo,
                   nadirMgdl: f.morph.minNightGlucose,
+                  /* §∅ F2 — `nocturnalHypos` above counts the ECG night only. The two lines below say what
+                     the scoping dropped and what it scoped by, so a consumer never reads the count as
+                     the whole record. A null is "not scoped", never "nothing dropped". */
+                  nocturnalHyposOutsideEcgNight: f.morph.nHyposOutsideEcgNight,
+                  nocturnalHyposUnstamped: f.morph.nHyposUnstamped,
+                  hypoScope: f.morph.hypoScopeReason == null ? f.morph.hypoScopeBasis : f.morph.hypoScopeReason,
                   qtcGlucoseTrend: f.morph.qtcTrend ? { nEpochs: f.morph.qtcTrend.n, pearsonR: f.morph.qtcTrend.r, qtcRangeMs: f.morph.qtcTrend.qtcRange, note: f.morph.qtcTrend.note } : null,
                   tWaveAlternans: f.morph.twa ? { uv: f.morph.twa.uv, abnormal: f.morph.twa.abnormal, note: f.morph.twa.note } : null,
                   trendAvailable: !!f.morph.trendAvailable,
@@ -2940,8 +2962,13 @@
               note: 'directional insulin-resistance-risk band, recalibrated bands — NOT a diagnosis, no dosing advice'
             },
             concordance: f.concordance,
+            /* §∅ F1 — `nightOverlap` is the intersection of the CGM window and the ECG span; it is
+               `null`, with `alignmentReason`, when the ECG export declares no span to intersect. */
             nightOverlap: f.nightOverlap,
+            overlapMin: f.overlapMs == null ? null : Math.round(f.overlapMs / 60000),
+            ecgSpan: { startEpochMs: f.ecgStartMs, endEpochMs: f.ecgEndMs, basis: f.ecgSpanBasis },
             alignment: f.alignNote,
+            alignmentReason: f.alignReason,
             nightCV: f.nightCV,
             producerSide: {
               nocturnalGlucoseRisk: f.nocturnalGlucoseRisk,
