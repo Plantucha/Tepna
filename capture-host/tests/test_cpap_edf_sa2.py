@@ -200,6 +200,8 @@ _DECLARED = {
 }
 
 # `files` · `records` · `variants` · `record_seconds` · `header_bytes` · `reserved`, per type.
+# `files` and `records` are FLOORS: the card read of 2026-12-02. The card writes each night, so a
+# refreshed module holds higher counts and is right. The other four are declarations and stay equal.
 _CARD = {
     "BRP": (386, 132849, 1, "60.00", "1024", "EDF"),
     "CSL": (395, 443, 1, "0.00", "768", "EDF+D"),
@@ -313,23 +315,47 @@ def test_every_channel_of_a_RECORDING_type_declares_what_the_card_declared(kind)
     assert cpap_edf_dict.TYPES[kind]["signals"] == _DECLARED[kind]
 
 
+def _counts_hold(files, records, floor_files, floor_records):
+    """A count of a LIVE card has one invariant: it does not fall under a number the card already
+    reached. A lower count means a different card or a wipe. A higher count is one more night."""
+    return files >= floor_files and records >= floor_records
+
+
+def test_a_grown_card_count_holds_and_a_shrunk_one_does_not():
+    """The floor itself, on stated numbers. An equality pin stood here before, and it could only red:
+    over 92 nights the card moved 294 to 386 files for three types, every count of them right."""
+    assert _counts_hold(386, 132849, 386, 132849), "the floor itself holds"
+    assert _counts_hold(387, 132849, 386, 132849), "one more file is one more night"
+    assert _counts_hold(386, 132850, 386, 132849), "one more record is the same night, longer"
+    assert _counts_hold(478, 164500, 386, 132849), "92 more nights hold"
+    assert not _counts_hold(385, 132849, 386, 132849), "one file under the floor is another card"
+    assert not _counts_hold(386, 132848, 386, 132849), "one record under the floor is another card"
+    assert not _counts_hold(385, 132850, 386, 132849), "more records never excuse fewer files"
+    assert not _counts_hold(387, 132848, 386, 132849), "more files never excuse fewer records"
+
+
 @pytest.mark.parametrize("kind", sorted(_CARD))
 def test_every_type_declares_the_FILE_and_RECORD_counts_of_the_card_it_came_from(kind):
     """The counts are the evidence behind every claim about this container. 386 SA2 files is why the
     channel is known empty. A changed count is a changed claim, and nothing read them.
 
-    THE CARD IS LIVE, so these counts grow. The card wrote 92 more nights between the first read and
-    2026-12-02, and this pin is what makes a refresh of the module a deliberate edit here as well."""
+    THE CARD IS LIVE, so the two counts are held to a FLOOR and never to equality: the card wrote 92
+    more nights between the first read and 2026-12-02, and an equality pin redded on every refresh of
+    the module over data that was right. The variant count, the record length and the two header
+    fields are declarations of the container. They do not grow, so they stay equal."""
     spec = cpap_edf_dict.TYPES[kind]
-    got = (
-        spec["files"],
-        spec["records"],
+    floor_files, floor_records = _CARD[kind][:2]
+    assert _counts_hold(spec["files"], spec["records"], floor_files, floor_records), (
+        f"{kind}: {spec['files']} files / {spec['records']} records sit under the card floor "
+        f"{floor_files} / {floor_records} — a different card, or a wipe"
+    )
+    declared = (
         spec["variants"],
         spec["record_seconds"],
         spec["header_const"]["header_bytes"],
         spec["header_const"]["reserved"],
     )
-    assert got == _CARD[kind]
+    assert declared == _CARD[kind][2:]
     assert spec["header_const"]["version"] == "0"
     if kind == "STR":
         # One file on the card, so its patient and recording lines are CONSTANT and recorded.
