@@ -2243,6 +2243,13 @@
     // at the clip rail, and `Math.min` over a null reads 0, which is a floor no sensor reported.
     const clampSat = detectClampSaturation(frame.vMgdl);
     const core = coreMetrics(ana.vals, _censoredIn(c, null));
+    /* GD-2 · a bridged short-gap cell (`FLAG.GAP`) is interpolated, and `_ana` admits it, so it sits inside
+       `n`, the mean, the GMI and the TIR share. The record states how many of its `n` cells the sensor read
+       and how many the bridge drew. Reduced coverage annotates: no figure changes, and a consumer reads the
+       split beside `n` (Residue `2026-12-02-glucodex-a-bridged-cell-counts-as-a-measured-reading`). */
+    let nBridged = 0;
+    for (const i of ana.idx) if (c.gF[i] === c.FLAG.GAP) nBridged++;
+    const nMeasured = core.n - nBridged;
     progress && progress(60, 'Variability suite…');
     const vari = variability(c, ana, core);
     const daypart = daypartVariability(c, core.cv);
@@ -2348,6 +2355,8 @@
       series: { gT: c.gT, gV: c.gV, gF: c.gF, N: c.N, cadence: c.cadence, FLAG: c.FLAG, truncated: c.truncated || null },
       // metrics
       ...core,
+      nBridged,
+      nMeasured,
       ...vari,
       daypart,
       mealMarkers: meals || [],
@@ -2886,6 +2895,8 @@
            that reads `gmi` alone cannot tell ten readings over 50 min from a 14-day wear.
            `nTir` is the TIR denominator: the analysable readings plus the censored Low/High rows. */
         n: r.n == null ? null : r.n,
+        nMeasured: r.nMeasured == null ? null : r.nMeasured,
+        nBridged: r.nBridged == null ? null : r.nBridged,
         nTir: r.nTir == null ? null : r.nTir,
         estA1c: r.ea1c,
         sd: r.sd,
@@ -3317,6 +3328,8 @@
         gmiDays: r.gmiDays == null ? null : r.gmiDays,
         // §∅ — the count behind the mean and the GMI, as in the summary `glycemic` block (Tern batch 116 B2).
         n: r.n == null ? null : r.n,
+        nMeasured: r.nMeasured == null ? null : r.nMeasured,
+        nBridged: r.nBridged == null ? null : r.nBridged,
         nTir: r.nTir == null ? null : r.nTir,
         ea1c: r.ea1c,
         sd: r.sd,

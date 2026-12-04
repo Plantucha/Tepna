@@ -103,6 +103,8 @@
     "gmi": 5.2,
     "gmiDays": 28.12,
     "n": 8098,
+    "nMeasured": 8098,
+    "nBridged": 0,
     "nTir": 8098,
     "ea1c": 4.4,
     "sd": 11,

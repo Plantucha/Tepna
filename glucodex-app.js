@@ -490,7 +490,7 @@ import './glucodex-profile.js';
     }
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${r.tierLabel} recording</div>
-      <div class="ctx-why">${UI.durText(r)} · ${r.nReadings.toLocaleString()} readings · ${UI.cadText(r)} · ${r.pctActive}% sensor active</div></div>
+      <div class="ctx-why">${UI.durText(r)} · ${r.nReadings.toLocaleString()} readings${r.nBridged ? ` (${r.nBridged.toLocaleString()} of the analysed cells are bridged across short gaps)` : ''} · ${UI.cadText(r)} · ${r.pctActive}% sensor active</div></div>
       <div class="ctx-conf ${tierColor}">${r.tierMsg}</div>
     </div>${notes}${calibNote}`;
     $('ctxBanner').style.display = 'flex';
