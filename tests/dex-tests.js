@@ -139703,6 +139703,262 @@
       }
     });
 
+    /* ════ MotionDex render · the five defects of Tern batch 62 (Shrike ABS-motiondex-render-app) ════
+     Every leg calls the MODULE this lane executes, never its source text. The five:
+       A1 · `fill` reveals a panel and nothing hid one again, and `motiondex-app.js` clears no panel
+            before the render. A second drop therefore kept the first drop's cards under a KPI grid
+            that described the new file, because the empty-state return clears the grid alone.
+       A2 · a night of MEASURED zeros has `maxC` 0, so every bar took the `: 100` arm: the one input
+            where stillness drew as maximum movement.
+       A5 · the two quality rows were hand-built `.mx-row` markup, so they carried no evidence badge,
+            and `(durSec / 60).toFixed(0)` printed a 24 s span as `0 min`.
+       A6 · a not-recording epoch read "not recording" whatever cause the node had named on it.
+       A7 · the immobile row's population fell back to `epochs.length`, which is the SPAN — the same
+            defect `positionPop` above carries for the posture half. ════ */
+    group(
+      'MotionDex render — a second drop clears the panels, a measured zero keeps its floor, an absence names its cause (Tern batch 62)',
+      'motiondex-render · motiondex-registry · absence · badges · render-harness',
+      function (T) {
+        var MXU = env.MOTIONUI;
+        if (!MXU) {
+          T.skip('MOTIONUI available', 'motiondex-render not wired in this lane');
+          return;
+        }
+        /* FAIL-CLOSED, as the positionPop group above: a lane that executed the render and lost a
+           helper is a regression, never a skip. The node realm hands this file a document that
+           returns null for every id, so an unexported helper is one no gate can judge. */
+        if (
+          typeof MXU.actigraphyPop !== 'function' ||
+          typeof MXU.refusedPop !== 'function' ||
+          typeof MXU.mxSpan !== 'function' ||
+          typeof MXU.mxRows !== 'function' ||
+          typeof MXU.absentEpochWhy !== 'function' ||
+          typeof MXU.hidePanels !== 'function' ||
+          typeof MXU.renderSummary !== 'function'
+        ) {
+          T.ok('the five entry points this group judges are wired on MOTIONUI', false, 'MOTIONUI keys: ' + Object.keys(MXU).join(','));
+          return;
+        }
+
+        /* ── A7 · the immobile row's POPULATION is the covered count, never the span ───────────── */
+        T.eq('A7 · a gapless recording states its covered count alone', MXU.actigraphyPop({ coveredEpochs: 20, epochs: new Array(20) }), '20 recorded epochs');
+        T.eq('A7 · 🔴 a gapped recording states the COVERED count, with the span beside it', MXU.actigraphyPop({ coveredEpochs: 12, epochs: new Array(20) }), '12 recorded epochs of 20 in the span');
+        var mxGap = MXU.actigraphyPop({ coveredEpochs: 12, epochs: new Array(20) });
+        T.ok('A7 · 🔴 …and the pre-fix wording "of 20 epochs" reaches no reader', mxGap.indexOf('of 20 epochs') === -1 && mxGap.indexOf('12 recorded') === 0, mxGap);
+        /* ∅ — an absent denominator is NAMED. The old fallback printed `epochs.length`, which is a
+           population nobody measured: `activity()` keeps a dense entry per non-recording epoch. */
+        T.eq('A7 · ∅ an absent coveredEpochs names the absence', MXU.actigraphyPop({ epochs: new Array(20) }), 'recorded epoch count absent');
+        T.ok('A7 · ∅ …and that line carries NO number from the span', /\d/.test(MXU.actigraphyPop({ epochs: new Array(20) })) === false, MXU.actigraphyPop({ epochs: new Array(20) }));
+        T.eq('A7 · ∅ a non-finite count is absent too, never printed', MXU.actigraphyPop({ coveredEpochs: NaN, epochs: new Array(4) }), 'recorded epoch count absent');
+        T.eq('A7 · an absent activity object is absent, not a crash', MXU.actigraphyPop(null), 'recorded epoch count absent');
+
+        /* ── F1 (Tern batch 154) · the REFUSED count annotates the population beside it ──────── */
+        var mxLow = { coveredEpochs: 120, epochs: new Array(480), lowCoverageEpochs: 360 };
+        T.eq(
+          'F1 · 🔴 a 4 h span with one hour of rows states the covered count and the span',
+          MXU.actigraphyPop({ coveredEpochs: 120, epochs: new Array(480) }),
+          '120 recorded epochs of 480 in the span'
+        );
+        T.eq('F1 · 🔴 …and the epochs the engine refused for coverage travel beside that population', MXU.actigraphyPop(mxLow), '120 recorded epochs of 480 in the span, 360 refused for low coverage');
+        T.eq(
+          'F1 · the posture half answers alike, so one reader reads both cards the same way',
+          MXU.positionPop({ coveredEpochs: 120, track: new Array(480), lowCoverageEpochs: 360 }),
+          '120 recorded epochs of 480 in the span, 360 refused for low coverage'
+        );
+        T.ok('F1 · 🔴 the pre-fix row carried no refusal count at all', MXU.actigraphyPop(mxLow).indexOf('refused') > -1, MXU.actigraphyPop(mxLow));
+        /* ∅ — a measured 0 and an absent count read differently at the engine, and neither is noise
+           on the row: the covered count and the span already state the population. */
+        T.eq('F1 · ∅ a measured 0 refusal adds no clause', MXU.refusedPop(0), '');
+        T.eq('F1 · ∅ a count the producer never made adds no clause', MXU.refusedPop(undefined), '');
+        T.eq('F1 · ∅ a non-finite refusal count adds no clause', MXU.refusedPop(NaN), '');
+        T.eq('F1 · one refused epoch still reaches the reader', MXU.refusedPop(1), ', 1 refused for low coverage');
+        T.eq(
+          'F1 · ∅ an absent covered count keeps its own name, with the refusal beside it',
+          MXU.actigraphyPop({ epochs: new Array(480), lowCoverageEpochs: 7 }),
+          'recorded epoch count absent, 7 refused for low coverage'
+        );
+
+        /* ── A5 · the recording span under a minute ────────────────────────────────────────────── */
+        T.eq('A5 · 🔴 a 24 s recording prints seconds, never the old "0 min"', MXU.mxSpan(24), '24 s');
+        T.eq('A5 · 🔴 …and 59 s stays in seconds', MXU.mxSpan(59), '59 s');
+        T.eq('A5 · a measured span of 0 s prints 0 s, because a measured zero is a value', MXU.mxSpan(0), '0 s');
+        T.eq('A5 · one minute reads 1 min', MXU.mxSpan(60), '1 min');
+        T.eq('A5 · an eight-hour night reads 480 min', MXU.mxSpan(8 * 3600), '480 min');
+        T.eq('A5 · ∅ an absent span is an em dash, never a zero', MXU.mxSpan(null), '—');
+        T.eq('A5 · ∅ a non-finite span is an em dash too', MXU.mxSpan(NaN), '—');
+        T.eq('A5 · ∅ a negative span is an em dash', MXU.mxSpan(-5), '—');
+
+        /* ── A5 · ∅ a stream the parser never counted is not a stream of zero rows ───────────── */
+        T.eq('A5 · ∅ a measured stream count of 0 prints 0', MXU.mxRows(0), '0');
+        T.eq('A5 · a counted stream prints its count', MXU.mxRows(1480), '1480');
+        T.eq('A5 · ∅ 🔴 an absent stream count is an em dash, never the old `|| 0`', MXU.mxRows(undefined), '—');
+        T.eq('A5 · ∅ a non-finite count is an em dash too', MXU.mxRows(NaN), '—');
+
+        /* ── A5 · 🎫 both quality labels now RESOLVE a registry grade ──────────────────────────── */
+        var MR = env.MotionRegistry;
+        if (MR && typeof MR.badgeForLabel === 'function') {
+          var bStreams = MR.badgeForLabel('Streams', false),
+            bSpan = MR.badgeForLabel('Recording span', false);
+          /* `fallback` false is the sharp instrument: an unresolved label returns '' here, and the
+             two labels sat in `_META_DENY`, so they returned '' under fallback true as well. */
+          T.ok('A5 · 🎫 the Streams row resolves a REGISTRY badge, not the fail-closed fallback', /class="ev ev-measured"/.test(bStreams), bStreams);
+          T.ok('A5 · 🎫 the Recording span row resolves one too', /class="ev ev-measured"/.test(bSpan), bSpan);
+          T.ok('A5 · 🎫 …and neither carries the fabricated experimental disc', bStreams.indexOf('ev-experimental') === -1 && bSpan.indexOf('ev-experimental') === -1, bStreams + bSpan);
+          T.eq('A5 · 🎫 the span label resolves through its alias as well', MR.idForLabel ? MR.idForLabel('recording span') : 'NO-FN', 'durSec');
+          /* `badgeForLabel` resolves `idForLabel` FIRST, so the registry entry alone carries the
+             disc and a stale `_META_DENY` key changes no rendered byte — a hand plant of the two
+             keys reds nothing. The list still has to agree with the registry, because a reader of
+             one place must not reach the opposite answer, so this leg judges the LIST. */
+          var gsrc = (env.sources || {})['motiondex-registry.js'] || '';
+          if (gsrc.length < 1000) {
+            T.skip('motiondex-registry.js readable', 'env.sources entry absent in this lane');
+          } else {
+            var dStart = gsrc.indexOf('_META_DENY = {');
+            var deny = dStart < 0 ? '' : gsrc.slice(dStart, gsrc.indexOf('};', dStart));
+            T.ok('A5 · 🎫 neither badged label sits in _META_DENY any more', deny.length > 100 && deny.indexOf("'recording span': 1") === -1 && !/\n\s*streams: 1,/.test(deny), deny.slice(0, 200));
+            T.ok(
+              'A5 · 🎫 CONTROL · the four `* samples` keys stay, because no surface prints them',
+              /'acc samples': 1/.test(deny) && /'gyro samples': 1/.test(deny) && /'magn samples': 1/.test(deny),
+              deny.slice(0, 200)
+            );
+          }
+        } else {
+          T.ok('A5 · 🎫 MotionRegistry.badgeForLabel is reachable', false, 'motiondex-registry not wired in this lane');
+        }
+
+        /* ── A6 · a not-recording epoch names the cause the node gave it ───────────────────────── */
+        T.eq('A6 · 🔴 a stated cause reaches the tooltip', MXU.absentEpochWhy({ reason: 'blanking-run' }), 'not recording · blanking-run');
+        T.eq('A6 · an epoch with no stated cause still reads "not recording" alone', MXU.absentEpochWhy({}), 'not recording');
+        T.eq('A6 · an absent epoch object reads "not recording", not a crash', MXU.absentEpochWhy(null), 'not recording');
+        var mxWhy = MXU.activitySpark([
+          { count: null, moving: null, reason: 'blanking-run' },
+          { count: null, moving: null }
+        ]);
+        T.ok('A6 · 🔴 the spark carries the cause into the bar title', /title="not recording · blanking-run"/.test(mxWhy), mxWhy.slice(0, 180));
+        T.eq('A6 · …and exactly one bar reads the bare wording — the epoch with no cause', (mxWhy.match(/title="not recording"/g) || []).length, 1);
+
+        /* ── A2 · a still night draws floor bars, never full ones ──────────────────────────────── */
+        var mxStill = MXU.activitySpark([
+          { count: 0, moving: false },
+          { count: 0, moving: false },
+          { count: 0, moving: false }
+        ]);
+        T.eq('A2 · 🔴 a night of measured zeros draws three FLOOR bars', (mxStill.match(/height:8%/g) || []).length, 3);
+        T.ok('A2 · 🔴 …and no bar on that night reaches full height', mxStill.indexOf('height:100%') === -1, mxStill.slice(0, 180));
+        /* CONTROL — on a night that HELD movement the scale returns: the epoch at the maximum
+           draws full height because it earned it, the not-recording epoch draws full height hatched,
+           and the measured zero sits on the floor between them. The `: 100` arm now belongs to
+           `count: null` alone, and a measured count reaches 100 % only by being the maximum. */
+        var mxMixed = MXU.activitySpark([
+          { count: 10, moving: true },
+          { count: 0, moving: false },
+          { count: null, moving: null }
+        ]);
+        T.ok(
+          'A2 · CONTROL · the measured maximum draws full height, and the measured zero keeps its floor',
+          /class="mx-sp" style="height:100%" title="moving/.test(mxMixed) && /class="mx-sp mx-sp-off" style="height:8%"/.test(mxMixed),
+          mxMixed.slice(0, 220)
+        );
+        T.ok('A2 · CONTROL · the not-recording epoch is hatched at full height, as the three-state key says', /class="mx-sp mx-sp-nul" style="height:100%"/.test(mxMixed), mxMixed.slice(-160));
+
+        /* ── A1 · THE SURFACE'S OWN MEMORY, judged against a stand-in document ─────────────────── */
+        var g = env.realmGlobal;
+        if (!g || !g.document) {
+          T.ok('A1 · the module realm document is reachable for the panel legs', false, 'env.realmGlobal absent in this lane');
+          return;
+        }
+        var doc = g.document,
+          hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+          origGet = doc.getElementById,
+          nodes = {};
+        function elOf(id) {
+          if (!nodes[id]) nodes[id] = { id: id, innerHTML: '', style: {} };
+          return nodes[id];
+        }
+        var filled = {
+          streams: { acc: 900, gyro: 0, chestAcc: 0 }, // MAGN absent on purpose: the row names it
+          durSec: 1800,
+          position: { hasData: true, supineFrac: 0.5, coveredEpochs: 60, track: new Array(60), dwellFrac: { supine: 0.5, left: 0.5 } },
+          activity: { hasData: true, immobileFrac: 0.8, totalCounts: 12, movementIndex: 1.5, coveredEpochs: 60, epochs: [{ count: 1, moving: true }] },
+          effort: { hasData: true, rateBrpm: 14, nBreaths: 100, amplitudeG: 0.01, series: [{ amp: 0.01, present: true }] },
+          sqi: { conf: 0.9, flags: [] }
+        };
+        var CARDS = ['mxPositionCard', 'mxEffortCard', 'mxActivityCard', 'mxQualityCard'],
+          TITLES = ['mxPosition', 'mxEffort', 'mxActivity', 'mxQuality'];
+        function listWhere(ids, pick) {
+          var out = [];
+          for (var i = 0; i < ids.length; i++) if (pick(nodes[ids[i]] || {})) out.push(ids[i]);
+          return out.join(',');
+        }
+        try {
+          doc.getElementById = function (id) {
+            return elOf(id);
+          };
+          MXU.renderSummary(filled);
+          T.eq(
+            'A1 · CONTROL · the first drop fills and reveals all four panels',
+            listWhere(CARDS, function (n) {
+              return !n.innerHTML || n.style.display === 'none';
+            }),
+            ''
+          );
+          T.ok(
+            'A1 · CONTROL · the quality card carries the two badged rows',
+            /ev-measured/.test(nodes.mxQualityCard.innerHTML) && nodes.mxQualityCard.innerHTML.indexOf('30 min') >= 0,
+            nodes.mxQualityCard.innerHTML.slice(-220)
+          );
+          T.ok(
+            'A5 · ∅ the Streams row prints the measured zero and NAMES the stream nobody counted',
+            nodes.mxQualityCard.innerHTML.indexOf('ACC 900 · GYRO 0 · MAGN — · chest 0') >= 0,
+            nodes.mxQualityCard.innerHTML.slice(-260)
+          );
+          /* The second drop: a file the parser read no IMU sample from. It takes the empty-state
+             return, which clears the KPI grid and nothing else. */
+          MXU.renderSummary({ streams: { acc: 0, chestAcc: 0 } });
+          T.eq(
+            'A1 · 🔴 no panel holds the first drop HTML after a second, sample-less drop',
+            listWhere(CARDS, function (n) {
+              return n.innerHTML !== '';
+            }),
+            ''
+          );
+          T.eq(
+            'A1 · 🔴 …and every panel reads display:none again',
+            listWhere(CARDS, function (n) {
+              return n.style.display !== 'none';
+            }),
+            ''
+          );
+          T.eq(
+            'A1 · 🔴 …as does every panel TITLE, which `fill` reveals separately',
+            listWhere(TITLES, function (n) {
+              return n.style.display !== 'none';
+            }),
+            ''
+          );
+          T.eq('A1 · the KPI heading is hidden with the panels', nodes.mxKPI.style.display, 'none');
+          T.ok(
+            'A1 · the empty-state sentence still reaches the reader, because mxKpiGrid carries no hide',
+            nodes.mxKpiGrid.innerHTML.indexOf('No IMU samples parsed') >= 0,
+            nodes.mxKpiGrid.innerHTML.slice(0, 90)
+          );
+          /* A node that measured nothing is not the same as no file at all, and both clear. */
+          MXU.renderSummary(filled);
+          MXU.renderSummary(null);
+          T.eq(
+            'A1 · a render over no summary at all clears the panels too',
+            listWhere(CARDS, function (n) {
+              return n.innerHTML !== '' || n.style.display !== 'none';
+            }),
+            ''
+          );
+        } finally {
+          if (hadOwn) doc.getElementById = origGet;
+          else delete doc.getElementById;
+        }
+      }
+    );
+
     /* ════ MotionDex classifyGravity uses the ECGDex/PPGDex THRESHOLD scheme — sibling divergence (deep-audit finding H) ════
      `classifyGravity` used to classify posture by ARGMAX / Y-priority (`if(ay>=ax&&ay>=az)'upright'; if(ax>=az)
      lateral; else supine/prone`), while the two siblings that read the SAME torso ACC — ECGDex `_posture`, PPGDex

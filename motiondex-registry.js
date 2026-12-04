@@ -45,6 +45,27 @@
     },
     movementIndex: { label: 'Movement index', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean per-epoch activity count — direct (lower = more restful)' },
     immobileFrac: { label: 'Immobile time', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of 30 s epochs below the movement threshold — direct' },
+    /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
+       `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
+       out of that list (O-5, tests/dex-tests.js:51167): a row that prints a measurement carries a
+       grade, and the deny list keeps only the rows that print none. Both are direct parser counts,
+       so both are `measured`, and the two labels leave `_META_DENY` below in the same change. */
+    streams: {
+      label: 'Streams',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Rows the parser kept per IMU stream (ACC / GYRO / MAGN / chest ACC) — a direct count'
+    },
+    durSec: {
+      label: 'Recording span',
+      unit: 's',
+      goodDirection: 'up',
+      depth: 'basic',
+      evidence: 'measured',
+      cite: 'First to last kept sample — a direct span, never a scheduled or requested duration'
+    },
     /* 🔗 EMITTED AT A NESTED PATH, not under this id's name — so it is NOT dormant: a compute site
        exists and its value reaches the export. `motionSQI()` computes it (motiondex-dsp.js:1314,
        `clamp(1 − clipFrac·5 − flatFrac − offFrac·2, 0, 1)`) and the node export surfaces it at
@@ -183,7 +204,9 @@
     'respiratory rate': 'respRate',
     'resp rate': 'respRate',
     'effort amplitude': 'effortAmp',
-    'effort present': 'effortPresent'
+    'effort present': 'effortPresent',
+    'recording span': 'durSec',
+    span: 'durSec'
   };
 
   function _norm(s) {
@@ -245,8 +268,9 @@
     'sample rate': 1,
     recording: 1,
     duration: 1,
-    'recording span': 1,
-    streams: 1,
+    /* A5 (Tern batch 62): `recording span` and `streams` left this list for the registry above. Both
+       rows print a measured count, and a measurement carries a grade. The four `* samples` keys stay,
+       because no surface prints them today. */
     'acc samples': 1,
     'gyro samples': 1,
     'magn samples': 1,
