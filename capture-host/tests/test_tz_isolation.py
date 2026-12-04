@@ -8,21 +8,52 @@ the suite and an order-dependent test of it would be a coin flip under xdist."""
 import os
 import time
 
+import pytest
+
 import conftest
 
 
-def test_an_ABSENT_TZ_is_restored_by_REMOVING_the_one_the_test_set():
-    """`before is None` is the ordinary case: the gate launches the suite with no `TZ` at all, so
-    putting back an empty string or the literal `None` would leave a zone the box never had."""
-    before, names = None, time.tzname
-    os.environ["TZ"] = "UTC"
+def _zone_with_no_TZ():
+    """The names the C library answers when `TZ` is ABSENT, which is `/etc/localtime` — the box's own
+    zone. `before is None` restores exactly this, so it is the expectation, and it equals the names at
+    entry only when the launch itself carried no `TZ`."""
+    held = os.environ.pop("TZ", None)
     time.tzset()
+    names = time.tzname
+    if held is not None:
+        os.environ["TZ"] = held
+        time.tzset()
+    return names
+
+
+@pytest.mark.parametrize("launch_tz", [None, "UTC", "Asia/Tokyo"])
+def test_an_ABSENT_TZ_is_restored_by_REMOVING_the_one_the_test_set(launch_tz):
+    """`before is None` says the VARIABLE was absent, and never that the process ran in the box's
+    zone. So the expectation is the no-`TZ` zone, which this test reads rather than assumes.
+
+    🔴 The parameters are the LAUNCH states, because the gate runs in all of them. CI launches with no
+    `TZ`, and the fleet runs `TZ=UTC ./check.sh` to reproduce CI's own zone (memory
+    `green-in-one-zone-is-not-green`). This test read `time.tzname` at entry as the expectation, so it
+    passed only where `TZ` was absent: under `TZ=UTC` on an EST box it reded
+    `('EST', 'EDT') == ('UTC', 'UTC')` over a clean tree."""
+    outer = os.environ.get("TZ")
     try:
-        conftest._restore_process_timezone(before, names)
+        if launch_tz is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = launch_tz
+        time.tzset()
+        box = _zone_with_no_TZ()
+        os.environ["TZ"] = "UTC"
+        time.tzset()
+        conftest._restore_process_timezone(None, box)
         assert "TZ" not in os.environ
-        assert time.tzname == names, time.tzname
+        assert time.tzname == box, time.tzname
     finally:
-        os.environ.pop("TZ", None)
+        if outer is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = outer
         time.tzset()
 
 
