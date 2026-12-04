@@ -8104,6 +8104,60 @@
       T.ok('control · a measured night reports numbers (mean SpO2 96, mean HR 60)', real.meanSpo2 === 96 && real.meanHr === 60, JSON.stringify({ meanSpo2: real.meanSpo2, meanHr: real.meanHr }));
       T.ok('control · min/max SpO2 and HR are numbers on the measured night', real.minSpo2 === 96 && real.maxSpo2 === 96 && real.minHr === 60 && real.maxHr === 60);
     });
+    /* ∅ OX-3 (Tern batch 168 F2) — THE WHOLE-NIGHT SYMPTOM. This is the number the defect
+       published: a three-column CSV with no pulse column lost every real desaturation to the
+       self-gate, and the night read `odi4 0`, `odi4.rate 0`, `artifactExcluded 12` and `minSpo2 94`
+       over a recording that held 12 desaturations down to 88 %. The group above fixes the window
+       arithmetic; this one asserts the night. */
+    group('OxyDex ∅ — a night with no pulse column keeps its desaturations (OX-3)', 'oxydex-dsp · absence-as-value · selfgate · primary-builder', function (T) {
+      var _odn = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_odn && _odn._bare) || _odn;
+      if (!OD || typeof OD.processNight !== 'function') {
+        T.ok('OxyDex.processNight is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* 12 desaturations over 2 h: 97 % baseline, each event glides 97 → 88 over 9 s, holds 10 s and
+         recovers over 9 s. `hr` is the only thing that differs between the two nights. */
+      var mk = function (hr) {
+        var rows = [],
+          n = 7200;
+        for (var i = 0; i < n; i++) {
+          var v = 97;
+          var into = i % 600;
+          if (into >= 100 && into < 109) v = 97 - (into - 99);
+          else if (into >= 109 && into < 119) v = 88;
+          else if (into >= 119 && into < 128) v = 88 + (into - 118);
+          rows.push({ tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: v, hr: hr, motion: 0 });
+        }
+        return rows;
+      };
+      var ctl = OD.processNight(mk(60), 'pulse.csv');
+      T.ok('CONTROL · with a valid pulse the night finds its desaturations', ctl.odi4 && ctl.odi4.count >= 10, ctl.odi4 && 'odi4 ' + ctl.odi4.count);
+      T.eq('CONTROL · …and the gate excluded none of them', ctl.odi4 && ctl.odi4.artifactExcluded, undefined);
+      T.eq('CONTROL · …and the nadir is the real 88', ctl.stats && ctl.stats.minSpo2, 88);
+      var noPulse = OD.processNight(mk(null), 'no-pulse.csv');
+      T.eq('F2 · a night with no pulse column keeps the SAME desaturation count', noPulse.odi4 && noPulse.odi4.count, ctl.odi4 && ctl.odi4.count);
+      T.ok('F2 · …and the count is not 0', noPulse.odi4 && noPulse.odi4.count > 0, noPulse.odi4 && 'odi4 ' + noPulse.odi4.count);
+      T.eq('F2 · …and the gate excluded nothing it could not judge', noPulse.odi4 && noPulse.odi4.artifactExcluded, undefined);
+      T.eq('F2 · …and the nadir stays the measured 88, never a gated 94', noPulse.stats && noPulse.stats.minSpo2, 88);
+      T.eq('F2 · …and the absent pulse lane is named on the night', noPulse.stats && noPulse.stats.hrColumnAbsent, true);
+      T.eq('F2 · …and the HR family reports absence, not 0', noPulse.stats && noPulse.stats.meanHr, null);
+      /* The ungated count rides beside the gated one WHENEVER the gate subtracted anything. A
+         measured dead pulse across the whole night is a real perfusion collapse, so the gate fires,
+         and a reader can then separate `odi4 0 because the gate spoke` from `odi4 0 because the
+         night was calm`. */
+      var deadPulse = OD.processNight(mk(12), 'dead-pulse.csv');
+      T.ok('CONTROL · a MEASURED dead pulse is still a perfusion collapse', deadPulse.odi4 && deadPulse.odi4.artifactExcluded > 0, deadPulse.odi4 && 'excluded ' + deadPulse.odi4.artifactExcluded);
+      T.eq('F2 · …and the ungated count rides beside the gated one', deadPulse.odi4 && deadPulse.odi4.countUngated, ctl.odi4 && ctl.odi4.count);
+      T.ok(
+        'F2 · …so a gate verdict is legible beside the number it produced',
+        deadPulse.odi4 && deadPulse.odi4.countUngated > deadPulse.odi4.count,
+        deadPulse.odi4 && deadPulse.odi4.count + ' of ' + deadPulse.odi4.countUngated
+      );
+      T.eq('F2 control · a night the gate never touched publishes no ungated twin', ctl.odi4 && ctl.odi4.countUngated, undefined);
+    });
+
     /* MUTATION KILLS — the seven survivors the 2026-11-29 sweep filed as EQUIVALENT-ON-PROBE and
        that a constructed input SEPARATES (#10098 split "13 equivalent"; re-judged here). Five of the
        thirteen are genuinely equivalent and carry a proof in `tools/mutate-equivalence.json`; these
@@ -39361,9 +39415,12 @@
       var r2 = sg(ev(), a2.p, a2.s);
       T.eq('A2 · a 60 s gap is not perfusion collapse', r2.artifact, false);
       T.eq('A2 · the absent rows are counted beside the window', r2.pulseWindowSpo2Absent > 0, true);
-      /* A real collapse still fires: the pulse is dead on the MEASURED rows. */
+      /* A real collapse still fires: the pulse is dead on the MEASURED rows. OX-3 replaces the
+         `null` this leg used to write, because a null pulse is now an ABSENCE and no longer the
+         dead pulse this assertion is about. 12 bpm is MEASURED and below `SELFGATE.PULSE_MIN`, so
+         it is the honest spelling of a cratered optical signal. */
       var dead = mk(null, null);
-      for (var i = 90; i <= 125; i++) dead.p[i] = null;
+      for (var i = 90; i <= 125; i++) dead.p[i] = 12;
       T.eq('CONTROL · a dead pulse on measured rows is still perfusion collapse', sg(ev(), dead.p, dead.s).reason, 'perfusion-collapse');
       /* A real cliff still fires: measured rows, 97 → 80 in one second. */
       var cliff = mk(null, null);
@@ -39375,6 +39432,42 @@
       var rn = sg(ev(), none.p, none.s);
       T.eq('§∅ · a window with no measured SpO2 has no pulse share', rn.pulseValid, null);
       T.eq('§∅ · …and no perfusion verdict', rn.artifact, false);
+
+      /* ∅ OX-3 (Tern batch 168 F2) — AN ABSENT PULSE IS NOT A DEAD PULSE.
+         A2 above fixed the SpO₂ half of this sum: a row the oximeter never wrote left the pulse
+         window. The pulse half stayed broken. A file with no pulse column at all carries a MEASURED
+         SpO₂ on every row and a null pulse on every row, so every row entered the denominator and
+         none of them could be valid. `pulseValid` read 0, the floor test fired, and every real
+         desaturation was stamped `perfusion-collapse`. */
+      var noPulse = mk(null, null);
+      for (var z = 0; z < 200; z++) noPulse.p[z] = null;
+      var rnp = sg(ev(), noPulse.p, noPulse.s);
+      T.eq('F2 · a window with no measured pulse is not perfusion collapse', rnp.artifact, false);
+      T.eq('F2 · …and it publishes no pulse share', rnp.pulseValid, null);
+      T.eq('F2 · …and it names the absence', rnp.pulseLaneAbsent, true);
+      T.ok('F2 · …and it counts the rows that carried no pulse', rnp.pulseWindowPulseAbsent > 0, String(rnp.pulseWindowPulseAbsent));
+      T.eq('F2 control · the healthy window names no pulse absence', c.pulseLaneAbsent, undefined);
+      T.eq('F2 control · …and publishes no absent-pulse count', c.pulseWindowPulseAbsent, undefined);
+
+      /* The denominator must count the rows that CARRY a pulse, not every measured SpO₂ row. Half
+         the window absent and the other half dead is a 0 share over the half that was measured. */
+      var half = mk(null, null);
+      for (var h = 90; h <= 107; h++) half.p[h] = null;
+      for (var h2 = 108; h2 <= 125; h2++) half.p[h2] = 12;
+      var rh = sg(ev(), half.p, half.s);
+      T.eq('F2 · the share divides by the rows that carry a pulse', rh.pulseValid, 0);
+      T.eq('F2 · …so a measured dead half still collapses', rh.reason, 'perfusion-collapse');
+      T.eq('F2 · …and the absent half is counted, not judged', rh.pulseWindowPulseAbsent, 18);
+
+      /* An absent row at the nadir is no edge collapse either. The pulse is valid before the edge
+         and simply unwritten at it, which used to read as the bad half of an occlusion. */
+      var edge = mk(null, null);
+      edge.p[105] = null;
+      var re = sg(ev(), edge.p, edge.s);
+      T.eq('F2 · an unwritten pulse at the nadir is no edge collapse', re.artifact, false);
+      var edgeReal = mk(null, null);
+      for (var g = 103; g <= 110; g++) edgeReal.p[g] = 15;
+      T.eq('F2 control · a measured 45 bpm step at the edge still collapses', sg(ev(), edgeReal.p, edgeReal.s).reason, 'perfusion-collapse');
     });
 
     group('OxyDex CT — seconds derive from the stamps, and the 1 Hz case is unchanged', 'oxydex-dsp · math-correctness · clock · absence', function (T) {
@@ -79836,13 +79929,18 @@
       var row = function (t, spo2, hr) {
         return '2026-07-20 19:07:' + String(t).padStart(2, '0') + ',' + spo2 + ',' + hr + ',0\n';
       };
-      // One row per REJECTED axis. Each is in range on the other three, so with the guard's `||`
-      // rewritten to `&&` anywhere, the corresponding row leaks through and the count moves.
+      /* One row per out-of-range axis. Each is in range on the other three, so with either guard's
+         `||` rewritten to `&&`, the corresponding row changes its treatment and a count below moves.
+         ∅ OX-3 — THE TWO AXES NO LONGER SHARE ONE TREATMENT. An out-of-range SpO₂ still drops the
+         row, because the row then measures nothing this node analyses. An out-of-range PULSE nulls
+         the pulse and KEEPS the row, because the row still carries a measured SpO₂: the old drop
+         lost a contact-loss row's SpO₂ of 88 and took a real desaturation with it. Each axis is
+         asserted on its own, so a mutant in either guard still reds this group. */
       var bad = OB.parseCSV(HEAD + row(1, 30, 60) + row(2, 120, 60) + row(3, 96, 10) + row(4, 96, 300), { fname: 'sanity.csv' });
       T.eq(
-        'all four out-of-range rows are dropped (low SpO₂ · high SpO₂ · low HR · high HR)',
+        'the two out-of-range SpO₂ rows drop, and the two out-of-range PULSE rows stay',
         bad.length,
-        0,
+        2,
         'kept ' +
           JSON.stringify(
             bad.map(function (r) {
@@ -79850,6 +79948,28 @@
             })
           )
       );
+      T.eq(
+        'the surviving rows are the pulse ones, each with a null pulse beside its measured SpO₂',
+        JSON.stringify(
+          bad.map(function (r) {
+            return [r.spo2, r.hr];
+          })
+        ),
+        JSON.stringify([
+          [96, null],
+          [96, null]
+        ])
+      );
+      T.eq('…and the 2 out-of-range drops are the SpO2 rows, never the pulse rows', /** @type {any} */ (bad).rowsDropped.outOfRange, 2);
+      T.eq('…while the nulled pulses are counted on their own key', /** @type {any} */ (bad).rowsDropped.pulseNulled, 2);
+      /* The SpO₂ axis alone: both rows drop, and nothing survives to be nulled. */
+      var badS = OB.parseCSV(HEAD + row(1, 30, 60) + row(2, 120, 60), { fname: 'sanity-spo2.csv' });
+      T.eq('SpO₂ axis · an out-of-range SpO₂ still drops its row', badS.length, 0, 'kept ' + badS.length);
+      T.eq('SpO₂ axis · …and no pulse was nulled', /** @type {any} */ (badS).rowsDropped.pulseNulled, undefined);
+      /* The pulse axis alone: both rows stay, and no row counts as dropped. */
+      var badH = OB.parseCSV(HEAD + row(1, 96, 10) + row(2, 96, 300), { fname: 'sanity-pulse.csv' });
+      T.eq('pulse axis · an out-of-range pulse keeps its row', badH.length, 2, 'kept ' + badH.length);
+      T.eq('pulse axis · …and no row counts as dropped', /** @type {any} */ (badH).rowsDropped.total, 0);
       // …and the boundaries themselves are VALID and must survive. 50 % SpO₂ and 250 bpm are real
       // readings at the edge of the plausible band; a `<`→`<=` mutant silently discards them.
       var edge = OB.parseCSV(HEAD + row(1, 50, 60) + row(2, 100, 60) + row(3, 96, 20) + row(4, 96, 250), { fname: 'edge.csv' });
@@ -80342,6 +80462,73 @@
         T.eq('control · present motionPct still scores and blends unchanged', withMotion.components.motion, 100);
         T.eq('control · present-everything score is unchanged from before the fix', withMotion.score, 90);
       }
+    });
+
+    /* ∅ OX-3 (Tern batch 168 F2) — ONE PULSE BAND, TWO INGESTION ROADS, AND NEITHER LOSES THE
+       SpO₂. A ring that loses contact writes 0 bpm. `parseCSV` read that as out-of-range bad data
+       and dropped the WHOLE row, so its measured SpO₂ of 88 went with it and the desaturation was
+       gone before any detector ran. `_oxyEnsureRows` copied the same 0 through as a MEASURED pulse,
+       so a 10-min stretch at 0 bpm published `minHr 0` and `hrv.hrFloor 0`. Both roads now write
+       `null` for a pulse the body cannot hold, and the row keeps every other column. */
+    group('OxyDex ingestion — an implausible pulse nulls the pulse, never the row (OX-3)', 'oxydex-dsp · fabricated-absence · absence · regression', function (T) {
+      var OM = env.OxyDex && (env.OxyDex._bare || env.OxyDex);
+      if (!(OM && typeof OM.parseCSV === 'function' && typeof OM._oxyEnsureRows === 'function')) {
+        T.skip('OxyDex.parseCSV and _oxyEnsureRows available', 'oxydex-dsp not wired in this lane');
+        return;
+      }
+      var hdr = 'Time,Oxygen Level,Pulse Rate,Motion\n';
+      var mkCsv = function (pulses, spo2s) {
+        var out = hdr;
+        for (var i = 0; i < pulses.length; i++) {
+          var ss = String(20 + i).length === 1 ? '0' + (20 + i) : String(20 + i);
+          out += '21:3' + Math.floor(i / 10) + ':' + ss + ' 13/08/2026,' + spo2s[i] + ',' + pulses[i] + ',0\n';
+        }
+        return out;
+      };
+      /* 6 rows: the middle two carry a pulse of 0 and a MEASURED SpO₂ of 88. */
+      var zeroRows = OM.parseCSV(mkCsv([58, 57, 0, 0, 56, 55], [97, 97, 88, 88, 97, 97]), { fname: 'x_SPO2.csv' });
+      T.eq('F2 · a pulse of 0 keeps its row', zeroRows.length, 6);
+      T.eq(
+        'F2 · …and the row keeps the SpO2 it measured',
+        JSON.stringify(
+          zeroRows.map(function (x) {
+            return x.spo2;
+          })
+        ),
+        JSON.stringify([97, 97, 88, 88, 97, 97])
+      );
+      T.eq('F2 · …and the implausible pulse reads as absent', zeroRows[2].hr, null);
+      T.eq('F2 · …and the nulled pulses are counted', /** @type {any} */ (zeroRows).rowsDropped.pulseNulled, 2);
+      T.eq('F2 · …and no row counts as dropped', /** @type {any} */ (zeroRows).rowsDropped.total, 0);
+      /* A pulse of 300 bpm is the same statement at the other end of the band. */
+      var highRows = OM.parseCSV(mkCsv([58, 300, 57], [97, 88, 97]), { fname: 'x_SPO2.csv' });
+      T.eq('F2 · a 300 bpm pulse nulls the pulse too', highRows.length === 3 && highRows[1].hr === null, true);
+      T.eq('F2 · …and keeps that row\u2019s SpO2', highRows[1].spo2, 88);
+      /* THE SPLIT HOLDS — an UNPARSEABLE pulse is not an out-of-band reading, and it still drops. */
+      var badRows = OM.parseCSV(hdr + '21:30:20 13/08/2026,97,zz,0\n21:30:21 13/08/2026,97,58,0\n', { fname: 'x_SPO2.csv' });
+      T.eq('F2 control · an unreadable pulse cell still drops its row', badRows.length, 1);
+      T.eq('F2 control · …and it is counted as unreadable, not nulled', /** @type {any} */ (badRows).rowsDropped.unreadable, 1);
+      /* CONTROL · a healthy file publishes no new key, so every committed fixture is unchanged. */
+      var okRows = OM.parseCSV(mkCsv([58, 57, 56], [97, 97, 97]), { fname: 'x_SPO2.csv' });
+      T.eq('F2 control · a healthy file publishes no pulseNulled key', /** @type {any} */ (okRows).rowsDropped.pulseNulled, undefined);
+      /* The ROW-API road reads the same band. */
+      var t0 = Date.UTC(2026, 7, 13, 21, 30, 0);
+      var raw = [
+        { tMs: t0, spo2: 97, hr: 58, motion: 0 },
+        { tMs: t0 + 1000, spo2: 88, hr: 0, motion: 0 },
+        { tMs: t0 + 2000, spo2: 88, hr: 300, motion: 0 },
+        { tMs: t0 + 3000, spo2: 97, hr: 57, motion: 0 }
+      ];
+      var ens = OM._oxyEnsureRows(raw);
+      T.eq('F2 · the row API keeps every row', ens.length, 4);
+      T.eq('F2 · …and nulls a 0 bpm pulse', ens[1].hr, null);
+      T.eq('F2 · …and nulls a 300 bpm pulse', ens[2].hr, null);
+      T.eq('F2 · …and keeps the measured SpO2 beside it', ens[1].spo2 === 88 && ens[2].spo2 === 88, true);
+      T.eq('F2 control · the row API still copies a plausible pulse', ens[0].hr === 58 && ens[3].hr === 57, true);
+      /* MUTATION CHECK — a 25 bpm pulse is implausibly LOW and still measured, so the band must not
+         swallow it. `SELFGATE.PULSE_MIN` is 30, and the self-gate alone decides what 25 bpm means. */
+      var lowRows = OM._oxyEnsureRows([{ tMs: t0, spo2: 97, hr: 25, motion: 0 }]);
+      T.eq('F2 · a 25 bpm pulse is implausibly low and still MEASURED', lowRows[0].hr, 25);
     });
 
     /* TRACER AUDIT #4706 TR-1 — a header that names its columns is never re-read by position.
