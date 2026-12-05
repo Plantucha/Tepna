@@ -153400,6 +153400,120 @@
       }
     });
 
+    /* ── THE BUILT-IN NETWORK'S SURFACE, ECGDex ════════════════════════════════════════════════════
+       `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-2. The numbers are held by
+       `tests/ecgdex-stager-tests.mjs` against the release's own posteriors. This group holds what a
+       reader of the PAGE meets: the network is a third stage series in its own card and needs no
+       switch, its weights ride as data, its card publishes no stage amount, its series carries the
+       node's grade, and the notice for the weights travels with the bytes. */
+    group('ECGDex built-in stage network wiring — a third series with no switch, the weights ride as data, and the notice travels', 'ecgdex · stage-net · wiring · licensing · §🎫', function (T) {
+      var html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      var reg = (env.sources || {})['ecgdex-registry.js'] || '';
+      var stg = (env.sources || {})['ecgdex-stager.js'] || '';
+      T.ok(
+        'the page shell, the app, the registry and the stager all reached this lane',
+        !!html && !!app && !!reg && !!stg,
+        'srcHtml=' + !!html + ' app=' + !!app + ' registry=' + !!reg + ' stager=' + !!stg
+      );
+      if (!html || !app || !reg || !stg) return;
+      var model = env.ecgNetModel;
+      T.ok('the network file reached this lane', !!model && !!model.source, 'env.ecgNetModel is absent');
+      if (!model || !model.source) return;
+      var file = 'ecg-klimbat-feature-net-v0.1.0-f16.json';
+
+      /* ── 1 · THE WEIGHTS RIDE AS DATA AND NEVER AS CODE ───────────────────────────────────────── */
+      T.ok('1 · the network rides as a DATA block', html.indexOf('<script type="application/json" id="ecBuiltinNet" src="' + file + '">') > 0, 'no application/json block naming the network file');
+      T.ok('1 · …and the stager reads that element id', /const ECG_NET_BLOCK_ID = 'ecBuiltinNet';/.test(stg) && /getElementById\(ECG_NET_BLOCK_ID\)/.test(stg));
+      T.ok('1 · …and nothing imports it as a module', html.indexOf('type="module" src="ecg-klimbat') < 0);
+      T.ok('1 · the forward pass is loaded before the stager that calls it', html.indexOf('seqnet-infer.mjs') > 0 && html.indexOf('seqnet-infer.mjs') < html.indexOf('src="ecgdex-stager.js"'));
+      T.ok('1 · the card and its body are in the shell', html.indexOf('id="ecNetCard"') > 0 && html.indexOf('id="ecNetBody"') > 0);
+      T.ok('1 · …after the formula’s card, so the rule stager’s answer stays first', html.indexOf('id="ecStageCard"') > 0 && html.indexOf('id="ecStageCard"') < html.indexOf('id="ecNetCard"'));
+
+      /* ── 2 · NO SWITCH, AND THE RENDER NEVER WAITS FOR THE SCORE ──────────────────────────────── */
+      var fnAt = app.indexOf('function renderStageNet(');
+      var inAt = app.indexOf('function _stageNetInner(');
+      T.ok('2 · the app’s network card functions are found', fnAt > 0 && inAt > 0);
+      var secTxt = fnAt > 0 ? app.slice(fnAt, app.indexOf('\n  }', fnAt)) : '';
+      var bodyTxt = inAt > 0 ? app.slice(inAt, app.indexOf('\n  }', inAt)) : '';
+      T.ok('2 · the card reads no switch: the formula’s flag does not gate it', secTxt.indexOf('EC_STAGE_ON') < 0 && bodyTxt.indexOf('EC_STAGE_ON') < 0);
+      T.ok('2 · the sleep render draws it after the formula’s card', /renderStageFormula\(r\);[\s\S]{0,200}renderStageNet\(r\);/.test(app));
+      T.ok('2 · the card QUEUES the score and never computes it in the render', secTxt.indexOf('netQueue(') > 0 && secTxt.indexOf('ecgNetStages(') < 0 && bodyTxt.indexOf('ecgNetStages(') < 0);
+      T.ok('2 · a late answer is written only for the night still on screen', /if \(EC_NET_SHOWN === r\) body\.innerHTML = _stageNetInner\(r\);/.test(secTxt));
+      T.ok('2 · …and a reset clears that slot', /EC_STAGE_CACHE = null;[\s\S]{0,400}EC_NET_SHOWN = null;/.test(app));
+      T.ok('2 · the card follows the rule stager’s own gate', /!r \|\| !r\.longRec \|\| r\.ambulatory/.test(secTxt));
+      T.ok('2 · the refusal policy is the node’s one ruling, handed in', secTxt.indexOf('policy: DSP.ECG_STAGE_POLICY') > 0);
+      T.ok('2 · the epoch count comes from the span the beats cover', /r\.tt\[r\.tt\.length - 1\] - r\.tt\[0\]/.test(secTxt));
+      T.ok('2 · a night with no answer yet says so, and a refusal is drawn as a refusal', bodyTxt.indexOf('scoring this night') > 0 && bodyTxt.indexOf('not scored — ') > 0);
+      T.ok('2 · an absent stager module is a named reason and never a blank card', bodyTxt.indexOf('did not load') > 0);
+
+      /* ── 3 · NO STAGE AMOUNT, ON THIS CARD ────────────────────────────────────────────────────── */
+      T.ok('3 · the card publishes no stage minute count', !/\bminutes\b|\bmin'/.test(bodyTxt), bodyTxt.slice(0, 160));
+      T.ok('3 · …and no stage share', !/\* 100|toFixed\(0\) \+ '%'/.test(bodyTxt));
+      T.ok('3 · it counts epochs instead, and names them', bodyTxt.indexOf('epochs scored') > 0);
+      T.ok('3 · it states the limits the answer carries rather than a list of its own', bodyTxt.indexOf('out.limits') > 0);
+      T.ok('3 · the answer is cached beside the result and never written onto it', !/\br\.[A-Za-z_]+\s*=[^=]/.test(secTxt) && !/\br\.[A-Za-z_]+\s*=[^=]/.test(bodyTxt));
+
+      /* ── 4 · §🎫 THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ─────────────────── */
+      T.ok('4 · the registry grades the network series experimental', /stageNet:\s*\{[\s\S]{0,900}?evidence: 'experimental'/.test(reg), 'no experimental grade for stageNet');
+      T.ok('4 · the card takes its badge from the registry by that id', bodyTxt.indexOf("evBadge('stageNet')") > 0);
+      T.ok('4 · …and writes no tier word of its own', !/'(measured|validated|emerging|experimental|heuristic)'/.test(bodyTxt));
+      T.ok('4 · the registry declares no stage-minute tile for the network', !/\bstageNet(Deep|Light|Wake|Rem|Minutes)\s*:/.test(reg));
+
+      /* ── 5 · THE FILE STATES ITS SOURCE, AND THE PAGE AND THE TABLE REPEAT IT ─────────────────── */
+      var pageFlat = html.replace(/\s+/g, ' ');
+      T.eq('5 · the file names its project', model.source.project, 'Klimbat');
+      T.eq('5 · …its release', model.source.release, 'v0.1.0');
+      T.eq('5 · …its member', model.source.member, 'strap/feature-net');
+      T.eq('5 · …and its licence', model.source.licence, 'CC-BY-4.0');
+      T.eq('5 · the file carries five members', (model.members || []).length, 5);
+      T.ok('5 · the page names the network and its release', pageFlat.indexOf('Klimbat strap feature network, release v0.1.0') > 0);
+      T.ok('5 · …the licence of the weights, with its link', /Klimbat strap feature network[\s\S]{0,300}creativecommons\.org\/licenses\/by\/4\.0\//.test(pageFlat));
+      T.ok('5 · …the paper by its title', pageFlat.indexOf('Klimbat Heart: sleep staging from one ECG lead, fitted on open data only') > 0);
+      T.ok('5 · …and the one change this page made to the weights (CC BY 4.0 §3(a)(1)(B))', /each weight is rounded to half precision/.test(pageFlat));
+      T.ok('5 · CONTROL · a project the file does not name is absent from the page', pageFlat.indexOf('Blorp stage network') < 0);
+      var fitNames = model.source.fit_corpora;
+      if (typeof fitNames === 'string') fitNames = fitNames.split(',');
+      fitNames = (fitNames || []).map(function (x) {
+        return String(x).trim();
+      });
+      var formula = env.ecgStageModel;
+      if (formula && formula.fit && formula.fit.names) {
+        var formulaNames = String(formula.fit.names)
+          .split(',')
+          .map(function (x) {
+            return x.trim();
+          })
+          .filter(Boolean);
+        /* THE RELATION THE NOTICE STATES. The page says the network was fitted on every set of the
+           formula except one, so the corpus notice answers for both only while that stays true. */
+        T.eq(
+          '5 · the network’s fit corpora are the formula’s minus `dodo`, as the page’s notice says',
+          fitNames.slice().sort().join(' · '),
+          formulaNames
+            .filter(function (x) {
+              return x !== 'dodo';
+            })
+            .sort()
+            .join(' · ')
+        );
+        T.ok('5 · CONTROL · the formula does name `dodo`, so the subtraction removes a real member', formulaNames.indexOf('dodo') >= 0 && fitNames.indexOf('dodo') < 0);
+      } else {
+        T.skip('5 · the fit corpora were compared with the formula’s', 'env.ecgStageModel is absent in this lane');
+      }
+      T.ok('5 · the page’s corpus notice names both fitted artefacts', pageFlat.indexOf('The fitted stage formula and the built-in stage network are fitted on open sleep data') > 0);
+      T.ok('5 · …and names the one set the network did not use', /The network was fitted on every set below except the apnoea cohort of the Dreem Open Datasets/.test(pageFlat));
+      var tpAll = (env.docs || {})['THIRD-PARTY.md'];
+      if (tpAll) {
+        T.ok('5 · the table answers for the network file this page inlines, by name', tpAll.indexOf(file) >= 0, 'THIRD-PARTY.md does not name the network file');
+        var tpAt = tpAll.indexOf('## The Klimbat stage network in ECGDex');
+        T.ok('5 · …in its own section', tpAt > 0);
+        T.ok('5 · …which names the release and the licence beside it', tpAt > 0 && /v0\.1\.0[\s\S]{0,2500}CC BY 4\.0/.test(tpAll.slice(tpAt)));
+      } else {
+        T.skip('5 · the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
+      }
+    });
+
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.
        `ansBalance()` carried `lf / (hf || 1)`: a 1 ms² HF invented so the arithmetic keeps working.
        The alternative on the table was a documented floor, which would have kept the KPI alive at the
