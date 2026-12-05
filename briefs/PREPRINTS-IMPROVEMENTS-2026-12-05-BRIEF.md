@@ -32,7 +32,8 @@ and the population.
 | `papers.html` (index) | PROSE-ONLY | #7102 |
 | `ppg-ecg-hrv-validation` | RECOMPUTED | #7116: 30 nights of one subject, 1,961 epochs, 11 bound digits moved |
 | `ppg-quality-gate-pooling` | RECOMPUTED | #7116: 19 nights of one subject, 1,335 epochs, 8 bound digits moved |
-| `null-calibration`, `wearable-clock-drift` | CURRENT | `tools/acc-acc-control.mjs` reproduces the 2026-11-25 record that both papers bind: 108 of 111 nights scored |
+| `null-calibration` | RECOMPUTED | `tools/acc-acc-control.mjs` reproduces the 2026-11-25 record (108 of 111 nights scored). The record of 2026-12-05 adds the ±240 s window: 5 of 12 nights |
+| `wearable-clock-drift` | CURRENT | it binds the same 2026-11-25 record, and each claim reproduces |
 | `sensor-trio-nights` | PROSE-ONLY | #7123; `tools/tch-pooled-hat.mjs` reproduces the record of 127 nights |
 | `acc-respiratory-rate` | PROSE-ONLY | #7123 (banner); its re-run waits for the browser lane |
 | `synthetic-data-frontier`, `dead-ends` | CURRENT | no producer; the text agrees with the papers that it cites |
