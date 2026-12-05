@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9eeafad16201" data-compute-hash="3e8f7e4a6da1">
+<html lang="en" data-manifest-hash="1d546da622a0" data-compute-hash="ffb6c4d7446e">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4U/WhVjQr0nT9MCiRPV8lly1AYUlYHEekP/3Q2sV8Es=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DtyJz/2lf9EnmpUxobD5VQQmwWHMIqxOZnfKJ5iHIGk=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mGCQFkbweSwbA7neaIRXFbh/lEMA/AwTX5oKeiN9oWE=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3J8Fn0Pz2FxJuY+0BvYZosBTAoN13nk23Ze/6EHbPyk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-K0laG6/fP2u+GZU7/7/gOXZnd/qT5KPJcvZd1NPFAms=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mGCQFkbweSwbA7neaIRXFbh/lEMA/AwTX5oKeiN9oWE=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>CPAPDex — PAP Therapy Analyzer · v3.6.0</title>
+<title>CPAPDex — PAP Therapy Analyzer · v3.7.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -5314,6 +5314,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     return fallback;
   }
+  /* MR-1 — A FIELD THE REGISTRY DOES NOT STATE IS REPORTED ONCE, and the entry names it.
+     An absent label published the raw id, an absent unit published '' (which is also what a
+     dimensionless metric declares), and an absent grade published `experimental`, each with no
+     report. The default is a claim the node never made, so each one prints once per id and field,
+     and the entry carries `_absent` with the field names. A registry that states all three carries
+     no `_absent` key. An absent DEPTH keeps its quiet default: a depth is a display tier, not a
+     claim about the metric. */
+  function _absentReport(id, field, fallback) {
+    var k = id + '::' + field + '::absent';
+    if (_warned[k]) return;
+    _warned[k] = true;
+    try {
+      console.warn('[MetricRegistry] "' + id + '" declares no ' + field + ' \u2014 publishing ' + field + ':' + (fallback === '' ? "''" : fallback));
+    } catch {}
+  }
   function entry(registry, id) {
     /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
     var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
@@ -5326,7 +5341,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       return { id: id, label: id, unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '', _missing: true };
     }
-    return {
+    var absent = [];
+    if (r.label == null) {
+      absent.push('label');
+      _absentReport(id, 'label', id);
+    }
+    if (r.unit == null) {
+      absent.push('unit');
+      _absentReport(id, 'unit', '');
+    }
+    if (r.evidence == null) {
+      absent.push('evidence');
+      _absentReport(id, 'evidence', 'experimental');
+    }
+    var out = {
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
@@ -5335,6 +5363,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
     };
+    if (absent.length) out._absent = absent;
+    return out;
   }
 
   /* ── evClass(evidence) → the badge CSS class (defensive) ── */
@@ -5351,11 +5381,25 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   }
+  /* MR-1 — a value that is no grade still draws the lowest disc, because an unbadged number is
+     the worse fault. The disc then SAYS it is ungraded: its title and its label read "Ungraded",
+     it carries `data-ev-ungraded`, and the engine reports the value once. A reader could not tell
+     an ungraded metric from an experimental one before. */
   function badge(evidence, cite) {
-    var e = _isGrade(evidence) ? evidence : 'experimental';
-    var name = EVIDENCE[e].label;
+    var graded = _isGrade(evidence);
+    var e = graded ? evidence : 'experimental';
+    var name = graded ? EVIDENCE[e].label : 'Ungraded';
+    if (!graded) {
+      var seen = 'badge::' + (evidence == null ? String(evidence) : typeof evidence + ':' + String(evidence).slice(0, 40));
+      if (!_warned[seen]) {
+        _warned[seen] = true;
+        try {
+          console.warn('[MetricRegistry] badge() got no grade (' + seen.slice(7) + ') \u2014 drawing the experimental disc, marked ungraded');
+        } catch {}
+      }
+    }
     var title = name + (cite ? ' \u2014 ' + cite : '');
-    return '<span class="ev ev-' + e + '" title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
+    return '<span class="ev ev-' + e + '"' + (graded ? '' : ' data-ev-ungraded="1"') + ' title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
   }
 
   /* ── legend(opts) → one strip per view ────────────────────────────────────
@@ -5364,11 +5408,27 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     opts = opts || {};
     var keys = opts.only && opts.only.length ? opts.only : EVIDENCE_ORDER;
     var parts = ['<span class="lg-title">Evidence</span>'];
-    keys.forEach(function (k, i) {
-      if (!_isGrade(k)) return;
-      if (i) parts.push('<span class="ev-sep"></span>');
+    /* MR-1 — the separator counts the DISCS DRAWN, not the place in the request: a list that
+       starts with a key that is no grade led with a divider. A key that is no grade is reported
+       once. A request that draws no disc returns no strip, because a titled strip with no grade
+       reads as a legend that explains nothing. */
+    var drawn = 0;
+    keys.forEach(function (k) {
+      if (!_isGrade(k)) {
+        var seenKey = 'legend::' + (typeof k === 'string' ? k.slice(0, 40) : typeof k);
+        if (!_warned[seenKey]) {
+          _warned[seenKey] = true;
+          try {
+            console.warn('[MetricRegistry] legend() got a key that is no grade (' + seenKey.slice(8) + ') \u2014 drawing no disc for it');
+          } catch {}
+        }
+        return;
+      }
+      if (drawn) parts.push('<span class="ev-sep"></span>');
+      drawn++;
       parts.push('<span class="lg-item"><span class="ev ev-' + k + '"></span><b>' + EVIDENCE[k].label + '</b></span>');
     });
+    if (!drawn) return '';
     parts.push('<span class="lg-note">one strip per view \u00b7 cite on hover</span>');
     return '<div class="ev-legend" role="group" aria-label="Evidence legend">' + parts.join('') + '</div>';
   }
@@ -7485,15 +7545,25 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
   /* ── LOCAL parseTimestamp (Clock Contract §2/§3) — mirror, do not share ─────
    CPAPDex's primary clock is the EDF header (cpapdex-edf.parseEdfClock). This
-   local mirror covers the filename anchors only: file-set prefix
-   "YYYYMMDD_HHMMSS_" and the 14-digit "YYYYMMDDHHMMSS". Returns
-   { tMs, offsetMin } | null. NEVER new Date()/now() on a miss. ──────────────── */
+   local mirror covers the filename anchors — file-set prefix "YYYYMMDD_HHMMSS_"
+   and the 14-digit "YYYYMMDDHHMMSS" — AND an ISO-8601 stamp, with or without a
+   zone (∅ Tern batch 214 O1: the header said "the filename anchors only", and
+   the ISO arm below has read a dated stamp since the mirror was written).
+   Returns { tMs, offsetMin } | null. NEVER new Date()/now() on a miss. ─────── */
   // Clock Contract §2.7 (DEEP-AUDIT-II §12.3) — Date.UTC SILENTLY ROLLS out-of-range components onto a
   // plausible WRONG instant. The old `Mo<=12 && D<=31 && H<=23…` guard caught month 13 and hour 25 but
   // LEAKED calendar-invalid days (Feb 30 → Mar 2, Apr 31 → May 1). `_ckMk` builds tMs ONLY if the date
   // round-trips (rejects Feb 30 / Apr 31…) and the time is 0–23 : 0–59 : 0–59 . 0–999; the ONE legitimate
   // overflow is ISO-8601 `24:00:00` (end-of-day) → next-day 00:00 (do not add a bare `h>23` guard).
   // Returns a number, or null. Mirrors clock.js `_ckMk` (CPAPDex is a deliberate node-local Clock variant).
+  /* ∅ Tern batch 214 (265 S1) — minutes EAST of UTC from an ISO zone field, mirroring
+     `clock.js:_ckZoneMin`. Contract §1 grants `offsetMin` only when the INPUT stated a zone, so an
+     absent zone stays `null` here and never becomes a 0 that reads as UTC. */
+  function _ckZoneMin(z) {
+    var zs = z.replace(':', '');
+    var sign = zs[0] === '-' ? -1 : 1;
+    return sign * (parseInt(zs.slice(1, 3), 10) * 60 + parseInt(zs.slice(3, 5), 10));
+  }
   function _ckMk(y, mo0, d, h, mi, se, ms) {
     se = se || 0;
     ms = ms || 0;
@@ -7515,10 +7585,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        window it took is legal. `(?![\d:.])` forbids a continuation of the time field in EVERY
        backtracked shape, and `\d*` absorbs sub-millisecond digits so a 6-digit fraction still parses
        to its first three. A malformed stamp now returns null: ABSENT, never a plausible wrong clock. */
-    var iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(?![\d:.])/.exec(s);
+    /* ∅ Tern batch 214 (265 S1) — THE ZONE WAS DROPPED. The arm read a `+02:00` stamp and answered
+       `offsetMin: null`, which states "the input carried no zone" about an input that carried one, so
+       the consumer could no longer compute `utcMs = tMs − offsetMin*60000`. Contract §2 step 2 keeps
+       `tMs` at the components AS WRITTEN and reports the zone beside it; the floating wall clock is
+       the canonical unit either way, so no tMs moves. The zone group is optional, so an unzoned stamp
+       keeps the step-3 answer. */
+    var iso = /(?:^|\D)(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?(Z|[+-]\d{2}:?\d{2})?(?![\d:.])/.exec(s);
     if (iso) {
       var _ti = _ckMk(+iso[1], +iso[2] - 1, +iso[3], +iso[4], +iso[5], +(iso[6] || 0), iso[7] ? +(iso[7] + '00').slice(0, 3) : 0);
-      if (_ti != null) return { tMs: _ti, offsetMin: null };
+      if (_ti != null) return { tMs: _ti, offsetMin: iso[8] ? (iso[8] === 'Z' ? 0 : _ckZoneMin(iso[8])) : null };
     }
     /* BOUND THE DIGIT RUN (Clock Contract §2 step 4; the same rule clock.js states at its
        `fileStamp`). An unbounded arm takes a 14-digit WINDOW out of a longer run, and §2.7
@@ -7907,6 +7983,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var num = function (v) {
       return v != null && isFinite(v) ? v : null;
     };
+    /* ∅ Tern batch 214 (256 F1) — THE INDEX READS THE EVENTS THE MASK WAS ON FOR. The denominator
+       on this road has been mask-on hours since the rate landed, and the numerator stayed every
+       event the device scored, so an event the mask was off for raised a rate over a window it sat
+       outside. The EDF sibling `buildSessionFromEdf` has partitioned on the mask-on runs since
+       Tern batch 191 S3, so one node answered one question two ways. The partition body, the two
+       counts and the `events-outside-mask-on` token below are the sibling's, so the two roads keep
+       one spelling of the rule.
+
+       An event outside the runs stays in `events` and `nEvents`: it is an observation, and it
+       leaves only the denominator it does not belong to. A set that lies ENTIRELY outside the runs
+       refuses, because `0.00` over it reads as a quiet night. The three keys are unconditional,
+       unlike the reason keys below them, because a consumer that moves between the two roads must
+       read one shape — and the goldens of this road are regenerated in the same change. */
+    var maskOnSpans = _cpMaskOnSpans(d.maskOn, fs, d.t0Ms);
+    var evePart = _cpEventsInSpans(d.events, maskOnSpans, d.t0Ms);
+    var eventsOnMask = evePart.known ? evePart.inside : d.events;
+    var eventsAllOffMaskOn = !!(evePart.known && eventsOnMask.length === 0 && evePart.outside.length > 0);
     return {
       // ── Usage & Adherence ──
       usageHours: uh,
@@ -7936,10 +8029,18 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             pressureRangeReason: d.pressureMaskOn.length ? 'too-few-pressure-samples' : d.pressureNonFiniteCells ? 'pressure-lane-no-finite-sample' : 'no-mask-on-pressure-sample'
           }),
       // ── Residual Events ──
-      residualAHI: _eventRate(d.events, ['OA', 'CA', 'H', 'UA'], uh),
-      centralIndex: _eventRate(d.events, ['CA'], uh),
-      obstructiveIndex: _eventRate(d.events, ['OA'], uh),
-      hypopneaIndex: _eventRate(d.events, ['H'], uh),
+      residualAHI: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA', 'CA', 'H', 'UA'], uh),
+      centralIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['CA'], uh),
+      obstructiveIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['OA'], uh),
+      hypopneaIndex: eventsAllOffMaskOn ? null : _eventRate(eventsOnMask, ['H'], uh),
+      /* ∅ 256 F1 — the two counts the partition dropped, in the sibling's spelling. Both read
+         `null` when the runs are unknown, because 0 outside an unknown set of runs is not "none". */
+      nEventsOffMaskOn: evePart.known ? evePart.outside.length : null,
+      nEventsUnplaced: evePart.known ? evePart.unplaced.length : null,
+      /* ∅ 256 F1 — the reason beside the four nulls above. This road carries no lane-presence
+         fact, so it cannot claim `no-eve-lane`; the two absences it can state are the unmeasured
+         denominator and a scored set that sits entirely outside the mask-on runs. */
+      residualAHIReason: !(uh > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
       // ── Leak Dynamics ──
       medianLeak: num(_p(d.leakMaskOn, 50)),
       p95Leak: num(_p(d.leakMaskOn, 95)),
@@ -8020,6 +8121,39 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      `known: false` says the runs themselves are unknown (no anchor, or no sample rate), and then
      this refuses to partition at all and hands back every event. A caller must read `known` before
      it treats `outside` as a measurement: 0 outside of an unknown set of runs is not "none". */
+  /* ∅ Tern batch 200 (244 M2) — THE SECONDS THE MASK WAS ON FOR. One body for the clip, beside
+     the event partition it mirrors: a PB span carries session-relative seconds and a mask-on run
+     carries wall-clock ms, so the span is placed on the session anchor and then intersected run by
+     run. `known` is false when the runs are unknown, and then no share over them is honest.
+     `offSec` is the measured remainder, so a reader sees how much of the scored PB the mask was
+     off for instead of inferring it from two numbers.
+
+     A RUN MARKS SAMPLES AND THE SHARE NEEDS CELLS. `_cpMaskOnSpans` closes a run AT its last
+     mask-on sample, which is the right report of where the samples are, while the denominator
+     counts mask-on CELLS — each sample stands for one sample period of therapy. Clipping against
+     the bare runs therefore lost one period per run: on the 0.25 Hz PLD lane that is four seconds a
+     run, and a 2 h session read 98.56 % where its own denominator says 98.61. Each run is extended
+     by one period here, so the clip set and the denominator describe exactly the same cells. */
+  function _cpPbOnMaskSec(intervals, spans, t0Ms, fs) {
+    if (!spans || !(typeof t0Ms === 'number' && isFinite(t0Ms))) return { sec: null, offSec: null, known: false };
+    var cellMs = fs > 0 && isFinite(fs) ? 1000 / fs : 0,
+      iv = intervals || [],
+      on = 0,
+      tot = 0;
+    for (var i = 0; i < iv.length; i++) {
+      var a = t0Ms + iv[i].a * 1000,
+        b = t0Ms + iv[i].b * 1000;
+      if (!(b > a)) continue;
+      tot += (b - a) / 1000;
+      for (var j = 0; j < spans.length; j++) {
+        var lo = Math.max(a, spans[j].a),
+          hi = Math.min(b, spans[j].b + cellMs);
+        if (hi > lo) on += (hi - lo) / 1000;
+      }
+    }
+    return { sec: +on.toFixed(3), offSec: +Math.max(0, tot - on).toFixed(3), known: true };
+  }
+
   function _cpEventsInSpans(events, spans, t0Ms) {
     var all = events || [];
     if (!spans) return { inside: all, outside: [], unplaced: [], known: false };
@@ -8079,14 +8213,28 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
   function buildNight(sessions) {
     var s = sessions.slice().sort(_cdByStamp('t0Ms'));
-    var gaps = [];
+    var gaps = /** @type {any[]} */ ([]);
     for (var i = 1; i < s.length; i++) {
       // ∅ a session with no wall span has no end, so the gap after it is absent, never t0Ms − 0
       /* §∅ board #8298. An undated session makes `s[i].t0Ms - endMs` a large NEGATIVE number, so the
          gap before it needs the same refusal the absent end already gets. */
       var _st = typeof s[i].t0Ms === 'number' && isFinite(s[i].t0Ms);
       var gapMs = s[i - 1].endMs == null || !_st ? null : s[i].t0Ms - s[i - 1].endMs; // off-mask gap (monotonic; no 24h jump)
-      gaps.push({ afterIdx: i - 1, afterSession: i - 1, gapMin: gapMs == null ? null : +(gapMs / 60000).toFixed(1) });
+      /* ∅ Tern batch 214 (256 F3) — A NEGATIVE GAP IS NOT A GAP. Two sessions whose wall spans
+         overlap published `gapMin: -14.0`, and `offMaskGaps` is read as the time the mask was off,
+         so a consumer summing the list subtracted fourteen minutes of mask-off time. An overlap is
+         its own fact: the gap that does not exist reads `null`, the magnitude travels in
+         `overlapMin`, and the reason sits beside it, as every other refusal on this node carries
+         one. The night still publishes — an overlap is a seam in the SOURCE, and refusing the whole
+         night over it would throw away every session's measurement. */
+      var overlapMs = gapMs == null || gapMs >= 0 ? null : -gapMs;
+      gaps.push({
+        afterIdx: i - 1,
+        afterSession: i - 1,
+        gapMin: gapMs == null || gapMs < 0 ? null : +(gapMs / 60000).toFixed(1),
+        overlapMin: overlapMs == null ? null : +(overlapMs / 60000).toFixed(1),
+        ...(overlapMs == null ? {} : { gapReason: 'sessions-overlap' })
+      });
     }
     // night-level metrics = therapy-hour-weighted recompute over pooled mask-on time
     // ∅ one session with no duration makes the night's wall total unknown: null, never a short sum
@@ -8098,6 +8246,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       : s.reduce(function (a, x) {
           return a + x.durMin / 60;
         }, 0);
+    /* ∅ Tern batch 214 (256 F3) — `therapyHours` SUMS the session spans, so an overlapping pair is
+       counted twice and the night reads longer than the wall time it covers. The sum stays, because
+       it is what every consumer of this field has always read, and the seam that makes it an
+       over-count is now stated beside it with the minutes it over-counts by. The population travels
+       too: a pair whose gap could not be judged is neither an overlap nor a clean seam. */
+    var overlapPairs = 0,
+      gapsJudged = 0,
+      overlapMinTotal = 0;
+    for (var g = 0; g < gaps.length; g++) {
+      if (gaps[g].overlapMin != null) {
+        overlapPairs++;
+        gapsJudged++;
+        overlapMinTotal += gaps[g].overlapMin;
+      } else if (gaps[g].gapMin != null) gapsJudged++;
+    }
     return {
       t0Ms: s.length ? s[0].t0Ms : null, // night anchor = first session
       /* §∅ board #8298. `new Date(null)` is 1970-01-01, so a night built from undated sessions reported
@@ -8109,6 +8272,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       offMaskGaps: gaps,
       nSessions: s.length,
       therapyHours: totalHours == null ? null : +totalHours.toFixed(2),
+      // ∅ 256 F3 — the seam, its size and the pairs it was judged over. `null` where no pair exists.
+      therapyHoursSeam: overlapPairs ? 'sessions-overlap' : null,
+      sessionOverlapMin: gapsJudged ? +overlapMinTotal.toFixed(1) : null,
+      sessionOverlapPairs: gaps.length ? overlapPairs : null,
+      sessionGapsJudged: gaps.length ? gapsJudged : null,
+      sessionGapPairs: gaps.length,
       metrics: nightMetrics(s) // pooled per-night surface (null for synthetic sessions w/o _pool)
     };
   }
@@ -8891,7 +9060,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return a && a.onsetSec != null && isFinite(a.onsetSec) ? a.onsetSec : null;
   }
   function periodicBreathingSpans(annotations, sessionDurSec) {
-    var out = { sec: 0, spans: 0, unpairedStart: 0, unpairedEnd: 0, onsetAbsent: 0 };
+    /* ∅ Tern batch 200 (244 M2) — `intervals` and `secUnplaced` are NEW FIELDS beside the five
+       this reader always answered, so every caller that reads `sec` is unmoved. A share of the
+       mask-on time needs the PLACE of each span and not only its length: a span the mask was off
+       for belongs in neither half of that share. A span-carrying TAL with no onset states a length
+       and no place, so its seconds can be counted and never clipped — they leave the share and
+       travel in `secUnplaced`, as an event with no stamp leaves the index in `nEventsUnplaced`. */
+    var out = { sec: 0, spans: 0, unpairedStart: 0, unpairedEnd: 0, onsetAbsent: 0, intervals: /** @type {{ a: number, b: number }[]} */ ([]), secUnplaced: 0 };
     if (!annotations || !annotations.length) return out;
     var pb = [];
     for (var i = 0; i < annotations.length; i++) {
@@ -8920,6 +9095,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (dur > 0) {
         out.sec += dur;
         out.spans++;
+        var o0 = pbOnsetSec(a);
+        if (o0 == null) out.secUnplaced += dur;
+        else out.intervals.push({ a: o0, b: o0 + dur });
         continue;
       }
       var onset = pbOnsetSec(a);
@@ -8934,6 +9112,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         }
         out.sec += Math.max(0, onset - open);
         out.spans++;
+        if (onset > open) out.intervals.push({ a: open, b: onset });
         open = null;
       } else if (a.boundary === 'start') {
         if (open == null) open = onset;
@@ -8946,6 +9125,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (sessionDurSec > 0 && sessionDurSec > open) {
         out.sec += sessionDurSec - open;
         out.spans++;
+        out.intervals.push({ a: open, b: sessionDurSec });
       }
     }
     return out;
@@ -9112,7 +9292,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var nEventsOffMaskOn = evePart.known ? evePart.outside.length : null;
     var nEventsUnplaced = evePart.known ? evePart.unplaced.length : null;
     // `durSec` (line above) is the session envelope — it closes a PB span the recording cut short.
-    var pbSec = periodicBreathingSec(set.CSL && set.CSL.annotations, durSec);
+    var pbParts = periodicBreathingSpans(set.CSL && set.CSL.annotations, durSec);
+    var pbSec = pbParts.sec;
+    /* ∅ Tern batch 200 (244 M2) — the scored seconds the mask was actually on for. `maskOnSpans`
+       above is this session's mask-on runs, so the clip and the event partition read one set. */
+    var pbOn = _cpPbOnMaskSec(pbParts.intervals, maskOnSpans, t0Ms, fs);
+    /* The measured mask-on seconds: `usageHours` counts the cells where pressure rose, and
+       `maskOn` is that same test, so numerator and denominator describe one population. The runs
+       runs mark the samples and the clip above covers the CELLS those samples stand for, so the
+       two sides count one population exactly — see the note on `_cpPbOnMaskSec`. */
+    var pbMaskOnSec = usageHours == null ? null : usageHours * 3600;
     // Did this session's device write a CSL lane AT ALL? (§3a — see periodicBreathingPct below.)
     var pbObserved = !!set.CSL;
     /* ∅ AND DID IT WRITE AN EVE LANE AT ALL? Without this token a session that lost its EVE file
@@ -9173,7 +9362,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     // ── breath detection from 25 Hz BRP Flow ──
     // §1.9: the rate needs the MEASURED window, so mask-on rides in with its own cadence.
-    var breath = detectBreaths(chan(set.BRP, 'Flow'), durSec, { maskOn: maskOn, maskFs: fs });
+    var flowCh = chan(set.BRP, 'Flow');
+    var breath = detectBreaths(flowCh, durSec, { maskOn: maskOn, maskFs: fs });
+    /* ∅ Tern batch 214 (256 F2) — AN ABSENT FLOW LANE NAMED NOTHING. `detectBreaths` answers a bare
+       `null` for the one case it cannot describe from inside — the lane it was never handed — so the
+       four breath numbers below read `null` beside no reason at all, which is the same em dash a
+       reader sees for a refusal the detector DID name. The lane fact is knowable only here, where
+       the channel set is in scope, so this road names it, as `leakReason` and `flowLimReason` name
+       theirs. The detector keeps its `null` return, because every caller reads it for truthiness.
+       An absent CHANNEL and a channel that carried an empty lane are different facts. */
+    var flowLaneReason = breath ? null : !flowCh || !flowCh.data ? 'no flow channel' : 'flow lane is empty';
 
     // ── SA2 oximetry QC lane (self-gated) ──
     var oxi = oximetryLane(set.SA2, durSec);
@@ -9301,7 +9499,29 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          lane IS knowable, so a genuine scored zero stays a real 0 and only true absence goes null.
          A CSL file with an empty annotation list is a MEASUREMENT (the device scored, found
          nothing); only the missing file is absence of evidence. */
-      periodicBreathingPct: pbObserved && durSec != null && durSec > 0 ? +((pbSec / durSec) * 100).toFixed(2) : null,
+      /* ∅ Tern batch 200 (244 M2) — THE SHARE DIVIDED BY THE RECORD, NOT BY THE THERAPY. `durSec`
+         is the session's wall envelope, so a night with four mask-on hours inside a nine-hour
+         record reported its periodic breathing over nine, and every sibling lane share beside it
+         (leak, flow limitation, snore) already divides by the mask-on cells. CQ-1 #7053 moved
+         those and left this one.
+
+         The numerator moves with the denominator. Dividing the whole scored span by the mask-on
+         seconds would publish over 100 % for a session whose PB sat after the mask came off, so
+         the span is clipped to the same runs the denominator counts, and the remainder travels in
+         `pbSecOffMaskOn` rather than being dropped in silence.
+
+         The three absences are different facts: a device that wrote no CSL lane scored nothing,
+         an unknown set of mask-on runs cannot place a span, and a session with no mask-on second
+         has no denominator. None of the three is a share. */
+      periodicBreathingPct: pbObserved && pbOn.known && pbOn.sec != null && pbMaskOnSec != null && pbMaskOnSec > 0 ? +((pbOn.sec / pbMaskOnSec) * 100).toFixed(2) : null,
+      periodicBreathingPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
+      /* The numerator, its remainder and its denominator, so a reader can recompute the share and
+         see what left it. `pbSecUnplaced` holds the scored seconds that state a length and no
+         place, which belong to neither side. */
+      pbMaskOnSec: pbOn.known ? pbOn.sec : null,
+      pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
+      pbSecUnplaced: pbParts.secUnplaced,
+      pbDenomSec: pbMaskOnSec == null ? null : +pbMaskOnSec.toFixed(3),
       pbObserved: pbObserved,
       // Leak (converted to L/min)
       /* ∅ The lane's PRESENCE is not a sample: `leak` alone passed an empty `leakMaskOn`
@@ -9398,6 +9618,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        when it is not all of them, so a measured session's export does not move. */
     if (leakMaskOnAll.length && leakMaskOn.length < leakMaskOnAll.length) metrics.leakFiniteShare = +(leakMaskOn.length / leakMaskOnAll.length).toFixed(3);
     if (breath && breath.breathRateReason) metrics.breathRateReason = breath.breathRateReason;
+    // ∅ 256 F2 — the detector's own reason wins, and the lane reason covers the call it refused to take.
+    else if (flowLaneReason) metrics.breathRateReason = flowLaneReason;
     if (breath && breath.breathFiniteShare != null) metrics.breathFiniteShare = breath.breathFiniteShare;
     // F8 — say WHERE the pressure lane came from only when it is not the usual one, and WHY usage is
     // unknown only when it is: a PLD-backed session's export is byte-identical to before.
@@ -9459,6 +9681,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
         pbSec: pbSec,
+        /* ∅ Tern batch 200 (244 M2) — the night recomputes the share, so both halves travel: the
+           clipped numerator and the mask-on denominator the session divided by. `null` on either
+           side leaves the night's share, as the session's does. */
+        pbMaskOnSec: pbOn.known ? pbOn.sec : null,
+        pbDenomSec: pbMaskOnSec == null ? null : pbMaskOnSec,
+        pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
+        // The session's own token, so the night names the set it met instead of guessing one.
+        pbPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
         pbObserved: pbObserved,
         /* ∅ CX-2 C1 — the LANE facts, which the mask-on slices beside them cannot answer: an
            empty slice reads the same whether the device wrote no leak channel at all or wrote one
@@ -9477,6 +9707,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         snoreReason: metrics.snoreReason,
         flowLimReason: metrics.flowLimReason,
         breathCount: breath ? breath.breathCount : null,
+        /* ∅ 256 F2 — and the reason travels with them, for the reason the note below states: a
+           field on `metrics` alone never reaches `nightMetrics`, so the night read `unstated` for
+           an absence every session in it had named. */
+        breathRateReason: metrics.breathRateReason != null ? metrics.breathRateReason : null,
         /* §1.9 — the pool is a SEPARATE lightweight object from `metrics`, so a per-session field
            added to `metrics` alone never reaches `nightMetrics`. The night-level breathRate reads
            HERE, so the measured denominator has to travel here too; adding it to `metrics` and not
@@ -9525,6 +9759,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       nH = 0,
       nRE = 0,
       pbSec = 0,
+      // ∅ Tern batch 200 (244 M2) — the mask-on numerator, denominator and remainder of the share.
+      pbOnSec = 0,
+      pbDenomSec = 0,
+      pbOffSec = 0,
+      pbOnSessions = 0,
       pbDurSec = 0,
       pbSessions = 0;
     // ventilation / flow-limitation / snore lanes, pooled the same way (brief §F1)
@@ -9543,6 +9782,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var usageTokens = {}; // the DISTINCT reasons those sessions gave, so the night borrows none
     // ∅ Tern batch 161 F1 / 172 F1 — the same shape for the leak and the pressure lane.
     var leakTokens = {};
+    // ∅ Tern batch 200 (244 M2) — the same token pool for the periodic-breathing share.
+    var pbTokens = {};
     var pressNoFiniteSessions = 0;
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
        from the night's duration. `totHours` stays the night's USAGE, which every session carries
@@ -9562,6 +9803,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       snSessions = 0,
       flTokens = {},
       snTokens = {};
+    // ∅ Tern batch 214 (256 F2) — the same token pool for the flow lane the breath detector reads.
+    var breathTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
     var offMaskEvents = 0,
@@ -9624,11 +9867,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          unknown now leaves both sides. `pbSec += p.pbSec` outside the guard put an unscored
          session's seconds over the scored sessions' duration, and `pbDurSec += null` coerces to
          `+0`, so one `durSec:null` session published a 500 % share (#11412 row 2). */
-      if (p.pbObserved && p.durSec != null) {
+      var pbPoolable = !!(p.pbObserved && p.durSec != null);
+      if (pbPoolable) {
         pbSec += p.pbSec;
         pbDurSec += p.durSec;
         pbSessions++;
       }
+      /* ∅ Tern batch 200 (244 M2) — the night's share pools the MASK-ON halves, and a session that
+         could not place its spans or measure its mask-on time leaves BOTH sides, exactly as CX-2 C2
+         made an unknown envelope leave both sides of the wall-span share. One session with an
+         unknown numerator over the others' denominator is the 500 % defect again. The token arm
+         sits OUTSIDE the scored guard, so a session with no CSL lane states that and the night does
+         not read `unstated` for the one absence every session in it named. */
+      if (pbPoolable && p.pbMaskOnSec != null && p.pbDenomSec != null && p.pbDenomSec > 0) {
+        pbOnSec += p.pbMaskOnSec;
+        pbDenomSec += p.pbDenomSec;
+        pbOnSessions++;
+        if (p.pbSecOffMaskOn != null) pbOffSec += p.pbSecOffMaskOn;
+      } else pbTokens[p.pbPctReason || (p.pbObserved ? 'mask-on-runs-unknown' : 'no-csl-lane')] = 1;
       if (p.rrMaskOn) for (var a = 0; a < p.rrMaskOn.length; a++) RR.push(p.rrMaskOn[a]);
       if (p.tvMaskOn) for (var b = 0; b < p.tvMaskOn.length; b++) TV.push(p.tvMaskOn[b]);
       if (p.mvMaskOn) for (var c = 0; c < p.mvMaskOn.length; c++) MV.push(p.mvMaskOn[c]);
@@ -9642,7 +9898,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (p.breathCount != null && isFinite(p.breathCount)) {
         breaths += p.breathCount;
         haveBreaths = true;
-      }
+      } else breathTokens[p.breathRateReason || 'unstated'] = 1;
       // §1.9 — pool the MEASURED denominator alongside the numerator (see the breathRate note below)
       if (p.breathMaskOnSec != null && isFinite(p.breathMaskOnSec)) breathOnSec += p.breathMaskOnSec;
       // I:E is a ratio, so it pools as a usage-weighted mean, not a sum
@@ -9697,9 +9953,24 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          periodic breathing, not the night's total: null when no session carried a CSL lane,
          and correctly scaled when only some did. `pbObservedHours` is published so a partial
          night is visible rather than silently averaged. */
-      periodicBreathingPct: pbDurSec > 0 ? +((pbSec / pbDurSec) * 100).toFixed(2) : null,
+      /* ∅ Tern batch 200 (244 M2) — the night divides by the same thing the session does. This
+         read `pbSec / pbDurSec`, the night's SCORED WALL span, so the dilution the session twin
+         carried reached the level the UI draws — the mistake `breathRate` beside it already
+         records: fixing only the per-session site leaves this one wrong. The scored envelope stays
+         published as `pbObservedHours`, because a partial night is still a fact a reader needs. */
+      periodicBreathingPct: pbOnSessions > 0 && pbDenomSec > 0 ? +((pbOnSec / pbDenomSec) * 100).toFixed(2) : null,
+      periodicBreathingPctReason: pbOnSessions > 0 && pbDenomSec > 0 ? null : _cpTokenPick(Object.keys(pbTokens)),
+      periodicBreathingPctReasonSet: pbOnSessions > 0 && pbDenomSec > 0 ? null : Object.keys(pbTokens).sort(),
+      pbMaskOnHours: pbOnSessions ? +(pbDenomSec / 3600).toFixed(3) : null,
+      pbSecOffMaskOn: pbOnSessions ? +pbOffSec.toFixed(3) : null,
+      pbMaskOnSessions: pbOnSessions,
       pbObservedHours: +(pbDurSec / 3600).toFixed(3),
       pbObservedSessions: pbSessions,
+      /* The wall seconds that PB scored across the night — the numerator the retired wall-span
+         share divided, kept beside the mask-on numerator so a reader can see how much of the
+         scored PB fell off the mask (`pbSecOffMaskOn` states the clipped part of the pooled
+         sessions; this states the scored total, including a session the mask-on pool refused). */
+      pbScoredSec: +pbSec.toFixed(3),
       /* ∅ The night pools the sessions' mask-on pressure, so an empty pool is the same
          absence as the session twin above and the same three lanes were the only unguarded ones
          here. This is the level the UI draws. Row
@@ -9827,6 +10098,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          the per-session site would have left THIS one wrong — the night-level export reads here. */
       breathRate: haveBreaths && breathOnSec > 0 ? +(breaths / (breathOnSec / 60)).toFixed(1) : null,
       breathMaskOnSec: haveBreaths ? breathOnSec : null,
+      /* ∅ Tern batch 214 (256 F2) — the session reason reaches the NIGHT too, as the leak and
+         flow-limitation lanes carry theirs. A night pooled from sessions that held no flow lane
+         published three nulls and named nothing, so a reader could not tell a night nobody flowed
+         from a detector that looked and refused. */
+      breathRateReason: haveBreaths ? null : _cpTokenPick(Object.keys(breathTokens)),
+      breathRateReasonSet: haveBreaths ? null : Object.keys(breathTokens).sort(),
       ieRatio: ieW > 0 ? +(ieWsum / ieW).toFixed(2) : null
     };
     if (usageUnknown) {
@@ -11539,7 +11816,7 @@ __exports.CPAPDex = window.CPAPDex;
      states no oximetry hours returns `null`, and the envelope flags it, as `nightWeight` does. */
   function nightOdiWeight(n) {
     var p = nightOdiPool(n);
-    return p && p.hours != null ? Math.max(0.05, Math.min(1, p.hours / 6)) : null;
+    return p && p.hours != null ? Math.max(0.05, Math.min(1, p.hours / CPAP_WEIGHT_CAP_H)) : null;
   }
   /* The A5 count for a run of nights: sessions left out of a pool, and the nights that lost one. */
   function odiPoolExcluded(nights) {
@@ -11633,6 +11910,11 @@ __exports.CPAPDex = window.CPAPDex;
   function nightTms(n) {
     return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? n.t0Ms : null;
   }
+  /* Tern batch 200 (244 M1) — the cap, named once. Both weight functions read it, and the trend
+     rows publish it beside the basis they weighed on, so a reader of a weighted mean can see WHY
+     it differs from the unweighted tile above it. Six hours is the completeness ceiling the
+     original note argues for; this change keeps the number and states it. */
+  var CPAP_WEIGHT_CAP_H = 6;
   // weight each night by MASK-ON completeness (a 40-min session weighs less than a full night)
   function nightWeight(n) {
     var h = nightUsageHours(n);
@@ -11640,7 +11922,7 @@ __exports.CPAPDex = window.CPAPDex;
        must not outweigh a measured full night. `crossnight-envelope.js` reads this null, flags the
        row with `weightAbsent`, weights the fits at its floor and publishes that floor as the
        coefficient it applied. */
-    return h != null ? Math.max(0.05, Math.min(1, h / 6)) : null;
+    return h != null ? Math.max(0.05, Math.min(1, h / CPAP_WEIGHT_CAP_H)) : null;
   }
 
   // build the cross-night EXPORT block via the shared CrossNightEnvelope (shape only;
@@ -11688,6 +11970,45 @@ __exports.CPAPDex = window.CPAPDex;
     }
     // Tern batch 77 A5 — the sessions each ODI pool left out, beside the ODI they shaped.
     if (block.metrics && block.metrics.odi) block.metrics.odi.poolExcluded = odiPoolExcluded(nightsChrono);
+    /* Tern batch 200 (244 M1) — THE ROW NAMES THE WEIGHT IT MEANED ON. Every mean here is weighted
+       by night completeness, capped at `CPAP_WEIGHT_CAP_H` hours, while the tile above the card
+       means over mask-on hours UNCAPPED (CT-1 #7048). The card printed two different means under
+       one label and no row said which weight produced which. The cap stays, for the reason CT-1
+       states — the slope needs it — and this annotation makes the two numbers readable as the two
+       measurements they are. It adds fields and moves no value. The unweighed count is the
+       population a reader needs: a night that carries the value and states no hours is weighed at
+       the envelope's floor, not at its own completeness. */
+    var hoursFor = function (id, n) {
+      if (id === 'odi') {
+        var pl = nightOdiPool(n);
+        return pl && pl.hours != null ? pl.hours : null;
+      }
+      return nightUsageHours(n);
+    };
+    Object.keys(block.metrics || {}).forEach(function (id) {
+      var row = block.metrics[id];
+      if (!row || typeof row !== 'object') return;
+      var d = CPAP_DEFS[id] || {};
+      var hrs = 0,
+        weighed = 0,
+        unweighed = 0;
+      for (var i = 0; i < nightsChrono.length; i++) {
+        var nn = nightsChrono[i];
+        if (d.get && _num(d.get(nn)) == null) continue;
+        var h = hoursFor(id, nn);
+        if (h == null) {
+          unweighed++;
+          continue;
+        }
+        hrs += h;
+        weighed++;
+      }
+      row.weightBasis = id === 'odi' ? 'pooled oximetry hours' : 'mask-on hours';
+      row.weightCapHours = CPAP_WEIGHT_CAP_H;
+      row.weighedHours = weighed ? +hrs.toFixed(2) : null;
+      row.weighedNights = weighed;
+      row.unweighedNights = unweighed;
+    });
     // FOLLOWUPS-II §P8 — device-SETTING change-points. crossNight() above deliberately does NOT trend
     // delivered PRESSURE (a setting, not an outcome), and classifyModeLongitudinal medians over ≥7 nights
     // (smooths a step), so a real EPAP/pressure step is structurally invisible to the trend metrics. This

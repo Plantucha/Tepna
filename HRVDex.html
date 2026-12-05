@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e0af14e7d82f" data-compute-hash="423732814ed3">
+<html lang="en" data-manifest-hash="ed49a9f2e1d2" data-compute-hash="0e1b79582644">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-ZDj/gxA/6FVTfQ6oZ5CFkw1Lp5uCjo41gNf+cvwIeYQ=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-ZDj/gxA/6FVTfQ6oZ5CFkw1Lp5uCjo41gNf+cvwIeYQ=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>HRVDex — Heart Rate Variability Analyzer · v3.6.0</title>
+<title>HRVDex — Heart Rate Variability Analyzer · v3.7.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -3366,7 +3366,7 @@ body.light .topbar::after{ opacity:.25; }
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
       <div>
         <div class="logo-title">HRVDex</div>
-        <div class="logo-sub">v3.6.0 · Tepna</div>
+        <div class="logo-sub">v3.7.0 · Tepna</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -3420,7 +3420,7 @@ body.light .topbar::after{ opacity:.25; }
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">HRVDex <span class="version-badge">v3.6.0</span></div>
+        <div class="topbar-title">HRVDex <span class="version-badge">v3.7.0</span></div>
         <div class="page-sub">ANS Analysis Engine &middot; 85+ Derived Metrics &middot; All processing local &middot; No data leaves your device</div>
       </div>
       <div class="topbar-actions">
@@ -7028,6 +7028,21 @@ body.light .topbar::after{ opacity:.25; }
     }
     return fallback;
   }
+  /* MR-1 — A FIELD THE REGISTRY DOES NOT STATE IS REPORTED ONCE, and the entry names it.
+     An absent label published the raw id, an absent unit published '' (which is also what a
+     dimensionless metric declares), and an absent grade published `experimental`, each with no
+     report. The default is a claim the node never made, so each one prints once per id and field,
+     and the entry carries `_absent` with the field names. A registry that states all three carries
+     no `_absent` key. An absent DEPTH keeps its quiet default: a depth is a display tier, not a
+     claim about the metric. */
+  function _absentReport(id, field, fallback) {
+    var k = id + '::' + field + '::absent';
+    if (_warned[k]) return;
+    _warned[k] = true;
+    try {
+      console.warn('[MetricRegistry] "' + id + '" declares no ' + field + ' \u2014 publishing ' + field + ':' + (fallback === '' ? "''" : fallback));
+    } catch {}
+  }
   function entry(registry, id) {
     /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
     var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
@@ -7040,7 +7055,20 @@ body.light .topbar::after{ opacity:.25; }
       }
       return { id: id, label: id, unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '', _missing: true };
     }
-    return {
+    var absent = [];
+    if (r.label == null) {
+      absent.push('label');
+      _absentReport(id, 'label', id);
+    }
+    if (r.unit == null) {
+      absent.push('unit');
+      _absentReport(id, 'unit', '');
+    }
+    if (r.evidence == null) {
+      absent.push('evidence');
+      _absentReport(id, 'evidence', 'experimental');
+    }
+    var out = {
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
@@ -7049,6 +7077,8 @@ body.light .topbar::after{ opacity:.25; }
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
     };
+    if (absent.length) out._absent = absent;
+    return out;
   }
 
   /* ── evClass(evidence) → the badge CSS class (defensive) ── */
@@ -7065,11 +7095,25 @@ body.light .topbar::after{ opacity:.25; }
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   }
+  /* MR-1 — a value that is no grade still draws the lowest disc, because an unbadged number is
+     the worse fault. The disc then SAYS it is ungraded: its title and its label read "Ungraded",
+     it carries `data-ev-ungraded`, and the engine reports the value once. A reader could not tell
+     an ungraded metric from an experimental one before. */
   function badge(evidence, cite) {
-    var e = _isGrade(evidence) ? evidence : 'experimental';
-    var name = EVIDENCE[e].label;
+    var graded = _isGrade(evidence);
+    var e = graded ? evidence : 'experimental';
+    var name = graded ? EVIDENCE[e].label : 'Ungraded';
+    if (!graded) {
+      var seen = 'badge::' + (evidence == null ? String(evidence) : typeof evidence + ':' + String(evidence).slice(0, 40));
+      if (!_warned[seen]) {
+        _warned[seen] = true;
+        try {
+          console.warn('[MetricRegistry] badge() got no grade (' + seen.slice(7) + ') \u2014 drawing the experimental disc, marked ungraded');
+        } catch {}
+      }
+    }
     var title = name + (cite ? ' \u2014 ' + cite : '');
-    return '<span class="ev ev-' + e + '" title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
+    return '<span class="ev ev-' + e + '"' + (graded ? '' : ' data-ev-ungraded="1"') + ' title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
   }
 
   /* ── legend(opts) → one strip per view ────────────────────────────────────
@@ -7078,11 +7122,27 @@ body.light .topbar::after{ opacity:.25; }
     opts = opts || {};
     var keys = opts.only && opts.only.length ? opts.only : EVIDENCE_ORDER;
     var parts = ['<span class="lg-title">Evidence</span>'];
-    keys.forEach(function (k, i) {
-      if (!_isGrade(k)) return;
-      if (i) parts.push('<span class="ev-sep"></span>');
+    /* MR-1 — the separator counts the DISCS DRAWN, not the place in the request: a list that
+       starts with a key that is no grade led with a divider. A key that is no grade is reported
+       once. A request that draws no disc returns no strip, because a titled strip with no grade
+       reads as a legend that explains nothing. */
+    var drawn = 0;
+    keys.forEach(function (k) {
+      if (!_isGrade(k)) {
+        var seenKey = 'legend::' + (typeof k === 'string' ? k.slice(0, 40) : typeof k);
+        if (!_warned[seenKey]) {
+          _warned[seenKey] = true;
+          try {
+            console.warn('[MetricRegistry] legend() got a key that is no grade (' + seenKey.slice(8) + ') \u2014 drawing no disc for it');
+          } catch {}
+        }
+        return;
+      }
+      if (drawn) parts.push('<span class="ev-sep"></span>');
+      drawn++;
       parts.push('<span class="lg-item"><span class="ev ev-' + k + '"></span><b>' + EVIDENCE[k].label + '</b></span>');
     });
+    if (!drawn) return '';
     parts.push('<span class="lg-note">one strip per view \u00b7 cite on hover</span>');
     return '<div class="ev-legend" role="group" aria-label="Evidence legend">' + parts.join('') + '</div>';
   }

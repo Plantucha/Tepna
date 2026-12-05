@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="6ce03b3160a4" data-compute-hash="9af83b55813a"><head>
+<html lang="en" data-manifest-hash="4009ac634091" data-compute-hash="ff2fdc352ba0"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,10 +9,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kx2woB9PYyLPtXNANt/aMtNCSXuG4rjDLVwhtjXakXg=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-xNx8gHSBD06SRTxJ1/Pm+4BSQnc+yuj2wOx49AuGrVo=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4/9VIox4+L3EZjPWsSe2LtKKo8KVbOTsR+wn+1kopQs=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-xNx8gHSBD06SRTxJ1/Pm+4BSQnc+yuj2wOx49AuGrVo=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>Integrator · Fusion Layer · v3.6.0</title>
+<title>Integrator · Fusion Layer · v3.7.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2909,7 +2909,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   <aside class="sidebar">
     <div class="logo">
       <div class="logo-badge" style="background:linear-gradient(135deg,#3DE0D0,#58A6FF);display:flex;align-items:center;justify-content:center;font-weight:800;color:#041014;"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
-      <div><div class="logo-title">Integrator</div><div class="logo-sub">v3.6.0 · Fusion Layer · Ganglior</div></div>
+      <div><div class="logo-title">Integrator</div><div class="logo-sub">v3.7.0 · Fusion Layer · Ganglior</div></div>
     </div>
     <hr class="sidebar-logo-rule">
     <nav>
@@ -4975,6 +4975,21 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     }
     return fallback;
   }
+  /* MR-1 — A FIELD THE REGISTRY DOES NOT STATE IS REPORTED ONCE, and the entry names it.
+     An absent label published the raw id, an absent unit published '' (which is also what a
+     dimensionless metric declares), and an absent grade published `experimental`, each with no
+     report. The default is a claim the node never made, so each one prints once per id and field,
+     and the entry carries `_absent` with the field names. A registry that states all three carries
+     no `_absent` key. An absent DEPTH keeps its quiet default: a depth is a display tier, not a
+     claim about the metric. */
+  function _absentReport(id, field, fallback) {
+    var k = id + '::' + field + '::absent';
+    if (_warned[k]) return;
+    _warned[k] = true;
+    try {
+      console.warn('[MetricRegistry] "' + id + '" declares no ' + field + ' \u2014 publishing ' + field + ':' + (fallback === '' ? "''" : fallback));
+    } catch {}
+  }
   function entry(registry, id) {
     /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
     var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
@@ -4987,7 +5002,20 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       }
       return { id: id, label: id, unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '', _missing: true };
     }
-    return {
+    var absent = [];
+    if (r.label == null) {
+      absent.push('label');
+      _absentReport(id, 'label', id);
+    }
+    if (r.unit == null) {
+      absent.push('unit');
+      _absentReport(id, 'unit', '');
+    }
+    if (r.evidence == null) {
+      absent.push('evidence');
+      _absentReport(id, 'evidence', 'experimental');
+    }
+    var out = {
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
@@ -4996,6 +5024,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
     };
+    if (absent.length) out._absent = absent;
+    return out;
   }
 
   /* ── evClass(evidence) → the badge CSS class (defensive) ── */
@@ -5012,11 +5042,25 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   }
+  /* MR-1 — a value that is no grade still draws the lowest disc, because an unbadged number is
+     the worse fault. The disc then SAYS it is ungraded: its title and its label read "Ungraded",
+     it carries `data-ev-ungraded`, and the engine reports the value once. A reader could not tell
+     an ungraded metric from an experimental one before. */
   function badge(evidence, cite) {
-    var e = _isGrade(evidence) ? evidence : 'experimental';
-    var name = EVIDENCE[e].label;
+    var graded = _isGrade(evidence);
+    var e = graded ? evidence : 'experimental';
+    var name = graded ? EVIDENCE[e].label : 'Ungraded';
+    if (!graded) {
+      var seen = 'badge::' + (evidence == null ? String(evidence) : typeof evidence + ':' + String(evidence).slice(0, 40));
+      if (!_warned[seen]) {
+        _warned[seen] = true;
+        try {
+          console.warn('[MetricRegistry] badge() got no grade (' + seen.slice(7) + ') \u2014 drawing the experimental disc, marked ungraded');
+        } catch {}
+      }
+    }
     var title = name + (cite ? ' \u2014 ' + cite : '');
-    return '<span class="ev ev-' + e + '" title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
+    return '<span class="ev ev-' + e + '"' + (graded ? '' : ' data-ev-ungraded="1"') + ' title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
   }
 
   /* ── legend(opts) → one strip per view ────────────────────────────────────
@@ -5025,11 +5069,27 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     opts = opts || {};
     var keys = opts.only && opts.only.length ? opts.only : EVIDENCE_ORDER;
     var parts = ['<span class="lg-title">Evidence</span>'];
-    keys.forEach(function (k, i) {
-      if (!_isGrade(k)) return;
-      if (i) parts.push('<span class="ev-sep"></span>');
+    /* MR-1 — the separator counts the DISCS DRAWN, not the place in the request: a list that
+       starts with a key that is no grade led with a divider. A key that is no grade is reported
+       once. A request that draws no disc returns no strip, because a titled strip with no grade
+       reads as a legend that explains nothing. */
+    var drawn = 0;
+    keys.forEach(function (k) {
+      if (!_isGrade(k)) {
+        var seenKey = 'legend::' + (typeof k === 'string' ? k.slice(0, 40) : typeof k);
+        if (!_warned[seenKey]) {
+          _warned[seenKey] = true;
+          try {
+            console.warn('[MetricRegistry] legend() got a key that is no grade (' + seenKey.slice(8) + ') \u2014 drawing no disc for it');
+          } catch {}
+        }
+        return;
+      }
+      if (drawn) parts.push('<span class="ev-sep"></span>');
+      drawn++;
       parts.push('<span class="lg-item"><span class="ev ev-' + k + '"></span><b>' + EVIDENCE[k].label + '</b></span>');
     });
+    if (!drawn) return '';
     parts.push('<span class="lg-note">one strip per view \u00b7 cite on hover</span>');
     return '<div class="ev-legend" role="group" aria-label="Evidence legend">' + parts.join('') + '</div>';
   }
@@ -19418,6 +19478,16 @@ window.IntegratorDSP = {
     return sxy / Math.sqrt(sxx * syy);
   }
 
+  /* IL-2 F1 — shared nights where NEITHER side is floor-weighted or low-quality. A night can be both,
+     so this is counted, never derived as `n` minus the two counts. */
+  function _nMeasured(ma, mb, dts) {
+    var k = 0;
+    dts.forEach(function (d) {
+      if (!ma[d].wa && !mb[d].wa && !ma[d].lq && !mb[d].lq) k++;
+    });
+    return k;
+  }
+
   // cross-node metric couplings: for each pair of (nodeA·metricA, nodeB·metricB)
   // with nodeA≠nodeB, join on shared DATE and Pearson-correlate. Ranked by |r|.
   // EXPLORATORY (not multiple-comparison corrected) — surfaced as such.
@@ -19432,7 +19502,9 @@ window.IntegratorDSP = {
         mid = parts.slice(1).join('|');
       var map = {};
       seriesFor(node, mid, includeSynthetic).forEach(function (p) {
-        map[p.date] = p.v;
+        /* IL-2 F1 — the weight facts stay beside the value. A floor-weighted night still carries a
+           measured value, and only its weight is unknown, so the pair is annotated and never dropped. */
+        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality };
       });
       idx[k] = { node: node, mid: mid, map: map };
     });
@@ -19444,12 +19516,16 @@ window.IntegratorDSP = {
         if (A.node === B.node) continue; // cross-NODE only
         var xs = [],
           ys = [],
-          dts = [];
+          dts = [],
+          nFloor = 0,
+          nLow = 0;
         for (var dt in A.map) {
           if (B.map[dt] != null) {
-            xs.push(A.map[dt]);
-            ys.push(B.map[dt]);
+            xs.push(A.map[dt].v);
+            ys.push(B.map[dt].v);
             dts.push(dt);
+            if (A.map[dt].wa || B.map[dt].wa) nFloor++;
+            if (A.map[dt].lq || B.map[dt].lq) nLow++;
           }
         }
         if (xs.length < minShared) continue;
@@ -19472,6 +19548,9 @@ window.IntegratorDSP = {
           bCite: dB.cite,
           r: +r.toFixed(2),
           n: xs.length,
+          nFloorWeighted: nFloor,
+          nLowQuality: nLow,
+          nMeasured: _nMeasured(A.map, B.map, dts),
           dates: dts
         });
       }
@@ -19507,7 +19586,29 @@ window.IntegratorDSP = {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
     });
   }
-  function _spark(vals, color, w, h) {
+  /* IL-2 I1 — the delta is rounded ONCE, and the arrow and the sign read that rounded value. A raw
+     delta of +0.003 used to draw "↑ +0" beside a value that printed unchanged. */
+  function _deltaParts(first, last) {
+    var d = +(last - first).toFixed(2);
+    return { delta: d, dir: d === 0 ? '→' : d > 0 ? '↑' : '↓', sign: d > 0 ? '+' : '' };
+  }
+
+  /* IL-2 F2 — the count of distinct placed dates AFTER the newest reading of this metric, among the
+     rows its node stored. A newer stored row holds no value for the metric (else it would be the
+     newest reading), so the count is the nights since the last reading. */
+  function _nightsSince(nodeRows, lastPoint) {
+    var seen = {},
+      k = 0;
+    nodeRows.forEach(function (r) {
+      if (_placed(r) && _byKey(r, lastPoint) > 0 && !seen[r.date]) {
+        seen[r.date] = 1;
+        k++;
+      }
+    });
+    return k;
+  }
+
+  function _spark(vals, color, w, h, marks) {
     w = w || 130;
     h = h || 34;
     var n = vals.length;
@@ -19528,6 +19629,12 @@ window.IntegratorDSP = {
       })
       .join(' ');
     var mean = _mean(vals);
+    /* IL-2 F3 — a floor-weighted or low-quality night draws as a hollow point on the line. */
+    var hollow = (marks || [])
+      .map(function (m, i) {
+        return m ? '<circle cx="' + sx(i).toFixed(1) + '" cy="' + sy(vals[i]).toFixed(1) + '" r="2" fill="none" stroke="' + color + '" stroke-width="1"/>' : '';
+      })
+      .join('');
     return (
       '<svg viewBox="0 0 ' +
       w +
@@ -19552,6 +19659,7 @@ window.IntegratorDSP = {
       '" fill="none" stroke="' +
       color +
       '" stroke-width="1.6" stroke-linejoin="round"/>' +
+      hollow +
       '<circle cx="' +
       sx(n - 1).toFixed(1) +
       '" cy="' +
@@ -19649,13 +19757,17 @@ window.IntegratorDSP = {
 
     // ── 3 · per-node metric trends (sparklines) ──
     html += '<div class="section-block"><h3>Per-node trends</h3><div class="long-trend-grid">';
-    var sup = { one: 0, unplaced: 0, nonNumeric: 0 };
+    var sup = { one: 0, unplaced: 0, nonNumeric: 0, noValue: 0 };
+    var withValue = {};
     st.nodes.forEach(function (node) {
       var mids = {};
       _allRows(inc).forEach(function (r) {
         if (r.node === node)
           Object.keys(r.values || {}).forEach(function (m) {
-            if (r.values[m] != null) mids[m] = 1;
+            if (r.values[m] != null) {
+              mids[m] = 1;
+              withValue[node + '|' + m] = 1;
+            }
           });
       });
       Object.keys(mids).forEach(function (mid) {
@@ -19688,8 +19800,18 @@ window.IntegratorDSP = {
         });
         var first = vals[0],
           last = vals[vals.length - 1];
-        var delta = last - first;
-        var dir = Math.abs(delta) < 1e-9 ? '→' : delta > 0 ? '↑' : '↓';
+        var dp = _deltaParts(first, last);
+        var marks = placed.map(function (p) {
+          return !!(p.weightAbsent || p.lowQuality);
+        });
+        var nMarked = marks.filter(Boolean).length;
+        var lastP = placed[placed.length - 1];
+        var since = _nightsSince(
+          _allRows(inc).filter(function (r) {
+            return r.node === node;
+          }),
+          lastP
+        );
         var synChip = placed.some(function (p) {
           return p.synthetic;
         })
@@ -19705,24 +19827,38 @@ window.IntegratorDSP = {
           _esc(def.label) +
           evBadge(def) +
           '</span></div>' +
-          _spark(vals, col) +
+          _spark(vals, col, null, null, marks) +
           '<div class="ltc-foot"><span class="mono">' +
           +last.toFixed(2) +
           ' ' +
           _esc(def.unit) +
+          ' · ' +
+          _esc(String(lastP.date)) +
           '</span><span class="mono ltc-dir">' +
-          dir +
+          dp.dir +
           ' ' +
-          (delta > 0 ? '+' : '') +
-          +delta.toFixed(2) +
+          dp.sign +
+          dp.delta +
           ' over ' +
           _spanLabel(placed) +
           '</span>' +
+          (since ? '<span class="ltc-stale" title="The node stored a newer date that holds no value for this metric.">no reading in ' + since + (since === 1 ? ' night' : ' nights') + '</span>' : '') +
+          (nMarked
+            ? '<span class="ltc-flag" title="' +
+              _esc(nMarked + ' night(s) are floor-weighted (no measured weight) or low-quality; the line draws them as hollow points') +
+              '">' +
+              nMarked +
+              ' floor-weighted/low-quality</span>'
+            : '') +
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
             : '') +
           '</div></div>';
       });
+    });
+    /* IL-2 I2 — a metric a node DECLARED that holds no value on any stored date has no cell, so it is counted. */
+    Object.keys(_defs).forEach(function (k) {
+      if (!withValue[k] && st.nodes.indexOf(k.split('|')[0]) >= 0) sup.noValue++;
     });
     html += '</div>' + _trendSupLine(sup) + '</div>';
 
@@ -19771,6 +19907,7 @@ window.IntegratorDSP = {
     if (sup.one) parts.push(phrase(sup.one, 'with one night, no trend'));
     if (sup.unplaced) parts.push(phrase(sup.unplaced, 'with no date the axis can place'));
     if (sup.nonNumeric) parts.push(phrase(sup.nonNumeric, 'with no numeric value'));
+    if (sup.noValue) parts.push(phrase(sup.noValue, 'declared, with no value on any stored date'));
     if (!parts.length) return '';
     return '<p class="long-sub long-trend-sup">' + _esc(parts.join(' · ')) + '</p>';
   }
@@ -19878,7 +20015,17 @@ window.IntegratorDSP = {
       c.r +
       '</span><span class="cor-n">' +
       c.n +
-      ' shared days</span></div>' +
+      ' shared days</span>' +
+      (c.nMeasured != null
+        ? '<span class="cor-n cor-q" title="Of the shared days: nights with neither side floor-weighted or low-quality, nights where a side has no measured weight (it took the floor), and nights where a side is low-quality.">' +
+          c.nMeasured +
+          ' measured · ' +
+          c.nFloorWeighted +
+          ' floor-weighted · ' +
+          c.nLowQuality +
+          ' low-quality</span>'
+        : '') +
+      '</div>' +
       '<div class="cor-note">' +
       (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') +
       ' — metrics ' +
@@ -19899,6 +20046,9 @@ window.IntegratorDSP = {
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
     _byKey: _byKey, // ∅ pure, exposed so the nulls-last order is gateable
+    _deltaParts: _deltaParts, // IL-2 I1 — pure, exposed so the one-rounding arrow is gateable
+    _nightsSince: _nightsSince, // IL-2 F2 — pure, exposed so the stale-reading count is gateable
+    _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
     open: open,
     ingest: ingest,
@@ -22833,5 +22983,5 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 </script>
 <script data-inline-src="inline:script:0">try{ if(window.DexForget) DexForget.ensureControl(document.getElementById('dexForgetSlot')); }catch(e){}</script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.6.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.7.0</div>
 </body></html>
