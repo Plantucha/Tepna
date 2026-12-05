@@ -449,11 +449,25 @@
      `lateralFrac`, `effortAmp` and `effortPresent` fail (b) as well: the export publishes `supineFrac`
      and `dwellFrac` for position and no amplitude for effort, so a series of them does not exist.
      Adding any of them is a change to `buildNodeExport` first and to this table second. */
+  /* A covered share as a fold weight: clamped to [0.05, 1]. An absent share answers null
+     (unmeasured), never 1 and never the floor. */
+  const _share = (f) => (typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null);
   const METRICS = [
     { id: 'movementIndex', label: 'Movement index', unit: '', goodDirection: 'down', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.movementIndex) },
     { id: 'immobileFrac', label: 'Immobile time', unit: '%', goodDirection: 'up', evidence: 'measured', get: (e) => _pct(e && e.motion && e.motion.immobileFrac) },
     { id: 'sqiConf', label: 'Signal quality', unit: '×', goodDirection: 'up', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.sqi) },
-    { id: 'supineFrac', label: 'Supine time', unit: '%', goodDirection: 'down', evidence: 'experimental', get: (e) => _pct(e && e.motion && e.motion.supineFrac) },
+    /* MX-4 (Tern batch 196 M1) — `supineFrac` comes from the posture block, which can read a 5 min
+       chest record while the activity block reads an 8 h wrist record. The night weight below reads
+       the activity share, so this metric carries its own weight from the posture share. */
+    {
+      id: 'supineFrac',
+      label: 'Supine time',
+      unit: '%',
+      goodDirection: 'down',
+      evidence: 'experimental',
+      get: (e) => _pct(e && e.motion && e.motion.supineFrac),
+      weightOf: (e) => _share(e && e.motion ? e.motion.dwellCoveredFrac : null)
+    },
     { id: 'respRate', label: 'Respiratory rate', unit: 'br/min', goodDirection: 'down', evidence: 'emerging', get: (e) => _v(e && e.motion && e.motion.respRateBrpm) }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys
@@ -478,10 +492,7 @@
         /* MX-3 (Tern batch 175 F2) — a night enters the fold at the share of its epochs the floors kept.
            A 2 % night no longer weighs what a 100 % night weighs. The 0.05 floor matches the ECGDex
            and PulseDex folds; an export with no `coveredFrac` answers null (unmeasured), never 1. */
-        weightOf: (s) => {
-          const f = s && s.motion ? s.motion.coveredFrac : null;
-          return typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null;
-        },
+        weightOf: (s) => _share(s && s.motion ? s.motion.coveredFrac : null),
         coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
