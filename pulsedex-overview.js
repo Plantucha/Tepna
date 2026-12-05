@@ -291,6 +291,14 @@ function renderHeroPx(r) {
     `<div class="readiness-tier">${tier}</div>` +
     (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
     `<div class="readiness-note">${note}</div>` +
+    /* PZ-1 (257 F3) — THE SCORE STATES THE SHARE OF BEATS THE CLEANER WROTE. A score over a night
+       with a fifth of its beats corrected read exactly like a score over a clean night. The line
+       is absent when no step measured the share (§∅), and the registry disc sits before its label. */
+    (typeof r.artifactPct === 'number' && isFinite(r.artifactPct)
+      ? `<div class="readiness-note" data-pz1="artifact-share">${evBadge('Artifacts')} Corrected beats: ${escapeHTML(String(r.artifactPct))} %` +
+        (typeof r.nArtifact === 'number' ? ` (${escapeHTML(String(r.nArtifact))} of ${escapeHTML(String(r.N != null ? r.N : '—'))})` : '') +
+        `</div>`
+      : '') +
     (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
     // DEEP-AUDIT §21 — the hero was the only unbadged number on the card (every subscore below it
     // carries its tier). It is the HRV composite: registry-graded `experimental`.
