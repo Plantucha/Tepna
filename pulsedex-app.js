@@ -1452,6 +1452,21 @@ function _pxSpark(vals, color) {
     '" stroke-width="1.6" stroke-linejoin="round"/></svg>'
   );
 }
+/* PX-3 (Tern batch 197 M1) — THE CARD GATES ON MEASURED PAIRS, NOT ON THE RECORDING COUNT.
+   The card drew whenever two recordings sat in the store, and printed its reassurance when no
+   metric passed the headline gate, even over an empty table. `reached` counts the metrics that draw
+   a row, under the row gate itself (the engine's own `n >= 2`), so the card never draws an empty
+   table. `refused` counts the recordings on which no metric of the block measured a value. */
+function _pxCrossPlan(card, list, metrics) {
+  const reached = card.metrics.filter((m) => m.st && m.st.n != null && m.st.n >= 2).length;
+  const refused = list.filter((s) =>
+    metrics.every((m) => {
+      const v = m.get(s);
+      return typeof v !== 'number' || !isFinite(v);
+    })
+  ).length;
+  return { reached, refused, of: card.metrics.length };
+}
 function renderCrossNightPx() {
   const sec = document.getElementById('crossNightSectionPx');
   if (!sec) return;
@@ -1460,7 +1475,6 @@ function renderCrossNightPx() {
     sec.style.display = 'none';
     return;
   }
-  sec.style.display = 'block';
   const CN = window.PulseCross;
   /* 166 F3 — THE CARD READS THE BLOCK THE EXPORT WRITES. This held a second metric list of seven,
      a second weighting and a second engine call, so the table omitted `ln rMSSD`, which the export
@@ -1468,6 +1482,12 @@ function renderCrossNightPx() {
      projects the export's own block onto the flat fields below, so both surfaces summarise one
      computation over one metric population. */
   const card = CN.crossNightCard(list);
+  const plan = _pxCrossPlan(card, list, CN.METRICS);
+  if (!plan.reached) {
+    sec.style.display = 'none';
+    return;
+  }
+  sec.style.display = 'block';
   const covAbsentPx = card.weightAbsentCount;
   const tCol = (l) => (l === 'improving' ? 'ok' : l === 'declining' ? 'bad' : 'neutral');
   const C = { green: '#34d399', red: '#f87171', blue: '#60a5fa' };
@@ -1500,8 +1520,9 @@ function renderCrossNightPx() {
       st.sd +
       '</span></td>' +
       '<td class="mono">' +
-      st.cv +
-      '%</td>' +
+      // PX-3 L1 — the engine answers a null CV over a near-zero mean, and the cell printed "null%".
+      (st.cv == null ? '—' : st.cv + '%') +
+      '</td>' +
       '<td class="mono">' +
       (st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay) +
       '<span style="opacity:.5">/d</span></td>' +
@@ -1545,7 +1566,7 @@ function renderCrossNightPx() {
           .slice(0, 3)
           .map((h) => '<div class="cn-head-item-px">' + h + '</div>')
           .join('')
-      : '<div class="cn-head-item-px dim">No metric is beyond ±1σ of its personal baseline — a consistent stretch.</div>');
+      : '<div class="cn-head-item-px dim">No metric is beyond ±1σ of its personal baseline. ' + plan.reached + ' of ' + plan.of + ' metrics hold two measured recordings.</div>');
   document.getElementById('crossNightNotePx').innerHTML =
     list.length +
     ' recordings over ' +
@@ -1553,6 +1574,7 @@ function renderCrossNightPx() {
     /* ∅ — a null count is an absence nobody counted, and a measured 0 means every recording
        carried its coverage. The old string printed nothing for both. */
     (covAbsentPx == null ? ' · the count of recordings without coverage is absent' : covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +
+    (plan.refused ? ' · ' + plan.refused + ' refused (no metric measured)' : '') +
     ' · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) · personal-baseline <b>z-scores</b> · coverage-weighted. Same <code>crossNight()</code> engine as PpgDex/ECGDex/OxyDex.';
 }
 
