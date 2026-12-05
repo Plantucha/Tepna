@@ -89,6 +89,7 @@
     },
     "dwellCoveredEpochs": 4,
     "dwellLowCoverageEpochs": 0,
+    "dwellCoveredFrac": 1,
     "dwellFracReason": null,
     "coveredFrac": 1,
     "immobileFrac": 1,

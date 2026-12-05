@@ -69154,8 +69154,10 @@
         null
       );
       // ── F2 · the fold weighs a night by its covered share ──
+      /* MX-4 — supineFrac weighs the posture share. These nights read posture and activity from one
+         stream, so both shares are equal. */
       var night = function (i, supine, cov) {
-        return { recording: { startEpochMs: Date.UTC(2026, 5, 1 + i) }, motion: { supineFrac: supine, coveredFrac: cov } };
+        return { recording: { startEpochMs: Date.UTC(2026, 5, 1 + i) }, motion: { supineFrac: supine, coveredFrac: cov, dwellCoveredFrac: cov } };
       };
       var blk = MX.crossNightBlock([night(0, 0.2, 0.02), night(1, 0.6, 1)]);
       T.eq('MX-3 F2 · the window says the fold is coverage-weighted', blk.window.coverageWeighted, true);
@@ -69166,6 +69168,79 @@
       var blkAbs = MX.crossNightBlock([night(0, 0.2, null), night(1, 0.6, 1)]);
       T.ok('MX-3 F2 · a night with no covered share is weightAbsent, not a full night', JSON.stringify(blkAbs).indexOf('weightAbsent') >= 0, 'no weightAbsent key in the block');
     });
+
+    group(
+      'MotionDex MX-4 — supineFrac weighs the posture share, not the wrist share',
+      'motiondex-dsp · motiondex-cross · crossnight-envelope · integrator-longitudinal · coverage · MX-4',
+      function (T) {
+        var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+        var MX = env.MotionCross;
+        if (!M || typeof M.compute !== 'function' || typeof M.buildNodeExport !== 'function' || !MX || typeof MX.crossNightBlock !== 'function') {
+          T.skip('MOTIONDSP and MotionCross available', 'MotionDex not co-loaded in this runner');
+          return;
+        }
+        /* Tern batch 196 M1. Posture prefers the chest record and activity prefers the wrist record.
+         Night 0 holds a 5 min chest record (supine) beside a full 8 h wrist record, so the posture
+         block covers 10 of 960 epochs and the activity block covers all 960. Nights 1 and 2 hold 8 h
+         of both, lying on the side. The old fold weighed night 0's supine share by the wrist (1). */
+        var T0 = Date.UTC(2026, 5, 1, 22, 0, 0);
+        var rows = function (n, v, day) {
+          var r = [];
+          for (var i = 0; i < n; i++) r.push({ tMs: T0 + day * 864e5 + i * 1000, x: v[0], y: v[1], z: v[2] });
+          r._unit = 'g';
+          return r;
+        };
+        var night = function (day, chestN, chestV) {
+          return M.buildNodeExport(M.compute({ acc: rows(28800, [1, 0, 0], day), chestAcc: rows(chestN, chestV, day) }), {});
+        };
+        var a = night(0, 300, [0, 0, 1]),
+          b = night(1, 28800, [0, 1, 0]),
+          c = night(2, 28800, [0, 1, 0]);
+        T.eq('MX-4 · the short chest night covers 10 posture epochs of 960', [a.motion.dwellCoveredEpochs, a.motion.dwellCoveredFrac], [10, 10 / 960]);
+        T.eq('MX-4 · its wrist covers the whole night', a.motion.coveredFrac, 1);
+        T.eq('MX-4 control · a full chest night covers its whole posture grid', b.motion.dwellCoveredFrac, 1);
+        var blk = MX.crossNightBlock([a, b, c]);
+        var s0 = blk.series && blk.series[0];
+        T.eq('MX-4 · the fold weighs the short supine share at the floor', s0 && s0.metricWeights, { supineFrac: 0.05 });
+        T.eq('MX-4 control · the night weight still reads the wrist', s0 && s0.weight, 1);
+        T.eq('MX-4 · the supine mean follows the posture weights', blk.metrics.supineFrac && blk.metrics.supineFrac.central.mean, 2.44);
+        T.eq('MX-4 control · a movement metric keeps the night weight', blk.metrics.immobileFrac && blk.metrics.immobileFrac.central.mean, 100);
+        // ── the envelope rule on its own: an unmeasured metric weight is the floor, flagged ──
+        var CNE = env.CrossNightEnvelope;
+        if (CNE && typeof CNE.build === 'function') {
+          var e2 = CNE.build({
+            node: 'X',
+            unit: 'night',
+            items: [
+              { t0Ms: T0, v: 1, own: null },
+              { t0Ms: T0 + 864e5, v: 2, own: 0.5 }
+            ],
+            weightOf: function () {
+              return 1;
+            },
+            crossNight: MX.crossNight,
+            metrics: [
+              { id: 'v', label: 'v', unit: '', goodDirection: 'up', get: (it) => it.v, weightOf: (it) => it.own },
+              { id: 'u', label: 'u', unit: '', goodDirection: 'up', get: (it) => it.v }
+            ]
+          });
+          T.eq('MX-4 · an unmeasured metric weight publishes the floor', e2.series[0].metricWeights, { v: 0.05 });
+          T.eq('MX-4 · and names the metric as unmeasured', e2.series[0].metricWeightAbsent, ['v']);
+          T.eq('MX-4 control · a measured metric weight carries no flag', [e2.series[1].metricWeights, e2.series[1].metricWeightAbsent], [{ v: 0.5 }, undefined]);
+        } else T.skip('CrossNightEnvelope available', 'not co-loaded in this runner');
+        // ── the Integrator hands the metric weight on, and the item weight for every other metric ──
+        var L = env.IntegratorLong;
+        if (L && typeof L.ingest === 'function' && typeof L.seriesFor === 'function') {
+          L.clear();
+          L.ingest(blk, 'mx4.json');
+          var sup = L.seriesFor('MotionDex', 'supineFrac'),
+            imm = L.seriesFor('MotionDex', 'immobileFrac');
+          T.eq('MX-4 · the Integrator reads the posture weight for supineFrac', sup.length && [sup[0].w, sup[0].weightAbsent], [0.05, false]);
+          T.eq('MX-4 control · the Integrator reads the night weight for immobileFrac', imm.length && imm[0].w, 1);
+          L.clear();
+        } else T.skip('IntegratorLong available', 'not co-loaded in this runner');
+      }
+    );
 
     /* ════ MotionDex host-disciplined axis — DEVICE-TIME-HANDLING U4, Clock Contract §7 ═══════════
        MotionDex detected a device-counter step and corrected nothing, so every position it publishes
