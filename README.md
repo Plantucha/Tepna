@@ -85,13 +85,13 @@ only a louder one.
 | Tier | Means | Example |
 |---|---|---|
 | **measured** | read off the device | mean SpO₂, mean HR |
-| **validated** | anchored to a published standard | ODI-4 · rMSSD · SDNN · QTc · Time in Range · GMI · hypoxic burden |
+| **validated** | anchored to a published standard | ODI-4 · rMSSD · SDNN · QTc · Time in Range · GMI |
 | **emerging** | published, device-dependent | nonlinear HRV, cardiopulmonary coupling |
-| **experimental** | internally consistent, not externally confirmed | composite indices |
-| **heuristic** | directional only | sleep-derived BP estimate |
+| **experimental** | internally consistent, not externally confirmed | hypoxic burden (fixed-94 % area) |
+| **heuristic** | directional only | VO₂ max estimate from HRV |
 
-The nine registries define **566 graded metrics**; just under half have the measured or validated grade and
-nearly two-fifths sit at experimental or heuristic. The distribution is the honest version of the
+Each node states the grade of every metric it shows in its own `<node>-registry.js`, in the `evidence`
+field. A large share sits at experimental or heuristic. That distribution is the honest version of the
 count, which is why the ladder leads. If you read nothing else, read the validated row.
 
 ---
@@ -105,7 +105,8 @@ Policy with `connect-src 'none'` and hash-only `script-src`. [`verify-provenance
 content-addresses every bundle and every known-answer fixture, so a shipped app is provably the code
 it claims to be.
 
-**Every pull request must pass nine checks:** `tests` (**32,692 assertions** across **1442 groups**,
+**Every pull request must pass every protected check** (the list is `FALLBACK_REQUIRED` in
+[`tools/pr-walker.mjs`](tools/pr-walker.mjs))**:** `tests` (**32,692 assertions** across **1442 groups**,
 six partitioned shards) · `no-network` · `types` · `biome` · `browser-gates` (every bundle booted
 headless, computed values asserted in the DOM) · `stale-file` (an edit that never read the upstream
 version cannot overwrite a brief) · `capture-host` on py3.12, py3.13 and py3.14 —
