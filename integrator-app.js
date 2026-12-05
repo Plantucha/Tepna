@@ -318,7 +318,19 @@
         if (li && li.count) {
           WARN.push('✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', ') + ' (persisted).');
           /* IC-1 F4 — a night the store replaced is named on the app line, never left to the console. */
-          if (li.collisions && li.collisions.length) WARN.push('⚠ Longitudinal: ' + li.collisions.length + ' night(s) replaced by a same-key write (lost: ' + (li.collisions.map(function (c) { return c.lostSrc; }).filter(Boolean).join(', ') || 'source unknown') + ').');
+          if (li.collisions && li.collisions.length)
+            WARN.push(
+              '⚠ Longitudinal: ' +
+                li.collisions.length +
+                ' night(s) replaced by a same-key write (lost: ' +
+                (li.collisions
+                  .map(function (c) {
+                    return c.lostSrc;
+                  })
+                  .filter(Boolean)
+                  .join(', ') || 'source unknown') +
+                ').'
+            );
           _longDirty = true;
         }
       } catch {

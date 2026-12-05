@@ -821,7 +821,11 @@
             ? ' · engine ' + escapeHTML(full.engineVersions[0])
             : '';
       var repNote = full.replaced
-        ? ' · <span class="long-warn">⚠ ' + full.replaced + ' night(s) replaced this session by a same-key write' + (full.replacedSources.length ? ' (lost: ' + full.replacedSources.map(escapeHTML).join(', ') + ')' : '') + '</span>'
+        ? ' · <span class="long-warn">⚠ ' +
+          full.replaced +
+          ' night(s) replaced this session by a same-key write' +
+          (full.replacedSources.length ? ' (lost: ' + full.replacedSources.map(escapeHTML).join(', ') + ')' : '') +
+          '</span>'
         : '';
       var synNote = nSyn ? ' · <b>' + nSyn + '</b> synthetic' + (inc ? '' : ' <span class="long-warn">hidden</span>') : '';
       var synCtl = nSyn
@@ -1104,7 +1108,16 @@
   function _corPairFacts(c) {
     var out = '';
     if (c.startSkewMaxMin != null) {
-      out += '<span class="cor-n cor-q" title="The widest gap between the two recordings\' start times, over the ' + c.startSkewKnown + ' shared day(s) where both starts are known. The pairing joins on the start DATE.">starts up to ' + c.startSkewMaxMin + ' min apart (' + c.startSkewKnown + ' of ' + c.n + ' days)</span>';
+      out +=
+        '<span class="cor-n cor-q" title="The widest gap between the two recordings\' start times, over the ' +
+        c.startSkewKnown +
+        ' shared day(s) where both starts are known. The pairing joins on the start DATE.">starts up to ' +
+        c.startSkewMaxMin +
+        ' min apart (' +
+        c.startSkewKnown +
+        ' of ' +
+        c.n +
+        ' days)</span>';
     } else if (c.n) {
       out += '<span class="cor-n cor-q" title="No shared day carries both start times, so the start gap is not known.">start gap unknown</span>';
     }

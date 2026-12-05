@@ -129828,8 +129828,12 @@
       /* CONTROL — a pair with no t0Ms on either side says the gap is unknown and keeps every day. */
       var aNo = envOf('OxyDex', 'odi', A, 0);
       var bNo = envOf('HRVDex', 'rmssd', B, 0);
-      aNo.series.forEach(function (r) { delete r.t0Ms; });
-      bNo.series.forEach(function (r) { delete r.t0Ms; });
+      aNo.series.forEach(function (r) {
+        delete r.t0Ms;
+      });
+      bNo.series.forEach(function (r) {
+        delete r.t0Ms;
+      });
       L.ingest(aNo, 'a.json');
       L.ingest(bNo, 'b.json');
       var cNo = L.crossCorrelations(4, true)[0];
@@ -129851,7 +129855,9 @@
       /* F4 — a replaced night. */
       L.ingest(envOf('OxyDex', 'odi', [1, 2], 0), 'first.json');
       var again = envOf('OxyDex', 'odi', [9, 8], 0);
-      again.series.forEach(function (r) { r.t0Ms += HR; });
+      again.series.forEach(function (r) {
+        r.t0Ms += HR;
+      });
       var ri = L.ingest(again, 'second.json');
       T.eq('IC-1 F4 · the ingest returns the two replaced nights', ri.collisions.length, 2);
       T.eq('IC-1 F4 · the state counts them for this session', L.state().replaced, 2);
