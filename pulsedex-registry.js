@@ -179,6 +179,16 @@
      the honest hero. VO₂ retained at research depth. */
     vo2: { label: 'VO₂max Est', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV→VO₂max estimate — population proxy, not CPET' },
     vo2base: { label: 'VO₂ base', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Uth–Sørensen HR-ratio VO₂ estimate — proxy' },
+    /* OCR-1 (Tern 287 F4). The recording-mode confidence is a fixed score the mode rule attaches to
+       the branch it took, so `heuristic`. The render read its grade from a literal; it reads it here now. */
+    modeConfidence: {
+      label: 'Mode confidence',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'A fixed score the mode rule attaches to whichever branch it took over duration, hour of day, mean heart rate and heart-rate drift (pulsedex-dsp.js classifyRecording). It is not a probability and it measures nothing in this recording.'
+    },
     /* Reclassified 2026-08-04 (owner decision, AUDIT-FOLLOWUPS §5.3). This was a `_META_DENY` key —
        grouped with `date`/`source`/`duration` as recording context because the user types it in. But
        entered-ness is not a tier; PROVENANCE is. It is a real laboratory VO₂max, and the only directly
