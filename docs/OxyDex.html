@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5c1cbacff700" data-compute-hash="521eb34bf992">
+<html lang="en" data-manifest-hash="8971a8c9b598" data-compute-hash="521eb34bf992">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+CyBnm6XLNFfdX7gS/FmpOu2h4V+nTzNRoWDUe3a/Uk=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MTrAiM9OBVca5cchowC1RN97koxPXya2ai7nVQ2PgdE=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-a3vALCtVoNpeJrPw7nuOjmHGX+3UMoo8+qJEKW0gZHo=' 'sha256-cNrEC8lVcNgJk9TPPVLjZZNeRCcwGrmU2kZy6RlKixk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-l7Z4QDcn0H0NJ4FS6ZHB2zRRfcizYDLyBd08U4FtcDU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+CyBnm6XLNFfdX7gS/FmpOu2h4V+nTzNRoWDUe3a/Uk=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-E3gLfVIuRsg3+8Ph+D9/fw+37fCnb1gq7I5eW4A+QR4=' 'sha256-E6UmnwsKY4l9n2lufoIrWQk1Bgnj3cSIYWWkfZimb6Q=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-MTrAiM9OBVca5cchowC1RN97koxPXya2ai7nVQ2PgdE=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-XSi5ybUq5RLnhDTTJprjkmbey7ZVlW5PARgLTgkSNNU=' 'sha256-XqyVux6nZ1GoEpXw5HlJF6/fUCrzC+aJ4dGKEuYCK0w=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cNrEC8lVcNgJk9TPPVLjZZNeRCcwGrmU2kZy6RlKixk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-l7Z4QDcn0H0NJ4FS6ZHB2zRRfcizYDLyBd08U4FtcDU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.6.0</title>
@@ -139,15 +139,6 @@
   .dxl-ribbon .dxl-seg + .dxl-seg { border-left: none; border-top: 1px solid var(--dxl-border); }
 }
 </style>
-<meta name="description" content="Open-source sleep oximetry analyzer — 75+ metrics from raw 1Hz SpO2/HR/Motion data. Runs entirely in your browser. No data leaves your device.">
-<meta name="keywords" content="pulse oximeter, SpO2, sleep apnea, oximetry, HRV, ODI, nocturnal hypoxia, open source">
-<meta name="author" content="Tepna">
-<meta property="og:title" content="OxyDex — Nocturnal Oximetry Analyzer v1.0.0">
-<meta property="og:description" content="Open-source sleep oximetry analysis — 75+ metrics, client-side only. v1.0.0">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://tepna.net/OxyDex">
-<meta name="twitter:card" content="summary">
-<link rel="canonical" href="https://tepna.net/OxyDex">
 <style data-inline-src="ans-design.css">/* Fonts: 100% local system stacks — no CDN @import. See §0 / AUDIT.md.
  * Copyright 2026 Michal Planicka
  * SPDX-License-Identifier: Apache-2.0
@@ -6251,8 +6242,56 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 .oxy-fulltable-acc { margin-top:8px; }
 
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="Overnight blood oxygen — ODI-4, T90, hypoxic burden. OxyDex is the local SpO₂ / oximetry analyzer for O2Ring / Wellue / ViATOM: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<link rel="canonical" href="https://tepna.net/OxyDex">
+<meta name="theme-color" content="#070A0E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="OxyDex — SpO₂ / oximetry analyzer · Tepna">
+<meta property="og:description" content="Overnight blood oxygen — ODI-4, T90, hypoxic burden. OxyDex is the local SpO₂ / oximetry analyzer for O2Ring / Wellue / ViATOM: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/OxyDex">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OxyDex — SpO₂ / oximetry analyzer · Tepna">
+<meta name="twitter:description" content="Overnight blood oxygen — ODI-4, T90, hypoxic burden. OxyDex is the local SpO₂ / oximetry analyzer for O2Ring / Wellue / ViATOM: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
+<!-- ld:app — roster-derived by tools/build-docs.mjs; served copy only -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "OxyDex",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "Any (modern web browser)",
+  "url": "https://tepna.net/OxyDex",
+  "description": "Overnight blood oxygen — ODI-4, T90, hypoxic burden. OxyDex is the local SpO₂ / oximetry analyzer for O2Ring / Wellue / ViATOM: open your own file and read evidence-graded metrics in your browser, with no upload and no account.",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "author": {
+    "@type": "Person",
+    "name": "Michal Planicka"
+  },
+  "isPartOf": {
+    "@type": "SoftwareApplication",
+    "name": "Tepna",
+    "url": "https://tepna.net/"
+  },
+  "disclaimer": "Personal self-quantification. Not a medical device; does not diagnose, treat, cure, or prevent any condition.",
+  "softwareHelp": {
+    "@type": "WebPage",
+    "name": "OxyDex technical reference",
+    "url": "https://tepna.net/OxyDex%20Reference"
+  }
+}
+</script>
+<!-- /ld:app -->
 </head>
 <body>
 <noscript>
@@ -6348,7 +6387,7 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 <div class="header hidden">
   <div class="header-icon">⭕</div>
   <div>
-    <h1>O2Ring Parser</h1>
+    <h2>O2Ring Parser</h2>
     <p>Sleep Oximetry Analysis Engine</p>
   </div>
   <div class="header-right"></div>
@@ -27585,7 +27624,7 @@ function oxyClinicalSummary(review, nights) {
     );
   if (st.meanSpo2 != null) h += kpi('Mean SpO₂', st.meanSpo2 + '%', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—'), st.meanSpo2 >= 95 ? 'ok' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
   if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', 'lowest reading', st.minSpo2 >= 90 ? 'ok' : st.minSpo2 >= 85 ? 'warn' : 'bad');
-  if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%', st.t90pct > 1 ? 'bad' : st.t90pct > 0 ? 'warn' : 'ok');
+  if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%' + (oxyMeasuredNote(st) ? ' · ' + oxyMeasuredNote(st) : ''), st.t90pct > 1 ? 'bad' : st.t90pct > 0 ? 'warn' : 'ok');
   if (recent.hb && recent.hb.rate != null) h += kpi('Hypoxic Burden', recent.hb.rate + '', '%-min/hr <94%', recent.hb.rate < 10 ? 'ok' : recent.hb.rate < 30 ? 'warn' : 'bad');
   if (recent.stab && recent.stab.score != null) h += kpi('Sleep Stability', recent.stab.score + '/100', recent.stab.grade || '', stabKpiClass(recent.stab));
   if (recent.mos && recent.mos.mos != null) h += kpi('MOS', recent.mos.mos + '', recent.mos.mosLabel || 'McGill Oximetry', recent.mos.mos < 2 ? 'ok' : recent.mos.mos < 3 ? 'warn' : 'bad');
@@ -28497,13 +28536,15 @@ function renderAll() {
         { yMin: 90, yMax: 100, dec: 1 }
       );
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>Mean SpO₂ %</div>';
+      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>' + _oxyBadgeById('meanSpo2') + 'Mean SpO₂ %</div>';
       html +=
         '<div class="legend-item"><div class="legend-line" style="background:' +
         C.amber +
         ';border-top:2px dashed ' +
         C.amber +
-        '"></div><span title="T95%: time below 95% SpO₂">T95% time below</span></div>';
+        '"></div>' +
+        _oxyBadgeById('t95') +
+        '<span title="T95%: time below 95% SpO₂">T95% time below</span></div>';
       html += '</div></div>';
 
       // Chart 2: HR spikes + oscillation windows
@@ -28530,8 +28571,8 @@ function renderAll() {
         { dec: 0 }
       );
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.purple + '"></div>HR spikes</div>';
-      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.teal + '"></div>Osc windows</div>';
+      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.purple + '"></div>' + _oxyBadgeById('hrSpikes') + 'HR spikes</div>';
+      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.teal + '"></div>' + _oxyBadgeById('oscWindows') + 'Osc windows</div>';
       html += '</div></div>';
 
       // Chart 3: Min SpO2 trend (tight axis so night-to-night changes are visible)
@@ -28547,7 +28588,7 @@ function renderAll() {
       var minSpo2Ceil = minSpo2Defined.length ? Math.min(100, Math.max.apply(null, minSpo2Defined) + 2) : 100;
       html += lineChart([{ label: 'Min SpO₂', color: C.green, fill: true, values: minSpo2Vals }], dates, { yMin: minSpo2Floor, yMax: minSpo2Ceil, dec: 0 });
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.green + '"></div>Min SpO₂ %</div>';
+      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.green + '"></div>' + _oxyBadgeById('minSpo2') + 'Min SpO₂ %</div>';
       html += '</div></div>';
 
       // Chart 4: ODI-4 rate trend
@@ -30178,8 +30219,8 @@ function renderProjectionCards(n) {
     html += _vo2RangeHtml(v);
     html += '<div class="proj-waterfall">';
     var hrRestSrc = UP.hrRestOverride && UP.hrRestOverride > 30 ? 'manual entry' : 'nocturnal p5';
-    html += '<div class="proj-factor"><span>HR Rest (' + hrRestSrc + ')</span><span class="pf-val">' + v.hrRest + ' bpm</span></div>';
-    html += '<div class="proj-factor"><span>HR Max (' + (v.hrMaxSource || 'Tanaka') + ')</span><span class="pf-val">' + v.hrMax + ' bpm</span></div>';
+    html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrRest') + 'HR Rest (' + hrRestSrc + ')</span><span class="pf-val">' + v.hrRest + ' bpm</span></div>';
+    html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrMaxKpi') + 'HR Max (' + (v.hrMaxSource || 'Tanaka') + ')</span><span class="pf-val">' + v.hrMax + ' bpm</span></div>';
     if (v.hrMax && v.hrRest) html += '<div class="proj-factor"><span>Base (15.3 × HRmax/HRrest)</span><span class="pf-val pf-neutral">' + +(15.3 * (v.hrMax / v.hrRest)).toFixed(1) + '</span></div>';
     if (v.dfaAdj)
       html +=
@@ -30201,11 +30242,11 @@ function renderProjectionCards(n) {
         (v.rmssdAdj > 0 ? '+' : '') +
         v.rmssdAdj +
         '</span></div>';
-    html += '<div class="proj-factor proj-total"><span>Estimated VO₂max</span><span class="pf-val proj-val-' + vc + '">' + v.vo2est + ' ml/kg/min</span></div>';
+    html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-' + vc + '">' + v.vo2est + ' ml/kg/min</span></div>';
     html += '</div>';
     if (v.vo2Conf != null) {
       html += '<div class="proj-conf"><div class="proj-conf-bar" style="width:' + v.vo2Conf + '%"></div></div>';
-      html += '<div class="proj-conf-label">Confidence: ' + v.vo2Conf + '% · ' + (v.label || '') + '</div>';
+      html += '<div class="proj-conf-label">' + _oxyBadgeById('vo2Conf') + 'Confidence: ' + v.vo2Conf + '% · ' + (v.label || '') + '</div>';
     }
     if (v.disclaimer) html += '<div class="proj-disclaimer">⚠️ ' + v.disclaimer + '</div>';
     if (v.formula) html += '<div class="proj-cite">Formula: ' + v.formula + '</div>';
@@ -30963,7 +31004,25 @@ function nightDetail(n, idx) {
       '</div>' +
       '<div class="proj-unit">bpm · recommended zone</div>' +
       '</div>';
-    html += '<div class="proj-range">' + 'HRrest ' + k.hrRest + ' · HRmax ' + k.hrMax + ' · HRR ' + k.hrr + ' · MAF ' + k.mafHR + ' · LTHR~ ' + k.lthr + ' bpm' + '</div>';
+    html +=
+      '<div class="proj-range">' +
+      _oxyBadgeById('hrRest') +
+      'HRrest ' +
+      k.hrRest +
+      ' · ' +
+      _oxyBadgeById('hrMaxKpi') +
+      'HRmax ' +
+      k.hrMax +
+      ' · HRR ' +
+      k.hrr +
+      ' · ' +
+      _oxyBadgeById('mafHr') +
+      'MAF ' +
+      k.mafHR +
+      ' · LTHR~ ' +
+      k.lthr +
+      ' bpm' +
+      '</div>';
     html += '<div class="proj-waterfall">';
     k.allZones.forEach(function (z) {
       var isRec = k.recZones.some(function (r) {
@@ -31594,6 +31653,7 @@ function nightDetail(n, idx) {
         '</div>' +
         '<div class="spike-bar-wrap">' +
         '<div class="spike-lbl">' +
+        _oxyBadgeById('hrSpikes') +
         nzv(sp.baseline) +
         ' → ' +
         nzv(sp.peak) +

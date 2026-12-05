@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="51320f2be40a" data-compute-hash="11515c366f79">
+<html lang="en" data-manifest-hash="b84c297ff164" data-compute-hash="017de4601e36">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Pi2auGJcO7LlAkBUyPTuERQ9G4rvyDlpq1QdXkAg4c8=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cGACdqprzaheU//2EHYsZ6o4i8XQ6EVomOAeUkd8qNQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gr3st/MDyycmz5zChi1Q63GEKdd4FX7b5kUM0NyXvEU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OXytGa0ESaQxOg/VQ+zN+UkH0XJGfeYHrTYy9/19wkY=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-m8akceXRWWRcl1lJGK6NWs/KG7A9ADMVPZUtYxHqh00=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.6.0</title>
@@ -2905,12 +2905,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
 @media(max-width:768px){#gluCanvas{height:250px}.gang-ev{grid-template-columns:64px 1fr auto;gap:7px}.gang-ev .ge-meta{display:none}}
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="Continuous glucose → Time in Range, GMI. GlucoDex is the local CGM analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/GlucoDex">
-<meta property="og:url" content="https://tepna.net/GlucoDex">
+<meta name="theme-color" content="#070A0E">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="GlucoDex — CGM analyzer · Tepna">
+<meta property="og:description" content="Continuous glucose → Time in Range, GMI. GlucoDex is the local CGM analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/GlucoDex">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="GlucoDex — CGM analyzer · Tepna">
+<meta name="twitter:description" content="Continuous glucose → Time in Range, GMI. GlucoDex is the local CGM analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
 </head>
 <body>
 <noscript>
@@ -8856,8 +8865,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   }
   /* Contract §3, the FILE-LEVEL lock: "Any row with day-component > 12 ⇒ file is unambiguous; lock that
      order for the whole file … Never switch order mid-file." Scan every stamp ONCE: a 1st field > 12
-     PROVES DMY, a 2nd field > 12 PROVES MDY; both ⇒ the file contradicts itself ⇒ fall back to pref
-     unlocked (don't guess a lock); neither ⇒ genuinely ambiguous ⇒ pref, unlocked. Only the two
+     PROVES DMY, a 2nd field > 12 PROVES MDY; both ⇒ the file contradicts itself ⇒ `contradictory`,
+     and the caller passes that on as `dmyContradictory` so each slash stamp refuses (GQ-1 F1);
+     neither ⇒ genuinely ambiguous ⇒ pref, unlocked. Only the two
      ambiguous CGM slash shapes carry DMY/MDY ambiguity. Local port of clock.js resolveDMY. */
   function _ckResolveDMY(rawStamps, preferDMY) {
     var pref = preferDMY !== false,
@@ -8922,6 +8932,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     opts = opts || {};
     var preferDMY = opts.preferDMY !== false;
     var dmyLocked = opts.dmyLocked === true; // set by _ckResolveDMY — order proven for this file
+    /* GQ-1 F1 · the file proved BOTH day orders. `_ckResolveDMY` reported that as `contradictory`, and
+       both callers dropped the flag, so each ambiguous row fell to the MDY preference while a row with a
+       day above 12 read as DMY: one file, two orders (Clock Contract §3, never switch mid-file). With
+       the flag set, the slash shapes refuse, as `clock.js` `parseTimestamp` does. A shape that carries
+       its own order (ISO, an epoch) still parses. */
+    var dmyContradictory = opts.dmyContradictory === true;
     if (raw == null) return null;
     if (typeof raw === 'number') return _ckNumEpoch(raw);
     var s = String(raw)
@@ -8943,6 +8959,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     m = s.match(/^(\d{1,2}):(\d{2}):(\d{2})\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (m) {
+      if (dmyContradictory) return null; // GQ-1 F1 — the file's day order cannot be resolved
       var dm = _ckDMY(+m[4], +m[5], preferDMY, dmyLocked);
       if (!dm) return null; // row contradicts the file's proven order → honest null
       var _to = _ckMk(+m[6], dm.mo - 1, dm.d, +m[1], +m[2], +m[3]);
@@ -8950,6 +8967,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
     if (m) {
+      if (dmyContradictory) return null; // GQ-1 F1 — the file's day order cannot be resolved
       var dm2 = _ckDMY(+m[1], +m[2], preferDMY, dmyLocked);
       if (!dm2) return null; // row contradicts the file's proven order → honest null
       var _tw = _ckMk(+m[3], dm2.mo - 1, dm2.d, +m[4], +m[5], m[6] ? +m[6] : 0);
@@ -8965,6 +8983,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   function parseTimestamp(s) {
     var r = _ckParse(s, { preferDMY: false }); // CGM exports (Libre/Dexcom) are commonly MDY
     return r ? r.tMs : NaN;
+  }
+  /* GQ-1 F1 · the reason a contradictory file's slash stamp is refused, and the test for the shapes it
+     binds: the three whose first two fields are a day and a month in an order the file must prove. */
+  var DAY_ORDER_CONTRADICTORY = 'day-order-contradictory';
+  function _ckIsSlashOrder(raw) {
+    if (typeof raw !== 'string') return false;
+    var s = raw.trim().replace(/^["']|["']$/g, '');
+    return /^(\d{1,2}:\d{2}:\d{2}\s+)?\d{1,2}\/\d{1,2}\/\d{4}(\s+\d{1,2}:\d{2}(:\d{2})?)?$/.test(s);
   }
 
   /* DATE-ONLY → midnight UTC. DEEP-AUDIT-II §5.5.
@@ -8989,8 +9015,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if (m) {
-      var o = opts || {},
-        dm = _ckDMY(+m[1], +m[2], o.preferDMY, o.dmyLocked);
+      var o = opts || {};
+      if (o.dmyContradictory === true) return NaN; // GQ-1 F1 — the file's day order cannot be resolved
+      var dm = _ckDMY(+m[1], +m[2], o.preferDMY, o.dmyLocked);
       if (!dm) return NaN; // row contradicts the file's proven order → honest NaN, never a guess
       var mk2 = _ckMk(+m[3], dm.mo - 1, dm.d, 0, 0, 0, 0); // same §2.7 round-trip on the MDY/DMY branch
       return mk2 == null ? NaN : mk2;
@@ -9174,7 +9201,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       return tsCol < cells.length ? (cells[tsCol] || '').trim() : '';
     });
     const dmyOrder = _ckResolveDMY(tsStamps, false);
-    const tsOpts = { preferDMY: dmyOrder.dmy, dmyLocked: dmyOrder.locked };
+    // GQ-1 F1 · a file that proves both orders has no order: its slash stamps refuse, and `rowsDropped.dayOrder` counts them.
+    const dmyContradictory = dmyOrder.contradictory === true;
+    const tsOpts = { preferDMY: dmyOrder.dmy, dmyLocked: dmyOrder.locked, dmyContradictory };
 
     const T = [],
       V = [],
@@ -9182,8 +9211,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     /* `rowsDropped` counts what this parser read and could not use: a glucose cell that holds text
        other than Low/High, and a reading whose stamp it cannot place. An EMPTY glucose cell is a
        different row type (a meal or insulin event), so it is not counted, and neither is the text
-       above the first reading, which is the header block. */
-    const rowsDropped = { value: 0, stamp: 0 };
+       above the first reading, which is the header block.
+       GQ-1 · `dayOrder` counts a reading refused because the file proved both day orders (F1). It is not
+       in `stamp`, because the stamp is well formed and the file is what failed. `change` counts a
+       sensor-change row whose stamp did not parse, for either cause (F3): that row declared a wear
+       boundary, and the wear pass never hears of it. */
+    const rowsDropped = { value: 0, stamp: 0, dayOrder: 0, change: 0 };
     /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
        The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
     const declaredChanges = [];
@@ -9199,6 +9232,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         if (!gRaw && _SENSOR_CHANGE_RE.test(line)) {
           const dp = _ckParse((cells[tsCol] || '').trim(), tsOpts);
           if (dp && isFinite(dp.tMs)) declaredChanges.push(dp.tMs);
+          else rowsDropped.change++;
         }
         continue; // header / non-numeric / a cell that is not a number at all
       }
@@ -9206,7 +9240,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       const tParsed = _ckParse(tRaw, tsOpts); // file-locked order (not the per-row parseTimestamp default)
       const ms = tParsed ? tParsed.tMs : NaN;
       if (!isFinite(ms)) {
-        rowsDropped.stamp++;
+        if (dmyContradictory && _ckIsSlashOrder(tRaw)) rowsDropped.dayOrder++;
+        else rowsDropped.stamp++;
         continue; // need a timestamp to place the sample
       }
       started = true;
@@ -9218,6 +9253,24 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       V.push(g);
     }
     censored.sort((a, b) => a.tMs - b.tMs);
+    /* GQ-1 F1 · the refusal names its cause. Without this arm a file whose every stamp is a slash stamp
+       fell to the message below, which asks whether the file is a CGM export at all. */
+    if (T.length < 10 && rowsDropped.dayOrder > 0) {
+      const errOrder = /** @type {Error & { reason?: string, rowsDropped?: object }} */ (
+        new Error(
+          'This export proves both day orders: one stamp can only be day/month and another can only be month/day. GlucoDex refused ' +
+            rowsDropped.dayOrder +
+            ' reading(s) whose date it cannot order, and ' +
+            T.length +
+            ' remain, which is under the 10 it needs (reason: ' +
+            DAY_ORDER_CONTRADICTORY +
+            ').'
+        )
+      );
+      errOrder.reason = DAY_ORDER_CONTRADICTORY;
+      errOrder.rowsDropped = rowsDropped;
+      throw errOrder;
+    }
     if (T.length < 10) throw new Error('Parsed only ' + T.length + ' valid readings — is this a CGM CSV with a timestamp + glucose column?');
 
     // sort by time (vendors sometimes export newest-first)
@@ -9234,7 +9287,17 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       vals = Vs.map((v) => v * MGDL_PER_MMOL);
     } // normalise everything to mg/dL internally
 
-    return { tMs: Ts, vMgdl: vals, unit, t0Ms: censored.length ? Math.min(Ts[0], censored[0].tMs) : Ts[0], censored, rowsDropped, declaredChanges: declaredChanges.sort((a, b) => a - b) };
+    return {
+      tMs: Ts,
+      vMgdl: vals,
+      unit,
+      t0Ms: censored.length ? Math.min(Ts[0], censored[0].tMs) : Ts[0],
+      censored,
+      rowsDropped,
+      // GQ-1 F1 · null unless the file proved both day orders; then the reason `rowsDropped.dayOrder` was refused under.
+      dayOrderReason: dmyContradictory ? DAY_ORDER_CONTRADICTORY : null,
+      declaredChanges: declaredChanges.sort((a, b) => a - b)
+    };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -9320,16 +9383,32 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   const WARMUP_MAX_MIN = 120;
   const WARMUP_POST_MIN = 120;
   const WARMUP_FLOOR_MIN = 20;
-  function _wearStarts(gF, N, stepMin) {
+  /* GQ-1 (report 251 M1) · a wear opens at the first cell, after a gap of WEAR_BOUNDARY_MIN, and at each
+     sensor change the file DECLARES. The declared arm was absent: `detectSessions` split the session at a
+     declared change, and this pass did not hear of it, so a new sensor with no gap before it kept its
+     warm-up hour in the time below range and in the hypo events. `declaredMs` holds floating wall-clock
+     stamps on the clock of `gT`. A change that falls in a gap opens the wear at the first cell after it. */
+  function _wearStarts(gF, N, stepMin, gT, declaredMs) {
     const starts = N ? [0] : [];
+    const isGap = (k) => gF[k] === FLAG.GAP || gF[k] === FLAG.GAP_LONG;
     let i = 0;
     while (i < N) {
-      if (gF[i] === FLAG.GAP || gF[i] === FLAG.GAP_LONG) {
+      if (isGap(i)) {
         let j = i;
-        while (j < N && (gF[j] === FLAG.GAP || gF[j] === FLAG.GAP_LONG)) j++;
+        while (j < N && isGap(j)) j++;
         if ((j - i) * stepMin >= WEAR_BOUNDARY_MIN && j < N) starts.push(j);
         i = j;
       } else i++;
+    }
+    if (gT && Array.isArray(declaredMs)) {
+      for (const dMs of declaredMs) {
+        if (!isFinite(dMs)) continue;
+        let d = 0;
+        while (d < N && gT[d] < dMs) d++;
+        while (d < N && isGap(d)) d++;
+        if (d > 0 && d < N && starts.indexOf(d) < 0) starts.push(d);
+      }
+      starts.sort((a, b) => a - b);
     }
     return starts;
   }
@@ -9518,7 +9597,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     let warmedOverBelow = 0,
       warmedOverAbove = 0,
       warmupWears = 0;
-    for (const s of _wearStarts(gF, N, step)) {
+    for (const s of _wearStarts(gF, N, step, gT, parsed.declaredChanges)) {
       let end;
       if (warmupDeclared != null) {
         /* the device's own warm-up length. GD-1 D3: the device DECLARED this block, so it is warm-up whatever
@@ -11376,7 +11455,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       nutStamps.push(hasTime && c[ci.time] ? c[ci.date] + ' ' + c[ci.time] : c[ci.date]);
     }
     const nutOrder = _ckResolveDMY(nutStamps, false);
-    const nutOpts = { preferDMY: nutOrder.dmy, dmyLocked: nutOrder.locked };
+    /* GQ-1 F1 · the same gap as the CGM path: the flag was computed and dropped, so a file that proved
+       both orders resolved each row alone. Its slash dates now refuse, and `rowsDropped.dayOrder` counts them. */
+    const nutContradictory = nutOrder.contradictory === true;
+    const nutOpts = { preferDMY: nutOrder.dmy, dmyLocked: nutOrder.locked, dmyContradictory: nutContradictory };
+    let nutDayOrderDropped = 0;
 
     const days = new Map();
     const servings = [];
@@ -11392,7 +11475,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       const _hasT = hasTime && cells[ci.time];
       const _p = _hasT ? _ckParse(dateRaw + ' ' + cells[ci.time], nutOpts) : null;
       const ms = _hasT ? (_p ? _p.tMs : NaN) : _ckDateOnly(dateRaw, nutOpts);
-      if (!isFinite(ms)) continue;
+      if (!isFinite(ms)) {
+        if (nutContradictory && _ckIsSlashOrder(_hasT ? dateRaw + ' ' + cells[ci.time] : dateRaw)) nutDayOrderDropped++;
+        continue;
+      }
       // daily summary rows are usually Group=Total; skip per-food rows from totals aggregation
       const rec = {
         energy: num(cells, ci.energy),
@@ -11468,7 +11554,17 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         fat: d.fat == null ? null : Math.round(d.fat)
       }));
 
-    return { shape: hasTime && mealMarkers && mealMarkers.length ? 'servings' : 'daily', hasTime, daily, mealMarkers, nDays: daily.length, nServings: servings.length };
+    return {
+      shape: hasTime && mealMarkers && mealMarkers.length ? 'servings' : 'daily',
+      hasTime,
+      daily,
+      mealMarkers,
+      nDays: daily.length,
+      nServings: servings.length,
+      // GQ-1 F1 · rows refused because the file proved both day orders; the reason is null when it did not.
+      rowsDropped: { dayOrder: nutDayOrderDropped },
+      dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null
+    };
   }
 
   // correlate a Cronometer daily summary against GlucoDex per-day metrics by shared date
@@ -11723,6 +11819,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               morningCV: r.daypart.morning.cv,
               afternoonCV: r.daypart.afternoon.cv,
               eveningCV: r.daypart.evening.cv,
+              // GQ-1 (report 240 F2) · the analysed cells each CV and mean was taken over.
+              n: { overnight: r.daypart.overnight.n, morning: r.daypart.morning.n, afternoon: r.daypart.afternoon.n, evening: r.daypart.evening.n },
               windows: r.daypart.windows,
               note: 'CV localised to time-of-day — where the swings live'
             }
@@ -13061,7 +13159,10 @@ window.evBadge = evBadge;
   }
 
   // TIR stacked horizontal bar (HTML — crisp text, easy legend)
-  function tirBar(tir, nReadings) {
+  /* GQ-1 (report 251 N1) · `nTir` is the denominator of the five shares: the analysed cells plus the
+     censored Low and High rows. The caller passed the raw reading count, which the shares do not
+     divide by. `nBridged` is the part of that denominator the cleaner interpolated across a short gap. */
+  function tirBar(tir, nTir, nBridged) {
     const segs = [
       { k: 'tar2', reg: 'TAR >250', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
       { k: 'tar1', reg: 'TAR 181–250', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
@@ -13077,8 +13178,9 @@ window.evBadge = evBadge;
       )
       .join('');
     /* A5 · the share is only as good as the count behind it: print the readings it was taken over. */
-    const n = nReadings == null || !Number.isFinite(nReadings) ? '\u2014' : nReadings.toLocaleString();
-    return `<div class="tir-bar">${bar}</div><div class="q-note tir-n">over <b>${n}</b> readings</div><div class="tir-legend">${legend}</div>`;
+    const n = nTir == null || !Number.isFinite(nTir) ? '\u2014' : nTir.toLocaleString();
+    const bridged = nBridged != null && Number.isFinite(nBridged) && nBridged > 0 ? `, <b>${nBridged.toLocaleString()}</b> of them bridged across short gaps` : '';
+    return `<div class="tir-bar">${bar}</div><div class="q-note tir-n">over <b>${n}</b> readings${bridged}</div><div class="tir-legend">${legend}</div>`;
   }
 
   // generic line chart (for daily trend / fusion overlays)
@@ -15754,7 +15856,7 @@ __require('glucodex-profile.js');
 
   function renderAGP(r) {
     $('tirBody').innerHTML =
-      UI.tirBar(r.tir, r.nReadings) +
+      UI.tirBar(r.tir, r.nTir, r.nBridged) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
       `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
@@ -15775,9 +15877,12 @@ __require('glucodex-profile.js');
     const cells = parts
       .map(([k, lbl, win]) => {
         const s = d[k];
+        /* GQ-1 (report 240 F2) · the CV and the mean of a daypart come from the cells that fell in its
+           window, and the card printed no count: a figure from six cells read like one from a full window. */
+        const dpN = (x) => (x && x.n != null ? ' · n ' + x.n.toLocaleString() : '');
         const cv = s && s.cv != null ? s.cv : null;
         const sev = cv == null ? 'neutral' : cv < 36 ? 'ok' : cv < 45 ? 'warn' : 'bad';
-        return `<div class="q-stat"><div class="q-val ${sev}">${evBadge(lbl + ' CV')}${cv == null ? '—' : cv + '<span style="font-size:12px;font-weight:600;color:var(--text3)">%</span>'}</div><div class="q-lbl">${lbl} CV</div><div class="q-sub">${win}${s && s.mean ? ' · mean ' + window.GluDisp.val(s.mean) : ''}</div></div>`;
+        return `<div class="q-stat"><div class="q-val ${sev}">${evBadge(lbl + ' CV')}${cv == null ? '—' : cv + '<span style="font-size:12px;font-weight:600;color:var(--text3)">%</span>'}</div><div class="q-lbl">${lbl} CV</div><div class="q-sub">${win}${s && s.mean ? ' · mean ' + window.GluDisp.val(s.mean) : ''}${dpN(s)}</div></div>`;
       })
       .join('');
     return `<div class="mini-h" style="margin-top:6px">${evBadge('CV')}Variability by time of day <span class="mini-sub">CV split into dayparts — localises where the swings live · total CV ${d.total}%</span></div>
@@ -15951,7 +16056,14 @@ __require('glucodex-profile.js');
       }
       NUTRITION = nut;
       const st = $('nutStatus');
-      st.textContent = '✅ ' + nut.nDays + '-day ' + (nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary');
+      // GQ-1 F1 · a file that proved both day orders refused its slash dates; the status says how many.
+      const nutRefused = nut.rowsDropped && nut.rowsDropped.dayOrder ? nut.rowsDropped.dayOrder : 0;
+      st.textContent =
+        '✅ ' +
+        nut.nDays +
+        '-day ' +
+        (nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary') +
+        (nutRefused ? ' · ' + nutRefused + ' row(s) refused: the file proves both day orders' : '');
       st.classList.add('ok');
       $('nutLoad').classList.add('loaded');
       if (nut.shape === 'servings' && nut.mealMarkers && nut.mealMarkers.length) {
@@ -16548,6 +16660,8 @@ __require('glucodex-profile.js');
   }
 
   function renderTable(r) {
+    // GQ-1 (report 240 F2) · the note of a daypart row names the analysed cells behind its CV.
+    const dpNote = (x) => (x && x.n != null ? ' · n ' + x.n.toLocaleString() : '');
     const f = r.fusion;
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic CGM (demo)' : 'CGM file', '—', '—', 'neutral', 'One signal in — glucose'],
@@ -16599,18 +16713,32 @@ __require('glucodex-profile.js');
               '%',
               '<36',
               r.daypart.overnight.cv == null ? 'neutral' : r.daypart.overnight.cv < 36 ? 'ok' : 'warn',
-              '00–06h'
+              '00–06h' + dpNote(r.daypart.overnight)
             ],
-            ['CV · morning', r.daypart.morning.cv == null ? '—' : r.daypart.morning.cv, '%', '<36', r.daypart.morning.cv == null ? 'neutral' : r.daypart.morning.cv < 36 ? 'ok' : 'warn', '06–12h'],
+            [
+              'CV · morning',
+              r.daypart.morning.cv == null ? '—' : r.daypart.morning.cv,
+              '%',
+              '<36',
+              r.daypart.morning.cv == null ? 'neutral' : r.daypart.morning.cv < 36 ? 'ok' : 'warn',
+              '06–12h' + dpNote(r.daypart.morning)
+            ],
             [
               'CV · afternoon',
               r.daypart.afternoon.cv == null ? '—' : r.daypart.afternoon.cv,
               '%',
               '<36',
               r.daypart.afternoon.cv == null ? 'neutral' : r.daypart.afternoon.cv < 36 ? 'ok' : 'warn',
-              '12–18h'
+              '12–18h' + dpNote(r.daypart.afternoon)
             ],
-            ['CV · evening', r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv, '%', '<36', r.daypart.evening.cv == null ? 'neutral' : r.daypart.evening.cv < 36 ? 'ok' : 'warn', '18–24h']
+            [
+              'CV · evening',
+              r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv,
+              '%',
+              '<36',
+              r.daypart.evening.cv == null ? 'neutral' : r.daypart.evening.cv < 36 ? 'ok' : 'warn',
+              '18–24h' + dpNote(r.daypart.evening)
+            ]
           ]
         : []),
       ['J-index', r.jIndex, '—', '<30', r.jIndex < 30 ? 'ok' : r.jIndex < 45 ? 'warn' : 'bad', '0.001·(mean+SD)²'],

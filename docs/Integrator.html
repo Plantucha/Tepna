@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="308a9d8511dc" data-compute-hash="96b622f34dc2"><head>
+<html lang="en" data-manifest-hash="6b2dea37c0c0" data-compute-hash="d3f24c32b8ee"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kx2woB9PYyLPtXNANt/aMtNCSXuG4rjDLVwhtjXakXg=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-s73tIzWWM5cIzRYvHWVpw+CSKGlfiKBqRl0AXljmImM=' 'sha256-xNx8gHSBD06SRTxJ1/Pm+4BSQnc+yuj2wOx49AuGrVo=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kx2woB9PYyLPtXNANt/aMtNCSXuG4rjDLVwhtjXakXg=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-xNx8gHSBD06SRTxJ1/Pm+4BSQnc+yuj2wOx49AuGrVo=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.6.0</title>
@@ -2849,12 +2849,51 @@ body.light .cov-grid td.cg-node{ background:#fff; }
 .long-trend-sup{ margin:12px 0 0; font-size:12px; }
 .hdr-note{ font-size:11px; font-weight:500; color:var(--text4); letter-spacing:0; text-transform:none; margin-left:8px; }
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="Cross-node fusion over the shared Ganglior event bus. Integrator reads the exports of the Tepna analyzers in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/Integrator">
-<meta property="og:url" content="https://tepna.net/Integrator">
+<meta name="theme-color" content="#070A0E">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="Integrator — Tepna">
+<meta property="og:description" content="Cross-node fusion over the shared Ganglior event bus. Integrator reads the exports of the Tepna analyzers in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/Integrator">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Integrator — Tepna">
+<meta name="twitter:description" content="Cross-node fusion over the shared Ganglior event bus. Integrator reads the exports of the Tepna analyzers in your browser, with no upload and no account.">
 <meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
+<!-- ld:app — roster-derived by tools/build-docs.mjs; served copy only -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Integrator",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "Any (modern web browser)",
+  "url": "https://tepna.net/Integrator",
+  "description": "Cross-node fusion over the shared Ganglior event bus. Integrator reads the exports of the Tepna analyzers in your browser, with no upload and no account.",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "author": {
+    "@type": "Person",
+    "name": "Michal Planicka"
+  },
+  "isPartOf": {
+    "@type": "SoftwareApplication",
+    "name": "Tepna",
+    "url": "https://tepna.net/"
+  },
+  "disclaimer": "Personal self-quantification. Not a medical device; does not diagnose, treat, cure, or prevent any condition."
+}
+</script>
+<!-- /ld:app -->
 </head>
 <body>
 <noscript>
@@ -8896,6 +8935,7 @@ function _ecgPostureSeries(json, t0Ms) {
   var acc = json.acc || (json.timeseries && json.timeseries.acc) || null;
   function push(tMin, pos) {
     if (pos == null) return;
+    if (tMin != null && !isFinite(tMin)) return; // IJ-1 F4: the same guard `hrvEpochs` applies to this fallback
     var tMs = t0Ms != null && tMin != null ? t0Ms + tMin * 60000 : null;
     out.push({ tMs: tMs, tMin: tMin, pos: String(pos).toLowerCase() });
   }
@@ -9007,7 +9047,17 @@ function adaptOxyDex(json, filename) {
   // v2.0: the top-level ganglior_events[] (if present) is the authoritative stream. Normalize it
   // ONCE, then bucket each event to exactly one night (the latest-starting night whose [t0Ms,endMs]
   // window contains its tMs) so a multi-night export can't double-count an event across nights.
-  var _topT0 = json && !Array.isArray(json) && json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : null;
+  // IJ-1 F3: the same three-step anchor read as `_eventsFromEnvelope` — recording.startEpochMs, then a
+  // top-level startEpochMs, then t0Ms — each taken only as a finite number.
+  function _finAnchor(v) {
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  var _topT0 = null;
+  if (json && !Array.isArray(json)) {
+    _topT0 = _finAnchor(json.recording && json.recording.startEpochMs);
+    if (_topT0 == null) _topT0 = _finAnchor(json.startEpochMs);
+    if (_topT0 == null) _topT0 = _finAnchor(json.t0Ms);
+  }
   /* ∅ A3 — keep the whole envelope read, not just its events. The drops on this path belong to the
      FILE, because the per-night buckets below slice an already-parsed list and no night owns them. */
   var _topEnv =
@@ -9055,7 +9105,12 @@ function adaptOxyDex(json, filename) {
   var recs = [];
   nights.forEach(function (n, ni) {
     if (!n || typeof n !== 'object') return;
-    var t0Ms = n.t0Ms != null ? n.t0Ms : n.stats && n.stats.t0Ms != null ? n.stats.t0Ms : n.stats ? n.stats.startTs : null;
+    /* IJ-1 F1 — the anchor is a finite number or it is absent. A string anchor reached `new Date(str)`
+       in `fmtDate` and moved with the viewer zone, and `t0Ms + durMs` concatenated. `_eventsFromEnvelope`
+       already refuses this input, so the night path reads it the same way. */
+    var t0Ms = _finAnchor(n.t0Ms);
+    if (t0Ms == null) t0Ms = _finAnchor(n.stats && n.stats.t0Ms);
+    if (t0Ms == null) t0Ms = _finAnchor(n.stats && n.stats.startTs);
     var stats = n.stats || {};
     /* ∅ · A SAMPLE INDEX IS NOT A TIME UNTIL A STEP IS MEASURED ─────────────────────────────────
        The legacy synthesis below places a desat by `nadirIdx` and an arousal by `sp.idx` on the
@@ -9072,6 +9127,7 @@ function adaptOxyDex(json, filename) {
     var endMs = t0Ms != null && durMs != null ? t0Ms + durMs : null;
     var events = [];
     var _undated = 0;
+    var _undatedNoAnchor = false;
     /* ∅ A3 — `null` until a path that counts runs. The bucketed top-level path below slices an
        already-parsed list, so this night cannot own that file's drops, and the honest answer there
        stays unknown. */
@@ -9091,7 +9147,12 @@ function adaptOxyDex(json, filename) {
       devs.forEach(function (d) {
         if (d.artifact) return; // Part A: self-gated artifact desats are never emitted as ganglior_events
         var idx = d.nadirIdx != null ? d.nadirIdx : d.startIdx != null ? d.startIdx : null;
-        if (idx == null || t0Ms == null) return;
+        if (idx == null) return;
+        if (t0Ms == null) {
+          _undated++;
+          _undatedNoAnchor = true;
+          return;
+        }
         if (dt == null) {
           _undated++;
           return;
@@ -9132,7 +9193,14 @@ function adaptOxyDex(json, filename) {
       sevs.forEach(function (sp) {
         var p = parseTimestamp(sp.time, { dateAnchorMs: t0Ms, prevTMs: t0Ms, preferDMY: _spOrder.dmy, dmyLocked: _spOrder.locked });
         var tMs = p ? p.tMs : sp.idx != null && t0Ms != null && dt != null ? t0Ms + sp.idx * dt : null;
-        if (tMs == null && p == null && sp.idx != null) _undated++;
+        /* IJ-1 F2 — a bare `HH:MM:SS` stamp carries no date, so it rolls at the midnight wrap exactly as
+           `reconstructEventTMs` rolls an event: the window is [t0 − 60 s, t0 + 24 h). Without the roll a
+           spike 13 h after the start landed 11 h before it, and `gather` dropped it with no count. */
+        if (p && t0Ms != null && tMs < t0Ms - 60000 && typeof sp.time === 'string' && /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(sp.time.trim())) tMs += 86400000;
+        if (tMs == null && p == null && (sp.idx != null || t0Ms == null)) {
+          _undated++;
+          if (t0Ms == null) _undatedNoAnchor = true;
+        }
         if (tMs == null) return;
         var rise = sp.peak != null && sp.baseline != null ? sp.peak - sp.baseline : null;
         // ∅ an absent rise is NOT a 0.15 stand-in: no measured rise, no confidence (null).
@@ -9174,7 +9242,10 @@ function adaptOxyDex(json, filename) {
       }).length
     };
     // Additive and conditional: a night that placed every event adds no key (byte-identical exports).
-    if (_undated) summary.undatedEvents = _undated;
+    if (_undated) {
+      summary.undatedEvents = _undated;
+      if (_undatedNoAnchor) summary.undatedReason = 'no-anchor';
+    }
     // T2: oximetry REM proxy for cross-node staging consistency (single-signal estimate).
     // DEEP-AUDIT-2026-07-11 §7: the node now self-reports `plausible:false` when its HR-stability REM
     // estimator over-fires on quiet sleep (>30 % of the recording — every real night in the corpus). An

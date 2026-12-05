@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="144ce36242a5" data-compute-hash="173121b3234c"><head>
+<html lang="en" data-manifest-hash="12e0bcae8678" data-compute-hash="173121b3234c"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0ywvUgEY2fPY2UsbxFeG6xMGXm2AnfJvDx+6g4XWdgI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-I1T9jXSMlUHDlINdRHh3+bjVNp2QYl6G0Xr10znKKJA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LbiYbK9RMcEt0ExMEb+rhIX55Ul13isdhIZU2Z0m8vY=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mOfMPQqqGDlSClJ8PueyUT6UUFtR7N77HooeSXeayHc=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FkLkUrCWfv/unn3/OykMt0nJ2HIJ089wLji6X6tKxFo=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-I1T9jXSMlUHDlINdRHh3+bjVNp2QYl6G0Xr10znKKJA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LbiYbK9RMcEt0ExMEb+rhIX55Ul13isdhIZU2Z0m8vY=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mOfMPQqqGDlSClJ8PueyUT6UUFtR7N77HooeSXeayHc=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.6.0</title>
@@ -2701,12 +2701,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   .main-content .topbar{ padding-left:60px; }
 }
 </style>
-<link rel="canonical" href="https://tepna.net/PulseDex">
-<meta property="og:url" content="https://tepna.net/PulseDex">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://tepna.net/tepna-og.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://tepna.net/tepna-og.png">
 <style data-inline-src="inline:style:2">
 /* TOUCH-FLOOR-BLOCK v1 — canonical copy: ans-design.css §29. Every mirror is byte-identical
    between these two markers (gate: the touch-floor-parity group in tests/dex-tests.js), because
@@ -2772,6 +2766,21 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
 /* §30 dock: PulseDex draws no mobile nav, so its bar sits on the screen edge. */
 :root { --dex-export-dock: 0px; }
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="RR-interval streams → time / frequency HRV. PulseDex is the local HRV from raw RR analyzer for Polar H10 · Coospo · Wahoo: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<link rel="canonical" href="https://tepna.net/PulseDex">
+<meta name="theme-color" content="#070A0E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="PulseDex — HRV from raw RR analyzer · Tepna">
+<meta property="og:description" content="RR-interval streams → time / frequency HRV. PulseDex is the local HRV from raw RR analyzer for Polar H10 · Coospo · Wahoo: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/PulseDex">
+<meta property="og:image" content="https://tepna.net/tepna-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PulseDex — HRV from raw RR analyzer · Tepna">
+<meta name="twitter:description" content="RR-interval streams → time / frequency HRV. PulseDex is the local HRV from raw RR analyzer for Polar H10 · Coospo · Wahoo: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
 </head>
 <body>
 <noscript>
@@ -12334,7 +12343,7 @@ function pulseReviewView(review) {
     '<span class="prv-sub">' +
     escapeHTML(rec.modeLabel || rec.mode || 'recording') +
     (rec.durationMin != null ? ' · ' + Math.round(rec.durationMin) + ' min' : '') +
-    (rec.beats != null ? ' · ' + rec.beats + ' beats' : '') +
+    (rec.beats != null ? ' · ' + evBadge('N (beats)', false) + rec.beats + ' beats' : '') +
     '</span></div>';
   h += '<div class="prv-sec">Impression</div>';
   h +=
