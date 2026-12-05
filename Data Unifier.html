@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1738cb229390" data-compute-hash="8bfaeb973acf"><head>
+<html lang="en" data-manifest-hash="6f12c5b85181" data-compute-hash="20d51a9024a8"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IBz/get7IrkQHynkoDpp5Dc9zf/BeGt+h0EkNpwnp4k=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Sm9eCawcK66wYIkAZVlVhkXB4X99wJmvJ8vEVpvP3Rw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZDj/gxA/6FVTfQ6oZ5CFkw1Lp5uCjo41gNf+cvwIeYQ=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eOuKi28/dASUxff0v8qWMSuKgsKp/Hgw2KYqUgZNdjE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IBz/get7IrkQHynkoDpp5Dc9zf/BeGt+h0EkNpwnp4k=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Sm9eCawcK66wYIkAZVlVhkXB4X99wJmvJ8vEVpvP3Rw=' 'sha256-UEDbdDwg7dUjyQeA+Y5O42sI8KhkzrG8eVsmP1C7XIA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZDj/gxA/6FVTfQ6oZ5CFkw1Lp5uCjo41gNf+cvwIeYQ=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eOuKi28/dASUxff0v8qWMSuKgsKp/Hgw2KYqUgZNdjE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -61314,75 +61314,40 @@ __exports.CPAPDex = window.CPAPDex;
    EVENT EMISSION — one ganglior event per device-scored EVE event, plus CSL
    periodic-breathing spans, self-gated SA2 desats, and large-leak excursions.
    ════════════════════════════════════════════════════════════════════════ */
+  /* ∅ A STAMP NEEDS AN ANCHOR AND AN OFFSET (Tern batch 238 F1, unit CEX-1). The former sum of
+     `s.t0Ms` and the event offset in ms read a `null` anchor as 0 and an absent offset as 0, so a scored apnea of a session with no parsed start
+     left this writer stamped 1970-01-01 and sorted ahead of every real event. `cpapdex-dsp.js`
+     `_cpEventsInSpans` already refuses the same sum. This returns the stamp, or `null` with the
+     name of the term that was absent, and the event carries that name as `tMsReason`. */
+  function _fin(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  function _stampAt(t0Ms, offsetSec) {
+    if (!_fin(t0Ms)) return { tMs: null, reason: 'no-session-anchor' };
+    if (!_fin(offsetSec)) return { tMs: null, reason: 'no-event-offset' };
+    return { tMs: t0Ms + offsetSec * 1000, reason: null };
+  }
+  /* An event this writer could not place carries `t: null`, `tMs: null` and the reason. A placed
+     event carries no `tMsReason` key, so the bytes of a fully placed export do not move. */
+  function _stamped(ev, st) {
+    if (st.tMs == null) ev.tMsReason = st.reason;
+    return ev;
+  }
+  /* `nEventsUnplaced` of a session row: the count of the events this writer emitted for that
+     session with `tMs: null`. It is a census of the list, so it is a number for every session, and
+     0 says each event of the session took a stamp. */
+  function _sessionUnplaced(s) {
+    var ev = _sessionEvents(s),
+      n = 0;
+    for (var i = 0; i < ev.length; i++) if (ev[i].tMs == null) n++;
+    return n;
+  }
   function cpapEvents(night) {
     if (!night || !night.sessions) return [];
     var out = [];
     night.sessions.forEach(function (s) {
-      /* ∅ An unmeasured leak quality rides along as NULL, not as 1. `docs/EVENT-LEXICON.md` § already
-         documents `sqi null` as a legal value on an emitted event, and `integrator-dsp.js:139`
-         already reads it (`e.sqi == null ... ? 1`) to weight such an event NEUTRALLY. That is the
-         fusion layer choosing not to penalise unknown quality — a different thing from CPAPDex
-         asserting it measured a perfect mask seal when it measured nothing. */
-      var sqi = s.sqi != null ? s.sqi : null;
-      var sqi2 = sqi == null ? null : +sqi.toFixed(2);
-      // ── device-scored apnea / hypopnea / RERA (TOP apnea tier) ──
-      (s.events || []).forEach(function (ev) {
-        var tMs = ev.tMs != null ? ev.tMs : s.t0Ms + (ev.timeSec || 0) * 1000;
-        out.push({
-          t: fmtClockHMS(tMs),
-          tMs: tMs,
-          impulse: _impulseFor(ev.type),
-          node: 'CPAPDex',
-          conf: _eventConf(ev.type, ev.durSec),
-          sqi: sqi2,
-          /* ∅ `durSec` rides out as the absence it is. `|| 0` published a 0-second apnea for every
-             event whose TAL carried no duration field, and a consumer cannot tell that 0 from a real
-             one. */
-          meta: { class: _classFor(ev.type), durSec: ev.durSec != null ? ev.durSec : null, source: 'device-scored' }
-        });
-      });
-      // ── periodic breathing (CSL spans) — one event marking the night's PB burden ──
-      if (s.pbSec && s.pbSec > 0) {
-        out.push({
-          t: fmtClockHMS(s.t0Ms),
-          tMs: s.t0Ms,
-          impulse: 'periodic_breathing',
-          node: 'CPAPDex',
-          conf: 0.8,
-          sqi: sqi2,
-          meta: { totalSec: Math.round(s.pbSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
-        });
-      }
-      // ── SA2 desats (only the ones NOT self-gated as artifact) ──
-      var oxi = s.oximetry;
-      if (oxi && oxi.available && oxi.events) {
-        oxi.events.forEach(function (d) {
-          if (d.artifact) return; // §4.4 — never emit a squeeze
-          var tMs = s.t0Ms + (d.nadirIdx != null ? d.nadirIdx : d.startIdx) * 1000; // 1 Hz
-          out.push({
-            t: fmtClockHMS(tMs),
-            tMs: tMs,
-            impulse: 'desat_event',
-            node: 'CPAPDex', // EVENT-LEXICON §1 canonical (was 'desat'; OXYDEX-...-FOLLOWUPS-II §1)
-            conf: +Math.min(0.95, 0.5 + (d.depth || 0) / 20).toFixed(2),
-            sqi: d.sqi != null ? +d.sqi.toFixed(2) : sqi2,
-            meta: { depthPct: d.depth, durSec: d.duration, nadir: d.nadir, source: 'sa2-oximeter', selfGated: false }
-          });
-        });
-      }
-      // ── large-leak excursion (context for other nodes; not an apnea) ──
-      var m = s.metrics || {};
-      if (m.largeLeakPct != null && m.largeLeakPct > 1) {
-        out.push({
-          t: fmtClockHMS(s.t0Ms),
-          tMs: s.t0Ms,
-          impulse: 'large_leak',
-          node: 'CPAPDex',
-          conf: +Math.min(0.95, m.largeLeakPct / 100 + 0.3).toFixed(2),
-          sqi: sqi2,
-          meta: { pctNight: m.largeLeakPct, p95Lpm: m.p95Leak, maxLpm: m.maxLeak, thresholdLpm: LARGE_LEAK_LPM, source: 'leak-channel' }
-        });
-      }
+      var ev = _sessionEvents(s);
+      for (var i = 0; i < ev.length; i++) out.push(ev[i]);
     });
     /* ∅ §6 — the former `(a.tMs || 0)` key read an event whose night carries no start as 1970-01-01, so it sorted ahead of
        every stamped one. CPAPDex carries no `clock.js` by design (CLAUDE.md §✅), so this node cannot
@@ -61395,6 +61360,100 @@ __exports.CPAPDex = window.CPAPDex;
       if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
       return ka - kb;
     });
+    return out;
+  }
+  function _sessionEvents(s) {
+    var out = [];
+    if (!s) return out;
+    /* ∅ An unmeasured leak quality rides along as NULL, not as 1. `docs/EVENT-LEXICON.md` § already
+       documents `sqi null` as a legal value on an emitted event, and `integrator-dsp.js:139`
+       already reads it (`e.sqi == null ... ? 1`) to weight such an event NEUTRALLY. That is the
+       fusion layer choosing not to penalise unknown quality — a different thing from CPAPDex
+       asserting it measured a perfect mask seal when it measured nothing. */
+    var sqi = s.sqi != null ? s.sqi : null;
+    var sqi2 = sqi == null ? null : +sqi.toFixed(2);
+    // ── device-scored apnea / hypopnea / RERA (TOP apnea tier) ──
+    (s.events || []).forEach(function (ev) {
+      var st = _fin(ev.tMs) ? { tMs: ev.tMs, reason: null } : _stampAt(s.t0Ms, ev.timeSec);
+      out.push(
+        _stamped(
+          {
+            t: fmtClockHMS(st.tMs),
+            tMs: st.tMs,
+            impulse: _impulseFor(ev.type),
+            node: 'CPAPDex',
+            conf: _eventConf(ev.type, ev.durSec),
+            sqi: sqi2,
+            /* ∅ `durSec` rides out as the absence it is. `|| 0` published a 0-second apnea for every
+           event whose TAL carried no duration field, and a consumer cannot tell that 0 from a real
+           one. */
+            meta: { class: _classFor(ev.type), durSec: ev.durSec != null ? ev.durSec : null, source: 'device-scored' }
+          },
+          st
+        )
+      );
+    });
+    // ── periodic breathing (CSL spans) — one event marking the night's PB burden ──
+    if (s.pbSec && s.pbSec > 0) {
+      var stPb = _stampAt(s.t0Ms, 0);
+      out.push(
+        _stamped(
+          {
+            t: fmtClockHMS(stPb.tMs),
+            tMs: stPb.tMs,
+            impulse: 'periodic_breathing',
+            node: 'CPAPDex',
+            conf: 0.8,
+            sqi: sqi2,
+            meta: { totalSec: Math.round(s.pbSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+          },
+          stPb
+        )
+      );
+    }
+    // ── SA2 desats (only the ones NOT self-gated as artifact) ──
+    var oxi = s.oximetry;
+    if (oxi && oxi.available && oxi.events) {
+      oxi.events.forEach(function (d) {
+        if (d.artifact) return; // §4.4 — never emit a squeeze
+        var stD = _stampAt(s.t0Ms, d.nadirIdx != null ? d.nadirIdx : d.startIdx); // 1 Hz, so the index is seconds
+        out.push(
+          _stamped(
+            {
+              t: fmtClockHMS(stD.tMs),
+              tMs: stD.tMs,
+              impulse: 'desat_event',
+              node: 'CPAPDex', // EVENT-LEXICON §1 canonical (was 'desat'; OXYDEX-...-FOLLOWUPS-II §1)
+              /* A desat that states no depth earns no depth boost, which is the 0.5 floor and not a
+             claim that it fell 0 %. `meta.depthPct` below carries the depth as written. */
+              conf: +Math.min(0.95, 0.5 + (_fin(d.depth) ? d.depth / 20 : 0)).toFixed(2),
+              sqi: d.sqi != null ? +d.sqi.toFixed(2) : sqi2,
+              meta: { depthPct: d.depth, durSec: d.duration, nadir: d.nadir, source: 'sa2-oximeter', selfGated: false }
+            },
+            stD
+          )
+        );
+      });
+    }
+    // ── large-leak excursion (context for other nodes; not an apnea) ──
+    var m = s.metrics || {};
+    if (m.largeLeakPct != null && m.largeLeakPct > 1) {
+      var stL = _stampAt(s.t0Ms, 0);
+      out.push(
+        _stamped(
+          {
+            t: fmtClockHMS(stL.tMs),
+            tMs: stL.tMs,
+            impulse: 'large_leak',
+            node: 'CPAPDex',
+            conf: +Math.min(0.95, m.largeLeakPct / 100 + 0.3).toFixed(2),
+            sqi: sqi2,
+            meta: { pctNight: m.largeLeakPct, p95Lpm: m.p95Leak, maxLpm: m.maxLeak, thresholdLpm: LARGE_LEAK_LPM, source: 'leak-channel' }
+          },
+          stL
+        )
+      );
+    }
     return out;
   }
 
@@ -61601,6 +61660,8 @@ __exports.CPAPDex = window.CPAPDex;
             truncated: s.truncated,
             recordsRead: s.recordsRead,
             numRecords: s.numRecords,
+            /* ∅ CEX-1 — the count of this session's events that left with `tMs: null`. */
+            nEventsUnplaced: _sessionUnplaced(s),
             oximeter: s.oximetry && s.oximetry.available ? 'connected' : s.oximetry ? s.oximetry.reason : 'absent'
           };
         }),
