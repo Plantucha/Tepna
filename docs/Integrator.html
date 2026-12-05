@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="91181ee056be" data-compute-hash="2448a3b4e7e1"><head>
+<html lang="en" data-manifest-hash="c52915d4a1d5" data-compute-hash="a9d5303b1f8a"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OdnUFrADxzFJ8Zzuqw9se/WHl7HKXCwo6DS1fnjsq5A=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-glp7JbHhcXp864z/xcvOpf3yYPwWJJvMaHIQGA+kcCs=' 'sha256-noyvsS0VY/HXyPov3x0iyZClxnAfOUe+PyXaQfqquNU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OdnUFrADxzFJ8Zzuqw9se/WHl7HKXCwo6DS1fnjsq5A=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kx2woB9PYyLPtXNANt/aMtNCSXuG4rjDLVwhtjXakXg=' 'sha256-noyvsS0VY/HXyPov3x0iyZClxnAfOUe+PyXaQfqquNU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.6.0</title>
@@ -17018,7 +17018,8 @@ window.IntegratorDSP = {
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
-                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
+                  weightOf(item)→0..1|null   (OPTIONAL — this metric's own weight; see mW below) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -17079,10 +17080,25 @@ window.IntegratorDSP = {
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
+    /* ── per-metric weight (Tern batch 77 A4) ──
+       One weight per item fits a metric measured over the item's whole span. CPAPDex ODI is
+       measured over the oximetry hours only, so a night with 15 min of oximetry weighed as much as
+       a night with 6 h. A metric def MAY carry its own `weightOf(item)`, read with the SAME clamp,
+       floor and §∅ absent arm as the item weight above. A def without one reads the item weight, so
+       every other metric and every other node keeps its bytes. */
+    const mW = {};
+    metricsDef.forEach((m) => {
+      if (typeof m.weightOf !== 'function') return;
+      const raw = items.map((x) => m.weightOf(x.it));
+      const absent = raw.map((w) => w == null || typeof w !== 'number' || !isFinite(w));
+      mW[m.id] = { w: raw.map((w, i) => (absent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w)))), absent };
+    });
+
     // ── metrics block ──
     const metrics = {};
     metricsDef.forEach((m) => {
-      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
+      const own = mW[m.id];
+      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: own ? own.w[i] : weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
       /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
          its last point as the subject of `zLatest` and every earlier point as the baseline. An
@@ -17106,6 +17122,9 @@ window.IntegratorDSP = {
         }
       }
       metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      /* Additive, present only on a metric that carries its own weight: the count of the items in
+         its series whose weight nobody measured. */
+      if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -17121,6 +17140,14 @@ window.IntegratorDSP = {
          `schema.version`). `window.weightAbsentCount` below is always present instead, because a
          `0` there is a MEASURED zero — the envelope counted and found none. */
       if (wAbsent[i]) row.weightAbsent = true;
+      /* The per-metric weight travels on the row for a re-derivation, beside the value it weighs.
+         Present only where a metric carries its own weight and the row has its value. */
+      metricsDef.forEach((m) => {
+        const own = mW[m.id];
+        if (!own || values[m.id] == null) return;
+        (row.metricWeights || (row.metricWeights = {}))[m.id] = _round(own.w[i], 3);
+        if (own.absent[i]) (row.metricWeightAbsent || (row.metricWeightAbsent = [])).push(m.id);
+      });
       return row;
     });
 
@@ -17345,6 +17372,11 @@ window.IntegratorDSP = {
     });
     ser.forEach((it, i) => {
       if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    ser.forEach((it, i) => {
+      (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
+        E(it.metricWeights && it.metricWeights[id] === _round(W_FLOOR, 3), `series[${i}] metricWeightAbsent "${id}" but its weight ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      });
     });
     if (env.window && env.window.weightAbsentCount != null)
       E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
@@ -18914,6 +18946,10 @@ window.IntegratorDSP = {
              not low. */
           weight: it.weight != null ? it.weight : null,
           weightAbsent: it.weightAbsent === true,
+          /* Tern batch 77 A4 — a metric measured over part of the item (CPAPDex ODI over its
+             oximetry hours) carries its own weight. `seriesFor` reads it before `weight`. */
+          metricWeights: it.metricWeights && typeof it.metricWeights === 'object' ? it.metricWeights : null,
+          metricWeightAbsent: Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : [],
           lowQuality: it.lowQuality == null ? null : !!it.lowQuality,
           synthetic: !!(env.schema && env.schema.synthetic),
           engineVersion: eng,
@@ -19117,7 +19153,17 @@ window.IntegratorDSP = {
            projection is HAND-PICKED, so a field added to the stored row is invisible to every
            consumer until it is named here. Without it a consumer cannot tell the floor COEFFICIENT
            an unmeasured night was given from a coverage somebody measured at 5 %. */
-        return { date: r.date, t0Ms: r.t0Ms, v: r.values[mid], w: r.weight, weightAbsent: !!r.weightAbsent, lowQuality: r.lowQuality, synthetic: !!r.synthetic };
+        var own = r.metricWeights && typeof r.metricWeights[mid] === 'number';
+        var ownAbsent = own && Array.isArray(r.metricWeightAbsent) && r.metricWeightAbsent.indexOf(mid) >= 0;
+        return {
+          date: r.date,
+          t0Ms: r.t0Ms,
+          v: r.values[mid],
+          w: own ? r.metricWeights[mid] : r.weight,
+          weightAbsent: own ? ownAbsent : !!r.weightAbsent,
+          lowQuality: r.lowQuality,
+          synthetic: !!r.synthetic
+        };
       })
       .sort(_byKey);
   }

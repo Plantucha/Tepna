@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="47d91ef4a10b" data-compute-hash="779948fec40f"><head>
+<html lang="en" data-manifest-hash="073d16b3fec9" data-compute-hash="6b64a011b68b"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6YANY+MsJpTxdGuAR5SON7eQjiBGY7bbKMKM/Bwg/k0=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gukx+UQl931Rs/3bpzaouFqS/k1NYTzewi9KVvg3a40=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-nUnQxo/NgTljhFKzIozKYyIZtBYuRDaF0cUwhwlkLEo=' 'sha256-obiZ5mFIw5+mLYRYmafO24I//x3bJfaSwfgEra0qP1k=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-reSMgc7rqzN3JlczTuckM9p7jbmOPzPBQrHhKtpyxa8=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-36UemOH3NICWKPflJ+srWcMQOVYmZjugW4uF593I45g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-I1T9jXSMlUHDlINdRHh3+bjVNp2QYl6G0Xr10znKKJA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LbiYbK9RMcEt0ExMEb+rhIX55Ul13isdhIZU2Z0m8vY=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hz7Y0ryC6G9gNsDpbX9XzWwjOEjUYqKe5yAwQngFdEQ=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.6.0</title>
@@ -8546,9 +8546,34 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   }
 
   // DFA short-term scaling exponent alpha1 (Peng et al., classic linear-detrend; box 4..16)
-  function dfaAlpha1(a) {
+  /* 142 F3 — A SCALE NEEDS FOUR BOXES, OR IT FITS ITS OWN LENGTH.
+     The loop below walks box widths 4 to 16 beats and reads `nB = floor(N / n)` boxes at each one.
+     With the old guard `nB < 1` a 16-beat series took n = 16 as a scale, which is ONE box holding
+     the whole series: `linfit` then detrends the only data it has, so `F` at that scale measures
+     the fit residual of the series against itself rather than a fluctuation. The same arithmetic
+     gave 2 boxes at n = 8 on a 17-beat series. DFA needs several non-overlapping boxes per scale
+     for `F(n)` to be an average over anything, so a scale with fewer than four boxes now gives no
+     point. The `N < 16` floor stays, and this rule is what refuses the degenerate scales above it:
+     n = 16 needs 64 beats, and the three-point minimum below needs 24. */
+  const DFA_MIN_BOXES = 4;
+
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis]
+      `basis` is an OPTIONAL out-object (new param last, so every existing caller is unchanged). It
+      carries what the fit was drawn from, and a reason when the answer is null — an absent alpha
+      names its cause rather than reading as a flat scaling exponent. */
+  function dfaAlpha1(a, basis) {
     const N = a.length;
-    if (N < 16) return null;
+    const _b = basis || null;
+    if (_b) {
+      _b.beats = N;
+      _b.scales = 0;
+      _b.minBoxes = DFA_MIN_BOXES;
+      _b.reason = null;
+    }
+    if (N < 16) {
+      if (_b) _b.reason = 'short-series';
+      return null;
+    }
     const m = mean(a);
     let acc = 0;
     const y = [];
@@ -8560,7 +8585,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       logF = [];
     for (let n = 4; n <= 16; n++) {
       const nB = Math.floor(N / n);
-      if (nB < 1) continue;
+      if (nB < DFA_MIN_BOXES) continue;
       let sumSq = 0,
         cnt = 0;
       const xs = [];
@@ -8581,7 +8606,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         logF.push(Math.log10(F));
       }
     }
-    if (logn.length < 3) return null;
+    if (_b) _b.scales = logn.length;
+    if (logn.length < 3) {
+      if (_b) _b.reason = 'too-few-scales';
+      return null;
+    }
     return +linfit(logn, logF).slope.toFixed(3);
   }
 
@@ -8734,6 +8763,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
      residue as power: 300 intervals of 807.6923 ms published LF/HF 3.82 and a breath rate of 9 beside
      LF 0 and HF 0. The floor is 1 µs of SD, about a thousandth of the 1/1024 s interval step. */
   const RR_VAR_MIN_MS2 = 1e-6;
+  /* 179 S2 — A POSITIVE BAND STAYS DISTINGUISHABLE FROM ZERO. `Math.round` turned a 0.4 ms2 HF
+     median into 0, and a 0 band beside a finite LF/HF ratio reads as a ratio over no denominator.
+     A band of 1 ms2 or more rounds to a whole ms2, which is the precision a reader uses. Below
+     that the value keeps three significant figures, so the reader can see it is not zero. */
+  function _pdBandMs2(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
+  }
   function lombScargle(a, nf) {
     const N = a.length;
     const t = [];
@@ -8837,19 +8874,46 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       }
     }
     const variance = x.reduce((s, v) => s + v * v, 0) / N;
-    if (variance < RR_VAR_MIN_MS2) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = 0; // residue is not power
+    /* 179 S2 — THE FLOOR'S 0 IS A MEASUREMENT, AND IT STAYS ONE. A constant train holds no
+       fluctuation power, and the fleet pins that as `0,0,0` on all three spectral nodes (the group
+       "a constant RR train has no spectrum and no scaling exponent"). The floor nulls only what it
+       cannot measure: the ratio, the two shares and the breath rate. What 179 S2 moves is the NIGHT
+       median below, which mixed these measured zeros into a band median while the ratio median
+       excluded them. The reason travels on `specReason`, so a reader of a 0 band knows which 0 it
+       is holding. */
+    const _belowFloor = variance < RR_VAR_MIN_MS2;
+    if (_belowFloor) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = 0; // residue is not power
     const sc = tpFull > 0 ? variance / tpFull : 1; // calibrate ∫PSD = variance over the FULL support (§3.1)
     // DEEP-AUDIT-2026-07-14 §3: tp is the band SUM, so vlf+lf+hf==totalPower holds EXACTLY rather than to
     // within rounding — mirrors ECGDex:601 / PpgDex. (Immaterial here vs the ±1–2 ms² rounding, but keeps
     // the definition identical on both PulseDex spectral paths so the identity can never drift back.)
-    const _v = Math.round(vlf * sc),
-      _l = Math.round(lf * sc),
-      _h = Math.round(hf * sc);
+    const _v = _pdBandMs2(vlf * sc),
+      _l = _pdBandMs2(lf * sc),
+      _h = _pdBandMs2(hf * sc);
+    /* 198 S3 — THE SPAN TRAVELS WITH THE SPECTRUM, AND IT TAKES NO FLOOR.
+       The grid starts at 0.003 Hz, whose one cycle is 333 s, and every bin below 0.04 Hz sums into
+       VLF. So a 300 s series published a VLF band that no cycle in it could resolve, and a reader
+       held no number that told it apart from a resolved one. The span is the series' OWN elapsed
+       time, which is the sum of its intervals, because an RR interval IS the gap between two beats.
+       Batch 57 B3 chose annotation over a floor for the window case, and the owner ruling of
+       2026-09-17 says reduced coverage annotates, so this adds a number and refuses nothing. */
+    const _spanSec = +(function () {
+      let t = 0;
+      for (let i = 0; i < a.length; i++) if (isFinite(a[i])) t += a[i];
+      return t / 1000;
+    })().toFixed(1);
+    /* The three bands are null together: `_pdBandMs2` refuses exactly a non-finite input, and the
+       three share one scale factor. So the sum is published when all three are. */
     return {
-      tp: _v + _l + _h,
+      tp: _v != null && _l != null && _h != null ? _v + _l + _h : null,
       vlf: _v,
       lf: _l,
       hf: _h,
+      /* Why the bands are absent, beside them. `null` on a published spectrum means it ran. */
+      specReason: _belowFloor ? 'below-variance-floor' : null,
+      /* The elapsed time the bands were drawn over, in seconds. A consumer divides it into a band's
+         lowest frequency to learn how many cycles it holds: below one, the band is unresolved. */
+      spanSec: _spanSec,
       /* §5.2 — `hf || 1` FABRICATES a ratio when HF is zero: it silently substitutes 1 ms² and reports
          lf/1 as if it were a measurement. PpgDex already does the honest thing (`hf > 0 ? lf/hf : null`).
          A ratio with no denominator is not a small ratio, it is no ratio. */
@@ -9522,6 +9586,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const cross = pdClockCross(a, tsMs);
     const clockSeam = cross.seamN > 0 || seam.refuses;
     const ectopicRun = !!opts.runRefuses;
+    /* 142 F1 — THE FOURTH REFUSAL, LAST IN THE ORDER. The three above describe the record's SHAPE,
+       and this one describes its CONTENT: every interval identical, so the variability family is 0
+       by construction. It ranks last because a record that is both discontinuous and flat is
+       better explained by the discontinuity. The caller measures it, because the caller holds the
+       cleaned series. */
+    const zeroVariance = !!opts.zeroVariance;
     return {
       scan,
       seam,
@@ -9529,8 +9599,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       clockSeam,
       recordSplit: cross.recordSplit,
       ectopicRun,
-      refuses: clockSeam || cross.recordSplit || ectopicRun,
-      reason: clockSeam ? 'clock-seam' : cross.recordSplit ? 'record-discontinuous' : ectopicRun ? 'ectopic-run' : null,
+      zeroVariance,
+      refuses: clockSeam || cross.recordSplit || ectopicRun || zeroVariance,
+      /* 179 S3 — WHICH REFUSALS SAY THE RECORD IS NOT ONE CONTINUOUS STRETCH. The owner's ruling
+         of 2026-09-17 refuses a DISCONTINUITY and annotates reduced COVERAGE, and the two sides
+         fall differently on the window medians: a seam or a split refuses them, while an
+         `ectopic-run` drops the windows it touches and PU-4 keeps the median over the rest. The
+         judgment is published here, so neither road names a reason of its own. */
+      discontinuous: clockSeam || cross.recordSplit,
+      reason: clockSeam ? 'clock-seam' : cross.recordSplit ? 'record-discontinuous' : ectopicRun ? 'ectopic-run' : zeroVariance ? 'zero-variance' : null,
       windowScan: _pdSeamScanWith(scan, seam.seamIdx, tsMs),
       /* The export's own view of the distribution scan, from the same body, so the drop road
          publishes what it scanned instead of a scan it never ran. */
@@ -9563,6 +9640,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       intervalCol = -1,
       blockerCol = -1,
       nBlocked = 0,
+      nZeroIn = 0,
       nCellUnread = 0,
       colRefused = false,
       nColsSeen = 0,
@@ -9621,6 +9699,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
           continue;
         }
+        /* 169 F2 — A 0 ms INTERVAL IS ABSENCE, NOT A BEAT, and the parser is the first place that
+           can say so. The cell held a number, so the guard above passed it, and a strap loss writes
+           long runs of them. The count leaves with the parse result, so a consumer reads the beats
+           the device DELIVERED and still sees how many rows said nothing. A negative interval takes
+           the same road: it conserves no time, so it is no gap between two beats. */
+        if (v <= 0) {
+          nZeroIn++;
+          continue;
+        }
         // The device says this interval is not valid — see _pdBlockerColFromHeader. Counted, not
         // silently discarded: a night where a third of the beats were blocked is a different night
         // from one where none were, and a caller that cannot see the difference cannot say so.
@@ -9661,7 +9748,13 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     if (!vals.length && delimHits < 2) {
       // fallback: scrape bare RR numbers (no timestamps)
       const m = raw.match(/-?\d+(\.\d+)?/g);
-      if (m) m.forEach((s) => vals.push(Number(s)));
+      if (m)
+        m.forEach((s) => {
+          // 169 F2 — the same rule on this road: the all-zero onboard `_HR.txt` shape places no beat.
+          const _v = Number(s);
+          if (_v <= 0) nZeroIn++;
+          else vals.push(_v);
+        });
     }
     /* The axis stands when at least one stamp parsed. `pdComputeResult` already reads a NaN stamp
        as an untimed beat (PU-2), so the parser no longer throws the whole axis away for one. */
@@ -9728,6 +9821,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         ' ms) over the ' +
         nRowsSeen +
         ' rows; the last column is not read in its place, and no beat series is built';
+    else if (!vals.length && nZeroIn > 0)
+      /* 169 F2 — the all-zero device stream, which used to read as "outside the physiological
+         range" while its zeros sat in `vals` as members. The zeros are gone, so the count has to
+         carry the explanation the series no longer can. */
+      reason = 'all ' + nZeroIn + ' intervals are 0 ms or less — a 0 ms interval is absence, not a beat (e.g. an all-zero HR/PPI stream); no beat series is built';
     else if (!vals.length && headerLine && intervalCol >= 0 && nBlocked === 0)
       /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
          by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
@@ -9761,7 +9859,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       /* A1 — kept rows whose stamp did not parse, and the file line of the first one. null on the
          bare-number road, which has no stamp column to be absent. */
       nStampAbsent: delimHits >= 2 ? nStampAbsent : null,
-      stampAbsentLine: stampAbsentLine
+      stampAbsentLine: stampAbsentLine,
+      /* 169 F2 — intervals the writer wrote as 0 ms or less, which this parser dropped. Additive,
+         and it reads 0 on a clean file, because the loop ran over every row. */
+      nZeroIn: nZeroIn
     };
     /* `opts.seamsText` is the clock-seam sidecar's BYTES, or an already-parsed sidecar. LAST and
        OPTIONAL, so every existing caller keeps its object exactly; a stream with no sidecar leaves
@@ -9831,6 +9932,21 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
+    /* 142 F2 — HOW MUCH TIME THE CORRECTION TOOK OUT, read from the PRE-CLEAN intervals. A 36 s
+       strap hole arrives as ONE interval of 36 000 ms. It fails the [RR_MIN, RR_MAX] test, so the
+       line above replaces it with the ~800 ms local median, and `nArt` then reports it as 1 beat of
+       several hundred — 0.3 % corrected, with 36 s of the record gone. The count cannot say that,
+       because a hole is one member however long it is. `repairedSec` sums the raw span of every
+       flagged beat, and `repairedMaxSec` names the longest single one, which IS the hole length a
+       reader asks for. Both read `vals`, never `out`, so the replacement cannot hide the hole. */
+    let repairedMs = 0,
+      repairedMaxMs = 0;
+    for (let i = 0; i < n; i++) {
+      if (!flags[i]) continue;
+      const _raw = typeof vals[i] === 'number' && isFinite(vals[i]) && vals[i] > 0 ? vals[i] : 0;
+      repairedMs += _raw;
+      if (_raw > repairedMaxMs) repairedMaxMs = _raw;
+    }
     /* THE LONGEST RUN, measured here because this is where the flags are made (Tern batch 57 B1).
        A run of in-range ectopic beats passes the [RR_MIN, RR_MAX] filter, so it enters the pool of
        the very beats it contaminates. Both roads read `runRefuses` rather than deriving a second
@@ -9853,11 +9969,58 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       flags,
       nArt,
       pct: +((nArt / n) * 100).toFixed(2),
+      /* 142 F2 · seconds, measured over every flagged beat. A clean record reads 0, and that 0 is
+         measured: the loop ran over every beat. */
+      repairedSec: +(repairedMs / 1000).toFixed(1),
+      repairedMaxSec: +(repairedMaxMs / 1000).toFixed(1),
       runMax,
       medWinBeats: ART_MED_WIN,
       runRefuses: runMax >= ART_MED_WIN,
       refusedRuns
     };
+  }
+
+  /* 142 F1 — IDENTICAL NEIGHBOURS, COUNTED BY RUN LENGTH. A run of identical intervals passes
+     `artifactClean` untouched: each beat IS the local median, so the deviation is 0 and the flag
+     never sets. An 8 h night of one repeated value then published rMSSD 0, SDNN 0 and no reason at
+     all — three numbers that describe a writer, not a heart.
+     The detector is a RUN-LENGTH test against the stream's own members, never a value-keyed one
+     (§∅): a single repeated pair is ordinary at millisecond resolution, so only a run of
+     `PD_FLAT_MIN_RUN` or more is counted, and the count travels as a tripwire with no floor. The
+     refusal it feeds is the separate, stronger statement below — a sample variance of exactly 0
+     over the whole record. */
+  const PD_FLAT_MIN_RUN = 4;
+  /** @param {number[]} vals @returns {{minRun:number,maxRun:number,nRuns:number,beats:number,pct:number|null}} */
+  function _pdFlatRunStats(vals) {
+    const n = Array.isArray(vals) ? vals.length : 0;
+    if (!n) return { minRun: PD_FLAT_MIN_RUN, maxRun: 0, nRuns: 0, beats: 0, pct: null };
+    let maxRun = 1,
+      nRuns = 0,
+      beats = 0,
+      run = 1;
+    for (let i = 1; i <= n; i++) {
+      if (i < n && vals[i] === vals[i - 1]) {
+        run++;
+        continue;
+      }
+      if (run > maxRun) maxRun = run;
+      if (run >= PD_FLAT_MIN_RUN) {
+        nRuns++;
+        beats += run;
+      }
+      run = 1;
+    }
+    return { minRun: PD_FLAT_MIN_RUN, maxRun, nRuns, beats, pct: +((beats / n) * 100).toFixed(2) };
+  }
+
+  /* 142 F1 — THE REFUSAL ITSELF: a sample variance of exactly 0. Every interval is the same number,
+     so rMSSD, SDNN and pNN50 are 0 by construction and none of them measured a heart. A record of
+     one beat has no sample variance to read, so it is not this refusal either. */
+  function _pdZeroVariance(vals) {
+    const n = Array.isArray(vals) ? vals.length : 0;
+    if (n < 2) return false;
+    for (let i = 1; i < n; i++) if (vals[i] !== vals[0]) return false;
+    return true;
   }
 
   // Beat times (seconds): real wall-clock if present, else cumulative RR.
@@ -9948,6 +10111,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       shortWins = [],
       runWins = [];
     const _runs = opts && Array.isArray(opts.runs) && opts.runs.length ? opts.runs : null;
+    /* 169 F1 — THE CLEANER'S FLAG COLUMN, so each row can say what share of its own beats the
+       cleaner replaced. `a` is the CLEAN series, so `flags` indexes it one for one. It is optional
+       and LAST in `opts`, so a caller that hands none gets `null` on the rows rather than a 0 that
+       would read as a clean window (§∅). */
+    const _flags = opts && opts.flags && opts.flags.length === N ? opts.flags : null;
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
@@ -9996,6 +10164,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            window. The row now states that span beside its metrics; no floor is set here. */
         let _ms = 0;
         for (const v of seg) _ms += v;
+        /* 169 F1 — THE REPLACED SHARE, PER WINDOW. A night with 60 % of its intervals replaced in
+           runs of 3 publishes 87 window rows, `rmssd 12.23` against the pre-clean 9.22, and no row
+           that says the beats are ours. The run refusal above catches a run of `ART_MED_WIN`; a run
+           of 3 is corrected from clean neighbours and is right to publish. What was absent is the
+           ANNOTATION, which is the owner's 2026-09-17 ruling: reduced coverage annotates. No floor
+           is set here, and no row is dropped on this count. */
+        let _nRep = 0;
+        if (_flags) for (let k = _i0; k < i; k++) _nRep += _flags[k] ? 1 : 0;
         wins.push({
           tMin: +(w0 / 60).toFixed(1),
           hr: +(60000 / m).toFixed(1),
@@ -10004,7 +10180,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           pnn: +pnn50(seg).toFixed(1),
           meanRR: +m.toFixed(1),
           measuredSec: +(_ms / 1000).toFixed(1),
-          beats: seg.length // A3: a refused window states its beat count, and a published one does too
+          beats: seg.length, // A3: a refused window states its beat count, and a published one does too
+          nReplaced: _flags ? _nRep : null,
+          replacedPct: _flags ? +((_nRep / seg.length) * 100).toFixed(1) : null
         });
         segs.push(seg);
       } else {
@@ -10311,13 +10489,29 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const keptV = [];
     /** @type {number[] | null} */
     const keptT = tsMs ? [] : null;
+    let nAbsent = 0,
+      nZero = 0;
     for (let i = 0; i < vals.length; i++) {
       const v = vals[i];
-      if (typeof v !== 'number' || !isFinite(v)) continue;
+      if (typeof v !== 'number' || !isFinite(v)) {
+        nAbsent++;
+        continue;
+      }
+      /* 169 F2 — A 0 ms INTERVAL IS NOT A BEAT. It is finite, so the guard above passed it through
+         as a member, and `artifactClean` then read it as out of range and REPLACED it with the local
+         median. A 30 min strap loss on a real night added 1 800 such members, moved `hr` by 4.4 bpm
+         and left `rmssd` null. A negative interval is the same impossibility with a sign. Both leave
+         here, and `nZero` carries the count out of band, so `beats`, `meanRR` and `hr` describe the
+         beats the device DELIVERED. The count is apart from `nAbsent`, because the two name
+         different events: a member the writer never wrote against one the writer wrote as zero. */
+      if (v <= 0) {
+        nZero++;
+        continue;
+      }
       keptV.push(v);
       if (keptT) keptT.push(tsMs[i]);
     }
-    return { vals: keptV, tsMs: keptT, nAbsent: vals.length - keptV.length };
+    return { vals: keptV, tsMs: keptT, nAbsent: nAbsent, nZero: nZero };
   }
 
   /** A count that was measured, or null. @param {*} v @returns {number|null} */
@@ -10325,10 +10519,22 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
   }
 
+  /* 169 F2 · §∅ — THE TWO ROADS DROP ZEROS AT DIFFERENT BOUNDARIES, so the published tally is the
+     sum. `|| 0` collapsed two different absences onto one number, and `absence-regression` named it:
+     a caller that carries NO `nZeroIn` key passed no parser, so no upstream stage dropped a zero and
+     this boundary's own count is the whole tally. A key that IS there and holds no count is an
+     upstream tally nobody measured, so the sum is unknown and the node publishes null. */
+  /** @param {*} up @param {number} here @returns {number|null} */
+  function _pdZeroTally(up, here) {
+    if (up === undefined) return here;
+    const n = _pdCount(up);
+    return n === null ? null : n + here;
+  }
+
   function _pdNormalizeRRInput(input) {
     if (Array.isArray(input)) {
       const d = _pdDropAbsent(input, null);
-      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nBlocked: null };
+      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nZeroIn: d.nZero, nBlocked: null };
     }
     if (input && typeof input === 'object') {
       const vals = input.intervals || input.vals || null;
@@ -10343,6 +10549,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
             vals: _d.vals,
             tsMs: _d.tsMs,
             nAbsentIn: _d.nAbsent,
+            /* 169 F2 — the zeros this boundary dropped, PLUS the zeros the parser already dropped
+               on the way in. The two roads see different members, so one count alone understates
+               the loss: a parse result arrives with its zeros gone and its tally on `nZeroIn`.
+               `_pdZeroTally` keeps an absent key apart from an unmeasured one. */
+            nZeroIn: _pdZeroTally(input.nZeroIn, _d.nZero),
             /* The parser's device-blocked count (B5). null when the caller carried none: a bare
                interval list never passed the parser, so nothing measured a count for it (§∅). */
             nBlocked: _pdCount(input.nBlocked),
@@ -10354,7 +10565,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           input._seamsSidecar || input.seamsSidecar || null
         );
     }
-    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nBlocked: null };
+    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nZeroIn: null, nBlocked: null };
   }
 
   // Pure reproduction of the EXPORT-relevant subset of calculate(): artifact-clean
@@ -10421,7 +10632,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
        two-clock loop and its two bounds used to sit here, where the drop road could not reach them
        (Tern batch 69 A1). */
-    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: cleanR.runRefuses });
+    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
+    const _pdFlat = _pdFlatRunStats(a);
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: cleanR.runRefuses, zeroVariance: _pdZeroVariance(a) });
+    const _pdZeroVar = _drop.zeroVariance === true;
     const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
        cannot see: it compares two clocks that both kept ticking, while the sidecar was written at the
@@ -10463,18 +10677,39 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = _drop.scan;
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns });
+      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
           pnA = win.wins.map((w) => w.pnn);
-        dispRm = +medianOf(rmA).toFixed(2);
-        dispSd = +medianOf(sdA).toFixed(2);
-        dispPn = +medianOf(pnA).toFixed(1);
+        /* 142 F1 — THE WINDOW MEDIANS CANNOT REPAIR THIS ONE. The other three refusals drop the
+           windows they describe, so a median over the windows that remain is a real measurement
+           and §2e below is right to let it stand. A flat record has no such window: every window
+           is the same repeated value, so a median over them is 0 and would put a number back where
+           the whole-record statistic refused. */
+        /* 179 S3 — A DISCONTINUOUS RECORD REFUSES THE WINDOW MEDIANS TOO. The composite road below
+           says a seam carries into `dispRm` and `dispSd`, because `windowAnalysis` drops the windows the
+           seam falls in. It does not. A 3 h record with one backward 180 s step drops ONE window of 36
+           and leaves 35, so the median came back a number and the record published `lnRMSSD 1.723`,
+           `stress 94`, `hrv 0` and `focus 39` beside an `rmssd` refused as `clock-seam` (measured
+           2026-12-04). The owner's ruling of 2026-09-17 is that a DISCONTINUITY refuses and that reduced
+           COVERAGE annotates, and a record in two stretches is the first case. An `ectopic-run` is the
+           second: PU-4 keeps the median over the windows the run did not touch, so the test names the two
+           discontinuity reasons and nothing else. The cross-night trend reads `dispRm`, `dispSd` and
+           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
+        /* The representative window is a PICK over the window population, never a published
+           figure, so it reads the median even where the record refuses to publish one. A null here
+           made `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
+        const _rmMedian = +medianOf(rmA).toFixed(2);
+        const _pdDiscont = _drop.discontinuous === true;
+        const _pdNoMedian = _pdZeroVar || _pdDiscont;
+        dispRm = _pdNoMedian ? null : _rmMedian;
+        dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
+        dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
         let bi = 0,
           bd = Infinity;
         for (let i = 0; i < rmA.length; i++) {
-          const d = Math.abs(rmA[i] - dispRm);
+          const d = Math.abs(rmA[i] - _rmMedian);
           if (d < bd) {
             bd = d;
             bi = i;
@@ -10485,13 +10720,22 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           sl = [],
           sv = [],
           srr = [],
+          ss = [],
           slh = [];
+        /* 179 S2 — ONE POPULATION FOR THE BANDS AND FOR THE RATIO. This loop used to push every
+           window's bands and only the windows that produced a ratio. So 12 flat windows of 20 held
+           the band medians at 0 while `lfhf` summarised the other 8, and the night published
+           `tp 0`, `hf 0` beside `lfhf 75.556`. A window whose spectrum refused now carries `null`
+           bands and no ratio, so one test governs both, and `specWindows` publishes how many
+           windows the medians summarise. */
         for (const seg of win.segs) {
           const w = lombScargle(seg, 256);
+          if (!(w.lfhf != null && isFinite(w.lfhf))) continue; // the admission test for BOTH the bands and the ratio
           sh.push(w.hf);
           sl.push(w.lf);
           sv.push(w.vlf);
-          if (w.lfhf != null && isFinite(w.lfhf)) slh.push(w.lfhf); // §5.2 — per-segment RATIO
+          slh.push(w.lfhf); // §5.2 — per-segment RATIO
+          if (w.spanSec != null) ss.push(w.spanSec); // 198 S3 — the span this window's own bands were drawn over
           if (w.respRate != null && w.respRate > 0) srr.push(w.respRate); // ∅ N1-34: a window with no HF peak carries null, and null is not a rate
         }
         // DEEP-AUDIT-2026-07-14 §3: define tp as the band SUM, not a 4th independent median — the
@@ -10499,9 +10743,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         // mirroring ECGDex:601 / PpgDex. Otherwise Total Power + the HF/LF fraction bars (hf/(tp||1))
         // surface numbers that don't reconcile with the bands beside them (~5–20 % on overnight). The
         // per-segment tp (w.tp) is therefore no longer collected — it never survived the median anyway.
-        const _wh = Math.round(medianOf(sh)),
-          _wl = Math.round(medianOf(sl)),
-          _wv = Math.round(medianOf(sv));
+        const _wh = sh.length ? _pdBandMs2(medianOf(sh)) : null,
+          _wl = sh.length ? _pdBandMs2(medianOf(sl)) : null,
+          _wv = sh.length ? _pdBandMs2(medianOf(sv)) : null;
         /* §5.2 — LF/HF IS A PER-SEGMENT QUANTITY, so a night is the MEDIAN OF THE RATIOS, never the
          ratio of the band medians. The Task Force defines LF/HF within one stationary ~5-min spectrum;
          aggregating a night therefore means summarising per-segment ratios, and by Jensen a
@@ -10511,12 +10755,32 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          ECGDex (`median(epochs.map(e => e.lfhf))`) and PpgDex (`median(lhA)`) already do this; PulseDex
          was the 1-of-3 outlier, and the Integrator read all three into ONE `hrvConsensus.lfhf` spread —
          publishing a purely DEFINITIONAL gap as sensor disagreement on identical beat truth. */
-        winSpec = { hf: _wh, lf: _wl, vlf: _wv, tp: _wv + _wl + _wh, lfhf: slh.length ? +medianOf(slh).toFixed(3) : null, respRate: srr.length ? +medianOf(srr).toFixed(1) : null }; // ∅ N1-34: no window produced a rate, which is not a rate of 0
+        winSpec = {
+          hf: _wh,
+          lf: _wl,
+          vlf: _wv,
+          tp: sh.length && _wv != null && _wl != null && _wh != null ? _wv + _wl + _wh : null,
+          lfhf: slh.length ? +medianOf(slh).toFixed(3) : null,
+          respRate: srr.length ? +medianOf(srr).toFixed(1) : null,
+          windows: sh.length,
+          spanSec: ss.length ? +medianOf(ss).toFixed(1) : null,
+          segs: win.segs.length
+        }; // ∅ N1-34: no window produced a rate, which is not a rate of 0
       }
     }
 
     const ls = lombScargle(longRec ? repSeg : a);
-    const sp = winSpec ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf } : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf };
+    /* 198 S2 — THE SPECTRUM REFUSES WITH THE TIME-DOMAIN FAMILY. `_pdRefuses` nulled `rmssd`,
+       `sdnn` and `pnn50` and left `tp`, `vlf`, `lf`, `hf` and `lfhf` published with no reason beside
+       them, so a record refused for a clock seam or an ectopic run still shipped a frequency block a
+       reader would read as measured. The spectrum is drawn from the same intervals the time-domain
+       family refused, so one refusal governs both, and the export carries `hrvReason` on the block
+       (`frequency.reason`). This is the half of B1 that PR #6719 left published. */
+    const sp = _pdRefuses
+      ? { tp: null, hf: null, lf: null, vlf: null, windows: null, basis: null, spanSec: null }
+      : winSpec
+        ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
+        : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf, windows: ls.tp == null ? 0 : 1, basis: 'whole-record', spanSec: ls.spanSec };
     const ans = ansBalance(sp.hf, sp.lf);
 
     /* ∅ CONVENTION — THIS NODE PUBLISHES THE WHOLE-RECORD RATE, AND THE EXPORT SAYS SO.
@@ -10567,7 +10831,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        `null.toFixed` throws. The app road carries the same two lines. */
     const _lnRm = lnR(cRm);
     const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
-    const lfhfv = winSpec ? winSpec.lfhf : ls.lfhf;
+    // 198 S2 — the ratio is drawn from the same spectrum, so it refuses with the bands above.
+    const lfhfv = _pdRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
 
     // EXPORT-IDENTITY §2.1 / -FOLLOWUPS §1: deterministic, identity-free recording handle.
     // If the input was already a SignalFrame the adapter stamped its contentId (toSignalFrame);
@@ -10619,10 +10884,16 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          always ran over every parsed interval — a clean record reads 0, and 0 here is measured. */
       artifactPct: cleanR.pct,
       nArtifact: cleanR.nArt,
+      /* 142 F2 — the span the correction replaced, beside the count of what it replaced. */
+      repairedSec: cleanR.repairedSec,
+      repairedMaxSec: cleanR.repairedMaxSec,
       /* ∅ THE ABSENCE REPORTS ITSELF. `_pdDropAbsent` removed this many non-finite members before the
          cleaner ran, so a consumer can tell 610 beats out of 610 from 610 out of 900. It is null, not
          0, when the input carried no array to count (§∅: a number that was not measured is not 0). */
       nAbsentIn: f.nAbsentIn != null ? f.nAbsentIn : null,
+      /* 169 F2 — the 0 ms members the boundary and the parser refused, counted apart from the
+         non-finite ones above. null means that no step measured the count (§∅). */
+      nZeroIn: f.nZeroIn != null ? f.nZeroIn : null,
       nBlocked: f.nBlocked != null ? f.nBlocked : null,
       blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
       nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
@@ -10659,10 +10930,28 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
             }
           : null,
       seamState: _pdSeam.ann,
+      /* 142 F1 — THE TRIPWIRE TRAVELS WHETHER OR NOT IT REFUSED. `maxRun` is the longest run of
+         identical neighbouring intervals, `nRuns` counts the runs of at least `minRun`, and `pct` is
+         the share of the record those runs hold. A clean night reads `maxRun` 1 or 2 and `nRuns` 0,
+         which is a measurement; `null` would say nobody looked. `zeroVariance` is the stronger
+         statement that refused the family above. */
+      flatRuns: { minRun: _pdFlat.minRun, maxRun: _pdFlat.maxRun, nRuns: _pdFlat.nRuns, beats: _pdFlat.beats, pct: _pdFlat.pct },
+      zeroVariance: _pdZeroVar,
       tp: sp.tp,
       hf: sp.hf,
       lf: sp.lf,
       vlf: sp.vlf,
+      /* 179 S2 — THE POPULATION TRAVELS WITH THE MEDIANS. `specWindows` counts the windows whose
+         spectrum produced both bands and a ratio, and `specBasis` names which road drew them.
+         A reader of `lfhf` beside `hf` now holds the count the two summarise. */
+      specWindows: sp.windows,
+      specBasis: sp.basis,
+      /* 198 S3 — THE SPAN REACHES THE READER, NOT ONLY THE WINDOW. `lombScargle` returns the
+         elapsed time its own bands were drawn over, and the record-level spectrum dropped it. So a
+         300 s whole-record road published a VLF band whose slowest grid bin needs 333 s, and the
+         number that says so stayed inside the function. The window road publishes the MEDIAN window
+         span, which is the span each admitted band median was drawn over. */
+      specSpanSec: sp.spanSec,
       stress,
       hrv,
       energy,
@@ -10801,7 +11090,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         pnn50: _pdEpNz(w.pnn),
         meanRR: _pdEpNz(w.meanRR),
         measuredSec: _pdEpNz(w.measuredSec),
-        beats: _pdCount(w.beats)
+        beats: _pdCount(w.beats),
+        /* 169 F1 — the share of this epoch's beats the cleaner replaced, carried from the window
+           row. A consumer that fuses an epoch can then weight it by how much of it is ours. */
+        nReplaced: _pdEpNz(w.nReplaced),
+        replacedPct: _pdEpNz(w.replacedPct)
       }));
     return {
       kernel: opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null,
@@ -10811,6 +11104,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         contentId: r.contentId ?? null,
         startEpochMs: r.t0Ms ?? null,
         offsetMin: r.offsetMin ?? null,
+        /* 169 F3 — WHERE THE START CAME FROM, BESIDE THE START ITSELF.
+           `content` means a stamp in the rows, `filename` means a 14-digit stamp in the file name
+           (Clock Contract §4 anchor 2), and `none` means the app looked in both and found neither.
+           `null` is a FOURTH answer and not a synonym for `none`: it says no step measured the
+           source, which is what `pdComputeResult` reports, because the pure road never sees a file
+           name. A reader that cannot tell a filename anchor from a content stamp cannot judge the
+           fusion weight of the night. */
+        t0Source: r.t0Source ?? null,
         durationMin: r.durMin,
         clockSeamScan: r.clockSeamScan ?? null,
         ...(r.clockSeams ? { clockSeams: r.clockSeams } : {}),
@@ -10820,6 +11121,13 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        /* 142 F1 — identical-neighbour runs, counted by run length. A reader can then tell a flat
+           night from a measured one without re-deriving it from the intervals. */
+        flatRuns: r.flatRuns ?? null,
+        /* 142 F2 — a count of corrected beats hides a hole's LENGTH, so the span travels beside it.
+           null means that no step measured it, never a record the cleaner left alone. */
+        repairedSec: r.repairedSec ?? null,
+        repairedMaxSec: r.repairedMaxSec ?? null,
         /* B5: the two removals BEFORE the cleaner, named by where each happened. `nBlocked` is the
            device's own invalid flag, counted by the parser; `nAbsent` is the non-finite members the
            boundary dropped. null means that no step measured the count, never a clean record. */
@@ -10829,6 +11137,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         blockerColumnAbsent: r.blockerColumnAbsent ?? null,
         nCellUnread: r.nCellUnread ?? null,
         nAbsent: r.nAbsentIn ?? null,
+        /* 169 F2 — a third removal, named by what it was: an interval the writer wrote as 0 ms or
+           less. It is not a beat, so it never reaches `beats`, `meanRR` or `hr`. */
+        nZero: r.nZeroIn ?? null,
         ...(r.clockSeamWindows ? { clockSeamWindows: r.clockSeamWindows } : {}),
         ...(r.shortWindows ? { shortWindows: r.shortWindows } : {}),
         ...(r.ectopicRunWindows ? { ectopicRunWindows: r.ectopicRunWindows } : {}),
@@ -10905,7 +11216,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           windowNote:
             'rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
         },
-        frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf },
+        /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
+           band is explained where it sits. `null` on a published record means the spectrum ran. */
+        frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf, windows: r.specWindows ?? null, basis: r.specBasis ?? null, spanSec: r.specSpanSec ?? null, reason: r.hrvReason ?? null },
         poincare: { sd1: r.sd1, sd2: r.sd2 }
       },
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
@@ -11117,6 +11430,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     pdSeamVerdict,
     pdClockCross,
     pdDropVerdict,
+    _pdFlatRunStats, // 142 F1 — identical-neighbour runs, counted by run length
+    _pdZeroVariance,
+    _pdBandMs2, // 179 S2 — one band rounder, so the app and the DSP publish the same ms2
+
     _pdSeamState,
     _pdSeamScanWith,
     arrMin,
@@ -11217,6 +11534,18 @@ function tierBadge(tier, cite) {
    while using them in another is a ReferenceError at render time — browser-gates caught exactly that. */
 const _ansTxt = (v) => (v == null ? '—' : v);
 const _ansPct = (v) => (v == null ? 0 : Math.min(100, v));
+/* 179 S2 — A BAND THE SPECTRUM REFUSED PRINTS AN EM-DASH, NEVER THE WORD "null". The card
+   interpolated `r.hf` straight into the template, so a refused spectrum wrote `null` beside a bar
+   of width NaN. `_ansTxt` already prints the dash for the two bars above it. */
+const _bandPct = (v, tp) => (v == null || !(tp > 0) ? 0 : Math.min(100, (v / tp) * 100));
+/* 198 S3 — A VLF BAND SAYS WHAT IT WAS DRAWN OVER WHEN NO CYCLE IN IT RESOLVES. The grid's
+   slowest bin sits at 0.003 Hz, whose one cycle runs 333 s, and every bin under 0.04 Hz sums into
+   VLF. A shorter span therefore publishes a VLF band that no cycle inside it can resolve, and the
+   reader held no number that told it apart from a resolved one. The note annotates and refuses
+   nothing, as the owner ruling of 2026-09-17 asks for reduced coverage. */
+const VLF_RESOLVE_SEC = 333;
+const _vlfSpanNote = (r) =>
+  r.vlf != null && r.specSpanSec != null && r.specSpanSec < VLF_RESOLVE_SEC ? ' \u2014 drawn over ' + r.specSpanSec + ' s, under the ' + VLF_RESOLVE_SEC + ' s one cycle of the slowest bin' : '';
 
 /* ── WHY A WHOLE-RECORD FIGURE IS ABSENT (D17, owner 2026-11-06) ──────────────────────────────
    `renderKpiGridPx` prints an em-dash for a refused figure, and an em-dash is the same glyph for a clock
@@ -11245,16 +11574,21 @@ function seamContextNote(r) {
        one continuous stretch. `ectopic-run` refuses for the opposite kind of fault: the stretch IS
        continuous and the BEATS inside one run of it could not be corrected, because the run filled the
        cleaner's own median pool. Printing the seam sentence under that token would explain the absence
-       with a fault the record does not have, which is the half-refusal this note exists to close. */
-    const _clockSeam = r.hrvReason !== 'ectopic-run';
+       with a fault the record does not have, which is the half-refusal this note exists to close.
+       142 F1 added a THIRD kind: `zero-variance`, where every interval of the record is the same
+       number. Nothing is discontinuous and nothing was flagged — the series carries no variability to
+       summarise, so a reader needs its own sentence rather than either of the two above. A token this
+       layer does not know keeps the neutral glyph and the generic line, which says only what the
+       node said. */
+    const _zeroVar = r.hrvReason === 'zero-variance';
+    const _clockSeam = !_zeroVar && r.hrvReason !== 'ectopic-run';
+    const _why = _clockSeam
+      ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
+      : _zeroVar
+        ? 'Every interval in this reading is the same number, so the record carries no beat-to-beat variability to summarise, and a 0 would read as a measurement of a heart rather than of the file.'
+        : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.';
     parts.push(
-      (_clockSeam ? '⏱' : '∅') +
-        ' <b>Whole-record HRV refused</b> — <code>' +
-        escapeHTML(String(r.hrvReason)) +
-        '</code>. The figures below that read “—” are absent for that reason, not low. ' +
-        (_clockSeam
-          ? 'A record carrying a clock seam is not one continuous stretch of signal, so an average over it would span two.'
-          : 'One run of flagged beats filled the artifact window, so no beat in that run had a clean neighbour to be corrected from, and a whole-record average would read the run as real variability.')
+      (_clockSeam ? '⏱' : '∅') + ' <b>Whole-record HRV refused</b> — <code>' + escapeHTML(String(r.hrvReason)) + '</code>. The figures below that read “—” are absent for that reason, not low. ' + _why
     );
     /* A3 — THE REFUSAL COVERS THE RESEARCH ROWS, AND THE BANNER NAMES THE ONES THAT SURVIVE. The
        fragmentation indices, the two PRSA capacities and the triangular index integrate over the
@@ -11449,14 +11783,14 @@ function renderANS(r) {
   <div class="ans-card">
     <div class="ans-title">Spectral Power</div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('HF')}HF</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (r.hf / (r.tp || 1)) * 100)}%;background:var(--teal)"></div></div>
-      <div class="bar-v" style="color:var(--teal)">${r.hf}</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${_bandPct(r.hf, r.tp)}%;background:var(--teal)"></div></div>
+      <div class="bar-v" style="color:var(--teal)">${_ansTxt(r.hf)}</div></div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('LF')}LF</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, (r.lf / (r.tp || 1)) * 100)}%;background:var(--blue)"></div></div>
-      <div class="bar-v" style="color:var(--blue)">${r.lf}</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${_bandPct(r.lf, r.tp)}%;background:var(--blue)"></div></div>
+      <div class="bar-v" style="color:var(--blue)">${_ansTxt(r.lf)}</div></div>
     <div class="bar-row"><div class="bar-lbl">${evBadge('Total Power')}Total</div>
-      <div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--surface3)"></div></div>
-      <div class="bar-v">${r.tp}</div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${r.tp == null ? 0 : 100}%;background:var(--surface3)"></div></div>
+      <div class="bar-v">${_ansTxt(r.tp)}</div></div>
   </div>`;
   wrap.classList.add('show');
   document.getElementById('slANS').style.display = 'flex';
@@ -11512,11 +11846,18 @@ function renderTable(r) {
     ['Total Power', r.tp, 'ms²', '—', 'neutral', 'Lomb–Scargle total power (∫PSD=variance)'],
     ['HF Power', r.hf, 'ms²', '≥100', sc(r.hf, 100, 50), 'Lomb–Scargle HF (parasympathetic)'],
     ['LF Power', r.lf, 'ms²', '—', 'neutral', 'Lomb–Scargle LF'],
-    ['VLF Power', r.vlf, 'ms²', '—', 'neutral', 'Lomb–Scargle VLF'],
+    ['VLF Power', r.vlf, 'ms²', '—', 'neutral', 'Lomb–Scargle VLF' + _vlfSpanNote(r)],
     // "VLF (night)"/"Total Pwr (night)" rows REMOVED 2026-06-30 (DEEP-AUDIT-FIXES §1): they surfaced
     // the crude spectral() rmssd²-proxy (VLF 4–11× the real LS row) under a borrowed `validated` grade.
     // The LS "VLF Power" row above is the single VLF source; whole-night ULF isn't recoverable from the proxy.
-    ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', 'Sympathovagal balance'],
+    [
+      'LF/HF',
+      r.lfhf,
+      'ratio',
+      '0.5–2.0',
+      'neutral',
+      'Sympathovagal balance' + (r.specWindows != null && r.specBasis === 'window-median' ? ' — median of ' + r.specWindows + ' window ratios, the same windows the bands above summarise' : '')
+    ],
     ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized units'],
     ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized units'],
     ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short-axis'],
@@ -12295,10 +12636,19 @@ function renderHeroPx(r) {
   let color, tier;
   if (_noScore) {
     color = 'neutral';
-    /* The tier NAMES the fault, and the two faults are different (PU-1): a clock reason means the
-       record is not one continuous stretch, and `ectopic-run` means it is, but one run of beats in it
-       could not be corrected. */
-    tier = r.hrvReason === 'ectopic-run' ? 'Not scored · a run of flagged beats filled the artifact window' : 'Not scored · the recording is not one continuous stretch';
+    /* The tier NAMES the fault, and the faults are different (PU-1): a clock reason means the
+       record is not one continuous stretch, `ectopic-run` means it is, but one run of beats in it
+       could not be corrected, and `zero-variance` (142 F1) means every interval is the same number.
+       A token this layer does not know falls through to the clock sentence no longer: the generic
+       line names the token and claims nothing about the record. */
+    tier =
+      r.hrvReason === 'ectopic-run'
+        ? 'Not scored · a run of flagged beats filled the artifact window'
+        : r.hrvReason === 'zero-variance'
+          ? 'Not scored · every interval in this reading is the same number'
+          : r.hrvReason === 'clock-seam' || r.hrvReason === 'record-discontinuous'
+            ? 'Not scored · the recording is not one continuous stretch'
+            : 'Not scored · ' + String(r.hrvReason || 'no score was published');
   } else if (score >= 55) {
     color = 'good';
     tier = 'Primed · Peak readiness';
@@ -12948,7 +13298,8 @@ Object.assign(window, {
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
-                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
+                  weightOf(item)→0..1|null   (OPTIONAL — this metric's own weight; see mW below) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -13009,10 +13360,25 @@ Object.assign(window, {
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
+    /* ── per-metric weight (Tern batch 77 A4) ──
+       One weight per item fits a metric measured over the item's whole span. CPAPDex ODI is
+       measured over the oximetry hours only, so a night with 15 min of oximetry weighed as much as
+       a night with 6 h. A metric def MAY carry its own `weightOf(item)`, read with the SAME clamp,
+       floor and §∅ absent arm as the item weight above. A def without one reads the item weight, so
+       every other metric and every other node keeps its bytes. */
+    const mW = {};
+    metricsDef.forEach((m) => {
+      if (typeof m.weightOf !== 'function') return;
+      const raw = items.map((x) => m.weightOf(x.it));
+      const absent = raw.map((w) => w == null || typeof w !== 'number' || !isFinite(w));
+      mW[m.id] = { w: raw.map((w, i) => (absent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w)))), absent };
+    });
+
     // ── metrics block ──
     const metrics = {};
     metricsDef.forEach((m) => {
-      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
+      const own = mW[m.id];
+      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: own ? own.w[i] : weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
       /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
          its last point as the subject of `zLatest` and every earlier point as the baseline. An
@@ -13036,6 +13402,9 @@ Object.assign(window, {
         }
       }
       metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      /* Additive, present only on a metric that carries its own weight: the count of the items in
+         its series whose weight nobody measured. */
+      if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -13051,6 +13420,14 @@ Object.assign(window, {
          `schema.version`). `window.weightAbsentCount` below is always present instead, because a
          `0` there is a MEASURED zero — the envelope counted and found none. */
       if (wAbsent[i]) row.weightAbsent = true;
+      /* The per-metric weight travels on the row for a re-derivation, beside the value it weighs.
+         Present only where a metric carries its own weight and the row has its value. */
+      metricsDef.forEach((m) => {
+        const own = mW[m.id];
+        if (!own || values[m.id] == null) return;
+        (row.metricWeights || (row.metricWeights = {}))[m.id] = _round(own.w[i], 3);
+        if (own.absent[i]) (row.metricWeightAbsent || (row.metricWeightAbsent = [])).push(m.id);
+      });
       return row;
     });
 
@@ -13275,6 +13652,11 @@ Object.assign(window, {
     });
     ser.forEach((it, i) => {
       if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    ser.forEach((it, i) => {
+      (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
+        E(it.metricWeights && it.metricWeights[id] === _round(W_FLOOR, 3), `series[${i}] metricWeightAbsent "${id}" but its weight ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      });
     });
     if (env.window && env.window.weightAbsentCount != null)
       E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
@@ -13792,7 +14174,72 @@ Object.assign(window, {
     return out;
   }
 
-  global.PulseCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, PULSE_DEFS };
+  /* 166 F3 — THE CARD AND THE EXPORT READ ONE BLOCK. `renderCrossNightPx` held its own list of
+     seven metrics, its own weights and its own engine calls, while the export read `METRICS` through
+     `crossNightBlock`. So the surface omitted `ln rMSSD`, which the export publishes, and it printed
+     a raw trend label over a sort order the envelope refuses as `insufficient` with the reason
+     `undated-item`. This projects the block the export writes onto the flat fields the card reads,
+     so one computation feeds both surfaces.
+
+     The projection normalises the two block shapes, because a bundle without
+     `crossnight-envelope.js` takes the legacy arm, whose `metrics[id]` is the raw engine answer.
+     It is HAND-PICKED, as the envelope's own projection is: a field the card wants to print stays
+     invisible to the card until this function names it. */
+  function _cardStat(M) {
+    if (!M) return {};
+    const c = M.central || {},
+      t = M.trend || {},
+      b = M.baseline || {},
+      ch = M.change || null;
+    return {
+      n: M.n,
+      mean: c.mean,
+      sd: c.sd,
+      cv: c.cv,
+      slopePerDay: t.slopePerDay,
+      tau: t.mannKendall ? t.mannKendall.tau : null,
+      p: t.mannKendall ? t.mannKendall.p : null,
+      trendLabel: t.label,
+      trendLabelReason: t.labelReason || null,
+      zLatest: b.zLatest,
+      zSaturated: !!b.zSaturated,
+      deltaHalves: ch ? ch.deltaFirstHalfToSecond : null,
+      ci: ch ? ch.ci95 : null
+    };
+  }
+  function crossNightCard(list) {
+    const block = crossNightBlock(list);
+    const envelope = !!(block && block.schema && block.schema.name === 'ganglior.crossnight');
+    const rows = (envelope ? block.series : block.nights) || [];
+    const metrics = METRICS.map((m) => {
+      const M = (block.metrics || {})[m.id] || null;
+      const st = envelope ? _cardStat(M) : M || {};
+      const values = rows.map((row) => (envelope ? (row.values ? row.values[m.id] : null) : row[m.id])).filter((v) => typeof v === 'number' && isFinite(v));
+      return { id: m.id, label: m.label, unit: m.unit || '', goodDirection: m.goodDirection, evidence: m.evidence, st: st, values: values };
+    });
+    /* The envelope ranks its own callouts, so the card prints the ranking the export published. The
+       legacy arm has none, and these are the two rules the envelope applies, over the flat stats. */
+    const headline = envelope
+      ? block.headline || []
+      : metrics.reduce((acc, m) => {
+          const s = m.st;
+          if (s.zLatest != null && Math.abs(s.zLatest) >= DexKernel.K.Z_HEADLINE) acc.push(m.label + ' ' + _zTxt(s) + 'σ vs your ' + (s.n - 1) + '-recording baseline');
+          if (s.ci && (s.ci[0] > 0 || s.ci[1] < 0) && s.n >= 7) acc.push(m.label + ' shifted ' + (s.deltaHalves > 0 ? '+' : '') + s.deltaHalves + m.unit + ' (95% CI excludes 0)');
+          return acc;
+        }, []);
+    return {
+      count: envelope ? block.window.count : rows.length,
+      weightAbsentCount: (envelope ? block.window.weightAbsentCount : block.weightAbsentCount) ?? null,
+      metrics: metrics,
+      headline: headline
+    };
+  }
+  /* ∅ — AT the clamp bound the published z is a FLOOR on the sigma, not the ratio (residue
+     `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so every reader prints the inequality. */
+  function _zTxt(s) {
+    return s.zSaturated ? (s.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(s.zLatest) : (s.zLatest > 0 ? '+' : '') + s.zLatest;
+  }
+  global.PulseCross = { crossNight, crossNightBlock, crossNightCard, cardZText: _zTxt, ols, mannKendall, bootstrapDeltaCI, METRICS, PULSE_DEFS };
 })(window);
 </script>
 <script data-inline-src="synth-gen.js">/* ════════════════════════════════════════════════════════════════════════════
@@ -16324,6 +16771,9 @@ const {
   mergeMultipart,
   parseRRInput,
   pdDropVerdict, // Tern batch 69 A1 — ONE verdict for both roads: the distribution scan, the two-clock cross-check and the box's clock-seam sidecar
+  _pdFlatRunStats, // 142 F1 — one detector for both roads, so the two cannot disagree on a flat night
+  _pdZeroVariance,
+  _pdBandMs2, // 179 S2 — one band rounder for both roads
   arrMin,
   arrMax,
   medianOf,
@@ -17037,7 +17487,12 @@ function calculate() {
      two roads of this node refuse together instead of disagreeing on one recording.
      The verdict's `windowScan` is the scan it started from when nothing was placed, so a stream
      with no sidecar keeps today's numbers byte-for-byte. */
-  const _drop = pdDropVerdict(a, parsed.tsMs, parsed, { runRefuses: clean.runRefuses });
+  /* 142 F1 — the same tripwire and the same refusal as the export road, from the same two helpers.
+     A record whose intervals are all one value refuses the variability family under `zero-variance`,
+     and the run-length tally travels whether or not it refused. */
+  const _pdFlat = _pdFlatRunStats(a);
+  const _drop = pdDropVerdict(a, parsed.tsMs, parsed, { runRefuses: clean.runRefuses, zeroVariance: _pdZeroVariance(a) });
+  const _pdZeroVar = _drop.zeroVariance === true;
   const _pdSeam = _drop.seam;
   /* Tern batch 57 B1 and batch 69 A1 — the SAME refusal `pulsedex-dsp.js` makes, from the SAME
      body, not re-derived here. This road ran the sidecar reader ALONE: no distribution scan and
@@ -17074,24 +17529,42 @@ function calculate() {
     /* The REAL distribution scan, merged with the placed sidecar rows. This passed `null` as the
        scan, so `windowVerdict` had no distribution to judge a window against and every window
        over a detected seam was kept (Tern batch 69 A1). */
-    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns });
+    // 169 F1 — `flags` lets each window row publish the share the cleaner replaced inside it.
+    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags });
     if (win.wins.length >= 3) {
       const rmA = win.wins.map((w) => w.rmssd),
         sdA = win.wins.map((w) => w.sdnn),
         hrA = win.wins.map((w) => w.hr),
         pnA = win.wins.map((w) => w.pnn),
         rrA = win.wins.map((w) => w.meanRR);
-      dispRm = +medianOf(rmA).toFixed(2);
-      dispSd = +medianOf(sdA).toFixed(2);
+      // 142 F1 — a flat record has no window a median could repair, so the medians refuse with it.
+      /* 179 S3 — A DISCONTINUOUS RECORD REFUSES THE WINDOW MEDIANS TOO. The composite road below
+         says a seam carries into `dispRm` and `dispSd`, because `windowAnalysis` drops the windows the
+         seam falls in. It does not. A 3 h record with one backward 180 s step drops ONE window of 36
+         and leaves 35, so the median came back a number and the record published `lnRMSSD 1.723`,
+         `stress 94`, `hrv 0` and `focus 39` beside an `rmssd` refused as `clock-seam` (measured
+         2026-12-04). The owner's ruling of 2026-09-17 is that a DISCONTINUITY refuses and that reduced
+         COVERAGE annotates, and a record in two stretches is the first case. An `ectopic-run` is the
+         second: PU-4 keeps the median over the windows the run did not touch, so the test names the two
+         discontinuity reasons and nothing else. The cross-night trend reads `dispRm`, `dispSd` and
+         `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
+      /* The representative window is a PICK over the window population, never a published figure,
+         so it reads the median even where the record refuses to publish one. A null here made
+         `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
+      const _rmMedian = +medianOf(rmA).toFixed(2);
+      const _pdDiscont = _drop.discontinuous === true;
+      const _pdNoMedian = _pdZeroVar || _pdDiscont;
+      dispRm = _pdNoMedian ? null : _rmMedian;
+      dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
       dispHr = +medianOf(hrA).toFixed(1);
-      dispPn = +medianOf(pnA).toFixed(1);
+      dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
       dispMeanRR = +medianOf(rrA).toFixed(1);
       sdann = +std(rrA).toFixed(2); // SD of 5-min mean-RR (long-recording index)
       sdnnIdx = +mean(sdA).toFixed(2); // mean of 5-min SDNNs (long-recording index)
       let bi = 0,
         bd = Infinity; // representative window = rmssd closest to night median
       for (let i = 0; i < rmA.length; i++) {
-        const d = Math.abs(rmA[i] - dispRm);
+        const d = Math.abs(rmA[i] - _rmMedian);
         if (d < bd) {
           bd = d;
           bi = i;
@@ -17104,13 +17577,22 @@ function calculate() {
         sl = [],
         sv = [],
         srr = [],
+        ss = [],
         slh = [];
+      /* 179 S2 — ONE POPULATION FOR THE BANDS AND FOR THE RATIO. This loop used to push every
+         window's bands and only the windows that produced a ratio. So 12 flat windows of 20 held
+         the band medians at 0 while `lfhf` summarised the other 8, and the night published
+         `tp 0`, `hf 0` beside `lfhf 75.556`. A window whose spectrum refused now carries `null`
+         bands and no ratio, so one test governs both, and `specWindows` publishes how many
+         windows the medians summarise. */
       for (const seg of win.segs) {
         const w = lombScargle(seg, 256);
+        if (!(w.lfhf != null && isFinite(w.lfhf))) continue; // the admission test for BOTH the bands and the ratio
         sh.push(w.hf);
         sl.push(w.lf);
         sv.push(w.vlf);
-        if (w.lfhf != null && isFinite(w.lfhf)) slh.push(w.lfhf); // §5.2 — per-segment RATIO
+        slh.push(w.lfhf); // §5.2 — per-segment RATIO
+        if (w.spanSec != null) ss.push(w.spanSec); // 198 S3 — the span this window's own bands were drawn over
         if (w.respRate != null && w.respRate > 0) srr.push(w.respRate); // ∅ N1-34: a window with no HF peak carries null, and null is not a rate
       }
       /* TOTAL POWER IS THE SUM OF THE BANDS IT RENDERS (DEEP-AUDIT-III §5.1). This took a FOURTH
@@ -17121,9 +17603,9 @@ function calculate() {
          PulseDex spectral paths" and the two paths it names are both inside pulsedex-dsp.js; the app
          that RENDERS the number was never touched. This is the DSP's line (pulsedex-dsp.js:1237),
          mirrored, so the identity holds on the surface a user actually reads. */
-      const _wh = Math.round(medianOf(sh)),
-        _wl = Math.round(medianOf(sl)),
-        _wv = Math.round(medianOf(sv));
+      const _wh = sh.length ? _pdBandMs2(medianOf(sh)) : null,
+        _wl = sh.length ? _pdBandMs2(medianOf(sl)) : null,
+        _wv = sh.length ? _pdBandMs2(medianOf(sv)) : null;
       /* §5.2 — LF/HF IS A PER-SEGMENT QUANTITY, so a night is the MEDIAN OF THE RATIOS, never the
          ratio of the band medians. The Task Force defines LF/HF within one stationary ~5-min spectrum;
          aggregating a night therefore means summarising per-segment ratios, and by Jensen a
@@ -17133,7 +17615,17 @@ function calculate() {
          ECGDex (`median(epochs.map(e => e.lfhf))`) and PpgDex (`median(lhA)`) already do this; PulseDex
          was the 1-of-3 outlier, and the Integrator read all three into ONE `hrvConsensus.lfhf` spread —
          publishing a purely DEFINITIONAL gap as sensor disagreement on identical beat truth. */
-      winSpec = { hf: _wh, lf: _wl, vlf: _wv, tp: _wv + _wl + _wh, lfhf: slh.length ? +medianOf(slh).toFixed(3) : null, respRate: srr.length ? +medianOf(srr).toFixed(1) : null }; // ∅ N1-34: no window produced a rate, which is not a rate of 0
+      winSpec = {
+        hf: _wh,
+        lf: _wl,
+        vlf: _wv,
+        tp: sh.length && _wv != null && _wl != null && _wh != null ? _wv + _wl + _wh : null,
+        lfhf: slh.length ? +medianOf(slh).toFixed(3) : null,
+        respRate: srr.length ? +medianOf(srr).toFixed(1) : null,
+        windows: sh.length,
+        spanSec: ss.length ? +medianOf(ss).toFixed(1) : null,
+        segs: win.segs.length
+      }; // ∅ N1-34: no window produced a rate, which is not a rate of 0
     }
   }
 
@@ -17141,7 +17633,14 @@ function calculate() {
   //    not the rmssd² heuristic). Long recs use the MEDIAN of per-window spectra;
   //    short recs use the whole segment. Whole-night variance kept as VLF/ULF context. ──
   const ls = lombScargle(longRec ? repSeg : a);
-  const sp = winSpec ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf } : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf };
+  /* 198 S2 — the spectrum refuses with the time-domain family, on this road too. It is drawn from
+     the intervals that family refused, so publishing a band beside a named refusal says the node
+     measured something it did not. */
+  const sp = _pdRefuses
+    ? { tp: null, hf: null, lf: null, vlf: null, windows: null, basis: null, spanSec: null }
+    : winSpec
+      ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
+      : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf, windows: ls.tp == null ? 0 : 1, basis: 'whole-record', spanSec: ls.spanSec };
   const ans = ansBalance(sp.hf, sp.lf);
   const respRate = winSpec ? winSpec.respRate : ls.respRate;
   // The crude whole-night variance split (rmssd²-proxy) that fed the "VLF (night)"/"Total Pwr (night)"
@@ -17199,7 +17698,8 @@ function calculate() {
      rounding: `null.toFixed` throws. The DSP road carries the same two lines. */
   const _lnRm = lnR(cRm);
   const lnrm = _lnRm == null ? null : +_lnRm.toFixed(3);
-  const lfhfv = winSpec ? winSpec.lfhf : ls.lfhf;
+  // 198 S2 — and the ratio with them.
+  const lfhfv = _pdRefuses ? null : winSpec ? winSpec.lfhf : ls.lfhf;
   /* ∅ N1-35: `nu` answers null over a zero denominator, and `.toFixed` on null throws, so the
      denominator is read ONCE here and the pair refuses together. `hf + lf === 0` says neither band
      carried power, so neither band has a normalized share — the render row prints an em-dash. */
@@ -17272,7 +17772,13 @@ altitude factor then sat at 1 without saying whether a height was entered at all
      the name to the banner, which lists the rows that survived. */
   const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
   const _repRefused = _pdRefuses && !_repIsWindow;
-  const dfa1 = _repRefused ? null : dfaAlpha1(repSeg); // on representative window (caps cost)
+  /* `_dfa1Basis` is the out-object `dfaAlpha1` fills (142 F3). It carries the beat count, the number
+     of box widths that gave a point, the four-box rule, and a reason when the answer is null. A page
+     that prints an absent alpha can then say WHY it is absent. A refused representative window never
+     calls `dfaAlpha1`, so the basis borrows the RECORD's own reason rather than minting a token no
+     surface explains. The A3 banner above already names that reason. */
+  const _dfa1Basis = _repRefused ? { reason: _drop.reason } : {};
+  const dfa1 = _repRefused ? null : dfaAlpha1(repSeg, _dfa1Basis); // on representative window (caps cost)
   const sampen = _repRefused ? null : sampEn(repSeg, 2, 0.2 * std(repSeg)); // r scaled to the analyzed window
   const frag = (!_pdRefuses && fragmentation(a)) || { pip: null, ials: null, pss: null, pas: null };
   const dc = _pdRefuses ? null : prsaCapacity(a, +1),
@@ -17304,6 +17810,9 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
+    // 142 F2 — the correction's SPAN, so this road publishes what the export road does.
+    repairedSec: clean.repairedSec,
+    repairedMaxSec: clean.repairedMaxSec,
     /* B5: the parser's device-blocked count travels to the export. This road parses text, and the
        parser emits finite intervals only, so no boundary drop is measured here (null, §∅). */
     nBlocked: typeof parsed.nBlocked === 'number' && isFinite(parsed.nBlocked) ? parsed.nBlocked : null,
@@ -17324,9 +17833,14 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     seamState: _pdSeam.ann,
     /* ∅ the reason NAMED beside the absence — an absent HRV figure a reader cannot explain is only
        half of the refusal, and `pulsedex-dsp.js` publishes the same key. */
-    /* ONE refusal, THREE names, from the one body `pulsedex-dsp.js` reads too — so a reader who
-       compares the two roads of this node reads one token, never two verdicts. */
+    /* ONE refusal, FOUR names, from the one body `pulsedex-dsp.js` reads too — so a reader who
+       compares the two roads of this node reads one token, never two verdicts. 142 F1 added the
+       fourth, `zero-variance`. */
     hrvReason: _drop.reason,
+    /* 142 F1 — the run-length tripwire and the refusal it feeds, in the shape the export road
+       publishes. A clean night reads a measured `maxRun` of 1 or 2 and `nRuns` 0. */
+    flatRuns: { minRun: _pdFlat.minRun, maxRun: _pdFlat.maxRun, nRuns: _pdFlat.nRuns, beats: _pdFlat.beats, pct: _pdFlat.pct },
+    zeroVariance: _pdZeroVar,
     /* THE EVIDENCE BEHIND THAT TOKEN, in the shapes the export road already publishes. Each
        block is keyed on its OWN count, so an absent block is an instrument that measured
        nothing, never a zero it did not measure (∅). */
@@ -17370,6 +17884,17 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     hf: sp.hf,
     lf: sp.lf,
     vlf: sp.vlf,
+    /* 179 S2 — THE POPULATION TRAVELS WITH THE MEDIANS. `specWindows` counts the windows whose
+       spectrum produced both bands and a ratio, and `specBasis` names which road drew them.
+       A reader of `lfhf` beside `hf` now holds the count the two summarise. */
+    specWindows: sp.windows,
+    specBasis: sp.basis,
+    /* 198 S3 — THE SPAN REACHES THE READER, NOT ONLY THE WINDOW. `lombScargle` returns the
+       elapsed time its own bands were drawn over, and the record-level spectrum dropped it. So a
+       300 s whole-record road published a VLF band whose slowest grid bin needs 333 s, and the
+       number that says so stayed inside the function. The window road publishes the MEDIAN window
+       span, which is the span each admitted band median was drawn over. */
+    specSpanSec: sp.spanSec,
     stress,
     hrv,
     energy,
@@ -17417,6 +17942,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     lsLFHF: ls.lfhf,
     respRate,
     dfa1,
+    dfa1Basis: _dfa1Basis,
+    dfa1Reason: _dfa1Basis.reason,
     sampen,
     dc,
     ac,
@@ -17653,35 +18180,23 @@ function renderCrossNightPx() {
   }
   sec.style.display = 'block';
   const CN = window.PulseCross;
-  const metrics = [
-    { label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => s.dispRm },
-    { label: 'SDNN', unit: 'ms', good: 'up', get: (s) => s.dispSd },
-    { label: 'Pulse HR', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
-    { label: 'HRV Score', unit: '', good: 'up', get: (s) => s.hrv },
-    { label: 'Stress', unit: '', good: 'down', get: (s) => s.stress },
-    { label: 'DFA α1', unit: '', good: 'up', get: (s) => s.dfa1 },
-    { label: 'Baevsky SI', unit: '', good: 'down', get: (s) => s.si }
-  ];
-  /* §∅ — an absent coverage weights the FLOOR, never a complete recording: a recording with no clock
-     has not earned the say a complete one has. `covAbsentPx` is named in the note below, so a reader
-     can see how many items the baseline was built on partial evidence from.
-     A NON-FINITE share is absent too, and `!= null` did not catch it. `Math.max(0.05, NaN)` is NaN,
-     so one such recording sent NaN in as `w`, `wmean` answered NaN, and the whole baseline for that
-     metric collapsed: mean, cv and baselineSd all read `null` while `zLatest` printed 0σ. The share
-     reaches this line from `coverage`, which a caller may set from a coverage BLOCK rather than a
-     percentage (the OxyDex twin of that route shipped in #5229). Such a recording takes the floor and
-     counts in `covAbsentPx`, exactly as a null one does. */
-  const covAbsent = (v) => v == null || typeof v !== 'number' || !isFinite(v);
-  const covAbsentPx = list.filter((s) => covAbsent(s.coverage)).length;
-  const cov = list.map((s) => (covAbsent(s.coverage) ? 0.05 : Math.max(0.05, s.coverage / 100)));
+  /* 166 F3 — THE CARD READS THE BLOCK THE EXPORT WRITES. This held a second metric list of seven,
+     a second weighting and a second engine call, so the table omitted `ln rMSSD`, which the export
+     publishes, and it printed a raw trend label where the export refuses one. `crossNightCard`
+     projects the export's own block onto the flat fields below, so both surfaces summarise one
+     computation over one metric population. */
+  const card = CN.crossNightCard(list);
+  const covAbsentPx = card.weightAbsentCount;
   const tCol = (l) => (l === 'improving' ? 'ok' : l === 'declining' ? 'bad' : 'neutral');
   const C = { green: '#34d399', red: '#f87171', blue: '#60a5fa' };
-  let rows = '',
-    headline = [];
-  metrics.forEach((m) => {
-    const ser = list.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
-    if (ser.length < 2) return;
-    const st = CN.crossNight(ser, { good: m.good });
+  let rows = '';
+  const headline = [];
+  card.metrics.forEach((m) => {
+    const st = m.st;
+    /* A metric the engine could not summarise draws no row. The count is the engine's own, over the
+       points it admitted, so the card and the export agree on which metrics have a row at all. */
+    if (!(st.n != null && st.n >= 2)) return;
+    const ser = m.values.map((v, i) => ({ x: i, v: v }));
     const col = st.trendLabel === 'improving' ? C.green : st.trendLabel === 'declining' ? C.red : C.blue;
     const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
     rows +=
@@ -17724,6 +18239,11 @@ function renderCrossNightPx() {
       // ∅ — AT the clamp bound the z is a FLOOR on |z|, not a sigma (residue `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so the card prints the inequality.
       (st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
       '</span></td></tr>';
+    /* 166 F3 — the callouts stay HERE, over the block's own metric population. Three peer
+       surfaces (ppgdex-app, ecgdex-app, oxydex-render) build this headline in the same place under
+       one kernel threshold, and a suite-wide drift gate compares the four. So the card reads the
+       block for its metrics, its stats and its weights, and it keeps the two callout rules beside
+       its peers. The population now carries `ln rMSSD`, which the hand-written list omitted. */
     if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
       headline.push(
         m.label + ' ' + (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ vs your ' + (st.n - 1) + '-recording baseline'
@@ -17748,7 +18268,9 @@ function renderCrossNightPx() {
     list.length +
     ' recordings over ' +
     _pxNightSpan(list) +
-    (covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +
+    /* ∅ — a null count is an absence nobody counted, and a measured 0 means every recording
+       carried its coverage. The old string printed nothing for both. */
+    (covAbsentPx == null ? ' · the count of recordings without coverage is absent' : covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +
     ' · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) · personal-baseline <b>z-scores</b> · coverage-weighted. Same <code>crossNight()</code> engine as PpgDex/ECGDex/OxyDex.';
 }
 

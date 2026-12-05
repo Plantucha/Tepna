@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b10db6b98905" data-compute-hash="fd905c76cb9b">
+<html lang="en" data-manifest-hash="9c8c161a7794" data-compute-hash="a866136f3298">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QoM6q8BWgq/SUzIaOHk1+l/KwaM93+BfUahqHBspUlI=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QoM6q8BWgq/SUzIaOHk1+l/KwaM93+BfUahqHBspUlI=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.6.0</title>
@@ -7192,7 +7192,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
-                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
+                  weightOf(item)→0..1|null   (OPTIONAL — this metric's own weight; see mW below) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -7253,10 +7254,25 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
+    /* ── per-metric weight (Tern batch 77 A4) ──
+       One weight per item fits a metric measured over the item's whole span. CPAPDex ODI is
+       measured over the oximetry hours only, so a night with 15 min of oximetry weighed as much as
+       a night with 6 h. A metric def MAY carry its own `weightOf(item)`, read with the SAME clamp,
+       floor and §∅ absent arm as the item weight above. A def without one reads the item weight, so
+       every other metric and every other node keeps its bytes. */
+    const mW = {};
+    metricsDef.forEach((m) => {
+      if (typeof m.weightOf !== 'function') return;
+      const raw = items.map((x) => m.weightOf(x.it));
+      const absent = raw.map((w) => w == null || typeof w !== 'number' || !isFinite(w));
+      mW[m.id] = { w: raw.map((w, i) => (absent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w)))), absent };
+    });
+
     // ── metrics block ──
     const metrics = {};
     metricsDef.forEach((m) => {
-      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
+      const own = mW[m.id];
+      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: own ? own.w[i] : weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
       /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
          its last point as the subject of `zLatest` and every earlier point as the baseline. An
@@ -7280,6 +7296,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         }
       }
       metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      /* Additive, present only on a metric that carries its own weight: the count of the items in
+         its series whose weight nobody measured. */
+      if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -7295,6 +7314,14 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
          `schema.version`). `window.weightAbsentCount` below is always present instead, because a
          `0` there is a MEASURED zero — the envelope counted and found none. */
       if (wAbsent[i]) row.weightAbsent = true;
+      /* The per-metric weight travels on the row for a re-derivation, beside the value it weighs.
+         Present only where a metric carries its own weight and the row has its value. */
+      metricsDef.forEach((m) => {
+        const own = mW[m.id];
+        if (!own || values[m.id] == null) return;
+        (row.metricWeights || (row.metricWeights = {}))[m.id] = _round(own.w[i], 3);
+        if (own.absent[i]) (row.metricWeightAbsent || (row.metricWeightAbsent = [])).push(m.id);
+      });
       return row;
     });
 
@@ -7519,6 +7546,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     });
     ser.forEach((it, i) => {
       if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    ser.forEach((it, i) => {
+      (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
+        E(it.metricWeights && it.metricWeights[id] === _round(W_FLOOR, 3), `series[${i}] metricWeightAbsent "${id}" but its weight ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      });
     });
     if (env.window && env.window.weightAbsentCount != null)
       E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
