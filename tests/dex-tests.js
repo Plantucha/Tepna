@@ -67603,6 +67603,142 @@
       T.eq('CONTROL · a rate below the line cannot see it, so the share is null and not 0', D.epochMainsShare(night(0, 0), 0, 30 * 100, 100), null);
       T.eq('CONTROL · a rate that holds both lines measures a share', typeof D.epochMainsShare(night(0, 0), 0, SPE, FS), 'number');
     });
+    /* RL-2 · row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, EEGDex leg. The
+       node wrote a `ganglior.node-export` and read none back. `EEGDSP.loadOwnExport` is the CPAPDex
+       pattern of SELF-INGEST-FOLLOWUPS-2026-07-03: detect, refuse a foreign node by name, hand the
+       stored tree back and compute nothing. "Lossless" is held here as a round trip: every number
+       the live summary showed and the export carries reads back equal. */
+    group('EEGDex RL-2 — the node re-loads its own export as stored, and refuses any other', 'eegdex-dsp · self-ingest · rl2', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D || typeof D.loadOwnExport !== 'function' || typeof D.reviewSummary !== 'function') {
+        T.ok('EEGDSP.loadOwnExport and reviewSummary are available', false, 'not loaded');
+        return;
+      }
+      /* THE THREE REFUSALS, each with its own reason. */
+      T.eq('a JSON that is no node-export is refused by name', D.loadOwnExport({ schema: 'tepna.stage-formula/1' }).reason, 'not-node-export');
+      T.eq('a null is refused the same way and does not throw', D.loadOwnExport(null).reason, 'not-node-export');
+      var foreign = D.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex' }, recording: {}, sleep: {} });
+      T.eq(
+        'a foreign export is refused, and the refusal names its node',
+        JSON.stringify([foreign.ok, foreign.reason, foreign.node, /OxyDex/.test(foreign.message)]),
+        JSON.stringify([false, 'foreign-node', 'OxyDex', true])
+      );
+      T.eq('an own envelope with no night is a named refusal, never an empty view', D.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'EEGDex' } }).reason, 'no-night');
+      /* §∅ — a block that is present and empty reads back as nulls, never as zeros. */
+      var bare = D.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'EEGDex' }, recording: {}, sleep: {} });
+      T.eq(
+        'an empty night reads back absent on every key the review prints',
+        JSON.stringify([bare.ok, bare.view.architecture.TST, bare.view.fs, bare.view.t0Ms, bare.view.spindles.density, bare.view.quality.analyzablePct, bare.view.hypnogram.length, bare.view.bands]),
+        JSON.stringify([true, null, null, null, null, null, 0, null])
+      );
+      T.eq('and it carries no provenance it was not given', JSON.stringify([bare.provenance, bare.generated, bare.kernel, bare.scrubbed]), JSON.stringify([null, null, null, false]));
+      /* THE EVENT ORDER. An event with no stamp sorts LAST in arrival order, and the stored array
+         keeps its own order because the sort runs on a copy. */
+      var evJson = {
+        schema: { name: 'ganglior.node-export', node: 'EEGDex', provenance: { buildHash: 'abc123' }, scrubbed: true },
+        recording: {},
+        sleep: {},
+        ganglior_events: [
+          { t: '01:00:00', impulse: 'a' },
+          { t: '03:00:00', tMs: 300, impulse: 'b' },
+          { t: '02:00:00', tMs: 200, impulse: 'c' },
+          { t: '04:00:00', tMs: null, impulse: 'd' }
+        ]
+      };
+      var ev = D.loadOwnExport(evJson);
+      T.eq(
+        'stamped events sort by tMs and the unstamped ones follow in arrival order',
+        ev.events
+          .map(function (e) {
+            return e.impulse;
+          })
+          .join(''),
+        'cbad'
+      );
+      T.eq(
+        'the stored event array keeps its own order',
+        evJson.ganglior_events
+          .map(function (e) {
+            return e.impulse;
+          })
+          .join(''),
+        'abcd'
+      );
+      T.ok('the provenance handed back IS the stored object, so nothing re-stamped it', ev.provenance === evJson.schema.provenance, 'a copy or a new stamp');
+      T.eq('the scrubbed flag is the stored one', ev.scrubbed, true);
+      /* THE ROUND TRIP over the page's own model and the synthetic night. */
+      if (!env.stageModel || typeof D.buildNodeExport !== 'function') {
+        T.skip('env.stageModel and buildNodeExport available', 'the stage model did not reach this lane');
+        return;
+      }
+      var res = D.compute(D.genSynthetic(), { model: env.stageModel });
+      var text = JSON.stringify(D.buildNodeExport(res, { kernel: null }));
+      var rv = D.loadOwnExport(JSON.parse(text));
+      var v = rv.view;
+      T.eq('the own export loads in review mode', JSON.stringify([rv.ok, rv.reviewMode, rv.node, v._reviewMode, rv.elements.length]), JSON.stringify([true, true, 'EEGDex', true, 1]));
+      T.eq('the stored tree is byte for byte what the reader gave', JSON.stringify(rv.raw), text);
+      var keys = D.ARCH_KEYS || [],
+        moved = [],
+        i;
+      for (i = 0; i < keys.length; i++) if (JSON.stringify(v.architecture[keys[i]]) !== JSON.stringify(res.architecture[keys[i]] == null ? null : res.architecture[keys[i]])) moved.push(keys[i]);
+      T.eq('the examined architecture keys are the eleven the node publishes', keys.length, 11);
+      T.eq('every architecture number reads back equal', moved.join(','), '');
+      T.eq('the stage counts read back equal', JSON.stringify(v.stageCounts), JSON.stringify(res.stageCounts));
+      T.eq(
+        'the stage series reads back equal over all 60 epochs',
+        JSON.stringify(
+          v.hypnogram.map(function (e) {
+            return [e.epoch, e.tMs, e.stage, e.absentReason];
+          })
+        ),
+        JSON.stringify(
+          res.hypnogram.map(function (e) {
+            return [e.epoch, e.tMs, e.stage, e.absentReason || null];
+          })
+        )
+      );
+      T.eq('the epoch count examined', v.hypnogram.length, 60);
+      T.eq('the band summary reads back equal', JSON.stringify(v.bands), JSON.stringify(res.bands));
+      T.eq(
+        'the spindle answer reads back with its population and its reason',
+        JSON.stringify([v.spindles.density, v.spindles.population, v.spindles.reason]),
+        JSON.stringify([res.spindles.density == null ? null : res.spindles.density, res.spindles.population || null, res.spindles.reason || null])
+      );
+      T.eq(
+        'the recording facts read back equal',
+        JSON.stringify([v.t0Ms, v.durSec, v.fs, v.channel, v.source, v.nEpochs, v.epochSec]),
+        JSON.stringify([res.t0Ms, res.durSec, res.fs, res.channel, res.source, res.nEpochs, res.epochSec])
+      );
+      T.eq('the quality share reads back equal', JSON.stringify([v.quality.analyzablePct, v.quality.nUnscorable]), JSON.stringify([res.quality.analyzablePct, res.quality.nUnscorable]));
+      T.eq('who staged the night reads back equal', JSON.stringify(v.stageSource), JSON.stringify(res.stageSource));
+      T.eq('the stage-change events are all handed back', rv.events.length, JSON.parse(text).ganglior_events.length);
+      /* THE SURFACE. The same builders draw the stored night, so the band card is identical markup. */
+      if (!U || typeof U.reviewBannerHtml !== 'function') {
+        T.skip('EEGUI review builders available', 'eegdex-render.js did not load in this lane');
+        return;
+      }
+      T.eq('the band card over the stored night is the live card, character for character', U.bandHtml(v), U.bandHtml(res));
+      var ban = U.reviewBannerHtml({ provenance: null, events: [1, 2], scrubbed: false, generated: '<b>x</b>' });
+      T.ok('the banner says the night is not recomputed', /not recomputed on load/.test(ban), ban);
+      T.ok('a missing build stamp is named as missing', /names no build stamp/.test(ban), ban);
+      T.ok('the banner counts the stored events', /2 stage-change events are stored/.test(ban), ban);
+      T.ok('a stored string reaches the banner escaped', ban.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1 && ban.indexOf('<b>x</b>') === -1, ban);
+      T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerHtml(ev)), 'the stamp is absent from the banner');
+      T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerHtml(ev)), 'the banner is silent on the scrub');
+      var slots = {};
+      for (i = 0; i < U.SUMMARY_SLOTS.length; i++) slots[U.SUMMARY_SLOTS[i][0]] = U.SUMMARY_SLOTS[i][1];
+      T.eq(
+        'each greyed figure names a card and a heading the page declares',
+        U.REVIEW_GREYED.filter(function (g) {
+          return slots[g[0]] !== g[1];
+        }).length,
+        0
+      );
+      T.eq('five figures are greyed, one for each input the export lacks', U.REVIEW_GREYED.length, 5);
+      var gh = U.greyedHtml('A <figure>', 'the <input>');
+      T.ok('a greyed card names its absent input, escaped', /not in this export/.test(gh) && gh.indexOf('the &lt;input&gt;') !== -1 && gh.indexOf('<figure>') === -1, gh);
+    });
     /* HR-3 F2, DSP leg (Tern batch 192, board #12641; Kestrel #12643). `DexUnits.asSecondsDispersion`
        flags a null input, so a row with no Mode or MxDMn carried `d_si_flagged = true` and the render
        raised a unit alert over a value that was never measured. The flag now needs both inputs. */
