@@ -22,6 +22,7 @@ Memory: one fragment is held at a time, as bins. Reads only; writes the one outp
 """
 
 import datetime as _dt
+import ipaddress
 import json
 import os
 import re
@@ -389,8 +390,11 @@ def address_of(field, addresses):
 
 
 def source_label(ref):
-    """A time source by kind. A network address names a private host, so it never leaves this tool."""
-    return "LAN server" if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ref) else ref
+    """A time source by kind. A network address names a host, so it never leaves this tool."""
+    try:
+        return "LAN server" if ipaddress.ip_address(ref).is_private else "internet server"
+    except ValueError:
+        return ref  # a reference id such as PPS, not an address
 
 
 def clock_writes(root, days):
