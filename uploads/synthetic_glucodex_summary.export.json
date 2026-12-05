@@ -91,7 +91,9 @@
     "nNonPositiveIn": 0,
     "rowsDropped": {
       "value": 0,
-      "stamp": 0
+      "stamp": 0,
+      "dayOrder": 0,
+      "change": 0
     },
     "outOfRangeNote": "Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.",
     "sensorSessions": [
@@ -187,6 +189,12 @@
       "morningCV": 14,
       "afternoonCV": 18.4,
       "eveningCV": 15.4,
+      "n": {
+        "overnight": 216,
+        "morning": 216,
+        "afternoon": 216,
+        "evening": 216
+      },
       "windows": {
         "overnight": "00:00–06:00",
         "morning": "06:00–12:00",
