@@ -1303,7 +1303,7 @@
         "change": {
           "deltaFirstHalfToSecond": -1.4,
           "ci95": [
-            -4.54,
+            -4.53,
             1.87
           ],
           "significant": false
