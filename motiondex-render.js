@@ -529,11 +529,16 @@
     var d = typeof dec === 'number' ? dec : 0;
     return { absent: false, text: val.toFixed(d) + (unit || ''), sub: null };
   }
-  function _mdKpi(lab, v, sub) {
+  /* §🎫 — the badge LEADS the label, exactly as the live `kpi()` helper does, and the disc comes
+     from the node registry row the tile prints. `key` names that row, so a tile whose prose label is
+     not the registry's own label still carries the declared grade instead of a fabricated one. */
+  function _mdKpi(lab, v, sub, key) {
+    var b = evBadge(key || lab);
     return (
       '<div class="mrv-kpi' +
       (v.absent ? ' is-absent' : '') +
       '"><div class="k-lab">' +
+      (b ? '<span class="kpi-ev">' + b + '</span>' : '') +
       _mdEsc(lab) +
       '</div><div class="k-val">' +
       _mdEsc(v.text) +
@@ -543,25 +548,47 @@
       '</div></div>'
     );
   }
+  /* A coverage share ANNOTATES (owner ruling 2026-09-17), so it is prose beside the tiles and never
+     a value tile of its own: the registry declares no coverage row, and a tile with a fabricated
+     disc would claim a grade the node never gave the number. */
+  function _mdCov(lab, frac, n, nLab) {
+    var parts = [];
+    parts.push(typeof frac === 'number' && isFinite(frac) ? lab + ' ' + (frac * 100).toFixed(1) + ' %' : lab + ' not measured');
+    if (typeof n === 'number' && isFinite(n)) parts.push(n + ' ' + nLab);
+    return parts.join(' · ');
+  }
   function mdReviewKpis(review) {
     var m = review.motion || {};
     var pct = function (frac) {
       return typeof frac === 'number' && isFinite(frac) ? frac * 100 : null;
     };
+    var dw = m.dwellFrac && typeof m.dwellFrac === 'object' ? m.dwellFrac : null;
+    /* `dwellFrac` is a POSTURE-KEYED object, never a scalar, so every share is read through its own
+       key. Reading it as one number printed an absence over a dwell track the export carries. */
     var k = '';
-    k += _mdKpi('Supine time', mdv(pct(m.supineFrac), ' %', 1, m.dwellFracReason), 'share of the covered posture grid');
-    k += _mdKpi('Longest dwell', mdv(pct(m.dwellFrac), ' %', 1, m.dwellFracReason), 'share of the night in one posture');
+    POS_ORDER.forEach(function (pos) {
+      var share = dw ? dw[pos] : null;
+      k += _mdKpi(POS_LABEL[pos], mdv(pct(share), ' %', 1, m.dwellFracReason || 'the export carries no dwell track for this recording'), 'share of the covered posture grid', POS_REG[pos]);
+    });
     k += _mdKpi(
-      'Posture coverage',
-      mdv(pct(m.dwellCoveredFrac), ' %', 1, 'no posture grid was built, so no share of it exists'),
-      m.dwellCoveredEpochs == null ? '' : m.dwellCoveredEpochs + ' epoch(s) kept'
+      'Immobile time',
+      mdv(pct(m.immobileFrac), ' %', 1, m.immobileFracReason || 'the export carries no actigraphy epoch grid'),
+      'share of the actigraphy epochs with no movement',
+      'immobileFrac'
     );
-    k += _mdKpi('Immobility', mdv(pct(m.immobileFrac), ' %', 1, m.immobileFracReason), 'share of the actigraphy epochs with no movement');
-    k += _mdKpi('Movement index', mdv(m.movementIndex, '', 2, 'no actigraphy epoch grid exists'), 'counts per epoch');
-    k += _mdKpi('Epoch coverage', mdv(pct(m.coveredFrac), ' %', 1, 'no actigraphy epoch grid exists'), m.lowCoverageEpochs == null ? '' : m.lowCoverageEpochs + ' epoch(s) under the floor');
-    k += _mdKpi('Respiratory rate', mdv(m.respRateBrpm, ' brpm', 1, m.respRateReason), m.respRateMethod ? 'method ' + m.respRateMethod : '');
-    k += _mdKpi('Motion SQI', mdv(m.sqi, '', 2, m.sqiReason), 'the conf this node put on the bus');
-    return '<div class="mrv-kpis">' + k + '</div>';
+    k += _mdKpi('Movement index', mdv(m.movementIndex, '', 2, 'the export carries no actigraphy epoch grid'), 'counts per epoch', 'movementIndex');
+    k += _mdKpi(
+      'Respiratory rate',
+      mdv(m.respRateBrpm, ' brpm', 1, m.respRateReason || 'the export states no respiratory rate and no reason'),
+      m.respRateMethod ? 'method ' + m.respRateMethod : '',
+      'respRate'
+    );
+    k += _mdKpi('Signal quality', mdv(m.sqi, '×', 2, m.sqiReason || 'the export states no motion SQI and no reason'), 'the conf this node put on the bus', 'sqiConf');
+    var cov =
+      _mdCov('posture grid covered', m.dwellCoveredFrac, m.dwellCoveredEpochs, 'epoch(s) kept') +
+      ' · ' +
+      _mdCov('actigraphy grid covered', m.coveredFrac, m.lowCoverageEpochs, 'epoch(s) under the floor');
+    return '<div class="mrv-kpis">' + k + '</div><div class="mrv-sub">' + _mdEsc(cov) + '</div>';
   }
   function mdReviewTimeline(events) {
     var evs = Array.isArray(events) ? events : [];

@@ -2816,7 +2816,23 @@
       };
       var body =
         'var RESULT = null, SESSIONS = {}, _mxSeq = 0;\n' +
-        ['_mdByStamp', 'keepSession', 'sessionsSorted', 'slotFor', 'asideReason', 'asideList', 'ingestFiles', 'setExportReady', 'buildEnv', 'dlJSON', 'sessionNote', 'exportJSON', 'setStatus']
+        [
+          '_mdByStamp',
+          'keepSession',
+          'sessionsSorted',
+          'slotFor',
+          'asideReason',
+          'asideList',
+          'mdTryReviewLoad',
+          'ingestFiles',
+          '_ingestStreams',
+          'setExportReady',
+          'buildEnv',
+          'dlJSON',
+          'sessionNote',
+          'exportJSON',
+          'setStatus'
+        ]
           .map(sl)
           .join('\n') +
         '\nreturn {ingest:ingestFiles,ready:setExportReady,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
@@ -2899,6 +2915,12 @@
                   return x.v;
                 })
               );
+            },
+            /* RL-1 · `ingestFiles` now asks the review reader first, and that arm answers with an
+               already-resolved promise when no `.json` was dropped. The shadow needs `resolve` for
+               the same reason it needs `all`: the group runs synchronously. */
+            resolve: function (v) {
+              return SP(v);
             }
           }
         );
@@ -146563,6 +146585,30 @@
          from a bad hand-built envelope, and it must not print as "NaN %". */
       T.eq('NaN is an absence, not a drawn NaN', v(NaN, ' %', 1, 'r').absent, true);
       T.eq('Infinity too', v(Infinity, ' %', 1, 'r').absent, true);
+      /* `motion.dwellFrac` is POSTURE-KEYED in every export this node writes, so a tile that reads it
+         as one number prints "not measured" over a dwell track the file carries. The golden export's
+         own block is the subject. */
+      if (typeof MU.reviewKpis === 'function') {
+        var kp = MU.reviewKpis({
+          motion: {
+            dwellFrac: { supine: 0.75, prone: 0, left: 0.25, right: 0, upright: 0, unknown: 0 },
+            dwellCoveredFrac: 1,
+            dwellCoveredEpochs: 4,
+            sqi: 0,
+            immobileFrac: null,
+            immobileFracReason: 'no-epoch-grid'
+          }
+        });
+        T.ok('a posture-keyed dwell share is DRAWN, not read as one absent number', /75\.0 %/.test(kp) && /25\.0 %/.test(kp), kp.slice(0, 200));
+        T.ok('…a posture at a measured 0 share keeps its 0', /0\.0 %/.test(kp), 'zero share drawn');
+        T.ok('…and a measured 0 SQI is a measurement, never an absence', /0\.00/.test(kp), 'sqi 0 drawn');
+        T.ok('an absent share names the reason the export carries', /no-epoch-grid/.test(kp), 'immobile reason');
+        T.ok('a coverage share ANNOTATES beside the tiles and is no value tile of its own', /posture grid covered 100\.0 %/.test(kp) && !/k-val[^>]*>[^<]*covered/.test(kp), 'coverage annotation');
+        var tiles = (kp.match(/class="k-val"/g) || []).length;
+        T.eq('every posture, plus the four summary rows, gets one tile', tiles, 10);
+        var discs = (kp.match(/class="kpi-ev"/g) || []).length;
+        T.ok('§🎫 · each tile leads with a registry badge, or the lane carries no registry at all', discs === tiles || discs === 0, discs + ' disc(s) for ' + tiles + ' tile(s)');
+      }
       if (typeof MU.reviewTimeline === 'function') {
         T.ok('an empty event list says the node placed no impulse, not that the night was quiet', /placed no impulse/.test(MU.reviewTimeline([])), 'empty timeline text');
         T.ok('…and an unplaceable event is labelled, not dated', /unplaceable/.test(MU.reviewTimeline([{ impulse: 'x' }])), 'unplaceable label');
