@@ -40,6 +40,8 @@
     },
     "artifactPct": 0,
     "nArtifact": 0,
+    "nReplaced": 0,
+    "replacedPct": 0,
     "flatRuns": {
       "minRun": 4,
       "maxRun": 1,
@@ -64,6 +66,8 @@
     "beats": 6153,
     "hrvReason": null,
     "coveragePct": 100,
+    "coverageBasis": "beat-sum-with-corrected",
+    "correctedSec": 0,
     "untimedBeats": 0,
     "timing": {
       "timingSource": "device-only",
@@ -102,6 +106,11 @@
       "hr": 66.9,
       "meanRR": 897.1,
       "lnRMSSD": 3.784,
+      "beats": 6153,
+      "pairs": 6152,
+      "pairsStraddling": null,
+      "nRemoved": 0,
+      "epochs": 19,
       "units": "ms",
       "windowNote": "rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)"
     },
@@ -377,7 +386,8 @@
     "energy": 32,
     "focus": 31,
     "snsBal": 0.207,
-    "psnsBal": 4.835
+    "psnsBal": 4.835,
+    "artifactPct": 0
   },
   "ganglior_events": [
     {
