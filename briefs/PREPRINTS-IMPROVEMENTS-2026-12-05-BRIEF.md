@@ -195,7 +195,7 @@ size and a direct synthetic counterpart. Each value follows the `cite-literature
 | item | decision | unit |
 |---|---|---|
 | 2.1 CLAIM markers on the index cards | accept | PP-3, done in this PR |
-| 2.2 the abstract states the current number | accept, one PR for each paper | PP-4. `null-calibration` is done (PP-4a). `acc-respiratory-rate` and `effort-typing-null` are open |
+| 2.2 the abstract states the current number | accept, one PR for each paper | PP-4. `null-calibration` is done (PP-4a). `acc-respiratory-rate` is done (PP-4b). `effort-typing-null` is open |
 | 2.3 redraw the two superseded figures | accept. Print "superseded" on a figure only when a redraw fails | PP-5 |
 | 2.4 retitle `ppg-quality-gate-pooling` as a method note | accept | PP-6 |
 | 2.5 one drift value with its interval, and the figure from 2.8 | accept | PP-7 |
