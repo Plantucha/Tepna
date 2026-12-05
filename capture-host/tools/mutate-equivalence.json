@@ -6326,6 +6326,27 @@
       "why": "The `or` short-circuit skips the header row explicitly; with `and` the header row is no longer skipped there — but it then reaches `_parse_stamp(\"Phone timestamp\")`, which returns None, and the loop `continue`s on the very next line. The row is discarded either way, and the function's only outputs are the parsed rows."
     },
     {
+      "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the shared arrival sidecar), and the sibling `or`/`and` entry on this same line",
+      "class": "no-distinguishing-input",
+      "key": "- if len(parts) < 6 or parts[0] == \"Phone timestamp\": | + if len(parts) < 6 or parts[0] == \"XXPhone timestampXX\":",
+      "probe": "MEASURED 2026-12-05: planted each of the three literals and ran all 61 jitterfloor tests — 61 passed under each plant and under the original. Every test file carries the real header row, so the guard is exercised and still unobservable. The check stays because it says WHY the row is skipped. LS-1 (PR 7211) brought this function back into the diff, which is why the line is keyed again beside the `or`/`and` entry of 2026-10-04.",
+      "why": "The literal is the EXPLICIT skip of the header row, and the stamp parser is the backstop that makes it unobservable. A row the mutated literal no longer matches reaches `_parse_stamp(\"Phone timestamp\")`, whose `_STAMP` regex rejects it, and the loop `continue`s on the very next line. A row the mutated literal newly matches is skipped one line earlier, and the same regex would have dropped it. No string outside that regex survives either road, so the parsed rows are identical for EVERY input."
+    },
+    {
+      "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the shared arrival sidecar), and the sibling `or`/`and` entry on this same line",
+      "class": "no-distinguishing-input",
+      "key": "- if len(parts) < 6 or parts[0] == \"Phone timestamp\": | + if len(parts) < 6 or parts[0] == \"phone timestamp\":",
+      "probe": "MEASURED 2026-12-05: planted each of the three literals and ran all 61 jitterfloor tests — 61 passed under each plant and under the original. Every test file carries the real header row, so the guard is exercised and still unobservable. The check stays because it says WHY the row is skipped. LS-1 (PR 7211) brought this function back into the diff, which is why the line is keyed again beside the `or`/`and` entry of 2026-10-04.",
+      "why": "The literal is the EXPLICIT skip of the header row, and the stamp parser is the backstop that makes it unobservable. A row the mutated literal no longer matches reaches `_parse_stamp(\"Phone timestamp\")`, whose `_STAMP` regex rejects it, and the loop `continue`s on the very next line. A row the mutated literal newly matches is skipped one line earlier, and the same regex would have dropped it. No string outside that regex survives either road, so the parsed rows are identical for EVERY input."
+    },
+    {
+      "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the shared arrival sidecar), and the sibling `or`/`and` entry on this same line",
+      "class": "no-distinguishing-input",
+      "key": "- if len(parts) < 6 or parts[0] == \"Phone timestamp\": | + if len(parts) < 6 or parts[0] == \"PHONE TIMESTAMP\":",
+      "probe": "MEASURED 2026-12-05: planted each of the three literals and ran all 61 jitterfloor tests — 61 passed under each plant and under the original. Every test file carries the real header row, so the guard is exercised and still unobservable. The check stays because it says WHY the row is skipped. LS-1 (PR 7211) brought this function back into the diff, which is why the line is keyed again beside the `or`/`and` entry of 2026-10-04.",
+      "why": "The literal is the EXPLICIT skip of the header row, and the stamp parser is the backstop that makes it unobservable. A row the mutated literal no longer matches reaches `_parse_stamp(\"Phone timestamp\")`, whose `_STAMP` regex rejects it, and the loop `continue`s on the very next line. A row the mutated literal newly matches is skipped one line earlier, and the same regex would have dropped it. No string outside that regex survives either road, so the parsed rows are identical for EVERY input."
+    },
+    {
       "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the ring's PPG frames onto the shared arrival sidecar)",
       "class": "no-distinguishing-input",
       "key": "- if len(parts) < 6 or parts[0] == \"Phone timestamp\": | + if len(parts) < 6 or parts[1] == \"Phone timestamp\":",
