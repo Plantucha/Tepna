@@ -64630,6 +64630,124 @@
       T.eq('a gap across a month end counts each day', ax([r('2026-01-30', 1), r('2026-02-02', 2)]).length, 4);
     });
 
+    group('HRVDex trend chart — two sessions on one day share one x (HT-1)', 'hrvdex-chart · hrvdex-render · date axis', function (T) {
+      /* Residue row 2026-12-05-hrvdex-trend-sessions-on-one-day-take-one-day-width-each. The engine text
+         runs in a `new Function` realm with a canvas that records each path op of the line stroke. */
+      var csrc = (env.sources || {})['hrvdex-chart.js'] || '';
+      T.ok('hrvdex-chart.js source reaches this lane', !!csrc, 'hrvdex-chart.js not in env.sources');
+      if (!csrc) return;
+      var win = { devicePixelRatio: 1, requestAnimationFrame: function () {} };
+      var ChartC = new Function('window', csrc + '\nreturn window.Chart;')(win);
+      function stroke(labels, data, xDays) {
+        var path = [],
+          out = [];
+        var ctx = {
+          measureText: function (s) {
+            return { width: String(s).length * 5 };
+          },
+          beginPath: function () {
+            path = [];
+          },
+          moveTo: function (x, y) {
+            path.push(['M', x, y]);
+          },
+          lineTo: function (x, y) {
+            path.push(['L', x, y]);
+          },
+          stroke: function () {
+            if (ctx.strokeStyle === 'T-LINE') out.push(path.slice());
+          }
+        };
+        ['save', 'restore', 'translate', 'rotate', 'setTransform', 'clearRect', 'fillRect', 'strokeRect', 'rect', 'arc', 'fill', 'fillText', 'closePath', 'setLineDash', 'clip', 'scale'].forEach(
+          function (k) {
+            ctx[k] = function () {};
+          }
+        );
+        var canvas = { clientWidth: 600, clientHeight: 300, style: {}, width: 0, height: 0, parentElement: { clientWidth: 600 } };
+        canvas.getContext = function () {
+          return ctx;
+        };
+        var options = { plugins: { legend: { display: false } } };
+        if (xDays !== undefined) options.xDays = xDays;
+        new ChartC(canvas, { type: 'line', data: { labels: labels, datasets: [{ label: 'r', data: data, borderColor: 'T-LINE' }] }, options: options });
+        return out[0] || [];
+      }
+      var d0 = 20393;
+      var labs = ['Nov 1', 'Nov 1', 'Nov 2'];
+      var slot = stroke(labs, [40, 41, 42]);
+      T.eq('CONTROL · with no day list the line keeps one slot per point', slot.length, 3);
+      T.ok('CONTROL · …so the second Nov 1 session sits halfway across', slot.length === 3 && Math.abs((slot[1][1] - slot[0][1]) / (slot[2][1] - slot[0][1]) - 0.5) < 1e-9, JSON.stringify(slot));
+      var day = stroke(labs, [40, 41, 42], [d0, d0, d0 + 1]);
+      T.eq(
+        'the day list draws the same three path ops, one unbroken line',
+        day
+          .map(function (o) {
+            return o[0];
+          })
+          .join(''),
+        'MLL'
+      );
+      T.ok('two sessions on Nov 1 share one x', day.length === 3 && day[0][1] === day[1][1], JSON.stringify(day));
+      T.ok('…and Nov 2 sits one full day to the right, at the same x as the slot axis end', day.length === 3 && Math.abs(day[2][1] - slot[2][1]) < 1e-9, JSON.stringify(day));
+      var gap = stroke(['Nov 1', '', 'Nov 3'], [40, NaN, 42], [d0, d0 + 1, d0 + 2]);
+      T.eq(
+        '∅ a NaN placeholder day still breaks the line',
+        gap
+          .map(function (o) {
+            return o[0];
+          })
+          .join(''),
+        'MM'
+      );
+      var slotStr = JSON.stringify(slot);
+      T.eq('a day list of the wrong length keeps the slot axis', JSON.stringify(stroke(labs, [40, 41, 42], [d0, d0 + 1])), slotStr);
+      T.eq('…and so does a decreasing list', JSON.stringify(stroke(labs, [40, 41, 42], [d0 + 1, d0, d0 + 2])), slotStr);
+      T.eq('…and an absent day', JSON.stringify(stroke(labs, [40, 41, 42], [d0, null, d0 + 1])), slotStr);
+      T.eq('…and a list whose first and last day are one day', JSON.stringify(stroke(labs, [40, 41, 42], [d0, d0, d0])), slotStr);
+
+      var rsrc = (env.sources || {})['hrvdex-render.js'];
+      if (rsrc == null) {
+        T.skip('hrvdex-render.js source readable', 'Node-lane only: the browser lane has no render source map');
+        return;
+      }
+      var k = rsrc.indexOf('let _trendAxis = null;');
+      var m = rsrc.indexOf('function mkChart(', k);
+      var e = m >= 0 ? rsrc.indexOf('\n}\n', m) : -1;
+      T.ok('the trend axis and mkChart are sliceable out of the render', k >= 0 && m > k && e > m, 'the slice markers moved: update this group with them');
+      if (!(k >= 0 && m > k && e > m)) return;
+      var seen = [];
+      var stubChart = function (c, cfg) {
+        seen.push(cfg);
+        this.destroy = function () {};
+      };
+      var doc = {
+        getElementById: function () {
+          return {};
+        }
+      };
+      var labsR = ['Nov 1', 'Nov 1', 'Nov 2'];
+      var mk = null;
+      try {
+        mk = new Function('document', 'Chart', 'charts', 'AX', rsrc.slice(k, e + 3).replace('let _trendAxis = null;', 'let _trendAxis = AX;') + '\nreturn mkChart;')(
+          doc,
+          stubChart,
+          {},
+          { labels: labsR, days: [d0, d0, d0 + 1] }
+        );
+      } catch (_e) {
+        mk = null;
+      }
+      T.ok('the sliced mkChart evaluates on its own', typeof mk === 'function');
+      if (typeof mk !== 'function') return;
+      mk('a', labsR, []);
+      mk('b', labsR, [], { type: 'bar' });
+      mk('c', ['Jan', 'Feb'], []);
+      T.eq('a line chart over the trend labels takes the day list', JSON.stringify(seen[0] && seen[0].options.xDays), JSON.stringify([d0, d0, d0 + 1]));
+      T.eq('…a bar chart keeps its slots', seen[1] && seen[1].options.xDays, undefined);
+      T.eq('…and so does a line chart over other labels', seen[2] && seen[2].options.xDays, undefined);
+      T.ok('renderAllCharts sets the day list from its own rows', /_trendAxis = \{ labels: labs, days: rows\.map\(/.test(rsrc));
+    });
+
     group('HRVDex CAMQ chart — a day with no CAMQ score is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
       /* The CAMQ chart draws through `drawSimpleLine`, not `mkChart`, so #7091 did not reach it. The
          function is cut from the source and run with its helpers injected, and the call is captured. */
