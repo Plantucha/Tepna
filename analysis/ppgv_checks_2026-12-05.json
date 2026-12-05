@@ -1,0 +1,72 @@
+{
+ "checkA": {
+  "schema": "tepna.verdict/1",
+  "gate": "ppgv-check-a-cross-site",
+  "status": "FAIL",
+  "scope": "internal",
+  "population": {
+   "checked": 3869,
+   "eligible": 3937,
+   "excluded": 68
+  },
+  "criterion": {
+   "name": "spearman_rho_amplitude_lfpct_verity_vs_o2ring",
+   "threshold": 0.4,
+   "unit": "rho",
+   "direction": "gte"
+  },
+  "result": {
+   "rho": 0.18,
+   "unit": "120 s window on both sites",
+   "captureDatesWithVerity": 13,
+   "captureDatesWithBothSites": 12,
+   "streamsRead": 1295,
+   "streamsRefused": 7
+  },
+  "evidence": [
+   "tools/ppgv-checks.mjs",
+   "briefs/PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md"
+  ],
+  "reason": "rho 0.180 is under 0.4. The brief pre-states this as a finding, not a failure of the build: two sites, two optical geometries, one of which gain-normalises on the device",
+  "producedBy": {
+   "tool": "tools/ppgv-checks.mjs",
+   "commit": "8ee2bac96"
+  },
+  "at": "2026-12-05T04:28:34Z"
+ },
+ "checkB": {
+  "schema": "tepna.verdict/1",
+  "gate": "ppgv-check-b-independence-from-hrv",
+  "status": "FAIL",
+  "scope": "internal",
+  "population": {
+   "checked": 5053,
+   "eligible": 6717,
+   "excluded": 1664
+  },
+  "criterion": {
+   "name": "abs_spearman_rho_amplitude_lfpct_vs_interval_lfpct_strictly_under",
+   "threshold": 0.3,
+   "unit": "rho",
+   "direction": "lte"
+  },
+  "result": {
+   "rho": 0.306,
+   "unit": "120 s window on a Verity record",
+   "captureDatesWithVerity": 13,
+   "captureDatesWithBothSites": 12,
+   "streamsRead": 1295,
+   "streamsRefused": 7
+  },
+  "evidence": [
+   "tools/ppgv-checks.mjs",
+   "briefs/PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md"
+  ],
+  "reason": "|rho| 0.306 is not under 0.3: the amplitude LF share moves with the interval LF share on these windows",
+  "producedBy": {
+   "tool": "tools/ppgv-checks.mjs",
+   "commit": "8ee2bac96"
+  },
+  "at": "2026-12-05T04:28:34Z"
+ }
+}

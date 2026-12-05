@@ -70,6 +70,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--write-baseline` rewrites the tracked ratchet `tools/paper-reference-baseline.json` that `verify:paper-references` judges against `--base`, so a wrong checkout loses the freeze; every other mode writes nothing"
     },
+    "tools/ppgv-checks.mjs": {
+     "since": "2026-12-05",
+     "wrapper": "writeRootOrDie",
+     "reading": "a relative `--out` writes the tracked work-unit artifact `analysis/ppgv_checks_2026-12-05.json`, which a wrong checkout loses; an absolute `--out` is the caller's own path, and every corpus read keeps its own reach"
+    },
     "tools/reanchor-equivalence.mjs": {
      "since": "2026-12-05",
      "wrapper": "writeRootOrDie",

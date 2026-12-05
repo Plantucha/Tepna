@@ -145,6 +145,23 @@
       "note": "0..1 per-metric confidence from measured drivers (motion→hf, posture/baseline→vlf/sdnn, coverage+correction→beat-to-beat). vlf capped 0.7 — single-site optical VLF stays baseline-wander-limited even when clean; not a defect to \"fix\". A metric is null when its driver was NOT MEASURED (see `evidence`): a session with no accelerometer has no motion-graded hf, and publishing one would be a grade resting on nothing."
     }
   },
+  "pulseAmplitudeVariability": {
+    "lfPct": null,
+    "hfPct": null,
+    "lfhf": null,
+    "reason": "record-shorter-than-window",
+    "method": "Lomb-Scargle on the per-beat amplitude, median-normalised (after Kiselev 2024)",
+    "windowSec": 120,
+    "stepSec": 60,
+    "minBeats": 60,
+    "nWindows": 0,
+    "nWindowsValid": 0,
+    "nBeats": 43,
+    "nBeatsRejected": 0,
+    "refusals": {},
+    "windows": [],
+    "caution": "Pulse-amplitude variability is not heart-rate variability. The LF, HF and LF/HF of the amplitude and of the interval carry the same names and measure different things, and in the source study the same-named pairs were not correlated. A healthy LF/HF of the amplitude sits near 5, while a healthy LF/HF of the interval sits near 1."
+  },
   "personalization": {
     "profile": null,
     "assumedDefaults": null,
