@@ -66902,6 +66902,54 @@
       var remMeasured = D.sleepArchitecture(['wake', 'REM', 'light']);
       T.eq('CONTROL · REM at a witnessed onset keeps its measured 0', remMeasured.arch.latencyRemMin, 0);
     });
+    group('EEGDex mains · an open lead carrying only a line tone is not staged as sleep', 'eegdex-dsp · absence · mains', function (T) {
+      var D = env.EEGDSP || env.EegDex || env.EEGDex;
+      if (!D || typeof D.analyze !== 'function' || typeof D.epochMainsShare !== 'function') {
+        T.ok('EEGDSP.analyze and epochMainsShare are available', false, 'not loaded');
+        return;
+      }
+      var FS = 125,
+        SPE = 30 * FS,
+        NE = 6;
+      function night(tone, amp, rate) {
+        var seed = 7,
+          rate2 = rate || FS,
+          spe = 30 * rate2,
+          a = new Float64Array(spe * NE);
+        for (var i = 0; i < a.length; i++) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          var noise = seed / 4294967296 - 0.5,
+            e = Math.floor(i / spe),
+            v = 30 * noise + 15 * Math.sin((2 * Math.PI * 10 * i) / rate2);
+          if (tone && e >= 2 && e <= 3) v = amp * Math.sin((2 * Math.PI * tone * i) / rate2) + 0.5 * noise;
+          a[i] = v;
+        }
+        return a;
+      }
+      var given = ['light', 'light', 'light', 'light', 'light', 'light'];
+      function run(sig, rate) {
+        return D.analyze({ eeg: sig, fs: rate || FS, t0Ms: 0, devMs0: 0 }, { stages: given }).hypnogram;
+      }
+      var open50 = run(night(50, 20));
+      T.eq('ANTI-VACUITY · the open epoch reads a mains share near 1', open50[2].mainsShare >= 0.99, true);
+      T.eq('the open epoch is not staged', open50[2].stage, null);
+      T.eq('…and it names the cause', open50[2].absentReason, 'mains-dominated');
+      T.eq('…and carries no confidence', open50[2].conf, null);
+      T.eq('a 60 Hz line is refused the same way', run(night(60, 20))[3].absentReason, 'mains-dominated');
+      T.eq('the architecture counts the two open epochs as unscored', D.analyze({ eeg: night(50, 20), fs: FS, t0Ms: 0, devMs0: 0 }, { stages: given }).architectureUnscoredEpochs, 2);
+      // CONTROLS
+      T.eq('CONTROL · an epoch of ordinary EEG keeps its stage', open50[0].stage, 'light');
+      T.eq('CONTROL · …and reads a mains share near 0', open50[0].mainsShare < 0.05, true);
+      T.eq(
+        'CONTROL · a night with no line tone stages all six epochs',
+        run(night(0, 0)).filter(function (h) {
+          return h.stage === 'light';
+        }).length,
+        6
+      );
+      T.eq('CONTROL · a rate below the line cannot see it, so the share is null and not 0', D.epochMainsShare(night(0, 0), 0, 30 * 100, 100), null);
+      T.eq('CONTROL · a rate that holds both lines measures a share', typeof D.epochMainsShare(night(0, 0), 0, SPE, FS), 'number');
+    });
     /* HR-3 F2, DSP leg (Tern batch 192, board #12641; Kestrel #12643). `DexUnits.asSecondsDispersion`
        flags a null input, so a row with no Mode or MxDMn carried `d_si_flagged = true` and the render
        raised a unit alert over a value that was never measured. The flag now needs both inputs. */
