@@ -154,6 +154,7 @@
       "Tern batch 71 · GR-1 — GlucoDex draws a hole as a hole :: env.GLUUI agpChart, dayOverlay, dayOverlayDrawn and GlucoScope wired",
       "Tern batch 71 · GR-2 — GlucoDex does not draw or grade an absent number :: env.GLUUI fusionScatter, distribution, tirBar, pctText and gradeOf wired",
       "GlucoDex RG-1 — the line chart breaks at a hole, the histogram skips a null, the gauge refuses a null, the AGP names a column floor :: env.GLUUI lineChart, distribution, riskGauge, agpChart and agpColumnDrawn wired",
+      "GlucoDex — a contradictory day order refuses, a declared change opens a wear, and each share names its count (GQ-1) :: N1: tirBar",
       "Tern batch 1 · a dropped day, night, lag or job is counted beside N (§∅) :: tests/oxy-hang.worker.js scan",
       "The browser dissent labelling ≡ the node core (a tie is not agreement, in both lanes) :: the node dissent core is not reachable in this lane",
       "The dead-zone rule is armed for the whole tree :: env.biomeCoverage provided to the runner",

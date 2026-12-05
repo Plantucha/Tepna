@@ -644,7 +644,10 @@ window.evBadge = evBadge;
   }
 
   // TIR stacked horizontal bar (HTML — crisp text, easy legend)
-  function tirBar(tir, nReadings) {
+  /* GQ-1 (report 251 N1) · `nTir` is the denominator of the five shares: the analysed cells plus the
+     censored Low and High rows. The caller passed the raw reading count, which the shares do not
+     divide by. `nBridged` is the part of that denominator the cleaner interpolated across a short gap. */
+  function tirBar(tir, nTir, nBridged) {
     const segs = [
       { k: 'tar2', reg: 'TAR >250', v: tir.tar2, col: BAND.vhigh, lbl: 'Very High', sub: GluDisp.cmp('>', 250) },
       { k: 'tar1', reg: 'TAR 181–250', v: tir.tar1, col: BAND.high, lbl: 'High', sub: GluDisp.range(181, 250) },
@@ -660,8 +663,9 @@ window.evBadge = evBadge;
       )
       .join('');
     /* A5 · the share is only as good as the count behind it: print the readings it was taken over. */
-    const n = nReadings == null || !Number.isFinite(nReadings) ? '\u2014' : nReadings.toLocaleString();
-    return `<div class="tir-bar">${bar}</div><div class="q-note tir-n">over <b>${n}</b> readings</div><div class="tir-legend">${legend}</div>`;
+    const n = nTir == null || !Number.isFinite(nTir) ? '\u2014' : nTir.toLocaleString();
+    const bridged = nBridged != null && Number.isFinite(nBridged) && nBridged > 0 ? `, <b>${nBridged.toLocaleString()}</b> of them bridged across short gaps` : '';
+    return `<div class="tir-bar">${bar}</div><div class="q-note tir-n">over <b>${n}</b> readings${bridged}</div><div class="tir-legend">${legend}</div>`;
   }
 
   // generic line chart (for daily trend / fusion overlays)
