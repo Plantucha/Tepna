@@ -40457,6 +40457,65 @@
       var lg = M.legend({ only: ['toString', 'constructor', 'validated'] });
       T.ok('A2 · legend() skips a prototype key and prints no "undefined"', !/undefined/.test(lg) && !/ev-toString|ev-constructor/.test(lg), lg);
       T.ok('A2 · control · legend() still draws a real grade from the same list', /ev ev-validated/.test(lg), lg);
+      /* MR-1 — THE LEGEND COUNTS THE DISCS IT DREW. A list that starts with a key that is no grade
+         led with a divider, and a list with no grade still printed a titled strip. The divider
+         count is discs minus one, a key that is no grade is reported once, and a request that
+         draws no disc returns no strip. `badge()` marks a disc it drew for no grade. */
+      var mrSaid = [];
+      var mrOrig = console.warn;
+      console.warn = function (m) {
+        mrSaid.push(String(m));
+      };
+      var count = function (html, re) {
+        return (html.match(re) || []).length;
+      };
+      var lgLead, lgMid, lgNone, lgAll, lgEmptyOnly, bdNone, bdBad, bdNull, bdGood, saidLegend, saidBadge;
+      try {
+        lgLead = M.legend({ only: ['mr1NoGradeA', 'validated', 'emerging'] });
+        lgMid = M.legend({ only: ['validated', 'mr1NoGradeB', 'emerging', 'measured'] });
+        var n0 = mrSaid.length;
+        lgNone = M.legend({ only: ['mr1NoGradeC', 'mr1NoGradeC'] });
+        saidLegend = mrSaid.slice(n0);
+        lgAll = M.legend();
+        lgEmptyOnly = M.legend({ only: [] });
+        var n1 = mrSaid.length;
+        bdNone = M.badge(undefined, 'a cite');
+        M.badge(undefined, 'a cite');
+        bdBad = M.badge('mr1NoGradeD');
+        bdNull = M.badge(null);
+        saidBadge = mrSaid.slice(n1);
+        var n2 = mrSaid.length;
+        bdGood = M.badge('validated', 'a cite');
+        saidBadge.good = mrSaid.length - n2;
+      } finally {
+        console.warn = mrOrig;
+      }
+      T.eq('MR-1 · a list that starts with a bad key draws its two discs', count(lgLead, /class="lg-item"/g), 2);
+      T.eq('MR-1 · …with one divider between them', count(lgLead, /class="ev-sep"/g), 1);
+      T.ok('MR-1 · …and no divider before the first disc', /class="lg-title">Evidence<\/span><span class="lg-item">/.test(lgLead), lgLead);
+      T.eq('MR-1 · a bad key in the middle leaves three discs', count(lgMid, /class="lg-item"/g), 3);
+      T.eq('MR-1 · …and two dividers', count(lgMid, /class="ev-sep"/g), 2);
+      T.ok('MR-1 · …with no two dividers side by side', !/class="ev-sep"><\/span><span class="ev-sep"/.test(lgMid), lgMid);
+      T.eq('MR-1 · a request that draws no disc returns no strip', lgNone, '');
+      T.eq('MR-1 · …and reports the bad key once, not once per place in the list', saidLegend.length, 1);
+      T.ok('MR-1 · …by name', /legend\(\) got a key that is no grade \(mr1NoGradeC\)/.test(saidLegend[0] || ''), saidLegend.join(' | '));
+      T.eq('MR-1 · the default legend draws all five discs', count(lgAll, /class="lg-item"/g), 5);
+      T.eq('MR-1 · …with four dividers', count(lgAll, /class="ev-sep"/g), 4);
+      T.eq('MR-1 · an empty `only` list is the default legend', lgEmptyOnly, lgAll);
+      T.ok('MR-1 · a badge for no grade still draws the experimental disc', /class="ev ev-experimental"/.test(bdNone), bdNone);
+      T.ok('MR-1 · …and marks it ungraded', / data-ev-ungraded="1"/.test(bdNone), bdNone);
+      T.ok('MR-1 · …with the title Ungraded and its cite', /title="Ungraded \u2014 a cite"/.test(bdNone), bdNone);
+      T.ok('MR-1 · …and the label Ungraded evidence', /aria-label="Ungraded evidence"/.test(bdNone), bdNone);
+      T.ok('MR-1 · a badge for a word that is no grade is ungraded too', / data-ev-ungraded="1"/.test(bdBad) && /title="Ungraded"/.test(bdBad), bdBad);
+      T.ok('MR-1 · a badge for null is ungraded', / data-ev-ungraded="1"/.test(bdNull), bdNull);
+      T.eq('MR-1 · three distinct values that are no grade print three reports, and a repeat prints none', saidBadge.length, 3);
+      T.ok(
+        'MR-1 · the report names the value it got',
+        /badge\(\) got no grade \(undefined\)/.test(saidBadge[0] || '') && /\(string:mr1NoGradeD\)/.test(saidBadge[1] || '') && /\(null\)/.test(saidBadge[2] || ''),
+        saidBadge.join(' | ')
+      );
+      T.ok('MR-1 · CONTROL · a graded badge carries no ungraded mark', !/data-ev-ungraded/.test(bdGood) && /title="Validated \u2014 a cite"/.test(bdGood), bdGood);
+      T.eq('MR-1 · CONTROL · …and prints no report', saidBadge.good, 0);
       /* A3 — an ARRAY grade. String(['measured']) is 'measured', so the bare lookup minted the top tier
          from an envelope field that integrator-longitudinal.js passes straight to badge(). */
       T.ok('A3 · badge([measured]) does not draw the measured disc', !/ev-measured/.test(M.badge(['measured'], '')));
@@ -158462,19 +158521,31 @@
           said.push(String(m));
         };
         /* 1 · a depth outside the vocabulary */
-        got.badDepth = MR.entry({ mgDepthBad: { label: 'd', depth: 'secondary', evidence: 'measured' } }, 'mgDepthBad');
+        got.badDepth = MR.entry({ mgDepthBad: { label: 'd', unit: '', depth: 'secondary', evidence: 'measured' } }, 'mgDepthBad');
         got.afterDepth = said.length;
         /* 2 · the same id and field a second time — the report is once, not per call */
-        MR.entry({ mgDepthBad: { label: 'd', depth: 'secondary', evidence: 'measured' } }, 'mgDepthBad');
+        MR.entry({ mgDepthBad: { label: 'd', unit: '', depth: 'secondary', evidence: 'measured' } }, 'mgDepthBad');
         got.afterRepeat = said.length;
         /* 3 · an evidence outside the vocabulary, with a retired tier name */
-        got.badEv = MR.entry({ mgEvBad: { label: 'e', depth: 'basic', evidence: 'proxy' } }, 'mgEvBad');
+        got.badEv = MR.entry({ mgEvBad: { label: 'e', unit: '', depth: 'basic', evidence: 'proxy' } }, 'mgEvBad');
         got.afterEv = said.length;
-        /* 4 · an ABSENT field keeps the quiet default */
-        got.noFields = MR.entry({ mgNoFields: { label: 'n' } }, 'mgNoFields');
+        /* 4 · an ABSENT DEPTH keeps the quiet default (MR-1 narrowed this leg to the depth) */
+        got.noDepth = MR.entry({ mgNoDepth: { label: 'n', unit: '', evidence: 'measured' } }, 'mgNoDepth');
         got.afterAbsent = said.length;
+        /* 4b · MR-1 · an absent label, unit and grade are each reported once, and the entry names them */
+        got.noFields = MR.entry({ mgNoFields: {} }, 'mgNoFields');
+        got.afterNoFields = said.length;
+        got.noFieldsSaid = said.slice(got.afterAbsent, got.afterNoFields);
+        MR.entry({ mgNoFields: {} }, 'mgNoFields');
+        got.afterNoFieldsTwice = said.length;
+        got.noUnit = MR.entry({ mgNoUnit: { label: 'u', evidence: 'measured' } }, 'mgNoUnit');
+        got.noLabel = MR.entry({ mgNoLabel: { unit: 'ms', evidence: 'measured' } }, 'mgNoLabel');
+        got.noGrade = MR.entry({ mgNoGrade: { label: 'g', unit: 'ms' } }, 'mgNoGrade');
+        got.nullUnit = MR.entry({ mgNullUnit: { label: 'u', unit: null, evidence: 'measured' } }, 'mgNullUnit');
+        got.afterMr1 = said.length;
+        got.mr1Said = said.slice(got.afterNoFieldsTwice, got.afterMr1);
         /* 5 · CONTROL · a declaration inside both vocabularies */
-        got.good = MR.entry({ mgGood: { label: 'g', depth: 'research', evidence: 'validated' } }, 'mgGood');
+        got.good = MR.entry({ mgGood: { label: 'g', unit: 'ms', depth: 'research', evidence: 'validated' } }, 'mgGood');
         got.afterGood = said.length;
         /* 6 · CONTROL · the absent-entry branch still reports */
         got.absent = MR.entry({}, 'mgAbsentEntry');
@@ -158515,16 +158586,49 @@
       T.ok('an absent depth field publishes advanced', got.noFields && got.noFields.depth === 'advanced', 'got ' + (got.noFields && got.noFields.depth));
       T.ok('an absent evidence field publishes experimental', got.noFields && got.noFields.evidence === 'experimental', 'got ' + (got.noFields && got.noFields.evidence));
       T.ok(
-        'an absent field is NOT reported, because a registry that states nothing states no disagreement',
+        'an absent DEPTH is not reported: a depth is a display tier, not a claim',
         got.afterAbsent === got.afterEv,
-        got.afterAbsent + ' report(s) after the absent-field entry, ' + got.afterEv + ' before it'
+        got.afterAbsent + ' report(s) after the absent-depth entry, ' + got.afterEv + ' before it'
       );
+      T.eq('MR-1 · an absent depth still publishes advanced', got.noDepth && got.noDepth.depth, 'advanced');
+      T.eq('MR-1 · an entry that states label, unit and grade carries no _absent key', got.noDepth && '_absent' in got.noDepth, false);
+      T.eq('MR-1 · an entry with no label, unit or grade prints three reports', got.afterNoFields - got.afterAbsent, 3);
+      T.eq('MR-1 · …and names the three fields, in order', JSON.stringify(got.noFields && got.noFields._absent), '["label","unit","evidence"]');
+      T.ok(
+        'MR-1 · the label report names the id, the field and the published value',
+        (got.noFieldsSaid || []).some(function (w) {
+          return /"mgNoFields" declares no label . publishing label:mgNoFields$/.test(w);
+        }),
+        (got.noFieldsSaid || []).join(' | ')
+      );
+      T.ok(
+        'MR-1 · the unit report shows the empty string it publishes',
+        (got.noFieldsSaid || []).some(function (w) {
+          return /"mgNoFields" declares no unit . publishing unit:''$/.test(w);
+        }),
+        (got.noFieldsSaid || []).join(' | ')
+      );
+      T.ok(
+        'MR-1 · the grade report names experimental',
+        (got.noFieldsSaid || []).some(function (w) {
+          return /"mgNoFields" declares no evidence . publishing evidence:experimental$/.test(w);
+        }),
+        (got.noFieldsSaid || []).join(' | ')
+      );
+      T.eq('MR-1 · the same id and fields a second time print nothing', got.afterNoFieldsTwice, got.afterNoFields);
+      T.eq('MR-1 · an absent unit alone is named alone', JSON.stringify(got.noUnit && got.noUnit._absent), '["unit"]');
+      T.eq('MR-1 · an absent label alone is named alone', JSON.stringify(got.noLabel && got.noLabel._absent), '["label"]');
+      T.eq('MR-1 · …and the entry still publishes the id as its label', got.noLabel && got.noLabel.label, 'mgNoLabel');
+      T.eq('MR-1 · an absent grade alone is named alone', JSON.stringify(got.noGrade && got.noGrade._absent), '["evidence"]');
+      T.eq('MR-1 · a null unit is an absent unit', JSON.stringify(got.nullUnit && got.nullUnit._absent), '["unit"]');
+      T.eq('MR-1 · the four single-field entries print one report each', (got.mr1Said || []).length, 4);
+      T.eq('MR-1 · a declared empty unit is a unit: the dimensionless entry carries no _absent key', got.badDepth && '_absent' in got.badDepth, false);
       T.ok(
         'CONTROL · a declaration inside both vocabularies publishes itself',
         got.good && got.good.depth === 'research' && got.good.evidence === 'validated',
         got.good ? got.good.depth + '/' + got.good.evidence : 'no entry'
       );
-      T.ok('CONTROL · a declaration inside both vocabularies is not reported', got.afterGood === got.afterAbsent, got.afterGood + ' report(s) after the control, ' + got.afterAbsent + ' before it');
+      T.ok('CONTROL · a declaration inside both vocabularies is not reported', got.afterGood === got.afterMr1, got.afterGood + ' report(s) after the control, ' + got.afterMr1 + ' before it');
       T.ok(
         'CONTROL · an absent registry entry is still reported by its own branch',
         got.afterMissingEntry === got.afterGood + 1 && !!got.absent && got.absent._missing === true,
