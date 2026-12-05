@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED · **Created:** 2026-11-28
+**Status:** IN-PROGRESS (DSP, export, registry and app surface BUILT on `claude/ppgv-lrk`; the guide, the citation row and Checks A and B remain — verified 2026-12-05) · **Created:** 2026-11-28
 
 # Pulse-amplitude variability in PpgDex (PPGV), from Kiselev 2024
 
@@ -138,6 +138,23 @@ A discontinuity refuses; reduced coverage annotates.
 The minimum beat count is a threshold, so it is pre-stated in §5 before any data is read, and it is
 not tuned on the corpus it judges.
 
+### 2.4 Departures declared at build time (2026-12-05, board #12947)
+
+- **The spectrum is a Lomb–Scargle periodogram on the accepted beats.** §2.2 asks for a cubic spline,
+  a 4 Hz resample and Welch, and says the repo owns that path for HRV. It does not: the repo holds
+  no spline and no Welch, and PpgDex HRV uses `lombScargle`. A spline also puts a value at a
+  rejected beat, which §2.1 item 3 forbids. The bands and the 120 s window with a 60 s shift stay.
+- **TP** runs from the window's own resolution floor (1 / span) to 0.4 Hz, after a linear detrend.
+- **The minimum is 60 accepted beats in a window**, stated before any amplitude series was read. At
+  60 beats in 120 s the mean beat rate is 0.5 Hz, so the mean Nyquist is 0.25 Hz, above the LF band.
+- **An accepted beat** is a beat of the consensus spine after the gap and pulse-less drops, with a
+  positive `bp[peak] − bp[foot]` and an SQI of 0.5 or more. A beat the inertial lane never covered
+  reads as covered, as the PPI clean mask reads it.
+- **Three more named reasons**: `no-amplitude-variance` for a window whose amplitude does not move,
+  `record-shorter-than-window`, and `no-valid-window` for a record whose every window refused.
+- **The block is on the full analysis export** (`pulseAmplitudeVariability`), not on the
+  `ganglior.node-export`.
+
 ## 3 · What is NOT in scope
 
 - 🔴 **The S index is out.** Kiselev's S index needs two signals from two instruments: the PPG and
@@ -233,16 +250,16 @@ A `*-dsp.js` change in a spine-carrying bundle:
 
 ## 7 · Done when
 
-- [ ] This brief records the paper's method, bands and S index, and it declares the departure from
+- [x] This brief records the paper's method, bands and S index, and it declares the departure from
       its estimator. (§1, §2 — met by this brief.)
-- [ ] The per-beat series comes from the beats PpgDex already accepts, on `cons.peaks`/`cons.feet`
+- [x] The per-beat series comes from the beats PpgDex already accepts, on `cons.peaks`/`cons.feet`
       after `gapBeats`, and not from `channelSNR`'s window `amp`.
-- [ ] The code normalises each beat's amplitude to the record's own median, and an absent scale reports
+- [x] The code normalises each beat's amplitude to the record's own median, and an absent scale reports
       nothing.
-- [ ] A beat the motion gate or the sentinel mask rejects is absent in the series, and the window
+- [x] A beat the motion gate or the sentinel mask rejects is absent in the series, and the window
       reports its accepted `n` and covered span.
-- [ ] A window holding a clock seam or a time gap returns `null` with its own named reason.
-- [ ] PpgDex surfaces only LF%, HF% and LF/HF; no absolute power reaches a surface.
+- [x] A window holding a clock seam or a time gap returns `null` with its own named reason.
+- [x] PpgDex surfaces only LF%, HF% and LF/HF; no absolute power reaches a surface.
 - [ ] The new ids are `experimental` in `ppgdex-registry.js`, the `*_DEFS` projection agrees, and
       every surfaced number carries a badge.
 - [ ] The caution of §4 prints beside the metric, and the guide carries author, year, journal and DOI
