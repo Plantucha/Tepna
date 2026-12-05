@@ -9536,6 +9536,11 @@
             // ∅ ABSENCE-SURVEY 0e9b40d1425a: the three `|| 0` holdouts of this block. An export without
             // them did not count zero rows or zero artifacts; it did not say.
             n: s.n != null ? s.n : null,
+            /* Tern batch 56 B5 (OX-3): the MEASURED count that `processNight` publishes beside the
+               row count `n`. Every rate in the stats block divides by it, so the T-index fallback
+               below needs it, and an import that dropped it rebuilt T95 and T90 seconds over the
+               rows, absences included. Null when the export carried none, never `n`. */
+            nSpo2: s.nSpo2 != null && isFinite(s.nSpo2) ? s.nSpo2 : null,
             artifactHrCleaned: s.artifactHrCleaned != null ? s.artifactHrCleaned : null,
             artifactSpikesRemoved: s.artifactSpikesRemoved != null ? s.artifactSpikesRemoved : null
           },
@@ -9623,13 +9628,15 @@
                ⚠️ `tIdxBasis` says which one was used, so a consumer is never left inferring it from a
                number that looks the same either way. */
             var idx = {};
+            var measSec = s.nSpo2 != null && isFinite(s.nSpo2) ? s.nSpo2 : null; // rows with a measured SpO2, 1 Hz
             var recSec = s.n != null && isFinite(s.n) ? s.n : null; // rows actually recorded, 1 Hz
             // ∅ ABSENCE-SURVEY 483e784c9219: with neither `n` nor `durationMin` there is NO basis — `|| 0` gave
             // `secs: 0` beside a real pct and labelled it a wall duration that does not exist.
-            var basis = recSec != null ? recSec : s.durationMin != null && isFinite(s.durationMin) ? s.durationMin * 60 : null;
+            // B5 (OX-3): the percentages divide by the measured count, so that count is the first basis.
+            var basis = measSec != null ? measSec : recSec != null ? recSec : s.durationMin != null && isFinite(s.durationMin) ? s.durationMin * 60 : null;
             if (s.t95pct != null) idx[95] = { pct: s.t95pct, secs: basis != null ? Math.round((s.t95pct / 100) * basis) : null };
             if (s.t90pct != null) idx[90] = { pct: s.t90pct, secs: basis != null ? Math.round((s.t90pct / 100) * basis) : null };
-            if (Object.keys(idx).length) idx.tIdxBasis = recSec != null ? 'recorded-samples' : basis != null ? 'wall-duration' : null;
+            if (Object.keys(idx).length) idx.tIdxBasis = measSec != null ? 'measured-samples' : recSec != null ? 'recorded-samples' : basis != null ? 'wall-duration' : null;
             return idx;
           })(),
           // ── v18–v20 fields: restore from the export's descriptive key names ──
