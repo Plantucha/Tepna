@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="073d16b3fec9" data-compute-hash="6b64a011b68b"><head>
+<html lang="en" data-manifest-hash="1690266b7a06" data-compute-hash="6b64a011b68b"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-36UemOH3NICWKPflJ+srWcMQOVYmZjugW4uF593I45g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-I1T9jXSMlUHDlINdRHh3+bjVNp2QYl6G0Xr10znKKJA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LbiYbK9RMcEt0ExMEb+rhIX55Ul13isdhIZU2Z0m8vY=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hz7Y0ryC6G9gNsDpbX9XzWwjOEjUYqKe5yAwQngFdEQ=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-0ywvUgEY2fPY2UsbxFeG6xMGXm2AnfJvDx+6g4XWdgI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-I1T9jXSMlUHDlINdRHh3+bjVNp2QYl6G0Xr10znKKJA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LbiYbK9RMcEt0ExMEb+rhIX55Ul13isdhIZU2Z0m8vY=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hz7Y0ryC6G9gNsDpbX9XzWwjOEjUYqKe5yAwQngFdEQ=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.6.0</title>
@@ -12197,7 +12197,15 @@ function _pulseInjectReviewCSS() {
     '.prv-greyed strong{display:block;color:var(--text2,#9FB0C3);font-size:13px;margin-bottom:4px}' +
     '.prv-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#1f2e45);font-size:11px;line-height:1.55;color:var(--text3,#5E7187)}' +
     '.prv-disc .dxl{font-weight:700;color:var(--text2,#9FB0C3)}' +
-    '@media print{body.has-data > *:not(#pulseReviewCard){display:none !important} #pulseReviewCard .prv-print{display:none !important}}';
+    /* RC-1 — the print rule read `body.has-data > *:not(#pulseReviewCard)`, but the card sits under
+       `.app-shell` and `main`, so the rule hid the card's ancestor and printed none of the card. The
+       renderer now marks each ancestor up to body as `.prv-print-keep` and the card as
+       `.prv-print-card`, and the rule hides the non-keepers at each level. The card is not a keeper,
+       so the second selector never reaches inside it. The HRVDex remedy (HV-A1) is the model. */
+    '@media print{' +
+    'body.prv-reviewing > *:not(.prv-print-keep){display:none !important}' +
+    'body.prv-reviewing .prv-print-keep > *:not(.prv-print-keep):not(.prv-print-card){display:none !important}' +
+    '#pulseReviewCard .prv-print{display:none !important}}';
   var st = document.createElement('style');
   st.id = 'pulse-selfingest-css';
   st.textContent = css;
@@ -12384,6 +12392,32 @@ function pulseReviewView(review) {
     '</div></div>';
   return h;
 }
+/* RC-1 — the print chain. Each ancestor of the card up to body is a keeper, the card is the card,
+   and body carries the mode class that arms the print rule. Clear removes every mark. */
+function _pulseMarkPrintChain(host) {
+  if (!host || typeof document === 'undefined') return 0;
+  _pulseClearPrintChain();
+  host.classList.add('prv-print-card');
+  var n = host.parentNode;
+  var marked = 0;
+  while (n && n.nodeType === 1 && n !== document.body) {
+    n.classList.add('prv-print-keep');
+    marked += 1;
+    n = n.parentNode;
+  }
+  if (document.body) document.body.classList.add('prv-reviewing');
+  return marked;
+}
+function _pulseClearPrintChain() {
+  if (typeof document === 'undefined') return 0;
+  var k = document.querySelectorAll ? document.querySelectorAll('.prv-print-keep,.prv-print-card') : [];
+  for (var i = 0; i < k.length; i += 1) {
+    k[i].classList.remove('prv-print-keep');
+    k[i].classList.remove('prv-print-card');
+  }
+  if (document.body) document.body.classList.remove('prv-reviewing');
+  return k.length;
+}
 // DOM glue: inject CSS, create/populate the review container, mark body has-data.
 function pulseRenderReview(review) {
   if (typeof document === 'undefined' || !review) return;
@@ -12402,6 +12436,7 @@ function pulseRenderReview(review) {
   }
   host.innerHTML = pulseReviewView(review);
   host.style.display = '';
+  _pulseMarkPrintChain(host);
   try {
     document.body.classList.add('has-data');
   } catch {}
@@ -12415,6 +12450,7 @@ function pulseClearReview() {
     host.innerHTML = '';
     host.style.display = 'none';
   }
+  _pulseClearPrintChain();
 }
 // F5 (SELF-INGEST-FOLLOWUPS-II): fleet convention — the review renderer is reachable via the node
 // namespace (<Node>.reviewView / .renderReview) so the suite's live review probe (and any global

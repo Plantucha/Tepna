@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**386 tools** · 385 with a purpose line · **1 without**
+**389 tools** · 388 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -44,6 +44,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`box-sample.mjs`](../tools/box-sample.mjs) | periodic resource sampler for a remote capture host. Answers OPERATIONAL-MATURITY-ROADMAP §13 ("measure rather than guess": BLE connection count, CPU, RAM, disk, load) by SAMPLING over… |
 | [`brief-gaps.mjs`](../tools/brief-gaps.mjs) | a text-network gap detector over the briefs node tools/brief-gaps.mjs # ranked reading list + verdict node tools/brief-gaps.mjs --json # the verdict alone node tools/brief-gaps.mjs… |
 | [`brief-header-claims.mjs`](../tools/brief-header-claims.mjs) | A TRIAGE STAMP IS EVIDENCE-SHAPED, AND NOTHING CHECKED THAT ITS NUMBERS WERE READ. |
+| [`brief-verified-by.mjs`](../tools/brief-verified-by.mjs) | A NEW DONE STAMP NAMES THE TEST THAT PROVES IT — the requirement half of BRIEF-TEST-LINKS (briefs/BRIEF-TEST-LINKS-2026-12-04-BRIEF.md). |
 | [`brief-verified-index.mjs`](../tools/brief-verified-index.mjs) | WHEN WAS EACH OPEN BRIEF LAST *VERIFIED* — not last edited, and not how open it looks. |
 | [`browser-lane.mjs`](../tools/browser-lane.mjs) | ONE COMMAND for the local browser lane: `npm run gates:browser:local`. |
 | [`build-analysis.mjs`](../tools/build-analysis.mjs) | Make the science/analysis tools SELF-CONTAINED single-file HTML, so they run when a user downloads ONE.html to disk and opens it over file:// — the way the bundled apps already do. |
@@ -116,6 +117,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`findings-ledger.mjs`](../tools/findings-ledger.mjs) | THE FINDINGS LEDGER — C1 of the qwen engineering program (QWEN-ENGINEERING-PROGRAM 2026-08-27 §4). |
 | [`flag-exit-drive.mjs`](../tools/flag-exit-drive.mjs) | DRIVE EACH CENSUS TOOL PAST THE STATEMENT ITS HEALTH FLAG SKIPS. |
 | [`flag-exit-scan.mjs`](../tools/flag-exit-scan.mjs) | WHICH HEALTH FLAGS EXIT ABOVE MODULE-SCOPE EVALUATION THEY NEVER REACH. |
+| [`fleet-names.mjs`](../tools/fleet-names.mjs) | THE ONE LIST OF FLEET NAMES (FL-1, board #12924). `board-note.mjs`, `compute-feeder.mjs`, `pr-walker.mjs` and `pr-caps.mjs` each kept a hand-written copy of the roster, and every copy… |
 | [`fleet-turns.mjs`](../tools/fleet-turns.mjs) | FLEET TURNS — how many turns each session spends, and how much each turn carries. |
 | [`fold-generation.mjs`](../tools/fold-generation.mjs) | re-resolve the corpus identity a published number was cut from. |
 | [`fold-provenance.mjs`](../tools/fold-provenance.mjs) | Run-level provenance for a trio fold: WHICH nights, from WHICH files, on WHICH volumes. |
@@ -380,6 +382,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`verdict-adoption.mjs`](../tools/verdict-adoption.mjs) | THE VERDICT-CONTRACT ADOPTION GATE — every producer of a verdict word, enumerated and binned, as an EQUALITY (VERDICT-CONTRACT §3 / §3b step 2). |
 | [`verdict-emit.mjs`](../tools/verdict-emit.mjs) | ONE tepna.verdict/1 OBJECT, BUILT AND VALIDATED — the four lines every adopting tool would otherwise copy (VERDICT-CONTRACT §1/§2). |
 | [`verdict-undeclared.mjs`](../tools/verdict-undeclared.mjs) | THE VERDICT OBJECT FOR A STATISTIC THAT HAS NO PRE-STATED BAND — tepna.verdict/1, status UNKNOWN. |
+| [`verified-by-core.mjs`](../tools/verified-by-core.mjs) | A DONE BRIEF NAMES THE TEST THAT PROVES IT (briefs/BRIEF-TEST-LINKS-2026-12-04-BRIEF.md). |
 | [`verify-draft-kills.mjs`](../tools/verify-draft-kills.mjs) | does a drafted assertion, AS WRITTEN, actually kill its mutant? |
 | [`verify-drafts.mjs`](../tools/verify-drafts.mjs) | re-verify qwen mutation drafts IN THE REALM THAT WILL RUN THEM. |
 | [`verify-fixtures.mjs`](../tools/verify-fixtures.mjs) | THE ONLY TOOL ALLOWED TO WRITE `verifiedUnder` (FIXTURE-VERIFICATION-GATE-2026-07-14 §2). |
