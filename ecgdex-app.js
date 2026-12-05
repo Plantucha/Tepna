@@ -1395,6 +1395,92 @@ self.onmessage = async (e) => {
     body.innerHTML = head + UI.hypnogram(series, mins) + tally + effort + limits;
   }
 
+  /* ── THE BUILT-IN STAGE NETWORK'S CARD ─────────────────────────────────────────────────────────
+     A THIRD stage series, and it needs no switch: the page scores each night recording with the
+     Klimbat strap feature network that it inlines (`ecgdex-stager.js`, unit KL-2 of
+     `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`). The rule stager's card stays this node's answer
+     and keeps its minutes. This card draws a strip and publishes NO stage amount.
+
+     THE RENDER NEVER WAITS FOR THE SCORE. Five members over a night cost seconds, so the card asks
+     the stager's queue for the night and draws a "scoring" line; the queue calls back and the card
+     redraws from the cached answer. The answer is keyed on the analysis object and is not written
+     onto it, so no export reads it.
+
+     THE REFUSAL POLICY IS THE NODE'S ONE RULING, `DSP.ECG_STAGE_POLICY`, handed to the stager, so
+     the network and the formula cannot refuse an epoch under two rules. */
+  var EC_NET_SHOWN = null;
+
+  function _stageNetInner(r) {
+    var S = window.ECGDexStager;
+    if (!S) {
+      return '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">No hypnogram</span> not scored — the stage network module (ecgdex-stager.js) did not load.</div>';
+    }
+    var out = S.netPeek(r);
+    if (!out) return '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">Scoring</span> scoring this night with the built-in network…</div>';
+    if (out.err) return '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">No hypnogram</span> not scored — ' + escapeHTML(String(out.err)) + '.</div>';
+    var mins = out.epochSec / 60;
+    var series = out.epochs.map(function (e, i) {
+      return { tMin: i * mins, stage: _stageCase(e.stage), y: null, stageReason: e.reason || undefined };
+    });
+    /* 🎫 THE BADGE SITS ON THE SERIES (CLAUDE.md §🎫). The strip is the one thing this card
+       surfaces, so the disc goes on its heading line, and the grade is the registry's. */
+    var head =
+      '<div class="q-note" style="margin:6px 0">' +
+      evBadge('stageNet') +
+      'model <code>' +
+      escapeHTML(String(out.id || 'unnamed')) +
+      '</code> · ' +
+      escapeHTML(String(out.release || 'release unstated')) +
+      ' · weights ' +
+      escapeHTML(String(out.licence || 'licence unstated')) +
+      ' · ' +
+      out.members +
+      ' members averaged · ' +
+      out.epochSec +
+      ' s epochs</div>';
+    var firstRefused = out.epochs.find(function (e) {
+      return e.reason;
+    });
+    var tally =
+      '<div class="q-note" style="margin:6px 0">' +
+      out.scored +
+      ' of ' +
+      out.nEpochs +
+      ' epochs scored · ' +
+      out.refused +
+      ' not scored' +
+      (out.refused ? ' (' + escapeHTML(String((firstRefused || {}).reason || 'unstated')) + ')' : '') +
+      '</div>';
+    /* THE LIMITS ARE THE ANSWER'S OWN, so this file holds no second copy of a sentence. */
+    var limits = '<div class="q-note" style="margin:8px 0 0">' + (out.limits || []).map(escapeHTML).join(' ') + '</div>';
+    return head + UI.hypnogram(series, mins) + tally + limits;
+  }
+
+  function renderStageNet(r) {
+    var card = $('ecNetCard'),
+      body = $('ecNetBody');
+    if (!card || !body) return;
+    /* THE CARD FOLLOWS THE RULE STAGER'S OWN GATE, as the formula's card does. A recording the node
+       will not stage at all is not a recording the network should stage. */
+    if (!r || !r.longRec || r.ambulatory) {
+      EC_NET_SHOWN = null;
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = 'block';
+    EC_NET_SHOWN = r;
+    var S = window.ECGDexStager;
+    if (S && !S.netPeek(r)) {
+      /* The span the beats cover sets the epoch count, never the file's nominal duration. */
+      var span = r.tt && r.tt.length ? r.tt[r.tt.length - 1] - r.tt[0] : null;
+      S.netQueue(r, { beats: r.stageBeats || null, spanSec: span, policy: DSP.ECG_STAGE_POLICY }, function () {
+        /* A LATE ANSWER IS WRITTEN ONLY FOR THE NIGHT STILL ON SCREEN. */
+        if (EC_NET_SHOWN === r) body.innerHTML = _stageNetInner(r);
+      });
+    }
+    body.innerHTML = _stageNetInner(r);
+  }
+
   function renderSleep(r) {
     if (r.longRec && r.ambulatory) {
       $('hypnoBody').innerHTML =
@@ -1467,6 +1553,8 @@ self.onmessage = async (e) => {
     /* The fitted formula's own card, after the rule stager's. It reads the same analysis and draws
        its own strip; it never writes into `hypnoCard`. */
     renderStageFormula(r);
+    /* The built-in network's own card, after both. It needs no switch. */
+    renderStageNet(r);
 
     // Dynamic HRV stability (Li & Kiyono 2026)
     const hs = r.hrvStab;
@@ -3230,6 +3318,9 @@ self.onmessage = async (e) => {
     /* The formula's cache keys on the result object, so a new night misses it anyway; cleared here
        so the old night's 357-column evaluation does not outlive the result it described. */
     EC_STAGE_CACHE = null;
+    /* The network's answers are keyed weakly on the result, so they go with it; the slot is cleared
+       so a late answer of the old night finds no card to write. */
+    EC_NET_SHOWN = null;
     DEVICE_RR = null;
     DEVICE_HR = null;
     DEVICE_ACC = null;

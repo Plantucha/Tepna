@@ -253,6 +253,9 @@ jobs:
       - name: test:oxydex-stager
         if: ${{ !cancelled() }}
         run: npm run -s test:oxydex-stager
+      - name: test:ecgdex-stager
+        if: ${{ !cancelled() }}
+        run: npm run -s test:ecgdex-stager
       - name: test:hypno-export
         if: ${{ !cancelled() }}
         run: npm run -s test:hypno-export
