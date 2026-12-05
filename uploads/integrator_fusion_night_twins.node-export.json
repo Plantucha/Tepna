@@ -3046,6 +3046,9 @@
                 }
               ]
             },
+            "sharedWindowMin": 115,
+            "sharedWindowReason": null,
+            "sharedWindowShare": 0.958,
             "tch": null,
             "tchHR": {
               "allan": {

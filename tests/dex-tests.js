@@ -20909,6 +20909,168 @@
       }
     });
 
+    /* ∅ FW-1 — TWO VALUES THAT SHARE 20 MINUTES DO NOT DESCRIBE ONE NIGHT, AND A RECONCILED MEAN
+       NAMES WHAT IT LEFT OUT.
+       A2 (Tern batch 182, #12572): `_overlapComponents` groups on ANY overlap, so two 8 h
+       whole-record summaries sharing 20 min published `divergencePct`, `qc agreement` and
+       "reconciled autonomic state is reliable" — the same face as a full co-recording. That is a
+       discontinuity, not reduced coverage (owner ruling 2026-09-17), so it refuses.
+       F1 (Tern batch 188, #12607): the hat weighs only the series-bearing corners, while the card
+       lists every source, so one figure read as an average of four values when it averaged three.
+       The floor's denominator is MEASURED: over 82 overlapping HRV pairs in the 139-night fold
+       corpus the shared window covers ≥ 92.8 % of the SHORTER record, so 0.5 refuses none of them,
+       while the share of the LONGER record falls to 14.9 % and a floor there would refuse real
+       pairs. */
+    group('Integrator fusion — a shared window must be real, and the reconciled mean names its population (FW-1)', 'integrator-dsp · integrator-render · absence · fw-1', function (T) {
+      var A = env.adaptEnvelopeNode,
+        FC = env.fuseHRVConsensus;
+      if (typeof A !== 'function' || typeof FC !== 'function') {
+        T.ok('adaptEnvelopeNode + fuseHRVConsensus present', false);
+        return;
+      }
+      var t0 = U(2026, 5, 7, 22, 0, 0);
+      var MIN = 60000;
+      /* A whole-record summary with no per-epoch series — the A2 shape. `durationMin` drives the
+         envelope, so the shared window is arithmetic the test controls exactly. */
+      var mkWin = function (node, rm, sd, startMs, durMin) {
+        return A(
+          {
+            schema: { node: node },
+            recording: { startEpochMs: startMs, durationMin: durMin },
+            quality: { analyzablePct: 95 },
+            hrv: { time: { rmssd: rm, sdnn: sd } },
+            ganglior_events: [{ t: '22:00:10', tMs: startMs + 10000, impulse: 'x', node: node, conf: 0.8 }]
+          },
+          node,
+          node + '.json'
+        )[0];
+      };
+      var blockOf = function (offsetMin) {
+        var c = FC([mkWin('ECGDex', 40, 58, t0, 480), mkWin('HRVDex', 80, 60, t0 + offsetMin * MIN, 480)], 1000);
+        return c && c.blocks && c.blocks[0];
+      };
+      // ── A2 · the defect: 480 min apiece, offset 460 min, so they share 20 min ──────────────
+      var shortB = blockOf(460);
+      T.ok('A2 · the 20 min pair still forms a block (they DO overlap)', !!shortB);
+      if (shortB) {
+        T.eq('A2 · the shared window is reported in minutes', shortB.sharedWindowMin, 20);
+        T.eq('A2 · …and as a share of the shortest record', shortB.sharedWindowShare, 0.042);
+        T.eq('A2 · no divergence is published over two different periods', shortB.divergencePct, null);
+        T.eq('A2 · the verdict is incomparable, not agreement', shortB.qc, 'incomparable');
+        T.eq('A2 · and the reason names itself', shortB.divergenceReason, 'shared-window-too-short');
+        T.ok('A2 · the note states the overlap and its share', /overlap for only 20 min, which is 4% of the shortest record/.test(shortB.note), shortB.note);
+        T.ok('A2 · the note never claims a reliable reconciled state', shortB.note.indexOf('reconciled autonomic state is reliable') === -1, shortB.note);
+        /* ANTI-VACUITY — the refusal is not an artefact of a block with nothing in it. The per-metric
+           spread still RESOLVES a real 67 % on this pair, which is exactly the figure the old rule
+           published at the block level. */
+        T.eq('ANTI-VACUITY · the per-metric RMSSD spread still resolves 67%', shortB.rmssd && shortB.rmssd.divergencePct, 67);
+        T.ok('ANTI-VACUITY · …so the OLD rule would have published a figure here', shortB.rmssd.divergencePct != null && shortB.divergencePct == null, 'metric 67 · block null');
+      }
+      // ── CONTROL · the same two records, fully co-recorded ──────────────────────────────────
+      var fullB = blockOf(0);
+      T.ok('CONTROL · a fully shared night still produces a block', !!fullB);
+      if (fullB) {
+        T.eq('CONTROL · the share reads 1', fullB.sharedWindowShare, 1);
+        T.eq('CONTROL · the shared window is the whole 480 min', fullB.sharedWindowMin, 480);
+        T.eq('CONTROL · the divergence it measured is published', fullB.divergencePct, 67);
+        T.eq('CONTROL · …with no refusal reason', fullB.divergenceReason, null);
+        T.eq('CONTROL · and the verdict is the data-quality one, not incomparable', fullB.qc, 'divergent');
+        T.eq('CONTROL · no window reason is invented on the good path', fullB.sharedWindowReason, null);
+      }
+      /* THE FLOOR IS PINNED ON BOTH SIDES, one step apart, so moving 0.5 reds this group. 192 min of
+         offset leaves 288 min shared (0.600) and 288 min of offset leaves 192 min (0.400). */
+      var keptB = blockOf(192),
+        refusedB = blockOf(288);
+      T.eq('floor · 0.600 of the shorter record KEEPS the comparison', [keptB && keptB.sharedWindowShare, keptB && keptB.divergencePct, keptB && keptB.divergenceReason].join(','), '0.6,67,');
+      T.eq('floor · 0.400 REFUSES it', [refusedB && refusedB.sharedWindowShare, refusedB && refusedB.divergencePct, refusedB && refusedB.divergenceReason].join(','), '0.4,,shared-window-too-short');
+      // ── F1 · the reconciled mean and its population ───────────────────────────────────────
+      var NE = 48;
+      var normals = function (seed, n) {
+        var out = [],
+          x = seed;
+        for (var i = 0; i < n; i++) {
+          x = (x * 1103515245 + 12345) % 2147483648;
+          var u1 = (x + 1) / 2147483649;
+          x = (x * 1103515245 + 12345) % 2147483648;
+          var u2 = (x + 1) / 2147483649;
+          out.push(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2));
+        }
+        return out;
+      };
+      var truth = [];
+      for (var i = 0; i < NE; i++) truth.push(45 + 5 * Math.sin(i / 6));
+      /* A series-bearing node: the hat can weigh it. `withSeries` false drops `timeseries`, which is
+         the only difference that decides whether the corner exists. */
+      var mkEp = function (node, noiseStd, seed, offset, withSeries) {
+        var nz = normals(seed, NE),
+          eps = [];
+        for (var k = 0; k < NE; k++) eps.push({ tMin: k * 5, rmssd: +(truth[k] + offset + noiseStd * nz[k]).toFixed(1), hr: 55, motionIndex: 0.1 });
+        var whole = +(
+          eps.reduce(function (a, e) {
+            return a + e.rmssd;
+          }, 0) / NE
+        ).toFixed(1);
+        var json = {
+          schema: { node: node },
+          recording: { startEpochMs: t0, durationMin: 240 },
+          quality: { analyzablePct: 95 },
+          hrv: { time: { rmssd: whole, sdnn: +(whole * 1.3).toFixed(1) } },
+          ganglior_events: [{ t: '22:00:10', tMs: t0 + 10000, impulse: 'x', node: node, conf: 0.8 }]
+        };
+        if (withSeries) json.timeseries = { epochs: eps };
+        return A(json, node, node + '.json')[0];
+      };
+      var three = [mkEp('ECGDex', 2, 11, 0, true), mkEp('HRVDex', 5, 22, 10, true), mkEp('PpgDex', 14, 33, 50, true)];
+      var ctl = FC(three, 1000);
+      var ctlB = ctl && ctl.blocks && ctl.blocks[0];
+      T.ok('F1 · CONTROL · three series-bearing nodes reconcile', !!(ctlB && ctlB.rmssd && ctlB.rmssd.weightedMean != null), 'wm=' + (ctlB && ctlB.rmssd && ctlB.rmssd.weightedMean));
+      if (ctlB && ctlB.rmssd && ctlB.rmssd.weightedMean != null) {
+        T.eq('F1 · CONTROL · the population is 3 of 3', [ctlB.rmssd.weightedMeanN, ctlB.rmssd.weightedMeanOf].join('/'), '3/3');
+        T.eq('F1 · CONTROL · and nothing is listed as excluded', ctlB.rmssd.weightedMeanExcluded, null);
+      }
+      /* THE DEFECT · a 4th source carries a whole-record RMSSD and NO per-epoch series, so the hat
+         never sees it. `rm.values` lists four, the mean averages three. */
+      var four = three.concat([mkEp('PulseDex', 3, 44, 120, false)]);
+      var mix = FC(four, 1000);
+      var mixB = mix && mix.blocks && mix.blocks[0];
+      T.ok('F1 · a seriesless 4th source still joins the block', !!(mixB && mixB.rmssd && mixB.rmssd.values.length === 4), 'values=' + (mixB && mixB.rmssd && mixB.rmssd.values.length));
+      if (mixB && mixB.rmssd && mixB.rmssd.weightedMean != null) {
+        var rmx = mixB.rmssd;
+        T.eq('F1 · the reconciled mean names its population: 3 of 4', [rmx.weightedMeanN, rmx.weightedMeanOf].join('/'), '3/4');
+        T.eq('F1 · the excluded source is named, with its reason and NOTHING else', JSON.stringify(rmx.weightedMeanExcluded), '[{"node":"PulseDex","reason":"no-per-epoch-series"}]');
+        /* `o.src` is the whole adapted record. F5 keeps `cornerSrcs` internal for that reason, and
+           this row must not reintroduce it — the export would carry a node's raw events twice. */
+        T.eq('F1 · …and the row never serialises the source RECORD', 'src' in rmx.weightedMeanExcluded[0], false);
+        /* ANTI-VACUITY — the excluded value is far from the three, so a mean that HAD included it
+           would differ. Without this the "3 of 4" claim could be true of a no-op. */
+        var arith4 =
+          rmx.values.reduce(function (a, o) {
+            return a + o.v;
+          }, 0) / rmx.values.length;
+        T.ok('ANTI-VACUITY · the 4th value would have moved the figure', Math.abs(arith4 - rmx.weightedMean) > 5, 'arith4=' + arith4.toFixed(1) + ' wm=' + rmx.weightedMean);
+      }
+      // ── the card text, pure and exported ──────────────────────────────────────────────────
+      var R = env.IntegratorRender,
+        sub = R && R.reconciledSub;
+      if (typeof sub !== 'function') {
+        T.ok('IntegratorRender.reconciledSub present', false, 'export the reconciled-mean label so its population is pinned with no DOM');
+      } else {
+        T.eq(
+          'card · the label names the population and the excluded source',
+          sub({ weightedMean: 48.2, weightedMeanN: 3, weightedMeanOf: 4, weightedMeanExcluded: [{ node: 'PulseDex', src: 'PulseDex.json', reason: 'no-per-epoch-series' }] }),
+          'inverse-variance weighted, over 3 of 4 sources; no weight for PulseDex (no-per-epoch-series)'
+        );
+        T.eq(
+          'card · CONTROL · a fully weighted mean names only its population',
+          sub({ weightedMean: 48.2, weightedMeanN: 3, weightedMeanOf: 3, weightedMeanExcluded: null }),
+          'inverse-variance weighted, over 3 of 3 sources'
+        );
+        T.eq('card · an UNREPORTED count draws no phrase, never "over N of N"', sub({ weightedMean: 48.2 }), 'inverse-variance weighted');
+        var rsrc2 = (env.sources || {})['integrator-render.js'] || '';
+        T.ok('card · the card calls the helper, so the export is not decorative', /reconciledSub\(b\.rmssd\)/.test(rsrc2), 'integrator-render.js must call reconciledSub');
+      }
+    });
+
     /* ∅ · A BLOCK THAT COMPARED NOTHING IS NOT AN AGREEMENT. `integrator-dsp.js` publishes
        `divergencePct: null` and `qc: 'incomparable'` when no metric is shared by two sources, so a
        `null` block is the producer saying "nothing was compared". The card concatenated `+ '%'`
