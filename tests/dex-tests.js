@@ -148203,6 +148203,105 @@
         );
       }
     });
+    group('PpgDex · pulse-amplitude variability reports three ratios, and an absence refuses by name (PPGV)', 'ppgdex-dsp · absence-is-null · ppgv', function (T) {
+      var PD = env.PPGDSP;
+      if (!PD || typeof PD.pulseAmpVariability !== 'function') {
+        T.skip('PPGDSP wired with pulseAmpVariability', 'not in this lane');
+        return;
+      }
+      /* A deterministic beat train near 1 Hz over 360 s. The amplitude rides a 0.1 Hz wave (LF) and
+         a smaller 0.25 Hz wave (HF), so the LF share must lead. `scale` stands for the optical gain. */
+      function train(scale, lfDepth, hfDepth) {
+        var t = [],
+          a = [],
+          ok = [];
+        for (var k = 0, s = 0.4; s < 360; k++, s += 0.96 + 0.05 * Math.sin(k * 1.7)) {
+          t.push(s);
+          a.push(scale * (1 + lfDepth * Math.sin(2 * Math.PI * 0.1 * s) + hfDepth * Math.sin(2 * Math.PI * 0.25 * s)));
+          ok.push(true);
+        }
+        return { t: t, a: a, ok: ok };
+      }
+      var AX = { t0Sec: 0, t1Sec: 360, seamSec: [], gapSpans: [] };
+      var b = train(1, 0.2, 0.05);
+      var r = PD.pulseAmpVariability(b.t, b.a, b.ok, AX);
+      T.ok('a 360 s record cuts 5 windows of 120 s at a 60 s shift', r.nWindows === 5 && r.nWindowsValid === 5, r.nWindows + ' / ' + r.nWindowsValid);
+      T.ok('an LF-led amplitude reads LF% above HF% and LF/HF above 1', r.lfPct > r.hfPct && r.lfhf > 1, r.lfPct + ' / ' + r.hfPct + ' / ' + r.lfhf);
+      var h = train(1, 0.02, 0.2);
+      var rh = PD.pulseAmpVariability(h.t, h.a, h.ok, AX);
+      T.ok('an HF-led amplitude reads HF% above LF% and LF/HF below 1', rh.hfPct > rh.lfPct && rh.lfhf < 1, rh.lfPct + ' / ' + rh.hfPct + ' / ' + rh.lfhf);
+      /* The record's own median is the scale: an optical gain of 1000 moves nothing. */
+      var g = train(1000, 0.2, 0.05);
+      var rg = PD.pulseAmpVariability(g.t, g.a, g.ok, AX);
+      T.ok('the median normalisation removes the optical gain', JSON.stringify(rg.windows) === JSON.stringify(r.windows) && rg.lfPct === r.lfPct, rg.lfPct + ' vs ' + r.lfPct);
+      /* No absolute power reaches the result: a window holds the three ratios and its counts. */
+      T.ok('a window carries no absolute band power', Object.keys(r.windows[0]).sort().join() === 'coveredSpanSec,hfPct,lfPct,lfhf,n,nRejected,reason,tSec', Object.keys(r.windows[0]).sort().join());
+      /* A REJECTED BEAT STAYS ABSENT. Twenty beats lose their gate and carry an absurd amplitude. The
+         result must equal the one over a train that never held them, and only the count differs. */
+      var rej = train(1, 0.2, 0.05),
+        cut = { t: [], a: [], ok: [] };
+      for (var i = 0; i < rej.t.length; i++) {
+        if (i >= 30 && i < 50) {
+          rej.ok[i] = false;
+          rej.a[i] = 1e9;
+        } else {
+          cut.t.push(rej.t[i]);
+          cut.a.push(rej.a[i]);
+          cut.ok.push(true);
+        }
+      }
+      var rr = PD.pulseAmpVariability(rej.t, rej.a, rej.ok, AX),
+        rc = PD.pulseAmpVariability(cut.t, cut.a, cut.ok, AX);
+      T.ok('a rejected beat is absent from the series, not held or filled', rr.windows[0].lfPct === rc.windows[0].lfPct && rr.windows[0].lfPct != null && rr.lfPct === rc.lfPct, rr.windows[0].lfPct + ' vs ' + rc.windows[0].lfPct);
+      T.ok('the window with a dropout keeps its value and states n and the rejected count', rr.windows[0].reason === null && rr.windows[0].nRejected === 20 && rr.windows[0].n === r.windows[0].n - 20, JSON.stringify(rr.windows[0]));
+      T.ok('the dropout window states the span its beats cover', rr.windows[0].coveredSpanSec != null && rr.windows[0].coveredSpanSec < r.windows[0].coveredSpanSec, rr.windows[0].coveredSpanSec + ' vs ' + r.windows[0].coveredSpanSec);
+      /* A DISCONTINUITY REFUSES, each under its own name. A seam at 130 s sits in the windows that
+         start at 60 s and at 120 s; the window at 0 s ends at 120 s and keeps its value. */
+      var rs = PD.pulseAmpVariability(b.t, b.a, b.ok, { t0Sec: 0, t1Sec: 360, seamSec: [130], gapSpans: [] });
+      T.ok('a window holding a clock seam is null with reason clock-seam', rs.windows[1].lfPct === null && rs.windows[1].reason === 'clock-seam' && rs.windows[2].reason === 'clock-seam', JSON.stringify(rs.windows[1]));
+      T.ok('a window clear of the seam keeps its value', rs.windows[0].reason === null && rs.windows[0].lfPct === r.windows[0].lfPct && rs.refusals['clock-seam'] === 2, JSON.stringify(rs.refusals));
+      var rgap = PD.pulseAmpVariability(b.t, b.a, b.ok, { t0Sec: 0, t1Sec: 360, seamSec: [], gapSpans: [[250, 258]] });
+      T.ok('a window holding a hole in the time axis is null with reason time-gap', rgap.windows[3].reason === 'time-gap' && rgap.windows[4].reason === 'time-gap' && rgap.windows[0].reason === null, JSON.stringify(rgap.refusals));
+      var few = { t: [], a: [], ok: [] };
+      for (var j = 0; j < b.t.length; j += 3) {
+        few.t.push(b.t[j]);
+        few.a.push(b.a[j]);
+        few.ok.push(true);
+      }
+      var ru = PD.pulseAmpVariability(few.t, few.a, few.ok, AX);
+      T.ok('a window under 60 accepted beats is null with reason underpowered', ru.nWindowsValid === 0 && ru.windows[0].reason === 'underpowered' && ru.lfPct === null && ru.reason === 'no-valid-window', JSON.stringify(ru.refusals));
+      /* NO SCALE, NO PPGV — never a 1.0 scale and never a 0. */
+      var z = PD.pulseAmpVariability(
+        b.t,
+        b.t.map(function () {
+          return 0;
+        }),
+        b.ok,
+        AX
+      );
+      T.ok('an all-zero amplitude reports nothing, reason no-amplitude-scale', z.lfPct === null && z.hfPct === null && z.lfhf === null && z.windows === null && z.reason === 'no-amplitude-scale', JSON.stringify([z.lfPct, z.reason]));
+      var nul = PD.pulseAmpVariability(
+        b.t,
+        b.t.map(function () {
+          return null;
+        }),
+        b.ok,
+        AX
+      );
+      T.ok('an absent amplitude reports nothing, reason no-amplitude-scale', nul.lfPct === null && nul.windows === null && nul.reason === 'no-amplitude-scale', String(nul.reason));
+      var flat = PD.pulseAmpVariability(
+        b.t,
+        b.t.map(function () {
+          return 7;
+        }),
+        b.ok,
+        AX
+      );
+      T.ok('a constant amplitude carries no ratio, reason no-amplitude-variance', flat.lfPct === null && flat.windows[0].reason === 'no-amplitude-variance' && flat.windows[0].lfPct === null, JSON.stringify(flat.windows[0]));
+      var short = PD.pulseAmpVariability(b.t, b.a, b.ok, { t0Sec: 0, t1Sec: 100, seamSec: [], gapSpans: [] });
+      T.ok('a record shorter than one window says so', short.nWindows === 0 && short.lfPct === null && short.reason === 'record-shorter-than-window', String(short.reason));
+      T.ok('the caution travels with the module', typeof PD.PAV_CAUTION === 'string' && /not heart-rate variability/.test(PD.PAV_CAUTION), typeof PD.PAV_CAUTION);
+    });
     group('An ABSENT value is not a measured zero — the || 0 fleet pattern (DEEP-AUDIT-IV §3)', 'oxydex-dsp · oxydex-render · integrator-dsp · fabricated-absence', function (T) {
       var src = env.sources || {};
       /* THE SHAPE ITSELF. `git grep '|| 0).toFixed'` over the root *.js returned exactly three
