@@ -67,10 +67,19 @@
     // Clock Contract §2.7 (DEEP-AUDIT-II §12.3) — the `dd<=31` guard catches month 13 / hour 25 but LEAKS
     // calendar-invalid days: Date.UTC SILENTLY ROLLS Feb 30 → Mar 2, Apr 31 → May 1 onto a WRONG instant.
     // Reject any component out of range, then require the date to ROUND-TRIP (rejects Feb 30 / Apr 31…).
-    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || hh > 23 || mi > 59 || ss > 59) return null;
+    // `24.00.00` is the ONE legal overflow (§2.7): the next day at 00:00:00. The escape is read BEFORE the
+    // range check, because a bare `hh > 23` refused it and the night then carried `t0Ms: null`. Hour 24
+    // with any minute or second is still out of range, and the date still has to round-trip.
+    var is24 = hh === 24 && mi === 0 && ss === 0;
+    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || (hh > 23 && !is24) || mi > 59 || ss > 59) return null;
     var dateAnchorMs = Date.UTC(year, mo - 1, dd);
     var _dd = new Date(dateAnchorMs);
     if (_dd.getUTCFullYear() !== year || _dd.getUTCMonth() !== mo - 1 || _dd.getUTCDate() !== dd) return null; // date rolled ⇒ invalid
+    if (is24) {
+      // The recording starts on the NEXT civil day, so the anchor is that day's 00:00 as well.
+      var next = dateAnchorMs + 86400000;
+      return { t0Ms: next, dateAnchorMs: next, offsetMin: null };
+    }
     var t0Ms = Date.UTC(year, mo - 1, dd, hh, mi, ss); // FLOATING — not a real instant
     return { t0Ms: t0Ms, dateAnchorMs: dateAnchorMs, offsetMin: null };
   }
