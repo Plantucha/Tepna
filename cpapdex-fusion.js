@@ -74,8 +74,8 @@
    EVENT EMISSION — one ganglior event per device-scored EVE event, plus CSL
    periodic-breathing spans, self-gated SA2 desats, and large-leak excursions.
    ════════════════════════════════════════════════════════════════════════ */
-  /* ∅ A STAMP NEEDS AN ANCHOR AND AN OFFSET (Tern batch 238 F1, unit CEX-1). `s.t0Ms + (ev.timeSec
-     || 0) * 1000` read a `null` anchor as 0, so a scored apnea of a session with no parsed start
+  /* ∅ A STAMP NEEDS AN ANCHOR AND AN OFFSET (Tern batch 238 F1, unit CEX-1). The former sum of
+     `s.t0Ms` and the event offset in ms read a `null` anchor as 0 and an absent offset as 0, so a scored apnea of a session with no parsed start
      left this writer stamped 1970-01-01 and sorted ahead of every real event. `cpapdex-dsp.js`
      `_cpEventsInSpans` already refuses the same sum. This returns the stamp, or `null` with the
      name of the term that was absent, and the event carries that name as `tMsReason`. */
@@ -184,7 +184,9 @@
               tMs: stD.tMs,
               impulse: 'desat_event',
               node: 'CPAPDex', // EVENT-LEXICON §1 canonical (was 'desat'; OXYDEX-...-FOLLOWUPS-II §1)
-              conf: +Math.min(0.95, 0.5 + (d.depth || 0) / 20).toFixed(2),
+              /* A desat that states no depth earns no depth boost, which is the 0.5 floor and not a
+             claim that it fell 0 %. `meta.depthPct` below carries the depth as written. */
+              conf: +Math.min(0.95, 0.5 + (_fin(d.depth) ? d.depth / 20 : 0)).toFixed(2),
               sqi: d.sqi != null ? +d.sqi.toFixed(2) : sqi2,
               meta: { depthPct: d.depth, durSec: d.duration, nadir: d.nadir, source: 'sa2-oximeter', selfGated: false }
             },
