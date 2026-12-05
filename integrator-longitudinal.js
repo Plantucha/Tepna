@@ -72,7 +72,11 @@
   var _db = null,
     _rows = {},
     _defs = {},
-    _meta = {}; // in-memory mirror (id→record)
+    _meta = {}, // in-memory mirror (id→record)
+    /* IC-1 F4 (Tern batch 205, report 246) — every night a same-key write replaced in THIS session.
+       A reload clears it: the store keeps the surviving row only, so the loss is stated for the
+       session that saw it and is not claimed for a past one. */
+    _replaced = [];
 
   function _openDB() {
     return new Promise(function (res, rej) {
@@ -207,8 +211,10 @@
           label: m.label || mid,
           unit: m.unit || '',
           goodDirection: m.goodDirection === 'up' || m.goodDirection === 'down' ? m.goodDirection : null, // ∅ undeclared stays null
-          evidence: m.evidence || null,
-          cite: m.cite || '',
+          /* IC-1 (Tern batch 229 F1) — a later envelope that STATES the tier fills a def that has
+             none, and an envelope that omits it never erases a tier an earlier one gave. */
+          evidence: m.evidence || (_defs[id] && _defs[id].evidence) || null,
+          cite: m.cite || (_defs[id] && _defs[id].cite) || '',
           engineVersion: eng
         };
         defRecs.push(_defs[id]);
@@ -286,12 +292,16 @@
     if (collisions.length && typeof console !== 'undefined' && console.warn) {
       console.warn('[longitudinal] ' + collisions.length + ' night(s) overwritten by a same-key collision — a post-midnight start keys to the following date (DEEP-AUDIT-V F7):', collisions);
     }
+    collisions.forEach(function (c) {
+      _replaced.push(c);
+    });
     return { count: envs.length, nodes: Object.keys(nodes), rows: Object.keys(_storedIds).length, supplied: rowRecs.length, collisions: collisions };
   }
 
   function clear() {
     _rows = {};
     _defs = {};
+    _replaced = [];
     _meta = {};
     if (_db) {
       return Promise.all([_clearStore(STORE), _clearStore(DEFS)]);
@@ -498,9 +508,14 @@
   // (System-Cohesion). Emits ONLY when evidence is present, so a node that does
   // not self-describe evidence stays unbadged rather than getting a misleading
   // default. Uses the shared MetricRegistry.badge — byte-identical to the nodes.
+  /* IC-1 (Tern batch 229 F1) — a metric with no stated tier prints the words, never a disc and
+     never a default grade. The Integrator bundle carries no node registry, so it cannot look the
+     tier up, and a default `experimental` disc would be a fabricated grade (the registries rule the
+     same way). */
   function evBadge(def) {
     try {
-      return def && def.evidence && global.MetricRegistry ? global.MetricRegistry.badge(def.evidence, def.cite) : '';
+      if (def && def.evidence && global.MetricRegistry) return global.MetricRegistry.badge(def.evidence, def.cite);
+      return '<span class="ev-none" title="The node did not state an evidence tier for this metric.">tier not stated</span>';
     } catch {
       return '';
     }
@@ -540,6 +555,11 @@
     return k;
   }
 
+  /* IC-1 F2 — two recordings that share a start DATE and start more than this far apart are two
+     different nights. Twelve hours is half the day the key can span; it is a local choice, not a
+     measured threshold. */
+  var PAIR_SKEW_MAX_MS = 12 * 3600000;
+
   // cross-node metric couplings: for each pair of (nodeA·metricA, nodeB·metricB)
   // with nodeA≠nodeB, join on shared DATE and Pearson-correlate. Ranked by |r|.
   // EXPLORATORY (not multiple-comparison corrected) — surfaced as such.
@@ -556,7 +576,7 @@
       seriesFor(node, mid, includeSynthetic).forEach(function (p) {
         /* IL-2 F1 — the weight facts stay beside the value. A floor-weighted night still carries a
            measured value, and only its weight is unknown, so the pair is annotated and never dropped. */
-        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality };
+        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality, t0: typeof p.t0Ms === 'number' && isFinite(p.t0Ms) ? p.t0Ms : null, syn: !!p.synthetic };
       });
       idx[k] = { node: node, mid: mid, map: map };
     });
@@ -570,9 +590,30 @@
           ys = [],
           dts = [],
           nFloor = 0,
-          nLow = 0;
+          nLow = 0,
+          nSyn = 0,
+          nSkewRefused = 0,
+          skewMax = null,
+          skewKnown = 0;
         for (var dt in A.map) {
           if (B.map[dt] != null) {
+            /* IC-1 (Tern batch 205, report 246 F2) — the join is on the date string, and a date is the
+               recording's START date. Two starts on one date can still be two different nights (a
+               00:30 start and a 21:00 start). The skew is read from `t0Ms` and ANNOTATED. A pair
+               whose starts are further apart than half a day is two nights, so it leaves the join
+               and is counted. A pair where either start is unknown stays in, and says so. */
+            var ta = A.map[dt].t0,
+              tb = B.map[dt].t0;
+            if (ta != null && tb != null) {
+              var sk = Math.abs(ta - tb);
+              if (sk > PAIR_SKEW_MAX_MS) {
+                nSkewRefused++;
+                continue;
+              }
+              skewKnown++;
+              if (skewMax == null || sk > skewMax) skewMax = sk;
+            }
+            if (A.map[dt].syn || B.map[dt].syn) nSyn++;
             xs.push(A.map[dt].v);
             ys.push(B.map[dt].v);
             dts.push(dt);
@@ -603,6 +644,13 @@
           nFloorWeighted: nFloor,
           nLowQuality: nLow,
           nMeasured: _nMeasured(A.map, B.map, dts),
+          /* IC-1 F5 — shared days where a side is a generated (synthetic) row. */
+          syntheticDays: nSyn,
+          /* IC-1 F2 — the widest start gap among the shared days with both starts known, in
+             minutes, and how many days that covers. null when no shared day has both starts. */
+          startSkewMaxMin: skewMax == null ? null : Math.round(skewMax / 60000),
+          startSkewKnown: skewKnown,
+          skewRefused: nSkewRefused,
           dates: dts
         });
       }
@@ -619,7 +667,15 @@
       dates: datesSorted(includeSynthetic),
       nRows: _allRows(includeSynthetic).length,
       metricKeys: metricKeys(includeSynthetic),
-      engineVersions: _engineVersions(includeSynthetic)
+      engineVersions: _engineVersions(includeSynthetic),
+      replaced: _replaced.length,
+      replacedSources: _replaced
+        .map(function (c) {
+          return c.lostSrc;
+        })
+        .filter(function (v, i, a) {
+          return v && a.indexOf(v) === i;
+        })
     };
   }
   function _engineVersions(includeSynthetic) {
@@ -660,7 +716,7 @@
     return k;
   }
 
-  function _spark(vals, color, w, h, marks) {
+  function _spark(vals, color, w, h, marks, breaks) {
     w = w || 130;
     h = h || 34;
     var n = vals.length;
@@ -677,7 +733,9 @@
       };
     var d = vals
       .map(function (v, i) {
-        return (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1);
+        /* IC-1 F1 — a gap of more than one night lifts the pen: `breaks[i]` is true when point i
+           follows point i-1 by more than a night, so no line joins two readings a month apart. */
+        return (i && !(breaks && breaks[i]) ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1);
       })
       .join(' ');
     var mean = _mean(vals);
@@ -762,6 +820,9 @@
           : full.engineVersions[0]
             ? ' · engine ' + escapeHTML(full.engineVersions[0])
             : '';
+      var repNote = full.replaced
+        ? ' · <span class="long-warn">⚠ ' + full.replaced + ' night(s) replaced this session by a same-key write' + (full.replacedSources.length ? ' (lost: ' + full.replacedSources.map(escapeHTML).join(', ') + ')' : '') + '</span>'
+        : '';
       var synNote = nSyn ? ' · <b>' + nSyn + '</b> synthetic' + (inc ? '' : ' <span class="long-warn">hidden</span>') : '';
       var synCtl = nSyn
         ? '<button class="btn long-synth-toggle" id="longSynthToggle" title="Show/hide generated (synthetic) day-summaries in the views below. Real and synthetic rows for the same node|date collide by design (last write wins).">' +
@@ -780,6 +841,7 @@
         full.dates.length +
         '</b> distinct dates · survives reload' +
         synNote +
+        repNote +
         engNote +
         '<span class="long-actions">' +
         synCtl +
@@ -803,6 +865,9 @@
     } else {
       html +=
         '<p class="long-sub">Pearson <i>r</i> between metrics from <b>different nodes</b>, joined on shared dates. Exploratory — ranked by strength, not multiple-comparison corrected. Direction noted against each metric\'s healthy direction.</p>';
+      /* IC-1 F3 — the count beside the heading is every coupling found, and the grid draws the 8
+         strongest. Say so when the cap applies. */
+      if (cors.length > 8) html += '<p class="long-sub">Showing the 8 strongest of ' + cors.length + ' couplings.</p>';
       html += '<div class="cor-grid">' + cors.slice(0, 8).map(_corCard).join('') + '</div>';
     }
     html += '</div>';
@@ -857,6 +922,10 @@
           return !!(p.weightAbsent || p.lowQuality);
         });
         var nMarked = marks.filter(Boolean).length;
+        var breaks = placed.map(function (p, i) {
+          return i > 0 && _sortKey(p) - _sortKey(placed[i - 1]) > 1.5 * 86400000;
+        });
+        var nBreaks = breaks.filter(Boolean).length;
         var lastP = placed[placed.length - 1];
         var since = _nightsSince(
           _allRows(inc).filter(function (r) {
@@ -879,7 +948,7 @@
           _esc(def.label) +
           evBadge(def) +
           '</span></div>' +
-          _spark(vals, col, null, null, marks) +
+          _spark(vals, col, null, null, marks, breaks) +
           '<div class="ltc-foot"><span class="mono">' +
           +last.toFixed(2) +
           ' ' +
@@ -901,6 +970,9 @@
               '">' +
               nMarked +
               ' floor-weighted/low-quality</span>'
+            : '') +
+          (nBreaks
+            ? '<span class="ltc-offaxis" title="' + _esc('The line breaks where two readings are more than one night apart') + '">' + nBreaks + (nBreaks === 1 ? ' gap' : ' gaps') + '</span>'
             : '') +
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
@@ -1025,6 +1097,22 @@
     return capNote + '<div class="cg-scroll"><table class="cov-grid"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
+  /* IC-1 F2 + F5 — what the pairing did, printed beside `n`. A reader sees the widest start gap
+     and its day count, the days dropped as two different nights, and the days that hold a
+     generated row. A fact that is zero or unknown prints nothing, and an unknown start gap is
+     named when no shared day has both starts. */
+  function _corPairFacts(c) {
+    var out = '';
+    if (c.startSkewMaxMin != null) {
+      out += '<span class="cor-n cor-q" title="The widest gap between the two recordings\' start times, over the ' + c.startSkewKnown + ' shared day(s) where both starts are known. The pairing joins on the start DATE.">starts up to ' + c.startSkewMaxMin + ' min apart (' + c.startSkewKnown + ' of ' + c.n + ' days)</span>';
+    } else if (c.n) {
+      out += '<span class="cor-n cor-q" title="No shared day carries both start times, so the start gap is not known.">start gap unknown</span>';
+    }
+    if (c.skewRefused) out += '<span class="cor-n cor-q">' + c.skewRefused + ' day(s) left out: starts over 12 h apart</span>';
+    if (c.syntheticDays) out += '<span class="cor-n cor-q" title="A shared day holds a generated row, so part of this r comes from demo data.">' + c.syntheticDays + ' synthetic day(s)</span>';
+    return out;
+  }
+
   function _corCard(c) {
     var strong = Math.abs(c.r) >= 0.6,
       mod = Math.abs(c.r) >= 0.4;
@@ -1077,6 +1165,7 @@
           c.nLowQuality +
           ' low-quality</span>'
         : '') +
+      _corPairFacts(c) +
       '</div>' +
       '<div class="cor-note">' +
       (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') +

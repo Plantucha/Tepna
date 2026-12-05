@@ -129764,6 +129764,126 @@
       L.clear();
     });
 
+    /* IC-1a (Tern batch 205 report 246 F1-F5, batch 229 F1; Egret). The longitudinal view states what its own
+       pairing and store did: the start gap of a paired night (F2), a night the store replaced (F4), a line
+       that breaks over a gap (F1), the cap on the coupling grid (F3), a generated day inside a coupling (F5)
+       and a metric whose tier no envelope stated (229 F1). Each leg has a control beside it. */
+    group('Integrator longitudinal — IC-1a states the pairing skew, the replaced night, the gap and the missing tier', 'integrator-longitudinal · ic1a', function (T) {
+      var L = env.IntegratorLong;
+      if (!(L && typeof L.crossCorrelations === 'function' && typeof L._spark === 'function' && typeof L._corCard === 'function')) {
+        T.skip('IntegratorLong IC-1a surface present', 'IntegratorLong not loaded in this runner');
+        return;
+      }
+      var HR = 3600000;
+      var D0 = Date.UTC(2026, 5, 1, 22, 0, 0);
+      function day(i, hOff) {
+        return D0 + i * 24 * HR + (hOff || 0) * HR;
+      }
+      function ds(i) {
+        return new Date(day(i)).toISOString().slice(0, 10);
+      }
+      function envOf(node, mid, vals, skewH, extra) {
+        return Object.assign(
+          {
+            schema: { name: 'ganglior.crossnight', node: node, synthetic: !!(extra && extra.synthetic) },
+            metrics: (function () {
+              var m = {};
+              m[mid] = { label: mid, unit: 'u', goodDirection: 'up' };
+              if (extra && extra.evidence) m[mid].evidence = extra.evidence;
+              return m;
+            })(),
+            series: vals.map(function (v, i) {
+              var vv = {};
+              vv[mid] = v;
+              return { date: ds(i), t0Ms: day(i, skewH || 0), values: vv };
+            })
+          },
+          {}
+        );
+      }
+      var A = [1, 2, 3, 4, 5, 6];
+      var B = [2, 1, 4, 3, 6, 5];
+      /* F2 — start skew. */
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', A, 0), 'a.json');
+      L.ingest(envOf('HRVDex', 'rmssd', B, 2), 'b.json');
+      var c1 = L.crossCorrelations(4, true)[0];
+      T.eq('IC-1 F2 · a pair whose starts differ by 2 h reports the gap in minutes', c1 && c1.startSkewMaxMin, 120);
+      T.eq('IC-1 F2 · and the days that gap covers', c1 && c1.startSkewKnown, 6);
+      T.ok('IC-1 F2 · the card prints the gap beside n', !!c1 && L._corCard(c1).indexOf('starts up to 120 min apart (6 of 6 days)') >= 0);
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', A, 0), 'a.json');
+      L.ingest(envOf('HRVDex', 'rmssd', B, 20), 'b.json');
+      var cFar = L.crossCorrelations(4, true);
+      T.eq('IC-1 F2 · starts 20 h apart are two nights, so no day joins and no coupling forms', cFar.length, 0);
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', A, 0), 'a.json');
+      var bMix = envOf('HRVDex', 'rmssd', B, 0);
+      bMix.series[0].t0Ms = day(0, 20);
+      L.ingest(bMix, 'b.json');
+      var cMix = L.crossCorrelations(4, true)[0];
+      T.eq('IC-1 F2 · one far pair leaves the join and is counted, the other five stay', JSON.stringify(cMix && [cMix.n, cMix.skewRefused]), '[5,1]');
+      T.ok('IC-1 F2 · the card names the days left out', !!cMix && L._corCard(cMix).indexOf('1 day(s) left out: starts over 12 h apart') >= 0);
+      L.clear();
+      /* CONTROL — a pair with no t0Ms on either side says the gap is unknown and keeps every day. */
+      var aNo = envOf('OxyDex', 'odi', A, 0);
+      var bNo = envOf('HRVDex', 'rmssd', B, 0);
+      aNo.series.forEach(function (r) { delete r.t0Ms; });
+      bNo.series.forEach(function (r) { delete r.t0Ms; });
+      L.ingest(aNo, 'a.json');
+      L.ingest(bNo, 'b.json');
+      var cNo = L.crossCorrelations(4, true)[0];
+      T.ok('CONTROL · a pair with no start stamp keeps all its days', !!cNo && cNo.n === 6 && cNo.startSkewMaxMin === null);
+      T.ok('CONTROL · and the card says the start gap is unknown', !!cNo && L._corCard(cNo).indexOf('start gap unknown') >= 0);
+      L.clear();
+      /* F5 — a synthetic day inside a coupling. */
+      L.ingest(envOf('OxyDex', 'odi', A, 0, { synthetic: true }), 'a.json');
+      L.ingest(envOf('HRVDex', 'rmssd', B, 0), 'b.json');
+      var cSyn = L.crossCorrelations(4, true)[0];
+      T.eq('IC-1 F5 · six shared days where a side is generated are counted', cSyn && cSyn.syntheticDays, 6);
+      T.ok('IC-1 F5 · the card says so', !!cSyn && L._corCard(cSyn).indexOf('6 synthetic day(s)') >= 0);
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', A, 0), 'a.json');
+      L.ingest(envOf('HRVDex', 'rmssd', B, 0), 'b.json');
+      var cReal = L.crossCorrelations(4, true)[0];
+      T.ok('CONTROL · a coupling of real days prints no synthetic clause', !!cReal && cReal.syntheticDays === 0 && L._corCard(cReal).indexOf('synthetic day') < 0);
+      L.clear();
+      /* F4 — a replaced night. */
+      L.ingest(envOf('OxyDex', 'odi', [1, 2], 0), 'first.json');
+      var again = envOf('OxyDex', 'odi', [9, 8], 0);
+      again.series.forEach(function (r) { r.t0Ms += HR; });
+      var ri = L.ingest(again, 'second.json');
+      T.eq('IC-1 F4 · the ingest returns the two replaced nights', ri.collisions.length, 2);
+      T.eq('IC-1 F4 · the state counts them for this session', L.state().replaced, 2);
+      T.eq('IC-1 F4 · and names the source that was lost', JSON.stringify(L.state().replacedSources), JSON.stringify(['first.json']));
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', [1, 2], 0), 'first.json');
+      T.eq('CONTROL · one clean ingest replaces nothing', L.state().replaced, 0);
+      L.clear();
+      T.eq('CONTROL · clear() resets the count', L.state().replaced, 0);
+      /* F1 — a line breaks over a gap. */
+      var sGap = L._spark([1, 2, 3, 4], '#fff', null, null, null, [false, false, true, false]);
+      T.eq('IC-1 F1 · a break before point 3 lifts the pen once more', (sGap.match(/M/g) || []).length, 2);
+      var sNo = L._spark([1, 2, 3, 4], '#fff', null, null, null, [false, false, false, false]);
+      T.eq('CONTROL · no break draws one connected line', (sNo.match(/M/g) || []).length, 1);
+      /* 229 F1 — the tier. */
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', A, 0, { evidence: 'validated' }), 'tier.json');
+      L.ingest(envOf('OxyDex', 'odi', A, 0), 'notier.json');
+      T.eq('IC-1 229 F1 · a later envelope with no tier keeps the earlier tier', L._defOf('OxyDex', 'odi').evidence, 'validated');
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', A, 0), 'notier.json');
+      L.ingest(envOf('OxyDex', 'odi', A, 0, { evidence: 'measured' }), 'tier.json');
+      T.eq('IC-1 229 F1 · a later envelope that states a tier fills a def that had none', L._defOf('OxyDex', 'odi').evidence, 'measured');
+      L.clear();
+      L.ingest(envOf('OxyDex', 'odi', A, 0), 'a.json');
+      L.ingest(envOf('HRVDex', 'rmssd', B, 0), 'b.json');
+      var cT = L.crossCorrelations(4, true)[0];
+      T.ok('IC-1 229 F1 · a coupling label with no tier prints the words', !!cT && L._corCard(cT).indexOf('tier not stated') >= 0);
+      T.eq('IC-1 229 F1 · one note for each side of the coupling', cT ? (L._corCard(cT).match(/tier not stated/g) || []).length : -1, 2);
+      L.clear();
+    });
+
     /* IL-2 (Tern batch 198, board #12689; Kestrel #12694). The coupling card and the trend foot now carry
        what the store already held: which shared nights were floor-weighted or low-quality (F1), the date
        of the newest reading and the nights since it (F2), a hollow mark and a count for those nights (F3),
