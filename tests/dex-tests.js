@@ -66998,6 +66998,54 @@
       var remMeasured = D.sleepArchitecture(['wake', 'REM', 'light']);
       T.eq('CONTROL · REM at a witnessed onset keeps its measured 0', remMeasured.arch.latencyRemMin, 0);
     });
+    group('EEGDex mains · an open lead carrying only a line tone is not staged as sleep', 'eegdex-dsp · absence · mains', function (T) {
+      var D = env.EEGDSP || env.EegDex || env.EEGDex;
+      if (!D || typeof D.analyze !== 'function' || typeof D.epochMainsShare !== 'function') {
+        T.ok('EEGDSP.analyze and epochMainsShare are available', false, 'not loaded');
+        return;
+      }
+      var FS = 125,
+        SPE = 30 * FS,
+        NE = 6;
+      function night(tone, amp, rate) {
+        var seed = 7,
+          rate2 = rate || FS,
+          spe = 30 * rate2,
+          a = new Float64Array(spe * NE);
+        for (var i = 0; i < a.length; i++) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          var noise = seed / 4294967296 - 0.5,
+            e = Math.floor(i / spe),
+            v = 30 * noise + 15 * Math.sin((2 * Math.PI * 10 * i) / rate2);
+          if (tone && e >= 2 && e <= 3) v = amp * Math.sin((2 * Math.PI * tone * i) / rate2) + 0.5 * noise;
+          a[i] = v;
+        }
+        return a;
+      }
+      var given = ['light', 'light', 'light', 'light', 'light', 'light'];
+      function run(sig, rate) {
+        return D.analyze({ eeg: sig, fs: rate || FS, t0Ms: 0, devMs0: 0 }, { stages: given }).hypnogram;
+      }
+      var open50 = run(night(50, 20));
+      T.eq('ANTI-VACUITY · the open epoch reads a mains share near 1', open50[2].mainsShare >= 0.99, true);
+      T.eq('the open epoch is not staged', open50[2].stage, null);
+      T.eq('…and it names the cause', open50[2].absentReason, 'mains-dominated');
+      T.eq('…and carries no confidence', open50[2].conf, null);
+      T.eq('a 60 Hz line is refused the same way', run(night(60, 20))[3].absentReason, 'mains-dominated');
+      T.eq('the architecture counts the two open epochs as unscored', D.analyze({ eeg: night(50, 20), fs: FS, t0Ms: 0, devMs0: 0 }, { stages: given }).architectureUnscoredEpochs, 2);
+      // CONTROLS
+      T.eq('CONTROL · an epoch of ordinary EEG keeps its stage', open50[0].stage, 'light');
+      T.eq('CONTROL · …and reads a mains share near 0', open50[0].mainsShare < 0.05, true);
+      T.eq(
+        'CONTROL · a night with no line tone stages all six epochs',
+        run(night(0, 0)).filter(function (h) {
+          return h.stage === 'light';
+        }).length,
+        6
+      );
+      T.eq('CONTROL · a rate below the line cannot see it, so the share is null and not 0', D.epochMainsShare(night(0, 0), 0, 30 * 100, 100), null);
+      T.eq('CONTROL · a rate that holds both lines measures a share', typeof D.epochMainsShare(night(0, 0), 0, SPE, FS), 'number');
+    });
     /* HR-3 F2, DSP leg (Tern batch 192, board #12641; Kestrel #12643). `DexUnits.asSecondsDispersion`
        flags a null input, so a row with no Mode or MxDMn carried `d_si_flagged = true` and the render
        raised a unit alert over a value that was never measured. The flag now needs both inputs. */
@@ -137208,6 +137256,47 @@
       T.ok('a null Quantity in POUNDS stores null, not 0 kg', Q.Quantity(null, 'lb').value === null, 'got ' + nanOrNull(Q.Quantity(null, 'lb').value));
       T.ok('toDisplay refuses a null, so an absent weight never renders as 0 lb', Q.Quantity(null, 'kg').as('lb') === null, 'got ' + nanOrNull(Q.Quantity(null, 'kg').as('lb')));
       T.ok('toDisplay refuses a NaN at a transforming unit', Q.toDisplay(NaN, 'cm') === null, 'got ' + nanOrNull(Q.toDisplay(NaN, 'cm')));
+
+      /* QU-1 — A NAMED UNIT OUTSIDE THE VOCABULARY HAS NO SCALE. The default arms read `lbs` as
+         "already metric", so 176 lbs stored 176 and the quantity became dimensionless. The value is
+         absent now, and the Quantity names the reason. A call with no unit is a declared
+         dimensionless number and passes, as does a clinical unit the vocabulary names. */
+      T.eq('QU-1 · toMetric gives null for a misspelt unit', Q.toMetric(176, 'lbs'), null);
+      T.eq('QU-1 · toDisplay gives null for a misspelt unit', Q.toDisplay(80, 'lbs'), null);
+      T.eq('QU-1 · toMetric gives null for an empty unit name', Q.toMetric(5, ''), null);
+      T.eq('QU-1 · toDisplay gives null for an empty unit name', Q.toDisplay(5, ''), null);
+      T.eq('QU-1 · toMetric gives null for a unit that is not a string', Q.toMetric(5, 7), null);
+      T.eq('QU-1 · an inherited property name is no unit (toString)', Q.toMetric(5, 'toString'), null);
+      T.eq('QU-1 · …and toDisplay agrees (constructor)', Q.toDisplay(5, 'constructor'), null);
+      T.eq('QU-1 · toMetric with no unit passes the number', Q.toMetric(5), 5);
+      T.eq('QU-1 · toMetric with a null unit passes the number', Q.toMetric(5, null), 5);
+      T.eq('QU-1 · toDisplay with no unit passes the number', Q.toDisplay(5), 5);
+      T.eq('QU-1 · a clinical unit of the vocabulary passes toMetric (bpm)', Q.toMetric(62, 'bpm'), 62);
+      T.eq('QU-1 · …and toDisplay (mmHg)', Q.toDisplay(120, 'mmHg'), 120);
+      T.eq('QU-1 · knownUnit names a unit of the vocabulary', Q.knownUnit('kg'), true);
+      T.eq('QU-1 · knownUnit refuses a misspelt unit', Q.knownUnit('lbs'), false);
+      T.eq('QU-1 · knownUnit refuses an inherited name', Q.knownUnit('hasOwnProperty'), false);
+      T.eq('QU-1 · knownUnit refuses an absent unit', Q.knownUnit(undefined), false);
+      var qBad = Q.Quantity(176, 'lbs');
+      T.eq('QU-1 · a Quantity in an unknown unit stores no value', qBad.value, null);
+      T.eq('QU-1 · …and names the reason', qBad.reason, 'unknown-unit');
+      T.eq('QU-1 · …and is dimensionless, so it adds to no mass', qBad.dim, 'dimensionless');
+      T.eq('QU-1 · a Quantity in an inherited name stores no value', Q.Quantity(5, 'toString').value, null);
+      T.eq('QU-1 · …with the dimension as a string, not a function', Q.Quantity(5, 'toString').dim, 'dimensionless');
+      T.eq('QU-1 · a Quantity in a known unit carries no reason', Q.Quantity(80, 'kg').reason, null);
+      T.eq('QU-1 · a Quantity with no unit carries no reason', Q.Quantity(5).reason, null);
+      T.eq('QU-1 · …and keeps its number', Q.Quantity(5).value, 5);
+      var asThrew = false;
+      try {
+        Q.Quantity(80, 'kg').as('toString');
+      } catch (_e) {
+        asThrew = true;
+      }
+      T.eq('QU-1 · a mass does not read out in an inherited name', asThrew, true);
+      T.eq('QU-1 · an unknown-unit Quantity reads out as null in the same name', qBad.as('lbs'), null);
+      T.eq('QU-1 · a one-item list that spells a unit is no unit', Q.toMetric(5, ['lb']), null);
+      T.eq('QU-1 · …and knownUnit agrees', Q.knownUnit(['kg']), false);
+      T.eq('QU-1 · a dimensionless Quantity reads out as null in an inherited name, and does not throw', Q.Quantity(5).as('toString'), null);
 
       // ── asSecondsRR: seconds pass through, ms band is converted + tagged ──
       var s = Q.asSecondsRR(0.8),

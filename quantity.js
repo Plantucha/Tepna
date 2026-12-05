@@ -49,9 +49,22 @@
   // canonical (metric/SI) unit per dimension — the single source of truth.
   var CANON = { mass: 'kg', length: 'm', temp: 'C', time: 's', glucose: 'mmol/L' };
 
+  /* QU-1 — a unit is KNOWN when the vocabulary above names it. A named unit outside the vocabulary
+     has no scale: `lbs` read as "already metric" stored 176 kg for a person of 80 kg, and the
+     quantity became dimensionless. Such a value is absent (`null`), and the Quantity carries the
+     reason `unknown-unit`. A call with NO unit (null or undefined) is a declared dimensionless
+     number and passes. The own-property test keeps `toString` and `constructor` out of the vocabulary. */
+  function knownUnit(unit) {
+    return typeof unit === 'string' && Object.prototype.hasOwnProperty.call(DIM, unit);
+  }
+  function unitRefused(unit) {
+    return unit != null && !knownUnit(unit);
+  }
+
   // → metric. Pure boundary conversion; never call mid-computation.
   function toMetric(value, unit) {
     if (value == null || !isFinite(value)) return null;
+    if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
         return value * 0.45359237; // → kg
@@ -81,6 +94,7 @@
   // convert to metric immediately for math, convert back only to render).
   function toDisplay(metricValue, unit) {
     if (metricValue == null || !isFinite(metricValue)) return null;
+    if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
         return metricValue / 0.45359237;
@@ -104,14 +118,15 @@
   // A tagged quantity stored ALWAYS in its canonical metric unit.
   function Quantity(value, unit) {
     if (!(this instanceof Quantity)) return new Quantity(value, unit);
-    var dim = DIM[unit] || 'dimensionless';
+    var dim = knownUnit(unit) ? DIM[unit] : 'dimensionless';
     var canon = CANON[dim] || unit;
     this.dim = dim;
     this.unit = canon; // stored canonical
     this.value = toMetric(value, unit); // stored metric value
+    this.reason = unitRefused(unit) ? 'unknown-unit' : null; // QU-1 — why `value` is null
   }
   Quantity.prototype.as = function (unit) {
-    if ((DIM[unit] || 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
+    if ((knownUnit(unit) ? DIM[unit] : 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
     return toDisplay(this.value, unit);
   };
   Quantity.prototype.add = function (other) {
@@ -212,6 +227,7 @@
     Quantity: Quantity,
     toMetric: toMetric,
     toDisplay: toDisplay,
+    knownUnit: knownUnit,
     DIM: DIM,
     CANON: CANON,
     asSecondsRR: asSecondsRR,
