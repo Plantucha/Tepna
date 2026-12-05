@@ -1233,7 +1233,70 @@ def file_span_sec(path: str) -> float | None:
     return None
 
 
-def file_host_span_sec(path: str) -> float | None:
+ZONE_REASONS = ("stated", "configured", "absent", "no-sidecar", "zone-changed", "zone-unloadable")
+#: The two reasons that REFUSE. A consumer that cannot resolve the fold in the night's own frame
+#: must not resolve it in its own: the answer would read as a measurement of this night. The other
+#: four reasons hand back a usable zone, or an absence the caller already reports (§∅).
+ZONE_REFUSALS = ("zone-changed", "zone-unloadable")
+
+
+def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
+    """`(zone, reason)` — the zone that WROTE this night's stamps, from the night's own `STARTS.csv`.
+
+    🔴 THE NIGHT STATES ITS ZONE, AND A READER NEVER BORROWS ITS OWN (owner, 2026-12-04; brief
+    VIGIL-ZONE-TRAVELS). The box records in the local zone of wherever it is, so the zone is a fact
+    about the NIGHT. A reader in `UTC` and a reader in `Asia/Tokyo` must resolve one night's fold the
+    same way, and only a stated name can give them that.
+
+    Precedence, and the reasons it reports:
+      · `stated` — one zone name in the sidecar. It wins over every configuration.
+      · `configured` — the sidecar names none, and `TEPNA_CAPTURE_TZ` does. The deployment answers
+        for a night that predates the column.
+      · `absent` / `no-sidecar` — nothing names a zone, so the answer is `None` (§∅). The caller
+        reads its own `zone_stated` as false and says so.
+      · `zone-changed` — the night holds TWO zone names, so no single zone describes it. A travelling
+        box crossed a `timedatectl set-timezone` mid-night. This REFUSES and does NOT fall back to a
+        configured zone, because a fall-back would answer with a zone the night contradicts.
+      · `zone-unloadable` — the stated name does not load here. The tzdata of the READER is short,
+        which is a fact about this machine and never a reason to substitute another zone.
+
+    A refusal and a configured fall-back are deliberately different roads. `capture_zone()` RAISES on
+    an unknown name, because that name is an operator's own configuration. A name read from a file is
+    DATA, so it refuses with a reason instead and leaves every other night readable."""
+
+    def _configured(why: str) -> tuple[ZoneInfo | None, str]:
+        # ONE call, because `capture_zone()` RAISES on a name it cannot load and a second call would
+        # read the variable twice for one answer.
+        cfg = capture_zone()
+        return (cfg, "configured") if cfg is not None else (None, why)
+
+    path = os.path.join(night_dir, writers.STARTS_NAME)
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            rows = fh.read().splitlines()[1:]
+    except OSError:
+        return _configured("no-sidecar")
+    names = []
+    for line in rows:
+        cells = line.split(";")
+        if len(cells) < 7:
+            continue  # a row older than the column, or a torn one: it names no zone
+        name = cells[6].strip()
+        if name and name not in names:
+            names.append(name)
+    if not names:
+        return _configured("absent")
+    if len(names) > 1:
+        return None, "zone-changed"
+    try:
+        return ZoneInfo(names[0]), "stated"
+    except (KeyError, OSError, ValueError):
+        # Every loader failure reads the same here — an unknown key, a short tzdata, an unreadable
+        # file. The night still stated a zone, and this machine cannot resolve it.
+        return None, "zone-unloadable"
+
+
+def file_host_span_sec(path: str, *, zone: ZoneInfo | None = None, zone_reason: str | None = None) -> float | None:
     """Elapsed time the file's HOST stamps cover — for a stream that carries no device clock at all.
 
     `file_span_sec` is preferred wherever it can answer, because the device clock is era-correct by
@@ -1261,7 +1324,16 @@ def file_host_span_sec(path: str) -> float | None:
     # ONE read for the whole file: the zone that WROTE these stamps. It makes the ambiguity test
     # below a property of the file rather than of the reader's own zone (residue
     # 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone).
-    zone = capture_zone()
+    # `zone` IS THE NIGHT'S OWN, and a caller that already resolved it passes it rather than reading
+    # the sidecar once per file. `None` asks, and `night_zone` reads the file's own folder.
+    if zone is None and zone_reason is None:
+        zone, zone_reason = night_zone(os.path.dirname(path))
+    if zone_reason in ZONE_REFUSALS:
+        # THE NIGHT'S OWN FRAME IS UNDECIDABLE, so the ambiguity test below has nothing to run in.
+        # Before the night stated its zone this read `capture_zone()`, and falling through to the
+        # READER's zone would turn a refusal into a confident span (§∅). The reason travels from
+        # `night_zone`, so one undecidable night refuses and every other night still answers.
+        return None
     try:
         with open(path, "rb") as fh:
             # LEADING COMMENTS COME FIRST IN THESE FILES, and skipping them is not cosmetic: the ring's
@@ -1858,6 +1930,9 @@ def scan_night(night_dir: str) -> list[dict]:
         names = os.listdir(night_dir)
     except OSError:
         return []
+    # ONE resolution for the whole night, because the zone is a fact about the night and the sidecar
+    # that states it would otherwise be read once per file.
+    _zone, _why = night_zone(night_dir)
     out = []
     for n in sorted(names):
         if n == _SUMMARY_NAME:
@@ -1890,7 +1965,7 @@ def scan_night(night_dir: str) -> list[dict]:
                 # quantity from `span_sec` (see file_host_span_sec) and never a substitute for it:
                 # it exists so a stream with NO nominal rate and NO device clock can still say
                 # whether it was delivering, instead of being reported as zero.
-                "host_span_sec": None if _span else file_host_span_sec(path),
+                "host_span_sec": None if _span else file_host_span_sec(path, zone=_zone, zone_reason=_why),
             }
         )
     return out
@@ -2552,6 +2627,12 @@ def arrival_quality(night_dir: str) -> list[dict]:
         names = [n for n in sorted(os.listdir(night_dir)) if n.endswith("_PMDARRIVAL.csv")]
     except OSError:
         return out
+    # ONE resolution for the night, read before the first row. A STATED zone reaches every resolver
+    # below. `None` still means ASK to `LocalStampResolver`, so an absent or REFUSED zone leaves this
+    # road exactly where it stood before the night stated anything — on `capture_zone()`, and on the
+    # reader's own zone when nothing configures one. That gap is logged, not fixed here: this road
+    # holds no refusal road for its offsets, and one belongs in its own unit.
+    _night_zone, _ = night_zone(night_dir)
     for name in names:
         path = os.path.join(night_dir, name)
         # (host_ms, host_ms - device_ms, device_ns) per packet — a TRIPLE, not a float. The
@@ -2604,9 +2685,11 @@ def arrival_quality(night_dir: str) -> list[dict]:
                             continue
                         # The fall-back hour is decided by host−device continuity, per stream, never
                         # by `fold=0` (residue 2026-09-13-dst-fallback-splits-the-host-axis).
-                        host_ms = folds.setdefault((row.get("device", ""), meas), LocalStampResolver()).resolve_ms(
-                            datetime.fromisoformat(ts), dev_ms=_POLAR_EPOCH_MS + dev_ns / 1e6
-                        )
+                        # The ZONE is the night's own, so this reader resolves the fold the way the box
+                        # wrote it, in any process zone (brief VIGIL-ZONE-TRAVELS).
+                        host_ms = folds.setdefault(
+                            (row.get("device", ""), meas), LocalStampResolver(_night_zone)
+                        ).resolve_ms(datetime.fromisoformat(ts), dev_ms=_POLAR_EPOCH_MS + dev_ns / 1e6)
                         # 🔴 SUBTRACT THE DEVICE EPOCH. `host_ms` counts from 1970 and `dev_ns` from
                         # 2000, so differencing them raw added the 946 684 800 000 ms between the two
                         # epochs to every reading — and CERTIFIED it, because nothing downstream

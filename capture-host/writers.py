@@ -3097,7 +3097,10 @@ STARTS_NAME = "STARTS.csv"
 # `2026-09-28-writer-records-no-utc-offset`. Appended and never inserted, for the reason OXYFRAME_COLUMNS
 # states: a positional reader of the older layout must keep working, and columns are addressed by header
 # NAME. A resumed file keeps whatever shape it already has (see `fresh` below): the header is written once.
-_STARTS_HEADER = "Phone timestamp;pid;git;dirty;adapter;utc_offset_sec\n"
+_STARTS_HEADER = "Phone timestamp;pid;git;dirty;adapter;utc_offset_sec;tz\n"
+# `tz` IS APPENDED LAST, so a positional reader of the first six columns reads what it always
+# read. BLANK IS THE ABSENCE (§∅): a box that names no zone writes nothing there, and `UTC` is
+# a real answer no reader may invent for it.
 
 
 def _utc_offset_sec(when: _dt.datetime) -> int | None:
@@ -3124,6 +3127,46 @@ def _utc_offset_sec(when: _dt.datetime) -> int | None:
     except (ValueError, OSError, OverflowError):
         return None
     return None if off is None else int(off.total_seconds())
+
+
+_LOCALTIME_LINK = "/etc/localtime"
+_ZONE_FILE = "/etc/timezone"
+_ZONEINFO_MARK = "/zoneinfo/"
+
+
+def host_zone_name(localtime_link: str = _LOCALTIME_LINK, zone_file: str = _ZONE_FILE) -> str | None:
+    """The host's IANA zone NAME, for example `America/New_York` — or None when nothing names it.
+
+    ⚠️ THE OFFSET CANNOT ANSWER THE FOLD QUESTION, which is why this sits beside `utc_offset_sec`
+    rather than replacing it. An offset is one instant's property, so a reader holding `-18000`
+    cannot tell whether a 01:30 label on a fall-back night named two instants or one. The zone's
+    RULES decide that, and a rule set has a name.
+
+    THE BOX TRAVELS (owner, 2026-12-04; brief VIGIL-ZONE-TRAVELS). The capture zone is the zone of
+    wherever vigil records, so this reads at every session open and caches nothing. A reader that
+    pins one name goes stale on the first flight.
+
+    Read from `/etc/localtime`, the state `timedatectl show` reports and the state glibc resolves
+    local time through. The symlink target carries the name. `/etc/timezone` answers on a box that
+    writes the file instead of linking.
+
+    ∅ NONE, NEVER A GUESS. A box whose `/etc/localtime` is a copy rather than a link names no zone,
+    and `UTC` would be a claim it never made."""
+    try:
+        target = os.readlink(localtime_link)
+    except OSError:
+        target = ""
+    mark = target.find(_ZONEINFO_MARK)
+    if mark >= 0:
+        name = target[mark + len(_ZONEINFO_MARK) :].strip("/").strip()
+        if name:
+            return name
+    try:
+        with open(zone_file, encoding="utf-8") as fh:
+            name = fh.readline().strip()
+    except OSError:
+        return None
+    return name or None
 
 
 PMDNEG_NAME = "PMDNEG.csv"
@@ -3373,6 +3416,8 @@ def append_daemon_start(
                         str(adapter or ""),
                         # ∅ blank when the zone could not be determined — never 0, which is UTC.
                         "" if (_off := _utc_offset_sec(when)) is None else str(_off),
+                        # The NAME, which carries the fold rules the offset cannot. Blank is absence.
+                        host_zone_name() or "",
                     )
                 )
                 + "\n"
