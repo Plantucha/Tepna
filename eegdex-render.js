@@ -138,6 +138,9 @@
   ];
 
   function clearSummary() {
+    /* A clear ends a review too: the banner leaves with the stored night it described, so a
+       recording dropped next is never read under a "not recomputed" sentence. */
+    clearReviewChrome();
     for (var i = 0; i < SUMMARY_SLOTS.length; i++) {
       var c = $(SUMMARY_SLOTS[i][0]);
       if (c) {
@@ -1348,6 +1351,156 @@
     }
   }
 
+  /* ── SELF-INGEST · THE REVIEW OF THIS NODE'S OWN EXPORT ──────────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`; the pattern is the
+     CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03. It draws only when the app hands it the
+     result of `EEGDSP.loadOwnExport`. The CSS is injected from THIS module and never from the
+     `.src.html` shell.
+
+     EVERY NUMBER IS THE STORED ONE. The cards are the same builders the live page uses, over the
+     view `EEGDSP.reviewSummary` rebuilt from the export, so a stored value keeps its badge and its
+     own absence reason. A figure whose input the export does not carry is GREYED with the name of
+     that input, and no curve is drawn for it (§∅). */
+  var REVIEW_BANNER_ID = 'egReviewBanner';
+
+  function injectSelfIngestCSS() {
+    if (typeof document === 'undefined' || document.getElementById('eeg-selfingest-css')) return;
+    var css =
+      '.eeg-review-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:13px 18px;border-radius:12px;background:rgba(255,184,77,.08);border:1px solid rgba(255,184,77,.28);font-size:13px;color:var(--text2);line-height:1.5}' +
+      '.eeg-review-banner .erb-tag{display:inline-flex;align-items:center;gap:6px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:11px;color:var(--amber,#FFB84D)}' +
+      '.eeg-review-banner .erb-dot{width:8px;height:8px;border-radius:50%;background:var(--amber,#FFB84D)}' +
+      '.eeg-greyed{opacity:.72}.eeg-greyed strong{display:block;color:var(--text2);font-size:13px;margin-bottom:4px}' +
+      '@media print{body.eeg-review .eeg-greyed-card{display:none!important}}';
+    var st = document.createElement('style');
+    st.id = 'eeg-selfingest-css';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function clearReviewChrome() {
+    if (typeof document === 'undefined') return;
+    var b = document.getElementById(REVIEW_BANNER_ID);
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    if (document.body && document.body.classList) document.body.classList.remove('eeg-review');
+    for (var i = 0; i < SUMMARY_SLOTS.length; i++) {
+      var c = $(SUMMARY_SLOTS[i][0]);
+      if (c && c.classList) c.classList.remove('eeg-greyed-card');
+    }
+  }
+
+  /* The banner names the build that MADE the export, never this page's own build. A field the
+     export does not carry is named as absent. */
+  function reviewBannerHtml(review) {
+    var p = (review && review.provenance) || null,
+      made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
+      n = review && review.events ? review.events.length : 0;
+    return (
+      '<span class="erb-tag"><span class="erb-dot"></span>Review mode</span><span>' +
+      esc(
+        'This is EEGDex’s own export, shown as stored and not recomputed on load. ' +
+          (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
+          (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
+          (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
+          n +
+          ' stage-change events are stored. The export carries no raw samples, so the figures over them are greyed below.'
+      ) +
+      '</span>'
+    );
+  }
+
+  function greyedHtml(what, needs) {
+    return (
+      '<p class="eg-empty eeg-greyed"><strong>' +
+      esc(what) +
+      ' — not in this export</strong>' +
+      esc('This figure reads ' + needs + ', and the export does not carry it. Open the recording itself to draw it.') +
+      '</p>'
+    );
+  }
+
+  /* [content id, heading id, figure name, the input the export lacks] */
+  var REVIEW_GREYED = [
+    ['egSpectroCard', 'egSpectro', 'Spectrogram', 'the per-epoch spectrum'],
+    ['egBandTimeCard', 'egBandTime', 'Band power over time', 'the per-epoch band shares'],
+    ['egSwaCard', 'egSwa', 'Slow-wave activity', 'the per-stretch slow-wave fit'],
+    ['egRasterCard', 'egRaster', 'Spindle raster', 'the spindle detections'],
+    ['egSqTableCard', 'egSqTable', 'Signal-quality table', 'the per-channel census of the raw samples']
+  ];
+
+  function renderReview(review) {
+    var st = $('egStatus'),
+      v = review && review.ok ? review.view : null,
+      i;
+    clearSummary();
+    if (!v) {
+      if (st) st.textContent = (review && review.message) || 'nothing to review';
+      return;
+    }
+    injectSelfIngestCSS();
+    var anchor = $('egKPI');
+    if (typeof document !== 'undefined' && anchor && anchor.parentNode) {
+      var ban = document.createElement('div');
+      ban.id = REVIEW_BANNER_ID;
+      ban.className = 'eeg-review-banner';
+      setHTML(ban, reviewBannerHtml(review));
+      anchor.parentNode.insertBefore(ban, anchor);
+      if (document.body && document.body.classList) document.body.classList.add('eeg-review');
+    }
+    var arch = v.architecture || {},
+      b = v.bands || {},
+      pop = b.population || {},
+      ab = v.architectureAbsence || {},
+      archWhy = function (key) {
+        return ab[key] ? ARCH_WHY[ab[key]] || ab[key] : 'absent, with no reason given';
+      },
+      spk = v.spindles || null,
+      k = '';
+    k += kpi('% Analyzable', pct(v.quality ? v.quality.analyzablePct : null), (v.nEpochs == null ? '—' : v.nEpochs) + ' epochs');
+    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (v.epochSec || '—') + ' s', archWhy('TST'));
+    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span', archWhy('SE'));
+    k += kpi('Light %', pct(arch.lightPct), 'of total sleep time', archWhy('lightPct'));
+    k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time', archWhy('deepPct'));
+    k += kpi('REM %', pct(arch.remPct), 'of total sleep time', archWhy('remPct'));
+    k += kpi(
+      'Spindles',
+      spk && spk.density != null ? num(spk.density, 2) + ' /min' : '—',
+      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer',
+      (spk && spk.reason) || 'no spindle answer'
+    );
+    /* The export carries the number and not the amplitude unit, so the tile says which of the two
+       is absent instead of calling the unit undeclared. */
+    k += kpi('Total Power', num(b.totalPower, 3), 'median epoch · the export carries no amplitude unit', b.reason || 'no band summary');
+    k += kpi(
+      'α/θ',
+      num(b.alphaTheta, 3),
+      b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
+      b.ratioReason || b.reason || 'refused'
+    );
+    var grid = $('egKpiGrid');
+    if (grid) setHTML(grid, k);
+    if (anchor) anchor.style.display = '';
+    var sn = synthNote(v);
+    fill('egHypnoCard', 'egHypno', sn + hypnoHtml(v, null));
+    fill('egArchCard', 'egArch', sn + archHtml(v));
+    fill('egBandsCard', 'egBands', sn + bandHtml(v));
+    fill('egAbsenceCard', 'egAbsence', sn + absenceHtml(v));
+    fill('egQualityCard', 'egQuality', sn + qualityHtml(v));
+    for (i = 0; i < REVIEW_GREYED.length; i++) {
+      fill(REVIEW_GREYED[i][0], REVIEW_GREYED[i][1], greyedHtml(REVIEW_GREYED[i][2], REVIEW_GREYED[i][3]));
+      var gc = $(REVIEW_GREYED[i][0]);
+      if (gc && gc.classList) gc.classList.add('eeg-greyed-card');
+    }
+    if (st) {
+      st.textContent =
+        'Review of a stored EEGDex export — not recomputed · ' +
+        (v.source === 'synthetic' ? 'synthetic — not a recording · ' : '') +
+        (v.channel || 'channel label absent') +
+        ' · ' +
+        (v.nEpochs == null ? '—' : v.nEpochs) +
+        ' epochs';
+    }
+  }
+
   /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). The slab lives in
      `sq-table.js`, which EEGDex.src.html loads before this module. The factory refuses a partial
      dependency set, so this node declares what it holds and what it does not: the badge hook and
@@ -1368,6 +1521,12 @@
     synthNote: synthNote,
     renderSummary: renderSummary,
     clearSummary: clearSummary,
+    /* SELF-INGEST: the review of this node's own export, and its three pure builders. */
+    renderReview: renderReview,
+    reviewBannerHtml: reviewBannerHtml,
+    greyedHtml: greyedHtml,
+    injectSelfIngestCSS: injectSelfIngestCSS,
+    REVIEW_GREYED: REVIEW_GREYED,
     SUMMARY_SLOTS: SUMMARY_SLOTS,
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
