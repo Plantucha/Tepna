@@ -146455,6 +146455,120 @@
       );
     });
 
+    /* ════ SELF-INGEST (RL-1) — MotionDex reloads its OWN node-export ═══════════════════════════
+       Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`: `Glossary.html`
+       promised the path for all nine nodes, and this node carried none of it. The acceptance rule
+       is the OxyDex pilot's §2 (SELF-INGEST-2026-06-27): the values shown after a reload EQUAL the
+       export's stored values. So the LOSSLESS leg below deep-compares the returned block against
+       the source, rather than spot-checking members. */
+    group('MotionDex loadOwnExport — whose export is this, and is the reload lossless (RL-1)', 'motiondex-dsp · self-ingest · absence', function (T) {
+      var M = env.MOTIONDSP || env.MotionDex;
+      if (!M || typeof M.loadOwnExport !== 'function') {
+        T.skip('MOTIONDSP.loadOwnExport available', 'motiondex-dsp not wired in this lane');
+        return;
+      }
+      var L = function (j) {
+        return M.loadOwnExport(j);
+      };
+      var ne = function (o) {
+        var j = { schema: { name: 'ganglior.node-export', node: 'MotionDex' } };
+        for (var k in o) j[k] = o[k];
+        return j;
+      };
+
+      // ── NOT OURS AT ALL ───────────────────────────────────────────────────────────────────────
+      T.eq('null is refused as not-node-export', (L(null) || {}).reason, 'not-node-export');
+      T.eq('…so is a foreign schema name', (L({ schema: { name: 'other', node: 'MotionDex' } }) || {}).reason, 'not-node-export');
+      T.eq('…and a bare object', (L({}) || {}).reason, 'not-node-export');
+
+      // ── OURS, BUT ANOTHER NODE'S ──────────────────────────────────────────────────────────────
+      var foreign = L({ schema: { name: 'ganglior.node-export', node: 'EEGDex' } });
+      T.eq('an EEGDex export is foreign-node, not not-node-export', foreign && foreign.reason, 'foreign-node');
+      T.eq('…and it names the node, so the message can point somewhere', foreign && foreign.node, 'EEGDex');
+      T.eq('…and the message names it', foreign && foreign.message, 'This is a EEGDex export — open it in EEGDex, or drop it into the Integrator to fuse.');
+      T.eq(
+        'an unnameable node degrades to a generic message, not a broken one',
+        (L({ schema: { name: 'ganglior.node-export', node: '' } }) || {}).message,
+        'This is a non-MotionDex export — open it in its own node, or drop it into the Integrator to fuse.'
+      );
+
+      // ── OURS, AND LOSSLESS ────────────────────────────────────────────────────────────────────
+      var motion = {
+        supineFrac: 0.41,
+        dwellFrac: 0.52,
+        immobileFrac: null,
+        immobileFracReason: 'no-epoch-grid',
+        sqi: 0,
+        sqiReason: null,
+        activitySeries: [{ tMs: 1, count: 3, moving: true, reason: null }]
+      };
+      var rec = { startEpochMs: 1781128800000, durSec: 28800 };
+      var src = ne({ kernel: { k: 1 }, recording: rec, motion: motion, ganglior_events: [{ t: '23:10:00', impulse: 'posture-change', node: 'MotionDex', conf: 0.8 }] });
+      var one = L(JSON.parse(JSON.stringify(src)));
+      T.ok('a MotionDex export loads', one && one.ok === true, JSON.stringify(one && one.reason));
+      T.eq('…in review mode', one && one.reviewMode, true);
+      T.eq('…as one element with no recordings carrier', one && one.elements.length, 1);
+      T.eq('…and not multi-night', one && one.multiNight, false);
+      T.eq('the motion block comes back VERBATIM', JSON.stringify(one && one.motion), JSON.stringify(motion));
+      T.eq('…and so does the recording block', JSON.stringify(one && one.recording), JSON.stringify(rec));
+      T.eq('…and the kernel', JSON.stringify(one && one.kernel), JSON.stringify({ k: 1 }));
+      /* §∅ — a measured 0 SQI must survive the reload as 0. An `|| null` on this read would publish
+         a measured zero as an absence, which is the same defect as the reverse. */
+      T.eq('a measured 0 in the export stays 0, never null', one && one.motion && one.motion.sqi, 0);
+      T.eq('…and an absent member keeps its own reason', one && one.motion && one.motion.immobileFracReason, 'no-epoch-grid');
+
+      // ── THE CALLER'S OBJECT IS NOT TOUCHED ────────────────────────────────────────────────────
+      var live = { recording: rec, motion: motion };
+      var loaded = L(ne({ recordings: [live] }));
+      T.eq('elements are stamped _fromExport', loaded && loaded.elements[0]._fromExport, true);
+      T.eq('…and _reviewMode', loaded && loaded.elements[0]._reviewMode, true);
+      T.ok("…and are a COPY, so the caller's object is not stamped", live._fromExport === undefined, 'caller object was stamped in place');
+      T.eq('a one-element recordings carrier reads as a single session', loaded && loaded.multiNight, false);
+      T.eq('two elements read as multi-night', (L(ne({ recordings: [live, live] })) || {}).multiNight, true);
+
+      // ── THE EVENTS KEEP A CLOCK, AND AN UNPLACEABLE ONE STAYS VISIBLE ─────────────────────────
+      /* §6 — `t` is date-less, so the consumer rebuilds the stamp from `recording.startEpochMs`.
+         A bare `tMs` key would read every `t`-only event as 1970 and LED the reloaded timeline. */
+      var evs = L(
+        ne({
+          recording: rec,
+          motion: motion,
+          ganglior_events: [{ t: '23:50:00', impulse: 'late' }, { t: '22:10:00', impulse: 'early' }, { impulse: 'unplaceable' }]
+        })
+      );
+      T.eq('the events sort on the rebuilt clock', evs && evs.events[0] && evs.events[0].impulse, 'early');
+      T.eq('…and the later one follows', evs && evs.events[1] && evs.events[1].impulse, 'late');
+      T.eq('…and an unplaceable event is kept LAST, never dropped and never 1970', evs && evs.events[2] && evs.events[2].impulse, 'unplaceable');
+      T.eq('…and no event is lost', evs && evs.events.length, 3);
+    });
+
+    /* The VIEW is a projection of the export, so the absence arm is the part a gate must reach:
+       `mdv` is the one place this view draws a null, and §∅ says it names the reason there. */
+    group('MotionDex review view — an absence names its reason, and a measured 0 is drawn (RL-1)', 'motiondex-render · self-ingest · absence', function (T) {
+      var MU = env.MOTIONUI;
+      if (!MU || typeof MU.reviewValue !== 'function') {
+        T.skip('MOTIONUI.reviewValue available', 'motiondex-render.js is not wired in this lane');
+        return;
+      }
+      var v = MU.reviewValue;
+      T.eq('a measured value is drawn with its unit', v(41.2, ' %', 1).text, '41.2 %');
+      T.eq('…and a measured 0 is a VALUE, not an absence', v(0, ' %', 1).absent, false);
+      T.eq('…drawn as 0.0 %', v(0, ' %', 1).text, '0.0 %');
+      var ab = v(null, ' %', 1, 'no-epoch-grid');
+      T.eq('a null is an absence', ab.absent, true);
+      T.eq('…it never reads as a number', ab.text, 'not measured');
+      T.eq('…and it carries the export’s own reason', ab.sub, 'no-epoch-grid');
+      T.ok('a reason-less null says that too, rather than inventing one', /no value and no reason/.test(v(null, ' %', 1).sub), v(null, ' %', 1).sub);
+      /* A non-finite number is not a measurement either: JSON cannot carry one, so it arrives only
+         from a bad hand-built envelope, and it must not print as "NaN %". */
+      T.eq('NaN is an absence, not a drawn NaN', v(NaN, ' %', 1, 'r').absent, true);
+      T.eq('Infinity too', v(Infinity, ' %', 1, 'r').absent, true);
+      if (typeof MU.reviewTimeline === 'function') {
+        T.ok('an empty event list says the node placed no impulse, not that the night was quiet', /placed no impulse/.test(MU.reviewTimeline([])), 'empty timeline text');
+        T.ok('…and an unplaceable event is labelled, not dated', /unplaceable/.test(MU.reviewTimeline([{ impulse: 'x' }])), 'unplaceable label');
+      }
+    });
+
     /* MULTI-SENSOR-DERIVATIONS §1.2 — positional OSA from MotionDex body position.
        Two things this pins that BOTH shipped broken before it existed:
        (a) MotionDex must be a REGISTERED Integrator node (NODE_COLORS + KNOWN_NODES) — otherwise the R2

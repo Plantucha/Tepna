@@ -122,9 +122,58 @@ import { MOTIONUI } from './motiondex-render.js';
       .join('; ');
   }
 
+  /* SELF-INGEST (RL-1) — a dropped MotionDex `ganglior.node-export` opens as a review-mode VIEW of
+     the stored summary, with no recompute. A foreign export shows the reader's own redirect message,
+     because "open it in its own node" is more use than "no ACC stream read". The detection runs
+     BEFORE the slot router, which would otherwise set a .json file aside as an unknown stream.
+     Review mode writes no `RESULT`, so the export button stays disabled and `exportGanglior` cannot
+     re-emit a view as if this node had computed it. */
+  function mdTryReviewLoad(files) {
+    var jsons = files.filter(function (f) {
+      return /\.json$/i.test(f.name || '');
+    });
+    if (!jsons.length) return Promise.resolve(false);
+    return Promise.all(
+      jsons.map(function (f) {
+        return readText(f).then(function (txt) {
+          var j = null;
+          try {
+            j = JSON.parse(txt);
+          } catch (_pe) {}
+          return { name: f.name, json: j };
+        });
+      })
+    ).then(function (read) {
+      for (var i = 0; i < read.length; i++) {
+        var j = read[i].json;
+        if (!(j && j.schema && j.schema.name === 'ganglior.node-export')) continue;
+        var res = MOTIONDSP && typeof MOTIONDSP.loadOwnExport === 'function' ? MOTIONDSP.loadOwnExport(j) : null;
+        if (res && res.ok) {
+          MOTIONUI.renderSummary(null);
+          MOTIONUI.reviewView(res);
+          setExportReady(false);
+          setStatus('Loaded MotionDex export ' + read[i].name + ' \u2014 review mode (not recomputed).');
+          return true;
+        }
+        if (res && res.reason === 'foreign-node') {
+          setStatus(res.message);
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
   function ingestFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
+    if (typeof MOTIONUI.clearReview === 'function') MOTIONUI.clearReview();
+    mdTryReviewLoad(files).then(function (handled) {
+      if (!handled) _ingestStreams(files);
+    });
+  }
+
+  function _ingestStreams(files) {
     var input = {},
       names = [],
       aside = [];
