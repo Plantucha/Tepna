@@ -29,9 +29,9 @@ The block `pulseAmplitudeVariability` is on the full analysis export only. The n
 
 Read the corpus run of `tools/ppgv-checks.mjs`. It writes both verdicts to the session scratchpad as `ppgv_checks.json`. If the scratchpad is gone, run `node tools/ppgv-checks.mjs --out analysis/ppgv_checks_2026-12-05.json` again; it reads `/srv/data/tepna-corpus/uploads/captures`.
 
-Then commit the two verdicts as `analysis/ppgv_checks_2026-12-05.json`, write both results into the brief's section 5 as they came, and tick the Check A and B box.
+Then commit the two verdicts as `analysis/ppgv_checks_2026-12-05.json`. Write both results into the brief's section 5 as they came, and tick the Check A and B box.
 
-The tool is committed with its row in `tools/verdict-adoption.json`. Its selftest passes 11 of 11, and `verify:verdict-adoption` is green.
+Commit 6 holds the tool and its row in `tools/verdict-adoption.json`. Its selftest passes 11 of 11, and `verify:verdict-adoption` is green.
 
 Items 2, 3, 4, 6 and 7 are DONE in commit 5.
 
