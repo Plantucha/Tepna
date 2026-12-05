@@ -201,6 +201,9 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
+        },
+        "ownWeight": {
+          "weightAbsentCount": 0
         }
       },
       "respRate": {
@@ -259,6 +262,9 @@
           "sqiConf": 0.97,
           "supineFrac": 100,
           "respRate": 15.1
+        },
+        "metricWeights": {
+          "supineFrac": 1
         }
       },
       {
@@ -273,6 +279,9 @@
           "sqiConf": 0.97,
           "supineFrac": 100,
           "respRate": 10.5
+        },
+        "metricWeights": {
+          "supineFrac": 1
         }
       }
     ],
@@ -372,6 +381,7 @@
         },
         "dwellCoveredEpochs": 4,
         "dwellLowCoverageEpochs": 0,
+        "dwellCoveredFrac": 1,
         "dwellFracReason": null,
         "coveredFrac": 1,
         "immobileFrac": 1,
@@ -586,6 +596,7 @@
         },
         "dwellCoveredEpochs": 4,
         "dwellLowCoverageEpochs": 0,
+        "dwellCoveredFrac": 1,
         "dwellFracReason": null,
         "coveredFrac": 1,
         "immobileFrac": 1,
