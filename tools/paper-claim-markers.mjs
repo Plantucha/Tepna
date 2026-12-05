@@ -25,16 +25,21 @@
  *   node tools/paper-claim-markers.mjs --selftest
  *
  * THE POPULATION, AND WHY EVERY EXCLUSION SHRINKS THE FINDING SET. Eligible is each `papers/*.html`
- * file. Four classes leave the checked set with a named reason, and each withholds judgement:
+ * file. Three classes leave the checked set with a named reason, and each withholds judgement:
  *
  *   | class                            | why this screen cannot decide it |
  *   |----------------------------------|----------------------------------|
- *   | `index-page`                     | `papers/papers.html` lists the papers; it publishes no result of its own |
  *   | `no-published-number`            | the body states no number, so there is nothing for a marker to bind |
  *   | `declared-not-a-paper`           | a reader declared the page a tool or an index, not a paper |
  *   | `declared-no-empirical-claim`    | a reader declared the page a perspective that states no result |
  *
- * THE LAST TWO ARE DECLARED, AND THE FIRST TWO ARE COMPUTED. Residue row
+ * THE INDEX IS CHECKED SINCE 2026-12-05 (PP-3). `papers/papers.html` was a fourth class, `index-page`,
+ * on the ground that it publishes no result of its own. Its cards restate each paper's numbers, and
+ * 15 cards went stale in five weeks with no gate to report it. So the index now carries markers too,
+ * each one an HTML comment directly before the digits it binds, and `indexUnbound` reds a marker
+ * whose next visible number differs from its value. The suite's resolver holds the value to the record.
+ *
+ * THE LAST TWO ARE DECLARED, AND THE FIRST ONE IS COMPUTED. Residue row
  * `2026-11-29-publishesnumber-counts-markup-digits-so-two-papers-cannot-leave-the-baseline` measured
  * two pages whose every digit token is a section number, a version string, a product name, a licence
  * identifier or an undecoded entity. The number screen ruled both in, so each one sat in the baseline
@@ -117,7 +122,7 @@ const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 export const BASELINE_PATH = 'tools/paper-claim-marker-baseline.json';
 export const DECLARED_REASONS = ['not-a-paper', 'no-empirical-claim'];
 export const DECLARED_FIELDS = ['reason', 'why', 'declaredBy', 'declared'];
-export const EXCLUSION_REASONS = ['index-page', 'no-published-number', ...DECLARED_REASONS.map((r) => `declared-${r}`)];
+export const EXCLUSION_REASONS = ['no-published-number', ...DECLARED_REASONS.map((r) => `declared-${r}`)];
 export const INDEX_PAGE = 'papers/papers.html';
 export const ARTIFACT_DIR = 'analysis/published-numbers';
 export const DECLARED_NOTE =
@@ -166,6 +171,40 @@ export function publishesNumber(body) {
   return NUMBER_RE.test(s);
 }
 
+/* A marker of the index: one comment, then the digits it binds with no character between them. */
+const INDEX_MARK_RE = /<!--\s*CLAIM\s+([A-Za-z][A-Za-z0-9_]*)\s*=\s*(-?\d+(?:\.\d+)?)\s+FROM\s+\S+\s*-->/g;
+const INDEX_DIGITS_RE = /^(&minus;|[\u2212+-])?(\d[\d,]*(?:\.\d+)?)/;
+
+/**
+ * The index markers that do not bind the number printed after them.
+ *
+ * A card marker is a comment, so a reader of the page never sees it. That makes it possible to edit
+ * the visible digits and leave the marker, and the resolver would still read the marker as true. So
+ * each marker must stand directly before a number equal to its value, and a marker written as visible
+ * text is reported too, because the index prints no marker.
+ *
+ * @param {string} html the index source
+ * @returns {string[]} one line per marker that binds nothing
+ */
+export function indexUnbound(html) {
+  const src = String(html || '');
+  const out = [];
+  let inComment = 0;
+  for (const m of src.matchAll(INDEX_MARK_RE)) {
+    inComment++;
+    const tok = src.slice(m.index + m[0].length).match(INDEX_DIGITS_RE);
+    if (!tok) {
+      out.push(`${m[1]} = ${m[2]} stands before no number`);
+      continue;
+    }
+    const seen = Number(tok[2].replace(/,/g, '')) * (tok[1] && tok[1] !== '+' ? -1 : 1);
+    if (seen !== Number(m[2])) out.push(`${m[1]} = ${m[2]} stands before ${tok[0]}`);
+  }
+  const all = [...src.matchAll(new RegExp(CLAIM_RE.source, 'g'))].length;
+  if (all !== inComment) out.push(`${all - inComment} marker(s) stand outside a comment, and the index prints no marker`);
+  return out;
+}
+
 /**
  * A reader's dated declaration that one page publishes no result a marker could bind.
  *
@@ -194,15 +233,12 @@ export function declaredExclusion(file, declared) {
  *
  * @param {{file: string, text: string}} paper
  * @param {Record<string, unknown>} [declared] the baseline's declared map
- * @returns {{file: string, excluded: string|null, claims: string[], stamps: number, malformedStamps: string[], marked: boolean, declarationProblem: string|null, declaredRedundant: boolean}}
+ * @returns {{file: string, excluded: string|null, claims: string[], stamps: number, malformedStamps: string[], marked: boolean, declarationProblem: string|null, declaredRedundant: boolean, indexUnbound: string[]}}
  */
 export function scanPaper({ file, text }, declared = {}) {
   const src = String(text || '');
-  const out = { file, excluded: null, claims: [], stamps: 0, malformedStamps: [], marked: false, declarationProblem: null, declaredRedundant: false };
-  if (file === INDEX_PAGE) {
-    out.excluded = 'index-page';
-    return out;
-  }
+  const out = { file, excluded: null, claims: [], stamps: 0, malformedStamps: [], marked: false, declarationProblem: null, declaredRedundant: false, indexUnbound: /** @type {string[]} */ ([]) };
+  if (file === INDEX_PAGE) out.indexUnbound = indexUnbound(src);
   const decl = declaredExclusion(file, declared);
   if (decl.problem) out.declarationProblem = decl.problem;
   if (decl.reason) {
@@ -495,7 +531,8 @@ export function census(papers, baseline, artifacts = [], records = [], treeHas =
     declarationProblems: [],
     redundantDeclarations: [],
     unresolvedDeclared: [],
-    declaredAlsoBaselined: []
+    declaredAlsoBaselined: [],
+    indexUnbound: []
   };
   for (const r of EXCLUSION_REASONS) c.byReason[r] = 0;
   const livePapers = new Set(list.map((p) => p.file));
@@ -514,6 +551,7 @@ export function census(papers, baseline, artifacts = [], records = [], treeHas =
       continue;
     }
     c.checked++;
+    for (const u of s.indexUnbound) c.indexUnbound.push(u);
     c.claims += s.claims.length;
     c.stamps += s.stamps;
     for (const m of s.malformedStamps) c.malformedStamps.push(m);
@@ -565,6 +603,7 @@ export function censusStatus(c) {
      tree, so a NOT_APPLICABLE over it would report success about a map this run read and found wrong. */
   if ((c.declarationProblems || []).length || (c.unresolvedDeclared || []).length || (c.declaredAlsoBaselined || []).length) return 'FAIL';
   if (!c.checked) return 'NOT_APPLICABLE';
+  if ((c.indexUnbound || []).length) return 'FAIL';
   return c.unbaselined.length || c.unresolvedBaseline.length ? 'FAIL' : 'PASS';
 }
 
@@ -707,8 +746,20 @@ export function selftest() {
   ok(!malformed.marked && malformed.stamps === 0 && malformed.malformedStamps.length === 1, 'a malformed stamp binds nothing, and is reported');
 
   // THE EXCLUSIONS, each against a checked control.
-  const index = scanPaper(paper(INDEX_PAGE, '<p>The 23 papers.</p>'));
-  ok(index.excluded === 'index-page' && !index.marked, 'the index page leaves the checked set');
+  const IXM = '<!-- CLAIM ixA = -4.2 FROM analysis/a.json#claims/a -->';
+  const index = scanPaper(paper(INDEX_PAGE, `<p>Bias ${IXM}&minus;4.20 ms.</p>`));
+  ok(index.excluded === null && index.marked && index.indexUnbound.length === 0, 'the index page is checked, and a marker before its own number binds');
+  ok(
+    indexUnbound(`<p>${IXM}\u22124.2</p>`).length === 0 && indexUnbound('<p><!-- CLAIM ixN = 1961 FROM analysis/a.json#n -->1,961 epochs</p>').length === 0,
+    'a typographic minus and a thousands separator read as the same number'
+  );
+  ok(indexUnbound(`<p>Bias ${IXM}&minus;4.3 ms.</p>`).length === 1, 'an edited digit after an unchanged marker is reported');
+  ok(indexUnbound(`<p>Bias ${IXM}4.2 ms.</p>`).length === 1, 'a dropped sign is reported');
+  ok(indexUnbound(`<p>Bias ${IXM} about &minus;4.2 ms.</p>`).length === 1, 'a marker that stands before no number is reported');
+  ok(indexUnbound('<p>CLAIM ixA = 4.2 FROM analysis/a.json#claims/a ms.</p>').length === 1, 'a marker printed as visible text is reported');
+  const cIx = census([paper(INDEX_PAGE, `<p>Bias ${IXM}&minus;4.3 ms.</p>`)], {});
+  ok(cIx.indexUnbound.length === 1 && censusStatus(cIx) === 'FAIL', 'an unbound index marker reds the census');
+  ok(censusStatus(census([paper(INDEX_PAGE, '<p>The 23 papers.</p>')], {})) === 'FAIL', 'CONTROL · an index with a number and no marker is a finding like any paper');
   const prose = scanPaper(paper('papers/b.html', '<p>We found no effect at all.</p>'));
   ok(prose.excluded === 'no-published-number', 'a body with no number leaves the checked set');
   ok(scanPaper(paper('papers/b.html', '<p>We found 0.3 of an effect.</p>')).excluded === null, 'a body with a number stays in it');
@@ -744,7 +795,7 @@ export function selftest() {
   ok(redun.excluded === 'declared-not-a-paper' && redun.declaredRedundant, 'a declaration the computed screen already covers excludes, and says it is redundant');
 
   // THE CENSUS over the same declarations.
-  const DP = [paper('papers/t.html', TOOLBODY), paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>'), paper(INDEX_PAGE, '<p>2 papers.</p>')];
+  const DP = [paper('papers/t.html', TOOLBODY), paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>'), paper('papers/z.html', '<p>No effect at all.</p>')];
   const cDec = census(DP, {}, [], [], treeHasDefault, DECL);
   ok(cDec.checked === 1 && cDec.excluded === 2 && cDec.eligible === 3, 'the population arithmetic still holds: checked + excluded = eligible');
   ok(cDec.declaredExclusions === 1 && cDec.byReason['declared-not-a-paper'] === 1 && censusStatus(cDec) === 'PASS', 'the census counts the declared exclusion under its own reason and passes');
@@ -755,7 +806,10 @@ export function selftest() {
   ok(cDecBoth.declaredAlsoBaselined.length === 1 && cDecBoth.discharged.length === 0 && censusStatus(cDecBoth) === 'FAIL', 'a page both declared and baselined reds, and never reads as discharged');
   const cDecBad = census([paper('papers/t.html', TOOLBODY)], {}, [], [], treeHasDefault, withDecl({ why: '' }));
   ok(cDecBad.declarationProblems.length === 1 && cDecBad.unbaselined.length === 1 && censusStatus(cDecBad) === 'FAIL', 'a malformed declaration reds AND leaves its page in the finding set');
-  ok(censusStatus(census([paper(INDEX_PAGE, '<p>2 papers.</p>')], {}, [], [], treeHasDefault, DECL)) === 'FAIL', 'an unresolved declaration reds even where the rule binds no checked paper');
+  ok(
+    censusStatus(census([paper('papers/z.html', '<p>No effect at all.</p>')], {}, [], [], treeHasDefault, DECL)) === 'FAIL',
+    'an unresolved declaration reds even where the rule binds no checked paper'
+  );
   ok(baselineGrowth({}, DECL).length === 1 && baselineGrowth(DECL, {}).length === 0, 'an appended declaration reads as growth, and a dropped one does not');
   ok(verdictOf({ c: cDec, declaredGrowth: ['papers/t.html'] }).result.declaredGrowth.length === 1, 'the verdict carries the declared growth this run reported');
   ok(verdictOf({ c: cDec }).result.declaredExclusions === 1, 'and the count of pages a reader declared out');
@@ -768,7 +822,7 @@ export function selftest() {
   ok(!publishesNumber(bodyText('<p>see <code>tools/x.mjs:68</code></p>')), 'an in-repo pointer is not a published number');
 
   // THE RATCHET, both directions.
-  const papers = [paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>'), paper('papers/b.html', '<p>0.91 ICC.</p>'), paper(INDEX_PAGE, '<p>2 papers.</p>')];
+  const papers = [paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>'), paper('papers/b.html', '<p>0.91 ICC.</p>'), paper('papers/z.html', '<p>No effect at all.</p>')];
   const open = census(papers, {});
   ok(open.checked === 2 && open.excluded === 1 && open.eligible === 3, 'the population arithmetic holds: checked + excluded = eligible');
   ok(open.unmarked.length === 1 && open.unbaselined.length === 1 && censusStatus(open) === 'FAIL', 'an unmarked paper outside the baseline reds');
@@ -803,7 +857,7 @@ export function selftest() {
   ok(resolveProducer('x.html', hasOnly(['x.html', 'papers/x.html'])).path === 'x.html', 'the root wins over papers/, so one name reads one way');
   ok(resolveProducer('gone.html', hasOnly([])).kind === 'absent', 'a producer the tree carries nowhere reads absent, never resolved');
   ok(producerLeads(MAST, hasOnly(['qrs-yield-analysis.html']))[0].kind === 'analysis-page', 'a page producer carries the cost of a browser run');
-  const withMast = [paper('papers/b.html', `<p>0.91 ICC.</p>${MAST}`), paper(INDEX_PAGE, '<p>2 papers.</p>')];
+  const withMast = [paper('papers/b.html', `<p>0.91 ICC.</p>${MAST}`), paper('papers/z.html', '<p>No effect at all.</p>')];
   const pc = census(withMast, { 'papers/b.html': BASELINE_REASON }, [], [], hasOnly(['qrs-yield-analysis.html']));
   ok(pc.producerList['papers/b.html'].length === 1 && censusStatus(pc) === 'PASS', 'a producer lead rides beside the census and never moves its status');
   ok(
@@ -865,7 +919,7 @@ export function selftest() {
 
   // THE REFUSALS.
   ok(censusStatus(census([], {})) === 'NOT_RUN', 'an empty corpus examines nothing and refuses');
-  ok(censusStatus(census([paper(INDEX_PAGE, '<p>2 papers.</p>')], {})) === 'NOT_APPLICABLE', 'a corpus of nothing but excluded papers is not applicable');
+  ok(censusStatus(census([paper('papers/z.html', '<p>No effect at all.</p>')], {})) === 'NOT_APPLICABLE', 'a corpus of nothing but excluded papers is not applicable');
 
   // THE VERDICT.
   const v = verdictOf({ c: held });
@@ -993,6 +1047,7 @@ function main() {
 
   const reasons = [];
   if (c.unbaselined.length) reasons.push(`${c.unbaselined.length} paper(s) state a number outside the baseline`);
+  if (c.indexUnbound.length) reasons.push(`${c.indexUnbound.length} index marker(s) do not bind the number printed after them`);
   if (c.unresolvedBaseline.length) reasons.push(`${c.unresolvedBaseline.length} baseline key(s) name no paper`);
   if (growth.length) reasons.push(`${growth.length} key(s) APPENDED to the baseline — a ratchet may only shrink`);
   if (c.declarationProblems.length) reasons.push(`${c.declarationProblems.length} declared exclusion(s) do not hold`);
@@ -1005,6 +1060,7 @@ function main() {
     process.stdout.write(`${JSON.stringify(verdictOf({ c, growth, status, reason: reasons.join('; ') || null, growthExamined, declaredGrowth }), null, 1)}\n`);
   } else {
     for (const f of c.unbaselined) process.stderr.write(`✕ ${f} — a published number binds to nothing: add a CLAIM marker or a TABLE-PROVENANCE stamp\n`);
+    for (const u of c.indexUnbound) process.stderr.write(`✕ ${INDEX_PAGE} — ${u}\n`);
     for (const k of c.unresolvedBaseline) process.stderr.write(`✕ ${BASELINE_PATH} holds "${k}", which names no paper — drop the key\n`);
     for (const g of growth) process.stderr.write(`✕ ${BASELINE_PATH} gained "${g}" — the baseline may only shrink\n`);
     for (const m of c.declarationProblems) process.stderr.write(`✕ ${m}\n`);
