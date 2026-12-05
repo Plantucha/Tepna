@@ -68283,7 +68283,7 @@
       T.eq('with no dated session the first stored one is on screen', D.loadOwnExport({ schema: own, recordings: [e1, e2] }).shown, 0);
       /* THE SURFACE. The same builders draw the stored session. */
       if (!U || typeof U.reviewBannerText !== 'function' || typeof U.reviewCardsHtml !== 'function') {
-        T.skip('MOTIONUI review builders available', 'motiondex-render.js did not load in this lane');
+        T.skip('MOTIONUI review builders available', 'motiondex-render not wired in this lane');
         return;
       }
       T.eq('the posture strip over the stored session is the live strip, character for character', U.positionBar(v.position.dwellFrac), U.positionBar(res.position.dwellFrac));
