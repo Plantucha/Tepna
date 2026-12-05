@@ -2042,10 +2042,14 @@ function renderCardiovascularResearch(rows) {
   rows.forEach(function (r) {
     var v = computeCAMQ(r);
     if (v == null) return;
-    camqPts.push({ date: r._date, v: v, symp: camqSympMeasured(r), para: camqParaCount(r) });
+    camqPts.push({ _date: r._date, v: v, symp: camqSympMeasured(r), para: camqParaCount(r) });
   });
+  /* ∅ A DAY WITH NO CAMQ SCORE IS A GAP. The canvas places point i by its index, so a day with no
+     score closed up and the line ran through it. `hrvDayAxis` adds one NaN slot on each empty day,
+     and the stroke breaks there. The trend charts take the same axis (#7091). */
+  camqPts = hrvDayAxis(camqPts);
   var camqDates = camqPts.map(function (p) {
-    return p.date;
+    return p._date;
   });
   var camqScores = camqPts.map(function (p) {
     return p.v;
@@ -2065,6 +2069,7 @@ function renderCardiovascularResearch(rows) {
       return p.symp && p.para === 3 ? 2 : 4;
     }),
     pointNotes: camqPts.map(function (p) {
+      if (p._gap) return 'no CAMQ score on this day';
       return p.para + ' of 3 parasympathetic indicators' + (p.symp ? '' : ' · no sympathetic correction');
     }),
     bands: [
