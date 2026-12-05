@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c52915d4a1d5" data-compute-hash="a9d5303b1f8a"><head>
+<html lang="en" data-manifest-hash="51599073f204" data-compute-hash="825f016da696"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OdnUFrADxzFJ8Zzuqw9se/WHl7HKXCwo6DS1fnjsq5A=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kx2woB9PYyLPtXNANt/aMtNCSXuG4rjDLVwhtjXakXg=' 'sha256-noyvsS0VY/HXyPov3x0iyZClxnAfOUe+PyXaQfqquNU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-afOxyjej0wRTLOKq4xH7sUWEF55uV2oTrLkK9Y/RUnM=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kx2woB9PYyLPtXNANt/aMtNCSXuG4rjDLVwhtjXakXg=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-s73tIzWWM5cIzRYvHWVpw+CSKGlfiKBqRl0AXljmImM=' 'sha256-xNx8gHSBD06SRTxJ1/Pm+4BSQnc+yuj2wOx49AuGrVo=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.6.0</title>
@@ -11562,6 +11562,36 @@ function _motionTracks(recs) {
    share nothing, and the old `lo = min(start), hi = max(end)` answered a 26 h union over which it then
    counted one night's epochs. A source whose window is unknown shares no window either (ID-1), so
    `recWindow` decides each bound and a null refuses the whole intersection. */
+/* ∅ A2 (Tern batch 182, #12572) — AN INTERSECTION IS NOT A SHARED NIGHT. `_overlapComponents`
+   groups on ANY overlap, so two 8 h whole-record summaries that shared 20 min were compared as a
+   full co-recording: they published `divergencePct`, `qc agreement` and "reconciled autonomic state
+   is reliable". Those two values describe DIFFERENT periods, so this is not one stretch with reduced
+   coverage (owner ruling 2026-09-17) — it is a discontinuity, and a discontinuity refuses.
+
+   THE DENOMINATOR IS THE SHORTER SPAN, AND THAT IS MEASURED, not chosen. Over the 82 overlapping
+   HRV source pairs in the 139-night fold corpus the shared window covers at least 92.8 % of the
+   SHORTER record, so a floor at 0.5 refuses none of them. The share of the LONGER record falls to
+   14.9 %, because a node often records a short stretch wholly inside another node's night — a floor
+   on the longer span would refuse those real pairs. Local to the fusion, never a kernel constant:
+   the Integrator is the only consumer, and a spine constant would move nine manifest hashes. */
+var HRV_SHARED_SHARE_MIN = 0.5;
+
+/* The shared window as a share of the shortest span in the group, with the pieces the caller needs
+   to explain itself. `share` is null when any source carries no window — absent, never a passing 1. */
+function _hrvSharedShare(srcs) {
+  var w = _hrvSharedWindow(srcs);
+  var sharedMs = w ? w[1] - w[0] : null;
+  var minSpanMs = null;
+  for (var i = 0; i < srcs.length; i++) {
+    var rw = recWindow(srcs[i]);
+    if (!rw) return { share: null, sharedMs: sharedMs, minSpanMs: null, reason: 'no-window-on-every-source' };
+    var span = rw.endMs - rw.startMs;
+    if (minSpanMs == null || span < minSpanMs) minSpanMs = span;
+  }
+  if (sharedMs == null || !minSpanMs) return { share: null, sharedMs: sharedMs, minSpanMs: minSpanMs, reason: 'no-shared-window' };
+  return { share: sharedMs / minSpanMs, sharedMs: sharedMs, minSpanMs: minSpanMs, reason: null };
+}
+
 function _hrvSharedWindow(srcs) {
   var lo = -Infinity,
     hi = Infinity,
@@ -12359,7 +12389,21 @@ function fuseHRVConsensus(recs, dtMs) {
         return v != null;
       });
       var worst = _divs.length ? Math.max.apply(null, _divs) : null;
-      var comparable = worst != null;
+      /* ∅ A2 — the shared window has to be a real share of the shorter record before the spread
+         of two summaries means anything. Below the floor the comparison REFUSES: no percentage, an
+         `incomparable` qc and a named reason, with the shared minutes beside it so the reader can
+         see how little the two recordings had in common. */
+      var _shared = _hrvSharedShare(like);
+      var _shortShared = _shared.share != null && _shared.share < HRV_SHARED_SHARE_MIN;
+      /* Narrowed once, here, so the sentence below reads two numbers rather than two maybe-nulls.
+         Both stay 0 unless the refusal fired, and only the refusal arm reads them. */
+      var _sharedMinutes = 0,
+        _sharedPct = 0;
+      if (_shortShared && _shared.sharedMs != null && _shared.share != null) {
+        _sharedMinutes = Math.round(_shared.sharedMs / 60000);
+        _sharedPct = Math.round(_shared.share * 100);
+      }
+      var comparable = worst != null && !_shortShared;
       /* 2026-11-12 · residue `2026-11-11-hrv-divergence-note-names-no-metric`. The note quoted
          `worst` beside the literal "RMSSD/SDNN", so a reader could not tell WHICH metric diverged.
          On the 2026-11-04 night it read 60 % while RMSSD agreed (29.2 vs 30.5 ms) and SDNN carried
@@ -12399,6 +12443,13 @@ function fuseHRVConsensus(recs, dtMs) {
         // inverse-variance reconciled RMSSD (weight ∝ 1/σ²)
         var _ws = 0,
           _acc = 0;
+        /* ∅ F1 (Tern batch 188, #12607) — THE RECONCILED MEAN NAMES WHAT IT LEFT OUT. The hat weighs
+           only the series-bearing corners `_tchConsensus` accepted, while `rm.values` still lists
+           every node in the group, so a reader saw one reconciled figure and a longer source list and
+           could not tell that a node contributed nothing to it. Only the REFUSAL reason named
+           `nodesWithSeries`; the ok path dropped the population. The value stays — this is the
+           population beside it, not a floor on it. */
+        var _wmExcluded = [];
         rm.values.forEach(function (o) {
           // BY IDENTITY, not by name. `tch.weights` is keyed by the disambiguated corner label, so
           // `tch.weights[o.node]` is undefined for every corner whose node name is shared — which is
@@ -12408,9 +12459,22 @@ function fuseHRVConsensus(recs, dtMs) {
           if (w != null) {
             _acc += w * o.v;
             _ws += w;
+          } else {
+            /* A corner the hat did resolve but gave no weight is a different absence from a node the
+               hat never saw, so the two carry different reasons. */
+            /* `o.src` is the WHOLE adapted record, and `cornerSrcs` stays internal for exactly that
+               reason (F5) — so the published row carries the node name and the reason, never the
+               source object. */
+            _wmExcluded.push({ node: o.node, reason: _ci >= 0 ? 'no-hat-weight' : 'no-per-epoch-series' });
           }
         });
-        if (_ws > 0) rm.weightedMean = +(_acc / _ws).toFixed(1);
+        if (_ws > 0) {
+          rm.weightedMean = +(_acc / _ws).toFixed(1);
+          rm.weightedMeanN = rm.values.length - _wmExcluded.length;
+          rm.weightedMeanOf = rm.values.length;
+          /* Null, never an empty array, when every source carried a weight. */
+          rm.weightedMeanExcluded = _wmExcluded.length ? _wmExcluded : null;
+        }
       }
       // §2 HR-hat — reference-free per-sensor HR error across ECG+PPG+Oxy, INDEPENDENT of the rmssd hat
       // (which needs a 3rd rmssd node). The HR triplet may include NON-HRV nodes that carry a per-epoch
@@ -12465,21 +12529,33 @@ function fuseHRVConsensus(recs, dtMs) {
         if (_hw > 0) hrReconciled = +(_ha / _hw).toFixed(1);
       }
       var note =
-        (!comparable && _zeroMedian
-          ? 'A shared HRV metric has a median of 0, so its divergence has no denominator (zero-median) and no percentage is published — the values are compared, and the ratio is not. Per metric: ' +
-            _perMetric +
+        (_shortShared
+          ? 'These sources overlap for only ' +
+            _sharedMinutes +
+            ' min, which is ' +
+            _sharedPct +
+            '% of the shortest record here — they describe DIFFERENT periods, so no divergence is published and agreement is neither confirmed nor denied. Sources: ' +
+            like
+              .map(function (s) {
+                return s.node;
+              })
+              .join(', ') +
             '.'
-          : !comparable
-            ? 'No HRV metric is carried by ≥2 of these sources (' +
-              like
-                .map(function (s) {
-                  return s.node;
-                })
-                .join(', ') +
-              ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
-            : worst > 30
-              ? 'Cross-device divergence ' + worst + '% on ' + _worstMetric + ' (' + win + ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' + _perMetric + '.'
-              : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
+          : !comparable && _zeroMedian
+            ? 'A shared HRV metric has a median of 0, so its divergence has no denominator (zero-median) and no percentage is published — the values are compared, and the ratio is not. Per metric: ' +
+              _perMetric +
+              '.'
+            : !comparable
+              ? 'No HRV metric is carried by ≥2 of these sources (' +
+                like
+                  .map(function (s) {
+                    return s.node;
+                  })
+                  .join(', ') +
+                ') — nothing could be compared, so agreement is UNKNOWN, not confirmed.'
+              : worst > 30
+                ? 'Cross-device divergence ' + worst + '% on ' + _worstMetric + ' (' + win + ') — flag as data-quality issue; reconcile before trusting a single value. Per metric: ' + _perMetric + '.'
+                : 'Sources agree within ' + worst + '% on ' + win + ' HRV — reconciled autonomic state is reliable. Per metric: ' + _perMetric + '.') +
         (lowQExcluded ? ' Excluded low-quality source(s): ' + lowQExcluded.join(', ') + '.' : '');
       if (axisCaveats)
         note +=
@@ -12536,7 +12612,12 @@ function fuseHRVConsensus(recs, dtMs) {
         rmssd: rm,
         sdnn: sd,
         lfhf: lf,
-        divergencePct: worst,
+        divergencePct: _shortShared ? null : worst,
+        /* ∅ A2 — the population behind the comparison: how long the sources actually overlapped, and
+           that length as a share of the shortest record. Null with a reason when no window resolved. */
+        sharedWindowMin: _shared.sharedMs == null ? null : Math.round(_shared.sharedMs / 60000),
+        sharedWindowShare: _shared.share == null ? null : +_shared.share.toFixed(3),
+        sharedWindowReason: _shared.reason,
         /* The metric that CARRIES `divergencePct`, so a consumer need not re-derive it from the
            per-metric blocks. A new field, so an older consumer reads the export unchanged. */
         divergenceMetric: _worstMetric,
@@ -12552,7 +12633,7 @@ function fuseHRVConsensus(recs, dtMs) {
         qc: !comparable ? 'incomparable' : worst > 30 ? 'divergent' : 'agreement',
         /* L1 — why `divergencePct` is null, when it is. `zero-median` says the metric WAS carried by
            two sources; a null reason beside an `incomparable` qc says no metric was shared. */
-        divergenceReason: _zeroMedian ? 'zero-median' : null,
+        divergenceReason: _shortShared ? 'shared-window-too-short' : _zeroMedian ? 'zero-median' : null,
         note: note
       };
     });
@@ -21214,6 +21295,25 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var site = D.siteIdent ? D.siteIdent(r) : null;
     return site ? r.node + ' \u00B7 ' + site : r.node;
   }
+  /* ∅ F1 (Tern batch 188, #12607) — THE RECONCILED MEAN NAMES ITS POPULATION. The hat weighs only
+     the series-bearing corners, while the card above lists every source in the block, so one figure
+     read as an average of four values when it averaged three. Pure and exported, so the card text is
+     pinned with no DOM. An unreported count draws no phrase at all, rather than a fabricated
+     "over N of N"; an empty exclusion list draws none either. */
+  function reconciledSub(rm) {
+    var out = 'inverse-variance weighted';
+    if (!rm) return out;
+    if (rm.weightedMeanN != null && rm.weightedMeanOf != null) out += ', over ' + rm.weightedMeanN + ' of ' + rm.weightedMeanOf + ' sources';
+    if (rm.weightedMeanExcluded && rm.weightedMeanExcluded.length)
+      out +=
+        '; no weight for ' +
+        rm.weightedMeanExcluded
+          .map(function (x) {
+            return x.node + ' (' + x.reason + ')';
+          })
+          .join(', ');
+    return out;
+  }
   function tchBars(b, which) {
     var isHR = which === 'hr',
       t = isHR ? b.tchHR : b.tch;
@@ -21268,7 +21368,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         ? '<div class="tch-recon">Reconciled HR <b class="mono">' + b.hrReconciled + ' bpm</b> <span class="tch-recon-sub">inverse-variance weighted</span></div>'
         : ''
       : b.rmssd && b.rmssd.weightedMean != null
-        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">inverse-variance weighted</span></div>'
+        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd) + '</span></div>'
         : '';
     return '<div class="tch-block">' + rows + '</div>' + wm + tchTauSpark(b, which);
   }
@@ -21482,7 +21582,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig };
+  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub };
 })();
 </script>
 <script data-inline-src="integrator-app.js">/* ════════════════════════════════════════════════════════════════════════
