@@ -24,7 +24,7 @@
 import { isCliEntry } from './argv-guard.mjs';
 
 /** The named birds. `board-note --as` and the compute feeder read this list. */
-export const BIRDS = Object.freeze(['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover', 'tern', 'rook', 'lark', 'kite', 'ibis', 'swift', 'egret']);
+export const BIRDS = Object.freeze(['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover', 'tern', 'rook', 'lark', 'kite', 'ibis', 'swift', 'egret', 'petrel']);
 
 /** The sonnet sessions: a second session under one bird's name, told apart by branch suffix. */
 export const SESSION_BIRDS = Object.freeze(['crane-sonnet', 'magpie-sonnet', 'osprey-sonnet']);
@@ -37,7 +37,8 @@ export const OFF_RIG_BIRDS = Object.freeze(['finch', 'wren']);
 export const RIG_BIRDS = Object.freeze(NOTE_BIRDS.filter((b) => !OFF_RIG_BIRDS.includes(b)));
 
 /** The branch suffix that names a session. `rok` is measured (#7112, trailer `Fleet-Session: Rook`);
- *  `lrk`, `kit`, `ibs`, `swf` and `egr` come from the roster and have no branch on main yet. */
+ *  `lrk`, `kit`, `ibs`, `swf` and `egr` come from the roster and have no branch on main yet.
+ *  `ptr` is Petrel's suffix (Fable, launched 2026-12-05 for the KL units, board #12986). */
 export const SUFFIX_BIRDS = Object.freeze({
   kes: 'kestrel',
   hrn: 'heron',
@@ -55,7 +56,8 @@ export const SUFFIX_BIRDS = Object.freeze({
   kit: 'kite',
   ibs: 'ibis',
   swf: 'swift',
-  egr: 'egret'
+  egr: 'egret',
+  ptr: 'petrel'
 });
 
 /** The junior suffixes: one open PR each, drafts included. A bird joins here in the commit that names it. */
@@ -101,6 +103,7 @@ export function selftest() {
     'no named adult bird is junior',
     ['kes', 'hrn', 'osp', 'mgp', 'crn', 'plv', 'trn', 'wrn', 'rok'].every((s) => !JUNIOR_SUFFIXES.includes(s))
   );
+  ok('petrel is an adult bird with suffix ptr', BIRDS.includes('petrel') && SUFFIX_BIRDS.ptr === 'petrel' && !JUNIOR_SUFFIXES.includes('ptr'));
   ok('the lists refuse a write', [BIRDS, SESSION_BIRDS, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS, JUNIOR_SUFFIXES].every(Object.isFrozen));
   return { ok: fail.length === 0, fail, line: fail.length ? `${fail.length} of ${ran} selftests failed` : `all ${ran} selftests passed` };
 }
