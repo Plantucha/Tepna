@@ -244,6 +244,10 @@
              not low. */
           weight: it.weight != null ? it.weight : null,
           weightAbsent: it.weightAbsent === true,
+          /* Tern batch 77 A4 — a metric measured over part of the item (CPAPDex ODI over its
+             oximetry hours) carries its own weight. `seriesFor` reads it before `weight`. */
+          metricWeights: it.metricWeights && typeof it.metricWeights === 'object' ? it.metricWeights : null,
+          metricWeightAbsent: Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : [],
           lowQuality: it.lowQuality == null ? null : !!it.lowQuality,
           synthetic: !!(env.schema && env.schema.synthetic),
           engineVersion: eng,
@@ -447,7 +451,17 @@
            projection is HAND-PICKED, so a field added to the stored row is invisible to every
            consumer until it is named here. Without it a consumer cannot tell the floor COEFFICIENT
            an unmeasured night was given from a coverage somebody measured at 5 %. */
-        return { date: r.date, t0Ms: r.t0Ms, v: r.values[mid], w: r.weight, weightAbsent: !!r.weightAbsent, lowQuality: r.lowQuality, synthetic: !!r.synthetic };
+        var own = r.metricWeights && typeof r.metricWeights[mid] === 'number';
+        var ownAbsent = own && Array.isArray(r.metricWeightAbsent) && r.metricWeightAbsent.indexOf(mid) >= 0;
+        return {
+          date: r.date,
+          t0Ms: r.t0Ms,
+          v: r.values[mid],
+          w: own ? r.metricWeights[mid] : r.weight,
+          weightAbsent: own ? ownAbsent : !!r.weightAbsent,
+          lowQuality: r.lowQuality,
+          synthetic: !!r.synthetic
+        };
       })
       .sort(_byKey);
   }
