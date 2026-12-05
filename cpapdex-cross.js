@@ -399,31 +399,61 @@
   // night-level ODI = desats POOLED over analyzed hours across available-oximeter sessions (null if
   // no oximeter that night). NOT a mean of the per-session rates — that would let a 40-minute nap
   // weigh as much as a 6-hour sleep. Same arithmetic as residualAHI. DEEP-AUDIT §20.
-  function nightOdi(n) {
-    if (!n.sessions) return null;
+  /* Tern batch 77 A5 — when one session carried denominators, the pool dropped every session
+     that had a rate but no denominator, and nothing said so. `nightOdiPool` names the count it
+     left out (`excluded`, reason `no-denominator`) and the hours it pooled (`hours`), which also
+     weigh the night's ODI (A4). The legacy arm states `hours: null`: nobody measured them. */
+  function nightOdiPool(n) {
+    if (!n || !n.sessions) return null;
     var live = n.sessions.filter(function (s) {
-      return s.oximetry && s.oximetry.available && s.oximetry.odi != null;
+      return s.oximetry && s.oximetry.available && typeof s.oximetry.odi === 'number' && isFinite(s.oximetry.odi);
     });
     if (!live.length) return null;
     var desats = 0,
-      hours = 0;
+      hours = 0,
+      pooled = 0;
     live.forEach(function (s) {
       var o = s.oximetry;
-      if (o.desatCount != null && o.analyzedHours) {
+      if (typeof o.desatCount === 'number' && isFinite(o.desatCount) && typeof o.analyzedHours === 'number' && o.analyzedHours > 0) {
         desats += o.desatCount;
         hours += o.analyzedHours;
+        pooled++;
       }
     });
     // 2 dp — the same precision the lane and the cross-metrics report ODI at (an unrounded quotient
     // would ship 5.99880023995201 into the crossnight series for what is a 6.00 /hr night).
-    if (hours > 0) return +(desats / hours).toFixed(2);
+    if (hours > 0) return { odi: +(desats / hours).toFixed(2), hours: hours, excluded: live.length - pooled };
     // LEGACY session objects (no lane denominators recorded) — fall back to the per-session rate,
     // which is exact for the single-session case and only approximate when several are pooled.
     var sum = 0;
     live.forEach(function (s) {
       sum += s.oximetry.odi;
     });
-    return sum / live.length;
+    return { odi: sum / live.length, hours: null, excluded: 0 };
+  }
+  function nightOdi(n) {
+    var p = nightOdiPool(n);
+    return p ? p.odi : null;
+  }
+  /* Tern batch 77 A4 — ODI is measured over the oximetry hours, not the mask-on hours, so it
+     weighs by them: a night with 15 min of oximetry no longer weighs as a 6 h night. A night that
+     states no oximetry hours returns `null`, and the envelope flags it, as `nightWeight` does. */
+  function nightOdiWeight(n) {
+    var p = nightOdiPool(n);
+    return p && p.hours != null ? Math.max(0.05, Math.min(1, p.hours / 6)) : null;
+  }
+  /* The A5 count for a run of nights: sessions left out of a pool, and the nights that lost one. */
+  function odiPoolExcluded(nights) {
+    var sessions = 0,
+      nightsHit = 0;
+    nights.forEach(function (n) {
+      var p = nightOdiPool(n);
+      if (p && p.excluded > 0) {
+        sessions += p.excluded;
+        nightsHit++;
+      }
+    });
+    return { sessions: sessions, nights: nightsHit, reason: 'no-denominator' };
   }
   // CPAPDex outcome metric defs — each an OUTCOME with a clear good-direction.
   /* §∅ — THE NIGHT'S USAGE IS ITS POOLED MASK-ON FIGURE, never its recording envelope.
@@ -483,7 +513,7 @@
         return n.metrics ? _num(n.metrics.centralIndex) : null;
       }
     },
-    odi: { good: 'down', label: 'ODI', unit: '/hr', evidence: 'validated', get: nightOdi },
+    odi: { good: 'down', label: 'ODI', unit: '/hr', evidence: 'validated', get: nightOdi, weightOf: nightOdiWeight },
     // -III §1: device-scored PERIODIC-BREATHING burden (% therapy in CSL Cheyne-Stokes/PB spans) so the
     // Integrator Longitudinal view trends PB across nights + couples it against residualAHI/centralIndex/etc.
     // The generic ganglior.crossnight ingester picks it up with no Integrator code. MEASURED per
@@ -529,7 +559,7 @@
         crossNight: crossNight,
         metrics: Object.keys(CPAP_DEFS).map(function (id) {
           var d = CPAP_DEFS[id];
-          return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
+          return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get, weightOf: d.weightOf };
         })
       });
     } else {
@@ -548,13 +578,17 @@
       });
       for (var k in CPAP_DEFS) {
         var d = CPAP_DEFS[k];
+        /* A metric with its own weight (ODI, Tern batch 77 A4) reads it here too, with the same floor. */
         var ser = nightsChrono.map(function (n, i) {
-          return { x: i, t: nightTms(n), v: d.get(n), w: wUse[i] };
+          var ow = d.weightOf ? d.weightOf(n) : undefined;
+          return { x: i, t: nightTms(n), v: d.get(n), w: d.weightOf ? (ow == null ? 0.05 : ow) : wUse[i] };
         });
         block.metrics[k] = crossNight(ser, { good: d.good });
       }
       block.weightAbsentCount = wAbsent.filter(Boolean).length;
     }
+    // Tern batch 77 A5 — the sessions each ODI pool left out, beside the ODI they shaped.
+    if (block.metrics && block.metrics.odi) block.metrics.odi.poolExcluded = odiPoolExcluded(nightsChrono);
     // FOLLOWUPS-II §P8 — device-SETTING change-points. crossNight() above deliberately does NOT trend
     // delivered PRESSURE (a setting, not an outcome), and classifyModeLongitudinal medians over ≥7 nights
     // (smooths a step), so a real EPAP/pressure step is structurally invisible to the trend metrics. This
@@ -981,6 +1015,8 @@
     nightTms,
     nightWeight,
     nightOdi,
+    nightOdiPool,
+    nightOdiWeight,
     cpapCompare,
     compareChannel,
     buildCompareSets,

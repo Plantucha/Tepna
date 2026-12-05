@@ -62,7 +62,8 @@
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
-                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
+                  weightOf(item)→0..1|null   (OPTIONAL — this metric's own weight; see mW below) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -123,10 +124,25 @@
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
+    /* ── per-metric weight (Tern batch 77 A4) ──
+       One weight per item fits a metric measured over the item's whole span. CPAPDex ODI is
+       measured over the oximetry hours only, so a night with 15 min of oximetry weighed as much as
+       a night with 6 h. A metric def MAY carry its own `weightOf(item)`, read with the SAME clamp,
+       floor and §∅ absent arm as the item weight above. A def without one reads the item weight, so
+       every other metric and every other node keeps its bytes. */
+    const mW = {};
+    metricsDef.forEach((m) => {
+      if (typeof m.weightOf !== 'function') return;
+      const raw = items.map((x) => m.weightOf(x.it));
+      const absent = raw.map((w) => w == null || typeof w !== 'number' || !isFinite(w));
+      mW[m.id] = { w: raw.map((w, i) => (absent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w)))), absent };
+    });
+
     // ── metrics block ──
     const metrics = {};
     metricsDef.forEach((m) => {
-      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
+      const own = mW[m.id];
+      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: own ? own.w[i] : weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
       /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
          its last point as the subject of `zLatest` and every earlier point as the baseline. An
@@ -150,6 +166,9 @@
         }
       }
       metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      /* Additive, present only on a metric that carries its own weight: the count of the items in
+         its series whose weight nobody measured. */
+      if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -165,6 +184,14 @@
          `schema.version`). `window.weightAbsentCount` below is always present instead, because a
          `0` there is a MEASURED zero — the envelope counted and found none. */
       if (wAbsent[i]) row.weightAbsent = true;
+      /* The per-metric weight travels on the row for a re-derivation, beside the value it weighs.
+         Present only where a metric carries its own weight and the row has its value. */
+      metricsDef.forEach((m) => {
+        const own = mW[m.id];
+        if (!own || values[m.id] == null) return;
+        (row.metricWeights || (row.metricWeights = {}))[m.id] = _round(own.w[i], 3);
+        if (own.absent[i]) (row.metricWeightAbsent || (row.metricWeightAbsent = [])).push(m.id);
+      });
       return row;
     });
 
@@ -389,6 +416,11 @@
     });
     ser.forEach((it, i) => {
       if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    ser.forEach((it, i) => {
+      (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
+        E(it.metricWeights && it.metricWeights[id] === _round(W_FLOOR, 3), `series[${i}] metricWeightAbsent "${id}" but its weight ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      });
     });
     if (env.window && env.window.weightAbsentCount != null)
       E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
