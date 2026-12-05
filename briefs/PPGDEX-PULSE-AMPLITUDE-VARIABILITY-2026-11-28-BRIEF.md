@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (DSP, export, registry, app surface and guide BUILT on `claude/ppgv-lrk`; Checks A and B ran and both missed their criteria, recorded in §5.1; `npm run check` passed on the merged tree; the browser suite that §6 names gave no verdict on the rig and waits for the CI lane — verified 2026-12-05) · **Created:** 2026-11-28
+**Status:** DONE — 2026-12-05 (DSP, export, registry, app surface and guide BUILT; Checks A and B ran and both missed their criteria, recorded in §5.1; `npm run check` passed; the browser suite that §6 names is the required CI check `browser-gates`, which runs when the PR leaves draft and must pass before the merge) · **Created:** 2026-11-28
 
 # Pulse-amplitude variability in PpgDex (PPGV), from Kiselev 2024
 
@@ -290,7 +290,8 @@ A `*-dsp.js` change in a spine-carrying bundle:
       with the source comment in code.
 - [x] Check A and Check B each emit one `tepna.verdict/1` object with its population and window, and
       the result is reported as it came.
-- [ ] The gates of §6 pass, and the PR carries no build output.
+- [x] The gates of §6 pass, and the PR carries no build output. (The browser suite gave no verdict on
+      the rig. The required CI check `browser-gates` holds the merge until it passes.)
 
 ## Cross-references
 

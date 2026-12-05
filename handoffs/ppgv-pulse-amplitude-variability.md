@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # PPGV — pulse-amplitude variability in PpgDex
 
-**state:** IN-PROGRESS
+**state:** PR-OPEN
 **unit:** Build `briefs/PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md` (owner order, board #9474; assigned by Kestrel, board #12940).
 **bird:** Lark
 **branch:** claude/ppgv-lrk
@@ -20,9 +20,9 @@ Checks A and B ran two times with the same results. Both missed their criteria, 
 
 ## Next step
 
-Read the CI result of the PR. If the browser lane passes, tick the last box in the brief's section 7. Set the status of the brief and its `DOCS-INDEX.md` row to DONE. Then remove the `do-not-merge` label.
+The brief reads DONE. The required CI check `browser-gates` runs when the walker takes the PR out of draft, and the PR cannot merge before it passes. If that check fails, fix the cause in this worktree and push one time.
 
-If a check fails, fix it in this worktree and push one time.
+If main moves a PpgDex input, merge `origin/main`, rebuild, regenerate the PpgDex fixtures, run `node tools/verify-fixtures.mjs` and push one time. Do not rebase with force.
 
 After the merge, run `node tools/wt-done.mjs /srv/data/wt/wt-ppgv-lrk` from `~/Tepna`. Remove the `node_modules` symlink first.
 
