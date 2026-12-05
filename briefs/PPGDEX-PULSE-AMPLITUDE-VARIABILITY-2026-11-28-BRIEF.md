@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (DSP, export, registry and app surface BUILT on `claude/ppgv-lrk`; Checks A and B ran and both missed their criteria, recorded in §5.1; the guide review and the final gates remain — verified 2026-12-05) · **Created:** 2026-11-28
+**Status:** IN-PROGRESS (DSP, export, registry, app surface and guide BUILT on `claude/ppgv-lrk`; Checks A and B ran and both missed their criteria, recorded in §5.1; `npm run check` passed all 77 steps on the merged tree; the browser suite of §6 item 3 reached no verdict on the rig and waits for the CI lane — verified 2026-12-05) · **Created:** 2026-11-28
 
 # Pulse-amplitude variability in PpgDex (PPGV), from Kiselev 2024
 
@@ -284,7 +284,7 @@ A `*-dsp.js` change in a spine-carrying bundle:
       reports its accepted `n` and covered span.
 - [x] A window holding a clock seam or a time gap returns `null` with its own named reason.
 - [x] PpgDex surfaces only LF%, HF% and LF/HF; no absolute power reaches a surface.
-- [ ] The new ids are `experimental` in `ppgdex-registry.js`, the `*_DEFS` projection agrees, and
+- [x] The new ids are `experimental` in `ppgdex-registry.js`, the `*_DEFS` projection agrees, and
       every surfaced number carries a badge.
 - [ ] The caution of §4 prints beside the metric, and the guide carries author, year, journal and DOI
       with the source comment in code.

@@ -12,36 +12,19 @@
 
 ## Stopping point
 
-Four commits hold the work: the DSP core, the registry ids with the app section, the end-to-end test with the fixtures, and the gate fixes.
+The branch holds the whole build and a merge of `origin/main`. `npm run check` passed all 77 steps on the merged tree.
 
-`npm run check` ran once: 73 of 77 steps green. The four red steps and their fixes are in commit 4.
+The local browser lane reached no verdict. `npm run gates:browser:local` stopped at the browser launch two times, and it printed no gate line in 50 minutes. Other worktrees on the rig show the same idle lane. The CI browser lane decides.
 
-- `test:par`: each registry id needs an emitted key. `analyze` now returns `pavLfPct`, `pavHfPct` and `pavLfhf` flat.
-- `verify:absence-regression`: the refusal counter no longer uses the `|| 0` form.
-- `verify:pr-compliance`: this file failed the writing rules.
-- `verify:fixture-currency`: the corpus-backed fixture needs `node tools/verify-fixtures.mjs`.
-
-`PpgDex.html` is built in the tree and uncommitted. Restore it to main's bytes before the PR.
-
-The block `pulseAmplitudeVariability` is on the full analysis export only. The node-export goldens do not carry it, and the brief names no node-export field.
+Checks A and B ran two times with the same results. Both missed their criteria, and the brief's section 5.1 records them.
 
 ## Next step
 
-Read the corpus run of `tools/ppgv-checks.mjs`. It writes both verdicts to the session scratchpad as `ppgv_checks.json`. If the scratchpad is gone, run `node tools/ppgv-checks.mjs --out analysis/ppgv_checks_2026-12-05.json` again; it reads `/srv/data/tepna-corpus/uploads/captures`.
+Read the CI result of the PR. If the browser lane passes, tick the last box in the brief's section 7. Set the status of the brief and its `DOCS-INDEX.md` row to DONE. Then remove the `do-not-merge` label.
 
-Then commit the two verdicts as `analysis/ppgv_checks_2026-12-05.json`. Write both results into the brief's section 5 as they came, and tick the Check A and B box.
+If a check fails, fix it in this worktree and push one time.
 
-Commit 6 holds the tool and its row in `tools/verdict-adoption.json`. Its selftest passes 11 of 11, and `verify:verdict-adoption` is green.
-
-Items 2, 3, 4, 6 and 7 are DONE in commit 5.
-
-- Item 2: `registry-defs-parity` asks for no `*_DEFS` row.
-- Item 3: the DOI already has its row in `audits/CITATION-VERIFICATION-2026-08-05.json`, and the `citation-ledger` group is green.
-- Item 4: the card is in `PpgDex Reference.html` at the root, which is the authored source. `cohesion-badges` is green.
-- Item 6: the brief reads IN-PROGRESS, has six ticks and the new section 2.4. Four boxes stay open. The badge box waits for the browser gate. The guide box waits for review. The Check A and B box and the gates box wait for their work.
-- Item 7: the changeset is `changes/2026-12-05-ppgv-pulse-amplitude-variability.md`.
-
-After item 5: `npm run gates:browser:local`, one more `npm run check`, restore every build output to main's bytes (`git status --short` lists them), then the PR.
+After the merge, run `node tools/wt-done.mjs /srv/data/wt/wt-ppgv-lrk` from `~/Tepna`. Remove the `node_modules` symlink first.
 
 ## Done when
 
@@ -69,28 +52,6 @@ The brief's section 7 has a tick in each box, the gates of its section 6 pass, a
 - `analyze` `:7000`; `bp` `:7071`; `cons` `:7072`; ref-flat amplitude loop `:7114`; gap drop `:7150`;
   `sqi` `:7189`; `peakSec` `:7198`; seam placement `:7290`; analysis object `return` `:8181`.
 - `lombScargle` `:4759`; `ppgSpanSupport` `:4730`; `median` helper is in scope.
-
-## Still to do, in order
-
-1. DONE. Build and goldens ran; the first end-to-end run was clean.
-2. `ppgdex-cross.js`: read the `registry-defs-parity` group in `tests/dex-tests.js` and decide whether
-   the three ids need a `*_DEFS` row. No cross-night trend is in the brief, so the recommendation
-   is no row unless the gate asks.
-3. Citation: the DOI `10.3390/biomedicines12092088` now sits in `ppgdex-dsp.js` and
-   `ppgdex-registry.js`, so this PR owes the `citation-ledger` row. Read the `cite-literature` skill.
-4. Reference guide (`docs/PpgDex Reference.html` is a build output; find its source): method, bands,
-   window, absence rules, citation, the caution. Gate `cohesion-badges` holds guide grades to the registry.
-5. Check A and Check B: one new tool (run `node tools/name-lease.mjs tools/<name>.mjs` first), two
-   `tepna.verdict/1` objects, registered per the `emit-a-verdict` skill. Corpus at
-   `/srv/data/tepna-corpus/uploads/captures`. Check A: Spearman rho of `LF%` between Verity and O2Ring
-   on windows both hold, rho of 0.4 or more tracks, UNDERPOWERED under 30 windows. Check B: absolute
-   rho between amplitude `LF%` and HRV `LF%` under 0.3. Check B needs an HRV LF share per 120 s
-   window, which the node does not publish today. Aggregates only reach the repo; no per-night value.
-6. Brief: tick the section 7 boxes, move the status line, and add the declared departures (decisions
-   1 to 4 and 8 below). `guard-stale-brief.sh` reads local `origin/main`; fetch first.
-7. Changeset: `node tools/new-changeset.mjs --slug=ppgv-pulse-amplitude-variability --bump=minor --type=added`.
-8. Full gates per the `rebundle-and-gate` skill, restore build outputs to main's bytes, then
-   `node tools/pr-open.mjs --as lark` (if it refuses the name `lark`, as `board-note.mjs` does, tell Kestrel).
 
 ## Open questions
 
