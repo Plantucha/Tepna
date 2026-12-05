@@ -3201,6 +3201,18 @@
    },
    "note": "unit ordered by the owner 2026-11-04 (sidecar census): for each sidecar the capture host writes, the registry names the writer, every reader in nodes, the box and tools, and what each reader does when the sidecar is absent or unreadable. Pre-stated criterion: unaccounted_sidecar_claims is 0. Discovery reads every upper-case NAME.csv/txt literal, every capture_filename stream word and the RUNS/SEAMS families in capture-host/*.py, so a new sidecar the registry does not classify reds. A writer or reader anchor that no longer stands reds. A node or box reader must cite a committed absent-path test or an open residue row; a cited test or row that does not exist reds. A tool reader with no test is counted, not failed. Population = the registered sidecars, none excluded; an empty registry is NOT_RUN with result null. The selftest plants its own tree and drives every arm, and --verdict-sample prints the shape from that plant, so it holds no night name, no device and no path."
   },
+  "tools/sigma-night-bootstrap.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/sigma-night-bootstrap.mjs",
+     "--decision-sample"
+    ]
+   },
+   "note": "it decides whether each corner of the unweighted hat is published: the hat must solve the corner on a pre-stated count of nights, and the night-bootstrap interval must stay above zero"
+  },
   "tools/stage-lab.mjs": {
    "bin": "decides",
    "status": "adopted",
