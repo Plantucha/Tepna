@@ -369,6 +369,34 @@ identifier and not a notice. `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`
 carried the fix as acceptance item 7, and the one notice answers for all three
 model files.
 
+## The Klimbat small network in EEGDex
+
+`EEGDex.html` inlines `eeg-stage-net-p88-2026-11-28.json` since 2026-11-28, and it loads with that
+net since 2026-12-05. The Klimbat project offers the same network in its release `v0.1.0`, as the
+member `eeg/small-net`.
+
+| artefact | source | identifier and version | licence | what this project did |
+|---|---|---|---|---|
+| `eeg-stage-net-p88-2026-11-28.json` | Klimbat, the member `eeg/small-net`, one weight file of three nets | release `v0.1.0`; `tests/vectors/eegdex-klimbat-small-net.json` states the SHA-256 of the weight file, as the release manifest gives it | CC BY 4.0 in the release, © 2026 Michal Planicka; Apache-2.0 in this repository, from the same author | It compared the two files, number for number, and it changed no byte of the file in this repository. |
+
+**The paper.** Planicka M. *Klimbat EEG: sleep staging from one EEG channel, fitted on open data
+only: a small network, a stager that is a coefficient table, and what an unseen clinic calls deep
+sleep.* Klimbat release `v0.1.0`.
+
+**The comparison, measured on 2026-12-05.** Each file holds 32 tensors, and every shape is equal.
+The 76 standardisation numbers are bit-equal. 13,956 of 13,956 weights equal the release weight
+written with 6 significant digits, which is the rounding that the file declares. 437 of them are
+bit-equal as stored, so the two files are not byte-equal. The worst relative difference is 4.9e-6.
+
+**The change is stated, as CC BY 4.0 §3(a)(1)(B) asks.** Each weight is rounded to 6 significant
+digits. `tests/vectors/eegdex-stage-net.json` holds the rounded file within 1e-4 of the posteriors of
+the fit.
+
+**The fit corpora are the 8 of the section above**, so this section adds no licence to that set.
+
+**The notice travels with the bundle.** The model section of `EEGDex.html` names the member, the
+release, the licence with its link, the paper and the change.
+
 ## The data sets behind the ECG stage model
 
 `ecgdex-stage-features.js` computes the 357 columns that the coefficients of the ECG stage model of

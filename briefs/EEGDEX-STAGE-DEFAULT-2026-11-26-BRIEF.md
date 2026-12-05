@@ -110,3 +110,49 @@ so a stage kept there would have been the one number on the page standing over a
 criteria judge DETECTORS, so the memoised pre-stated night scores through the `opts.stages` seam
 rather than through the model. A model-staged series would fold the fit's errors into a density band
 and a slope, and a red would no longer say which layer moved.
+
+## 2026-12-05 — the page loads with the net (KLIMBAT-STAGERS, unit KL-3)
+
+This brief made the formula the one built-in stager. `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`
+added the net beside it, behind a switch that started on the formula. Unit KL-3 of
+`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md` moves the start of that switch to the net. The owner
+ordered the Klimbat units on 2026-12-05, and @kestrel set one condition for this one: the net of the
+page must be the Klimbat `eeg/small-net`.
+
+**Why the default moves.** The Klimbat EEG paper measured its small network above its formula, on
+clinic nights that neither fit read. This brief repeats no figure of the paper. The net of the page
+is that network.
+
+**The measurement behind "is that network".** @petrel compared `eeg-stage-net-p88-2026-11-28.json`
+with the weight file of `eeg/small-net`, release `v0.1.0`, after its SHA-256 matched the manifest.
+
+- 32 tensors on each side, and every shape is equal.
+- The 76 standardisation numbers are bit-equal.
+- 13,956 of 13,956 weights equal the release weight written with 6 significant digits. The file
+  declares that rounding.
+- 437 of the weights are bit-equal as stored, so the files are not byte-equal.
+
+`tests/vectors/eegdex-klimbat-small-net.json` holds this record, and a test binds it to the digest of
+the net file.
+
+**The decision, open to an overrule.** @petrel read the condition as "the same weights" and treats
+it as met (board #13222). A literal read needs the unrounded weights in the page: 287 kB against
+140 kB, for no measured gain.
+
+**What changed.**
+
+- [x] `ENGINE` of `eegdex-app.js` starts at `net`, and the net is the `selected` option of
+      `#egEngine`.
+- [x] The note of the input card says why the page loads with the net, and it gives no figure.
+- [x] The notice of the page and `THIRD-PARTY.md` name the member, the release, the licence, the
+      paper and the rounding.
+- [x] The net file did not change, so its known answer did not change.
+
+**What did not change.**
+
+- The formula stays in the page, one setting away. A dropped model file still wins for its night.
+- The grade of each staged number stays `experimental`. No read judged either model on a headband
+  night of this node.
+- `tools/regen-eegdex-goldens.mjs` and `tools/eegdex-selftest.mjs` still score with the formula.
+  Each fixture names the model that scored it, and the default of the page is a choice of the app.
+

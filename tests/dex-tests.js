@@ -48067,14 +48067,64 @@
         T.ok('the shell carries one control for the two models', !!sel, 'no select with id egEngine');
         if (sel) {
           var opts = sel[0];
-          T.ok('…and the formula is the option the page loads with', /<option value="formula" selected>/.test(opts), 'the formula option is not selected');
-          T.ok('…so the net’s setting starts off', /<option value="net">/.test(opts) && !/<option value="net" selected>/.test(opts), 'the net option carries selected');
-          T.ok('…and the formula option is offered first', opts.indexOf('value="formula"') < opts.indexOf('value="net"'), 'the net is offered before the formula');
+          /* THE DEFAULT MOVED ON 2026-12-05 (KLIMBAT-STAGERS, unit KL-3): the net is the option the
+             page loads with. The app's own start value is held beside it, because the control
+             follows `ENGINE` and a page whose two defaults differ scores with one and names the
+             other. */
+          T.ok('…and the net is the option the page loads with', /<option value="net" selected>/.test(opts), 'the net option is not selected');
+          T.ok('…so the formula is one setting away', /<option value="formula">/.test(opts) && !/<option value="formula" selected>/.test(opts), 'the formula option carries selected');
+          T.eq('…and exactly one option carries selected', (opts.match(/ selected>/g) || []).length, 1);
+          T.ok('…and the net option is offered first', opts.indexOf('value="net"') < opts.indexOf('value="formula"'), 'the formula is offered before the net');
+          var appSrc = (env.sources || {})['eegdex-app.js'];
+          if (appSrc) {
+            T.ok('…and the app starts on the same engine as the control', /\n  var ENGINE = 'net';\n/.test(appSrc), 'eegdex-app.js does not start ENGINE at net');
+            T.ok('CONTROL · the app holds one start value for ENGINE', (appSrc.match(/\n  var ENGINE = /g) || []).length === 1);
+          } else {
+            T.skip('the app’s start engine was read', 'eegdex-app.js did not reach this lane');
+          }
         }
         T.eq('there is ONE control and not two', (html.match(/id="egEngine"/g) || []).length, 1);
         T.eq('…and the switch the owner removed in 2026-11 stays removed', /id="egFormulaOn"/.test(html), false);
         T.ok('the note tells a reader that two fitted models ship in the page', /Two fitted models ship in this page/.test(html), 'the input card does not say the page carries two models');
-        T.ok('…and that neither has been judged the better one', /neither is the better one/.test(html), 'the note ranks the two models');
+        /* THE NOTE NOW RANKS THE TWO, and it says on whose measurement: the paper of the release.
+           It repeats no figure, and it still says that no read judged either model on the reader's
+           device. */
+        var flatE = html.replace(/\s+/g, ' ');
+        T.ok('…and says why the page loads with the net', /The page loads with the net: it is the small network of Klimbat release v0\.1\.0/.test(flatE), 'the note does not name the release');
+        T.ok('…on the measurement of the paper, with no figure of its own', /measured it above its formula on clinic nights that neither fit read\. Read the paper for the figures\./.test(flatE));
+        T.ok(
+          '…and that no read judged either model on the reader’s device',
+          /Neither model has been judged on the device that made your recording/.test(flatE),
+          'the note claims a device measurement'
+        );
+        T.ok('the notice names the member and the release', /small network of Klimbat, release v0\.1\.0<\/b> \(the member <code>eeg\/small-net<\/code>\)/.test(flatE));
+        T.ok('…the licence of the release, with its link', /eeg\/small-net[\s\S]{0,260}creativecommons\.org\/licenses\/by\/4\.0\//.test(flatE));
+        T.ok('…the paper by its title', flatE.indexOf('Klimbat EEG: sleep staging from one EEG channel, fitted on open data only') > 0);
+        T.ok('…and the one change this page made to the weights', /each weight is rounded to 6 significant digits/.test(flatE));
+        /* THE RECORD OF THE COMPARISON IS BOUND TO THE BYTES IT MEASURED. */
+        var KV = (env.stageVectors || {})['eegdex-klimbat-small-net'];
+        T.ok('the record of the comparison with the release was read', !!(KV && KV.shipped && KV.compared), 'tests/vectors/eegdex-klimbat-small-net.json absent or unparsed');
+        if (KV && KV.shipped && KV.compared) {
+          if (env.stageNetDigest) T.eq('the record names the net file that this repository holds', KV.shipped.sha256_16, env.stageNetDigest);
+          else T.skip('the record was held against the net file', 'env.stageNetDigest is absent in this lane');
+          if (env.stageNet) T.eq('…by its id too', KV.shipped.id, env.stageNet.id);
+          T.eq('every weight equals the release weight at the declared rounding', KV.compared.weights_equal_after_rounding, KV.compared.weights);
+          T.eq('…and every standardisation number is bit-equal', KV.compared.standardisation_bit_equal, KV.compared.standardisation_numbers);
+          T.eq('…over every tensor, with equal shapes', KV.compared.tensors_with_equal_shape, KV.compared.tensors);
+          if (env.stageNet) {
+            var nW = 0;
+            (env.stageNet.nets || []).forEach(function (net) {
+              Object.keys(net).forEach(function (k) {
+                nW += (net[k].shape || []).reduce(function (a, b) {
+                  return a * b;
+                }, 1);
+              });
+            });
+            T.eq('the record counts the weights the file holds', KV.compared.weights, nW);
+            T.eq('…and its standardisation numbers', KV.compared.standardisation_numbers, (env.stageNet.mu || []).length + (env.stageNet.sd || []).length);
+          }
+          T.ok('the record does not claim byte equality', KV.compared.weights_bit_equal_as_stored < KV.compared.weights && /not byte-equal/.test(KV.verdict));
+        }
       } else {
         T.skip('the page shell was read', 'env.srcHtml carries no EEGDex.src.html in this lane');
       }
@@ -48085,7 +48135,7 @@
       var app = (env.sources || {})['eegdex-app.js'] || (env.docs || {})['eegdex-app.js'] || null;
       if (app) {
         T.ok('the app reads the net block as well as the model block', app.indexOf("'egBuiltinNet'") >= 0 && app.indexOf("'egBuiltinModel'") >= 0, 'the app reads only one built-in block');
-        T.ok('…and the switch starts on the formula', /var ENGINE = 'formula'/.test(app), 'ENGINE does not start at formula');
+        T.ok('…and the switch starts on the net, since KLIMBAT-STAGERS KL-3', /var ENGINE = 'net'/.test(app) && !/var ENGINE = 'formula'/.test(app), 'ENGINE does not start at net');
         T.ok('…and a dropped file moves the control to its own engine', /setEngine\(eng\)/.test(app), 'takeModel does not move the control');
       } else {
         T.skip('eegdex-app.js was read as a source', 'neither env.sources nor env.docs carries it in this lane');
