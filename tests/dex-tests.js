@@ -128812,6 +128812,113 @@
       L.clear();
     });
 
+    /* IL-2 (Tern batch 198, board #12689; Kestrel #12694). The coupling card and the trend foot now carry
+       what the store already held: which shared nights were floor-weighted or low-quality (F1), the date
+       of the newest reading and the nights since it (F2), a hollow mark and a count for those nights (F3),
+       one rounding for the delta, its arrow and its sign (I1), and a count of declared metrics with no value
+       on any stored date (I2). Each leg has a control beside it. */
+    group('Integrator longitudinal — IL-2 annotates the weight facts, the newest reading and the delta', 'integrator-longitudinal · il2', function (T) {
+      var L = env.IntegratorLong;
+      var G = env.realmGlobal;
+      if (!(L && typeof L.crossCorrelations === 'function' && typeof L.render === 'function' && typeof L._deltaParts === 'function' && G && G.document && G.localStorage)) {
+        T.skip('IntegratorLong IL-2 surface present', 'IntegratorLong not loaded in this runner');
+        return;
+      }
+      /* I1 — one rounding. */
+      T.eq('IL-2 I1 · a +0.003 delta reads as flat: arrow →, no sign, value 0', JSON.stringify(L._deltaParts(5, 5.003)), JSON.stringify({ delta: 0, dir: '→', sign: '' }));
+      T.eq('IL-2 I1 · a -0.003 delta reads as flat too', L._deltaParts(5, 4.997).dir, '→');
+      T.eq('CONTROL · a +0.01 delta still reads up with a plus sign', JSON.stringify(L._deltaParts(5, 5.01)), JSON.stringify({ delta: 0.01, dir: '↑', sign: '+' }));
+      T.eq('CONTROL · a -2 delta reads down with no sign', JSON.stringify(L._deltaParts(5, 3)), JSON.stringify({ delta: -2, dir: '↓', sign: '' }));
+      /* I2 — the clause. */
+      T.ok('IL-2 I2 · a declared metric with no value says so', /1 metric declared, with no value on any stored date/.test(L._trendSupLine({ one: 0, unplaced: 0, nonNumeric: 0, noValue: 1 })));
+      T.eq('CONTROL · a sup with no noValue field prints nothing', L._trendSupLine({ one: 0, unplaced: 0, nonNumeric: 0 }), '');
+      /* F2 — nights since the newest reading. */
+      var rowsN = [{ date: '2026-06-01' }, { date: '2026-06-02' }, { date: '2026-06-03' }, { date: '2026-06-03' }, { date: 'never' }];
+      T.eq('IL-2 F2 · two stored dates after the newest reading count as 2 nights (a repeat date counts once, an unplaced one never)', L._nightsSince(rowsN, { date: '2026-06-01' }), 2);
+      T.eq('CONTROL · nothing stored after the newest reading counts 0', L._nightsSince(rowsN, { date: '2026-06-03' }), 0);
+      /* F3 — the hollow mark. */
+      var plain = L._spark([1, 2, 3], '#123456');
+      var marked = L._spark([1, 2, 3], '#123456', null, null, [false, true, false]);
+      T.eq('CONTROL · no marks draws no hollow point', (plain.match(/fill="none" stroke="#123456" stroke-width="1"/g) || []).length, 0);
+      T.eq('IL-2 F3 · one marked night draws one hollow point', (marked.match(/fill="none" stroke="#123456" stroke-width="1"\/>/g) || []).length, 1);
+
+      /* F1 and the render legs, end to end. */
+      function env2(node, metrics, rows) {
+        return { schema: { name: 'ganglior.crossnight', node: node }, metrics: metrics, series: rows };
+      }
+      var oxyRows = [
+        { date: '2026-06-01', values: { spo2Mean: 95 }, weight: 1 },
+        { date: '2026-06-02', values: { spo2Mean: 96 }, weight: 0.05, weightAbsent: true },
+        { date: '2026-06-03', values: { spo2Mean: 94 }, weight: 1, lowQuality: true },
+        { date: '2026-06-04', values: { spo2Mean: 97 }, weight: 1 },
+        { date: '2026-06-05', values: { spo2Mean: 93 }, weight: 1 },
+        { date: '2026-06-06', values: {}, weight: 1 }
+      ];
+      var hrvRows = [
+        { date: '2026-06-01', values: { rmssd: 50 }, weight: 1 },
+        { date: '2026-06-02', values: { rmssd: 46 }, weight: 1 },
+        { date: '2026-06-03', values: { rmssd: 44 }, weight: 1 },
+        { date: '2026-06-04', values: { rmssd: 41 }, weight: 1, weightAbsent: true },
+        { date: '2026-06-05', values: { rmssd: 39 }, weight: 1, lowQuality: true },
+        { date: '2026-06-06', values: { rmssd: 38 }, weight: 1 }
+      ];
+      L.clear();
+      L.ingest(env2('OxyDex', { spo2Mean: { label: 'SpO2 mean', unit: '%' }, ghost: { label: 'Ghost', unit: '' } }, oxyRows), 'oxy.json');
+      L.ingest(env2('HRVDex', { rmssd: { label: 'RMSSD', unit: 'ms' } }, hrvRows), 'hrv.json');
+      var cc = L.crossCorrelations(4, true);
+      T.eq('IL-2 F1 · one coupling, over the five dates both nodes measured', cc.length === 1 ? cc[0].n : cc.length, 5);
+      if (cc.length === 1) {
+        T.eq('IL-2 F1 · two nights carry a floor-weighted side (Oxy 06-02, HRV 06-04)', cc[0].nFloorWeighted, 2);
+        T.eq('IL-2 F1 · two nights carry a low-quality side (Oxy 06-03, HRV 06-05)', cc[0].nLowQuality, 2);
+        T.eq('IL-2 F1 · the measured count is the shared nights with neither flag', cc[0].nMeasured, 1);
+        var card = L._corCard(cc[0]);
+        T.ok('IL-2 F1 · the card prints the three counts beside n', card.indexOf('5 shared days') >= 0 && card.indexOf('1 measured · 2 floor-weighted · 2 low-quality') >= 0, card.slice(0, 400));
+      }
+      T.ok('CONTROL · a card with no counts prints no count line', L._corCard({ r: 0.5, n: 4, aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', aGood: null, bGood: null }).indexOf('measured ·') < 0);
+
+      var doc = G.document,
+        ls = G.localStorage,
+        KEY = 'ganglior_long_includeSynth';
+      var hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        origGet = doc.getElementById,
+        prevPref = ls.getItem(KEY);
+      var body = { innerHTML: '' },
+        bar = { innerHTML: '' };
+      try {
+        doc.getElementById = function (id) {
+          if (id === 'longBody') return body;
+          if (id === 'longStoreBar') return bar;
+          return origGet.call(doc, id);
+        };
+        ls.removeItem(KEY);
+        L.render();
+        var html = body.innerHTML;
+        var cellOf = function (label) {
+          return html
+            .split('class="long-trend-cell"')
+            .slice(1)
+            .filter(function (c) {
+              return c.indexOf(label) >= 0;
+            })[0];
+        };
+        var oxyCell = cellOf('SpO2 mean');
+        var hrvCell = cellOf('RMSSD');
+        T.ok('IL-2 F2 · the Oxy foot prints the date of its newest reading', !!oxyCell && oxyCell.indexOf('2026-06-05') >= 0, String(oxyCell).slice(0, 300));
+        T.ok('IL-2 F2 · and says no reading in 1 night, since 06-06 holds no value', !!oxyCell && oxyCell.indexOf('no reading in 1 night<') >= 0, String(oxyCell).slice(0, 600));
+        T.ok('CONTROL · the HRV foot, whose newest date holds a value, says nothing stale', !!hrvCell && hrvCell.indexOf('no reading in') < 0);
+        T.ok('IL-2 F3 · the Oxy foot counts its two flagged nights', !!oxyCell && oxyCell.indexOf('2 floor-weighted/low-quality') >= 0, String(oxyCell).slice(0, 600));
+        T.ok('IL-2 F3 · and its spark draws two hollow points', !!oxyCell && (oxyCell.match(/fill="none" stroke="[^"]+" stroke-width="1"\/>/g) || []).length === 2);
+        T.ok('IL-2 F3 · the HRV foot counts its two flagged nights', !!hrvCell && hrvCell.indexOf('2 floor-weighted/low-quality') >= 0);
+        T.ok('IL-2 I2 · the grid line names the declared metric with no value', html.indexOf('1 metric declared, with no value on any stored date') >= 0);
+      } finally {
+        if (hadOwn) doc.getElementById = origGet;
+        else delete doc.getElementById;
+        if (prevPref == null) ls.removeItem(KEY);
+        else ls.setItem(KEY, prevPref);
+      }
+      L.clear();
+    });
+
     /* Tern batch 4 (2026-12-01, MUT-integrator-longitudinal): six survivors in the store's analysis and
        render paths. Each assertion below names the line it pins, by text. The `_put` empty-batch guard
        (`if (!recs.length)`) is NOT pinned here: `_put` runs only after `open()` resolves a database,
