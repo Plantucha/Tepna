@@ -372,6 +372,33 @@ function redoReason(stamp, nJson, inputsDigest, codeDigest, contentOf) {
   return null;
 }
 
+/* HOW MANY NIGHTS CARRY TODAY'S CODE. `redoReason` voids a night the moment its stamp's `codeDigest`
+   differs from today's, and one edit to any compute module moves the digest for every night at once
+   (FOLD-DIGEST-SCOPING-2026-12-02). The fold stops at a deadline, so the nights it reached carry the new
+   digest and the rest carry an older one. This counts the two, so a reader of a run sees the coverage
+   and does not infer it. `stamps` holds one parsed sidecar per night: null when absent, the string
+   'BAD' when unparseable. A night with no readable digest is `unrecorded` and is neither current nor
+   stale, because nobody measured which code folded it. ∅ An empty population or no current digest reads
+   null for every count, never 0. Pure, so `--selftest` pins it. */
+function digestCoverage(stamps, currentDigest) {
+  const none = { nights: null, stamped: null, current: null, stale: null, unrecorded: null, digest: null };
+  if (!Array.isArray(stamps) || !stamps.length || typeof currentDigest !== 'string' || !currentDigest) return none;
+  let current = 0;
+  let stale = 0;
+  let unrecorded = 0;
+  for (const st of stamps) {
+    const d = st && st !== 'BAD' && typeof st.codeDigest === 'string' && st.codeDigest ? st.codeDigest : null;
+    if (d == null) unrecorded += 1;
+    else if (d === currentDigest) current += 1;
+    else stale += 1;
+  }
+  return { nights: stamps.length, stamped: current + stale, current, stale, unrecorded, digest: currentDigest };
+}
+const digestCoverageLine = (c) =>
+  c == null || c.nights == null
+    ? "digest cover  : not measured — no stamped night or no digest for today's code"
+    : `digest cover  : ${c.current} of ${c.stamped} stamped night(s) carry today's code digest ${c.digest} · ${c.stale} stale · ${c.unrecorded} with no readable digest`;
+
 /* ── --selftest ───────────────────────────────────────────────────────────────────────────────────
  * Known answers for the nocturnal gate, on hand-built windows — no corpus, no I/O, CI-safe. The gate
  * decides whether a window is a night, and it got that wrong on real data once (2026-07-26); every
@@ -731,8 +758,15 @@ function foldVerdict(landed, opts) {
     status,
     population: { checked: n, eligible: landed.length, excluded },
     criterion: { name: 'trio_node_exports_landed', threshold: want, unit: 'node-exports', direction: 'gte' },
-    result: status === 'NOT_RUN' ? null : { complete, short: short.length, notExamined: excluded || null, nights: looked.map((r) => ({ night: r.night, landed: r.landed })) },
-    evidence: ['tools/trio-batch.mjs', `${evidenceOut()} (node-exports on disk)`],
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : { complete, short: short.length, notExamined: excluded || null, digestCoverage: o.digestCoverage || null, nights: looked.map((r) => ({ night: r.night, landed: r.landed })) },
+    evidence: ['tools/trio-batch.mjs', `${evidenceOut()} (node-exports on disk)`].concat(
+      o.digestCoverage && o.digestCoverage.nights != null
+        ? [`.trio-stamp codeDigest: ${o.digestCoverage.current} of ${o.digestCoverage.stamped} stamped night(s) carry ${o.digestCoverage.digest}`]
+        : []
+    ),
     reason,
     producedBy: gateProducer()
   });
@@ -744,12 +778,23 @@ const foldVerdictLine = (v) =>
   v.result
     ? `fold verdict  : ${v.status} — ${v.result.complete} of ${v.result.nights.length} ${v.population.excluded ? 'examined' : 'admitted'} night(s) landed all ${TRIO_NODES.length} node-exports${v.population.excluded ? ` (${v.population.excluded} of ${v.population.eligible} never examined)` : ''}${v.reason ? ` · ${v.reason}` : ''}`
     : `fold verdict  : ${v.status} — ${v.reason}`;
+const foldVerdictBlock = (v) => `${foldVerdictLine(v)}\n${digestCoverageLine(v.result && v.result.digestCoverage)}`;
 // The parent re-writes the verdicts file with the outcome beside the plan verdict. Only where the plan
 // verdict itself may be written (never a child, never a dry run — a dry run folds nothing).
 function writeFoldVerdict(plans, run, opts) {
+  /* The stamps are read AFTER the fold, so a night the run just folded counts as current. */
+  const stampsOf = plans.map((p) => {
+    const sf = join(OUT, p.key, STAMP);
+    if (!existsSync(sf)) return null;
+    try {
+      return JSON.parse(readFileSync(sf, 'utf8'));
+    } catch {
+      return 'BAD';
+    }
+  });
   const v = foldVerdict(
     plans.map((p) => ({ night: p.key, landed: countTrioExports(join(OUT, p.key)) })),
-    opts
+    { ...(opts || {}), digestCoverage: digestCoverage(stampsOf, CODE_DIGEST) }
   );
   if (mayWriteVerdicts({ child: CHILD, dry: DRY })) {
     mkdirSync(OUT, { recursive: true });
@@ -1182,6 +1227,39 @@ if (flag('--selftest')) {
   eq('a new session appended ⇒ redo', redoReason(S, 3, 'IN-MOVED', 'CODE'), 'inputs changed');
   // The stale-artifact case this whole gate exists for: a DSP edit must invalidate every night.
   eq('a DSP edit ⇒ redo', redoReason(S, 3, 'IN', 'CODE-MOVED'), 'code changed');
+  // FOLD-DIGEST-SCOPING · the count of stamped nights that carry today's code digest
+  const DC = digestCoverage([{ codeDigest: 'NOW' }, { codeDigest: 'OLD' }], 'NOW');
+  eq('one current stamp and one stale stamp count 1 of 2', JSON.stringify([DC.stamped, DC.current, DC.stale, DC.unrecorded]), JSON.stringify([2, 1, 1, 0]));
+  eq('…and the count names the digest it compared', DC.digest, 'NOW');
+  eq('CONTROL · every stamp current counts them all', digestCoverage([{ codeDigest: 'NOW' }, { codeDigest: 'NOW' }], 'NOW').current, 2);
+  const DU = digestCoverage([{ codeDigest: 'NOW' }, null, 'BAD', {}, { codeDigest: '' }], 'NOW');
+  eq('∅ an absent, unreadable or digest-less stamp is unrecorded, never current and never stale', JSON.stringify([DU.current, DU.stale, DU.unrecorded, DU.stamped]), JSON.stringify([1, 0, 4, 1]));
+  eq(
+    '∅ no night reads null for every count, never 0',
+    JSON.stringify(digestCoverage([], 'NOW')),
+    JSON.stringify({ nights: null, stamped: null, current: null, stale: null, unrecorded: null, digest: null })
+  );
+  eq('∅ no current digest reads null too', digestCoverage([{ codeDigest: 'NOW' }], null).current, null);
+  eq('the console line carries both counts', digestCoverageLine(DC), "digest cover  : 1 of 2 stamped night(s) carry today's code digest NOW · 1 stale · 0 with no readable digest");
+  eq('∅ the console line of an unmeasured coverage says so', /not measured/.test(digestCoverageLine(digestCoverage([], 'NOW'))), true);
+  const FV = foldVerdict(
+    [
+      { night: 'a', landed: 3 },
+      { night: 'b', landed: 3 }
+    ],
+    { digestCoverage: DC }
+  );
+  eq('the fold verdict carries the coverage in its result', JSON.stringify([FV.result.digestCoverage.current, FV.result.digestCoverage.stale]), JSON.stringify([1, 1]));
+  eq(
+    '…and names it in its evidence',
+    FV.evidence.some((e) => /1 of 2 stamped night\(s\) carry NOW/.test(e)),
+    true
+  );
+  eq(
+    'CONTROL · a verdict given no coverage carries none and adds no evidence line',
+    [foldVerdict([{ night: 'a', landed: 3 }]).result.digestCoverage, foldVerdict([{ night: 'a', landed: 3 }]).evidence.length].join('|'),
+    '|2'
+  );
   // The content hash decides only when the staleness key moved (residue
   // 2026-09-28-trio-inputs-digest-hashes-mtime-not-content).
   const SC = { inputsDigest: 'IN', inputsContent: 'BODY', codeDigest: 'CODE' };
@@ -4078,7 +4156,7 @@ if (!CHILD && work.length >= 1 && (work.length > 1 || planConcurrency().jobs > 1
     const unreached = stoppedBy || codeStop || deadlineStop ? unreachedNights() : [];
     console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY, notAttempted: unreached, stoppedBy })));
     console.log(
-      foldVerdictLine(writeFoldVerdict(plannedByKey, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy, deadlineReason: deadlineStop && deadlineStop.reason }))
+      foldVerdictBlock(writeFoldVerdict(plannedByKey, gateRun, { stopped: unreached, stopReason: codeStop && codeStop.reason, stoppedBy, deadlineReason: deadlineStop && deadlineStop.reason }))
     );
   });
   for (const sig of FLUSH_SIGNALS) {
@@ -5518,5 +5596,5 @@ if (noMotion)
   );
 if (!CHILD) publishPopulation(work.length);
 if (!CHILD) console.log(foldLedgerLine(writeFoldLedger(trio, { dry: DRY })));
-if (!CHILD) console.log(foldVerdictLine(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun)));
+if (!CHILD) console.log(foldVerdictBlock(writeFoldVerdict(LIMIT ? trio.slice(0, LIMIT) : trio, gateRun)));
 console.log(`\nnext: node tools/tch-multinight.mjs --dir ${opt('--out', 'uploads/trio')}`);
