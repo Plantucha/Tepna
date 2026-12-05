@@ -1092,8 +1092,34 @@ function _hileBarTitle(count, measured) {
   return count + ' of ' + measured + ' days with scores';
 }
 
+/* ∅ A DAY WITH NO SESSION IS A GAP, NOT A NEIGHBOUR. The canvas places point i by its index, so a trend
+   built from one label per session row closed up every day that held none: sessions on Nov 1, Nov 2 and
+   Nov 20 drew the same path as Nov 1, 2 and 3. This puts one placeholder row on each UTC day between two
+   sessions, every numeric field NaN, which the stroke already breaks on. Several sessions on one day stay
+   adjacent. Kept pure so tests/dex-tests.js can slice it out. */
+function hrvDayAxis(rows) {
+  const DAY = 86400000;
+  const out = [];
+  rows.forEach((r, i) => {
+    if (i > 0) {
+      const a = Math.floor(rows[i - 1]._date.getTime() / DAY);
+      const b = Math.floor(r._date.getTime() / DAY);
+      for (let d = a + 1; d < b; d++) {
+        const g = { _gap: true, _date: new Date(d * DAY) };
+        Object.keys(rows[i - 1]).forEach((k) => {
+          if (typeof rows[i - 1][k] === 'number') g[k] = NaN;
+        });
+        out.push(g);
+      }
+    }
+    out.push(r);
+  });
+  return out;
+}
+
 /* ===== RENDER ALL CHARTS ===== */
-function renderAllCharts(rows, sm) {
+function renderAllCharts(sessionRows, sm) {
+  const rows = hrvDayAxis(sessionRows);
   const labs = rows.map((r) => r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
   const S = (k) =>
     smooth(
@@ -1264,8 +1290,8 @@ function renderAllCharts(rows, sm) {
       datasets: [
         {
           label: 'CVI vs CSI',
-          data: rows.map((r) => ({ x: r.d_csi, y: r.d_cvi })),
-          backgroundColor: rows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.7) : rgba('red', 0.7)))),
+          data: sessionRows.map((r) => ({ x: r.d_csi, y: r.d_cvi })),
+          backgroundColor: sessionRows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.7) : rgba('red', 0.7)))),
           pointRadius: 4
         }
       ]
@@ -1392,8 +1418,8 @@ function renderAllCharts(rows, sm) {
       datasets: [
         {
           label: 'HR vs VO2',
-          data: rows.map((r) => ({ x: r._hr, y: r.d_vo2_hrv, label: r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) })),
-          backgroundColor: rows.map((r) => hrvFillFor(r._stress, (v) => (v > 65 ? rgba('red', 0.75) : v > 45 ? rgba('yellow', 0.75) : rgba('green', 0.75)))),
+          data: sessionRows.map((r) => ({ x: r._hr, y: r.d_vo2_hrv, label: r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) })),
+          backgroundColor: sessionRows.map((r) => hrvFillFor(r._stress, (v) => (v > 65 ? rgba('red', 0.75) : v > 45 ? rgba('yellow', 0.75) : rgba('green', 0.75)))),
           pointRadius: 5
         }
       ]
@@ -1498,7 +1524,7 @@ function renderAllCharts(rows, sm) {
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
   // High-stress/low-energy bar
-  const hile = hileByMonth(rows);
+  const hile = hileByMonth(sessionRows);
   barChart('ch_hile', hile.labels, [{ label: 'High-Stress days (of days with scores)', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
     type: 'bar',
     extra: {
