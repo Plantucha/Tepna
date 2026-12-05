@@ -51,8 +51,16 @@ Items 5, 6 and 7 are done and committed. Item 5: the reason `N beats < 60`, grou
 `qtcTrendPoints` in `ecgdex-render.js`, wired in `ecgdex-app.js`, group "239 S4". Item 7: the word
 "annotated", held inside the group "255 F2".
 
-Next step: the gates. Run typecheck, lint, `build.mjs --all`, the ECGDex goldens, `verify-fixtures`, the changeset and
-the PR.
+Typecheck, lint, `build.mjs --all` and the ECGDex golden regen ran clean; the changeset is written.
+The first `verify-fixtures` run reded on the group "the spectrum names its own basis": the band rows
+took `blanking-span`. Fixed, not yet committed: the DSP keeps the spectrum's own `bandsAbsentReason`,
+and `hrvFamilyWhy` in `ecgdex-app.js` keeps a spectral row off that one reason.
+
+A second red was one source-scan assertion on the metric-table mapper line; `hrvRowNote` keeps that
+line whole. The third `verify-fixtures` run was green and stamped the corpus-backed ECGDex fixture.
+
+Next step: land the PR through the queue. After the merge, run `node tools/wt-done.mjs` on the
+worktree and start KL-2.
 
 ## Rules
 

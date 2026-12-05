@@ -4847,7 +4847,10 @@
          path builds its own `spec`, so an absent median carries its own sentence. */
       /* ∅ S2 — the PUBLISHED band is what the reason explains, so the family refusals come first.
          `lfhf` keeps its own refusal, because a ratio over a measured zero HF is a third fact. */
-      bandsAbsentReason: zeroSpan ? 'zero-span' : noInterval ? noIntervalReason : spec.tp != null ? null : spec.bandsAbsentReason || null,
+      /* ∅ 239 S2 — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN. The transform reads
+         `_rrOnly` and the epochs, never `_base`. So `blanking-span` is the interval family's reason
+         and not this block's: only the removed-span refusal (`no-interval-series`) reaches here. */
+      bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).

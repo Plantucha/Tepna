@@ -643,7 +643,18 @@ self.onmessage = async (e) => {
   /* ∅ THE REASON TRAVELS WITH THE DASH. `analyze` refuses the whole HRV family when the beat series
      spans no time, and it names the cause in `hrvAbsentReason`. A tile or a table row that prints an
      em dash for one of those figures prints that name beside it, in place of its normal sub-line. */
-  const hrvWhy = (r, v, sub) => ((v == null || !isFinite(v)) && r.hrvAbsentReason ? 'unmeasured · ' + r.hrvAbsentReason : sub);
+  /* ∅ 239 S2 (unit EZ-1) — `blanking-span` REFUSES THE INTERVAL FAMILY AND NOT THE SPECTRUM. The
+     night intervals drop the beats of a blanking run; the transform reads its own windows and names
+     its own refusal (`bandsAbsentReason`). So a spectral row takes the family reason for every
+     cause except that one. `zero-span` and `no-interval-series` still cover the bands too. */
+  const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
+  const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(r.hrvAbsentReason === 'blanking-span' && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
+  const hrvWhy = (r, v, sub, label) =>
+    (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
+      ? 'unmeasured · ' + hrvFamilyWhy(r, label)
+      : (v == null || !isFinite(v)) && SPEC_ROWS.has(label) && r.bandsAbsentReason
+        ? r.bandsAbsentReason
+        : sub;
 
   function renderContext(r) {
     const tierColor = { insufficient: 'bad', 'ultra-short': 'warn', short: 'ok', overnight: 'ok' }[r.tier] || 'neutral';
@@ -812,7 +823,7 @@ self.onmessage = async (e) => {
     $('kpiGrid').innerHTML = items
       .map(
         (k) => `<div class="kpi ${k.s}">
-    <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${'hv' in k ? hrvWhy(r, k.hv, k.sub) : k.sub}</div></div>`
+    <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${'hv' in k ? hrvWhy(r, k.hv, k.sub, k.l) : k.sub}</div></div>`
       )
       .join('');
     $('kpiGrid').classList.add('show');
@@ -2100,6 +2111,10 @@ self.onmessage = async (e) => {
       '|'
     )
   );
+  /* The note of one metric-table row: the family refusal in place of the row's own note, for a row
+     of the HRV family with no value (batch 68, row A2; `hrvFamilyWhy` keeps a spectral row off
+     `blanking-span`). */
+  const hrvRowNote = (r, m, v, n) => ((v == null || v === '—') && hrvFamilyWhy(r, m) && HRV_ROWS.has(m) ? 'unmeasured · ' + hrvFamilyWhy(r, m) : n);
   /* ∅ S3 — THE BASIS AND THE POPULATION TRAVEL WITH EVERY BAND THE SPECTRUM DREW. A night whose
      windows nearly all refused printed the same static note as a full night, so a median over two
      windows read as a median over a night. An absent band names its own refusal here, exactly as the
@@ -2354,7 +2369,7 @@ self.onmessage = async (e) => {
       .map(
         /* ∅ an absent value prints a dash and takes no grade. A figure of the HRV family that `analyze`
            refused over a zero span also states that reason in place of its note (batch 68, row A2). */
-        ([m, v, u, nr, g, n]) => [m, v == null ? '—' : v, u, nr, v == null ? 'neutral' : g, (v == null || v === '—') && r.hrvAbsentReason && HRV_ROWS.has(m) ? 'unmeasured · ' + r.hrvAbsentReason : n]
+        ([m, v, u, nr, g, n]) => [m, v == null ? '—' : v, u, nr, v == null ? 'neutral' : g, hrvRowNote(r, m, v, n)]
       )
       .map(
         ([m, v, u, nr, s, n]) => `<tr>
