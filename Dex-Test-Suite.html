@@ -443,6 +443,12 @@ async function main(){
   // classically above → window.DexClock present). A clean IIFE that attaches only window.MOTIONDSP /
   // window.MotionDex and leaks no bare names, so its equiv leg (env.equiv.motiondex) runs in this lane too.
   { const _mx = await fetchText('motiondex-dsp.js'); if(_mx) (0, eval)(esmClassicify(_mx)); }
+  // motiondex-render.js (RL-1): the same dual-mode IIFE shape — it attaches only window.MOTIONUI and
+  // reads window.MotionRegistry (<script> above) for its badges, so it needs nothing else loaded first.
+  // Executed here AND in the Node lane, for the reason this file states for the dsp and for
+  // eegdex-render.js below: residue 2026-11-08-motiondex-render-is-executed-by-no-gate was exactly a
+  // module every lane READ as text and no lane RAN. A pin would have re-created it.
+  { const _mu = await fetchText('motiondex-render.js'); if(_mu) (0, eval)(esmClassicify(_mu)); }
   // EEGDex (EEGDEX-BUILD-BRIEF): dual-mode ES modules. The dsp is a clean IIFE that attaches only
   // window.EEGDSP and carries its own node-local clock formatter, so it needs nothing loaded first;
   // the render attaches window.EEGUI and reads window.EegRegistry (<script> above) for its badges.
@@ -1100,7 +1106,7 @@ async function main(){
     OxyAccuracy: window.OxyAccuracy,
     HRVDex: window.HRVDex,
     MotionDex: window.MotionDex,
-    MOTIONDSP: window.MOTIONDSP,
+    MOTIONDSP: window.MOTIONDSP, MOTIONUI: window.MOTIONUI, // MotionDex's engine + render layer, both EXECUTED above
     EEGDSP: window.EEGDSP, EEGUI: window.EEGUI, // EEGDex's engine + render layer, both EXECUTED above
     EEGFEAT: window.EEGFEAT, // EEGDex's stage-formula feature block, EXECUTED above
     ECGFEAT: window.ECGFEAT, // ECGDex's stage-formula feature blocks, EXECUTED above

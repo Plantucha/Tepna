@@ -2782,8 +2782,16 @@
         T.skip('env.MOTIONUI publishes renderSummary', 'motiondex-render.js is not wired in this lane');
         return;
       }
-      var g = MU.renderSummary.constructor('return this')(),
-        els = {},
+      var g = MU.renderSummary.constructor('return this')();
+      /* RL-1 · the render now runs in BOTH lanes, and the browser lane runs it in the page's own
+         window, whose `document` has a getter and no setter: nothing can stub it there. Same guard
+         and same wording as the EEGDex render legs, which met this first. */
+      var dsc = Object.getOwnPropertyDescriptor(g, 'document');
+      if (dsc && !dsc.writable && !dsc.set) {
+        T.skip('the render reads a stubbed document', 'Node lane only — the browser runs the render in a window whose document accepts no stub');
+        return;
+      }
+      var els = {},
         had = Object.prototype.hasOwnProperty.call(g, 'document'),
         prev = g.document;
       g.document = {
