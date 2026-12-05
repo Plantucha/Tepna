@@ -197,6 +197,14 @@ It is self-describing and never depends on its surrounding wrapper.
   `weightOf` is passed). An item on which NO metric measured a value takes the same `weightAbsent`
   path: it measured nothing, so it earned no weight. `weightAbsent` is additive and optional, so §4
   holds the shape at v1.0.
+- **Per-metric weight (Tern batch 77 A4):** a metric def MAY carry its own `weightOf(item)`. Use it
+  when the metric covers only part of the item, as CPAPDex ODI covers only the oximetry hours. The
+  envelope reads it with the same clamp, the same 0.05 floor and the same §∅ absent arm as the item
+  weight. That metric's fits use it, and each series row that holds the metric's value publishes it in
+  `metricWeights: { <id>: w }`. An absent weight also adds the id to `metricWeightAbsent`, and the
+  metric block counts those rows in `ownWeight.weightAbsentCount`. A consumer that re-derives a metric
+  reads `metricWeights[id]` before `weight`. A def with no `weightOf` reads the item weight, so these
+  fields are additive and optional, and §4 holds the shape at v1.0.
 - **Undated items** sort last. When any item is undated, `spanDays` is `null` and `undatedCount`
   says how many items have no stamp, because a span over the dated items does not describe the window.
   An undated item does not take the z or the headline (see `baseline.zLatest`).

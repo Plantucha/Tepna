@@ -78587,6 +78587,93 @@
       }
     );
 
+    /* Tern batch 77 CX-2. A4: CPAPDex ODI is measured over the oximetry hours, but the envelope
+       weighed it by the mask-on hours, so a night with 15 min of oximetry weighed as a 6 h night.
+       A metric def may now carry its own `weightOf`. A5: when one session carried denominators, the
+       pool dropped every session with a rate and no denominator, and nothing said so. */
+    group(
+      '∅ CPAPDex ODI weighs by its oximetry hours, and its pool counts the sessions it leaves out (Tern batch 77 CX-2)',
+      'crossnight · absence · cpapdex-cross · crossnight-envelope · integrator-longitudinal',
+      function (T) {
+        var CNE = env.CrossNightEnvelope,
+          CP = env.CPAPCross;
+        if (!(CNE && CP && CP.nightOdiPool)) {
+          T.ok('CrossNightEnvelope and CPAPCross.nightOdiPool are present', false);
+          return;
+        }
+        var D = 86400000,
+          T0 = Date.UTC(2026, 5, 10, 23, 0);
+        var ses = function (odi, desats, hrs) {
+          var o = { available: true, odi: odi };
+          if (desats != null) o.desatCount = desats;
+          if (hrs != null) o.analyzedHours = hrs;
+          return { oximetry: o };
+        };
+        // A5 — one pooled session (6 desats / 1 h) and one with a rate but no denominator.
+        var mixed = { t0Ms: T0, metrics: { usageHours: 6 }, sessions: [ses(6, 6, 1), ses(20)] };
+        var pm = CP.nightOdiPool(mixed);
+        T.approx('A5 · the pool reads only the session with denominators', pm.odi, 6, 1e-9);
+        T.eq('A5 · …and names the session it left out', pm.excluded, 1);
+        T.approx('A5 · …and the hours it pooled', pm.hours, 1, 1e-9);
+        T.eq(
+          'CONTROL · a legacy night (no denominators) states no hours and leaves nothing out',
+          JSON.stringify(CP.nightOdiPool({ sessions: [ses(4), ses(8)] })),
+          JSON.stringify({ odi: 6, hours: null, excluded: 0 })
+        );
+        T.eq('∅ a string rate is no rate', CP.nightOdiPool({ sessions: [ses('6')] }), null);
+        // A4 — the ODI weight is the oximetry hours / 6, never the mask-on hours.
+        var half = { t0Ms: T0, metrics: { usageHours: 6 }, sessions: [ses(10, 5, 0.5)] };
+        T.approx('A4 · 30 min of oximetry under 6 h of mask-on weighs 0.5 h / 6 for ODI', CP.nightOdiWeight(half), 0.5 / 6, 1e-9);
+        T.approx('CONTROL · 15 min of oximetry takes the floor, as a measured short night does', CP.nightOdiWeight({ sessions: [ses(10, 2.5, 0.25)] }), 0.05, 1e-9);
+        T.approx('CONTROL · …while the night weight stays the mask-on 6 h / 6', CP.nightWeight(half), 1, 1e-9);
+        T.eq('∅ a legacy night states no ODI weight', CP.nightOdiWeight({ metrics: { usageHours: 6 }, sessions: [ses(4)] }), null);
+        // The block — one half-hour night at ODI 30 among seven full nights at ODI 5.
+        var nights = [];
+        for (var i = 0; i < 8; i++) nights.push({ t0Ms: T0 + i * D, metrics: { usageHours: 6, residualAHI: 2 }, sessions: [i === 7 ? ses(30, 15, 0.5) : ses(5, 30, 6)] });
+        nights[3].sessions.push(ses(9));
+        var B = CP.crossNightBlock(nights);
+        var v = CNE.validate(B);
+        T.ok('the block still validates', v.ok, JSON.stringify(v.errors));
+        T.approx('A4 · the half-hour row publishes its own ODI weight', B.series[7].metricWeights && B.series[7].metricWeights.odi, 0.083, 1e-9);
+        T.approx('CONTROL · …beside the night weight of the mask-on hours', B.series[7].weight, 1, 1e-9);
+        T.eq('CONTROL · a metric with no weightOf carries no metric weight', B.series[7].metricWeights && B.series[7].metricWeights.residualAHI, undefined);
+        T.eq('A4 · the ODI metric counts no absent weight here', B.metrics.odi.ownWeight && B.metrics.odi.ownWeight.weightAbsentCount, 0);
+        T.ok('A4 · the weighted ODI mean sits near the full nights, not at the unweighted mean', B.metrics.odi.central.mean < 5.5, 'mean=' + B.metrics.odi.central.mean);
+        T.eq('A5 · the ODI block names the sessions its pools left out', JSON.stringify(B.metrics.odi.poolExcluded), JSON.stringify({ sessions: 1, nights: 1, reason: 'no-denominator' }));
+        // ∅ — an absent ODI weight takes the floor and the flag, and the validator holds the pair.
+        var legacy = nights.slice();
+        legacy[0] = { t0Ms: T0, metrics: { usageHours: 6 }, sessions: [ses(5)] };
+        var BL = CP.crossNightBlock(legacy);
+        T.eq('∅ the legacy row flags its ODI weight absent', JSON.stringify(BL.series[0].metricWeightAbsent), JSON.stringify(['odi']));
+        T.approx('∅ …and publishes the floor coefficient', BL.series[0].metricWeights.odi, 0.05, 1e-9);
+        T.eq('∅ …and the metric counts it', BL.metrics.odi.ownWeight.weightAbsentCount, 1);
+        T.eq('CONTROL · the row weight stays measured', BL.series[0].weightAbsent, undefined);
+        var bad = JSON.parse(JSON.stringify(BL));
+        bad.series[0].metricWeights.odi = 1;
+        T.ok('the validator reds a flagged metric weight published above the floor', !CNE.validate(bad).ok);
+        // The legacy fallback arm reads the same weight.
+        var src = env.sources && env.sources['cpapdex-cross.js'];
+        if (src) {
+          var box = {};
+          new Function('window', 'DexKernel', src)(box, env.DexKernel);
+          var FB = box.CPAPCross.crossNightBlock(nights);
+          T.ok('fallback · the ODI mean is weighted the same way', FB.metrics.odi.mean < 5.5, 'mean=' + FB.metrics.odi.mean);
+          T.eq('fallback · …and names the excluded sessions', FB.metrics.odi.poolExcluded && FB.metrics.odi.poolExcluded.sessions, 1);
+        } else T.skip('cpapdex fallback arm', 'cpapdex-cross.js source not available in this runner');
+        // The Integrator store hands the per-metric weight to the engines.
+        var L = env.IntegratorLong;
+        if (L && L.ingest && L.seriesFor) {
+          L.clear();
+          L.ingest(B, 'cx2.json');
+          var so = L.seriesFor('CPAPDex', 'odi');
+          var sr = L.seriesFor('CPAPDex', 'residualAHI');
+          T.approx('Integrator · the ODI series reads the ODI weight', so[so.length - 1].w, 0.083, 1e-9);
+          T.approx('CONTROL · Integrator · another metric reads the row weight', sr[sr.length - 1].w, 1, 1e-9);
+          L.clear();
+        } else T.skip('Integrator store', 'IntegratorLong absent in this runner');
+      }
+    );
+
     group('ECGDex R-peak seed — survives a startup settling transient (ECG-RPEAK-SEED-FIX)', 'ecgdex-dsp', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.analyze === 'function' && typeof D.genSynthetic === 'function')) {
