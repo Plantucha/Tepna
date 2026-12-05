@@ -1439,14 +1439,29 @@ function _pxSpark(vals, color) {
     H = 42,
     P = 4,
     n = vals.length;
-  if (n < 2) return '';
-  let mn = Math.min(...vals),
-    mx = Math.max(...vals);
+  /* XW-1 (F-3) — a null is a recording with no value. It keeps its x position, and the line lifts
+     there, so the spark never joins the two neighbours of an absent recording. */
+  const got = vals.filter((v) => typeof v === 'number' && isFinite(v));
+  if (n < 2 || got.length < 2) return '';
+  let mn = Math.min(...got),
+    mx = Math.max(...got);
   if (mx === mn) mx = mn + 1;
   const sx = (i) => P + (i / (n - 1)) * (W - 2 * P),
     sy = (v) => H - P - ((v - mn) / (mx - mn)) * (H - 2 * P);
-  const d = vals.map((v, i) => (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1)).join(' ');
-  const mean = vals.reduce((s, v) => s + v, 0) / n;
+  let pen = 'M';
+  const d = vals
+    .map((v, i) => {
+      if (!(typeof v === 'number' && isFinite(v))) {
+        pen = 'M';
+        return '';
+      }
+      const seg = pen + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1);
+      pen = 'L';
+      return seg;
+    })
+    .filter(Boolean)
+    .join(' ');
+  const mean = got.reduce((s, v) => s + v, 0) / got.length;
   return (
     '<svg viewBox="0 0 ' +
     W +
@@ -1537,6 +1552,10 @@ function renderCrossNightPx() {
       st.mean +
       '<span style="opacity:.5"> ±' +
       st.sd +
+      /* XW-1 (F-3) — the mean reads the measured recordings, so its count sits beside it. The
+         section note counts the whole population, which is a different number. */
+      ' · n ' +
+      st.n +
       '</span></td>' +
       '<td class="mono">' +
       // PX-3 L1 — the engine answers a null CV over a near-zero mean, and the cell printed "null%".

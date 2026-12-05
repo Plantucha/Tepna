@@ -94372,6 +94372,94 @@
       }
     });
 
+    /* ════ XW-1 (Tern batch 233 F-2, F-4, F-5, F-6) — the eight engines label a short series
+       `insufficient`, weight the half-mean delta, and measure nothing over a zero weight ════ */
+    group('XW-1 · every engine shares MK_MIN_N, weights its delta, and a zero weight measures nothing', 'crossnight · engine · absence · §∅ · xw-1', function (T) {
+      var ALL = {
+        'ecgdex-cross.js': 'ECGCross',
+        'ppgdex-cross.js': 'PPGCross',
+        'pulsedex-cross.js': 'PulseCross',
+        'hrvdex-cross.js': 'HRVCross',
+        'glucodex-cross.js': 'GluCross',
+        'motiondex-cross.js': 'MotionCross',
+        'oxydex-cross.js': 'OXYCross',
+        'cpapdex-cross.js': 'CPAPCross'
+      };
+      var srcs = env.sources || {};
+      var CNE = env.CrossNightEnvelope;
+      var D0 = Date.UTC(2026, 5, 10);
+      var pts = function (vals, ws) {
+        return vals.map(function (v, i) {
+          return { x: i, t: D0 + i * 86400000, v: v, w: ws ? ws[i] : 1 };
+        });
+      };
+      var RISE8 = [40, 43, 47, 52, 58, 63, 69, 75];
+      Object.keys(ALL).forEach(function (file) {
+        if (!srcs[file]) {
+          T.skip(file + ' · XW-1 engine legs', file + ' source not available in this runner');
+          return;
+        }
+        var box = {};
+        new Function('window', 'module', 'DexKernel', 'DexClock', srcs[file])(box, undefined, env.DexKernel, env.DexClock);
+        var M = box[ALL[file]];
+        if (!(M && M.crossNight && M.bootstrapDeltaCI)) {
+          T.ok(file + ' · crossNight and bootstrapDeltaCI reachable in a bare box', false, 'no engine export');
+          return;
+        }
+        // F-2
+        T.eq(file + ' · F-2 the engine exports MK_MIN_N, equal to the envelope', M.MK_MIN_N, CNE && CNE.MK_MIN_N != null ? CNE.MK_MIN_N : 4);
+        T.eq(file + ' · F-2 three rising points read insufficient, never stable', M.crossNight(pts([40, 50, 60]), { good: 'up' }).trendLabel, 'insufficient');
+        T.eq(file + ' · F-2 two points read insufficient', M.crossNight(pts([40, 50]), { good: 'up' }).trendLabel, 'insufficient');
+        T.eq(file + ' · F-2 control · eight rising points still read improving', M.crossNight(pts(RISE8), { good: 'up' }).trendLabel, 'improving');
+        T.eq(file + ' · F-2 control · eight flat points still read stable', M.crossNight(pts([50, 51, 49, 50, 50, 51, 49, 50]), { good: 'up' }).trendLabel, 'stable');
+        // F-4
+        var V = [10, 10, 10, 10, 10, 10, 10, 50];
+        var W0 = [1, 1, 1, 1, 1, 1, 1, 0];
+        T.eq(file + ' · F-4 a zero-weight outlier leaves the weighted delta', M.bootstrapDeltaCI(V, W0).delta, 0);
+        T.eq(file + ' · F-4 control · with no weight the outlier moves the delta', M.bootstrapDeltaCI(V).delta, 10);
+        T.eq(file + ' · F-4 control · unit weights give the unweighted answer exactly', JSON.stringify(M.bootstrapDeltaCI(RISE8, [1, 1, 1, 1, 1, 1, 1, 1])), JSON.stringify(M.bootstrapDeltaCI(RISE8)));
+        T.eq(file + ' · F-4 the engine passes its weights to the delta', M.crossNight(pts(V, W0), { good: 'up' }).deltaHalves, 0);
+        // F-6
+        var Z = M.crossNight(pts(RISE8, [0, 0, 0, 0, 0, 0, 0, 0]), { good: 'up' });
+        T.eq(
+          file + ' · F-6 weights that sum to 0 publish no mean, no order statistic and no trend',
+          JSON.stringify([Z.mean, Z.median, Z.min, Z.max, Z.slope, Z.tau, Z.trendLabel]),
+          JSON.stringify([null, null, null, null, null, null, '—'])
+        );
+        T.eq(file + ' · F-6 …and still state the count of items', Z.n, 8);
+        T.ok(file + ' · F-6 control · unit weights publish the median', M.crossNight(pts(RISE8), { good: 'up' }).median != null, 'no median under unit weights');
+      });
+      // F-5
+      if (!(CNE && CNE.build && env.ECGCross && env.ECGCross.crossNight)) {
+        T.skip('XW-1 F-5 envelope legs', 'CrossNightEnvelope or ECGCross not loaded in this runner');
+        return;
+      }
+      var defn = [
+        {
+          id: 'm',
+          label: 'M',
+          unit: '',
+          goodDirection: 'up',
+          get: function (it) {
+            return it.v;
+          }
+        }
+      ];
+      var items = function (vals) {
+        return vals.map(function (v, i) {
+          return { t0Ms: D0 + i * 86400000, v: v };
+        });
+      };
+      var withStr = CNE.build({ node: 'TEST', unit: 'night', items: items([50, '51', 49, 50, 52]), metrics: defn, crossNight: env.ECGCross.crossNight });
+      T.eq('F-5 a string value is not measured: the count drops it', withStr.metrics.m.n, 4);
+      T.eq('F-5 …the series row carries no value for it', JSON.stringify(withStr.series[1].values), '{}');
+      T.eq('F-5 …and the row states its weight absent, as an unmeasured item does', withStr.series[1].weightAbsent, true);
+      var withBool = CNE.build({ node: 'TEST', unit: 'night', items: items([50, true, 49, 50, 52]), metrics: defn, crossNight: env.ECGCross.crossNight });
+      T.eq('F-5 a boolean value is not measured either', JSON.stringify(withBool.series[1].values), '{}');
+      var clean = CNE.build({ node: 'TEST', unit: 'night', items: items([50, 51, 49, 50, 52]), metrics: defn, crossNight: env.ECGCross.crossNight });
+      T.eq('F-5 control · five numbers count five', clean.metrics.m.n, 5);
+    });
+
     /* ∅ A WINDOW WHOSE BEATS WERE REPLACED IS NOT SCORED (Tern batch 170 F1, unit EP-1). `buildNN`
        replaces a beat below the quality floor with the local median. A 5-min rail span flags every
        beat, so the epoch row summarised the filler: `sqi` 0.068 beside `hr` 60.1, `rmssd` 90.4 and
