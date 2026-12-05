@@ -337,7 +337,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
 
 <header class="nav"><div class="nav-in">
   <div class="brand"><svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true" style="width:24px;height:24px;flex:none;filter:drop-shadow(0 0 7px rgba(61,224,208,.4))"><defs><linearGradient id="tgrad" x1="14" y1="10" x2="86" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3DE0D0"/><stop offset=".58" stop-color="#58A6FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke="url(#tgrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></g></svg><span class="wm">Tepna</span></div>
-  <nav class="nav-links"><a href="#devices">Devices</a><a href="How to Collect Data.html">Collect data</a><a href="Science.html">Science</a><a href="Architecture.html">Architecture</a><div class="nav-dd"><button class="nav-dd-t" aria-haspopup="true" aria-expanded="false">Documentation<svg class="cv" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="nav-dd-menu" role="menu"><div class="nav-dd-h">Technical references</div><a role="menuitem" href="OxyDex Reference.html"><b>OxyDex</b><span>Blood oxygen</span></a><a role="menuitem" href="PpgDex Reference.html"><b>PpgDex</b><span>Wrist PPG</span></a><a role="menuitem" href="PulseDex Reference.html"><b>PulseDex</b><span>HRV · RR</span></a><a role="menuitem" href="ECGDex Reference.html"><b>ECGDex</b><span>Raw ECG</span></a><a role="menuitem" href="HRVDex Reference.html"><b>HRVDex</b><span>HRV ledger</span></a><a role="menuitem" href="GlucoDex Reference.html"><b>GlucoDex</b><span>CGM · glucose</span></a><a role="menuitem" href="CPAPDex Reference.html"><b>CPAPDex</b><span>CPAP therapy</span></a></div></div><a href="Why This Exists.html">About</a></nav>
+  <nav class="nav-links"><a href="#devices">Devices</a><a href="How to Collect Data.html">Collect data</a><a href="Science.html">Science</a><a href="Architecture.html">Architecture</a><div class="nav-dd"><button class="nav-dd-t" aria-haspopup="true" aria-expanded="false">Documentation<svg class="cv" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="nav-dd-menu" role="menu"><div class="nav-dd-h">Technical references</div><a role="menuitem" href="OxyDex Reference.html"><b>OxyDex</b><span>Blood oxygen</span></a><a role="menuitem" href="PpgDex Reference.html"><b>PpgDex</b><span>Wrist PPG</span></a><a role="menuitem" href="PulseDex Reference.html"><b>PulseDex</b><span>HRV · RR</span></a><a role="menuitem" href="ECGDex Reference.html"><b>ECGDex</b><span>Raw ECG</span></a><a role="menuitem" href="HRVDex Reference.html"><b>HRVDex</b><span>HRV ledger</span></a><a role="menuitem" href="GlucoDex Reference.html"><b>GlucoDex</b><span>CGM · glucose</span></a><a role="menuitem" href="CPAPDex Reference.html"><b>CPAPDex</b><span>CPAP therapy</span></a><a role="menuitem" href="MotionDex Reference.html"><b>MotionDex</b><span>Body motion · IMU</span></a><a role="menuitem" href="EEGDex Reference.html"><b>EEGDex</b><span>Raw EEG</span></a></div></div><a href="Why This Exists.html">About</a></nav>
   <a href="#devices" class="nav-cta">See the devices</a>
 </div></header>
 
@@ -346,11 +346,11 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
   <div class="wrap">
     <div class="eyebrow">Your body's quiet signals, made readable</div>
     <h1>Read your <span class="g">nervous system</span> like a weather report.</h1>
-    <p class="lede">Small wearables you already own record your body overnight — oxygen, heartbeat, pulse, glucose. Tepna reads each signal live and turns the night into one honest daily score.</p>
+    <p class="lede">Small wearables you already own record your body overnight — oxygen, heartbeat, pulse, glucose. Tepna reads the files they write, turns each signal into numbers graded by their evidence, and fuses them in the Integrator.</p>
     <div class="hero-actions"><a href="#devices" class="btn btn-primary">Find your device</a><a href="How to Collect Data.html" class="btn btn-ghost">How to collect data →</a></div>
     <div class="hero-read">
       <div class="bars"><i style="animation-delay:0s"></i><i style="animation-delay:.15s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.45s"></i><i style="animation-delay:.6s"></i></div>
-      <div class="meta"><div class="k">Illustration · no data</div><div class="t">One score a night, each number badged by its evidence</div></div>
+      <div class="meta"><div class="k">Illustration · no data</div><div class="t">Each number badged by its evidence</div></div>
     </div>
   </div>
 </section>
@@ -358,7 +358,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
 <div class="divider"><canvas id="div1" width="2400" height="128"></canvas></div>
 
 <section id="devices"><div class="wrap">
-  <div class="sec-head"><div class="eyebrow">What you'll need</div><h2>Everyday wearables. Each reads one signal well.</h2><p>Start with one — the more you wear, the fuller the picture. Each card shows its signal, live. <a href="How to Collect Data.html" style="color:var(--teal);font-weight:600;white-space:nowrap">See how to collect data →</a></p></div>
+  <div class="sec-head"><div class="eyebrow">What you'll need</div><h2>Everyday wearables. Each reads one signal well.</h2><p>Start with one — the more you wear, the fuller the picture. <a href="How to Collect Data.html" style="color:var(--teal);font-weight:600;white-space:nowrap">See how to collect data →</a></p></div>
   <div class="dev-grid">
     <a class="dev" href="OxyDex.html"><span class="pill">OxyDex</span><canvas class="live-spark" data-k="spo2" width="520" height="80"></canvas><h3>Blood oxygen</h3><div class="device-name">O2Ring · overnight ring</div><p>Tracks blood oxygen and catches dips while you sleep.</p><span class="open">Open OxyDex →</span></a>
     <a class="dev" href="ECGDex.html"><span class="pill">ECGDex</span><canvas class="live-spark" data-k="ecg" width="520" height="80"></canvas><h3>Heart's rhythm</h3><div class="device-name">Polar H10 · chest strap</div><p>Reads the heart's electrical beat directly — most precise.</p><span class="open">Open ECGDex →</span></a>
@@ -369,7 +369,7 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
     <a class="dev" href="CPAPDex.html"><span class="pill">CPAPDex</span><canvas class="live-spark" data-k="cpap" width="520" height="80"></canvas><h3>Breathing support</h3><div class="device-name">CPAP · therapy log</div><p>Adds how well your breathing was supported overnight.</p><span class="open">Open CPAPDex →</span></a>
     <a class="dev" href="Integrator.html" style="border-color:rgba(167,139,250,.3)"><span class="pill" style="color:#A78BFA;background:rgba(167,139,250,.1);border-color:rgba(167,139,250,.28)">Integrator</span><canvas class="live-spark" data-k="fuse" width="520" height="80"></canvas><h3>All of it, combined</h3><div class="device-name">the fusion layer</div><p>Reads every device at once and fuses them into one daily picture.</p><span class="open">Open Integrator →</span></a>
     <a class="dev" href="EEGDex.html"><span class="pill">EEGDex</span><canvas class="live-spark" data-k="eeg" width="520" height="80"></canvas><h3>Brain waves</h3><div class="device-name">Muse · headband</div><p>Reads brain activity to deepen the sleep picture.</p><span class="open">Open EEGDex →</span></a>
-    <a class="dev" href="MotionDex.html"><span class="pill">MotionDex</span><canvas class="live-spark" data-k="acc" width="520" height="80"></canvas><h3>Body motion</h3><div class="device-name">Polar Verity Sense · H10 · IMU</div><p>Reads the raw accelerometer for body position and how still you lay.</p><span class="open">Open MotionDex →</span></a>
+    <a class="dev" href="MotionDex.html"><span class="pill">MotionDex</span><canvas class="live-spark" data-k="acc" width="520" height="80"></canvas><h3>Body motion</h3><div class="device-name">Polar Verity Sense · H10 · IMU</div><p>Reads the raw accelerometer for body position and how still you lie.</p><span class="open">Open MotionDex →</span></a>
     <div class="dev" style="display:flex;flex-direction:column;justify-content:center;background:transparent;border-style:dashed;"><h3 style="color:var(--text2)">Wear one, or wear them all.</h3><p style="margin-top:8px">Every device you add gives the read-out one more honest signal to lean on. None are required to begin.</p></div>
   </div>
 </div></section>
@@ -389,14 +389,14 @@ footer{border-top:1px solid var(--border);padding:34px 0 56px;margin-top:24px;}
 
 <section id="privacy"><div class="wrap">
   <div class="privacy"><canvas id="wave-priv"></canvas><div class="inner"><div class="lock">🔒</div><h2>Your data never leaves your hands.</h2>
-    <p>Everything is read and combined on your own phone or laptop. No account, no cloud, no server holding your health. Close the tab and it's gone.</p>
+    <p>Everything is read and combined on your own phone or laptop. No account, no cloud, no server holding your health. What an app keeps between visits stays in this browser's own storage, and you can clear it at any time.</p>
     <div class="row"><span><span class="tk">✓</span>100% on-device</span><span><span class="tk">✓</span>Works offline</span><span><span class="tk">✓</span>No sign-up</span><span><span class="tk">✓</span>Open &amp; inspectable</span></div></div>
   </div>
 </div></section>
 
 <footer><div class="wrap foot-in">
   <div class="foot-note"><b style="color:var(--text2)">Tepna</b> — the Dex Suite · © 2026 Michal Planicka · Apache-2.0 · v3.6.0
-    <div class="foot-links"><a href="How to Collect Data.html">Collect data</a><a href="Science.html">Science</a><a href="Architecture.html">Architecture</a><a href="Glossary.html">Glossary &amp; FAQ</a><a href="Why This Exists.html">About</a><a href="OxyDex.html">OxyDex</a><a href="ECGDex.html">ECGDex</a><a href="PulseDex.html">PulseDex</a><a href="PpgDex.html">PpgDex</a><a href="HRVDex.html">HRVDex</a><a href="GlucoDex.html">GlucoDex</a><a href="CPAPDex.html">CPAPDex</a><a href="Integrator.html">Integrator</a><a href="https://github.com/Plantucha/Tepna" target="_blank" rel="noopener">Source on GitHub ↗</a></div>
+    <div class="foot-links"><a href="How to Collect Data.html">Collect data</a><a href="Science.html">Science</a><a href="Architecture.html">Architecture</a><a href="Glossary.html">Glossary &amp; FAQ</a><a href="Why This Exists.html">About</a><a href="OxyDex.html">OxyDex</a><a href="ECGDex.html">ECGDex</a><a href="PulseDex.html">PulseDex</a><a href="PpgDex.html">PpgDex</a><a href="HRVDex.html">HRVDex</a><a href="GlucoDex.html">GlucoDex</a><a href="CPAPDex.html">CPAPDex</a><a href="MotionDex.html">MotionDex</a><a href="EEGDex.html">EEGDex</a><a href="Integrator.html">Integrator</a><a href="https://github.com/Plantucha/Tepna" target="_blank" rel="noopener">Source on GitHub ↗</a></div>
   </div>
   <div class="foot-note" style="text-align:right">100% on-device · no cloud · Apache-2.0</div>
 </div></footer>
