@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b33fe10aae51" data-compute-hash="b6fdf35e1f14">
+<html lang="en" data-manifest-hash="d94cb8292ced" data-compute-hash="16b604142b2f">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8sb3S4oNpkFIcWJVZajqWhvxNk35BFB2boK2w+Ynbmk=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QoM6q8BWgq/SUzIaOHk1+l/KwaM93+BfUahqHBspUlI=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-xcNXbR7UJyI2aOFPYZeF7tHBg46ynJGRaPx31wKldUM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.6.0</title>
@@ -8075,11 +8075,25 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
      `lateralFrac`, `effortAmp` and `effortPresent` fail (b) as well: the export publishes `supineFrac`
      and `dwellFrac` for position and no amplitude for effort, so a series of them does not exist.
      Adding any of them is a change to `buildNodeExport` first and to this table second. */
+  /* A covered share as a fold weight: clamped to [0.05, 1]. An absent share answers null
+     (unmeasured), never 1 and never the floor. */
+  const _share = (f) => (typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null);
   const METRICS = [
     { id: 'movementIndex', label: 'Movement index', unit: '', goodDirection: 'down', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.movementIndex) },
     { id: 'immobileFrac', label: 'Immobile time', unit: '%', goodDirection: 'up', evidence: 'measured', get: (e) => _pct(e && e.motion && e.motion.immobileFrac) },
     { id: 'sqiConf', label: 'Signal quality', unit: '×', goodDirection: 'up', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.sqi) },
-    { id: 'supineFrac', label: 'Supine time', unit: '%', goodDirection: 'down', evidence: 'experimental', get: (e) => _pct(e && e.motion && e.motion.supineFrac) },
+    /* MX-4 (Tern batch 196 M1) — `supineFrac` comes from the posture block, which can read a 5 min
+       chest record while the activity block reads an 8 h wrist record. The night weight below reads
+       the activity share, so this metric carries its own weight from the posture share. */
+    {
+      id: 'supineFrac',
+      label: 'Supine time',
+      unit: '%',
+      goodDirection: 'down',
+      evidence: 'experimental',
+      get: (e) => _pct(e && e.motion && e.motion.supineFrac),
+      weightOf: (e) => _share(e && e.motion ? e.motion.dwellCoveredFrac : null)
+    },
     { id: 'respRate', label: 'Respiratory rate', unit: 'br/min', goodDirection: 'down', evidence: 'emerging', get: (e) => _v(e && e.motion && e.motion.respRateBrpm) }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys
@@ -8104,10 +8118,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         /* MX-3 (Tern batch 175 F2) — a night enters the fold at the share of its epochs the floors kept.
            A 2 % night no longer weighs what a 100 % night weighs. The 0.05 floor matches the ECGDex
            and PulseDex folds; an export with no `coveredFrac` answers null (unmeasured), never 1. */
-        weightOf: (s) => {
-          const f = s && s.motion ? s.motion.coveredFrac : null;
-          return typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null;
-        },
+        weightOf: (s) => _share(s && s.motion ? s.motion.coveredFrac : null),
         coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
@@ -9644,6 +9655,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       epochSec: epoch,
       track: track,
       dwellEpochs: dwell,
+      epochs: nE,
       coveredEpochs: covered,
       lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
@@ -11203,6 +11215,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
            coverage floor refused, so a reader sees the denominator beside the fraction. */
         dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
+        /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
+           posture block can read the chest while the activity block reads the wrist, so
+           `coveredFrac` below does not describe it. The cross-session fold weighs `supineFrac` by
+           this share. Null when the posture block built no grid: an absent grid is not a covered 0. */
+        dwellCoveredFrac: summary.position && summary.position.epochs > 0 && typeof summary.position.coveredEpochs === 'number' ? summary.position.coveredEpochs / summary.position.epochs : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
            `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`). `bodyPosition` nulls
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex

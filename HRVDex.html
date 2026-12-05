@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d957e7460057" data-compute-hash="46286c0c6b04">
+<html lang="en" data-manifest-hash="23d62945304b" data-compute-hash="2f37f755f27a">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3FFcaCEAopKFAzq9Y0QJ5lOGPQItTlnC71AshMZlnlo=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JsIMb0DfUbmVoWywmueeMxpz8c9CglpfvND8qPpnUSg=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3FFcaCEAopKFAzq9Y0QJ5lOGPQItTlnC71AshMZlnlo=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MP4Ttu0gAYoIG3boZKQLHqZkC90sJt11eb3ZHhjN7HM=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.6.0</title>
@@ -3324,8 +3324,8 @@ body.light .readiness-subscore { background: rgba(0,0,0,.02); border-color: rgba
 :root{ --fs-body: clamp(13px, 0.4vw + 11.5px, 14px); }
 body.light .topbar::after{ opacity:.25; }
 </style>
-<link rel="canonical" href="https://tepna.net/HRVDex.html">
-<meta property="og:url" content="https://tepna.net/HRVDex.html">
+<link rel="canonical" href="https://tepna.net/HRVDex">
+<meta property="og:url" content="https://tepna.net/HRVDex">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -9392,9 +9392,22 @@ body.light .topbar::after{ opacity:.25; }
   // canonical (metric/SI) unit per dimension — the single source of truth.
   var CANON = { mass: 'kg', length: 'm', temp: 'C', time: 's', glucose: 'mmol/L' };
 
+  /* QU-1 — a unit is KNOWN when the vocabulary above names it. A named unit outside the vocabulary
+     has no scale: `lbs` read as "already metric" stored 176 kg for a person of 80 kg, and the
+     quantity became dimensionless. Such a value is absent (`null`), and the Quantity carries the
+     reason `unknown-unit`. A call with NO unit (null or undefined) is a declared dimensionless
+     number and passes. The own-property test keeps `toString` and `constructor` out of the vocabulary. */
+  function knownUnit(unit) {
+    return typeof unit === 'string' && Object.prototype.hasOwnProperty.call(DIM, unit);
+  }
+  function unitRefused(unit) {
+    return unit != null && !knownUnit(unit);
+  }
+
   // → metric. Pure boundary conversion; never call mid-computation.
   function toMetric(value, unit) {
     if (value == null || !isFinite(value)) return null;
+    if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
         return value * 0.45359237; // → kg
@@ -9424,6 +9437,7 @@ body.light .topbar::after{ opacity:.25; }
   // convert to metric immediately for math, convert back only to render).
   function toDisplay(metricValue, unit) {
     if (metricValue == null || !isFinite(metricValue)) return null;
+    if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
         return metricValue / 0.45359237;
@@ -9447,14 +9461,15 @@ body.light .topbar::after{ opacity:.25; }
   // A tagged quantity stored ALWAYS in its canonical metric unit.
   function Quantity(value, unit) {
     if (!(this instanceof Quantity)) return new Quantity(value, unit);
-    var dim = DIM[unit] || 'dimensionless';
+    var dim = knownUnit(unit) ? DIM[unit] : 'dimensionless';
     var canon = CANON[dim] || unit;
     this.dim = dim;
     this.unit = canon; // stored canonical
     this.value = toMetric(value, unit); // stored metric value
+    this.reason = unitRefused(unit) ? 'unknown-unit' : null; // QU-1 — why `value` is null
   }
   Quantity.prototype.as = function (unit) {
-    if ((DIM[unit] || 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
+    if ((knownUnit(unit) ? DIM[unit] : 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
     return toDisplay(this.value, unit);
   };
   Quantity.prototype.add = function (other) {
@@ -9555,6 +9570,7 @@ body.light .topbar::after{ opacity:.25; }
     Quantity: Quantity,
     toMetric: toMetric,
     toDisplay: toDisplay,
+    knownUnit: knownUnit,
     DIM: DIM,
     CANON: CANON,
     asSecondsRR: asSecondsRR,
@@ -15879,10 +15895,14 @@ function renderCardiovascularResearch(rows) {
   rows.forEach(function (r) {
     var v = computeCAMQ(r);
     if (v == null) return;
-    camqPts.push({ date: r._date, v: v, symp: camqSympMeasured(r), para: camqParaCount(r) });
+    camqPts.push({ _date: r._date, v: v, symp: camqSympMeasured(r), para: camqParaCount(r) });
   });
+  /* ∅ A DAY WITH NO CAMQ SCORE IS A GAP. The canvas places point i by its index, so a day with no
+     score closed up and the line ran through it. `hrvDayAxis` adds one NaN slot on each empty day,
+     and the stroke breaks there. The trend charts take the same axis (#7091). */
+  camqPts = hrvDayAxis(camqPts);
   var camqDates = camqPts.map(function (p) {
-    return p.date;
+    return p._date;
   });
   var camqScores = camqPts.map(function (p) {
     return p.v;
@@ -15902,6 +15922,7 @@ function renderCardiovascularResearch(rows) {
       return p.symp && p.para === 3 ? 2 : 4;
     }),
     pointNotes: camqPts.map(function (p) {
+      if (p._gap) return 'no CAMQ score on this day';
       return p.para + ' of 3 parasympathetic indicators' + (p.symp ? '' : ' · no sympathetic correction');
     }),
     bands: [
