@@ -708,6 +708,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div id="ecStageBody"></div>
     </div>
 
+    <!-- THE BUILT-IN STAGE NETWORK — a THIRD stage series, and it needs no switch. The page scores
+         each night recording with the Klimbat strap feature network (release v0.1.0, five members
+         averaged, weights CC BY 4.0) from the beat series alone. The rule stager's card above stays
+         this node's answer and its minutes; this card publishes a strip and no stage amount. Four
+         classes at 30 s epochs, and no class is renamed into the rule stager's vocabulary. -->
+    <div class="card" id="ecNetCard" style="display:none">
+      <div class="card-h">Built-in Stage Network <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">Klimbat strap feature network v0.1.0 · 30 s epochs · scored after the night · research aid</span></div>
+      <div id="ecNetBody"></div>
+    </div>
+
     <!-- DYNAMIC HRV STABILITY (Li & Kiyono 2026) -->
     <div class="card" id="stabilityCard" style="display:none">
       <div class="card-h">Dynamic HRV Stability <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">nocturnal ln(RMSSD) trend · Li &amp; Kiyono 2026</span></div>
@@ -790,11 +800,22 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      authority. MIT and CC0 1.0 ask for no notice of this kind and their sets are named anyway: a
      notice that lists only the sets that compel one tells the reader less than the truth. -->
 <p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
-  <b>The fitted stage formula is fitted on open sleep data, and this page carries only fitted
-  numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the coefficients
-  FROM the contents of the data sets below; it changed no data set and it redistributes none.
-  © 2026 Michal Planicka for those fitted numbers, Apache-2.0. Each set is offered by its own
-  creators with no warranty of any kind, and this page passes that on.
+  <b>The built-in stage network is the Klimbat strap feature network, release v0.1.0.</b>
+  &copy; 2026 Michal Planicka, used under
+  <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
+  Changed for this page: each weight is rounded to half precision, and nothing was fitted again.
+  Planicka M. <i>Klimbat Heart: sleep staging from one ECG lead, fitted on open data only: a
+  network, a chest-strap version and a closed-form stager.</i> The network offers no warranty of
+  any kind.
+  <br />
+  <b>The fitted stage formula and the built-in stage network are fitted on open sleep data, and this
+  page carries only fitted numbers.</b> No recording, and no sample of one, is in this page. The
+  coefficients and the weights were computed FROM the contents of the data sets below; no data set
+  was changed and none is redistributed. The network was fitted on every set below except the
+  apnoea cohort of the Dreem Open Datasets.
+  © 2026 Michal Planicka for the fitted numbers: the formula's under Apache-2.0, the network's
+  under CC BY 4.0. Each set is offered by its own creators with no warranty of any kind, and this
+  page passes that on.
   <br />
   <b>MIT License</b> — Dreem Open Datasets, the healthy cohort and the apnoea cohort.
   <br />
@@ -866,6 +887,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      in `THIRD-PARTY.md`, and it is owed from this pull request, because this is where the fitted file
      enters a bundle. -->
 <script type="application/json" id="ecBuiltinModel" src="ecg-two-pass-f8o8-lab-2026-11-29.json"></script>
+<!-- THE BUILT-IN NETWORK, AS DATA TOO: the Klimbat strap feature network (release v0.1.0, five
+     members, weights CC BY 4.0) in the `tepna-seqnet/2` format. `ecgdex-stager.js` parses it on the
+     first night it scores and never at page load, and `tools/seqnet-infer.mjs` is the forward pass
+     it imports. The attribution notice above the licence ribbon travels with these bytes. -->
+<script type="module" src="tools/seqnet-infer.mjs"></script>
+<script type="application/json" id="ecBuiltinNet" src="ecg-klimbat-feature-net-v0.1.0-f16.json"></script>
+<script type="module" src="ecgdex-stager.js"></script>
 <script type="module" src="ecgdex-dsp.js"></script>
 <script type="module" src="ecgdex-render.js"></script>
 <script type="module" src="hypno-export.js"></script>

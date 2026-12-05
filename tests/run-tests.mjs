@@ -3861,6 +3861,17 @@ async function main() {
         return null;
       }
     })(),
+    /* ECGDex's built-in network file (KLIMBAT-STAGERS, unit KL-2), WITHOUT its weights, for the
+       same reason: the wiring group reads what the file says about itself, and
+       `tests/ecgdex-stager-tests.mjs` holds the numbers against the release's own posteriors. */
+    ecgNetModel: (() => {
+      try {
+        const j = JSON.parse(_readOpt('ecg-klimbat-feature-net-v0.1.0-f16.json'));
+        return { ...j, members: (j.members || []).map((mm) => ({ file: mm.file, sha256: mm.sha256 })) };
+      } catch {
+        return null;
+      }
+    })(),
     /* THE NET'S MODEL FILE, the third shipped artefact of this node and the second KIND. It is a
        separate handle for the same reason as the two formula files: the groups hold the two kinds
        against each other over the same prepared input. Each lane computes its own digest, as
