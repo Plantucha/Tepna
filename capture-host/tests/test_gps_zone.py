@@ -10,8 +10,11 @@ import io
 import json
 import os
 import sys
+import time
 import types
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
+
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gps_zone as gz  # noqa: E402
@@ -170,7 +173,7 @@ def test_boundary_lookup_calls_the_land_lookup_with_named_axes(monkeypatch):
 # ── gpsd ──────────────────────────────────────────────────────────────────────────────────────────
 class _Sock:
     def __init__(self, chunks):
-        self.chunks, self.sent = list(chunks), []
+        self.chunks, self.sent, self.asked = list(chunks), [], []
 
     def __enter__(self):
         return self
@@ -181,7 +184,8 @@ class _Sock:
     def sendall(self, b):
         self.sent.append(b)
 
-    def recv(self, _n):
+    def recv(self, n):
+        self.asked.append(n)
         return self.chunks.pop(0) if self.chunks else b""
 
 
@@ -389,3 +393,125 @@ def test_a_clock_answer_with_no_zone_reads_as_no_current_zone(capsys):
     rc, out = _main([], box, capsys=capsys)
     # The state is no object, so its open-file count is absent and the set waits.
     assert rc == 0 and out["current"] is None and out["reason"] == "open-files-unknown"
+
+
+# ── exact shapes and defaults (mutation survivors on #7117) ───────────────────────────────────────
+class _ProbeTz(tzinfo):
+    """A fixed-offset zone that records each UTC instant it converts."""
+
+    def __init__(self, off):
+        self.off, self.asked = off, []
+
+    def utcoffset(self, dt):
+        return self.off
+
+    def dst(self, dt):
+        return None
+
+    def tzname(self, dt):
+        return "PROBE"
+
+    def fromutc(self, dt):
+        self.asked.append(dt.replace(tzinfo=None))
+        return dt + self.off
+
+
+def test_offsets_probe_noon_utc_on_the_fifteenth_of_january_and_july():
+    tz, names = _ProbeTz(timedelta(hours=9)), []
+    old = os.environ.get("TZ")
+    # A host zone away from UTC: a naive probe would read 12:00 local, which is 03:00 UTC here.
+    os.environ["TZ"] = "Asia/Tokyo"
+    time.tzset()
+    try:
+        got = gz.offsets("Probe/Zone", YEAR, tzget=lambda name: names.append(name) or tz)
+    finally:
+        if old is None:
+            del os.environ["TZ"]
+        else:
+            os.environ["TZ"] = old
+        time.tzset()
+    assert got == (540, 540) and names == ["Probe/Zone"]
+    assert tz.asked == [datetime(YEAR, 1, 15, 12), datetime(YEAR, 7, 15, 12)]
+
+
+def test_offsets_floor_a_negative_offset_with_seconds():
+    # -75 s floors to -2 minutes. A true division would truncate it to -1.
+    assert gz.offsets("Probe/Zone", YEAR, tzget=lambda name: _ProbeTz(timedelta(seconds=-75))) == (-2, -2)
+
+
+def test_refusals_carry_exactly_their_keys():
+    assert gz.pick(91.0, 0.0, None, "UTC", YEAR) == {
+        "current": "UTC",
+        "zone": None,
+        "action": "refuse",
+        "reason": "bad-fix",
+    }
+    assert gz.run(None, idle(), "America/New_York", lookup, YEAR) == {
+        "action": "refuse",
+        "reason": "no-fix",
+        "current": "America/New_York",
+        "zone": None,
+    }
+    assert gz.run(TOKYO, {}, "America/New_York", lookup, YEAR) == {
+        "current": "America/New_York",
+        "zone": "Asia/Tokyo",
+        "action": "refuse",
+        "reason": "open-files-unknown",
+    }
+
+
+def test_door_headers_name_the_body_type_and_the_token():
+    assert gz.door_headers(None) == {"Content-Type": "application/json"}
+    assert gz.door_headers("") == {"Content-Type": "application/json"}
+    assert gz.door_headers("s3") == {"Content-Type": "application/json", "X-Tepna-Token": "s3"}
+
+
+def test_a_base_strips_only_its_trailing_slash(capsys, tmp_path):
+    seen = []
+    gz.post_tz("http://hostX/", "Asia/Tokyo", None, opener=lambda r, timeout=None: seen.append(r) or _Resp(b"{}"))
+    assert seen[0].full_url == "http://hostX/api/clock/tz"
+    box = _Box()
+    rc, _ = _main(["--apply", "--base", "http://hostX/", "--config", str(tmp_path / "none.yaml")], box, capsys=capsys)
+    assert rc == 0 and box.posts == [("http://hostX", "Asia/Tokyo", None)]
+
+
+def test_web_token_reads_a_utf8_config(tmp_path):
+    p = tmp_path / "config.yaml"
+    p.write_bytes("web:\n  token: t\u00f6k\u00e9n\n".encode("utf-8"))
+    assert gz.web_token(str(p)) == "t\u00f6k\u00e9n"
+
+
+def test_read_fix_defaults_to_gpsd_and_ten_seconds_and_takes_mode_3():
+    seen, sock = [], _Sock([_tpv(mode=3, lat=50.0, lon=14.0)])
+    assert gz.read_fix(connect=_connect(sock, seen)) == {"lat": 50.0, "lon": 14.0, "mode": 3}
+    assert seen == [(("127.0.0.1", 2947), 10.0)] and sock.asked == [4096]
+
+
+def test_read_fix_reads_nothing_once_the_clock_reaches_the_deadline():
+    ticks = iter([0.0, 10.0])
+    sock = _Sock([_tpv(mode=3, lat=50.0, lon=14.0)])
+    assert gz.read_fix(timeout=10.0, connect=_connect(sock), clock=lambda: next(ticks)) is None
+    assert sock.asked == []
+
+
+def test_read_fix_reads_past_a_bad_line_in_the_same_chunk():
+    sock = _Sock([b"not json\n" + _tpv(mode=2, lat=1.0, lon=2.0)])
+    assert gz.read_fix(connect=_connect(sock)) == {"lat": 1.0, "lon": 2.0, "mode": 2}
+
+
+def test_help_names_the_tool_and_each_flag(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "200")
+    with pytest.raises(SystemExit):
+        gz.main(["--help"])
+    out = capsys.readouterr().out
+    assert "Set the box's zone from a GPS fix (VIGIL-ZONE-TRAVELS TZ-3)." in out
+    assert "set the zone when the plan says set" in out and "the capture daemon's web root" in out
+
+
+def test_the_default_config_lies_beside_the_script(capsys, monkeypatch):
+    paths = []
+    monkeypatch.setattr(gz, "web_token", lambda p: paths.append(p) or None)
+    box = _Box()
+    rc, out = _main(["--apply"], box, capsys=capsys)
+    assert rc == 0 and out["applied"] is True
+    assert paths == [os.path.join(os.path.dirname(os.path.abspath(gz.__file__)), "config.yaml")]

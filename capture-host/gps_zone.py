@@ -38,7 +38,7 @@ import os
 import socket
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timezone, tzinfo
 from typing import Any, Callable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -58,10 +58,12 @@ def boundary_lookup() -> Lookup | None:
     return lambda lat, lon: tf.timezone_at_land(lng=lon, lat=lat)
 
 
-def offsets(zone: str, year: int) -> tuple[int, int] | None:
-    """The zone's UTC offset in minutes on 15 January and 15 July of `year`. None for an unknown zone."""
+def offsets(zone: str, year: int, tzget: Callable[[str], tzinfo] = ZoneInfo) -> tuple[int, int] | None:
+    """The zone's UTC offset in minutes at 12:00 UTC on 15 January and 15 July of `year`.
+
+    None for an unknown zone. `tzget` maps a zone name to its rules; the tests plant it."""
     try:
-        tz = ZoneInfo(zone)
+        tz = tzget(zone)
     except (ZoneInfoNotFoundError, ValueError):
         return None
     got = []
@@ -141,6 +143,14 @@ def get_json(url: str, opener: Callable[..., Any] = urllib.request.urlopen, time
         return json.loads(resp.read().decode())
 
 
+def door_headers(token: str | None) -> dict[str, str]:
+    """The headers of a tz POST. The token header goes only when the box sets one."""
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-Tepna-Token"] = token
+    return headers
+
+
 def post_tz(
     base: str,
     zone: str,
@@ -148,15 +158,11 @@ def post_tz(
     opener: Callable[..., Any] = urllib.request.urlopen,
     timeout: float = 30.0,
 ) -> Any:
-    """POST the zone to the `/api/clock/tz` door. The token header goes only when the box sets one."""
-    headers = {"Content-Type": "application/json"}
-    if token:
-        headers["X-Tepna-Token"] = token
+    """POST the zone to the `/api/clock/tz` door. A Request that carries data is a POST."""
     req = urllib.request.Request(
         base.rstrip("/") + "/api/clock/tz",
         data=json.dumps({"timezone": zone}).encode(),
-        headers=headers,
-        method="POST",
+        headers=door_headers(token),
     )
     with opener(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode())
@@ -167,7 +173,7 @@ def web_token(path: str) -> str | None:
     import yaml
 
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, "rb") as f:  # yaml reads the bytes and finds their encoding itself
             cfg = yaml.safe_load(f) or {}
     except FileNotFoundError:
         return None
