@@ -2627,12 +2627,21 @@ def arrival_quality(night_dir: str) -> list[dict]:
         names = [n for n in sorted(os.listdir(night_dir)) if n.endswith("_PMDARRIVAL.csv")]
     except OSError:
         return out
-    # ONE resolution for the night, read before the first row. A STATED zone reaches every resolver
-    # below. `None` still means ASK to `LocalStampResolver`, so an absent or REFUSED zone leaves this
-    # road exactly where it stood before the night stated anything — on `capture_zone()`, and on the
-    # reader's own zone when nothing configures one. That gap is logged, not fixed here: this road
-    # holds no refusal road for its offsets, and one belongs in its own unit.
+    # ONE READ FOR THE WHOLE NIGHT, BEFORE THE FILES. The night can state two things, and the
+    # writer's own offset outranks the zone. `recorded_writer_offset` opens one small file and
+    # answers for every row under this directory, so reading it per sidecar would re-parse it once
+    # per device. `night_zone` names the zone the box wrote in, so a reader resolves the fold the way
+    # the box wrote it, in any process zone (brief VIGIL-ZONE-TRAVELS).
+    #
+    # EITHER MAY BE ABSENT, and the fallback chain is offset, then zone, then ASK. `_off` is `None`
+    # when the writer recorded nothing (a night from before 2026-10-05) or its runs disagreed, and
+    # the resolver then takes the zone and its three continuity rules. `_night_zone` is `None` when
+    # the night states nothing or the read REFUSED, and `None` still means ASK to
+    # `LocalStampResolver`, so that road stands exactly where it stood — on `capture_zone()`, and on
+    # the reader's own zone when nothing configures one. That gap is logged, not fixed here.
     _night_zone, _ = night_zone(night_dir)
+    _rec = recorded_writer_offset(night_dir)
+    _off = None if _rec is None else _rec["offset_sec"]
     for name in names:
         path = os.path.join(night_dir, name)
         # (host_ms, host_ms - device_ms, device_ns) per packet — a TRIPLE, not a float. The
@@ -2685,10 +2694,13 @@ def arrival_quality(night_dir: str) -> list[dict]:
                             continue
                         # The fall-back hour is decided by host−device continuity, per stream, never
                         # by `fold=0` (residue 2026-09-13-dst-fallback-splits-the-host-axis).
-                        # The ZONE is the night's own, so this reader resolves the fold the way the box
-                        # wrote it, in any process zone (brief VIGIL-ZONE-TRAVELS).
+                        # THE WRITER'S OFFSET FIRST, THE NIGHT'S ZONE SECOND. `offset_sec` converts
+                        # arithmetically, with no fold to decide and no zone to read. When the writer
+                        # recorded nothing, the zone is the night's own, so this reader resolves the
+                        # fold the way the box wrote it, in any process zone (brief
+                        # VIGIL-ZONE-TRAVELS).
                         host_ms = folds.setdefault(
-                            (row.get("device", ""), meas), LocalStampResolver(_night_zone)
+                            (row.get("device", ""), meas), LocalStampResolver(_night_zone, offset_sec=_off)
                         ).resolve_ms(datetime.fromisoformat(ts), dev_ms=_POLAR_EPOCH_MS + dev_ns / 1e6)
                         # 🔴 SUBTRACT THE DEVICE EPOCH. `host_ms` counts from 1970 and `dev_ns` from
                         # 2000, so differencing them raw added the 946 684 800 000 ms between the two
@@ -3569,7 +3581,10 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
         drift_s_reason = span_h_reason = "single-read"
     else:
         drift_s = round(offsets[-1] - offsets[0], 1)
-        span_h, span_h_reason = _rtc_span_h(times)
+        # The sidecars sit IN the night directory, so the writer's recorded offset is reachable
+        # from the first path. `paths` is non-empty here: `files` counted a readable one.
+        _rtc_rec = recorded_writer_offset(os.path.dirname(paths[0]))
+        span_h, span_h_reason = _rtc_span_h(times, offset_sec=None if _rtc_rec is None else _rtc_rec["offset_sec"])
     return {
         "reads": len(offsets),
         "first_offset_s": offsets[0],
@@ -3588,13 +3603,13 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
     }
 
 
-def _rtc_span_h(times: Sequence[str]) -> tuple[float | None, str | None]:
+def _rtc_span_h(times: Sequence[str], *, offset_sec: float | None = None) -> tuple[float | None, str | None]:
     """The first→last hours of a readback series, or `(None, reason)` naming what refused it. Split out
     of `rtc_drift_summary` so the single-read guard reads as one branch; PURE."""
     try:
         # The endpoints alone cannot resolve a fall-back seam; walking the series with the
         # monotonicity rule can, so the span is the last resolved stamp minus the first.
-        r = LocalStampResolver()
+        r = LocalStampResolver(offset_sec=offset_sec)
         walked = [r.resolve_ms(datetime.fromisoformat(t)) for t in times]
         t0, t1 = walked[0] / 1000.0, walked[-1] / 1000.0
         span_h = round((t1 - t0) / 3600, 1)
