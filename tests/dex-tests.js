@@ -66806,6 +66806,170 @@
       var gap = run({ holeMin: 120 });
       T.eq('a 120-min hole opens the second wear as a gap', JSON.stringify(sources(gap.r)), '[null,"gap"]');
     });
+    /* GQ-1 (Tern batches 201 and 218) — six GlucoDex items in one unit.
+       F1: a file that proved both day orders dropped the `contradictory` flag, so each ambiguous row fell
+       to the month/day preference while a row with a day above 12 read as day/month. The slash stamps of
+       such a file now refuse, and `rowsDropped.dayOrder` counts them (Clock Contract §3).
+       F3: a sensor-change row with a stamp that does not parse left no count.
+       M1: `_wearStarts` opened a wear only after a gap, so a declared sensor change with no gap kept its
+       warm-up hour in the time below range and in the hypo events.
+       N1: the TIR bar printed the raw reading count, which is not the denominator of its shares.
+       240 F2: a daypart CV printed no count on the card, in the table or in the summary export. */
+    group('GlucoDex — a contradictory day order refuses, a declared change opens a wear, and each share names its count (GQ-1)', 'glucodex-dsp · clock · gq1', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.analyze !== 'function' || typeof G.parseCSV !== 'function' || typeof G.parseNutrition !== 'function') {
+        T.skip('GlucoDex parseCSV, parseNutrition and analyze available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function iso(ms) {
+        return new Date(ms).toISOString().slice(0, 19);
+      }
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      // a slash stamp: `a/b/2026 HH:MM`, where the file must prove which of a and b is the day
+      function slash(a, b, i) {
+        return p2(a) + '/' + p2(b) + '/2026 ' + p2(i >> 1) + ':' + p2((i % 2) * 30);
+      }
+      function thrown(fn) {
+        try {
+          fn();
+          return null;
+        } catch (e) {
+          return e;
+        }
+      }
+
+      // ── F1 · the CGM path ──
+      var amb = ['Timestamp,Glucose'];
+      for (var i = 0; i < 24; i++) amb.push(slash(2, 1, i) + ',100'); // 02/01: either order is a real date
+      var both = amb.concat([slash(13, 1, 0) + ',100', slash(1, 13, 0) + ',100']); // one proof of each order
+      var eBoth = thrown(function () {
+        G.parseCSV(both.join('\n'));
+      });
+      T.eq('F1: a file of slash stamps that proves both orders refuses by name', eBoth && eBoth.reason, 'day-order-contradictory');
+      T.eq('…and the refusal carries the count of readings it could not order', eBoth && eBoth.rowsDropped && eBoth.rowsDropped.dayOrder, 26);
+      T.ok('…and the message does not ask whether the file is a CGM export', !!eBoth && !/is this a CGM CSV/.test(eBoth.message), eBoth && eBoth.message);
+
+      // the same 26 slash rows beside 30 ISO rows and one row with no readable stamp
+      var mixed = both.slice();
+      for (var j = 0; j < 30; j++) mixed.push(iso(T0 + j * 5 * M) + ',100');
+      mixed.push('garbage,100');
+      var pm = G.parseCSV(mixed.join('\n'));
+      T.eq('F1: the ISO rows of a contradictory file still parse', pm.tMs.length, 30);
+      T.eq('…each slash row is refused and counted under `dayOrder`', pm.rowsDropped.dayOrder, 26);
+      T.eq('…a stamp that is not a stamp stays a `stamp` drop', pm.rowsDropped.stamp, 1);
+      T.eq('…and the frame names the reason', pm.dayOrderReason, 'day-order-contradictory');
+      T.ok(
+        '…so no reading lands in the month the refused rows would have guessed',
+        pm.tMs.every(function (t) {
+          return t >= T0 && t < T0 + 150 * M;
+        }),
+        JSON.stringify([iso(pm.tMs[0]), iso(pm.tMs[pm.tMs.length - 1])])
+      );
+
+      // control: one proof only, so the file locks and every row parses in that order
+      var locked = G.parseCSV(amb.concat([slash(13, 1, 0) + ',100']).join('\n'));
+      T.eq('F1 control: a file with one proof keeps every row', locked.tMs.length, 25);
+      T.eq('…refuses none for its day order', locked.rowsDropped.dayOrder, 0);
+      T.eq('…names no reason', locked.dayOrderReason, null);
+      T.eq('…and reads 02/01 as 2 January, the order the file proved', iso(locked.tMs[0]), '2026-01-02T00:00:00');
+
+      // the parser seam, where the flag binds
+      if (typeof G._ckParse === 'function') {
+        T.eq('F1: `_ckParse` refuses a date-first slash stamp under the flag', G._ckParse('02/01/2026 10:00', { dmyContradictory: true }), null);
+        T.eq('…and a time-first slash stamp', G._ckParse('10:00:00 02/01/2026', { dmyContradictory: true }), null);
+        var isoHit = G._ckParse('2026-01-02T10:00:00', { dmyContradictory: true });
+        T.eq('…and still reads an ISO stamp', isoHit && isoHit.tMs, Date.UTC(2026, 0, 2, 10, 0, 0));
+        T.ok('control: without the flag the slash stamp parses', !!G._ckParse('02/01/2026 10:00', {}));
+      } else T.skip('F1: `_ckParse` seam', 'GlucoDex does not expose _ckParse in this runner');
+
+      // ── F1 · the nutrition path ──
+      var nutHead = 'Date,Energy (kcal),Carbs (g)';
+      var nutBoth = G.parseNutrition([nutHead, '13/01/2026,2000,200', '01/13/2026,2000,200', '02/01/2026,2000,200'].join('\n'));
+      T.eq('F1 nutrition: a file that proves both orders keeps no slash date', nutBoth.nDays, 0);
+      T.eq('…and counts the three rows it refused', nutBoth.rowsDropped && nutBoth.rowsDropped.dayOrder, 3);
+      T.eq('…under the same reason', nutBoth.dayOrderReason, 'day-order-contradictory');
+      var nutLocked = G.parseNutrition([nutHead, '13/01/2026,2000,200', '02/01/2026,2000,200'].join('\n'));
+      T.eq('F1 nutrition control: one proof keeps both days', nutLocked.nDays, 2);
+      T.eq('…and refuses none', nutLocked.rowsDropped && nutLocked.rowsDropped.dayOrder, 0);
+      T.eq('…with no reason', nutLocked.dayOrderReason, null);
+
+      // ── M1 and F3 · a declared sensor change ──
+      /* 48 h at 5 min. 78 mg/dL to 01:00 on day 2, one hour at 50, then 120. With no gap, only the
+         declaration can tell the wear pass that a new sensor opened at 01:00. */
+      var AT = 1500;
+      function wearCsv(event, stamp) {
+        var rows = ['Timestamp,Event Type,Glucose'];
+        for (var k = 0; k < 576; k++) {
+          var tMin = k * 5;
+          rows.push(iso(T0 + tMin * M) + ',EGV,' + (tMin < AT ? 78 : tMin < AT + 60 ? 50 : 120));
+        }
+        if (event) rows.push((stamp || iso(T0 + AT * M)) + ',' + event + ',');
+        return rows.join('\n');
+      }
+      function hypoEvents(r) {
+        return (r.events || []).filter(function (e) {
+          return e.impulse === 'nocturnal_hypo';
+        }).length;
+      }
+      var pDecl = G.parseCSV(wearCsv('Sensor Change'));
+      var rDecl = G.analyze(pDecl, null, {});
+      T.eq('M1: a declared change with no gap opens a wear, and its first hour is warm-up', rDecl.warmupMin, 60);
+      T.eq('…on exactly one wear', rDecl.warmupWears, 1);
+      T.approx('…so the hour at 50 mg/dL leaves the time below 54', rDecl.tir.tbr2, 0, 1e-9);
+      T.eq('…and publishes no nocturnal hypo event', hypoEvents(rDecl), 0);
+      T.eq('F3 control: a sensor-change row with a good stamp is not a dropped row', pDecl.rowsDropped.change, 0);
+
+      var rNone = G.analyze(G.parseCSV(wearCsv(null)), null, {});
+      T.eq('M1 control: the same readings with no declaration suppress nothing', rNone.warmupMin, 0);
+      T.approx('…keep the hour below 54 (12 of 576 cells)', rNone.tir.tbr2, 2.1, 1e-9);
+      T.eq('…and publish it as one nocturnal hypo event', hypoEvents(rNone), 1);
+
+      var pBad = G.parseCSV(wearCsv('Sensor Change', 'not a time'));
+      T.eq('F3: a sensor-change row with an unreadable stamp declares no change', pBad.declaredChanges.length, 0);
+      T.eq('…and is counted', pBad.rowsDropped.change, 1);
+      T.eq('…apart from the reading drops', pBad.rowsDropped.stamp, 0);
+
+      // ── 240 F2 · the summary export names the cells behind each daypart CV ──
+      var buildSummary = G.buildSummaryExport || G.glucoBuildSummaryExport || (env.GlucoDex && env.GlucoDex.buildSummaryExport);
+      if (typeof buildSummary === 'function') {
+        var found = null;
+        (function walk(o) {
+          if (!o || typeof o !== 'object' || found) return;
+          if (o.byDaypart) {
+            found = o.byDaypart;
+            return;
+          }
+          Object.keys(o).forEach(function (k) {
+            walk(o[k]);
+          });
+        })(buildSummary(rNone, {}));
+        T.eq(
+          '240 F2: `byDaypart.n` carries the four counts the node computed',
+          JSON.stringify(found && found.n),
+          JSON.stringify({ overnight: rNone.daypart.overnight.n, morning: rNone.daypart.morning.n, afternoon: rNone.daypart.afternoon.n, evening: rNone.daypart.evening.n })
+        );
+        T.eq('…and the four sum to the 576 analysed cells', found && found.n ? found.n.overnight + found.n.morning + found.n.afternoon + found.n.evening : null, 576);
+      } else T.skip('240 F2: summary export', 'GlucoDex buildSummaryExport not wired in this runner');
+
+      // ── N1 and 240 F2 · the surfaces ──
+      var GU = env.GLUUI;
+      if (GU && typeof GU.tirBar === 'function') {
+        var tir = { tar2: 2, tar1: 10, tir: 78, tbr1: 7, tbr2: 3 };
+        T.ok('N1: the TIR bar prints the bridged part of its denominator', /over <b>564<\/b> readings, <b>7<\/b> of them bridged across short gaps/.test(GU.tirBar(tir, 564, 7)), 'no bridged clause');
+        T.ok('N1 control: with nothing bridged it prints the count alone', /over <b>564<\/b> readings<\/div>/.test(GU.tirBar(tir, 564, 0)), 'a bridged clause with no bridged cell');
+      } else T.skip('N1: tirBar', 'env.GLUUI not wired in this runner');
+      var appSrc = (env.sources || {})['glucodex-app.js'];
+      if (appSrc) {
+        T.ok('N1: the app passes the TIR denominator and the bridged count', /UI\.tirBar\(r\.tir, r\.nTir, r\.nBridged\)/.test(appSrc), 'the TIR bar is fed another count');
+        T.ok('N1 control: no call passes the raw reading count', !/UI\.tirBar\(r\.tir, r\.nReadings\)/.test(appSrc), 'the raw count is back');
+        T.ok('240 F2: the daypart card prints n', /\$\{dpN\(s\)\}/.test(appSrc), 'the card prints no count');
+        T.eq('240 F2: each of the four table rows prints n', (appSrc.match(/dpNote\(r\.daypart\.(overnight|morning|afternoon|evening)\)/g) || []).length, 4);
+      } else T.skip('N1 and 240 F2: app source', 'env.sources carries no glucodex-app.js in this runner');
+    });
     /* EG-7 (Tern batch 177, #12543 S2 + report 199 S3) — the stager seam and `sleepArchitecture`. A model file
        that named `N3` in place of `deep` passed the class-count check, and `tally[st]` skipped the unknown name,
        so 296 epochs left every total. The stager now refuses the file, and `sleepArchitecture` refuses a series
@@ -108086,7 +108250,7 @@
       // ── control: a file with no Low/High looked and found none
       var ctl = G.compute({ text: day(function () {}) });
       T.eq('control · the parser looked, and no cell is out of range', JSON.stringify(ctl.recording.outOfRange), '{"below":0,"above":0,"belowMin":0,"aboveMin":0,"offGrid":{"below":0,"above":0}}');
-      T.eq('control · no row was dropped', JSON.stringify(ctl.recording.rowsDropped), '{"value":0,"stamp":0}');
+      T.eq('control · no row was dropped', JSON.stringify(ctl.recording.rowsDropped), '{"value":0,"stamp":0,"dayOrder":0,"change":0}');
       T.eq('control · 100 % in range', ctl.glucose.tir.tir, 100);
 
       // ── 20 Low cells at 03:20–04:55: 20/288 = 6.9 % under 54, one event of 100 min with no nadir
@@ -108196,7 +108360,7 @@
           ['not-a-date,120']
         )
       });
-      T.eq('2 text cells and 1 unreadable stamp are counted; the empty cell and the header are not', JSON.stringify(bad.recording.rowsDropped), '{"value":2,"stamp":1}');
+      T.eq('2 text cells and 1 unreadable stamp are counted; the empty cell and the header are not', JSON.stringify(bad.recording.rowsDropped), '{"value":2,"stamp":1,"dayOrder":0,"change":0}');
 
       // ── dawn: a Low in 03–06h hides the nadir, and the day still reports the rise it can see, as a floor
       var dawnDay = function (a, b) {
@@ -108221,7 +108385,7 @@
       T.eq('the episode behind the event has a null nadir', ep && ep.min, null);
       var sx = GD.glucoBuildSummaryExport(rLow, { generated: '2026-11-25T00:00:00Z' });
       T.eq('summary export · quality counts the Low cells', JSON.stringify(sx.quality.outOfRange), '{"below":20,"above":0,"belowMin":100,"aboveMin":0,"offGrid":{"below":0,"above":0}}');
-      T.eq('summary export · …and the dropped rows', JSON.stringify(sx.quality.rowsDropped), '{"value":0,"stamp":0}');
+      T.eq('summary export · …and the dropped rows', JSON.stringify(sx.quality.rowsDropped), '{"value":0,"stamp":0,"dayOrder":0,"change":0}');
       T.eq('summary export · min is null under a Low', sx.glycemic.min, null);
       T.ok('summary export · cellsNote names both flags', /5 Low/.test(sx.timeseries.cellsNote) && /6 High/.test(sx.timeseries.cellsNote));
       T.ok('summary export · no NaN reaches it', JSON.stringify(sx).indexOf('NaN') < 0);
@@ -108249,7 +108413,7 @@
         var fr = ad.parse(lowTxt, {});
         T.eq('adapter · the 20 Low readings ride on the frame', fr.censored && fr.censored.length, 20);
         var viaFrame = G.compute(fr);
-        T.eq('adapter · …and so do the drop counts', JSON.stringify(viaFrame.recording.rowsDropped), '{"value":0,"stamp":0}');
+        T.eq('adapter · …and so do the drop counts', JSON.stringify(viaFrame.recording.rowsDropped), '{"value":0,"stamp":0,"dayOrder":0,"change":0}');
         T.eq('adapter · the frame road reads the same time below range as the CSV road', viaFrame.glucose.tir.tbr2, low.glucose.tir.tbr2);
       } else {
         T.ok('adapter · libre-cgm reachable', false, 'load adapters/libre-cgm.js into both runners');
@@ -148620,7 +148784,7 @@
       T.ok('§1.1 · control · a clean file is unaffected', !!C.parseTimestamp('23:00:16 12/06/2026', {}));
       // and the wiring: every live caller must forward the flag, or the refusal never fires
       var srcs = env.sources || {};
-      ['oxydex-dsp.js', 'pulsedex-dsp.js', 'pulsedex-overview.js', 'hrvdex-dsp.js'].forEach(function (f) {
+      ['oxydex-dsp.js', 'pulsedex-dsp.js', 'pulsedex-overview.js', 'hrvdex-dsp.js', 'glucodex-dsp.js'].forEach(function (f) {
         var t = srcs[f];
         if (!t) return;
         T.ok('§1.1 · ' + f + ' forwards contradictory to the parser', /dmyContradictory/.test(t), 'caller computes the flag and drops it — the exact defect');

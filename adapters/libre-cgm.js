@@ -13,10 +13,12 @@
  * in the Unifier/OverDex/Dex-Test-Suite realm; the adapter references parseCSV
  * by reference — never copies or reimplements it.
  *
- * Clock Contract: parseCSV internally calls parseTimestamp with preferDMY:false
- * (MDY — the Libre/Dexcom default). A DMY-format CGM vendor sets preferDMY:true
- * via a separate adapter or opts. DO NOT alter parseTimestamp; apply vendor quirks
- * at the ingest boundary in parse() only.
+ * Clock Contract: parseCSV takes the text and no options. It scans the timestamp column
+ * once and locks the day order for the file: a stamp with a first field above 12 proves
+ * day/month, and one with a second field above 12 proves month/day. With no proof it reads
+ * month/day (the Libre/Dexcom default). A file that proves both orders refuses its slash
+ * stamps, and `rowsDropped.dayOrder` counts them. No caller can pass a `preferDMY` option.
+ * DO NOT alter parseTimestamp; apply vendor quirks at the ingest boundary in parse() only.
  *
  * frame.samples: array of { tMs, v } row objects (tMs = floating wall-clock ms,
  *   v = mg/dL normalised by parseCSV). frame.tsMs = parallel timestamp array.
