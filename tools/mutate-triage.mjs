@@ -44,14 +44,25 @@
  *   node tools/mutate-triage.mjs --revert
  *   node tools/mutate.mjs --file clock.js --json > /tmp/run.json
  *   node tools/mutate-triage.mjs --report /tmp/run.json
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). `--apply` plants a mutant in
+ * a TRACKED source file, and `--revert` restores every backed-up file beside it. Both land on code a
+ * PR carries. A run launched from another worktree would plant the mutant in a tree nobody asked
+ * about, and leave it mutated there under a gate that reads green. Both branches resolve the write
+ * tree through `writeRootOrDie` before they touch a file. `--list` and `--report` write nothing and
+ * keep their own reach.
  */
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+/* Every read keeps its own reach, so this starts at the tool's own checkout. The two branches that
+   WRITE reassign it to the agreed write tree, or `writeRootOrDie` refuses for both of them. */
+const SELF_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = SELF_ROOT;
 const BACKUP_SUFFIX = '.mutate-triage-backup';
 
 /* ── enclosing-function attribution ─────────────────────────────────────────────────────────────
@@ -124,6 +135,7 @@ if (IS_CLI) {
   const JSON_OUT = has('--json');
 
   if (has('--revert')) {
+    ROOT = writeRootOrDie(import.meta.url);
     let n = 0;
     for (const f of execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n')) {
       const b = join(ROOT, f + BACKUP_SUFFIX);
@@ -211,6 +223,7 @@ if (IS_CLI) {
 
   if (has('--apply')) {
     const id = opt('--apply', null);
+    ROOT = writeRootOrDie(import.meta.url);
     const abs = join(ROOT, FILE);
     if (!existsSync(abs)) {
       console.error('no such file: ' + FILE);
