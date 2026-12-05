@@ -29,6 +29,11 @@
  *
  * PRIVACY. The record holds aggregates. No night name and no value of one night leaves this tool.
  *
+ * THE WRITE READING. `--record` writes a tracked published-number record, and a relative path there
+ * belongs to the checkout the caller stands in. A run from another worktree would put the record in
+ * one tree and stamp the commit of another, so that form resolves its write tree through
+ * `writeRootOrDie`. A run with no `--record`, the selftest and the sample write nothing.
+ *
  * Usage:
  *   node tools/sigma-night-bootstrap.mjs --dir uploads/trio [--reps 2000] [--seed 1] [--record out.json]
  *   node tools/sigma-night-bootstrap.mjs --selftest
@@ -36,12 +41,14 @@
  */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { gitCommitOf, populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
+import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
 import { solveNight } from './tch-fused-corpus.mjs';
 import { estimators } from './tch-pooled-hat.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -281,6 +288,7 @@ function main() {
       schema: 'tepna.published-number-record/1',
       producer: TOOL,
       producerCommit: at.commit,
+      producerCommitNote: PRODUCER_COMMIT_NOTE,
       invocation: `node ${TOOL} --dir uploads/trio --reps ${reps} --seed ${seed} --record <this file>`,
       generated: new Date().toISOString().slice(0, 10),
       inputs: { digest: before.digest || null, note: 'the digest of the night snapshot that tools/corpus-scope-core.mjs takes over the tracked trio folds under uploads/trio' },
@@ -295,7 +303,9 @@ function main() {
       claims,
       verdict
     };
-    fs.writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
+    // The write tree (header, THE WRITE READING): the caller's checkout and this tool's checkout must agree.
+    const writeTree = writeRootOrDie(import.meta.url);
+    fs.writeFileSync(resolve(writeTree, out), `${JSON.stringify(record, null, 2)}\n`);
     console.log(`record: ${out}`);
   }
 }
