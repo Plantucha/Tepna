@@ -529,6 +529,24 @@ window.evBadge = evBadge;
     };
   }
 
+  /* ── ∅ 239 S4 (Tern batch 239, unit EZ-1) — THE QTc TREND LINE BREAKS OVER A WINDOW WITH NO BEAT ──
+     `ECGMorph.qtcTrend` keeps only the windows whose median beat delineates, each stamped with the
+     start minute of its window. The card mapped that list straight to one line, so the line ran
+     across every window the list left out: a ruled segment over 15 minutes or more that no
+     delineated beat stands behind. This builds the chart's points and puts a null between two
+     kept windows that are more than one window apart. `lineChart` breaks its path at a null.
+     `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp. */
+  function qtcTrendPoints(trend, winMin) {
+    const w = winMin > 0 ? winMin : 15;
+    const pts = [];
+    for (let i = 0; i < (trend ? trend.length : 0); i++) {
+      const p = trend[i];
+      if (i > 0 && p.tMin - trend[i - 1].tMin > w + 0.5) pts.push({ x: (p.tMin + trend[i - 1].tMin) / 2, y: null });
+      pts.push({ x: p.tMin, y: p.qtc });
+    }
+    return pts;
+  }
+
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = opts.W || 680,
@@ -812,6 +830,7 @@ window.evBadge = evBadge;
     beatMarkLabel,
     epochSeries,
     lineChart,
+    qtcTrendPoints,
     poincare,
     hypnogram,
     medianBeatChart,
