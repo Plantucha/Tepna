@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b78526d09c7f" data-compute-hash="e80058c96233">
+<html lang="en" data-manifest-hash="417d2bbfce32" data-compute-hash="974b20fe61b0">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1ca7HQJ0kV6iIuOA6hgSToBLtLbwyFQnjOu1AhjErys=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LVfv9tqxcd59X5suw6hPOyriWctdaMNJyKPX4+Ymxec=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kFW5IchOVLZ6YbYFtgWvt2ZzYyrY9aGmhuqDW0WZNNk=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1ca7HQJ0kV6iIuOA6hgSToBLtLbwyFQnjOu1AhjErys=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LVfv9tqxcd59X5suw6hPOyriWctdaMNJyKPX4+Ymxec=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kFW5IchOVLZ6YbYFtgWvt2ZzYyrY9aGmhuqDW0WZNNk=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.6.0</title>
@@ -4507,12 +4507,21 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     // sanitize to [a-z0-9] (filename-safe, like ext); empty / non-string → '' → no suffix, name unchanged.
     var cid = typeof opts.contentId === 'string' ? opts.contentId.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
 
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms);
+    /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
+       anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+    var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {
       stamp = 'undated'; // honesty: never a fabricated now()
-    } else if (typeof spanDays === 'number' && isFinite(spanDays) && spanDays > 0) {
+    } else if (spanOk && (spanDays >= 1 || (spanDays > 0 && Math.round(spanDays) >= 1))) {
       stamp = _date(t0Ms) + '_' + Math.round(spanDays) + 'd'; // span-aware (brief §2.4)
+    } else if (spanOk && spanDays > 0) {
+      /* DX-1 — a span under half a day rounded to `0d`. It keeps the window form, written `lt1d`:
+         `<` is illegal in a Windows file name, and a browser rewrites it. A span of exactly 0 keeps
+         the HHMM stamp (MUT-2026-12-01-dex-export X2). */
+      stamp = _date(t0Ms) + '_lt1d';
     } else {
       stamp = _date(t0Ms) + '_' + _hhmm(t0Ms); // single recording
     }
@@ -4631,13 +4640,20 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       if (out[k]._end > lastMs) lastMs = out[k]._end;
     }
     for (var r = 0; r < merged.length; r++) recordedMs += merged[r][1] - merged[r][0];
+    /* DX-1 (residue 2026-12-02-coverage-from-segments-rounds-a-hole-to-zero-seconds) — this block
+       exists only because a hole exists, and whole-second rounding could still publish
+       `spanSec == recordedSec`: two 1.4 s segments 100 ms apart read 3 s over 3 s. A measured hole
+       under 1 s rounds UP to 1 s, so the published span always exceeds the recorded time. */
+    var spanSec = Math.round((lastMs - firstMs) / 1000),
+      recordedSec = merged.length ? Math.round(recordedMs / 1000) : null;
+    if (recordedSec != null && lastMs - firstMs > recordedMs && spanSec <= recordedSec) spanSec = recordedSec + 1;
     return {
       kind: 'sparse',
-      spanSec: Math.round((lastMs - firstMs) / 1000),
+      spanSec: spanSec,
       segments: out.map(function (sg) {
         return { startMs: sg.startMs, durSec: sg.durSec };
       }),
-      recordedSec: merged.length ? Math.round(recordedMs / 1000) : null,
+      recordedSec: recordedSec,
       // `n - nWithDuration` counts the open segments. Both fields keep the block shape-identical
       // to HRVDex's.
       nWithDuration: merged.length,

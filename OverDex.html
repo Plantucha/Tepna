@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="76e825e4b792" data-compute-hash="c0f35444ee4f"><head>
+<html lang="en" data-manifest-hash="b960130a8453" data-compute-hash="6b3a2a9d3085"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1cun5OXY/qPjQNbFcbn8QtWK2B8n/aStar+GzFB120k=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2kNiM8ehO96S870QhIYOxKk7UTTTt+yBw94eQfIChQ8=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-IdIBsJeGoiGukRSALcd6YNUTBFlDjh1j2yuyHAqvlPw=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-Oq9uhKpgqBl8XWboE3S9qncYtGPI4PfXKZNttwDeDRs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-QoM6q8BWgq/SUzIaOHk1+l/KwaM93+BfUahqHBspUlI=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-meOPyh63znKiO60pKELUmByulTHGcE1IeDSGjhuNnfk=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-s73tIzWWM5cIzRYvHWVpw+CSKGlfiKBqRl0AXljmImM=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-ywK1BFaHgDTV5QZkSHJEA9vy/vdUgA9KkC1/T5iPbHE=' 'sha256-zgLSwy8rJBHjBdi8yQ8uNJrWqllwUX3X2Fu2TLSQ9dk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-1cun5OXY/qPjQNbFcbn8QtWK2B8n/aStar+GzFB120k=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-2kNiM8ehO96S870QhIYOxKk7UTTTt+yBw94eQfIChQ8=' 'sha256-3FFcaCEAopKFAzq9Y0QJ5lOGPQItTlnC71AshMZlnlo=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8sb3S4oNpkFIcWJVZajqWhvxNk35BFB2boK2w+Ynbmk=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-QoM6q8BWgq/SUzIaOHk1+l/KwaM93+BfUahqHBspUlI=' 'sha256-RHqEdRuXaF1mQmjLFfvRFtM+xTH4Fdf8rBQn1Rm0oto=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-s73tIzWWM5cIzRYvHWVpw+CSKGlfiKBqRl0AXljmImM=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-ywK1BFaHgDTV5QZkSHJEA9vy/vdUgA9KkC1/T5iPbHE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -1442,12 +1442,21 @@
     // sanitize to [a-z0-9] (filename-safe, like ext); empty / non-string → '' → no suffix, name unchanged.
     var cid = typeof opts.contentId === 'string' ? opts.contentId.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
 
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms);
+    /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
+       anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+    var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {
       stamp = 'undated'; // honesty: never a fabricated now()
-    } else if (typeof spanDays === 'number' && isFinite(spanDays) && spanDays > 0) {
+    } else if (spanOk && (spanDays >= 1 || (spanDays > 0 && Math.round(spanDays) >= 1))) {
       stamp = _date(t0Ms) + '_' + Math.round(spanDays) + 'd'; // span-aware (brief §2.4)
+    } else if (spanOk && spanDays > 0) {
+      /* DX-1 — a span under half a day rounded to `0d`. It keeps the window form, written `lt1d`:
+         `<` is illegal in a Windows file name, and a browser rewrites it. A span of exactly 0 keeps
+         the HHMM stamp (MUT-2026-12-01-dex-export X2). */
+      stamp = _date(t0Ms) + '_lt1d';
     } else {
       stamp = _date(t0Ms) + '_' + _hhmm(t0Ms); // single recording
     }
@@ -1566,13 +1575,20 @@
       if (out[k]._end > lastMs) lastMs = out[k]._end;
     }
     for (var r = 0; r < merged.length; r++) recordedMs += merged[r][1] - merged[r][0];
+    /* DX-1 (residue 2026-12-02-coverage-from-segments-rounds-a-hole-to-zero-seconds) — this block
+       exists only because a hole exists, and whole-second rounding could still publish
+       `spanSec == recordedSec`: two 1.4 s segments 100 ms apart read 3 s over 3 s. A measured hole
+       under 1 s rounds UP to 1 s, so the published span always exceeds the recorded time. */
+    var spanSec = Math.round((lastMs - firstMs) / 1000),
+      recordedSec = merged.length ? Math.round(recordedMs / 1000) : null;
+    if (recordedSec != null && lastMs - firstMs > recordedMs && spanSec <= recordedSec) spanSec = recordedSec + 1;
     return {
       kind: 'sparse',
-      spanSec: Math.round((lastMs - firstMs) / 1000),
+      spanSec: spanSec,
       segments: out.map(function (sg) {
         return { startMs: sg.startMs, durSec: sg.durSec };
       }),
-      recordedSec: merged.length ? Math.round(recordedMs / 1000) : null,
+      recordedSec: recordedSec,
       // `n - nWithDuration` counts the open segments. Both fields keep the block shape-identical
       // to HRVDex's.
       nWithDuration: merged.length,
@@ -28527,6 +28543,11 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
             // ∅ ABSENCE-SURVEY 0e9b40d1425a: the three `|| 0` holdouts of this block. An export without
             // them did not count zero rows or zero artifacts; it did not say.
             n: s.n != null ? s.n : null,
+            /* Tern batch 56 B5 (OX-3): the MEASURED count that `processNight` publishes beside the
+               row count `n`. Every rate in the stats block divides by it, so the T-index fallback
+               below needs it, and an import that dropped it rebuilt T95 and T90 seconds over the
+               rows, absences included. Null when the export carried none, never `n`. */
+            nSpo2: s.nSpo2 != null && isFinite(s.nSpo2) ? s.nSpo2 : null,
             artifactHrCleaned: s.artifactHrCleaned != null ? s.artifactHrCleaned : null,
             artifactSpikesRemoved: s.artifactSpikesRemoved != null ? s.artifactSpikesRemoved : null
           },
@@ -28614,13 +28635,15 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
                ⚠️ `tIdxBasis` says which one was used, so a consumer is never left inferring it from a
                number that looks the same either way. */
             var idx = {};
+            var measSec = s.nSpo2 != null && isFinite(s.nSpo2) ? s.nSpo2 : null; // rows with a measured SpO2, 1 Hz
             var recSec = s.n != null && isFinite(s.n) ? s.n : null; // rows actually recorded, 1 Hz
             // ∅ ABSENCE-SURVEY 483e784c9219: with neither `n` nor `durationMin` there is NO basis — `|| 0` gave
             // `secs: 0` beside a real pct and labelled it a wall duration that does not exist.
-            var basis = recSec != null ? recSec : s.durationMin != null && isFinite(s.durationMin) ? s.durationMin * 60 : null;
+            // B5 (OX-3): the percentages divide by the measured count, so that count is the first basis.
+            var basis = measSec != null ? measSec : recSec != null ? recSec : s.durationMin != null && isFinite(s.durationMin) ? s.durationMin * 60 : null;
             if (s.t95pct != null) idx[95] = { pct: s.t95pct, secs: basis != null ? Math.round((s.t95pct / 100) * basis) : null };
             if (s.t90pct != null) idx[90] = { pct: s.t90pct, secs: basis != null ? Math.round((s.t90pct / 100) * basis) : null };
-            if (Object.keys(idx).length) idx.tIdxBasis = recSec != null ? 'recorded-samples' : basis != null ? 'wall-duration' : null;
+            if (Object.keys(idx).length) idx.tIdxBasis = measSec != null ? 'measured-samples' : recSec != null ? 'recorded-samples' : basis != null ? 'wall-duration' : null;
             return idx;
           })(),
           // ── v18–v20 fields: restore from the export's descriptive key names ──
@@ -31215,7 +31238,14 @@ __exports.OxyDex = window.OxyDex;
       };
     const vals = pts.map((p) => p.v),
       w = pts.map((p) => (p.w != null ? p.w : 1));
-    const idx = pts.map((p, i) => i);
+    /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
+       observed points. The envelope writes `x: i` before it drops an absent value, so a series with
+       one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
+       the hole and steepened the slope (8 items, one absent: 1.21 against 1.0). The positions are
+       read only when EVERY point carries one and they strictly rise as whole numbers; any other
+       series keeps the rank axis, which is all it has. */
+    const hasPos = pts.every((p, i) => Number.isInteger(p.x) && p.x >= 0 && (i === 0 || p.x > pts[i - 1].x));
+    const idx = pts.map((p, i) => (hasPos ? p.x : i));
     const m = wmean(vals, w),
       s = wsd(vals, w);
     const med = median(vals),
@@ -31684,7 +31714,14 @@ __exports.OxyDex = window.OxyDex;
       };
     const vals = pts.map((p) => p.v),
       w = pts.map((p) => (p.w != null ? p.w : 1));
-    const idx = pts.map((p, i) => i);
+    /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
+       observed points. The envelope writes `x: i` before it drops an absent value, so a series with
+       one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
+       the hole and steepened the slope (8 items, one absent: 1.21 against 1.0). The positions are
+       read only when EVERY point carries one and they strictly rise as whole numbers; any other
+       series keeps the rank axis, which is all it has. */
+    const hasPos = pts.every((p, i) => Number.isInteger(p.x) && p.x >= 0 && (i === 0 || p.x > pts[i - 1].x));
+    const idx = pts.map((p, i) => (hasPos ? p.x : i));
     const m = wmean(vals, w),
       s = wsd(vals, w);
     const med = median(vals),
@@ -32177,7 +32214,14 @@ __exports.OxyDex = window.OxyDex;
       };
     const vals = pts.map((p) => p.v),
       w = pts.map((p) => (p.w != null ? p.w : 1));
-    const idx = pts.map((p, i) => i);
+    /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
+       observed points. The envelope writes `x: i` before it drops an absent value, so a series with
+       one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
+       the hole and steepened the slope (8 items, one absent: 1.21 against 1.0). The positions are
+       read only when EVERY point carries one and they strictly rise as whole numbers; any other
+       series keeps the rank axis, which is all it has. */
+    const hasPos = pts.every((p, i) => Number.isInteger(p.x) && p.x >= 0 && (i === 0 || p.x > pts[i - 1].x));
+    const idx = pts.map((p, i) => (hasPos ? p.x : i));
     const m = wmean(vals, w),
       s = wsd(vals, w);
     const med = median(vals),
@@ -39867,6 +39911,7 @@ __exports.PulseDex = window.PulseDex;
         startMs: c.gT[cells[0]],
         n: cm.n,
         nMeasured,
+        coveredFrac: c.cadence == null ? null : +Math.min(1, nMeasured / (1440 / c.cadence)).toFixed(3),
         nBelow: cm.nBelow,
         nAbove: cm.nAbove,
         mean: cm.mean,
