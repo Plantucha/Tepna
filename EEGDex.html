@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="295309089d8f" data-compute-hash="7e407efd0c35">
+<html lang="en" data-manifest-hash="6119b4b4a0db" data-compute-hash="7e407efd0c35">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OTFWp+YDOmWpQE8auNM/e9V9nRVv+TE9m/BuUTZzXA=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqDsaRBQXVXdDxrZ6K6LXYrQuXyiEeWfniS33CIbw7I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OTFWp+YDOmWpQE8auNM/e9V9nRVv+TE9m/BuUTZzXA=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.7.0</title>
@@ -2793,19 +2793,20 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         <!-- ONE CONTROL, TWO SETTINGS, AND IT STARTS ON THE FORMULA (brief
              `EEGDEX-STAGE-NET-2026-11-28` §7 item 5). The page carries TWO fitted models as data,
              and this chooses which of them scores the night; the band-power rule set the owner
-             order of 2026-11-25 removed is not one of them and never returns. The formula is the
-             `selected` option, so a reader who touches nothing gets the series this page published
-             before the net landed. A model file in the drop still wins for its own night, and
+             order of 2026-11-25 removed is not one of them and never returns. The net is the
+             `selected` option since 2026-12-05 (`KLIMBAT-STAGERS-2026-12-05`, unit KL-3): its
+             weights are the small network of Klimbat release v0.1.0, and the paper of that release
+             measured it above its formula. The formula is the second option. A model file in the drop still wins for its own night, and
              `eegdex-app.js` then MOVES this control to that file's schema, so it never names an
              engine that did not score what is on screen. -->
         <label for="egEngine">Stage model
           <select id="egEngine">
-            <option value="formula" selected>the fitted formula</option>
-            <option value="net">the fitted net</option>
+            <option value="net" selected>the fitted net</option>
+            <option value="formula">the fitted formula</option>
           </select>
         </label>
       </div>
-      <p class="chart-note">Two fitted models ship in this page and the switch above chooses between them: a polynomial formula and a small recurrent net, both over the same 35 measurements per 30 s epoch. They are two separate fits and they disagree on some epochs; neither has been judged against an expert score, so neither is the better one here. Drop a stage model file of your own beside the recording to score that night with it instead — the file's own <code>schema</code> field picks the engine that reads it, and the hypnogram names whichever model scored the night.</p>
+      <p class="chart-note">Two fitted models ship in this page and the switch above chooses between them: a polynomial formula and a small recurrent net, both over the same 35 measurements per 30 s epoch. They are two separate fits and they disagree on some epochs. The page loads with the net: it is the small network of Klimbat release v0.1.0, and the paper of that release measured it above its formula on clinic nights that neither fit read. Read the paper for the figures. Neither model has been judged on the device that made your recording. Drop a stage model file of your own beside the recording to score that night with it instead — the file's own <code>schema</code> field picks the engine that reads it, and the hypnogram names whichever model scored the night.</p>
       <p class="chart-note" id="egStatus"></p>
     </div>
 
@@ -2845,8 +2846,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     <p class="chart-note" style="margin-top:30px">
       <span class="dxl-stamp">Tepna · EEGDex</span> — <b>Not a medical device.</b> For personal
       wellness and research use only; not for diagnosis or treatment. Sleep stages come from a
-      fitted model over one EEG channel, no blind read has judged either of the two models this page
-      carries against an expert score, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
+      fitted model over one EEG channel, no read has judged either of the two models this page
+      carries on the device that made your recording, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
     </p>
     <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. The
          stage models were fitted on eight open sleep corpora, and two of the three licences ask
@@ -2870,6 +2871,14 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       and it redistributes none. © 2026 Michal Planicka for those fitted numbers, Apache-2.0.
       Each set is offered by its own creators with no warranty of any kind, and this page passes
       that on.
+      <br />
+      <b>The fitted net is the small network of Klimbat, release v0.1.0</b> (the member
+      <code>eeg/small-net</code>). That release offers the same weights, © 2026 Michal Planicka, under
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
+      Changed for this page: each weight is rounded to 6 significant digits, and nothing was fitted
+      again. Planicka M. <i>Klimbat EEG: sleep staging from one EEG channel, fitted on open data
+      only: a small network, a stager that is a coefficient table, and what an unseen clinic calls
+      deep sleep.</i>
       <br />
       <b>CC0 1.0</b> — The Bitbrain Open Access Sleep (BOAS) dataset; Surrey cEEGrid sleep data
       set; ANPHY-Sleep.
@@ -16509,11 +16518,17 @@ const { EEGUI } = __require('eegdex-render.js');
      its own JSON block; `MODEL` is a file the reader dropped. `activeModel()` prefers the drop, for
      that night, and the hypnogram names whichever one scored it.
 
-     AND NOW TWO BUILT-IN MODELS, UNDER ONE SWITCH THAT STARTS ON THE FORMULA.
+     AND NOW TWO BUILT-IN MODELS, UNDER ONE SWITCH THAT STARTS ON THE NET.
      `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md` adds `tepna.stage-net/1` beside the formula, and
-     the page carries both files as data. `ENGINE` is the reader's choice between the two, it starts
-     at `formula`, and a reader who touches nothing therefore gets the series this page published
-     before the net landed (brief §7 item 5: "the net's switch starts OFF").
+     the page carries both files as data. `ENGINE` is the reader's choice between the two.
+
+     IT STARTS AT `net` SINCE 2026-12-05 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-3).
+     Until then it started at `formula` (the net brief's §7 item 5). The net file of this page holds
+     the weights of the small network of Klimbat release v0.1.0, at the rounding the file declares,
+     and the Klimbat EEG paper measured that network above its formula on clinic nights that neither
+     fit read. So a reader who touches nothing gets the model that has the better published score.
+     The formula stays one setting away, and a failed net block still shows the NET's reason: the
+     page never scores a night with the other engine behind the reader's back.
 
      DECISION (@magpie, CLAUDE.md §7 — the open question of the brief's §10): ONE control with TWO
      settings, and not two controls and not three settings. The formula's own switch was REMOVED by
@@ -16531,7 +16546,7 @@ const { EEGUI } = __require('eegdex-render.js');
   var BUILTIN_WHY = null;
   var BUILTIN_NET = null;
   var BUILTIN_NET_WHY = null;
-  var ENGINE = 'formula';
+  var ENGINE = 'net';
 
   /* THE PAGE'S OWN MODEL, READ FROM A DATA BLOCK AND NEVER FROM CODE. The element's type is not
      JavaScript, so nothing in it was ever evaluated; this function is the only thing that parses
