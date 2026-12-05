@@ -304,3 +304,6 @@ A `*-dsp.js` change in a spine-carrying bundle:
 - `briefs/VERDICT-CONTRACT-2026-09-21-BRIEF.md` — the shape of the two verdict objects.
 - `docs/CORPUS-LOCATIONS.md` — where §5 counted the 12 dates.
 - Board #9474 (the eight conditions), #9477 (a later PR owes the ledger row, not this file).
+
+VERIFIED-BY tests/dex-tests.js#PpgDex · pulse-amplitude variability reports three ratios, and an absence refuses by name (PPGV)
+VERIFIED-BY tools/ppgv-checks.mjs#a tracking pair passes Check A
