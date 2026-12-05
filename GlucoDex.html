@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="70a353a7d8d5" data-compute-hash="beb1abad391a">
+<html lang="en" data-manifest-hash="51320f2be40a" data-compute-hash="11515c366f79">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RHqEdRuXaF1mQmjLFfvRFtM+xTH4Fdf8rBQn1Rm0oto=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cGACdqprzaheU//2EHYsZ6o4i8XQ6EVomOAeUkd8qNQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gr3st/MDyycmz5zChi1Q63GEKdd4FX7b5kUM0NyXvEU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Pi2auGJcO7LlAkBUyPTuERQ9G4rvyDlpq1QdXkAg4c8=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cGACdqprzaheU//2EHYsZ6o4i8XQ6EVomOAeUkd8qNQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gr3st/MDyycmz5zChi1Q63GEKdd4FX7b5kUM0NyXvEU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.6.0</title>
@@ -2905,8 +2905,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
 @media(max-width:768px){#gluCanvas{height:250px}.gang-ev{grid-template-columns:64px 1fr auto;gap:7px}.gang-ev .ge-meta{display:none}}
 </style>
-<link rel="canonical" href="https://tepna.net/GlucoDex.html">
-<meta property="og:url" content="https://tepna.net/GlucoDex.html">
+<link rel="canonical" href="https://tepna.net/GlucoDex">
+<meta property="og:url" content="https://tepna.net/GlucoDex">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -10192,6 +10192,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   function variability(c, ana, core) {
     const sd = core.sd;
     const _gvpMeta = {};
+    const _adrr = adrrStats(c);
     return {
       mage: mage(ana.vals, sd),
       conga1: conga(c, 1),
@@ -10205,7 +10206,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       jIndex: round(0.001 * Math.pow(core.mean + sd, 2), 1),
       magRate: magRate(c),
       grade: grade(ana.vals),
-      adrr: adrr(c),
+      adrr: _adrr.score,
+      // §∅ — the days the mean averaged, of the calendar days the record holds.
+      adrrDays: _adrr.days,
+      adrrDaysOf: _adrr.daysOf,
       ...bgRisk(ana.vals)
     };
   }
@@ -10248,8 +10252,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return { score: round(sum / n, 1), hypoPct: round((hypo / tot) * 100, 0), euPct: round((eu / tot) * 100, 0), hyperPct: round((hyper / tot) * 100, 0) };
   }
 
-  // ADRR — Average Daily Risk Range (Kovatchev): mean over days of (LRmax + HRmax) in risk space
-  function adrr(c) {
+  /* ADRR — Average Daily Risk Range (Kovatchev): mean over days of (LRmax + HRmax) in risk space.
+
+     GC-1 §∅ · THE MEAN NAMES THE DAYS IT AVERAGED, AND THE DAYS IT HAD
+     (Residue `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`). The floor is 20
+     readings in a day, which is under two hours at a 5-minute cadence, and each day that clears it
+     counts as one full day in the mean. The figure stays — the alternative is a refusal over a
+     defined measurement — and it now travels with `adrrDays` of `adrrDaysOf`, the same disclosure
+     `gvpPairs` carries for the path length. A consumer reads a 2-of-7 mean for what it is. */
+  function adrrStats(c) {
     const days = byDay(c);
     let sum = 0,
       nd = 0;
@@ -10272,7 +10283,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         nd++;
       }
     }
-    return nd >= 2 ? round(sum / nd, 1) : null;
+    return { score: nd >= 2 ? round(sum / nd, 1) : null, days: nd, daysOf: days.size };
   }
 
   // ─── POSTPRANDIAL RESPONSE (leverages meal markers) ───
@@ -10712,12 +10723,27 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         if (refused) refused.push({ day: k, n: cm.n, reason: cm.n < 6 ? 'under-6-readings' : 'no-tir' });
         continue;
       }
+      /* GC-1 §∅ · THE SHARE OF THE DAY THE READINGS COVER, AND THE POPULATION IT COMES FROM
+         (Residue `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`). A day that
+         holds 30 minutes of readings took a full row with `tir 100`, and the row stated `n` only.
+         The owner rule says a reduced coverage annotates, so the row now carries the share.
+
+         THE POPULATION IS THE FULL CALENDAR DAY, NEVER THE CELLS THE GRID HOLDS FOR THIS DAY.
+         The grid spans the record, so a 30-minute day holds 6 cells, and `nMeasured / cellsHere`
+         reads 100 % on exactly the day the figure exists for. The denominator is 1440 minutes at
+         the MEASURED cadence. When the cadence is an assumption the share rests on it, so the
+         share is `null` with a named reason — the same rule the record-level quantities follow. */
+      const cellsFullDay = c.cadence == null ? null : Math.round(1440 / c.cadence);
+      const coveragePct = cellsFullDay == null ? null : round((100 * nMeasured) / cellsFullDay, 1);
       out.push({
         day: k,
         startMs: c.gT[cells[0]],
         n: cm.n,
         nMeasured,
-        coveredFrac: c.cadence == null ? null : +Math.min(1, nMeasured / (1440 / c.cadence)).toFixed(3),
+        cellsInDay: cells.length,
+        coverageOf: cellsFullDay,
+        coveragePct,
+        ...(coveragePct == null ? { coverageReason: 'cadence-unmeasured' } : {}),
         nBelow: cm.nBelow,
         nAbove: cm.nAbove,
         mean: cm.mean,
@@ -11687,6 +11713,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         mag: r.magRate,
         grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
         adrr: r.adrr,
+        // §∅ — the days the ADRR mean averaged, of the calendar days the record holds.
+        adrrDays: r.adrrDays == null ? null : r.adrrDays,
+        adrrDaysOf: r.adrrDaysOf == null ? null : r.adrrDaysOf,
         byDaypart: r.daypart
           ? {
               totalCV: r.daypart.total,
@@ -12089,6 +12118,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         mage: r.mage == null ? null : r.mage,
         modd: r.modd == null ? null : r.modd,
         adrr: r.adrr == null ? null : r.adrr,
+        // the days the mean averaged, of the calendar days the record holds — a 2-of-7 mean is not a week
+        adrrDays: r.adrrDays == null ? null : r.adrrDays,
+        adrrDaysOf: r.adrrDaysOf == null ? null : r.adrrDaysOf,
         gvp: r.gvp == null ? null : r.gvp,
         // the path length's basis — steps actually traced, of steps in the grid. Without it a
         // consumer cannot tell a fully-observed night from one mostly reconstructed across gaps.
