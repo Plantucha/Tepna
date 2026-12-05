@@ -1172,7 +1172,7 @@
       "coverageWeighted": false,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
-      "weightAbsentCount": 0
+      "weightAbsentCount": 30
     },
     "metrics": {
       "rmssd": {
@@ -1426,421 +1426,451 @@
         "i": 0,
         "t0Ms": 1779169322000,
         "date": "2026-05-19",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 52.103,
           "sdnn": 76.944,
           "hrRest": 64,
           "stress": 17.1,
           "hrvScore": 56.803
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 1,
         "t0Ms": 1779255722000,
         "date": "2026-05-20",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 50.193,
           "sdnn": 74.852,
           "hrRest": 63.9,
           "stress": 17,
           "hrvScore": 55.695
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 2,
         "t0Ms": 1779342122000,
         "date": "2026-05-21",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 47.976,
           "sdnn": 73.297,
           "hrRest": 63.5,
           "stress": 17.2,
           "hrvScore": 54.603
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 3,
         "t0Ms": 1779428522000,
         "date": "2026-05-22",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 45.582,
           "sdnn": 72.335,
           "hrRest": 63,
           "stress": 17.6,
           "hrvScore": 53.579
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 4,
         "t0Ms": 1779514922000,
         "date": "2026-05-23",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 43.154,
           "sdnn": 72,
           "hrRest": 62.4,
           "stress": 18.2,
           "hrvScore": 52.674
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 5,
         "t0Ms": 1779601322000,
         "date": "2026-05-24",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 40.836,
           "sdnn": 72.304,
           "hrRest": 61.6,
           "stress": 18.9,
           "hrvScore": 51.933
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 6,
         "t0Ms": 1779687722000,
         "date": "2026-05-25",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 38.763,
           "sdnn": 73.236,
           "hrRest": 60.8,
           "stress": 19.9,
           "hrvScore": 51.392
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 7,
         "t0Ms": 1779774122000,
         "date": "2026-05-26",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 37.06,
           "sdnn": 74.763,
           "hrRest": 60,
           "stress": 21,
           "hrvScore": 51.078
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 8,
         "t0Ms": 1779860522000,
         "date": "2026-05-27",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 35.827,
           "sdnn": 76.831,
           "hrRest": 59.3,
           "stress": 22.2,
           "hrvScore": 51.005
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 9,
         "t0Ms": 1779946922000,
         "date": "2026-05-28",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 35.137,
           "sdnn": 79.366,
           "hrRest": 58.7,
           "stress": 23.5,
           "hrvScore": 51.178
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 10,
         "t0Ms": 1780033322000,
         "date": "2026-05-29",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 35.031,
           "sdnn": 82.279,
           "hrRest": 58.3,
           "stress": 24.8,
           "hrvScore": 51.589
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 11,
         "t0Ms": 1780119722000,
         "date": "2026-05-30",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 35.514,
           "sdnn": 85.466,
           "hrRest": 58,
           "stress": 26.1,
           "hrvScore": 52.216
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 12,
         "t0Ms": 1780206122000,
         "date": "2026-05-31",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 36.56,
           "sdnn": 88.814,
           "hrRest": 58,
           "stress": 27.4,
           "hrvScore": 53.029
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 13,
         "t0Ms": 1780292522000,
         "date": "2026-06-01",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 38.105,
           "sdnn": 92.204,
           "hrRest": 58.2,
           "stress": 28.7,
           "hrvScore": 53.989
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 14,
         "t0Ms": 1780378922000,
         "date": "2026-06-02",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 40.058,
           "sdnn": 95.515,
           "hrRest": 58.6,
           "stress": 29.8,
           "hrvScore": 55.047
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 15,
         "t0Ms": 1780465322000,
         "date": "2026-06-03",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 42.303,
           "sdnn": 98.631,
           "hrRest": 59.2,
           "stress": 30.8,
           "hrvScore": 56.152
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 16,
         "t0Ms": 1780551722000,
         "date": "2026-06-04",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 44.709,
           "sdnn": 101.44,
           "hrRest": 59.9,
           "stress": 31.6,
           "hrvScore": 57.25
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 17,
         "t0Ms": 1780638122000,
         "date": "2026-06-05",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 47.131,
           "sdnn": 103.844,
           "hrRest": 60.7,
           "stress": 32.3,
           "hrvScore": 58.286
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 18,
         "t0Ms": 1780724522000,
         "date": "2026-06-06",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 49.428,
           "sdnn": 105.756,
           "hrRest": 61.5,
           "stress": 32.7,
           "hrvScore": 59.21
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 19,
         "t0Ms": 1780810922000,
         "date": "2026-06-07",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 51.462,
           "sdnn": 107.109,
           "hrRest": 62.3,
           "stress": 33,
           "hrvScore": 59.976
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 20,
         "t0Ms": 1780897322000,
         "date": "2026-06-08",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 53.114,
           "sdnn": 107.854,
           "hrRest": 63,
           "stress": 33,
           "hrvScore": 60.546
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 21,
         "t0Ms": 1780983722000,
         "date": "2026-06-09",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 54.285,
           "sdnn": 107.966,
           "hrRest": 63.5,
           "stress": 32.8,
           "hrvScore": 60.893
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 22,
         "t0Ms": 1781070122000,
         "date": "2026-06-10",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 54.907,
           "sdnn": 107.44,
           "hrRest": 63.8,
           "stress": 32.4,
           "hrvScore": 60.999
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 23,
         "t0Ms": 1781156522000,
         "date": "2026-06-11",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 54.942,
           "sdnn": 106.295,
           "hrRest": 64,
           "stress": 31.7,
           "hrvScore": 60.86
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 24,
         "t0Ms": 1781242922000,
         "date": "2026-06-12",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 54.389,
           "sdnn": 104.572,
           "hrRest": 63.9,
           "stress": 30.9,
           "hrvScore": 60.481
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 25,
         "t0Ms": 1781329322000,
         "date": "2026-06-13",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 53.28,
           "sdnn": 102.331,
           "hrRest": 63.6,
           "stress": 29.9,
           "hrvScore": 59.882
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 26,
         "t0Ms": 1781415722000,
         "date": "2026-06-14",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 51.681,
           "sdnn": 99.653,
           "hrRest": 63.2,
           "stress": 28.8,
           "hrvScore": 59.092
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 27,
         "t0Ms": 1781502122000,
         "date": "2026-06-15",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 49.687,
           "sdnn": 96.632,
           "hrRest": 62.5,
           "stress": 27.6,
           "hrvScore": 58.15
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 28,
         "t0Ms": 1781588522000,
         "date": "2026-06-16",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 47.415,
           "sdnn": 93.376,
           "hrRest": 61.8,
           "stress": 26.3,
           "hrvScore": 57.102
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 29,
         "t0Ms": 1781674922000,
         "date": "2026-06-17",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 45,
           "sdnn": 90,
           "hrRest": 61,
           "stress": 25,
           "hrvScore": 56
-        }
+        },
+        "weightAbsent": true
       }
     ],
     "headline": [
