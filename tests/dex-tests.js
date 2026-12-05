@@ -63806,6 +63806,47 @@
         if (hc) T.eq('the column routes its cell through the helper', col.fmt(0), hc(0));
       }
     });
+
+    group('HRVDex trend chart — a day with no session is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
+      var src = env.sources && env.sources['hrvdex-render.js'];
+      T.ok('the HRVDex render source is readable in this lane', !!src, 'hrvdex-render.js not in env.sources');
+      if (!src) return;
+      var a = src.indexOf('function hrvDayAxis(rows) {');
+      var b = a >= 0 ? src.indexOf('\n}\n', a) : -1;
+      T.ok('hrvDayAxis is sliceable out of the render', a >= 0 && b > a, 'the slice markers moved: update this group with them');
+      if (!(a >= 0 && b > a)) return;
+      var ax = null;
+      try {
+        ax = new Function(src.slice(a, b + 3) + '\nreturn hrvDayAxis;')();
+      } catch (_e) {
+        ax = null;
+      }
+      T.ok('the sliced hrvDayAxis evaluates on its own', typeof ax === 'function', 'hrvDayAxis now depends on render state: keep it pure');
+      if (typeof ax !== 'function') return;
+      var r = function (iso, v) {
+        return { _date: new Date(iso + 'T07:30:00Z'), d_rmssd: v, name: 'n' };
+      };
+      var out = ax([r('2026-11-01', 40), r('2026-11-02', 42), r('2026-11-20', 50)]);
+      T.eq('Nov 1, Nov 2 and Nov 20 span 20 slots, not 3', out.length, 20);
+      T.eq('the first and last slots are the sessions', out[0].d_rmssd + ',' + out[19].d_rmssd, '40,50');
+      T.eq('the day after a session with none is a gap row', out[2]._gap === true && isNaN(out[2].d_rmssd), true);
+      T.eq(
+        'the gap rows run Nov 3 to Nov 19 (17 rows)',
+        out.filter(function (x) {
+          return x._gap;
+        }).length,
+        17
+      );
+      T.eq('a gap row sits on its own calendar day', out[2]._date.toISOString().slice(0, 10), '2026-11-03');
+      T.eq('the last gap row is Nov 19', out[18]._date.toISOString().slice(0, 10), '2026-11-19');
+      T.eq('a non-numeric field is not invented on a gap row', 'name' in out[2], false);
+      T.eq('consecutive days add no row (control)', ax([r('2026-11-01', 1), r('2026-11-02', 2)]).length, 2);
+      T.eq('two sessions on one day stay adjacent (control)', ax([r('2026-11-01', 1), { _date: new Date(Date.UTC(2026, 10, 1, 22)), d_rmssd: 2 }]).length, 2);
+      T.eq('a single row is returned as it is (control)', ax([r('2026-11-01', 1)]).length, 1);
+      T.eq('an empty list stays empty (control)', ax([]).length, 0);
+      T.eq('a gap across a month end counts each day', ax([r('2026-01-30', 1), r('2026-02-02', 2)]).length, 4);
+    });
+
     group('ECGDex app sorts — an undated record sorts last, never as 1970 (§∅)', 'ecgdex-app', function (T) {
       /* ecgdex-app.js attaches its sort to no global, so the comparator is cut from the source and
          run. Before the fix both sorts read an or-zero key, so an undated recording took first place. */
@@ -123365,7 +123406,7 @@
            must read its value through `hrvFillFor`, through `debtColor` (guarded since the
            recovery-debt fix), or inside a block that computes and guards its own value. */
           var fillLines = rsrc.split(String.fromCharCode(10)).filter(function (l) {
-            return l.indexOf('backgroundColor: rows.map(') >= 0;
+            return /backgroundColor: (session[Rr]|r)ows\.map\(/.test(l); // the two scatter fills read the session rows, not the day axis
           });
           T.eq('A10 · the sweep population is the fifteen per-point fills the file holds', fillLines.length, 15);
           var unguarded = fillLines.filter(function (l) {
