@@ -98,9 +98,15 @@
     "nEventsOffMaskOnSessions": 1,
     "residualAHIReason": null,
     "reraIndex": null,
-    "periodicBreathingPct": 2,
+    "periodicBreathingPct": 2.01,
+    "periodicBreathingPctReason": null,
+    "periodicBreathingPctReasonSet": null,
+    "pbMaskOnHours": 2.483,
+    "pbSecOffMaskOn": 0,
+    "pbMaskOnSessions": 1,
     "pbObservedHours": 2.5,
     "pbObservedSessions": 1,
+    "pbScoredSec": 180,
     "medianPressure": 9.33,
     "p95Pressure": 10.38,
     "pressureRange": 1.2,
@@ -137,6 +143,8 @@
     "breathCount": 2520,
     "breathRate": 16.9,
     "breathMaskOnSec": 8940,
+    "breathRateReason": null,
+    "breathRateReasonSet": null,
     "ieRatio": 1
   },
   "crossMetrics": {
@@ -183,7 +191,7 @@
       "sqi": 0.94,
       "meta": {
         "totalSec": 180,
-        "pct": 2,
+        "pct": 2.01,
         "source": "device-scored"
       }
     },
