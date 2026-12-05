@@ -111,12 +111,21 @@
     // sanitize to [a-z0-9] (filename-safe, like ext); empty / non-string → '' → no suffix, name unchanged.
     var cid = typeof opts.contentId === 'string' ? opts.contentId.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
 
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms);
+    /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
+       anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+    var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {
       stamp = 'undated'; // honesty: never a fabricated now()
-    } else if (typeof spanDays === 'number' && isFinite(spanDays) && spanDays > 0) {
+    } else if (spanOk && (spanDays >= 1 || (spanDays > 0 && Math.round(spanDays) >= 1))) {
       stamp = _date(t0Ms) + '_' + Math.round(spanDays) + 'd'; // span-aware (brief §2.4)
+    } else if (spanOk && spanDays > 0) {
+      /* DX-1 — a span under half a day rounded to `0d`. It keeps the window form, written `lt1d`:
+         `<` is illegal in a Windows file name, and a browser rewrites it. A span of exactly 0 keeps
+         the HHMM stamp (MUT-2026-12-01-dex-export X2). */
+      stamp = _date(t0Ms) + '_lt1d';
     } else {
       stamp = _date(t0Ms) + '_' + _hhmm(t0Ms); // single recording
     }
@@ -235,13 +244,20 @@
       if (out[k]._end > lastMs) lastMs = out[k]._end;
     }
     for (var r = 0; r < merged.length; r++) recordedMs += merged[r][1] - merged[r][0];
+    /* DX-1 (residue 2026-12-02-coverage-from-segments-rounds-a-hole-to-zero-seconds) — this block
+       exists only because a hole exists, and whole-second rounding could still publish
+       `spanSec == recordedSec`: two 1.4 s segments 100 ms apart read 3 s over 3 s. A measured hole
+       under 1 s rounds UP to 1 s, so the published span always exceeds the recorded time. */
+    var spanSec = Math.round((lastMs - firstMs) / 1000),
+      recordedSec = merged.length ? Math.round(recordedMs / 1000) : null;
+    if (recordedSec != null && lastMs - firstMs > recordedMs && spanSec <= recordedSec) spanSec = recordedSec + 1;
     return {
       kind: 'sparse',
-      spanSec: Math.round((lastMs - firstMs) / 1000),
+      spanSec: spanSec,
       segments: out.map(function (sg) {
         return { startMs: sg.startMs, durSec: sg.durSec };
       }),
-      recordedSec: merged.length ? Math.round(recordedMs / 1000) : null,
+      recordedSec: recordedSec,
       // `n - nWithDuration` counts the open segments. Both fields keep the block shape-identical
       // to HRVDex's.
       nWithDuration: merged.length,

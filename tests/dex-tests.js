@@ -85007,6 +85007,47 @@
       }
     });
 
+    group('DX-1 — exportName places only a real date, and a sparse block never rounds its hole away', 'dex-export · absence · DX-1', function (T) {
+      var DE = env.DexExport || (typeof globalThis !== 'undefined' && globalThis.DexExport) || null;
+      if (!DE || typeof DE.exportName !== 'function' || typeof DE.coverageFromSegments !== 'function') {
+        T.skip('DexExport available', 'dex-export.js not co-loaded in this runner');
+        return;
+      }
+      var X = DE.exportName,
+        t = Date.UTC(2026, 5, 10, 22, 15, 0);
+      // ── the anchor ──
+      T.eq('DX-1 · a finite anchor outside the Date range is undated', X({ node: 'ECGDex', t0Ms: 9e15, kind: 'summary' }), 'ECGDex_undated_summary.json');
+      T.eq('DX-1 · and so is one far below it', X({ node: 'ECGDex', t0Ms: -9e15, kind: 'summary' }), 'ECGDex_undated_summary.json');
+      T.eq('DX-1 control · the Date range edge still places', X({ node: 'ECGDex', t0Ms: 8.64e15, kind: 'summary' }), 'ECGDex_275760-09-13_0000_summary.json');
+      T.eq('DX-1 control · a NaN anchor stays undated', X({ node: 'ECGDex', t0Ms: NaN, kind: 'summary' }), 'ECGDex_undated_summary.json');
+      // ── the span ──
+      T.eq('DX-1 · a span under half a day keeps the window form', X({ node: 'PulseDex', t0Ms: t, kind: 'series', spanDays: 0.3 }), 'PulseDex_2026-06-10_lt1d_series.json');
+      T.eq('DX-1 · a span of exactly 0 keeps the HHMM stamp the same-day contract pins', X({ node: 'MotionDex', t0Ms: t, kind: 'series', spanDays: 0 }), 'MotionDex_2026-06-10_2215_series.json');
+      T.eq('DX-1 control · a span of 0 on a summary is one recording', X({ node: 'OxyDex', t0Ms: t, kind: 'summary', spanDays: 0 }), 'OxyDex_2026-06-10_2215_summary.json');
+      T.eq('DX-1 control · a span of 0.6 days still reads 1d', X({ node: 'OxyDex', t0Ms: t, kind: 'series', spanDays: 0.6 }), 'OxyDex_2026-06-10_1d_series.json');
+      T.eq('DX-1 control · a 12-day span reads 12d', X({ node: 'OxyDex', t0Ms: t, kind: 'series', spanDays: 12.2 }), 'OxyDex_2026-06-10_12d_series.json');
+      T.eq('DX-1 control · no span is one recording', X({ node: 'OxyDex', t0Ms: t, kind: 'series' }), 'OxyDex_2026-06-10_2215_series.json');
+      // ── the hole ──
+      var C = DE.coverageFromSegments;
+      var tiny = C([
+        [0, 1400],
+        [1500, 2900]
+      ]);
+      T.eq('DX-1 · a 100 ms hole between two 1.4 s segments still shows: span 4 s over 3 s recorded', tiny && [tiny.spanSec, tiny.recordedSec], [4, 3]);
+      var sub = C([
+        [0, 400],
+        [1000, 1400]
+      ]);
+      T.ok('DX-1 · a sub-second pair publishes a span over its recorded time', sub && sub.spanSec > sub.recordedSec, sub && 'span ' + sub.spanSec + ' rec ' + sub.recordedSec);
+      var wide = C([
+        [0, 60000],
+        [62000, 122000]
+      ]);
+      T.eq('DX-1 control · a 2 s hole keeps its rounded numbers', wide && [wide.spanSec, wide.recordedSec], [122, 120]);
+      var openOnly = C([{ startMs: 0 }, { startMs: 5000 }]);
+      T.eq('DX-1 control · open segments alone keep a null recorded time', openOnly && [openOnly.spanSec, openOnly.recordedSec], [5, null]);
+    });
+
     /* ════ Integrator §6 — the retired per-session CPAP `mode` must NOT be resurrected (DEEP-AUDIT-2026-07-14 §6)
        adaptEnvelopeNode set summary.mode = json.recording.sessions[0].mode — the FIRST session's per-session
        label, which CPAPDex deliberately RETIRED (a per-session mode "flipped 7× across 182 real nights", so the
