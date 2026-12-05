@@ -249,7 +249,15 @@ import './glucodex-profile.js';
       '.grv-greyed strong{display:block;color:var(--text2,#9FB0C3);font-size:13px;margin-bottom:4px}' +
       '.grv-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#1f2e45);font-size:11px;line-height:1.55;color:var(--text3,#5E7187)}' +
       '.grv-disc .dxl{font-weight:700;color:var(--text2,#9FB0C3)}' +
-      '@media print{body.has-data > *:not(#glucoReviewCard){display:none !important} #glucoReviewCard .grv-print{display:none !important}}';
+      /* RC-1 — the print rule read `body.has-data > *:not(#glucoReviewCard)`, but the card sits
+         under `.app-shell` and `main`, so the rule hid the card's ancestor and printed none of the
+         card. The renderer now marks each ancestor up to body as `.grv-print-keep` and the card as
+         `.grv-print-card`, and the rule hides the non-keepers at each level. The HRVDex remedy
+         (HV-A1) is the model. */
+      '@media print{' +
+      'body.grv-reviewing > *:not(.grv-print-keep){display:none !important}' +
+      'body.grv-reviewing .grv-print-keep > *:not(.grv-print-keep):not(.grv-print-card){display:none !important}' +
+      '#glucoReviewCard .grv-print{display:none !important}}';
     var st = document.createElement('style');
     st.id = 'gluco-selfingest-css';
     st.textContent = css;
@@ -369,6 +377,32 @@ import './glucodex-profile.js';
       '</div></div>';
     return h;
   }
+  /* RC-1 — the print chain. Each ancestor of the card up to body is a keeper, the card is the card,
+     and body carries the mode class that arms the print rule. Clear removes every mark. */
+  function _glucoMarkPrintChain(host) {
+    if (!host || typeof document === 'undefined') return 0;
+    _glucoClearPrintChain();
+    host.classList.add('grv-print-card');
+    var n = host.parentNode;
+    var marked = 0;
+    while (n && n.nodeType === 1 && n !== document.body) {
+      n.classList.add('grv-print-keep');
+      marked += 1;
+      n = n.parentNode;
+    }
+    if (document.body) document.body.classList.add('grv-reviewing');
+    return marked;
+  }
+  function _glucoClearPrintChain() {
+    if (typeof document === 'undefined') return 0;
+    var k = document.querySelectorAll ? document.querySelectorAll('.grv-print-keep,.grv-print-card') : [];
+    for (var i = 0; i < k.length; i += 1) {
+      k[i].classList.remove('grv-print-keep');
+      k[i].classList.remove('grv-print-card');
+    }
+    if (document.body) document.body.classList.remove('grv-reviewing');
+    return k.length;
+  }
   function glucoRenderReview(review) {
     if (typeof document === 'undefined' || !review) return;
     _glucoInjectReviewCSS();
@@ -386,6 +420,7 @@ import './glucodex-profile.js';
     }
     host.innerHTML = glucoReviewView(review);
     host.style.display = '';
+    _glucoMarkPrintChain(host);
     try {
       document.body.classList.add('has-data');
     } catch {}
@@ -396,6 +431,7 @@ import './glucodex-profile.js';
       h.innerHTML = '';
       h.style.display = 'none';
     }
+    _glucoClearPrintChain();
   }
   // F5 (SELF-INGEST-FOLLOWUPS-II): fleet convention — the review renderer is reachable via the node
   // namespace (<Node>.reviewView / .renderReview) so the suite's live review probe (and any global
