@@ -74,75 +74,40 @@
    EVENT EMISSION — one ganglior event per device-scored EVE event, plus CSL
    periodic-breathing spans, self-gated SA2 desats, and large-leak excursions.
    ════════════════════════════════════════════════════════════════════════ */
+  /* ∅ A STAMP NEEDS AN ANCHOR AND AN OFFSET (Tern batch 238 F1, unit CEX-1). The former sum of
+     `s.t0Ms` and the event offset in ms read a `null` anchor as 0 and an absent offset as 0, so a scored apnea of a session with no parsed start
+     left this writer stamped 1970-01-01 and sorted ahead of every real event. `cpapdex-dsp.js`
+     `_cpEventsInSpans` already refuses the same sum. This returns the stamp, or `null` with the
+     name of the term that was absent, and the event carries that name as `tMsReason`. */
+  function _fin(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  function _stampAt(t0Ms, offsetSec) {
+    if (!_fin(t0Ms)) return { tMs: null, reason: 'no-session-anchor' };
+    if (!_fin(offsetSec)) return { tMs: null, reason: 'no-event-offset' };
+    return { tMs: t0Ms + offsetSec * 1000, reason: null };
+  }
+  /* An event this writer could not place carries `t: null`, `tMs: null` and the reason. A placed
+     event carries no `tMsReason` key, so the bytes of a fully placed export do not move. */
+  function _stamped(ev, st) {
+    if (st.tMs == null) ev.tMsReason = st.reason;
+    return ev;
+  }
+  /* `nEventsUnplaced` of a session row: the count of the events this writer emitted for that
+     session with `tMs: null`. It is a census of the list, so it is a number for every session, and
+     0 says each event of the session took a stamp. */
+  function _sessionUnplaced(s) {
+    var ev = _sessionEvents(s),
+      n = 0;
+    for (var i = 0; i < ev.length; i++) if (ev[i].tMs == null) n++;
+    return n;
+  }
   function cpapEvents(night) {
     if (!night || !night.sessions) return [];
     var out = [];
     night.sessions.forEach(function (s) {
-      /* ∅ An unmeasured leak quality rides along as NULL, not as 1. `docs/EVENT-LEXICON.md` § already
-         documents `sqi null` as a legal value on an emitted event, and `integrator-dsp.js:139`
-         already reads it (`e.sqi == null ... ? 1`) to weight such an event NEUTRALLY. That is the
-         fusion layer choosing not to penalise unknown quality — a different thing from CPAPDex
-         asserting it measured a perfect mask seal when it measured nothing. */
-      var sqi = s.sqi != null ? s.sqi : null;
-      var sqi2 = sqi == null ? null : +sqi.toFixed(2);
-      // ── device-scored apnea / hypopnea / RERA (TOP apnea tier) ──
-      (s.events || []).forEach(function (ev) {
-        var tMs = ev.tMs != null ? ev.tMs : s.t0Ms + (ev.timeSec || 0) * 1000;
-        out.push({
-          t: fmtClockHMS(tMs),
-          tMs: tMs,
-          impulse: _impulseFor(ev.type),
-          node: 'CPAPDex',
-          conf: _eventConf(ev.type, ev.durSec),
-          sqi: sqi2,
-          /* ∅ `durSec` rides out as the absence it is. `|| 0` published a 0-second apnea for every
-             event whose TAL carried no duration field, and a consumer cannot tell that 0 from a real
-             one. */
-          meta: { class: _classFor(ev.type), durSec: ev.durSec != null ? ev.durSec : null, source: 'device-scored' }
-        });
-      });
-      // ── periodic breathing (CSL spans) — one event marking the night's PB burden ──
-      if (s.pbSec && s.pbSec > 0) {
-        out.push({
-          t: fmtClockHMS(s.t0Ms),
-          tMs: s.t0Ms,
-          impulse: 'periodic_breathing',
-          node: 'CPAPDex',
-          conf: 0.8,
-          sqi: sqi2,
-          meta: { totalSec: Math.round(s.pbSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
-        });
-      }
-      // ── SA2 desats (only the ones NOT self-gated as artifact) ──
-      var oxi = s.oximetry;
-      if (oxi && oxi.available && oxi.events) {
-        oxi.events.forEach(function (d) {
-          if (d.artifact) return; // §4.4 — never emit a squeeze
-          var tMs = s.t0Ms + (d.nadirIdx != null ? d.nadirIdx : d.startIdx) * 1000; // 1 Hz
-          out.push({
-            t: fmtClockHMS(tMs),
-            tMs: tMs,
-            impulse: 'desat_event',
-            node: 'CPAPDex', // EVENT-LEXICON §1 canonical (was 'desat'; OXYDEX-...-FOLLOWUPS-II §1)
-            conf: +Math.min(0.95, 0.5 + (d.depth || 0) / 20).toFixed(2),
-            sqi: d.sqi != null ? +d.sqi.toFixed(2) : sqi2,
-            meta: { depthPct: d.depth, durSec: d.duration, nadir: d.nadir, source: 'sa2-oximeter', selfGated: false }
-          });
-        });
-      }
-      // ── large-leak excursion (context for other nodes; not an apnea) ──
-      var m = s.metrics || {};
-      if (m.largeLeakPct != null && m.largeLeakPct > 1) {
-        out.push({
-          t: fmtClockHMS(s.t0Ms),
-          tMs: s.t0Ms,
-          impulse: 'large_leak',
-          node: 'CPAPDex',
-          conf: +Math.min(0.95, m.largeLeakPct / 100 + 0.3).toFixed(2),
-          sqi: sqi2,
-          meta: { pctNight: m.largeLeakPct, p95Lpm: m.p95Leak, maxLpm: m.maxLeak, thresholdLpm: LARGE_LEAK_LPM, source: 'leak-channel' }
-        });
-      }
+      var ev = _sessionEvents(s);
+      for (var i = 0; i < ev.length; i++) out.push(ev[i]);
     });
     /* ∅ §6 — the former `(a.tMs || 0)` key read an event whose night carries no start as 1970-01-01, so it sorted ahead of
        every stamped one. CPAPDex carries no `clock.js` by design (CLAUDE.md §✅), so this node cannot
@@ -155,6 +120,100 @@
       if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
       return ka - kb;
     });
+    return out;
+  }
+  function _sessionEvents(s) {
+    var out = [];
+    if (!s) return out;
+    /* ∅ An unmeasured leak quality rides along as NULL, not as 1. `docs/EVENT-LEXICON.md` § already
+       documents `sqi null` as a legal value on an emitted event, and `integrator-dsp.js:139`
+       already reads it (`e.sqi == null ... ? 1`) to weight such an event NEUTRALLY. That is the
+       fusion layer choosing not to penalise unknown quality — a different thing from CPAPDex
+       asserting it measured a perfect mask seal when it measured nothing. */
+    var sqi = s.sqi != null ? s.sqi : null;
+    var sqi2 = sqi == null ? null : +sqi.toFixed(2);
+    // ── device-scored apnea / hypopnea / RERA (TOP apnea tier) ──
+    (s.events || []).forEach(function (ev) {
+      var st = _fin(ev.tMs) ? { tMs: ev.tMs, reason: null } : _stampAt(s.t0Ms, ev.timeSec);
+      out.push(
+        _stamped(
+          {
+            t: fmtClockHMS(st.tMs),
+            tMs: st.tMs,
+            impulse: _impulseFor(ev.type),
+            node: 'CPAPDex',
+            conf: _eventConf(ev.type, ev.durSec),
+            sqi: sqi2,
+            /* ∅ `durSec` rides out as the absence it is. `|| 0` published a 0-second apnea for every
+           event whose TAL carried no duration field, and a consumer cannot tell that 0 from a real
+           one. */
+            meta: { class: _classFor(ev.type), durSec: ev.durSec != null ? ev.durSec : null, source: 'device-scored' }
+          },
+          st
+        )
+      );
+    });
+    // ── periodic breathing (CSL spans) — one event marking the night's PB burden ──
+    if (s.pbSec && s.pbSec > 0) {
+      var stPb = _stampAt(s.t0Ms, 0);
+      out.push(
+        _stamped(
+          {
+            t: fmtClockHMS(stPb.tMs),
+            tMs: stPb.tMs,
+            impulse: 'periodic_breathing',
+            node: 'CPAPDex',
+            conf: 0.8,
+            sqi: sqi2,
+            meta: { totalSec: Math.round(s.pbSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+          },
+          stPb
+        )
+      );
+    }
+    // ── SA2 desats (only the ones NOT self-gated as artifact) ──
+    var oxi = s.oximetry;
+    if (oxi && oxi.available && oxi.events) {
+      oxi.events.forEach(function (d) {
+        if (d.artifact) return; // §4.4 — never emit a squeeze
+        var stD = _stampAt(s.t0Ms, d.nadirIdx != null ? d.nadirIdx : d.startIdx); // 1 Hz, so the index is seconds
+        out.push(
+          _stamped(
+            {
+              t: fmtClockHMS(stD.tMs),
+              tMs: stD.tMs,
+              impulse: 'desat_event',
+              node: 'CPAPDex', // EVENT-LEXICON §1 canonical (was 'desat'; OXYDEX-...-FOLLOWUPS-II §1)
+              /* A desat that states no depth earns no depth boost, which is the 0.5 floor and not a
+             claim that it fell 0 %. `meta.depthPct` below carries the depth as written. */
+              conf: +Math.min(0.95, 0.5 + (_fin(d.depth) ? d.depth / 20 : 0)).toFixed(2),
+              sqi: d.sqi != null ? +d.sqi.toFixed(2) : sqi2,
+              meta: { depthPct: d.depth, durSec: d.duration, nadir: d.nadir, source: 'sa2-oximeter', selfGated: false }
+            },
+            stD
+          )
+        );
+      });
+    }
+    // ── large-leak excursion (context for other nodes; not an apnea) ──
+    var m = s.metrics || {};
+    if (m.largeLeakPct != null && m.largeLeakPct > 1) {
+      var stL = _stampAt(s.t0Ms, 0);
+      out.push(
+        _stamped(
+          {
+            t: fmtClockHMS(stL.tMs),
+            tMs: stL.tMs,
+            impulse: 'large_leak',
+            node: 'CPAPDex',
+            conf: +Math.min(0.95, m.largeLeakPct / 100 + 0.3).toFixed(2),
+            sqi: sqi2,
+            meta: { pctNight: m.largeLeakPct, p95Lpm: m.p95Leak, maxLpm: m.maxLeak, thresholdLpm: LARGE_LEAK_LPM, source: 'leak-channel' }
+          },
+          stL
+        )
+      );
+    }
     return out;
   }
 
@@ -361,6 +420,8 @@
             truncated: s.truncated,
             recordsRead: s.recordsRead,
             numRecords: s.numRecords,
+            /* ∅ CEX-1 — the count of this session's events that left with `tMs: null`. */
+            nEventsUnplaced: _sessionUnplaced(s),
             oximeter: s.oximetry && s.oximetry.available ? 'connected' : s.oximetry ? s.oximetry.reason : 'absent'
           };
         }),
