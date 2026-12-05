@@ -267,7 +267,8 @@
       "∅ PulseDex review card — the reload states its refusal, and a row states its own tier (Tern batch 69 A7/A8) :: PulseDex.reviewView executed",
       "CPAPDex lanes and event placement — a share with no finite cell, and an index over events the mask was on for (Tern batch 191 S2/S3) :: CpapRender ventCard + renderKPIs wired",
       "🎫∅ PulseDex review card — a refused figure names its absence reason beside the dash (2026-12-02 badge/null row) :: PulseDex.reviewView executed",
-      "PpgDex §∅ — an epoch carries the share its exclusion took, and the population it took it from :: Node-lane only — the source pins read ppgdex-dsp.js text, which run-tests.mjs injects"
+      "PpgDex §∅ — an epoch carries the share its exclusion took, and the population it took it from :: Node-lane only — the source pins read ppgdex-dsp.js text, which run-tests.mjs injects",
+      "PulseDex PX-3 — the cross-night card gates on measured pairs, and the momentum reads the stamp :: env.PXKPI.pxMomentum wired"
     ],
     "corpusPins": [
       "HRVDex recording block — startEpochMs earliest, spanDays ≥ 0 (VII §1) :: HRVDex recording block (committed Welltory CSV)",
