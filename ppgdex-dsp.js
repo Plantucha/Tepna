@@ -4942,7 +4942,8 @@
       }
       if (why || !sp) {
         rec.reason = why;
-        refusals[/** @type {string} */ (why)] = (refusals[/** @type {string} */ (why)] || 0) + 1;
+        const key = /** @type {string} */ (why);
+        refusals[key] = key in refusals ? refusals[key] + 1 : 1;
       } else {
         rec.lfPct = r1((100 * sp.lf) / sp.tp);
         rec.hfPct = r1((100 * sp.hf) / sp.tp);
@@ -8542,6 +8543,10 @@
       ellArea: poin ? poin.ellArea : null,
       freq,
       pav,
+      /* The three registry ids, flat, as every other KPI of this object is. `null` travels as it is. */
+      pavLfPct: pav.lfPct,
+      pavHfPct: pav.hfPct,
+      pavLfhf: pav.lfhf,
       dfa1,
       ...(_dfaAnno.segments != null ? { dfa1Segments: _dfaAnno.segments, dfa1CoveragePct: _dfaAnno.coveragePct } : {}),
       ...(_dfaAnno.reason ? { dfa1Reason: _dfaAnno.reason } : {}),

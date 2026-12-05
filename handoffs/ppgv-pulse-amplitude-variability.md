@@ -7,11 +7,31 @@
 **branch:** claude/ppgv-lrk
 **worktree:** /srv/data/wt/wt-ppgv-lrk
 **doc-search:** ppgdex pulse amplitude variability PPGV brief
+
 **claim:** `PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF` (board #12946)
-**stopping-point:** Three commits hold the work. Commit 1 is the DSP core, commit 2 the registry ids and the app section, commit 3 the end-to-end test and the regenerated fixtures. `node tools/build.mjs --app PpgDex` and `node tools/regen-ppgdex-goldens.mjs` ran green: 8 fixtures moved, all on the two hashes, and `uploads/synthetic_ppgdex_summary.export.json` gained the new block. The test group `pulse-amplitude variability` passes 19 of 19, with two legs through `parsePPG` and `analyze`. Typecheck is green and biome is green at error level on the changed files. `PpgDex.html` is built in the tree and is NOT committed; restore it to main's bytes before the PR. NOT run: `npm run check`, the browser gates, `verify-fixtures`.
-**finding:** The block `pulseAmplitudeVariability` is on the full analysis export only. The `ganglior.node-export` goldens do not carry it. The brief names no node-export field, so that stays unless the guide work shows a consumer.
-**next-step:** Item 2 of the list below: read the `registry-defs-parity` group for what `ppgdex-cross.js` owes. Then the citation row (item 3).
-**done-when:** Every box of the brief's section 7 is ticked, the gates of its section 6 pass, and the PR carries no build output.
+
+## Stopping point
+
+Four commits hold the work: the DSP core, the registry ids with the app section, the end-to-end test with the fixtures, and the gate fixes.
+
+`npm run check` ran once: 73 of 77 steps green. The four red steps and their fixes are in commit 4.
+
+- `test:par`: each registry id needs an emitted key. `analyze` now returns `pavLfPct`, `pavHfPct` and `pavLfhf` flat.
+- `verify:absence-regression`: the refusal counter no longer uses the `|| 0` form.
+- `verify:pr-compliance`: this file failed the writing rules.
+- `verify:fixture-currency`: the corpus-backed fixture needs `node tools/verify-fixtures.mjs`.
+
+`PpgDex.html` is built in the tree and uncommitted. Restore it to main's bytes before the PR.
+
+The block `pulseAmplitudeVariability` is on the full analysis export only. The node-export goldens do not carry it, and the brief names no node-export field.
+
+## Next step
+
+Run the four steps again, each alone. Then item 3 of the list below, the citation row.
+
+## Done when
+
+The brief's section 7 has a tick in each box, the gates of its section 6 pass, and the PR carries no build output.
 
 ## Design decisions (board decision post names them)
 

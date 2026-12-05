@@ -1162,9 +1162,9 @@ import { PPGUI } from './ppgdex-render.js';
       const pv = r.pav;
       const pvN = pv.nWindows == null ? pv.reason || '' : 'median of ' + pv.nWindowsValid + ' of ' + pv.nWindows + ' windows of ' + pv.windowSec + ' s' + (pv.reason ? ' · ' + pv.reason : '');
       html += sec('Pulse-amplitude variability (Lomb–Scargle)', [
-        ['Amplitude LF%', pv.lfPct, '%', pvN],
-        ['Amplitude HF%', pv.hfPct, '%', ''],
-        ['Amplitude LF/HF', pv.lfhf, '', 'not the LF/HF of the interval']
+        ['Amplitude LF%', r.pavLfPct, '%', pvN],
+        ['Amplitude HF%', r.pavHfPct, '%', ''],
+        ['Amplitude LF/HF', r.pavLfhf, '', 'not the LF/HF of the interval']
       ]);
       html += `<tr><td colspan="5" class="dim" id="pavCaution">${pv.caution}</td></tr>`;
     }
