@@ -83,6 +83,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { JUNIOR_SUFFIXES, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS } from './fleet-names.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
 
@@ -102,10 +103,10 @@ export const MERGED_SCAN = 200;
 export const KODIAK_IDLE_MIN = 20;
 /* The birds whose pane sits in this machine's herdr. A bird on another host, a person, the walker
    itself and an agent of another vendor are outside the set, so no merge ever prompts them. */
-export const RIG_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'crane', 'plover', 'tern', 'crane-sonnet', 'magpie-sonnet', 'osprey-sonnet'];
+export { RIG_BIRDS };
 /* The board names an author note may address. A note needs no pane read (the board nudge wakes the
    pane), so a bird on another host is inside this set even though no merge wake reaches it. */
-export const NOTE_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover', 'tern', 'crane-sonnet', 'magpie-sonnet', 'osprey-sonnet'];
+export { NOTE_BIRDS };
 /* THE BRANCH SUFFIX NAMES THE SESSION; THE TRAILER NAMES ONLY THE BIRD. Two sessions share one bird
    name: `crane` and `crane-sonnet` both sign `Fleet-Session: Crane`. So a note for a `-cr1` branch went
    to @crane, and crane-sonnet never heard of its own merge (#11149) or its own red (#11165). The roster
@@ -113,24 +114,12 @@ export const NOTE_BIRDS = ['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wre
    self-applied evidence that tells the two apart. Measured 2026-12-02 over the newest 300 PRs: each
    suffix below carried its session's trailer or its bird's trailer, never another bird's.
    An unknown suffix falls back to the trailer. The names are herdr pane names and board names. */
-export const SUFFIX_BIRDS = Object.freeze({
-  kes: 'kestrel',
-  hrn: 'heron',
-  osp: 'osprey',
-  osn: 'osprey-sonnet',
-  mgp: 'magpie',
-  mgs: 'magpie-sonnet',
-  crn: 'crane',
-  cr1: 'crane-sonnet',
-  plv: 'plover',
-  trn: 'tern',
-  wrn: 'wren'
-});
+export { SUFFIX_BIRDS };
 /* The junior cap (Kestrel decision #11320, from an owner directive relayed in #11319): a junior
    sonnet session holds at most ONE open PR, and a draft counts. The walker enforces the part it
    owns: it never undrafts a junior's draft while another open PR of that junior is out of draft. The
    suffixes are the roster's (SUFFIX_BIRDS); a branch with no known junior suffix is not capped. */
-export const JUNIOR_SUFFIXES = Object.freeze(['osn', 'mgs', 'cr1']);
+export { JUNIOR_SUFFIXES };
 export function juniorSuffix(branch) {
   const m = /-([a-z0-9]{3})$/.exec(String(branch || ''));
   return m && JUNIOR_SUFFIXES.includes(m[1]) ? m[1] : null;
@@ -2204,6 +2193,11 @@ function selftest() {
       eq(/bird: prBird\(p\.headRefName, p\.body\)/.test(own), true, 'suffix: the open-PR row is addressed by prBird on its branch');
       eq(/'number,body,mergedAt,headRefName'/.test(own) && /branch: x\.headRefName/.test(own), true, 'suffix: the merged read carries each branch to planWakes');
     }
+    eq(prBird('claude/ck1-rok', 'Fleet-Session: Rook'), 'rook', 'suffix: a -rok branch belongs to rook');
+    eq(juniorSuffix('claude/x-swf'), 'swf', 'suffix: a -swf branch is junior');
+    eq(juniorSuffix('claude/x-egr'), 'egr', 'suffix: a -egr branch is junior');
+    eq(juniorSuffix('claude/x-rok'), null, 'suffix: a -rok branch is not junior');
+    eq(RIG_BIRDS.includes('swift') && RIG_BIRDS.includes('egret') && !RIG_BIRDS.includes('wren'), true, 'rig: the new birds get a merge wake and wren does not');
     eq(
       Object.values(SUFFIX_BIRDS).every((b) => NOTE_BIRDS.includes(b)),
       true,
