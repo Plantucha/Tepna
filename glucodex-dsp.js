@@ -532,7 +532,13 @@
    dropout) is hours of straight line the sensor never saw; it must NOT be counted as measured glucose.
    Both used to carry FLAG.GAP, and analyzableIndex filtered neither — so a routine 14 h sensor-change gap
    was interpolated straight into TIR/GMI/CV/MAGE, the validated-tier headline KPIs (TIR read 11 % where
-   the truth was 0 %). The distinction is the fix; the code's own comment already claimed it existed. */
+   the truth was 0 %). The distinction is the fix; the code's own comment already claimed it existed.
+   GX-1 · the class is decided by the WIDTH OF THE HOLE, the time between the two readings that bound
+   it, and every cell of one hole takes one class. The bound is `gapThresh`: under 2.5 cadence steps,
+   which is one missed reading at a cadence of 3 min or slower (a 10-min hole at 5 min). The `step + 3`
+   floor admits a hole of up to 3 min at a 1-min cadence, which is two missed readings. The old test
+   compared each cell's distance to each side against the same bound, so a 15-min hole was bridged
+   whole and a 20-min hole kept ONE bridged cell in its middle between two `GAP_LONG` cells. */
   /* BELOW / ABOVE — the sensor reported, and the value is outside its range (`_gCensorSide`). The cell
      counts as sensor-active time and as time below / above range. It carries NO value: `gV` is NaN, so
      no mean, SD, percentile or trace can read one. */
@@ -644,7 +650,7 @@
        read back as a measured one; the typechecker proves `step` non-null because the literal is here. */
     const step = cadenceMeasured == null ? 5 : cadenceMeasured;
     const cadenceAssumed = cadenceMeasured == null ? step : null;
-    const gapThresh = Math.max(step * 2.5, step + 3); // minutes
+    const gapThresh = Math.max(step * 2.5, step + 3); // minutes — the widest hole a bridge may cross
 
     // Build a uniform timeline at `cadence` so AGP/MODD/CONGA are well-defined.
     // We resample onto a regular grid by nearest-with-interpolation; flag interpolated cells.
@@ -691,7 +697,7 @@
       if (Math.min(gapL, gapR) <= step * 0.75) {
         gV[i] = gapL <= gapR ? vL : vR; // snap to the real reading
         gF[i] = FLAG.OK;
-      } else if (tR > tL && gapL < gapThresh && gapR < gapThresh) {
+      } else if (t > tL && t < tR && (tR - tL) / 60000 < gapThresh) {
         const f = (t - tL) / (tR - tL);
         gV[i] = vL + (vR - vL) * f;
         gF[i] = FLAG.GAP; // short gap → interpolate
@@ -836,6 +842,16 @@
     // high one over-trigger). That bracketing-recovery signature separates a positional
     // artifact from a genuine insulin nocturnal hypo (gradual, within an already-low trend).
     // Flagged, not deleted — but excluded from TBR / LBGI / hypo events so artifacts don't inflate them.
+    /* GX-1 · the pass reads EVERY hour and rejects at night only (Residue
+       `2026-12-02-glucodex-compression-artefact-is-detected-only-at-night`). A run that starts outside
+       23:00-08:00 and meets the same signature is published as a daytime candidate: its start, length
+       and nadir. Its cells keep `FLAG.OK`, so `min`, the time-below shares and the events still count
+       it. A rejected real low is the worse error (Kestrel decision #11516), and the corpus cannot
+       clear a daytime rejection: one 28.4-day wear holds 7 daytime dips of an eligible length, and
+       none of them meets the shoulder test. A run is collected inside one class, night or day, as
+       the night pass always did, so a dip that crosses 23:00 or 08:00 is judged as two parts. */
+    const dayCandidates = [];
+    let dayCandidateMin = 0;
     {
       const okv = [];
       for (let i = 0; i < N; i++) {
@@ -869,11 +885,12 @@
       };
       let i = 0;
       while (i < N) {
-        if (gF[i] === FLAG.OK && isNight(gT[i]) && gV[i] < dipCeil) {
+        if (gF[i] === FLAG.OK && gV[i] < dipCeil) {
+          const night = isNight(gT[i]);
           let j = i,
             lo = gV[i],
             sawBelow = false;
-          while (j < N && (gF[j] === FLAG.BELOW || gV[j] < shoulderFloor) && isNight(gT[j])) {
+          while (j < N && (gF[j] === FLAG.BELOW || gV[j] < shoulderFloor) && isNight(gT[j]) === night) {
             if (gF[j] === FLAG.BELOW) sawBelow = true;
             else lo = Math.min(lo, gV[j]);
             j++;
@@ -892,7 +909,13 @@
                  `_ana` admits `GAP`, so the rejected artefact's own nadir survived into `min`
                  and into the time-below share. A long-gap interpolation keeps its own class:
                  `_ana` already rejects it, and `GAP_LONG` names a hole the sensor never saw. */
-              for (let k = i; k < j; k++) if (gF[k] === FLAG.OK || gF[k] === FLAG.GAP) gF[k] = FLAG.COMPRESSION;
+              if (night) {
+                for (let k = i; k < j; k++) if (gF[k] === FLAG.OK || gF[k] === FLAG.GAP) gF[k] = FLAG.COMPRESSION;
+              } else {
+                // §∅ — the length is null when the cadence was never measured, as `compMin` is
+                dayCandidateMin += runMin;
+                dayCandidates.push({ tMs: gT[i], min: cadence == null ? null : runMin, nadir: lo });
+              }
             }
           }
           i = j;
@@ -961,6 +984,13 @@
       gapMin: cadence == null ? null : Math.round(gapCells * cadence),
       warmupMin: cadence == null ? null : Math.round(warmupCells * cadence),
       compMin: cadence == null ? null : Math.round(compCells * cadence),
+      /* GX-1 · daytime runs that meet the compression signature. Annotated, never rejected: every
+         figure still counts their cells. `count: 0` means the pass looked and found none. */
+      compDayCandidates: {
+        count: dayCandidates.length,
+        min: cadence == null ? null : dayCandidateMin,
+        spans: dayCandidates
+      },
       // null when the producer of this frame never looked for Low/High cells; 0 when it looked and found none
       // B1 — the off-grid censored spans count here too; `offGridBelow` / `offGridAbove` name them
       belowCells: Array.isArray(parsed.censored) ? belowCells + offGridBelow : null,
@@ -1047,8 +1077,8 @@
   //      slow physiology, so it's off by default and labelled informational)
   // ════════════════════════════════════════════════════════════════════════
   // A cell where the sensor was ABSENT. DEEP-AUDIT-2026-07-14 §4: the boundary scan below used to test
-  // FLAG.GAP, which it can NEVER see over a sensor-change hole — the FLAG.GAP branch (:215) requires BOTH
-  // neighbour gaps < gapThresh (≈12.5 min at 5-min cadence), so every interior cell of a ≥90-min hole is
+  // FLAG.GAP, which it can NEVER see over a sensor-change hole — the FLAG.GAP branch requires the hole
+  // itself to be narrower than gapThresh (≈12.5 min at 5-min cadence), so every cell of a ≥90-min hole is
   // FLAG.GAP_LONG. A run of short-GAP cells can never reach 90 min by construction, so a long gap was
   // unreachable: nSessions was ALWAYS 1, the drift fit ran across mixed sensor wears, and levelSessions
   // (which aligns each wear's median) was a silent no-op. Testing both classes keeps the boundary honest
@@ -2298,6 +2328,7 @@
       gapMin: c.gapMin,
       warmupMin: c.warmupMin,
       compMin: c.compMin,
+      compDayCandidates: c.compDayCandidates,
       nGaps: c.nGaps,
       pctActive: c.pctActive,
       nReadings: c.nRaw,
@@ -2853,6 +2884,9 @@
         gapMin: r.gapMin,
         warmupMinSuppressed: r.warmupMin,
         compressionLowMin: r.compMin,
+        /* GX-1 · daytime runs with the compression signature: annotated, and still inside every figure.
+           null = this result came from a producer that never ran the daytime pass. */
+        compressionDayCandidates: r.compDayCandidates || null,
         // the same two facts `glucoBuildNodeExport` carries on `recording`; null = the producer never looked
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
@@ -2884,7 +2918,7 @@
         },
         note: 'sensorActivePct = cells that are neither a gap nor a suppressed warm-up ÷ timeline. It is NOT the analysable share: a compression low and a censored Low/High cell count as active time here, while the analysis mask drops them (G5). Warm-up suppressed per wear; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.',
         compressionDetector:
-          'night-hours (23:00-08:00) sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it.',
+          'sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it. The pass reads every hour. A run that starts in 23:00-08:00 is flagged and held out of the figures (compressionLowMin). A run that starts outside those hours is listed in compressionDayCandidates and stays inside every figure, because a rejected real low is the worse error.',
         agpValid: r.pctActive >= 70
       },
       glycemic: {
@@ -3330,6 +3364,8 @@
         n: r.n == null ? null : r.n,
         nMeasured: r.nMeasured == null ? null : r.nMeasured,
         nBridged: r.nBridged == null ? null : r.nBridged,
+        // GX-1 · daytime runs with the compression signature; annotated, and still inside every figure
+        compressionDayCandidates: r.compDayCandidates || null,
         nTir: r.nTir == null ? null : r.nTir,
         ea1c: r.ea1c,
         sd: r.sd,
