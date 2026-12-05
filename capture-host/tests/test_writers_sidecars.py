@@ -243,20 +243,24 @@ def test_host_clock_header_and_bool_rendering(tmp_path):
             "chrony_skew_ppm": 0.123,
             "timebase": "device-crystal",
             "capture_absorbed_sec": 3600.0,
+            "capture_absorbed_since": "2026-07-19T02:00:00.000",
         },
     )
     w.close()
     assert _lines(str(p))[0].startswith("Phone timestamp;trust;absolute_ok;synchronized;server;")
-    assert _lines(str(p))[0].rstrip().endswith(";chrony_skew_ppm;timebase;capture_absorbed_sec"), (
-        "the absorbed civil shift is the last column, appended after the timebase decision"
-    )
+    assert (
+        _lines(str(p))[0].rstrip().endswith(";chrony_skew_ppm;timebase;capture_absorbed_sec;capture_absorbed_since")
+    ), "the absorbed shift and the instant it began are the last two columns, in that order"
     cells = _rows(str(p))[0].split(";")
     assert cells[1] == "ntp"
     assert cells[2] == "1", "True must render as 1"
     assert cells[3] == "0", "False must render as 0 — it is a real negative claim, not an absence"
-    assert cells[-3] == "0.123", "chrony_skew_ppm keeps its offset from the end"
-    assert cells[-2] == "device-crystal", "the timebase decision keeps its offset from the end"
-    assert cells[-1] == "3600.0", "the absorbed civil shift rides the last column"
+    assert cells[-4] == "0.123", "chrony_skew_ppm keeps its offset from the end"
+    assert cells[-3] == "device-crystal", "the timebase decision keeps its offset from the end"
+    assert cells[-2] == "3600.0", "the absorbed civil shift keeps its offset from the end"
+    assert cells[-1] == "2026-07-19T02:00:00.000", (
+        "the instant the shift began rides the last column, and it PRECEDES this row — the step\nlands between two polls"
+    )
 
 
 def test_host_clock_absent_fields_are_blank_not_false(tmp_path):
@@ -279,7 +283,7 @@ def test_host_clock_reason_cannot_break_the_delimiter(tmp_path):
     w.write(WHEN, {"reason": "step; then slew; done"})
     w.close()
     row = _rows(str(p))[0]
-    assert row.count(";") == 13, "one row must keep exactly the header's delimiter count"
+    assert row.count(";") == 14, "one row must keep exactly the header's delimiter count"
     assert "step, then slew, done" in row and "step; then slew" not in row, "the ';' must be escaped"
 
 
@@ -289,10 +293,11 @@ def test_host_clock_none_reason_is_blank_not_the_string_none(tmp_path):
     w.write(WHEN, {"reason": None})
     w.close()
     cells = _rows(str(p))[0].split(";")
-    assert cells[-4] == "", "a None reason renders blank, never the string 'None'"
-    assert cells[-3] == "", "an absent chrony_skew_ppm renders blank, never a fabricated 0"
-    assert cells[-2] == "", "an absent timebase renders blank, never a fabricated value"
-    assert cells[-1] == "", "an absent absorbed shift renders blank, never a fabricated 0"
+    assert cells[-5] == "", "a None reason renders blank, never the string 'None'"
+    assert cells[-4] == "", "an absent chrony_skew_ppm renders blank, never a fabricated 0"
+    assert cells[-3] == "", "an absent timebase renders blank, never a fabricated value"
+    assert cells[-2] == "", "an absent absorbed shift renders blank, never a fabricated 0"
+    assert cells[-1] == "", "and no shift means no first affected stamp — blank, never an epoch"
 
 
 def test_host_clock_absorbed_civil_shift_is_read_back_out_of_the_csv(tmp_path):
@@ -309,7 +314,9 @@ def test_host_clock_absorbed_civil_shift_is_read_back_out_of_the_csv(tmp_path):
     w.write(WHEN, {"trust": "ntp", "capture_absorbed_sec": -3600.0})
     w.close()
     head = _lines(str(p))[0].rstrip().split(";")
-    assert head[-1] == "capture_absorbed_sec"
+    assert head[-2:] == ["capture_absorbed_sec", "capture_absorbed_since"], (
+        "both columns are APPENDED LAST, so a positional reader of the earlier ones is unaffected"
+    )
     col = head.index("capture_absorbed_sec")
     steady, shifted = (r.split(";") for r in _rows(str(p)))
     assert steady[col] == "0.0", "zero is the steady state and a real measurement, never an absence"
@@ -340,7 +347,7 @@ def test_host_clock_absorbed_column_does_not_move_the_earlier_ones(tmp_path):
         "timebase",
     ], head
     cells = _rows(str(p))[0].split(";")
-    assert len(cells) == len(head) == 14
+    assert len(cells) == len(head) == 15
     assert cells[1] == "ntp" and cells[5] == "2" and cells[12] == "host-disciplined"
 
 
@@ -701,6 +708,7 @@ def test_the_host_clock_row_carries_every_column_it_promises(tmp_path):
             "chrony_skew_ppm": 0.123,
             "timebase": "host-disciplined",
             "capture_absorbed_sec": -3600.0,
+            "capture_absorbed_since": "2026-07-19T02:00:00.000",
         },
     )
     w.close()
@@ -720,6 +728,7 @@ def test_the_host_clock_row_carries_every_column_it_promises(tmp_path):
         "chrony_skew_ppm",
         "timebase",
         "capture_absorbed_sec",
+        "capture_absorbed_since",
     ]
     assert row.split(";") == [
         "2026-07-19T03:04:05.678",
@@ -736,6 +745,7 @@ def test_the_host_clock_row_carries_every_column_it_promises(tmp_path):
         "0.123",
         "host-disciplined",
         "-3600.0",
+        "2026-07-19T02:00:00.000",
     ], "every column, in the header's order — a reader keys on position"
 
 

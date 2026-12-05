@@ -1132,10 +1132,18 @@ def _ns_col(sensor_ns: int | None) -> str:
     return "" if sensor_ns is None else str(sensor_ns)
 
 
-def _phone_ts(when: _dt.datetime) -> str:
+def phone_stamp(when: _dt.datetime) -> str:
+    """The `Phone timestamp` text of a sidecar row, for any PRODUCER that must publish an instant
+    in the format every reader of these files already parses.
+
+    One format in one place. A producer that spells the `strftime` itself drifts from the column it
+    has to line up against, and `capture.absorbed_shift_since` publishes exactly such an instant."""
     # Local civil time, zone-free, millisecond precision. `when` MUST be a local (naive or local-tz)
     # datetime — pass the host arrival time. Do not pass a UTC instant.
     return when.strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}"
+
+
+_phone_ts = phone_stamp  # the writer-internal name, so no call site in this module moves
 
 
 def _phone_ms(when: _dt.datetime) -> float:
@@ -2977,10 +2985,17 @@ class HostClockLogWriter:
         # status surface and NO night artifact, which tells an operator and tells no downstream consumer
         # (CAPTURE-HOST-DEEP-AUDIT-FOLLOWUPS-II §3's named remainder). ZERO IS A MEASUREMENT HERE, not an
         # absence: zero is the steady state, and a blank cell means the poller never set the key.
+        # capture_absorbed_since = the FIRST capture stamp that shift applies to, in this file's own
+        # `Phone timestamp` format (`capture.absorbed_shift_since`). The size alone cannot place the
+        # step, because these rows land at POLL cadence: the row before a fall-back reads 0.0 while
+        # the sample rows already run an hour ahead, so a reader could only bracket the step between
+        # two polls. BLANK IS THE ABSENCE here, and it is the steady state — no shift is absorbed, so
+        # there is no first affected stamp to name (§∅; row
+        # 2026-12-02-the-absorbed-shift-reaches-only-a-poll-cadence-sidecar).
         self._fh.write(
             "Phone timestamp;trust;absolute_ok;synchronized;server;stratum;reference;"
             "root_dispersion_ms;jitter_us;packet_count;reason;chrony_skew_ppm;timebase;"
-            "capture_absorbed_sec\n"
+            "capture_absorbed_sec;capture_absorbed_since\n"
         )
         self.rows = 0
         self._flush_interval = flush_interval
@@ -3017,6 +3032,7 @@ class HostClockLogWriter:
                     _f(st.get("chrony_skew_ppm")),
                     _f(st.get("timebase")),
                     _f(st.get("capture_absorbed_sec")),
+                    _f(st.get("capture_absorbed_since")),
                 )
             )
             + "\n",
