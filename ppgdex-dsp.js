@@ -4868,7 +4868,8 @@
       nBeatsRejected: /** @type {number|null} */ (null),
       refusals: /** @type {Record<string, number>|null} */ (null),
       windows: /** @type {any[]|null} */ (null),
-      reason: /** @type {string|null} */ (null)
+      reason: /** @type {string|null} */ (null),
+      caution: PAV_CAUTION
     };
     const nAll = beatSec ? beatSec.length : 0;
     const accT = [],
@@ -11128,7 +11129,7 @@
             nBeatsRejected: r.pav.nBeatsRejected,
             refusals: r.pav.refusals,
             windows: r.pav.windows,
-            caution: PAV_CAUTION
+            caution: r.pav.caution
           }
         : null,
       // DEEP-AUDIT §19 — the raw profile shipped the POPULATION DEFAULT (42 y · M · 80 kg · 178 cm) as

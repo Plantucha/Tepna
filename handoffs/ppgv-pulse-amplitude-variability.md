@@ -8,8 +8,8 @@
 **worktree:** /srv/data/wt/wt-ppgv-lrk
 **doc-search:** ppgdex pulse amplitude variability PPGV brief
 **claim:** `PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF` (board #12946)
-**stopping-point:** The DSP core is committed. `pavSpectrum`, `pulseAmpVariability` and `PAV_CAUTION` are in `ppgdex-dsp.js` beside `lombScargle`. `analyze` calls it after `_clockSeam` and returns `pav`. The export carries `pulseAmplitudeVariability`. The group `PpgDex · pulse-amplitude variability …` in `tests/dex-tests.js` passes 17 of 17 with `node tests/run-tests.mjs --group='pulse-amplitude variability'`. Nothing else has run: no typecheck, no lint, no build, no goldens, no full gate.
-**next-step:** Run `npm run typecheck && npm run lint`. Then add the three registry ids (`pavLfPct`, `pavHfPct`, `pavLfhf`, `experimental`) to `ppgdex-registry.js`, read `registry-defs-parity` for what `ppgdex-cross.js` owes, and add the render card with `MetricRegistry.badge()` and `PPGDSP.PAV_CAUTION`.
+**stopping-point:** Two commits hold the work. Commit 1 is the DSP core: `pavSpectrum`, `pulseAmpVariability` and `PAV_CAUTION` in `ppgdex-dsp.js`, the call in `analyze` after `_clockSeam`, `pav` on the analysis object, and `pulseAmplitudeVariability` on the export. Commit 2 is the surfaces: ids `pavLfPct`, `pavHfPct`, `pavLfhf` (`experimental`, `neutral`) with three aliases in `ppgdex-registry.js`, and the table section with the caution row `#pavCaution` in `ppgdex-app.js`. Green on that state: `npm run typecheck`; biome at error level on the four changed files; the group `pulse-amplitude variability` in `tests/dex-tests.js`, 17 of 17. NOT run: `build.mjs`, the goldens, `npm run check`, the browser gates, `verify-fixtures`. `analyze` has not yet run end to end on a real record with the new call.
+**next-step:** Run `node tools/build.mjs --app PpgDex` and `node tools/regen-ppgdex-goldens.mjs`, and read one regenerated export for a sane `pulseAmplitudeVariability` block. That is the first end-to-end run of the new call in `analyze`.
 **done-when:** Every box of the brief's section 7 is ticked, the gates of its section 6 pass, and the PR carries no build output.
 
 ## Design decisions (board decision post names them)
@@ -35,13 +35,27 @@
   `sqi` `:7189`; `peakSec` `:7198`; seam placement `:7290`; analysis object `return` `:8181`.
 - `lombScargle` `:4759`; `ppgSpanSupport` `:4730`; `median` helper is in scope.
 
-## Still to do after the DSP core
+## Still to do, in order
 
-- Export block, `ppgdex-registry.js` ids at `experimental`, `ppgdex-cross.js` DEFS parity, render
-  card with the section 4 caution and badges, the reference guide, tests in `tests/dex-tests.js`.
-- One tool for Check A and Check B, each a `tepna.verdict/1` object. Aggregates only in the repo.
-- Changeset MINOR; tick the brief boxes and move its status line; `DOCS-INDEX.md` row if needed.
-- Gates: brief section 6. Heron edits `ppgdex-dsp.js` for PC-3; the second PR to land rebases.
+1. Build and goldens (next-step above). Fix what the first end-to-end run shows.
+2. `ppgdex-cross.js`: read the `registry-defs-parity` group in `tests/dex-tests.js` and decide whether
+   the three ids need a `*_DEFS` row. No cross-night trend is in the brief, so the recommendation
+   is no row unless the gate asks.
+3. Citation: the DOI `10.3390/biomedicines12092088` now sits in `ppgdex-dsp.js` and
+   `ppgdex-registry.js`, so this PR owes the `citation-ledger` row. Read the `cite-literature` skill.
+4. Reference guide (`docs/PpgDex Reference.html` is a build output; find its source): method, bands,
+   window, absence rules, citation, the caution. Gate `cohesion-badges` holds guide grades to the registry.
+5. Check A and Check B: one new tool (run `node tools/name-lease.mjs tools/<name>.mjs` first), two
+   `tepna.verdict/1` objects, registered per the `emit-a-verdict` skill. Corpus at
+   `/srv/data/tepna-corpus/uploads/captures`. Check A: Spearman rho of `LF%` between Verity and O2Ring
+   on windows both hold, rho of 0.4 or more tracks, UNDERPOWERED under 30 windows. Check B: absolute
+   rho between amplitude `LF%` and HRV `LF%` under 0.3. Check B needs an HRV LF share per 120 s
+   window, which the node does not publish today. Aggregates only reach the repo; no per-night value.
+6. Brief: tick the section 7 boxes, move the status line, and add the declared departures (decisions
+   1 to 4 and 8 below). `guard-stale-brief.sh` reads local `origin/main`; fetch first.
+7. Changeset: `node tools/new-changeset.mjs --slug=ppgv-pulse-amplitude-variability --bump=minor --type=added`.
+8. Full gates per the `rebundle-and-gate` skill, restore build outputs to main's bytes, then
+   `node tools/pr-open.mjs --as lark` (if it refuses the name `lark`, as `board-note.mjs` does, tell Kestrel).
 
 ## Open questions
 

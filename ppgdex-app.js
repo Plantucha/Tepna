@@ -1156,6 +1156,18 @@ import { PPGUI } from './ppgdex-render.js';
       ['HF n.u.', fq.hfnu, 'n.u.', ''],
       ['Total power', fq.totalPower, 'ms²', '']
     ]);
+    /* PPGV — the three dimensionless figures, each badged through `sec`, and the caution in the row
+       beneath them (brief §4, condition 7). A record with no valid window prints its reason. */
+    if (r.pav) {
+      const pv = r.pav;
+      const pvN = pv.nWindows == null ? pv.reason || '' : 'median of ' + pv.nWindowsValid + ' of ' + pv.nWindows + ' windows of ' + pv.windowSec + ' s' + (pv.reason ? ' · ' + pv.reason : '');
+      html += sec('Pulse-amplitude variability (Lomb–Scargle)', [
+        ['Amplitude LF%', pv.lfPct, '%', pvN],
+        ['Amplitude HF%', pv.hfPct, '%', ''],
+        ['Amplitude LF/HF', pv.lfhf, '', 'not the LF/HF of the interval']
+      ]);
+      html += `<tr><td colspan="5" class="dim" id="pavCaution">${pv.caution}</td></tr>`;
+    }
     html += sec('Nonlinear', [
       ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
       ['SampEn', r.sampen, '', 'complexity']

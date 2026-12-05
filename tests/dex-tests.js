@@ -148252,16 +148252,36 @@
       }
       var rr = PD.pulseAmpVariability(rej.t, rej.a, rej.ok, AX),
         rc = PD.pulseAmpVariability(cut.t, cut.a, cut.ok, AX);
-      T.ok('a rejected beat is absent from the series, not held or filled', rr.windows[0].lfPct === rc.windows[0].lfPct && rr.windows[0].lfPct != null && rr.lfPct === rc.lfPct, rr.windows[0].lfPct + ' vs ' + rc.windows[0].lfPct);
-      T.ok('the window with a dropout keeps its value and states n and the rejected count', rr.windows[0].reason === null && rr.windows[0].nRejected === 20 && rr.windows[0].n === r.windows[0].n - 20, JSON.stringify(rr.windows[0]));
-      T.ok('the dropout window states the span its beats cover', rr.windows[0].coveredSpanSec != null && rr.windows[0].coveredSpanSec < r.windows[0].coveredSpanSec, rr.windows[0].coveredSpanSec + ' vs ' + r.windows[0].coveredSpanSec);
+      T.ok(
+        'a rejected beat is absent from the series, not held or filled',
+        rr.windows[0].lfPct === rc.windows[0].lfPct && rr.windows[0].lfPct != null && rr.lfPct === rc.lfPct,
+        rr.windows[0].lfPct + ' vs ' + rc.windows[0].lfPct
+      );
+      T.ok(
+        'the window with a dropout keeps its value and states n and the rejected count',
+        rr.windows[0].reason === null && rr.windows[0].nRejected === 20 && rr.windows[0].n === r.windows[0].n - 20,
+        JSON.stringify(rr.windows[0])
+      );
+      T.ok(
+        'the dropout window states the span its beats cover',
+        rr.windows[0].coveredSpanSec != null && rr.windows[0].coveredSpanSec < r.windows[0].coveredSpanSec,
+        rr.windows[0].coveredSpanSec + ' vs ' + r.windows[0].coveredSpanSec
+      );
       /* A DISCONTINUITY REFUSES, each under its own name. A seam at 130 s sits in the windows that
          start at 60 s and at 120 s; the window at 0 s ends at 120 s and keeps its value. */
       var rs = PD.pulseAmpVariability(b.t, b.a, b.ok, { t0Sec: 0, t1Sec: 360, seamSec: [130], gapSpans: [] });
-      T.ok('a window holding a clock seam is null with reason clock-seam', rs.windows[1].lfPct === null && rs.windows[1].reason === 'clock-seam' && rs.windows[2].reason === 'clock-seam', JSON.stringify(rs.windows[1]));
+      T.ok(
+        'a window holding a clock seam is null with reason clock-seam',
+        rs.windows[1].lfPct === null && rs.windows[1].reason === 'clock-seam' && rs.windows[2].reason === 'clock-seam',
+        JSON.stringify(rs.windows[1])
+      );
       T.ok('a window clear of the seam keeps its value', rs.windows[0].reason === null && rs.windows[0].lfPct === r.windows[0].lfPct && rs.refusals['clock-seam'] === 2, JSON.stringify(rs.refusals));
       var rgap = PD.pulseAmpVariability(b.t, b.a, b.ok, { t0Sec: 0, t1Sec: 360, seamSec: [], gapSpans: [[250, 258]] });
-      T.ok('a window holding a hole in the time axis is null with reason time-gap', rgap.windows[3].reason === 'time-gap' && rgap.windows[4].reason === 'time-gap' && rgap.windows[0].reason === null, JSON.stringify(rgap.refusals));
+      T.ok(
+        'a window holding a hole in the time axis is null with reason time-gap',
+        rgap.windows[3].reason === 'time-gap' && rgap.windows[4].reason === 'time-gap' && rgap.windows[0].reason === null,
+        JSON.stringify(rgap.refusals)
+      );
       var few = { t: [], a: [], ok: [] };
       for (var j = 0; j < b.t.length; j += 3) {
         few.t.push(b.t[j]);
@@ -148269,7 +148289,11 @@
         few.ok.push(true);
       }
       var ru = PD.pulseAmpVariability(few.t, few.a, few.ok, AX);
-      T.ok('a window under 60 accepted beats is null with reason underpowered', ru.nWindowsValid === 0 && ru.windows[0].reason === 'underpowered' && ru.lfPct === null && ru.reason === 'no-valid-window', JSON.stringify(ru.refusals));
+      T.ok(
+        'a window under 60 accepted beats is null with reason underpowered',
+        ru.nWindowsValid === 0 && ru.windows[0].reason === 'underpowered' && ru.lfPct === null && ru.reason === 'no-valid-window',
+        JSON.stringify(ru.refusals)
+      );
       /* NO SCALE, NO PPGV — never a 1.0 scale and never a 0. */
       var z = PD.pulseAmpVariability(
         b.t,
@@ -148279,7 +148303,11 @@
         b.ok,
         AX
       );
-      T.ok('an all-zero amplitude reports nothing, reason no-amplitude-scale', z.lfPct === null && z.hfPct === null && z.lfhf === null && z.windows === null && z.reason === 'no-amplitude-scale', JSON.stringify([z.lfPct, z.reason]));
+      T.ok(
+        'an all-zero amplitude reports nothing, reason no-amplitude-scale',
+        z.lfPct === null && z.hfPct === null && z.lfhf === null && z.windows === null && z.reason === 'no-amplitude-scale',
+        JSON.stringify([z.lfPct, z.reason])
+      );
       var nul = PD.pulseAmpVariability(
         b.t,
         b.t.map(function () {
@@ -148297,7 +148325,11 @@
         b.ok,
         AX
       );
-      T.ok('a constant amplitude carries no ratio, reason no-amplitude-variance', flat.lfPct === null && flat.windows[0].reason === 'no-amplitude-variance' && flat.windows[0].lfPct === null, JSON.stringify(flat.windows[0]));
+      T.ok(
+        'a constant amplitude carries no ratio, reason no-amplitude-variance',
+        flat.lfPct === null && flat.windows[0].reason === 'no-amplitude-variance' && flat.windows[0].lfPct === null,
+        JSON.stringify(flat.windows[0])
+      );
       var short = PD.pulseAmpVariability(b.t, b.a, b.ok, { t0Sec: 0, t1Sec: 100, seamSec: [], gapSpans: [] });
       T.ok('a record shorter than one window says so', short.nWindows === 0 && short.lfPct === null && short.reason === 'record-shorter-than-window', String(short.reason));
       T.ok('the caution travels with the module', typeof PD.PAV_CAUTION === 'string' && /not heart-rate variability/.test(PD.PAV_CAUTION), typeof PD.PAV_CAUTION);
