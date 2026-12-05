@@ -445,9 +445,14 @@ def test_drawn_axis_missed_frames_fold_out():
 
 
 def test_folded_base_m3_and_m4_grids():
-    # 400/800 mix (median 600): only the m=3 candidate (200) folds both clusters to zero
+    # 400/800 mix (median 600): the m=3 candidate (200) folds both clusters to zero, and so does the
+    # 400 the LOWER-QUARTILE gap anchors. This assertion read 200 until 2026-12-04, and 200 is a divisor of
+    # 400 — which the `_folded_base` docstring says must never win, "or the fold reports a base that
+    # is a submultiple of the real schedule". The old answer obeyed that rule only by accident: 400 was
+    # absent from a ladder anchored on the median alone, so the rule had nothing to reject. The answer
+    # moves to 400 deliberately, and the tie rule now decides it rather than the ladder's reach.
     d38 = [400.0 + (0.5 if i % 2 else -0.5) if i % 4 < 2 else 800.0 for i in range(40)]
-    assert abs(jf._folded_base(d38) - 200.0) < 1.0
+    assert abs(jf._folded_base(d38) - 400.0) < 1.0, jf._folded_base(d38)
     # 100/700 mix (median 400): only the m=4 candidate (100) folds both clusters to zero
     d47 = [100.0 if i % 2 else 700.0 for i in range(40)]
     assert jf._folded_base(d47) == 100.0
@@ -838,3 +843,91 @@ def test_the_SMALLEST_GAP_BOUND_REJECTS_ONLY_CANDIDATES_UNDER_NINE_TENTHS_OF_IT(
     assert 100.0 * 0.9 == 90.0  # the candidate sits ON the bound, so `<` and `<=` part here
     assert jf._folded_base(deltas) == 90.0
     assert jf._lattice_fit(deltas, 90.0) > jf._lattice_fit(deltas, 180.0)
+
+
+def test_ONE_DELTA_OF_MEMBERSHIP_CANNOT_SWING_THE_BASE():
+    """A true twin: one carrier, one seed, and ONE delta of membership the only difference.
+
+    The gaps are bimodal by construction — a 100 ms schedule with 40-frame drops. A median over that
+    population lands in whichever cluster holds the most members, so one delta moves it from 100 to
+    4000, and a ladder of `med/1 … med/4` then never offers a candidate near the real base. Measured
+    2026-12-04 before the smallest gap anchored a ladder of its own: 4000.0 against 100.0, a 40x
+    swing from one gap of 101."""
+    short_wins = [100.0] * 51 + [4000.0] * 50
+    long_wins = [100.0] * 50 + [4000.0] * 51
+    assert jf._folded_base(short_wins) == 100.0, jf._folded_base(short_wins)
+    assert jf._folded_base(long_wins) == 100.0, jf._folded_base(long_wins)
+    # Non-vacuous: the two populations really do put the median in different clusters.
+    assert statistics.median(short_wins) == 100.0
+    assert statistics.median(long_wins) == 4000.0
+
+
+def test_a_delta_ROUNDING_TO_ZERO_MULTIPLES_IS_NOT_ON_THE_CANDIDATES_LATTICE():
+    """`FOLD_FIT_TOL * c` grows with the candidate, so a coarse candidate swallowed a short gap.
+
+    Against c = 4000 a 100 ms gap rounds to zero multiples and sits 100 ms off the lattice, inside a
+    1000 ms tolerance. That read as a fit, every candidate coarser than the short cluster scored 1.0,
+    and the largest took the tie."""
+    gaps = [100.0] * 50 + [4000.0] * 51
+    assert jf._lattice_fit(gaps, 4000.0) == pytest.approx(51 / 101, abs=1e-9), jf._lattice_fit(gaps, 4000.0)
+    # The real base still fits every gap: 100 is one interval and 4000 is forty of them.
+    assert jf._lattice_fit(gaps, 100.0) == 1.0
+    # k == 1 IS a fit — a gap of exactly one interval is the schedule itself, not a zero.
+    assert jf._lattice_fit([100.0] * 10, 100.0) == 1.0
+
+
+def test_the_MEDIAN_ANCHOR_still_carries_a_stream_with_ONE_anomalously_short_gap():
+    """The median anchor is load-bearing, so adding the smallest gap must not replace it.
+
+    One 50 ms gap among forty 1000 ms deliveries is no schedule. With the smallest gap as the only
+    anchor the ladder tops out at 50 and the fold reports it, because 50 divides 1000 exactly."""
+    gaps = [50.0] + [1000.0] * 40
+    assert jf._folded_base(gaps) == 1000.0, jf._folded_base(gaps)
+    # Non-vacuous: 50 fits every gap on its own lattice, and still must not win.
+    assert jf._lattice_fit(gaps, 50.0) == 1.0
+
+
+def test_the_CANDIDATES_ARE_READ_IN_DESCENDING_ORDER_so_a_divisor_never_takes_a_tie():
+    """Two anchors make the candidate set unordered, so the loop sorts it. Ascending order would
+    hand every tie to the FINEST candidate, which is the submultiple the docstring forbids."""
+    gaps = [100.0] * 51 + [4000.0] * 50
+    assert jf._folded_base(gaps) == 100.0
+    # 50, 25 and 20 all divide both clusters exactly, so each ties the true base at 1.0.
+    for divisor in (50.0, 25.0, 20.0):
+        assert jf._lattice_fit(gaps, divisor) == 1.0, divisor
+
+
+def test_the_LOW_ANCHOR_IS_THE_LOWER_QUARTILE_GAP_and_not_the_minimum():
+    """The second anchor is a quarter of the way up the sorted gaps, and the assertion pins that index.
+
+    `min` is one gap, and the zero-multiple rule hands any candidate that divides it a strictly better
+    count than every coarser one. A quarter is a population statistic, so one early arrival cannot
+    move it."""
+    gaps = [50.0] * 20 + [40.0] * 7 + [35.0] * 2 + [30.0] + [20.0] + [10.0] * 9
+    assert len(gaps) == 40
+    assert jf._low_anchor(gaps) == 30.0, jf._low_anchor(gaps)
+    # Every neighbouring index names a DIFFERENT gap, so the quarter is what the line above pins.
+    ordered = sorted(gaps)
+    assert (ordered[40 // 5], ordered[40 // 3], ordered[40 // 2]) == (10.0, 40.0, 50.0)
+    assert (ordered[40 // 4 - 1], ordered[40 // 4 + 1]) == (20.0, 35.0)
+    assert min(gaps) == 10.0
+    # And the input arrives unsorted, so reading it without sorting reads a different gap.
+    assert gaps[40 // 4] == 50.0
+
+
+def test_the_CANDIDATE_LADDER_IS_BOTH_ANCHORS_over_m_1_to_4_COARSEST_FIRST():
+    """Both anchors, four rungs each, deduplicated, descending.
+
+    Dropping either anchor, dropping a rung, or sorting ascending each produces a different list, and
+    the list is what the fit count below scores."""
+    assert jf._candidates(600.0, 400.0) == [600.0, 400.0, 300.0, 200.0, 150.0, 400.0 / 3, 100.0]
+    # The 200 appears on BOTH ladders (600/3 and 400/2) and is listed once.
+    assert len(jf._candidates(600.0, 400.0)) == 7
+
+
+def test_the_FIT_TOLERANCE_IS_EXCLUSIVE_AT_ITS_OWN_BOUNDARY():
+    """A residual of exactly `FOLD_FIT_TOL * c` is NOT a fit — at that distance the delta sits
+    halfway between two rungs of the candidate's own lattice."""
+    assert jf.FOLD_FIT_TOL == 0.25
+    assert jf._lattice_fit([125.0], 100.0) == 0.0
+    assert jf._lattice_fit([124.0], 100.0) == 1.0
