@@ -83616,6 +83616,191 @@
        at ~19–27 for every sample (every other corpus night is ≥ 98 % zero) and OxyDex published
        `motionPct 100`, `sleepEff 0`, `arousalIndex 100`, `wasoPct 100` — a confident description of
        a night that did not happen — with nothing in the export marking it. */
+    /* ∅ OX-5 · a frozen SpO2 run stayed in the measured basis, and nothing named it (Tern batch 168
+       F1, #12436). The census annotates: it leaves `nSpo2`, the ODI basis, the T90 fraction and the
+       CT dwell where they are, and `spo2ColumnStuck` reads true only when the pulse lane freezes with
+       the optical one. The corpus decided that cut (decision #12624, accepted in #12625): over 49
+       O2Ring files, 126 identical-SpO2 runs reach 600 s, and all 126 carry a MOVING pulse. */
+    group('OxyDex SpO2 run census — the run is measured and named, and a refusal needs both lanes (OX-5)', 'oxydex-dsp · absence · ox-5', function (T) {
+      var OM = env.OxyDex && (env.OxyDex._bare || env.OxyDex);
+      var cen = OM && OM._spo2RunCensus;
+      T.ok('OxyDex._spo2RunCensus exposed', typeof cen === 'function');
+      if (typeof cen !== 'function') return;
+      /* One row is one second, which is the O2Ring cadence the corpus measured. `spo2At` and `hrAt`
+         answer null for an absent sample, never a number. */
+      var mkRows = function (n, spo2At, hrAt) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push({ tMs: i * 1000, t: new Date(i * 1000), spo2: spo2At(i), hr: hrAt(i), motion: 0 });
+        return out;
+      };
+      var varying = function (i) {
+        return 94 + (i % 5);
+      };
+      var movingPulse = function (i) {
+        return 55 + (i % 4);
+      };
+
+      // THE HEALTHY SLEEPER the corpus found 126 times: one SpO2 value for an hour, pulse moving.
+      var healthy = cen(
+        mkRows(
+          7200,
+          function (i) {
+            return i >= 1800 && i < 5400 ? 97 : varying(i);
+          },
+          movingPulse
+        )
+      );
+      T.ok('a 1 h frozen SpO2 run is MEASURED', !!healthy && healthy.longestRunSamples === 3600);
+      T.eq('…and its span reads in seconds, from the stamps', healthy && healthy.longestRunSec, 3599);
+      T.eq('…and the moving pulse over that run is reported', healthy && healthy.pulseFrozenOverRun, false);
+      T.eq('…so the night is NOT condemned — this is a healthy sleeper, 126 of them in the corpus', healthy && healthy.stuck, false);
+
+      // BOTH LANES FROZEN — a dead optical front end. The one arm that refuses.
+      var dead = cen(
+        mkRows(
+          7200,
+          function (i) {
+            return i >= 1800 && i < 5400 ? 97 : varying(i);
+          },
+          function (i) {
+            return i >= 1800 && i < 5400 ? 58 : movingPulse(i);
+          }
+        )
+      );
+      T.eq('both lanes frozen over the same span reads pulseFrozenOverRun true', dead && dead.pulseFrozenOverRun, true);
+      T.eq('…and THAT is the shape that condemns the column', dead && dead.stuck, true);
+
+      // ANTI-VACUITY · the two cases differ in the pulse lane alone.
+      T.ok(
+        'ANTI-VACUITY · the condemned and the healthy night carry the SAME SpO2 run',
+        !!healthy && !!dead && healthy.longestRunSamples === dead.longestRunSamples && healthy.longestRunSec === dead.longestRunSec
+      );
+
+      // THE BAR, pinned either side of 600 samples on a long record.
+      var atBar = cen(
+        mkRows(
+          7200,
+          function (i) {
+            return i < 600 ? 97 : varying(i);
+          },
+          function () {
+            return 58;
+          }
+        )
+      );
+      var underBar = cen(
+        mkRows(
+          7200,
+          function (i) {
+            return i < 599 ? 97 : varying(i);
+          },
+          function () {
+            return 58;
+          }
+        )
+      );
+      T.eq('a 600-sample run with a frozen pulse is condemned', atBar && atBar.stuck, true);
+      T.eq('…and 599 samples is not', underBar && underBar.stuck, false);
+      T.eq('…while the shorter run is still measured and published', underBar && underBar.longestRunSamples, 599);
+
+      // THE RELATIVE BAR · a wholly frozen SHORT record cannot clear 600, and must not read clean.
+      var shortDead = cen(
+        mkRows(
+          300,
+          function () {
+            return 97;
+          },
+          function () {
+            return 58;
+          }
+        )
+      );
+      T.eq('a wholly frozen 300-sample record is condemned by the relative bar', shortDead && shortDead.stuck, true);
+      T.eq('…and the bar it cleared is the relative one, not 600', shortDead && shortDead.bar, 270);
+
+      // ABSENCE BREAKS A RUN · a null sample ends one continuous stretch; it never bridges two.
+      var gapped = cen(
+        mkRows(
+          7200,
+          function (i) {
+            if (i === 3000) return null;
+            return i >= 1800 && i < 5400 ? 97 : varying(i);
+          },
+          movingPulse
+        )
+      );
+      T.eq('an absent sample BREAKS the run rather than bridging it', gapped && gapped.longestRunSamples, 2399);
+      T.ok('…so the frozen hour reads as two runs, not one', !!healthy && healthy.longestRunSamples === 3600 && gapped.longestRunSamples < 3600);
+      T.eq('…and the absent sample never enters the measured count', gapped && gapped.nMeasured, 7199);
+
+      // INDETERMINATE · under a minute of measured samples the census reaches no verdict.
+      T.eq(
+        'under SPO2_STUCK_MIN_SAMPLES the census is null — indeterminate, never a clean bill of health',
+        cen(
+          mkRows(
+            59,
+            function () {
+              return 97;
+            },
+            function () {
+              return 58;
+            }
+          )
+        ),
+        null
+      );
+      T.eq('a null row list is null too', cen(null), null);
+
+      // THE PULSE QUESTION NEEDS SAMPLES · one pulse reading cannot say the lane froze.
+      var noPulse = cen(
+        mkRows(
+          7200,
+          function (i) {
+            return i < 3600 ? 97 : varying(i);
+          },
+          function () {
+            return null;
+          }
+        )
+      );
+      T.eq('a run with no measured pulse answers the pulse question with null', noPulse && noPulse.pulseFrozenOverRun, null);
+      T.eq('…and an unanswered pulse question never condemns the column', noPulse && noPulse.stuck, false);
+      T.eq('…and the count of pulse samples over the run says why', noPulse && noPulse.pulseSamplesOverRun, 0);
+
+      // THE SPAN IS A MEASUREMENT · no stamps, no seconds.
+      var unstamped = (function () {
+        var out = [];
+        for (var i = 0; i < 7200; i++) out.push({ spo2: i < 3600 ? 97 : varying(i), hr: movingPulse(i), motion: 0 });
+        return out;
+      })();
+      var noStamp = cen(unstamped);
+      T.eq('a row list with no stamps publishes a null span, never a sample count as seconds', noStamp && noStamp.longestRunSec, null);
+      T.eq('…and the run length in samples is still measured', noStamp && noStamp.longestRunSamples, 3600);
+
+      /* THE BASIS DOES NOT MOVE · the census subtracts nothing. Tern's scope asked for the frozen
+         seconds to leave `nSpo2`, the ODI basis, the T90 fraction and the CT dwell, and the corpus
+         says the same: 126 legitimate stretches would lose their seconds otherwise. */
+      var pn = OM && OM.processNight;
+      if (typeof pn === 'function') {
+        var nightRows = mkRows(
+          7200,
+          function (i) {
+            return i >= 1800 && i < 5400 ? 97 : varying(i);
+          },
+          movingPulse
+        );
+        var clean = mkRows(7200, varying, movingPulse);
+        var frozen = pn ? pn(nightRows) : null;
+        var plain = pn ? pn(clean) : null;
+        if (frozen && plain && frozen.stats && plain.stats) {
+          T.eq('a frozen hour leaves the measured count untouched', frozen.stats.n, plain.stats.n);
+          T.eq('…and the night carries the census beside it', frozen.stats.spo2RunLongestSamples, 3600);
+          T.ok('…and the healthy night publishes its own run length too', plain.stats.spo2RunLongestSamples != null);
+          T.ok('…and neither night is condemned', !frozen.stats.spo2ColumnStuck && !plain.stats.spo2ColumnStuck);
+        }
+      }
+    });
+
     group('OxyDex stuck motion column is rejected, not integrated (MULTINIGHT-CORPUS-FINDINGS §3)', 'oxydex-dsp · fabricated-absence · regression', function (T) {
       var OM = env.OxyDex && (env.OxyDex._bare || env.OxyDex);
       var stuckFn = OM && OM._motionColumnStuck;
