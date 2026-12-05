@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b84c297ff164" data-compute-hash="017de4601e36">
+<html lang="en" data-manifest-hash="5e54dc2817f2" data-compute-hash="dd7c6cdbab30">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OXytGa0ESaQxOg/VQ+zN+UkH0XJGfeYHrTYy9/19wkY=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-m8akceXRWWRcl1lJGK6NWs/KG7A9ADMVPZUtYxHqh00=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.6.0</title>
@@ -4914,8 +4914,26 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
        anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
-       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`.
+
+       DE-1 (Tern batch 208, report 247 F3) — THE DATE RANGE IS NOT THE PLAUSIBLE RANGE. A `t0Ms` of
+       0 passed every test above it and named the file `1970-01-01_0000`, so a caller that writes 0
+       for "no recording start" got a confident date where §∅ promises an absence. A serial, a row
+       id and an epoch in seconds land in the same place. The bound is the plausible floating-epoch
+       window: 1e11 is 1973-03-03 and 4e12 is 2096-10-02, the same two numbers `clock.js` reads as
+       `CK_EPOCH_MIN_MS` and `CK_EPOCH_MAX_MS` for `_ckNumEpoch` and `_ckAnchorMs`.
+
+       The numbers sit here as literals, and they cannot delegate: `dex-export.js` is inlined into
+       every one of the app bundles, and GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is
+       undefined there (CLAUDE.md §3). A delegating alias would throw at module evaluation.
+
+       The window replaces DX-1's `Date` range test, and does not join it: every anchor the `Date`
+       range refuses sits outside 1e11 to 4e12 as well, so a second test would never decide a case.
+       DX-1's two legs on 9e15 and -9e15 stay green, and its leg on the range edge 8.64e15 now reads
+       `undated` — the one assertion this change moves. */
+    var DE_EPOCH_MIN_MS = 1e11,
+      DE_EPOCH_MAX_MS = 4e12;
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && t0Ms >= DE_EPOCH_MIN_MS && t0Ms <= DE_EPOCH_MAX_MS;
     var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {
@@ -13329,6 +13347,45 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
+  /* GB-1 · THE DISC SITS ON THE SERIES, NOT ON THE TITLE. A chart title carried the `Mean glucose` disc
+     over a median, two percentile bands, raw day traces and a histogram, and none of them is the mean.
+     Each legend below names every series its chart draws and puts one disc before each name. A series
+     that is itself a registry metric resolves through `evBadge`. A raw reading, or an order statistic
+     of the readings, has no registry entry, so it takes the `measured` disc with its own cite — the
+     registry header grades raw glucose statistics `measured`. A chart that drew nothing gets no legend. */
+  const rawDisc = (cite) => (global.MetricRegistry ? global.MetricRegistry.badge('measured', cite) : '');
+  function seriesLegend(items) {
+    if (!items.length) return '';
+    return (
+      '<div class="scope-legend">' +
+      items.map((i) => `<span>${i.ev}${i.col ? `<span class="lg-sw" style="background:${i.col}${i.op ? ';opacity:' + i.op : ''}"></span>` : ''}${i.label}</span>`).join('') +
+      '</div>'
+    );
+  }
+  function agpLegend(hourly) {
+    if (!Array.isArray(hourly) || hourly.filter(agpColumnDrawn).length < 4) return '';
+    return seriesLegend([
+      { ev: rawDisc('AGP median — the 50th percentile of the readings in each half-hour column; a direct order statistic'), col: C.teal, label: 'median' },
+      { ev: rawDisc('AGP inner band — the 25th to 75th percentile of the readings in each half-hour column; direct order statistics'), col: C.blue, op: '.5', label: 'IQR 25–75' },
+      { ev: rawDisc('AGP outer band — the 10th to 90th percentile of the readings in each half-hour column; direct order statistics'), col: C.blue, op: '.25', label: '10–90 band' }
+    ]);
+  }
+  function dayOverlayLegend(daysCells) {
+    if (!Array.isArray(daysCells) || !dayOverlayDrawn(daysCells)) return '';
+    return seriesLegend([{ ev: rawDisc('One day of sensor glucose readings on the 24-h clock — direct readings'), col: C.teal, op: '.5', label: 'one day of readings' }]);
+  }
+  function distributionLegend(vals) {
+    if (!Array.isArray(vals) || !vals.some((v) => v != null && Number.isFinite(v))) return '';
+    return seriesLegend([{ ev: rawDisc('Count of sensor glucose readings in each glucose bin — a direct count'), col: BAND.tir, label: 'readings per bin' }]);
+  }
+  function fusionLegend(items) {
+    if (!(items || []).some((i) => Number.isFinite(i.x) && Number.isFinite(i.y))) return '';
+    return seriesLegend([
+      { ev: evBadge('Autonomic risk'), label: 'x · autonomic risk' },
+      { ev: evBadge('Glycemic variability'), label: 'y · glycemic variability' }
+    ]);
+  }
+
   // ── FUSION scatter: autonomic-risk vector (x) vs glycemic variability (y) ──
   function fusionScatter(items, opts) {
     opts = opts || {};
@@ -13381,6 +13438,10 @@ window.evBadge = evBadge;
     dayOverlayDrawn,
     distribution,
     fusionScatter,
+    agpLegend,
+    dayOverlayLegend,
+    distributionLegend,
+    fusionLegend,
     riskGauge,
     cadToken,
     hypoCountHtml,
@@ -15833,7 +15894,7 @@ __require('glucodex-profile.js');
       ${cell('Sugars → mean', cc.sugarsVsMean, 'added/total sugar effect')}
       ${cell('Fiber → TIR', cc.fiberVsTIR, 'more fiber, more in-range')}
     </div>
-    ${scatter ? `<div class="mini-h" style="margin-top:8px">${carbLbl} vs daily mean glucose <span class="mini-sub">${pts.length} shared days · r = ${cc.carbsVsMean == null ? '—' : cc.carbsVsMean}</span></div>${scatter}` : ''}
+    ${scatter ? `<div class="mini-h" style="margin-top:8px">${evBadge('Mean glucose')}${carbLbl} vs daily mean glucose <span class="mini-sub">${pts.length} shared days · r = ${cc.carbsVsMean == null ? '—' : cc.carbsVsMean}</span></div>${scatter}` : ''}
     <div class="tbl-wrap show" style="margin-top:10px"><table><thead><tr><th>Day</th><th>${carbLbl}</th><th>Sugar</th><th>Fiber</th><th>Mean</th><th>TIR</th><th>CV</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="q-note" style="margin-top:10px">Pearson correlation across <b>${n.matchedDays}</b> days where both logs overlap. A positive ${carbLbl.toLowerCase()}→mean / negative ${carbLbl.toLowerCase()}→TIR is the expected diet-glucose link; fiber often protects TIR. <b>Directional, n is small, and day-totals can't see meal timing</b> — a day's carbs and its glucose are only loosely coupled without meal-level alignment. For per-meal tagging, export Cronometer's <i>timestamped servings</i> instead and it auto-seeds meal markers. <span style="opacity:.7">Correlation ≠ causation — confounded by activity, sleep, stress.</span></div>`;
   }
@@ -15859,8 +15920,9 @@ __require('glucodex-profile.js');
       UI.tirBar(r.tir, r.nTir, r.nBridged) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
-      `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
+      `<div class="mini-h">Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
       UI.agpChart(r.hourly, { W: 720, H: 230 }) +
+      UI.agpLegend(r.hourly) +
       `<div class="q-note" style="margin-top:8px">Every day's readings collapsed onto a single 24-h day: the <b>teal line</b> is the median glucose at each time, the darker band the middle 50% (IQR), the lighter band the 10–90th percentile spread. The green zone is the ${window.GluDisp.range(70, 180)} ${window.GluDisp.label()} target. ${r.tier !== 'agp' ? '<b>Bands shown but provisional</b> — the AGP standard wants ≥14 days; with ' + (r.durDays == null ? UI.durText(r) + ' they cannot be sized' : r.durDays.toFixed(1) + ' days they will tighten as more data accrues') + '.' : '≥14 days — bands meet the AGP reporting standard.'}</div>`;
     $('agpSection').style.display = 'block';
   }
@@ -16031,8 +16093,8 @@ __require('glucodex-profile.js');
 
     $('dailyBody').innerHTML = `
     <div class="ch-grid">
-      <div><div class="mini-h">${evBadge('Mean glucose')}Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}</div>
-      <div><div class="mini-h">${evBadge('Mean glucose')}Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}</div>
+      <div><div class="mini-h">Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}${UI.dayOverlayLegend(daysCells)}</div>
+      <div><div class="mini-h">Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}${UI.distributionLegend(dvals)}</div>
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
       <table><thead><tr><th>Day</th><th>Mean</th><th>TIR</th><th>TBR</th><th>TAR</th><th>CV</th><th>GMI</th></tr></thead><tbody>${rows}</tbody></table>
@@ -16569,8 +16631,8 @@ __require('glucodex-profile.js');
     ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
     <div class="ch-grid">
       <div>
-        <div class="mini-h">${evBadge('IR-risk band')}Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
-        ${scatter}
+        <div class="mini-h">Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
+        ${scatter}${UI.fusionLegend([{ x: f.autoRisk, y: f.glyVar }])}
       </div>
       <div>
         <div class="mini-h">${evBadge('IR-risk band')}Software-only IR-risk readout <span class="mini-sub">no new hardware · directional</span></div>

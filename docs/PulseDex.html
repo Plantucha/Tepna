@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="12e0bcae8678" data-compute-hash="173121b3234c"><head>
+<html lang="en" data-manifest-hash="c5fd12823452" data-compute-hash="e9df2abf4723"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FkLkUrCWfv/unn3/OykMt0nJ2HIJ089wLji6X6tKxFo=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-I1T9jXSMlUHDlINdRHh3+bjVNp2QYl6G0Xr10znKKJA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LbiYbK9RMcEt0ExMEb+rhIX55Ul13isdhIZU2Z0m8vY=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mOfMPQqqGDlSClJ8PueyUT6UUFtR7N77HooeSXeayHc=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FkLkUrCWfv/unn3/OykMt0nJ2HIJ089wLji6X6tKxFo=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-SDNfw7mx91yPUG7dkBEBx5yBr03Qf6vsJnHbDWQG/3g=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-m0CcHvHdwuIj0om0+VNt99O9a+wCa+KE61oMGuH3+QU=' 'sha256-mOfMPQqqGDlSClJ8PueyUT6UUFtR7N77HooeSXeayHc=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.6.0</title>
@@ -12704,6 +12704,30 @@ const pxMedian = (a) => {
   return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
 };
 
+/* PX-3 (Tern batch 197 M2) — THE MOMENTUM FITS lnRMSSD AGAINST THE STAMP. It fitted against the row
+   index after a filter, so the index stood for neither the night nor the day, and several rows in one
+   night counted as several days. The fit now reads each row's own `tMs` in days. A row with no stamp,
+   or with no finite lnRMSSD, leaves the fit. Under 4 placed rows, or over a span of 0, there is no
+   slope, so the answer is null. The chip prints the count and the span beside its arrow. */
+const pxMomentum = (rws) => {
+  const pts = [];
+  for (const r of rws || []) {
+    const y = r && r.rmssd > 0 ? Math.log(r.rmssd) : NaN;
+    if (r && isFinite(r.tMs) && isFinite(y)) pts.push({ x: r.tMs / 86400000, y, tMs: r.tMs });
+  }
+  if (pts.length < 4) return null;
+  const mx = pxMean(pts.map((p) => p.x)),
+    my = pxMean(pts.map((p) => p.y));
+  let nu = 0,
+    de = 0;
+  for (const p of pts) {
+    nu += (p.x - mx) * (p.y - my);
+    de += (p.x - mx) ** 2;
+  }
+  if (!(de > 0)) return null;
+  return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
+};
+
 // ── HERO: ANS Readiness ───────────────────────────────────────────────────────
 function renderHeroPx(r) {
   const wrap = document.getElementById('heroWrap');
@@ -12774,25 +12798,13 @@ function renderHeroPx(r) {
   // trend chips from history
   let chips = '';
   if (hist && hist.rows.length >= 4) {
-    const ln = hist.rows
-      .slice(-14)
-      .map((x) => Math.log(x.rmssd))
-      .filter(isFinite);
-    if (ln.length >= 4) {
-      const xs = ln.map((_, i) => i);
-      const mx = pxMean(xs),
-        my = pxMean(ln);
-      let nu = 0,
-        de = 0;
-      for (let i = 0; i < ln.length; i++) {
-        nu += (xs[i] - mx) * (ln[i] - my);
-        de += (xs[i] - mx) ** 2;
-      }
-      const mom = de ? nu / de : 0;
+    const mo = pxMomentum(hist.rows.slice(-14));
+    if (mo) {
+      const mom = mo.slopePerDay;
       const c = mom > 0.002 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
       const a = mom > 0.002 ? '↗' : mom > -0.01 ? '→' : '↘';
       const t = mom > 0.002 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
-      chips += `<div class="readiness-zone-chip ${c}">${a} ${t}</div>`;
+      chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
     // recovery debt: measurements in the last 14 rows under baseline, over the span those rows cover
     const last14 = hist.rows.slice(-14);
@@ -13299,7 +13311,7 @@ function applyAgeNorms(ideal) {
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
-  PXKPI: { _kc, _kd, _kn },
+  PXKPI: { _kc, _kd, _kn, pxMomentum },
   onProfileInput,
   toggleProfilePanel,
   applyAgeNorms,
@@ -16273,8 +16285,26 @@ Object.assign(window, {
 
     /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
        anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
-       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`.
+
+       DE-1 (Tern batch 208, report 247 F3) — THE DATE RANGE IS NOT THE PLAUSIBLE RANGE. A `t0Ms` of
+       0 passed every test above it and named the file `1970-01-01_0000`, so a caller that writes 0
+       for "no recording start" got a confident date where §∅ promises an absence. A serial, a row
+       id and an epoch in seconds land in the same place. The bound is the plausible floating-epoch
+       window: 1e11 is 1973-03-03 and 4e12 is 2096-10-02, the same two numbers `clock.js` reads as
+       `CK_EPOCH_MIN_MS` and `CK_EPOCH_MAX_MS` for `_ckNumEpoch` and `_ckAnchorMs`.
+
+       The numbers sit here as literals, and they cannot delegate: `dex-export.js` is inlined into
+       every one of the app bundles, and GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is
+       undefined there (CLAUDE.md §3). A delegating alias would throw at module evaluation.
+
+       The window replaces DX-1's `Date` range test, and does not join it: every anchor the `Date`
+       range refuses sits outside 1e11 to 4e12 as well, so a second test would never decide a case.
+       DX-1's two legs on 9e15 and -9e15 stay green, and its leg on the range edge 8.64e15 now reads
+       `undated` — the one assertion this change moves. */
+    var DE_EPOCH_MIN_MS = 1e11,
+      DE_EPOCH_MAX_MS = 4e12;
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && t0Ms >= DE_EPOCH_MIN_MS && t0Ms <= DE_EPOCH_MAX_MS;
     var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {
@@ -18273,6 +18303,21 @@ function _pxSpark(vals, color) {
     '" stroke-width="1.6" stroke-linejoin="round"/></svg>'
   );
 }
+/* PX-3 (Tern batch 197 M1) — THE CARD GATES ON MEASURED PAIRS, NOT ON THE RECORDING COUNT.
+   The card drew whenever two recordings sat in the store, and printed its reassurance when no
+   metric passed the headline gate, even over an empty table. `reached` counts the metrics that draw
+   a row, under the row gate itself (the engine's own `n >= 2`), so the card never draws an empty
+   table. `refused` counts the recordings on which no metric of the block measured a value. */
+function _pxCrossPlan(card, list, metrics) {
+  const reached = card.metrics.filter((m) => m.st && m.st.n != null && m.st.n >= 2).length;
+  const refused = list.filter((s) =>
+    metrics.every((m) => {
+      const v = m.get(s);
+      return typeof v !== 'number' || !isFinite(v);
+    })
+  ).length;
+  return { reached, refused, of: card.metrics.length };
+}
 function renderCrossNightPx() {
   const sec = document.getElementById('crossNightSectionPx');
   if (!sec) return;
@@ -18281,7 +18326,6 @@ function renderCrossNightPx() {
     sec.style.display = 'none';
     return;
   }
-  sec.style.display = 'block';
   const CN = window.PulseCross;
   /* 166 F3 — THE CARD READS THE BLOCK THE EXPORT WRITES. This held a second metric list of seven,
      a second weighting and a second engine call, so the table omitted `ln rMSSD`, which the export
@@ -18289,6 +18333,12 @@ function renderCrossNightPx() {
      projects the export's own block onto the flat fields below, so both surfaces summarise one
      computation over one metric population. */
   const card = CN.crossNightCard(list);
+  const plan = _pxCrossPlan(card, list, CN.METRICS);
+  if (!plan.reached) {
+    sec.style.display = 'none';
+    return;
+  }
+  sec.style.display = 'block';
   const covAbsentPx = card.weightAbsentCount;
   const tCol = (l) => (l === 'improving' ? 'ok' : l === 'declining' ? 'bad' : 'neutral');
   const C = { green: '#34d399', red: '#f87171', blue: '#60a5fa' };
@@ -18321,8 +18371,9 @@ function renderCrossNightPx() {
       st.sd +
       '</span></td>' +
       '<td class="mono">' +
-      st.cv +
-      '%</td>' +
+      // PX-3 L1 — the engine answers a null CV over a near-zero mean, and the cell printed "null%".
+      (st.cv == null ? '—' : st.cv + '%') +
+      '</td>' +
       '<td class="mono">' +
       (st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay) +
       '<span style="opacity:.5">/d</span></td>' +
@@ -18366,7 +18417,7 @@ function renderCrossNightPx() {
           .slice(0, 3)
           .map((h) => '<div class="cn-head-item-px">' + h + '</div>')
           .join('')
-      : '<div class="cn-head-item-px dim">No metric is beyond ±1σ of its personal baseline — a consistent stretch.</div>');
+      : '<div class="cn-head-item-px dim">No metric is beyond ±1σ of its personal baseline. ' + plan.reached + ' of ' + plan.of + ' metrics hold two measured recordings.</div>');
   document.getElementById('crossNightNotePx').innerHTML =
     list.length +
     ' recordings over ' +
@@ -18374,6 +18425,7 @@ function renderCrossNightPx() {
     /* ∅ — a null count is an absence nobody counted, and a measured 0 means every recording
        carried its coverage. The old string printed nothing for both. */
     (covAbsentPx == null ? ' · the count of recordings without coverage is absent' : covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +
+    (plan.refused ? ' · ' + plan.refused + ' refused (no metric measured)' : '') +
     ' · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) · personal-baseline <b>z-scores</b> · coverage-weighted. Same <code>crossNight()</code> engine as PpgDex/ECGDex/OxyDex.';
 }
 
