@@ -68,6 +68,7 @@
         "truncated": false,
         "recordsRead": 10,
         "numRecords": 10,
+        "nEventsUnplaced": 0,
         "oximeter": "connected"
       }
     ],
