@@ -24,6 +24,18 @@ EDFS = ["20261128_010457_CSL.edf", "20261128_010506_BRP.edf", "Identification.js
 # 2026-11-28 01:04:57 device civil at UTC−4 → device epoch
 DEV0 = dt.datetime(2026, 11, 28, 1, 4, 57, tzinfo=dt.timezone.utc).timestamp() + 240 * 60
 DEV1 = DEV0 + 9.0
+# What the device clock read when the box first saw Therapy: the file stamp itself, so the zone is −240.
+ON = [DEV0]
+JHDR = "host_ms;prior_state;state;transition;action;trigger;confidence;reachable;fg_state;last_therapy_use;mask_pressure;baseline_use"
+
+
+def _jrow(host_s, fg, reachable="True"):
+    return f"{int(round(host_s * 1000))};idle;idle;;;t;c;{reachable};{fg};;;"
+
+
+def _journal(onset_host_s=DEV0 - AHEAD_S):
+    """A session journal with one witnessed start: Standby one poll before Therapy."""
+    return "\n".join([JHDR, _jrow(onset_host_s - 30.0, "Standby"), _jrow(onset_host_s, "Therapy")]) + "\n"
 
 
 def _anchors(dev_from, dev_to, step=600.0, ahead=AHEAD_S):
@@ -42,7 +54,7 @@ def _around(ahead=AHEAD_S):
 def test_THE_SIGN_device_ahead_is_POSITIVE_and_analyze_disagrees():
     """🔴 analyze gives host − device (negative here); the companion gives device − host. A magnitude-only
     assertion passes under both conventions, so this pins the sign of each."""
-    doc = C.night_companion(NIGHT, EDFS, _around(), [])
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)
     assert doc["offsetSec"] == AHEAD_S
     assert as11_clock.analyze(_around())["offset_s"] == -AHEAD_S
     assert doc["sign"].startswith("offsetSec = deviceEpochS - hostEpochS")
@@ -50,61 +62,64 @@ def test_THE_SIGN_device_ahead_is_POSITIVE_and_analyze_disagrees():
 
 
 def test_a_slow_device_is_negative():
-    assert C.night_companion(NIGHT, EDFS, _around(ahead=-45.0), [])["offsetSec"] == -45.0
+    assert C.night_companion(NIGHT, EDFS, _around(ahead=-45.0), [], onset_readings=ON)["offsetSec"] == -45.0
 
 
 def test_the_EDF_stamp_is_device_civil_at_a_FIXED_UTC_minus_4():
     """#9613: 37/39 SD headers match UTC−4 on both sides of the 2026-11-01 change; 0/39 match UTC−5."""
     assert C.DEVICE_ZONE_MIN == -240
     assert C.edf_device_starts(EDFS) == [DEV0, DEV1]
-    assert C.night_companion(NIGHT, EDFS, _around(), [])["deviceZoneMin"] == -240
+    assert C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)["deviceZoneMin"] == -240
 
 
 def test_a_name_with_no_stamp_or_an_impossible_day_is_skipped_never_guessed():
     assert C.edf_device_starts(["20261131_010000_BRP.edf", "STR.edf", "x.txt"]) == []
-    assert C.night_companion(NIGHT, ["20261131_010000_BRP.edf", "STR.edf"], _around(), []) is None
+    assert C.night_companion(NIGHT, ["20261131_010000_BRP.edf", "STR.edf"], _around(), [], onset_readings=ON) is None
 
 
 def test_an_OPEN_window_writes_nothing_yet():
     """The detector takes anchors only while the stream is idle. Until an anchor exists past the
     window's end, the night's after-therapy anchors are not in, so the value would be half a window."""
     hi = DEV1 + C.PAD_S
-    assert C.night_companion(NIGHT, EDFS, _anchors(DEV0 - 3600, hi - 1), []) is None
-    assert C.night_companion(NIGHT, EDFS, [], []) is None
-    assert C.night_companion(NIGHT, EDFS, _anchors(DEV0 - 3600, hi - 1) + [(hi - AHEAD_S, hi)], []) is not None
+    assert C.night_companion(NIGHT, EDFS, _anchors(DEV0 - 3600, hi - 1), [], onset_readings=ON) is None
+    assert C.night_companion(NIGHT, EDFS, [], [], onset_readings=ON) is None
+    assert (
+        C.night_companion(NIGHT, EDFS, _anchors(DEV0 - 3600, hi - 1) + [(hi - AHEAD_S, hi)], [], onset_readings=ON)
+        is not None
+    )
 
 
 def test_a_closed_window_with_no_anchors_inside_is_NULL_with_a_reason_never_zero():
     far = [(DEV1 + 30 * 3600 - AHEAD_S, DEV1 + 30 * 3600)]
-    doc = C.night_companion(NIGHT, EDFS, far, [])
+    doc = C.night_companion(NIGHT, EDFS, far, [], onset_readings=ON)
     assert doc["offsetSec"] is None and doc["reason"] == "no-anchors-in-window" and doc["anchors"] == 0
     one = [(DEV0 - AHEAD_S, DEV0)] + far
-    doc = C.night_companion(NIGHT, EDFS, one, [])
+    doc = C.night_companion(NIGHT, EDFS, one, [], onset_readings=ON)
     assert doc["offsetSec"] is None and doc["anchors"] == 1
     assert doc["spanS"] is None and doc["measuredAtMs"] is None and doc["hostSync"] is None
 
 
 def test_an_analyze_refusal_is_null_with_its_own_reason():
     for res in ({"ok": False}, {"ok": True, "offset_s": None}):
-        doc = C.night_companion(NIGHT, EDFS, _around(), [], analyze_fn=lambda _r, res=res: res)
+        doc = C.night_companion(NIGHT, EDFS, _around(), [], analyze_fn=lambda _r, res=res: res, onset_readings=ON)
         assert doc["offsetSec"] is None and doc["reason"] == "analyze-refused"
 
 
 def test_only_anchors_INSIDE_the_window_move_the_value():
     """Anchors a week away carry a different offset; the median must not see them."""
     stale = _anchors(DEV0 - 7 * 86400, DEV0 - 6 * 86400, ahead=AHEAD_S - 20.0)
-    doc = C.night_companion(NIGHT, EDFS, stale + _around(), [])
+    doc = C.night_companion(NIGHT, EDFS, stale + _around(), [], onset_readings=ON)
     assert doc["offsetSec"] == AHEAD_S
     lo, hi = doc["windowDeviceEpochS"]
     assert (lo, hi) == (DEV0 - C.PAD_S, DEV1 + C.PAD_S)
     assert doc["anchors"] == sum(1 for _, d in _around() if lo <= d <= hi)
     edge = [(lo - AHEAD_S, lo), (hi - AHEAD_S, hi)]
-    assert C.night_companion(NIGHT, EDFS, edge, [])["anchors"] == 2
+    assert C.night_companion(NIGHT, EDFS, edge, [], onset_readings=ON)["anchors"] == 2
 
 
 def test_measured_at_is_the_NEWEST_scoped_anchor_in_floating_ms_and_span_is_published():
     a = _around()
-    doc = C.night_companion(NIGHT, EDFS, a, [])
+    doc = C.night_companion(NIGHT, EDFS, a, [], onset_readings=ON)
     lo, hi = doc["windowDeviceEpochS"]
     hs = [h for h, d in a if lo <= d <= hi]
     assert doc["measuredAtMs"] == as11_clock._host_epoch_to_floating_ms(max(hs))
@@ -115,10 +130,10 @@ def test_measured_at_is_the_NEWEST_scoped_anchor_in_floating_ms_and_span_is_publ
 def test_host_zone_is_the_box_zone_at_the_newest_anchor(monkeypatch):
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
-    assert C.night_companion(NIGHT, EDFS, _around(), [])["hostZoneMin"] == -300
+    assert C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)["hostZoneMin"] == -300
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
-    assert C.night_companion(NIGHT, EDFS, _around(), [])["hostZoneMin"] == 0
+    assert C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)["hostZoneMin"] == 0
 
 
 CLK = (
@@ -174,7 +189,7 @@ def test_host_sync_with_blank_numbers_reports_none_not_zero():
 
 def test_no_host_clock_row_in_the_span_is_NULL_with_a_reason():
     assert C.host_sync([CLK], 0.0, 1e15) is None
-    doc = C.night_companion(NIGHT, EDFS, _around(), [CLK])
+    doc = C.night_companion(NIGHT, EDFS, _around(), [CLK], onset_readings=ON)
     assert doc["hostSync"] is None and doc["hostSyncReason"] == "no-host-clock-rows"
 
 
@@ -185,7 +200,7 @@ def test_the_companion_reads_the_host_rows_over_the_anchor_span():
     inside = dt.datetime.fromtimestamp(min(hs) + 60).strftime("%Y-%m-%dT%H:%M:%S")
     outside = dt.datetime.fromtimestamp(max(hs) + 3600).strftime("%Y-%m-%dT%H:%M:%S")
     log = "\n".join([CLK, _clk(inside), _clk(outside, ok="0")])
-    doc = C.night_companion(NIGHT, EDFS, a, [log])
+    doc = C.night_companion(NIGHT, EDFS, a, [log], onset_readings=ON)
     assert doc["hostSync"]["rows"] == 1 and doc["hostSync"]["held"] is True
     assert doc["hostSyncReason"] is None
 
@@ -195,12 +210,17 @@ def test_the_NO_ANCHORS_document_carries_EVERY_KEY_a_consumer_reads():
     a measured absence. The key set is the contract, so it is asserted whole (Tern row CCC-2,
     board #11098). The keys above them ride along: a dropped `night` is the same defect."""
     far = [(DEV1 + 30 * 3600 - AHEAD_S, DEV1 + 30 * 3600)]
-    doc = C.night_companion(NIGHT, EDFS, far, [])
+    doc = C.night_companion(NIGHT, EDFS, far, [], onset_readings=ON)
     assert set(doc) == {
         "schema",
         "night",
         "sign",
         "deviceZoneMin",
+        "deviceZoneReason",
+        "deviceZoneExpectedMin",
+        "deviceZoneAsExpected",
+        "deviceZoneStamps",
+        "deviceZoneResidualS",
         "windowDeviceEpochS",
         "edfFiles",
         "anchors",
@@ -220,7 +240,7 @@ def test_the_NO_ANCHORS_document_carries_EVERY_KEY_a_consumer_reads():
 # ── the writer ─────────────────────────────────────────────────────────────────────────────────
 
 
-def _box(tmp_path, nights=(NIGHT,), anchors=None):
+def _box(tmp_path, nights=(NIGHT,), anchors=None, journal=None):
     dest = tmp_path / "cpap"
     for n in nights:
         (dest / "DATALOG" / n).mkdir(parents=True)
@@ -231,18 +251,20 @@ def _box(tmp_path, nights=(NIGHT,), anchors=None):
     clock.write_text("\n".join([HDR] + [f"w;{h};iso;{d};{h - d}" for h, d in a]) + "\n")
     caps = tmp_path / "captures"
     caps.mkdir()
-    return str(dest), str(clock), str(caps)
+    jrnl = tmp_path / "SESSIONDETECT.csv"
+    jrnl.write_text(_journal() if journal is None else journal)
+    return str(dest), str(clock), str(caps), str(jrnl)
 
 
 def test_the_writer_puts_one_file_in_the_night_folder_and_a_rerun_writes_nothing(tmp_path):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     (tmp_path / "cpap" / "DATALOG" / "STRAY.txt").write_text("x")
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
     doc = json.loads(open(path).read())
     assert doc["offsetSec"] == AHEAD_S and doc["night"] == NIGHT
     assert not os.path.exists(path + ".tmp")
-    assert C.write_companions(dest, clock, caps) == 0
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
 
 
 def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path):
@@ -257,7 +279,7 @@ def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path
     ambient encoding — on the probe shape of test_battery_alerts.py:731.
     """
     (tmp_path / "a").mkdir()
-    dest, clock, caps = _box(tmp_path / "a")
+    dest, clock, caps, jrnl = _box(tmp_path / "a")
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
     inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60).strftime("%Y-%m-%dT%H:%M:%S")
@@ -273,12 +295,12 @@ def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path
         fh.write(rows)
 
     assert any("PPS-é" in t for t in C._clock_logs(caps, NIGHT)), "decoded as UTF-8 here, or the probe compares nothing"
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)).read())
     assert doc["hostSync"]["rows"] == 1 and doc["offsetSec"] == AHEAD_S
 
     (tmp_path / "b").mkdir()
-    dest2, clock2, caps2 = _box(tmp_path / "b")
+    dest2, clock2, caps2, jrnl2 = _box(tmp_path / "b")
     for src, dst in ((os.path.join(caps, day), os.path.join(caps2, day)), (clock, clock2)):
         if os.path.isdir(src):
             os.mkdir(dst)
@@ -292,7 +314,7 @@ def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path
     script = (
         f"import json,locale,sys; sys.path.insert(0,{os.path.dirname(os.path.abspath(C.__file__))!r});"
         f"import cpap_clock_companion as C; print(locale.getencoding());"
-        f"print(C.write_companions({dest2!r},{clock2!r},{caps2!r}));"
+        f"print(C.write_companions({dest2!r},{clock2!r},{caps2!r},{jrnl2!r}));"
         f"print(json.dumps(json.load(open(__import__('os').path.join({dest2!r},'DATALOG',{NIGHT!r},C.FILENAME))),"
         f" sort_keys=True))"
     )
@@ -313,7 +335,7 @@ def test_BOTH_clock_readers_PASS_encoding_utf_8_TO_OPEN(tmp_path, monkeypatch):
     #6215. :215 is covered by the locale probe above as well, and by this spy."""
     import builtins
 
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
     inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60).strftime("%Y-%m-%dT%H:%M:%S")
@@ -331,30 +353,34 @@ def test_BOTH_clock_readers_PASS_encoding_utf_8_TO_OPEN(tmp_path, monkeypatch):
         return real(path, mode, *a, **kw)
 
     monkeypatch.setattr(builtins, "open", spy)
-    wrote = C.write_companions(dest, clock, caps)
+    wrote = C.write_companions(dest, clock, caps, jrnl)
     monkeypatch.undo()
     assert wrote == 1
-    assert seen == {"AS11CLOCK.csv": "utf-8", "Tepna_1_CLOCK.csv": "utf-8"}
+    assert seen == {"AS11CLOCK.csv": "utf-8", "Tepna_1_CLOCK.csv": "utf-8", "SESSIONDETECT.csv": "utf-8"}
 
 
 def test_the_writer_skips_an_open_window_and_writes_it_later(tmp_path):
     early = _anchors(DEV0 - 3600, DEV1 + 3600)
-    dest, clock, caps = _box(tmp_path, anchors=early)
-    assert C.write_companions(dest, clock, caps) == 0
+    dest, clock, caps, jrnl = _box(tmp_path, anchors=early)
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
     with open(clock, "a") as fh:
         for h, d in _anchors(DEV1 + 2 * 3600, DEV1 + 8 * 3600):
             fh.write(f"w;{h};iso;{d};{h - d}\n")
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
 
 
 def test_the_writer_refuses_quietly_on_a_missing_tree_or_clock_log(tmp_path):
-    assert C.write_companions(str(tmp_path / "nope"), "x", "y") == 0
-    dest, clock, caps = _box(tmp_path)
-    assert C.write_companions(dest, str(tmp_path / "absent.csv"), caps) == 0
+    assert C.write_companions(str(tmp_path / "nope"), "x", "y", "z") == 0
+    dest, clock, caps, jrnl = _box(tmp_path)
+    assert C.write_companions(dest, str(tmp_path / "absent.csv"), caps, jrnl) == 0
+    # TZ-2: no session journal means no zone measurement, so the night gets no companion yet.
+    assert C.write_companions(dest, clock, caps, str(tmp_path / "absent-journal.csv")) == 0
+    assert not os.path.exists(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME))
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
 
 
 def test_the_writer_skips_an_unlistable_night(tmp_path, monkeypatch):
-    dest, clock, caps = _box(tmp_path, nights=(NIGHT, "20261128"))
+    dest, clock, caps, jrnl = _box(tmp_path, nights=(NIGHT, "20261128"))
     real = os.listdir
     bad = os.path.join(dest, "DATALOG", NIGHT)
 
@@ -364,12 +390,12 @@ def test_the_writer_skips_an_unlistable_night(tmp_path, monkeypatch):
         return real(p)
 
     monkeypatch.setattr(C.os, "listdir", listdir)
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     assert not os.path.exists(os.path.join(bad, C.FILENAME))
 
 
 def test_the_writer_reads_the_host_logs_of_the_days_around_the_night(tmp_path):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
     hs = [h for h, d in a if lo <= d <= hi]
@@ -378,7 +404,7 @@ def test_the_writer_reads_the_host_logs_of_the_days_around_the_night(tmp_path):
     os.makedirs(day)
     with open(os.path.join(day, "Tepna_20261127000143_CLOCK.csv"), "w") as fh:
         fh.write("\n".join([CLK, _clk(t.strftime("%Y-%m-%dT%H:%M:%S"))]) + "\n")
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)).read())
     assert doc["hostSync"]["rows"] == 1
 
@@ -407,14 +433,21 @@ def test_the_harvest_hook_runs_the_report_then_the_companions(monkeypatch):
 def test_the_companion_seam_passes_the_box_roots_and_never_raises(monkeypatch, caplog):
     seen = []
 
-    def fake(dest, clock, caps):
-        seen.append((dest, clock, caps))
+    def fake(dest, clock, caps, jrnl):
+        seen.append((dest, clock, caps, jrnl))
         return 2
 
     monkeypatch.setattr(C, "write_companions", fake)
     with caplog.at_level("INFO"):
         assert capture._cpap_clock_companions("/box", "/dest") == 2
-    assert seen == [("/dest", os.path.join("/box", "AS11CLOCK.csv"), os.path.join("/box", "captures"))]
+    assert seen == [
+        (
+            "/dest",
+            os.path.join("/box", "AS11CLOCK.csv"),
+            os.path.join("/box", "captures"),
+            os.path.join("/box", "SESSIONDETECT.csv"),
+        )
+    ]
     assert "wrote 2 night(s)" in caplog.text
     monkeypatch.setattr(C, "write_companions", lambda *a: 0)
     assert capture._cpap_clock_companions("/box", "/dest") == 0
@@ -469,7 +502,7 @@ def test_the_window_ends_at_the_LAST_start_not_the_second():
     late = "20261128_030000_BRP.edf"
     dev2 = DEV0 + (3 * 3600 - (1 * 3600 + 4 * 60 + 57))
     a = _anchors(DEV0 - 8 * 3600, dev2 + 8 * 3600)
-    doc = C.night_companion(NIGHT, EDFS + [late], a, [])
+    doc = C.night_companion(NIGHT, EDFS + [late], a, [], onset_readings=ON)
     assert doc["windowDeviceEpochS"] == [DEV0 - C.PAD_S, dev2 + C.PAD_S]
 
 
@@ -481,7 +514,7 @@ def test_TWO_scoped_anchors_are_enough_to_measure():
         return {"ok": True, "offset_s": -AHEAD_S}
 
     a = [(DEV0 - AHEAD_S, DEV0), (DEV1 - AHEAD_S, DEV1), (DEV1 + C.PAD_S + 60 - AHEAD_S, DEV1 + C.PAD_S + 60)]
-    doc = C.night_companion(NIGHT, EDFS, a, [], analyze_fn=analyze)
+    doc = C.night_companion(NIGHT, EDFS, a, [], analyze_fn=analyze, onset_readings=ON)
     assert seen == [2] and doc["anchors"] == 2
     assert doc["reason"] is None and doc["offsetSec"] == AHEAD_S
 
@@ -489,7 +522,7 @@ def test_TWO_scoped_anchors_are_enough_to_measure():
 def test_host_zone_is_an_INTEGER_minute_count_read_at_the_newest_anchor(monkeypatch):
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
-    zone = C.night_companion(NIGHT, EDFS, _around(), [])["hostZoneMin"]
+    zone = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)["hostZoneMin"]
     assert zone == 0 and isinstance(zone, int)
     real = C._time.localtime
 
@@ -500,7 +533,7 @@ def test_host_zone_is_an_INTEGER_minute_count_read_at_the_newest_anchor(monkeypa
     # The zone at the anchor (+120 s here) differs from the zone now (+60 s): the file must carry the first.
     monkeypatch.setattr(C._time, "localtime", lambda t=None: _Zone(60) if t is None else _Zone(120))
     try:
-        assert C.night_companion(NIGHT, EDFS, _around(), [])["hostZoneMin"] == 2
+        assert C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)["hostZoneMin"] == 2
     finally:
         monkeypatch.setattr(C._time, "localtime", real)
 
@@ -514,37 +547,37 @@ def test_clock_logs_replaces_a_bad_byte_and_reads_past_an_unreadable_path(tmp_pa
 
 
 def test_the_writer_replaces_a_bad_byte_in_the_clock_log(tmp_path):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     with open(clock, "ab") as fh:
         fh.write(b"w;\xff;torn\n")
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
 
 
 def test_the_writer_never_reads_the_clock_log_when_every_night_is_done(tmp_path, monkeypatch):
     """A stray FILE in DATALOG is not a night, so it never makes work."""
-    dest, clock, caps = _box(tmp_path)
-    assert C.write_companions(dest, clock, caps) == 1
+    dest, clock, caps, jrnl = _box(tmp_path)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     (tmp_path / "cpap" / "DATALOG" / "STRAY.txt").write_text("x")
     reads = []
     monkeypatch.setattr(C.as11_clock, "anchor_rows", lambda text: reads.append(1) or [])
-    assert C.write_companions(dest, clock, caps) == 0
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
     assert reads == []
 
 
 def test_the_writer_counts_every_night_and_skips_one_with_no_stamped_EDF(tmp_path):
-    dest, clock, caps = _box(tmp_path, nights=(NIGHT, "20261128"))
+    dest, clock, caps, jrnl = _box(tmp_path, nights=(NIGHT, "20261128"))
     (tmp_path / "cpap" / "DATALOG" / "20261126").mkdir()  # sorts first, no EDF: no document
-    assert C.write_companions(dest, clock, caps) == 2
+    assert C.write_companions(dest, clock, caps, jrnl) == 2
     assert not os.path.exists(os.path.join(dest, "DATALOG", "20261126", C.FILENAME))
 
 
 def test_the_writer_stages_the_file_in_the_night_folder_and_writes_sorted_one_space_JSON(tmp_path, monkeypatch):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     nd = os.path.join(dest, "DATALOG", NIGHT)
     moves = []
     real = os.replace
     monkeypatch.setattr(C.os, "replace", lambda s, d: moves.append((s, d)) or real(s, d))
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     assert moves == [(os.path.join(nd, C.FILENAME + ".tmp"), os.path.join(nd, C.FILENAME))]
     text = open(os.path.join(nd, C.FILENAME), encoding="utf-8").read()
     assert text == json.dumps(json.loads(text), indent=1, sort_keys=True) + "\n"
@@ -569,7 +602,7 @@ def test_host_sync_skips_a_log_of_comment_lines_only():
 
 
 def test_the_writer_reads_a_geo_clock_log(tmp_path):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
     hs = [h for h, d in a if lo <= d <= hi]
@@ -578,7 +611,7 @@ def test_the_writer_reads_a_geo_clock_log(tmp_path):
     os.makedirs(day)
     with open(os.path.join(day, "Tepna_20261127000143_CLOCK.csv"), "w") as fh:
         fh.write("\n".join([GEO, CLK, _clk(t.strftime("%Y-%m-%dT%H:%M:%S"))]) + "\n")
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)).read())
     assert doc["hostSync"]["rows"] == 1 and doc["hostSyncReason"] is None
 
@@ -589,41 +622,41 @@ LATE = "20261128_053000_BRP.edf"  # a later session of the same night, copied by
 def test_a_night_that_grew_gets_a_new_companion_with_the_wider_window(tmp_path):
     """CC2: a part-copied night wrote a companion with a short window, and no run revised it."""
     late = DEV0 + (4 * 3600 + 25 * 60 + 3)  # 05:30:00 − 01:04:57
-    dest, clock, caps = _box(tmp_path, anchors=_anchors(DEV0 - 8 * 3600, late + 8 * 3600))
-    assert C.write_companions(dest, clock, caps) == 1
+    dest, clock, caps, jrnl = _box(tmp_path, anchors=_anchors(DEV0 - 8 * 3600, late + 8 * 3600))
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
     first = json.loads(open(path).read())
     assert first["edfFiles"] == 2
     open(os.path.join(dest, "DATALOG", NIGHT, LATE), "w").write("x")
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     doc = json.loads(open(path).read())
     assert doc["edfFiles"] == 3
     assert doc["windowDeviceEpochS"] == [DEV0 - C.PAD_S, late + C.PAD_S]
-    assert C.write_companions(dest, clock, caps) == 0, "a current companion is left alone"
+    assert C.write_companions(dest, clock, caps, jrnl) == 0, "a current companion is left alone"
 
 
 def test_a_grown_night_with_an_open_window_keeps_its_old_companion(tmp_path):
-    dest, clock, caps = _box(tmp_path)
-    assert C.write_companions(dest, clock, caps) == 1
+    dest, clock, caps, jrnl = _box(tmp_path)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
     before = open(path).read()
     open(os.path.join(dest, "DATALOG", NIGHT, LATE), "w").write("x")
-    assert C.write_companions(dest, clock, caps) == 0, "no anchor past the new window's end yet"
+    assert C.write_companions(dest, clock, caps, jrnl) == 0, "no anchor past the new window's end yet"
     assert open(path).read() == before
 
 
 def test_a_new_file_that_is_no_stamped_EDF_does_not_rewrite(tmp_path, monkeypatch):
-    dest, clock, caps = _box(tmp_path)
-    assert C.write_companions(dest, clock, caps) == 1
+    dest, clock, caps, jrnl = _box(tmp_path)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     open(os.path.join(dest, "DATALOG", NIGHT, "notes.txt"), "w").write("x")
     reads = []
     monkeypatch.setattr(C.as11_clock, "anchor_rows", lambda text: reads.append(1) or [])
-    assert C.write_companions(dest, clock, caps) == 0
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
     assert reads == []
 
 
 def _companion_with(tmp_path, text):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     nd = os.path.join(dest, "DATALOG", NIGHT)
     open(os.path.join(nd, C.FILENAME), "w").write(text)
     return nd, os.listdir(nd)
@@ -659,7 +692,7 @@ def test_an_unreadable_companion_is_left_alone(tmp_path, monkeypatch):
 
 
 def test_a_folder_with_no_companion_is_not_current(tmp_path):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     nd = os.path.join(dest, "DATALOG", NIGHT)
     assert C._companion_current(nd, os.listdir(nd)) is False
 
@@ -679,7 +712,210 @@ def test_the_companion_is_read_as_utf8_and_never_in_the_host_locale(tmp_path, mo
 
 
 def test_a_file_that_sorts_before_the_nights_does_not_end_the_walk(tmp_path):
-    dest, clock, caps = _box(tmp_path)
+    dest, clock, caps, jrnl = _box(tmp_path)
     (tmp_path / "cpap" / "DATALOG" / "000.txt").write_text("x")
-    assert C.write_companions(dest, clock, caps) == 1
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
     assert os.path.exists(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME))
+
+
+# ── TZ-2: the device zone is measured per night (brief VIGIL-ZONE-TRAVELS) ─────────────────────
+
+CIV0 = DEV0 - 240 * 60  # the first file stamp, read as if UTC
+CIV1 = CIV0 + 9.0
+JAPAN_MIN = 9 * 60
+DEVJ0 = CIV0 - JAPAN_MIN * 60  # what a device at UTC+9 reads when it stamps that file
+
+
+def test_a_session_start_is_witnessed_only_after_a_recent_row_out_of_therapy():
+    j = "\n".join([JHDR, _jrow(1000.0, "Standby"), _jrow(1030.5, "Therapy"), _jrow(1060.0, "Therapy")])
+    assert C.witnessed_onsets_s(j) == [1030.5]
+    # The poll was away for longer than the witness span: nobody saw this start.
+    edge = "\n".join([JHDR, _jrow(1000.0, "Standby"), _jrow(1000.0 + C.ONSET_WITNESS_S, "Therapy")])
+    late = "\n".join([JHDR, _jrow(1000.0, "Standby"), _jrow(1000.001 + C.ONSET_WITNESS_S, "Therapy")])
+    assert C.witnessed_onsets_s(edge) == [1000.0 + C.ONSET_WITNESS_S]
+    assert C.witnessed_onsets_s(late) == []
+    assert C.witnessed_onsets_s(late, witness_s=C.ONSET_WITNESS_S + 1.0) == [1000.001 + C.ONSET_WITNESS_S]
+    assert C.ONSET_WITNESS_S == 120.0
+
+
+def test_a_journal_that_opens_in_therapy_names_no_start():
+    j = "\n".join([JHDR, _jrow(1000.0, "Therapy"), _jrow(1030.0, "Therapy")])
+    assert C.witnessed_onsets_s(j) == []
+    assert C.witnessed_onsets_s("") == [] and C.witnessed_onsets_s(JHDR) == []
+
+
+def test_two_sessions_give_two_starts_and_an_outage_inside_one_gives_none():
+    rows = [
+        _jrow(1000.0, "Standby"),
+        _jrow(1030.0, "Therapy"),
+        _jrow(1060.0, "Standby", reachable="False"),  # the poll never reached the machine
+        _jrow(1090.0, "Therapy"),
+        _jrow(1120.0, "Standby"),
+        _jrow(1150.0, "Therapy"),
+    ]
+    assert C.witnessed_onsets_s("\n".join([JHDR] + rows)) == [1030.0, 1150.0]
+
+
+def test_the_device_reading_at_a_start_comes_from_the_anchor_nearest_in_host_time():
+    a = [(200.0, 250.0), (100.0, 110.0)]  # file order is not host order
+    assert C.onset_device_readings(a, [140.0]) == [150.0]  # nearer 100: device − host = +10
+    assert C.onset_device_readings(a, [160.0]) == [210.0]  # nearer 200: device − host = +50
+    assert C.onset_device_readings(a, [150.0]) == [160.0]  # a tie takes the older anchor
+    assert C.onset_device_readings(a, [50.0, 300.0]) == [60.0, 350.0]  # before the first, after the last
+    assert C.onset_device_readings(a, [100.0, 200.0]) == [110.0, 250.0]  # a start ON an anchor
+    assert C.onset_device_readings([], [140.0]) == []
+
+
+def test_a_start_with_no_anchor_in_reach_has_no_reading():
+    a = [(1000.0, 2300.0)]
+    reach = C.ANCHOR_REACH_S
+    assert reach == as11_clock.ENVELOPE_WINDOW_S == 12 * 3600.0
+    assert C.onset_device_readings(a, [1000.0 + reach]) == [2300.0 + reach]
+    assert C.onset_device_readings(a, [1000.0 + reach + 1.0]) == []
+    assert C.onset_device_readings(a, [1000.0 - reach - 1.0, 1000.0 - reach]) == [2300.0 - reach]
+    assert C.onset_device_readings(a, [1060.0], reach_s=59.0) == []
+    assert C.onset_device_readings(a, [1060.0], reach_s=60.0) == [2360.0]
+
+
+def test_the_zone_is_the_file_stamp_minus_the_device_reading_on_the_quarter_hour_grid():
+    z = C.device_zone(EDFS, ON)
+    assert z == {"zoneMin": -240, "reason": None, "stamps": 2, "residualS": 9.0}
+    # TZ-2 acceptance: a device clock planted at UTC+9.
+    assert C.device_zone(EDFS, [DEVJ0]) == {"zoneMin": 540, "reason": None, "stamps": 2, "residualS": 9.0}
+    # Nepal is UTC+5:45, so the grid is the quarter hour and not the half hour.
+    assert C.device_zone(EDFS, [CIV0 - 345 * 60])["zoneMin"] == 345
+    assert (C.ZONE_GRID_MIN, C.ZONE_LO_MIN, C.ZONE_HI_MIN, C.ZONE_TOL_S) == (15, -720, 840, 60.0)
+
+
+def test_the_residual_is_a_distance_on_either_side_of_the_grid():
+    one = ["20261128_010457_BRP.edf"]
+    assert C.device_zone(one, [DEV0 + 20.0]) == {"zoneMin": -240, "reason": None, "stamps": 1, "residualS": 20.0}
+    assert C.device_zone(one, [DEV0 - 20.0]) == {"zoneMin": -240, "reason": None, "stamps": 1, "residualS": 20.0}
+    # Two files with one stamp are one stamp.
+    assert C.device_zone(one + ["20261128_010457_PLD.edf"], ON)["stamps"] == 1
+
+
+def test_an_off_grid_difference_refuses_with_its_own_reason_never_the_constant():
+    one = ["20261128_010457_BRP.edf"]
+    refused = {"zoneMin": None, "reason": "device-zone-off-grid", "stamps": 0, "residualS": None}
+    assert C.device_zone(one, [DEV0 + 7 * 60]) == refused
+    assert C.device_zone(one, [DEV0 + C.ZONE_TOL_S + 0.5]) == refused
+    assert C.device_zone(one, [DEV0 + C.ZONE_TOL_S])["zoneMin"] == -240, "the tolerance is inclusive"
+    assert C.device_zone(one, [DEV0 + 59.0], tol_s=58.0) == refused
+    assert C.device_zone(one, [DEV0 + 59.0], tol_s=59.0)["residualS"] == 59.0
+    assert C.device_zone(one, [DEV0 + 0.0004])["residualS"] == 0.0, "published to the millisecond"
+    assert C.device_zone(one, [DEV0 + 0.0026])["residualS"] == 0.003
+
+
+def test_no_reading_in_the_zone_range_is_no_witnessed_start():
+    one = ["20261128_010457_BRP.edf"]
+    absent = {"zoneMin": None, "reason": "no-witnessed-session-start", "stamps": 0, "residualS": None}
+    assert C.device_zone(one, []) == absent
+    assert C.device_zone(["STR.edf"], ON) == absent
+    # A start a day away belongs to another night. It is on the grid and out of the range.
+    assert C.device_zone(one, [DEV0 + 86400.0]) == absent
+    assert C.device_zone(one, [CIV0 + 720 * 60])["zoneMin"] == -720, "UTC−12 is inside"
+    assert C.device_zone(one, [CIV0 + 735 * 60]) == absent
+    assert C.device_zone(one, [CIV0 - 840 * 60])["zoneMin"] == 840, "UTC+14 is inside"
+    assert C.device_zone(one, [CIV0 - 855 * 60]) == absent
+
+
+def test_two_sessions_in_one_night_agree_on_the_zone_their_own_starts_give():
+    two = ["20261128_010457_BRP.edf", "20261128_040457_BRP.edf"]  # a second session 3 h later
+    # Each stamp also pairs with the other session's start, 3 h off: on the grid, and outvoted.
+    z = C.device_zone(two, [DEV0, DEV0 + 3 * 3600])
+    assert z == {"zoneMin": -240, "reason": None, "stamps": 2, "residualS": 0.0}
+    # The outvoted pair's larger residual must not leak into the winner's.
+    z = C.device_zone(two, [DEV0, DEV0 + 3 * 3600 + 40.0])
+    assert z == {"zoneMin": -240, "reason": None, "stamps": 2, "residualS": 40.0}
+    three = two + ["20261128_070457_BRP.edf"]
+    z = C.device_zone(three, [DEV0 + 5.0, DEV0 + 3 * 3600 + 40.0, DEV0 + 6 * 3600 + 55.0])
+    assert z == {"zoneMin": -240, "reason": None, "stamps": 3, "residualS": 55.0}
+    # Three starts and two files: two grid values hold two stamps each, and neither wins.
+    z = C.device_zone(two, [DEV0 + 5.0, DEV0 + 3 * 3600 + 40.0, DEV0 + 6 * 3600 + 55.0])
+    assert z["zoneMin"] is None and z["reason"] == "device-zone-ambiguous"
+
+
+def test_the_residual_is_the_largest_among_the_winning_pairs_and_no_other():
+    two = ["20261128_010457_BRP.edf", "20261128_040457_BRP.edf"]
+    # The larger distance belongs to the FIRST stamp: the last pair read must not overwrite it.
+    assert C.device_zone(two, [DEV0 + 40.0, DEV0 + 3 * 3600 + 5.0])["residualS"] == 40.0
+    # A third reading puts each stamp 50 s from a grid value that one stamp alone supports.
+    z = C.device_zone(two, [DEV0 + 5.0, DEV0 + 3 * 3600 + 5.0, DEV0 - 850.0])
+    assert z == {"zoneMin": -240, "reason": None, "stamps": 2, "residualS": 5.0}
+
+
+def test_two_zones_with_equal_support_refuse_as_ambiguous():
+    one = ["20261128_010457_BRP.edf"]
+    z = C.device_zone(one, [DEV0, DEV0 + 3600.0])
+    assert z == {"zoneMin": None, "reason": "device-zone-ambiguous", "stamps": 0, "residualS": None}
+
+
+def test_a_night_at_UTC_plus_9_carries_its_measured_zone_and_trips_the_wire():
+    a = _anchors(DEVJ0 - 8 * 3600, DEVJ0 + 9.0 + 8 * 3600)
+    doc = C.night_companion(NIGHT, EDFS, a, [], onset_readings=[DEVJ0])
+    assert doc["deviceZoneMin"] == 540 and doc["deviceZoneReason"] is None
+    assert doc["deviceZoneExpectedMin"] == -240 and doc["deviceZoneAsExpected"] is False
+    assert doc["deviceZoneStamps"] == 2 and doc["deviceZoneResidualS"] == 9.0
+    assert doc["windowDeviceEpochS"] == [DEVJ0 - C.PAD_S, DEVJ0 + 9.0 + C.PAD_S]
+    assert doc["offsetSec"] == AHEAD_S and doc["reason"] is None
+    # The same anchors under the constant's window would be 13 h away from the night.
+    assert C.night_companion(NIGHT, EDFS, a, [], onset_readings=ON) is None
+
+
+def test_a_night_in_the_expected_zone_says_so():
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)
+    assert doc["deviceZoneMin"] == -240 and doc["deviceZoneAsExpected"] is True
+    assert doc["deviceZoneExpectedMin"] == C.DEVICE_ZONE_MIN and doc["deviceZoneReason"] is None
+    assert doc["deviceZoneStamps"] == 2 and doc["deviceZoneResidualS"] == 9.0
+    assert doc["windowDeviceEpochS"] == [DEV0 - C.PAD_S, DEV1 + C.PAD_S]
+
+
+def test_a_night_with_no_measured_zone_is_NULL_with_the_reason_and_borrows_no_constant():
+    end = CIV1 + 12 * 3600 + C.PAD_S
+    far = _anchors(DEV0 - 8 * 3600, end) + [(end - AHEAD_S, end)]
+    doc = C.night_companion(NIGHT, EDFS, far, [])
+    assert doc["deviceZoneMin"] is None and doc["deviceZoneAsExpected"] is None
+    assert doc["deviceZoneReason"] == doc["reason"] == "no-witnessed-session-start"
+    assert doc["deviceZoneExpectedMin"] == -240, "the expectation is stated, and it is not the answer"
+    assert doc["deviceZoneStamps"] == 0 and doc["deviceZoneResidualS"] is None
+    assert doc["windowDeviceEpochS"] is None and doc["anchors"] is None
+    assert doc["offsetSec"] is None and doc["spanS"] is None and doc["hostZoneMin"] is None
+    assert doc["edfFiles"] == 2 and doc["night"] == NIGHT
+    off = C.night_companion(NIGHT, EDFS, far, [], onset_readings=[DEV0 + 7 * 60])
+    assert off["deviceZoneMin"] is None and off["reason"] == off["deviceZoneReason"] == "device-zone-off-grid"
+
+
+def test_a_night_with_no_measured_zone_waits_for_the_latest_end_any_zone_gives():
+    """With no zone the night has no window of its own. UTC−12 gives the latest device epoch for a
+    stamp, so an anchor past that end, plus the pad, closes the night under every zone."""
+    end = CIV1 + 12 * 3600 + C.PAD_S
+    assert C.night_companion(NIGHT, EDFS, [(end - 1.0 - AHEAD_S, end - 1.0)], []) is None
+    assert C.night_companion(NIGHT, EDFS, [(end - AHEAD_S, end)], []) is not None
+    assert C.night_companion(NIGHT, EDFS, [], []) is None
+    # A shorter pad moves the end with it.
+    assert (
+        C.night_companion(NIGHT, EDFS, [(end - 3600.0 - AHEAD_S, end - 3600.0)], [], pad_s=C.PAD_S - 3600.0) is not None
+    )
+    assert C.night_companion(NIGHT, EDFS, [(end - 3601.0 - AHEAD_S, end - 3601.0)], [], pad_s=C.PAD_S - 3600.0) is None
+
+
+def test_the_writer_measures_a_box_whose_cpap_clock_was_set_to_UTC_plus_9(tmp_path):
+    a = _anchors(DEVJ0 - 8 * 3600, DEVJ0 + 9.0 + 8 * 3600)
+    dest, clock, caps, jrnl = _box(tmp_path, anchors=a, journal=_journal(DEVJ0 - AHEAD_S))
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME), encoding="utf-8").read())
+    assert doc["deviceZoneMin"] == 540 and doc["deviceZoneAsExpected"] is False
+    assert doc["offsetSec"] == AHEAD_S
+
+
+def test_the_writer_writes_the_refusal_of_a_night_nobody_saw_start_and_leaves_it(tmp_path):
+    end = CIV1 + 12 * 3600 + C.PAD_S
+    far = _anchors(DEV0 - 8 * 3600, end) + [(end - AHEAD_S, end)]
+    opens_in_therapy = "\n".join([JHDR, _jrow(DEV0 - AHEAD_S, "Therapy")]) + "\n"
+    dest, clock, caps, jrnl = _box(tmp_path, anchors=far, journal=opens_in_therapy)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME), encoding="utf-8").read())
+    assert doc["deviceZoneMin"] is None and doc["reason"] == "no-witnessed-session-start"
+    assert doc["offsetSec"] is None
+    assert C.write_companions(dest, clock, caps, jrnl) == 0

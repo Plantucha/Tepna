@@ -14,12 +14,21 @@
 # AS11 reads ~1300 s fast, so a correct companion carries about +1300. A consumer that applies the
 # sign backwards turns a 21-minute error into a 42-minute one. `sign` in the file states the rule.
 #
-# 🔴 THE ZONE. The AS11 stamps its SD files in civil time at a FIXED UTC−4, with no daylight change.
+# 🔴 THE ZONE. The AS11 stamps its SD files in civil time at a zone of its own, with no daylight change.
 # Measured over 39 nights, 2026-10-20 → 2026-11-27: 37 of 39 BRP headers sit within −25…+9 s of the
 # device clock read at UTC−4, 0 of 39 at UTC−5 or UTC (board #9613). The box moved to UTC−5 on
 # 2026-11-01 and the SD stamps did not move. So the file carries `deviceZoneMin` beside the offset:
 #   host UTC ms = SD civil ms (read as if UTC) − deviceZoneMin·60 000 − offsetSec·1000
 # and `hostZoneMin` takes that to the box's own civil time.
+#
+# 🔴 THE ZONE IS MEASURED PER NIGHT (TZ-2, brief VIGIL-ZONE-TRAVELS). A clock reset abroad moves the
+# SD zone, and a constant would not notice. The card names each file by its start in device civil
+# time. The session journal (`SESSIONDETECT.csv`) holds the host instant at which the box first saw
+# Therapy, and the nearest clock anchor turns that instant into the device's own clock reading. The
+# zone is the file stamp minus that reading, and a real zone sits on the quarter-hour grid. A night
+# whose difference is off the grid, or that has no witnessed session start, gets `deviceZoneMin: null`
+# and a named `deviceZoneReason`, never the constant. `DEVICE_ZONE_MIN` is the expected value: the
+# file states it as `deviceZoneExpectedMin`, and `deviceZoneAsExpected` is the tripwire.
 #
 # ABSENCE (§∅). A night with fewer than two anchors in its window gets `offsetSec: null` and a reason,
 # never a zero: a zero says the clocks agreed. No host clock rows in the anchor span gives
@@ -27,6 +36,7 @@
 # rung 2), not as real time.
 from __future__ import annotations
 
+import bisect
 import datetime as _dt
 import glob
 import json
@@ -35,12 +45,28 @@ import re
 import time as _time
 
 import as11_clock
+import cpap_live
 
 SCHEMA = "tepna.cpap-clock/1"
 FILENAME = "Tepna_CPAPCLOCK.json"
 SIGN = "offsetSec = deviceEpochS - hostEpochS; hostEpochS = deviceEpochS - offsetSec"
 # Measured, not assumed: board #9613 (37/39 nights at UTC−4, both sides of the 2026-11-01 change).
+# Since TZ-2 this is the EXPECTED zone and a tripwire. The answer is each night's own measurement.
 DEVICE_ZONE_MIN = -240
+# A civil zone is a multiple of 15 min (UTC+5:45 and UTC+12:45 are real), from UTC−12 to UTC+14.
+ZONE_GRID_MIN = 15
+ZONE_LO_MIN = -12 * 60
+ZONE_HI_MIN = 14 * 60
+# The file stamp against the witnessed session start. Measured on 85 nights, 2026-08-26 → 2026-11-27:
+# 170 file stamps read −33…+9 s from the grid. The detector polls every ~30 s, so the box sees
+# Therapy up to one poll late.
+ZONE_TOL_S = 60.0
+# A session start is WITNESSED only when the box saw the machine out of Therapy this recently before
+# it saw Therapy. Measured over 86 starts: 85 gaps are at most 48 s, and one is 1409 s (the poll was
+# away, so that start has no witness). A journal that opens in Therapy has no witness at all.
+ONSET_WITNESS_S = 120.0
+# An anchor this near in host time gives the device reading at the start. The RTC walks ~4 ppm.
+ANCHOR_REACH_S = as11_clock.ENVELOPE_WINDOW_S
 # The anchor window: the night's EDF starts, padded on each side. The detector takes anchors only
 # while the stream is idle, so a night's own anchors sit BEFORE and AFTER its therapy. The RTC walks
 # ~4 ppm (#9613: +1292 → +1306 s over 38 days), so 6 h of pad adds under 0.1 s of spread, and the
@@ -52,12 +78,13 @@ _STAMP = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1
 _NIGHT = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 
 
-def edf_device_starts(names) -> list[float]:
+def edf_device_starts(names, zone_min: float = DEVICE_ZONE_MIN) -> list[float]:
     """The device-epoch second of each EDF's filename stamp, sorted. PURE.
 
-    The card names each file by its start in device civil time (`20261128_010506_BRP.edf`). Adding
-    the fixed zone puts it on the same axis as `AS11CLOCK.csv`'s `device_epoch_s`. A name with no
-    stamp, or a stamp with an impossible component (a 31 November), is skipped, never guessed."""
+    The card names each file by its start in device civil time (`20261128_010506_BRP.edf`). Taking
+    the zone off puts it on the same axis as `AS11CLOCK.csv`'s `device_epoch_s`. A name with no
+    stamp, or a stamp with an impossible component (a 31 November), is skipped, never guessed.
+    `zone_min=0` gives the civil stamp itself, read as if UTC."""
     out = []
     for name in names:
         m = _EDF.match(name)
@@ -68,8 +95,84 @@ def edf_device_starts(names) -> list[float]:
             civil = _dt.datetime(y, mo, d, h, mi, s, tzinfo=_dt.timezone.utc)
         except ValueError:  # an impossible component (31 November): not a stamp, so not a start
             continue
-        out.append(civil.timestamp() - DEVICE_ZONE_MIN * 60.0)
+        out.append(civil.timestamp() - zone_min * 60.0)
     return sorted(out)
+
+
+def witnessed_onsets_s(journal_text, *, witness_s: float = ONSET_WITNESS_S) -> list[float]:
+    """The host epoch second of each session start the box WITNESSED, ascending. PURE.
+
+    A start is a Therapy row whose previous observed row is not Therapy and is at most `witness_s`
+    older. A journal that opens in Therapy, and a Therapy row after a long silence, name no start:
+    the session began at an instant nobody saw. `cpap_live.journal_rows` drops the polls that never
+    reached the machine, so an outage inside one session mints no second start."""
+    out = []
+    prev_ms = prev_fg = None
+    for ms, fg in cpap_live.journal_rows(journal_text):
+        if fg == "Therapy" and prev_fg is not None and prev_fg != "Therapy" and ms - prev_ms <= witness_s * 1000.0:
+            out.append(ms / 1000.0)
+        prev_ms, prev_fg = ms, fg
+    return out
+
+
+def onset_device_readings(anchors, onsets_s, *, reach_s: float = ANCHOR_REACH_S) -> list[float]:
+    """What the device clock read at each witnessed start, on the `device_epoch_s` axis. PURE.
+
+    The anchor nearest in HOST time gives device − host, and no zone enters. A start with no anchor
+    within `reach_s` is left out: its reading was not measured, and a borrowed offset from another
+    week would be a guess."""
+    by_host = sorted(anchors)
+    hosts = [h for h, _ in by_host]
+    out = []
+    for onset in onsets_s:
+        i = bisect.bisect_left(hosts, onset)
+        near = [by_host[j] for j in (i - 1, i) if 0 <= j < len(by_host)]
+        if not near:
+            continue
+        host, dev = min(near, key=lambda a: abs(a[0] - onset))
+        if abs(host - onset) <= reach_s:
+            out.append(onset + (dev - host))
+    return out
+
+
+def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict:
+    """`{zoneMin, reason, stamps, residualS}` — the SD zone this night's own files measure. PURE.
+
+    Each distinct file stamp, read as if UTC, minus each device reading is a candidate zone. A
+    candidate counts when it sits inside UTC−12…UTC+14 and within `tol_s` of the quarter-hour grid.
+    The zone is the grid value that the most stamps support. `stamps` is that support, and
+    `residualS` is the largest distance from the grid among the supporting pairs.
+
+    `zoneMin` is None with a reason, never the expected constant (§∅):
+      · `no-witnessed-session-start` — no device reading lands inside the zone range of any stamp;
+      · `device-zone-off-grid`      — readings land in range, and none is near a whole quarter hour;
+      · `device-zone-ambiguous`     — two grid values hold the same top support."""
+    support: dict[int, set[float]] = {}
+    worst: dict[int, float] = {}
+    in_range = 0
+    for civil in sorted(set(edf_device_starts(edf_names, 0))):
+        for reading in onset_readings:
+            diff_s = civil - reading
+            if not ZONE_LO_MIN * 60.0 <= diff_s <= ZONE_HI_MIN * 60.0:
+                continue
+            in_range += 1
+            grid = int(round(diff_s / (ZONE_GRID_MIN * 60.0))) * ZONE_GRID_MIN
+            resid = round(abs(diff_s - grid * 60.0), 3)  # to the millisecond: the stamps are whole seconds
+            if resid > tol_s:
+                continue
+            support.setdefault(grid, set()).add(civil)
+            worst[grid] = max(worst.get(grid, 0.0), resid)
+    out = {"zoneMin": None, "reason": "no-witnessed-session-start", "stamps": 0, "residualS": None}
+    if not support:
+        if in_range:
+            out["reason"] = "device-zone-off-grid"
+        return out
+    top = max(len(v) for v in support.values())
+    winners = sorted(g for g, v in support.items() if len(v) == top)
+    if len(winners) > 1:
+        out["reason"] = "device-zone-ambiguous"
+        return out
+    return {"zoneMin": winners[0], "reason": None, "stamps": top, "residualS": worst[winners[0]]}
 
 
 def _floating_ms(stamp: str) -> float | None:
@@ -146,35 +249,57 @@ def host_sync(clock_logs, lo_ms: float, hi_ms: float) -> dict | None:
     }
 
 
-def night_companion(night: str, edf_names, anchors, clock_logs, *, pad_s: float = PAD_S, analyze_fn=None):
+def night_companion(
+    night: str, edf_names, anchors, clock_logs, *, onset_readings=(), pad_s: float = PAD_S, analyze_fn=None
+):
     """The companion document for one night, or None when there is nothing to write yet. PURE
     except for the box's local zone (`hostZoneMin`, `measuredAtMs`).
 
+    `onset_readings` is `onset_device_readings(...)`: the night's zone is measured from it, and a
+    night it cannot measure gets `deviceZoneMin: null`, no window and no offset. A consumer cannot
+    place a night with no zone, so it falls back as it does for a night with no companion.
+
     None when the folder holds no stamped EDF (no night to place), or when no anchor exists past the
-    window's end: the night's after-therapy anchors are not in yet, so the window is still open."""
-    starts = edf_device_starts(edf_names)
-    if not starts:
+    window's end: the night's after-therapy anchors are not in yet, so the window is still open. A
+    night with no measured zone has no window of its own, so it waits for an anchor past the latest
+    end that any zone gives."""
+    civil = edf_device_starts(edf_names, 0)
+    if not civil:
         return None
-    lo, hi = starts[0] - pad_s, starts[-1] + pad_s
-    if not anchors or max(d for _, d in anchors) < hi:
-        return None
-    scoped = [(h, d) for h, d in anchors if lo <= d <= hi]
+    zone = device_zone(edf_names, onset_readings)
+    zone_min = zone["zoneMin"]
     doc = {
         "schema": SCHEMA,
         "night": night,
         "sign": SIGN,
-        "deviceZoneMin": DEVICE_ZONE_MIN,
-        "windowDeviceEpochS": [lo, hi],
-        "edfFiles": len(starts),
-        "anchors": len(scoped),
+        "deviceZoneMin": zone_min,
+        "deviceZoneReason": zone["reason"],
+        "deviceZoneExpectedMin": DEVICE_ZONE_MIN,
+        "deviceZoneAsExpected": None if zone_min is None else zone_min == DEVICE_ZONE_MIN,
+        "deviceZoneStamps": zone["stamps"],
+        "deviceZoneResidualS": zone["residualS"],
+        "windowDeviceEpochS": None,
+        "edfFiles": len(civil),
+        "anchors": None,
         "offsetSec": None,
         "spanS": None,
         "measuredAtMs": None,
         "hostZoneMin": None,
         "hostSync": None,
         "hostSyncReason": None,
-        "reason": "no-anchors-in-window",
+        "reason": zone["reason"],
     }
+    newest = max((d for _, d in anchors), default=None)
+    if zone_min is None:
+        if newest is None or newest < civil[-1] - ZONE_LO_MIN * 60.0 + pad_s:
+            return None
+        return doc
+    starts = edf_device_starts(edf_names, zone_min)
+    lo, hi = starts[0] - pad_s, starts[-1] + pad_s
+    if newest is None or newest < hi:
+        return None
+    scoped = [(h, d) for h, d in anchors if lo <= d <= hi]
+    doc.update({"windowDeviceEpochS": [lo, hi], "anchors": len(scoped), "reason": "no-anchors-in-window"})
     if len(scoped) < 2:
         return doc
     res = (analyze_fn or as11_clock.analyze)(scoped)
@@ -243,7 +368,7 @@ def _companion_current(night_dir: str, names) -> bool:
     return len(edf_device_starts(names)) <= count
 
 
-def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str) -> int:
+def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, journal_path: str) -> int:
     """Write the companion into each card night folder that needs one. Returns the count written.
 
     All I/O. A night needs one when it holds none, or when it now holds more stamped EDFs than its
@@ -273,10 +398,15 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str) -> 
             anchors = as11_clock.anchor_rows(fh.read())
     except OSError:
         return 0  # the detector never ran: no companion, and a consumer falls back (#9603 rung 3)
+    try:
+        with open(journal_path, encoding="utf-8", errors="replace") as fh:
+            readings = onset_device_readings(anchors, witnessed_onsets_s(fh.read()))
+    except OSError:
+        return 0  # no session journal to read: the zone has no measurement, so no companion yet
     wrote = 0
     for n, names in todo:
         nd = os.path.join(datalog, n)
-        doc = night_companion(n, names, anchors, _clock_logs(captures_dir, n))
+        doc = night_companion(n, names, anchors, _clock_logs(captures_dir, n), onset_readings=readings)
         if doc is None:
             continue
         tmp = os.path.join(nd, FILENAME + ".tmp")

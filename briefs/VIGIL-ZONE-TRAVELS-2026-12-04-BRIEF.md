@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-04 · **Created:** 2026-12-04
+**Status:** IN-PROGRESS — 2026-12-04 (TZ-2 and TZ-3 met; TZ-1 open) · **Created:** 2026-12-04
 
 # The capture box records in the local zone of wherever it is
 
@@ -96,7 +96,7 @@ value and a tripwire, not the answer.
 - [ ] TZ-1: each night carries its zone name and offset. An off-box reader in `UTC` and in
       `Asia/Tokyo` resolves the same fold as the box does. A night without the value shows
       `zone_stated` false.
-- [ ] TZ-2: the companion measures the device zone per night and refuses an off-grid offset with a
+- [x] TZ-2: the companion measures the device zone per night and refuses an off-grid offset with a
       named reason. A test plants a device clock at UTC+9.
 - [x] TZ-3: the helper sets the zone from a GPS fix through `/api/clock/tz`, only while no sample
       file is open. A test plants a fix in Japan and one in Europe. Built and tested by Wren on
