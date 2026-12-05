@@ -1143,6 +1143,7 @@ function _ecgPostureSeries(json, t0Ms) {
   var acc = json.acc || (json.timeseries && json.timeseries.acc) || null;
   function push(tMin, pos) {
     if (pos == null) return;
+    if (tMin != null && !isFinite(tMin)) return; // IJ-1 F4: the same guard `hrvEpochs` applies to this fallback
     var tMs = t0Ms != null && tMin != null ? t0Ms + tMin * 60000 : null;
     out.push({ tMs: tMs, tMin: tMin, pos: String(pos).toLowerCase() });
   }
@@ -1254,7 +1255,17 @@ function adaptOxyDex(json, filename) {
   // v2.0: the top-level ganglior_events[] (if present) is the authoritative stream. Normalize it
   // ONCE, then bucket each event to exactly one night (the latest-starting night whose [t0Ms,endMs]
   // window contains its tMs) so a multi-night export can't double-count an event across nights.
-  var _topT0 = json && !Array.isArray(json) && json.recording && json.recording.startEpochMs != null ? json.recording.startEpochMs : null;
+  // IJ-1 F3: the same three-step anchor read as `_eventsFromEnvelope` — recording.startEpochMs, then a
+  // top-level startEpochMs, then t0Ms — each taken only as a finite number.
+  function _finAnchor(v) {
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  var _topT0 = null;
+  if (json && !Array.isArray(json)) {
+    _topT0 = _finAnchor(json.recording && json.recording.startEpochMs);
+    if (_topT0 == null) _topT0 = _finAnchor(json.startEpochMs);
+    if (_topT0 == null) _topT0 = _finAnchor(json.t0Ms);
+  }
   /* ∅ A3 — keep the whole envelope read, not just its events. The drops on this path belong to the
      FILE, because the per-night buckets below slice an already-parsed list and no night owns them. */
   var _topEnv =
@@ -1302,7 +1313,12 @@ function adaptOxyDex(json, filename) {
   var recs = [];
   nights.forEach(function (n, ni) {
     if (!n || typeof n !== 'object') return;
-    var t0Ms = n.t0Ms != null ? n.t0Ms : n.stats && n.stats.t0Ms != null ? n.stats.t0Ms : n.stats ? n.stats.startTs : null;
+    /* IJ-1 F1 — the anchor is a finite number or it is absent. A string anchor reached `new Date(str)`
+       in `fmtDate` and moved with the viewer zone, and `t0Ms + durMs` concatenated. `_eventsFromEnvelope`
+       already refuses this input, so the night path reads it the same way. */
+    var t0Ms = _finAnchor(n.t0Ms);
+    if (t0Ms == null) t0Ms = _finAnchor(n.stats && n.stats.t0Ms);
+    if (t0Ms == null) t0Ms = _finAnchor(n.stats && n.stats.startTs);
     var stats = n.stats || {};
     /* ∅ · A SAMPLE INDEX IS NOT A TIME UNTIL A STEP IS MEASURED ─────────────────────────────────
        The legacy synthesis below places a desat by `nadirIdx` and an arousal by `sp.idx` on the
@@ -1319,6 +1335,7 @@ function adaptOxyDex(json, filename) {
     var endMs = t0Ms != null && durMs != null ? t0Ms + durMs : null;
     var events = [];
     var _undated = 0;
+    var _undatedNoAnchor = false;
     /* ∅ A3 — `null` until a path that counts runs. The bucketed top-level path below slices an
        already-parsed list, so this night cannot own that file's drops, and the honest answer there
        stays unknown. */
@@ -1338,7 +1355,12 @@ function adaptOxyDex(json, filename) {
       devs.forEach(function (d) {
         if (d.artifact) return; // Part A: self-gated artifact desats are never emitted as ganglior_events
         var idx = d.nadirIdx != null ? d.nadirIdx : d.startIdx != null ? d.startIdx : null;
-        if (idx == null || t0Ms == null) return;
+        if (idx == null) return;
+        if (t0Ms == null) {
+          _undated++;
+          _undatedNoAnchor = true;
+          return;
+        }
         if (dt == null) {
           _undated++;
           return;
@@ -1379,7 +1401,14 @@ function adaptOxyDex(json, filename) {
       sevs.forEach(function (sp) {
         var p = parseTimestamp(sp.time, { dateAnchorMs: t0Ms, prevTMs: t0Ms, preferDMY: _spOrder.dmy, dmyLocked: _spOrder.locked });
         var tMs = p ? p.tMs : sp.idx != null && t0Ms != null && dt != null ? t0Ms + sp.idx * dt : null;
-        if (tMs == null && p == null && sp.idx != null) _undated++;
+        /* IJ-1 F2 — a bare `HH:MM:SS` stamp carries no date, so it rolls at the midnight wrap exactly as
+           `reconstructEventTMs` rolls an event: the window is [t0 − 60 s, t0 + 24 h). Without the roll a
+           spike 13 h after the start landed 11 h before it, and `gather` dropped it with no count. */
+        if (p && t0Ms != null && tMs < t0Ms - 60000 && typeof sp.time === 'string' && /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(sp.time.trim())) tMs += 86400000;
+        if (tMs == null && p == null && (sp.idx != null || t0Ms == null)) {
+          _undated++;
+          if (t0Ms == null) _undatedNoAnchor = true;
+        }
         if (tMs == null) return;
         var rise = sp.peak != null && sp.baseline != null ? sp.peak - sp.baseline : null;
         // ∅ an absent rise is NOT a 0.15 stand-in: no measured rise, no confidence (null).
@@ -1421,7 +1450,10 @@ function adaptOxyDex(json, filename) {
       }).length
     };
     // Additive and conditional: a night that placed every event adds no key (byte-identical exports).
-    if (_undated) summary.undatedEvents = _undated;
+    if (_undated) {
+      summary.undatedEvents = _undated;
+      if (_undatedNoAnchor) summary.undatedReason = 'no-anchor';
+    }
     // T2: oximetry REM proxy for cross-node staging consistency (single-signal estimate).
     // DEEP-AUDIT-2026-07-11 §7: the node now self-reports `plausible:false` when its HR-stability REM
     // estimator over-fires on quiet sleep (>30 % of the recording — every real night in the corpus). An
