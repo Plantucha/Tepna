@@ -3990,7 +3990,14 @@
        :1258: a null here must not become 0 one line later. */
     const spanSec = nnRes.spanSec > 0 ? nnRes.spanSec : null;
     const durSec = nnRes.activeSec > 0 ? nnRes.activeSec : rec.durSec > 0 ? rec.durSec : null;
-    const longRec = durSec != null && durSec >= 90 * 60;
+    /* ∅ 255 F2 (Tern batch 255, unit EZ-1) — THE GRADE READS THE BEAT-COVERED TIME AND NOTHING ELSE.
+       `durSec` above falls back to the FILE's length when no interval is usable. That fallback keeps
+       the rows that need a length. The record grade must not take it: a 2 h file with no usable
+       interval then read `longRec` true and the tier `overnight`. `coveredSec` is the active time
+       alone, null when there is none, and `longRec` and the tier below read it. On every record
+       with usable beats the two are the same number, so no existing grade moves. */
+    const coveredSec = nnRes.activeSec > 0 ? nnRes.activeSec : null;
+    const longRec = coveredSec != null && coveredSec >= 90 * 60;
     /* ── THE FILE'S OWN LENGTH, MEASURED BESIDE THE BEAT-COVERED ONE (Tern batch 121 A1, batch
        131 F1) ───────────────────────────────────────────────────────────────────────────────────
        `durSec` above is the ACTIVE time between beats and `spanSec` is the span of the beats. A
@@ -4559,7 +4566,12 @@
     // validity tier
     const durMin = durSec == null ? null : durSec / 60;
     let tier, tierMsg;
-    if (durMin == null) {
+    if (coveredSec == null && durMin != null) {
+      /* ∅ 255 F2 — the file has a length and the beats cover none of it. The tier names that, with
+         both numbers, and grades nothing from the file length. */
+      tier = 'insufficient';
+      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file — no interval is usable, so no validity tier can be graded`;
+    } else if (durMin == null) {
       /* `null < 2` is true in JavaScript, so an unguarded first arm graded an untimed record
          "insufficient" and, worse, `durMin.toFixed(1)` published `0.0` min for it. The tier names
          the absence instead of grading a number nobody measured. */

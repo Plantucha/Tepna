@@ -96182,6 +96182,51 @@
       T.ok('CONTROL · …and that value is in the physiological range', d.nn[2] >= 300 && d.nn[2] <= 2000, String(d.nn[2]));
     });
 
+    /* ── ∅ 255 F2 (Tern batch 255, unit EZ-1) — A RECORD WITH NO USABLE TIME GETS NO OVERNIGHT GRADE ──
+       With no usable interval the record's duration falls back to the FILE's length, and the grade
+       read that fallback: a 2 h file whose every interval is a gap graded `overnight`.
+       THE PLANT: one beat every 15 s, over the 10 s gap cut, for 2 hours. Every interval is a gap,
+       so the beat-covered time is zero and the file is 120 minutes long. */
+    group('∅ ECGDex — a file whose beats cover no time is graded from the covered minutes, never the file length (255 F2)', 'ecgdex-dsp · absence · tier · plant · EZ-1', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function') {
+        T.skip('ECGDSP.analyze + genSynthetic available', 'not loaded');
+        return;
+      }
+      var FS = 130,
+        T0 = Date.UTC(2026, 6, 31, 0, 0, 0);
+      var SYN = E.genSynthetic({ durSec: 60, fs: FS, scenario: 'overnight' });
+      var peak = 0;
+      for (var i = 0; i < 2000; i++) if (Math.abs(SYN.int16[i]) > Math.abs(SYN.int16[peak])) peak = i;
+      var tpl = SYN.int16.slice(Math.max(0, peak - 40), peak + 90);
+      var sparse = function (stepSec, nB) {
+        var step = Math.round(stepSec * FS),
+          a = new Int16Array(step * nB);
+        for (var k = 0; k < nB; k++) for (var m = 0; m < tpl.length; m++) a[k * step + m] = tpl[m];
+        return a;
+      };
+      /* `durSec` is the FILE's length, the field the parser sets on every parsed record. */
+      var long = E.analyze({ int16: sparse(15, 480), fs: FS, source: 'synthetic', t0Ms: T0, durSec: 15 * 480 });
+      T.ok(
+        'ANTI-VACUITY · the plant is a 2 h file with no interval series',
+        long && long.hrvAbsentReason === 'no-interval-series' && long.durMin >= 90,
+        JSON.stringify([long && long.hrvAbsentReason, long && long.durMin])
+      );
+      T.eq('the 2 h file with no usable interval is graded insufficient, never overnight', long.tier, 'insufficient');
+      T.ok('…and the message prints the covered minutes beside the file length', /^0 min of beat-covered time in a 120-min file/.test(String(long.tierMsg)), String(long.tierMsg));
+      T.eq('…and the long-record flag is off, so no sleep-only analysis runs on it', long.longRec, false);
+      T.ok('…and no sleep stage is drawn from it', !long.stages || long.stages.length === 0, String(long.stages && long.stages.length));
+      /* CONTROL · a record with usable beats keeps its grade and its wording. */
+      var ctrl = E.analyze({ int16: SYN.int16, fs: FS, source: 'synthetic', t0Ms: T0 });
+      T.ok(
+        'CONTROL · a 60 s record with real beats keeps the short-duration wording',
+        ctrl.tier === 'insufficient' && ctrl.tierMsg === '< 2 min — HRV not reliable',
+        JSON.stringify([ctrl.tier, ctrl.tierMsg])
+      );
+      var six = E.analyze({ int16: E.genSynthetic({ durSec: 360, fs: FS, scenario: 'overnight' }).int16, fs: FS, source: 'synthetic', t0Ms: T0 });
+      T.ok('CONTROL · a 6 min record with real beats keeps the short tier', six.tier === 'short' && /^5-min standard/.test(six.tierMsg), JSON.stringify([six.tier, six.tierMsg]));
+    });
+
     group('§∅ the trio HR walk refuses an RR interval that touches a blanking run', 'ecgdex-dsp · sensor-trio · §∅ · source-scan · regression', function (T) {
       var E = env.ECGDSP || env.EcgDsp;
       if (!E) {

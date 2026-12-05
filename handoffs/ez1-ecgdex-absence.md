@@ -41,7 +41,11 @@ Not done for item 1: check each surface that explains `hrvAbsentReason` for the 
 Item 2 is done and committed with item 1: `_usable` in `buildNN`, and the group "255 F1" passes
 with 9 assertions.
 
-Next step: item 3 (grade the record from the beat-covered minutes). Then items 4 to 7,
+Item 3 is done and committed: `coveredSec` feeds `longRec` and the tier, and the group "255 F2"
+passes with 7 assertions.
+
+Next step: item 4 (carry the short-gap seconds on the epoch row beside `coveredSec`, in
+`epochEngine`). Then items 5 to 7,
 then typecheck, lint, `build.mjs --all`, the ECGDex goldens, `verify-fixtures`, the changeset and
 the PR.
 
