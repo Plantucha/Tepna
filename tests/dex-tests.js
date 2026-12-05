@@ -96077,6 +96077,111 @@
        lanes — and the worker's USE of it is pinned structurally, because the un-wired site is the thing
        under test, never the mechanism. The pin strips comments first: the fix's own comment names the
        symbol the scan searches for. Residue `2026-10-17-sample-parsers-called-without-their-sidecar`. */
+    /* ── ∅ 239 S2 (Tern batch 239, unit EZ-1) — THE NIGHT MEAN HR READS NO BEAT OF A BLANKING SPAN ──
+       The box's `_ECGRUNS.txt` names a run of samples it never measured. `epochEngine` refused the
+       window, and the night `hr` and `meanRR` still read the intervals of the peaks inside the run.
+       THE PLANT: 20 minutes at 60 bpm, and 120 bpm inside the 100 s run alone. So the run's beats
+       are separable from the rest by their rate, and the night mean says whether it read them. */
+    group('∅ ECGDex — the night mean HR drops each interval whose beat sits in a blanking span (239 S2)', 'ecgdex-dsp · absence · blanking-span · plant · EZ-1', function (T) {
+      var E = env.ECGDSP || env.ECGDex;
+      if (!E || typeof E.parseECG !== 'function' || typeof E.analyze !== 'function') {
+        T.skip('ECGDSP.parseECG / analyze', 'not provided in this runner');
+        return;
+      }
+      var FS = 130,
+        N = FS * 60 * 20,
+        T0 = Date.UTC(2026, 5, 17, 1, 0, 0),
+        A = 39000,
+        B = 52000;
+      var textOf = function (fastInRun) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];ecg [uV]'],
+          step = Math.round(1e9 / FS);
+        for (var i = 0; i < N; i++) {
+          var iso = new Date(T0 + Math.round((i * 1000) / FS)).toISOString().replace('Z', '').slice(0, 23);
+          var period = fastInRun && i >= A && i < B ? FS / 2 : FS;
+          var ph = i % period,
+            v = 20 * Math.sin((2 * Math.PI * i) / 37);
+          if (ph === 0) v += 900;
+          else if (ph === 1) v -= 300;
+          else if (ph === 2) v += 120;
+          rows.push(iso + ';' + i * step + ';' + v.toFixed(1));
+        }
+        return rows.join('\n') + '\n';
+      };
+      var RUNS = [
+        '# stream=ecg rule=stuck min_run=30 merge_gap_max=4 total_runs=1 examined=' + N,
+        'Phone timestamp;stream;value;first_index;n_samples;dur_ms;closed;rule;bracket;contact',
+        '# stream=ecg channel=ecg [uV] class=variable ratio=1.0 top2=1,2 share=1.000 decided_at=64runs window=0 confirmed=1 at=2026-06-17T01:00:04.000',
+        '2026-06-17T01:05:00.000;ecg [uV];19164;' + A + ';' + (B - A) + ';100000.0;1;stuck;varied/varied;none'
+      ].join('\n');
+      var run = function (text, opts) {
+        var rec = opts ? E.parseECG(text, opts) : E.parseECG(text);
+        return E.analyze(rec);
+      };
+      var FAST = textOf(true);
+      var bare = run(FAST, null),
+        blanked = run(FAST, { runsText: RUNS }),
+        steady = run(textOf(false), { runsText: RUNS });
+      var effOf = function (r) {
+        return (r && r.sidecarEpochEffect) || {};
+      };
+      T.ok(
+        'CONTROL · with no sidecar the night mean reads the fast beats, so the plant can move it',
+        bare && bare.hr > 61 && bare.meanRR < 990,
+        JSON.stringify([bare && bare.hr, bare && bare.meanRR])
+      );
+      T.eq('the night HR over the measured beats alone is the 60 bpm of the plant', blanked && blanked.hr, 60);
+      T.eq('…and the mean interval is its 1000 ms', blanked && blanked.meanRR, 1000);
+      T.ok('the night keeps its figures: reduced coverage annotates, it does not refuse', blanked && blanked.hrvAbsentReason == null, String(blanked && blanked.hrvAbsentReason));
+      T.ok(
+        'the record counts the intervals it dropped, beside the run it placed',
+        effOf(blanked).blankedIntervals > 50 && effOf(blanked).placed && effOf(blanked).placed.blankingRuns === 1,
+        JSON.stringify([effOf(blanked).blankedIntervals, effOf(blanked).placed])
+      );
+      T.eq('CONTROL · a steady record under the same run keeps 60 bpm, so the fix removes beats and invents none', steady && steady.hr, 60);
+      T.ok('CONTROL · …and it too counts dropped intervals: the run is honoured whatever its beats look like', effOf(steady).blankedIntervals > 50, String(effOf(steady).blankedIntervals));
+      /* THE REFUSAL SIDE. A run over the whole record leaves no measured interval. The interval
+         family refuses, and the reason names the blanking, not the removed-span reason beside it. */
+      var ALL = RUNS.replace(';' + A + ';' + (B - A) + ';', ';0;' + N + ';');
+      var none = run(FAST, { runsText: ALL });
+      T.eq('a run over the whole record refuses the interval family under its own name', none && none.hrvAbsentReason, 'blanking-span');
+      T.ok('…and hr and meanRR are null, never a figure of the fill', none && none.hr === null && none.meanRR === null, JSON.stringify([none && none.hr, none && none.meanRR]));
+      T.ok(
+        '…and the display HR refuses with them or rides its own epoch basis',
+        none && (none.dispHr === null || none.dispBasis !== 'whole-record'),
+        JSON.stringify([none && none.dispHr, none && none.dispBasis])
+      );
+    });
+
+    /* ── ∅ 255 F1 (Tern batch 255, unit EZ-1) — THE FILL TAKES NO SPAN FOR A NEIGHBOUR ──────────────
+       `buildNN` repairs an out-of-range interval from its local median. With no usable median it took
+       `nn[k + 1] || nn[k - 1]` unchecked, so a slot beside a removed span received a copy of the span.
+       THE PLANT: three beats. Slot 1 is out of range, slot 0 is out of range, and slot 2 crosses a
+       30 s gap. No neighbour is a heartbeat interval, so the slot must keep its own value. */
+    group('∅ ECGDex buildNN — an out-of-range slot never takes a gap-crossing or out-of-range neighbour (255 F1)', 'ecgdex-dsp · absence · buildNN · plant · EZ-1', function (T) {
+      var E = env.ECGDSP || env.ECGDex;
+      if (!E || typeof E.buildNN !== 'function') {
+        T.skip('ECGDSP.buildNN', 'not provided in this runner');
+        return;
+      }
+      var good = [1, 1, 1];
+      var r = E.buildNN([0, 2.5, 32.5], [5000, 2500, 30000], good, 0.5, 0.2);
+      T.ok('the series keeps its length', r && r.nn && r.nn.length === 3, JSON.stringify(r && Object.keys(r)));
+      T.eq('the slot keeps its measured value: no neighbour is a heartbeat interval', r.nn[1], 2500);
+      T.ok('…and it never holds the 30 s span of the slot beside it', r.nn[1] !== 30000);
+      T.ok('…and the slot stays marked, so a reader knows not to trust it', r.corrected && r.corrected[1] === 1, JSON.stringify(r.corrected && Array.from(r.corrected)));
+      T.ok('the gap-crossing slot is marked as a span and is not repaired', r.spansGap && r.spansGap[2] === 1 && r.nn[2] === 30000, JSON.stringify([r.spansGap && Array.from(r.spansGap), r.nn[2]]));
+      /* CONTROL · the fill still works. The neighbour after the slot is in range, and its own SQI
+         is under the floor, so the local median is empty and the neighbour road is the one taken. */
+      var c = E.buildNN([0, 2.5, 3.3], [5000, 2500, 800], [1, 1, 0.1], 0.5, 0.2);
+      T.eq('CONTROL · an in-range neighbour with no gap still fills the slot', c.nn[1], 800);
+      T.ok('CONTROL · …and the filled slot is marked corrected', c.corrected[1] === 1);
+      /* CONTROL · the neighbour BEFORE the slot is taken when the one after is a span. */
+      var d = E.buildNN([0, 0.9, 3.4, 33.4], [900, 900, 2500, 30000], [0.1, 0.1, 1, 1], 0.5, 0.2);
+      T.eq('CONTROL · with a span after the slot, the in-range neighbour before it fills the slot', d.nn[2], d.nn[1]);
+      T.ok('CONTROL · …and that value is in the physiological range', d.nn[2] >= 300 && d.nn[2] <= 2000, String(d.nn[2]));
+    });
+
     group('§∅ the trio HR walk refuses an RR interval that touches a blanking run', 'ecgdex-dsp · sensor-trio · §∅ · source-scan · regression', function (T) {
       var E = env.ECGDSP || env.EcgDsp;
       if (!E) {
