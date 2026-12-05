@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (DSP, export, registry, app surface and guide BUILT on `claude/ppgv-lrk`; Checks A and B ran and both missed their criteria, recorded in §5.1; `npm run check` passed all 77 steps on the merged tree; the browser suite of §6 item 3 reached no verdict on the rig and waits for the CI lane — verified 2026-12-05) · **Created:** 2026-11-28
+**Status:** IN-PROGRESS (DSP, export, registry, app surface and guide BUILT on `claude/ppgv-lrk`; Checks A and B ran and both missed their criteria, recorded in §5.1; `npm run check` passed on the merged tree; the browser suite that §6 names gave no verdict on the rig and waits for the CI lane — verified 2026-12-05) · **Created:** 2026-11-28
 
 # Pulse-amplitude variability in PpgDex (PPGV), from Kiselev 2024
 
