@@ -1110,6 +1110,31 @@ def test_the_quantised_ring_stream_is_never_paired(tmp_path):
     assert rows and all(r["transport"] is None for r in rows)
 
 
+def test_a_quantised_duration_stream_never_PARTNERS_a_real_stream_of_the_same_device(tmp_path):
+    """The exclusion fires only where a test can see it: ONE device, one `_DURATION_S` pseudo-stream
+    and one real stream beside it.
+
+    The test above writes two duration streams under one `meas`, so `per` holds a single key and the
+    `len(streams) < 2` guard answers before the exclusion is ever consulted. The ring's real nights
+    carry a raw PPG frame stream beside the 1 Hz vitals, and there the exclusion is the only thing
+    between a 1 s quantum and a published transport share.
+    """
+    import nightqc
+
+    a, b = _clock_plus_noise()
+    _write_two_streams(
+        os.path.join(tmp_path, "Tepna_25_PMDARRIVAL.csv"),
+        a,
+        b,
+        meas_a="OXYLIVE_DURATION_S",
+        meas_b="PPG_FRAME",
+        dev="Wellue",
+    )
+    rows = nightqc.arrival_quality(str(tmp_path))
+    assert {r["meas"] for r in rows} == {"OXYLIVE_DURATION_S", "PPG_FRAME"}, rows
+    assert all(r["transport"] is None for r in rows), [(r["meas"], r["transport"]) for r in rows]
+
+
 def test_transport_share_returns_None_when_the_pair_is_too_short():
     import nightqc
 
