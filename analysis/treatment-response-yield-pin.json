@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "7f86f5b7608c"
+      "pulsedex-dsp.js": "41e6ae49c045"
     }
   },
   "yield": {
@@ -704,11 +704,18 @@
       "old": "46970a78d5fc",
       "new": "7f86f5b7608c",
       "reason": "PZ-1: rmssd, pnn50 and sdsd skip a pair across a removed beat, and the result carries new count fields. The counts did not change: 233 tx and 239 flat."
+    },
+    {
+      "date": "2026-12-05",
+      "file": "pulsedex-dsp.js",
+      "old": "7f86f5b7608c",
+      "new": "41e6ae49c045",
+      "reason": "PZ-1: the removed-beat count sums without a zero default, for the absence-regression gate. The counts did not change: 233 tx and 239 flat."
     }
   ],
-  "measuredAt": "2026-12-05T13:49:46.876Z",
+  "measuredAt": "2026-12-05T14:19:02.342Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "2fae1e6b1"
+    "commit": "e84e0db96"
   }
 }

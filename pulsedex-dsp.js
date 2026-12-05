@@ -2465,7 +2465,7 @@
    *  @param {...(number|null|undefined)} counts @returns {number|null} */
   function _pdRemovedCount(...counts) {
     let n = null;
-    for (const c of counts) if (typeof c === 'number' && isFinite(c)) n = (n || 0) + c;
+    for (const c of counts) if (typeof c === 'number' && isFinite(c)) n = n == null ? c : n + c;
     return n;
   }
 
