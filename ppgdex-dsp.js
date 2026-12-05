@@ -3481,6 +3481,76 @@
     const feet = refineFeet(bp, peaks, T);
     return { peaks, feet, T };
   }
+  /* PF-1 — A PULSE-LESS SPAN IS FOUND IN THE RAW CHANNEL, WHERE NO FILTER HAS TOUCHED IT
+     (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`). A sample is quiet when the raw range
+     over the one-beat window centred on it stays below `floor`. A held gap sample is never quiet: the
+     gap path drops those beats and counts them itself. Each quiet run widens by the half window that
+     the centring cost it, and a span shorter than `minLen` samples is no span. Monotone deques keep
+     the window range O(n). */
+  function pulseLessSpans(x, h, floor, gap, minLen) {
+    const n = x.length;
+    const spans = [];
+    if (!(h > 0) || n < 2 * h + 1) return spans;
+    const qMax = new Int32Array(n);
+    const qMin = new Int32Array(n);
+    let aH = 0,
+      aT = 0,
+      bH = 0,
+      bT = 0,
+      s0 = -1;
+    const close = (end) => {
+      if (s0 < 0) return;
+      const a = Math.max(0, s0 - h),
+        b = Math.min(n - 1, end + h);
+      if (b - a + 1 >= minLen) spans.push([a, b]);
+      s0 = -1;
+    };
+    for (let j = 0; j < n; j++) {
+      while (aT > aH && x[qMax[aT - 1]] <= x[j]) aT--;
+      qMax[aT++] = j;
+      while (bT > bH && x[qMin[bT - 1]] >= x[j]) bT--;
+      qMin[bT++] = j;
+      const i = j - h;
+      if (i < h) continue;
+      while (qMax[aH] < i - h) aH++;
+      while (qMin[bH] < i - h) bH++;
+      const quiet = x[qMax[aH]] - x[qMin[bH]] < floor && !(gap && gap[i]);
+      if (quiet) {
+        if (s0 < 0) s0 = i;
+      } else close(i - 1);
+    }
+    close(n - 1 - h);
+    return spans;
+  }
+  /* PF-1 — THE TRANSIENT A SPAN INJECTS, BY LINEARITY. `bandpass` is linear, so the band-passed
+     record equals the band-passed clean record plus the band-passed difference. Inside the span the
+     difference is the raw value minus the level the record held either side of it (the mean over
+     `lead` samples, joined by a straight line). Outside it the difference is zero. The pulse the span
+     lost is left out: the beats inside the span already leave the list as pulse-less. Returns the
+     transient over the span plus the filter's own pad each side, or null when no level is readable. */
+  function stepTransient(x, s0, s1, lead, fs, lo, hi) {
+    const mean = (a, b) => {
+      let t = 0,
+        c = 0;
+      for (let i = Math.max(0, a); i < Math.min(x.length, b); i++) {
+        t += x[i];
+        c++;
+      }
+      return c > 0 ? t / c : null;
+    };
+    const before = mean(s0 - lead, s0),
+      after = mean(s1 + 1, s1 + 1 + lead);
+    const lb = before != null ? before : after,
+      la = after != null ? after : before;
+    if (lb == null || la == null) return null;
+    const pad = Math.round((3 * fs) / lo);
+    const g0 = Math.max(0, s0 - pad),
+      g1 = Math.min(x.length - 1, s1 + pad);
+    const d = new Float32Array(g1 - g0 + 1);
+    const span = Math.max(1, s1 - s0);
+    for (let i = s0; i <= s1; i++) d[i - g0] = x[i] - (lb + ((la - lb) * (i - s0)) / span);
+    return { g0, y: bandpass(d, fs, lo, hi) };
+  }
   // intersecting-tangent systolic foot per peak (PPI timing point). Extracted so BOTH
   // the single-channel detectBeats and the 3-LED consensus (feet re-derived on the
   // reference channel) share ONE implementation.
@@ -7403,18 +7473,19 @@
        fiducial list by the SAME path §3's gap beat takes, so §4's `bridged` marks the interval that
        spans it and the clean-interval mask excludes it. The record then carries `refFlatBeats`,
        `refFlatPct` and `refFlatReason`, so a shorter beat train states its own cause.
-       WHAT THIS DOES NOT REPAIR, and it is measured: rMSSD reads 6.3 ms on plant P7 either side of
-       the exclusion, because `correctRR` already rejected the wild intervals those feet produced.
-       The residual belongs to a SECOND mechanism — the band-pass recovery past the end of a
-       pulse-less stretch displaces the next feet by ~40 ms with normal amplitude — and it is logged
-       as residue rather than answered by a constant fitted to this plant. A foot rebuilt from the
-       voted peak and a median foot-to-peak offset was measured too: it also published 6.3 ms, and it
-       invents an offset the record never carried.
+       WHAT A2 ALONE DOES NOT REPAIR, and it is measured: rMSSD read 6.3 ms on plant P7 either side
+       of this exclusion, because `correctRR` already rejected the wild intervals those feet produced.
+       The residual belongs to a SECOND mechanism — the band-pass ringing at each edge of a
+       pulse-less stretch displaces the next feet by ~40 ms with normal amplitude. PF-1 below answers
+       it from the raw channel, under the floor this block already carries, and plant P7 now publishes
+       0.6 ms. A foot rebuilt from the voted peak and a median foot-to-peak offset was measured too:
+       it also published 6.3 ms, and it invents an offset the record never carried.
        A RUN DECIDES, NEVER A VALUE: the floor is a fraction of the record's own median beat
        amplitude, so a dim LED is not a flat one, and one low beat is not a dropout. */
     const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude
     const REF_FLAT_MIN_RUN = 3; // consecutive beats — one low beat is a beat
     const refFlatSet = new Set();
+    const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
     {
       const nB = cons.peaks.length;
@@ -7438,13 +7509,75 @@
         if (j - k >= REF_FLAT_MIN_RUN) for (let m = k; m < j; m++) refFlatSet.add(m);
         k = j;
       }
+      /* PF-1 — THE STEP AT EACH EDGE OF A PULSE-LESS RUN RINGS THE BAND-PASS, AND THE RINGING READS AS
+         A LOUD BEAT (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`, Heron #12075).
+         Measured on plant P7 (a 6 s run on the reference LED): the beats beside the run read 4 to 21
+         times the median amplitude, so the floor above flagged only 3 of them. Beat 128 sits 2 s past
+         the run, reads 1.2 times the median, and its foot moved 42.8 ms. A 3 s run flagged no beat at
+         all and published rMSSD 6.3 ms against 0.1 ms clean. Two steps answer it, and neither adds a
+         constant:
+         1. The pulse-less span is found in the RAW reference channel by `pulseLessSpans`, with the same
+            fraction and the same run length as the floor above. Each beat whose peak sits in a span is
+            pulse-less.
+         2. `stepTransient` computes the ringing that span injects. A beat whose foot search window
+            (`refineFeet` searches from the previous peak to this one) carries ringing above the same
+            floor joins `refSettleSet`. It leaves the list by the same path, with its own count. */
+      const raw = chIn[keepIdx[refIdxUsed]];
+      const gapMask = rec.gap || null;
+      const dPk = [];
+      for (let k = 1; k < nB; k++) dPk.push(Math.round(cons.peaks[k]) - Math.round(cons.peaks[k - 1]));
+      const Tb = dPk.length ? Math.round(median(dPk)) : 0;
+      const rr = [];
+      for (let k = 1; k < nB; k++) {
+        let lo = Infinity,
+          hi = -Infinity;
+        for (let i = Math.max(0, Math.round(cons.peaks[k - 1])); i < Math.min(raw.length, Math.round(cons.peaks[k])); i++) {
+          if (gapMask && gapMask[i]) continue;
+          if (raw[i] < lo) lo = raw[i];
+          if (raw[i] > hi) hi = raw[i];
+        }
+        if (hi > lo) rr.push(hi - lo);
+      }
+      const rawFloor = rr.length ? REF_FLAT_FRAC * median(rr) : null;
+      if (Tb > 1 && rawFloor != null && rawFloor > 0 && aFloor != null) {
+        const hiHz = rec.footHiHz > 0 ? rec.footHiHz : 8.0;
+        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
+          for (let k = 0; k < nB; k++) {
+            const p = Math.round(cons.peaks[k]);
+            if (p >= s0 && p <= s1) refFlatSet.add(k);
+          }
+          const tr = stepTransient(raw, s0, s1, Tb, rec.fs, 0.5, hiHz);
+          if (!tr) continue;
+          const g1 = tr.g0 + tr.y.length - 1;
+          for (let k = 0; k < nB; k++) {
+            const b = Math.round(cons.peaks[k]);
+            const a = k > 0 ? Math.round(cons.peaks[k - 1]) + 1 : Math.max(0, b - Tb);
+            if (b < tr.g0 || a > g1) continue;
+            let m = 0;
+            for (let i = Math.max(a, tr.g0); i <= Math.min(b, g1); i++) {
+              const v = Math.abs(tr.y[i - tr.g0]);
+              if (v > m) m = v;
+            }
+            if (m > aFloor) refSettleSet.add(k);
+          }
+        }
+        for (const k of refFlatSet) refSettleSet.delete(k);
+      }
     }
     const refFlatBeats = refFlatSet.size;
+    const refSettleBeats = refSettleSet.size;
 
     const refFlatPct = cons.peaks.length > 0 ? (100 * refFlatBeats) / cons.peaks.length : null;
     if (refFlatBeats > 0)
       refFlatReason =
         'the reference channel lost its pulse over ' + refFlatBeats + ' beat(s), so those beats left the fiducial list, and every interval that bridges them is excluded from the clean mask';
+    // PF-1: the clause is present only when the edge ringing moved a beat, so an A2-only record keeps its reason byte for byte.
+    if (refSettleBeats > 0)
+      refFlatReason =
+        (refFlatReason || 'the reference channel lost its pulse') +
+        '; the band-pass ringing at the edges of that run reached the foot search window of ' +
+        refSettleBeats +
+        ' more beat(s), so they left the list the same way';
     // A beat whose foot→peak span touches a rejected sentinel is a GAP, not a measurement — its
     // timing would rest on held values. Drop it. This is the same discipline the 3-LED path applies
     // to a 1-of-3 beat: dropped, never median-filled, never interpolated.
@@ -7452,10 +7585,11 @@
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
-    if (rec.gap || refFlatBeats > 0) {
+    if (rec.gap || refFlatBeats > 0 || refSettleBeats > 0) {
       const bad = rec.gap ? gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
       for (const k of refFlatSet) bad.add(k);
+      for (const k of refSettleSet) bad.add(k);
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
            TIME — the interval between them silently spans the removed beat and reads ~2x true. That
@@ -8360,12 +8494,14 @@
        denominator is the load-bearing half, measured on a true twin (one carrier, one seed, the rail
        the only difference; a 180 s ceiling run inside epoch 0 of a 600 s record):
 
-         epoch 0, rail   omittedIntervals 2 of  58  (3.4 %)   sdnn 163.0
+         epoch 0, rail   omittedIntervals 1 of  60  (1.7 %)   sdnn 165.5
          epoch 0, clean  omittedIntervals 2 of 160  (1.3 %)   sdnn 163.7
          epoch 1, both   omittedIntervals 2 of 176  (1.1 %)   sdnn 188.7   ← untouched control
 
+       PF-1 moved the rail row: it drops the beats the rail's edge ringing displaced, so the rail
+       epoch keeps 60 intervals with 1 flagged, where it kept 58 with 2 before.
        A saturated span REMOVES BEATS, so there are no intervals inside it to flag: the flagged
-       share barely moves while the population falls 64 %. That is why NO GATE ARM READS THIS SHARE.
+       share barely moves while the population falls 62 %. That is why NO GATE ARM READS THIS SHARE.
        A floor on `omittedPct` — at `correctionRate`'s 20 %, or anywhere else — would have been an
        arm that cannot fire on the one case it was written for, which is worse than no arm, and the
        threshold would have looked principled while measuring the wrong population. The disclosure
@@ -8748,6 +8884,7 @@
       refFlatBeats,
       refFlatPct: refFlatPct == null ? null : Math.round(refFlatPct * 10) / 10,
       refFlatReason,
+      refSettleBeats,
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
       ppiCorrFootPct: r1n(_rateFoot),
       ppiCorrPeakPct: r1n(_ratePeak),
@@ -10629,6 +10766,8 @@
         refFlatReason: r.refFlatReason || null,
         refFlatBeats: nz(r.refFlatBeats),
         refFlatPct: nz(r.refFlatPct),
+        // PF-1: present only when the edge ringing excluded a beat, so a clean export keeps its bytes.
+        refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
