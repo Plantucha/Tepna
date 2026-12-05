@@ -13385,6 +13385,9 @@
         'independent',
         'inertReason',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'ok',
         'ppm',
         'ppmReason',
@@ -13418,6 +13421,9 @@
         'drawnShare',
         'independent',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'note',
         'ok',
         'ppm',
@@ -13439,6 +13445,9 @@
         'drawnShare',
         'independent',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'ok',
         'ppm',
         'ppmReason',
@@ -13468,7 +13477,9 @@
           return b.indexOf(k) < 0 && c.indexOf(k) < 0;
         });
       }
-      T.eq('fifteen keys sit in all three publishers', interOf(interOf(DECLARED_PPG, DECLARED_ECG), DECLARED_MOTION), [
+      /* EIGHTEEN since HA-1: the three anchor-loss counts sit in all three publishers, each present
+         only when non-zero (row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`). */
+      T.eq('eighteen keys sit in all three publishers', interOf(interOf(DECLARED_PPG, DECLARED_ECG), DECLARED_MOTION), [
         'anchors',
         'applied',
         'deviceDrawn',
@@ -13476,6 +13487,9 @@
         'drawnShare',
         'independent',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'ok',
         'ppm',
         'ppmReason',
@@ -29633,7 +29647,7 @@
       T.eq('SEO-1 · a nested index.html maps to its folder', servedPath('papers/index.html'), 'papers/');
       T.eq('SEO-1 · a name that holds html loses only its extension', servedPath('html-notes.html'), 'html-notes');
       T.eq('SEO-1 control · a non-page path keeps its extension', servedPath('tepna-og.png'), 'tepna-og.png');
-      T.ok('SEO-1 · the canonical and the sitemap both read servedPath', /BASE \+ servedPath\(t\.rel\)/.test(src) && /<loc>\$\{BASE \+ servedPath\(p\)/.test(src));
+      T.ok('SEO-1 · the canonical and the sitemap both read servedPath', /BASE \+ servedPath\(t\.urlRel \|\| t\.rel\)/.test(src) && /<loc>\$\{BASE \+ servedPath\(p\)/.test(src));
       ['CPAPDex', 'ECGDex', 'GlucoDex', 'HRVDex', 'Integrator', 'OxyDex', 'PpgDex', 'PulseDex'].forEach(function (app) {
         var h = rd(app + '.src.html');
         var can = /<link rel="canonical" href="([^"]*)">/.exec(h);
@@ -29641,6 +29655,117 @@
         T.eq('SEO-1 · ' + app + ' canonical names the served URL', can && can[1], 'https://tepna.net/' + app);
         T.eq('SEO-1 · ' + app + ' og:url equals its canonical', og && og[1], can && can[1]);
       });
+    });
+
+    /* SM-1 (Tern batch 212 shapes 2 to 4, batch 216 S12) — EACH APP AND EACH PAPER DESCRIBES ITSELF FROM
+       THE ROSTER. 34 served pages carried no description, only the front page carried JSON-LD, and that
+       hand-typed copy named 7 of the 9 served nodes. The app legs read each `<App>.src.html`; the paper
+       legs read each paper that has a served copy; the front-page leg holds the node list to
+       `suite.manifest.json`. An app source must hold NO JSON-LD script: the bundler hashes every inline
+       script, so one moved `manifestHash` on all 10 bundles (measured 2026-12-05). */
+    group('SM-1 · each app and paper carries a roster description, JSON-LD and one h1', 'tools · build-docs · head meta', function (T) {
+      if (!(env.nodeFs && env.nodePath && typeof env.repoRoot === 'string')) {
+        T.skip('env.nodeFs provided to the runner', 'Node-lane only (reads repo sources)');
+        return;
+      }
+      var fs = env.nodeFs;
+      var at = function (rel) {
+        return env.nodePath.join(env.repoRoot, rel);
+      };
+      var rd = function (rel) {
+        return String(fs.readFileSync(at(rel), 'utf8'));
+      };
+      var count = function (h, re) {
+        return (h.match(re) || []).length;
+      };
+      var autoBlock = function (h) {
+        var m = /<!-- meta:auto\b[\s\S]*?<!-- \/meta:auto -->/.exec(h);
+        return m ? m[0] : '';
+      };
+      var roster = JSON.parse(rd('suite.manifest.json'));
+      var nodes = roster.nodes.filter(function (n) {
+        return !n.planned && n.deploy !== false && n.app;
+      });
+      var apps = nodes.concat(
+        (roster.fusion || []).filter(function (n) {
+          return n.app && n.deploy !== false;
+        })
+      );
+      T.ok('SM-1 · the roster serves at least 9 node apps and one fusion app', nodes.length >= 9 && apps.length > nodes.length, nodes.length + ' nodes, ' + apps.length + ' apps');
+      apps.forEach(function (n) {
+        var h = rd(n.app.replace(/\.html$/, '.src.html'));
+        var head = h.slice(0, h.indexOf('</head>'));
+        var block = autoBlock(head);
+        var d = /<meta name="description" content="([^"]*)">/.exec(block);
+        T.eq('SM-1 · ' + n.id + ' head holds one description', count(head, /<meta name="description"/g), 1);
+        T.ok(
+          'SM-1 · ' + n.id + ' description is the generated one and opens with the roster summary',
+          !!d && d[1].indexOf(String(n.summary).replace(/&/g, '&amp;')) === 0,
+          d ? d[1].slice(0, 60) : 'no description in the meta:auto block'
+        );
+        T.ok('SM-1 · ' + n.id + ' is a website, not an article', /<meta property="og:type" content="website">/.test(block));
+        T.eq('SM-1 · ' + n.id + ' source holds no JSON-LD script (it would move manifestHash)', count(h, /<script type="application\/ld\+json"/g), 0);
+        T.eq('SM-1 · ' + n.id + ' source holds one h1', count(h, /<h1\b/g), 1);
+      });
+      var served = fs.readdirSync(at('docs/papers')).filter(function (f) {
+        return /\.html$/.test(f) && f !== 'papers.html';
+      });
+      T.ok('SM-1 · the served papers folder holds at least 20 pages', served.length >= 20, String(served.length));
+      var articles = 0;
+      served.forEach(function (f) {
+        var h = rd('papers/' + f);
+        var block = autoBlock(h);
+        var d = /<meta name="description" content="([^"]*)">/.exec(block);
+        T.ok('SM-1 · papers/' + f + ' carries a generated description', !!d && d[1].length >= 60, d ? d[1].length + ' chars' : 'absent');
+        if (!/class="abstract"/.test(h)) return; // a companion page states no article
+        var m = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(block);
+        var ld = null;
+        try {
+          ld = m ? JSON.parse(m[1]) : null;
+        } catch (_e) {
+          ld = null;
+        }
+        articles++;
+        T.ok(
+          'SM-1 · papers/' + f + ' JSON-LD parses as a ScholarlyArticle with a headline',
+          !!ld && ld['@type'] === 'ScholarlyArticle' && String(ld.headline || '').length > 10,
+          ld ? String(ld['@type']) : 'absent or unparsable'
+        );
+        T.ok('SM-1 · papers/' + f + ' JSON-LD names the served URL', !!ld && /^https:\/\/tepna\.net\/papers\/[^.]+$/.test(String(ld.url)), ld ? String(ld.url) : 'absent');
+      });
+      T.ok('SM-1 · at least 20 papers state an article', articles >= 20, String(articles));
+      var ix = rd('index.html');
+      var region = /<!-- ld:auto\b[\s\S]*?<!-- \/ld:auto -->/.exec(ix);
+      var front = null;
+      try {
+        front = region ? JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(region[0])[1]) : null;
+      } catch (_e) {
+        front = null;
+      }
+      T.ok('SM-1 · the front page JSON-LD sits in a generated region and parses', !!front);
+      T.eq('SM-1 · the front page holds one JSON-LD script', count(ix, /<script type="application\/ld\+json"/g), 1);
+      var list = front ? (front.featureList || []).join(' | ') : '';
+      nodes.forEach(function (n) {
+        T.ok('SM-1 · the front page JSON-LD names ' + n.id, list.indexOf(n.id + ':') !== -1);
+      });
+      T.ok('SM-1 · the front page links about.json', !!region && /<link rel="alternate" type="application\/ld\+json" href="about\.json">/.test(region[0]));
+      /* the escaper, run from the real source, with a planted element close as its CONTROL */
+      var src = rd('tools/build-docs.mjs');
+      /* a page the roster excludes leaves the served set (Kestrel, 2026-12-05): no sync, no sitemap row */
+      var excluded = (roster.deploy && roster.deploy.exclude) || [];
+      T.ok('SM-1 · the roster excludes the design template from the served set', excluded.indexOf('templates/Visual-Language-Spec.html') !== -1, excluded.join(', ') || 'no exclude list');
+      T.ok('SM-1 · the builder drops an excluded page from the deploy walk', /const deployFiles = walk\(DEPLOY\)\.filter\(\(p\) => !EXCLUDE\.has\(p\)\);/.test(src));
+      T.ok('SM-1 · --check reds while an excluded served copy exists, and a full run deletes it', /excluded from the served set/.test(src) && /else unlinkSync\(join\(DEPLOY, rel\)\);/.test(src));
+      excluded.forEach(function (rel) {
+        T.ok('SM-1 · excluded page ' + rel + ' has a root source (else the row is dead)', fs.existsSync(at(rel)));
+      });
+      var em = /const ldScript = \(obj\) => [^\n]*;/.exec(src);
+      T.ok('SM-1 · build-docs.mjs defines ldScript', !!em);
+      if (!em) return;
+      var ldScript = new Function(em[0] + '\nreturn ldScript;')();
+      var out = ldScript({ a: '</script><!-- x' });
+      T.eq('SM-1 control · a planted element close cannot end the JSON-LD script', count(out, /<\/script>/g), 1);
+      T.eq('SM-1 control · the escaped value still parses to the planted text', JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(out)[1]).a, '</script><!-- x');
     });
 
     /* BUILD-DOCS --check SEES EACH DRIFT CLASS — Shrike MUT build-docs (2026-12-01): five detectors
@@ -61761,6 +61886,156 @@
        stay silent on the dropout — a signal that differs under both hypotheses. Geometry mirrors the
        real seam (raw rows 1242/1243 of the 2026-08-27 file), committed here as a synthetic twin
        because the real night is gitignored and CI must stay able to see this class. ════ */
+    /* ════ HA-1 — each host-axis publisher names the anchors it lost ════
+       Row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`. CK-1 made `DexClock.hostAxis`
+       count the anchors it drops, and no node read the counts. Each node drops an anchor with an absent
+       stamp BEFORE the spine sees it, so the spine's own `nAnchorsAbsent` reads 0 by construction there:
+       the node counts its own absent anchor candidates, and forwards the spine's repeats and
+       contradictions. Each count is present in an export only when non-zero, so a clean export keeps
+       its bytes. */
+    group('HA-1 — each host-axis publisher names the anchors it lost', 'ecgdex-dsp · ppgdex-dsp · motiondex-dsp · clock · host-axis · absence', function (T) {
+      var DC = env.DexClock;
+      var E = env.ECGDSP,
+        P = env.PPGDSP,
+        MX = env.MotionDex,
+        MM = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!(DC && typeof DC.hostAxis === 'function' && E && typeof E.parseECG === 'function' && P && typeof P.parsePPG === 'function' && MX && typeof MX.parseSensorXYZ === 'function')) {
+        T.skip('DexClock, ECGDSP, PPGDSP and MotionDex co-loaded', 'not loaded in this runner');
+        return;
+      }
+      function blankAt(text, rows, junk) {
+        var ls = text.split('\n');
+        rows.forEach(function (r) {
+          var cells = ls[r + 1].split(';');
+          cells[0] = junk;
+          ls[r + 1] = cells.join(';');
+        });
+        return ls.join('\n');
+      }
+      // ── ECGDex: a Polar H10 ECG export, 3000 rows at 125 Hz on two clocks ──
+      function ecgText() {
+        var rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+        var base = Date.UTC(2026, 7, 27, 23, 24, 41);
+        for (var i = 0; i < 3000; i++) {
+          var dev = i * 8;
+          rows.push(new Date(base + Math.round(dev * (1 + 300e-6))).toISOString() + ';' + (Date.UTC(2019, 0, 5) - Date.UTC(2000, 0, 1) + dev) * 1e6 + ';' + dev + ';' + (100 + (i % 40)));
+        }
+        return rows.join('\n');
+      }
+      // ── PpgDex ──
+      function ppgText() {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        var dev = 0;
+        for (var i = 0; i < 6000; i++) {
+          dev += 1000 / 135;
+          var pl = Math.round(20000 + 3000 * Math.sin((2 * Math.PI * i) / 135 / 0.9));
+          rows.push(
+            new Date(Date.UTC(2026, 9, 30) + Math.round(dev * (1 + 300e-6) + ((i * 37) % 40))).toISOString().replace('T', ' ').replace('Z', '') +
+              ';' +
+              Math.round(dev * 1e6) +
+              ';' +
+              pl +
+              ';' +
+              (pl + 50) +
+              ';' +
+              (pl - 50) +
+              ';7'
+          );
+        }
+        return rows.join('\n');
+      }
+      // ── MotionDex ──
+      function accText() {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 10000; i++) {
+          var devNs = 1000000000000 + i * 38461538 + ((i * 2654435761) % 1000) * 400;
+          rows.push(
+            new Date(Date.UTC(2026, 6, 31, 0, 4, 26, 39) + Math.round(((i * 38461538) / 1e6) * (1 + 2000e-6))).toISOString().replace('T', ' ').replace('Z', '') + ';' + String(devNs) + ';257;12;964'
+          );
+        }
+        return rows.join('\n');
+      }
+
+      var ECG_HOLES = [999, 1999],
+        PPG_HOLES = [1499, 2999],
+        MD_HOLES = [300, 400, 500]; // stride rows (every 500th ECG/PPG row, every 100th motion row)
+      var eClean = E.parseECG(ecgText()),
+        eHoled = E.parseECG(blankAt(ecgText(), ECG_HOLES, 'not-a-stamp'));
+      var pClean = P.parsePPG(ppgText(), {}),
+        pHoled = P.parsePPG(blankAt(ppgText(), PPG_HOLES, 'n/a'), {});
+      var mClean = MX.parseSensorXYZ(accText()),
+        mHoled = MX.parseSensorXYZ(blankAt(accText(), MD_HOLES.concat([350]), 'n/a'));
+      T.ok(
+        'control: every clean axis holds',
+        eClean.hostAxis.ok === true && pClean.hostAxis.ok === true && mClean._hostAxis.ok === true,
+        [eClean.hostAxis.ok, pClean.hostAxis.ok, mClean._hostAxis.ok].join('/')
+      );
+
+      // ── 1 · the node counts the anchors whose stamp was absent ──
+      T.eq('ECGDex counts the 2 anchor rows whose host stamp did not parse', eHoled.hostAxis.nAnchorsAbsent, 2);
+      T.eq('…and the axis lost exactly those 2 anchors', eClean.hostAxis.anchors - eHoled.hostAxis.anchors, 2);
+      T.eq('PpgDex counts the 2 stride rows whose host stamp was absent', pHoled.hostAxis.nAnchorsAbsent, 2);
+      T.eq('…and the axis lost exactly those 2 anchors', pClean.hostAxis.anchors - pHoled.hostAxis.anchors, 2);
+      T.eq('MotionDex counts the 3 stride rows whose host stamp was absent', mHoled._hostAxis.nAnchorsAbsent, 3);
+      T.eq('…and the axis lost exactly those 3 anchors', mClean._hostAxis.n - mHoled._hostAxis.n, 3);
+      T.eq('§∅ MotionDex reads a measured 0 on a clean stream, never the spine count over a filtered set', mClean._hostAxis.nAnchorsAbsent, 0);
+      T.eq('ECGDex: a clean stream carries no key, so its export keeps its bytes', eClean.hostAxis.nAnchorsAbsent, undefined);
+      T.eq('PpgDex: a clean stream carries no key, so its export keeps its bytes', pClean.hostAxis.nAnchorsAbsent, undefined);
+
+      // ── 2 · the count reaches each node's export ──
+      var eEx = E.compute(blankAt(ecgText(), ECG_HOLES, 'not-a-stamp'), { source: 'polar-h10-ecg' });
+      var pEx = P.compute({ text: blankAt(ppgText(), PPG_HOLES, 'n/a'), fname: 'Polar_VeritySense_TEST_20261030000000_PPG.txt' }, { rich: true });
+      var mEx = MX.buildNodeExport(MM.compute({ acc: blankAt(accText(), MD_HOLES, 'n/a') }));
+      var mExClean = MX.buildNodeExport(MM.compute({ acc: accText() }));
+      T.eq('the ECGDex export carries the count', eEx.recording.hostAxis && eEx.recording.hostAxis.nAnchorsAbsent, 2);
+      T.eq('the PpgDex export carries the count', pEx.recording.hostAxis && pEx.recording.hostAxis.nAnchorsAbsent, 2);
+      T.eq('the MotionDex export carries the count', mEx.recording.hostAxis && mEx.recording.hostAxis.nAnchorsAbsent, 3);
+      T.eq('…and a clean MotionDex export carries no key in its JSON', JSON.stringify(mExClean.recording.hostAxis || {}).indexOf('nAnchorsAbsent'), -1);
+
+      // ── 2b · the two other publishers: the ECGDex ACC stream and the MotionDex Muse parser ──
+      var aClean = E.parseDeviceACC(accText()),
+        aHoled = E.parseDeviceACC(blankAt(accText(), MD_HOLES, 'n/a'));
+      T.eq('ECGDex ACC counts the 3 post-step rows whose host stamp was absent', aHoled.accTiming && aHoled.accTiming.nAnchorsAbsent, 3);
+      T.eq('…and a clean ACC stream carries no key', aClean.accTiming && aClean.accTiming.nAnchorsAbsent, undefined);
+      T.eq('control: the ACC parser kept every row, so the count is not a parse drop', aHoled.acc && aHoled.acc.length, 10000);
+      if (typeof MM.parseMuseMotion === 'function') {
+        var museText = function (holes) {
+          var L = ['Phone timestamp;sensor timestamp [ns];motion 1 [raw];motion 2 [raw];motion 3 [raw];motion 4 [raw];motion 5 [raw];motion 6 [raw]'];
+          for (var i = 0; i < 1000; i++)
+            L.push((holes.indexOf(i) >= 0 ? '' : new Date(Date.UTC(2026, 10, 29, 22, 10, 0, 0) + i * 19).toISOString()) + ';' + (1000000 + i * 19000000) + ';0;0;16384;5;6;7');
+          return L.join('\n');
+        };
+        var muClean = MM.parseMuseMotion(museText([])),
+          muHoled = MM.parseMuseMotion(museText([200, 300, 350]));
+        T.eq('MotionDex Muse counts the 2 stride rows with no host stamp, and not the off-stride row', muHoled._hostAxis.nAnchorsAbsent, 2);
+        T.eq('…and the axis lost exactly those 2 anchors', muClean._hostAxis.n - muHoled._hostAxis.n, 2);
+        T.eq('§∅ …and a clean Muse stream reads a measured 0', muClean._hostAxis.nAnchorsAbsent, 0);
+      }
+
+      // ── 3 · the spine's repeats and contradictions travel too ──
+      var orig = DC.hostAxis;
+      var stubbed = {};
+      try {
+        DC.hostAxis = function (a, o) {
+          var r = orig(a, o);
+          r.nDeviceRepeats = 4;
+          r.nDeviceContradictions = 1;
+          return r;
+        };
+        stubbed.e = E.compute(ecgText(), { source: 'polar-h10-ecg' });
+        stubbed.p = P.compute({ text: ppgText(), fname: 'Polar_VeritySense_TEST_20261030000000_PPG.txt' }, { rich: true });
+        stubbed.m = MX.buildNodeExport(MM.compute({ acc: accText() }));
+      } finally {
+        DC.hostAxis = orig;
+      }
+      ['e', 'p', 'm'].forEach(function (k) {
+        var ha = stubbed[k] && stubbed[k].recording ? stubbed[k].recording.hostAxis : null;
+        var name = { e: 'ECGDex', p: 'PpgDex', m: 'MotionDex' }[k];
+        T.eq(name + ' forwards the spine’s repeat and contradiction counts to its export', JSON.stringify(ha && [ha.nDeviceRepeats, ha.nDeviceContradictions]), '[4,1]');
+      });
+      T.ok('control: the stub is gone after the leg', DC.hostAxis === orig, 'hostAxis left stubbed');
+    });
+
     group('ECGDex mid-file clock resync — re-anchor, honest gap, surfaced (DEEP-AUDIT-VI F1)', 'ecgdex-dsp · clock-contract', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.parseECG === 'function')) {
@@ -64471,6 +64746,124 @@
       T.eq('a single row is returned as it is (control)', ax([r('2026-11-01', 1)]).length, 1);
       T.eq('an empty list stays empty (control)', ax([]).length, 0);
       T.eq('a gap across a month end counts each day', ax([r('2026-01-30', 1), r('2026-02-02', 2)]).length, 4);
+    });
+
+    group('HRVDex trend chart — two sessions on one day share one x (HT-1)', 'hrvdex-chart · hrvdex-render · date axis', function (T) {
+      /* Residue row 2026-12-05-hrvdex-trend-sessions-on-one-day-take-one-day-width-each. The engine text
+         runs in a `new Function` realm with a canvas that records each path op of the line stroke. */
+      var csrc = (env.sources || {})['hrvdex-chart.js'] || '';
+      T.ok('hrvdex-chart.js source reaches this lane', !!csrc, 'hrvdex-chart.js not in env.sources');
+      if (!csrc) return;
+      var win = { devicePixelRatio: 1, requestAnimationFrame: function () {} };
+      var ChartC = new Function('window', csrc + '\nreturn window.Chart;')(win);
+      function stroke(labels, data, xDays) {
+        var path = [],
+          out = [];
+        var ctx = {
+          measureText: function (s) {
+            return { width: String(s).length * 5 };
+          },
+          beginPath: function () {
+            path = [];
+          },
+          moveTo: function (x, y) {
+            path.push(['M', x, y]);
+          },
+          lineTo: function (x, y) {
+            path.push(['L', x, y]);
+          },
+          stroke: function () {
+            if (ctx.strokeStyle === 'T-LINE') out.push(path.slice());
+          }
+        };
+        ['save', 'restore', 'translate', 'rotate', 'setTransform', 'clearRect', 'fillRect', 'strokeRect', 'rect', 'arc', 'fill', 'fillText', 'closePath', 'setLineDash', 'clip', 'scale'].forEach(
+          function (k) {
+            ctx[k] = function () {};
+          }
+        );
+        var canvas = { clientWidth: 600, clientHeight: 300, style: {}, width: 0, height: 0, parentElement: { clientWidth: 600 } };
+        canvas.getContext = function () {
+          return ctx;
+        };
+        var options = { plugins: { legend: { display: false } } };
+        if (xDays !== undefined) options.xDays = xDays;
+        new ChartC(canvas, { type: 'line', data: { labels: labels, datasets: [{ label: 'r', data: data, borderColor: 'T-LINE' }] }, options: options });
+        return out[0] || [];
+      }
+      var d0 = 20393;
+      var labs = ['Nov 1', 'Nov 1', 'Nov 2'];
+      var slot = stroke(labs, [40, 41, 42]);
+      T.eq('CONTROL · with no day list the line keeps one slot per point', slot.length, 3);
+      T.ok('CONTROL · …so the second Nov 1 session sits halfway across', slot.length === 3 && Math.abs((slot[1][1] - slot[0][1]) / (slot[2][1] - slot[0][1]) - 0.5) < 1e-9, JSON.stringify(slot));
+      var day = stroke(labs, [40, 41, 42], [d0, d0, d0 + 1]);
+      T.eq(
+        'the day list draws the same three path ops, one unbroken line',
+        day
+          .map(function (o) {
+            return o[0];
+          })
+          .join(''),
+        'MLL'
+      );
+      T.ok('two sessions on Nov 1 share one x', day.length === 3 && day[0][1] === day[1][1], JSON.stringify(day));
+      T.ok('…and Nov 2 sits one full day to the right, at the same x as the slot axis end', day.length === 3 && Math.abs(day[2][1] - slot[2][1]) < 1e-9, JSON.stringify(day));
+      var gap = stroke(['Nov 1', '', 'Nov 3'], [40, NaN, 42], [d0, d0 + 1, d0 + 2]);
+      T.eq(
+        '∅ a NaN placeholder day still breaks the line',
+        gap
+          .map(function (o) {
+            return o[0];
+          })
+          .join(''),
+        'MM'
+      );
+      var slotStr = JSON.stringify(slot);
+      T.eq('a day list of the wrong length keeps the slot axis', JSON.stringify(stroke(labs, [40, 41, 42], [d0, d0 + 1])), slotStr);
+      T.eq('…and so does a decreasing list', JSON.stringify(stroke(labs, [40, 41, 42], [d0 + 1, d0, d0 + 2])), slotStr);
+      T.eq('…and an absent day', JSON.stringify(stroke(labs, [40, 41, 42], [d0, null, d0 + 1])), slotStr);
+      T.eq('…and a list whose first and last day are one day', JSON.stringify(stroke(labs, [40, 41, 42], [d0, d0, d0])), slotStr);
+
+      var rsrc = (env.sources || {})['hrvdex-render.js'];
+      if (rsrc == null) {
+        T.skip('hrvdex-render.js source readable', 'Node-lane only: the browser lane has no render source map');
+        return;
+      }
+      var k = rsrc.indexOf('let _trendAxis = null;');
+      var m = rsrc.indexOf('function mkChart(', k);
+      var e = m >= 0 ? rsrc.indexOf('\n}\n', m) : -1;
+      T.ok('the trend axis and mkChart are sliceable out of the render', k >= 0 && m > k && e > m, 'the slice markers moved: update this group with them');
+      if (!(k >= 0 && m > k && e > m)) return;
+      var seen = [];
+      var stubChart = function (c, cfg) {
+        seen.push(cfg);
+        this.destroy = function () {};
+      };
+      var doc = {
+        getElementById: function () {
+          return {};
+        }
+      };
+      var labsR = ['Nov 1', 'Nov 1', 'Nov 2'];
+      var mk = null;
+      try {
+        mk = new Function('document', 'Chart', 'charts', 'AX', rsrc.slice(k, e + 3).replace('let _trendAxis = null;', 'let _trendAxis = AX;') + '\nreturn mkChart;')(
+          doc,
+          stubChart,
+          {},
+          { labels: labsR, days: [d0, d0, d0 + 1] }
+        );
+      } catch (_e) {
+        mk = null;
+      }
+      T.ok('the sliced mkChart evaluates on its own', typeof mk === 'function');
+      if (typeof mk !== 'function') return;
+      mk('a', labsR, []);
+      mk('b', labsR, [], { type: 'bar' });
+      mk('c', ['Jan', 'Feb'], []);
+      T.eq('a line chart over the trend labels takes the day list', JSON.stringify(seen[0] && seen[0].options.xDays), JSON.stringify([d0, d0, d0 + 1]));
+      T.eq('…a bar chart keeps its slots', seen[1] && seen[1].options.xDays, undefined);
+      T.eq('…and so does a line chart over other labels', seen[2] && seen[2].options.xDays, undefined);
+      T.ok('renderAllCharts sets the day list from its own rows', /_trendAxis = \{ labels: labs, days: rows\.map\(/.test(rsrc));
     });
 
     group('HRVDex CAMQ chart — a day with no CAMQ score is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
@@ -127186,6 +127579,107 @@
       T.eq('∅ · an uncounted night publishes NO desat stamped at a nominal 1 Hz', noN[0].events.length, 0);
       T.eq('∅ · …and says how many it could not place', noN[0].summary.undatedEvents, 1);
       T.ok('∅ · …as a PRESENT key, so the count is readable', 'undatedEvents' in noN[0].summary, JSON.stringify(Object.keys(noN[0].summary).slice(0, 12)));
+    });
+
+    group('Integrator IJ-1 — an import path reads its anchor and its stamps as measured numbers', 'integrator-dsp · clock · adapters', function (T) {
+      var NF = env.normalizeFile;
+      if (typeof NF !== 'function') {
+        T.ok('env.normalizeFile available', false, 'not wired');
+        return;
+      }
+      var HR = 3600000;
+      var t0 = U(2026, 5, 13, 22, 0, 0);
+      var recsOf = function (r) {
+        return Array.isArray(r) ? r : (r && r.recs) || [];
+      };
+      var oxy = function (night, top, label) {
+        var j = { schema: { node: 'OxyDex' }, nights: [night] };
+        if (top) for (var k in top) j[k] = top[k];
+        return recsOf(NF(j, label));
+      };
+      var desat = function (anchor) {
+        return { t0Ms: anchor, stats: { durationMin: 480, n: 960 }, desatProfile: { events: [{ nadirIdx: 100, nadir: 88, duration: 30 }] } };
+      };
+      // F1 · a string anchor is no anchor. It never reaches `new Date(str)`, and never concatenates with a duration.
+      var good = oxy(desat(t0), null, 'OxyDex_2026-06-13_2200_summary.json');
+      T.ok(
+        'F1 · CONTROL · a numeric anchor dates the night and places the desat',
+        good[0].dateUnknown === false && good[0].events.length === 1,
+        JSON.stringify([good[0].dateUnknown, good[0].events.length])
+      );
+      var str = oxy(desat('2026-06-13T22:00:00'), null, 'OxyDex_2026-06-13_2201_summary.json');
+      T.eq('F1 · a string anchor leaves the night undated', str[0].t0Ms, null);
+      T.eq('F1 · …and flags dateUnknown', str[0].dateUnknown, true);
+      T.eq('F1 · …and the end is null, never a string glued to a duration', str[0].endMs, null);
+      T.eq('F1 · …and the desat it could not place is counted', str[0].summary.undatedEvents, 1);
+      T.eq('F1 · …with the reason no-anchor', str[0].summary.undatedReason, 'no-anchor');
+      T.eq('F1 · CONTROL · a placed night carries no undated reason', 'undatedReason' in good[0].summary, false);
+      // F2 · a bare HH:MM:SS spike 13 h after the start rolls to the next day.
+      var spk = function (time) {
+        return {
+          t0Ms: t0,
+          stats: { durationMin: 960, n: 960 },
+          hr_spikes: { events: [{ time: time, peak: 95, baseline: 60, idx: 10 }] },
+          pulseSpikes: { events: [{ time: time, peak: 95, baseline: 60, idx: 10 }] }
+        };
+      };
+      var spikesOf = function (night) {
+        var r = oxy(night, null, 'OxyDex_2026-06-13_2202_summary.json');
+        return r[0].events.filter(function (e) {
+          return e.impulse === 'autonomic_arousal';
+        });
+      };
+      var late = spikesOf(spk('11:00:00'));
+      T.ok(
+        'F2 · a bare 11:00:00 spike at 13 h after a 22:00 start lands 13 h AFTER it',
+        late.length >= 1 && late[0].tMs === t0 + 13 * HR,
+        JSON.stringify(
+          late.map(function (e) {
+            return e.tMs - t0;
+          })
+        )
+      );
+      var soon = spikesOf(spk('23:00:00'));
+      T.ok(
+        'F2 · CONTROL · a spike 1 h after the start keeps its day',
+        soon.length >= 1 && soon[0].tMs === t0 + HR,
+        JSON.stringify(
+          soon.map(function (e) {
+            return e.tMs - t0;
+          })
+        )
+      );
+      // F3 · a top-level startEpochMs anchors the envelope events when `recording` carries none.
+      var evs = [{ t: '22:30:00', impulse: 'desat_event', node: 'OxyDex', conf: 0.8 }];
+      var top = recsOf(NF({ schema: { node: 'OxyDex' }, startEpochMs: t0, ganglior_events: evs, nights: [{ t0Ms: t0, stats: { durationMin: 480, n: 960 } }] }, 'OxyDex_2026-06-13_2203_summary.json'));
+      T.eq('F3 · a top-level startEpochMs places the envelope event', top[0].events.length === 1 && top[0].events[0].tMs, t0 + HR / 2);
+      var none = recsOf(NF({ schema: { node: 'OxyDex' }, ganglior_events: evs, nights: [{ t0Ms: t0, stats: { durationMin: 480, n: 960 } }] }, 'OxyDex_2026-06-13_2204_summary.json'));
+      T.ok('F3 · CONTROL · with no anchor anywhere the event is not stamped from nothing', none[0].events.length === 0 || none[0].events[0].tMs !== t0 + HR / 2, JSON.stringify(none[0].events.length));
+      // F4 · a non-numeric minute offset is no sample, so it never becomes a NaN position stamp.
+      var ecg = recsOf(
+        NF(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: t0, durationMin: 480 },
+            acc: [
+              { tMin: 'abc', position: 'supine' },
+              { tMin: 5, position: 'prone' }
+            ],
+            ganglior_events: []
+          },
+          'ECGDex_2026-06-13_2200_summary.json'
+        )
+      );
+      var post = ecg[0] && ecg[0].summary && ecg[0].summary.posture;
+      T.ok('F4 · the position series holds the one finite sample', Array.isArray(post) && post.length === 1 && post[0].pos === 'prone', JSON.stringify(post));
+      T.ok(
+        'F4 · …and no stamp is NaN',
+        Array.isArray(post) &&
+          post.every(function (q) {
+            return q.tMs == null || isFinite(q.tMs);
+          }),
+        JSON.stringify(post)
+      );
     });
 
     group('Integrator §8.3 — long-gap interpolation is not measured glucose, and not coverage', 'integrator-dsp · glucose · regression', function (T) {

@@ -907,6 +907,9 @@ function readSources() {
        `new Function`, so the text is the only thing it needs, and a lane that misses the entry
        reads an empty string and skips. */
     'hrvdex-chartbadges.js',
+    /* The HRVDex canvas engine, in BOTH lanes from HT-1. Its same-day group runs this text in a
+       `new Function` realm with a recording canvas, so the text is all it needs. */
+    'hrvdex-chart.js',
     'pat-gate.js',
     'pat-align.js',
     /* The browser lane's dissent labelling, listed in BOTH lanes the day it was written. The

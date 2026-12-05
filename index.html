@@ -34,6 +34,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tepna — read your nervous system like a weather report">
 <meta name="twitter:description" content="Local-only physiological analyzers: one raw biosignal in, evidence-graded metrics out. No upload, no account.">
+<!-- ld:auto — roster-derived by tools/build-docs.mjs, the same object as about.json; do not hand-edit, re-run the builder -->
+<link rel="alternate" type="application/ld+json" href="about.json">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -45,25 +47,82 @@
   "softwareVersion": "3.6.0",
   "url": "https://tepna.net/",
   "codeRepository": "https://github.com/Plantucha/Tepna",
-  "description": "A fleet of local-only, single-signal physiological analyzers. Read one raw biosignal from a wearable you own, derive evidence-graded metrics, and fuse across signals — 100% in your browser: no upload, no account.",
+  "description": "A fleet of local-only, single-signal physiological analyzers. Read one raw biosignal from a wearable you own — oxygen, heartbeat, pulse, glucose — derive evidence-graded metrics, and fuse across signals. 100% in your browser: no upload, no account.",
   "isAccessibleForFree": true,
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
-  "author": { "@type": "Person", "name": "Michal Planicka" },
+  "author": {
+    "@type": "Person",
+    "name": "Michal Planicka"
+  },
   "disclaimer": "Personal self-quantification. Not a medical device; does not diagnose, treat, cure, or prevent any condition.",
   "featureList": [
     "100% local — no network, no upload, no account",
-    "Evidence-graded metrics — every number carries a trust badge",
-    "OxyDex: SpO₂ / oximetry — ODI-4, T90, hypoxic burden",
-    "PpgDex: wrist PPG — HRV + pulse-wave morphology",
-    "PulseDex: RR intervals — time / frequency HRV",
-    "ECGDex: raw ECG — QRS, QTc, HRV",
-    "HRVDex: additive multi-day HRV ledger",
-    "GlucoDex: CGM — Time in Range, GMI",
-    "CPAPDex: CPAP therapy — pressure, leak, respiratory events"
+    "Evidence-graded metrics (every number carries a trust badge)",
+    "OxyDex: SpO₂ / oximetry — Overnight blood oxygen — ODI-4, T90, hypoxic burden.",
+    "PpgDex: Wrist PPG — Optical pulse → PPI → HRV + pulse-wave morphology.",
+    "PulseDex: HRV from raw RR — RR-interval streams → time / frequency HRV.",
+    "ECGDex: Raw ECG — ~130 Hz ECG → QRS, QTc, HRV.",
+    "HRVDex: HRV summaries — Additive multi-day HRV ledger.",
+    "GlucoDex: CGM — Continuous glucose → Time in Range, GMI.",
+    "CPAPDex: CPAP therapy — EDF therapy data → pressure, leak, respiratory events.",
+    "MotionDex: IMU — Raw IMU → body position, actigraphy, motion quality.",
+    "EEGDex: EEG — Raw EEG → band powers, hypnogram, sleep architecture."
+  ],
+  "softwareHelp": [
+    {
+      "@type": "WebPage",
+      "name": "OxyDex technical reference",
+      "url": "https://tepna.net/OxyDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "PpgDex technical reference",
+      "url": "https://tepna.net/PpgDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "PulseDex technical reference",
+      "url": "https://tepna.net/PulseDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "ECGDex technical reference",
+      "url": "https://tepna.net/ECGDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "HRVDex technical reference",
+      "url": "https://tepna.net/HRVDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "GlucoDex technical reference",
+      "url": "https://tepna.net/GlucoDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "CPAPDex technical reference",
+      "url": "https://tepna.net/CPAPDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "MotionDex technical reference",
+      "url": "https://tepna.net/MotionDex%20Reference.html"
+    },
+    {
+      "@type": "WebPage",
+      "name": "EEGDex technical reference",
+      "url": "https://tepna.net/EEGDex%20Reference.html"
+    }
   ]
 }
 </script>
+<!-- /ld:auto -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <link rel="stylesheet" href="licensing/dex-license.css">
 <style>

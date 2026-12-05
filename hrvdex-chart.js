@@ -327,7 +327,20 @@
     axisGrid(ctx, X, Y, W, H, lo, hi, gridC, tickC, 'left', yTitle);
     if (hasY2) axisGrid(ctx, X, Y, W, H, lo2, hi2, gridC, tickC, 'right', null);
 
+    /* ONE DAY, ONE X. `opts.xDays` gives one day number per point, and the line then places each point
+       by its day. Two sessions on one day share an x, so a day with k sessions no longer reads k days
+       wide. The engine uses the array only when it holds one finite, non-decreasing day per point and
+       its first and last days differ. Any other array keeps the index axis. */
+    var xd = get(opts, ['xDays'], null);
+    if (xd) {
+      var okDays = Array.isArray(xd) && xd.length === n && n > 1 && xd[n - 1] > xd[0];
+      for (var di = 0; okDays && di < n; di++) {
+        if (!isNum(xd[di]) || (di > 0 && xd[di] < xd[di - 1])) okDays = false;
+      }
+      if (!okDays) xd = null;
+    }
     var xAt = function (i) {
+      if (xd) return X + ((xd[i] - xd[0]) / (xd[n - 1] - xd[0])) * W;
       return n > 1 ? X + (i / (n - 1)) * W : X + W / 2;
     };
     var yAt = function (v, y2) {

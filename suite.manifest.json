@@ -7,6 +7,9 @@
     "delinkPreserve": [
       "Science.html"
     ],
+    "exclude": [
+      "templates/Visual-Language-Spec.html"
+    ],
     "_note": "docs/ is the served GitHub-Pages root (docs/SITE-DEPLOY-AND-LAYOUT.md §D). tools/build-docs.mjs syncs root→docs deploy files — HTML page bodies (Phase 1a) AND css/js/image assets (Phase 1b, byte-compare + copy): straight-copy pages that link only to shipped targets; MECHANICALLY de-link pages that link to non-public targets (Tier-3 tools/gates + any raw .md → <span class=tool-off>, reproduces the hand-de-linked wiring pages byte-for-byte); and PRESERVE delinkPreserve pages (editorially de-linked — Science.html reworded its lab-bench prose, so a generic transform can't reproduce it). --force-delink overrides preserve; --check covers the whole served tree."
   },
   "site": {
