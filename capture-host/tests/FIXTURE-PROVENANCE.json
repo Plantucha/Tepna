@@ -494,6 +494,12 @@
       "source": "\"THE REAL class-B BLOCKS, copied from /srv/tepna/captures/2026-09-08/QC-SUMMARY.json on the box\"",
       "sha256": null
     },
+    "test_night_zone.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "zone names, STARTS sidecar rows and host stamps built in the test (one unreal zone name on purpose); no device bytes and no provenance claim in the file",
+      "sha256": null
+    },
     "test_nightcheck.py": {
       "class": "authored",
       "kind": "constructed-stamps",

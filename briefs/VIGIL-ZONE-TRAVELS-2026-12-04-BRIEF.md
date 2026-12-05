@@ -93,9 +93,12 @@ value and a tripwire, not the answer.
 
 ## Acceptance
 
-- [ ] TZ-1: each night carries its zone name and offset. An off-box reader in `UTC` and in
+- [x] TZ-1: each night carries its zone name and offset. An off-box reader in `UTC` and in
       `Asia/Tokyo` resolves the same fold as the box does. A night without the value shows
-      `zone_stated` false.
+      `zone_stated` false. Built and tested by Heron on 2026-12-05: `capture-host/writers.py`,
+      `capture-host/nightqc.py`, `capture-host/tests/test_night_zone.py`,
+      `capture-host/tests/test_writer_utc_offset.py`. An undecidable zone refuses the span, and the
+      reader resolves it in no zone of its own.
 - [x] TZ-2: the companion measures the device zone per night and refuses an off-grid offset with a
       named reason. A test plants a device clock at UTC+9.
 - [x] TZ-3: the helper sets the zone from a GPS fix through `/api/clock/tz`, only while no sample
