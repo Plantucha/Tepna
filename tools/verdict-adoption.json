@@ -1078,6 +1078,18 @@
    },
    "note": "a text-network GAP DETECTOR over the briefs: pairs whose strongest chunk pairs agree, with no citation path of length <= 2 and no Supersedes/Superseded-by relation. criterion recall_within_top_1pct_on_held_out_supersession_pairs gte 0.5 \u2014 PASS at 0.833 (15 of 18 held-out pairs inside the top 1 % of 148,785). v1 SHORTFALLED at recall@50 = 0.167 because a fixed k of 50 is the top 0.034 % of the space; the criterion is now a SHARE computed from the space and no threshold is fitted. It decides only whether the ranking is worth reading: adjacency is not equivalence, and the tool never writes a supersession. --verdict-sample reads no index and reports checked: 0 / NOT_RUN with result: null."
   },
+  "tools/brief-verified-by.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/brief-verified-by.mjs",
+     "--json"
+    ]
+   },
+   "note": "the requirement half of BRIEF-TEST-LINKS: a brief that reads DONE on or after 2026-12-04, or that the diff moved to DONE (--base), must carry a VERIFIED-BY line (a link, or none with a reason). PASS/FAIL over the bound briefs; NOT_APPLICABLE with result null when no DONE brief is bound. An unreadable or empty briefs/ is a FAIL, never a skip. It never resolves a link; tests/dex-tests.js 8d1 resolves them through tools/verified-by-core.mjs."
+  },
   "tools/brief-header-claims.mjs": {
    "bin": "decides",
    "status": "adopted",

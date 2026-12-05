@@ -154,6 +154,9 @@ else rung 3 from the pooled fit. The Combinator does not compute a CPAP offset o
       `verify-fixtures.mjs` green, `npm run check` 75 of 76 (`verify:shellcheck` NOT_RUN, no shellcheck
       in the worktree), `npm run gates:browser:local` PASS.
 
+VERIFIED-BY tests/dex-tests.js#CPAPDex clock consumer — the measured AS11 offset, per night, sign and zone term
+VERIFIED-BY tests/dex-tests.js#Integrator applies a measured CPAP clock once and checks it with the pooled fit
+
 ## 8 · Out of scope
 
 - The box side. PR #6074 owns the file and its tests.

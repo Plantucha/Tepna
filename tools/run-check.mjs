@@ -168,6 +168,7 @@ export const STEPS = [
   'verify:xss-sink',
   'verify:docs-constants',
   'verify:brief-header-claims',
+  'verify:brief-verified-by',
   'verify:paper-references',
   'verify:paper-claim-markers',
   'verify:record-privacy',
