@@ -21,6 +21,7 @@ import pytest
 import jitterfloor
 import localstamp as L
 import nightqc
+import writers
 
 SEAM_NIGHT = datetime(2026, 11, 1, 0, 59, 58)  # EDT; 01:00–02:00 will repeat
 DEV0_NS = 843_900_000_000_000_000  # a plausible 2000-epoch device count
@@ -1153,3 +1154,199 @@ def test_CivilFrame_civil_counts_a_shift_against_the_FRAMES_own_zone(utc):
     assert frame.shifted_rows == 0, "the anchor agrees with itself"
     frame.civil(datetime(2026, 7, 15, 12, 0, tzinfo=london).timestamp())
     assert frame.shifted_rows == 1, "BST is an hour from the frame; the reader's zone is not"
+
+
+# ── THE WRITER'S OWN OFFSET OUTRANKS EVERY RULE ───────────────────────────────────────────────────
+# Residue 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone. The three rules above resolve
+# an AMBIGUOUS label. They cannot touch the error below, because the label is not ambiguous:
+# `capture._now()` ABSORBS the relabel to protect an open recording, so a run that opened in EDT keeps
+# writing EDT labels past 02:00 -- and a reader that maps those labels through the zone reads the whole
+# tail an hour late, with no candidate pair and nothing to count. `writers.append_start` records the
+# offset at the open, and that record is the only thing that can say which offset a label was drawn in.
+ABSORBED_OFFSET_EAST = -14400  # the run opened in EDT, and every row it wrote stayed there
+
+
+def _absorbed_rows(n=4000, step_s=1.0):
+    """Stamps as the real writer lays them down ACROSS the seam -- no hour repeats.
+
+    `_night_rows` builds the ZONE-FOLLOWING shape, where the labels repeat because they come from real
+    instants. This builder is the shape the box actually produces: plain civil arithmetic from the
+    opening label, which is what absorption leaves behind (`capture.py` §A1 rule 1). The two fixtures
+    plant DIFFERENT defects, and a reader of one must not read the other's rows in it."""
+    out = []
+    for i in range(n):
+        naive = SEAM_NIGHT + timedelta(seconds=i * step_s)
+        out.append((naive.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3], DEV0_NS + int(i * step_s * 1e9)))
+    return out
+
+
+def _starts(night_dir, *offsets_east):
+    """The `STARTS.csv` a night's runs would have left, one row per open.
+
+    The header comes FROM `writers._STARTS_HEADER` rather than retyped: the column was APPENDED at the
+    tail in 2026-10-05, so a fixture carrying its own copy would keep passing while the real reader
+    addressed a different name. `None` writes the BLANK the writer leaves when it could not determine
+    the zone, which is not 0."""
+    rows = [
+        "2026-10-31T23:00:00.000;%d;abc1234;0;hci0;%s" % (100 + i, "" if o is None else int(o))
+        for i, o in enumerate(offsets_east)
+    ]
+    (Path(night_dir) / writers.STARTS_NAME).write_text(writers._STARTS_HEADER + "\n".join(rows) + "\n")
+
+
+def _under(monkeypatch, tz, fn):
+    """Run `fn` with the PROCESS zone set, and hand the zone back whatever `fn` does."""
+    before = os.environ.get("TZ")
+    monkeypatch.setenv("TZ", tz)
+    time.tzset()
+    try:
+        return fn()
+    finally:
+        if before is None:
+            monkeypatch.delenv("TZ", raising=False)
+        else:
+            monkeypatch.setenv("TZ", before)
+        time.tzset()
+
+
+def _steps_ms(series):
+    return [round(b - a, 3) for a, b in zip(series, series[1:])]
+
+
+def test_an_ABSORBED_tail_reads_an_HOUR_LATE_and_NO_COUNTER_FLAGS_IT(new_york):
+    """THE PLANT, and it is not a fold. Same rows, two conversions, in the CAPTURE zone itself.
+
+    Every label from 02:00 on is unambiguous, so both candidates agree and the resolver reports no
+    ambiguity at all. The answer is still an hour late, because the writer drew those labels in the
+    offset it opened in. This is the error the three rules are structurally unable to see."""
+    rows = _absorbed_rows(n=4000)
+    stated = L.LocalStampResolver(offset_sec=-ABSORBED_OFFSET_EAST)
+    bare = L.LocalStampResolver()
+    a = [stated.resolve_ms(datetime.fromisoformat(s)) for s, _ in rows]
+    b = [bare.resolve_ms(datetime.fromisoformat(s)) for s, _ in rows]
+    assert set(_steps_ms(a)) == {1000.0}, "the writer's offset keeps the series on its own cadence"
+    assert 3601000.0 in _steps_ms(b), "the plant: one 1 s gap reads as an hour and a second"
+    assert b[-1] - a[-1] == 3600000.0, "and the whole tail stays an hour late"
+    # 🔴 THE TELEMETRY SAYS NOTHING. `ambiguous` counts the 01:xx labels, which the monotonicity rule
+    # got RIGHT, and `ambiguous_unresolved` counts the guesses, of which there are none. A reader
+    # watching those two counters sees a clean night.
+    tel = bare.telemetry()
+    assert tel["ambiguous_unresolved"] == 0.0 and tel["gap_labels"] == 0.0, tel
+    assert tel["recorded"] == 0.0 and tel["offset_stated"] == 0.0, tel
+
+
+def test_the_RECORDED_offset_answers_the_SAME_in_every_READER_zone(monkeypatch):
+    """The row's defect, stated as the test it fails. One night, three readers, one answer."""
+    rows = _absorbed_rows(n=60)
+
+    def _stated():
+        r = L.LocalStampResolver(offset_sec=-ABSORBED_OFFSET_EAST)
+        return [r.resolve_ms(datetime.fromisoformat(s)) for s, _ in rows]
+
+    def _bare():
+        r = L.LocalStampResolver()
+        return [r.resolve_ms(datetime.fromisoformat(s)) for s, _ in rows]
+
+    zones = ("America/New_York", "UTC", "Europe/Prague")
+    stated = [_under(monkeypatch, z, _stated) for z in zones]
+    assert stated[0] == stated[1] == stated[2], "a stated offset makes the reader's zone irrelevant"
+    # ANTI-VACUITY. Without it the three readers disagree, so the equality above is a property of the
+    # offset and not of this fixture.
+    bare = [_under(monkeypatch, z, _bare) for z in zones]
+    assert len({tuple(x) for x in bare}) == 3, "three readers, three answers -- that is the residue"
+
+
+def test_the_TELEMETRY_names_the_WRITER_as_the_decider(new_york):
+    rows = _absorbed_rows(n=12)
+    r = L.LocalStampResolver(offset_sec=-ABSORBED_OFFSET_EAST)
+    for s, ns in rows:
+        r.resolve_ms(datetime.fromisoformat(s), dev_ms=DEV0_NS / 1e6)
+    tel = r.telemetry()
+    assert tel["offset_stated"] == 1.0 and tel["recorded"] == float(len(rows))
+    # Every counter this module owns stays 0, and `offset_stated` is what tells a reader those zeroes
+    # mean "no rule ran" rather than "the series crossed no seam".
+    assert tel["unzoned"] == 0.0 and tel["ambiguous"] == 0.0 and tel["gap_labels"] == 0.0, tel
+
+
+def test_floating_ms_reads_the_COMPONENTS_AS_WRITTEN_and_REFUSES_an_AWARE_value(new_york):
+    import calendar
+
+    dt = datetime(2026, 11, 1, 1, 30, 0, 250000)
+    # The independent formula, not the implementation's: components read as if UTC (Clock Contract 1).
+    assert L.floating_ms(dt) == calendar.timegm(dt.timetuple()) * 1000.0 + 250.0
+    with pytest.raises(ValueError, match="NAIVE"):
+        L.floating_ms(dt.replace(tzinfo=zoneinfo.ZoneInfo("America/New_York")))
+
+
+def test_nightqc_arrival_quality_reads_the_offset_the_WRITER_RECORDED(new_york, tmp_path):
+    """The production reader, through its real entry point, with the plant beside it."""
+    rows = [(s, "H10", "ECG", ns, ns, 1) for s, ns in _absorbed_rows(n=4000)]
+    _seam_csv(tmp_path / "h10_20261031230000_PMDARRIVAL.csv", rows)
+    _starts(tmp_path, ABSORBED_OFFSET_EAST)
+    got = nightqc.arrival_quality(str(tmp_path))[0]
+    assert got["jitter"]["worst_ms"] < 10.0, got["jitter"]
+    # THE PLANT: the same rows, with the record taken away.
+    (tmp_path / writers.STARTS_NAME).unlink()
+    bare = nightqc.arrival_quality(str(tmp_path))[0]
+    assert bare["jitter"]["worst_ms"] > 3_000_000.0, bare["jitter"]
+
+
+def test_nightqc_arrival_quality_FALLS_BACK_when_the_nights_runs_recorded_DIFFERENT_offsets(new_york, tmp_path):
+    """§∅ A DISCONTINUITY REFUSES. A night whose runs opened at two offsets has no single answer, so
+    `recorded_writer_offset` returns None and the three rules stay the fallback they were built to be.
+    The reading is then the old one -- which is the honest outcome, not a repaired one."""
+    rows = [(s, "H10", "ECG", ns, ns, 1) for s, ns in _absorbed_rows(n=4000)]
+    _seam_csv(tmp_path / "h10_20261031230000_PMDARRIVAL.csv", rows)
+    _starts(tmp_path, ABSORBED_OFFSET_EAST, -18000)
+    got = nightqc.arrival_quality(str(tmp_path))[0]
+    assert got["jitter"]["worst_ms"] > 3_000_000.0, got["jitter"]
+    # A BLANK is not 0 either: a run that could not determine its zone recorded nothing.
+    _starts(tmp_path, None)
+    assert nightqc.arrival_quality(str(tmp_path))[0]["jitter"]["worst_ms"] > 3_000_000.0
+
+
+def test_rtc_drift_summary_SPAN_ANSWERS_when_the_writer_RECORDED_its_offset(new_york, tmp_path):
+    """The same two readbacks the guessed-fold test uses. With the record in place no fold is guessed,
+    so the span the sibling test refuses is MEASURED here -- 00:00 and 01:30, both EDT."""
+    p = _rtclog(tmp_path / "gap_RTCLOG.csv", ["2026-11-01T00:00:00.000", "2026-11-01T01:30:00.000"])
+    _starts(tmp_path, ABSORBED_OFFSET_EAST)
+    got = nightqc.rtc_drift_summary(p)
+    assert got["span_h"] == 1.5, got
+    assert got["span_h_reason"] is None, "nothing was guessed, so nothing is refused"
+
+
+def test_jitterfloor_parse_pmdarrival_publishes_the_WRITERS_instants(new_york, tmp_path):
+    """`night_floor` publishes half-IQR and median statistics, and one 3600 s step moves neither. So
+    the fix here is about the HOST INSTANTS this parser hands out, which its own callers consume."""
+    rows = [(s, "H10", "ECG", ns, ns, 1) for s, ns in _absorbed_rows(n=4000)]
+    csv = tmp_path / "h10_20261031230000_PMDARRIVAL.csv"
+    _seam_csv(csv, rows)
+    stated = jitterfloor.parse_pmdarrival(csv, offset_sec=-ABSORBED_OFFSET_EAST)["H10|ECG"]
+    bare = jitterfloor.parse_pmdarrival(csv)["H10|ECG"]
+    assert set(_steps_ms([h for h, _ in stated])) == {1000.0}
+    assert 3601000.0 in _steps_ms([h for h, _ in bare]), "the plant"
+
+
+def test_jitterfloor_night_floor_HANDS_the_recorded_offset_to_every_sidecar(new_york, tmp_path, monkeypatch):
+    """Asserted on the CALL LIST, not on the floor: the floor does not move, so a return-value
+    assertion here would pass with the offset dropped on the way in."""
+    for name in ("h10_20261031230000", "verity_20261031230000"):
+        _seam_csv(
+            tmp_path / ("%s_PMDARRIVAL.csv" % name), [(s, "H10", "ECG", ns, ns, 1) for s, ns in _absorbed_rows(n=200)]
+        )
+    _starts(tmp_path, ABSORBED_OFFSET_EAST)
+    seen = []
+    real = jitterfloor.parse_pmdarrival
+
+    def spy(path, *, offset_sec=None):
+        seen.append(offset_sec)
+        return real(path, offset_sec=offset_sec)
+
+    monkeypatch.setattr(jitterfloor, "parse_pmdarrival", spy)
+    jitterfloor.night_floor(Path(tmp_path))
+    assert seen == [14400.0, 14400.0], seen
+    # ANTI-VACUITY: with no record the same walk passes None, so the list above is the read working.
+    (tmp_path / writers.STARTS_NAME).unlink()
+    seen.clear()
+    jitterfloor.night_floor(Path(tmp_path))
+    assert seen == [None, None], seen

@@ -100,6 +100,20 @@ def fold_candidates_ms(dt: datetime, *, zone: ZoneInfo | None = None) -> tuple[f
     )
 
 
+def floating_ms(dt: datetime) -> float:
+    """A naive local civil `datetime` as FLOATING wall-clock ms — the components as written, read as
+    if they were UTC (Clock Contract 1). This is the canonical unit, and it is NOT an instant: two
+    boxes in different zones give the same number for the same wall-clock minute.
+
+    An AWARE `dt` is refused for `fold_candidates_ms`'s reason. Its instant does not follow from the
+    components alone, so reading them as written would MOVE it, and the caller holds the instant
+    already. `tzinfo=timezone.utc` never consults `fold`, which is what makes this answer the same in
+    every reader's process zone."""
+    if dt.tzinfo is not None:
+        raise ValueError(f"floating_ms needs a NAIVE local datetime; this one carries tzinfo={dt.tzinfo!r}")
+    return dt.replace(tzinfo=timezone.utc).timestamp() * 1000.0
+
+
 class LocalStampResolver:
     """Per-series state: the previous host stamp and, when a device stamp rides along, the previous
     `host − device` offset. Keep ONE per stream — mixing streams would let one stream's offset decide
@@ -112,6 +126,8 @@ class LocalStampResolver:
 
     __slots__ = (
         "zone",
+        "offset_sec",
+        "recorded",
         "prev_host_ms",
         "prev_offset_ms",
         "unzoned",
@@ -121,11 +137,27 @@ class LocalStampResolver:
         "gap_labels_unresolved",
     )
 
-    def __init__(self, zone: ZoneInfo | None = None) -> None:
+    def __init__(self, zone: ZoneInfo | None = None, *, offset_sec: float | None = None) -> None:
         # `None` means ASK, never "use the reader's zone": every construction site in the repo
         # writes `LocalStampResolver()`, so the deployment names the zone once and no call site
         # has to thread it. A caller that holds the zone itself passes it and skips the read.
         self.zone = capture_zone() if zone is None else zone
+        # THE WRITER'S OWN ANSWER OUTRANKS BOTH THE ZONE AND THE THREE RULES. `offset_sec` RAISES a
+        # floating civil stamp into UTC -- `recover_writer_offset`'s convention AND its name, so no
+        # call site flips a sign on the way in.
+        #
+        # Why one number converts a whole night: `capture._now()` ABSORBS a DST relabel to protect an
+        # open recording (the module docstring above), so every row one run writes sits in the offset
+        # that run opened in, and `writers.append_start` records that offset in `STARTS.csv` at the
+        # open. So the conversion is arithmetic, with no fold to decide and no zone to read, and it
+        # answers the same in every reader's process zone.
+        #
+        # A night whose runs recorded DIFFERENT offsets spans a transition and has no single answer.
+        # `nightqc.recorded_writer_offset` returns `None` for it, which arrives here as `None` and
+        # falls through to the rules below. CLAUDE.md §∅: a DISCONTINUITY refuses rather than
+        # publishing one side of itself as the whole.
+        self.offset_sec = offset_sec
+        self.recorded = 0  # stamps the WRITER's offset converted, so no rule of this module decided them
         self.unzoned = 0  # stamps resolved with no stated zone, so the counts below read the reader's
         self.prev_host_ms: float | None = None
         self.prev_offset_ms: float | None = None
@@ -135,6 +167,18 @@ class LocalStampResolver:
         self.gap_labels_unresolved = 0  # ...of which nothing could decide, so fold=0 was taken
 
     def resolve_ms(self, dt: datetime, dev_ms: float | None = None) -> float:
+        if self.offset_sec is not None:
+            # NO CANDIDATES AND NO FOLD COUNTS. Nothing was ambiguous to this resolver: the writer
+            # stated which offset it rendered in, so `ambiguous` and `gap_labels` stay 0 here and
+            # mean it. `recorded` is the counter that says so, and `offset_stated` in the telemetry
+            # tells a reader which of the two populations it is holding.
+            #
+            # NO SERIES STATE IS KEPT HERE. `prev_host_ms` and `prev_offset_ms` exist for rules 1 and
+            # 2, and the offset is per-resolver, so nothing in this instance will ever read them. A
+            # statement no caller can observe is a mutation survivor by construction, and the gate
+            # reports it for good rather than once.
+            self.recorded += 1
+            return floating_ms(dt) + self.offset_sec * 1000.0
         if self.zone is None:
             # Counted BEFORE the work, so the count holds every stamp this resolver answered rather
             # than only the ones that reached a branch. A reader of `ambiguous` needs it: with no
@@ -211,11 +255,19 @@ class LocalStampResolver:
         PROCESS zone, so an `ambiguous` of 0 says this reader saw no seam and says nothing about the
         series. At 1 the counts are a property of the stamps.
 
+        `offset_stated` outranks it. At 1 the writer's own offset converted every stamp `recorded`
+        counts, so `ambiguous`, `gap_labels` and both `_unresolved` counters are 0 because no stamp
+        reached a rule -- never because the series crossed no seam. A reader that wants "how many
+        stamps did this module GUESS at" adds the two `_unresolved` counters and reads them against
+        `recorded`, which is the count nobody guessed.
+
         Floats throughout, so one reader handles this dict and `CivilFrame.telemetry` alike. It also
         keeps every counter OBSERVABLE: an attribute nothing reads is dead weight, and the
         diff-scoped mutation gate reports it as a survivor rather than guessing."""
         return {
             "zone_stated": float(self.zone is not None),
+            "offset_stated": float(self.offset_sec is not None),
+            "recorded": float(self.recorded),
             "unzoned": float(self.unzoned),
             "ambiguous": float(self.ambiguous),
             "ambiguous_unresolved": float(self.ambiguous_unresolved),
