@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="417d2bbfce32" data-compute-hash="974b20fe61b0">
+<html lang="en" data-manifest-hash="51729276712f" data-compute-hash="192ade2a43cd">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1ca7HQJ0kV6iIuOA6hgSToBLtLbwyFQnjOu1AhjErys=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LVfv9tqxcd59X5suw6hPOyriWctdaMNJyKPX4+Ymxec=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-kFW5IchOVLZ6YbYFtgWvt2ZzYyrY9aGmhuqDW0WZNNk=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1ca7HQJ0kV6iIuOA6hgSToBLtLbwyFQnjOu1AhjErys=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LVfv9tqxcd59X5suw6hPOyriWctdaMNJyKPX4+Ymxec=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gdLtZpUOjKnScYsczmG4Z5kSuJhJph2HmmWBPhNiKqQ=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.6.0</title>
@@ -5960,10 +5960,19 @@ global.EegRegistry = {
     // Clock Contract §2.7 (DEEP-AUDIT-II §12.3) — the `dd<=31` guard catches month 13 / hour 25 but LEAKS
     // calendar-invalid days: Date.UTC SILENTLY ROLLS Feb 30 → Mar 2, Apr 31 → May 1 onto a WRONG instant.
     // Reject any component out of range, then require the date to ROUND-TRIP (rejects Feb 30 / Apr 31…).
-    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || hh > 23 || mi > 59 || ss > 59) return null;
+    // `24.00.00` is the ONE legal overflow (§2.7): the next day at 00:00:00. The escape is read BEFORE the
+    // range check, because a bare `hh > 23` refused it and the night then carried `t0Ms: null`. Hour 24
+    // with any minute or second is still out of range, and the date still has to round-trip.
+    var is24 = hh === 24 && mi === 0 && ss === 0;
+    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || (hh > 23 && !is24) || mi > 59 || ss > 59) return null;
     var dateAnchorMs = Date.UTC(year, mo - 1, dd);
     var _dd = new Date(dateAnchorMs);
     if (_dd.getUTCFullYear() !== year || _dd.getUTCMonth() !== mo - 1 || _dd.getUTCDate() !== dd) return null; // date rolled ⇒ invalid
+    if (is24) {
+      // The recording starts on the NEXT civil day, so the anchor is that day's 00:00 as well.
+      var next = dateAnchorMs + 86400000;
+      return { t0Ms: next, dateAnchorMs: next, offsetMin: null };
+    }
     var t0Ms = Date.UTC(year, mo - 1, dd, hh, mi, ss); // FLOATING — not a real instant
     return { t0Ms: t0Ms, dateAnchorMs: dateAnchorMs, offsetMin: null };
   }
@@ -11827,6 +11836,62 @@ global.EegRegistry = {
     return { flatShare: +(rc.flatSamples / rc.finite).toFixed(4), railShare: rc.railable ? +(rc.railSamples / rc.finite).toFixed(4) : null };
   }
 
+  /* MAINS TONE SHARE (residue row 2026-12-04-eegdex-an-open-input-with-line-noise-stages-as-sleep).
+     An open lead neither rails nor holds a constant run, so the run census passes it, and the fit
+     staged it. This reads the share of the epoch's variance that one sinusoid at a mains line
+     holds. A Hann-windowed Goertzel sweep covers each line ±0.3 Hz in 0.1 Hz steps, because mains
+     drifts. For one tone of amplitude A the peak gives A = 2|X|/Σw, and the share is (A²/2) over
+     the windowed variance, so a pure tone reads 1 and broadband noise reads near 0. It is null when
+     the rate cannot hold the line, never 0, and null when a sample is not finite. */
+  var MAINS_LINES_HZ = [50, 60];
+  var MAINS_REFUSE_SHARE = 0.5;
+  function epochMainsShare(sig, from, to, fs) {
+    var n = to - from;
+    if (!sig || !(fs > 0) || n < fs * 5) return null;
+    var lines = MAINS_LINES_HZ.filter(function (f0) {
+      return fs > 2 * (f0 + 0.3);
+    });
+    if (!lines.length) return null;
+    var mean = 0,
+      i;
+    for (i = from; i < to; i++) {
+      if (!isFinite(sig[i])) return null;
+      mean += sig[i];
+    }
+    mean /= n;
+    var sw = 0,
+      sw2 = 0,
+      e = 0,
+      xs = new Float64Array(n);
+    for (i = 0; i < n; i++) {
+      var w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1)));
+      xs[i] = (sig[from + i] - mean) * w;
+      sw += w;
+      sw2 += w * w;
+      e += xs[i] * xs[i];
+    }
+    var variance = e / sw2;
+    if (!(variance > 0)) return null;
+    var best = 0;
+    lines.forEach(function (f0) {
+      for (var k = -3; k <= 3; k++) {
+        var om = (2 * Math.PI * (f0 + k * 0.1)) / fs,
+          c = 2 * Math.cos(om),
+          s1 = 0,
+          s2 = 0;
+        for (var j = 0; j < n; j++) {
+          var s0 = xs[j] + c * s1 - s2;
+          s2 = s1;
+          s1 = s0;
+        }
+        var pw = s1 * s1 + s2 * s2 - c * s1 * s2;
+        var share = (2 * pw) / (sw * sw * variance);
+        if (share > best) best = share;
+      }
+    });
+    return +Math.min(1, best).toFixed(4);
+  }
+
   function epochBands(sig, from, to, fs, opts) {
     var n = to - from;
     if (!(fs > 0) || n < fs * 5) return null; // under 5 s is not an epoch
@@ -12404,20 +12469,23 @@ global.EegRegistry = {
          evaluator's when the signal is whole and the fit still could not read it. */
       var sigAbs = epochDiscontinuity(sig, i * spe, (i + 1) * spe, fs, rng),
         shares = epochRunShares(sig, i * spe, (i + 1) * spe, fs, rng),
-        st2 = sigAbs ? null : stages[i];
+        mainsShare = sigAbs ? null : epochMainsShare(sig, i * spe, (i + 1) * spe, fs),
+        mainsOpen = mainsShare != null && mainsShare >= MAINS_REFUSE_SHARE,
+        st2 = sigAbs || mainsOpen ? null : stages[i];
       hypnogram.push({
         epoch: i,
         tMs: rec.t0Ms == null ? null : rec.t0Ms + i * EPOCH_SEC * 1000 + (corrMs ? corrMs[i] : 0),
         stage: st2,
-        conf: sigAbs ? null : confs[i],
+        conf: sigAbs || mainsOpen ? null : confs[i],
         /* THE DEEP SCORE BESIDE THE STAGE (brief §7 item 6). It is the deep class's posterior for
            THIS epoch, from the same model that named the stage, so a reader sees how near a light
            epoch came to deep rather than only the class that won. It is not a heart-signal figure
            and no cardiac input reaches it. */
-        deepScore: sigAbs ? null : deeps[i],
-        absentReason: st2 == null ? sigAbs || reasons[i] || 'unscorable' : null,
+        deepScore: sigAbs || mainsOpen ? null : deeps[i],
+        absentReason: st2 == null ? sigAbs || (mainsOpen ? 'mains-dominated' : null) || reasons[i] || 'unscorable' : null,
         flatShare: shares.flatShare,
-        railShare: shares.railShare
+        railShare: shares.railShare,
+        mainsShare: mainsShare
       });
       if (st2 == null) nNull++;
       else if (counts[st2] != null) counts[st2]++;
@@ -14544,6 +14612,7 @@ global.EegRegistry = {
     epochAbsence: epochAbsence,
     sleepArchitecture: sleepArchitecture,
     epochRunShares: epochRunShares,
+    epochMainsShare: epochMainsShare,
     swaTrend: swaTrend,
     remPeriodSpans: remPeriodSpans,
     detectSpindles: detectSpindles,

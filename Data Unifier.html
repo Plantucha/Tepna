@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c7708d3b622a" data-compute-hash="1bf349127bdb"><head>
+<html lang="en" data-manifest-hash="d9e0d0847c0d" data-compute-hash="ba32c2689755"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-1cun5OXY/qPjQNbFcbn8QtWK2B8n/aStar+GzFB120k=' 'sha256-2kNiM8ehO96S870QhIYOxKk7UTTTt+yBw94eQfIChQ8=' 'sha256-3FFcaCEAopKFAzq9Y0QJ5lOGPQItTlnC71AshMZlnlo=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8sb3S4oNpkFIcWJVZajqWhvxNk35BFB2boK2w+Ynbmk=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-QoM6q8BWgq/SUzIaOHk1+l/KwaM93+BfUahqHBspUlI=' 'sha256-RHqEdRuXaF1mQmjLFfvRFtM+xTH4Fdf8rBQn1Rm0oto=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-ywK1BFaHgDTV5QZkSHJEA9vy/vdUgA9KkC1/T5iPbHE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-1cun5OXY/qPjQNbFcbn8QtWK2B8n/aStar+GzFB120k=' 'sha256-3FFcaCEAopKFAzq9Y0QJ5lOGPQItTlnC71AshMZlnlo=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6vRsd8wVQoTSJKZCJmwjUOk0mO0dhv4yfkPzZA204MI=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MAjAWpNbv5yOJRri/oMbM7SLqoqjcwBTjXolJdy8A0w=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Pi2auGJcO7LlAkBUyPTuERQ9G4rvyDlpq1QdXkAg4c8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xcNXbR7UJyI2aOFPYZeF7tHBg46ynJGRaPx31wKldUM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-ywK1BFaHgDTV5QZkSHJEA9vy/vdUgA9KkC1/T5iPbHE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -4114,9 +4114,22 @@
   // canonical (metric/SI) unit per dimension — the single source of truth.
   var CANON = { mass: 'kg', length: 'm', temp: 'C', time: 's', glucose: 'mmol/L' };
 
+  /* QU-1 — a unit is KNOWN when the vocabulary above names it. A named unit outside the vocabulary
+     has no scale: `lbs` read as "already metric" stored 176 kg for a person of 80 kg, and the
+     quantity became dimensionless. Such a value is absent (`null`), and the Quantity carries the
+     reason `unknown-unit`. A call with NO unit (null or undefined) is a declared dimensionless
+     number and passes. The own-property test keeps `toString` and `constructor` out of the vocabulary. */
+  function knownUnit(unit) {
+    return typeof unit === 'string' && Object.prototype.hasOwnProperty.call(DIM, unit);
+  }
+  function unitRefused(unit) {
+    return unit != null && !knownUnit(unit);
+  }
+
   // → metric. Pure boundary conversion; never call mid-computation.
   function toMetric(value, unit) {
     if (value == null || !isFinite(value)) return null;
+    if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
         return value * 0.45359237; // → kg
@@ -4146,6 +4159,7 @@
   // convert to metric immediately for math, convert back only to render).
   function toDisplay(metricValue, unit) {
     if (metricValue == null || !isFinite(metricValue)) return null;
+    if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
         return metricValue / 0.45359237;
@@ -4169,14 +4183,15 @@
   // A tagged quantity stored ALWAYS in its canonical metric unit.
   function Quantity(value, unit) {
     if (!(this instanceof Quantity)) return new Quantity(value, unit);
-    var dim = DIM[unit] || 'dimensionless';
+    var dim = knownUnit(unit) ? DIM[unit] : 'dimensionless';
     var canon = CANON[dim] || unit;
     this.dim = dim;
     this.unit = canon; // stored canonical
     this.value = toMetric(value, unit); // stored metric value
+    this.reason = unitRefused(unit) ? 'unknown-unit' : null; // QU-1 — why `value` is null
   }
   Quantity.prototype.as = function (unit) {
-    if ((DIM[unit] || 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
+    if ((knownUnit(unit) ? DIM[unit] : 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
     return toDisplay(this.value, unit);
   };
   Quantity.prototype.add = function (other) {
@@ -4277,6 +4292,7 @@
     Quantity: Quantity,
     toMetric: toMetric,
     toDisplay: toDisplay,
+    knownUnit: knownUnit,
     DIM: DIM,
     CANON: CANON,
     asSecondsRR: asSecondsRR,
@@ -20696,11 +20712,25 @@ __exports.OxyDex = window.OxyDex;
      `lateralFrac`, `effortAmp` and `effortPresent` fail (b) as well: the export publishes `supineFrac`
      and `dwellFrac` for position and no amplitude for effort, so a series of them does not exist.
      Adding any of them is a change to `buildNodeExport` first and to this table second. */
+  /* A covered share as a fold weight: clamped to [0.05, 1]. An absent share answers null
+     (unmeasured), never 1 and never the floor. */
+  const _share = (f) => (typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null);
   const METRICS = [
     { id: 'movementIndex', label: 'Movement index', unit: '', goodDirection: 'down', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.movementIndex) },
     { id: 'immobileFrac', label: 'Immobile time', unit: '%', goodDirection: 'up', evidence: 'measured', get: (e) => _pct(e && e.motion && e.motion.immobileFrac) },
     { id: 'sqiConf', label: 'Signal quality', unit: '×', goodDirection: 'up', evidence: 'measured', get: (e) => _v(e && e.motion && e.motion.sqi) },
-    { id: 'supineFrac', label: 'Supine time', unit: '%', goodDirection: 'down', evidence: 'experimental', get: (e) => _pct(e && e.motion && e.motion.supineFrac) },
+    /* MX-4 (Tern batch 196 M1) — `supineFrac` comes from the posture block, which can read a 5 min
+       chest record while the activity block reads an 8 h wrist record. The night weight below reads
+       the activity share, so this metric carries its own weight from the posture share. */
+    {
+      id: 'supineFrac',
+      label: 'Supine time',
+      unit: '%',
+      goodDirection: 'down',
+      evidence: 'experimental',
+      get: (e) => _pct(e && e.motion && e.motion.supineFrac),
+      weightOf: (e) => _share(e && e.motion ? e.motion.dwellCoveredFrac : null)
+    },
     { id: 'respRate', label: 'Respiratory rate', unit: 'br/min', goodDirection: 'down', evidence: 'emerging', get: (e) => _v(e && e.motion && e.motion.respRateBrpm) }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys
@@ -20725,10 +20755,7 @@ __exports.OxyDex = window.OxyDex;
         /* MX-3 (Tern batch 175 F2) — a night enters the fold at the share of its epochs the floors kept.
            A 2 % night no longer weighs what a 100 % night weighs. The 0.05 floor matches the ECGDex
            and PulseDex folds; an export with no `coveredFrac` answers null (unmeasured), never 1. */
-        weightOf: (s) => {
-          const f = s && s.motion ? s.motion.coveredFrac : null;
-          return typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null;
-        },
+        weightOf: (s) => _share(s && s.motion ? s.motion.coveredFrac : null),
         coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
@@ -27670,6 +27697,7 @@ __exports.PulseDex = window.PulseDex;
   function variability(c, ana, core) {
     const sd = core.sd;
     const _gvpMeta = {};
+    const _adrr = adrrStats(c);
     return {
       mage: mage(ana.vals, sd),
       conga1: conga(c, 1),
@@ -27683,7 +27711,10 @@ __exports.PulseDex = window.PulseDex;
       jIndex: round(0.001 * Math.pow(core.mean + sd, 2), 1),
       magRate: magRate(c),
       grade: grade(ana.vals),
-      adrr: adrr(c),
+      adrr: _adrr.score,
+      // §∅ — the days the mean averaged, of the calendar days the record holds.
+      adrrDays: _adrr.days,
+      adrrDaysOf: _adrr.daysOf,
       ...bgRisk(ana.vals)
     };
   }
@@ -27726,8 +27757,15 @@ __exports.PulseDex = window.PulseDex;
     return { score: round(sum / n, 1), hypoPct: round((hypo / tot) * 100, 0), euPct: round((eu / tot) * 100, 0), hyperPct: round((hyper / tot) * 100, 0) };
   }
 
-  // ADRR — Average Daily Risk Range (Kovatchev): mean over days of (LRmax + HRmax) in risk space
-  function adrr(c) {
+  /* ADRR — Average Daily Risk Range (Kovatchev): mean over days of (LRmax + HRmax) in risk space.
+
+     GC-1 §∅ · THE MEAN NAMES THE DAYS IT AVERAGED, AND THE DAYS IT HAD
+     (Residue `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`). The floor is 20
+     readings in a day, which is under two hours at a 5-minute cadence, and each day that clears it
+     counts as one full day in the mean. The figure stays — the alternative is a refusal over a
+     defined measurement — and it now travels with `adrrDays` of `adrrDaysOf`, the same disclosure
+     `gvpPairs` carries for the path length. A consumer reads a 2-of-7 mean for what it is. */
+  function adrrStats(c) {
     const days = byDay(c);
     let sum = 0,
       nd = 0;
@@ -27750,7 +27788,7 @@ __exports.PulseDex = window.PulseDex;
         nd++;
       }
     }
-    return nd >= 2 ? round(sum / nd, 1) : null;
+    return { score: nd >= 2 ? round(sum / nd, 1) : null, days: nd, daysOf: days.size };
   }
 
   // ─── POSTPRANDIAL RESPONSE (leverages meal markers) ───
@@ -28190,12 +28228,27 @@ __exports.PulseDex = window.PulseDex;
         if (refused) refused.push({ day: k, n: cm.n, reason: cm.n < 6 ? 'under-6-readings' : 'no-tir' });
         continue;
       }
+      /* GC-1 §∅ · THE SHARE OF THE DAY THE READINGS COVER, AND THE POPULATION IT COMES FROM
+         (Residue `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`). A day that
+         holds 30 minutes of readings took a full row with `tir 100`, and the row stated `n` only.
+         The owner rule says a reduced coverage annotates, so the row now carries the share.
+
+         THE POPULATION IS THE FULL CALENDAR DAY, NEVER THE CELLS THE GRID HOLDS FOR THIS DAY.
+         The grid spans the record, so a 30-minute day holds 6 cells, and `nMeasured / cellsHere`
+         reads 100 % on exactly the day the figure exists for. The denominator is 1440 minutes at
+         the MEASURED cadence. When the cadence is an assumption the share rests on it, so the
+         share is `null` with a named reason — the same rule the record-level quantities follow. */
+      const cellsFullDay = c.cadence == null ? null : Math.round(1440 / c.cadence);
+      const coveragePct = cellsFullDay == null ? null : round((100 * nMeasured) / cellsFullDay, 1);
       out.push({
         day: k,
         startMs: c.gT[cells[0]],
         n: cm.n,
         nMeasured,
-        coveredFrac: c.cadence == null ? null : +Math.min(1, nMeasured / (1440 / c.cadence)).toFixed(3),
+        cellsInDay: cells.length,
+        coverageOf: cellsFullDay,
+        coveragePct,
+        ...(coveragePct == null ? { coverageReason: 'cadence-unmeasured' } : {}),
         nBelow: cm.nBelow,
         nAbove: cm.nAbove,
         mean: cm.mean,
@@ -29165,6 +29218,9 @@ __exports.PulseDex = window.PulseDex;
         mag: r.magRate,
         grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
         adrr: r.adrr,
+        // §∅ — the days the ADRR mean averaged, of the calendar days the record holds.
+        adrrDays: r.adrrDays == null ? null : r.adrrDays,
+        adrrDaysOf: r.adrrDaysOf == null ? null : r.adrrDaysOf,
         byDaypart: r.daypart
           ? {
               totalCV: r.daypart.total,
@@ -29567,6 +29623,9 @@ __exports.PulseDex = window.PulseDex;
         mage: r.mage == null ? null : r.mage,
         modd: r.modd == null ? null : r.modd,
         adrr: r.adrr == null ? null : r.adrr,
+        // the days the mean averaged, of the calendar days the record holds — a 2-of-7 mean is not a week
+        adrrDays: r.adrrDays == null ? null : r.adrrDays,
+        adrrDaysOf: r.adrrDaysOf == null ? null : r.adrrDaysOf,
         gvp: r.gvp == null ? null : r.gvp,
         // the path length's basis — steps actually traced, of steps in the grid. Without it a
         // consumer cannot tell a fully-observed night from one mostly reconstructed across gaps.
@@ -30629,6 +30688,80 @@ __exports.GlucoDex = window.GlucoDex;
       i = Math.max(j, i + 1);
     }
     return { spans, lo, hi, railLo, railHi, loQualifies, hiQualifies, eightBit, annotations: ann };
+  }
+
+  /* ── PG-4 · THE ENVELOPE SHARE IS A TIME SHARE, AND ITS DENOMINATOR IS THE RECORD ────────────
+     `coveragePct` is defined by the bus contract as the ENVELOPE share — `dex-contracts.js`:
+     "null = UNMEASURABLE (no envelope), never a defaulted 100". This node published a BEAT share
+     under that name, and a span with no pulse places no beat, so it entered neither side of the
+     division: a 600 s record whose last 300 s sat at the optical floor read 96 % coverage beside
+     its own `flatline 50 % of samples`. The sibling node already computes the right quantity
+     (`ecgdex-dsp.js`, `coveragePct = activeSec / spanSec`), so this is the twin of a shipped shape
+     rather than a new definition.
+
+     A SAMPLE IS UNMEASURED WHEN EVERY OPTICAL CHANNEL IS PINNED AT ITS FLOOR THERE, so the
+     quantity is the INTERSECTION of the floor-pinned spans across channels, never a per-channel
+     count: one live LED is enough for the envelope to hold signal, and summing per-channel counts
+     would charge the same wall-clock second up to three times.
+
+     THE CEILING STAYS OUT OF IT. The owner's 2026-09-18 ruling makes a saturated run a measurement
+     at its bound — strictly more than "not measured" — so only `end === 'lo'` subtracts here.
+
+     IT INHERITS ONE BLINDNESS, DELIBERATELY AND NAMED: `pinnedSpans` returns no span for a
+     single-valued channel (`if (!(hi > lo))` above), so a WHOLLY dead record still reports a full
+     envelope. That is C2 of the same source and the scope of PG-5, which answers `state: absent`
+     for a constant channel as `ecgRails` does. This function reads the census it is given; it does
+     not re-derive one, and it must not paper over a census that saw nothing.
+
+     A channel whose span list cannot be read answers `null` for the whole record. An unreadable
+     census decides nothing — it never reads as full coverage (§∅). */
+  function envelopeAbsent(spanSets, n) {
+    if (!Array.isArray(spanSets) || !spanSets.length || !(n > 0)) return null;
+    /** @type {Array<[number, number]>|null} */
+    let acc = null;
+    for (const sp of spanSets) {
+      if (!sp || !Array.isArray(sp.spans)) return null;
+      /** @type {Array<[number, number]>} */
+      const iv = [];
+      /* A CONSTANT CHANNEL HELD NO SIGNAL, and its own extremes say so. `pinnedSpans` returns an
+         EMPTY span list when `!(hi > lo)`, so a wholly dead channel reports nothing to subtract and
+         a count-based reader calls the record fully covered — the second case C1 measured
+         (`coveragePct 100` on a 300 s record at the ambient level). The set carries its own `lo` and
+         `hi`, so the evidence is already here: one value over the whole channel is no envelope at
+         all, and this charges the whole record against that channel.
+         ⚠️ This does NOT discharge C2. The published `flatline` cell still reports a measured 0 % on
+         such a channel, and answering `state: absent` there is PG-5's scope. This only stops the
+         ENVELOPE share from reading a dead channel as a live one. */
+      if (sp.lo != null && sp.hi != null && Number.isFinite(sp.lo) && Number.isFinite(sp.hi) && !(sp.hi > sp.lo)) {
+        iv.push([0, n - 1]);
+      }
+      for (const sn of sp.spans) {
+        if (sn.end !== 'lo' || !(sn.n > 0) || !Number.isFinite(sn.first)) continue;
+        iv.push([sn.first, Math.min(n - 1, sn.first + sn.n - 1)]);
+      }
+      iv.sort((a, b) => a[0] - b[0]);
+      if (acc == null) {
+        acc = iv;
+      } else {
+        /** @type {Array<[number, number]>} */
+        const out = [];
+        let i = 0,
+          j = 0;
+        while (i < acc.length && j < iv.length) {
+          const lo = Math.max(acc[i][0], iv[j][0]),
+            hi = Math.min(acc[i][1], iv[j][1]);
+          if (lo <= hi) out.push([lo, hi]);
+          if (acc[i][1] < iv[j][1]) i++;
+          else j++;
+        }
+        acc = out;
+      }
+      if (!acc.length) break;
+    }
+    if (acc == null) return null;
+    let absent = 0;
+    for (const sp of acc) absent += sp[1] - sp[0] + 1;
+    return { absent: Math.max(0, Math.min(n, absent)), of: n, channels: spanSets.length };
   }
 
   /* ── SETTLING WIDENING — DERIVED, never a shipped constant ──────────────────────────────────
@@ -37579,6 +37712,21 @@ __exports.GlucoDex = window.GlucoDex;
       : sqi.length
         ? 'every detected beat sits outside the inertial coverage — no beat carries a motion axis to score'
         : noBeatCause + ' — no pulse population to score';
+    /* PG-4 · THE ENVELOPE SHARE, AND THE PRODUCT THAT READS IT. `coveragePct` is now the share of
+       the record's own samples that any optical channel measured (`envelopeAbsent` above), not an
+       alias of the beat share. `analyzablePct` folds it in the way the sibling node does
+       (`analyzablePct = cleanBeatPct × min(1, coveragePct / 100)`), with this node's motion
+       discount kept beside it. Each absent input names ITSELF: a product of three factors that
+       borrows one neighbour's reason sends a reader to the wrong place. */
+    const _env = envelopeAbsent(rec.spans, rec.n);
+    const coveragePct = _env == null ? null : r1(100 * (1 - _env.absent / _env.of));
+    const coveragePctReason =
+      _env != null
+        ? null
+        : !(rec.n > 0)
+          ? 'no sample count — this recording carries no samples to divide by, so no envelope share exists'
+          : 'no rail census — no optical channel carried a readable pinned-span set, so the measured share of the envelope is unknown (never a defaulted 100 %)';
+    const _covFactor = coveragePct == null ? null : Math.max(0, Math.min(1, coveragePct / 100));
     /* ∅ PQ-1 · THE DENOMINATOR IS THE COVERED BEATS. The filter below asks `motionAt(p) > 0.5`, and
        an unreached cell answers 0, so every beat inside an inertial blank counted as EXAMINED AND
        CLEAN: the 600 s blank of P1-A published `motionRejectedPct 0` over a gate that saw none of
@@ -37609,8 +37757,13 @@ __exports.GlucoDex = window.GlucoDex;
        would read as a deliberate "nothing was rejected" on a refused rate. An unmeasured gate
        discounts nothing, so the share stays the clean-beat share and the refusal above says why. */
     const motionDiscount = motionRejectedPct == null ? 0 : motionRejectedPct / 100;
-    const analyzablePct = cleanBeatPct == null ? null : Math.round(cleanBeatPct * (1 - motionDiscount));
-    const analyzablePctReason = analyzablePct != null ? null : 'the clean-beat share is unmeasured, so the motion gate has nothing to discount — no analyzable share exists';
+    const analyzablePct = cleanBeatPct == null || _covFactor == null ? null : Math.round(cleanBeatPct * _covFactor * (1 - motionDiscount));
+    const analyzablePctReason =
+      analyzablePct != null
+        ? null
+        : cleanBeatPct == null
+          ? 'the clean-beat share is unmeasured, so the motion gate has nothing to discount — no analyzable share exists'
+          : 'the envelope share is unmeasured, so the clean-beat share cannot be discounted by the time the capture held signal — no analyzable share exists';
     // magnetometer interference coverage (informational — does not alter SQI/conf)
     // §3a: epochs with no posture datum leave the DENOMINATOR — they are not evidence of a clean field.
     const magKnown = epochs.filter((e) => e.magInterference != null);
@@ -37890,29 +38043,46 @@ __exports.GlucoDex = window.GlucoDex;
         ' ms, which a whole night cannot do physiologically; the interval series is alternating (detector artifact, not autonomic tone) → whole-record short-term HRV unusable; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
         ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
-        : analyzablePct < 60
-          ? 'low coverage — analyzable ' +
-            analyzablePct +
-            '%' +
-            (correctionRate == null ? '' : ' / correction ' + correctionRate + '%') +
-            ' → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-          : hrvOmitRefusal
-            ? 'omitted intervals — ' +
-              nOmitKept +
-              ' of ' +
-              spansOmit.length +
-              ' kept intervals sit inside a pinned or blanked span (' +
-              nPinKept +
-              ' pinned, ' +
-              nGapKept +
-              ' gap), so the whole-record meanRR, hr, sdnn, rmssd and pnn50 refuse; analyzable ' +
+        : /* PG-4 · C7 · NAME THE EMPTY POPULATION BEFORE THE REPAIR ARM. `correctionRate` divides the
+             rejected intervals by the intervals the detector handed it, and a record with no pulse
+             still hands it some: the detector places feet on noise, every one is rejected, and the
+             rate reads 100 %. The arm below then told the reader "heavy correction", which invites
+             distrust of the REPAIR rather than of the CAPTURE — and on the measured 300 s blanked
+             record it sat beside a `coveragePct 100` that said the opposite. When correction leaves
+             NO interval standing, the fact is that nothing usable arrived, and the rate describes a
+             population of noise. This arm states that and keeps the rate beside it, so the number a
+             reader already saw is explained rather than hidden. */
+          nn.length === 0 && rr.length > 0
+          ? 'no usable interval — all ' +
+            rr.length +
+            ' interval(s) the detector placed were rejected, so the whole-record short-term HRV rests on an EMPTY population; the ' +
+            (correctionRate == null ? 'correction rate' : correctionRate + '% correction rate') +
+            ' describes intervals placed on noise, not the repair of real beats; check the capture (coverage ' +
+            (coveragePct == null ? 'unmeasured' : coveragePct + '%') +
+            ') before the detector'
+          : analyzablePct < 60
+            ? 'low coverage — analyzable ' +
               analyzablePct +
-              '% describes the epoch pool rather than this base; use per-5-min epochs[], sdnnRobust and ledAgreementPct'
-            : correctionRate == null
-              ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
-              : hrvLowConfidence
-                ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-                : null;
+              '%' +
+              (correctionRate == null ? '' : ' / correction ' + correctionRate + '%') +
+              ' → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
+            : hrvOmitRefusal
+              ? 'omitted intervals — ' +
+                nOmitKept +
+                ' of ' +
+                spansOmit.length +
+                ' kept intervals sit inside a pinned or blanked span (' +
+                nPinKept +
+                ' pinned, ' +
+                nGapKept +
+                ' gap), so the whole-record meanRR, hr, sdnn, rmssd and pnn50 refuse; analyzable ' +
+                analyzablePct +
+                '% describes the epoch pool rather than this base; use per-5-min epochs[], sdnnRobust and ledAgreementPct'
+              : correctionRate == null
+                ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
+                : hrvLowConfidence
+                  ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
+                  : null;
 
     // tier (mirror ECGDex)
     const durMin = rec.durSec / 60;
@@ -38193,13 +38363,23 @@ __exports.GlucoDex = window.GlucoDex;
          reads as "export-inert" when it is "not wired at all". The goldens exposed it the same way,
          by NOT moving. Two authors, one wrong assumption, one note that was already there to be read. */
       deviceBeats,
-      /* `coveragePct` is an ALIAS of `cleanBeatPct` — one measurement under two names — so it borrows
-         the clean-beat cause rather than inventing a second sentence for the same absence. A reader
-         of `coveragePct` who finds a null and looks for its cause must not have to infer it from the
-         neighbour's name. ECGDex publishes the same triple (`coveragePct` + `coveragePctReason` +
-         `cleanBeatPctReason`) from `buildNN`. */
-      coveragePct: cleanBeatPct,
-      coveragePctReason: cleanBeatPctReason,
+      /* 🔴 PG-4 · `coveragePct` IS NO LONGER AN ALIAS OF `cleanBeatPct`. It was one measurement under
+         two names, and the second name belongs to the bus contract's ENVELOPE share
+         (`dex-contracts.js`: "null = UNMEASURABLE (no envelope), never a defaulted 100"), which a
+         beat share cannot state: a span with no pulse places no beat, so it entered neither side of
+         the division and a half-dead record published 96 %. The beat share keeps its own name above,
+         and `coveragePct` now carries the time share from `envelopeAbsent`, with a reason of its
+         own. A consumer that wants the beat share reads `cleanBeatPct`; the two are no longer equal,
+         and a reader must not assume they are. ECGDex publishes the same pair under the same
+         meanings from `buildNN`. */
+      coveragePct,
+      coveragePctReason,
+      /* THE CENSUS BEHIND THE SHARE, so a reader can check the division rather than trust it: the
+         samples no optical channel measured, the record's own sample count, and the number of
+         channels the intersection ran over. */
+      coverageAbsentSamples: _env == null ? null : _env.absent,
+      coverageOfSamples: _env == null ? null : _env.of,
+      coverageChannels: _env == null ? null : _env.channels,
       correctionRate,
       correctionRateReason,
       nCorrected: corr.nCorr,
@@ -39354,15 +39534,29 @@ __exports.GlucoDex = window.GlucoDex;
             ...(r.nBeatsReason ? { beatsReason: r.nBeatsReason } : {}),
             channel: ch
           }),
-          coverage: _sqCell(
-            r.coverage && typeof r.coverage.coveragePct === 'number' ? r.coverage.coveragePct : NaN,
-            '% of the recorded envelope',
-            'no-census: this recording carries no segment census, so the covered share of its envelope is unknown',
-            {
-              segments: r.coverage && Array.isArray(r.coverage.segments) ? r.coverage.segments.length : null,
-              durSec: typeof r.durSec === 'number' ? r.durSec : null
-            }
-          ),
+          /* PG-4 · THIS CELL HAD TWO CENSUSES BESIDE IT AND READ NEITHER. Its unit is the envelope,
+             and it read `coverage.coveragePct` alone — the SEGMENT census, which segments on `relSec`
+             steps and so refuses whenever rows are present through a loss. On the record C1 measured,
+             this cell said `no-census` while the rail census in the next cell reported 16500 of 33000
+             samples absent. The rail-census envelope share (`r.coveragePct`) is now computed for every
+             record, so the cell falls back to it and NAMES WHICH BASIS it used. The segment census
+             stays first: it measures a real wall-clock gap, which the rail census cannot see. */
+          coverage: (function () {
+            var segPct = r.coverage && typeof r.coverage.coveragePct === 'number' ? r.coverage.coveragePct : null;
+            var envPct = typeof r.coveragePct === 'number' ? r.coveragePct : null;
+            return _sqCell(
+              segPct != null ? segPct : envPct != null ? envPct : NaN,
+              '% of the recorded envelope',
+              r.coveragePctReason || 'no-census: this recording carries neither a segment census nor a rail census, so the covered share of its envelope is unknown',
+              {
+                basis: segPct != null ? 'segment-census' : envPct != null ? 'rail-census' : null,
+                segments: r.coverage && Array.isArray(r.coverage.segments) ? r.coverage.segments.length : null,
+                durSec: typeof r.durSec === 'number' ? r.durSec : null,
+                samplesAbsent: typeof r.coverageAbsentSamples === 'number' ? r.coverageAbsentSamples : null,
+                ofSamples: typeof r.coverageOfSamples === 'number' ? r.coverageOfSamples : null
+              }
+            );
+          })(),
           epochs: _sqCell(Array.isArray(r.epochs) ? r.epochs.length : NaN, 'windows', 'no-walk: this analysis placed no epoch walk over the record', { longRecord: r.longRec === true }),
           timing: ppgTiming,
           drift: _sqCell(NaN, 'ppm of the night rate against a named reference', NO_DRIFT, NA),
@@ -53907,6 +54101,7 @@ __exports.ECGDex = window.ECGDex;
       epochSec: epoch,
       track: track,
       dwellEpochs: dwell,
+      epochs: nE,
       coveredEpochs: covered,
       lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
@@ -55466,6 +55661,11 @@ __exports.ECGDex = window.ECGDex;
            coverage floor refused, so a reader sees the denominator beside the fraction. */
         dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
+        /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
+           posture block can read the chest while the activity block reads the wrist, so
+           `coveredFrac` below does not describe it. The cross-session fold weighs `supineFrac` by
+           this share. Null when the posture block built no grid: an absent grid is not a covered 0. */
+        dwellCoveredFrac: summary.position && summary.position.epochs > 0 && typeof summary.position.coveredEpochs === 'number' ? summary.position.coveredEpochs / summary.position.epochs : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
            `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`). `bodyPosition` nulls
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex
@@ -55745,10 +55945,19 @@ __exports.MotionDex = window.MotionDex;
     // Clock Contract §2.7 (DEEP-AUDIT-II §12.3) — the `dd<=31` guard catches month 13 / hour 25 but LEAKS
     // calendar-invalid days: Date.UTC SILENTLY ROLLS Feb 30 → Mar 2, Apr 31 → May 1 onto a WRONG instant.
     // Reject any component out of range, then require the date to ROUND-TRIP (rejects Feb 30 / Apr 31…).
-    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || hh > 23 || mi > 59 || ss > 59) return null;
+    // `24.00.00` is the ONE legal overflow (§2.7): the next day at 00:00:00. The escape is read BEFORE the
+    // range check, because a bare `hh > 23` refused it and the night then carried `t0Ms: null`. Hour 24
+    // with any minute or second is still out of range, and the date still has to round-trip.
+    var is24 = hh === 24 && mi === 0 && ss === 0;
+    if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || (hh > 23 && !is24) || mi > 59 || ss > 59) return null;
     var dateAnchorMs = Date.UTC(year, mo - 1, dd);
     var _dd = new Date(dateAnchorMs);
     if (_dd.getUTCFullYear() !== year || _dd.getUTCMonth() !== mo - 1 || _dd.getUTCDate() !== dd) return null; // date rolled ⇒ invalid
+    if (is24) {
+      // The recording starts on the NEXT civil day, so the anchor is that day's 00:00 as well.
+      var next = dateAnchorMs + 86400000;
+      return { t0Ms: next, dateAnchorMs: next, offsetMin: null };
+    }
     var t0Ms = Date.UTC(year, mo - 1, dd, hh, mi, ss); // FLOATING — not a real instant
     return { t0Ms: t0Ms, dateAnchorMs: dateAnchorMs, offsetMin: null };
   }

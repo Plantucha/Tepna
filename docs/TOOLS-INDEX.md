@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**389 tools** · 388 with a purpose line · **1 without**
+**390 tools** · 389 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -150,6 +150,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`js-lex.mjs`](../tools/js-lex.mjs) | THE ONE REGEX-AWARE JS LEXER, shared by the tools that need to tell code from prose. |
 | [`judge-targets.mjs`](../tools/judge-targets.mjs) | WHICH TREE EACH PENDING JUDGE ACTUALLY HANDS ITS CHILD. WHY. |
 | [`killcheck.mjs`](../tools/killcheck.mjs) | DID THE TEST I JUST WROTE ACTUALLY KILL ANYTHING? — measured, per function, in parallel. |
+| [`klimbat-seqnet-convert.mjs`](../tools/klimbat-seqnet-convert.mjs) | turn the feature-network files of one Klimbat release member into ONE `tepna-seqnet/2` model file that a Dex bundle can inline. |
 | [`known-clock-recovery.mjs`](../tools/known-clock-recovery.mjs) | known-clock-recovery — inject a KNOWN clock defect, run the production estimator, measure what comes back. |
 | [`land-pr.mjs`](../tools/land-pr.mjs) | LAND A PR WITHOUT HAND-POLLING — and without any of the four traps that make hand-polling lie. |
 | [`live-surface-audit.mjs`](../tools/live-surface-audit.mjs) | THE GATE JUDGES THE BUNDLE; THIS READS THE BYTES THE HOST SERVES. |

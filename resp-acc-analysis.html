@@ -12360,6 +12360,7 @@ window.IntegratorDSP = {
       epochSec: epoch,
       track: track,
       dwellEpochs: dwell,
+      epochs: nE,
       coveredEpochs: covered,
       lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
@@ -13919,6 +13920,11 @@ window.IntegratorDSP = {
            coverage floor refused, so a reader sees the denominator beside the fraction. */
         dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
         dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
+        /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
+           posture block can read the chest while the activity block reads the wrist, so
+           `coveredFrac` below does not describe it. The cross-session fold weighs `supineFrac` by
+           this share. Null when the posture block built no grid: an absent grid is not a covered 0. */
+        dwellCoveredFrac: summary.position && summary.position.epochs > 0 && typeof summary.position.coveredEpochs === 'number' ? summary.position.coveredEpochs / summary.position.epochs : null,
         /* THE REASON THE DISTRIBUTION IS ABSENT, beside the absence itself (row
            `2026-11-15-motiondex-bodyposition-zero-distribution-over-no-epoch`). `bodyPosition` nulls
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex
