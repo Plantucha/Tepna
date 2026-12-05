@@ -19,7 +19,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "ec45b7c6d1df",
+      "clock.js": "a3328266addd",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
@@ -30,7 +30,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "ec45b7c6d1df",
+      "clock.js": "a3328266addd",
       "clock-seam.js": "2f0de1c7c5c7",
       "pulsedex-dsp.js": "41e6ae49c045"
     }
@@ -711,11 +711,18 @@
       "old": "7f86f5b7608c",
       "new": "41e6ae49c045",
       "reason": "PZ-1: the removed-beat count sums without a zero default, for the absence-regression gate. The counts did not change: 233 tx and 239 flat."
+    },
+    {
+      "date": "2026-12-05",
+      "file": "clock.js",
+      "old": "ec45b7c6d1df",
+      "new": "a3328266addd",
+      "reason": "CK-3 (residue row 2026-12-05-the-short-anchor-refusal-publishes-two-zeros-nothing-measured): the DexClock.hostAxis refusal that returns above the fold scan states null for nDeviceRepeats and nDeviceContradictions, where it stated 0. Neither realm calls hostAxis. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, with 667 and 661 skipped, the same counts the pin held before."
     }
   ],
-  "measuredAt": "2026-12-05T14:19:02.342Z",
+  "measuredAt": "2026-12-05T18:48:31.265Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e84e0db96"
+    "commit": "5c5cece1a"
   }
 }

@@ -17024,6 +17024,20 @@
         nanAx.ok === false && /need ≥3 host anchors, got 2/.test(String(nanAx.reason)),
         'must refuse for the ANCHOR COUNT, not as an implausible ppm — got: ' + nanAx.reason
       );
+      /* ∅ CK-3 · row `2026-12-05-the-short-anchor-refusal-publishes-two-zeros-nothing-measured`.
+         That refusal returns ABOVE the fold scan, so the two fold counts are unmeasured there. The
+         absent-row count IS measured on that arm and stays a number. */
+      T.eq(
+        '§7 · the short-anchor refusal states null for the two fold counts it never scanned, and keeps the absent count it did measure',
+        JSON.stringify([nanAx.n, nanAx.nAnchorsAbsent, nanAx.nDeviceRepeats, nanAx.nDeviceContradictions]),
+        '[2,1,null,null]'
+      );
+      var noneAx = C.hostAxis([], {});
+      T.eq(
+        '§7 · …and an empty anchor list reads the same way: zero anchors, zero absent rows, two unmeasured fold counts',
+        JSON.stringify([noneAx.ok, noneAx.n, noneAx.nAnchorsAbsent, noneAx.nDeviceRepeats, noneAx.nDeviceContradictions]),
+        '[false,0,0,null,null]'
+      );
 
       /* ── §7 · the MEDIAN is exact inside and biased at the ENDS, by a closed-form amount ───────
          A running median over a linear ramp reproduces it pointwise, so the interior carries no
