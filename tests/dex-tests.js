@@ -148332,6 +148332,41 @@
       );
       var short = PD.pulseAmpVariability(b.t, b.a, b.ok, { t0Sec: 0, t1Sec: 100, seamSec: [], gapSpans: [] });
       T.ok('a record shorter than one window says so', short.nWindows === 0 && short.lfPct === null && short.reason === 'record-shorter-than-window', String(short.reason));
+      /* END TO END — the series must come out of `analyze` on a parsed record, not only out of the pure
+         function. A wrist file at 135 Hz: a 1.1 Hz pulse whose amplitude rides a 0.1 Hz wave. Its last
+         sample sits one step short of 300 s, so three whole windows fit and the fourth does not. */
+      if (typeof PD.parsePPG === 'function' && typeof PD.analyze === 'function') {
+        var rowsE = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+          stpE = 1000 / 135;
+        for (var q = 0; q < 40500; q++) {
+          var tq = (q * stpE) / 1000,
+            ph = 2 * Math.PI * 1.1 * tq,
+            aq = 1 + 0.3 * Math.sin(2 * Math.PI * 0.1 * tq),
+            pu = aq * (Math.sin(ph) + 0.35 * Math.sin(2 * ph + 0.6));
+          rowsE.push(
+            new Date(Date.UTC(2026, 6, 1) + Math.round(q * stpE)).toISOString().replace('T', ' ').replace('Z', '') +
+              ';' +
+              Math.round(q * stpE * 1e6) +
+              ';' +
+              Math.round(50000 + 900 * pu) +
+              ';' +
+              Math.round(52000 + 800 * pu) +
+              ';' +
+              Math.round(48000 + 1000 * pu) +
+              ';' +
+              400
+          );
+        }
+        var recE = PD.parsePPG(rowsE.join('\n'));
+        var anE = recE ? PD.analyze(recE) : null;
+        var pvE = anE && anE.pav;
+        T.ok('analyze returns the PPGV result on a parsed record, over whole windows only', !!pvE && pvE.nWindows === 3, pvE ? pvE.nWindows + ' windows, reason ' + pvE.reason : 'no pav');
+        T.ok(
+          '…with a valid window whose LF share leads, from the beats the node accepted',
+          !!pvE && pvE.nWindowsValid >= 1 && pvE.lfPct > pvE.hfPct && pvE.nBeats > 250,
+          pvE ? JSON.stringify([pvE.nWindowsValid, pvE.lfPct, pvE.hfPct, pvE.nBeats, pvE.refusals]) : 'no pav'
+        );
+      } else T.skip('PPGDSP wired with parsePPG + analyze', 'not in this lane');
       T.ok('the caution travels with the module', typeof PD.PAV_CAUTION === 'string' && /not heart-rate variability/.test(PD.PAV_CAUTION), typeof PD.PAV_CAUTION);
     });
     group('An ABSENT value is not a measured zero — the || 0 fleet pattern (DEEP-AUDIT-IV §3)', 'oxydex-dsp · oxydex-render · integrator-dsp · fabricated-absence', function (T) {

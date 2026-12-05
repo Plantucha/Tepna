@@ -8,8 +8,9 @@
 **worktree:** /srv/data/wt/wt-ppgv-lrk
 **doc-search:** ppgdex pulse amplitude variability PPGV brief
 **claim:** `PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF` (board #12946)
-**stopping-point:** Two commits hold the work. Commit 1 is the DSP core: `pavSpectrum`, `pulseAmpVariability` and `PAV_CAUTION` in `ppgdex-dsp.js`, the call in `analyze` after `_clockSeam`, `pav` on the analysis object, and `pulseAmplitudeVariability` on the export. Commit 2 is the surfaces: ids `pavLfPct`, `pavHfPct`, `pavLfhf` (`experimental`, `neutral`) with three aliases in `ppgdex-registry.js`, and the table section with the caution row `#pavCaution` in `ppgdex-app.js`. Green on that state: `npm run typecheck`; biome at error level on the four changed files; the group `pulse-amplitude variability` in `tests/dex-tests.js`, 17 of 17. NOT run: `build.mjs`, the goldens, `npm run check`, the browser gates, `verify-fixtures`. `analyze` has not yet run end to end on a real record with the new call.
-**next-step:** Run `node tools/build.mjs --app PpgDex` and `node tools/regen-ppgdex-goldens.mjs`, and read one regenerated export for a sane `pulseAmplitudeVariability` block. That is the first end-to-end run of the new call in `analyze`.
+**stopping-point:** Three commits hold the work. Commit 1 is the DSP core, commit 2 the registry ids and the app section, commit 3 the end-to-end test and the regenerated fixtures. `node tools/build.mjs --app PpgDex` and `node tools/regen-ppgdex-goldens.mjs` ran green: 8 fixtures moved, all on the two hashes, and `uploads/synthetic_ppgdex_summary.export.json` gained the new block. The test group `pulse-amplitude variability` passes 19 of 19, with two legs through `parsePPG` and `analyze`. Typecheck is green and biome is green at error level on the changed files. `PpgDex.html` is built in the tree and is NOT committed; restore it to main's bytes before the PR. NOT run: `npm run check`, the browser gates, `verify-fixtures`.
+**finding:** The block `pulseAmplitudeVariability` is on the full analysis export only. The `ganglior.node-export` goldens do not carry it. The brief names no node-export field, so that stays unless the guide work shows a consumer.
+**next-step:** Item 2 of the list below: read the `registry-defs-parity` group for what `ppgdex-cross.js` owes. Then the citation row (item 3).
 **done-when:** Every box of the brief's section 7 is ticked, the gates of its section 6 pass, and the PR carries no build output.
 
 ## Design decisions (board decision post names them)
@@ -37,7 +38,7 @@
 
 ## Still to do, in order
 
-1. Build and goldens (next-step above). Fix what the first end-to-end run shows.
+1. DONE. Build and goldens ran; the first end-to-end run was clean.
 2. `ppgdex-cross.js`: read the `registry-defs-parity` group in `tests/dex-tests.js` and decide whether
    the three ids need a `*_DEFS` row. No cross-night trend is in the brief, so the recommendation
    is no row unless the gate asks.
