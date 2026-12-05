@@ -253,3 +253,64 @@ def test_a_CALLER_THAT_HOLDS_THE_ZONE_passes_it_and_the_file_reader_takes_it(tmp
     path = _ppg_file(ndir, "2026-11-01T01:30:00.000")
     assert nightqc.file_host_span_sec(path, zone=ZoneInfo(NY)) is None
     assert nightqc.file_host_span_sec(path, zone=ZoneInfo("UTC")) is not None
+
+
+def test_an_UNDECIDABLE_ZONE_REFUSES_THE_SPAN_rather_than_resolving_it_in_the_READERS_OWN(tmp_path, monkeypatch):
+    """🔴 A REFUSAL MUST REACH THE CONSUMER. `night_zone` refuses a night holding two zone names, and
+    a `None` zone means "the reader's own" to `fold_candidates_ms`. So the refusal came back as a
+    confident span — the answer the brief forbids, and worse than the `capture_zone()` this reader
+    took before the night stated anything.
+
+    Each leg proves the file CAN be spanned first, under a zone passed by hand. The `None` beside it
+    is then the refusal and never a short file."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    changed = _starts(
+        str(tmp_path),
+        dt.datetime(2026, 10, 31, 23, 0, 0),
+        [
+            f"2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;{NY}",
+            f"2026-10-31T23:30:00.000;2;abc;no;hci0;32400;{TOKYO}",
+        ],
+    )
+    unloadable = _starts(
+        str(tmp_path),
+        dt.datetime(2026, 12, 2, 23, 0, 0),
+        ["2026-12-02T23:00:00.000;1;abc;no;hci0;-18000;Mars/Olympus"],
+    )
+    for ndir, reason in ((changed, "zone-changed"), (unloadable, "zone-unloadable")):
+        assert nightqc.night_zone(ndir)[1] == reason
+        path = _ppg_file(ndir, "2026-10-31T23:05:00.000")
+        assert nightqc.file_host_span_sec(path, zone=ZoneInfo("UTC")) == 17700.0
+        assert nightqc.file_host_span_sec(path) is None, f"{reason} must refuse the span"
+
+
+def test_A_REASON_THE_CALLER_ALREADY_HOLDS_decides_without_a_second_sidecar_read(tmp_path, monkeypatch):
+    """`scan_night` resolves the night once and hands both halves down. A refusal passed in refuses,
+    and an ABSENCE passed in still answers: nothing names a zone there, so this reader behaves as it
+    always has and its own `zone_stated` says so."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    ndir = _starts(str(tmp_path), dt.datetime(2026, 10, 31, 23, 0, 0), [])
+    path = _ppg_file(ndir, "2026-10-31T23:05:00.000")
+    assert nightqc.file_host_span_sec(path, zone_reason="zone-changed") is None
+    # The number is the READER's own answer, because nothing named a zone. Row
+    # `2026-12-02-localstamp-reads-the-fold-through-the-readers-zone` holds that gap, so this leg
+    # pins only that an absence still answers, never which zone answered it.
+    assert nightqc.file_host_span_sec(path, zone_reason="absent") is not None
+
+
+def test_SCAN_NIGHT_carries_the_refusal_to_every_FILE_RECORD(tmp_path, monkeypatch):
+    """One resolution per night, and the record reads `host_span_sec` None for a night whose own zone
+    no reader can decide. A wired refusal is the point: `night_zone` refusing while `scan_night`
+    answers would hide the refusal one layer down."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    ndir = _starts(
+        str(tmp_path),
+        dt.datetime(2026, 10, 31, 23, 0, 0),
+        [
+            f"2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;{NY}",
+            f"2026-10-31T23:30:00.000;2;abc;no;hci0;32400;{TOKYO}",
+        ],
+    )
+    _ppg_file(ndir, "2026-10-31T23:05:00.000")
+    spans = [r.get("host_span_sec") for r in nightqc.scan_night(ndir) if r["file"].endswith("_PPG.txt")]
+    assert spans == [None], f"a refused zone must leave no span behind: {spans}"

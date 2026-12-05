@@ -1234,6 +1234,10 @@ def file_span_sec(path: str) -> float | None:
 
 
 ZONE_REASONS = ("stated", "configured", "absent", "no-sidecar", "zone-changed", "zone-unloadable")
+#: The two reasons that REFUSE. A consumer that cannot resolve the fold in the night's own frame
+#: must not resolve it in its own: the answer would read as a measurement of this night. The other
+#: four reasons hand back a usable zone, or an absence the caller already reports (§∅).
+ZONE_REFUSALS = ("zone-changed", "zone-unloadable")
 
 
 def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
@@ -1292,7 +1296,7 @@ def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
         return None, "zone-unloadable"
 
 
-def file_host_span_sec(path: str, *, zone: ZoneInfo | None = None) -> float | None:
+def file_host_span_sec(path: str, *, zone: ZoneInfo | None = None, zone_reason: str | None = None) -> float | None:
     """Elapsed time the file's HOST stamps cover — for a stream that carries no device clock at all.
 
     `file_span_sec` is preferred wherever it can answer, because the device clock is era-correct by
@@ -1322,8 +1326,14 @@ def file_host_span_sec(path: str, *, zone: ZoneInfo | None = None) -> float | No
     # 2026-12-02-localstamp-reads-the-fold-through-the-readers-zone).
     # `zone` IS THE NIGHT'S OWN, and a caller that already resolved it passes it rather than reading
     # the sidecar once per file. `None` asks, and `night_zone` reads the file's own folder.
-    if zone is None:
-        zone, _why = night_zone(os.path.dirname(path))
+    if zone is None and zone_reason is None:
+        zone, zone_reason = night_zone(os.path.dirname(path))
+    if zone_reason in ZONE_REFUSALS:
+        # THE NIGHT'S OWN FRAME IS UNDECIDABLE, so the ambiguity test below has nothing to run in.
+        # Before the night stated its zone this read `capture_zone()`, and falling through to the
+        # READER's zone would turn a refusal into a confident span (§∅). The reason travels from
+        # `night_zone`, so one undecidable night refuses and every other night still answers.
+        return None
     try:
         with open(path, "rb") as fh:
             # LEADING COMMENTS COME FIRST IN THESE FILES, and skipping them is not cosmetic: the ring's
@@ -1922,7 +1932,7 @@ def scan_night(night_dir: str) -> list[dict]:
         return []
     # ONE resolution for the whole night, because the zone is a fact about the night and the sidecar
     # that states it would otherwise be read once per file.
-    _zone, _ = night_zone(night_dir)
+    _zone, _why = night_zone(night_dir)
     out = []
     for n in sorted(names):
         if n == _SUMMARY_NAME:
@@ -1955,7 +1965,7 @@ def scan_night(night_dir: str) -> list[dict]:
                 # quantity from `span_sec` (see file_host_span_sec) and never a substitute for it:
                 # it exists so a stream with NO nominal rate and NO device clock can still say
                 # whether it was delivering, instead of being reported as zero.
-                "host_span_sec": None if _span else file_host_span_sec(path, zone=_zone),
+                "host_span_sec": None if _span else file_host_span_sec(path, zone=_zone, zone_reason=_why),
             }
         )
     return out
@@ -2617,8 +2627,11 @@ def arrival_quality(night_dir: str) -> list[dict]:
         names = [n for n in sorted(os.listdir(night_dir)) if n.endswith("_PMDARRIVAL.csv")]
     except OSError:
         return out
-    # ONE resolution for the night, read before the first row. `None` is the absence, and the
-    # resolver then reports `zone_stated` 0 rather than borrowing this process's zone.
+    # ONE resolution for the night, read before the first row. A STATED zone reaches every resolver
+    # below. `None` still means ASK to `LocalStampResolver`, so an absent or REFUSED zone leaves this
+    # road exactly where it stood before the night stated anything — on `capture_zone()`, and on the
+    # reader's own zone when nothing configures one. That gap is logged, not fixed here: this road
+    # holds no refusal road for its offsets, and one belongs in its own unit.
     _night_zone, _ = night_zone(night_dir)
     for name in names:
         path = os.path.join(night_dir, name)
