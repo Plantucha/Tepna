@@ -90,6 +90,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--write` puts the shared repo map in the git common dir of ONE checkout and `doc-search` never rebuilds it, so a run by absolute path from another checkout left the caller’s own tree answering from a stale map at exit 0; the guard sits on the `--write` branch alone, and `writeMap` keeps its injected `root` so the selftest still writes under `mkdtemp`"
     },
+    "tools/sigma-night-bootstrap.mjs": {
+     "since": "2026-12-05",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--record` writes a tracked published-number record and stamps the commit of the tool's checkout, so a cross-checkout run would put the record in one tree under the commit of another; a run with no `--record`, `--selftest` and `--decision-sample` write nothing and keep their reach"
+    },
     "tools/sync-docs-index.mjs": {
      "since": "2026-11-14",
      "wrapper": "writeRootOrDie",

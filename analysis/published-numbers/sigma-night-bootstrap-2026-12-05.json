@@ -1,0 +1,146 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/sigma-night-bootstrap.mjs",
+  "producerCommit": "f9e6a3e9968ee63571ceedca95a7836ce14e005e",
+  "producerCommitNote": "the branch commit HEAD sat at when this tool ran, and a weak pointer two ways: a squash merge replaces it, so resolve this record through publishedIn and the pull request that carried it rather than expecting this sha on main; and a named commit is a hypothesis about the inputs and never proof, so only a digest that reproduces over a tree identifies this cut",
+  "invocation": "node tools/sigma-night-bootstrap.mjs --dir uploads/trio --reps 2000 --seed 1 --record <this file>",
+  "generated": "2026-12-05",
+  "inputs": {
+    "digest": "349b757e215b",
+    "note": "the digest of the night snapshot that tools/corpus-scope-core.mjs takes over the tracked trio folds under uploads/trio"
+  },
+  "publishedIn": "papers/sigma-no-reference.html (version 3)",
+  "deterministic": "a seeded generator draws the nights; one corpus and one seed give one record",
+  "population": {
+    "unit": "one trio night that the unweighted hat solves",
+    "offered": 185,
+    "used": 127,
+    "movement": "PASS"
+  },
+  "criteria": {
+    "statedBefore": "board entry #12929 and handoffs/sv3-sigma-v3.md, before the first run",
+    "minSolvedNights": 115,
+    "interval": "the 2.5 % bound of the pooled variance is above zero"
+  },
+  "claims": {
+    "nightsOffered": 185,
+    "nightsUsed": 127,
+    "pooledSeconds": 2268258,
+    "reps": 2000,
+    "minSolvedNights": 115,
+    "nightSecondsQ1": 15291,
+    "nightSecondsMedian": 17631,
+    "nightSecondsQ3": 21491,
+    "pooledSigmaH10": 1.288,
+    "pooledSigmaLoH10": 1.054,
+    "pooledSigmaHiH10": 1.515,
+    "medianSigmaH10": 0.722,
+    "medianSigmaLoH10": 0.643,
+    "medianSigmaHiH10": 0.853,
+    "solvedNightsH10": 124,
+    "negativeNightsH10": 3,
+    "nonPositiveReplicatesH10": 0,
+    "pooledSigmaVerity": 1.154,
+    "pooledSigmaLoVerity": 1.011,
+    "pooledSigmaHiVerity": 1.311,
+    "medianSigmaVerity": 0.839,
+    "medianSigmaLoVerity": 0.776,
+    "medianSigmaHiVerity": 0.93,
+    "solvedNightsVerity": 126,
+    "negativeNightsVerity": 1,
+    "nonPositiveReplicatesVerity": 0,
+    "pooledSigmaO2": 3.347,
+    "pooledSigmaLoO2": 3.251,
+    "pooledSigmaHiO2": 3.453,
+    "medianSigmaO2": 3.28,
+    "medianSigmaLoO2": 3.189,
+    "medianSigmaHiO2": 3.398,
+    "solvedNightsO2": 127,
+    "negativeNightsO2": 0,
+    "nonPositiveReplicatesO2": 0
+  },
+  "verdict": {
+    "schema": "tepna.verdict/1",
+    "gate": "sigma-night-bootstrap",
+    "status": "PASS",
+    "scope": "internal",
+    "population": {
+      "checked": 127,
+      "eligible": 185,
+      "excluded": 58
+    },
+    "criterion": {
+      "name": "min_solved_nights_per_corner",
+      "threshold": 115,
+      "unit": "nights",
+      "direction": "gte"
+    },
+    "result": {
+      "corners": {
+        "h10": {
+          "solvedNights": 124,
+          "negativeNights": 3,
+          "pooledVariance": 1.6579432312449551,
+          "pooledSigma": 1.288,
+          "pooledSigmaLo": 1.054,
+          "pooledSigmaHi": 1.515,
+          "weightedSigma": 1.284,
+          "medianSigma": 0.722,
+          "medianSigmaLo": 0.643,
+          "medianSigmaHi": 0.853,
+          "nonPositiveReplicates": 0,
+          "enoughNights": true,
+          "aboveZero": true,
+          "published": true
+        },
+        "verity": {
+          "solvedNights": 126,
+          "negativeNights": 1,
+          "pooledVariance": 1.3318093773315098,
+          "pooledSigma": 1.154,
+          "pooledSigmaLo": 1.011,
+          "pooledSigmaHi": 1.311,
+          "weightedSigma": 1.154,
+          "medianSigma": 0.839,
+          "medianSigmaLo": 0.776,
+          "medianSigmaHi": 0.93,
+          "nonPositiveReplicates": 0,
+          "enoughNights": true,
+          "aboveZero": true,
+          "published": true
+        },
+        "o2": {
+          "solvedNights": 127,
+          "negativeNights": 0,
+          "pooledVariance": 11.202007812785313,
+          "pooledSigma": 3.347,
+          "pooledSigmaLo": 3.251,
+          "pooledSigmaHi": 3.453,
+          "weightedSigma": 3.344,
+          "medianSigma": 3.28,
+          "medianSigmaLo": 3.189,
+          "medianSigmaHi": 3.398,
+          "nonPositiveReplicates": 0,
+          "enoughNights": true,
+          "aboveZero": true,
+          "published": true
+        }
+      },
+      "reps": 2000,
+      "seed": 1,
+      "pooledSeconds": 2268258,
+      "secondCriterion": "the 2.5 % bound of the pooled variance over night resamples is above zero"
+    },
+    "evidence": [
+      "tools/sigma-night-bootstrap.mjs",
+      "tools/tch-pooled-hat.mjs",
+      "tools/tch-fused-corpus.mjs"
+    ],
+    "reason": null,
+    "producedBy": {
+      "tool": "tools/sigma-night-bootstrap.mjs",
+      "commit": "f9e6a3e9968ee63571ceedca95a7836ce14e005e"
+    },
+    "at": "2026-12-05T11:12:51Z"
+  }
+}
