@@ -51,7 +51,7 @@ Items 5, 6 and 7 are done and committed. Item 5: the reason `N beats < 60`, grou
 `qtcTrendPoints` in `ecgdex-render.js`, wired in `ecgdex-app.js`, group "239 S4". Item 7: the word
 "annotated", held inside the group "255 F2".
 
-Typecheck, lint, `build.mjs --all` and the ECGDex golden regen ran clean; the changeset is written.
+Typecheck, lint, `build.mjs --all` and the ECGDex fixture regeneration ran clean. The changeset exists.
 The first `verify-fixtures` run reded on the group "the spectrum names its own basis": the band rows
 took `blanking-span`. Fixed, not yet committed: the DSP keeps the spectrum's own `bandsAbsentReason`,
 and `hrvFamilyWhy` in `ecgdex-app.js` keeps a spectral row off that one reason.
