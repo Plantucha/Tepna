@@ -144,7 +144,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
       <dd>A committed input + the export the code produced from it, pinned by content hashes plus the producing code's <code>manifestHash</code>. The provenance gate reds the moment the code, the input, <em>or</em> the output changes — so "the analysis is reproducible" is verified on every change, not asserted once.</dd></div>
 
     <div><dt>node-export<small>the currency</small></dt>
-      <dd>The JSON envelope every node emits: <code>schema.name: "ganglior.node-export"</code>, a <code>recording</code> block (start, duration, coverage, timing provenance), <code>ganglior_events[]</code>, and per-night summaries. It is what the Integrator ingests and what you can re-load into the node that wrote it.</dd></div>
+      <dd>The JSON envelope every node emits: <code>schema.name: "ganglior.node-export"</code>, a <code>recording</code> block (start, duration, coverage, timing provenance), <code>ganglior_events[]</code>, and per-night summaries. It is what the Integrator ingests. Seven of the nine nodes also re-load their own export.</dd></div>
 
     <div><dt>coverage<small>recorded vs spanned</small></dt>
       <dd>A night's envelope duration counts time the sensor may not have been recording. Coverage declares the recorded segments so a rate (events per hour) divides by hours actually observed — an honest denominator instead of a flattering one.</dd></div>
