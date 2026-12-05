@@ -1018,12 +1018,20 @@ if (window.Chart) {
   Chart.defaults.animation = false;
 }
 
+/* The day axis of the trend charts: the labels array that `renderAllCharts` built, and one UTC day
+   number per label. `mkChart` hands the days to the engine for a line chart that draws on those same
+   labels, so two sessions on one day share one x. A bar chart keeps its slots, because two bars on one
+   x would hide each other. */
+let _trendAxis = null;
+
 function mkChart(id, labels, datasets, opts = {}) {
   const canvas = document.getElementById(id);
   if (!canvas) return;
   if (charts[id]) charts[id].destroy();
+  const type = opts.type || 'line';
+  const xDays = type === 'line' && _trendAxis && labels === _trendAxis.labels ? _trendAxis.days : null;
   charts[id] = new Chart(canvas, {
-    type: opts.type || 'line',
+    type,
     data: { labels, datasets },
     options: {
       responsive: true,
@@ -1036,6 +1044,7 @@ function mkChart(id, labels, datasets, opts = {}) {
         ...(opts.y2 ? { y2: { position: 'right', ticks: { color: '#6e85a8', font: { size: 9 } }, grid: { drawOnChartArea: false }, ...opts.y2 } } : {})
       },
       elements: { point: { radius: 2, hoverRadius: 4 }, line: { tension: 0.35 } },
+      ...(xDays ? { xDays } : {}),
       ...opts.extra
     }
   });
@@ -1095,8 +1104,8 @@ function _hileBarTitle(count, measured) {
 /* ∅ A DAY WITH NO SESSION IS A GAP, NOT A NEIGHBOUR. The canvas places point i by its index, so a trend
    built from one label per session row closed up every day that held none: sessions on Nov 1, Nov 2 and
    Nov 20 drew the same path as Nov 1, 2 and 3. This puts one placeholder row on each UTC day between two
-   sessions, every numeric field NaN, which the stroke already breaks on. Several sessions on one day stay
-   adjacent. Kept pure so tests/dex-tests.js can slice it out. */
+   sessions, every numeric field NaN, which the stroke already breaks on. Several sessions on one day keep
+   one row each, and `_trendAxis` puts them on one x. Kept pure so tests/dex-tests.js can slice it out. */
 function hrvDayAxis(rows) {
   const DAY = 86400000;
   const out = [];
@@ -1121,6 +1130,7 @@ function hrvDayAxis(rows) {
 function renderAllCharts(sessionRows, sm) {
   const rows = hrvDayAxis(sessionRows);
   const labs = rows.map((r) => r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
+  _trendAxis = { labels: labs, days: rows.map((r) => Math.floor(r._date.getTime() / 86400000)) };
   const S = (k) =>
     smooth(
       rows.map((r) => r[k]),
