@@ -155,8 +155,26 @@ export const TOOLS = [
     figures: null,
     expect: 'partial — AHI-burden legs'
   },
-  { page: 'qrs-equiv-analysis.html', resultGlobal: 'QRS_EQUIV', paper: 'rmssd-equivalence.html', inputs: { nSubj: 240 }, pageDefault: { nSubj: 60 }, figures: null, figureStack: { canvases: ['scatter', 'baPpg', 'baEcg'], dest: 'papers/figures/rmssd-equivalence.png' }, expect: 'no change — cohort-wide' },
-  { page: 'qrs-yield-analysis.html', resultGlobal: 'QRS_YIELD', paper: 'qrs-yield.html', inputs: { nSubj: 400 }, pageDefault: { nSubj: 60 }, figures: null, figureStack: { canvases: ['recall', 'dissoc', 'bias'], dest: 'papers/figures/qrs-yield.png' }, expect: 'no change — cohort-wide' },
+  {
+    page: 'qrs-equiv-analysis.html',
+    resultGlobal: 'QRS_EQUIV',
+    paper: 'rmssd-equivalence.html',
+    inputs: { nSubj: 240 },
+    pageDefault: { nSubj: 60 },
+    figures: null,
+    figureStack: { canvases: ['scatter', 'baPpg', 'baEcg'], dest: 'papers/figures/rmssd-equivalence.png' },
+    expect: 'no change — cohort-wide'
+  },
+  {
+    page: 'qrs-yield-analysis.html',
+    resultGlobal: 'QRS_YIELD',
+    paper: 'qrs-yield.html',
+    inputs: { nSubj: 400 },
+    pageDefault: { nSubj: 60 },
+    figures: null,
+    figureStack: { canvases: ['recall', 'dissoc', 'bias'], dest: 'papers/figures/qrs-yield.png' },
+    expect: 'no change — cohort-wide'
+  },
   {
     page: 'treatment-response-analysis.html',
     resultGlobal: 'TREATMENT_RESPONSE',
@@ -835,7 +853,13 @@ function selftest() {
     return !t.figureStack.canvases.length || t.figureStack.canvases.some((id) => !src.includes('<canvas id="' + id + '"'));
   });
   A('figureStack: every stacked canvas exists on its page', badStack.length === 0, badStack.map((t) => t.page).join(';'));
-  A('figureStack: two tools declare one — qrs-equiv and qrs-yield', stacks.map((t) => t.page).sort().join(';') === 'qrs-equiv-analysis.html;qrs-yield-analysis.html');
+  A(
+    'figureStack: two tools declare one — qrs-equiv and qrs-yield',
+    stacks
+      .map((t) => t.page)
+      .sort()
+      .join(';') === 'qrs-equiv-analysis.html;qrs-yield-analysis.html'
+  );
   A(
     'figureStack: its destination sits under papers/figures/',
     stacks.every((t) => t.figureStack.dest.startsWith('papers/figures/'))
