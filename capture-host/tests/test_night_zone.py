@@ -9,8 +9,12 @@
 # The offset column cannot carry that. `-18000` names one instant's offset, and the question "did this
 # 01:30 label name two instants" needs the zone's RULES. A rule set has a name, so the name ships.
 
+import builtins
 import datetime as dt
 import os
+import pathlib
+import subprocess
+import sys
 import time
 
 import nightqc
@@ -200,10 +204,10 @@ def test_a_TORN_ROW_names_no_zone_and_stops_nothing(tmp_path, monkeypatch):
 # ── the two readers, one answer ───────────────────────────────────────────────
 
 
-def _ppg_file(ndir: str, first_row_label: str) -> str:
+def _ppg_file(ndir: str, first_row_label: str, name: str = "Polar_test_20261031_230000_PPG.txt") -> str:
     """A capture file whose FIRST host stamp carries the label under test, and a later row after it."""
     os.makedirs(ndir, exist_ok=True)
-    path = os.path.join(ndir, "Polar_test_20261031_230000_PPG.txt")
+    path = os.path.join(ndir, name)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("Phone timestamp;sensor timestamp [ns];channel 0\n")
         fh.write(f"{first_row_label};0;1\n")
@@ -314,3 +318,220 @@ def test_SCAN_NIGHT_carries_the_refusal_to_every_FILE_RECORD(tmp_path, monkeypat
     _ppg_file(ndir, "2026-10-31T23:05:00.000")
     spans = [r.get("host_span_sec") for r in nightqc.scan_night(ndir) if r["file"].endswith("_PPG.txt")]
     assert spans == [None], f"a refused zone must leave no span behind: {spans}"
+
+
+# ── the symlink parse, one assertion per decision it makes ────────────────────
+
+
+def test_the_FIRST_zoneinfo_mark_names_the_ROOT_so_a_repeated_word_stays_in_the_name(tmp_path):
+    """The mark is the zoneinfo ROOT, and a root is the FIRST `/zoneinfo/` in the target. A zone
+    directory that repeats the word therefore keeps it: the name is everything below the root, and
+    taking the last mark instead would silently drop a path element from the name."""
+    link = tmp_path / "localtime"
+    link.symlink_to(f"{ZONEINFO}/zoneinfo/Zed")
+    assert writers.host_zone_name(str(link), str(tmp_path / "no-file")) == "zoneinfo/Zed"
+
+
+def test_a_target_that_IS_a_zoneinfo_path_from_the_ROOT_still_names_its_zone(tmp_path):
+    """An image may link straight at `/zoneinfo/<Zone>`, so the mark sits at offset 0. The test is
+    whether the mark was FOUND, never whether it sits after something, and a bound that demands a
+    character in front of it loses that whole class of box to the `None` arm."""
+    link = tmp_path / "localtime"
+    link.symlink_to("/zoneinfo/Europe/Prague")
+    assert writers.host_zone_name(str(link), str(tmp_path / "no-file")) == "Europe/Prague"
+
+
+def test_the_name_STRIP_removes_SEPARATORS_only_never_a_character_of_the_name(tmp_path):
+    """A target may carry a trailing slash, and the name must survive it whole. The strip takes the
+    separator and nothing else, so a one-character zone directory still names a zone. A strip that
+    ate name characters would hand back `""` and fall through to the file as if the link said
+    nothing."""
+    trailing = tmp_path / "trailing"
+    trailing.symlink_to(f"{ZONEINFO}/{NY}/")
+    assert writers.host_zone_name(str(trailing), str(tmp_path / "no-file")) == NY
+    short = tmp_path / "short"
+    short.symlink_to(f"{ZONEINFO}/X/")
+    assert writers.host_zone_name(str(short), str(tmp_path / "no-file")) == "X"
+
+
+# ── the zone reaches the file reader, once per night ──────────────────────────
+
+
+def test_SCAN_NIGHT_HANDS_THE_ZONE_DOWN_so_a_stated_fold_refuses_in_every_reader_zone(tmp_path, monkeypatch):
+    """🔴 The record is where a consumer reads the span, so the zone must reach THAT call. The night
+    states `America/New_York` and its file opens on the 01:30 label that zone folded, so the record
+    refuses. A reader in `UTC` sees the same label as one instant, which is why a scan that passed no
+    zone would publish a confident span for a question the box alone can answer."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    ndir = _starts(
+        str(tmp_path),
+        dt.datetime(2026, 10, 31, 23, 0, 0),
+        [f"2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;{NY}"],
+    )
+    path = _ppg_file(ndir, "2026-11-01T01:30:00.000")
+    before = os.environ.get("TZ")
+    try:
+        monkeypatch.setenv("TZ", "UTC")
+        time.tzset()
+        # The contrast first: in the reader's own zone this very file spans, so the `None` below is
+        # the stated fold refusing and never a short or unreadable file.
+        assert nightqc.file_host_span_sec(path, zone=ZoneInfo("UTC")) is not None
+        spans = [r.get("host_span_sec") for r in nightqc.scan_night(ndir) if r["file"].endswith("_PPG.txt")]
+        assert spans == [None], f"the night's own zone must decide the record's span: {spans}"
+    finally:
+        if before is None:
+            monkeypatch.delenv("TZ", raising=False)
+        else:
+            monkeypatch.setenv("TZ", before)
+        time.tzset()
+
+
+def test_SCAN_NIGHT_resolves_the_zone_ONCE_and_the_file_reader_never_reads_the_sidecar_again(tmp_path, monkeypatch):
+    """One sidecar read serves the whole night, and the REASON travels beside the zone. A refused
+    night is what shows it: the zone is `None` there, so a call that dropped the reason would send
+    the file reader back to the sidecar once per file. The answer is the same `None` either way, so
+    only the CALL LIST sees the difference."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    ndir = _starts(
+        str(tmp_path),
+        dt.datetime(2026, 10, 31, 23, 0, 0),
+        [
+            f"2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;{NY}",
+            f"2026-10-31T23:30:00.000;2;abc;no;hci0;32400;{TOKYO}",
+        ],
+    )
+    _ppg_file(ndir, "2026-10-31T23:05:00.000")
+    _ppg_file(ndir, "2026-10-31T23:40:00.000", name="Polar_test_20261031_234000_PPG.txt")
+    seen = []
+    real = nightqc.night_zone
+
+    def counted(night_dir):
+        seen.append(night_dir)
+        return real(night_dir)
+
+    monkeypatch.setattr(nightqc, "night_zone", counted)
+    spans = [r.get("host_span_sec") for r in nightqc.scan_night(ndir) if r["file"].endswith("_PPG.txt")]
+    assert spans == [None, None], f"a refused zone leaves no span on any file: {spans}"
+    assert seen == [ndir], f"one resolution per night, never one per file: {seen}"
+
+
+def test_both_zone_READERS_name_their_encoding_under_warn_default_encoding(tmp_path):
+    """A text `open` with no named encoding takes the locale's, so the same file reads differently on
+    two boxes. Both zone readers open one: `/etc/timezone` and the night's own sidecar. A subprocess
+    is the only way to ask, because `-X warn_default_encoding` is a startup flag."""
+    zfile = tmp_path / "timezone"
+    zfile.write_text(f"{TOKYO}\n", encoding="utf-8")
+    ndir = _starts(
+        str(tmp_path),
+        dt.datetime(2026, 10, 31, 23, 0, 0),
+        [f"2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;{NY}"],
+    )
+    script = (
+        "import nightqc, writers\n"
+        f"assert writers.host_zone_name({str(tmp_path / 'no-link')!r}, {str(zfile)!r}) == {TOKYO!r}\n"
+        f"assert nightqc.night_zone({ndir!r})[1] == 'stated'\n"
+    )
+    env = dict(os.environ, PYTHONPATH=str(pathlib.Path(writers.__file__).parent))
+    r = subprocess.run(
+        [sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning", "-c", script],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    # The witness first: an unrelated failure also exits non-zero, and that is not an encoding defect.
+    assert "EncodingWarning" not in r.stderr, "a zone reader's open() must name an encoding:\n" + r.stderr[-800:]
+    assert r.returncode == 0, "the probe itself failed, which says nothing about encoding:\n" + r.stderr[-800:]
+
+
+def test_both_zone_READERS_name_utf8_IN_THE_CALL_so_nothing_can_drop_it(tmp_path, monkeypatch):
+    """The probe above runs a CHILD, and a change to this process is invisible to it. So this test
+    reads the call itself: both zone readers name `utf-8` to `open`, and neither leaves the codec to
+    the locale. A locale monkeypatch cannot stand in — CPython resolves the default encoding in C,
+    below the `locale` module, so `open(path)` reads UTF-8 here whatever this process says."""
+    unnamed = object()
+    zfile = tmp_path / "timezone"
+    zfile.write_text(f"{TOKYO}\n", encoding="utf-8")
+    ndir = _starts(
+        str(tmp_path),
+        dt.datetime(2026, 10, 31, 23, 0, 0),
+        [f"2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;{NY}"],
+    )
+    starts = os.path.join(ndir, writers.STARTS_NAME)
+    real = builtins.open
+    seen: list[tuple[str, object]] = []
+
+    def spy(file, *args, **kwargs):
+        seen.append((str(file), kwargs.get("encoding", unnamed)))
+        return real(file, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    assert writers.host_zone_name(str(tmp_path / "no-link"), str(zfile)) == TOKYO
+    assert nightqc.night_zone(ndir)[1] == "stated"
+    named = {path: enc for path, enc in seen if path in (str(zfile), starts)}
+    assert named == {str(zfile): "utf-8", starts: "utf-8"}, f"a zone reader left the codec open: {named}"
+
+
+# ── the arrival sidecar reads in the night's zone too ──────────────────────────
+_ARRIVAL_DELAY_MS = 200.0
+
+
+def _arrival_csv(ndir: str, rows: list[tuple[str, int]]) -> str:
+    """A `*_PMDARRIVAL.csv` sidecar: one host stamp and one device counter per packet."""
+    os.makedirs(ndir, exist_ok=True)
+    path = os.path.join(ndir, "Polar_test_20261031_230000_PMDARRIVAL.csv")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples\n")
+        for stamp, dev_ns in rows:
+            fh.write("%s;H10;ecg;%d;%d;73\n" % (stamp, dev_ns, dev_ns))
+    return path
+
+
+def _arrival_rows(n: int = 120) -> list[tuple[str, int]]:
+    """Two minutes of packets from 2026-11-01 00:30 in `America/New_York`.
+
+    The label is unambiguous in that zone, so these rows ask one question only: which zone READS
+    them. A reader in `UTC` takes the same text four hours early, and every offset it publishes
+    moves by that much. The device counter is derived from the true instant, so the planted
+    host-minus-device offset is `_ARRIVAL_DELAY_MS` on every row.
+    """
+    z = ZoneInfo(NY)
+    t0 = dt.datetime(2026, 11, 1, 0, 30, 0, tzinfo=z)
+    out = []
+    for i in range(n):
+        inst = t0 + dt.timedelta(seconds=i)
+        dev_ms = inst.timestamp() * 1000.0 - _ARRIVAL_DELAY_MS - nightqc._POLAR_EPOCH_MS
+        out.append((inst.replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3], int(dev_ms * 1e6)))
+    return out
+
+
+def test_ARRIVAL_QUALITY_resolves_every_stamp_in_the_NIGHTS_zone_and_never_the_READERS(tmp_path, monkeypatch):
+    """🔴 The offset a consumer spends is `host − device`, so the zone that reads the host stamp sets
+    it. The night states `America/New_York`, and a reader in `UTC` must publish the box's own 200 ms.
+
+    The second night is the witness. It states no zone, nothing configures one, and the same rows
+    then read four hours early — which is the size of the error a stated zone removes.
+    """
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    rows = _arrival_rows()
+    when = dt.datetime(2026, 10, 31, 23, 0, 0)
+    stated = _starts(str(tmp_path / "stated"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;" + NY])
+    silent = _starts(str(tmp_path / "silent"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;"])
+    _arrival_csv(stated, rows)
+    _arrival_csv(silent, rows)
+    before = os.environ.get("TZ")
+    try:
+        monkeypatch.setenv("TZ", "UTC")
+        time.tzset()
+        assert nightqc.night_zone(stated) == (ZoneInfo(NY), "stated")
+        assert nightqc.night_zone(silent) == (None, "absent")
+        got = nightqc.arrival_quality(stated)[0]["offset"]
+        bare = nightqc.arrival_quality(silent)[0]["offset"]
+    finally:
+        if before is None:
+            monkeypatch.delenv("TZ", raising=False)
+        else:
+            monkeypatch.setenv("TZ", before)
+        time.tzset()
+    assert abs(got["offset_ms"] - _ARRIVAL_DELAY_MS) < 50.0, got
+    adrift = bare.get("offset_ms")
+    assert adrift is None or abs(adrift - _ARRIVAL_DELAY_MS) > 1000.0, bare
