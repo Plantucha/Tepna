@@ -6383,7 +6383,7 @@
       );
       T.ok(
         'the whole-record trio refuses on that read',
-        /sdnn = _pdRefuses \? null : std\(a\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(a\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(a\)/.test(app),
+        /sdnn = _pdRefuses \? null : std\(a\)/.test(app) && /rm = _pdRefuses \? null : rmssd\(a(, _brk)?\)/.test(app) && /pn = _pdRefuses \? null : pnn50\(a(, _brk)?\)/.test(app),
         'one of sdnn / rmssd / pnn50 still publishes over a seam'
       );
       /* PU-1 widened this parity. The export road now names THREE reasons — `clock-seam`,
@@ -59694,7 +59694,8 @@
       T.eq(
         '_pdNormalizeRRInput(null) normalizes to honest nulls',
         JSON.stringify(B._pdNormalizeRRInput(null)),
-        '{"vals":null,"tsMs":null,"t0Ms":null,"offsetMin":null,"nAbsentIn":null,"nZeroIn":null,"nBlocked":null}'
+        // PZ-1 · no input places no removal, so the straddle count is unknown too.
+        '{"vals":null,"tsMs":null,"t0Ms":null,"offsetMin":null,"nAbsentIn":null,"nZeroIn":null,"nBlocked":null,"removedBefore":null,"straddleKnown":false}'
       );
       /* ∅ ABSENCE IS NOT A BEAT, AND THE COUNT TRAVELS OUT OF BAND. `pdComputeResult` is published as
          `PulseDex.computeResult`, and its object road took `input.intervals` verbatim — where
@@ -60405,6 +60406,83 @@
       var pd = PR(polar); // no opts
       T.eq('finding D · Polar zoned ISO unaffected by preferDMY (MDY opt)', pz && pz.t0Ms != null ? day(pz.t0Ms) : null, '2026-06-05');
       T.eq('finding D · Polar zoned ISO unaffected (default)', pd && pd.t0Ms != null ? day(pd.t0Ms) : null, '2026-06-05');
+    });
+
+    group('PZ-1 · a pair across a removed beat leaves the successive metrics, and the counts travel', 'pulsedex-dsp · known-answer · Tern batches 207 and 220', function (T) {
+      var P = env.PulseDex;
+      var B = (P && P._bare) || null;
+      if (!B || typeof B._pdPairs !== 'function' || typeof P.computeResult !== 'function') {
+        T.skip('PulseDex._bare PZ-1 helpers available', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      // ── 1 · The helpers. diffs 20 and 180; the second pair straddles a removal.
+      var a3 = [800, 820, 1000];
+      var m3 = B._pdBreakMask(3, [2]);
+      T.eq('the mask marks the kept index after the removal', Array.prototype.slice.call(m3), [0, 0, 1]);
+      T.eq('no list is no mask: nothing measured the positions', B._pdBreakMask(3, undefined), null);
+      T.eq('an index of 0 or past the end opens no pair', Array.prototype.slice.call(B._pdBreakMask(3, [0, 3, 7])), [0, 0, 0]);
+      T.eq('rmssd over both pairs', +B.rmssd(a3).toFixed(2), 128.06);
+      T.eq('rmssd skips the straddling pair', B.rmssd(a3, m3), 20);
+      T.eq('pnn50 over both pairs', B.pnn50(a3), 50);
+      T.eq('pnn50 skips the straddling pair', B.pnn50(a3, m3), 0);
+      T.eq('nn50c skips it too', B.nn50c(a3, m3), 0);
+      T.eq('the pair counts', B._pdPairs(a3, m3), { pairs: 1, straddling: 1 });
+      T.eq('sdsd needs two differences that survive', B.sdsd(a3, m3), null);
+      // ── 2 · I1: no pair is null, as std answers, never NaN or -0.
+      T.eq('rmssd of one beat is null', B.rmssd([800]), null);
+      T.eq('pnn50 of one beat is null', B.pnn50([800]), null);
+      T.eq('pnn50 of no beat is null, never -0', B.pnn50([]), null);
+      T.eq('rmssd with every pair straddling is null', B.rmssd([800, 900], B._pdBreakMask(2, [1])), null);
+      T.eq('removed count: nothing measured', B._pdRemovedCount(null, undefined, null), null);
+      T.eq('removed count: a measured 0 stays 0', B._pdRemovedCount(0, null, null), 0);
+      T.eq('removed count: the measured parts add', B._pdRemovedCount(null, 2, 3), 5);
+      // ── 3 · The parser places each removal; a leading drop opens no pair.
+      var pr = P.parseRRInput('800\n820\n0\n1000\n990');
+      T.eq('the parser keeps the four beats', pr.vals, [800, 820, 1000, 990]);
+      T.eq('the parser lists the kept index after the 0 ms member', pr.removedBefore, [2]);
+      T.eq('a leading 0 ms member is not listed', P.parseRRInput('0\n800\n810').removedBefore, []);
+      // ── 4 · F1 end to end. Alternating 780/800, then a 0 ms member, then 860/880: the only pair
+      //      over 50 ms is the straddling 800 → 860.
+      var lo = [],
+        hi = [];
+      for (var i = 0; i < 30; i++) {
+        lo.push(i % 2 ? 800 : 780);
+        hi.push(i % 2 ? 880 : 860);
+      }
+      var arr = lo.concat([0], hi);
+      var r = P.computeResult(arr);
+      T.eq('the record keeps 60 beats', r.N, 60);
+      T.eq('58 successive pairs, 1 straddling', [r.pairs, r.pairsStraddling], [58, 1]);
+      T.eq('pnn50 reads the successive pairs only', r.pnn50, 0);
+      T.eq('rmssd reads the successive pairs only', r.rmssd, 20);
+      T.eq('the boundary counts the one removal', r.nRemoved, 1);
+      var ro = P.computeResult({ intervals: arr });
+      T.eq('an object with no parser list: the straddle count is unknown', ro.pairsStraddling, null);
+      T.eq('…and the boundary still skips the pair across its own drop', ro.pnn50, 0);
+      var rt = P.computeResult(P.parseRRInput(arr.join('\n')));
+      T.eq('a parse result carries its list: the straddle count is measured', rt.pairsStraddling, 1);
+      T.eq('…and the parser counted the 0 ms member', rt.nRemoved, 1);
+      // ── 5 · 257 I1 and F1: a flag is not always a change; corrected seconds travel.
+      var one = new Array(20).fill(800);
+      one[10] = 2000;
+      var c1 = B.artifactClean(one);
+      T.eq('one out-of-range beat: one flagged, one replaced', [c1.nArt, c1.nReplaced], [1, 1]);
+      T.eq('the corrected seconds are the value the cleaner wrote', c1.correctedSec, 0.8);
+      var c2 = B.artifactClean(new Array(12).fill(3000));
+      T.eq('no in-range neighbour: flagged, value unchanged', [c2.nArt, c2.nReplaced, c2.replacedPct], [12, 0, 0]);
+      T.eq('an untimed record has no coverage, so no basis', [r.coverage, r.coverageBasis], [null, null]);
+      T.eq('the result carries the corrected seconds', typeof r.correctedSec, 'number');
+      // ── 6 · 220 F3 and 257 F3: the counts reach hrv.time, and the share reaches the summary.
+      var ex = P.compute(arr);
+      var ht = ex && ex.hrv && ex.hrv.time;
+      T.eq('hrv.time carries beats, pairs, the straddle count and the removals', ht ? [ht.beats, ht.pairs, ht.pairsStraddling, ht.nRemoved] : null, [60, 58, 1, 1]);
+      T.eq('a short record has no window pass, so epochs is null', ht ? ht.epochs : 'no block', null);
+      T.eq('the summary block carries the corrected-beat share', ex.summary.artifactPct, r.artifactPct);
+      T.eq('the recording block carries the replaced share', ex.recording.replacedPct, r.replacedPct);
+      // ── 7 · 220 F2: the Δ rMSSD on the comparison names its basis and count.
+      var cmp = B.compareIntervalSeries({ vals: lo.concat(hi) }, { vals: lo.concat(hi) });
+      T.eq('the matched Δ rMSSD names its basis', cmp.discrepancy.dRMSSDBasis, 'matched-beats');
+      T.eq('…and its beat count', cmp.discrepancy.dRMSSDBeats, 60);
     });
 
     group('PulseDex §3 — vlf+lf+hf == totalPower on overnight (Task-Force identity, the un-fixed sibling)', 'pulsedex-dsp · spectral', function (T) {
@@ -74854,7 +74932,7 @@
       // ── the producer: a real series that reaches the floor ──
       var pMean = dsp.match(/const mean = \(a\) => [^\n]*;/),
         pStd = dsp.match(/const std = \(a\) => \{[\s\S]*?\n  \};/),
-        pRmssd = dsp.match(/const rmssd = \(a\) => \{[\s\S]*?\n  \};/),
+        pRmssd = dsp.match(/const rmssd = \(a(, brk)?\) => \{[\s\S]*?\n  \};/),
         pSd1 = dsp.match(/const sd1 = \(r\) => [^\n]*;/),
         pSd2 = dsp.match(/const sd2 = \(s, r\) => [^\n]*;/);
       var producers = !!(pMean && pStd && pRmssd && pSd1 && pSd2);
@@ -156832,7 +156910,7 @@
       } else {
         T.ok(
           'SOURCE · sdsd answers null under three values (not exported, so this reads the guard)',
-          /const sdsd = \(a\) => \{\s*\n\s*if \(a\.length < 3\) return null;/.test(psrc2),
+          /const sdsd = \(a(, brk)?\) => \{\s*\n\s*if \(a\.length < 3\) return null;/.test(psrc2),
           'the sdsd guard no longer reads `return null`'
         );
         T.eq('SOURCE · no length-guarded helper in pulsedex-dsp still answers a 0', (psrc2.match(/if \((?:!a\.length|a\.length < [23])\) return 0;/g) || []).length, 0);

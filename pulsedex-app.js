@@ -22,6 +22,9 @@ const {
   rmssd,
   pnn50,
   nn50c,
+  _pdPairs,
+  _pdBreakMask,
+  _pdRemovedCount,
   mxdmn,
   quant,
   modeV,
@@ -525,7 +528,9 @@ function renderComparison() {
     '<th style="padding:8px 10px;font-weight:600;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
     escapeHTML(refLab) +
     '</th>' +
-    '<th style="padding:8px 10px;font-weight:600">Δ (ref−pri)</th></tr></thead><tbody>' +
+    /* PZ-1 (220 F2) — this column reads each WHOLE series, and the Δ rMSSD tile below reads the
+       matched beats. The card printed two Δ rMSSD values under one name, so each now names its basis. */
+    '<th style="padding:8px 10px;font-weight:600">Δ whole series (ref−pri)</th></tr></thead><tbody>' +
     rows
       .map((r) => {
         const a = A[r[1]],
@@ -576,7 +581,7 @@ function renderComparison() {
   const pttvCol = dc.pttvMs == null ? 'var(--text3)' : dc.pttvMs <= 15 ? 'var(--green)' : dc.pttvMs <= 30 ? 'var(--amber)' : 'var(--red)';
   const discTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' +
-    _cmpTile('Δ rMSSD', (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD, 'ms', 'PRV − HRV (matched)', 'var(--text)') +
+    _cmpTile('Δ rMSSD', (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD, 'ms', 'PRV − HRV over ' + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats', 'var(--text)') +
     _cmpTile('rMSSD ratio', dc.rmssdRatio == null ? '—' : dc.rmssdRatio, '×', 'ref ÷ primary', 'var(--text)') +
     _cmpTile(
       'Transit-time variability',
@@ -721,6 +726,10 @@ function calculate() {
   progress(15, 'Cleaning artifacts…');
   const clean = artifactClean(parsed.vals);
   const a = clean.clean;
+  /* PZ-1 — the parser lists each kept index with a removed member just before it. The pair across
+     it is a seam, so the successive-difference metrics below skip it, as the export road does. */
+  const _brk = _pdBreakMask(a.length, parsed.removedBefore);
+  const _pairs = _pdPairs(a, _brk);
   const N = a.length;
   if (N < 10) {
     showErr('Fewer than 10 usable RR values found.');
@@ -786,9 +795,9 @@ function calculate() {
   // ── whole-record metrics ──
   const meanRR = mean(a),
     sdnn = _pdRefuses ? null : std(a),
-    rm = _pdRefuses ? null : rmssd(a),
-    pn = _pdRefuses ? null : pnn50(a),
-    nn50 = nn50c(a);
+    rm = _pdRefuses ? null : rmssd(a, _brk),
+    pn = _pdRefuses ? null : pnn50(a, _brk),
+    nn50 = nn50c(a, _brk);
   const hr = +(60000 / meanRR).toFixed(1),
     cv = sdnn == null ? null : +((sdnn / meanRR) * 100).toFixed(2);
   const mx = +mxdmn(a).toFixed(1),
@@ -812,7 +821,7 @@ function calculate() {
        scan, so `windowVerdict` had no distribution to judge a window against and every window
        over a detected seam was kept (Tern batch 69 A1). */
     // 169 F1 — `flags` lets each window row publish the share the cleaner replaced inside it.
-    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags });
+    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags, brk: _brk });
     if (win.wins.length >= 3) {
       const rmA = win.wins.map((w) => w.rmssd),
         sdA = win.wins.map((w) => w.sdnn),
@@ -1088,10 +1097,20 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     longRec,
     durMin: +(durSec / 60).toFixed(1),
     coverage,
+    // PZ-1 (257 F1) — the coverage counts corrected beats as time; the basis says so.
+    coverageBasis: coverage == null ? null : 'beat-sum-with-corrected',
+    correctedSec: clean.correctedSec,
     untimedBeats: _nUntimedStamps,
     untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
+    nReplaced: clean.nReplaced,
+    replacedPct: clean.replacedPct,
+    /* PZ-1 (220 F1, F3) — the pairs the metrics read and the pairs they skipped. The parser places
+       every removal it makes, so the straddle count is measured on this road. */
+    pairs: _pairs.pairs,
+    pairsStraddling: Array.isArray(parsed.removedBefore) ? _pairs.straddling : null,
+    nRemoved: _pdRemovedCount(null, parsed.nZeroIn, parsed.nBlocked),
     // 142 F2 — the correction's SPAN, so this road publishes what the export road does.
     repairedSec: clean.repairedSec,
     repairedMaxSec: clean.repairedMaxSec,
