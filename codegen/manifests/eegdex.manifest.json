@@ -34,7 +34,13 @@
           "formula": "1 − artifactRejectedFraction", "cite": "Analyzable coverage after artifact rejection — direct" },
         { "id": "totalPower", "abbr": "Total Power", "name": "Total Spectral Power", "fullName": "Broadband EEG power over (0, 45] Hz, the band the transform sums",
           "tier": "secondary", "unit": "(amplitude)²", "evidence": "measured", "goodDirection": "neutral",
-          "formula": "Σ P(f) over (0, 45] Hz", "cite": "Broadband spectral power — direct from the PSD. The amplitude unit is the EDF channel's own physical dimension, which the DSP carries as `unit` and the surface prints; this node never assumes µV, so the registry states a squared amplitude rather than µV²" }
+          "formula": "Σ P(f) over (0, 45] Hz", "cite": "Broadband spectral power — direct from the PSD. The amplitude unit is the EDF channel's own physical dimension, which the DSP carries as `unit` and the surface prints; this node never assumes µV, so the registry states a squared amplitude rather than µV²" },
+        { "id": "sampleRate", "abbr": "Sample rate", "name": "Sample Rate", "fullName": "Samples per second of the staged channel, as the input declares it",
+          "tier": "secondary", "unit": "Hz", "evidence": "measured", "goodDirection": "neutral",
+          "formula": "fs of the staged channel, read from the input", "cite": "Sample rate of the staged channel — read from the input header or stream, a direct read" },
+        { "id": "recordingSpan", "abbr": "Duration", "name": "Recording Span", "fullName": "Length of the staged channel, from its sample count and its sample rate",
+          "tier": "secondary", "unit": "min", "evidence": "measured", "goodDirection": "neutral",
+          "formula": "samples / fs / 60", "cite": "Recording span — the sample count over the sample rate, a direct count" }
       ]
     },
     {
@@ -119,7 +125,10 @@
           "formula": "maximal REM runs merged across a gap of ≤ 10 epochs", "cite": "REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so" },
         { "id": "swaDecay", "abbr": "SWA Decay", "name": "Slow-Wave Activity Decline", "fullName": "Change in NREM delta power per NREM stretch, against the first stretch",
           "tier": "research", "unit": "%/period", "evidence": "heuristic", "goodDirection": "neutral",
-          "formula": "100 × leastSquaresSlope(median delta power vs stretch index) / first stretch's median", "cite": "The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite's own tier" }
+          "formula": "100 × leastSquaresSlope(median delta power vs stretch index) / first stretch's median", "cite": "The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite's own tier" },
+        { "id": "swaDeltaPower", "abbr": "NREM delta power", "name": "NREM Stretch Delta Power", "fullName": "Median delta-band power of the epochs in one NREM stretch",
+          "tier": "research", "unit": "(amplitude)²", "evidence": "measured", "goodDirection": "neutral",
+          "formula": "median over the epochs of one NREM stretch of P([0.5, 4) Hz)", "cite": "Absolute delta power of one NREM stretch — direct from the PSD, in the squared amplitude unit of the channel. The staged series sets where a stretch starts and ends, and the power inside it is a direct statistic" }
       ]
     },
 

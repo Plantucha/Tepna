@@ -323,10 +323,21 @@
       s = STAGE_ORDER[i];
       /* An absent count prints an em dash. The engine initialises all four keys, so a 0 here IS a
          measured zero — but a fallback that wrote 0 for an absent key would make the two the same. */
-      legend += '<span class="eg-lg"><span class="eg-dot" style="background:' + STAGE_COLOR[s] + '"></span>' + s + ' ' + (counts[s] == null ? '—' : counts[s]) + '</span>';
+      /* EGB-1 F2 · each tally is a count over the staged series, so it takes the Hypnogram disc. An
+         absent count is a dash and takes no disc. */
+      legend +=
+        '<span class="eg-lg">' +
+        (counts[s] == null ? '' : evBadge('Hypnogram')) +
+        '<span class="eg-dot" style="background:' +
+        STAGE_COLOR[s] +
+        '"></span>' +
+        s +
+        ' ' +
+        (counts[s] == null ? '—' : counts[s]) +
+        '</span>';
     }
     var nul = summary && summary.quality ? summary.quality.nUnscorable : null;
-    legend += '<span class="eg-lg"><span class="eg-dot eg-ep-nul"></span>unscored ' + (nul == null ? '—' : nul) + '</span>';
+    legend += '<span class="eg-lg">' + (nul == null ? '' : evBadge('Hypnogram')) + '<span class="eg-dot eg-ep-nul"></span>unscored ' + (nul == null ? '—' : nul) + '</span>';
     /* ── THE GENERATOR'S OWN PLAN, UNDER THE SCORED SERIES (demo path only) ───────────────────
        `truth` reaches this function from the DEMO, never from `compute`, so a recording cannot grow
        a truth strip and the simulator cannot lose one. The two strips sit on the same epoch grid AND
@@ -498,7 +509,8 @@
       r;
     var scored = q.nEpochs != null && q.nUnscorable != null ? q.nEpochs - q.nUnscorable : summary.nEpochs != null && q.nUnscorable != null ? summary.nEpochs - q.nUnscorable : null;
     out += row('% Analyzable', pct(q.analyzablePct), (scored == null ? '—' : scored) + ' of ' + (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs scored');
-    /* Every label below sits on the registry's meta denylist, so none of them mints a badge. */
+    /* `Channel` and `Start` sit on the registry's meta denylist, so neither mints a badge. `Sample rate`
+       and `Duration` are measured registry entries (EGB-1 F1), so each number carries its disc. */
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', '');
@@ -854,7 +866,15 @@
     if (!order.length) return '<p class="chart-note">' + esc(allText || 'Every epoch in this night carries a spectrum.') + '</p>';
     for (i = 0; i < order.length; i++) {
       k = order[i];
-      out += '<span class="eg-lg"><span class="eg-dot" style="background:' + (ABSENCE_COLOR[k] || C.dim) + '"></span>' + esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + ' epochs') + '</span>';
+      /* EGB-1 F3 · a per-reason count is a part of the epoch population, a direct census. */
+      out +=
+        '<span class="eg-lg">' +
+        evBadge('Epoch population') +
+        '<span class="eg-dot" style="background:' +
+        (ABSENCE_COLOR[k] || C.dim) +
+        '"></span>' +
+        esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + ' epochs') +
+        '</span>';
     }
     return '<div class="eg-legend">' + out + '</div>';
   }
@@ -1033,6 +1053,15 @@
         sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : 'against the first stretch'
       ) +
       svg(H, body) +
+      /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
+         graded the slope, which is the dashed line. Each series now carries its own disc. */
+      '<div class="eg-legend"><span class="eg-lg">' +
+      evBadge('NREM delta power') +
+      '<span class="eg-dot" style="background:' +
+      BAND_COLOR.delta +
+      '"></span>delta power of one NREM stretch</span>' +
+      (sw.fit ? '<span class="eg-lg">' + evBadge('SWA Decay') + '<span class="eg-dot" style="background:#FF6B7A"></span>least-squares fit</span>' : '') +
+      '</div>' +
       '<p class="chart-note">' +
       esc(
         'One bar per NREM stretch, ' +
