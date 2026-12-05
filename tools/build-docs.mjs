@@ -35,15 +35,25 @@
  * (Phase 1a, with the de-link / preserve logic) + CSS/JS/image assets (Phase 1b, byte-compare + copy)
  * + the generated artifacts (Phase 2). Archival .md, .nojekyll, and the artifacts have no root twin and
  * are left untouched. A brand-new file not yet present in docs/ needs a first manual add.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A run with no flags rewrites
+ * the tracked `docs/` deploy tree and the stamped root twins, and CI re-checks that tree with
+ * `--check`. A run launched from another worktree would rebuild the shared root's `docs/` and leave
+ * this checkout stale, so the writing form resolves the write tree through `writeRootOrDie`.
+ * `--check` and `--list-owned` write nothing, so they keep their own reach, and so does every read of
+ * a root twin.
  */
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+/* Every read keeps its own reach, so this starts at the tool's own checkout. A WRITING run reassigns
+   it to the agreed write tree below, or `writeRootOrDie` refuses two checkouts that disagree. */
+const SELF_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = SELF_ROOT;
 const manifest = JSON.parse(readFileSync(join(ROOT, 'suite.manifest.json'), 'utf8'));
 const DEPLOY_REL = (manifest.deploy && manifest.deploy.dir) || 'docs';
-const DEPLOY = join(ROOT, DEPLOY_REL);
 const DELINK_CLASS = (manifest.deploy && manifest.deploy.delinkClass) || 'tool-off';
 const PRESERVE = new Set((manifest.deploy && manifest.deploy.delinkPreserve) || []);
 const ARTIFACT_NAMES = new Set(['sitemap.xml', 'robots.txt', 'feed.xml', 'about.json', 'llms.txt', 'llms-full.txt']);
@@ -84,6 +94,10 @@ const LIST_OWNED = process.argv.includes('--list-owned');
 const OWNED = new Set();
 const CHECK = process.argv.includes('--check') || LIST_OWNED;
 const FORCE_DELINK = process.argv.includes('--force-delink');
+/* The write tree (header, THE WRITE READING). A writing run must agree with the caller's checkout.
+   A `--check` or `--list-owned` run writes nothing, so it keeps its own reach. */
+if (!CHECK) ROOT = writeRootOrDie(import.meta.url);
+const DEPLOY = join(ROOT, DEPLOY_REL);
 
 // ── walk a dir for files (relative paths) ───────────────────────────────────
 function walk(dir, base = dir, out = []) {

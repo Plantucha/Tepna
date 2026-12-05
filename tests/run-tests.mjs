@@ -4564,6 +4564,14 @@ async function main() {
       };
       try {
         put('tools/build-docs.mjs', readFileSync(join(ROOT, 'tools/build-docs.mjs')));
+        /* THE SETTLE RUN RESOLVES ITS WRITE TREE (`writeRootOrDie`, brief WRITE-ROOT-ADOPTION §3), so the
+           probe copies that module with its own import, and makes the copy a CHECKOUT. In a plain temp
+           directory the settle run refuses with `cwd-not-a-checkout` and exits 2. That refusal is the
+           wrapper's whole point, so the fixture answers it rather than bypassing it: `--check` plants
+           need no git, and the one run that WRITES gets a tree it can agree with. */
+        put('tools/write-root.mjs', readFileSync(join(ROOT, 'tools/write-root.mjs')));
+        put('tools/argv-guard.mjs', readFileSync(join(ROOT, 'tools/argv-guard.mjs')));
+        spawnSync('git', ['init', '-q', base], { encoding: 'utf8' });
         for (const rel of walkRel('docs')) {
           put(join('docs', rel), readFileSync(join(ROOT, 'docs', rel)));
           if (existsSync(join(ROOT, rel))) put(rel, readFileSync(join(ROOT, rel)));
