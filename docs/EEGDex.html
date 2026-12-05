@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="51729276712f" data-compute-hash="192ade2a43cd">
+<html lang="en" data-manifest-hash="31eb7b3bf610" data-compute-hash="a5badf7bfcc8">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1ca7HQJ0kV6iIuOA6hgSToBLtLbwyFQnjOu1AhjErys=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LVfv9tqxcd59X5suw6hPOyriWctdaMNJyKPX4+Ymxec=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gdLtZpUOjKnScYsczmG4Z5kSuJhJph2HmmWBPhNiKqQ=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OTFWp+YDOmWpQE8auNM/e9V9nRVv+TE9m/BuUTZzXA=' 'sha256-6upqsBgWQqVJdWtQ6d6n+9KFLIMa2/+ctN5sHmpqvPQ=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqDsaRBQXVXdDxrZ6K6LXYrQuXyiEeWfniS33CIbw7I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.6.0</title>
@@ -4567,8 +4567,26 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 
     /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
        anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
-       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`.
+
+       DE-1 (Tern batch 208, report 247 F3) — THE DATE RANGE IS NOT THE PLAUSIBLE RANGE. A `t0Ms` of
+       0 passed every test above it and named the file `1970-01-01_0000`, so a caller that writes 0
+       for "no recording start" got a confident date where §∅ promises an absence. A serial, a row
+       id and an epoch in seconds land in the same place. The bound is the plausible floating-epoch
+       window: 1e11 is 1973-03-03 and 4e12 is 2096-10-02, the same two numbers `clock.js` reads as
+       `CK_EPOCH_MIN_MS` and `CK_EPOCH_MAX_MS` for `_ckNumEpoch` and `_ckAnchorMs`.
+
+       The numbers sit here as literals, and they cannot delegate: `dex-export.js` is inlined into
+       every one of the app bundles, and GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is
+       undefined there (CLAUDE.md §3). A delegating alias would throw at module evaluation.
+
+       The window replaces DX-1's `Date` range test, and does not join it: every anchor the `Date`
+       range refuses sits outside 1e11 to 4e12 as well, so a second test would never decide a case.
+       DX-1's two legs on 9e15 and -9e15 stay green, and its leg on the range edge 8.64e15 now reads
+       `undated` — the one assertion this change moves. */
+    var DE_EPOCH_MIN_MS = 1e11,
+      DE_EPOCH_MAX_MS = 4e12;
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && t0Ms >= DE_EPOCH_MIN_MS && t0Ms <= DE_EPOCH_MAX_MS;
     var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {
@@ -14422,6 +14440,129 @@ global.EegRegistry = {
     return out;
   }
 
+  /* ── SELF-INGEST — RE-LOAD THIS NODE'S OWN EXPORT AS A REVIEW ────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`. The pattern is the
+     CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03 (`cpapdex-fusion.js cpapLoadOwnExport`): detect
+     the envelope, refuse a foreign node by name, hand the stored tree back, and never recompute,
+     re-grade or re-stamp. A re-load is a VIEW of a past computation, so this path never calls
+     `GangliorProvenance.stamp()`.
+
+     PURE AND DOM-FREE. `eegReviewSummary` is the INVERSE of the field map in `buildNodeExport`
+     above: it puts each stored value back under the key the renderer reads, and it computes
+     nothing. A key the export does not carry stays `null` (§∅), so the review prints a dash with a
+     reason where the live page printed a number over the raw samples. The export carries no
+     per-epoch spectrum, no spindle detection and no slow-wave fit, so the figures over those are
+     the renderer's to grey.
+
+     THE STORED TREE IS NOT TOUCHED. The review flags sit on the view object this function builds,
+     and `raw` is the reader's own JSON, byte for byte as parsed. */
+  function eegKeep(v) {
+    return v == null ? null : v;
+  }
+
+  function eegReviewSummary(el) {
+    var rec = (el && el.recording) || {},
+      sl = (el && el.sleep) || {},
+      q = (el && el.quality) || {},
+      spm = sl.spindlesPerMin || null;
+    return {
+      _reviewMode: true,
+      _fromExport: true,
+      source: eegKeep(rec.source),
+      t0Ms: eegKeep(rec.startEpochMs),
+      offsetMin: eegKeep(rec.offsetMin),
+      durSec: eegKeep(rec.durSec),
+      fs: eegKeep(rec.sampleRateHz),
+      channel: eegKeep(rec.channel),
+      epochSec: eegKeep(sl.epochSec),
+      hypnogram: Array.isArray(sl.hypnogram) ? sl.hypnogram : [],
+      absentReasons: sl.absentReasons || {},
+      stageCounts: eegKeep(sl.stageCounts),
+      stageSource: eegKeep(sl.stageSource),
+      architecture: {
+        TST: eegKeep(sl.tstHours),
+        SE: eegKeep(sl.sleepEfficiencyPct),
+        wakePct: eegKeep(sl.wakePct),
+        lightPct: eegKeep(sl.lightPct),
+        deepPct: eegKeep(sl.deepPct),
+        remPct: eegKeep(sl.remPct),
+        latencySleepMin: eegKeep(sl.latencySleepMin),
+        latencyRemMin: eegKeep(sl.latencyRemMin),
+        wasoMin: eegKeep(sl.wasoMin),
+        stageShifts: eegKeep(sl.stageShifts),
+        remPeriods: eegKeep(sl.remPeriods)
+      },
+      architectureAbsence: sl.architectureAbsence || {},
+      spindles: {
+        density: eegKeep(sl.spindleDensity),
+        byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,
+        reason: eegKeep(sl.spindleReason),
+        population: eegKeep(sl.spindlePopulation)
+      },
+      swa: { decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod), reason: eegKeep(sl.swaReason), periods: Array.isArray(sl.swaPeriods) ? sl.swaPeriods : [] },
+      bands: eegKeep(sl.bands),
+      quality: {
+        analyzablePct: eegKeep(q.analyzablePct),
+        nUnscorable: eegKeep(q.nUnscorable),
+        nEpochs: eegKeep(q.nEpochs),
+        scoredEpochs: eegKeep(sl.scoredEpochs),
+        tailSec: eegKeep(q.tailSec)
+      },
+      nEpochs: eegKeep(q.nEpochs),
+      truncated: eegKeep(q.truncated),
+      recordsRead: eegKeep(q.recordsRead),
+      numRecords: eegKeep(q.numRecords),
+      t0Reason: eegKeep(q.t0Reason),
+      channelRule: eegKeep(q.channelRule),
+      channelCandidates: eegKeep(q.channelCandidates),
+      refused: eegKeep(q.refused)
+    };
+  }
+
+  function eegLoadOwnExport(json) {
+    // 1 · detect — a ganglior.node-export at all?
+    if (!(json && json.schema && json.schema.name === 'ganglior.node-export'))
+      return { ok: false, reason: 'not-node-export', message: 'Not a node-export — drop an EDF recording, the Muse files of one night, or EEGDex’s own .json export.' };
+    // 2 · guard — a node only re-ingests its OWN kind. A foreign export is refused with a redirect.
+    var node = ((json.schema.node || '') + '').trim();
+    if (node !== 'EEGDex')
+      return {
+        ok: false,
+        reason: 'foreign-node',
+        node: node,
+        message: 'This is a ' + (node || 'non-EEGDex') + ' export — open it in ' + (node || 'its own node') + ', or drop it into the Integrator to fuse.'
+      };
+    // 3 · unwrap. EEGDex writes ONE night per export, so the carrier is the object itself. An
+    //     envelope with neither block holds no night, and that is a named refusal, never an empty view.
+    var carrier = json.recording && json.sleep ? [json] : [];
+    if (!carrier.length) return { ok: false, reason: 'no-night', node: node, message: 'This EEGDex export carries no recording block and no sleep block, so there is no night to show.' };
+    // the events, chronological by tMs on a COPY. An event with no stamp sorts LAST in arrival
+    // order, which states the absence instead of reading it as 1970 (the CPAPDex comparator).
+    var events = Array.isArray(json.ganglior_events) ? json.ganglior_events.slice() : [];
+    events.sort(function (a, b) {
+      var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
+      var kb = b && typeof b.tMs === 'number' && isFinite(b.tMs) ? b.tMs : null;
+      if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
+      return ka - kb;
+    });
+    // 4 · provenance, kernel and events are handed back VERBATIM — the view's provenance IS the export's.
+    return {
+      ok: true,
+      reviewMode: true,
+      node: node,
+      elements: carrier,
+      view: eegReviewSummary(json),
+      events: events,
+      provenance: (json.schema && json.schema.provenance) || null,
+      generated: (json.schema && json.schema.generated) || null,
+      derivedFrom: (json.schema && json.schema.derivedFrom) || null,
+      kernel: json.kernel || null,
+      multiNight: false,
+      scrubbed: !!(json.schema && json.schema.scrubbed),
+      raw: json
+    };
+  }
+
   /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
      OFF unless the reader turns it on, and the band-power stager above stays this node's answer
      (@kestrel, #8464 rule 3). This function is the whole of the formula path inside the engine: it
@@ -14663,6 +14804,10 @@ global.EegRegistry = {
     ingestMuseRaw: ingestMuseRaw,
     nightBands: nightBands,
     buildNodeExport: buildNodeExport,
+    /* SELF-INGEST: the pure re-load surface, on the namespace so the app and both test runners
+       reach the SAME function. */
+    loadOwnExport: eegLoadOwnExport,
+    reviewSummary: eegReviewSummary,
     genSynthetic: genSynthetic,
     /* the overnight simulator, its plan and the absence-reason helper the hypnogram now carries */
     genOvernight: genOvernight,
@@ -14838,6 +14983,9 @@ __exports.EEGDSP = window.EEGDSP;
   ];
 
   function clearSummary() {
+    /* A clear ends a review too: the banner leaves with the stored night it described, so a
+       recording dropped next is never read under a "not recomputed" sentence. */
+    clearReviewChrome();
     for (var i = 0; i < SUMMARY_SLOTS.length; i++) {
       var c = $(SUMMARY_SLOTS[i][0]);
       if (c) {
@@ -16048,6 +16196,156 @@ __exports.EEGDSP = window.EEGDSP;
     }
   }
 
+  /* ── SELF-INGEST · THE REVIEW OF THIS NODE'S OWN EXPORT ──────────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`; the pattern is the
+     CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03. It draws only when the app hands it the
+     result of `EEGDSP.loadOwnExport`. The CSS is injected from THIS module and never from the
+     `.src.html` shell.
+
+     EVERY NUMBER IS THE STORED ONE. The cards are the same builders the live page uses, over the
+     view `EEGDSP.reviewSummary` rebuilt from the export, so a stored value keeps its badge and its
+     own absence reason. A figure whose input the export does not carry is GREYED with the name of
+     that input, and no curve is drawn for it (§∅). */
+  var REVIEW_BANNER_ID = 'egReviewBanner';
+
+  function injectSelfIngestCSS() {
+    if (typeof document === 'undefined' || document.getElementById('eeg-selfingest-css')) return;
+    var css =
+      '.eeg-review-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:13px 18px;border-radius:12px;background:rgba(255,184,77,.08);border:1px solid rgba(255,184,77,.28);font-size:13px;color:var(--text2);line-height:1.5}' +
+      '.eeg-review-banner .erb-tag{display:inline-flex;align-items:center;gap:6px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:11px;color:var(--amber,#FFB84D)}' +
+      '.eeg-review-banner .erb-dot{width:8px;height:8px;border-radius:50%;background:var(--amber,#FFB84D)}' +
+      '.eeg-greyed{opacity:.72}.eeg-greyed strong{display:block;color:var(--text2);font-size:13px;margin-bottom:4px}' +
+      '@media print{body.eeg-review .eeg-greyed-card{display:none!important}}';
+    var st = document.createElement('style');
+    st.id = 'eeg-selfingest-css';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function clearReviewChrome() {
+    if (typeof document === 'undefined') return;
+    var b = document.getElementById(REVIEW_BANNER_ID);
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    if (document.body && document.body.classList) document.body.classList.remove('eeg-review');
+    for (var i = 0; i < SUMMARY_SLOTS.length; i++) {
+      var c = $(SUMMARY_SLOTS[i][0]);
+      if (c && c.classList) c.classList.remove('eeg-greyed-card');
+    }
+  }
+
+  /* The banner names the build that MADE the export, never this page's own build. A field the
+     export does not carry is named as absent. */
+  function reviewBannerHtml(review) {
+    var p = (review && review.provenance) || null,
+      made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
+      n = review && review.events ? review.events.length : 0;
+    return (
+      '<span class="erb-tag"><span class="erb-dot"></span>Review mode</span><span>' +
+      esc(
+        'This is EEGDex’s own export, shown as stored and not recomputed on load. ' +
+          (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
+          (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
+          (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
+          n +
+          ' stage-change events are stored. The export carries no raw samples, so the figures over them are greyed below.'
+      ) +
+      '</span>'
+    );
+  }
+
+  function greyedHtml(what, needs) {
+    return (
+      '<p class="eg-empty eeg-greyed"><strong>' +
+      esc(what) +
+      ' — not in this export</strong>' +
+      esc('This figure reads ' + needs + ', and the export does not carry it. Open the recording itself to draw it.') +
+      '</p>'
+    );
+  }
+
+  /* [content id, heading id, figure name, the input the export lacks] */
+  var REVIEW_GREYED = [
+    ['egSpectroCard', 'egSpectro', 'Spectrogram', 'the per-epoch spectrum'],
+    ['egBandTimeCard', 'egBandTime', 'Band power over time', 'the per-epoch band shares'],
+    ['egSwaCard', 'egSwa', 'Slow-wave activity', 'the per-stretch slow-wave fit'],
+    ['egRasterCard', 'egRaster', 'Spindle raster', 'the spindle detections'],
+    ['egSqTableCard', 'egSqTable', 'Signal-quality table', 'the per-channel census of the raw samples']
+  ];
+
+  function renderReview(review) {
+    var st = $('egStatus'),
+      v = review && review.ok ? review.view : null,
+      i;
+    clearSummary();
+    if (!v) {
+      if (st) st.textContent = (review && review.message) || 'nothing to review';
+      return;
+    }
+    injectSelfIngestCSS();
+    var anchor = $('egKPI');
+    if (typeof document !== 'undefined' && anchor && anchor.parentNode) {
+      var ban = document.createElement('div');
+      ban.id = REVIEW_BANNER_ID;
+      ban.className = 'eeg-review-banner';
+      setHTML(ban, reviewBannerHtml(review));
+      anchor.parentNode.insertBefore(ban, anchor);
+      if (document.body && document.body.classList) document.body.classList.add('eeg-review');
+    }
+    var arch = v.architecture || {},
+      b = v.bands || {},
+      pop = b.population || {},
+      ab = v.architectureAbsence || {},
+      archWhy = function (key) {
+        return ab[key] ? ARCH_WHY[ab[key]] || ab[key] : 'absent, with no reason given';
+      },
+      spk = v.spindles || null,
+      k = '';
+    k += kpi('% Analyzable', pct(v.quality ? v.quality.analyzablePct : null), (v.nEpochs == null ? '—' : v.nEpochs) + ' epochs');
+    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (v.epochSec || '—') + ' s', archWhy('TST'));
+    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span', archWhy('SE'));
+    k += kpi('Light %', pct(arch.lightPct), 'of total sleep time', archWhy('lightPct'));
+    k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time', archWhy('deepPct'));
+    k += kpi('REM %', pct(arch.remPct), 'of total sleep time', archWhy('remPct'));
+    k += kpi(
+      'Spindles',
+      spk && spk.density != null ? num(spk.density, 2) + ' /min' : '—',
+      spk && spk.density != null ? 'over ' + num(spk.population ? spk.population.eligibleMin : null, 0) + ' staged NREM min' : (spk && spk.reason) || 'no spindle answer',
+      (spk && spk.reason) || 'no spindle answer'
+    );
+    /* The export carries the number and not the amplitude unit, so the tile says which of the two
+       is absent instead of calling the unit undeclared. */
+    k += kpi('Total Power', num(b.totalPower, 3), 'median epoch · the export carries no amplitude unit', b.reason || 'no band summary');
+    k += kpi(
+      'α/θ',
+      num(b.alphaTheta, 3),
+      b.alphaTheta == null ? b.ratioReason || 'refused' : 'median over ' + (pop.ratioEpochs == null ? '—' : pop.ratioEpochs) + ' epochs',
+      b.ratioReason || b.reason || 'refused'
+    );
+    var grid = $('egKpiGrid');
+    if (grid) setHTML(grid, k);
+    if (anchor) anchor.style.display = '';
+    var sn = synthNote(v);
+    fill('egHypnoCard', 'egHypno', sn + hypnoHtml(v, null));
+    fill('egArchCard', 'egArch', sn + archHtml(v));
+    fill('egBandsCard', 'egBands', sn + bandHtml(v));
+    fill('egAbsenceCard', 'egAbsence', sn + absenceHtml(v));
+    fill('egQualityCard', 'egQuality', sn + qualityHtml(v));
+    for (i = 0; i < REVIEW_GREYED.length; i++) {
+      fill(REVIEW_GREYED[i][0], REVIEW_GREYED[i][1], greyedHtml(REVIEW_GREYED[i][2], REVIEW_GREYED[i][3]));
+      var gc = $(REVIEW_GREYED[i][0]);
+      if (gc && gc.classList) gc.classList.add('eeg-greyed-card');
+    }
+    if (st) {
+      st.textContent =
+        'Review of a stored EEGDex export — not recomputed · ' +
+        (v.source === 'synthetic' ? 'synthetic — not a recording · ' : '') +
+        (v.channel || 'channel label absent') +
+        ' · ' +
+        (v.nEpochs == null ? '—' : v.nEpochs) +
+        ' epochs';
+    }
+  }
+
   /* THE SHARED SIGNAL-QUALITY TABLE (SIGNAL-QUALITY-TABLE-2026-11-14 §7.4). The slab lives in
      `sq-table.js`, which EEGDex.src.html loads before this module. The factory refuses a partial
      dependency set, so this node declares what it holds and what it does not: the badge hook and
@@ -16068,6 +16366,12 @@ __exports.EEGDSP = window.EEGDSP;
     synthNote: synthNote,
     renderSummary: renderSummary,
     clearSummary: clearSummary,
+    /* SELF-INGEST: the review of this node's own export, and its three pure builders. */
+    renderReview: renderReview,
+    reviewBannerHtml: reviewBannerHtml,
+    greyedHtml: greyedHtml,
+    injectSelfIngestCSS: injectSelfIngestCSS,
+    REVIEW_GREYED: REVIEW_GREYED,
     SUMMARY_SLOTS: SUMMARY_SLOTS,
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
@@ -16266,6 +16570,15 @@ const { EEGUI } = __require('eegdex-render.js');
       /* EITHER SCHEMA THIS NODE EVALUATES, and the file's own `schema` field says which — never the
          filename, and never the switch (brief §7 item 5). A file of a schema this node does not
          evaluate is named and dropped, and it never reaches the EDF reader. */
+      /* SELF-INGEST: a `ganglior.node-export` is not a model. The envelope's `schema` is an OBJECT
+         with a `name`, so the same field that picks an engine also tells an export apart, and the
+         DSP's own loader decides whether it is this node's. A foreign export is refused there with
+         the node it belongs to, and it never reaches the model slot. */
+      if (m && m.schema && m.schema.name === 'ganglior.node-export') {
+        if (!(EEGDSP && typeof EEGDSP.loadOwnExport === 'function')) return { ok: false, why: file.name + ' — this build publishes no EEGDSP.loadOwnExport, so the export cannot be shown' };
+        var rv = EEGDSP.loadOwnExport(m);
+        return rv.ok ? { ok: true, review: rv, why: file.name + ' — EEGDex export shown as stored, not recomputed' } : { ok: false, why: file.name + ' — ' + rv.message };
+      }
       var eng = m && m.schema === 'tepna.stage-net/1' ? 'net' : m && m.schema === 'tepna.stage-formula/1' ? 'formula' : null;
       if (!eng) {
         return {
@@ -16305,8 +16618,23 @@ const { EEGUI } = __require('eegdex-render.js');
     files = files.filter(function (f) {
       return !/\.json$/i.test(f.name);
     });
+    var withRecording = files.length > 0;
     if (models.length) {
       takeModel(models[0]).then(function (r) {
+        /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
+           frame and result are dropped, and the export button is disarmed, because a review holds
+           no live result to write and a second export of a view would re-stamp a past computation. */
+        if (r.review) {
+          /* A RECORDING IN THE SAME DROP WINS. The two reads finish in no fixed order, so a review
+             painted here could land over the live night or under it; the recording is the richer
+             answer, and the status line of that night is left alone. */
+          if (withRecording) return;
+          FRAME = null;
+          RESULT = null;
+          setExportReady(false);
+          EEGUI.renderReview(r.review);
+          return;
+        }
         /* `rescore` paints the summary, and a refused summary writes the status line, so the model's own
            reason goes AFTER it or the reader never sees why the file was not taken (Tern batch 65, A5). */
         rescore();

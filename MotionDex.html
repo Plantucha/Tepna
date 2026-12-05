@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="84d962f8a5b4" data-compute-hash="3498e95e70b2">
+<html lang="en" data-manifest-hash="6604d662bc67" data-compute-hash="d366af240a92">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-eOuKi28/dASUxff0v8qWMSuKgsKp/Hgw2KYqUgZNdjE=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-eOuKi28/dASUxff0v8qWMSuKgsKp/Hgw2KYqUgZNdjE=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.6.0</title>
@@ -4471,8 +4471,26 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 
     /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
        anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
-       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`.
+
+       DE-1 (Tern batch 208, report 247 F3) — THE DATE RANGE IS NOT THE PLAUSIBLE RANGE. A `t0Ms` of
+       0 passed every test above it and named the file `1970-01-01_0000`, so a caller that writes 0
+       for "no recording start" got a confident date where §∅ promises an absence. A serial, a row
+       id and an epoch in seconds land in the same place. The bound is the plausible floating-epoch
+       window: 1e11 is 1973-03-03 and 4e12 is 2096-10-02, the same two numbers `clock.js` reads as
+       `CK_EPOCH_MIN_MS` and `CK_EPOCH_MAX_MS` for `_ckNumEpoch` and `_ckAnchorMs`.
+
+       The numbers sit here as literals, and they cannot delegate: `dex-export.js` is inlined into
+       every one of the app bundles, and GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is
+       undefined there (CLAUDE.md §3). A delegating alias would throw at module evaluation.
+
+       The window replaces DX-1's `Date` range test, and does not join it: every anchor the `Date`
+       range refuses sits outside 1e11 to 4e12 as well, so a second test would never decide a case.
+       DX-1's two legs on 9e15 and -9e15 stay green, and its leg on the range edge 8.64e15 now reads
+       `undated` — the one assertion this change moves. */
+    var DE_EPOCH_MIN_MS = 1e11,
+      DE_EPOCH_MAX_MS = 4e12;
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && t0Ms >= DE_EPOCH_MIN_MS && t0Ms <= DE_EPOCH_MAX_MS;
     var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {

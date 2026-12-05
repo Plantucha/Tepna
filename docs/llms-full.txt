@@ -470,8 +470,8 @@ oxygen; `hrvdex-dsp.js` knows HRV; `cpapdex-dsp.js` will know airflow/pressure.
   (and the test suite essentially does).
 - DSP is where the **domain expertise** concentrates. It is allowed to be complex — but it is *only*
   complex about its one signal.
-- `parseTimestamp` is duplicated into each DSP **by design** (Clock Contract) — that is the one
-  sanctioned duplication; do not "fix" it into a shared util.
+- `parseTimestamp` lives once, in `clock.js` (Clock Contract). A DSP delegates to it; PpgDex,
+  GlucoDex and CPAPDex keep a deliberate node-local variant. Do not add another copy.
 - **DSP purity pays off directly: a pure DSP runs headless anywhere** — in Node (the test suite), and
   in a **Web Worker** off the main thread. The proven shim (`self.window = self` before
   `importScripts('kernel-constants.js','clock.js',<dsp>.js)` + feature-detect) is a reusable pattern —
