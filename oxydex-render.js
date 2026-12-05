@@ -422,8 +422,15 @@ function oxyClinicalSummary(review, nights) {
       mks.slice(0, 6).forEach(function (id) {
         var m = review.crossNight.metrics[id];
         if (!m) return;
+        /* OCR-1 (Tern 283 F-1). The export ships the ganglior.crossnight envelope: the mean sits on
+           `central.mean` and the trend word on `trend.label`, an object. This card read the legacy
+           flat `mean` and printed `trend` whole, so it drew `—` and `[object Object]`. Read the
+           envelope first, then the legacy flat arm (`mean`, `trendLabel`). */
+        var cm = m.central && typeof m.central === 'object' ? m.central.mean : m.mean;
+        var mean = cm != null && isFinite(cm) ? (+cm).toFixed(2) : m.value != null ? m.value : '—';
+        var trendWord = m.trend && typeof m.trend === 'object' ? m.trend.label : typeof m.trend === 'string' ? m.trend : m.trendLabel;
+        if (trendWord === '—') trendWord = null;
         var badge = typeof window !== 'undefined' && window.MetricRegistry && m.evidence ? window.MetricRegistry.badge(m.evidence, '') : '';
-        var mean = m.mean != null ? (+m.mean).toFixed(2) : m.value != null ? m.value : '—';
         h +=
           '<div class="ocl-kpi"><div class="k-lab">' +
           badge +
@@ -432,7 +439,7 @@ function oxyClinicalSummary(review, nights) {
           '<div class="k-val">' +
           escHTML(mean + '') +
           '</div>' +
-          (m.trend ? '<div class="k-note">' + escHTML(m.trend) + '</div>' : '') +
+          (trendWord ? '<div class="k-note">' + escHTML(String(trendWord)) + '</div>' : '') +
           '</div>';
       });
       h += '</div>';
