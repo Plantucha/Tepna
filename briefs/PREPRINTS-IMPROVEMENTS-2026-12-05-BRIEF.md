@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED — 2026-12-05 · **Created:** 2026-12-05
+**Status:** IN-PROGRESS — 2026-12-05 · **Created:** 2026-12-05
 
 # Preprints: what the PP-1 re-read found, and eleven improvements
 
@@ -190,6 +190,28 @@ Three limits apply before a run:
 **Recommendation: start with `aauwss` and `psg-audio`.** Each has a clear licence, a small
 size and a direct synthetic counterpart. Each value follows the `cite-literature` skill.
 
+### 2.12 Decisions (Kestrel, board #13028, 2026-12-05)
+
+| item | decision | unit |
+|---|---|---|
+| 2.1 CLAIM markers on the index cards | accept | PP-3, done in this PR |
+| 2.2 the abstract states the current number | accept, one PR for each paper | PP-4 |
+| 2.3 redraw the two superseded figures | accept. Print "superseded" on a figure only when a redraw fails | PP-5 |
+| 2.4 retitle `ppg-quality-gate-pooling` as a method note | accept | PP-6 |
+| 2.5 one drift value with its interval, and the figure from 2.8 | accept | PP-7 |
+| 2.6 `effort-typing-null` census | defer. The paper is PARKED | none |
+| 2.7 a generated table for `PAPERS-AUDIT.md` | accept | PP-8 |
+| 2.8 stale labels | accept, inside 2.1 and 2.5 | PP-3 and PP-7 |
+| 2.9 a committed substrate for `known-clock-recovery` | accept | PP-9 |
+| 2.10 weekly re-run | build the compare tool only. A new timer on the rig is the owner's call | PP-10 |
+| 2.11 a real-versus-synthetic table | no decision yet | none |
+
+PP-3 bound 155 numbers on 22 of the 23 cards to the records that the papers cite. The card of
+`synthetic-data-frontier` states no result. A number with no record in its paper has no marker.
+The gate `tools/paper-claim-markers.mjs` now checks the index: a marker must stand directly
+before the number it binds. For 2.8, the paper `dead-ends` holds 23 wall sections, so the tag
+was correct and the card text ("seven walls") was stale. PP-3 corrected the text.
+
 ## 3. Limits that stay
 
 - Aggregates only. No per-night value and no night id of the owner's recordings or of an NSRR
@@ -199,5 +221,6 @@ size and a direct synthetic counterpart. Each value follows the `cite-literature
 
 ## 4. Acceptance
 
-- [ ] The owner or Kestrel accepts, changes or rejects each item of section 2.
-- [ ] Each accepted item has a unit or a RESIDUE row.
+- [ ] The owner or Kestrel accepts, changes or rejects each item of section 2. Ten of eleven
+  items have a decision (section 2.12). Item 2.11 has none.
+- [x] Each accepted item has a unit or a RESIDUE row (section 2.12).
