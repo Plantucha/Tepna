@@ -773,6 +773,80 @@
     return { spans, lo, hi, railLo, railHi, loQualifies, hiQualifies, eightBit, annotations: ann };
   }
 
+  /* ── PG-4 · THE ENVELOPE SHARE IS A TIME SHARE, AND ITS DENOMINATOR IS THE RECORD ────────────
+     `coveragePct` is defined by the bus contract as the ENVELOPE share — `dex-contracts.js`:
+     "null = UNMEASURABLE (no envelope), never a defaulted 100". This node published a BEAT share
+     under that name, and a span with no pulse places no beat, so it entered neither side of the
+     division: a 600 s record whose last 300 s sat at the optical floor read 96 % coverage beside
+     its own `flatline 50 % of samples`. The sibling node already computes the right quantity
+     (`ecgdex-dsp.js`, `coveragePct = activeSec / spanSec`), so this is the twin of a shipped shape
+     rather than a new definition.
+
+     A SAMPLE IS UNMEASURED WHEN EVERY OPTICAL CHANNEL IS PINNED AT ITS FLOOR THERE, so the
+     quantity is the INTERSECTION of the floor-pinned spans across channels, never a per-channel
+     count: one live LED is enough for the envelope to hold signal, and summing per-channel counts
+     would charge the same wall-clock second up to three times.
+
+     THE CEILING STAYS OUT OF IT. The owner's 2026-09-18 ruling makes a saturated run a measurement
+     at its bound — strictly more than "not measured" — so only `end === 'lo'` subtracts here.
+
+     IT INHERITS ONE BLINDNESS, DELIBERATELY AND NAMED: `pinnedSpans` returns no span for a
+     single-valued channel (`if (!(hi > lo))` above), so a WHOLLY dead record still reports a full
+     envelope. That is C2 of the same source and the scope of PG-5, which answers `state: absent`
+     for a constant channel as `ecgRails` does. This function reads the census it is given; it does
+     not re-derive one, and it must not paper over a census that saw nothing.
+
+     A channel whose span list cannot be read answers `null` for the whole record. An unreadable
+     census decides nothing — it never reads as full coverage (§∅). */
+  function envelopeAbsent(spanSets, n) {
+    if (!Array.isArray(spanSets) || !spanSets.length || !(n > 0)) return null;
+    /** @type {Array<[number, number]>|null} */
+    let acc = null;
+    for (const sp of spanSets) {
+      if (!sp || !Array.isArray(sp.spans)) return null;
+      /** @type {Array<[number, number]>} */
+      const iv = [];
+      /* A CONSTANT CHANNEL HELD NO SIGNAL, and its own extremes say so. `pinnedSpans` returns an
+         EMPTY span list when `!(hi > lo)`, so a wholly dead channel reports nothing to subtract and
+         a count-based reader calls the record fully covered — the second case C1 measured
+         (`coveragePct 100` on a 300 s record at the ambient level). The set carries its own `lo` and
+         `hi`, so the evidence is already here: one value over the whole channel is no envelope at
+         all, and this charges the whole record against that channel.
+         ⚠️ This does NOT discharge C2. The published `flatline` cell still reports a measured 0 % on
+         such a channel, and answering `state: absent` there is PG-5's scope. This only stops the
+         ENVELOPE share from reading a dead channel as a live one. */
+      if (sp.lo != null && sp.hi != null && Number.isFinite(sp.lo) && Number.isFinite(sp.hi) && !(sp.hi > sp.lo)) {
+        iv.push([0, n - 1]);
+      }
+      for (const sn of sp.spans) {
+        if (sn.end !== 'lo' || !(sn.n > 0) || !Number.isFinite(sn.first)) continue;
+        iv.push([sn.first, Math.min(n - 1, sn.first + sn.n - 1)]);
+      }
+      iv.sort((a, b) => a[0] - b[0]);
+      if (acc == null) {
+        acc = iv;
+      } else {
+        /** @type {Array<[number, number]>} */
+        const out = [];
+        let i = 0,
+          j = 0;
+        while (i < acc.length && j < iv.length) {
+          const lo = Math.max(acc[i][0], iv[j][0]),
+            hi = Math.min(acc[i][1], iv[j][1]);
+          if (lo <= hi) out.push([lo, hi]);
+          if (acc[i][1] < iv[j][1]) i++;
+          else j++;
+        }
+        acc = out;
+      }
+      if (!acc.length) break;
+    }
+    if (acc == null) return null;
+    let absent = 0;
+    for (const sp of acc) absent += sp[1] - sp[0] + 1;
+    return { absent: Math.max(0, Math.min(n, absent)), of: n, channels: spanSets.length };
+  }
+
   /* ── SETTLING WIDENING — DERIVED, never a shipped constant ──────────────────────────────────
      A span's damage is not confined to the span: the filter rings on either side of it. How far is
      NOT a constant — it is LOGARITHMIC in the artifact's size, because settling to a FIXED threshold
@@ -7967,6 +8041,21 @@
       : sqi.length
         ? 'every detected beat sits outside the inertial coverage — no beat carries a motion axis to score'
         : noBeatCause + ' — no pulse population to score';
+    /* PG-4 · THE ENVELOPE SHARE, AND THE PRODUCT THAT READS IT. `coveragePct` is now the share of
+       the record's own samples that any optical channel measured (`envelopeAbsent` above), not an
+       alias of the beat share. `analyzablePct` folds it in the way the sibling node does
+       (`analyzablePct = cleanBeatPct × min(1, coveragePct / 100)`), with this node's motion
+       discount kept beside it. Each absent input names ITSELF: a product of three factors that
+       borrows one neighbour's reason sends a reader to the wrong place. */
+    const _env = envelopeAbsent(rec.spans, rec.n);
+    const coveragePct = _env == null ? null : r1(100 * (1 - _env.absent / _env.of));
+    const coveragePctReason =
+      _env != null
+        ? null
+        : !(rec.n > 0)
+          ? 'no sample count — this recording carries no samples to divide by, so no envelope share exists'
+          : 'no rail census — no optical channel carried a readable pinned-span set, so the measured share of the envelope is unknown (never a defaulted 100 %)';
+    const _covFactor = coveragePct == null ? null : Math.max(0, Math.min(1, coveragePct / 100));
     /* ∅ PQ-1 · THE DENOMINATOR IS THE COVERED BEATS. The filter below asks `motionAt(p) > 0.5`, and
        an unreached cell answers 0, so every beat inside an inertial blank counted as EXAMINED AND
        CLEAN: the 600 s blank of P1-A published `motionRejectedPct 0` over a gate that saw none of
@@ -7997,8 +8086,13 @@
        would read as a deliberate "nothing was rejected" on a refused rate. An unmeasured gate
        discounts nothing, so the share stays the clean-beat share and the refusal above says why. */
     const motionDiscount = motionRejectedPct == null ? 0 : motionRejectedPct / 100;
-    const analyzablePct = cleanBeatPct == null ? null : Math.round(cleanBeatPct * (1 - motionDiscount));
-    const analyzablePctReason = analyzablePct != null ? null : 'the clean-beat share is unmeasured, so the motion gate has nothing to discount — no analyzable share exists';
+    const analyzablePct = cleanBeatPct == null || _covFactor == null ? null : Math.round(cleanBeatPct * _covFactor * (1 - motionDiscount));
+    const analyzablePctReason =
+      analyzablePct != null
+        ? null
+        : cleanBeatPct == null
+          ? 'the clean-beat share is unmeasured, so the motion gate has nothing to discount — no analyzable share exists'
+          : 'the envelope share is unmeasured, so the clean-beat share cannot be discounted by the time the capture held signal — no analyzable share exists';
     // magnetometer interference coverage (informational — does not alter SQI/conf)
     // §3a: epochs with no posture datum leave the DENOMINATOR — they are not evidence of a clean field.
     const magKnown = epochs.filter((e) => e.magInterference != null);
@@ -8278,29 +8372,46 @@
         ' ms, which a whole night cannot do physiologically; the interval series is alternating (detector artifact, not autonomic tone) → whole-record short-term HRV unusable; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
         ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
-        : analyzablePct < 60
-          ? 'low coverage — analyzable ' +
-            analyzablePct +
-            '%' +
-            (correctionRate == null ? '' : ' / correction ' + correctionRate + '%') +
-            ' → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-          : hrvOmitRefusal
-            ? 'omitted intervals — ' +
-              nOmitKept +
-              ' of ' +
-              spansOmit.length +
-              ' kept intervals sit inside a pinned or blanked span (' +
-              nPinKept +
-              ' pinned, ' +
-              nGapKept +
-              ' gap), so the whole-record meanRR, hr, sdnn, rmssd and pnn50 refuse; analyzable ' +
+        : /* PG-4 · C7 · NAME THE EMPTY POPULATION BEFORE THE REPAIR ARM. `correctionRate` divides the
+             rejected intervals by the intervals the detector handed it, and a record with no pulse
+             still hands it some: the detector places feet on noise, every one is rejected, and the
+             rate reads 100 %. The arm below then told the reader "heavy correction", which invites
+             distrust of the REPAIR rather than of the CAPTURE — and on the measured 300 s blanked
+             record it sat beside a `coveragePct 100` that said the opposite. When correction leaves
+             NO interval standing, the fact is that nothing usable arrived, and the rate describes a
+             population of noise. This arm states that and keeps the rate beside it, so the number a
+             reader already saw is explained rather than hidden. */
+          nn.length === 0 && rr.length > 0
+          ? 'no usable interval — all ' +
+            rr.length +
+            ' interval(s) the detector placed were rejected, so the whole-record short-term HRV rests on an EMPTY population; the ' +
+            (correctionRate == null ? 'correction rate' : correctionRate + '% correction rate') +
+            ' describes intervals placed on noise, not the repair of real beats; check the capture (coverage ' +
+            (coveragePct == null ? 'unmeasured' : coveragePct + '%') +
+            ') before the detector'
+          : analyzablePct < 60
+            ? 'low coverage — analyzable ' +
               analyzablePct +
-              '% describes the epoch pool rather than this base; use per-5-min epochs[], sdnnRobust and ledAgreementPct'
-            : correctionRate == null
-              ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
-              : hrvLowConfidence
-                ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
-                : null;
+              '%' +
+              (correctionRate == null ? '' : ' / correction ' + correctionRate + '%') +
+              ' → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
+            : hrvOmitRefusal
+              ? 'omitted intervals — ' +
+                nOmitKept +
+                ' of ' +
+                spansOmit.length +
+                ' kept intervals sit inside a pinned or blanked span (' +
+                nPinKept +
+                ' pinned, ' +
+                nGapKept +
+                ' gap), so the whole-record meanRR, hr, sdnn, rmssd and pnn50 refuse; analyzable ' +
+                analyzablePct +
+                '% describes the epoch pool rather than this base; use per-5-min epochs[], sdnnRobust and ledAgreementPct'
+              : correctionRate == null
+                ? 'no interval series — the correction rate is unmeasured, so nothing clears the whole-record short-term HRV on that axis; use per-5-min epochs[] and prefer a chest-ECG leg'
+                : hrvLowConfidence
+                  ? 'heavy correction — ' + correctionRate + '% of intervals repaired → whole-record short-term HRV down-weighted; use per-5-min epochs[] + ledAgreementPct'
+                  : null;
 
     // tier (mirror ECGDex)
     const durMin = rec.durSec / 60;
@@ -8586,13 +8697,23 @@
          reads as "export-inert" when it is "not wired at all". The goldens exposed it the same way,
          by NOT moving. Two authors, one wrong assumption, one note that was already there to be read. */
       deviceBeats,
-      /* `coveragePct` is an ALIAS of `cleanBeatPct` — one measurement under two names — so it borrows
-         the clean-beat cause rather than inventing a second sentence for the same absence. A reader
-         of `coveragePct` who finds a null and looks for its cause must not have to infer it from the
-         neighbour's name. ECGDex publishes the same triple (`coveragePct` + `coveragePctReason` +
-         `cleanBeatPctReason`) from `buildNN`. */
-      coveragePct: cleanBeatPct,
-      coveragePctReason: cleanBeatPctReason,
+      /* 🔴 PG-4 · `coveragePct` IS NO LONGER AN ALIAS OF `cleanBeatPct`. It was one measurement under
+         two names, and the second name belongs to the bus contract's ENVELOPE share
+         (`dex-contracts.js`: "null = UNMEASURABLE (no envelope), never a defaulted 100"), which a
+         beat share cannot state: a span with no pulse places no beat, so it entered neither side of
+         the division and a half-dead record published 96 %. The beat share keeps its own name above,
+         and `coveragePct` now carries the time share from `envelopeAbsent`, with a reason of its
+         own. A consumer that wants the beat share reads `cleanBeatPct`; the two are no longer equal,
+         and a reader must not assume they are. ECGDex publishes the same pair under the same
+         meanings from `buildNN`. */
+      coveragePct,
+      coveragePctReason,
+      /* THE CENSUS BEHIND THE SHARE, so a reader can check the division rather than trust it: the
+         samples no optical channel measured, the record's own sample count, and the number of
+         channels the intersection ran over. */
+      coverageAbsentSamples: _env == null ? null : _env.absent,
+      coverageOfSamples: _env == null ? null : _env.of,
+      coverageChannels: _env == null ? null : _env.channels,
       correctionRate,
       correctionRateReason,
       nCorrected: corr.nCorr,
@@ -9750,15 +9871,29 @@
             ...(r.nBeatsReason ? { beatsReason: r.nBeatsReason } : {}),
             channel: ch
           }),
-          coverage: _sqCell(
-            r.coverage && typeof r.coverage.coveragePct === 'number' ? r.coverage.coveragePct : NaN,
-            '% of the recorded envelope',
-            'no-census: this recording carries no segment census, so the covered share of its envelope is unknown',
-            {
-              segments: r.coverage && Array.isArray(r.coverage.segments) ? r.coverage.segments.length : null,
-              durSec: typeof r.durSec === 'number' ? r.durSec : null
-            }
-          ),
+          /* PG-4 · THIS CELL HAD TWO CENSUSES BESIDE IT AND READ NEITHER. Its unit is the envelope,
+             and it read `coverage.coveragePct` alone — the SEGMENT census, which segments on `relSec`
+             steps and so refuses whenever rows are present through a loss. On the record C1 measured,
+             this cell said `no-census` while the rail census in the next cell reported 16500 of 33000
+             samples absent. The rail-census envelope share (`r.coveragePct`) is now computed for every
+             record, so the cell falls back to it and NAMES WHICH BASIS it used. The segment census
+             stays first: it measures a real wall-clock gap, which the rail census cannot see. */
+          coverage: (function () {
+            var segPct = r.coverage && typeof r.coverage.coveragePct === 'number' ? r.coverage.coveragePct : null;
+            var envPct = typeof r.coveragePct === 'number' ? r.coveragePct : null;
+            return _sqCell(
+              segPct != null ? segPct : envPct != null ? envPct : NaN,
+              '% of the recorded envelope',
+              r.coveragePctReason || 'no-census: this recording carries neither a segment census nor a rail census, so the covered share of its envelope is unknown',
+              {
+                basis: segPct != null ? 'segment-census' : envPct != null ? 'rail-census' : null,
+                segments: r.coverage && Array.isArray(r.coverage.segments) ? r.coverage.segments.length : null,
+                durSec: typeof r.durSec === 'number' ? r.durSec : null,
+                samplesAbsent: typeof r.coverageAbsentSamples === 'number' ? r.coverageAbsentSamples : null,
+                ofSamples: typeof r.coverageOfSamples === 'number' ? r.coverageOfSamples : null
+              }
+            );
+          })(),
           epochs: _sqCell(Array.isArray(r.epochs) ? r.epochs.length : NaN, 'windows', 'no-walk: this analysis placed no epoch walk over the record', { longRecord: r.longRec === true }),
           timing: ppgTiming,
           drift: _sqCell(NaN, 'ppm of the night rate against a named reference', NO_DRIFT, NA),

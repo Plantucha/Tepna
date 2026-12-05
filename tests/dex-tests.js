@@ -22731,7 +22731,15 @@
          (restore the unguarded `Math.round(cleanBeatPct * ...)`) reddens the analyzable leg alone. */
       T.eq('a beat population of zero publishes NO clean-beat share', dead.cleanBeatPct, null);
       T.eq('...no analyzable share either', dead.analyzablePct, null);
-      T.eq('...and `coveragePct`, which republishes the clean-beat share, is null too', dead.coveragePct, null);
+      /* PG-4 · `coveragePct` IS NO LONGER THE CLEAN-BEAT SHARE. It is the share of the record's own
+         samples that an optical channel measured, so this plant — every sample at one value — reads
+         a MEASURED 0 rather than a refusal: the envelope was examined and held no signal, and that
+         zero is the reason the two beat shares above refuse. Before PG-4 this record published
+         `coveragePct 100`, which is the defect C1 measured. */
+      T.eq('PG-4 · the envelope share reads a MEASURED zero on a dead record, never a defaulted 100', dead.coveragePct, 0);
+      T.eq('...and a measured share carries no reason', dead.coveragePctReason, null);
+      T.eq('...the census behind it names the whole record', dead.coverageAbsentSamples, dead.coverageOfSamples);
+      T.ok('...and the control record measured an envelope of its own', live.coveragePct > 0, 'live coveragePct=' + live.coveragePct);
       T.ok(
         'the two reasons are DIFFERENT, and each names its own cause rather than the other one',
         dead.cleanBeatPctReason !== dead.analyzablePctReason &&
@@ -22825,10 +22833,22 @@
         var richDead = richOf(dead);
         var richLive = richOf(live);
         var rq = (richDead && richDead.quality) || {};
-        T.eq('`coveragePctReason` on the analyze result IS the clean-beat cause, by alias', dead.coveragePctReason, dead.cleanBeatPctReason);
+        /* PG-4 · the two causes are now INDEPENDENT: the clean-beat share refuses over an absent beat
+           population, while the envelope share was measured and reads 0. A reader of one must not be
+           sent to the other's sentence. */
+        T.ok('PG-4 · the coverage cause is no longer the clean-beat cause', dead.coveragePctReason !== dead.cleanBeatPctReason, 'cov=' + dead.coveragePctReason + ' clean=' + dead.cleanBeatPctReason);
         T.eq('the rich export publishes the clean-beat cause beside the null share', rq.cleanBeatPctReason, dead.cleanBeatPctReason);
         T.eq('...the analyzable cause too, each the producer\u2019s own sentence', rq.analyzablePctReason, dead.analyzablePctReason);
-        T.eq('...and the coverage cause, which borrows the clean-beat one', rq.coveragePctReason, dead.coveragePctReason);
+        T.ok(
+          '...and the coverage cause rides only when the share is unmeasured, which it is not here',
+          !('coveragePctReason' in rq),
+          'keys: ' +
+            Object.keys(rq)
+              .filter(function (k) {
+                return /Reason$/.test(k);
+              })
+              .join(',')
+        );
         T.eq(
           'the spread stays CONDITIONAL: a scored night exports none of the three keys',
           JSON.stringify(
@@ -64446,6 +64466,75 @@
       T.eq('a gap across a month end counts each day', ax([r('2026-01-30', 1), r('2026-02-02', 2)]).length, 4);
     });
 
+    group('HRVDex CAMQ chart — a day with no CAMQ score is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
+      /* The CAMQ chart draws through `drawSimpleLine`, not `mkChart`, so #7091 did not reach it. The
+         function is cut from the source and run with its helpers injected, and the call is captured. */
+      var src = env.sources && env.sources['hrvdex-render.js'];
+      T.ok('the HRVDex render source is readable in this lane', !!src, 'hrvdex-render.js not in env.sources');
+      if (!src) return;
+      var cut = function (head) {
+        var a = src.indexOf(head);
+        var b = a >= 0 ? src.indexOf('\n}\n', a) : -1;
+        return a >= 0 && b > a ? src.slice(a, b + 2) : null;
+      };
+      var axSrc = cut('function hrvDayAxis(rows) {');
+      var cvSrc = cut('function renderCardiovascularResearch(rows) {');
+      T.ok('both functions are sliceable out of the render', !!axSrc && !!cvSrc, 'the slice markers moved: update this group with them');
+      if (!axSrc || !cvSrc) return;
+      var calls = [];
+      var run = null;
+      try {
+        run = new Function('computeCAMQ', 'camqSympMeasured', 'camqParaCount', 'drawSimpleLine', axSrc + '\n' + cvSrc + '\nreturn renderCardiovascularResearch;')(
+          function (r) {
+            return r.camq;
+          },
+          function () {
+            return true;
+          },
+          function () {
+            return 3;
+          },
+          function (id, dates, values, opts) {
+            calls.push({ id: id, dates: dates, values: values, opts: opts });
+          }
+        );
+      } catch (_e) {
+        run = null;
+      }
+      T.ok('the sliced function evaluates with its helpers injected', typeof run === 'function', 'it now reads more render state: inject it here');
+      if (typeof run !== 'function') return;
+      var r = function (iso, camq) {
+        var p = iso.split('-');
+        return { _date: new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 22)), camq: camq };
+      };
+      run([r('2026-11-01', 50), r('2026-11-02', 55), r('2026-11-20', 60)]);
+      T.eq('ANTI-VACUITY · the CAMQ chart is drawn once', calls.length, 1);
+      if (calls.length !== 1) return;
+      var c = calls[0];
+      T.eq('…on its own canvas', c.id, 'ch_camq');
+      T.eq('Nov 1, Nov 2 and Nov 20 take 20 day slots, not 3', c.values.length, 20);
+      T.eq('…and one date per slot', c.dates.length, 20);
+      T.eq('the first two slots hold the measured scores', c.values.slice(0, 2).join(','), '50,55');
+      T.eq('…and the last slot holds Nov 20', c.values[19], 60);
+      var gaps = c.values.slice(2, 19).filter(function (v) {
+        return Number.isNaN(v);
+      }).length;
+      T.eq('the 17 empty days are NaN, which breaks the stroke', gaps, 17);
+      T.eq('slot 3 is Nov 3', c.dates[2].toISOString().slice(0, 10), '2026-11-03');
+      T.eq('every marker list has one entry per slot', [c.opts.pointStyles.length, c.opts.pointColors.length, c.opts.pointRadii.length, c.opts.pointNotes.length].join(','), '20,20,20,20');
+      T.eq('an empty day names itself in its note', c.opts.pointNotes[2], 'no CAMQ score on this day');
+      T.eq('a measured point keeps its coverage note', c.opts.pointNotes[0], '3 of 3 parasympathetic indicators');
+      calls.length = 0;
+      run([r('2026-11-01', 50), r('2026-11-02', null), r('2026-11-03', 60)]);
+      T.eq('a day whose only session has no score is a gap too', calls.length === 1 && Number.isNaN(calls[0].values[1]) && calls[0].values.length === 3, true);
+      calls.length = 0;
+      run([r('2026-11-01', 50), r('2026-11-02', 55), r('2026-11-03', 60)]);
+      T.eq('consecutive days add no slot (control)', calls.length === 1 && calls[0].values.join(','), '50,55,60');
+      calls.length = 0;
+      run([]);
+      T.eq('no rows draw no chart (control)', calls.length, 0);
+    });
+
     group('ECGDex app sorts — an undated record sorts last, never as 1970 (§∅)', 'ecgdex-app', function (T) {
       /* ecgdex-app.js attaches its sort to no global, so the comparator is cut from the source and
          run. Before the fix both sorts read an or-zero key, so an undated recording took first place. */
@@ -69154,8 +69243,10 @@
         null
       );
       // ── F2 · the fold weighs a night by its covered share ──
+      /* MX-4 — supineFrac weighs the posture share. These nights read posture and activity from one
+         stream, so both shares are equal. */
       var night = function (i, supine, cov) {
-        return { recording: { startEpochMs: Date.UTC(2026, 5, 1 + i) }, motion: { supineFrac: supine, coveredFrac: cov } };
+        return { recording: { startEpochMs: Date.UTC(2026, 5, 1 + i) }, motion: { supineFrac: supine, coveredFrac: cov, dwellCoveredFrac: cov } };
       };
       var blk = MX.crossNightBlock([night(0, 0.2, 0.02), night(1, 0.6, 1)]);
       T.eq('MX-3 F2 · the window says the fold is coverage-weighted', blk.window.coverageWeighted, true);
@@ -69166,6 +69257,79 @@
       var blkAbs = MX.crossNightBlock([night(0, 0.2, null), night(1, 0.6, 1)]);
       T.ok('MX-3 F2 · a night with no covered share is weightAbsent, not a full night', JSON.stringify(blkAbs).indexOf('weightAbsent') >= 0, 'no weightAbsent key in the block');
     });
+
+    group(
+      'MotionDex MX-4 — supineFrac weighs the posture share, not the wrist share',
+      'motiondex-dsp · motiondex-cross · crossnight-envelope · integrator-longitudinal · coverage · MX-4',
+      function (T) {
+        var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+        var MX = env.MotionCross;
+        if (!M || typeof M.compute !== 'function' || typeof M.buildNodeExport !== 'function' || !MX || typeof MX.crossNightBlock !== 'function') {
+          T.skip('MOTIONDSP and MotionCross available', 'MotionDex not co-loaded in this runner');
+          return;
+        }
+        /* Tern batch 196 M1. Posture prefers the chest record and activity prefers the wrist record.
+         Night 0 holds a 5 min chest record (supine) beside a full 8 h wrist record, so the posture
+         block covers 10 of 960 epochs and the activity block covers all 960. Nights 1 and 2 hold 8 h
+         of both, lying on the side. The old fold weighed night 0's supine share by the wrist (1). */
+        var T0 = Date.UTC(2026, 5, 1, 22, 0, 0);
+        var rows = function (n, v, day) {
+          var r = [];
+          for (var i = 0; i < n; i++) r.push({ tMs: T0 + day * 864e5 + i * 1000, x: v[0], y: v[1], z: v[2] });
+          r._unit = 'g';
+          return r;
+        };
+        var night = function (day, chestN, chestV) {
+          return M.buildNodeExport(M.compute({ acc: rows(28800, [1, 0, 0], day), chestAcc: rows(chestN, chestV, day) }), {});
+        };
+        var a = night(0, 300, [0, 0, 1]),
+          b = night(1, 28800, [0, 1, 0]),
+          c = night(2, 28800, [0, 1, 0]);
+        T.eq('MX-4 · the short chest night covers 10 posture epochs of 960', [a.motion.dwellCoveredEpochs, a.motion.dwellCoveredFrac], [10, 10 / 960]);
+        T.eq('MX-4 · its wrist covers the whole night', a.motion.coveredFrac, 1);
+        T.eq('MX-4 control · a full chest night covers its whole posture grid', b.motion.dwellCoveredFrac, 1);
+        var blk = MX.crossNightBlock([a, b, c]);
+        var s0 = blk.series && blk.series[0];
+        T.eq('MX-4 · the fold weighs the short supine share at the floor', s0 && s0.metricWeights, { supineFrac: 0.05 });
+        T.eq('MX-4 control · the night weight still reads the wrist', s0 && s0.weight, 1);
+        T.eq('MX-4 · the supine mean follows the posture weights', blk.metrics.supineFrac && blk.metrics.supineFrac.central.mean, 2.44);
+        T.eq('MX-4 control · a movement metric keeps the night weight', blk.metrics.immobileFrac && blk.metrics.immobileFrac.central.mean, 100);
+        // ── the envelope rule on its own: an unmeasured metric weight is the floor, flagged ──
+        var CNE = env.CrossNightEnvelope;
+        if (CNE && typeof CNE.build === 'function') {
+          var e2 = CNE.build({
+            node: 'X',
+            unit: 'night',
+            items: [
+              { t0Ms: T0, v: 1, own: null },
+              { t0Ms: T0 + 864e5, v: 2, own: 0.5 }
+            ],
+            weightOf: function () {
+              return 1;
+            },
+            crossNight: MX.crossNight,
+            metrics: [
+              { id: 'v', label: 'v', unit: '', goodDirection: 'up', get: (it) => it.v, weightOf: (it) => it.own },
+              { id: 'u', label: 'u', unit: '', goodDirection: 'up', get: (it) => it.v }
+            ]
+          });
+          T.eq('MX-4 · an unmeasured metric weight publishes the floor', e2.series[0].metricWeights, { v: 0.05 });
+          T.eq('MX-4 · and names the metric as unmeasured', e2.series[0].metricWeightAbsent, ['v']);
+          T.eq('MX-4 control · a measured metric weight carries no flag', [e2.series[1].metricWeights, e2.series[1].metricWeightAbsent], [{ v: 0.5 }, undefined]);
+        } else T.skip('CrossNightEnvelope available', 'not co-loaded in this runner');
+        // ── the Integrator hands the metric weight on, and the item weight for every other metric ──
+        var L = env.IntegratorLong;
+        if (L && typeof L.ingest === 'function' && typeof L.seriesFor === 'function') {
+          L.clear();
+          L.ingest(blk, 'mx4.json');
+          var sup = L.seriesFor('MotionDex', 'supineFrac'),
+            imm = L.seriesFor('MotionDex', 'immobileFrac');
+          T.eq('MX-4 · the Integrator reads the posture weight for supineFrac', sup.length && [sup[0].w, sup[0].weightAbsent], [0.05, false]);
+          T.eq('MX-4 control · the Integrator reads the night weight for immobileFrac', imm.length && imm[0].w, 1);
+          L.clear();
+        } else T.skip('IntegratorLong available', 'not co-loaded in this runner');
+      }
+    );
 
     /* ════ MotionDex host-disciplined axis — DEVICE-TIME-HANDLING U4, Clock Contract §7 ═══════════
        MotionDex detected a device-counter step and corrected nothing, so every position it publishes
@@ -74095,6 +74259,158 @@
         T.eq('CONTROL · the old denominator took 1 ms and published the short axis as a balance figure', +(ax.sd1v / (ax.sd2v || 1)).toFixed(3), ax.sd1v);
       }
     });
+    group('PpgDex coverage is a TIME share, and a lost record names the capture (PG-4)', 'ppgdex-dsp · absence · coverage · envelope', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG + analyze available', 'PPGDSP not co-loaded');
+        return;
+      }
+      /* WHY THIS EXISTS (C1 + C7 of Shrike `ABS-ppgdex-dsp.md`, Tern batch 53). `coveragePct` was an
+         ALIAS of `cleanBeatPct`, a BEAT share. A span with no pulse places no beat, so it entered
+         neither side of the division: the source measured `coveragePct 96` on a 600 s record whose
+         last 300 s sat at the ambient level, beside that record's own `flatline 50 % of samples`.
+         The bus contract gives the name to the envelope share (`dex-contracts.js`: "null =
+         UNMEASURABLE (no envelope), never a defaulted 100"), and the sibling node already computes
+         it that way (`ecgdex-dsp.js`, `coveragePct = activeSec / spanSec`).
+
+         THE PLANT IS THE SOURCE'S OWN. 600 s at 55 Hz is 33000 samples; the second half sits at the
+         ambient level on all three channels, so 16500 samples carry no envelope — the two numbers
+         C1 reports from `pinnedCoverage`. The control is the same layout, pulsatile throughout, so
+         no arm below can fire unconditionally. */
+      var p2 = function (x) {
+        return String(x).padStart(2, '0');
+      };
+      var file = function (secs, deadFromSec) {
+        var fs = 55,
+          n = Math.round(secs * fs),
+          step = 1000 / fs;
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < n; i++) {
+          var t = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + Math.round(i * step));
+          var ts =
+            t.getUTCFullYear() +
+            '-' +
+            p2(t.getUTCMonth() + 1) +
+            '-' +
+            p2(t.getUTCDate()) +
+            ' ' +
+            p2(t.getUTCHours()) +
+            ':' +
+            p2(t.getUTCMinutes()) +
+            ':' +
+            p2(t.getUTCSeconds()) +
+            '.' +
+            String(t.getUTCMilliseconds()).padStart(3, '0');
+          var ph = (i / fs) % 1;
+          var w = Math.exp(-Math.pow((ph - 0.15) / 0.07, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.42) / 0.1, 2)) - 0.15 * Math.exp(-Math.pow((ph - 0.75) / 0.25, 2));
+          var live = deadFromSec == null || i / fs < deadFromSec;
+          var v = live ? 20000 + 800 * w : 0;
+          out.push(ts + ';' + Math.round(i * step * 1e6) + ';' + Math.round(v) + ';' + Math.round(v * 0.95 + 30) + ';' + Math.round(v * 1.03 - 25) + ';400');
+        }
+        return out.join('\n');
+      };
+      var run = function (text) {
+        try {
+          return P.analyze(P.parsePPG(text, undefined), null);
+        } catch (e) {
+          return { error: String(e.message) };
+        }
+      };
+      var half = run(file(600, 300));
+      var full = run(file(600, null));
+      // ── ANTI-VACUITY ──
+      T.ok(
+        'the half-lost plant still carries a beat train, so this is about a half-dead night and not a dead one',
+        half && half.nBeats > 200,
+        'nBeats=' + (half && half.nBeats) + ' err=' + (half && half.error)
+      );
+      T.ok('...and the control carries one over the whole record', full && full.nBeats > 400, 'nBeats=' + (full && full.nBeats) + ' err=' + (full && full.error));
+      T.ok('ANTI-VACUITY · the beat share on the half-lost plant is HIGH, which is what made the old alias read 96 %', half.cleanBeatPct > 80, 'cleanBeatPct=' + half.cleanBeatPct);
+
+      // ── THE ENVELOPE SHARE ──
+      T.ok('PG-4 · half a lost record reads about HALF the envelope, not 96 %', half.coveragePct > 45 && half.coveragePct < 55, 'coveragePct=' + half.coveragePct);
+      T.eq('...and the census names the samples no channel measured', half.coverageAbsentSamples, 16500);
+      T.eq('...over the record\u2019s own sample count', half.coverageOfSamples, 33000);
+      T.eq('...counted once across the three channels, never summed per channel', half.coverageChannels, 3);
+      T.eq('CONTROL · a record that held signal throughout reads a full envelope', full.coveragePct, 100);
+      T.eq('CONTROL · and no reason rides a measured share', full.coveragePctReason, null);
+
+      // ── THE PRODUCT READS IT ──
+      T.ok(
+        'PG-4 · the analyzable share falls with the envelope, which the beat share alone cannot see',
+        half.analyzablePct < half.cleanBeatPct * 0.6,
+        'analyzable=' + half.analyzablePct + ' clean=' + half.cleanBeatPct
+      );
+      T.eq('CONTROL · on a full envelope the analyzable share is the beat share again (no motion stream here)', full.analyzablePct, full.cleanBeatPct);
+      T.ok('🔴 the two are NO LONGER EQUAL, so nothing may read one for the other', half.coveragePct !== half.cleanBeatPct, 'cov=' + half.coveragePct + ' clean=' + half.cleanBeatPct);
+
+      // ── C7 · THE DEAD RECORD NAMES THE CAPTURE, NOT THE REPAIR ARM ──
+      /* THE PLANT CANNOT REACH THIS ARM, AND THAT IS WHY THE PRODUCER IS DRIVEN. An all-zero record
+         places NO beat, so the earlier arm ("no beats were detected") answers it, which is already
+         right. C7's record is the harder one: the detector places feet on NOISE, every interval is
+         rejected, and the rate reads 100 % over a population that was never signal. Driving the
+         reason chain from the source states the ordering directly, the way this file drives the
+         share block above. */
+      var src = (env.sources || {})['ppgdex-dsp.js'] || '';
+      var c0 = src.indexOf('const hrvLowConfidenceReason = hrvShapeViolation');
+      var c1 = src.indexOf('// tier (mirror ECGDex)', c0);
+      T.ok('the reason chain is a single declaration this test can drive', c0 > 0 && c1 > c0, 'start=' + c0 + ' end=' + c1);
+      if (c0 < 0 || c1 < c0) return;
+      var reasonBlock = src.slice(c0, c1);
+      var reasonOf = function (o) {
+        var fn = new Function(
+          'hrvShapeViolation',
+          'td',
+          'sdnnRobust',
+          'r1',
+          'analyzablePct',
+          'nn',
+          'rr',
+          'correctionRate',
+          'coveragePct',
+          'hrvOmitRefusal',
+          'nOmitKept',
+          'spansOmit',
+          'nPinKept',
+          'nGapKept',
+          'hrvLowConfidence',
+          reasonBlock + '\nreturn hrvLowConfidenceReason;'
+        );
+        return fn(
+          false,
+          { rmssd: 20 },
+          20,
+          function (v) {
+            return Math.round(v * 10) / 10;
+          },
+          o.analyzablePct,
+          { length: o.nnLen },
+          { length: o.rrLen },
+          o.correctionRate,
+          o.coveragePct,
+          false,
+          0,
+          [],
+          0,
+          0,
+          o.low === undefined ? true : o.low
+        );
+      };
+      var lost = reasonOf({ analyzablePct: 0, nnLen: 0, rrLen: 6, correctionRate: 100, coveragePct: 0 });
+      T.ok('PG-4 · C7 · an empty surviving population names ITSELF, before the repair arm', /no usable interval/.test(String(lost)), 'reason=' + lost);
+      T.ok('...it never calls a dead capture a heavy repair', String(lost).indexOf('heavy correction') < 0, 'reason=' + lost);
+      T.ok('...and it keeps the rate a reader already saw, beside the coverage that explains it', /100% correction rate/.test(String(lost)) && /coverage 0%/.test(String(lost)), 'reason=' + lost);
+      var repaired = reasonOf({ analyzablePct: 80, nnLen: 40, rrLen: 60, correctionRate: 100, coveragePct: 100 });
+      T.ok('🔴 CONTROL · the repair arm still fires when intervals DID survive — the new arm is narrow', /heavy correction/.test(String(repaired)), 'reason=' + repaired);
+      var clean = reasonOf({ analyzablePct: 90, nnLen: 100, rrLen: 100, correctionRate: 2, coveragePct: 100, low: false });
+      T.eq('🔴 CONTROL · a good record still reads no reason at all', clean, null);
+
+      // ── AND THE DEAD PLANT KEEPS ITS OWN, EARLIER SENTENCE ──
+      var dead = run(file(300, 0));
+      T.eq('ANTI-VACUITY · the dead plant measured no envelope at all', dead.coveragePct, 0);
+      T.ok('a record with NO beats still names the beats, which is the stronger fact', /no beats were detected/.test(String(dead.hrvLowConfidenceReason)), 'reason=' + dead.hrvLowConfidenceReason);
+      T.eq('...while the record still reads as low confidence', dead.hrvLowConfidence, true);
+    });
     group('∅ PpgDex absence — motion rejection refuses when the gate never ran, plus four pinned fs refusals', 'ppgdex-dsp · ppgdex-app · ppgdex-profile · absence', function (T) {
       var src = env.sources || {};
       var dsp = src['ppgdex-dsp.js'] || '';
@@ -74168,12 +74484,20 @@
       T.ok('the discount and the share are declared together', b0 > 0 && b1 > b0, 'start=' + b0 + ' end=' + b1);
       if (b0 < 0 || b1 < b0) return;
       var shareBlock = dsp.slice(b0, b1 + 1);
-      var share = function (pct, clean) {
-        return new Function('motionRejectedPct', 'cleanBeatPct', shareBlock + '\nreturn analyzablePct;')(pct, clean);
+      /* PG-4 · THE SHARE NOW READS THREE FACTORS, SO THE DRIVER INJECTS THE THIRD. `_covFactor` is
+         the envelope share the record measured, declared above this block beside `coveragePct`.
+         A driver that passed only two factors would have tested a formula the node no longer
+         computes. Full coverage (1) reproduces every number this block published before PG-4. */
+      var share = function (pct, clean, cov) {
+        return new Function('motionRejectedPct', 'cleanBeatPct', '_covFactor', shareBlock + '\nreturn analyzablePct;')(pct, clean, cov === undefined ? 1 : cov);
       };
       T.eq('an unexamined gate discounts nothing, so the share stays the clean-beat share', share(null, 82), 82);
       T.eq('a measured 50 percent gate halves the share', share(50, 82), 41);
       T.eq('an unmeasured beat population still refuses the share', share(null, null), null);
+      T.eq('PG-4 · half the envelope halves the share — a beat share over half a record is not 82 % analyzable', share(null, 82, 0.5), 41);
+      T.eq('PG-4 · a dead envelope leaves nothing analyzable, and it is a measured 0, not a refusal', share(null, 82, 0), 0);
+      T.eq('PG-4 · an UNMEASURED envelope refuses the product rather than reading as full coverage', share(null, 82, null), null);
+      T.eq('PG-4 · the motion gate and the envelope compound, they do not override each other', share(50, 82, 0.5), 21);
       T.ok('the discount is explicit, never `1 - null / 100`', /const motionDiscount = motionRejectedPct == null \? 0 :/.test(dsp), shareBlock.split('\n').pop());
       // CONTROL · the numbers do NOT move here, which is why no golden output changes value
       T.eq('CONTROL · the retired arithmetic read the same share, so this half is a readability fix', Math.round(82 * (1 - 0 / 100)), 82);
@@ -151695,6 +152019,104 @@
         '6 · the notice sits above the licence ribbon, where the ECG and EEG shells carry theirs',
         html.indexOf('fitted on open sleep data') > 0 && html.indexOf('fitted on open sleep data') < html.indexOf('class="dxl dxl-ribbon"')
       );
+    });
+
+    /* ── THE BUILT-IN NETWORK'S SURFACE ════════════════════════════════════════════════════════════
+       `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-1. The numbers are held by
+       `tests/oxydex-stager-tests.mjs` against the release's own posteriors. This group holds what a
+       reader of the PAGE meets: the network is the default and needs no switch, its weights ride as
+       data, its section publishes no stage amount, its series carries the node's grade, and the
+       notice for the weights travels with the bytes. */
+    group('OxyDex built-in stage network wiring — the default needs no switch, the weights ride as data, and the notice travels', 'oxydex · stage-net · wiring · licensing · §🎫', function (T) {
+      var html = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      var rend = (env.sources || {})['oxydex-render.js'] || '';
+      var reg = (env.sources || {})['oxydex-registry.js'] || '';
+      var stg = (env.sources || {})['oxydex-stager.js'] || '';
+      T.ok(
+        'the page shell, the renderer, the registry and the stager all reached this lane',
+        !!html && !!rend && !!reg && !!stg,
+        'srcHtml=' + !!html + ' render=' + !!rend + ' registry=' + !!reg + ' stager=' + !!stg
+      );
+      if (!html || !rend || !reg || !stg) return;
+      var model = env.oxyNetModel;
+      T.ok('the network file reached this lane', !!model && !!model.source, 'env.oxyNetModel is absent');
+      if (!model || !model.source) return;
+      var file = 'oxy-klimbat-feature-net-v0.1.0-f16.json';
+
+      /* ── 1 · THE WEIGHTS RIDE AS DATA AND NEVER AS CODE ───────────────────────────────────────── */
+      T.ok('1 · the network rides as a DATA block', html.indexOf('<script type="application/json" id="oxBuiltinNet" src="' + file + '">') > 0, 'no application/json block naming the network file');
+      T.ok('1 · …and the stager reads that element id', /getElementById\('oxBuiltinNet'\)/.test(stg));
+      T.ok('1 · …and nothing imports it as a module', html.indexOf('type="module" src="oxy-klimbat') < 0);
+      T.ok('1 · the forward pass is loaded before the stager that calls it', html.indexOf('seqnet-infer.mjs') > 0 && html.indexOf('seqnet-infer.mjs') < html.indexOf('src="oxydex-stager.js"'));
+
+      /* ── 2 · THE DEFAULT NEEDS NO SWITCH, AND THE RENDER NEVER WAITS FOR THE SCORE ────────────── */
+      var fnAt = rend.indexOf('function oxyStageNetSection(');
+      var inAt = rend.indexOf('function oxyStageNetInner(');
+      T.ok('2 · the renderer’s network section is found', fnAt > 0 && inAt > 0);
+      var secTxt = fnAt > 0 ? rend.slice(fnAt, rend.indexOf('\n}', fnAt)) : '';
+      var bodyTxt = inAt > 0 ? rend.slice(inAt, rend.indexOf('\n}', inAt)) : '';
+      T.ok(
+        '2 · the section reads no switch: neither the formula’s flag nor a loaded control net gates it',
+        secTxt.indexOf('_oxyStageFormulaOn') < 0 && bodyTxt.indexOf('_oxyStageFormulaOn') < 0 && secTxt.indexOf('n.stager') < 0
+      );
+      T.ok('2 · the night detail draws it', /html \+= oxyStageNetSection\(n, idx\);/.test(rend));
+      T.ok('2 · the section QUEUES the score and never computes it in the render', secTxt.indexOf('netQueue(') > 0 && secTxt.indexOf('oxyNetStages(') < 0 && bodyTxt.indexOf('oxyNetStages(') < 0);
+      T.ok('2 · a late answer is written only into the slot of the SAME night', /getAttribute\('data-night'\) === key/.test(secTxt));
+      T.ok('2 · a night with no answer yet says so, and a refusal is drawn as a refusal', bodyTxt.indexOf('scoring this night') > 0 && bodyTxt.indexOf('not scored — ') > 0);
+      T.ok('2 · the formula’s switch still starts off, so the network is what an untouched page shows', /<option value="off" selected>off — the built-in network only<\/option>/.test(html));
+
+      /* ── 3 · NO STAGE AMOUNT, ON THIS SECTION ─────────────────────────────────────────────────── */
+      T.ok('3 · the section publishes no stage minute count', !/\bminutes\b|sm\.deep|\bmin'/.test(bodyTxt), bodyTxt.slice(0, 160));
+      T.ok('3 · …and no stage share', !/\* 100|toFixed\(0\) \+ '%'/.test(bodyTxt));
+      T.ok('3 · it counts epochs instead, and names them', bodyTxt.indexOf('epochs scored') > 0);
+      T.ok('3 · it states the limits the answer carries rather than a list of its own', bodyTxt.indexOf('out.limits') > 0 && bodyTxt.indexOf('Deep amount') < 0);
+
+      /* ── 4 · §🎫 THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ─────────────────── */
+      T.ok('4 · the registry grades the network series experimental', /stageNet:\s*\{[\s\S]{0,900}?evidence: 'experimental'/.test(reg), 'no experimental grade for stageNet');
+      T.ok('4 · the section takes its badge from the registry by that id', bodyTxt.indexOf("_oxyBadgeById('stageNet')") > 0);
+      T.ok('4 · …and writes no tier word of its own', !/'(measured|validated|emerging|experimental|heuristic)'/.test(bodyTxt));
+      T.ok('4 · the registry declares no stage-minute tile for the network', !/\bstageNet(Deep|Light|Wake|Rem|Minutes)\s*:/.test(reg));
+
+      /* ── 5 · THE FILE STATES ITS SOURCE, AND THE PAGE AND THE TABLE REPEAT IT ─────────────────── */
+      var pageFlat = html.replace(/\s+/g, ' ');
+      T.eq('5 · the file names its project', model.source.project, 'Klimbat');
+      T.eq('5 · …its release', model.source.release, 'v0.1.0');
+      T.eq('5 · …and its licence', model.source.licence, 'CC-BY-4.0');
+      T.eq('5 · the file carries five members', (model.members || []).length, 5);
+      T.ok('5 · the page names the network and its release', pageFlat.indexOf('Klimbat oximeter feature network, release v0.1.0') > 0);
+      T.ok('5 · …the licence of the weights, with its link', /Klimbat oximeter feature network[\s\S]{0,300}creativecommons\.org\/licenses\/by\/4\.0\//.test(pageFlat));
+      T.ok('5 · …the paper by its title', pageFlat.indexOf('Klimbat Oximeter: sleep staging from a finger oximeter with models fitted on openly licensed data only') > 0);
+      T.ok('5 · …and the one change this page made to the weights (CC BY 4.0 §3(a)(1)(B))', /each weight is rounded to half precision/.test(pageFlat));
+      T.ok('5 · CONTROL · a project the file does not name is absent from the page', pageFlat.indexOf('Blorp stage network') < 0);
+      var fitNames = model.source.fit_corpora;
+      if (typeof fitNames === 'string') fitNames = fitNames.split(',');
+      fitNames = (fitNames || []).map(function (x) {
+        return String(x).trim();
+      });
+      var formula = env.oxyStageModel;
+      if (formula && formula.fit && formula.fit.names) {
+        var formulaNames = String(formula.fit.names)
+          .split(',')
+          .map(function (x) {
+            return x.trim();
+          })
+          .filter(Boolean);
+        T.eq(
+          '5 · the network was fitted on the SAME six corpora as the formula, so the page’s corpus notice answers for both',
+          fitNames.slice().sort().join(' · '),
+          formulaNames.slice().sort().join(' · ')
+        );
+      } else {
+        T.skip('5 · the fit corpora were compared with the formula’s', 'env.oxyStageModel is absent in this lane');
+      }
+      T.ok('5 · the page’s corpus notice names both fitted artefacts', pageFlat.indexOf('The fitted stage formula and the built-in stage network are fitted on open sleep data') > 0);
+      var tpAll = (env.docs || {})['THIRD-PARTY.md'];
+      if (tpAll) {
+        T.ok('5 · the table answers for the network file this page inlines, by name', tpAll.indexOf(file) >= 0, 'THIRD-PARTY.md does not name the network file');
+        T.ok('5 · …and names the release and the licence beside it', /Klimbat[\s\S]{0,2500}v0\.1\.0[\s\S]{0,2500}CC BY 4\.0/.test(tpAll));
+      } else {
+        T.skip('5 · the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
+      }
     });
 
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.

@@ -462,3 +462,30 @@ give.
 The fit's TARGET is the posterior of a net fitted on the expert stage labels of these same six names
 and no others. So the model file is a derived work of this set alone, and the answer of
 `licensing/LICENSING-BRIEF.md` for the EEG net covers it unchanged.
+
+## The Klimbat stage network in OxyDex
+
+`OxyDex.html` inlines `oxy-klimbat-feature-net-v0.1.0-f16.json` since 2026-12-05. The file is the
+oximeter feature network of the Klimbat project, release `v0.1.0`: five fitted members, which the
+page averages. The file holds fitted weights and no recording.
+
+| artefact | source | identifier and version | licence | what this project did |
+|---|---|---|---|---|
+| `oxy-klimbat-feature-net-v0.1.0-f16.json` | Klimbat, the member `oximeter/feature-net`, five weight files | release `v0.1.0`; the file states the SHA-256 of each weight file, as the release manifest gives it | CC BY 4.0, © 2026 Michal Planicka | `tools/klimbat-seqnet-convert.mjs` checked each checksum, then stored each weight in half precision. Nothing was fitted again. |
+
+**The paper.** Planicka M. *Klimbat Oximeter: sleep staging from a finger oximeter with models fitted
+on openly licensed data only.* Klimbat release `v0.1.0`.
+
+**The change is stated, as CC BY 4.0 §3(a)(1)(B) asks.** The release stores 32-bit weights. The page
+stores each weight as the nearest half-precision number, which halves the file. The largest rounding
+step is 4.9e-4 on one weight. `tests/oxydex-stager-tests.mjs` holds the rounded file against
+posteriors of the unrounded weights: the mean posterior stays within 2e-4 and no epoch changes its
+stage, on 680 epochs of four synthetic tables.
+
+**The fit corpora are the six of the section above.** The file names them in `source.fit_corpora`,
+and the group `OxyDex built-in stage network wiring` of `tests/dex-tests.js` holds that list equal to
+the formula's own. So the corpus notice of the page answers for both artefacts, and this section adds
+no licence to the set above.
+
+**The notice travels with the bundle.** The footer of `OxyDex.html` names the network, the release,
+the licence with its link, the paper and the change.

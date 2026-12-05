@@ -3749,22 +3749,25 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
   </div>
 </div>
 
-<!-- Sleep stager — a tepna-seqnet/1 weights file the user loads; the net is a CONTROL model, not a shipped artefact (oxydex-stager.js) -->
+<!-- Sleep stager (oxydex-stager.js). The DEFAULT is the built-in network: the Klimbat oximeter
+     feature network, carried in this page as a data block and scored for every loaded night. A reader
+     may also load a tepna-seqnet/1 weights file of their own; that net is a CONTROL model and not a
+     shipped artefact. -->
 <div id="stagerZone" class="ecg-xcheck">
-  <div class="ecg-xcheck-h">🛏 Sleep stages <span>optional · load a tepna-seqnet weights file to stage every loaded night from SpO₂ and pulse · control model — not shipped</span></div>
+  <div class="ecg-xcheck-h">🛏 Sleep stages <span>the built-in network stages every loaded night from SpO₂ and pulse · optional: load a tepna-seqnet weights file of your own · that one is a control model — not shipped</span></div>
   <div class="ecg-xcheck-row">
     <label for="stagerWeightsInput" class="ecg-xcheck-btn">+ Load stager weights</label>
     <input type="file" id="stagerWeightsInput" accept=".json" style="display:none">
     <span class="ecg-xcheck-status" id="stagerStatus">No weights loaded</span>
   </div>
-  <!-- THE FITTED STAGE FORMULA — a SECOND stage source, and the switch starts OFF. The control net
-       above is this node's answer, and the `off` option below is the one marked `selected`, so a
-       reader who never touches this control sees exactly what they see today. The two engines read
-       two different files and neither answer is drawn into the other's section. -->
+  <!-- THE FITTED STAGE FORMULA — a SECOND stage source, and the switch starts OFF. The built-in
+       network is this node's answer, and the `off` option below is the one marked `selected`, so a
+       reader who never touches this control sees the network alone. The engines read different
+       files and no answer is drawn into another's section. -->
   <div class="ecg-xcheck-row">
     <label for="oxStageOn" style="font-size:12px;color:var(--text3)">Second stage source
       <select id="oxStageOn">
-        <option value="off" selected>off — the loaded control net only</option>
+        <option value="off" selected>off — the built-in network only</option>
         <option value="formula">add the fitted formula</option>
       </select>
     </label>
@@ -3816,10 +3819,18 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
      CC0 1.0 asks for no notice of this kind and its set is named anyway: a notice that lists only
      the sets that compel one tells the reader less than the truth. -->
 <p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
-  <b>The fitted stage formula is fitted on open sleep data, and this page carries only fitted
-  numbers.</b> No recording, and no sample of one, is in this page. Tepna computed the coefficients
-  FROM the contents of the data sets below; it changed no data set and it redistributes none.
-  &copy; 2026 Michal Planicka for those fitted numbers, Apache-2.0. Each set is offered by its own
+  <b>The built-in stage network is the Klimbat oximeter feature network, release v0.1.0.</b>
+  &copy; 2026 Michal Planicka, used under
+  <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
+  Changed for this page: each weight is rounded to half precision, and nothing was fitted again.
+  Planicka M. <i>Klimbat Oximeter: sleep staging from a finger oximeter with models fitted on openly
+  licensed data only.</i> The network offers no warranty of any kind.
+  <br />
+  <b>The fitted stage formula and the built-in stage network are fitted on open sleep data, and this
+  page carries only fitted numbers.</b> No recording, and no sample of one, is in this page. The coefficients and the weights were computed
+  FROM the contents of the data sets below; no data set was changed and none is redistributed.
+  &copy; 2026 Michal Planicka for the fitted numbers: the formula's under Apache-2.0, the network's
+  under CC BY 4.0. Each set is offered by its own
   creators with no warranty of any kind, and this page passes that on.
   <br />
   <b>CC BY 4.0</b> &mdash; COVISLEEP, a sleep data set for the effect of long COVID on chronic
@@ -3899,6 +3910,11 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
      therefore moves `manifestHash` and `computeHash` like any other inlined asset, and the
      attribution notice above the licence ribbon is owed from the pull request that inlines it. -->
 <script type="application/json" id="oxBuiltinModel" src="oxy-two-pass-f4-dis-2026-11-24.json"></script>
+<!-- THE BUILT-IN NETWORK, AS DATA TOO: the Klimbat oximeter feature network (release v0.1.0, five
+     members, weights CC BY 4.0) in the `tepna-seqnet/2` format. `oxydex-stager.js` parses it on the
+     first night it scores and never at page load. The attribution notice above the licence ribbon
+     travels with these bytes. -->
+<script type="application/json" id="oxBuiltinNet" src="oxy-klimbat-feature-net-v0.1.0-f16.json"></script>
 <script type="module" src="oxydex-stager.js"></script>
 <script type="module" src="oxydex-app.js"></script>
 </div><!-- /.main-wrap -->

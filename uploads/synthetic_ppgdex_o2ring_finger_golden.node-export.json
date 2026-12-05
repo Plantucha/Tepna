@@ -101,8 +101,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "49257c2a2f66",
-        "computeHash": "cc71296b88c2"
+        "manifestHash": "6729e3acc742",
+        "computeHash": "9d62d59d9da5"
       },
       "evidence": {
         "envelopeRef": null,
@@ -114,7 +114,7 @@
         "n": 33,
         "durationMin": 0.7,
         "analyzablePct": 97,
-        "coveragePct": 97
+        "coveragePct": 100
       },
       "uncertainty": null,
       "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the device-PPI cross-check in `validation` is a comparison, not an interval)"
@@ -131,8 +131,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "49257c2a2f66",
-        "computeHash": "cc71296b88c2"
+        "manifestHash": "6729e3acc742",
+        "computeHash": "9d62d59d9da5"
       },
       "evidence": {
         "envelopeRef": null,
@@ -144,7 +144,7 @@
         "n": 33,
         "durationMin": 0.7,
         "analyzablePct": 97,
-        "coveragePct": 97
+        "coveragePct": 100
       },
       "uncertainty": null,
       "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the device-PPI cross-check in `validation` is a comparison, not an interval)"
@@ -166,12 +166,15 @@
           "state": "measured"
         },
         "coverage": {
-          "value": null,
+          "value": 100,
           "unit": "% of the recorded envelope",
-          "reason": "no-census: this recording carries no segment census, so the covered share of its envelope is unknown",
+          "reason": null,
+          "basis": "rail-census",
           "segments": null,
           "durSec": 39.9952282487673,
-          "state": "failed"
+          "samplesAbsent": 0,
+          "ofSamples": 5030,
+          "state": "measured"
         },
         "epochs": {
           "value": 1,
@@ -540,7 +543,7 @@
   "quality": {
     "analyzablePct": 97,
     "cleanBeatPct": 97,
-    "coveragePct": 97,
+    "coveragePct": 100,
     "motionRejectedPct": null,
     "motionRejectedPctReason": "no inertial stream was loaded — no beat was examined for motion",
     "correctionRatePct": 0,

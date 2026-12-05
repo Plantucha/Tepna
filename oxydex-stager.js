@@ -20,6 +20,12 @@
  * learned on. The columns the net consumes are selected BY NAME from the weights file's own list; a
  * name the layout does not produce is a refusal, never a zero.
  *
+ * THE BUILT-IN NETWORK IS THE NODE'S DEFAULT STAGE SOURCE (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`,
+ * unit KL-1). The page carries the Klimbat oximeter feature network, release v0.1.0, as a
+ * `tepna-seqnet/2` data block: five members, averaged, the class with the largest mean posterior. Those
+ * weights are open (CC BY 4.0), so they ship; the loaded-weights path above stays for a control file a
+ * reader brings. See the banner above `OXY_NET_LIMITS`.
+ *
  * AND A SECOND STAGE SOURCE, BEHIND A SWITCH THAT IS OFF. Below the control net this module also
  * carries the FITTED STAGE FORMULA: coefficients of the `tepna.stage-formula/1` schema that the page
  * DOES ship, inlined as a data block and read by `stage-formula.js`. The two are two sources and
@@ -31,7 +37,7 @@
  * (the owned bundler leaves `export function` in place and strips `export const`'s binding).
  */
 import { EPOCH_S, STAGES, harmonizeSpo2, nightFeatures } from './tools/stage-lab-core.mjs';
-import { loadWeights, seqnetForward, viterbi } from './tools/seqnet-infer.mjs';
+import { loadMembers, loadWeights, seqnetForward, viterbi } from './tools/seqnet-infer.mjs';
 import { fromIndexed, summarize } from './hypno-export.js';
 
 const BLOCKS_USED = ['spo2', 'pulse', 'motion'];
@@ -349,7 +355,7 @@ function formulaForNight(night, doc) {
  * bar in any lane for an epoch the evaluator refused would be a stage this node never computed, and
  * a bar in a fifth "unknown" lane would make absence a class the fit never had.
  */
-function formulaSvg(epochs, classes, width, height) {
+function formulaSvg(epochs, classes, width, height, label) {
   const T = epochs ? epochs.length : 0;
   const cl = classes && classes.length ? classes : ['wake', 'light', 'deep', 'REM'];
   const W = width || 640;
@@ -369,7 +375,270 @@ function formulaSvg(epochs, classes, width, height) {
   const labels = cl
     .map((c, i) => `<text x="2" y="${(i * laneH + laneH * 0.72).toFixed(2)}" font-size="${Math.min(10, laneH - 2).toFixed(1)}" fill="#fff" opacity="0.85">${String(c).replace(/[<>&]/g, '')}</text>`)
     .join('');
-  return `<svg class="hypnogram" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="fitted stage formula strip, ${T} epochs">${bars}${labels}</svg>`;
+  return `<svg class="hypnogram" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${String(label || 'fitted stage formula strip').replace(/[<>&"]/g, '')}, ${T} epochs">${bars}${labels}</svg>`;
+}
+
+/* ════ THE BUILT-IN NETWORK — THE NODE'S DEFAULT STAGE SOURCE ═════════════════════════════════════
+   `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-1. The page carries the Klimbat oximeter
+   feature network (release v0.1.0) as an inlined `application/json` block of format
+   `tepna-seqnet/2`. It is the SAME architecture the control-net path above runs, so the forward pass
+   is `seqnetForward` and nothing new computes a posterior.
+
+   THREE THINGS DIFFER FROM THE CONTROL-NET PATH, AND EACH IS THE RELEASE'S OWN RULE.
+   1. FIVE MEMBERS, AVERAGED. The posterior is the plain mean of the member posteriors.
+   2. NO VITERBI. The stage is the class with the largest mean posterior. The release states that its
+      published figures take the largest posterior and that the stored transition table chose a fit
+      pass and nothing else, so a Viterbi pass here would be a stager nobody measured.
+   3. TWO BLOCKS, NOT THREE. The file names `spo2.` and `pulse.`; the node still computes its three
+      blocks and the columns are selected BY NAME, exactly as for the formula.
+
+   THE ABSENCE RULE IS THE NODE'S ONE RULE. `OXY_STAGE_POLICY` above is @kestrel's ruling for this
+   node, and its ground is the input contract and not the engine: an oximeter writes both series. A
+   second policy for a second engine would let one night score under one and refuse under the other
+   for no reason a reader could see. The network still READS a refused epoch (it reads the whole
+   night, with `miss` and the presence flags as it was fitted); this node publishes no stage for it.
+
+   THE WEIGHTS ARE STORED IN HALF PRECISION. `tests/oxydex-stager-tests.mjs` holds the page's file
+   against posteriors of the UNROUNDED release weights and states the tolerance. */
+const NET_FORMAT = 'tepna-seqnet/2';
+const NET_DECODE = 'mean-argmax';
+
+/* THE LIMITS RIDE ON THE ANSWER, as the formula's do, so the renderer holds no second copy.
+   Sentence 2 is the one a reader cannot guess: the release measured this network on nights scored in
+   padded batches, and states that the agreement of a night scored alone is not measured. This page
+   scores a night alone. */
+const OXY_NET_LIMITS = [
+  'The weights are the Klimbat oximeter feature network, release v0.1.0, five members averaged. They were fitted on the oximeter channels of open sleep-laboratory and wearable corpora.',
+  'The published agreement of this network was measured with the nights scored in padded batches. This page scores one night alone, and the agreement of that way is not measured.',
+  'The published test used clinic oximeters. A ring is another device, and its agreement is not measured here.',
+  'A pulse oximeter separates the stages less well than an electroencephalogram.',
+  'It scores after the night and not during it.',
+  'Deep amount not validated. The strip shows where the network places deep sleep, and this node publishes no deep minute count and no deep share.',
+  'The ring motion byte is not an input. No cohort of the fit carried it.',
+  'A research aid, and not a diagnosis.'
+];
+
+/** Parse + validate a `tepna-seqnet/2` model file. Throws with a plain reason; never a half-read model. */
+function parseNet(json) {
+  if (!json || json.format !== NET_FORMAT) throw new Error(`not a ${NET_FORMAT} model file`);
+  const names = json.inputs && json.inputs.names;
+  const prefixes = json.inputs && json.inputs.block_prefixes;
+  if (!Array.isArray(names) || !names.length) throw new Error('the model file names no inputs');
+  if (!Array.isArray(prefixes) || !prefixes.length) throw new Error('the model file names no input blocks');
+  if (json.decode !== NET_DECODE) throw new Error(`the model file asks for decode "${json.decode}", and this node knows ${NET_DECODE} only`);
+  if (json.epoch_seconds !== EPOCH_S) throw new Error(`the model file reads ${json.epoch_seconds} s epochs, and this layout makes ${EPOCH_S} s ones`);
+  const members = loadMembers(json);
+  const stem = members[0].w['stem.weight'];
+  if (!stem) throw new Error('the model file has no stem.weight');
+  const kin = stem.shape[1];
+  if (kin !== names.length + 1 + prefixes.length) throw new Error(`stem width ${kin} ≠ ${names.length} names + 1 missing-fraction + ${prefixes.length} presence flags`);
+  const K = json.arch && json.arch.K;
+  if (!Array.isArray(json.classes) || json.classes.length !== K) throw new Error('the class list is not as long as the head is wide');
+  return { id: json.id || null, members, names, prefixes, classes: json.classes, source: json.source || null, storage: json.storage || null };
+}
+
+/** The file's own columns BY NAME, then `miss` and one presence flag per block of the FILE. */
+function netTensor(parsed, feat) {
+  return tensoriseByNames(feat, parsed.names, parsed.prefixes);
+}
+/** The mean posterior of the members over one feature table (`{ X, k, names }`, NaN = not measured): Float64Array [T][K]. */
+function netMeanPosterior(parsed, feat) {
+  const { X, T } = netTensor(parsed, feat);
+  const K = parsed.classes.length;
+  const mean = new Float64Array(T * K);
+  for (const m of parsed.members) {
+    const r = seqnetForward(m, X, T);
+    for (let i = 0; i < T * K; i++) mean[i] += r.proba[i] / parsed.members.length;
+  }
+  return { mean, T, K };
+}
+
+/** Is any cell of the columns that start with `prefix` measured anywhere in the night? */
+function blockMeasured(feat, prefix) {
+  const T = feat.X.length / feat.k;
+  for (let j = 0; j < feat.k; j++) {
+    if (!feat.names[j].startsWith(prefix)) continue;
+    for (let t = 0; t < T; t++) if (Number.isFinite(feat.X[t * feat.k + j])) return true;
+  }
+  return false;
+}
+
+/**
+ * Open one night as a JOB: the features, the tensor and the refusals, with no member run yet.
+ * Returns `{ answer }` when the night is decided without the network (a refusal that names itself),
+ * else `{ job }`. `netStep(job)` runs one member and returns true while members remain;
+ * `netFinish(job)` gives the answer. A page spreads the steps over ticks; `oxyNetStages` runs them
+ * in one call.
+ */
+function netOpen(parsed, spo2Series, hrSeries) {
+  if (!parsed) return { answer: { err: 'this page carries no stage network' } };
+  const night = nightFromSeries(spo2Series, hrSeries);
+  if (!night) return { answer: { err: 'the recording holds no whole 30 s epoch' } };
+  let feat;
+  let tensor;
+  try {
+    feat = nightFeatures(night, BLOCKS_USED);
+    tensor = netTensor(parsed, feat);
+  } catch (e) {
+    return { answer: { err: (e && e.message) || String(e) } };
+  }
+  const T = tensor.T;
+  const base = {
+    engine: 'net',
+    id: parsed.id,
+    classes: parsed.classes,
+    nEpochs: T,
+    epochSec: OXY_STAGE_EPOCH_S,
+    limits: OXY_NET_LIMITS,
+    members: parsed.members.length,
+    release: parsed.source ? `${parsed.source.project || ''} ${parsed.source.release || ''}`.trim() : null,
+    licence: (parsed.source && parsed.source.licence) || null,
+    storage: parsed.storage
+  };
+  /* THE NIGHT RULES, IN THE RULED ORDER, and the first that fires names every epoch. */
+  for (const rule of OXY_STAGE_POLICY.night) {
+    if (!blockMeasured(feat, rule.prefix)) {
+      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason }));
+      return { answer: { ...base, epochs, scored: 0, refused: T } };
+    }
+  }
+  /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch. */
+  const cols = [];
+  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(OXY_STAGE_POLICY.epoch.prefix)) cols.push(j);
+  const refusedAt = new Uint8Array(T);
+  for (let t = 0; t < T; t++) {
+    let miss = 0;
+    for (const j of cols) if (!Number.isFinite(feat.X[t * feat.k + j])) miss++;
+    if (cols.length && miss / cols.length >= OXY_STAGE_POLICY.epoch.threshold) refusedAt[t] = 1;
+  }
+  return { job: { parsed, base, X: tensor.X, T, K: parsed.classes.length, refusedAt, sum: new Float64Array(T * parsed.classes.length), next: 0 } };
+}
+function netStep(job) {
+  const m = job.parsed.members[job.next];
+  const r = seqnetForward(m, job.X, job.T);
+  for (let i = 0; i < job.sum.length; i++) job.sum[i] += r.proba[i];
+  job.next++;
+  return job.next < job.parsed.members.length;
+}
+function netFinish(job) {
+  const { T, K, sum, refusedAt, parsed } = job;
+  const n = parsed.members.length;
+  const epochs = new Array(T);
+  let scored = 0;
+  for (let t = 0; t < T; t++) {
+    if (refusedAt[t]) {
+      epochs[t] = { stage: null, posterior: null, reason: OXY_STAGE_POLICY.epoch.reason };
+      continue;
+    }
+    const post = new Array(K);
+    let arg = 0;
+    for (let c = 0; c < K; c++) {
+      post[c] = sum[t * K + c] / n;
+      if (post[c] > post[arg]) arg = c;
+    }
+    epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null };
+    scored++;
+  }
+  return { ...job.base, epochs, scored, refused: T - scored };
+}
+
+/**
+ * The network path in one call: a night's 1 Hz SpO₂ and pulse series in, one answer per 30 s epoch
+ * out. Returns `{ err }` and never throws. §∅: a refused epoch carries `stage: null` and its reason.
+ */
+function oxyNetStages(parsed, spo2Series, hrSeries) {
+  const o = netOpen(parsed, spo2Series, hrSeries);
+  if (o.answer) return o.answer;
+  try {
+    while (netStep(o.job)) {
+      /* one member a step */
+    }
+    return netFinish(o.job);
+  } catch (e) {
+    return { err: 'the network could not be evaluated: ' + ((e && e.message) || String(e)) };
+  }
+}
+
+/**
+ * The page's own network, read from a DATA block. Same contract as `readBuiltinModel`: an absent,
+ * empty or unreadable block leaves the network null with a stated reason.
+ */
+function readBuiltinNet(doc) {
+  const el = doc && doc.getElementById ? doc.getElementById('oxBuiltinNet') : null;
+  if (!el) return { net: null, why: 'this page carries no built-in stage network block' };
+  const txt = String(el.textContent || '').trim();
+  if (!txt) return { net: null, why: 'the built-in stage network block is empty — this is the unbundled development page' };
+  let j = null;
+  try {
+    j = JSON.parse(txt);
+  } catch (e) {
+    return { net: null, why: 'the built-in stage network block is not readable JSON: ' + ((e && e.message) || String(e)) };
+  }
+  try {
+    return { net: parseNet(j), why: null };
+  } catch (e) {
+    return { net: null, why: 'the built-in stage network block was refused: ' + ((e && e.message) || String(e)) };
+  }
+}
+
+/* ── THE PAGE'S QUEUE: ONE MEMBER A TICK, ONE NIGHT AT A TIME ─────────────────────────────────────
+   The renderer draws every loaded night, and one member over a whole night costs a fraction of a
+   second. Scoring inside the render would hold the page for that time on every night, so the
+   renderer asks for a night and draws a "scoring" line; this queue runs one member a tick and calls
+   back when the night's answer is on the night object. The 2.9 MB block is parsed ONCE, on the
+   first job and never at page load.
+
+   The answer is cached on the night (`_stageNet`), so a second render scores nothing twice, and a
+   new parse builds a new night object, so the cache cannot outlive the series it described. */
+const NET_QUEUE = { built: null, jobs: [], running: false };
+function netPeek(night) {
+  return night ? night._stageNet || null : null;
+}
+function netQueue(night, done, doc, defer) {
+  if (!night) return;
+  if (night._stageNet) {
+    if (done) done();
+    return;
+  }
+  const d = doc || (typeof document !== 'undefined' ? document : null);
+  const later = defer || ((fn) => setTimeout(fn, 0));
+  const have = NET_QUEUE.jobs.find((j) => j.night === night);
+  if (have) {
+    have.done = done || have.done; // the LATEST render owns the slot; an older one's element is gone
+    return;
+  }
+  NET_QUEUE.jobs.push({ night, done: done || null, job: null });
+  if (NET_QUEUE.running) return;
+  NET_QUEUE.running = true;
+  const settle = (entry, answer) => {
+    entry.night._stageNet = answer;
+    NET_QUEUE.jobs.shift();
+    try {
+      if (entry.done) entry.done();
+    } catch (_e) {
+      /* the slot is redrawn from the cache on the next render */
+    }
+  };
+  const tick = () => {
+    const entry = NET_QUEUE.jobs[0];
+    if (!entry) {
+      NET_QUEUE.running = false;
+      return;
+    }
+    try {
+      if (!NET_QUEUE.built) NET_QUEUE.built = readBuiltinNet(d);
+      if (!NET_QUEUE.built.net) settle(entry, { err: NET_QUEUE.built.why });
+      else if (!entry.job) {
+        const o = netOpen(NET_QUEUE.built.net, entry.night.spo2Series, entry.night.hrSeries);
+        if (o.answer) settle(entry, o.answer);
+        else entry.job = o.job;
+      } else if (!netStep(entry.job)) settle(entry, netFinish(entry.job));
+    } catch (e) {
+      settle(entry, { err: 'the network could not be evaluated: ' + ((e && e.message) || String(e)) });
+    }
+    later(tick);
+  };
+  later(tick);
 }
 
 /* ── DOM wiring: the switch sets the flag and redraws; it recomputes nothing itself ──────────────── */
@@ -464,7 +733,25 @@ function wireStager(doc, win) {
 }
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const w = /** @type {any} */ (window);
-  w.OxyDexStager = { parseWeights, stageFromSeries, stageNight, nightFromSeries, hypnogramSvg, formulaSvg, formulaForNight, oxyFormulaStages, readBuiltinModel, OXY_STAGE_POLICY, OXY_STAGE_LIMITS };
+  w.OxyDexStager = {
+    parseWeights,
+    stageFromSeries,
+    stageNight,
+    nightFromSeries,
+    hypnogramSvg,
+    formulaSvg,
+    formulaForNight,
+    oxyFormulaStages,
+    readBuiltinModel,
+    OXY_STAGE_POLICY,
+    OXY_STAGE_LIMITS,
+    parseNet,
+    oxyNetStages,
+    readBuiltinNet,
+    netPeek,
+    netQueue,
+    OXY_NET_LIMITS
+  };
   const wireBoth = () => {
     wireStager(document, w);
     wireStageFormula(document, w);
@@ -493,5 +780,16 @@ export {
   oxyFormulaStages,
   readBuiltinModel,
   formulaForNight,
-  wireStageFormula
+  wireStageFormula,
+  NET_FORMAT,
+  OXY_NET_LIMITS,
+  parseNet,
+  netMeanPosterior,
+  netOpen,
+  netStep,
+  netFinish,
+  oxyNetStages,
+  readBuiltinNet,
+  netPeek,
+  netQueue
 };

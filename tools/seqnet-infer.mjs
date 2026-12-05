@@ -79,6 +79,91 @@ function loadWeights(json) {
   return { arch: json.arch, meta: json.meta, w };
 }
 
+/* ── `tepna-seqnet/2`: several members of ONE architecture in one file, numbers stored as bytes ─────
+   `tepna-seqnet/1` writes each number as decimal text, which costs about eleven characters a
+   number. A file of five members holds 1.1 million numbers, so /2 stores each layer as base64 of
+   little-endian IEEE 754 values, `f32` (4 bytes) or `f16` (2 bytes), and the file's `storage`
+   field says which. The decoder below is written out — no `atob`, no `Buffer`, no `Float16Array` —
+   so node, a browser and a worker read the same bytes the same way. */
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64_AT = (() => {
+  const t = new Int16Array(128).fill(-1);
+  for (let i = 0; i < 64; i++) t[B64.charCodeAt(i)] = i;
+  return t;
+})();
+
+/** Standard base64 (padded, no line breaks) → bytes. Any other character is a refusal. */
+function b64ToBytes(str) {
+  const n = str.length;
+  if (n % 4 !== 0) throw new Error(`base64 length ${n} is not a multiple of 4`);
+  const pad = n === 0 ? 0 : str.charCodeAt(n - 1) === 61 ? (str.charCodeAt(n - 2) === 61 ? 2 : 1) : 0;
+  const out = new Uint8Array((n / 4) * 3 - pad);
+  let o = 0;
+  for (let i = 0; i < n; i += 4) {
+    let acc = 0;
+    for (let j = 0; j < 4; j++) {
+      const c = str.charCodeAt(i + j);
+      const isPad = c === 61 && i + j >= n - pad;
+      const v = isPad ? 0 : c < 128 ? B64_AT[c] : -1;
+      if (v < 0) throw new Error(`base64 holds a character outside the alphabet at ${i + j}`);
+      acc = acc * 64 + v;
+    }
+    if (o < out.length) out[o++] = (acc >>> 16) & 255;
+    if (o < out.length) out[o++] = (acc >>> 8) & 255;
+    if (o < out.length) out[o++] = acc & 255;
+  }
+  return out;
+}
+
+/** One IEEE 754 half (16 bits) → the number it encodes, exactly. */
+function halfToNumber(h) {
+  const sign = h & 0x8000 ? -1 : 1,
+    exp = (h >>> 10) & 31,
+    frac = h & 1023;
+  if (exp === 0) return sign * frac * 2 ** -24;
+  if (exp === 31) return frac ? NaN : sign * Infinity;
+  return sign * (1 + frac / 1024) * 2 ** (exp - 15);
+}
+
+/** Bytes of one layer → Float32Array, by the file's storage kind. A length that does not fit is a refusal. */
+function bytesToFloats(bytes, storage, count) {
+  const width = storage === 'f32' ? 4 : storage === 'f16' ? 2 : 0;
+  if (!width) throw new Error(`unknown storage "${storage}" (f32 or f16)`);
+  if (bytes.length !== count * width) throw new Error(`a layer holds ${bytes.length} bytes, and its shape asks for ${count} × ${width}`);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = new Float32Array(count);
+  for (let i = 0; i < count; i++) out[i] = width === 4 ? dv.getFloat32(i * 4, true) : halfToNumber(dv.getUint16(i * 2, true));
+  return out;
+}
+
+/**
+ * Parse a `tepna-seqnet/2` file into one model per member, each of the shape `loadWeights` returns,
+ * so `seqnetForward` runs a member unchanged. Every member must carry the same layer names and
+ * shapes as the first: members of two architectures cannot be averaged.
+ */
+function loadMembers(json) {
+  if (!json || json.format !== 'tepna-seqnet/2') throw new Error('not a tepna-seqnet/2 file');
+  if (!Array.isArray(json.members) || !json.members.length) throw new Error('the file holds no member');
+  let shapeKey = null;
+  return json.members.map((m, mi) => {
+    const w = {};
+    for (const [name, { shape, b64 }] of Object.entries(m.layers || {})) {
+      const count = shape.reduce((a, b) => a * b, 1);
+      const data = bytesToFloats(b64ToBytes(b64), json.storage, count);
+      for (let i = 0; i < count; i++) if (!Number.isFinite(data[i])) throw new Error(`member ${mi} layer ${name} holds a value that is not a finite number`);
+      w[name] = { shape, data };
+    }
+    const key = JSON.stringify(
+      Object.keys(w)
+        .sort()
+        .map((k) => [k, w[k].shape])
+    );
+    if (shapeKey === null) shapeKey = key;
+    else if (key !== shapeKey) throw new Error(`member ${mi} does not have the layers and shapes of member 0`);
+    return { arch: json.arch, meta: { file: m.file || null, sha256: m.sha256 || null }, w };
+  });
+}
+
 /** 1×1 conv: X[T][cin] → Y[T][cout]. weight [cout][cin][1], bias [cout]. */
 function conv1x1(X, T, cin, weight, bias, cout) {
   const Y = new Float32Array(T * cout);
@@ -274,4 +359,4 @@ function viterbi(P, T, K, logT, logPrior) {
 /* One export list, no `export function` / `export const`: the owned bundler leaves `export function` in place and
    rewrites `export const X =` to `__exports.X =` (dropping the local binding); plain declarations + this list serve
    node, the tests and the OxyDex bundle alike. */
-export { erf, loadWeights, seqnetForward, foldOf, viterbi };
+export { erf, loadWeights, loadMembers, b64ToBytes, halfToNumber, bytesToFloats, seqnetForward, foldOf, viterbi };

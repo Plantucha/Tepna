@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PARITY, parityVerdict } from '../tools/seqnet-eval.mjs';
-import { erf, foldOf, loadWeights, seqnetForward, viterbi } from '../tools/seqnet-infer.mjs';
+import { b64ToBytes, bytesToFloats, erf, foldOf, halfToNumber, loadMembers, loadWeights, seqnetForward, viterbi } from '../tools/seqnet-infer.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let pass = 0;
@@ -75,6 +75,65 @@ ok(Math.abs(erf(4.5) - 0.9999999998033839) < 1e-12 && erf(0) === 0 && erf(-1.3) 
   ok(path.join('') === '0000', `Viterbi smooths a one-epoch blip under a sticky transition: got ${path.join('')}`);
   const loose = Float64Array.from([Math.log(0.5), Math.log(0.5), Math.log(0.5), Math.log(0.5)]);
   ok(Array.from(viterbi(P, T, K, loose, logPrior)).join('') === '0100', 'with a flat transition the argmax posterior wins epoch by epoch');
+}
+
+// ── the tepna-seqnet/2 decoders: base64, IEEE 754 half, and the member loader's refusals ────────
+{
+  const thrown = (f) => {
+    try {
+      f();
+      return null;
+    } catch (e) {
+      return e.message;
+    }
+  };
+  ok(
+    Array.from(b64ToBytes('AQID')).join() === '1,2,3' && Array.from(b64ToBytes('AQI=')).join() === '1,2' && Array.from(b64ToBytes('AQ==')).join() === '1' && b64ToBytes('').length === 0,
+    'base64 decodes with zero, one and two pad characters'
+  );
+  ok(Array.from(b64ToBytes('+/8=')).join() === '251,255', 'base64 reads the two last characters of the alphabet');
+  ok(
+    /not a multiple of 4/.test(thrown(() => b64ToBytes('AQI'))) && /outside the alphabet at 1/.test(thrown(() => b64ToBytes('A*ID'))) && /outside the alphabet/.test(thrown(() => b64ToBytes('A=ID'))),
+    'a short string, a foreign character and a pad in the middle are each refused'
+  );
+  for (const [h, want] of [
+    [0x0000, 0],
+    [0x3c00, 1],
+    [0xc000, -2],
+    [0x3555, 0.333251953125],
+    [0x0001, 2 ** -24],
+    [0x03ff, 1023 * 2 ** -24],
+    [0x0400, 2 ** -14],
+    [0x7bff, 65504],
+    [0x7c00, Infinity],
+    [0xfc00, -Infinity]
+  ]) {
+    ok(halfToNumber(h) === want, `half 0x${h.toString(16).padStart(4, '0')} = ${halfToNumber(h)}, IEEE 754 says ${want}`);
+  }
+  ok(Number.isNaN(halfToNumber(0x7e00)) && Object.is(halfToNumber(0x8000), -0), 'a half NaN stays NaN and a half negative zero stays negative zero');
+  const two = Uint8Array.from([0x00, 0x3c, 0x00, 0xc0]); // 1, -2 as little-endian halves
+  ok(Array.from(bytesToFloats(two, 'f16', 2)).join() === '1,-2', 'two little-endian halves decode in order');
+  ok(Array.from(bytesToFloats(Uint8Array.from([0, 0, 0x80, 0x3f]), 'f32', 1)).join() === '1', 'one little-endian float32 decodes');
+  ok(
+    /asks for 3 × 2/.test(thrown(() => bytesToFloats(two, 'f16', 3))) && /unknown storage "f8"/.test(thrown(() => bytesToFloats(two, 'f8', 2))),
+    'a byte count that does not fit the shape, and an unknown storage, are refused'
+  );
+  const layer = (bytes, shape) => ({ shape, b64: Buffer.from(bytes).toString('base64') });
+  const file = (members, storage = 'f16') => ({ format: 'tepna-seqnet/2', storage, arch: { ch: 1 }, members });
+  const got = loadMembers(file([{ file: 'a', sha256: 'x', layers: { w: layer(two, [2]) } }, { layers: { w: layer(two, [2]) } }]));
+  ok(
+    got.length === 2 && Array.from(got[0].w.w.data).join() === '1,-2' && got[0].meta.file === 'a' && got[1].meta.file === null && got[0].arch.ch === 1,
+    'two members load, each with its layers, its meta and the shared arch'
+  );
+  ok(
+    /not a tepna-seqnet\/2 file/.test(thrown(() => loadMembers({ format: 'tepna-seqnet/1' }))) && /holds no member/.test(thrown(() => loadMembers(file([])))),
+    'another format and an empty member list are refused'
+  );
+  ok(
+    /member 1 does not have the layers and shapes of member 0/.test(thrown(() => loadMembers(file([{ layers: { w: layer(two, [2]) } }, { layers: { w: layer(two, [1, 2]) } }])))),
+    'a member of another shape is refused: two architectures cannot be averaged'
+  );
+  ok(/member 0 layer w holds a value that is not a finite number/.test(thrown(() => loadMembers(file([{ layers: { w: layer([0x00, 0x7c], [1]) } }])))), 'a stored infinity is refused');
 }
 
 // ── the fold hash, pinned to seqnet.py's own answers (GROUP_SUBJECTS on) ───────────────────────
