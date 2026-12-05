@@ -268,7 +268,7 @@ RATCHET = {
     "ecgdex-dsp.js": 1,
     "glucodex-dsp.js": 48,
     "hrvdex-dsp.js": 62,
-    "jitterfloor.py": 6,
+    "jitterfloor.py": 9,
     # localstamp.py ENTERS at 1 on 2026-12-02 (Tern batch 33 row LS1, #6603). Counting a guessed
     # fold put `resolve_ms` in diff scope, and the flag that carries the decision is read by ONE
     # truthiness test, so `undecided = False` -> `None` moves nothing. Probed over 6174 call

@@ -36,6 +36,7 @@ import sys
 from datetime import datetime
 
 from localstamp import LocalStampResolver
+from nightqc import recorded_writer_offset
 from pathlib import Path
 
 MIN_FRAMES = 100  # a floor claimed from fewer frames is an anecdote, not a floor
@@ -55,7 +56,7 @@ def _parse_stamp(s: str) -> datetime | None:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%f")
 
 
-def parse_pmdarrival(path: Path) -> dict[str, list[tuple[float, int]]]:
+def parse_pmdarrival(path: Path, *, offset_sec: float | None = None) -> dict[str, list[tuple[float, int]]]:
     """CSV → {"device|meas": [(host_ms, first_sensor_ns), ...]} keeping only well-formed rows."""
     streams: dict[str, list[tuple[float, int]]] = {}
     # One resolver PER STREAM: the fall-back hour is decided by host−device continuity, and another
@@ -79,7 +80,7 @@ def parse_pmdarrival(path: Path) -> dict[str, list[tuple[float, int]]]:
             continue  # the floor is a MINIMUM over parsed rows, so a dropped row can only make
             # the estimate more conservative, never smaller than the truth
         key = parts[1] + "|" + parts[2]
-        host = folds.setdefault(key, LocalStampResolver()).resolve_ms(dt, dev_ms=first_ns / 1e6)
+        host = folds.setdefault(key, LocalStampResolver(offset_sec=offset_sec)).resolve_ms(dt, dev_ms=first_ns / 1e6)
         streams.setdefault(key, []).append((host, first_ns))
     return streams
 
@@ -323,10 +324,18 @@ def stream_jitter(rows: list[tuple[float, int]]) -> dict | None:
 
 
 def night_floor(night_dir: Path) -> dict:
-    """All PMDARRIVAL sidecars in a night directory → per-stream jitter + the night's floor."""
+    """All PMDARRIVAL sidecars in a night directory → per-stream jitter + the night's floor.
+
+    The night's recorded UTC offset is read ONCE and handed to every stream. Without it the fall-back
+    hour is resolved against the READER's process zone, so the same archive night answered differently
+    on the capture box and on a rig in another zone (residue
+    2026-12-02-localstamp-reads-the-fold-through-the-readers-zone). The jitter estimators consume
+    DELTAS, and the seam is a step inside the series rather than an offset, so it reaches them."""
     per_stream: dict[str, dict] = {}
+    _rec = recorded_writer_offset(str(night_dir))
+    _off = None if _rec is None else _rec["offset_sec"]
     for csv in sorted(night_dir.glob("*_PMDARRIVAL.csv")):
-        for key, rows in parse_pmdarrival(csv).items():
+        for key, rows in parse_pmdarrival(csv, offset_sec=_off).items():
             r = stream_jitter(rows)
             if r is not None:
                 # a device+meas may span several session files; keep the best-sampled record

@@ -931,3 +931,58 @@ def test_the_FIT_TOLERANCE_IS_EXCLUSIVE_AT_ITS_OWN_BOUNDARY():
     assert jf.FOLD_FIT_TOL == 0.25
     assert jf._lattice_fit([125.0], 100.0) == 0.0
     assert jf._lattice_fit([124.0], 100.0) == 1.0
+
+
+def _tie_stream(device, jitter_ms, n=120):
+    """One stream shape, parameterised by device, so two devices can carry IDENTICAL numbers."""
+    lines = []
+    wobble = (0.31, -0.17, 0.23, -0.29, 0.11, -0.37, 0.19, -0.13)
+    for i in range(n):
+        host_s = i * 0.5 + jitter_ms[i % len(jitter_ms)] / 1000.0
+        dev_ns = int(i * 0.5e9 + wobble[i % len(wobble)] * 1e6)
+        lines.append(_row(_stamp(host_s), device, "ecg", dev_ns))
+    return lines
+
+
+def test_a_TIE_on_n_frames_KEEPS_THE_SESSION_ALREADY_HELD(tmp_path):
+    """🔴 The keeper is `>`, never `>=`: on equal sampling the session already held stays.
+
+    Two sessions of one stream carry the SAME frame count and different jitter. The two existing
+    tests either raise the count or lower it, so neither one reads this comparison at the tie, and
+    `>=` therefore published the LAST file's jitter as the night's reading for that stream. The
+    control below measures both sessions alone, so a tie that stops distinguishing them reds here.
+    """
+    a_lines = _tie_stream("Polar H10 X", (3, -3))
+    b_lines = _tie_stream("Polar H10 X", (11, -11))
+    solo_a = tmp_path / "solo_a"
+    solo_a.mkdir()
+    solo_b = tmp_path / "solo_b"
+    solo_b.mkdir()
+    _write_night(solo_a, "a", a_lines)
+    _write_night(solo_b, "b", b_lines)
+    first = jf.night_floor(solo_a)["streams"]["Polar H10 X|ecg"]
+    second = jf.night_floor(solo_b)["streams"]["Polar H10 X|ecg"]
+    # CONTROL · the two sessions are distinguishable at all, and they tie on the count
+    assert first["n_frames"] == second["n_frames"] == 120
+    assert second["jitter_ms"] > first["jitter_ms"] + 1.0, (first, second)
+    both = tmp_path / "both"
+    both.mkdir()
+    _write_night(both, "a", a_lines)
+    _write_night(both, "b", b_lines)
+    kept = jf.night_floor(both)["streams"]["Polar H10 X|ecg"]
+    assert kept["jitter_ms"] == first["jitter_ms"], kept
+
+
+def test_a_TIE_on_jitter_KEEPS_THE_FLOOR_ALREADY_HELD(tmp_path):
+    """🔴 The floor is `<`, never `<=`: on an exact tie the first stream stays the night's floor.
+
+    Two devices carry byte-identical arrival numbers, so their readings tie exactly. `test_floor_is
+    _min_across_streams` makes the second stream jitterier, so it never reads the comparison at the
+    tie, and `<=` therefore named the LAST stream the floor of an unchanged night.
+    """
+    _write_night(tmp_path, "mix", _tie_stream("Polar H10 X", (3, -3)) + _tie_stream("Verity V", (3, -3)))
+    out = jf.night_floor(tmp_path)
+    # CONTROL · both streams are read, and they tie exactly
+    assert len(out["streams"]) == 2
+    assert out["streams"]["Polar H10 X|ecg"]["jitter_ms"] == out["streams"]["Verity V|ecg"]["jitter_ms"]
+    assert out["floor"]["stream"] == "Polar H10 X|ecg", out["floor"]
