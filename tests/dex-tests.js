@@ -50889,6 +50889,82 @@
       T.ok('…and the axis reads the theta share, 20.0 %', nb.indexOf('>20.0 %<') >= 0, nb.slice(0, 400));
     });
 
+    /* Tern batch 225 · EGB-1 — four EEGDex surfaces printed a number or drew a series with no disc (F1 to
+       F4). The registry gains three measured ids, and the render puts a disc on each tally and series. */
+    group('Tern batch 225 · EGB-1 — EEGDex rows, tallies and the delta-power bars carry a disc', 'eegdex · render · badges · registry', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI,
+        R = env.EEG_REGISTRY;
+      if (!D || !U || !R || !env.EegRegistry) {
+        T.skip('env.EEGDSP, env.EEGUI and the EEG registry available', 'eegdex-dsp.js or eegdex-render.js is not executed by this lane');
+        return;
+      }
+      var tierBefore = function (html, label) {
+        var i = html.indexOf(label);
+        if (i < 0) return 'LABEL-ABSENT';
+        var m = /<span class="ev ev-([a-z]+)"[^>]*><\/span>(?:\s|<[^>]*>)*$/.exec(html.slice(0, i));
+        return m ? m[1] : '';
+      };
+      var count = function (html, tier) {
+        return (html.match(new RegExp('<span class="ev ev-' + tier + '"', 'g')) || []).length;
+      };
+
+      /* F1 · the registry grades the two rows, so the deny list no longer decides them. */
+      T.eq('F1 · sampleRate is a measured registry entry', R.sampleRate && R.sampleRate.evidence, 'measured');
+      T.eq('F1 · recordingSpan is a measured registry entry', R.recordingSpan && R.recordingSpan.evidence, 'measured');
+      T.eq('F1 · the label `Sample rate` resolves to sampleRate', env.EegRegistry.idForLabel('Sample rate'), 'sampleRate');
+      T.eq('F1 · the label `Duration` resolves to recordingSpan', env.EegRegistry.idForLabel('Duration'), 'recordingSpan');
+      var q = U.qualityHtml({ fs: 256, durSec: 3600, nEpochs: 120, channel: 'EEG', t0Ms: null, quality: { nEpochs: 120, nUnscorable: 5, analyzablePct: 95.8 } });
+      T.eq('F1 · the Sample rate row carries a measured disc', tierBefore(q, 'Sample rate</span>'), 'measured');
+      T.eq('F1 · the Duration row carries a measured disc', tierBefore(q, 'Duration</span>'), 'measured');
+      T.ok('F1 · the rows print the numbers the discs grade', q.indexOf('256 Hz') >= 0 && q.indexOf('60 min') >= 0, q.slice(0, 120));
+      T.eq('F1 · CONTROL — the Channel row is a label and takes no disc', tierBefore(q, 'Channel</span>'), '');
+
+      /* F4 · the bars are measured delta power, and the dashed line is the heuristic slope. */
+      T.eq('F4 · swaDeltaPower is a measured registry entry', R.swaDeltaPower && R.swaDeltaPower.evidence, 'measured');
+      var per = [
+        { period: 0, fromEpoch: 0, toEpoch: 9, epochs: 10, deltaPower: 4 },
+        { period: 1, fromEpoch: 20, toEpoch: 29, epochs: 10, deltaPower: 3 }
+      ];
+      var swa = U.swaHtml({ swa: { periods: per, fit: { slope: -1, intercept: 4 }, decayPctPerPeriod: -25, population: { measured: 2, stretches: 2, excluded: 0 } } });
+      T.eq('F4 · the bar series carries a measured disc', tierBefore(swa, 'delta power of one NREM stretch</span>'), 'measured');
+      T.eq('F4 · the fitted line carries the heuristic disc of SWA Decay', tierBefore(swa, 'least-squares fit'), 'heuristic');
+      var noFit = U.swaHtml({ swa: { periods: per, fit: null, decayPctPerPeriod: null, reason: 'too-few-stretches', population: { measured: 2, stretches: 2, excluded: 0 } } });
+      T.ok(
+        'F4 · with no fit the legend names the bars only',
+        tierBefore(noFit, 'delta power of one NREM stretch</span>') === 'measured' && noFit.indexOf('least-squares fit') < 0,
+        noFit.slice(0, 120)
+      );
+
+      /* F3 · each per-reason count is a part of the epoch population. */
+      var leg = U.absenceLegend([{ reason: 'flatline' }, { reason: 'flatline' }, { reason: 'rail' }, {}], 'none');
+      T.eq('F3 · two reasons draw two measured discs', count(leg, 'measured'), 2);
+      T.ok('F3 · the counts are the ones the discs grade', /2 epochs/.test(leg) && /1 epochs/.test(leg), leg.slice(0, 160));
+      T.eq('F3 · CONTROL — no absent epoch draws no disc', count(U.absenceLegend([{}], 'none'), 'measured'), 0);
+
+      /* F2 · the five tallies of the staged series. */
+      if (!env.stageModel) {
+        T.skip('F2 · env.stageModel available', 'eeg-stage-model-base-2026-11-17.json did not reach this lane');
+        return;
+      }
+      var night = D.genOvernight({ durSec: 3600, scenario: 'artefactual', seed: 7310011, t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }),
+        res = D.compute(night, { model: env.stageModel });
+      var hyp = U.hypnoHtml(res);
+      var tier = R.hypnogram.evidence;
+      var before = count(hyp, tier);
+      T.ok('F2 · the night has an unscored count, so the fifth tally is measured', res.quality && res.quality.nUnscorable != null, 'nUnscorable absent');
+      var keys = Object.keys(res.stageCounts);
+      var holed = {};
+      keys.forEach(function (k, n) {
+        holed[k] = n === 0 ? null : res.stageCounts[k];
+      });
+      var hyp2 = U.hypnoHtml(Object.assign({}, res, { stageCounts: holed }));
+      T.eq('F2 · an absent tally loses its disc, so each measured tally carried one', before - count(hyp2, tier), 1);
+      var hyp3 = U.hypnoHtml(Object.assign({}, res, { quality: Object.assign({}, res.quality, { nUnscorable: null }) }));
+      T.eq('F2 · an absent unscored count loses its disc too', before - count(hyp3, tier), 1);
+      T.ok('F2 · the four stage tallies and the unscored tally give at least five discs', before >= keys.length + 1, before + ' discs over ' + keys.length + ' stages');
+    });
+
     group('The EEGDex charts draw the engine answer and badge every series', 'eegdex · charts · known-answer', function (T) {
       var D = env.EEGDSP,
         U = env.EEGUI;
@@ -50951,12 +51027,18 @@
         raster: U.spindleRasterHtml(res, night.truth),
         absence: U.absenceHtml(res)
       };
-      T.eq('the spectrogram badges the power it draws', (figs.spectro.match(/class="ev /g) || []).length, 1);
+      /* EGB-1: each absence legend entry carries its own disc, and the slow-wave figure badges its bars
+         and its fitted line. Each count below is the power or share disc plus one disc per legend entry. */
+      var reasonsIn = function (html) {
+        return (html.match(/ epochs<\/span>/g) || []).length;
+      };
+      T.ok('the planted absences give each absence legend an entry', reasonsIn(figs.spectro) >= 1 && reasonsIn(figs.absence) >= 1, reasonsIn(figs.spectro) + ' and ' + reasonsIn(figs.absence));
+      T.eq('the spectrogram badges the power it draws and each absence count', (figs.spectro.match(/class="ev /g) || []).length, 1 + reasonsIn(figs.spectro));
       T.eq('the band figure badges each of its five lines', (figs.bandSeries.match(/class="ev /g) || []).length, 5);
       T.eq('and it draws one path per band', (figs.bandSeries.match(/<path /g) || []).length, 5);
-      T.eq('the slow-wave figure badges its decay', (figs.swa.match(/class="ev /g) || []).length, 1);
+      T.eq('the slow-wave figure badges its decay, its bars and its fitted line', (figs.swa.match(/class="ev /g) || []).length, 2 + (res.swa.fit ? 1 : 0));
       T.eq('the raster badges the spindle density', (figs.raster.match(/class="ev /g) || []).length, 1);
-      T.eq('the absence timeline badges the analyzable share', (figs.absence.match(/class="ev /g) || []).length, 1);
+      T.eq('the absence timeline badges the analyzable share and each absence count', (figs.absence.match(/class="ev /g) || []).length, 1 + reasonsIn(figs.absence));
       var k;
       for (k in figs) {
         if (!Object.prototype.hasOwnProperty.call(figs, k)) continue;
