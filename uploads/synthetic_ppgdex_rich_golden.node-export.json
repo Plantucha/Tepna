@@ -93,8 +93,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "953d44576e7b",
-        "computeHash": "4e1208e16206"
+        "manifestHash": "0d3569aeb7d5",
+        "computeHash": "e7a8758fbecd"
       },
       "evidence": {
         "envelopeRef": null,
@@ -123,8 +123,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "953d44576e7b",
-        "computeHash": "4e1208e16206"
+        "manifestHash": "0d3569aeb7d5",
+        "computeHash": "e7a8758fbecd"
       },
       "evidence": {
         "envelopeRef": null,
@@ -158,12 +158,15 @@
           "state": "measured"
         },
         "coverage": {
-          "value": null,
+          "value": 100,
           "unit": "% of the recorded envelope",
-          "reason": "no-census: this recording carries no segment census, so the covered share of its envelope is unknown",
+          "reason": null,
+          "basis": "rail-census",
           "segments": null,
           "durSec": 39.992592592592594,
-          "state": "failed"
+          "samplesAbsent": 0,
+          "ofSamples": 5400,
+          "state": "measured"
         },
         "epochs": {
           "value": 1,
