@@ -62024,6 +62024,126 @@
       T.ok('a SATURATED span is NOT counted as ABSENT', !!(c0 && c0.samplesSaturated > 0 && c0.samplesAbsent > 0 && c0.samplesSaturated !== c0.samplesUnmeasured));
     });
 
+    /* ════ PpgDex §∅ PG-3 — THE DENOMINATOR IS THE MEASUREMENT ═════════════════════════════════
+       Row 2026-12-02-ppgdex-no-epoch-carries-its-excluded-share. The rail census published once per
+       CHANNEL, so no figure said what the exclusion took from its own base. The remedy publishes
+       `omittedIntervals` / `omittedOf` / `omittedPct` on every epoch and on the whole-record block.
+
+       🔴 WHAT THIS GROUP EXISTS TO HOLD: the FLAGGED SHARE is not where a saturated span shows. A
+       rail suppresses detection, so there are no intervals inside it to flag — the flagged count
+       holds still and the POPULATION collapses. On the twin below the count is 2 in both epochs and
+       the population falls 160 → 58. A reader who takes `omittedPct` alone sees 1.3 % → 3.4 % and
+       concludes almost nothing happened. `omittedOf` is the half that carries the loss, which is
+       also why no `hrvLowConfidence` arm reads the share: such an arm cannot fire on the case it
+       would be written for. The last assertions pin that decision, so re-adding a share floor reds
+       here and sends its author to the comment in `ppgdex-dsp.js` that measured why. */
+    group('PpgDex §∅ — an epoch carries the share its exclusion took, and the population it took it from', 'ppgdex-dsp · absence-as-value · pinned · epochs', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.compute !== 'function') {
+        T.skip('PPGDSP.compute unavailable');
+        return;
+      }
+      /* A TRUE TWIN: one carrier, one seed, re-seeded per build, and the rail is the only
+         difference. The rail must be HELD and must OUT-COUNT its nearest occupied neighbour, so the
+         carrier is spread thin across the range. */
+      var hz = 55,
+        n = hz * 600,
+        t0 = Date.UTC(2026, 8, 18, 1, 0, 0);
+      var build = function (ceilFrom, ceilTo) {
+        var seed = 7,
+          rows = ['Phone timestamp;sensor timestamp [ns];channel 0'];
+        var rnd = function () {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          return seed / 0x7fffffff;
+        };
+        for (var i = 0; i < n; i++) {
+          var v = Math.round(20 + 160 * rnd());
+          if (ceilFrom != null && i >= ceilFrom && i < ceilTo) v = 200;
+          rows.push(new Date(t0 + Math.round((i * 1000) / hz)).toISOString().replace('Z', '') + ';' + Math.round((i * 1e9) / hz) + ';' + v);
+        }
+        return rows.join('\n');
+      };
+      var exRail = P.compute({ text: build(hz * 20, hz * 200) }, { rich: true }), // 180 s at the ceiling, inside epoch 0
+        exClean = P.compute({ text: build(null, null) }, { rich: true });
+      var epsR = (exRail && exRail.timeseries && exRail.timeseries.epochs) || [],
+        epsC = (exClean && exClean.timeseries && exClean.timeseries.epochs) || [];
+      var tR = (exRail && exRail.hrv && exRail.hrv.time) || {},
+        tC = (exClean && exClean.hrv && exClean.hrv.time) || {};
+
+      /* ── POSITIVE CONTROLS — without these every split below could be vacuous ──────────────── */
+      T.eq('control · the rail export carries both 300 s epochs', epsR.length, 2);
+      T.eq('control · and so does the clean twin', epsC.length, 2);
+      T.ok(
+        'control · epoch 1 is UNTOUCHED by the plant — identical population in both twins',
+        epsR[1] && epsC[1] && epsR[1].omittedOf === epsC[1].omittedOf,
+        'rail ' + (epsR[1] && epsR[1].omittedOf) + ' vs clean ' + (epsC[1] && epsC[1].omittedOf)
+      );
+      T.eq('control · …and the same dispersion, so the twin differs in epoch 0 alone', epsR[1] && epsR[1].sdnn, epsC[1] && epsC[1].sdnn);
+
+      /* ── THE EPOCH CARRIES ITS OWN SHARE, with the population it came from ─────────────────── */
+      T.eq('epoch 0 over the rail reports its flagged count', epsR[0] && epsR[0].omittedIntervals, 2);
+      T.eq('…the population that count came from', epsR[0] && epsR[0].omittedOf, 58);
+      T.eq('…and the share, rounded as every other epoch share is', epsR[0] && epsR[0].omittedPct, 3.4);
+      T.eq('the clean twin reports a MEASURED small share, not an absence', epsC[0] && epsC[0].omittedPct, 1.3);
+      T.eq('…over its own, far larger population', epsC[0] && epsC[0].omittedOf, 160);
+
+      /* 🔴 THE REGRESSION: a share-only reader cannot see this rail. */
+      T.eq('the flagged COUNT is identical across the twin — the share alone cannot separate them', epsR[0] && epsR[0].omittedIntervals, epsC[0] && epsC[0].omittedIntervals);
+      T.ok(
+        'the POPULATION is where the rail lands — it falls by more than half',
+        epsR[0] && epsC[0] && epsR[0].omittedOf < epsC[0].omittedOf / 2,
+        'rail ' + (epsR[0] && epsR[0].omittedOf) + ' of clean ' + (epsC[0] && epsC[0].omittedOf)
+      );
+      T.ok(
+        '…and the share moves by only a few points, which is why omittedOf must travel',
+        epsR[0] && epsC[0] && Math.abs(epsR[0].omittedPct - epsC[0].omittedPct) < 5,
+        'share ' + (epsC[0] && epsC[0].omittedPct) + '% → ' + (epsR[0] && epsR[0].omittedPct) + '%'
+      );
+
+      /* ── NO SHARE WITHOUT ITS POPULATION, on either grid ───────────────────────────────────── */
+      var pairedOK = true,
+        pairedWhy = '';
+      epsR.concat(epsC).forEach(function (e, k) {
+        if ((e.omittedPct == null) !== (e.omittedOf == null)) {
+          pairedOK = false;
+          pairedWhy = 'epoch ' + k + ': pct ' + e.omittedPct + ' / of ' + e.omittedOf;
+        }
+        if (e.omittedPct != null && !(e.omittedOf > 0)) {
+          pairedOK = false;
+          pairedWhy = 'epoch ' + k + ': a share over a population of ' + e.omittedOf;
+        }
+      });
+      T.ok('every epoch share travels with a population, and no share rests on an empty one', pairedOK, pairedWhy);
+
+      /* ── THE WHOLE-RECORD BLOCK TELLS THE SAME STORY, and the seam whitelist lets it out ───── */
+      T.eq('the whole-record block reports its flagged count', tR.omittedIntervals, 4);
+      T.eq('…and its population', tR.omittedOf, 234);
+      T.eq('the clean twin counts the SAME flagged intervals record-wide', tC.omittedIntervals, 4);
+      T.ok('…over a population a third larger, which is the whole finding at record scale', tC.omittedOf > tR.omittedOf * 1.3, 'clean ' + tC.omittedOf + ' vs rail ' + tR.omittedOf);
+      T.ok('the record share stays a measured number, never null, when a mask exists', tR.omittedPct != null && tC.omittedPct != null, 'rail ' + tR.omittedPct + ' / clean ' + tC.omittedPct);
+
+      /* ── THE DECISION, PINNED: no confidence arm reads this share ──────────────────────────── */
+      var src = env.ppgdexDspSource || null;
+      if (!src)
+        T.skip(
+          'Node-lane only — the source pins read ppgdex-dsp.js text, which run-tests.mjs injects',
+          'Node-lane only — env.ppgdexDspSource is absent here; every realm assertion above this skip runs in both lanes'
+        );
+      else {
+        var armLine = (/const hrvLowConfidence = [^;]*;/.exec(src) || [''])[0];
+        T.ok('anti-vacuity · the confidence arm line was found', armLine.length > 40, 'matched ' + armLine.length + ' chars');
+        T.ok(
+          'no hrvLowConfidence arm reads the excluded share — a rail does not move it, so a floor on it could not fire',
+          armLine.indexOf('omitted') < 0 && armLine.indexOf('Omitted') < 0 && armLine.indexOf('Retained') < 0,
+          'arm: ' + armLine
+        );
+        T.ok('the refusal arm that DOES exist is still the one that keys on an emptied base', /hrvOmitRefusal/.test(armLine));
+        T.ok('the epoch builder counts its own omissions from its own slice', /const nOmitHere = segOmit \? segOmit\.reduce/.test(src));
+        T.ok('an absent mask names itself rather than reading 0', /omittedPctReason: 'no-omit-mask'/.test(src));
+        T.ok('the comment keeps the measurement that rejected a share floor', src.indexOf('A saturated span REMOVES BEATS') > 0);
+      }
+    });
+
     /* ── §∅ THE ECG RAIL IS A PER-FILE QUANTITY, NOT A CONSTANT ───────────────────────────────────
        `computeSQI`'s rail leg keyed on `|int16| > 31000` and fired on **0 of 112** real saturation
        runs across 597 deduplicated files, because the H10 saturates at ~18,100-19,500 at a rail that
@@ -62182,11 +62302,30 @@
         T.ok('C9 · …and the epoch dispersion moves with them', withOmit[0].sdnn !== noOmit[0].sdnn, withOmit[0].sdnn + ' vs ' + noOmit[0].sdnn);
         T.ok('C9 · …and the epoch rate moves with them', withOmit[0].hr !== noOmit[0].hr, withOmit[0].hr + ' vs ' + noOmit[0].hr);
         T.ok('C9 · the beat-to-beat arm reads the same omission', withOmit[0].rmssd !== noOmit[0].rmssd, withOmit[0].rmssd + ' vs ' + noOmit[0].rmssd);
-        T.eq('a CLEAN epoch is byte-stable under the new channel', JSON.stringify(withOmit[1]), JSON.stringify(noOmit[1]));
+        /* ∅ UPDATED DELIBERATELY BY PG-3, and this is the whole reason. C9 pinned that an empty or
+           absent `omit` channel leaves the epoch BYTE-IDENTICAL, which was its migration guarantee.
+           PG-3 publishes `omittedIntervals` / `omittedOf` / `omittedPct` on every epoch, and those
+           three cannot satisfy that pin: a channel of all `false` MEASURED that nothing was
+           omitted, and an absent channel measured nothing at all. Byte-identity would force one of
+           the two §∅ violations — a fabricated `0 of 300` where no mask exists, or a `null` over a
+           mask that was read and found clean. So the MEASURED fields stay byte-stable, which is
+           what C9's guarantee was protecting, and the omission block is where the two differ. */
+        var _omKeys = ['omittedIntervals', 'omittedOf', 'omittedPct', 'omittedPctReason'];
+        var _sansOm = function (e) {
+          var o = {};
+          Object.keys(e).forEach(function (k) {
+            if (_omKeys.indexOf(k) < 0) o[k] = e[k];
+          });
+          return JSON.stringify(o);
+        };
+        T.eq('a CLEAN epoch is byte-stable under the new channel, in every MEASURED field', _sansOm(withOmit[1]), _sansOm(noOmit[1]));
+        T.eq('…and the clean epoch read its channel: a measured zero over its own population', withOmit[1].omittedIntervals + '/' + withOmit[1].omittedOf, '0/300');
+        T.eq('…where the absent channel has no population to report', noOmit[1].omittedOf, null);
         T.ok('the measured epoch carries no refusal reason', withOmit[1].dispersionReason === undefined && withOmit[0].dispersionReason === undefined);
         T.eq('the epoch still reports every beat it covered', withOmit[0].beats, 300);
 
-        /* An absent or empty channel is byte-identical to the old call. */
+        /* An empty channel leaves every MEASURED field identical to the old call. It does NOT leave
+           the omission block identical: see the §∅ note above. */
         var allFalse = runEp(
           nn,
           tt,
@@ -62194,7 +62333,11 @@
             return false;
           })
         );
-        T.eq('an all-false channel is byte-identical to no channel', JSON.stringify(allFalse), JSON.stringify(noOmit));
+        T.eq('an all-false channel leaves every measured field identical to no channel', _sansOm(allFalse[0]) + _sansOm(allFalse[1]), _sansOm(noOmit[0]) + _sansOm(noOmit[1]));
+        T.eq('∅ …and the all-false channel reports a MEASURED zero, not an absence', allFalse[0].omittedPct, 0);
+        T.eq('∅ …while no channel reports null', noOmit[0].omittedPct, null);
+        T.eq('∅ …and names why it is null, so a reader never reads it as a clean window', noOmit[0].omittedPctReason, 'no-omit-mask');
+        T.ok('∅ …and a measured zero carries no reason, because there is nothing to explain', allFalse[0].omittedPctReason === undefined);
 
         /* ∅ THE REFUSAL. One measurement left in the epoch is not a dispersion. */
         var om2 = om.slice();
