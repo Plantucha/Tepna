@@ -1,0 +1,32 @@
+{
+ "what": "The record of one comparison: the net file that EEGDex inlines against the weight file of the member `eeg/small-net` of Klimbat release v0.1.0. The record names both files by digest. A test holds the shipped digest against the file in the repository, so a change of the net file reds this record and the comparison must run again.",
+ "date": "2026-12-05",
+ "release": {
+  "project": "Klimbat",
+  "tag": "v0.1.0",
+  "member": "eeg/small-net",
+  "file": "eeg/small-net/small-net.safetensors",
+  "sha256": "2139b6f9cea09149f53df7ff8e985e80529d24ad0938858c6d7c9a60f88e23a7",
+  "bytes": 58896,
+  "config_sha256": "03a4bc789248450291a1eeb3313e560ba2e6f8cf65e3ccc8a55154b8fd6d8a37",
+  "licence": "CC-BY-4.0",
+  "sha256_checked": "the digest of the file equals the digest that the release manifest states"
+ },
+ "shipped": {
+  "file": "eeg-stage-net-p88-2026-11-28.json",
+  "sha256_16": "caa09ae90a2b8a82",
+  "id": "eeg-net-f6g-mix-2026-11-28"
+ },
+ "compared": {
+  "tensors": 32,
+  "tensors_with_equal_shape": 32,
+  "standardisation_numbers": 76,
+  "standardisation_bit_equal": 76,
+  "weights": 13956,
+  "weights_equal_after_rounding": 13956,
+  "weights_bit_equal_as_stored": 437,
+  "worst_relative_difference": 4.9e-06
+ },
+ "rule": "A standardisation number is equal when the shipped number, read as a 32-bit float, has the bits of the release number. A weight is equal after rounding when the release weight, written with 6 significant digits, is the shipped number. The shipped file declares that rounding in its `precision` field.",
+ "verdict": "The shipped net is the release network at the declared rounding. It is not byte-equal as stored."
+}

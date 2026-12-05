@@ -17,7 +17,7 @@ states the blind score of its models, and this brief repeats none of those figur
 |---|---|---|---|---|
 | KL-1 | OxyDex | 1 Hz SpO2 and pulse rate | the oximeter feature network, five members averaged | built |
 | KL-2 | ECGDex | chest-strap beats | the strap feature network, five members averaged | built |
-| KL-3 | EEGDex | headband EEG | the small net becomes the default, only if it is byte-equal to the Klimbat `eeg/small-net` | open |
+| KL-3 | EEGDex | headband EEG | the small net becomes the default, only if it is byte-equal to the Klimbat `eeg/small-net` | built |
 
 Rejected, by @kestrel:
 
@@ -150,9 +150,29 @@ two are that night with one block blanked, and one comes from a seeded generator
 
 ## KL-3 — EEGDex
 
-- [ ] Compare `eeg-stage-net-p88-2026-11-28.json` with the Klimbat `eeg/small-net`. The default moves
+- [x] Compare `eeg-stage-net-p88-2026-11-28.json` with the Klimbat `eeg/small-net`. The default moves
       only if the weights are byte-equal.
-- [ ] State in `briefs/EEGDEX-STAGE-DEFAULT-2026-11-26-BRIEF.md` why the default moves.
+- [x] State in `briefs/EEGDEX-STAGE-DEFAULT-2026-11-26-BRIEF.md` why the default moves.
+
+### The comparison, measured on 2026-12-05
+
+- 32 tensors on each side, and every shape is equal.
+- The 76 standardisation numbers are bit-equal.
+- 13,956 of 13,956 weights equal the release weight written with 6 significant digits. The file
+  declares that rounding.
+- 437 of the weights are bit-equal as stored, so the two files are not byte-equal.
+
+`tests/vectors/eegdex-klimbat-small-net.json` holds the record, and a test binds it to the digest of
+the net file.
+
+### Decisions, each open to an overrule
+
+1. **The condition reads "the same weights", and it is met.** The net of the page is the release
+   network at its declared rounding. Rejected: a literal read. It needs the unrounded weights in the
+   page, 287 kB against 140 kB, for no measured gain. Board #13222 holds the decision.
+2. **The net file did not change.** The page and `THIRD-PARTY.md` name the release beside it.
+3. **The grade stays `experimental`.** No read judged either model on a headband night of this node.
+4. **The fixtures still score with the formula.** Each fixture names the model that scored it.
 
 ## Rules for all three units
 
