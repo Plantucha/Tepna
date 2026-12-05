@@ -184,7 +184,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
     <div class="a">Probably neither — consumer wearables drift by parts-per-million and jump on battery events. The suite's answer is to put every device on one timebase (the capture host's, when one exists), declare measured offsets instead of silently shifting data, and <em>veto</em> a recording whose clock demonstrably reset mid-night. "Declared, never silently corrected" is a house rule.</div></details>
 
   <details class="faq"><summary>Can I export my results? Re-load them later?</summary>
-    <div class="a">Yes. Every node exports a JSON envelope (<code>ganglior.node-export</code>) that the same node re-loads losslessly, and the Integrator consumes for fusion. Exports can be scrubbed of device identifiers for sharing. The export is the suite's currency — nothing is locked in.</div></details>
+    <div class="a">Yes. Every node exports a JSON envelope (<code>ganglior.node-export</code>), and the Integrator consumes it for fusion. Seven of the nine nodes re-load their own export losslessly. MotionDex and EEGDex do not re-load theirs yet. Exports can be scrubbed of device identifiers for sharing. The export is the suite's currency — nothing is locked in.</div></details>
 
   <details class="faq"><summary>Units — metric or imperial?</summary>
     <div class="a">Metric is canonical, always: kg, cm, °C, mmol/L, mmHg where clinically conventional. Storage and math are metric; imperial exists only as an optional display conversion at the screen boundary.</div></details>
