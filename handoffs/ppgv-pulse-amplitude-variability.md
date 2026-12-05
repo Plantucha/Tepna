@@ -32,7 +32,7 @@ Build the tool for Check A and Check B (item 5 of the list below). Items 2, 3, 4
 - Item 2: `registry-defs-parity` asks for no `*_DEFS` row.
 - Item 3: the DOI already has its row in `audits/CITATION-VERIFICATION-2026-08-05.json`, and the `citation-ledger` group is green.
 - Item 4: the card is in `PpgDex Reference.html` at the root, which is the authored source. `cohesion-badges` is green.
-- Item 6: the brief reads IN-PROGRESS, has six ticks and the new section 2.4. Four boxes stay open: the badge and `*_DEFS` box until the browser gate shows the badges, the guide box until review, the Check A and B box, and the gates box.
+- Item 6: the brief reads IN-PROGRESS, has six ticks and the new section 2.4. Four boxes stay open. The badge box waits for the browser gate. The guide box waits for review. The Check A and B box and the gates box wait for their work.
 - Item 7: the changeset is `changes/2026-12-05-ppgv-pulse-amplitude-variability.md`.
 
 After item 5: `npm run gates:browser:local`, one more `npm run check`, restore every build output to main's bytes (`git status --short` lists them), then the PR.
