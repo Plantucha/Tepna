@@ -147,21 +147,18 @@ def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict
       · `no-witnessed-session-start` — no device reading lands inside the zone range of any stamp;
       · `device-zone-off-grid`      — readings land in range, and none is near a whole quarter hour;
       · `device-zone-ambiguous`     — two grid values hold the same top support."""
+    civils = sorted(set(edf_device_starts(edf_names, 0)))
+    pairs = [(civil, civil - reading) for civil in civils for reading in onset_readings]
+    in_range = [(civil, d) for civil, d in pairs if ZONE_LO_MIN * 60.0 <= d <= ZONE_HI_MIN * 60.0]
     support: dict[int, set[float]] = {}
-    worst: dict[int, float] = {}
-    in_range = False
-    for civil in sorted(set(edf_device_starts(edf_names, 0))):
-        for reading in onset_readings:
-            diff_s = civil - reading
-            if not ZONE_LO_MIN * 60.0 <= diff_s <= ZONE_HI_MIN * 60.0:
-                continue
-            in_range = True
-            grid = int(round(diff_s / (ZONE_GRID_MIN * 60.0))) * ZONE_GRID_MIN
-            resid = round(abs(diff_s - grid * 60.0), 3)  # to the millisecond: the stamps are whole seconds
-            if resid > tol_s:
-                continue
-            support.setdefault(grid, set()).add(civil)
-            worst[grid] = max(worst.get(grid, 0.0), resid)
+    resids: dict[int, list[float]] = {}
+    for civil, diff_s in in_range:
+        grid = int(round(diff_s / (ZONE_GRID_MIN * 60.0))) * ZONE_GRID_MIN
+        resid = round(abs(diff_s - grid * 60.0), 3)  # to the millisecond: the stamps are whole seconds
+        if resid > tol_s:
+            continue
+        support.setdefault(grid, set()).add(civil)
+        resids.setdefault(grid, []).append(resid)
     out = {"zoneMin": None, "reason": "no-witnessed-session-start", "stamps": 0, "residualS": None}
     if not support:
         if in_range:
@@ -172,7 +169,7 @@ def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict
     if len(winners) > 1:
         out["reason"] = "device-zone-ambiguous"
         return out
-    return {"zoneMin": winners[0], "reason": None, "stamps": top, "residualS": worst[winners[0]]}
+    return {"zoneMin": winners[0], "reason": None, "stamps": top, "residualS": max(resids[winners[0]])}
 
 
 def _floating_ms(stamp: str) -> float | None:

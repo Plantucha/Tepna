@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-04 (TZ-2 and TZ-3 met; TZ-1 open) · **Created:** 2026-12-04
+**Status:** IN-PROGRESS — 2026-12-04 · **Created:** 2026-12-04
 
 # The capture box records in the local zone of wherever it is
 
