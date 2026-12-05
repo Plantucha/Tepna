@@ -322,6 +322,16 @@
     return head + (lost.length ? ' Rows dropped by the parser: ' + lost.join(', ') + '.' : '');
   }
 
+  /* ONE ROW BUILDER PER LABEL, read by the live page and by the review of a stored export, so the
+     two surfaces cannot print one label two ways. */
+  function supineRow(pos) {
+    return row('Supine time', pct(pos.supineFrac), positionPop(pos));
+  }
+  function effortPresentRow(series) {
+    var presentPct = effortPresentPct(series);
+    return row('Effort present', presentPct == null ? '—' : presentPct + '%', 'of recorded epochs');
+  }
+
   /* A1 (Tern batch 62) — THE SURFACE'S OWN MEMORY. `fill` reveals a card and nothing hid one again,
      and `motiondex-app.js` clears no panel before it calls the render. A second drop therefore kept
      the first drop's numbers under a KPI grid that described the new file, and the empty-state return
@@ -346,6 +356,169 @@
     }
     var kt = $('mxKPI');
     if (kt) kt.style.display = 'none';
+    clearReviewChrome(); // a live render, an empty state and a second review all start with no banner
+  }
+
+  /* ── SELF-INGEST · THE REVIEW OF THIS NODE'S OWN EXPORT ──────────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, MotionDex leg; the
+     pattern is the CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03. It draws only when the app
+     hands it the result of `MOTIONDSP.loadOwnExport`. The CSS is injected from THIS module and
+     never from the `.src.html` shell.
+
+     EVERY NUMBER IS THE STORED ONE. The cards use the same builders the live page uses, over the
+     view `MOTIONDSP.reviewSummary` rebuilt from the export, so a stored value keeps its badge and
+     its own absence reason. A figure the export does not carry prints a dash beside the words
+     "not in this export", and nothing is summed or counted to fill it (§∅).
+
+     The banner is built with `textContent`, so no stored string reaches an HTML sink through it. */
+  var REVIEW_BANNER_ID = 'mxReviewBanner';
+  var NOT_STORED = 'not in this export';
+
+  function injectSelfIngestCSS() {
+    if (typeof document === 'undefined' || document.getElementById('motion-selfingest-css')) return;
+    var css =
+      '.motion-review-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:13px 18px;border-radius:12px;background:rgba(255,184,77,.08);border:1px solid rgba(255,184,77,.28);font-size:13px;color:var(--text2);line-height:1.5}' +
+      '.motion-review-banner .mrb-tag{display:inline-flex;align-items:center;gap:6px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:11px;color:var(--amber,#FFB84D)}' +
+      '.motion-review-banner .mrb-dot{width:8px;height:8px;border-radius:50%;background:var(--amber,#FFB84D)}';
+    var st = document.createElement('style');
+    st.id = 'motion-selfingest-css';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function clearReviewChrome() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    var b = document.getElementById(REVIEW_BANNER_ID);
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    if (document.body && document.body.classList) document.body.classList.remove('motion-review');
+  }
+
+  // Clock Contract §5 — a floating stamp reads through getUTC* only. An absent stamp is null.
+  function mxStamp(tMs) {
+    if (typeof tMs !== 'number' || !isFinite(tMs)) return null;
+    var d = new Date(tMs),
+      p = function (n) {
+        return (n < 10 ? '0' : '') + n;
+      };
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+
+  /* The banner names the build that MADE the export, never this page's own build. A field the
+     export does not carry is named as absent. Plain text: the caller sets it as `textContent`. */
+  function reviewBannerText(review) {
+    var p = (review && review.provenance) || null,
+      made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
+      n = review && review.events ? review.events.length : 0,
+      els = review && review.elements ? review.elements.length : 0,
+      at = mxStamp(review && review.view ? review.view.t0Ms : null);
+    return (
+      'This is MotionDex’s own export, shown as stored and not recomputed on load. ' +
+      (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
+      (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
+      (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
+      (els > 1 ? 'The file stores ' + els + ' sessions, and the page shows the latest dated one. ' : '') +
+      (at ? 'The session on screen starts ' + at + '. ' : 'The session on screen carries no start stamp. ') +
+      n +
+      ' posture-change events are stored. The export carries no raw samples, so a figure over them reads “' +
+      NOT_STORED +
+      '”.'
+    );
+  }
+
+  // the share of the activity grid the node recorded, as stored; the count itself did not leave the node
+  function reviewActPop(act) {
+    var f = act && act.coveredFrac;
+    return (typeof f === 'number' && isFinite(f) ? pct(f) + ' of the epoch grid recorded' : 'recorded share absent') + refusedPop(act && act.lowCoverageEpochs);
+  }
+
+  function reviewKpiHtml(v) {
+    var pos = v.position || {},
+      act = v.activity || {},
+      eff = v.effort || {},
+      sqi = v.sqi || {},
+      k = '';
+    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || 'stored posture share' : 'no posture answer in this export');
+    k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? act.immobileFracReason || 'below movement threshold' : 'no actigraphy answer in this export');
+    k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? 'per-epoch activity' : 'no actigraphy answer in this export');
+    k += kpi(
+      'Respiratory rate',
+      eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
+      eff.rateBrpm == null ? eff.respRateReason || 'no rate in this export' : eff.respRateMethod || 'method ' + NOT_STORED
+    );
+    k += kpi('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || 'no quality answer in this export' : 'flag list ' + NOT_STORED);
+    return k;
+  }
+
+  /* One HTML string per card, and `null` for a card the export stores no answer for. Pure, so the
+     node lane can read the markup without a document. */
+  function reviewCardsHtml(v) {
+    var pos = v.position || {},
+      act = v.activity || {},
+      eff = v.effort || {},
+      sqi = v.sqi || {},
+      st = v.streams || {},
+      out = { position: null, effort: null, activity: null, quality: null };
+    if (pos.hasData) {
+      var posBody = pos.dwellFracReason
+        ? mxNote('⏱ Posture distribution refused', pos.dwellFracReason, 'The export stores this reason beside null posture fractions, so the strip would describe nothing.')
+        : positionBar(pos.dwellFrac);
+      out.position = posBody + supineRow(pos);
+    }
+    if (eff.hasData) {
+      out.effort =
+        effortSpark(eff.series) +
+        row('Respiratory rate', eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min', eff.rateBrpm == null ? eff.respRateReason || '' : eff.respRateMethod || '') +
+        mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
+        effortPresentRow(eff.series);
+    }
+    if (act.hasData) {
+      out.activity =
+        activitySpark(act.epochs) +
+        mxNote('Activity counts', null, 'night total ' + NOT_STORED) +
+        row('Movement index', num(act.movementIndex, 2), 'per ' + (act.epochSec == null ? '—' : act.epochSec) + ' s epoch') +
+        row('Immobile time', pct(act.immobileFrac), reviewActPop(act));
+    }
+    var q = _mxProvenanceNote(v);
+    q += row('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || '' : 'flag list ' + NOT_STORED);
+    q += row('Streams', 'ACC ' + mxRows(st.acc) + ' · GYRO ' + mxRows(st.gyro) + ' · MAGN ' + mxRows(st.mag) + ' · chest ' + mxRows(st.chestAcc), 'rows the parser kept, per stream');
+    q += row('Recording span', mxSpan(v.durSec), 'first to last kept sample');
+    out.quality = q;
+    return out;
+  }
+
+  function renderReview(review) {
+    hidePanels();
+    var grid = $('mxKpiGrid'),
+      v = review && review.ok ? review.view : null;
+    if (!v) {
+      if (grid) grid.textContent = (review && review.message) || 'nothing to review';
+      return;
+    }
+    var kt = $('mxKPI');
+    if (typeof document !== 'undefined' && kt && kt.parentNode) {
+      injectSelfIngestCSS();
+      var ban = document.createElement('div'),
+        tag = document.createElement('span'),
+        dot = document.createElement('span'),
+        txt = document.createElement('span');
+      ban.id = REVIEW_BANNER_ID;
+      ban.className = 'motion-review-banner';
+      tag.className = 'mrb-tag';
+      dot.className = 'mrb-dot';
+      tag.appendChild(dot);
+      tag.appendChild(document.createTextNode('Review mode'));
+      txt.textContent = reviewBannerText(review);
+      ban.appendChild(tag);
+      ban.appendChild(txt);
+      kt.parentNode.insertBefore(ban, kt);
+      if (document.body && document.body.classList) document.body.classList.add('motion-review');
+    }
+    fill('mxKpiGrid', 'mxKPI', reviewKpiHtml(v));
+    var cards = reviewCardsHtml(v);
+    if (cards.position != null) fill('mxPositionCard', 'mxPosition', cards.position);
+    if (cards.effort != null) fill('mxEffortCard', 'mxEffort', cards.effort);
+    if (cards.activity != null) fill('mxActivityCard', 'mxActivity', cards.activity);
+    fill('mxQualityCard', 'mxQuality', cards.quality);
   }
 
   // renderSummary(summary) → paints every section of the shared scaffold
@@ -383,19 +556,18 @@
             'No epoch in this recording carried a readable gravity vector, so every posture fraction is null and the strip would describe nothing. The dwell counts stay at zero beside a covered population of zero.'
           )
         : positionBar(pos.dwellFrac);
-      fill('mxPositionCard', 'mxPosition', posBody + row('Supine time', pct(pos.supineFrac), positionPop(pos)));
+      fill('mxPositionCard', 'mxPosition', posBody + supineRow(pos));
     }
 
     // ── effort (incl. the per-epoch presence series — standalone read + the fusion's input) ──
     if (eff.hasData) {
-      var presentPct = effortPresentPct(eff.series);
       var e = effortSpark(eff.series);
       e += row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', eff.nBreaths + ' breaths');
       e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
       // registry id rather than a relabel onto effortAmp.
-      e += row('Effort present', presentPct == null ? '—' : presentPct + '%', 'of recorded epochs');
+      e += effortPresentRow(eff.series);
       fill('mxEffortCard', 'mxEffort', e);
     }
 
@@ -447,6 +619,12 @@
     mxSpan: mxSpan,
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
+    renderReview: renderReview,
+    reviewBannerText: reviewBannerText,
+    reviewKpiHtml: reviewKpiHtml,
+    reviewCardsHtml: reviewCardsHtml,
+    injectSelfIngestCSS: injectSelfIngestCSS,
+    clearReviewChrome: clearReviewChrome,
     hidePanels: hidePanels
   };
 })(window);

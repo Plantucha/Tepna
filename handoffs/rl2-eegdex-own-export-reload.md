@@ -1,24 +1,28 @@
 # RL-2 — EEGDex and MotionDex re-load their own export
 
-- Unit: residue row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`. Kestrel lifted the deferral on the board (#13238): EEGDex first, MotionDex after the XT-1 parser PR merges.
-- Branch `claude/rl2-rok`, worktree `/srv/data/wt/wt-rl2-rok`, owner Rook.
-- State: EEGDex leg BUILT. The PR for this leg does not close the row, because MotionDex still has no re-load path.
+- Unit: residue row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`. Kestrel lifted the deferral on the board (#13238): EEGDex first, MotionDex after the XT-1 parser PR merged.
+- EEGDex leg: MERGED as #7190.
+- MotionDex leg: branch `claude/rl2m-rok`, worktree `/srv/data/wt/wt-rl2m-rok`, owner Rook. Its PR carries `Residue-fixed:` with the row key.
 
-## What the EEGDex leg holds
+## What the MotionDex leg holds
 
-- `eegdex-dsp.js`: `EEGDSP.loadOwnExport` and `EEGDSP.reviewSummary`. The pattern is `cpapdex-fusion.js cpapLoadOwnExport`. The loader refuses a JSON that is no node-export, a foreign node and an envelope with no night. It computes nothing and stamps nothing.
-- `eegdex-render.js`: `EEGUI.renderReview` draws the stored night with the live builders. It greys five figures, one for each input the export lacks. A clear removes the banner.
-- `eegdex-app.js`: a dropped `.json` whose `schema.name` is `ganglior.node-export` goes to the loader. A recording in the same drop wins.
-- `tests/dex-tests.js`: group `EEGDex RL-2`, 33 assertions, with the round trip over the synthetic night.
+- `motiondex-dsp.js`: `MOTIONDSP.loadOwnExport` and `MOTIONDSP.reviewSummary`, beside the export builder. The pattern is `cpapdex-fusion.js cpapLoadOwnExport`, as the EEGDex leg copied it. The loader refuses a JSON that is no node-export, a foreign node and a file with no session. It reads a single envelope and the multi-session wrapper. It computes nothing and stamps nothing.
+- `motiondex-render.js`: `MOTIONUI.renderReview` draws the stored session with the live builders. Six figures did not leave the node, and each reads "not in this export". The banner is built with `textContent`.
+- `motiondex-app.js`: a dropped `.json` goes to the loader. A recording in the same drop wins. `MotionDex.src.html` accepts `.json`.
+- `tests/dex-tests.js`: group `MotionDex RL-2`, 47 assertions, with the round trip over the demo input.
+
+## Known limits
+
+- A multi-session file shows the latest dated session only. The banner states the session count.
+- The export does not carry the refusal reason of a refused block, so that block reads absent in review.
 
 ## Next step
 
-1. MotionDex leg, in a new worktree from `origin/main`, after the XT-1 PR merges. Copy this leg: `MOTIONDSP` loader beside its export builder, a review in `motiondex-render.js`, the drop route in `motiondex-app.js`.
-2. That PR carries `Residue-fixed:` with the row key.
-3. The Glossary prose belongs to unit SR-1.
+1. After the PR merges: `wt-done`, release the claim on the row, fast-forward main.
+2. The Glossary prose belongs to unit SR-1.
 
 ## Open question
 
 - None.
 
-Doc-search query that found the prior work: `self-ingest reviewMode re-load node export review mode`.
+Doc-search query that found the prior work: `MotionDex re-load its own node-export review mode self-ingest`.

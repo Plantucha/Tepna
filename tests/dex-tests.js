@@ -68128,6 +68128,203 @@
       var gh = U.greyedHtml('A <figure>', 'the <input>');
       T.ok('a greyed card names its absent input, escaped', /not in this export/.test(gh) && gh.indexOf('the &lt;input&gt;') !== -1 && gh.indexOf('<figure>') === -1, gh);
     });
+    /* RL-2 · row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, MotionDex leg.
+       The node wrote a `ganglior.node-export` and read none back. `MOTIONDSP.loadOwnExport` is the
+       same pattern as the EEGDex leg above: detect, refuse a foreign node by name, hand the stored
+       tree back and compute nothing. The round trip holds "lossless": every number the live summary
+       showed and the export carries reads back equal, and a number the export lacks reads null. */
+    group('MotionDex RL-2 — the node re-loads its own export as stored, and refuses any other', 'motiondex-dsp · self-ingest · rl2', function (T) {
+      var D = env.MOTIONDSP,
+        U = env.MOTIONUI;
+      if (!D || typeof D.loadOwnExport !== 'function' || typeof D.reviewSummary !== 'function') {
+        T.ok('MOTIONDSP.loadOwnExport and reviewSummary are available', false, 'not loaded');
+        return;
+      }
+      var own = { name: 'ganglior.node-export', node: 'MotionDex' };
+      /* THE THREE REFUSALS, each with its own reason. */
+      T.eq('a JSON that is no node-export is refused by name', D.loadOwnExport({ schema: 'tepna.stage-formula/1' }).reason, 'not-node-export');
+      T.eq('a null is refused the same way and does not throw', D.loadOwnExport(null).reason, 'not-node-export');
+      var foreign = D.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'EEGDex' }, recording: {}, motion: {} });
+      T.eq(
+        'a foreign export is refused, and the refusal names its node',
+        JSON.stringify([foreign.ok, foreign.reason, foreign.node, /EEGDex/.test(foreign.message)]),
+        JSON.stringify([false, 'foreign-node', 'EEGDex', true])
+      );
+      T.eq('an own envelope with no session is a named refusal, never an empty view', D.loadOwnExport({ schema: own }).reason, 'no-session');
+      T.eq('a wrapper whose list holds no session is the same refusal', D.loadOwnExport({ schema: own, recordings: [{}, null, { recording: {} }] }).reason, 'no-session');
+      /* §∅ — a block that is present and empty reads back as nulls, never as zeros. */
+      var bare = D.loadOwnExport({ schema: own, recording: {}, motion: {} });
+      var bv = bare.view;
+      T.eq(
+        'an empty session reads back absent on every key the review prints',
+        JSON.stringify([
+          bare.ok,
+          bv.t0Ms,
+          bv.durSec,
+          bv.streams,
+          bv.position.hasData,
+          bv.position.supineFrac,
+          bv.activity.hasData,
+          bv.activity.immobileFrac,
+          bv.activity.epochs,
+          bv.effort.hasData,
+          bv.effort.rateBrpm,
+          bv.sqi.conf,
+          bv.seams,
+          bv.clockResyncs
+        ]),
+        JSON.stringify([true, null, null, null, false, null, false, null, null, false, null, null, null, null])
+      );
+      T.eq(
+        'and it carries no provenance it was not given',
+        JSON.stringify([bare.provenance, bare.generated, bare.kernel, bare.scrubbed, bare.multiNight]),
+        JSON.stringify([null, null, null, false, false])
+      );
+      /* THE EVENT ORDER. An event with no stamp sorts LAST in arrival order, and the stored array
+         keeps its own order because the sort runs on a copy. */
+      var evJson = {
+        schema: { name: 'ganglior.node-export', node: 'MotionDex', provenance: { buildHash: 'abc123' }, scrubbed: true },
+        recording: {},
+        motion: {},
+        ganglior_events: [
+          { t: '01:00:00', impulse: 'a' },
+          { t: '03:00:00', tMs: 300, impulse: 'b' },
+          { t: '02:00:00', tMs: 200, impulse: 'c' },
+          { t: '04:00:00', tMs: null, impulse: 'd' }
+        ]
+      };
+      var ev = D.loadOwnExport(evJson);
+      var word = function (list) {
+        return list
+          .map(function (e) {
+            return e.impulse;
+          })
+          .join('');
+      };
+      T.eq('stamped events sort by tMs and the unstamped ones follow in arrival order', word(ev.events), 'cbad');
+      T.eq('the stored event array keeps its own order', word(evJson.ganglior_events), 'abcd');
+      T.ok('the provenance handed back IS the stored object, so nothing re-stamped it', ev.provenance === evJson.schema.provenance, 'a copy or a new stamp');
+      T.eq('the scrubbed flag is the stored one', ev.scrubbed, true);
+      /* THE ROUND TRIP over the page's own demo input: wrist ACC and chest ACC. */
+      if (typeof D.genSynthetic !== 'function' || typeof D.compute !== 'function' || typeof D.buildNodeExport !== 'function') {
+        T.skip('the MotionDex engine and export builder are available', 'compute, genSynthetic or buildNodeExport is absent in this lane');
+        return;
+      }
+      var res = D.compute({ acc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }), chestAcc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }) });
+      var text = JSON.stringify(D.buildNodeExport(res, { kernel: null }));
+      var rv = D.loadOwnExport(JSON.parse(text));
+      var v = rv.view;
+      var nz = function (x) {
+        return x == null ? null : x;
+      };
+      T.eq(
+        'the own export loads in review mode',
+        JSON.stringify([rv.ok, rv.reviewMode, rv.node, v._reviewMode, rv.elements.length, rv.multiNight]),
+        JSON.stringify([true, true, 'MotionDex', true, 1, false])
+      );
+      T.eq('the stored tree is byte for byte what the reader gave', JSON.stringify(rv.raw), text);
+      T.eq('CONTROL · the live night holds all three blocks', JSON.stringify([res.position.hasData, res.activity.hasData, res.effort.hasData]), JSON.stringify([true, true, true]));
+      T.eq('the review says the export stores all three', JSON.stringify([v.position.hasData, v.activity.hasData, v.effort.hasData]), JSON.stringify([true, true, true]));
+      T.eq(
+        'the posture answer reads back equal',
+        JSON.stringify([v.position.supineFrac, v.position.dwellFrac, v.position.dwellFracReason, v.position.coveredEpochs, v.position.lowCoverageEpochs]),
+        JSON.stringify([nz(res.position.supineFrac), nz(res.position.dwellFrac), nz(res.position.dwellFracReason), nz(res.position.coveredEpochs), nz(res.position.lowCoverageEpochs)])
+      );
+      T.eq(
+        'the actigraphy answer reads back equal',
+        JSON.stringify([v.activity.immobileFrac, v.activity.immobileFracReason, v.activity.movementIndex, v.activity.epochSec, v.activity.lowCoverageEpochs, v.activity.constantMagnitudeEpochs]),
+        JSON.stringify([
+          nz(res.activity.immobileFrac),
+          nz(res.activity.immobileFracReason),
+          nz(res.activity.movementIndex),
+          nz(res.activity.epochSec),
+          nz(res.activity.lowCoverageEpochs),
+          nz(res.activity.constantMagnitudeEpochs)
+        ])
+      );
+      var epochRow = function (e) {
+        return [e.tStartMs, e.count, e.moving, nz(e.reason)];
+      };
+      T.eq('the movement series reads back equal, epoch for epoch', JSON.stringify(v.activity.epochs.map(epochRow)), JSON.stringify(res.activity.epochs.map(epochRow)));
+      T.ok('the movement series examined is not empty', v.activity.epochs.length > 0, 'no epoch in the synthetic night');
+      T.eq(
+        'the effort answer reads back equal',
+        JSON.stringify([v.effort.rateBrpm, v.effort.respRateMethod, v.effort.respRateReason, v.effort.cadenceSec, v.effort.floorG]),
+        JSON.stringify([nz(res.effort.rateBrpm), nz(res.effort.respRateMethod), nz(res.effort.respRateReason), nz(res.effort.cadenceSec), nz(res.effort.floorG)])
+      );
+      T.eq('the effort series reads back equal', JSON.stringify(v.effort.series), JSON.stringify(res.effort.series));
+      T.eq('the recording facts read back equal', JSON.stringify([v.t0Ms, v.durSec, v.streams]), JSON.stringify([nz(res.t0Ms), nz(res.durSec), res.streams]));
+      T.eq('the posture SQI reads back as the stored value', v.sqi.conf, JSON.parse(text).motion.sqi);
+      T.eq('a night with no seam sidecar reads back seams UNKNOWN with its reason', JSON.stringify([v.seams.seams, v.seams.reason]), JSON.stringify([null, 'no-seam-sidecar']));
+      /* §∅ — what the export does not carry stays absent. Nothing is summed or counted to fill it. */
+      T.eq(
+        'the six figures the export lacks read null, never a rebuilt number',
+        JSON.stringify([v.position.track, v.activity.totalCounts, v.activity.coveredEpochs, v.effort.nBreaths, v.effort.amplitudeG, v.sqi.flags]),
+        JSON.stringify([null, null, null, null, null, null])
+      );
+      T.ok('CONTROL · the live night did hold a count total and a breath count', typeof res.activity.totalCounts === 'number' && typeof res.effort.nBreaths === 'number', 'the control is empty');
+      T.eq('the posture-change events are all handed back', rv.events.length, JSON.parse(text).ganglior_events.length);
+      /* THE MULTI-SESSION WRAPPER. Each element is a session, and the latest DATED one is on screen. */
+      var e1 = JSON.parse(text),
+        e2 = JSON.parse(text),
+        e3 = JSON.parse(text);
+      e1.recording.startEpochMs = 2000;
+      e2.recording.startEpochMs = 5000;
+      e3.recording.startEpochMs = null;
+      var wrap = D.loadOwnExport(D.buildSeriesExport([e1, e2, e3], { generated: '2026-01-01T00:00:00.000Z' }));
+      T.eq(
+        'a wrapper of three sessions loads all three and shows the latest dated one',
+        JSON.stringify([wrap.ok, wrap.multiNight, wrap.elements.length, wrap.views.length, wrap.shown, wrap.view.t0Ms, wrap.generated]),
+        JSON.stringify([true, true, 3, 3, 1, 5000, '2026-01-01T00:00:00.000Z'])
+      );
+      T.eq('the events of every session are handed back', wrap.events.length, 3 * rv.events.length);
+      e1.recording.startEpochMs = null;
+      e2.recording.startEpochMs = null;
+      T.eq('with no dated session the first stored one is on screen', D.loadOwnExport({ schema: own, recordings: [e1, e2] }).shown, 0);
+      /* THE SURFACE. The same builders draw the stored session. */
+      if (!U || typeof U.reviewBannerText !== 'function' || typeof U.reviewCardsHtml !== 'function') {
+        T.skip('MOTIONUI review builders available', 'motiondex-render not wired in this lane');
+        return;
+      }
+      T.eq('the posture strip over the stored session is the live strip, character for character', U.positionBar(v.position.dwellFrac), U.positionBar(res.position.dwellFrac));
+      T.eq('the effort chart over the stored session is the live chart', U.effortSpark(v.effort.series), U.effortSpark(res.effort.series));
+      T.eq('the movement chart over the stored session is the live chart', U.activitySpark(v.activity.epochs), U.activitySpark(res.activity.epochs));
+      var cards = U.reviewCardsHtml(v);
+      T.eq(
+        'all four cards draw for a session that stores all three blocks',
+        JSON.stringify([!!cards.position, !!cards.effort, !!cards.activity, !!cards.quality]),
+        JSON.stringify([true, true, true, true])
+      );
+      T.ok(
+        'the count total and the effort RMS are named as not stored',
+        /night total not in this export/.test(cards.activity) && /night RMS not in this export/.test(cards.effort),
+        cards.activity + cards.effort
+      );
+      T.ok('the quality card states the unknown seam channel', /Seam channel UNKNOWN/.test(cards.quality) && /no-seam-sidecar/.test(cards.quality), cards.quality);
+      var bc = U.reviewCardsHtml(bv);
+      T.eq('an empty session draws no posture, effort or activity card', JSON.stringify([bc.position, bc.effort, bc.activity]), JSON.stringify([null, null, null]));
+      var kp = U.reviewKpiHtml(bv);
+      T.ok('and its tiles say the export holds no answer', /no posture answer in this export/.test(kp) && /no actigraphy answer in this export/.test(kp) && /no rate in this export/.test(kp), kp);
+      T.ok(
+        'every tile of the stored session carries a number or a dash, never the word undefined',
+        !/undefined|NaN/.test(U.reviewKpiHtml(v) + cards.position + cards.effort + cards.activity + cards.quality),
+        'undefined or NaN reached the markup'
+      );
+      var ban = U.reviewBannerText({ provenance: null, events: [1, 2], scrubbed: false, elements: [1], view: { t0Ms: null } });
+      T.ok('the banner says the session is not recomputed', /not recomputed on load/.test(ban), ban);
+      T.ok('a missing build stamp is named as missing', /names no build stamp/.test(ban), ban);
+      T.ok('the banner counts the stored events', /2 posture-change events are stored/.test(ban), ban);
+      T.ok('a session with no start stamp says so', /carries no start stamp/.test(ban), ban);
+      T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerText(ev)), 'the stamp is absent from the banner');
+      T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerText(ev)), 'the banner is silent on the scrub');
+      var wb = U.reviewBannerText(wrap);
+      T.ok('a wrapper names its session count and the stamp on screen', /stores 3 sessions/.test(wb) && /starts 1970-01-01 00:00\./.test(wb), wb);
+      T.eq(
+        'renderReview paints a stored session and a refusal without a throw',
+        JSON.stringify([U.renderReview(rv), U.renderReview(foreign), U.renderReview(null)]),
+        JSON.stringify([null, null, null])
+      );
+    });
     /* HR-3 F2, DSP leg (Tern batch 192, board #12641; Kestrel #12643). `DexUnits.asSecondsDispersion`
        flags a null input, so a row with no Mode or MxDMn carried `d_si_flagged = true` and the render
        raised a unit alert over a value that was never measured. The flag now needs both inputs. */
