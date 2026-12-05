@@ -4,7 +4,8 @@
 **Unit:** RL-1 · **Row:** `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`
 (claim #13126, assignment decision #13125)
 **Branch:** `claude/rl1-osp` · **Worktree:** `/srv/data/wt/wt-rl1-osp` · **Base:** 8b72a2159
-**State:** read done, build starting with MotionDex.
+**State:** the MotionDex half is BUILT and committed. Head `e699a37fc`, pushed to
+`origin/claude/rl1-osp`. No pull request is open yet (rig reboot, Kestrel #13168).
 
 ## The defect
 
@@ -58,3 +59,43 @@ MotionDex and EEGDex land as TWO PRs, because one coder keeps one open PR. Motio
 ## The search that found the prior work
 
 `node tools/doc-search.mjs --read "export re-load reviewMode selfingest lossless round trip node export"`
+
+
+## State at the rig reboot (2026-12-05)
+
+**Head `e699a37fc` on `origin/claude/rl1-osp`.** Two commits: the reader plus the view plus the app
+route, then the posture-keyed dwell fix with the badge lead. `MotionDex.html` stays uncommitted and
+rebuilt (`manifestHash 4bc827c17423`); the ledger `provenance/MotionDex.json` carries that hash.
+
+### Gates, with their verdicts
+
+| gate | verdict |
+|---|---|
+| `typecheck` | exit 0 |
+| `biome ci` whole tree | 0 errors, 157 warnings (the warnings are main's) |
+| `node tests/run-tests.mjs -g "RL-1"` | 43 assertions, 2 groups, all green |
+| group 15 · MotionDex app mutation-kill | 28 assertions green after the harness learned the new slices |
+| group 861 · badge-by-construction | `all badged` |
+| `verify:xss-sink --base origin/main` | PASS — 2 sinks, 1 escaped, 1 exempt by the new ALLOW entry |
+| full `npm run check` | ran at `e2266fd91`: 1 of 77 red (`test:par`), every finding fixed in `e699a37fc` |
+| `gates:browser:local` | started at `e699a37fc`, verdict NOT read before the reboot |
+
+### Next step, in order
+
+1. Re-run `npm run -s gates:browser:local` and read `EXIT=`. The lane needs the rebuilt bundle, so
+   run `node tools/build.mjs --app MotionDex` first in a fresh worktree.
+2. Re-run the full `npm run check` once, because the second commit landed after the one that ran.
+3. `DEX_UPLOADS` set to the primary checkout's `uploads/`, then `node tools/verify-fixtures.mjs`.
+4. Restore every build output to main's bytes by explicit path, then open the DRAFT pull request.
+   The body needs the `Rule 0:` line, the `Fleet-Session: Osprey` trailer and NO `Residue-fixed:`
+   line: the row covers both nodes, so only the EEGDex pull request closes it.
+5. Then the EEGDex half, as a second pull request. Its export is a SINGLE carrier, with top-level
+   `kernel`, `schema`, `recording`, `sleep`, `quality` and `ganglior_events` (`eegdex-dsp.js`:2648).
+   It carries `clock.js` since 2026-11-15, and it reads EDF stamps through `CpapEdf.parseEdfClock`.
+
+### One finding for another unit, measured and NOT mine
+
+`node tools/xss-sink-gate.mjs --full-tree` reads **194 unescaped sinks against a baseline of 199**,
+so it reports SHORTFALL. The same 194 reads at `origin/main` in a throwaway worktree, so the fall
+predates this branch. A ratchet number moves in a pull request of its own, so
+`audits/FULL-TREE-BACKLOG.json` is untouched here.
