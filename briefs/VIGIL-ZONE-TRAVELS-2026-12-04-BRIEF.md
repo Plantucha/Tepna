@@ -58,7 +58,7 @@ the helper is a change on vigil, so the owner deploys it.
 ### Gap 2 — a night does not record the zone it was recorded in
 
 An off-box reader resolves a fold in its own process zone (row
-`2026-12-04-the-stated-capture-zone-reaches-no-deployed-unit`). After a trip, the reader has no way
+`2026-12-02-localstamp-reads-the-fold-through-the-readers-zone`). After a trip, the reader has no way
 to tell which nights came from which zone.
 
 Remedy (board decision #12811):
