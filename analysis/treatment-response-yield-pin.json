@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "ec45b7c6d1df",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "46970a78d5fc"
+      "pulsedex-dsp.js": "7f86f5b7608c"
     }
   },
   "yield": {
@@ -697,11 +697,18 @@
       "old": "a8a91f2a4ce8",
       "new": "30e639c71891",
       "reason": "OX-B5 (Tern batch 56 OX-3), rebuilt on OX-5: an OxyDex import keeps nSpo2, and the T-index seconds read it first. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, the same counts the pin held before."
+    },
+    {
+      "date": "2026-12-05",
+      "file": "pulsedex-dsp.js",
+      "old": "46970a78d5fc",
+      "new": "7f86f5b7608c",
+      "reason": "PZ-1: rmssd, pnn50 and sdsd skip a pair across a removed beat, and the result carries new count fields. The counts did not change: 233 tx and 239 flat."
     }
   ],
-  "measuredAt": "2026-12-05T04:57:10.629Z",
+  "measuredAt": "2026-12-05T13:49:46.876Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "78e91bf7f"
+    "commit": "2fae1e6b1"
   }
 }
