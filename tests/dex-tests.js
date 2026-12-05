@@ -66961,7 +66961,7 @@
         var tir = { tar2: 2, tar1: 10, tir: 78, tbr1: 7, tbr2: 3 };
         T.ok('N1: the TIR bar prints the bridged part of its denominator', /over <b>564<\/b> readings, <b>7<\/b> of them bridged across short gaps/.test(GU.tirBar(tir, 564, 7)), 'no bridged clause');
         T.ok('N1 control: with nothing bridged it prints the count alone', /over <b>564<\/b> readings<\/div>/.test(GU.tirBar(tir, 564, 0)), 'a bridged clause with no bridged cell');
-      } else T.skip('N1: tirBar', 'env.GLUUI not wired in this runner');
+      } else T.skip('N1: tirBar', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
       var appSrc = (env.sources || {})['glucodex-app.js'];
       if (appSrc) {
         T.ok('N1: the app passes the TIR denominator and the bridged count', /UI\.tirBar\(r\.tir, r\.nTir, r\.nBridged\)/.test(appSrc), 'the TIR bar is fed another count');
