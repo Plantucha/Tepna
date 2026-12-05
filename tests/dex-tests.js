@@ -66220,9 +66220,11 @@
       T.eq('GD-2 · one missing reading is one bridged cell', one.nBridged, 1);
       T.eq('GD-2 · …and n still counts the bridge, as it did before', one.n, 288);
       T.eq('GD-2 · …and nMeasured is the readings the sensor made', one.nMeasured, 287);
+      /* GX-1 moved the bridge bound to the width of the hole: a two-reading hole (15 min at 5-min
+         cadence) is wider than one missed reading, so no cell of it is bridged. */
       T.ok(
-        'GD-2 · a two-reading hole bridges its cells, and the split adds up to n',
-        two.nBridged >= 1 && two.nMeasured + two.nBridged === two.n,
+        'GD-2 · a two-reading hole bridges nothing since GX-1, and the split still adds up to n',
+        two.nBridged === 0 && two.nMeasured + two.nBridged === two.n,
         JSON.stringify({ n: two.n, b: two.nBridged, m: two.nMeasured })
       );
       var node = buildNode(one, {}).glucose || {};
@@ -66238,6 +66240,92 @@
       T.eq('an absent nBridged publishes null on the node road, never 0', (buildNode(bare, {}).glucose || {}).nBridged, null);
       T.eq('an absent nMeasured publishes null on the summary road, never 0', (buildSum(bare, {}).glycemic || {}).nMeasured, null);
       T.eq('an absent nBridged publishes null on the summary road, never 0', (buildSum(bare, {}).glycemic || {}).nBridged, null);
+    });
+    /* GX-1 · two residue rows.
+       `2026-12-02-glucodex-a-bridged-cell-counts-as-a-measured-reading`: the bridge bound compared each
+       cell's distance to each side, so a 15-min hole was bridged whole and a 20-min hole kept one
+       bridged cell in its middle. The bound is the width of the hole now, and one hole is one class.
+       `2026-12-02-glucodex-compression-artefact-is-detected-only-at-night`: the pass reads every hour.
+       A night run is rejected as before. A daytime run with the same signature is published as a
+       candidate and stays inside every figure. */
+    group('GlucoDex · a bridge crosses one missed reading, and a daytime compression run is a candidate (GX-1)', 'glucodex-dsp · absence-null · gx1', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var X = env.GlucoDex || G;
+      var buildNode = X && (X.buildNodeExport || X._build);
+      var buildSum = X && X.buildSummaryExport;
+      if (!G || typeof G.analyze !== 'function' || typeof buildNode !== 'function' || typeof buildSum !== 'function') {
+        T.skip('GlucoDex analyze and both export builders available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      function rec(n, dropIdx) {
+        var tMs = [],
+          v = [];
+        for (var i = 0; i < n; i++) {
+          if (dropIdx.indexOf(i) >= 0) continue;
+          tMs.push(T0 + i * 5 * M);
+          v.push(110 + (i % 5) * 4);
+        }
+        return { tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: tMs[0], censored: [] };
+      }
+      var one = G.analyze(rec(288, [100]), null, {});
+      var two = G.analyze(rec(288, [100, 101]), null, {});
+      var three = G.analyze(rec(288, [100, 101, 102]), null, {});
+      T.eq('CONTROL · one missed reading (a 10-min hole) is still one bridged cell', one.nBridged, 1);
+      T.eq('CONTROL · …and it is still gap time', one.gapMin, 5);
+      T.eq('a 15-min hole is wider than one missed reading, and no cell of it is bridged', two.nBridged, 0);
+      T.eq('…so n holds the 286 readings and nothing drawn', two.n, 286);
+      T.eq('…and both cells are gap time, in one gap', JSON.stringify([two.gapMin, two.nGaps]), JSON.stringify([10, 1]));
+      T.eq('a 20-min hole keeps no bridged cell in its middle', three.nBridged, 0);
+      T.eq('…so n holds the 285 readings and nothing drawn', three.n, 285);
+      T.eq('…and nMeasured equals n when nothing is bridged', three.nMeasured, three.n);
+
+      function flat(k, v) {
+        var a = [];
+        for (var i = 0; i < k; i++) a.push(v);
+        return a;
+      }
+      /* two hours at 200, thirty minutes at 75, two hours at 200: the compression signature */
+      function dipAt(hour) {
+        var vals = flat(24, 200).concat(flat(6, 75)).concat(flat(24, 200)),
+          tMs = [];
+        for (var i = 0; i < vals.length; i++) tMs.push(Date.UTC(2026, 0, 1, hour - 2, 0, 0) + i * 5 * M);
+        return G.analyze({ tMs: tMs, vMgdl: vals, unit: 'mg/dL', t0Ms: tMs[0] }, null, {});
+      }
+      var night = dipAt(3),
+        day = dipAt(15),
+        dc = day.compDayCandidates || {};
+      T.eq('CONTROL · the run at 03:00 is rejected, as before', night.compMin, 30);
+      T.eq('CONTROL · …and the night run is no daytime candidate', night.compDayCandidates && night.compDayCandidates.count, 0);
+      T.eq('the same run at 15:00 is one daytime candidate', dc.count, 1);
+      T.eq('…of thirty minutes', dc.min, 30);
+      T.eq('…that names its start', dc.spans && dc.spans[0] && dc.spans[0].tMs, Date.UTC(2026, 0, 1, 15, 0, 0));
+      T.eq('…and its nadir', dc.spans && dc.spans[0] && dc.spans[0].nadir, 75);
+      T.eq('a candidate is not rejected: no compression minutes', day.compMin, 0);
+      T.eq('…and its cells stay inside n', day.n, 54);
+      var flatDay = G.analyze(
+        {
+          tMs: flat(54, 0).map(function (_, i) {
+            return Date.UTC(2026, 0, 1, 13, 0, 0) + i * 5 * M;
+          }),
+          vMgdl: flat(54, 120),
+          unit: 'mg/dL',
+          t0Ms: Date.UTC(2026, 0, 1, 13, 0, 0)
+        },
+        null,
+        {}
+      );
+      T.eq('CONTROL · a record with no dip looked and found no candidate: 0, not null', flatDay.compDayCandidates && flatDay.compDayCandidates.count, 0);
+      var nodeC = (buildNode(day, {}).glucose || {}).compressionDayCandidates,
+        sumC = (buildSum(day, {}).quality || {}).compressionDayCandidates;
+      T.eq('the node export carries the candidate', nodeC && nodeC.count, 1);
+      T.eq('the summary export carries the candidate', sumC && sumC.count, 1);
+      var bare = Object.assign({}, day);
+      delete bare.compDayCandidates;
+      T.eq('a result with no daytime pass publishes null on the node road, never 0', (buildNode(bare, {}).glucose || {}).compressionDayCandidates, null);
+      T.eq('a result with no daytime pass publishes null on the summary road, never 0', (buildSum(bare, {}).quality || {}).compressionDayCandidates, null);
+      T.ok('the detector note names the daytime list', /compressionDayCandidates/.test(String((buildSum(day, {}).quality || {}).compressionDetector)), '');
     });
     /* GD-1 (Tern batch 153, #12302) — three GlucoDex rows. D1: the per-day floor counted a bridged
        cell as a reading, so a day of four readings and three interpolated cells took a row. It counts

@@ -61,6 +61,11 @@
     "gapMin": 0,
     "warmupMinSuppressed": 0,
     "compressionLowMin": 0,
+    "compressionDayCandidates": {
+      "count": 0,
+      "min": 0,
+      "spans": []
+    },
     "outOfRange": {
       "below": 0,
       "above": 0,
@@ -108,7 +113,7 @@
       "note": "leveling aligns each wear median to the global median (between-sensor step removal); de-drift removes the within-wear linear trend (experimental). Both reference-free, off unless enabled."
     },
     "note": "sensorActivePct = cells that are neither a gap nor a suppressed warm-up ÷ timeline. It is NOT the analysable share: a compression low and a censored Low/High cell count as active time here, while the analysis mask drops them (G5). Warm-up suppressed per wear; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.",
-    "compressionDetector": "night-hours (23:00-08:00) sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it.",
+    "compressionDetector": "sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it. The pass reads every hour. A run that starts in 23:00-08:00 is flagged and held out of the figures (compressionLowMin). A run that starts outside those hours is listed in compressionDayCandidates and stays inside every figure, because a rejected real low is the worse error.",
     "agpValid": true
   },
   "glycemic": {
