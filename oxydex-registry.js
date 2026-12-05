@@ -405,6 +405,18 @@
       evidence: 'experimental',
       cite: 'Four classes a 30 s epoch from a fitted oximetry stage formula (tepna.stage-formula/1), scored after the night from the SpO2 and pulse series'
     },
+    /* The BUILT-IN NETWORK's series (oxydex-stager.js; KLIMBAT-STAGERS-2026-12-05-BRIEF, unit KL-1).
+       ONE entry and no minute tile, as for the formula above. `experimental`, and not `emerging`: the
+       release measured this network blind on clinic oximeters with the nights scored in padded
+       batches, and this page scores a ring night alone. Neither difference has a measured score. */
+    stageNet: {
+      label: 'Built-in Stage Network',
+      unit: 'class',
+      goodDirection: 'none',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Four classes a 30 s epoch from the Klimbat oximeter feature network (release v0.1.0, five members averaged), scored after the night from the SpO2 and pulse series. Planicka M. Klimbat Oximeter: sleep staging from a finger oximeter with models fitted on openly licensed data only.'
+    },
     crcIdx: { label: 'CRC Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Cardio-respiratory coupling index, bespoke' },
     /* OXYDEX-FFT-CYCLE-NULL §6 — `computeSpO2FFT`'s two published fields. Both reach the user (the CSV
        carries "FFT Peak Freq (Hz)" / "FFT Cycle Length (s)") and neither had a registry row, so any

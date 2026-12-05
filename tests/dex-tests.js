@@ -151675,6 +151675,104 @@
       );
     });
 
+    /* ── THE BUILT-IN NETWORK'S SURFACE ════════════════════════════════════════════════════════════
+       `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-1. The numbers are held by
+       `tests/oxydex-stager-tests.mjs` against the release's own posteriors. This group holds what a
+       reader of the PAGE meets: the network is the default and needs no switch, its weights ride as
+       data, its section publishes no stage amount, its series carries the node's grade, and the
+       notice for the weights travels with the bytes. */
+    group('OxyDex built-in stage network wiring — the default needs no switch, the weights ride as data, and the notice travels', 'oxydex · stage-net · wiring · licensing · §🎫', function (T) {
+      var html = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      var rend = (env.sources || {})['oxydex-render.js'] || '';
+      var reg = (env.sources || {})['oxydex-registry.js'] || '';
+      var stg = (env.sources || {})['oxydex-stager.js'] || '';
+      T.ok(
+        'the page shell, the renderer, the registry and the stager all reached this lane',
+        !!html && !!rend && !!reg && !!stg,
+        'srcHtml=' + !!html + ' render=' + !!rend + ' registry=' + !!reg + ' stager=' + !!stg
+      );
+      if (!html || !rend || !reg || !stg) return;
+      var model = env.oxyNetModel;
+      T.ok('the network file reached this lane', !!model && !!model.source, 'env.oxyNetModel is absent');
+      if (!model || !model.source) return;
+      var file = 'oxy-klimbat-feature-net-v0.1.0-f16.json';
+
+      /* ── 1 · THE WEIGHTS RIDE AS DATA AND NEVER AS CODE ───────────────────────────────────────── */
+      T.ok('1 · the network rides as a DATA block', html.indexOf('<script type="application/json" id="oxBuiltinNet" src="' + file + '">') > 0, 'no application/json block naming the network file');
+      T.ok('1 · …and the stager reads that element id', /getElementById\('oxBuiltinNet'\)/.test(stg));
+      T.ok('1 · …and nothing imports it as a module', html.indexOf('type="module" src="oxy-klimbat') < 0);
+      T.ok('1 · the forward pass is loaded before the stager that calls it', html.indexOf('seqnet-infer.mjs') > 0 && html.indexOf('seqnet-infer.mjs') < html.indexOf('src="oxydex-stager.js"'));
+
+      /* ── 2 · THE DEFAULT NEEDS NO SWITCH, AND THE RENDER NEVER WAITS FOR THE SCORE ────────────── */
+      var fnAt = rend.indexOf('function oxyStageNetSection(');
+      var inAt = rend.indexOf('function oxyStageNetInner(');
+      T.ok('2 · the renderer’s network section is found', fnAt > 0 && inAt > 0);
+      var secTxt = fnAt > 0 ? rend.slice(fnAt, rend.indexOf('\n}', fnAt)) : '';
+      var bodyTxt = inAt > 0 ? rend.slice(inAt, rend.indexOf('\n}', inAt)) : '';
+      T.ok(
+        '2 · the section reads no switch: neither the formula’s flag nor a loaded control net gates it',
+        secTxt.indexOf('_oxyStageFormulaOn') < 0 && bodyTxt.indexOf('_oxyStageFormulaOn') < 0 && secTxt.indexOf('n.stager') < 0
+      );
+      T.ok('2 · the night detail draws it', /html \+= oxyStageNetSection\(n, idx\);/.test(rend));
+      T.ok('2 · the section QUEUES the score and never computes it in the render', secTxt.indexOf('netQueue(') > 0 && secTxt.indexOf('oxyNetStages(') < 0 && bodyTxt.indexOf('oxyNetStages(') < 0);
+      T.ok('2 · a late answer is written only into the slot of the SAME night', /getAttribute\('data-night'\) === key/.test(secTxt));
+      T.ok('2 · a night with no answer yet says so, and a refusal is drawn as a refusal', bodyTxt.indexOf('scoring this night') > 0 && bodyTxt.indexOf('not scored — ') > 0);
+      T.ok('2 · the formula’s switch still starts off, so the network is what an untouched page shows', /<option value="off" selected>off — the built-in network only<\/option>/.test(html));
+
+      /* ── 3 · NO STAGE AMOUNT, ON THIS SECTION ─────────────────────────────────────────────────── */
+      T.ok('3 · the section publishes no stage minute count', !/\bminutes\b|sm\.deep|\bmin'/.test(bodyTxt), bodyTxt.slice(0, 160));
+      T.ok('3 · …and no stage share', !/\* 100|toFixed\(0\) \+ '%'/.test(bodyTxt));
+      T.ok('3 · it counts epochs instead, and names them', bodyTxt.indexOf('epochs scored') > 0);
+      T.ok('3 · it states the limits the answer carries rather than a list of its own', bodyTxt.indexOf('out.limits') > 0 && bodyTxt.indexOf('Deep amount') < 0);
+
+      /* ── 4 · §🎫 THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ─────────────────── */
+      T.ok('4 · the registry grades the network series experimental', /stageNet:\s*\{[\s\S]{0,900}?evidence: 'experimental'/.test(reg), 'no experimental grade for stageNet');
+      T.ok('4 · the section takes its badge from the registry by that id', bodyTxt.indexOf("_oxyBadgeById('stageNet')") > 0);
+      T.ok('4 · …and writes no tier word of its own', !/'(measured|validated|emerging|experimental|heuristic)'/.test(bodyTxt));
+      T.ok('4 · the registry declares no stage-minute tile for the network', !/\bstageNet(Deep|Light|Wake|Rem|Minutes)\s*:/.test(reg));
+
+      /* ── 5 · THE FILE STATES ITS SOURCE, AND THE PAGE AND THE TABLE REPEAT IT ─────────────────── */
+      var pageFlat = html.replace(/\s+/g, ' ');
+      T.eq('5 · the file names its project', model.source.project, 'Klimbat');
+      T.eq('5 · …its release', model.source.release, 'v0.1.0');
+      T.eq('5 · …and its licence', model.source.licence, 'CC-BY-4.0');
+      T.eq('5 · the file carries five members', (model.members || []).length, 5);
+      T.ok('5 · the page names the network and its release', pageFlat.indexOf('Klimbat oximeter feature network, release v0.1.0') > 0);
+      T.ok('5 · …the licence of the weights, with its link', /Klimbat oximeter feature network[\s\S]{0,300}creativecommons\.org\/licenses\/by\/4\.0\//.test(pageFlat));
+      T.ok('5 · …the paper by its title', pageFlat.indexOf('Klimbat Oximeter: sleep staging from a finger oximeter with models fitted on openly licensed data only') > 0);
+      T.ok('5 · …and the one change this page made to the weights (CC BY 4.0 §3(a)(1)(B))', /each weight is rounded to half precision/.test(pageFlat));
+      T.ok('5 · CONTROL · a project the file does not name is absent from the page', pageFlat.indexOf('Blorp stage network') < 0);
+      var fitNames = model.source.fit_corpora;
+      if (typeof fitNames === 'string') fitNames = fitNames.split(',');
+      fitNames = (fitNames || []).map(function (x) {
+        return String(x).trim();
+      });
+      var formula = env.oxyStageModel;
+      if (formula && formula.fit && formula.fit.names) {
+        var formulaNames = String(formula.fit.names)
+          .split(',')
+          .map(function (x) {
+            return x.trim();
+          })
+          .filter(Boolean);
+        T.eq(
+          '5 · the network was fitted on the SAME six corpora as the formula, so the page’s corpus notice answers for both',
+          fitNames.slice().sort().join(' · '),
+          formulaNames.slice().sort().join(' · ')
+        );
+      } else {
+        T.skip('5 · the fit corpora were compared with the formula’s', 'env.oxyStageModel is absent in this lane');
+      }
+      T.ok('5 · the page’s corpus notice names both fitted artefacts', pageFlat.indexOf('The fitted stage formula and the built-in stage network are fitted on open sleep data') > 0);
+      var tpAll = (env.docs || {})['THIRD-PARTY.md'];
+      if (tpAll) {
+        T.ok('5 · the table answers for the network file this page inlines, by name', tpAll.indexOf(file) >= 0, 'THIRD-PARTY.md does not name the network file');
+        T.ok('5 · …and names the release and the licence beside it', /Klimbat[\s\S]{0,2500}v0\.1\.0[\s\S]{0,2500}CC BY 4\.0/.test(tpAll));
+      } else {
+        T.skip('5 · the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
+      }
+    });
+
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.
        `ansBalance()` carried `lf / (hf || 1)`: a 1 ms² HF invented so the arithmetic keeps working.
        The alternative on the table was a documented floor, which would have kept the KPI alive at the

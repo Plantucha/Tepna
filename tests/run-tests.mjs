@@ -3847,6 +3847,17 @@ async function main() {
         return null;
       }
     })(),
+    /* THE BUILT-IN NETWORK's file (KLIMBAT-STAGERS, unit KL-1), WITHOUT its weights: the wiring
+       group reads what the file SAYS about itself (source, licence, fit corpora), and the numbers
+       are held by `tests/oxydex-stager-tests.mjs` against the release's own posteriors. */
+    oxyNetModel: (() => {
+      try {
+        const j = JSON.parse(_readOpt('oxy-klimbat-feature-net-v0.1.0-f16.json'));
+        return { ...j, members: (j.members || []).map((mm) => ({ file: mm.file, sha256: mm.sha256 })) };
+      } catch {
+        return null;
+      }
+    })(),
     /* THE NET'S MODEL FILE, the third shipped artefact of this node and the second KIND. It is a
        separate handle for the same reason as the two formula files: the groups hold the two kinds
        against each other over the same prepared input. Each lane computes its own digest, as

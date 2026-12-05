@@ -367,6 +367,12 @@ export const ALLOW = [
     match: 'box.innerHTML = \'<table class="data-table">',
     reason:
       "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
+  },
+  {
+    file: 'oxydex-render.js',
+    match: 'el.innerHTML = oxyStageNetInner(n)',
+    reason:
+      'the late write of the built-in stage network section, read when the section was added. oxyStageNetInner assembles markup, so the sink cannot escape its argument. Inside it every string goes through escHTML: the refusal text, the model id, the release, the licence, the first refusal reason and each limits sentence. The counts are numbers. The badge is _oxyBadgeById over a registry key. The strip is OxyDexStager.formulaSvg, which writes numbers through toFixed, colour constants, class names with the markup characters removed, and a literal label. The answer comes from the model block this page inlines and from the two numeric series of the night, so no filename and no other input string reaches the call. The slot id is checked against the same night key before the write.'
   }
 ];
 

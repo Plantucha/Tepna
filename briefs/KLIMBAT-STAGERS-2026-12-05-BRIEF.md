@@ -1,0 +1,116 @@
+<!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
+
+**Status:** IN-PROGRESS — 2026-12-05 · **Created:** 2026-12-05
+
+# Build Brief — the Klimbat stage networks in the Dexes
+
+The owner ordered this on 2026-12-05: "Chose best stager for dexes and implement it."
+@kestrel chose the models. @petrel builds them (board thread 7, claim KL-1).
+
+Klimbat is the owner's open stage-model project. Its release `v0.1.0` holds networks that were
+fitted on openly licensed sleep data only. The weights are CC BY 4.0. Each paper of the release
+states the blind score of its models, and this brief repeats none of those figures: read the paper.
+
+## The choice
+
+| unit | Dex | input | model | state |
+|---|---|---|---|---|
+| KL-1 | OxyDex | 1 Hz SpO2 and pulse rate | the oximeter feature network, five members averaged | built, this PR |
+| KL-2 | ECGDex | chest-strap beats | the strap feature network, five members averaged | open |
+| KL-3 | EEGDex | headband EEG | the small net becomes the default, only if it is byte-equal to the Klimbat `eeg/small-net` | open |
+
+Rejected, by @kestrel:
+
+1. The raw-signal and raw-seconds networks. They are 270 MB to 790 MB, and a single HTML page cannot
+   carry them.
+2. The strap waveform networks: 15 MB for a small gain.
+3. The body line (heart and oximeter together) in the Integrator. The release measured it with the
+   belt heart line only. A strap and oximeter average has no blind score. This brief logs it and ships
+   nothing.
+4. A stager for PulseDex, PpgDex or MotionDex. No Klimbat model scores well on their inputs.
+
+## KL-1 — OxyDex
+
+### What shipped
+
+- [x] `oxy-klimbat-feature-net-v0.1.0-f16.json`: the five weight files of the member
+      `oximeter/feature-net` in one model file of the format `tepna-seqnet/2`. The page inlines it as a
+      data block.
+- [x] `tools/klimbat-seqnet-convert.mjs` writes that file. It checks the configuration and each weight
+      file against the SHA-256 of the release manifest, and it refuses on a difference.
+- [x] `tools/seqnet-infer.mjs` reads the format: base64 layers, half or single precision, many members.
+      The forward pass did not change. The Klimbat network has the architecture of `tepna-seqnet/1`.
+- [x] `oxydex-stager.js` scores a night with the network: the features of `oxydex-stage-features.js`,
+      each member alone, the plain mean of the posteriors, then the largest class. No Viterbi pass,
+      because the release uses none for this model.
+- [x] The network is the default. The page scores each loaded night and needs no switch. The formula
+      stays on its switch, which starts off. The loaded control net did not change.
+- [x] Registry entry `stageNet`, grade `experimental`.
+- [x] The notice: `THIRD-PARTY.md` and the page footer name the release, the licence, the paper and
+      the change.
+
+### The measurement that decided half precision
+
+The handoff asked for half-precision storage only if a parity test passes within a stated tolerance.
+
+- The reference is the network code of the release with the UNROUNDED 32-bit weights: each member
+  scored alone, then the mean.
+- The tolerance is 2e-4 on the mean posterior, and no epoch may change its stage. The release states
+  the same 0.0002 for its own stored posteriors.
+- Measured on 2026-12-05 over 6 synthetic tables, 2,880 epochs: the half-precision file differs by
+  9.4e-5 at worst, and 0 epochs change stage. The single-precision file differs by 1.2e-7 at worst.
+- The largest rounding step on one weight is 4.9e-4.
+- The half-precision file is 2,900,170 bytes. The single-precision file is 5.8 MB.
+
+Half precision ships. `tests/oxydex-stager-tests.mjs` holds 4 of the 6 tables (680 epochs) on every
+run, with a control that drops one member and misses the tolerance. The other 2 tables are 960 and
+1,200 epochs of the same random recipe, and I measured them once.
+
+No table is a recording. One is the seeded synthetic night of `tests/vectors/oxydex-stage-features.json`,
+two are that night with one block blanked, and the rest come from a seeded generator.
+
+### Decisions, each open to an overrule
+
+1. **Grade `experimental`, not `emerging`.** The blind test of the paper used clinic oximeters and
+   scored the nights in padded batches. The page scores one ring night alone. The release states that
+   the agreement of nights scored alone is not measured. No measurement supports this use on this
+   device.
+2. **No stage minutes and no stage share.** The section shows a strip and counts epochs. The deep
+   amount is not validated, as for the formula.
+3. **One absence policy.** `OXY_STAGE_POLICY` of the node governs the network too. The stager refuses by name a
+   night without a pulse block or without an SpO2 block. An SpO2 outage longer than the rule
+   refuses its epochs, and the epochs beside it keep their stage.
+4. **The score is asynchronous.** The night list renders each night's detail. A score in the render
+   would stop the page for about one second per night. The stager scores one member per tick and
+   writes the answer into the night's slot.
+5. **No automatic fallback.** When the network refuses a night, the section says why. The formula
+   stays a reader's choice on its switch.
+
+### Open after KL-1
+
+- [ ] The hypnogram export carries the control net and the formula. The built-in network is not in the
+      export yet.
+- [ ] The agreement of nights scored alone is not measured in the release. A measurement there would
+      let the grade move.
+
+## KL-2 — ECGDex
+
+- [ ] Confirm by name that the columns of `ecgdex-stage-features.js` are the inputs of the strap
+      feature network.
+- [ ] Convert the five weight files with `tools/klimbat-seqnet-convert.mjs` and run the same parity
+      test.
+- [ ] Wire the default after EZ-1, which edits `ecgdex-dsp.js` and `ecgdex-app.js`.
+
+## KL-3 — EEGDex
+
+- [ ] Compare `eeg-stage-net-p88-2026-11-28.json` with the Klimbat `eeg/small-net`. The default moves
+      only if the weights are byte-equal.
+- [ ] State in `briefs/EEGDEX-STAGE-DEFAULT-2026-11-26-BRIEF.md` why the default moves.
+
+## Rules for all three units
+
+1. Four classes: wake, light, deep, REM. `light` is not N1 or N2.
+2. A grade comes from a measurement on the device the Dex reads, and it is never above `emerging`.
+3. The page inlines each model file, so `manifestHash` and `computeHash` of the Dex move. The walker
+   commits the bundle.
+4. No per-night value of a recording enters a model file, a test vector or a PR.
