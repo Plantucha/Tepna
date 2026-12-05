@@ -235,7 +235,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
     <div class="layer dsp">
       <div class="lhead"><span class="tag">DSP</span><h3>One node's signal logic, and nothing else</h3></div>
       <p>Pure domain math: signal transforms, feature extraction, metric computation. Allowed to be complex — but <i>only</i> about its one signal. Runs headless in Node; the test suite essentially does.</p>
-      <div class="rule"><b>Rule:</b> no UI, no rendering, no DOM, no state, no <code>localStorage</code>. Takes parsed input, returns metrics. <code>parseTimestamp</code> is duplicated into each DSP by design (Clock Contract) — the one sanctioned duplication.</div>
+      <div class="rule"><b>Rule:</b> no UI, no rendering, no DOM, no state, no <code>localStorage</code>. Takes parsed input, returns metrics. <code>parseTimestamp</code> lives once, in <code>clock.js</code>. A DSP delegates to it, and three nodes keep a deliberate local variant (Clock Contract).</div>
       <div class="files"><code>oxydex-dsp.js</code><code>hrvdex-dsp.js</code><code>ecgdex-dsp.js</code><code>cpapdex-dsp.js</code></div>
       <div class="test">TEST · <b>"Computes a number from a signal?"</b> → DSP &nbsp;·&nbsp; "Decides how it looks?" → not DSP</div>
     </div>
@@ -332,7 +332,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
 <div class="wrap">
   <div class="gates">
     <div class="gate"><div class="g">GATE · behavior</div><h3>Dex-Test-Suite.html</h3><p>All-green after any DSP / app / bundle change. The guardian of physiological truth — the assertions are the contract.</p></div>
-    <div class="gate"><div class="g">GATE · provenance</div><h3>verify-provenance.html</h3><p>No red mismatch after any re-bundle. A JS/CSS-only change doesn't shift <code>buildHash</code>; a <code>.src.html</code> change does — both fine as long as no fixture flips unexpectedly.</p></div>
+    <div class="gate"><div class="g">GATE · provenance</div><h3>verify-provenance.html</h3><p>No red mismatch after any re-bundle. Any code change moves <code>manifestHash</code>. That is fine as long as no fixture flips unexpectedly.</p></div>
   </div>
 </div></section>
 
