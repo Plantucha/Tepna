@@ -22,11 +22,15 @@
 
 ## Stopping point
 
-Worktree made from `origin/main` at `8b72a2159`. No edit yet.
+The seven items are built, with a group of 38 assertions. `npm run check` passed all 77 steps before the last merge of main. After that merge the build, the fixtures and the 94 HRVDex groups passed.
+
+Two decisions are mine and the PR body names them. `d_rmssd7_n` keeps its meaning, and the new field is `d_rmssd7_beats_n`. A row with no beat count is weight-absent, so each published HRVDex cross-night series moved.
 
 ## Next step
 
-Do the items in the order above, each with its assertions in `tests/dex-tests.js`. Then typecheck, lint, `node tools/build.mjs --all`, the HRVDex goldens, `node tools/verify-fixtures.mjs`, the full gate, and the PR.
+Read the CI result of the PR. If a check fails, fix it in this worktree and push one time. If main moves an HRVDex input, merge `origin/main`, rebuild, run `node tools/regen-hrvdex-goldens.mjs` and `node tools/verify-fixtures.mjs`, and push one time. Do not rebase with force.
+
+After the merge, run `node tools/wt-done.mjs /srv/data/wt/wt-hq1-lrk` from `~/Tepna`. Remove the `node_modules` symlink first. The next unit is GB-1.
 
 ## Blockers
 
