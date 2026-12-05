@@ -2746,7 +2746,10 @@
        variation and there was none" — a clinically meaningful negative — when the truth is that
        fewer than 60 beats cannot carry a 20–60 s cycle at all. `events` stays [] because "no events
        found" is honest for a list; the INDEX is the claim that has to refuse. */
-    if (N < 60) return { events: [], index: null, hrSeries: [] };
+    /* ∅ 255 I2 (Tern batch 255, unit EZ-1) — THE BEAT FLOOR REFUSES UNDER A NAME. This arm returned
+       `index: null` and no `reason`, so the export left `apnea.cvhrReason` empty and the fusion
+       layer could not say why the index was absent. The span guards beside it each state theirs. */
+    if (N < 60) return { events: [], index: null, hrSeries: [], reason: `${N} beats < 60` };
     // resample instantaneous HR to 1 Hz
     const tEnd = tt[N - 1];
     const M = Math.floor(tEnd);
@@ -4604,7 +4607,9 @@
       tierMsg = '< 2 min — HRV not reliable';
     } else if (durMin < 5) {
       tier = 'ultra-short';
-      tierMsg = 'Ultra-short: HR · rMSSD · pNN50 · SD1 · HF valid; SDNN/LF/VLF/LF:HF withheld';
+      /* ∅ 255 I1 (Tern batch 255, unit EZ-1) — the word was "withheld", and the four figures publish.
+         The message says what the record does: it annotates them. */
+      tierMsg = 'Ultra-short: HR · rMSSD · pNN50 · SD1 · HF valid; SDNN/LF/VLF/LF:HF annotated — not reliable under 5 min';
     } else if (durMin < 90) {
       tier = 'short';
       tierMsg = '5-min standard: full short-term suite valid (Task Force 1996)';

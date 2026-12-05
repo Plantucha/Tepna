@@ -1164,11 +1164,13 @@ self.onmessage = async (e) => {
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
-        const pts = qt.map((p) => ({ x: p.tMin, y: p.qtc }));
+        /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
+        const pts = UI.qtcTrendPoints(qt, 15);
+        const nBreaks = pts.filter((p) => p.y == null).length;
         const lo = Math.min(...qt.map((p) => p.qtc)),
           hi = Math.max(...qt.map((p) => p.qtc));
         chart =
-          `<div class="mini-h" style="margin-top:14px">Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms · the GlucoDex cross-node feed</span></div>` +
+          `<div class="mini-h" style="margin-top:14px">Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''} · the GlucoDex cross-node feed</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
       if (!qt && !tw) return '';

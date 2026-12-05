@@ -96224,6 +96224,14 @@
         JSON.stringify([ctrl.tier, ctrl.tierMsg])
       );
       var six = E.analyze({ int16: E.genSynthetic({ durSec: 360, fs: FS, scenario: 'overnight' }).int16, fs: FS, source: 'synthetic', t0Ms: T0 });
+      /* 255 I1 — the ultra-short tier publishes its four cautioned figures, so it says "annotated". */
+      var three = E.analyze({ int16: E.genSynthetic({ durSec: 200, fs: FS, scenario: 'overnight' }).int16, fs: FS, source: 'synthetic', t0Ms: T0 });
+      T.ok(
+        '255 I1 · the ultra-short tier says its figures are annotated, never withheld',
+        three.tier === 'ultra-short' && /annotated/.test(three.tierMsg) && !/withheld/.test(three.tierMsg),
+        JSON.stringify([three.tier, three.tierMsg])
+      );
+      T.ok('255 I1 · …and the figure it cautions does publish', three.sdnn != null, String(three.sdnn));
       T.ok('CONTROL · a 6 min record with real beats keeps the short tier', six.tier === 'short' && /^5-min standard/.test(six.tierMsg), JSON.stringify([six.tier, six.tierMsg]));
     });
 
@@ -96275,6 +96283,105 @@
       /* The cut is the 2000 ms interval ceiling: a 2 s difference is a slow beat, 3 s is a hole. */
       T.eq('a 3 s hole is named', run(3)[0].shortGapSec, 3);
       T.eq('CONTROL · a 2 s difference is at the ceiling and is no hole', run(2)[0].shortGapSec, 0);
+    });
+
+    /* ── ∅ 255 I2 (Tern batch 255, unit EZ-1) — THE CVHR BEAT FLOOR REFUSES UNDER A NAME ──────────── */
+    group('∅ ECGDex detectCVHR — the beat floor returns a reason with its null index (255 I2)', 'ecgdex-dsp · absence · cvhr · reason · EZ-1', function (T) {
+      var D = env.ECGDSP || env.EcgDsp;
+      if (!(D && typeof D.detectCVHR === 'function')) {
+        T.skip('ECGDSP.detectCVHR available', 'not loaded');
+        return;
+      }
+      var beats = function (n) {
+        var nn = [],
+          tt = [];
+        for (var k = 0; k < n; k++) {
+          nn.push(1000);
+          tt.push(k);
+        }
+        return D.detectCVHR(nn, tt, n, null);
+      };
+      var few = beats(59);
+      T.ok('59 beats refuse the index', few && few.index === null, JSON.stringify(few && few.index));
+      T.eq('…and the refusal states its cause, with the count it got', few.reason, '59 beats < 60');
+      T.ok('…and it draws no event from them', Array.isArray(few.events) && few.events.length === 0);
+      var edge = beats(60);
+      T.ok('CONTROL · 60 beats pass the beat floor: any refusal there names another cause', !edge.reason || !/beats < 60/.test(edge.reason), String(edge.reason));
+      var dsp = (env.sources || {})['ecgdex-dsp.js'] || '';
+      if (dsp) {
+        T.eq(
+          'both export builders pass the reason through when the index is null',
+          (dsp.match(/out\.apnea\.cvhrIndex == null && r\.cvhr && r\.cvhr\.reason\) out\.apnea\.cvhrReason = r\.cvhr\.reason;/g) || []).length,
+          2
+        );
+      } else {
+        T.skip('the export pass-through was read', 'ecgdex-dsp.js is not readable in this lane');
+      }
+    });
+
+    /* ── ∅ 239 S4 (Tern batch 239, unit EZ-1) — THE QTc TREND LINE BREAKS OVER A MISSING WINDOW ─────
+       The trend list holds only the windows whose median beat delineates. The card drew one line
+       through the list, so it ruled a segment across each window the list left out. */
+    group('∅ ECGDex — the nocturnal QTc line breaks where a 15 min window has no delineated beat (239 S4)', 'ecgdex-render · ecgdex-app · absence · chart · EZ-1', function (T) {
+      var EU = env.ECGUI;
+      if (!EU || typeof EU.qtcTrendPoints !== 'function' || typeof EU.lineChart !== 'function') {
+        T.skip('ECGUI.qtcTrendPoints + lineChart available', 'not loaded');
+        return;
+      }
+      var win = function (tMin, qtc) {
+        return { tMin: tMin, qtc: qtc };
+      };
+      var full = [win(0, 410), win(15, 412), win(30, 415), win(45, 413)];
+      var holed = [win(0, 410), win(15, 412), win(45, 413)]; // the 30 min window did not delineate
+      var pf = EU.qtcTrendPoints(full, 15),
+        ph = EU.qtcTrendPoints(holed, 15);
+      T.eq(
+        'CONTROL · four windows in a row give four points and no break',
+        JSON.stringify(
+          pf.map(function (p) {
+            return p.y;
+          })
+        ),
+        '[410,412,415,413]'
+      );
+      T.eq(
+        'a missing window puts one null between its neighbours',
+        JSON.stringify(
+          ph.map(function (p) {
+            return p.y;
+          })
+        ),
+        '[410,412,null,413]'
+      );
+      T.eq('…and the null sits between them on the time axis', ph[2].x, 30);
+      var paths = function (svg) {
+        return (svg.match(/M[\d.]+ [\d.]+/g) || []).length;
+      };
+      var cf = EU.lineChart(pf, '#FFB84D', { W: 680, H: 140 }),
+        ch = EU.lineChart(ph, '#FFB84D', { W: 680, H: 140 });
+      T.ok('the drawn line lifts across the missing window: more path starts than the unbroken line', paths(ch) > paths(cf) && paths(cf) >= 1, paths(ch) + ' against ' + paths(cf));
+      T.ok('…and the broken chart writes no NaN', ch.indexOf('NaN') < 0);
+      T.eq(
+        'two missing windows in a row are one break',
+        JSON.stringify(
+          EU.qtcTrendPoints([win(0, 410), win(45, 413)], 15).map(function (p) {
+            return p.y;
+          })
+        ),
+        '[410,null,413]'
+      );
+      T.eq('CONTROL · the one-decimal stamp of a window start is no break', EU.qtcTrendPoints([win(0, 410), win(15.4, 411)], 15).length, 2);
+      T.eq('an empty or absent trend gives no point', EU.qtcTrendPoints(null, 15).length + EU.qtcTrendPoints([], 15).length, 0);
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      if (app) {
+        T.ok(
+          'the card builds its points through the helper and maps the list to a line no more',
+          /UI\.qtcTrendPoints\(qt, 15\)/.test(app) && !/qt\.map\(\(p\) => \(\{ x: p\.tMin, y: p\.qtc \}\)\)/.test(app)
+        );
+        T.ok('…and the caption counts the breaks', /where a window has no delineated beat/.test(app));
+      } else {
+        T.skip('the card source was read', 'ecgdex-app.js is not readable in this lane');
+      }
     });
 
     group('§∅ the trio HR walk refuses an RR interval that touches a blanking run', 'ecgdex-dsp · sensor-trio · §∅ · source-scan · regression', function (T) {

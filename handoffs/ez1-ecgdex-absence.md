@@ -47,8 +47,11 @@ passes with 7 assertions.
 Item 4 is done and committed: `_epShortGap` writes `shortGapSec` on each epoch row and in both
 exports, and the group "255 F3" passes with 8 assertions.
 
-Next step: item 5 (the CVHR floor returns a `reason`). Then items 6 and 7,
-then typecheck, lint, `build.mjs --all`, the ECGDex goldens, `verify-fixtures`, the changeset and
+Items 5, 6 and 7 are done and committed. Item 5: the reason `N beats < 60`, group "255 I2". Item 6:
+`qtcTrendPoints` in `ecgdex-render.js`, wired in `ecgdex-app.js`, group "239 S4". Item 7: the word
+"annotated", held inside the group "255 F2".
+
+Next step: the gates. Run typecheck, lint, `build.mjs --all`, the ECGDex goldens, `verify-fixtures`, the changeset and
 the PR.
 
 ## Rules
