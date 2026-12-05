@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="92b39a7f3c64" data-compute-hash="3337af59302e">
+<html lang="en" data-manifest-hash="b1d9db82b81e" data-compute-hash="4e18842d777d">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3J8Fn0Pz2FxJuY+0BvYZosBTAoN13nk23Ze/6EHbPyk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-K0laG6/fP2u+GZU7/7/gOXZnd/qT5KPJcvZd1NPFAms=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UEDbdDwg7dUjyQeA+Y5O42sI8KhkzrG8eVsmP1C7XIA=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mGCQFkbweSwbA7neaIRXFbh/lEMA/AwTX5oKeiN9oWE=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3J8Fn0Pz2FxJuY+0BvYZosBTAoN13nk23Ze/6EHbPyk=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9G2s9MCu51zLyqpzDiKez6gJXJJpMeQF4Qk5IMFnVEg=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TuhHp76l7cS4CVPEuxIa1KZLASWHG/p4jrGChIUBPiw=' 'sha256-UEDbdDwg7dUjyQeA+Y5O42sI8KhkzrG8eVsmP1C7XIA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-o0zMbg5WwkzhSQU7t4kaxB7Vxhl0XWedtMt7hQKdKf4=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.7.0</title>
@@ -5922,7 +5922,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
 
   function _safe(v) {
-    return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
+    /* XW-1 (F-5) — ONLY A FINITE NUMBER IS MEASURED. A string, a boolean or an object passed
+       through as a value, where the four engines admit a finite number alone. */
+    return typeof v === 'number' && isFinite(v) ? v : null;
   }
 
   /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
@@ -6135,7 +6137,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="cpapdex-registry.js">/* ════════════════════════════════════════════════════════════════════════
@@ -11550,14 +11552,28 @@ __exports.CPAPDex = window.CPAPDex;
     return x >= 0 ? y : -y;
   }
 
+  /* XW-1 (Tern batch 233 F-2) — below this many points the Mann-Kendall test cannot reach
+     significance, so the label is `insufficient`, never `stable`. It equals
+     `CrossNightEnvelope.MK_MIN_N`; the test "XW-1 · every engine shares MK_MIN_N" pins the two. */
+  const MK_MIN_N = 4;
+
   // bootstrap 95% CI on (second-half mean − first-half mean)
-  function bootstrapDeltaCI(vals) {
+  /* XW-1 (F-4) — THE DELTA USES THE SAME WEIGHTS AS THE MEAN BESIDE IT. The engine publishes
+     `wmean(vals, w)`, but this delta read no weight, so a down-weighted partial night moved the
+     half means at full weight. Each half mean and each resample now carry the weight of the item
+     they drew. An absent `w` weighs every item 1, which gives the unweighted delta exactly. A
+     resample whose weights sum to 0 has no mean, so it leaves the distribution. */
+  function bootstrapDeltaCI(vals, w) {
     const n = vals.length;
     if (n < 7) return { delta: null, ci: null };
+    const wt = Array.isArray(w) && w.length === n ? w : vals.map(() => 1);
     const half = Math.floor(n / 2);
     const A = vals.slice(0, half),
       B = vals.slice(n - half);
-    const delta = mean(B) - mean(A);
+    const wA = wt.slice(0, half),
+      wB = wt.slice(n - half);
+    const delta = wmean(B, wB) - wmean(A, wA);
+    if (!isFinite(delta)) return { delta: null, ci: null };
     const B_iter = 1000,
       deltas = [];
     let seed = 12345;
@@ -11567,11 +11583,23 @@ __exports.CPAPDex = window.CPAPDex;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
-        rb = [];
-      for (let i = 0; i < A.length; i++) ra.push(A[Math.floor(rnd() * A.length)]);
-      for (let i = 0; i < B.length; i++) rb.push(B[Math.floor(rnd() * B.length)]);
-      deltas.push(mean(rb) - mean(ra));
+        rwa = [],
+        rb = [],
+        rwb = [];
+      for (let i = 0; i < A.length; i++) {
+        const j = Math.floor(rnd() * A.length);
+        ra.push(A[j]);
+        rwa.push(wA[j]);
+      }
+      for (let i = 0; i < B.length; i++) {
+        const j = Math.floor(rnd() * B.length);
+        rb.push(B[j]);
+        rwb.push(wB[j]);
+      }
+      const d = wmean(rb, rwb) - wmean(ra, rwa);
+      if (isFinite(d)) deltas.push(d);
     }
+    if (!deltas.length) return { delta: r2(delta), ci: null };
     deltas.sort((a, b) => a - b);
     return { delta: r2(delta), ci: [r2(quantile(deltas, 0.025)), r2(quantile(deltas, 0.975))] };
   }
@@ -11583,10 +11611,15 @@ __exports.CPAPDex = window.CPAPDex;
        (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
     const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
-    if (n < 2)
+    /* XW-1 (F-6) — WEIGHTS THAT SUM TO 0 MEASURE NOTHING. `wmean` answers no mean for them, and the
+       full return then published a median, a range and a slope beside a null mean. A series whose
+       weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
+    let sumW = 0;
+    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    if (n < 2 || !(sumW > 0))
       return {
         n,
-        mean: n ? r2(pts[0].v) : null,
+        mean: n === 1 && sumW > 0 ? r2(pts[0].v) : null,
         sd: null,
         // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
         // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
@@ -11711,7 +11744,7 @@ __exports.CPAPDex = window.CPAPDex;
       zLatest = z == null ? null : r2(Math.max(-Z_SAT, Math.min(Z_SAT, z)));
     }
     // significance
-    const boot = bootstrapDeltaCI(vals);
+    const boot = bootstrapDeltaCI(vals, w);
     // trend label by good-direction + Mann-Kendall significance
     /* DEEP-AUDIT-II §9.3 — the label's DIRECTION and its SIGNIFICANCE must come from the SAME test.
        `rising` was taken from the OLS slope while `signif` came from Mann–Kendall, so the sentence
@@ -11724,12 +11757,12 @@ __exports.CPAPDex = window.CPAPDex;
        DIRECTION, not what OLS is for.
        When the two disagree in sign the series has endpoint leverage worth knowing about, so it is
        reported rather than silently resolved. */
-    let trendLabel = 'stable';
+    let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
     const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
-    if (signif) {
+    if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
@@ -12423,6 +12456,7 @@ __exports.CPAPDex = window.CPAPDex;
   }
 
   var api = {
+    MK_MIN_N,
     crossNight,
     crossNightBlock,
     pressureChangePoints,
@@ -12631,6 +12665,17 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     'snore-lane-no-finite-sample': 'the snore channel holds cells and no number, so no snore was measured',
     'no-mask-on-snore-sample': 'the mask was never on while the snore channel ran',
     'events-outside-mask-on': 'every scored event falls outside the mask-on runs, so no event sits over the measured hours',
+    /* ∅ Tern batch 200 (244 M2, 256 F1, 256 F3) — the six tokens the mask-on denominator and the
+       session seam can write. Each one printed as a BARE KEY before this, and `_cpReason` has no
+       sentence to fall back on: a reader saw `mask-on-runs-unknown` and could not tell it from a
+       night that carried no lane. The absence of a lane, a set of runs this reader cannot place, a
+       denominator that was never measured and a mask that was never on are four different facts. */
+    'no-eve-lane': 'the recording carries no event channel, so no event was scored',
+    'no-usage-hours': 'no mask-on hour was measured, so the rate has no denominator',
+    'no-csl-lane': 'the recording carries no Cheyne-Stokes channel, so no periodic breathing was scored',
+    'mask-on-runs-unknown': 'the mask-on runs carry no wall clock, so a scored span cannot be placed inside them',
+    'no-mask-on-second': 'the pressure lane was measured and the mask was never on, so the share has no denominator',
+    'sessions-overlap': 'two sessions of this night overlap, so the summed hours count one stretch twice',
     unstated: 'the lane refused and stated no reason'
   };
   function _cpReason(token) {
@@ -12723,12 +12768,24 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
    on the card that leads with the number. The owner's 2026-09-17 ruling makes reduced coverage
    ANNOTATE rather than refuse, so the value stays and the span travels beside it. When the node
    refused the rate it already states its own token, and that token is the honest sub. */
-  function _cpAhiSub(nm) {
+  /* ∅ Tern batch 200 (236 S1) — the UNMEASURED SESSIONS of the night the rate was pooled over.
+     The pooled denominator holds only the sessions that measured a mask-on hour, so a night with one
+     measured session of three published a rate over a third of itself and the tile said nothing. The
+     count annotates; the owner's ruling of 2026-09-17 keeps the value, because reduced coverage is
+     not a discontinuity. The clause is silent when every session measured one, and when the night
+     states no count at all (an export written before the DSP published it). */
+  function _cpUnmeasuredClause(night) {
+    var n = night && night.nSessions;
+    var unk = night && night.usageUnknownSessions;
+    if (!(typeof n === 'number' && n > 0) || !(typeof unk === 'number' && unk > 0)) return '';
+    return ' \u00b7 ' + unk + ' of ' + n + ' session' + (n === 1 ? '' : 's') + ' with no measured mask-on time';
+  }
+  function _cpAhiSub(nm, night) {
     /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
        bare token does not tell a reader that the device kept scoring after the mask came off. The
        dictionary above already holds the sentence for every token the node can write. */
     if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored';
-    return nm.usageHours == null ? 'device-scored \u00b7 mask-on span unstated' : 'device-scored over ' + fnum(nm.usageHours, 2) + ' h mask-on';
+    return (nm.usageHours == null ? 'device-scored \u00b7 mask-on span unstated' : 'device-scored over ' + fnum(nm.usageHours, 2) + ' h mask-on') + _cpUnmeasuredClause(night);
   }
 
   function renderKPIs(night) {
@@ -12737,7 +12794,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
     var out = '';
     var ahiS = sev(5, 15, nm.residualAHI, true);
-    out += kpiTile('residualAHI', fnum(nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, _cpAhiSub(nm));
+    out += kpiTile('residualAHI', fnum(nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, _cpAhiSub(nm, night));
     /* §∅ — `usageHours` is mask-on hours (pressure > 0). When the DSP could not measure
        them it publishes `usageReason` and nulls the pooled figure; drawing the recording
        envelope under this label would answer the refused question with a different one.
@@ -12793,7 +12850,15 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         '</div><div class="kpi-sub">' +
         esc(_cpOdiSub(night)) +
         '</div></div>';
-    out += kpiTile('periodicBreathingPct', fnum(nm.periodicBreathingPct, 1) + '<span class="kpi-u">%</span>', sev(2, 10, nm.periodicBreathingPct, true), 'Cheyne-Stokes / PB');
+    /* ∅ Tern batch 200 (244 M2) — the share now divides by the mask-on seconds and names the
+       absence it met, so the tile states the token instead of drawing the em-dash every absence
+       draws. A measured share carries no reason and keeps the original sub. */
+    out += kpiTile(
+      'periodicBreathingPct',
+      fnum(nm.periodicBreathingPct, 1) + '<span class="kpi-u">%</span>',
+      sev(2, 10, nm.periodicBreathingPct, true),
+      nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : 'Cheyne-Stokes / PB'
+    );
     // DEVICE SUMMARY (STR.edf) — device-DECLARED mode + prescription + device-scored RERA/CSR. Only
     // shown when a STR.edf was loaded; every value badged; the device declaration sits beside (never
     // replaces) the inferred `mode` above. A cross-check line pairs device CSR with CPAPDex's own PB%.
@@ -13098,7 +13163,13 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       metricTile('centralIndex', fnum(nm.centralIndex, 2), sev(5, 10, nm.centralIndex, true)) +
       metricTile('hypopneaIndex', fnum(nm.hypopneaIndex, 2), sev(5, 15, nm.hypopneaIndex, true)) +
       metricTile('reraIndex', fnum(nm.reraIndex, 2), sev(5, 15, nm.reraIndex, true)) +
-      metricTile('periodicBreathingPct', fnum(nm.periodicBreathingPct, 2), sev(2, 10, nm.periodicBreathingPct, true)) +
+      metricTile(
+        'periodicBreathingPct',
+        fnum(nm.periodicBreathingPct, 2),
+        sev(2, 10, nm.periodicBreathingPct, true),
+        // ∅ Tern batch 200 (244 M2) — the twin of the KPI above; the sub is the only line that can say why.
+        nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : null
+      ) +
       '</div></div>'
     );
   }
@@ -13166,9 +13237,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     );
   }
 
-  /* The pooled night carries no `breathRateReason`. When the pooled rate is null, every session lacked
-     a rate (the pool divides whenever any session measured one), so each session's own reason is a true
-     statement about this night. Distinct reasons join; none ⇒ the tile stays silent. */
+  /* ∅ Tern batch 214 (256 F2) — THE POOLED NIGHT NOW CARRIES `breathRateReason`, and this comment
+     said it does not. The fallback below stays, because an export written before that change carries
+     the session reasons only: when the pooled rate is null, every session lacked a rate (the pool
+     divides whenever any session measured one), so each session's own reason is a true statement
+     about this night. Distinct reasons join; none ⇒ the tile stays silent. */
   function _cpSessionReasons(night, key) {
     var seen = [];
     (night.sessions || []).forEach(function (s) {
@@ -13180,7 +13253,10 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
 
   function ventCard(night) {
     var m = night.metrics || {};
-    var brReason = m.breathRate == null ? m.breathRateReason || _cpSessionReasons(night, 'breathRateReason') : null;
+    /* The lane reasons are prose in the detector's own words, and the pooled tokens
+       (`mixed-absences`, `unstated`) are keys. `_cpReason` prints a key's sentence and leaves prose
+       as written, so one call states both. */
+    var brReason = m.breathRate == null ? _cpReason(m.breathRateReason || _cpSessionReasons(night, 'breathRateReason')) || null : null;
     /* Tern batch 191 S2 — the two lanes now null a share they had no finite cell for and name the
        lane beside it. Without these the tiles drew the same em-dash a recording with no PLD file
        draws, and before the DSP fix they drew a measured-looking `0.0`. A measured share carries no
@@ -13280,7 +13356,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       rows += row(
         '🔗',
         'AHI ↔ ODI: ' + cross.concordance,
-        'Residual AHI <b>' + fnum(cross.ahi, 1) + '/hr</b> vs ODI <b>' + fnum(cross.odi, 1) + '/hr</b> — ' + esc(cross.concordanceNote) + '.',
+        /* ∅ Tern batch 215 (266 S1) — three graded numbers, no disc. Every number a reader sees
+           carries the grade of the metric it belongs to, and these are the registry's own ids. */
+        'Residual AHI <b>' + evBadge('residualAHI') + fnum(cross.ahi, 1) + '/hr</b> vs ODI <b>' + evBadge('odi') + fnum(cross.odi, 1) + '/hr</b> — ' + esc(cross.concordanceNote) + '.',
         cross.concordance === 'concordant' ? 'ok' : 'warn'
       );
     } else {
@@ -13290,11 +13368,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       rows += row(
         '💨',
         'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : cross.leakImpact === 'leak-ok' ? 'leak not confounding' : 'watch the seal'),
-        esc(cross.leakNote) + ' (large-leak ' + fnum(cross.largeLeakPct, 1) + '% of therapy).',
+        esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fnum(cross.largeLeakPct, 1) + '% of therapy).',
         cross.leakImpact === 'leak-confounded' ? 'bad' : cross.leakImpact === 'leak-high-ahi-ok' ? 'warn' : 'ok'
       );
     }
-    return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?') + rows + '</div>';
+    return '<div class="card">' + cardHead('Cross-Metric Read', 'does the story hang together?', 'residualAHI') + rows + '</div>';
   }
 
   function sessionsCard(night) {
@@ -13317,6 +13395,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           '<span class="sess-meta">' +
           fnum(s.durMin, 0) +
           ' min · ' +
+          /* ∅ Tern batch 215 (266 S3) — the row prints the node's own mask-on hours, which the
+             registry grades, and carried no disc. The badge sits before the number it grades. */
+          evBadge('usageHours') +
           fnum(s.usageHours, 2) +
           ' h · ' +
           (s.mode || '—') +
@@ -13335,11 +13416,16 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
            figure is the session's own, and the row stays silent when the session states none or
            when it measured nothing off. */
         if (s.maskOffMin) line += '<div class="sess-gap">⟂ mask off ' + fnum(s.maskOffMin, 1) + ' min inside this session</div>';
-        if (gap) line += '<div class="sess-gap">⟂ off-mask gap ' + fnum(gap.gapMin, 1) + ' min before next session</div>';
+        /* ∅ Tern batch 200 (256 F3) — AN OVERLAPPING PAIR HAS NO GAP. The DSP now nulls `gapMin`
+           for a pair whose second session starts before the first one ends and states `overlapMin`
+           beside it, so this line drew "off-mask gap — min" over a stretch that was double-counted.
+           The two facts take two sentences, and a pair the DSP could not judge draws neither. */
+        if (gap && gap.overlapMin != null) line += '<div class="sess-gap">⟂ overlaps the next session by ' + fnum(gap.overlapMin, 1) + ' min · ' + _cpReason('sessions-overlap') + '</div>';
+        else if (gap && gap.gapMin != null) line += '<div class="sess-gap">⟂ off-mask gap ' + fnum(gap.gapMin, 1) + ' min before next session</div>';
         return line;
       })
       .join('');
-    return '<div class="card">' + cardHead('Sessions', night.nSessions + ' tonight · one night, off-mask gaps preserved') + rows + '</div>';
+    return '<div class="card">' + cardHead('Sessions', night.nSessions + ' tonight · one night, off-mask gaps preserved', 'usageHours') + rows + '</div>';
   }
 
   /* Ganglior event stream — what this node puts on the bus */
@@ -13645,18 +13731,29 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           '<span class="sess-meta">' +
           /* The rows sit under a compliance percentage the DSP scores on MASK-ON hours, so each
              row states the same quantity. A night that measured none says so. */
+          /* ∅ Tern batch 215 (266 S2) — the row prints three graded values and carried no disc. The
+             badge goes on the value, never on the header, because the header grades nothing. */
+          evBadge('usageHours') +
           (nightUsageH(n) != null ? fnum(nightUsageH(n), 1) + ' h' : '—' + (nm.usageReason ? ' ' + _cpReason(nm.usageReason) : '')) +
           ' · ' +
           n.nSessions +
           ' session' +
           (n.nSessions === 1 ? '' : 's') +
           '</span>' +
-          '<span class="sess-ev">AHI ' +
+          '<span class="sess-ev">' +
+          evBadge('residualAHI') +
+          'AHI ' +
           fnum(nm.residualAHI, 1) +
+          /* ∅ Tern batch 200 (236 S1) — the row states the sessions this night could not measure a
+             mask-on hour for, the same clause the tile carries. The rate is pooled over the measured
+             ones only, so the count is the coverage of the number beside it. */
+          _cpUnmeasuredClause(n) +
           /* ∅ The sign was glued to `fnum`'s em dash, so an unmeasured leak printed `leak —%` — a
              unit over no value. The session row above already keeps the sign inside the measured
              arm, and this row now matches it. Tern batch 130 F4. */
-          ' · leak ' +
+          ' · ' +
+          evBadge('largeLeakPct') +
+          'leak ' +
           (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%') +
           ' · ' +
           ((n.sessions || []).some(function (s) {
@@ -14268,20 +14365,36 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
 
     // findings first (headline impression + notable flags)
     h += '<div class="ccl-sec">Findings</div>';
+    /* ∅ Tern batch 215 (266 S4) — FOUR GRADED NUMBERS, NO DISC. The findings were plain strings
+       escaped as a block, so no badge could travel with them. Each finding now carries the id of the
+       metric it states, the badge is emitted as markup and only the SENTENCE is escaped. A finding
+       that states no graded number passes a null id and draws no disc. */
     var findings = [];
+    function finding(id, text) {
+      findings.push({ id: id, text: text });
+    }
     var ahi = m.residualAHI;
     if (ahi != null) {
       var band =
         ahi < 5 ? 'well controlled (AHI < 5)' : ahi < 15 ? 'mild residual events (AHI 5\u201315)' : ahi < 30 ? 'moderate residual events (AHI 15\u201330)' : 'severe residual events (AHI \u2265 30)';
-      findings.push('Latest night: residual AHI ' + fnum(ahi, 1) + '/hr \u2014 ' + band + '.');
+      finding('residualAHI', 'Latest night: residual AHI ' + fnum(ahi, 1) + '/hr \u2014 ' + band + '.');
     }
     if (m.largeLeakPct != null && m.largeLeakPct > 5)
-      findings.push('Large-leak ' + fnum(m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
+      finding('largeLeakPct', 'Large-leak ' + fnum(m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
     if (m.centralIndex != null && m.centralIndex > 5)
-      findings.push('Central apnea index ' + fnum(m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
-    if (recHours != null && recHours < 4) findings.push('Therapy ' + fnum(recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
-    if (findings.length) h += '<div class="ccl-impression">' + findings.map(esc).join('<br>') + '</div>';
-    else if (ahi != null) h += '<div class="ccl-impression">' + esc('Latest night: residual AHI ' + fnum(ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
+      finding('centralIndex', 'Central apnea index ' + fnum(m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
+    if (recHours != null && recHours < 4) finding('usageHours', 'Therapy ' + fnum(recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
+    if (findings.length)
+      h +=
+        '<div class="ccl-impression">' +
+        findings
+          .map(function (f) {
+            return (f.id ? evBadge(f.id) : '') + esc(f.text);
+          })
+          .join('<br>') +
+        '</div>';
+    else if (ahi != null)
+      h += '<div class="ccl-impression">' + evBadge('residualAHI') + esc('Latest night: residual AHI ' + fnum(ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
     else h += '<div class="ccl-none">No summary metrics in this export.</div>';
 
     // KPIs — each carries an inline evidence badge (coverage mandate)
@@ -16165,8 +16278,11 @@ const { CpapRender } = __require('cpapdex-render.js');
         '<div class="nh-meta">' +
         (D ? D.fmtClock(CURRENT.t0Ms) : '') +
         ' start · ' +
-        (CURRENT.therapyHours != null ? CURRENT.therapyHours + ' h' : 'unknown hours of') +
-        ' therapy · ' +
+        nightHoursLine(CURRENT, {
+          badge: global.CpapRegistry && global.CpapRegistry.evBadge ? global.CpapRegistry.evBadge('usageHours') : '',
+          reasonText: global.CpapRender && global.CpapRender.reasonText ? global.CpapRender.reasonText : null
+        }) +
+        ' · ' +
         CURRENT.nSessions +
         ' session' +
         (CURRENT.nSessions === 1 ? '' : 's') +
@@ -16863,13 +16979,46 @@ const { CpapRender } = __require('cpapdex-render.js');
    Dates via CpapDsp.fmt* (Clock Contract); every cell via csvCell so an un-computed
    metric is blank, never a fabricated 0. Oximetry columns come from the night's first
    SpO₂-bearing session and stay blank on nights with no oximeter connected. */
-  function exportCSV() {
-    var nights = (LOADED_NIGHTS || []).slice().sort(_cpByStamp('t0Ms'));
-    if (!nights.length) return;
-    var D = CpapDsp;
+  /* ∅ CTH-1 (Tern batch 248 F1) — `night.therapyHours` SUMS the sessions' wall spans, so the
+     mask-off time inside a session is in it. The header printed it as "h therapy" and the CSV
+     wrote it under "Therapy h": a night that recorded 2.0 h with the mask on for 1.0 h read as
+     2.0 h of therapy. The span keeps its figure under a RECORDED label, and the mask-on figure is
+     `metrics.usageHours`, the pooled figure the usage tile already draws. An unmeasured mask-on
+     figure prints no number: the header names the reason, and the CSV leaves the cell empty beside
+     a reason cell. */
+  function _cpFin(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  function nightMaskOn(n) {
+    var m = n && n.metrics;
+    if (m && _cpFin(m.usageHours)) return { hours: m.usageHours, reason: null };
+    return { hours: null, reason: !m ? 'no-night-metrics' : m.usageReason ? String(m.usageReason) : 'unstated' };
+  }
+  /* The hours clause of the night header. `opts.badge` is the evidence disc of the mask-on figure
+     and `opts.reasonText` turns a reason token into words; both are optional, so the clause is a
+     pure function of the night. The result is HTML: every non-literal part is a number or escaped. */
+  function nightHoursLine(n, opts) {
+    var o = opts || {},
+      on = nightMaskOn(n),
+      rec = n && _cpFin(n.therapyHours) ? n.therapyHours + ' h recorded' : 'recorded span unknown',
+      why = on.hours == null ? (typeof o.reasonText === 'function' ? o.reasonText(on.reason) : on.reason) : null;
+    return rec + ' · ' + (on.hours != null ? (o.badge || '') + +on.hours.toFixed(2) + ' h mask on' : 'mask-on hours not measured (' + _cpEsc(why) + ')');
+  }
+  function _cpEsc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  /* The rows of the summary CSV, header row first. Pure, so the test reads the rows the file gets. */
+  function summaryCsvRows(nights, fmtDate) {
     var head = [
       'Date',
-      'Therapy h',
+      'Recorded h',
+      'Mask-on h',
+      'Mask-on h absent reason',
       'Sessions',
       'Residual AHI (/hr)',
       'Obstructive (/hr)',
@@ -16884,15 +17033,18 @@ const { CpapRender } = __require('cpapdex-render.js');
       'SpO2 Mean (%)'
     ];
     var rows = [head];
-    nights.forEach(function (n) {
+    (nights || []).forEach(function (n) {
       var nm = n.metrics || {};
       var s0 = (n.sessions || []).filter(function (s) {
         return s.oximetry && s.oximetry.available;
       })[0];
       var o = (s0 && s0.oximetry) || {};
+      var on = nightMaskOn(n);
       rows.push([
-        D ? D.fmtDate(n.t0Ms) : '',
+        fmtDate ? fmtDate(n.t0Ms) : '',
         n.therapyHours,
+        on.hours,
+        on.reason,
         n.nSessions,
         nm.residualAHI,
         nm.obstructiveIndex,
@@ -16907,6 +17059,21 @@ const { CpapRender } = __require('cpapdex-render.js');
         o.spo2Mean
       ]);
     });
+    return rows;
+  }
+  /* CTH-1 END */
+  function exportCSV() {
+    var nights = (LOADED_NIGHTS || []).slice().sort(_cpByStamp('t0Ms'));
+    if (!nights.length) return;
+    var D = CpapDsp;
+    var rows = summaryCsvRows(
+      nights,
+      D
+        ? function (t) {
+            return D.fmtDate(t);
+          }
+        : null
+    );
     var blob = new Blob([csvDoc(rows)], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -17043,6 +17210,8 @@ const { CpapRender } = __require('cpapdex-render.js');
   else init();
 
   global.CpapApp = {
+    nightHoursLine: nightHoursLine,
+    summaryCsvRows: summaryCsvRows,
     groupEdfFiles: groupEdfFiles,
     analyzeSet: analyzeSet,
     mergeNights: mergeNights,
