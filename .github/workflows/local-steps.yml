@@ -157,6 +157,9 @@ jobs:
       - name: verify:brief-header-claims
         if: ${{ !cancelled() }}
         run: npm run -s verify:brief-header-claims
+      - name: verify:brief-verified-by
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:brief-verified-by
       - name: verify:paper-references
         if: ${{ !cancelled() }}
         run: npm run -s verify:paper-references

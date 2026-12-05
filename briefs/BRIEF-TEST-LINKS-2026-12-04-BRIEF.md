@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED — 2026-12-04 · **Created:** 2026-12-04
+**Status:** DONE — 2026-12-04 · **Created:** 2026-12-04
 
 # A DONE brief names the test that proves it, and a gate reds when that test is gone
 
@@ -95,11 +95,13 @@ A ratchet in the shape of `tools/brief-header-claims.mjs`:
 
 ## Acceptance
 
-- [ ] §8d¹ resolves `VERIFIED-BY` lines and reds on `missing-file`, `test-gone` and
+- [x] §8d¹ resolves `VERIFIED-BY` lines and reds on `missing-file`, `test-gone` and
       `ambiguous-needle`, each with a selftest case.
-- [ ] The requirement ratchet refuses a new DONE stamp without a link and accepts the `none` form.
-- [ ] Both emit one `tepna.verdict/1` object.
-- [ ] This brief carries its own `VERIFIED-BY` line when it moves to DONE.
-- [ ] `npm run check` passes.
+- [x] The requirement ratchet refuses a new DONE stamp without a link and accepts the `none` form.
+- [x] Both emit one `tepna.verdict/1` object.
+- [x] This brief carries its own `VERIFIED-BY` line when it moves to DONE.
+- [x] `npm run check` passes.
+
+VERIFIED-BY tests/dex-tests.js#Brief VERIFIED-BY links name a test that still exists
 
 Fleet-Session: Kestrel

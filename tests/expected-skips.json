@@ -45,6 +45,7 @@
       "Analysis tools are self-contained (file://-safe — no external src / no file worker) :: env.analysisTools provided to the runner",
       "Beat attenuation — the alpha = 1 control must be able to fail :: attenuation core is wired into this lane",
       "Biome actually reads every file it claims to check (no silent maxSize skip) :: env.biomeCoverage provided to the runner",
+      "Brief VERIFIED-BY links name a test that still exists (8d¹, BRIEF-TEST-LINKS) :: env.claudeMdClaims.verifiedBy provided to the runner",
       "CLAUDE.md claims match the tree (CLAIM markers) :: env.claudeMdClaims provided to the runner",
       "CLAUDE.md §👥.4 — the EXIT= sentinel carries a liveness guard :: env.claudeMdClaims provided to the runner",
       "CPAPDex absence — a pressure lane with no number, and the night leak reason that reads its sessions (Tern batch 161 F1, batch 172 F1) :: the leak sentence legs",

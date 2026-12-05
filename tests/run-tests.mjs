@@ -101,6 +101,7 @@ import { classify as commitShape, classifyRootAdd as commitShapeRootAdd, KNOWN_R
 import { parseStamps as tpParseStamps, STAMP_ROOTS as TP_ROOTS, STAMP_FILES as TP_FILES, rootAccepts as tpRootAccepts, sha12 as tpSha12 } from '../tools/table-provenance-core.mjs';
 import { docsConstantsPins, pinnedByDocsConstants, resolveSourcedClaim } from '../tools/claim-source.mjs';
 import * as claimSource from '../tools/claim-source.mjs';
+import * as verifiedByCore from '../tools/verified-by-core.mjs';
 import { CHECKS as DOCS_CONSTANTS_CHECKS } from '../tools/docs-constants.mjs';
 import * as probeEquivalence from '../tools/probe-equivalence.mjs';
 import { elementBlocks, stripElement, stripTags } from '../tools/strip-markup.mjs';
@@ -2501,6 +2502,31 @@ function readClaudeMdClaims() {
     }
   }
 
+  /* ── VERIFIED-BY: a DONE brief names the test that proves it (BRIEF-TEST-LINKS) ─────────────────
+     The same reach as the sourced claims, narrowed to `briefs/`: a link names a test, and only a brief
+     makes the "this holds" statement the link backs. `tools/verified-by-core.mjs` is the one parser
+     and the one resolver; `tools/brief-verified-by.mjs` asks only whether a link is present. A link
+     whose file or test is gone REDS here, never skips — that is the rot this exists to catch. */
+  const verifiedBy = [];
+  let verifiedByFiles = 0;
+  const readRepo = (f) => {
+    const a = join(ROOT, f);
+    if (!existsSync(a)) return null;
+    try {
+      return readFileSync(a, 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  for (const [where, text] of claimFiles) {
+    if (where.indexOf('briefs/') !== 0) continue;
+    verifiedByFiles++;
+    for (const link of verifiedByCore.parseVerifiedBy(text)) {
+      const got = verifiedByCore.resolveVerifiedBy(link, readRepo);
+      verifiedBy.push({ where, line: link.line, kind: link.kind, path: link.path, needle: link.needle, matches: got.matches, reason: got.reason });
+    }
+  }
+
   return {
     claudeMd,
     claims,
@@ -2511,6 +2537,9 @@ function readClaudeMdClaims() {
     ownedBundles,
     orchestrators,
     sourced,
+    verifiedBy,
+    verifiedByFiles,
+    verifiedByCore,
     claimFilesScanned: claimFiles.length,
     claimRootCounts,
     docsConstantsPins: docsConstantsPins(DOCS_CONSTANTS_CHECKS)
