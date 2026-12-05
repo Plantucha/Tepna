@@ -635,7 +635,7 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | Doc | What it is | Role |
 |---|---|---|
 | [`BRIEF-HEADER-CLAIM-RATCHET-2026-10-17-BRIEF.md`](briefs/BRIEF-HEADER-CLAIM-RATCHET-2026-10-17-BRIEF.md) | **DONE — 2026-10-17: a triage stamp asserted four nodes sit at zero equivalence entries; they carried 26 / 48 / 71 / 100.** | Brief *(DONE 2026-10-17)* |
-| [`BRIEF-TEST-LINKS-2026-12-04-BRIEF.md`](briefs/BRIEF-TEST-LINKS-2026-12-04-BRIEF.md) | **A DONE brief names the test that proves it, and a gate reds when that test is gone.** One `VERIFIED-BY <path>#<needle>` form resolved by §8d¹, plus a ratchet on new DONE stamps; 494 DONE briefs measured, 1 names a test group. | Brief *(PROPOSED 2026-12-04)* |
+| [`BRIEF-TEST-LINKS-2026-12-04-BRIEF.md`](briefs/BRIEF-TEST-LINKS-2026-12-04-BRIEF.md) | **A DONE brief names the test that proves it, and a gate reds when that test is gone.** One `VERIFIED-BY <path>#<needle>` form resolved by §8d¹, plus a ratchet on new DONE stamps; 494 DONE briefs measured, 1 names a test group. | Brief *(DONE 2026-12-04)* |
 | [`API-LANE-FINDINGS-2026-10-13-BRIEF.md`](briefs/API-LANE-FINDINGS-2026-10-13-BRIEF.md) | **IN-PROGRESS — the API coder lanes of 2026-10-13: 35 PATCH, 153 NO_PATCH, 20 NOT_A_DEFECT and 14 LOST verdicts over RESIDUE rows, mutants, briefs and a deep audit, with …** | Record + follow-up plan *(IN-PROGRESS 2026-10-17)* |
 | [`API-LANE-VERDICTS-2026-10-13.json`](audits/API-LANE-VERDICTS-2026-10-13.json) | **Ledger** | Machine-readable record |
 | [`EXPORT-SCRUB-ALLOWLIST-2026-10-07-BRIEF.md`](briefs/EXPORT-SCRUB-ALLOWLIST-2026-10-07-BRIEF.md) | **DONE — 2026-10-12: the export scrub is a key-driven deny-list; invert it to an allow-list.** | Brief *(DONE)* |

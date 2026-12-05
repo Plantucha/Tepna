@@ -252,6 +252,11 @@
      "since": "2026-11-26",
      "wrapper": "judgeRootOrDie",
      "reading": "the audit reads the trio corpus and the stamps of the tree it resolves and stamps that tree commit on the verdict, so a cross-checkout run would judge another work-unit corpus under this branch commit"
+    },
+    "tools/brief-verified-by.mjs": {
+     "since": "2026-12-04",
+     "wrapper": "judgeRootOrDie",
+     "reading": "the tool reads `briefs/` of the tree it resolves, asks git for each brief at `--base`, and stamps `producedBy.commit`, so a cross-checkout run would judge another work-unit’s stamps under this branch’s commit"
     }
    },
    "exempt": {
