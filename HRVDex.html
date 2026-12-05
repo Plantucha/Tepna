@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="23d62945304b" data-compute-hash="2f37f755f27a">
+<html lang="en" data-manifest-hash="bb332a08451a" data-compute-hash="4a591fc192ca">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3FFcaCEAopKFAzq9Y0QJ5lOGPQItTlnC71AshMZlnlo=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MP4Ttu0gAYoIG3boZKQLHqZkC90sJt11eb3ZHhjN7HM=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-ZDj/gxA/6FVTfQ6oZ5CFkw1Lp5uCjo41gNf+cvwIeYQ=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.6.0</title>
@@ -3324,12 +3324,21 @@ body.light .readiness-subscore { background: rgba(0,0,0,.02); border-color: rgba
 :root{ --fs-body: clamp(13px, 0.4vw + 11.5px, 14px); }
 body.light .topbar::after{ opacity:.25; }
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="Additive multi-day HRV ledger. HRVDex is the local HRV summaries analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/HRVDex">
-<meta property="og:url" content="https://tepna.net/HRVDex">
+<meta name="theme-color" content="#070A0E">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="HRVDex — HRV summaries analyzer · Tepna">
+<meta property="og:description" content="Additive multi-day HRV ledger. HRVDex is the local HRV summaries analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/HRVDex">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HRVDex — HRV summaries analyzer · Tepna">
+<meta name="twitter:description" content="Additive multi-day HRV ledger. HRVDex is the local HRV summaries analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
 </head>
 <body>
 <noscript>
@@ -4548,7 +4557,20 @@ body.light .topbar::after{ opacity:.25; }
     axisGrid(ctx, X, Y, W, H, lo, hi, gridC, tickC, 'left', yTitle);
     if (hasY2) axisGrid(ctx, X, Y, W, H, lo2, hi2, gridC, tickC, 'right', null);
 
+    /* ONE DAY, ONE X. `opts.xDays` gives one day number per point, and the line then places each point
+       by its day. Two sessions on one day share an x, so a day with k sessions no longer reads k days
+       wide. The engine uses the array only when it holds one finite, non-decreasing day per point and
+       its first and last days differ. Any other array keeps the index axis. */
+    var xd = get(opts, ['xDays'], null);
+    if (xd) {
+      var okDays = Array.isArray(xd) && xd.length === n && n > 1 && xd[n - 1] > xd[0];
+      for (var di = 0; okDays && di < n; di++) {
+        if (!isNum(xd[di]) || (di > 0 && xd[di] < xd[di - 1])) okDays = false;
+      }
+      if (!okDays) xd = null;
+    }
     var xAt = function (i) {
+      if (xd) return X + ((xd[i] - xd[0]) / (xd[n - 1] - xd[0])) * W;
       return n > 1 ? X + (i / (n - 1)) * W : X + W / 2;
     };
     var yAt = function (v, y2) {
@@ -11715,7 +11737,12 @@ body.light .topbar::after{ opacity:.25; }
         unit: 'recording',
         items: list,
         t0Of: (r) => (r && isFinite(r._tMs) ? r._tMs : null),
-        weightOf: () => 1,
+        /* HQ-1 (Tern batch 203, 252 F2) — A ROW THAT STATES NO BEAT COUNT HAS NO MEASURED WEIGHT. The
+           rule answered 1 for every row, so a row with no count weighed as one full reading. A row
+           that states `_beats` keeps 1. A row that states none answers null, and the envelope marks
+           it `weightAbsent` and keeps it in the population (reduced coverage annotates). The weights
+           still follow no coverage share, so `coverageWeighted` stays false. */
+        weightOf: (r) => (r && typeof r._beats === 'number' && isFinite(r._beats) ? 1 : null),
         coverageWeighted: false,
         crossNight: crossNight,
         metrics: METRICS
@@ -12034,9 +12061,14 @@ body.light .topbar::after{ opacity:.25; }
     const _stamps = [];
     for (let _si = 1; _si < lines.length; _si++) {
       const _sc = _hrvSplitCsv(lines[_si]);
-      if (_sc.length < 5 || _hrvFieldCount(_sc, headers.length) !== headers.length) continue;
+      /* HQ-1 (Tern batch 230, 281 F1) — THE SCAN READS EVERY LINE THAT HOLDS A STAMP. It used the row
+         parser's cell-count rule, so a line with a wrong cell count gave no proof. If that line held
+         the only day over 12, the kept rows read in the default order and `06/12` became 6 December.
+         A stamp cell is evidence of the file's order whatever the rest of its line holds. The row
+         parser below still drops the line and counts it. */
       const _sd = _dIdx >= 0 && _sc[_dIdx] ? _sc[_dIdx].trim().replace(/\r/g, '') : '';
       const _st = _tIdx >= 0 && _sc[_tIdx] ? _sc[_tIdx].trim().replace(/\r/g, '') : '';
+      if (!_sd && !_st) continue;
       _stamps.push(_st && !/\d{1,2}:\d{2}/.test(_sd) ? (_sd + ' ' + _st).trim() : _sd || _st);
     }
     const _order = typeof DexClock !== 'undefined' && DexClock.resolveDMY ? DexClock.resolveDMY(_stamps, true) : { dmy: true, locked: false };
@@ -12191,6 +12223,8 @@ body.light .topbar::after{ opacity:.25; }
   /* `_beats` stays too (HI-2): it counts the record's intervals, so it describes the record that
      refused rather than a value measured over it. */
   const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
+  /* The four stage buckets an upstream export fills (`ecgdex-dsp.js` `stageMin`). */
+  const HRV_STAGE_BUCKETS = ['Wake', 'REM', 'Light', 'Deep'];
   /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
      (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
      an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
@@ -12217,7 +12251,7 @@ body.light .topbar::after{ opacity:.25; }
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -12536,12 +12570,19 @@ body.light .topbar::after{ opacity:.25; }
     // which _hrvIsAllNight reads as "not provably all-night" (i.e. keep spot-sample treatment).
     const _epochs = (env.timeseries && env.timeseries.epochs) || null;
     const _stage = (env.sleep && env.sleep.stageMinutes) || null;
+    let spanReason = null;
     let spanMin = n(rec.durationMin); //  1 · an emitter that states it outright (PulseDex)
     if (spanMin == null && _epochs && _epochs.length) spanMin = _epochs.length * 5; //  2 · 5-min epoch grid (ECGDex rich)
     if (spanMin == null && _stage) {
       //  3 · time in bed = every stage bucket, wake included
-      const t = Object.keys(_stage).reduce((a, k) => a + (n(_stage[k]) || 0), 0);
-      if (t > 0) spanMin = t;
+      /* HQ-1 (S2) — A PARTIAL STAGE BLOCK GIVES NO SPAN. An absent bucket read as 0, so a block with
+         three buckets summed to a short span, and the span decides the all-night class. The sum is
+         time in bed only when each of the four buckets holds a number. */
+      const _buckets = HRV_STAGE_BUCKETS.map((k) => n(_stage[k]));
+      if (_buckets.every((v) => v != null)) {
+        const t = _buckets.reduce((a, v) => a + v, 0);
+        if (t > 0) spanMin = t;
+      } else spanReason = 'stage-block-partial';
     }
     /* ── THE UPSTREAM'S VALIDITY BLOCK TRAVELS WITH THE ROW (residue row
        `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -12584,6 +12625,7 @@ body.light .topbar::after{ opacity:.25; }
       tMs,
       offsetMin: rec.offsetMin == null ? null : rec.offsetMin,
       _spanMin: spanMin,
+      _spanReason: spanMin == null ? spanReason : null,
       _upNode: upNode,
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
@@ -12770,8 +12812,12 @@ body.light .topbar::after{ opacity:.25; }
       const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow > r._vlf;
       const _hasBands = r._hf > 0 && r._lf > 0 && r._vlf > 0;
       r.d_lfhf = _hasLfHf ? r._lf / r._hf : NaN;
-      r.d_hfnu = _hasNu && _all(r._hf) ? (r._hf / (r._totalPow - r._vlf)) * 100 : NaN;
-      r.d_lfnu = _hasNu && _all(r._lf) ? (r._lf / (r._totalPow - r._vlf)) * 100 : NaN;
+      /* HQ-1 (Tern batch 203, 252 F1) — A BAND POWER OF 0 IS NO READING. `_all` accepts a literal 0,
+         so a vendor `HF` cell of 0 published an HF n.u. of 0 % and a row whose `d_lfhf` refused the
+         same cell. A spectral band of a real recording holds power, so both shares ask the question
+         `_hasLfHf` asks: is the band above zero. */
+      r.d_hfnu = _hasNu && r._hf > 0 ? (r._hf / (r._totalPow - r._vlf)) * 100 : NaN;
+      r.d_lfnu = _hasNu && r._lf > 0 ? (r._lf / (r._totalPow - r._vlf)) * 100 : NaN;
       r.d_vlf_pct = r._totalPow > 0 && r._vlf != null ? (r._vlf / r._totalPow) * 100 : NaN;
       r.d_svi = _hasLfHf ? Math.log(r._lf) - Math.log(r._hf) : NaN;
       // spectral entropy over normalized [hf,lf,vlf] — needs all THREE bands; the old `||0.0001` floor
@@ -13027,9 +13073,8 @@ body.light .topbar::after{ opacity:.25; }
     // Rolling windows  (`_rows`, not `allRows` — see the note on the pass above)
     _rows.forEach((r, i, arr) => {
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const rmssd7 = _dayWindow(arr, i, 7, _hasRmssd)
-        .map((x) => x._rmssd)
-        .filter((v) => !isNaN(v) && v > 0);
+      const _rmssd7rows = _dayWindow(arr, i, 7, _hasRmssd).filter((x) => !isNaN(x._rmssd) && x._rmssd > 0);
+      const rmssd7 = _rmssd7rows.map((x) => x._rmssd);
       const sdnn7 = _dayWindow(arr, i, 7, _hasSdnn)
         .map((x) => x._sdnn)
         .filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
@@ -13058,6 +13103,10 @@ body.light .topbar::after{ opacity:.25; }
          count behind this ratio and behind the two rolling columns below; it is null when the
          window holds no reading, never a 0 that stands for a covered window. */
       r.d_rmssd7_n = rmssd7.length ? rmssd7.length : null;
+      /* HQ-1 (252 F2) — the window holds no beat count, so each row weighs the same in the mean. This
+         count states how many of the measured rows stated one. It annotates and sets no floor: a
+         Welltory row states none, and its mean is still the mean of its readings. Null with no row. */
+      r.d_rmssd7_beats_n = rmssd7.length ? _rmssd7rows.filter((x) => typeof x._beats === 'number' && isFinite(x._beats)).length : null;
       r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && rmssd7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
@@ -13122,6 +13171,8 @@ body.light .topbar::after{ opacity:.25; }
         const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
       } else r.d_hrv_momentum = NaN;
+      // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
+      r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
       // Cumulative Recovery Debt: count of ARI < 0.9 days in last 14 days
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
@@ -13182,6 +13233,10 @@ body.light .topbar::after{ opacity:.25; }
   function smooth(arr, k) {
     if (k === 0) return arr;
     return arr.map((v, i, a) => {
+      /* HQ-1 (238 S3) — A DAY WITH NO VALUE STAYS A HOLE. The trailing mean was written at each index,
+         so a day with no session plotted the mean of the days before it. Only an index that holds a
+         reading gets a smoothed reading; an absent index answers the absence it came with. */
+      if (!(typeof v === 'number' && isFinite(v))) return v;
       /* §∅ `isNaN(null)` is false, so the old `!isNaN` filter kept an absent reading and `mean` summed
          it as 0: a 60 beside an absent night plotted 30, and an all-absent window plotted 0, not a gap.
          Only a finite number is a reading. */
@@ -14234,7 +14289,7 @@ function renderHero(r, prev) {
     const c = mom > 0 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
     const a = mom > 0 ? '↗' : mom > -0.01 ? '→' : '↘';
     const t = mom > 0 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
-    chips += `<div class="readiness-zone-chip ${c}">${a} ${t}</div>`;
+    chips += `<div class="readiness-zone-chip ${c}">${a} ${t}${hrvCountNote(r.d_hrv_momentum_n, 'day', 14)}</div>`;
   }
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
@@ -14378,6 +14433,15 @@ const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v <
    caption says so, never a bare label that implies a full week. */
 function hrvBaselineSub(n) {
   return Number.isFinite(n) ? 'vs 7d baseline · n=' + n : 'vs 7d baseline · no count';
+}
+/* ∅ HQ-1 (Tern batches 203 and 223) — the same rule for three more figures that showed a window and
+   no count: the momentum chip and tile, the VO2 7-day tile and the SDNN z alert. `hrvCountSub` writes
+   a caption and `hrvCountNote` writes the words for a sentence. With no count, each says so. */
+function hrvCountSub(label, n) {
+  return Number.isFinite(n) ? label + ' · n=' + n : label + ' · no count';
+}
+function hrvCountNote(n, unit, of) {
+  return Number.isFinite(n) ? ' (' + n + ' measured ' + unit + (n === 1 ? '' : 's') + ' of ' + of + ')' : ' (no count)';
 }
 
 function renderKPIs(rows) {
@@ -14527,7 +14591,7 @@ function renderKPIs(rows) {
     {
       label: 'VO2 7d Avg',
       val: r.d_vo2_roll7 != null ? r.d_vo2_roll7.toFixed(1) : undefined,
-      sub: 'rolling baseline',
+      sub: hrvCountSub('rolling baseline', r.d_vo2_roll7_n),
       color: kgrade(r.d_vo2_roll7, (x) => (x >= 43 ? 'good' : x >= 40 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
@@ -14555,7 +14619,7 @@ function renderKPIs(rows) {
     {
       label: 'HRV Momentum',
       val: r.d_hrv_momentum != null && !isNaN(r.d_hrv_momentum) ? (r.d_hrv_momentum > 0 ? '+' : '') + r.d_hrv_momentum.toFixed(4) : undefined,
-      sub: '14d ln(rMSSD) slope',
+      sub: hrvCountSub('14d ln(rMSSD) slope', r.d_hrv_momentum_n),
       color: kgrade(r.d_hrv_momentum, (x) => (x > 0 ? 'good' : x > -0.01 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
@@ -14818,7 +14882,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📊',
-      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN more than 1.5 SD below personal rolling baseline.`
+      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN more than 1.5 SD below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
     });
   if (r._coherence > 70 && r._energy > 55)
     alerts.push({
@@ -14871,12 +14935,20 @@ if (window.Chart) {
   Chart.defaults.animation = false;
 }
 
+/* The day axis of the trend charts: the labels array that `renderAllCharts` built, and one UTC day
+   number per label. `mkChart` hands the days to the engine for a line chart that draws on those same
+   labels, so two sessions on one day share one x. A bar chart keeps its slots, because two bars on one
+   x would hide each other. */
+let _trendAxis = null;
+
 function mkChart(id, labels, datasets, opts = {}) {
   const canvas = document.getElementById(id);
   if (!canvas) return;
   if (charts[id]) charts[id].destroy();
+  const type = opts.type || 'line';
+  const xDays = type === 'line' && _trendAxis && labels === _trendAxis.labels ? _trendAxis.days : null;
   charts[id] = new Chart(canvas, {
-    type: opts.type || 'line',
+    type,
     data: { labels, datasets },
     options: {
       responsive: true,
@@ -14889,6 +14961,7 @@ function mkChart(id, labels, datasets, opts = {}) {
         ...(opts.y2 ? { y2: { position: 'right', ticks: { color: '#6e85a8', font: { size: 9 } }, grid: { drawOnChartArea: false }, ...opts.y2 } } : {})
       },
       elements: { point: { radius: 2, hoverRadius: 4 }, line: { tension: 0.35 } },
+      ...(xDays ? { xDays } : {}),
       ...opts.extra
     }
   });
@@ -14948,8 +15021,8 @@ function _hileBarTitle(count, measured) {
 /* ∅ A DAY WITH NO SESSION IS A GAP, NOT A NEIGHBOUR. The canvas places point i by its index, so a trend
    built from one label per session row closed up every day that held none: sessions on Nov 1, Nov 2 and
    Nov 20 drew the same path as Nov 1, 2 and 3. This puts one placeholder row on each UTC day between two
-   sessions, every numeric field NaN, which the stroke already breaks on. Several sessions on one day stay
-   adjacent. Kept pure so tests/dex-tests.js can slice it out. */
+   sessions, every numeric field NaN, which the stroke already breaks on. Several sessions on one day keep
+   one row each, and `_trendAxis` puts them on one x. Kept pure so tests/dex-tests.js can slice it out. */
 function hrvDayAxis(rows) {
   const DAY = 86400000;
   const out = [];
@@ -14974,6 +15047,7 @@ function hrvDayAxis(rows) {
 function renderAllCharts(sessionRows, sm) {
   const rows = hrvDayAxis(sessionRows);
   const labs = rows.map((r) => r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
+  _trendAxis = { labels: labs, days: rows.map((r) => Math.floor(r._date.getTime() / 86400000)) };
   const S = (k) =>
     smooth(
       rows.map((r) => r[k]),
@@ -15794,6 +15868,7 @@ const TABLE_COLS = [
   { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: (v) => (v > 45 ? 'green' : v > 30 ? 'yellow' : 'red') },
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
+  { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }

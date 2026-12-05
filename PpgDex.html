@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0d3569aeb7d5" data-compute-hash="e7a8758fbecd">
+<html lang="en" data-manifest-hash="debd5d763917" data-compute-hash="58c482e0e4b6">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4HCne/rY80jzjv4MR2jKFKl4tjN+UPmWANLDLNly2CI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MAjAWpNbv5yOJRri/oMbM7SLqoqjcwBTjXolJdy8A0w=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eEAyDiojq1x4gZRm5q5i0+KUEM1y8tptn6fncN3Eo4Y=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-wf4RTSM7a/w0v70WYQZ955f96BmGr4O4fzzpEnQVXuA=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3lcNRt4NgywobNDFAREQ8KxW1fG0MJ06S+pMZCYYNX4=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eEAyDiojq1x4gZRm5q5i0+KUEM1y8tptn6fncN3Eo4Y=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.6.0</title>
@@ -2903,12 +2903,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
 @media(max-width:768px){#ppgCanvas{height:230px}.cn-spark{width:120px}}
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="Optical pulse → PPI → HRV + pulse-wave morphology. PpgDex is the local Wrist PPG analyzer for Polar Verity Sense · O2Ring: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/PpgDex">
-<meta property="og:url" content="https://tepna.net/PpgDex">
+<meta name="theme-color" content="#070A0E">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="PpgDex — Wrist PPG analyzer · Tepna">
+<meta property="og:description" content="Optical pulse → PPI → HRV + pulse-wave morphology. PpgDex is the local Wrist PPG analyzer for Polar Verity Sense · O2Ring: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/PpgDex">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PpgDex — Wrist PPG analyzer · Tepna">
+<meta name="twitter:description" content="Optical pulse → PPI → HRV + pulse-wave morphology. PpgDex is the local Wrist PPG analyzer for Polar Verity Sense · O2Ring: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
 </head>
 <body>
 <noscript>
@@ -9146,6 +9155,33 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       evidence: 'emerging',
       cite: 'HF power (Lomb–Scargle, PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013) · calibration corrected 2026-07-19 (§3.1)'
     },
+    /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
+       validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
+       no severity or direction statement is in scope (brief §3). */
+    pavLfPct: {
+      label: 'Amplitude LF%',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pulse-amplitude variability, LF share of 0–0.4 Hz power — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+    },
+    pavHfPct: {
+      label: 'Amplitude HF%',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pulse-amplitude variability, HF share of 0–0.4 Hz power — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+    },
+    pavLfhf: {
+      label: 'Amplitude LF/HF',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pulse-amplitude variability, LF/HF — a healthy value sits near 5, not near 1 as for the interval — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+    },
     lfhf: {
       label: 'LF/HF',
       unit: '',
@@ -9276,6 +9312,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     'lf/hf': 'lfhf',
     lfhf: 'lfhf',
     'lf n.u.': 'lfnu',
+    'amplitude lf%': 'pavLfPct',
+    'amplitude hf%': 'pavHfPct',
+    'amplitude lf/hf': 'pavLfhf',
     'lf nu': 'lfnu',
     'hf n.u.': 'hfnu',
     'hf nu': 'hfnu',
@@ -12511,6 +12550,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       nsBadRows = 0;
     const NS_ABSENT = {}; // a pre-allocated throw target, so an absent counter costs no stack
     const axisAnchors = []; // { devMs, hostMs } — host-disciplined axis, see PPG_AXIS_EVERY
+    let axisAnchorsAbsent = 0; // HA-1: stride rows whose host or device stamp was absent
     let ns0 = null,
       t0Ms = null,
       /* THE DEVICE TIME OF THE ROW WHOSE HOST STAMP BECAME `t0Ms`, in the units the anchors carry.
@@ -12826,6 +12866,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (t0Ms !== null && (nsArr.length === 1 || nsArr.length % PPG_AXIS_EVERY === 0)) {
         const at = parseTimestamp(p[0]);
         if (at && isFinite(relNs)) axisAnchors.push({ devMs: relNs / 1e6, hostMs: at.tMs - t0Ms });
+        else axisAnchorsAbsent++;
       }
     }
     const n = ch0.length;
@@ -13794,6 +13835,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                (ECGDex's discipline, and deliberately ECGDex's key NAME — a consumer should not have to
                learn two spellings of one fact). */
             anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            /* HA-1 (row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`): the anchors this axis lost. This node drops an anchor with an absent
+               stamp BEFORE the spine sees it, so the spine's own `nAnchorsAbsent` reads 0 by construction;
+               the absent count is this node's. Repeats and contradictions are the spine's. Present only
+               when non-zero, the `anchorsDroppedPreResync` discipline, so a clean export keeps its bytes. */
+            nAnchorsAbsent: axisAnchorsAbsent > 0 ? axisAnchorsAbsent : undefined,
+            nDeviceRepeats: hostAx.nDeviceRepeats > 0 ? hostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: hostAx.nDeviceContradictions > 0 ? hostAx.nDeviceContradictions : undefined,
             /* ⚠️ APPLIED IS OWNED BY THE DSP THAT APPLIES THE AXIS, and this one does — see the
                `relSec[i] = (devMs + hostAx.correctionAt(devMs))` line above. Emitting it is not
                cosmetic: `pat-drift-attribution.mjs effectivePpm` reads
@@ -13860,7 +13908,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             /* Same rule, and here the floor really is `'none'`: no host anchors resolved AND the
                device concentration was never measured, so there is no timing to spend. `pat-gate.js`
                refuses on exactly this value. */
-            timingSource: rawAx && rawAx.ok ? 'host' : axisSynthetic !== false ? 'none' : 'device'
+            timingSource: rawAx && rawAx.ok ? 'host' : axisSynthetic !== false ? 'none' : 'device',
+            nAnchorsAbsent: axisAnchorsAbsent > 0 ? axisAnchorsAbsent : undefined,
+            nDeviceRepeats: hostAx.nDeviceRepeats > 0 ? hostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: hostAx.nDeviceContradictions > 0 ? hostAx.nDeviceContradictions : undefined
           }
     };
     /* `opts.seamsText` is the `…_PPGSEAMS.txt` companion's bytes when the caller paired one. LAST and
@@ -15874,6 +15925,225 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      case where no number exists. An EXACT 0 stays 0, because the `RR_VAR_MIN_MS2` floor sets the three
      bands to zero deliberately: a series with no variance carries no power, and that is a measurement.
      Rejected: a `null` under 1 ms², which throws a real measurement away (#12616 decision 2). */
+  /* ── PULSE-AMPLITUDE VARIABILITY (PPGV) — briefs/PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28 ──
+     Source: Kiselev AR, Posnenkova OM, Karavaev AS, Shvartz VA, Novikov MY, Gridnev VI. Frequency-
+     Domain Features and Low-Frequency Synchronization of Photoplethysmographic Waveform Variability
+     and Heart Rate Variability with Increasing Severity of Cardiovascular Diseases. Biomedicines
+     2024;12(9):2088. doi:10.3390/biomedicines12092088 (CC BY 4.0).
+     WHAT IS TAKEN: the bands (LF 0.04–0.15 Hz, HF 0.15–0.4 Hz, TP to 0.4 Hz, no VLF), the 120 s
+     window with a 60 s shift, and the rule that only the three DIMENSIONLESS figures are reported
+     (LF%, HF%, LF/HF) — the optical gain is an unknown coefficient, so an absolute power means
+     nothing across records.
+     TWO DECLARED DEPARTURES. (1) The paper takes its spectrum from the whole waveform. This takes it
+     from a PER-BEAT amplitude series, `bp[peak] − bp[foot]`, because a beat carries a validity and a
+     baseline sample does not. (2) The series is non-equidistant and a rejected beat stays ABSENT, so
+     the spectrum is a Lomb–Scargle periodogram on the accepted beats. A spline onto a 4 Hz grid
+     would put a value where the gates refused one.
+     §∅: a discontinuity refuses the window with its own named reason; reduced coverage annotates it
+     with `n`, `nRejected` and `coveredSpanSec` (owner ruling 2026-09-17).
+     `PAV_MIN_BEATS` was stated before any amplitude series was read: 60 beats in 120 s is a mean
+     beat rate of 0.5 Hz, which puts the mean Nyquist at 0.25 Hz, above the whole LF band. */
+  const PAV_WIN_SEC = 120;
+  const PAV_STEP_SEC = 60;
+  const PAV_MIN_BEATS = 60;
+  const PAV_LF_HZ = [0.04, 0.15];
+  const PAV_HF_HZ = [0.15, 0.4];
+  const PAV_DF_HZ = 0.002;
+  /* The caution prints beside the metric on every surface (brief §4, condition 7). */
+  const PAV_CAUTION =
+    'Pulse-amplitude variability is not heart-rate variability. The LF, HF and LF/HF of the amplitude and of the interval carry the same names and measure different things, and in the source study the same-named pairs were not correlated. A healthy LF/HF of the amplitude sits near 5, while a healthy LF/HF of the interval sits near 1.';
+  const PAV_VAR_MIN = 1e-12; // on the median-normalised scale, where a beat reads about 1
+  /* Band powers of a non-equidistant series, in arbitrary units: the caller uses ratios only. TP
+     runs from the series' own resolution floor (1 / span) to the HF edge, after a linear detrend.
+     `null` when the series carries no variance or no span — a ratio over no power is not a number. */
+  function pavSpectrum(t, y) {
+    const N = y.length;
+    if (N < 3) return null;
+    const span = t[N - 1] - t[0];
+    if (!(span > 0)) return null;
+    let st = 0,
+      sy = 0,
+      stt = 0,
+      sty = 0;
+    for (let i = 0; i < N; i++) {
+      const ti = t[i] - t[0];
+      st += ti;
+      sy += y[i];
+      stt += ti * ti;
+      sty += ti * y[i];
+    }
+    const den = N * stt - st * st;
+    if (!(den > 0)) return null;
+    const slope = (N * sty - st * sy) / den,
+      icpt = (sy - slope * st) / N;
+    const tr = new Float64Array(N),
+      d = new Float64Array(N);
+    let variance = 0;
+    for (let i = 0; i < N; i++) {
+      tr[i] = t[i] - t[0];
+      d[i] = y[i] - (slope * tr[i] + icpt);
+      variance += d[i] * d[i];
+    }
+    variance /= N;
+    if (!(variance >= PAV_VAR_MIN)) return null;
+    const kLo = Math.max(1, Math.ceil(1 / span / PAV_DF_HZ - 1e-9)),
+      kHi = Math.round(PAV_HF_HZ[1] / PAV_DF_HZ);
+    let lf = 0,
+      hf = 0,
+      tp = 0;
+    for (let k = kLo; k <= kHi; k++) {
+      const f = k * PAV_DF_HZ,
+        w = 2 * Math.PI * f;
+      let s2 = 0,
+        c2 = 0;
+      for (let i = 0; i < N; i++) {
+        s2 += Math.sin(2 * w * tr[i]);
+        c2 += Math.cos(2 * w * tr[i]);
+      }
+      const tau = Math.atan2(s2, c2) / (2 * w);
+      let yc = 0,
+        ys = 0,
+        cc = 0,
+        ss = 0;
+      for (let i = 0; i < N; i++) {
+        const a = w * (tr[i] - tau),
+          c = Math.cos(a),
+          s = Math.sin(a);
+        yc += d[i] * c;
+        ys += d[i] * s;
+        cc += c * c;
+        ss += s * s;
+      }
+      const p = 0.5 * ((cc > 0 ? (yc * yc) / cc : 0) + (ss > 0 ? (ys * ys) / ss : 0));
+      tp += p;
+      if (f >= PAV_LF_HZ[0] - 1e-9 && f < PAV_LF_HZ[1] - 1e-9) lf += p;
+      else if (f >= PAV_HF_HZ[0] - 1e-9) hf += p;
+    }
+    if (!(tp > 0)) return null;
+    return { lf, hf, tp };
+  }
+  /* `beatSec[k]`, `amp[k]`, `ok[k]` describe beat k of the record's accepted fiducial list. `amp` is
+     `null` where the beat has no amplitude; `ok` is the per-beat quality gate. `opts.t0Sec`/`t1Sec`
+     bound the record's axis, `opts.seamSec` lists clock seams, and `opts.gapSpans` lists `[a, b]`
+     holes in the sample axis. Pure: it reads nothing but its arguments. */
+  function pulseAmpVariability(beatSec, amp, ok, opts) {
+    const o = opts || {};
+    const out = {
+      method: 'Lomb-Scargle on the per-beat amplitude, median-normalised (after Kiselev 2024)',
+      windowSec: PAV_WIN_SEC,
+      stepSec: PAV_STEP_SEC,
+      minBeats: PAV_MIN_BEATS,
+      lfPct: /** @type {number|null} */ (null),
+      hfPct: /** @type {number|null} */ (null),
+      lfhf: /** @type {number|null} */ (null),
+      nWindows: /** @type {number|null} */ (null),
+      nWindowsValid: /** @type {number|null} */ (null),
+      nBeats: /** @type {number|null} */ (null),
+      nBeatsRejected: /** @type {number|null} */ (null),
+      refusals: /** @type {Record<string, number>|null} */ (null),
+      windows: /** @type {any[]|null} */ (null),
+      reason: /** @type {string|null} */ (null),
+      caution: PAV_CAUTION
+    };
+    const nAll = beatSec ? beatSec.length : 0;
+    const accT = [],
+      accA = [];
+    let nFinite = 0;
+    for (let k = 0; k < nAll; k++) {
+      const t = beatSec[k];
+      if (typeof t !== 'number' || !isFinite(t)) continue;
+      nFinite++;
+      const a = amp ? amp[k] : null;
+      if (!(ok && ok[k]) || typeof a !== 'number' || !isFinite(a) || !(a > 0)) continue;
+      accT.push(t);
+      accA.push(a);
+    }
+    out.nBeats = accT.length;
+    out.nBeatsRejected = nFinite - accT.length;
+    /* The record's own median is the only scale an ADC count has. Absent, the record reports no
+       PPGV at all — never a 1.0 scale, never a 0. */
+    const med = accA.length ? median(accA) : NaN;
+    if (!(med > 0) || !isFinite(med)) {
+      out.reason = 'no-amplitude-scale';
+      return out;
+    }
+    const t0 = typeof o.t0Sec === 'number' && isFinite(o.t0Sec) ? o.t0Sec : null,
+      t1 = typeof o.t1Sec === 'number' && isFinite(o.t1Sec) ? o.t1Sec : null;
+    if (t0 == null || t1 == null) {
+      out.reason = 'no-time-axis';
+      return out;
+    }
+    const seams = (o.seamSec || []).filter((s) => typeof s === 'number' && isFinite(s));
+    const gaps = (o.gapSpans || []).filter((g) => g && isFinite(g[0]) && isFinite(g[1]));
+    const windows = [];
+    const refusals = /** @type {Record<string, number>} */ ({});
+    let iAll = 0,
+      iAcc = 0;
+    const allT = [];
+    for (let k = 0; k < nAll; k++) if (typeof beatSec[k] === 'number' && isFinite(beatSec[k])) allT.push(beatSec[k]);
+    for (let w0 = t0; w0 + PAV_WIN_SEC <= t1 + 1e-9; w0 += PAV_STEP_SEC) {
+      const w1 = w0 + PAV_WIN_SEC;
+      while (iAll < allT.length && allT[iAll] < w0) iAll++;
+      while (iAcc < accT.length && accT[iAcc] < w0) iAcc++;
+      let jAll = iAll,
+        jAcc = iAcc;
+      while (jAll < allT.length && allT[jAll] < w1) jAll++;
+      while (jAcc < accT.length && accT[jAcc] < w1) jAcc++;
+      const n = jAcc - iAcc,
+        nRejected = jAll - iAll - n;
+      const wt = accT.slice(iAcc, jAcc);
+      const sup = ppgSpanSupport(wt);
+      const rec = {
+        tSec: r2(w0 - t0),
+        lfPct: /** @type {number|null} */ (null),
+        hfPct: /** @type {number|null} */ (null),
+        lfhf: /** @type {number|null} */ (null),
+        n,
+        nRejected,
+        coveredSpanSec: sup.coveredSpanSec == null ? null : r2(sup.coveredSpanSec),
+        reason: /** @type {string|null} */ (null)
+      };
+      let why = null;
+      if (seams.some((s) => s >= w0 && s < w1)) why = 'clock-seam';
+      else if (gaps.some((g) => g[0] < w1 && g[1] > w0)) why = 'time-gap';
+      else if (n < PAV_MIN_BEATS) why = 'underpowered';
+      let sp = null;
+      if (!why) {
+        const y = new Array(n);
+        for (let i = 0; i < n; i++) y[i] = accA[iAcc + i] / med;
+        sp = pavSpectrum(wt, y);
+        if (!sp) why = 'no-amplitude-variance';
+      }
+      if (why || !sp) {
+        rec.reason = why;
+        const key = /** @type {string} */ (why);
+        refusals[key] = key in refusals ? refusals[key] + 1 : 1;
+      } else {
+        rec.lfPct = r1((100 * sp.lf) / sp.tp);
+        rec.hfPct = r1((100 * sp.hf) / sp.tp);
+        rec.lfhf = sp.hf > 0 ? r2(sp.lf / sp.hf) : null;
+      }
+      windows.push(rec);
+    }
+    out.windows = windows;
+    out.nWindows = windows.length;
+    out.refusals = refusals;
+    const valid = windows.filter((w) => w.reason == null);
+    out.nWindowsValid = valid.length;
+    if (!windows.length) {
+      out.reason = 'record-shorter-than-window';
+      return out;
+    }
+    if (!valid.length) {
+      out.reason = 'no-valid-window';
+      return out;
+    }
+    out.lfPct = r1(median(valid.map((w) => w.lfPct)));
+    out.hfPct = r1(median(valid.map((w) => w.hfPct)));
+    const ratios = valid.map((w) => w.lfhf).filter((v) => v != null);
+    out.lfhf = ratios.length ? r2(median(ratios)) : null;
+    return out;
+  }
   function ppgBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
     if (v === 0) return 0;
@@ -16305,14 +16575,26 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     return idx.x >= 0 && idx.y >= 0 && idx.z >= 0 ? idx : null;
   }
-  // Fallback for a headerless/unknown file: the LAST THREE numeric columns. Correct for BOTH the 5-
-  // and 6-column layouts and for any future LEADING column, because XYZ is always the tail.
+  /* ∅ THE TAIL MAP KNOWS THE AXES, NOT THE STAMPS. XYZ is always the tail, so a leading column cannot move
+     the axes, but it moves both stamp fields, and the map used to name them `phone: 0` and `ns: 1`
+     regardless. Row `2026-12-04-the-xyz-tail-map-pins-the-axes-and-guesses-both-stamp-columns` owns it:
+     a leading index column read `relNs NaN` and `tMs null`, and a leading host epoch read a `tMs` 4 h
+     before the row's own stamp. The device counter is an unsigned integer in every layout this reader
+     knows (the consumer reads it with `BigInt`), so a pinned row whose field 1 is not one has its stamps
+     elsewhere. The map then refuses the layout and the caller counts the rows, in place of a guess. */
+  function tailStampsFit(p) {
+    return /^\s*\d+\s*$/.test(p.length > 1 ? p[1] : '');
+  }
+  // Fallback for a headerless/unknown file: the LAST THREE numeric columns. The AXES are right for BOTH
+  // the 5- and 6-column layouts and for any future LEADING column, because XYZ is always the tail. The
+  // STAMPS are not: they sit at 0 and 1 only in the layouts this reader knows, so `tailStampsFit` refuses
+  // any other layout and the caller counts the rows.
   function xyzColsByTail(p) {
     var nums = [];
     for (var k = 0; k < p.length; k++) {
       if (isFinite(parseFloat(p[k]))) nums.push(k);
     }
-    if (nums.length < 3) return null;
+    if (nums.length < 3 || !tailStampsFit(p)) return null;
     return { x: nums[nums.length - 3], y: nums[nums.length - 2], z: nums[nums.length - 1], ns: 1, phone: 0 };
   }
   /* THE TAIL COLUMN MAP PINS ONCE, FROM A BOUNDED PREFIX — never per row.
@@ -18413,6 +18695,33 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const _rsPlaced = placeRecordedPpgSeams(rec.recordedSeams, rec.t0Ms, rec.relSec, rec.n);
     const _seamState = _ppgSeamState(rec, _rsPlaced.placed, _rsPlaced.unplaced);
     const _clockSeam = !!(rec.clockResyncs && rec.clockResyncs.length) || _rsPlaced.placed > 0;
+    /* PPGV — the per-beat amplitude of the beats the node already accepts: the consensus spine after
+       the gap and the pulse-less drops above, on the reference band-passed waveform. NOT the window
+       `amp` of `channelSNR` and NOT the perfusion index. The quality gate is the one the PPI clean
+       mask applies: SQI of 0.5 or more, and a beat the inertial lane never covered reads as covered,
+       because reduced coverage annotates. A seam is a sample index on both channels that record one;
+       a hole is a step in the sample axis longer than a beat can be. */
+    const _pavAmp = det.peaks.map((p, k) => {
+      const ip = Math.round(p),
+        ifo = Math.round(det.feet[k]);
+      const a = ip >= 0 && ip < bp.length && ifo >= 0 && ifo < bp.length ? bp[ip] - bp[ifo] : null;
+      return a != null && Number.isFinite(a) ? a : null;
+    });
+    const _pavOk = det.peaks.map((_, k) => {
+      const q = sqi[k];
+      return (q != null ? q : 1) >= 0.5;
+    });
+    const _pavSeams = [];
+    if (rec.clockResyncs) for (const c of rec.clockResyncs) if (c && c.idx >= 0 && c.idx < rec.n) _pavSeams.push(rec.relSec[c.idx]);
+    for (const i of _rsPlaced.seamIdx) if (i >= 0 && i < rec.n) _pavSeams.push(rec.relSec[i]);
+    const _pavGaps = [];
+    for (let i = 1; i < rec.n; i++) if (rec.relSec[i] - rec.relSec[i - 1] > PPG_BEAT_GAP_SEC) _pavGaps.push([rec.relSec[i - 1], rec.relSec[i]]);
+    const pav = pulseAmpVariability(peakSec, _pavAmp, _pavOk, {
+      t0Sec: rec.n > 0 ? rec.relSec[0] : null,
+      t1Sec: rec.n > 0 ? rec.relSec[rec.n - 1] : null,
+      seamSec: _pavSeams,
+      gapSpans: _pavGaps
+    });
     const _confSpanS = _confSpine.length > 1 ? _confSpine[_confSpine.length - 1] - _confSpine[0] : 0;
     const _confSpanOK = isFinite(_confSpanS) && _confSpanS <= PPG_MAX_SPAN_S && !_clockSeam;
     const _pConfMap = _confSpanOK
@@ -19456,6 +19765,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       sd1sd2: poin ? poin.sd1sd2 : null,
       ellArea: poin ? poin.ellArea : null,
       freq,
+      pav,
+      /* The three registry ids, flat, as every other KPI of this object is. `null` travels as it is. */
+      pavLfPct: pav.lfPct,
+      pavHfPct: pav.hfPct,
+      pavLfhf: pav.lfhf,
       dfa1,
       ...(_dfaAnno.segments != null ? { dfa1Segments: _dfaAnno.segments, dfa1CoveragePct: _dfaAnno.coveragePct } : {}),
       ...(_dfaAnno.reason ? { dfa1Reason: _dfaAnno.reason } : {}),
@@ -20143,6 +20457,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     ppgBandMs2,
     poincare,
     lombScargle,
+    pavSpectrum,
+    pulseAmpVariability,
+    PAV_CAUTION,
     dfaAlpha1,
     dfaAlpha1Segmented,
     /* Additive export. DEEP-SCOUT-HOLLOW-GATES-FOLLOWUPS §EP-rest could not reach this function's
@@ -21283,6 +21600,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            unknown and §∅ forbids answering an unknown with `false`. */
         applied: r.hostAxis.applied == null ? null : r.hostAxis.applied === true,
         timingSource: r.timingSource || null,
+        // HA-1: the anchor losses, each present only when non-zero (see the parse block).
+        nAnchorsAbsent: r.hostAxis.nAnchorsAbsent > 0 ? r.hostAxis.nAnchorsAbsent : undefined,
+        nDeviceRepeats: r.hostAxis.nDeviceRepeats > 0 ? r.hostAxis.nDeviceRepeats : undefined,
+        nDeviceContradictions: r.hostAxis.nDeviceContradictions > 0 ? r.hostAxis.nDeviceContradictions : undefined,
         /* ── THE DIFFERENTIAL START CORRECTION, FORWARDED (2026-11-26) ────────────────────────────
            `recording.startEpochMs` is `t0Ms`, and the sample times a consumer rebuilds are
            host-elapsed seconds from it, so the parse layer pins the axis to 0 at the row that
@@ -22045,6 +22366,28 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         nonlinear: { dfaAlpha1: r.dfa1, sampEn: r.sampen },
         confidence: r.hrvConfidence || null
       },
+      /* PPGV (Kiselev 2024, doi:10.3390/biomedicines12092088) — the three dimensionless figures only.
+         No absolute power leaves the node: the optical gain is unknown, so it compares across nothing.
+         `null` with `reason` when the record carries no amplitude scale or no valid window. */
+      pulseAmplitudeVariability: r.pav
+        ? {
+            lfPct: r.pav.lfPct,
+            hfPct: r.pav.hfPct,
+            lfhf: r.pav.lfhf,
+            reason: r.pav.reason,
+            method: r.pav.method,
+            windowSec: r.pav.windowSec,
+            stepSec: r.pav.stepSec,
+            minBeats: r.pav.minBeats,
+            nWindows: r.pav.nWindows,
+            nWindowsValid: r.pav.nWindowsValid,
+            nBeats: r.pav.nBeats,
+            nBeatsRejected: r.pav.nBeatsRejected,
+            refusals: r.pav.refusals,
+            windows: r.pav.windows,
+            caution: r.pav.caution
+          }
+        : null,
       // DEEP-AUDIT §19 — the raw profile shipped the POPULATION DEFAULT (42 y · M · 80 kg · 178 cm) as
       // though the user had entered it. Split it: `profile` = only what was actually entered/detected,
       // `assumedDefaults` = the priors COMPUTE ran on. Tolerates a profile with no _origins (legacy).
@@ -28170,6 +28513,18 @@ const { PPGUI } = __require('ppgdex-render.js');
       ['HF n.u.', fq.hfnu, 'n.u.', ''],
       ['Total power', fq.totalPower, 'ms²', '']
     ]);
+    /* PPGV — the three dimensionless figures, each badged through `sec`, and the caution in the row
+       beneath them (brief §4, condition 7). A record with no valid window prints its reason. */
+    if (r.pav) {
+      const pv = r.pav;
+      const pvN = pv.nWindows == null ? pv.reason || '' : 'median of ' + pv.nWindowsValid + ' of ' + pv.nWindows + ' windows of ' + pv.windowSec + ' s' + (pv.reason ? ' · ' + pv.reason : '');
+      html += sec('Pulse-amplitude variability (Lomb–Scargle)', [
+        ['Amplitude LF%', r.pavLfPct, '%', pvN],
+        ['Amplitude HF%', r.pavHfPct, '%', ''],
+        ['Amplitude LF/HF', r.pavLfhf, '', 'not the LF/HF of the interval']
+      ]);
+      html += `<tr><td colspan="5" class="dim" id="pavCaution">${pv.caution}</td></tr>`;
+    }
     html += sec('Nonlinear', [
       ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
       ['SampEn', r.sampen, '', 'complexity']

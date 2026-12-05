@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="00967cb423ef" data-compute-hash="dd805120c430">
+<html lang="en" data-manifest-hash="23756a8cb3c8" data-compute-hash="9581283ffddc">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-D4aBRCBH3m+maFzlZWnK0WcnGUUCdd60ngnkPAWTIqI=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LqHXYGUbBZ/X4vymlYaBSqJEaeimtmWQ8S7LYh5bPD4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sCgt0rhMQkAp7THKnzG6nbce/+1XhuK9haX44JJWyaQ=' 'sha256-svHJEAlRfgDv+0It7DwUbOfCNcgF7HCFX2FKsviM5dM=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-wcL7S5TEOv9f8oMI6htVMRm/1/Hd9DNukIB3o/9evDw=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-ywK1BFaHgDTV5QZkSHJEA9vy/vdUgA9KkC1/T5iPbHE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-D4aBRCBH3m+maFzlZWnK0WcnGUUCdd60ngnkPAWTIqI=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-G851oMYA2/Blv7Bn5seNgsP/aA5rLFmlvbZ4R7YtCVA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-i2Vdhxq3C/A6SsJaWPFhIcsQRjrCnmy6rOy7qQZo83c=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sCgt0rhMQkAp7THKnzG6nbce/+1XhuK9haX44JJWyaQ=' 'sha256-svHJEAlRfgDv+0It7DwUbOfCNcgF7HCFX2FKsviM5dM=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.6.0</title>
@@ -3021,12 +3021,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .hx-btn:hover { background:var(--bg3, #8882); }
 .hx-note { margin-top:4px; }
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/ECGDex">
-<meta property="og:url" content="https://tepna.net/ECGDex">
+<meta name="theme-color" content="#070A0E">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="ECGDex — Raw ECG analyzer · Tepna">
+<meta property="og:description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/ECGDex">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ECGDex — Raw ECG analyzer · Tepna">
+<meta name="twitter:description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
 </head>
 <body>
 <noscript>
@@ -14594,7 +14603,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
            where the entire ±5-beat neighbourhood failed the gate and there is nothing to interpolate
            from. Keeping the measured value and flagging it (`corrected`) says "do not trust this"
            without inventing a heart rate. */
-        const repl = med || nn[k + 1] || nn[k - 1];
+        /* ∅ 255 F1 (Tern batch 255, unit EZ-1) — A NEIGHBOUR IS A REPLACEMENT ONLY WHEN IT IS A
+           HEARTBEAT INTERVAL ITSELF. The bare `nn[k + 1] || nn[k - 1]` took any non-zero neighbour:
+           an interval across a removed span, or one outside 300-2000 ms. The slot then held a copy
+           of a span that is no interval, in range or not, and read as a repaired beat. Only a
+           neighbour that crosses no gap and sits in the physiological range may fill the slot. With
+           no such neighbour the slot keeps its measured value and its `corrected` mark. */
+        const _usable = (j) => j >= 0 && j < n && !spansGap[j] && nn[j] >= 300 && nn[j] <= 2000;
+        const repl = med || (_usable(k + 1) ? nn[k + 1] : _usable(k - 1) ? nn[k - 1] : 0);
         if (repl) nn[k] = repl;
         corrected[k] = 1;
         if (ectopic && !rangeBad) nEctopy++;
@@ -15388,6 +15404,27 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return n ? +s.toFixed(1) : null;
   }
 
+  /* ── ∅ 255 F3 (Tern batch 255, unit EZ-1) — THE SHORT-GAP SECONDS INSIDE `coveredSec`, NAMED ───────
+     `_epCovered` drops an interval that crosses a REMOVED span, which is a hole over `GAP_S`. A hole
+     under that cut stays in the sum: the difference across it is longer than any heartbeat interval
+     and it still counts as covered time. Reduced coverage ANNOTATES (owner ruling 2026-09-17), so
+     `coveredSec` keeps its value and this figure rides beside it: the seconds of the kept
+     differences that exceed `EP_SHORT_GAP_S`, the 2000 ms ceiling `buildNN` holds an interval to.
+     A reader subtracts it to get the beat-to-beat time. Same refusal as `_epCovered`: a window with
+     no kept difference has no figure, and a window with none over the ceiling reads a measured 0. */
+  const EP_SHORT_GAP_S = 2;
+  function _epShortGap(segT, segSkip) {
+    let s = 0,
+      n = 0;
+    for (let k = 1; k < segT.length; k++) {
+      if (segSkip[k]) continue;
+      const d = segT[k] - segT[k - 1];
+      if (d > EP_SHORT_GAP_S) s += d;
+      n++;
+    }
+    return n ? +s.toFixed(1) : null;
+  }
+
   function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor) {
     winSec = winSec || 300;
     const N = nn.length,
@@ -15467,6 +15504,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
              279 s hole — `n` 23, `hr` 62.5, `gaps` 1, and 21 s of rate behind all three. The
              record's own `coveragePct` read 96.9 there, above its cut, so the tier stayed silent. */
           coveredSec: _epCovered(segT, segSkip),
+          shortGapSec: _epShortGap(segT, segSkip),
           /* EPOCH-LEVEL SIGNAL QUALITY (TRIO-ARTIFACT-GATE §1). `null` when no per-beat SQI reached
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
@@ -16034,7 +16072,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        variation and there was none" — a clinically meaningful negative — when the truth is that
        fewer than 60 beats cannot carry a 20–60 s cycle at all. `events` stays [] because "no events
        found" is honest for a list; the INDEX is the claim that has to refuse. */
-    if (N < 60) return { events: [], index: null, hrSeries: [] };
+    /* ∅ 255 I2 (Tern batch 255, unit EZ-1) — THE BEAT FLOOR REFUSES UNDER A NAME. This arm returned
+       `index: null` and no `reason`, so the export left `apnea.cvhrReason` empty and the fusion
+       layer could not say why the index was absent. The span guards beside it each state theirs. */
+    if (N < 60) return { events: [], index: null, hrSeries: [], reason: `${N} beats < 60` };
     // resample instantaneous HR to 1 Hz
     const tEnd = tt[N - 1];
     const M = Math.floor(tEnd);
@@ -17196,6 +17237,41 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // at k must set skip[k] (pair k-1,k) and skip[k+1] (pair k,k+1). Widening the other way (i, i+1)
     // leaves the second pair live and rMSSD stayed at 1020 ms, which is how this was caught.
     const _gapPair = nnSpansGap.length ? nnSpansGap.map((_, i) => (nnSpansGap[i] || nnSpansGap[i - 1] ? 1 : 0)) : nnSpansGap;
+    /* ∅ 239 S2 (Tern batch 239, unit EZ-1) — THIS BLOCK MOVED UP, UNCHANGED. The interval family below
+       reads it now, and `epochEngine` reads it as before. It depends on `fs`, `beatAxis` and
+       `rec.gaps` only, and all three are settled above. */
+    /* §∅ SAMPLE-VALIDITY-ENVELOPE §3.2 — the `_ECGRUNS.txt` spans, in SAMPLES as the box wrote them,
+       converted to the seconds frame `tt` and the epoch windows use. `rec.blankingSpans` is absent
+       unless a sidecar was ingested, so this is [] on every existing path and moves no fixture.
+       The box's own sampling rate is used, never the 130 Hz fallback: a fabricated rate would place
+       the refusal on the wrong seconds, which is worse than not refusing at all. */
+    /* §∅ S1 (Tern batch 194) — THE SPANS BELONG ON THE AXIS THE WINDOWS CUT. The sidecar writes a run
+       in SAMPLES, so `b.first / fs` is its second on the RAW sample axis. The epoch windows cut on
+       `tt`, which the dead-time fold above moves forward by the excess of every dropped-sample gap
+       that precedes a beat. The two frames therefore disagree by the whole dead time before the run:
+       a run behind one 40 s dropout sat 40 s early, and the window it had to refuse kept its figures.
+       `_foldToBeatSec` carries a span endpoint through that same fold, so both frames agree by
+       construction. A record on a stamped axis takes no fold, and the conversion stays the plain
+       rate — the fold above is the `beatAxis === 'index'` branch and nothing else. */
+    const _blankFoldStepMs = fs > 0 ? 1000 / fs : 0;
+    const _blankGaps =
+      beatAxis === 'index' && Array.isArray(rec.gaps) && rec.gaps.length ? rec.gaps.filter((g) => g && Number.isFinite(g.idx) && Number.isFinite(g.ms)).sort((a, b) => a.idx - b.idx) : [];
+    /** @param {number} sample @returns {number} the sample's second on the folded beat axis `tt` */
+    function _foldToBeatSec(sample) {
+      let dead = 0;
+      for (const g of _blankGaps) {
+        if (g.idx > sample) break;
+        dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
+      }
+      return sample / fs + dead;
+    }
+    const _blankSec = [];
+    if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
+      for (const b of rec.blankingSpans) {
+        if (!b || !(b.n > 0) || !Number.isFinite(b.first)) continue;
+        _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
+      }
+    }
     const _rrOnly = nnSpansGap.some((v) => v) ? nn.filter((_, i) => !nnSpansGap[i]) : nn;
     // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
     // inside `maxRR`, where a reader took it for the longest heartbeat interval.
@@ -17224,8 +17300,25 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        `meanRR 180000` and `sdnn 0`, each one a statistic of the gaps BETWEEN the windows. The
        fallback stays, because the beat counts and the span rows below need a non-empty array. The
        interval family refuses instead, under its own name, beside the `zero-span` refusal below. */
-    const noInterval = _rrOnly.length < 2;
-    const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
+    /* ∅ 239 S2 (Tern batch 239, unit EZ-1) — A BEAT INSIDE A BLANKING SPAN IS NO BEAT. The box wrote
+       no sample there, so an R peak found in a span is a peak of the fill, and an interval that
+       starts or ends on it is no heartbeat interval. `_rrOnly` drops only the intervals ACROSS a
+       removed span. The spans went to `epochEngine` alone, so each epoch refused and the night
+       `hr` and `meanRR` still read those intervals. `_rrMeasured` drops them for the DISTRIBUTION
+       rows of `_base`. The pair statistics and the spectral axis keep `_rrOnly` with its own masks.
+       Interval i runs from `tt[i] - nn[i] / 1000` to `tt[i]`; either end in a span removes it.
+       With no span on the record the set IS `_rrOnly`, so no existing figure moves. */
+    const _inBlank = (sec) => {
+      for (const b of _blankSec) if (sec >= b.t0 && sec < b.t1) return true;
+      return false;
+    };
+    const _rrMeasured = _blankSec.length ? nn.filter((v, i) => !nnSpansGap[i] && !_inBlank(tt[i]) && !_inBlank(tt[i] - v / 1000)) : _rrOnly;
+    const nBlankedIntervals = _rrOnly.length - _rrMeasured.length;
+    /* Below two intervals the family refuses. The reason names its own cause: `blanking-span` when
+       the spans alone emptied the set, and `no-interval-series` when the removed spans did. */
+    const noInterval = _rrMeasured.length < 2;
+    const noIntervalReason = !noInterval ? null : _rrOnly.length >= 2 ? 'blanking-span' : 'no-interval-series';
+    const _base = _rrMeasured.length >= 2 ? _rrMeasured : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
       rm = rmssd(nn, _gapPair),
@@ -17248,7 +17341,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        :1258: a null here must not become 0 one line later. */
     const spanSec = nnRes.spanSec > 0 ? nnRes.spanSec : null;
     const durSec = nnRes.activeSec > 0 ? nnRes.activeSec : rec.durSec > 0 ? rec.durSec : null;
-    const longRec = durSec != null && durSec >= 90 * 60;
+    /* ∅ 255 F2 (Tern batch 255, unit EZ-1) — THE GRADE READS THE BEAT-COVERED TIME AND NOTHING ELSE.
+       `durSec` above falls back to the FILE's length when no interval is usable. That fallback keeps
+       the rows that need a length. The record grade must not take it: a 2 h file with no usable
+       interval then read `longRec` true and the tier `overnight`. `coveredSec` is the active time
+       alone, null when there is none, and `longRec` and the tier below read it. On every record
+       with usable beats the two are the same number, so no existing grade moves. */
+    const coveredSec = nnRes.activeSec > 0 ? nnRes.activeSec : null;
+    const longRec = coveredSec != null && coveredSec >= 90 * 60;
     /* ── THE FILE'S OWN LENGTH, MEASURED BESIDE THE BEAT-COVERED ONE (Tern batch 121 A1, batch
        131 F1) ───────────────────────────────────────────────────────────────────────────────────
        `durSec` above is the ACTIVE time between beats and `spanSec` is the span of the beats. A
@@ -17303,38 +17403,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        is measured by a second engine pass over this list, never by subtracting a count from the
        population below. */
     const _seamSecNode = _seamSec.slice();
-    /* §∅ SAMPLE-VALIDITY-ENVELOPE §3.2 — the `_ECGRUNS.txt` spans, in SAMPLES as the box wrote them,
-       converted to the seconds frame `tt` and the epoch windows use. `rec.blankingSpans` is absent
-       unless a sidecar was ingested, so this is [] on every existing path and moves no fixture.
-       The box's own sampling rate is used, never the 130 Hz fallback: a fabricated rate would place
-       the refusal on the wrong seconds, which is worse than not refusing at all. */
-    /* §∅ S1 (Tern batch 194) — THE SPANS BELONG ON THE AXIS THE WINDOWS CUT. The sidecar writes a run
-       in SAMPLES, so `b.first / fs` is its second on the RAW sample axis. The epoch windows cut on
-       `tt`, which the dead-time fold above moves forward by the excess of every dropped-sample gap
-       that precedes a beat. The two frames therefore disagree by the whole dead time before the run:
-       a run behind one 40 s dropout sat 40 s early, and the window it had to refuse kept its figures.
-       `_foldToBeatSec` carries a span endpoint through that same fold, so both frames agree by
-       construction. A record on a stamped axis takes no fold, and the conversion stays the plain
-       rate — the fold above is the `beatAxis === 'index'` branch and nothing else. */
-    const _blankFoldStepMs = fs > 0 ? 1000 / fs : 0;
-    const _blankGaps =
-      beatAxis === 'index' && Array.isArray(rec.gaps) && rec.gaps.length ? rec.gaps.filter((g) => g && Number.isFinite(g.idx) && Number.isFinite(g.ms)).sort((a, b) => a.idx - b.idx) : [];
-    /** @param {number} sample @returns {number} the sample's second on the folded beat axis `tt` */
-    function _foldToBeatSec(sample) {
-      let dead = 0;
-      for (const g of _blankGaps) {
-        if (g.idx > sample) break;
-        dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
-      }
-      return sample / fs + dead;
-    }
-    const _blankSec = [];
-    if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
-      for (const b of rec.blankingSpans) {
-        if (!b || !(b.n > 0) || !Number.isFinite(b.first)) continue;
-        _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
-      }
-    }
     /* …AND THE SEAMS THE BOX ITSELF RECORDED (`<base>ECGSEAMS.txt`; SEAM-SIDECAR-CONSUMPTION §4,
        owner ruling 2026-11-05). This node detects its own steps above (`clockResyncs`) and the box's
        sidecar is a SECOND, independent observer of the same fact: it judges device-minus-host at
@@ -17381,7 +17449,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       sidecarEpochEffect = {
         epochSec: 300,
         applied: true,
+        /* ∅ 239 S2 — `blankedIntervals` (a NEW field beside `placed`, whose shape is pinned) counts the
+           intervals the night interval family dropped because a beat of theirs sits in a blanking run. */
         placed: { blankingRuns: _blankSec.length, recordedSeams: _recSeamPlaced, unplacedSeams: _recSeamUnplaced },
+        blankedIntervals: nBlankedIntervals,
         before: { analysed: _epochsBefore.length, refused: _refusedBefore.length, byReason: _sqByReason(_refusedBefore) },
         after: _sqAfter,
         afterReason: null,
@@ -17846,7 +17917,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // validity tier
     const durMin = durSec == null ? null : durSec / 60;
     let tier, tierMsg;
-    if (durMin == null) {
+    if (coveredSec == null && durMin != null) {
+      /* ∅ 255 F2 — the file has a length and the beats cover none of it. The tier names that, with
+         both numbers, and grades nothing from the file length. */
+      tier = 'insufficient';
+      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file — no interval is usable, so no validity tier can be graded`;
+    } else if (durMin == null) {
       /* `null < 2` is true in JavaScript, so an unguarded first arm graded an untimed record
          "insufficient" and, worse, `durMin.toFixed(1)` published `0.0` min for it. The tier names
          the absence instead of grading a number nobody measured. */
@@ -17857,7 +17933,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       tierMsg = '< 2 min — HRV not reliable';
     } else if (durMin < 5) {
       tier = 'ultra-short';
-      tierMsg = 'Ultra-short: HR · rMSSD · pNN50 · SD1 · HF valid; SDNN/LF/VLF/LF:HF withheld';
+      /* ∅ 255 I1 (Tern batch 255, unit EZ-1) — the word was "withheld", and the four figures publish.
+         The message says what the record does: it annotates them. */
+      tierMsg = 'Ultra-short: HR · rMSSD · pNN50 · SD1 · HF valid; SDNN/LF/VLF/LF:HF annotated — not reliable under 5 min';
     } else if (durMin < 90) {
       tier = 'short';
       tierMsg = '5-min standard: full short-term suite valid (Task Force 1996)';
@@ -18032,7 +18110,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       // time domain
       /* ∅ `hrvAbsentReason` names the one refusal that takes the whole statistic family at once. It is
          null on every record whose beats span time, so a reader tells that state from a measured 0. */
-      hrvAbsentReason: zeroSpan ? 'zero-span' : noInterval ? 'no-interval-series' : null,
+      hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
       hr: _iv(hr),
       meanRR: _iv(+meanRR.toFixed(1)),
       sdnn: _iv(+sdnn.toFixed(1)),
@@ -18095,7 +18173,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          path builds its own `spec`, so an absent median carries its own sentence. */
       /* ∅ S2 — the PUBLISHED band is what the reason explains, so the family refusals come first.
          `lfhf` keeps its own refusal, because a ratio over a measured zero HF is a third fact. */
-      bandsAbsentReason: zeroSpan ? 'zero-span' : noInterval ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
+      /* ∅ 239 S2 — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN. The transform reads
+         `_rrOnly` and the epochs, never `_base`. So `blanking-span` is the interval family's reason
+         and not this block's: only the removed-span refusal (`no-interval-series`) reaches here. */
+      bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
@@ -20287,6 +20368,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             /* The seconds those beats cover — see the node export's own projection (Tern batch
                121 A3). The two lists move together by the SHARED-SHAPE mandate. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
+            shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             /* The window's mean beat quality, as the node export's row carries it (EP-1). A reader
                of this export could not see how clean a published window was. Null is an epoch
                that no per-beat quality reached. */
@@ -20885,10 +20967,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        yet?" question the row-walk used to ask: `t0Ms` is the first stamp in the file, so any LATER
        stamp that parses arrives with the anchor already established. */
     var parsedAnchors = [];
+    var ecgAnchorsAbsent = 0; // HA-1: anchor rows whose host or device stamp was absent
     for (var ai = 0; ai < scan.anchors.length; ai++) {
       var a = scan.anchors[ai];
       var aTs = t0Ms !== null ? parseTimestamp(a.stamp) : null;
-      if (!(aTs && aTs.tMs != null)) continue;
+      if (!(aTs && aTs.tMs != null)) {
+        if (t0Ms !== null) ecgAnchorsAbsent++;
+        continue;
+      }
       // the offsets in force at this row — the seam arithmetic above, replayed onto the anchors
       var relOff = 0,
         nsOff = 0;
@@ -21028,6 +21114,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     for (var qi = 0; qi < parsedAnchors.length; qi++) {
       var qDev = parsedAnchors[qi].devMs;
       if (qDev != null && isFinite(qDev)) ecgAxisAnchors.push({ devMs: qDev, hostMs: parsedAnchors[qi].hostMs });
+      else ecgAnchorsAbsent++;
     }
 
     /* Discipline `fs` to the host clock. Every beat time in this file is `peaks[k] / fs`, so correcting
@@ -21402,6 +21489,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
                counter were not fed to the spine. Present only when it happened, so clean fixtures keep
                today's bytes; a consumer reading `anchors` beside this knows the count is post-seam. */
             anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            /* HA-1 (row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`): the anchors this axis lost. This node drops an anchor with an absent
+               stamp BEFORE the spine sees it, so the spine's own `nAnchorsAbsent` reads 0 by construction;
+               the absent count is this node's. Repeats and contradictions are the spine's. Present only
+               when non-zero, the `anchorsDroppedPreResync` discipline, so a clean export keeps its bytes. */
+            nAnchorsAbsent: ecgAnchorsAbsent > 0 ? ecgAnchorsAbsent : undefined,
+            nDeviceRepeats: ecgHostAx.nDeviceRepeats > 0 ? ecgHostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: ecgHostAx.nDeviceContradictions > 0 ? ecgHostAx.nDeviceContradictions : undefined,
             // The gate that actually fired (see `ecgAxisRefusal` in the fs block) — never a stock string.
             reason: ecgAxisApplied ? undefined : ecgAxisRefusal || undefined
           }
@@ -21411,7 +21505,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             reason: ecgHostAx.reason || 'no host anchors',
             // No usable host↔device anchor set ⇒ the published axis rides the device crystal alone.
             timingSource: 'device',
-            anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined
+            anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            nAnchorsAbsent: ecgAnchorsAbsent > 0 ? ecgAnchorsAbsent : undefined,
+            nDeviceRepeats: ecgHostAx.nDeviceRepeats > 0 ? ecgHostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: ecgHostAx.nDeviceContradictions > 0 ? ecgHostAx.nDeviceContradictions : undefined
           }
     };
   }
@@ -22481,10 +22578,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     var accStride = Math.max(1, Math.ceil(accAnchorsEligible / ACC_AXIS_ANCHOR_CAP)),
       accAnchors = [],
+      accAnchorsAbsent = 0,
       _accSeen = 0,
       _accLastPushed = -1;
     for (var q2 = 0; q2 < out.length; q2++) {
-      if (!(Number.isFinite(out[q2].tsMs) && isFinite(out[q2].relNs)) || q2 < accLastStepIdx) continue;
+      if (q2 < accLastStepIdx) continue;
+      if (!(Number.isFinite(out[q2].tsMs) && isFinite(out[q2].relNs))) {
+        accAnchorsAbsent++; // HA-1: every post-step row is an anchor candidate before the stride
+        continue;
+      }
       if (_accSeen++ % accStride) continue;
       accAnchors.push({ devMs: out[q2].relNs / 1e6, hostMs: out[q2].tsMs });
       _accLastPushed = q2;
@@ -22567,6 +22669,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       drawnShare: accAx.drawnShare != null ? accAx.drawnShare : null,
       resyncs: accClockSteps,
       maxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
+      nAnchorsAbsent: accAnchorsAbsent > 0 ? accAnchorsAbsent : undefined,
+      nDeviceRepeats: accAx.nDeviceRepeats > 0 ? accAx.nDeviceRepeats : undefined,
+      nDeviceContradictions: accAx.nDeviceContradictions > 0 ? accAx.nDeviceContradictions : undefined,
       applied: false,
       timingSource: accAx.independent == null ? null : accAx.independent === false ? (_accDrawn ? 'none' : 'device') : _accDrawn ? 'host' : 'device+host',
       timingSourceReason: accAx.independent == null ? 'no host axis resolved on this stream, so no timing source can be named' : null
@@ -23787,6 +23892,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             drawnShare: accT ? accT.drawnShare : null,
             resyncs: accT ? accT.resyncs : null,
             maxStepMs: accT ? accT.maxStepMs : null,
+            nAnchorsAbsent: accT && accT.nAnchorsAbsent > 0 ? accT.nAnchorsAbsent : undefined,
+            nDeviceRepeats: accT && accT.nDeviceRepeats > 0 ? accT.nDeviceRepeats : undefined,
+            nDeviceContradictions: accT && accT.nDeviceContradictions > 0 ? accT.nDeviceContradictions : undefined,
             /* The rate is REPORTED and not spent: the parser anchors the samples once on a phone
                  stamp and spaces them by the device counter, and applying a motion rate correction
                  on top of that is a decision of its own. A reader who sees `applied: false` beside a
@@ -23952,6 +24060,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         independent: r.hostAxis.independent,
         spreadMs: r.hostAxis.spreadMs,
         timingSource: r.hostAxis.timingSource || null,
+        // HA-1: the anchor losses, each present only when non-zero (see the fs block).
+        nAnchorsAbsent: r.hostAxis.nAnchorsAbsent > 0 ? r.hostAxis.nAnchorsAbsent : undefined,
+        nDeviceRepeats: r.hostAxis.nDeviceRepeats > 0 ? r.hostAxis.nDeviceRepeats : undefined,
+        nDeviceContradictions: r.hostAxis.nDeviceContradictions > 0 ? r.hostAxis.nDeviceContradictions : undefined,
         tMsCorrected: r.tMsCorrected === true,
         stability: r.hostAxis.stability
           ? {
@@ -24307,6 +24419,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
                and 23 beats sat on 21 s of signal in the measured case. ∅ `null` where one kept beat
                spans no interval. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
+            shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             motionIndex: _mot == null ? null : _mot,
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
@@ -25197,6 +25310,24 @@ window.evBadge = evBadge;
     };
   }
 
+  /* ── ∅ 239 S4 (Tern batch 239, unit EZ-1) — THE QTc TREND LINE BREAKS OVER A WINDOW WITH NO BEAT ──
+     `ECGMorph.qtcTrend` keeps only the windows whose median beat delineates, each stamped with the
+     start minute of its window. The card mapped that list straight to one line, so the line ran
+     across every window the list left out: a ruled segment over 15 minutes or more that no
+     delineated beat stands behind. This builds the chart's points and puts a null between two
+     kept windows that are more than one window apart. `lineChart` breaks its path at a null.
+     `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp. */
+  function qtcTrendPoints(trend, winMin) {
+    const w = winMin > 0 ? winMin : 15;
+    const pts = [];
+    for (let i = 0; i < (trend ? trend.length : 0); i++) {
+      const p = trend[i];
+      if (i > 0 && p.tMin - trend[i - 1].tMin > w + 0.5) pts.push({ x: (p.tMin + trend[i - 1].tMin) / 2, y: null });
+      pts.push({ x: p.tMin, y: p.qtc });
+    }
+    return pts;
+  }
+
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = opts.W || 680,
@@ -25480,6 +25611,7 @@ window.evBadge = evBadge;
     beatMarkLabel,
     epochSeries,
     lineChart,
+    qtcTrendPoints,
     poincare,
     hypnogram,
     medianBeatChart,
@@ -29537,7 +29669,18 @@ self.onmessage = async (e) => {
   /* ∅ THE REASON TRAVELS WITH THE DASH. `analyze` refuses the whole HRV family when the beat series
      spans no time, and it names the cause in `hrvAbsentReason`. A tile or a table row that prints an
      em dash for one of those figures prints that name beside it, in place of its normal sub-line. */
-  const hrvWhy = (r, v, sub) => ((v == null || !isFinite(v)) && r.hrvAbsentReason ? 'unmeasured · ' + r.hrvAbsentReason : sub);
+  /* ∅ 239 S2 (unit EZ-1) — `blanking-span` REFUSES THE INTERVAL FAMILY AND NOT THE SPECTRUM. The
+     night intervals drop the beats of a blanking run; the transform reads its own windows and names
+     its own refusal (`bandsAbsentReason`). So a spectral row takes the family reason for every
+     cause except that one. `zero-span` and `no-interval-series` still cover the bands too. */
+  const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
+  const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(r.hrvAbsentReason === 'blanking-span' && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
+  const hrvWhy = (r, v, sub, label) =>
+    (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
+      ? 'unmeasured · ' + hrvFamilyWhy(r, label)
+      : (v == null || !isFinite(v)) && SPEC_ROWS.has(label) && r.bandsAbsentReason
+        ? r.bandsAbsentReason
+        : sub;
 
   function renderContext(r) {
     const tierColor = { insufficient: 'bad', 'ultra-short': 'warn', short: 'ok', overnight: 'ok' }[r.tier] || 'neutral';
@@ -29706,7 +29849,7 @@ self.onmessage = async (e) => {
     $('kpiGrid').innerHTML = items
       .map(
         (k) => `<div class="kpi ${k.s}">
-    <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${'hv' in k ? hrvWhy(r, k.hv, k.sub) : k.sub}</div></div>`
+    <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${'hv' in k ? hrvWhy(r, k.hv, k.sub, k.l) : k.sub}</div></div>`
       )
       .join('');
     $('kpiGrid').classList.add('show');
@@ -30058,11 +30201,13 @@ self.onmessage = async (e) => {
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
-        const pts = qt.map((p) => ({ x: p.tMin, y: p.qtc }));
+        /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js). */
+        const pts = UI.qtcTrendPoints(qt, 15);
+        const nBreaks = pts.filter((p) => p.y == null).length;
         const lo = Math.min(...qt.map((p) => p.qtc)),
           hi = Math.max(...qt.map((p) => p.qtc));
         chart =
-          `<div class="mini-h" style="margin-top:14px">Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms · the GlucoDex cross-node feed</span></div>` +
+          `<div class="mini-h" style="margin-top:14px">Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where a window has no delineated beat` : ''} · the GlucoDex cross-node feed</span></div>` +
           UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
       if (!qt && !tw) return '';
@@ -30992,6 +31137,10 @@ self.onmessage = async (e) => {
       '|'
     )
   );
+  /* The note of one metric-table row: the family refusal in place of the row's own note, for a row
+     of the HRV family with no value (batch 68, row A2; `hrvFamilyWhy` keeps a spectral row off
+     `blanking-span`). */
+  const hrvRowNote = (r, m, v, n) => ((v == null || v === '—') && hrvFamilyWhy(r, m) && HRV_ROWS.has(m) ? 'unmeasured · ' + hrvFamilyWhy(r, m) : n);
   /* ∅ S3 — THE BASIS AND THE POPULATION TRAVEL WITH EVERY BAND THE SPECTRUM DREW. A night whose
      windows nearly all refused printed the same static note as a full night, so a median over two
      windows read as a median over a night. An absent band names its own refusal here, exactly as the
@@ -31246,7 +31395,7 @@ self.onmessage = async (e) => {
       .map(
         /* ∅ an absent value prints a dash and takes no grade. A figure of the HRV family that `analyze`
            refused over a zero span also states that reason in place of its note (batch 68, row A2). */
-        ([m, v, u, nr, g, n]) => [m, v == null ? '—' : v, u, nr, v == null ? 'neutral' : g, (v == null || v === '—') && r.hrvAbsentReason && HRV_ROWS.has(m) ? 'unmeasured · ' + r.hrvAbsentReason : n]
+        ([m, v, u, nr, g, n]) => [m, v == null ? '—' : v, u, nr, v == null ? 'neutral' : g, hrvRowNote(r, m, v, n)]
       )
       .map(
         ([m, v, u, nr, s, n]) => `<tr>
