@@ -846,7 +846,7 @@ function pulseReviewView(review) {
     '<span class="prv-sub">' +
     escapeHTML(rec.modeLabel || rec.mode || 'recording') +
     (rec.durationMin != null ? ' · ' + Math.round(rec.durationMin) + ' min' : '') +
-    (rec.beats != null ? ' · ' + rec.beats + ' beats' : '') +
+    (rec.beats != null ? ' · ' + evBadge('N (beats)', false) + rec.beats + ' beats' : '') +
     '</span></div>';
   h += '<div class="prv-sec">Impression</div>';
   h +=

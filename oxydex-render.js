@@ -408,7 +408,7 @@ function oxyClinicalSummary(review, nights) {
     );
   if (st.meanSpo2 != null) h += kpi('Mean SpO₂', st.meanSpo2 + '%', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—'), st.meanSpo2 >= 95 ? 'ok' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
   if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', 'lowest reading', st.minSpo2 >= 90 ? 'ok' : st.minSpo2 >= 85 ? 'warn' : 'bad');
-  if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%', st.t90pct > 1 ? 'bad' : st.t90pct > 0 ? 'warn' : 'ok');
+  if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%' + (oxyMeasuredNote(st) ? ' · ' + oxyMeasuredNote(st) : ''), st.t90pct > 1 ? 'bad' : st.t90pct > 0 ? 'warn' : 'ok');
   if (recent.hb && recent.hb.rate != null) h += kpi('Hypoxic Burden', recent.hb.rate + '', '%-min/hr <94%', recent.hb.rate < 10 ? 'ok' : recent.hb.rate < 30 ? 'warn' : 'bad');
   if (recent.stab && recent.stab.score != null) h += kpi('Sleep Stability', recent.stab.score + '/100', recent.stab.grade || '', stabKpiClass(recent.stab));
   if (recent.mos && recent.mos.mos != null) h += kpi('MOS', recent.mos.mos + '', recent.mos.mosLabel || 'McGill Oximetry', recent.mos.mos < 2 ? 'ok' : recent.mos.mos < 3 ? 'warn' : 'bad');
@@ -1320,13 +1320,15 @@ function renderAll() {
         { yMin: 90, yMax: 100, dec: 1 }
       );
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>Mean SpO₂ %</div>';
+      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>' + _oxyBadgeById('meanSpo2') + 'Mean SpO₂ %</div>';
       html +=
         '<div class="legend-item"><div class="legend-line" style="background:' +
         C.amber +
         ';border-top:2px dashed ' +
         C.amber +
-        '"></div><span title="T95%: time below 95% SpO₂">T95% time below</span></div>';
+        '"></div>' +
+        _oxyBadgeById('t95') +
+        '<span title="T95%: time below 95% SpO₂">T95% time below</span></div>';
       html += '</div></div>';
 
       // Chart 2: HR spikes + oscillation windows
@@ -1353,8 +1355,8 @@ function renderAll() {
         { dec: 0 }
       );
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.purple + '"></div>HR spikes</div>';
-      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.teal + '"></div>Osc windows</div>';
+      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.purple + '"></div>' + _oxyBadgeById('hrSpikes') + 'HR spikes</div>';
+      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.teal + '"></div>' + _oxyBadgeById('oscWindows') + 'Osc windows</div>';
       html += '</div></div>';
 
       // Chart 3: Min SpO2 trend (tight axis so night-to-night changes are visible)
@@ -1370,7 +1372,7 @@ function renderAll() {
       var minSpo2Ceil = minSpo2Defined.length ? Math.min(100, Math.max.apply(null, minSpo2Defined) + 2) : 100;
       html += lineChart([{ label: 'Min SpO₂', color: C.green, fill: true, values: minSpo2Vals }], dates, { yMin: minSpo2Floor, yMax: minSpo2Ceil, dec: 0 });
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.green + '"></div>Min SpO₂ %</div>';
+      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.green + '"></div>' + _oxyBadgeById('minSpo2') + 'Min SpO₂ %</div>';
       html += '</div></div>';
 
       // Chart 4: ODI-4 rate trend
@@ -3001,8 +3003,8 @@ function renderProjectionCards(n) {
     html += _vo2RangeHtml(v);
     html += '<div class="proj-waterfall">';
     var hrRestSrc = UP.hrRestOverride && UP.hrRestOverride > 30 ? 'manual entry' : 'nocturnal p5';
-    html += '<div class="proj-factor"><span>HR Rest (' + hrRestSrc + ')</span><span class="pf-val">' + v.hrRest + ' bpm</span></div>';
-    html += '<div class="proj-factor"><span>HR Max (' + (v.hrMaxSource || 'Tanaka') + ')</span><span class="pf-val">' + v.hrMax + ' bpm</span></div>';
+    html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrRest') + 'HR Rest (' + hrRestSrc + ')</span><span class="pf-val">' + v.hrRest + ' bpm</span></div>';
+    html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrMaxKpi') + 'HR Max (' + (v.hrMaxSource || 'Tanaka') + ')</span><span class="pf-val">' + v.hrMax + ' bpm</span></div>';
     if (v.hrMax && v.hrRest) html += '<div class="proj-factor"><span>Base (15.3 × HRmax/HRrest)</span><span class="pf-val pf-neutral">' + +(15.3 * (v.hrMax / v.hrRest)).toFixed(1) + '</span></div>';
     if (v.dfaAdj)
       html +=
@@ -3024,11 +3026,11 @@ function renderProjectionCards(n) {
         (v.rmssdAdj > 0 ? '+' : '') +
         v.rmssdAdj +
         '</span></div>';
-    html += '<div class="proj-factor proj-total"><span>Estimated VO₂max</span><span class="pf-val proj-val-' + vc + '">' + v.vo2est + ' ml/kg/min</span></div>';
+    html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-' + vc + '">' + v.vo2est + ' ml/kg/min</span></div>';
     html += '</div>';
     if (v.vo2Conf != null) {
       html += '<div class="proj-conf"><div class="proj-conf-bar" style="width:' + v.vo2Conf + '%"></div></div>';
-      html += '<div class="proj-conf-label">Confidence: ' + v.vo2Conf + '% · ' + (v.label || '') + '</div>';
+      html += '<div class="proj-conf-label">' + _oxyBadgeById('vo2Conf') + 'Confidence: ' + v.vo2Conf + '% · ' + (v.label || '') + '</div>';
     }
     if (v.disclaimer) html += '<div class="proj-disclaimer">⚠️ ' + v.disclaimer + '</div>';
     if (v.formula) html += '<div class="proj-cite">Formula: ' + v.formula + '</div>';
@@ -3786,7 +3788,25 @@ function nightDetail(n, idx) {
       '</div>' +
       '<div class="proj-unit">bpm · recommended zone</div>' +
       '</div>';
-    html += '<div class="proj-range">' + 'HRrest ' + k.hrRest + ' · HRmax ' + k.hrMax + ' · HRR ' + k.hrr + ' · MAF ' + k.mafHR + ' · LTHR~ ' + k.lthr + ' bpm' + '</div>';
+    html +=
+      '<div class="proj-range">' +
+      _oxyBadgeById('hrRest') +
+      'HRrest ' +
+      k.hrRest +
+      ' · ' +
+      _oxyBadgeById('hrMaxKpi') +
+      'HRmax ' +
+      k.hrMax +
+      ' · HRR ' +
+      k.hrr +
+      ' · ' +
+      _oxyBadgeById('mafHr') +
+      'MAF ' +
+      k.mafHR +
+      ' · LTHR~ ' +
+      k.lthr +
+      ' bpm' +
+      '</div>';
     html += '<div class="proj-waterfall">';
     k.allZones.forEach(function (z) {
       var isRec = k.recZones.some(function (r) {
@@ -4417,6 +4437,7 @@ function nightDetail(n, idx) {
         '</div>' +
         '<div class="spike-bar-wrap">' +
         '<div class="spike-lbl">' +
+        _oxyBadgeById('hrSpikes') +
         nzv(sp.baseline) +
         ' → ' +
         nzv(sp.peak) +
