@@ -245,7 +245,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:20px;}
   <div class="wrap">
     <div class="eyebrow">Capture guide · Polar · Wellue · ResMed · Abbott Lingo</div>
     <h1>Record the raw signal <span class="g">straight off your body.</span></h1>
-    <p class="lede">Tepna reads files, not live sensors. Each device writes a plain file per night — <b>Polar Sensor Logger</b> for the heart straps, <b>ViHealth</b> for the oxygen ring, the <b>SD card</b> for your CPAP, the <b>Lingo</b> app for glucose. Set it once, wear it overnight, drop the files into the analyzer. Here are all four loops.</p>
+    <p class="lede">Tepna reads files, not live sensors. Each device writes a plain file per night — <b>Polar Sensor Logger</b> for the heart straps, <b>ViHealth</b> for the oxygen ring, the <b>SD card</b> for your CPAP, the <b>Lingo</b> app for glucose. Set it once, wear it overnight, drop the files into the analyzer. This guide walks through four loops.</p>
     <div class="hero-actions">
       <a href="#flow" class="btn btn-primary">Walk me through it</a>
       <a href="https://play.google.com/store/apps/details?id=com.j_ware.polarsensorlogger&hl=en_US" target="_blank" rel="noopener" class="btn btn-ghost">Get the app on Google Play →</a>
@@ -276,11 +276,11 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:20px;}
     <div class="sensors">
       <div class="sensor">
         <div class="ico"><canvas data-k="ecg" width="60" height="60"></canvas></div>
-        <div><h4>Polar H10</h4><div class="dn">chest strap · ECG</div><p>The most precise read — the heart's electrical beat, sample by sample. Feeds ECGDex.</p></div>
+        <div><h4>Polar H10</h4><div class="dn">chest strap · ECG</div><p>The most precise read — the heart's electrical beat, sample by sample. Feeds ECGDex and PulseDex.</p></div>
       </div>
       <div class="sensor">
         <div class="ico"><canvas data-k="ppg" width="60" height="60"></canvas></div>
-        <div><h4>Polar Verity Sense</h4><div class="dn">armband · PPG / pulse</div><p>Optical pulse from the forearm — comfortable for sleep. Feeds PulseDex.</p></div>
+        <div><h4>Polar Verity Sense</h4><div class="dn">armband · PPG / pulse</div><p>Optical pulse from the forearm — comfortable for sleep. Feeds PpgDex and PulseDex.</p></div>
       </div>
       <div class="sensor">
         <div class="ico"><canvas data-k="hrv" width="60" height="60"></canvas></div>
@@ -294,7 +294,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:20px;}
 
 <!-- SUPPORTED HARDWARE -->
 <section id="hardware"><div class="wrap">
-  <div class="sec-head"><div class="eyebrow">Supported hardware</div><h2>The five devices Tepna reads today.</h2><p>Consumer wearables and home devices you can buy off the shelf. Each records one signal cleanly to a file the analyzers understand.</p></div>
+  <div class="sec-head"><div class="eyebrow">Supported hardware</div><h2>The five devices this guide covers.</h2><p>Consumer wearables and home devices you can buy off the shelf. Each records one signal cleanly to a file the analyzers understand.</p></div>
   <div class="hw-grid">
 
     <div class="hw">
@@ -314,7 +314,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:20px;}
       <div class="hw-dn">chest strap · raw ECG</div>
       <p>The reference-grade chest strap. Streams the heart's electrical beat sample by sample — the most precise signal in the suite.</p>
       <div class="hw-specs"><span>ECG ~130 Hz</span><span>RR intervals</span><span>Bluetooth LE</span></div>
-      <div class="hw-foot"><span class="hw-feeds">Feeds <a href="ECGDex.html">ECGDex</a> · <a href="HRVDex.html">HRVDex</a></span><a class="hw-link" href="https://www.polar.com/us-en/sensors/h10-heart-rate-sensor" target="_blank" rel="noopener">View product ↗</a></div>
+      <div class="hw-foot"><span class="hw-feeds">Feeds <a href="ECGDex.html">ECGDex</a> · <a href="PulseDex.html">PulseDex</a> · <a href="MotionDex.html">MotionDex</a></span><a class="hw-link" href="https://www.polar.com/us-en/sensors/h10-heart-rate-sensor" target="_blank" rel="noopener">View product ↗</a></div>
     </div>
 
     <div class="hw">
@@ -324,7 +324,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:20px;}
       <div class="hw-dn">arm / temple band · PPG</div>
       <p>An optical sensor worn on the forearm or temple. Comfortable enough to sleep in, it reads pulse from the skin (PPG / PPI).</p>
       <div class="hw-specs"><span>PPG optical</span><span>PPI intervals</span><span>comfortable for sleep</span></div>
-      <div class="hw-foot"><span class="hw-feeds">Feeds <a href="PulseDex.html">PulseDex</a> · <a href="PpgDex.html">PpgDex</a></span><a class="hw-link" href="https://www.polar.com/us-en/products/accessories/polar-verity-sense" target="_blank" rel="noopener">View product ↗</a></div>
+      <div class="hw-foot"><span class="hw-feeds">Feeds <a href="PpgDex.html">PpgDex</a> · <a href="PulseDex.html">PulseDex</a> · <a href="MotionDex.html">MotionDex</a></span><a class="hw-link" href="https://www.polar.com/us-en/products/accessories/polar-verity-sense" target="_blank" rel="noopener">View product ↗</a></div>
     </div>
 
     <div class="hw">
@@ -588,11 +588,11 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:20px;}
   <div class="map">
     <div class="map-row head"><div class="c">Logger stream</div><div class="c">Recorded by</div><div class="c">Open in Tepna</div></div>
     <div class="map-row"><div class="c stream">…_ECG_partNNofMM.txt</div><div class="c dev">Polar H10 chest strap</div><div class="c app"><a class="app" href="ECGDex.html">ECGDex →</a></div></div>
-    <div class="map-row"><div class="c stream">…_PPG_partNNofMM.txt</div><div class="c dev">Verity Sense / Polar Sense</div><div class="c app"><a class="app" href="PpgDex.html">PpgDex →</a> &nbsp;<a class="app" href="PulseDex.html">PulseDex →</a></div></div>
-    <div class="map-row"><div class="c stream">…_RR.txt</div><div class="c dev">H10 / Sense — beat intervals</div><div class="c app"><a class="app" href="PulseDex.html">PulseDex →</a> &nbsp;<a class="app" href="HRVDex.html">HRVDex →</a></div></div>
+    <div class="map-row"><div class="c stream">…_PPG_partNNofMM.txt</div><div class="c dev">Verity Sense / Polar Sense</div><div class="c app"><a class="app" href="PpgDex.html">PpgDex →</a></div></div>
+    <div class="map-row"><div class="c stream">…_RR.txt</div><div class="c dev">H10 / Sense — beat intervals</div><div class="c app"><a class="app" href="PulseDex.html">PulseDex →</a></div></div>
     <div class="map-row"><div class="c stream">…_PPI.txt</div><div class="c dev">Verity Sense — pulse intervals</div><div class="c app"><a class="app" href="PulseDex.html">PulseDex →</a></div></div>
-    <div class="map-row"><div class="c stream">…_ACC.txt · _GYRO · _MAGN</div><div class="c dev">on-board motion sensors</div><div class="c app"><span style="color:var(--text4);font-size:12.5px">movement context · read alongside the signal above</span></div></div>
-    <div class="map-row"><div class="c stream">…_HR.txt</div><div class="c dev">any Polar sensor</div><div class="c app"><span style="color:var(--text4);font-size:12.5px">quick heart-rate trace · supported everywhere</span></div></div>
+    <div class="map-row"><div class="c stream">…_ACC.txt · _GYRO · _MAGN</div><div class="c dev">on-board motion sensors</div><div class="c app"><a class="app" href="MotionDex.html">MotionDex →</a></div></div>
+    <div class="map-row"><div class="c stream">…_HR.txt</div><div class="c dev">any Polar sensor</div><div class="c app"><span style="color:var(--text4);font-size:12.5px">the device's own smoothed heart rate · Tepna derives heart rate from the raw ECG and PPG instead</span></div></div>
     <div class="map-row"><div class="c stream">…_BRP · _PLD · _EVE · _CSL · _SA2 .edf</div><div class="c dev">ResMed AirSense — SD card</div><div class="c app"><a class="app" href="CPAPDex.html">CPAPDex →</a></div></div>
     <div class="map-row"><div class="c stream">glucose export .csv</div><div class="c dev">Abbott Lingo / Libre / Dexcom</div><div class="c app"><a class="app" href="GlucoDex.html">GlucoDex →</a></div></div>
   </div>
@@ -624,7 +624,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:20px;}
 
 <footer><div class="wrap foot-in">
   <div class="foot-note"><b style="color:var(--text2)">Tepna</b> — the Dex Suite · © 2026 Michal Planicka · Apache-2.0
-    <div class="foot-links"><a href="index.html">Home</a><a href="OxyDex.html">OxyDex</a><a href="ECGDex.html">ECGDex</a><a href="PulseDex.html">PulseDex</a><a href="HRVDex.html">HRVDex</a><a href="GlucoDex.html">GlucoDex</a><a href="Integrator.html">Integrator</a></div>
+    <div class="foot-links"><a href="index.html">Home</a><a href="OxyDex.html">OxyDex</a><a href="ECGDex.html">ECGDex</a><a href="PulseDex.html">PulseDex</a><a href="HRVDex.html">HRVDex</a><a href="GlucoDex.html">GlucoDex</a><a href="PpgDex.html">PpgDex</a><a href="CPAPDex.html">CPAPDex</a><a href="MotionDex.html">MotionDex</a><a href="EEGDex.html">EEGDex</a><a href="Integrator.html">Integrator</a></div>
   </div>
   <div class="foot-note" style="text-align:right">Polar Sensor Logger is a third-party app by j-ware.<br>Tepna is not affiliated with Polar or j-ware.</div>
 </div></footer>
