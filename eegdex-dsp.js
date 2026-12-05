@@ -482,6 +482,22 @@
     return SIG_ABSENT[r] ? r : null;
   }
 
+  /* ∅ · A SEAM THE SAMPLES THEMSELVES CANNOT SHOW. `epochDiscontinuity` above asks the signal, and a
+     backward host step leaves every sample finite: the two sides are real signal, and only the axis
+     between them broke. `ingestMuseRaw` marks the offset, so this reads the mark rather than the
+     samples. The EDF road carries no `frames` block and answers `null` here, which is right — its own
+     declared gaps reach the signal as NaN. The offsets are offsets into `samples`, which is the one
+     array `compute` hands to `analyze`, so no rescaling sits between the mark and the epoch. */
+  function epochClockSeam(rec, from, to) {
+    var seams = rec ? rec.clockSeams : null;
+    if (!seams || !seams.length) return null;
+    for (var i = 0; i < seams.length; i++) {
+      var at = seams[i] ? seams[i].firstSample : null;
+      if (at != null && at >= from && at < to) return seams[i].reason || 'clock-seam';
+    }
+    return null;
+  }
+
   /* RMS of a window, used for EMG tone and EOG activity. Null on an unusable window. */
   function rms(sig, from, to) {
     if (!sig) return null;
@@ -929,21 +945,26 @@
          A null stage then CARRIES ITS REASON: the signal's when the signal is absent, the
          evaluator's when the signal is whole and the fit still could not read it. */
       var sigAbs = epochDiscontinuity(sig, i * spe, (i + 1) * spe, fs, rng),
+        /* The seam is a SECOND discontinuity, and the samples never show it. It refuses the stage for
+           the reason above, and it leaves the measured shares alone: both sides are real signal, so
+           `mainsShare` still reads what it read. */
+        seamAbs = epochClockSeam(rec, i * spe, (i + 1) * spe),
+        absAny = sigAbs || seamAbs,
         shares = epochRunShares(sig, i * spe, (i + 1) * spe, fs, rng),
         mainsShare = sigAbs ? null : epochMainsShare(sig, i * spe, (i + 1) * spe, fs),
         mainsOpen = mainsShare != null && mainsShare >= MAINS_REFUSE_SHARE,
-        st2 = sigAbs || mainsOpen ? null : stages[i];
+        st2 = absAny || mainsOpen ? null : stages[i];
       hypnogram.push({
         epoch: i,
         tMs: rec.t0Ms == null ? null : rec.t0Ms + i * EPOCH_SEC * 1000 + (corrMs ? corrMs[i] : 0),
         stage: st2,
-        conf: sigAbs || mainsOpen ? null : confs[i],
+        conf: absAny || mainsOpen ? null : confs[i],
         /* THE DEEP SCORE BESIDE THE STAGE (brief §7 item 6). It is the deep class's posterior for
            THIS epoch, from the same model that named the stage, so a reader sees how near a light
            epoch came to deep rather than only the class that won. It is not a heart-signal figure
            and no cardiac input reaches it. */
-        deepScore: sigAbs || mainsOpen ? null : deeps[i],
-        absentReason: st2 == null ? sigAbs || (mainsOpen ? 'mains-dominated' : null) || reasons[i] || 'unscorable' : null,
+        deepScore: absAny || mainsOpen ? null : deeps[i],
+        absentReason: st2 == null ? absAny || (mainsOpen ? 'mains-dominated' : null) || reasons[i] || 'unscorable' : null,
         flatShare: shares.flatShare,
         railShare: shares.railShare,
         mainsShare: mainsShare
@@ -1610,12 +1631,44 @@
   /* One EEG record against the one before it: `{ missed, spanNs, restart }`. `missed` is the count of
      records between the two. `spanNs` is the device time between them, or `null` when the header does
      not confirm one and the fold of the tick is the only reading left. */
+  /* THE RESTART ARM, reached from two places. `spanNs` is the silence this seam carries, measured
+     from whichever clock the caller could still read.
+
+     ∅ · A BACKWARD STEP IS A DISCONTINUITY, NEVER A SILENCE OF ZERO (owner ruling 2026-09-17). The
+     clamp this replaced read `Math.max(0, ...)`, so a host column that stepped back published
+     `missed: 0` and the frame wrote no mark at all. A negative span measures nothing, so the span
+     goes back to `null` and `backward` says which seam it was. `ingestMuseRaw` then lists the sample
+     offset, and `analyze` refuses the one epoch that holds it with the reason `clock-seam`.
+     A SUB-RECORD FORWARD STEP STILL FLOORS AT 0, which is not the same case: the two records are
+     adjacent and nothing is between them. */
+  function museRestart(lib, out, spanNs) {
+    out.restart = true;
+    if (spanNs < 0) {
+      out.backward = true;
+      out.missed = 0;
+      out.spanNs = null;
+      return;
+    }
+    out.spanNs = spanNs;
+    out.missed = Math.max(0, Math.round(spanNs / lib.EEG_RECORD_NS) - 1);
+  }
+
   function museGap(lib, prev, cur) {
     var m8 = lib.lostBetween(prev ? prev.index : null, cur.index),
-      out = { missed: m8, spanNs: null, restart: false, old: false };
-    if (!prev || !(prev.base > 0) || !(cur.base > 0)) return out;
+      out = { missed: m8, spanNs: null, restart: false, old: false, backward: false };
+    if (!prev) return out;
+    var hostNs = prev.hostMs == null || cur.hostMs == null ? null : (cur.hostMs - prev.hostMs) * 1e6;
+    /* ∅ · A HEADER BASE OF 0 IS NOT A SILENCE OF 0. The arms below need both header bases to read the
+       device clock, and the early return here used to skip the restart arm with them. A reconnect
+       whose first packet carries device time 0 therefore kept the modulo index count, which reads 0
+       across a contiguous reconnect: no hole, `restarts 0`, `gapCount 0`, and every later epoch 30 s
+       early on a real two-file night. The host column is a SECOND clock (§🔒.7), and a broken
+       sequence with a host stamp on both sides still measures its own silence. */
+    if (!(prev.base > 0) || !(cur.base > 0)) {
+      if (cur.seqBroken && hostNs !== null) museRestart(lib, out, hostNs);
+      return out;
+    }
     var dNs = (cur.base - prev.base) * lib.WRAP_NS + (lib.signedTick(cur.tick) - lib.signedTick(prev.tick)) * lib.NS_PER_TICK,
-      hostNs = prev.hostMs == null || cur.hostMs == null ? null : (cur.hostMs - prev.hostMs) * 1e6,
       n = Math.round(dNs / lib.EEG_RECORD_NS);
     var agree = (n - 1 - m8) % 256 === 0;
     if (agree && n < 1 && n > -256) out.old = true;
@@ -1623,9 +1676,7 @@
       out.missed = n - 1;
       out.spanNs = dNs;
     } else if (cur.seqBroken && hostNs !== null) {
-      out.spanNs = Math.abs(hostNs - dNs) > MUSE_RESTART_TOL_NS ? hostNs : dNs;
-      out.missed = Math.max(0, Math.round(out.spanNs / lib.EEG_RECORD_NS) - 1);
-      out.restart = true;
+      museRestart(lib, out, Math.abs(hostNs - dNs) > MUSE_RESTART_TOL_NS ? hostNs : dNs);
     }
     return out;
   }
@@ -1673,6 +1724,7 @@
       steps = [],
       anchors = [],
       gaps = [],
+      clockSeams = [],
       unparsable = {},
       eegRecords = 0,
       lostRecords = 0,
@@ -1751,6 +1803,10 @@
         /* A restart puts the packet counter back to 0, so its step across the restart is no loss count. */
         if (gap.restart) restarts++;
         else lostFrames += pendingLost;
+        /* ∅ · THE SEAM THE AXIS CANNOT CARRY. A backward host step names no span, so this writes NO
+           hole and counts NO loss: nothing was lost, and the axis simply stopped being one axis. The
+           sample offset travels to `analyze`, which refuses the one epoch holding it. */
+        if (gap.backward && clockSeams.length < 64) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
         pendingLost = 0;
         seqBroken = false;
         if (missed) {
@@ -1846,7 +1902,7 @@
          measured, so the amplitude unit is UNDECLARED. A renderer then says so instead of printing
          µV² over a number nobody calibrated. */
       unit: null,
-      truncated: gapCount > 0 || Object.keys(unparsable).length > 0 || Object.keys(parsed.refused).length > 0,
+      truncated: gapCount > 0 || clockSeams.length > 0 || Object.keys(unparsable).length > 0 || Object.keys(parsed.refused).length > 0,
       source: 'muse-raw',
       frames: {
         rows: parsed.rows.length,
@@ -1858,6 +1914,7 @@
         restarts: restarts,
         gapCount: gapCount,
         gaps: gaps,
+        clockSeams: clockSeams,
         refusedRows: parsed.refused,
         unparsable: unparsable
       },
@@ -1921,7 +1978,11 @@
        frame that carries neither (the EDF road, a synthetic frame, a serialised frame) reaches the
        same `analyze` and publishes `tMsBasis: 'device-index'` with its reason. */
     var range = _rangeOf(frame.physMin, frame.physMax);
-    var res = analyze({ eeg: sig, fs: fs, t0Ms: frame.t0Ms, devMs0: frame.devMs0, hostCorr: frame.hostCorr, range: range }, opts);
+    /* The seam list travels with the two placement fields, because it is the same kind of fact: the
+       frame reader measured it, and only `analyze` can spend it. A frame with no `frames` block
+       carries none, and `epochClockSeam` then refuses nothing. */
+    var seams = frame.frames ? frame.frames.clockSeams : frame.clockSeams;
+    var res = analyze({ eeg: sig, fs: fs, t0Ms: frame.t0Ms, devMs0: frame.devMs0, hostCorr: frame.hostCorr, range: range, clockSeams: seams || null }, opts);
     if (!res || res.err) return res || { err: 'no EEG signal', reason: 'analyze-returned-nothing' };
     /* The per-epoch spectrum rides its OWN key. `buildNodeExport` copies `bands` whole, so a
        45-bin vector an epoch would otherwise reach the bus, where no consumer asked for it. */
