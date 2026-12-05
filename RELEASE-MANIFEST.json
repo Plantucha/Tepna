@@ -2231,6 +2231,33 @@
       },
       "briefs": [],
       "notes": ""
+    },
+    {
+      "version": "3.7.0",
+      "date": "2026-12-05",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "d78dadbfd3d5",
+        "OxyDex": "1b8d57500118",
+        "PulseDex": "fe11ac189ba4",
+        "GlucoDex": "e16e4fc144f4",
+        "PpgDex": "6d43ec12eef3",
+        "HRVDex": "ed49a9f2e1d2",
+        "CPAPDex": "1d546da622a0",
+        "Integrator": "4009ac634091",
+        "MotionDex": "578963f38f38",
+        "EEGDex": "295309089d8f"
+      },
+      "briefs": [
+        "BRIEF-TEST-LINKS-2026-12-04-BRIEF.md",
+        "VIGIL-ZONE-TRAVELS-2026-12-04-BRIEF.md",
+        "KLIMBAT-STAGERS-2026-12-05-BRIEF.md",
+        "FOLD-DIGEST-SCOPING-2026-12-02-BRIEF.md",
+        "PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md",
+        "PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }

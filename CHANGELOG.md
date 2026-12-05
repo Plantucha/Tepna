@@ -30,6 +30,94 @@ changesets.)
 
 ---
 
+## [3.7.0] — 2026-12-05
+
+### Added
+- # A DONE brief names the test that proves it, and a gate reds when that test is gone (`BRIEF-TEST-LINKS-2026-12-04-BRIEF.md`)
+- Each GlucoDex day row now carries the share of its day the readings cover, over the population that share came from. ADRR names the days it averaged, of the days the record holds.
+- Add a capture-host helper that sets the box zone from a GPS fix. It waits while a sample file is open. (`VIGIL-ZONE-TRAVELS-2026-12-04-BRIEF.md`)
+- Every OxyDex night names the longest stretch where its SpO2 column held one value.
+- Each PpgDex epoch now publishes the intervals its exclusion took, and the population it took them from. The whole-record HRV block publishes the same pair.
+- Add the preprint `papers/wearable-clocks-stratum1.html` with its two tools and its published-number record. It measures each device clock against the GPS-disciplined host on all 133 capture days.
+- # ECGDex scores each night recording with the Klimbat strap network (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Let EEGDex re-load its own export as a review of the stored night, with no number recomputed and a foreign export refused by name.
+- # The trio fold reports how many stamped nights carry today's code digest (`FOLD-DIGEST-SCOPING-2026-12-02-BRIEF.md`)
+- # OxyDex stages every night with the Klimbat oximeter network (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Add pulse-amplitude variability to PpgDex: the LF share, the HF share and LF/HF of the per-beat pulse amplitude. Each absence refuses under its own name. (`PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md`)
+- Add version 3 of the sigma-no-reference paper: the unweighted hat over 127 nights. The new tool `tools/sigma-night-bootstrap.mjs` gives each sigma an interval over night resamples (SV-3).
+- Each app page and each paper now carries a description and JSON-LD built from the roster, and each app page holds one h1.
+- Record each night's own capture zone, so an off-box reader resolves the fold the box wrote. (`VIGIL-ZONE-TRAVELS-2026-12-04-BRIEF.md`)
+
+### Changed
+- GlucoDex publishes how many of a record's analysed cells the sensor read and how many a bridge drew.
+- Two PPG preprints carry a block that states their bound numbers as the committed producer measures them on 2026-12-04. The producer and the DSPs that it loads changed after the earlier records, so `tools/ppi-jitter-vs-ecg.mjs` ran again at commit `90d50bf68`. Two new records hold the result. The earlier records and the markers that read them stay as they are. No conclusion of either paper moves.
+- `papers/null-calibration.html` now states the ±240 s window of its dose-response from a committed record. `tools/acc-acc-control.mjs` ran again and reproduces each claim of the 2026-11-25 record to the printed digit. The 240 s run over the same 13 nights recovers the planted −39 min on 5 of 12 nights, at −27.73 min. The earlier record left that window empty. No conclusion of the paper moves.
+- Resolve the write tree in `build-docs`, `mutate-triage` and `reanchor-equivalence`, so a
+
+### Fixed
+- An OxyDex export that reloads in summary mode now keeps `nSpo2`, the count of rows with a measured SpO2 (Tern batch 56 B5). `processNight` publishes `nSpo2` beside the row count `n`, and every rate in the stats block divides by it. `parseJSONL` dropped it, so the T-index fallback rebuilt T95 and T90 seconds over every row, absences included. A night with 3600 rows and 2880 measured therefore gave 900 s of T95 in place of 720 s.
+- CPAPDex weighs a night's ODI by its oximetry hours, not by its mask-on hours. In the ODI trend, 15 min of oximetry weighed as much as 6 h (Tern batch 77 A4). A metric def in `crossnight-envelope.js` can now carry its own `weightOf`. The envelope reads it with the same clamp, floor and absent flag as the item weight. Each series row publishes it in `metricWeights`, and the Integrator store hands it to the engines for that metric. A metric without `weightOf` keeps the item weight, so no other metric changes.
+- # A refused figure on the PulseDex review card names its absence reason beside the dash
+- # The CPAP card counts hold a floor in their test
+- # The CPAP clock companion measures the device zone of each night (TZ-2) (`VIGIL-ZONE-TRAVELS-2026-12-04-BRIEF.md`)
+- # The cross-night slope per recording reads the position of each item
+- ECGDex refuses a rate over gaps, names the spectrum basis it drew, and drops blanked beats from the morphology.
+- EEGDex divides the flat and rail shares by the samples its census examined (EN-1, Tern batch 199, F1).
+- EEGDex publishes no sleep latency and no REM latency over a record that begins asleep (EG-8, residue row `2026-12-04-eegdex-rem-latency-zero-over-an-unobserved-onset`).
+- The shared export names and the sparse coverage block state only what they measured (unit DX-1).
+- GlucoDex names the coverage of each day row (G4, residue row `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`).
+- GlucoDex no longer reports a measured zero for night lows it never looked for. The cross GMI trend now carries its days of wear (GH-1, Tern batch 195, S3 and S1).
+- # A headerless ACC file with a leading column is refused, not read at the wrong stamps
+- Each host-axis publisher now states the anchors its axis lost (unit HA-1).
+- # A HRVDex trend chart leaves a gap on a day with no session
+- The Integrator no longer grades an unknown tier as experimental, and it picks the richer of two observers on stated evidence (IFS-1, residue row `2026-12-01-four-integrator-fusion-sites-weigh-an-absent-input-as-a-number`).
+- The Integrator longitudinal view counts floor-weighted and low-quality nights, dates the newest reading and rounds the delta once.
+- A shared window must be real before the HRV consensus publishes a divergence, and the reconciled
+- # The metric registry reports an absent label, unit or grade, and the legend counts its discs
+- # MotionDex refuses posture, activity and quality when a stuck axis hides gravity
+- MotionDex weighs `supineFrac` across sessions by the posture share of each night (Tern batch 196 M1, unit MX-4). The posture block can read a 5 min chest record while the activity block reads an 8 h wrist record. MX-3 weighed the short supine share by the wrist coverage, so it counted as a full night.
+- # OxyDex treats an impossible reading as absent, names the recorded time of a night with a hole, and exports the struck count
+- # OxyDex fits the stability trend in date order, and names the population of three figures
+- The preprint index `papers/papers.html` now states the numbers that each paper states today. Fifteen cards and the page header carried a superseded figure. Each of these papers has a later re-cut and a committed record that the card did not follow. Four entries of the July 2026 open-findings log now read as superseded. No paper and no record changed.
+- Publish the population behind every PpgDex quality figure, and keep a sub-1 ms² band.
+- PulseDex cross-night card and momentum chip state what they measured (Tern batch 197 M1, M2 and L1, unit PX-3).
+- PulseDex summarises its bands and its ratio over one window population, publishes the span each
+- # A quantity in an unknown unit is absent
+- PulseDex and GlucoDex keep the review card on the printed page (RC-1, residue `2026-12-03-review-card-print-rule-spares-only-a-child-of-body`).
+- Draw the seam sidecar host offset on the floating wall-clock axis, and judge a resumable set on instants.
+- # The CPAPDex card states the mask-on span a rate was measured over, and the month weights by it
+- # A CPAPDex lane share needs a finite cell, and an event index needs an event the mask was on for
+- Name the first capture stamp an absorbed civil shift applies to, beside its size in the host-clock sidecar.
+- Anchor the jitter-floor candidate ladder on two order statistics, so one delta cannot swing the base.
+- Two preprints carried a stale statement. The banner of `papers/acc-respiratory-rate.html` said that the figures were pending, and the page shows three figures. `papers/sensor-trio-nights.html` named the 90-night fold of 2026-10-12 as the corpus. It now also names the 127-night fold of 2026-11-26 with a CLAIM marker on the committed record. No measured value changed.
+- Read a span's depth in the sample deque from the samples the deque took, never from the span's `n`.
+- Each canonical tag, `og:url` and sitemap entry now names the URL the host serves (Tern batch 213 S1 and O1, unit SEO-1). The host answers `OxyDex.html` with a 308 to `OxyDex`, so the old `.html` form named a redirect.
+- Every CPAPDex share and index divides by the mask-on time, and a numerator that leaves the mask says so.
+- # An export name reads a plausible epoch, so a recording start of 0 is undated
+- # ECGDex: seven absence fixes from two review batches
+- Read an EDF header start time of `24.00.00` as the next day at 00:00:00. The header parser refused it, and the night then had no start time.
+- EEGDex refuses an epoch whose variance sits in one mains tone (residue row `2026-12-04-eegdex-an-open-input-with-line-noise-stages-as-sleep`).
+- EEGDex: put an evidence disc on the sample rate, the duration, each stage tally, each absence count and the delta-power bars (EGB-1). The registry gains three measured entries: `sampleRate`, `recordingSpan` and `swaDeltaPower`.
+- # Petrel joins the fleet name list
+- Bridge a GlucoDex gap only across one missed reading, and list a daytime compression run as a candidate that stays in every figure.
+- Refuse the slash stamps of a GlucoDex file that proves both day orders, and open a wear at each declared sensor change. Print the count behind the TIR bar and behind each daypart CV (GQ-1).
+- GlucoDex: put one evidence disc on each series of five charts. Remove each title disc that named a metric the chart does not draw (GB-1). The charts are the AGP, the daily overlay, the distribution, the fusion plot and the carbs chart.
+- Keep seven HRVDex absences absent, from a band power of 0 to a day with no reading. Print the count beside the momentum slope, the VO2 7-day mean and the SDNN z alert.
+- # The HRVDex CAMQ chart leaves a gap on a day with no CAMQ score
+- # Two HRVDex sessions on one day share one x on a trend chart
+- # The Integrator's OxyDex and posture import paths read their anchor and stamps as measured numbers
+- # One fleet name list, with the six new birds on it
+- # The OxyDex and PulseDex render files badge each surfaced number
+- The papers index binds 155 card numbers to the records that the papers cite, and the claim-marker gate now checks the index. A marker must stand directly before the number it binds. The dead-ends card states 23 walls, as the paper does. (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- The abstract of the null-calibration preprint states the current control run first. The search recovers the planted offset on 4 of 100 nights. The July figures stay as history. (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- The title and the abstract of the respiratory-rate preprint state the current cohort: 14 scored nights and 71.5 hours. The first description stays as history. (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- PpgDex `coveragePct` is the measured share of the recorded envelope, not an alias of the clean-beat share. A contact-loss span now enters the denominator. A record where the detector keeps no interval names its empty population, instead of naming heavy correction.
+- PulseDex skips each RR pair across a removed beat in rMSSD, pNN50 and SDSD, and hrv.time carries the pair and removal counts (PZ-1).
+- Correct the public site pages so that each claim agrees with main. Science cards now quote the current preprint numbers and drop the withdrawn σ triple. The front page names every node and no longer says that closing the tab erases your data. The capture guide sends each stream to the analyzer that reads it.
+- Count a merged span's place in the sample deque from its components, never from the span's own `n`.
+
+---
+
 ## [3.6.0] — 2026-12-04
 
 ### Added
@@ -5394,7 +5482,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.6.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.7.0...HEAD
+[3.7.0]: https://github.com/Plantucha/Tepna/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/Plantucha/Tepna/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/Plantucha/Tepna/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/Plantucha/Tepna/compare/v3.3.0...v3.4.0

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c5fd12823452" data-compute-hash="e9df2abf4723"><head>
+<html lang="en" data-manifest-hash="fe11ac189ba4" data-compute-hash="fbe7076701f0"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,10 +9,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FkLkUrCWfv/unn3/OykMt0nJ2HIJ089wLji6X6tKxFo=' 'sha256-HfodAdoVgD4kfZyEYcD8ksdjzsLrK8L/1fSgylT+Q8c=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-SDNfw7mx91yPUG7dkBEBx5yBr03Qf6vsJnHbDWQG/3g=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-m0CcHvHdwuIj0om0+VNt99O9a+wCa+KE61oMGuH3+QU=' 'sha256-mOfMPQqqGDlSClJ8PueyUT6UUFtR7N77HooeSXeayHc=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FkLkUrCWfv/unn3/OykMt0nJ2HIJ089wLji6X6tKxFo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-Sm9eCawcK66wYIkAZVlVhkXB4X99wJmvJ8vEVpvP3Rw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uh5382E++cpj6yleTAC5NlVxoP0AXl/385iBbTIw3T0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-doXND3P0bjAU/jBkfwEzg/qXiJXZnIeMUEyV8WM27+c=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-mOfMPQqqGDlSClJ8PueyUT6UUFtR7N77HooeSXeayHc=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>PulseDex — Raw RR Analyzer · v3.6.0</title>
+<title>PulseDex — Raw RR Analyzer · v3.7.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2812,7 +2812,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
       <div>
         <div class="logo-title">PulseDex</div>
-        <div class="logo-sub">v3.6.0 · Tepna</div>
+        <div class="logo-sub">v3.7.0 · Tepna</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -2868,7 +2868,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">PulseDex <span class="version-badge">v3.6.0</span></div>
+        <div class="topbar-title">PulseDex <span class="version-badge">v3.7.0</span></div>
         <div class="page-sub">Raw RR → Welltory-format metrics · 70+ derived HRV measures · All processing local</div>
       </div>
       <div class="topbar-actions">
@@ -4123,6 +4123,21 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     }
     return fallback;
   }
+  /* MR-1 — A FIELD THE REGISTRY DOES NOT STATE IS REPORTED ONCE, and the entry names it.
+     An absent label published the raw id, an absent unit published '' (which is also what a
+     dimensionless metric declares), and an absent grade published `experimental`, each with no
+     report. The default is a claim the node never made, so each one prints once per id and field,
+     and the entry carries `_absent` with the field names. A registry that states all three carries
+     no `_absent` key. An absent DEPTH keeps its quiet default: a depth is a display tier, not a
+     claim about the metric. */
+  function _absentReport(id, field, fallback) {
+    var k = id + '::' + field + '::absent';
+    if (_warned[k]) return;
+    _warned[k] = true;
+    try {
+      console.warn('[MetricRegistry] "' + id + '" declares no ' + field + ' \u2014 publishing ' + field + ':' + (fallback === '' ? "''" : fallback));
+    } catch {}
+  }
   function entry(registry, id) {
     /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
     var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
@@ -4135,7 +4150,20 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       }
       return { id: id, label: id, unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '', _missing: true };
     }
-    return {
+    var absent = [];
+    if (r.label == null) {
+      absent.push('label');
+      _absentReport(id, 'label', id);
+    }
+    if (r.unit == null) {
+      absent.push('unit');
+      _absentReport(id, 'unit', '');
+    }
+    if (r.evidence == null) {
+      absent.push('evidence');
+      _absentReport(id, 'evidence', 'experimental');
+    }
+    var out = {
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
@@ -4144,6 +4172,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
     };
+    if (absent.length) out._absent = absent;
+    return out;
   }
 
   /* ── evClass(evidence) → the badge CSS class (defensive) ── */
@@ -4160,11 +4190,25 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   }
+  /* MR-1 — a value that is no grade still draws the lowest disc, because an unbadged number is
+     the worse fault. The disc then SAYS it is ungraded: its title and its label read "Ungraded",
+     it carries `data-ev-ungraded`, and the engine reports the value once. A reader could not tell
+     an ungraded metric from an experimental one before. */
   function badge(evidence, cite) {
-    var e = _isGrade(evidence) ? evidence : 'experimental';
-    var name = EVIDENCE[e].label;
+    var graded = _isGrade(evidence);
+    var e = graded ? evidence : 'experimental';
+    var name = graded ? EVIDENCE[e].label : 'Ungraded';
+    if (!graded) {
+      var seen = 'badge::' + (evidence == null ? String(evidence) : typeof evidence + ':' + String(evidence).slice(0, 40));
+      if (!_warned[seen]) {
+        _warned[seen] = true;
+        try {
+          console.warn('[MetricRegistry] badge() got no grade (' + seen.slice(7) + ') \u2014 drawing the experimental disc, marked ungraded');
+        } catch {}
+      }
+    }
     var title = name + (cite ? ' \u2014 ' + cite : '');
-    return '<span class="ev ev-' + e + '" title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
+    return '<span class="ev ev-' + e + '"' + (graded ? '' : ' data-ev-ungraded="1"') + ' title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
   }
 
   /* ── legend(opts) → one strip per view ────────────────────────────────────
@@ -4173,11 +4217,27 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     opts = opts || {};
     var keys = opts.only && opts.only.length ? opts.only : EVIDENCE_ORDER;
     var parts = ['<span class="lg-title">Evidence</span>'];
-    keys.forEach(function (k, i) {
-      if (!_isGrade(k)) return;
-      if (i) parts.push('<span class="ev-sep"></span>');
+    /* MR-1 — the separator counts the DISCS DRAWN, not the place in the request: a list that
+       starts with a key that is no grade led with a divider. A key that is no grade is reported
+       once. A request that draws no disc returns no strip, because a titled strip with no grade
+       reads as a legend that explains nothing. */
+    var drawn = 0;
+    keys.forEach(function (k) {
+      if (!_isGrade(k)) {
+        var seenKey = 'legend::' + (typeof k === 'string' ? k.slice(0, 40) : typeof k);
+        if (!_warned[seenKey]) {
+          _warned[seenKey] = true;
+          try {
+            console.warn('[MetricRegistry] legend() got a key that is no grade (' + seenKey.slice(8) + ') \u2014 drawing no disc for it');
+          } catch {}
+        }
+        return;
+      }
+      if (drawn) parts.push('<span class="ev-sep"></span>');
+      drawn++;
       parts.push('<span class="lg-item"><span class="ev ev-' + k + '"></span><b>' + EVIDENCE[k].label + '</b></span>');
     });
+    if (!drawn) return '';
     parts.push('<span class="lg-note">one strip per view \u00b7 cite on hover</span>');
     return '<div class="ev-legend" role="group" aria-label="Evidence legend">' + parts.join('') + '</div>';
   }
@@ -8262,20 +8322,57 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     }
     return Math.sqrt(s / (a.length - 1));
   }; // sample SD (÷N−1) — HRV Task Force / Kubios convention, unified fleet-wide 2026-06-24
-  const rmssd = (a) => {
-    const d = [];
-    for (let i = 1; i < a.length; i++) d.push((a[i] - a[i - 1]) ** 2);
-    return Math.sqrt(mean(d));
+  /* PZ-1 (Tern batch 220 F1, I1) — A PAIR THAT STRADDLES A REMOVED MEMBER IS NO SUCCESSIVE PAIR.
+     The parser and `_pdDropAbsent` drop a blocked, a 0 ms and an unread member, so the two beats
+     beside the hole sit next to each other in the survivor array. They never followed each other,
+     so their difference is a seam and it leaves the successive-difference metrics. `brk` is a
+     mask over the array: `brk[i]` set means the pair (i-1, i) straddles a removal. It is optional
+     and LAST, so a caller that holds no positions gets the old pairing. With no pair left, each
+     metric reads null, as `std` does, never NaN or -0 (§∅). */
+  const rmssd = (a, brk) => {
+    let s = 0,
+      n = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      s += (a[i] - a[i - 1]) ** 2;
+      n++;
+    }
+    return n ? Math.sqrt(s / n) : null;
   };
-  const pnn50 = (a) => {
-    let n = 0;
-    for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - a[i - 1]) > 50) n++;
-    return (n / (a.length - 1)) * 100;
+  const pnn50 = (a, brk) => {
+    let n = 0,
+      p = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      p++;
+      if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    }
+    return p ? (n / p) * 100 : null;
   };
-  const nn50c = (a) => {
+  const nn50c = (a, brk) => {
     let n = 0;
-    for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    for (let i = 1; i < a.length; i++) if (!(brk && brk[i]) && Math.abs(a[i] - a[i - 1]) > 50) n++;
     return n;
+  };
+  /** PZ-1 · the pairs the metrics above read, and the pairs they skipped.
+   *  @param {number[]} a @param {Uint8Array|null} brk @returns {{pairs:number, straddling:number}} */
+  const _pdPairs = (a, brk) => {
+    let pairs = 0,
+      straddling = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) straddling++;
+      else pairs++;
+    }
+    return { pairs, straddling };
+  };
+  /** PZ-1 · the mask from a list of kept indices, each one with a removal just before it. null when
+   *  no list arrived: then no step measured the positions (§∅).
+   *  @param {number} n @param {number[]|null|undefined} removedBefore @returns {Uint8Array|null} */
+  const _pdBreakMask = (n, removedBefore) => {
+    if (!Array.isArray(removedBefore)) return null;
+    const m = new Uint8Array(n);
+    for (const k of removedBefore) if (Number.isInteger(k) && k >= 1 && k < n) m[k] = 1;
+    return m;
   };
   const minmax = (a) => {
     let mn = Infinity,
@@ -8319,11 +8416,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
      moves; they are what a caller gets if a guard is ever loosened. */
   const _pdOrNull = (v, d) => (v == null ? null : +v.toFixed(d));
   // ∅ fewer than three values yield fewer than two successive differences, so there is no SD to take.
-  const sdsd = (a) => {
+  // PZ-1: the same straddle rule as `rmssd` — a pair across a removed member is no difference.
+  const sdsd = (a, brk) => {
     if (a.length < 3) return null;
     const d = [];
-    for (let i = 1; i < a.length; i++) d.push(a[i] - a[i - 1]);
-    return std(d);
+    for (let i = 1; i < a.length; i++) if (!(brk && brk[i])) d.push(a[i] - a[i - 1]);
+    return d.length < 2 ? null : std(d);
   };
   /* ∅ N1-35, AT THE ONE SINK THAT STILL CROSSED THE LINE. `Math.log(0)` is −Infinity, `Math.log(null)`
      is −Infinity too, and `JSON.stringify` renders −Infinity as `null` — so an unguarded sink ships a
@@ -9638,6 +9736,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
     const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
     const vals = [];
+    /** @type {number[]} PZ-1 — see `dropPending` below. */
+    const removedBefore = [];
     const tsMs = [];
     let t0Ms = null,
       offsetMin = null,
@@ -9651,6 +9751,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       nBlocked = 0,
       nZeroIn = 0,
       nCellUnread = 0,
+      /* PZ-1 — WHERE A REMOVAL SITS. Each entry is the index in `vals` of a kept interval that has
+         a dropped member just before it. A drop before the first kept interval opens no pair, so
+         it is not listed. */
+      dropPending = false,
       colRefused = false,
       nColsSeen = 0,
       nRowsSeen = 0,
@@ -9706,6 +9810,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         const v = intervalCol >= 0 && intervalCol < parts.length ? parseFloat((parts[intervalCol] || '').replace(',', '.').trim()) : NaN;
         if (!isFinite(v)) {
           nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
+          if (vals.length) dropPending = true;
           continue;
         }
         /* 169 F2 — A 0 ms INTERVAL IS ABSENCE, NOT A BEAT, and the parser is the first place that
@@ -9715,6 +9820,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            the same road: it conserves no time, so it is no gap between two beats. */
         if (v <= 0) {
           nZeroIn++;
+          if (vals.length) dropPending = true;
           continue;
         }
         // The device says this interval is not valid — see _pdBlockerColFromHeader. Counted, not
@@ -9722,7 +9828,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         // from one where none were, and a caller that cannot see the difference cannot say so.
         if (blockerCol >= 0 && blockerCol < parts.length && parseFloat((parts[blockerCol] || '').replace(',', '.').trim()) > 0) {
           nBlocked++;
+          if (vals.length) dropPending = true;
           continue;
+        }
+        if (dropPending) {
+          removedBefore.push(vals.length);
+          dropPending = false;
         }
         vals.push(v);
         const ts = parts[0].trim();
@@ -9761,8 +9872,16 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         m.forEach((s) => {
           // 169 F2 — the same rule on this road: the all-zero onboard `_HR.txt` shape places no beat.
           const _v = Number(s);
-          if (_v <= 0) nZeroIn++;
-          else vals.push(_v);
+          if (_v <= 0) {
+            nZeroIn++;
+            if (vals.length) dropPending = true;
+          } else {
+            if (dropPending) {
+              removedBefore.push(vals.length);
+              dropPending = false;
+            }
+            vals.push(_v);
+          }
         });
     }
     /* The axis stands when at least one stamp parsed. `pdComputeResult` already reads a NaN stamp
@@ -9871,7 +9990,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       stampAbsentLine: stampAbsentLine,
       /* 169 F2 — intervals the writer wrote as 0 ms or less, which this parser dropped. Additive,
          and it reads 0 on a clean file, because the loop ran over every row. */
-      nZeroIn: nZeroIn
+      nZeroIn: nZeroIn,
+      /* PZ-1 — the kept indices with a removed member just before each. A pair across one is a
+         seam, so `rmssd`, `pnn50` and `sdsd` skip it. Empty on a file with no removal. */
+      removedBefore: removedBefore
     };
     /* `opts.seamsText` is the clock-seam sidecar's BYTES, or an already-parsed sidecar. LAST and
        OPTIONAL, so every existing caller keeps its object exactly; a stream with no sidecar leaves
@@ -9941,6 +10063,18 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
+    /* PZ-1 (Tern batch 207, 257 I1 and F1) — A FLAG IS NOT ALWAYS A CHANGE. With no in-range
+       neighbour the median falls back to the beat itself, so the cleaner flags the beat and leaves
+       its value. `nArt` keeps the flagged count; `nReplaced` counts the beats whose value moved.
+       `correctedMs` sums the values the cleaner wrote, which is the share of the beat sum, and so
+       of `coverage`, that the cleaner made and the device did not measure. */
+    let nReplaced = 0,
+      correctedMs = 0;
+    for (let i = 0; i < n; i++) {
+      if (!flags[i]) continue;
+      if (out[i] !== vals[i]) nReplaced++;
+      correctedMs += out[i];
+    }
     /* 142 F2 — HOW MUCH TIME THE CORRECTION TOOK OUT, read from the PRE-CLEAN intervals. A 36 s
        strap hole arrives as ONE interval of 36 000 ms. It fails the [RR_MIN, RR_MAX] test, so the
        line above replaces it with the ~800 ms local median, and `nArt` then reports it as 1 beat of
@@ -9978,6 +10112,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       flags,
       nArt,
       pct: +((nArt / n) * 100).toFixed(2),
+      nReplaced,
+      replacedPct: +((nReplaced / n) * 100).toFixed(2),
+      correctedSec: +(correctedMs / 1000).toFixed(1),
       /* 142 F2 · seconds, measured over every flagged beat. A clean record reads 0, and that 0 is
          measured: the loop ran over every beat. */
       repairedSec: +(repairedMs / 1000).toFixed(1),
@@ -10125,6 +10262,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        and LAST in `opts`, so a caller that hands none gets `null` on the rows rather than a 0 that
        would read as a clean window (§∅). */
     const _flags = opts && opts.flags && opts.flags.length === N ? opts.flags : null;
+    // PZ-1 — the removal mask over `a`, so a window skips the pairs that straddle a removed member.
+    const _brk = opts && opts.brk && opts.brk.length === N ? opts.brk : null;
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
@@ -10181,12 +10320,13 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            is set here, and no row is dropped on this count. */
         let _nRep = 0;
         if (_flags) for (let k = _i0; k < i; k++) _nRep += _flags[k] ? 1 : 0;
+        const _sb = _brk ? _brk.subarray(_i0, i) : null;
         wins.push({
           tMin: +(w0 / 60).toFixed(1),
           hr: +(60000 / m).toFixed(1),
-          rmssd: +rmssd(seg).toFixed(1),
+          rmssd: _pdOrNull(rmssd(seg, _sb), 1),
           sdnn: _pdOrNull(std(seg), 1),
-          pnn: +pnn50(seg).toFixed(1),
+          pnn: _pdOrNull(pnn50(seg, _sb), 1),
           meanRR: +m.toFixed(1),
           measuredSec: +(_ms / 1000).toFixed(1),
           beats: seg.length, // A3: a refused window states its beat count, and a published one does too
@@ -10328,7 +10468,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   function _pdSeriesStats(a) {
     if (!a || a.length < 3) return null;
     const m = mean(a);
-    return { n: a.length, meanRR: +m.toFixed(1), hr: +(60000 / m).toFixed(1), sdnn: _pdOrNull(std(a), 1), rmssd: +rmssd(a).toFixed(1), pnn50: +pnn50(a).toFixed(1) };
+    return { n: a.length, meanRR: +m.toFixed(1), hr: +(60000 / m).toFixed(1), sdnn: _pdOrNull(std(a), 1), rmssd: _pdOrNull(rmssd(a), 1), pnn50: _pdOrNull(pnn50(a), 1) };
   }
   // each side: { vals, tsMs|null, t0Ms|null, label, kind('ppi'|'rr'|'auto') }
   function compareIntervalSeries(primary, reference) {
@@ -10393,8 +10533,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const r = _pdPearson(matchA, matchB);
     const mp = mean(matchA);
     // ── PRV↔HRV discrepancy (computed on the matched, paired series so it's fair) ──
-    const rmA = rmssd(matchA),
-      rmB = rmssd(matchB),
+    // `nM >= 5` above leaves at least four pairs on each side, so neither reads null here.
+    const rmA = /** @type {number} */ (rmssd(matchA)),
+      rmB = /** @type {number} */ (rmssd(matchB)),
       sdA = std(matchA),
       sdB = std(matchB);
     const dRMSSD = +(rmB - rmA).toFixed(1),
@@ -10445,6 +10586,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       },
       discrepancy: {
         dRMSSD,
+        /* PZ-1 (220 F2) — `dRMSSD` reads the MATCHED beats, while the whole-series table beside it
+           reads `statsB.rmssd - statsA.rmssd`. The two differ, so each names its basis and its count. */
+        dRMSSDBasis: 'matched-beats',
+        dRMSSDBeats: nM,
         dSDNN,
         rmssdRatio,
         pttvMs: pttv,
@@ -10493,17 +10638,25 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
      as `nAbsentIn` so the output reports the absence (§∅). A NaN STAMP beside a finite interval does
      NOT drop the beat: the beat was measured and its clock was not, which is what `tsMs.push(NaN)`
      on the text road records. */
-  function _pdDropAbsent(vals, tsMs) {
+  function _pdDropAbsent(vals, tsMs, upBefore) {
     /** @type {number[]} */
     const keptV = [];
+    /* PZ-1 — the removal positions, re-indexed onto the kept array. `upBefore` lists the upstream
+       parser's positions in `vals`; this boundary adds its own drops to the same list. */
+    /** @type {number[]} */
+    const removedBefore = [];
+    const up = Array.isArray(upBefore) ? new Set(upBefore) : null;
+    let pending = false;
     /** @type {number[] | null} */
     const keptT = tsMs ? [] : null;
     let nAbsent = 0,
       nZero = 0;
     for (let i = 0; i < vals.length; i++) {
       const v = vals[i];
+      if (up && up.has(i) && keptV.length) pending = true;
       if (typeof v !== 'number' || !isFinite(v)) {
         nAbsent++;
+        if (keptV.length) pending = true;
         continue;
       }
       /* 169 F2 — A 0 ms INTERVAL IS NOT A BEAT. It is finite, so the guard above passed it through
@@ -10515,12 +10668,27 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          different events: a member the writer never wrote against one the writer wrote as zero. */
       if (v <= 0) {
         nZero++;
+        if (keptV.length) pending = true;
         continue;
+      }
+      if (pending) {
+        removedBefore.push(keptV.length);
+        pending = false;
       }
       keptV.push(v);
       if (keptT) keptT.push(tsMs[i]);
     }
-    return { vals: keptV, tsMs: keptT, nAbsent: nAbsent, nZero: nZero };
+    return { vals: keptV, tsMs: keptT, nAbsent: nAbsent, nZero: nZero, removedBefore: removedBefore };
+  }
+
+  /** PZ-1 · the members removed before the cleaner: the absent, the 0 ms and the device-blocked
+   *  ones. An unread cell is left out, because a label row also lands there. null when no step
+   *  measured any of the three (§∅).
+   *  @param {...(number|null|undefined)} counts @returns {number|null} */
+  function _pdRemovedCount(...counts) {
+    let n = null;
+    for (const c of counts) if (typeof c === 'number' && isFinite(c)) n = n == null ? c : n + c;
+    return n;
   }
 
   /** A count that was measured, or null. @param {*} v @returns {number|null} */
@@ -10542,12 +10710,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
 
   function _pdNormalizeRRInput(input) {
     if (Array.isArray(input)) {
-      const d = _pdDropAbsent(input, null);
-      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nZeroIn: d.nZero, nBlocked: null };
+      const d = _pdDropAbsent(input, null, null);
+      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nZeroIn: d.nZero, nBlocked: null, removedBefore: d.removedBefore, straddleKnown: true };
     }
     if (input && typeof input === 'object') {
       const vals = input.intervals || input.vals || null;
-      const _d = vals ? _pdDropAbsent(vals, input.tsMs && input.tsMs.length ? input.tsMs : null) : null;
+      /* PZ-1 — a parse result lists its own removal positions. An object without the list may have
+         passed a parser that dropped members we cannot place, so the straddle count is unknown. */
+      const _up = Array.isArray(input.removedBefore) ? input.removedBefore : null;
+      const _d = vals ? _pdDropAbsent(vals, input.tsMs && input.tsMs.length ? input.tsMs : null, _up) : null;
       if (_d)
         /* THE SIDECAR CROSSES THE FRAME BOUNDARY HERE. `compute()` rebuilds its input from the
            SignalFrame, so a key the rebuild does not carry is a sidecar parsed and then discarded —
@@ -10568,13 +10739,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
             nBlocked: _pdCount(input.nBlocked),
             blockerColumnAbsent: typeof input.blockerColumnAbsent === 'boolean' ? input.blockerColumnAbsent : null,
             nCellUnread: _pdCount(input.nCellUnread),
+            removedBefore: _d.removedBefore,
+            straddleKnown: _up != null,
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
           input._seamsSidecar || input.seamsSidecar || null
         );
     }
-    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nZeroIn: null, nBlocked: null };
+    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nZeroIn: null, nBlocked: null, removedBefore: null, straddleKnown: false };
   }
 
   // Pure reproduction of the EXPORT-relevant subset of calculate(): artifact-clean
@@ -10588,6 +10761,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const a = cleanR.clean,
       N = a.length;
     if (N < 10) return null;
+    // PZ-1 — `artifactClean` keeps the length, so the boundary's positions index `a` one for one.
+    const _brk = _pdBreakMask(N, f.removedBefore);
+    const _pairs = _pdPairs(a, _brk);
 
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
@@ -10672,8 +10848,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        and leaves the rest of the record alone. */
     const meanRR = mean(a),
       sdnn = _pdRefuses ? null : std(a),
-      rm = _pdRefuses ? null : rmssd(a),
-      pn = _pdRefuses ? null : pnn50(a);
+      rm = _pdRefuses ? null : rmssd(a, _brk),
+      pn = _pdRefuses ? null : pnn50(a, _brk);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
@@ -10686,7 +10862,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = _drop.scan;
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags });
+      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
@@ -10828,7 +11004,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       energy = _hrvRefused ? null : energyEst(cSd, cRm),
       focus = _hrvRefused ? null : focusEst(cSd, cRm),
       coh = _hrvRefused ? null : cohEst(cRm, cSd);
-    const sdsdv = sdsd(a); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
+    const sdsdv = sdsd(a, _brk); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* ∅ The Poincare pair refuses with the trio above. `sd2(null, r)` reads
        `Math.sqrt(Math.max(0, 2*s*s - r*r/2))`, and `null * null === 0`, so an unguarded refusal
        publishes SD2 = 0 beside a real SD1 — a pair no ellipse can hold, because SD2 never sits under
@@ -10876,6 +11052,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       recordedMin: +(rrSumSec / 60).toFixed(1),
       durationBasis: _axisEnds ? 'envelope' : 'beat-sum',
       coverage,
+      /* PZ-1 (257 F1) — `coverage` and `recordedMin` sum the CLEAN intervals, so a corrected beat
+         counts as measured time. The value stays; the basis and the corrected seconds travel beside
+         it. null beside a null coverage: no coverage was taken, so it has no basis. */
+      coverageBasis: coverage == null ? null : 'beat-sum-with-corrected',
+      correctedSec: cleanR.correctedSec,
       /* ∅ PU-2 — THE AXIS STATES ITS OWN COMPLETENESS, and both keys are measured whenever a stamp
          array arrived: a fully timed record reads `false` and 0, and that 0 is a measurement. With no
          stamp array at all there is no axis to be incomplete, so both answer null rather than 0. */
@@ -10893,6 +11074,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          always ran over every parsed interval — a clean record reads 0, and 0 here is measured. */
       artifactPct: cleanR.pct,
       nArtifact: cleanR.nArt,
+      // PZ-1 (257 I1) — the flagged beats whose value the cleaner actually moved.
+      nReplaced: cleanR.nReplaced,
+      replacedPct: cleanR.replacedPct,
       /* 142 F2 — the span the correction replaced, beside the count of what it replaced. */
       repairedSec: cleanR.repairedSec,
       repairedMaxSec: cleanR.repairedMaxSec,
@@ -10915,6 +11099,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
       pnn50: pn == null ? null : +pn.toFixed(1),
+      /* PZ-1 (220 F1, F3) — the pairs `rmssd` and `pnn50` read, and the pairs they skipped because
+         each straddles a removed member. `pairsStraddling` is null when an upstream step dropped
+         members it did not place (§∅). `nRemoved` sums the removals measured before the cleaner. */
+      pairs: _pairs.pairs,
+      pairsStraddling: f.straddleKnown ? _pairs.straddling : null,
+      nRemoved: _pdRemovedCount(f.nAbsentIn, f.nZeroIn, f.nBlocked),
       hrvReason: _drop.reason,
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
          width is the ordinary night: the metrics are published and `artifactPct` carries the cost.
@@ -11130,6 +11320,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        // PZ-1 (257 I1) — of the flagged beats, the ones whose value moved.
+        nReplaced: r.nReplaced ?? null,
+        replacedPct: r.replacedPct ?? null,
         /* 142 F1 — identical-neighbour runs, counted by run length. A reader can then tell a flat
            night from a measured one without re-deriving it from the intervals. */
         flatRuns: r.flatRuns ?? null,
@@ -11171,6 +11364,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            reads `null`, which is the honest shape of "nothing refused". */
         hrvReason: r.hrvReason ?? null,
         coveragePct: r.coverage,
+        // PZ-1 (257 F1) — `coveragePct` counts corrected beats as time, and these two say so.
+        coverageBasis: r.coverageBasis ?? null,
+        correctedSec: r.correctedSec ?? null,
         /* ∅ `coveragePct` says how much of the envelope the beats filled. It cannot say that the
            envelope itself was measured over a stamp column with holes in it, so the count travels
            beside it: `untimedBeats` 0 is a whole axis, a number is the beats no clock placed, and
@@ -11221,6 +11417,15 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           hr: r.hr,
           meanRR: r.meanRR,
           lnRMSSD: r.lnrmssd,
+          /* PZ-1 (220 F3) — THE COUNTS TRAVEL INSIDE THE BLOCK. The Integrator and HRVDex read this
+             block alone, so a count that sat only in `recording` never reached them. `pairs` is
+             what `rmssd` and `pnn50` read; `pairsStraddling` is what they skipped (null when an
+             upstream drop was not placed). `epochs` is the 5-min window rows, null with no window pass. */
+          beats: r.N ?? null,
+          pairs: r.pairs ?? null,
+          pairsStraddling: r.pairsStraddling ?? null,
+          nRemoved: r.nRemoved ?? null,
+          epochs: Array.isArray(r.windows) ? r.windows.length : null,
           units: 'ms',
           windowNote:
             'rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
@@ -11233,7 +11438,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
          rather than an empty array a consumer would read as "measured, and flat". */
       ...(_pdEpochs.length ? { timeseries: { epochs: _pdEpochs } } : {}),
-      summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal },
+      // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
+      summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal, artifactPct: r.artifactPct ?? null },
       ganglior_events: ev,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
@@ -11393,6 +11599,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     rmssd,
     pnn50,
     nn50c,
+    sdsd,
+    _pdPairs,
+    _pdBreakMask,
+    _pdRemovedCount,
     minmax,
     mxdmn,
     quant,
@@ -12790,6 +13000,14 @@ function renderHeroPx(r) {
     `<div class="readiness-tier">${tier}</div>` +
     (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
     `<div class="readiness-note">${note}</div>` +
+    /* PZ-1 (257 F3) — THE SCORE STATES THE SHARE OF BEATS THE CLEANER WROTE. A score over a night
+       with a fifth of its beats corrected read exactly like a score over a clean night. The line
+       is absent when no step measured the share (§∅), and the registry disc sits before its label. */
+    (typeof r.artifactPct === 'number' && isFinite(r.artifactPct)
+      ? `<div class="readiness-note" data-pz1="artifact-share">${evBadge('Artifacts')} Corrected beats: ${escapeHTML(String(r.artifactPct))} %` +
+        (typeof r.nArtifact === 'number' ? ` (${escapeHTML(String(r.nArtifact))} of ${escapeHTML(String(r.N != null ? r.N : '—'))})` : '') +
+        `</div>`
+      : '') +
     (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
     // DEEP-AUDIT §21 — the hero was the only unbadged number on the card (every subscore below it
     // carries its tier). It is the HRV composite: registry-graded `experimental`.
@@ -16838,6 +17056,9 @@ const {
   rmssd,
   pnn50,
   nn50c,
+  _pdPairs,
+  _pdBreakMask,
+  _pdRemovedCount,
   mxdmn,
   quant,
   modeV,
@@ -17341,7 +17562,9 @@ function renderComparison() {
     '<th style="padding:8px 10px;font-weight:600;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
     escapeHTML(refLab) +
     '</th>' +
-    '<th style="padding:8px 10px;font-weight:600">Δ (ref−pri)</th></tr></thead><tbody>' +
+    /* PZ-1 (220 F2) — this column reads each WHOLE series, and the Δ rMSSD tile below reads the
+       matched beats. The card printed two Δ rMSSD values under one name, so each now names its basis. */
+    '<th style="padding:8px 10px;font-weight:600">Δ whole series (ref−pri)</th></tr></thead><tbody>' +
     rows
       .map((r) => {
         const a = A[r[1]],
@@ -17392,7 +17615,7 @@ function renderComparison() {
   const pttvCol = dc.pttvMs == null ? 'var(--text3)' : dc.pttvMs <= 15 ? 'var(--green)' : dc.pttvMs <= 30 ? 'var(--amber)' : 'var(--red)';
   const discTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' +
-    _cmpTile('Δ rMSSD', (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD, 'ms', 'PRV − HRV (matched)', 'var(--text)') +
+    _cmpTile('Δ rMSSD', (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD, 'ms', 'PRV − HRV over ' + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats', 'var(--text)') +
     _cmpTile('rMSSD ratio', dc.rmssdRatio == null ? '—' : dc.rmssdRatio, '×', 'ref ÷ primary', 'var(--text)') +
     _cmpTile(
       'Transit-time variability',
@@ -17537,6 +17760,10 @@ function calculate() {
   progress(15, 'Cleaning artifacts…');
   const clean = artifactClean(parsed.vals);
   const a = clean.clean;
+  /* PZ-1 — the parser lists each kept index with a removed member just before it. The pair across
+     it is a seam, so the successive-difference metrics below skip it, as the export road does. */
+  const _brk = _pdBreakMask(a.length, parsed.removedBefore);
+  const _pairs = _pdPairs(a, _brk);
   const N = a.length;
   if (N < 10) {
     showErr('Fewer than 10 usable RR values found.');
@@ -17602,9 +17829,9 @@ function calculate() {
   // ── whole-record metrics ──
   const meanRR = mean(a),
     sdnn = _pdRefuses ? null : std(a),
-    rm = _pdRefuses ? null : rmssd(a),
-    pn = _pdRefuses ? null : pnn50(a),
-    nn50 = nn50c(a);
+    rm = _pdRefuses ? null : rmssd(a, _brk),
+    pn = _pdRefuses ? null : pnn50(a, _brk),
+    nn50 = nn50c(a, _brk);
   const hr = +(60000 / meanRR).toFixed(1),
     cv = sdnn == null ? null : +((sdnn / meanRR) * 100).toFixed(2);
   const mx = +mxdmn(a).toFixed(1),
@@ -17628,7 +17855,7 @@ function calculate() {
        scan, so `windowVerdict` had no distribution to judge a window against and every window
        over a detected seam was kept (Tern batch 69 A1). */
     // 169 F1 — `flags` lets each window row publish the share the cleaner replaced inside it.
-    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags });
+    win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags, brk: _brk });
     if (win.wins.length >= 3) {
       const rmA = win.wins.map((w) => w.rmssd),
         sdA = win.wins.map((w) => w.sdnn),
@@ -17904,10 +18131,20 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     longRec,
     durMin: +(durSec / 60).toFixed(1),
     coverage,
+    // PZ-1 (257 F1) — the coverage counts corrected beats as time; the basis says so.
+    coverageBasis: coverage == null ? null : 'beat-sum-with-corrected',
+    correctedSec: clean.correctedSec,
     untimedBeats: _nUntimedStamps,
     untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
+    nReplaced: clean.nReplaced,
+    replacedPct: clean.replacedPct,
+    /* PZ-1 (220 F1, F3) — the pairs the metrics read and the pairs they skipped. The parser places
+       every removal it makes, so the straddle count is measured on this road. */
+    pairs: _pairs.pairs,
+    pairsStraddling: Array.isArray(parsed.removedBefore) ? _pairs.straddling : null,
+    nRemoved: _pdRemovedCount(null, parsed.nZeroIn, parsed.nBlocked),
     // 142 F2 — the correction's SPAN, so this road publishes what the export road does.
     repairedSec: clean.repairedSec,
     repairedMaxSec: clean.repairedMaxSec,

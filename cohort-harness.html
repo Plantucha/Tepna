@@ -14276,20 +14276,57 @@ const OxyDex = window.OxyDex;
     }
     return Math.sqrt(s / (a.length - 1));
   }; // sample SD (÷N−1) — HRV Task Force / Kubios convention, unified fleet-wide 2026-06-24
-  const rmssd = (a) => {
-    const d = [];
-    for (let i = 1; i < a.length; i++) d.push((a[i] - a[i - 1]) ** 2);
-    return Math.sqrt(mean(d));
+  /* PZ-1 (Tern batch 220 F1, I1) — A PAIR THAT STRADDLES A REMOVED MEMBER IS NO SUCCESSIVE PAIR.
+     The parser and `_pdDropAbsent` drop a blocked, a 0 ms and an unread member, so the two beats
+     beside the hole sit next to each other in the survivor array. They never followed each other,
+     so their difference is a seam and it leaves the successive-difference metrics. `brk` is a
+     mask over the array: `brk[i]` set means the pair (i-1, i) straddles a removal. It is optional
+     and LAST, so a caller that holds no positions gets the old pairing. With no pair left, each
+     metric reads null, as `std` does, never NaN or -0 (§∅). */
+  const rmssd = (a, brk) => {
+    let s = 0,
+      n = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      s += (a[i] - a[i - 1]) ** 2;
+      n++;
+    }
+    return n ? Math.sqrt(s / n) : null;
   };
-  const pnn50 = (a) => {
-    let n = 0;
-    for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - a[i - 1]) > 50) n++;
-    return (n / (a.length - 1)) * 100;
+  const pnn50 = (a, brk) => {
+    let n = 0,
+      p = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      p++;
+      if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    }
+    return p ? (n / p) * 100 : null;
   };
-  const nn50c = (a) => {
+  const nn50c = (a, brk) => {
     let n = 0;
-    for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - a[i - 1]) > 50) n++;
+    for (let i = 1; i < a.length; i++) if (!(brk && brk[i]) && Math.abs(a[i] - a[i - 1]) > 50) n++;
     return n;
+  };
+  /** PZ-1 · the pairs the metrics above read, and the pairs they skipped.
+   *  @param {number[]} a @param {Uint8Array|null} brk @returns {{pairs:number, straddling:number}} */
+  const _pdPairs = (a, brk) => {
+    let pairs = 0,
+      straddling = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) straddling++;
+      else pairs++;
+    }
+    return { pairs, straddling };
+  };
+  /** PZ-1 · the mask from a list of kept indices, each one with a removal just before it. null when
+   *  no list arrived: then no step measured the positions (§∅).
+   *  @param {number} n @param {number[]|null|undefined} removedBefore @returns {Uint8Array|null} */
+  const _pdBreakMask = (n, removedBefore) => {
+    if (!Array.isArray(removedBefore)) return null;
+    const m = new Uint8Array(n);
+    for (const k of removedBefore) if (Number.isInteger(k) && k >= 1 && k < n) m[k] = 1;
+    return m;
   };
   const minmax = (a) => {
     let mn = Infinity,
@@ -14333,11 +14370,12 @@ const OxyDex = window.OxyDex;
      moves; they are what a caller gets if a guard is ever loosened. */
   const _pdOrNull = (v, d) => (v == null ? null : +v.toFixed(d));
   // ∅ fewer than three values yield fewer than two successive differences, so there is no SD to take.
-  const sdsd = (a) => {
+  // PZ-1: the same straddle rule as `rmssd` — a pair across a removed member is no difference.
+  const sdsd = (a, brk) => {
     if (a.length < 3) return null;
     const d = [];
-    for (let i = 1; i < a.length; i++) d.push(a[i] - a[i - 1]);
-    return std(d);
+    for (let i = 1; i < a.length; i++) if (!(brk && brk[i])) d.push(a[i] - a[i - 1]);
+    return d.length < 2 ? null : std(d);
   };
   /* ∅ N1-35, AT THE ONE SINK THAT STILL CROSSED THE LINE. `Math.log(0)` is −Infinity, `Math.log(null)`
      is −Infinity too, and `JSON.stringify` renders −Infinity as `null` — so an unguarded sink ships a
@@ -15652,6 +15690,8 @@ const OxyDex = window.OxyDex;
     // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
     const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
     const vals = [];
+    /** @type {number[]} PZ-1 — see `dropPending` below. */
+    const removedBefore = [];
     const tsMs = [];
     let t0Ms = null,
       offsetMin = null,
@@ -15665,6 +15705,10 @@ const OxyDex = window.OxyDex;
       nBlocked = 0,
       nZeroIn = 0,
       nCellUnread = 0,
+      /* PZ-1 — WHERE A REMOVAL SITS. Each entry is the index in `vals` of a kept interval that has
+         a dropped member just before it. A drop before the first kept interval opens no pair, so
+         it is not listed. */
+      dropPending = false,
       colRefused = false,
       nColsSeen = 0,
       nRowsSeen = 0,
@@ -15720,6 +15764,7 @@ const OxyDex = window.OxyDex;
         const v = intervalCol >= 0 && intervalCol < parts.length ? parseFloat((parts[intervalCol] || '').replace(',', '.').trim()) : NaN;
         if (!isFinite(v)) {
           nCellUnread++; // leftover header / label rows fall out here, and so does a blank interval cell
+          if (vals.length) dropPending = true;
           continue;
         }
         /* 169 F2 — A 0 ms INTERVAL IS ABSENCE, NOT A BEAT, and the parser is the first place that
@@ -15729,6 +15774,7 @@ const OxyDex = window.OxyDex;
            the same road: it conserves no time, so it is no gap between two beats. */
         if (v <= 0) {
           nZeroIn++;
+          if (vals.length) dropPending = true;
           continue;
         }
         // The device says this interval is not valid — see _pdBlockerColFromHeader. Counted, not
@@ -15736,7 +15782,12 @@ const OxyDex = window.OxyDex;
         // from one where none were, and a caller that cannot see the difference cannot say so.
         if (blockerCol >= 0 && blockerCol < parts.length && parseFloat((parts[blockerCol] || '').replace(',', '.').trim()) > 0) {
           nBlocked++;
+          if (vals.length) dropPending = true;
           continue;
+        }
+        if (dropPending) {
+          removedBefore.push(vals.length);
+          dropPending = false;
         }
         vals.push(v);
         const ts = parts[0].trim();
@@ -15775,8 +15826,16 @@ const OxyDex = window.OxyDex;
         m.forEach((s) => {
           // 169 F2 — the same rule on this road: the all-zero onboard `_HR.txt` shape places no beat.
           const _v = Number(s);
-          if (_v <= 0) nZeroIn++;
-          else vals.push(_v);
+          if (_v <= 0) {
+            nZeroIn++;
+            if (vals.length) dropPending = true;
+          } else {
+            if (dropPending) {
+              removedBefore.push(vals.length);
+              dropPending = false;
+            }
+            vals.push(_v);
+          }
         });
     }
     /* The axis stands when at least one stamp parsed. `pdComputeResult` already reads a NaN stamp
@@ -15885,7 +15944,10 @@ const OxyDex = window.OxyDex;
       stampAbsentLine: stampAbsentLine,
       /* 169 F2 — intervals the writer wrote as 0 ms or less, which this parser dropped. Additive,
          and it reads 0 on a clean file, because the loop ran over every row. */
-      nZeroIn: nZeroIn
+      nZeroIn: nZeroIn,
+      /* PZ-1 — the kept indices with a removed member just before each. A pair across one is a
+         seam, so `rmssd`, `pnn50` and `sdsd` skip it. Empty on a file with no removal. */
+      removedBefore: removedBefore
     };
     /* `opts.seamsText` is the clock-seam sidecar's BYTES, or an already-parsed sidecar. LAST and
        OPTIONAL, so every existing caller keeps its object exactly; a stream with no sidecar leaves
@@ -15955,6 +16017,18 @@ const OxyDex = window.OxyDex;
     }
     let nArt = 0;
     for (let i = 0; i < n; i++) nArt += flags[i];
+    /* PZ-1 (Tern batch 207, 257 I1 and F1) — A FLAG IS NOT ALWAYS A CHANGE. With no in-range
+       neighbour the median falls back to the beat itself, so the cleaner flags the beat and leaves
+       its value. `nArt` keeps the flagged count; `nReplaced` counts the beats whose value moved.
+       `correctedMs` sums the values the cleaner wrote, which is the share of the beat sum, and so
+       of `coverage`, that the cleaner made and the device did not measure. */
+    let nReplaced = 0,
+      correctedMs = 0;
+    for (let i = 0; i < n; i++) {
+      if (!flags[i]) continue;
+      if (out[i] !== vals[i]) nReplaced++;
+      correctedMs += out[i];
+    }
     /* 142 F2 — HOW MUCH TIME THE CORRECTION TOOK OUT, read from the PRE-CLEAN intervals. A 36 s
        strap hole arrives as ONE interval of 36 000 ms. It fails the [RR_MIN, RR_MAX] test, so the
        line above replaces it with the ~800 ms local median, and `nArt` then reports it as 1 beat of
@@ -15992,6 +16066,9 @@ const OxyDex = window.OxyDex;
       flags,
       nArt,
       pct: +((nArt / n) * 100).toFixed(2),
+      nReplaced,
+      replacedPct: +((nReplaced / n) * 100).toFixed(2),
+      correctedSec: +(correctedMs / 1000).toFixed(1),
       /* 142 F2 · seconds, measured over every flagged beat. A clean record reads 0, and that 0 is
          measured: the loop ran over every beat. */
       repairedSec: +(repairedMs / 1000).toFixed(1),
@@ -16139,6 +16216,8 @@ const OxyDex = window.OxyDex;
        and LAST in `opts`, so a caller that hands none gets `null` on the rows rather than a 0 that
        would read as a clean window (§∅). */
     const _flags = opts && opts.flags && opts.flags.length === N ? opts.flags : null;
+    // PZ-1 — the removal mask over `a`, so a window skips the pairs that straddle a removed member.
+    const _brk = opts && opts.brk && opts.brk.length === N ? opts.brk : null;
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
@@ -16195,12 +16274,13 @@ const OxyDex = window.OxyDex;
            is set here, and no row is dropped on this count. */
         let _nRep = 0;
         if (_flags) for (let k = _i0; k < i; k++) _nRep += _flags[k] ? 1 : 0;
+        const _sb = _brk ? _brk.subarray(_i0, i) : null;
         wins.push({
           tMin: +(w0 / 60).toFixed(1),
           hr: +(60000 / m).toFixed(1),
-          rmssd: +rmssd(seg).toFixed(1),
+          rmssd: _pdOrNull(rmssd(seg, _sb), 1),
           sdnn: _pdOrNull(std(seg), 1),
-          pnn: +pnn50(seg).toFixed(1),
+          pnn: _pdOrNull(pnn50(seg, _sb), 1),
           meanRR: +m.toFixed(1),
           measuredSec: +(_ms / 1000).toFixed(1),
           beats: seg.length, // A3: a refused window states its beat count, and a published one does too
@@ -16342,7 +16422,7 @@ const OxyDex = window.OxyDex;
   function _pdSeriesStats(a) {
     if (!a || a.length < 3) return null;
     const m = mean(a);
-    return { n: a.length, meanRR: +m.toFixed(1), hr: +(60000 / m).toFixed(1), sdnn: _pdOrNull(std(a), 1), rmssd: +rmssd(a).toFixed(1), pnn50: +pnn50(a).toFixed(1) };
+    return { n: a.length, meanRR: +m.toFixed(1), hr: +(60000 / m).toFixed(1), sdnn: _pdOrNull(std(a), 1), rmssd: _pdOrNull(rmssd(a), 1), pnn50: _pdOrNull(pnn50(a), 1) };
   }
   // each side: { vals, tsMs|null, t0Ms|null, label, kind('ppi'|'rr'|'auto') }
   function compareIntervalSeries(primary, reference) {
@@ -16407,8 +16487,9 @@ const OxyDex = window.OxyDex;
     const r = _pdPearson(matchA, matchB);
     const mp = mean(matchA);
     // ── PRV↔HRV discrepancy (computed on the matched, paired series so it's fair) ──
-    const rmA = rmssd(matchA),
-      rmB = rmssd(matchB),
+    // `nM >= 5` above leaves at least four pairs on each side, so neither reads null here.
+    const rmA = /** @type {number} */ (rmssd(matchA)),
+      rmB = /** @type {number} */ (rmssd(matchB)),
       sdA = std(matchA),
       sdB = std(matchB);
     const dRMSSD = +(rmB - rmA).toFixed(1),
@@ -16459,6 +16540,10 @@ const OxyDex = window.OxyDex;
       },
       discrepancy: {
         dRMSSD,
+        /* PZ-1 (220 F2) — `dRMSSD` reads the MATCHED beats, while the whole-series table beside it
+           reads `statsB.rmssd - statsA.rmssd`. The two differ, so each names its basis and its count. */
+        dRMSSDBasis: 'matched-beats',
+        dRMSSDBeats: nM,
         dSDNN,
         rmssdRatio,
         pttvMs: pttv,
@@ -16507,17 +16592,25 @@ const OxyDex = window.OxyDex;
      as `nAbsentIn` so the output reports the absence (§∅). A NaN STAMP beside a finite interval does
      NOT drop the beat: the beat was measured and its clock was not, which is what `tsMs.push(NaN)`
      on the text road records. */
-  function _pdDropAbsent(vals, tsMs) {
+  function _pdDropAbsent(vals, tsMs, upBefore) {
     /** @type {number[]} */
     const keptV = [];
+    /* PZ-1 — the removal positions, re-indexed onto the kept array. `upBefore` lists the upstream
+       parser's positions in `vals`; this boundary adds its own drops to the same list. */
+    /** @type {number[]} */
+    const removedBefore = [];
+    const up = Array.isArray(upBefore) ? new Set(upBefore) : null;
+    let pending = false;
     /** @type {number[] | null} */
     const keptT = tsMs ? [] : null;
     let nAbsent = 0,
       nZero = 0;
     for (let i = 0; i < vals.length; i++) {
       const v = vals[i];
+      if (up && up.has(i) && keptV.length) pending = true;
       if (typeof v !== 'number' || !isFinite(v)) {
         nAbsent++;
+        if (keptV.length) pending = true;
         continue;
       }
       /* 169 F2 — A 0 ms INTERVAL IS NOT A BEAT. It is finite, so the guard above passed it through
@@ -16529,12 +16622,27 @@ const OxyDex = window.OxyDex;
          different events: a member the writer never wrote against one the writer wrote as zero. */
       if (v <= 0) {
         nZero++;
+        if (keptV.length) pending = true;
         continue;
+      }
+      if (pending) {
+        removedBefore.push(keptV.length);
+        pending = false;
       }
       keptV.push(v);
       if (keptT) keptT.push(tsMs[i]);
     }
-    return { vals: keptV, tsMs: keptT, nAbsent: nAbsent, nZero: nZero };
+    return { vals: keptV, tsMs: keptT, nAbsent: nAbsent, nZero: nZero, removedBefore: removedBefore };
+  }
+
+  /** PZ-1 · the members removed before the cleaner: the absent, the 0 ms and the device-blocked
+   *  ones. An unread cell is left out, because a label row also lands there. null when no step
+   *  measured any of the three (§∅).
+   *  @param {...(number|null|undefined)} counts @returns {number|null} */
+  function _pdRemovedCount(...counts) {
+    let n = null;
+    for (const c of counts) if (typeof c === 'number' && isFinite(c)) n = n == null ? c : n + c;
+    return n;
   }
 
   /** A count that was measured, or null. @param {*} v @returns {number|null} */
@@ -16556,12 +16664,15 @@ const OxyDex = window.OxyDex;
 
   function _pdNormalizeRRInput(input) {
     if (Array.isArray(input)) {
-      const d = _pdDropAbsent(input, null);
-      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nZeroIn: d.nZero, nBlocked: null };
+      const d = _pdDropAbsent(input, null, null);
+      return { vals: d.vals, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: d.nAbsent, nZeroIn: d.nZero, nBlocked: null, removedBefore: d.removedBefore, straddleKnown: true };
     }
     if (input && typeof input === 'object') {
       const vals = input.intervals || input.vals || null;
-      const _d = vals ? _pdDropAbsent(vals, input.tsMs && input.tsMs.length ? input.tsMs : null) : null;
+      /* PZ-1 — a parse result lists its own removal positions. An object without the list may have
+         passed a parser that dropped members we cannot place, so the straddle count is unknown. */
+      const _up = Array.isArray(input.removedBefore) ? input.removedBefore : null;
+      const _d = vals ? _pdDropAbsent(vals, input.tsMs && input.tsMs.length ? input.tsMs : null, _up) : null;
       if (_d)
         /* THE SIDECAR CROSSES THE FRAME BOUNDARY HERE. `compute()` rebuilds its input from the
            SignalFrame, so a key the rebuild does not carry is a sidecar parsed and then discarded —
@@ -16582,13 +16693,15 @@ const OxyDex = window.OxyDex;
             nBlocked: _pdCount(input.nBlocked),
             blockerColumnAbsent: typeof input.blockerColumnAbsent === 'boolean' ? input.blockerColumnAbsent : null,
             nCellUnread: _pdCount(input.nCellUnread),
+            removedBefore: _d.removedBefore,
+            straddleKnown: _up != null,
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
           input._seamsSidecar || input.seamsSidecar || null
         );
     }
-    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nZeroIn: null, nBlocked: null };
+    return { vals: null, tsMs: null, t0Ms: null, offsetMin: null, nAbsentIn: null, nZeroIn: null, nBlocked: null, removedBefore: null, straddleKnown: false };
   }
 
   // Pure reproduction of the EXPORT-relevant subset of calculate(): artifact-clean
@@ -16602,6 +16715,9 @@ const OxyDex = window.OxyDex;
     const a = cleanR.clean,
       N = a.length;
     if (N < 10) return null;
+    // PZ-1 — `artifactClean` keeps the length, so the boundary's positions index `a` one for one.
+    const _brk = _pdBreakMask(N, f.removedBefore);
+    const _pairs = _pdPairs(a, _brk);
 
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
@@ -16686,8 +16802,8 @@ const OxyDex = window.OxyDex;
        and leaves the rest of the record alone. */
     const meanRR = mean(a),
       sdnn = _pdRefuses ? null : std(a),
-      rm = _pdRefuses ? null : rmssd(a),
-      pn = _pdRefuses ? null : pnn50(a);
+      rm = _pdRefuses ? null : rmssd(a, _brk),
+      pn = _pdRefuses ? null : pnn50(a, _brk);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
@@ -16700,7 +16816,7 @@ const OxyDex = window.OxyDex;
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
     const _seamScan = _drop.scan;
     if (longRec) {
-      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags });
+      win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
           sdA = win.wins.map((w) => w.sdnn),
@@ -16842,7 +16958,7 @@ const OxyDex = window.OxyDex;
       energy = _hrvRefused ? null : energyEst(cSd, cRm),
       focus = _hrvRefused ? null : focusEst(cSd, cRm),
       coh = _hrvRefused ? null : cohEst(cRm, cSd);
-    const sdsdv = sdsd(a); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
+    const sdsdv = sdsd(a, _brk); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* ∅ The Poincare pair refuses with the trio above. `sd2(null, r)` reads
        `Math.sqrt(Math.max(0, 2*s*s - r*r/2))`, and `null * null === 0`, so an unguarded refusal
        publishes SD2 = 0 beside a real SD1 — a pair no ellipse can hold, because SD2 never sits under
@@ -16890,6 +17006,11 @@ const OxyDex = window.OxyDex;
       recordedMin: +(rrSumSec / 60).toFixed(1),
       durationBasis: _axisEnds ? 'envelope' : 'beat-sum',
       coverage,
+      /* PZ-1 (257 F1) — `coverage` and `recordedMin` sum the CLEAN intervals, so a corrected beat
+         counts as measured time. The value stays; the basis and the corrected seconds travel beside
+         it. null beside a null coverage: no coverage was taken, so it has no basis. */
+      coverageBasis: coverage == null ? null : 'beat-sum-with-corrected',
+      correctedSec: cleanR.correctedSec,
       /* ∅ PU-2 — THE AXIS STATES ITS OWN COMPLETENESS, and both keys are measured whenever a stamp
          array arrived: a fully timed record reads `false` and 0, and that 0 is a measurement. With no
          stamp array at all there is no axis to be incomplete, so both answer null rather than 0. */
@@ -16907,6 +17028,9 @@ const OxyDex = window.OxyDex;
          always ran over every parsed interval — a clean record reads 0, and 0 here is measured. */
       artifactPct: cleanR.pct,
       nArtifact: cleanR.nArt,
+      // PZ-1 (257 I1) — the flagged beats whose value the cleaner actually moved.
+      nReplaced: cleanR.nReplaced,
+      replacedPct: cleanR.replacedPct,
       /* 142 F2 — the span the correction replaced, beside the count of what it replaced. */
       repairedSec: cleanR.repairedSec,
       repairedMaxSec: cleanR.repairedMaxSec,
@@ -16929,6 +17053,12 @@ const OxyDex = window.OxyDex;
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
       pnn50: pn == null ? null : +pn.toFixed(1),
+      /* PZ-1 (220 F1, F3) — the pairs `rmssd` and `pnn50` read, and the pairs they skipped because
+         each straddles a removed member. `pairsStraddling` is null when an upstream step dropped
+         members it did not place (§∅). `nRemoved` sums the removals measured before the cleaner. */
+      pairs: _pairs.pairs,
+      pairsStraddling: f.straddleKnown ? _pairs.straddling : null,
+      nRemoved: _pdRemovedCount(f.nAbsentIn, f.nZeroIn, f.nBlocked),
       hrvReason: _drop.reason,
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
          width is the ordinary night: the metrics are published and `artifactPct` carries the cost.
@@ -17144,6 +17274,9 @@ const OxyDex = window.OxyDex;
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        // PZ-1 (257 I1) — of the flagged beats, the ones whose value moved.
+        nReplaced: r.nReplaced ?? null,
+        replacedPct: r.replacedPct ?? null,
         /* 142 F1 — identical-neighbour runs, counted by run length. A reader can then tell a flat
            night from a measured one without re-deriving it from the intervals. */
         flatRuns: r.flatRuns ?? null,
@@ -17185,6 +17318,9 @@ const OxyDex = window.OxyDex;
            reads `null`, which is the honest shape of "nothing refused". */
         hrvReason: r.hrvReason ?? null,
         coveragePct: r.coverage,
+        // PZ-1 (257 F1) — `coveragePct` counts corrected beats as time, and these two say so.
+        coverageBasis: r.coverageBasis ?? null,
+        correctedSec: r.correctedSec ?? null,
         /* ∅ `coveragePct` says how much of the envelope the beats filled. It cannot say that the
            envelope itself was measured over a stamp column with holes in it, so the count travels
            beside it: `untimedBeats` 0 is a whole axis, a number is the beats no clock placed, and
@@ -17235,6 +17371,15 @@ const OxyDex = window.OxyDex;
           hr: r.hr,
           meanRR: r.meanRR,
           lnRMSSD: r.lnrmssd,
+          /* PZ-1 (220 F3) — THE COUNTS TRAVEL INSIDE THE BLOCK. The Integrator and HRVDex read this
+             block alone, so a count that sat only in `recording` never reached them. `pairs` is
+             what `rmssd` and `pnn50` read; `pairsStraddling` is what they skipped (null when an
+             upstream drop was not placed). `epochs` is the 5-min window rows, null with no window pass. */
+          beats: r.N ?? null,
+          pairs: r.pairs ?? null,
+          pairsStraddling: r.pairsStraddling ?? null,
+          nRemoved: r.nRemoved ?? null,
+          epochs: Array.isArray(r.windows) ? r.windows.length : null,
           units: 'ms',
           windowNote:
             'rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
@@ -17247,7 +17392,8 @@ const OxyDex = window.OxyDex;
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
          rather than an empty array a consumer would read as "measured, and flat". */
       ...(_pdEpochs.length ? { timeseries: { epochs: _pdEpochs } } : {}),
-      summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal },
+      // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
+      summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal, artifactPct: r.artifactPct ?? null },
       ganglior_events: ev,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
@@ -17407,6 +17553,10 @@ const OxyDex = window.OxyDex;
     rmssd,
     pnn50,
     nn50c,
+    sdsd,
+    _pdPairs,
+    _pdBreakMask,
+    _pdRemovedCount,
     minmax,
     mxdmn,
     quant,

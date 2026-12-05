@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="31eb7b3bf610" data-compute-hash="a5badf7bfcc8">
+<html lang="en" data-manifest-hash="295309089d8f" data-compute-hash="7e407efd0c35">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,10 +12,10 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OTFWp+YDOmWpQE8auNM/e9V9nRVv+TE9m/BuUTZzXA=' 'sha256-6upqsBgWQqVJdWtQ6d6n+9KFLIMa2/+ctN5sHmpqvPQ=' 'sha256-6yO7Zr7SYdmbKn34xvzsEpbq6KNoQdnY+bU6DJDzhVE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqDsaRBQXVXdDxrZ6K6LXYrQuXyiEeWfniS33CIbw7I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OTFWp+YDOmWpQE8auNM/e9V9nRVv+TE9m/BuUTZzXA=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqDsaRBQXVXdDxrZ6K6LXYrQuXyiEeWfniS33CIbw7I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>EEGDex — Sleep EEG Analyzer · v3.6.0</title>
+<title>EEGDex — Sleep EEG Analyzer · v3.7.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%2050%20C22%2026%2030%2074%2038%2050%20C44%2034%2050%2066%2056%2050%20C64%2030%2072%2070%2086%2050%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -5231,6 +5231,21 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     }
     return fallback;
   }
+  /* MR-1 — A FIELD THE REGISTRY DOES NOT STATE IS REPORTED ONCE, and the entry names it.
+     An absent label published the raw id, an absent unit published '' (which is also what a
+     dimensionless metric declares), and an absent grade published `experimental`, each with no
+     report. The default is a claim the node never made, so each one prints once per id and field,
+     and the entry carries `_absent` with the field names. A registry that states all three carries
+     no `_absent` key. An absent DEPTH keeps its quiet default: a depth is a display tier, not a
+     claim about the metric. */
+  function _absentReport(id, field, fallback) {
+    var k = id + '::' + field + '::absent';
+    if (_warned[k]) return;
+    _warned[k] = true;
+    try {
+      console.warn('[MetricRegistry] "' + id + '" declares no ' + field + ' \u2014 publishing ' + field + ':' + (fallback === '' ? "''" : fallback));
+    } catch {}
+  }
   function entry(registry, id) {
     /* An OWN key only: `registry['constructor']` read the Object function as an entry (Tern #11544). */
     var r = (registry && Object.prototype.hasOwnProperty.call(registry, id) && registry[id]) || null;
@@ -5243,7 +5258,20 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       }
       return { id: id, label: id, unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '', _missing: true };
     }
-    return {
+    var absent = [];
+    if (r.label == null) {
+      absent.push('label');
+      _absentReport(id, 'label', id);
+    }
+    if (r.unit == null) {
+      absent.push('unit');
+      _absentReport(id, 'unit', '');
+    }
+    if (r.evidence == null) {
+      absent.push('evidence');
+      _absentReport(id, 'evidence', 'experimental');
+    }
+    var out = {
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
@@ -5252,6 +5280,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
     };
+    if (absent.length) out._absent = absent;
+    return out;
   }
 
   /* ── evClass(evidence) → the badge CSS class (defensive) ── */
@@ -5268,11 +5298,25 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   }
+  /* MR-1 — a value that is no grade still draws the lowest disc, because an unbadged number is
+     the worse fault. The disc then SAYS it is ungraded: its title and its label read "Ungraded",
+     it carries `data-ev-ungraded`, and the engine reports the value once. A reader could not tell
+     an ungraded metric from an experimental one before. */
   function badge(evidence, cite) {
-    var e = _isGrade(evidence) ? evidence : 'experimental';
-    var name = EVIDENCE[e].label;
+    var graded = _isGrade(evidence);
+    var e = graded ? evidence : 'experimental';
+    var name = graded ? EVIDENCE[e].label : 'Ungraded';
+    if (!graded) {
+      var seen = 'badge::' + (evidence == null ? String(evidence) : typeof evidence + ':' + String(evidence).slice(0, 40));
+      if (!_warned[seen]) {
+        _warned[seen] = true;
+        try {
+          console.warn('[MetricRegistry] badge() got no grade (' + seen.slice(7) + ') \u2014 drawing the experimental disc, marked ungraded');
+        } catch {}
+      }
+    }
     var title = name + (cite ? ' \u2014 ' + cite : '');
-    return '<span class="ev ev-' + e + '" title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
+    return '<span class="ev ev-' + e + '"' + (graded ? '' : ' data-ev-ungraded="1"') + ' title="' + _escAttr(title) + '" aria-label="' + _escAttr(name + ' evidence') + '"></span>';
   }
 
   /* ── legend(opts) → one strip per view ────────────────────────────────────
@@ -5281,11 +5325,27 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     opts = opts || {};
     var keys = opts.only && opts.only.length ? opts.only : EVIDENCE_ORDER;
     var parts = ['<span class="lg-title">Evidence</span>'];
-    keys.forEach(function (k, i) {
-      if (!_isGrade(k)) return;
-      if (i) parts.push('<span class="ev-sep"></span>');
+    /* MR-1 — the separator counts the DISCS DRAWN, not the place in the request: a list that
+       starts with a key that is no grade led with a divider. A key that is no grade is reported
+       once. A request that draws no disc returns no strip, because a titled strip with no grade
+       reads as a legend that explains nothing. */
+    var drawn = 0;
+    keys.forEach(function (k) {
+      if (!_isGrade(k)) {
+        var seenKey = 'legend::' + (typeof k === 'string' ? k.slice(0, 40) : typeof k);
+        if (!_warned[seenKey]) {
+          _warned[seenKey] = true;
+          try {
+            console.warn('[MetricRegistry] legend() got a key that is no grade (' + seenKey.slice(8) + ') \u2014 drawing no disc for it');
+          } catch {}
+        }
+        return;
+      }
+      if (drawn) parts.push('<span class="ev-sep"></span>');
+      drawn++;
       parts.push('<span class="lg-item"><span class="ev ev-' + k + '"></span><b>' + EVIDENCE[k].label + '</b></span>');
     });
+    if (!drawn) return '';
     parts.push('<span class="lg-note">one strip per view \u00b7 cite on hover</span>');
     return '<div class="ev-legend" role="group" aria-label="Evidence legend">' + parts.join('') + '</div>';
   }
@@ -5743,6 +5803,10 @@ var EEG_REGISTRY = {
     cite:'Analyzable coverage after artifact rejection — direct' },
   totalPower: { label:'Total Power', unit:'(amplitude)²', goodDirection:'neutral', depth:'advanced', evidence:'measured',
     cite:'Broadband spectral power — direct from the PSD. The amplitude unit is the EDF channel\'s own physical dimension, which the DSP carries as `unit` and the surface prints; this node never assumes µV, so the registry states a squared amplitude rather than µV²' },
+  sampleRate: { label:'Sample rate', unit:'Hz', goodDirection:'neutral', depth:'advanced', evidence:'measured',
+    cite:'Sample rate of the staged channel — read from the input header or stream, a direct read' },
+  recordingSpan: { label:'Duration', unit:'min', goodDirection:'neutral', depth:'advanced', evidence:'measured',
+    cite:'Recording span — the sample count over the sample rate, a direct count' },
   deltaRel: { label:'δ rel', unit:'%', goodDirection:'neutral', depth:'basic', evidence:'validated',
     cite:'Relative delta power — established EEG band readout' },
   thetaRel: { label:'θ rel', unit:'%', goodDirection:'neutral', depth:'basic', evidence:'validated',
@@ -5789,6 +5853,8 @@ var EEG_REGISTRY = {
     cite:'REM period count from the staged hypnogram. It is NOT the Feinberg–Floyd NREM–REM cycle, which needs an NREM duration rule this engine does not apply, and the name says so' },
   swaDecay: { label:'SWA Decay', unit:'%/period', goodDirection:'neutral', depth:'research', evidence:'heuristic',
     cite:'The overnight fall of slow-wave activity. What this metric measures is the SLOPE over NREM delta power, and it claims nothing about sleep homeostasis: that reading rests on a citation this repo has not verified, so the metric carries the suite\'s own tier' },
+  swaDeltaPower: { label:'NREM delta power', unit:'(amplitude)²', goodDirection:'neutral', depth:'research', evidence:'measured',
+    cite:'Absolute delta power of one NREM stretch — direct from the PSD, in the squared amplitude unit of the channel. The staged series sets where a stretch starts and ends, and the power inside it is a direct statistic' },
   coverage: { label:'Coverage', unit:'%', goodDirection:'up', depth:'advanced', evidence:'measured',
     cite:'Count of real samples over the samples the record declares — direct census' },
   sqEpochs: { label:'Epoch population', unit:'windows', goodDirection:'neutral', depth:'advanced', evidence:'measured',
@@ -5813,6 +5879,11 @@ var EEG_LABEL_ALIAS = {
   'total spectral power':'totalPower',
   'total power':'totalPower',
   'broadband eeg power over (0, 45] hz, the band the transform sums':'totalPower',
+  'sample rate':'sampleRate',
+  'samples per second of the staged channel, as the input declares it':'sampleRate',
+  'recording span':'recordingSpan',
+  'duration':'recordingSpan',
+  'length of the staged channel, from its sample count and its sample rate':'recordingSpan',
   'relative delta':'deltaRel',
   'δ rel':'deltaRel',
   'delta-band ([0.5, 4) hz) relative power, as the engine bands it':'deltaRel',
@@ -5877,6 +5948,9 @@ var EEG_LABEL_ALIAS = {
   'slow-wave activity decline':'swaDecay',
   'swa decay':'swaDecay',
   'change in nrem delta power per nrem stretch, against the first stretch':'swaDecay',
+  'nrem stretch delta power':'swaDeltaPower',
+  'nrem delta power':'swaDeltaPower',
+  'median delta-band power of the epochs in one nrem stretch':'swaDeltaPower',
   'sample coverage':'coverage',
   'share of the channel\'s samples that are real, counted sample by sample':'coverage',
   'epoch population':'sqEpochs',
@@ -15133,10 +15207,21 @@ __exports.EEGDSP = window.EEGDSP;
       s = STAGE_ORDER[i];
       /* An absent count prints an em dash. The engine initialises all four keys, so a 0 here IS a
          measured zero — but a fallback that wrote 0 for an absent key would make the two the same. */
-      legend += '<span class="eg-lg"><span class="eg-dot" style="background:' + STAGE_COLOR[s] + '"></span>' + s + ' ' + (counts[s] == null ? '—' : counts[s]) + '</span>';
+      /* EGB-1 F2 · each tally is a count over the staged series, so it takes the Hypnogram disc. An
+         absent count is a dash and takes no disc. */
+      legend +=
+        '<span class="eg-lg">' +
+        (counts[s] == null ? '' : evBadge('Hypnogram')) +
+        '<span class="eg-dot" style="background:' +
+        STAGE_COLOR[s] +
+        '"></span>' +
+        s +
+        ' ' +
+        (counts[s] == null ? '—' : counts[s]) +
+        '</span>';
     }
     var nul = summary && summary.quality ? summary.quality.nUnscorable : null;
-    legend += '<span class="eg-lg"><span class="eg-dot eg-ep-nul"></span>unscored ' + (nul == null ? '—' : nul) + '</span>';
+    legend += '<span class="eg-lg">' + (nul == null ? '' : evBadge('Hypnogram')) + '<span class="eg-dot eg-ep-nul"></span>unscored ' + (nul == null ? '—' : nul) + '</span>';
     /* ── THE GENERATOR'S OWN PLAN, UNDER THE SCORED SERIES (demo path only) ───────────────────
        `truth` reaches this function from the DEMO, never from `compute`, so a recording cannot grow
        a truth strip and the simulator cannot lose one. The two strips sit on the same epoch grid AND
@@ -15308,7 +15393,8 @@ __exports.EEGDSP = window.EEGDSP;
       r;
     var scored = q.nEpochs != null && q.nUnscorable != null ? q.nEpochs - q.nUnscorable : summary.nEpochs != null && q.nUnscorable != null ? summary.nEpochs - q.nUnscorable : null;
     out += row('% Analyzable', pct(q.analyzablePct), (scored == null ? '—' : scored) + ' of ' + (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs scored');
-    /* Every label below sits on the registry's meta denylist, so none of them mints a badge. */
+    /* `Channel` and `Start` sit on the registry's meta denylist, so neither mints a badge. `Sample rate`
+       and `Duration` are measured registry entries (EGB-1 F1), so each number carries its disc. */
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', '');
@@ -15664,7 +15750,15 @@ __exports.EEGDSP = window.EEGDSP;
     if (!order.length) return '<p class="chart-note">' + esc(allText || 'Every epoch in this night carries a spectrum.') + '</p>';
     for (i = 0; i < order.length; i++) {
       k = order[i];
-      out += '<span class="eg-lg"><span class="eg-dot" style="background:' + (ABSENCE_COLOR[k] || C.dim) + '"></span>' + esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + ' epochs') + '</span>';
+      /* EGB-1 F3 · a per-reason count is a part of the epoch population, a direct census. */
+      out +=
+        '<span class="eg-lg">' +
+        evBadge('Epoch population') +
+        '<span class="eg-dot" style="background:' +
+        (ABSENCE_COLOR[k] || C.dim) +
+        '"></span>' +
+        esc((ABSENCE_WHY[k] || k) + ' — ' + seen[k] + ' epochs') +
+        '</span>';
     }
     return '<div class="eg-legend">' + out + '</div>';
   }
@@ -15843,6 +15937,15 @@ __exports.EEGDSP = window.EEGDSP;
         sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : 'against the first stretch'
       ) +
       svg(H, body) +
+      /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
+         graded the slope, which is the dashed line. Each series now carries its own disc. */
+      '<div class="eg-legend"><span class="eg-lg">' +
+      evBadge('NREM delta power') +
+      '<span class="eg-dot" style="background:' +
+      BAND_COLOR.delta +
+      '"></span>delta power of one NREM stretch</span>' +
+      (sw.fit ? '<span class="eg-lg">' + evBadge('SWA Decay') + '<span class="eg-dot" style="background:#FF6B7A"></span>least-squares fit</span>' : '') +
+      '</div>' +
       '<p class="chart-note">' +
       esc(
         'One bar per NREM stretch, ' +
