@@ -72695,11 +72695,24 @@
         .sort()
         .join(' ');
       T.eq(
-        'exactly four curated sources mix mask-on hours with the recording envelope',
+        'exactly five curated sources mix mask-on hours with the recording envelope',
         _mixers,
-        'cpapdex-cross.js cpapdex-dsp.js cpapdex-fusion.js cpapdex-render.js',
+        'cpapdex-app.js cpapdex-cross.js cpapdex-dsp.js cpapdex-fusion.js cpapdex-render.js',
         'a new mixer owes its own legs here'
       );
+      /* CTH-1 made the app the fifth mixer: its header and its summary CSV print both figures, each
+         under its own name. The app carries no usage resolver, so its leg is the bare one: the
+         coercion shape occurs nowhere in the file. The CTH-1 group holds the labels themselves. */
+      var _app = _srcs['cpapdex-app.js'] || '';
+      if (_app) {
+        T.eq(
+          'cpapdex-app.js · no reader prefers therapyHours over the mask-on figure',
+          (_app.match(/therapyHours\s*!=\s*null\s*\?\s*[a-z]+\.therapyHours\s*:/g) || []).length,
+          0,
+          'that ternary IS the defect'
+        );
+        T.ok('cpapdex-app.js · the mask-on figure is read from the night metrics', /\.usageHours/.test(_app));
+      }
 
       /* Fusion's two call sites, pinned by shape. The envelope keeps exactly one formatter, and it
          sits under its own `h recorded` label — a bare envelope value would break the equality. */
