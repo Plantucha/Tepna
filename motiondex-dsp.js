@@ -812,6 +812,7 @@
       names = null;
     var nBlankCells = 0,
       nNoHostStamp = 0,
+      nAxisAbsent = 0,
       nNoDeviceClock = 0,
       nUnparsed = 0;
     var anchors = [];
@@ -876,9 +877,10 @@
       }
       if (tMs === null) nNoHostStamp++;
       if (devNs === null) nNoDeviceClock++;
-      if (tMs !== null && devNs !== null && out.length % MOTION_AXIS_EVERY === 0) {
+      if (out.length % MOTION_AXIS_EVERY === 0) {
         // Both clocks from the SAME row — §🔒.7 refuses a pair assembled from two.
-        anchors.push({ devMs: devNs / 1e6, hostMs: tMs });
+        if (tMs !== null && devNs !== null) anchors.push({ devMs: devNs / 1e6, hostMs: tMs });
+        else nAxisAbsent++; // HA-1: a stride row with an absent clock never reaches the spine
       }
       out.push({ tMs: tMs, devNs: devNs, v: v });
     }
@@ -904,6 +906,8 @@
             timingSource: 'device-only',
             reason: 'under 3 rows carried both clocks — too few anchors to ask the axis question (§🔒.7)'
           };
+    // HA-1: the spine counted 0 absent anchors because none reached it; the count is this parser's.
+    out._hostAxis.nAnchorsAbsent = nAxisAbsent;
     var runs = parseMuseMotionRuns(opts && opts.runsText);
     if (runs && runs.err) {
       out._runsSidecarReason =
@@ -1186,10 +1190,14 @@
     var lastResyncRow = resyncs && resyncs.length ? resyncs[resyncs.length - 1].idx : null;
     var anchors = [],
       dropped = 0,
+      absent = 0,
       seam = null;
     for (var i = 0; i < rows.length; i += MOTION_AXIS_EVERY) {
       var r = rows[i];
-      if (r.tMs == null || !isFinite(r.relNs)) continue;
+      if (r.tMs == null || !isFinite(r.relNs)) {
+        if (lastResyncRow === null || i >= lastResyncRow) absent++; // HA-1: post-resync only
+        continue;
+      }
       if (lastResyncRow !== null && i < lastResyncRow) {
         dropped++;
         continue;
@@ -1202,6 +1210,7 @@
     var ax = DexClock.hostAxis(anchors, {});
     ax.applied = false;
     if (dropped > 0) ax.anchorsDroppedPreResync = dropped;
+    ax.nAnchorsAbsent = absent; // HA-1: none reached the spine, so its own count is 0 by construction
     /* THE PROVENANCE VERDICT, READ BEFORE THE RATE (§7, and the suite's drawn-axis gate). `independent`
        alone cannot tell a real crystal from a counter synthesised as `index x an assumed rate` — the
        coarser the fabrication, the MORE independent it reads — so the two verdicts are spent together:
@@ -2813,6 +2822,10 @@
       /* ONE DEVICE CLOCK PER AXIS: the anchors read off the pre-resync counter never reached the
          spine, so `anchors` above is a post-seam count and this says what it cost. */
       anchorsDroppedPreResync: ax.anchorsDroppedPreResync != null ? ax.anchorsDroppedPreResync : null,
+      // HA-1: the anchor losses, each present only when non-zero.
+      nAnchorsAbsent: ax.nAnchorsAbsent > 0 ? ax.nAnchorsAbsent : undefined,
+      nDeviceRepeats: ax.nDeviceRepeats > 0 ? ax.nDeviceRepeats : undefined,
+      nDeviceContradictions: ax.nDeviceContradictions > 0 ? ax.nDeviceContradictions : undefined,
       ppm: rate.ppm,
       spanPpm: rate.spanPpm,
       /* `undefined` wherever the rate above IS the measurement, so a measured axis moves no byte of

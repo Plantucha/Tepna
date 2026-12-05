@@ -13382,6 +13382,9 @@
         'independent',
         'inertReason',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'ok',
         'ppm',
         'ppmReason',
@@ -13415,6 +13418,9 @@
         'drawnShare',
         'independent',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'note',
         'ok',
         'ppm',
@@ -13436,6 +13442,9 @@
         'drawnShare',
         'independent',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'ok',
         'ppm',
         'ppmReason',
@@ -13465,7 +13474,9 @@
           return b.indexOf(k) < 0 && c.indexOf(k) < 0;
         });
       }
-      T.eq('fifteen keys sit in all three publishers', interOf(interOf(DECLARED_PPG, DECLARED_ECG), DECLARED_MOTION), [
+      /* EIGHTEEN since HA-1: the three anchor-loss counts sit in all three publishers, each present
+         only when non-zero (row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`). */
+      T.eq('eighteen keys sit in all three publishers', interOf(interOf(DECLARED_PPG, DECLARED_ECG), DECLARED_MOTION), [
         'anchors',
         'applied',
         'deviceDrawn',
@@ -13473,6 +13484,9 @@
         'drawnShare',
         'independent',
         'maxStepMs',
+        'nAnchorsAbsent',
+        'nDeviceContradictions',
+        'nDeviceRepeats',
         'ok',
         'ppm',
         'ppmReason',
@@ -61758,6 +61772,156 @@
        stay silent on the dropout — a signal that differs under both hypotheses. Geometry mirrors the
        real seam (raw rows 1242/1243 of the 2026-08-27 file), committed here as a synthetic twin
        because the real night is gitignored and CI must stay able to see this class. ════ */
+    /* ════ HA-1 — each host-axis publisher names the anchors it lost ════
+       Row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`. CK-1 made `DexClock.hostAxis`
+       count the anchors it drops, and no node read the counts. Each node drops an anchor with an absent
+       stamp BEFORE the spine sees it, so the spine's own `nAnchorsAbsent` reads 0 by construction there:
+       the node counts its own absent anchor candidates, and forwards the spine's repeats and
+       contradictions. Each count is present in an export only when non-zero, so a clean export keeps
+       its bytes. */
+    group('HA-1 — each host-axis publisher names the anchors it lost', 'ecgdex-dsp · ppgdex-dsp · motiondex-dsp · clock · host-axis · absence', function (T) {
+      var DC = env.DexClock;
+      var E = env.ECGDSP,
+        P = env.PPGDSP,
+        MX = env.MotionDex,
+        MM = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!(DC && typeof DC.hostAxis === 'function' && E && typeof E.parseECG === 'function' && P && typeof P.parsePPG === 'function' && MX && typeof MX.parseSensorXYZ === 'function')) {
+        T.skip('DexClock, ECGDSP, PPGDSP and MotionDex co-loaded', 'not loaded in this runner');
+        return;
+      }
+      function blankAt(text, rows, junk) {
+        var ls = text.split('\n');
+        rows.forEach(function (r) {
+          var cells = ls[r + 1].split(';');
+          cells[0] = junk;
+          ls[r + 1] = cells.join(';');
+        });
+        return ls.join('\n');
+      }
+      // ── ECGDex: a Polar H10 ECG export, 3000 rows at 125 Hz on two clocks ──
+      function ecgText() {
+        var rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+        var base = Date.UTC(2026, 7, 27, 23, 24, 41);
+        for (var i = 0; i < 3000; i++) {
+          var dev = i * 8;
+          rows.push(new Date(base + Math.round(dev * (1 + 300e-6))).toISOString() + ';' + (Date.UTC(2019, 0, 5) - Date.UTC(2000, 0, 1) + dev) * 1e6 + ';' + dev + ';' + (100 + (i % 40)));
+        }
+        return rows.join('\n');
+      }
+      // ── PpgDex ──
+      function ppgText() {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        var dev = 0;
+        for (var i = 0; i < 6000; i++) {
+          dev += 1000 / 135;
+          var pl = Math.round(20000 + 3000 * Math.sin((2 * Math.PI * i) / 135 / 0.9));
+          rows.push(
+            new Date(Date.UTC(2026, 9, 30) + Math.round(dev * (1 + 300e-6) + ((i * 37) % 40))).toISOString().replace('T', ' ').replace('Z', '') +
+              ';' +
+              Math.round(dev * 1e6) +
+              ';' +
+              pl +
+              ';' +
+              (pl + 50) +
+              ';' +
+              (pl - 50) +
+              ';7'
+          );
+        }
+        return rows.join('\n');
+      }
+      // ── MotionDex ──
+      function accText() {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 10000; i++) {
+          var devNs = 1000000000000 + i * 38461538 + ((i * 2654435761) % 1000) * 400;
+          rows.push(
+            new Date(Date.UTC(2026, 6, 31, 0, 4, 26, 39) + Math.round(((i * 38461538) / 1e6) * (1 + 2000e-6))).toISOString().replace('T', ' ').replace('Z', '') + ';' + String(devNs) + ';257;12;964'
+          );
+        }
+        return rows.join('\n');
+      }
+
+      var ECG_HOLES = [999, 1999],
+        PPG_HOLES = [1499, 2999],
+        MD_HOLES = [300, 400, 500]; // stride rows (every 500th ECG/PPG row, every 100th motion row)
+      var eClean = E.parseECG(ecgText()),
+        eHoled = E.parseECG(blankAt(ecgText(), ECG_HOLES, 'not-a-stamp'));
+      var pClean = P.parsePPG(ppgText(), {}),
+        pHoled = P.parsePPG(blankAt(ppgText(), PPG_HOLES, 'n/a'), {});
+      var mClean = MX.parseSensorXYZ(accText()),
+        mHoled = MX.parseSensorXYZ(blankAt(accText(), MD_HOLES.concat([350]), 'n/a'));
+      T.ok(
+        'control: every clean axis holds',
+        eClean.hostAxis.ok === true && pClean.hostAxis.ok === true && mClean._hostAxis.ok === true,
+        [eClean.hostAxis.ok, pClean.hostAxis.ok, mClean._hostAxis.ok].join('/')
+      );
+
+      // ── 1 · the node counts the anchors whose stamp was absent ──
+      T.eq('ECGDex counts the 2 anchor rows whose host stamp did not parse', eHoled.hostAxis.nAnchorsAbsent, 2);
+      T.eq('…and the axis lost exactly those 2 anchors', eClean.hostAxis.anchors - eHoled.hostAxis.anchors, 2);
+      T.eq('PpgDex counts the 2 stride rows whose host stamp was absent', pHoled.hostAxis.nAnchorsAbsent, 2);
+      T.eq('…and the axis lost exactly those 2 anchors', pClean.hostAxis.anchors - pHoled.hostAxis.anchors, 2);
+      T.eq('MotionDex counts the 3 stride rows whose host stamp was absent', mHoled._hostAxis.nAnchorsAbsent, 3);
+      T.eq('…and the axis lost exactly those 3 anchors', mClean._hostAxis.n - mHoled._hostAxis.n, 3);
+      T.eq('§∅ MotionDex reads a measured 0 on a clean stream, never the spine count over a filtered set', mClean._hostAxis.nAnchorsAbsent, 0);
+      T.eq('ECGDex: a clean stream carries no key, so its export keeps its bytes', eClean.hostAxis.nAnchorsAbsent, undefined);
+      T.eq('PpgDex: a clean stream carries no key, so its export keeps its bytes', pClean.hostAxis.nAnchorsAbsent, undefined);
+
+      // ── 2 · the count reaches each node's export ──
+      var eEx = E.compute(blankAt(ecgText(), ECG_HOLES, 'not-a-stamp'), { source: 'polar-h10-ecg' });
+      var pEx = P.compute({ text: blankAt(ppgText(), PPG_HOLES, 'n/a'), fname: 'Polar_VeritySense_TEST_20261030000000_PPG.txt' }, { rich: true });
+      var mEx = MX.buildNodeExport(MM.compute({ acc: blankAt(accText(), MD_HOLES, 'n/a') }));
+      var mExClean = MX.buildNodeExport(MM.compute({ acc: accText() }));
+      T.eq('the ECGDex export carries the count', eEx.recording.hostAxis && eEx.recording.hostAxis.nAnchorsAbsent, 2);
+      T.eq('the PpgDex export carries the count', pEx.recording.hostAxis && pEx.recording.hostAxis.nAnchorsAbsent, 2);
+      T.eq('the MotionDex export carries the count', mEx.recording.hostAxis && mEx.recording.hostAxis.nAnchorsAbsent, 3);
+      T.eq('…and a clean MotionDex export carries no key in its JSON', JSON.stringify(mExClean.recording.hostAxis || {}).indexOf('nAnchorsAbsent'), -1);
+
+      // ── 2b · the two other publishers: the ECGDex ACC stream and the MotionDex Muse parser ──
+      var aClean = E.parseDeviceACC(accText()),
+        aHoled = E.parseDeviceACC(blankAt(accText(), MD_HOLES, 'n/a'));
+      T.eq('ECGDex ACC counts the 3 post-step rows whose host stamp was absent', aHoled.accTiming && aHoled.accTiming.nAnchorsAbsent, 3);
+      T.eq('…and a clean ACC stream carries no key', aClean.accTiming && aClean.accTiming.nAnchorsAbsent, undefined);
+      T.eq('control: the ACC parser kept every row, so the count is not a parse drop', aHoled.acc && aHoled.acc.length, 10000);
+      if (typeof MM.parseMuseMotion === 'function') {
+        var museText = function (holes) {
+          var L = ['Phone timestamp;sensor timestamp [ns];motion 1 [raw];motion 2 [raw];motion 3 [raw];motion 4 [raw];motion 5 [raw];motion 6 [raw]'];
+          for (var i = 0; i < 1000; i++)
+            L.push((holes.indexOf(i) >= 0 ? '' : new Date(Date.UTC(2026, 10, 29, 22, 10, 0, 0) + i * 19).toISOString()) + ';' + (1000000 + i * 19000000) + ';0;0;16384;5;6;7');
+          return L.join('\n');
+        };
+        var muClean = MM.parseMuseMotion(museText([])),
+          muHoled = MM.parseMuseMotion(museText([200, 300, 350]));
+        T.eq('MotionDex Muse counts the 2 stride rows with no host stamp, and not the off-stride row', muHoled._hostAxis.nAnchorsAbsent, 2);
+        T.eq('…and the axis lost exactly those 2 anchors', muClean._hostAxis.n - muHoled._hostAxis.n, 2);
+        T.eq('§∅ …and a clean Muse stream reads a measured 0', muClean._hostAxis.nAnchorsAbsent, 0);
+      }
+
+      // ── 3 · the spine's repeats and contradictions travel too ──
+      var orig = DC.hostAxis;
+      var stubbed = {};
+      try {
+        DC.hostAxis = function (a, o) {
+          var r = orig(a, o);
+          r.nDeviceRepeats = 4;
+          r.nDeviceContradictions = 1;
+          return r;
+        };
+        stubbed.e = E.compute(ecgText(), { source: 'polar-h10-ecg' });
+        stubbed.p = P.compute({ text: ppgText(), fname: 'Polar_VeritySense_TEST_20261030000000_PPG.txt' }, { rich: true });
+        stubbed.m = MX.buildNodeExport(MM.compute({ acc: accText() }));
+      } finally {
+        DC.hostAxis = orig;
+      }
+      ['e', 'p', 'm'].forEach(function (k) {
+        var ha = stubbed[k] && stubbed[k].recording ? stubbed[k].recording.hostAxis : null;
+        var name = { e: 'ECGDex', p: 'PpgDex', m: 'MotionDex' }[k];
+        T.eq(name + ' forwards the spine’s repeat and contradiction counts to its export', JSON.stringify(ha && [ha.nDeviceRepeats, ha.nDeviceContradictions]), '[4,1]');
+      });
+      T.ok('control: the stub is gone after the leg', DC.hostAxis === orig, 'hostAxis left stubbed');
+    });
+
     group('ECGDex mid-file clock resync — re-anchor, honest gap, surfaced (DEEP-AUDIT-VI F1)', 'ecgdex-dsp · clock-contract', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.parseECG === 'function')) {

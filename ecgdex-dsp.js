@@ -7568,10 +7568,14 @@
        yet?" question the row-walk used to ask: `t0Ms` is the first stamp in the file, so any LATER
        stamp that parses arrives with the anchor already established. */
     var parsedAnchors = [];
+    var ecgAnchorsAbsent = 0; // HA-1: anchor rows whose host or device stamp was absent
     for (var ai = 0; ai < scan.anchors.length; ai++) {
       var a = scan.anchors[ai];
       var aTs = t0Ms !== null ? parseTimestamp(a.stamp) : null;
-      if (!(aTs && aTs.tMs != null)) continue;
+      if (!(aTs && aTs.tMs != null)) {
+        if (t0Ms !== null) ecgAnchorsAbsent++;
+        continue;
+      }
       // the offsets in force at this row — the seam arithmetic above, replayed onto the anchors
       var relOff = 0,
         nsOff = 0;
@@ -7711,6 +7715,7 @@
     for (var qi = 0; qi < parsedAnchors.length; qi++) {
       var qDev = parsedAnchors[qi].devMs;
       if (qDev != null && isFinite(qDev)) ecgAxisAnchors.push({ devMs: qDev, hostMs: parsedAnchors[qi].hostMs });
+      else ecgAnchorsAbsent++;
     }
 
     /* Discipline `fs` to the host clock. Every beat time in this file is `peaks[k] / fs`, so correcting
@@ -8085,6 +8090,13 @@
                counter were not fed to the spine. Present only when it happened, so clean fixtures keep
                today's bytes; a consumer reading `anchors` beside this knows the count is post-seam. */
             anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            /* HA-1 (row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`): the anchors this axis lost. This node drops an anchor with an absent
+               stamp BEFORE the spine sees it, so the spine's own `nAnchorsAbsent` reads 0 by construction;
+               the absent count is this node's. Repeats and contradictions are the spine's. Present only
+               when non-zero, the `anchorsDroppedPreResync` discipline, so a clean export keeps its bytes. */
+            nAnchorsAbsent: ecgAnchorsAbsent > 0 ? ecgAnchorsAbsent : undefined,
+            nDeviceRepeats: ecgHostAx.nDeviceRepeats > 0 ? ecgHostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: ecgHostAx.nDeviceContradictions > 0 ? ecgHostAx.nDeviceContradictions : undefined,
             // The gate that actually fired (see `ecgAxisRefusal` in the fs block) — never a stock string.
             reason: ecgAxisApplied ? undefined : ecgAxisRefusal || undefined
           }
@@ -8094,7 +8106,10 @@
             reason: ecgHostAx.reason || 'no host anchors',
             // No usable host↔device anchor set ⇒ the published axis rides the device crystal alone.
             timingSource: 'device',
-            anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined
+            anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            nAnchorsAbsent: ecgAnchorsAbsent > 0 ? ecgAnchorsAbsent : undefined,
+            nDeviceRepeats: ecgHostAx.nDeviceRepeats > 0 ? ecgHostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: ecgHostAx.nDeviceContradictions > 0 ? ecgHostAx.nDeviceContradictions : undefined
           }
     };
   }
@@ -9164,10 +9179,15 @@
     }
     var accStride = Math.max(1, Math.ceil(accAnchorsEligible / ACC_AXIS_ANCHOR_CAP)),
       accAnchors = [],
+      accAnchorsAbsent = 0,
       _accSeen = 0,
       _accLastPushed = -1;
     for (var q2 = 0; q2 < out.length; q2++) {
-      if (!(Number.isFinite(out[q2].tsMs) && isFinite(out[q2].relNs)) || q2 < accLastStepIdx) continue;
+      if (q2 < accLastStepIdx) continue;
+      if (!(Number.isFinite(out[q2].tsMs) && isFinite(out[q2].relNs))) {
+        accAnchorsAbsent++; // HA-1: every post-step row is an anchor candidate before the stride
+        continue;
+      }
       if (_accSeen++ % accStride) continue;
       accAnchors.push({ devMs: out[q2].relNs / 1e6, hostMs: out[q2].tsMs });
       _accLastPushed = q2;
@@ -9250,6 +9270,9 @@
       drawnShare: accAx.drawnShare != null ? accAx.drawnShare : null,
       resyncs: accClockSteps,
       maxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
+      nAnchorsAbsent: accAnchorsAbsent > 0 ? accAnchorsAbsent : undefined,
+      nDeviceRepeats: accAx.nDeviceRepeats > 0 ? accAx.nDeviceRepeats : undefined,
+      nDeviceContradictions: accAx.nDeviceContradictions > 0 ? accAx.nDeviceContradictions : undefined,
       applied: false,
       timingSource: accAx.independent == null ? null : accAx.independent === false ? (_accDrawn ? 'none' : 'device') : _accDrawn ? 'host' : 'device+host',
       timingSourceReason: accAx.independent == null ? 'no host axis resolved on this stream, so no timing source can be named' : null
@@ -10470,6 +10493,9 @@
             drawnShare: accT ? accT.drawnShare : null,
             resyncs: accT ? accT.resyncs : null,
             maxStepMs: accT ? accT.maxStepMs : null,
+            nAnchorsAbsent: accT && accT.nAnchorsAbsent > 0 ? accT.nAnchorsAbsent : undefined,
+            nDeviceRepeats: accT && accT.nDeviceRepeats > 0 ? accT.nDeviceRepeats : undefined,
+            nDeviceContradictions: accT && accT.nDeviceContradictions > 0 ? accT.nDeviceContradictions : undefined,
             /* The rate is REPORTED and not spent: the parser anchors the samples once on a phone
                  stamp and spaces them by the device counter, and applying a motion rate correction
                  on top of that is a decision of its own. A reader who sees `applied: false` beside a
@@ -10635,6 +10661,10 @@
         independent: r.hostAxis.independent,
         spreadMs: r.hostAxis.spreadMs,
         timingSource: r.hostAxis.timingSource || null,
+        // HA-1: the anchor losses, each present only when non-zero (see the fs block).
+        nAnchorsAbsent: r.hostAxis.nAnchorsAbsent > 0 ? r.hostAxis.nAnchorsAbsent : undefined,
+        nDeviceRepeats: r.hostAxis.nDeviceRepeats > 0 ? r.hostAxis.nDeviceRepeats : undefined,
+        nDeviceContradictions: r.hostAxis.nDeviceContradictions > 0 ? r.hostAxis.nDeviceContradictions : undefined,
         tMsCorrected: r.tMsCorrected === true,
         stability: r.hostAxis.stability
           ? {
