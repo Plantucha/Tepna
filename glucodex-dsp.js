@@ -2004,6 +2004,7 @@
         startMs: c.gT[cells[0]],
         n: cm.n,
         nMeasured,
+        coveredFrac: c.cadence == null ? null : +Math.min(1, nMeasured / (1440 / c.cadence)).toFixed(3),
         nBelow: cm.nBelow,
         nAbove: cm.nAbove,
         mean: cm.mean,
