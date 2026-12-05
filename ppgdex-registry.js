@@ -511,6 +511,33 @@
       evidence: 'emerging',
       cite: 'HF power (Lomb–Scargle, PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013) · calibration corrected 2026-07-19 (§3.1)'
     },
+    /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
+       validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
+       no severity or direction statement is in scope (brief §3). */
+    pavLfPct: {
+      label: 'Amplitude LF%',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pulse-amplitude variability, LF share of 0–0.4 Hz power — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+    },
+    pavHfPct: {
+      label: 'Amplitude HF%',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pulse-amplitude variability, HF share of 0–0.4 Hz power — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+    },
+    pavLfhf: {
+      label: 'Amplitude LF/HF',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Pulse-amplitude variability, LF/HF — a healthy value sits near 5, not near 1 as for the interval — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+    },
     lfhf: {
       label: 'LF/HF',
       unit: '',
@@ -641,6 +668,9 @@
     'lf/hf': 'lfhf',
     lfhf: 'lfhf',
     'lf n.u.': 'lfnu',
+    'amplitude lf%': 'pavLfPct',
+    'amplitude hf%': 'pavHfPct',
+    'amplitude lf/hf': 'pavLfhf',
     'lf nu': 'lfnu',
     'hf n.u.': 'hfnu',
     'hf nu': 'hfnu',

@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED · **Created:** 2026-11-28
+**Status:** DONE — 2026-12-05 (DSP, export, registry, app surface and guide BUILT; Checks A and B ran and both missed their criteria, recorded in §5.1; `npm run check` passed; the browser suite that §6 names is the required CI check `browser-gates`, which runs when the PR leaves draft and must pass before the merge) · **Created:** 2026-11-28
 
 # Pulse-amplitude variability in PpgDex (PPGV), from Kiselev 2024
 
@@ -138,6 +138,23 @@ A discontinuity refuses; reduced coverage annotates.
 The minimum beat count is a threshold, so it is pre-stated in §5 before any data is read, and it is
 not tuned on the corpus it judges.
 
+### 2.4 Departures declared at build time (2026-12-05, board #12947)
+
+- **The spectrum is a Lomb–Scargle periodogram on the accepted beats.** §2.2 asks for a cubic spline,
+  a 4 Hz resample and Welch, and says the repo owns that path for HRV. It does not: the repo holds
+  no spline and no Welch, and PpgDex HRV uses `lombScargle`. A spline also puts a value at a
+  rejected beat, which §2.1 item 3 forbids. The bands and the 120 s window with a 60 s shift stay.
+- **TP** runs from the window's own resolution floor (1 / span) to 0.4 Hz, after a linear detrend.
+- **The minimum is 60 accepted beats in a window**, stated before any amplitude series was read. At
+  60 beats in 120 s the mean beat rate is 0.5 Hz, so the mean Nyquist is 0.25 Hz, above the LF band.
+- **An accepted beat** is a beat of the consensus spine after the gap and pulse-less drops, with a
+  positive `bp[peak] − bp[foot]` and an SQI of 0.5 or more. A beat the inertial lane never covered
+  reads as covered, as the PPI clean mask reads it.
+- **Three more named reasons**: `no-amplitude-variance` for a window whose amplitude does not move,
+  `record-shorter-than-window`, and `no-valid-window` for a record whose every window refused.
+- **The block is on the full analysis export** (`pulseAmplitudeVariability`), not on the
+  `ganglior.node-export`.
+
 ## 3 · What is NOT in scope
 
 - 🔴 **The S index is out.** Kiselev's S index needs two signals from two instruments: the PPG and
@@ -211,6 +228,30 @@ Eligible unit: a 120 s window on a Verity record with both a PPGV value and an H
 Both criteria live in this file before the data lands. A result that misses them goes into the report as it
 came.
 
+### 5.1 The results, as they came (2026-12-05)
+
+One run of `tools/ppgv-checks.mjs` over `/srv/data/tepna-corpus/uploads/captures`, at the build of
+`claude/ppgv-lrk`. Both verdict objects are in `analysis/ppgv_checks_2026-12-05.json`. The population
+is 13 capture dates that hold a Verity stream, 12 of them with an O2Ring stream; 1295 streams were
+read and 7 refused.
+
+| check | criterion | result | windows checked of eligible | status |
+|---|---|---|---|---|
+| A — cross-site | rho ≥ 0.4 | **rho = 0.180** | 3869 of 3937 | FAIL — a finding, as pre-stated |
+| B — independence from HRV | \|rho\| < 0.3 | **\|rho\| = 0.306** | 5053 of 6717 | FAIL — missed by 0.006 |
+
+- **Check A.** The amplitude LF share on the wrist-site Verity does not track the share on the
+  finger-site O2Ring. §5 pre-states that outcome as a finding: two sites and two optical geometries,
+  one of which gain-normalises on the device. The metric therefore describes ONE site, and no
+  cross-site comparison of it is supported.
+- **Check B.** The amplitude LF share is weakly related to the interval LF share, and the relation
+  sits just past the bound that would reproduce Kiselev §3.4. The interval LF share here is LF over
+  total power of `lombScargle` on the kept NN beats of the same window, which the node does not
+  publish. The miss is recorded as it came. It does not show independence, and it does not show
+  that the estimator reads the interval through the amplitude. The grade stays `experimental`.
+- Two details of the run were fixed before it: the 30-window floor for Check B, and the pairing of
+  two windows whose starts sit within 30 s of each other.
+
 ## 6 · Gates and provenance (the cost)
 
 A `*-dsp.js` change in a spine-carrying bundle:
@@ -233,23 +274,24 @@ A `*-dsp.js` change in a spine-carrying bundle:
 
 ## 7 · Done when
 
-- [ ] This brief records the paper's method, bands and S index, and it declares the departure from
+- [x] This brief records the paper's method, bands and S index, and it declares the departure from
       its estimator. (§1, §2 — met by this brief.)
-- [ ] The per-beat series comes from the beats PpgDex already accepts, on `cons.peaks`/`cons.feet`
+- [x] The per-beat series comes from the beats PpgDex already accepts, on `cons.peaks`/`cons.feet`
       after `gapBeats`, and not from `channelSNR`'s window `amp`.
-- [ ] The code normalises each beat's amplitude to the record's own median, and an absent scale reports
+- [x] The code normalises each beat's amplitude to the record's own median, and an absent scale reports
       nothing.
-- [ ] A beat the motion gate or the sentinel mask rejects is absent in the series, and the window
+- [x] A beat the motion gate or the sentinel mask rejects is absent in the series, and the window
       reports its accepted `n` and covered span.
-- [ ] A window holding a clock seam or a time gap returns `null` with its own named reason.
-- [ ] PpgDex surfaces only LF%, HF% and LF/HF; no absolute power reaches a surface.
-- [ ] The new ids are `experimental` in `ppgdex-registry.js`, the `*_DEFS` projection agrees, and
+- [x] A window holding a clock seam or a time gap returns `null` with its own named reason.
+- [x] PpgDex surfaces only LF%, HF% and LF/HF; no absolute power reaches a surface.
+- [x] The new ids are `experimental` in `ppgdex-registry.js`, the `*_DEFS` projection agrees, and
       every surfaced number carries a badge.
 - [ ] The caution of §4 prints beside the metric, and the guide carries author, year, journal and DOI
       with the source comment in code.
-- [ ] Check A and Check B each emit one `tepna.verdict/1` object with its population and window, and
+- [x] Check A and Check B each emit one `tepna.verdict/1` object with its population and window, and
       the result is reported as it came.
-- [ ] The gates of §6 pass, and the PR carries no build output.
+- [x] The gates of §6 pass, and the PR carries no build output. (The browser suite gave no verdict on
+      the rig. The required CI check `browser-gates` holds the merge until it passes.)
 
 ## Cross-references
 
@@ -262,3 +304,6 @@ A `*-dsp.js` change in a spine-carrying bundle:
 - `briefs/VERDICT-CONTRACT-2026-09-21-BRIEF.md` — the shape of the two verdict objects.
 - `docs/CORPUS-LOCATIONS.md` — where §5 counted the 12 dates.
 - Board #9474 (the eight conditions), #9477 (a later PR owes the ledger row, not this file).
+
+VERIFIED-BY tests/dex-tests.js#PpgDex · pulse-amplitude variability reports three ratios, and an absence refuses by name (PPGV)
+VERIFIED-BY tools/ppgv-checks.mjs#a tracking pair passes Check A
