@@ -72078,6 +72078,139 @@
       /* ANTI-VACUITY — the legs above rendered real HTML from the real module. */
       T.ok('ANTI-VACUITY · the summary rendered a clinical section', mixedHtml.indexOf('cpap-clinical') >= 0 && mixed.length > 0);
     });
+    /* ∅ CQ-2 RENDER — the surfaces state what the mask-on denominator measured and refused, and
+       every graded number carries its disc. Triage batches 200 (236 S1, 244 M2, 256 F3) and 215
+       (266 S1 to S4). A badge is `<span class="ev ev-…">`, so each leg counts discs in the real
+       markup the real module wrote. */
+    group('∅ CQ-2 — the CPAPDex surfaces name the mask-on refusal and badge every number they grade', 'cpapdex-render · absence · badges · known-answer', function (T) {
+      var CR = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!CR || typeof CR.renderKPIs !== 'function' || typeof CR.sessionsCard !== 'function' || typeof CR.reasonText !== 'function') {
+        T.skip('CpapRender.renderKPIs + sessionsCard + reasonText', 'cpapdex-render.js not co-loaded in this runner');
+        return;
+      }
+      var H = 3600000;
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var discs = function (html) {
+        return (String(html || '').match(/class="ev ev-/g) || []).length;
+      };
+
+      /* 1 · THE VOCABULARY. Every token the DSP can write carries prose, so no reader meets a bare
+         key. `reasonText` returns the sentence with the token in brackets, and an unknown token
+         comes back bare — which is exactly what each leg below refuses to accept. */
+      ['no-eve-lane', 'no-usage-hours', 'no-csl-lane', 'mask-on-runs-unknown', 'no-mask-on-second', 'sessions-overlap'].forEach(function (tok) {
+        var txt = CR.reasonText(tok);
+        T.ok('the vocabulary explains ' + tok, txt !== tok && txt.indexOf('(' + tok + ')') > 0, txt);
+      });
+      T.eq('…and an unknown token stays bare rather than borrowing a sentence', CR.reasonText('no-such-token-9f3'), 'no-such-token-9f3');
+
+      /* 2 · THE PB TILE STATES ITS REFUSAL. The share is null and the node named the absence, so the
+         tile prints the sentence instead of the em dash every absence draws. */
+      var pbNight = function (reason) {
+        return {
+          t0Ms: T0,
+          nSessions: 1,
+          therapyHours: 4,
+          metrics: { residualAHI: 1, usageHours: 4, periodicBreathingPct: null, periodicBreathingPctReason: reason },
+          sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, usageHours: 4, nEvents: 0 }]
+        };
+      };
+      var pbNoLane = CR.renderKPIs(pbNight('no-csl-lane'));
+      T.ok('the PB tile names an absent Cheyne-Stokes lane', pbNoLane.indexOf('no-csl-lane') > 0 && pbNoLane.indexOf('carries no Cheyne-Stokes channel') > 0, 'the tile drew the bare em dash');
+      var pbNoSec = CR.renderKPIs(pbNight('no-mask-on-second'));
+      T.ok(
+        '…and a measured lane with the mask never on states that instead',
+        pbNoSec.indexOf('no-mask-on-second') > 0,
+        pbNoSec.indexOf('Cheyne-Stokes / PB') > 0 ? 'the tile kept the measured sub' : 'no reason printed'
+      );
+      var pbMeasured = CR.renderKPIs({
+        t0Ms: T0,
+        nSessions: 1,
+        therapyHours: 4,
+        metrics: { residualAHI: 1, usageHours: 4, periodicBreathingPct: 8.33, periodicBreathingPctReason: null },
+        sessions: [{ t0Ms: T0, endMs: T0 + 4 * H, durMin: 240, usageHours: 4, nEvents: 0 }]
+      });
+      T.ok(
+        'a MEASURED share keeps its own sub and states no reason',
+        pbMeasured.indexOf('Cheyne-Stokes / PB') > 0 && pbMeasured.indexOf('no-csl-lane') < 0,
+        pbMeasured.indexOf('8.3') > 0 ? 'the share printed' : 'the share is absent'
+      );
+
+      /* 3 · 236 S1 — THE RATE NAMES ITS COVERAGE. The pooled denominator holds the measured sessions
+         only, so the count of unmeasured ones is the coverage of the number beside it. */
+      var covNight = {
+        t0Ms: T0,
+        nSessions: 3,
+        usageUnknownSessions: 2,
+        therapyHours: 9,
+        metrics: { residualAHI: 4, usageHours: 3 },
+        sessions: [{ t0Ms: T0, endMs: T0 + 3 * H, durMin: 180, usageHours: 3, nEvents: 12 }]
+      };
+      var cov = CR.renderKPIs(covNight);
+      T.ok(
+        'the AHI tile states 2 of 3 sessions with no measured mask-on time',
+        /2 of 3 sessions with no measured mask-on time/.test(cov),
+        cov.indexOf('device-scored over') > 0 ? 'the span printed, the count did not' : 'no sub at all'
+      );
+      covNight.usageUnknownSessions = 0;
+      T.ok('…and a night that measured every session adds no clause', /no measured mask-on time/.test(CR.renderKPIs(covNight)) === false, 'an all-measured night still printed the clause');
+      delete covNight.usageUnknownSessions;
+      T.ok('…and an export that states no count stays silent rather than guessing', /no measured mask-on time/.test(CR.renderKPIs(covNight)) === false, 'the clause appeared with no count behind it');
+
+      /* 4 · 256 F3 — AN OVERLAPPING PAIR HAS NO GAP. `gapMin` is null and `overlapMin` carries the
+         minutes, so the row states the overlap instead of drawing a gap of an em dash. */
+      var overNight = {
+        t0Ms: T0,
+        nSessions: 2,
+        therapyHours: 4,
+        metrics: { residualAHI: 1, usageHours: 4 },
+        offMaskGaps: [{ afterIdx: 0, afterSession: 0, gapMin: null, overlapMin: 30, gapReason: 'sessions-overlap' }],
+        sessions: [
+          { t0Ms: T0, endMs: T0 + 2 * H, durMin: 120, usageHours: 2, nEvents: 0 },
+          { t0Ms: T0 + 1.5 * H, endMs: T0 + 3.5 * H, durMin: 120, usageHours: 2, nEvents: 0 }
+        ]
+      };
+      var over = CR.sessionsCard(overNight);
+      T.ok('the row states the overlap in minutes', /overlaps the next session by 30.0 min/.test(over), over);
+      T.ok('…and names the seam token', over.indexOf('sessions-overlap') > 0, 'the overlap printed no token');
+      // The card HEAD says "off-mask gaps preserved", so the leg reads the ROW's own line: a gap line always states minutes.
+      T.ok('…and draws NO off-mask gap for a pair that has none', /off-mask gap \d/.test(over) === false, 'a null gap printed as an em-dash gap');
+      var gapNight = JSON.parse(JSON.stringify(overNight));
+      gapNight.offMaskGaps = [{ afterIdx: 0, afterSession: 0, gapMin: 45, overlapMin: null }];
+      var gapped = CR.sessionsCard(gapNight);
+      T.ok('CONTROL · a real gap still prints as a gap', /off-mask gap 45.0 min/.test(gapped), gapped);
+      var unjudged = JSON.parse(JSON.stringify(overNight));
+      unjudged.offMaskGaps = [{ afterIdx: 0, afterSession: 0, gapMin: null, overlapMin: null }];
+      T.ok('…and a pair the node could not judge draws neither line', /off-mask gap \d|overlaps the next session/.test(CR.sessionsCard(unjudged)) === false, 'an unjudged pair drew a line');
+
+      /* 5 · 266 S1 to S4 — EVERY GRADED NUMBER CARRIES A DISC. */
+      T.ok('266 S3 · the sessions card badges the mask-on hours it prints', discs(over) >= 3, 'discs: ' + discs(over));
+      var cross = CR.crossCard
+        ? CR.crossCard({
+            t0Ms: T0,
+            nSessions: 1,
+            therapyHours: 6,
+            metrics: { residualAHI: 4, usageHours: 6, largeLeakPct: 12, odi: 6 },
+            sessions: [{ t0Ms: T0, endMs: T0 + 6 * H, durMin: 360, usageHours: 6, nEvents: 24, oximetry: { available: true } }]
+          })
+        : '';
+      if (CR.crossCard) T.ok('266 S1 · the cross-metric card badges its numbers and its head', discs(cross) >= 2, 'discs: ' + discs(cross));
+      var sum = CR.cpapClinicalSummary
+        ? CR.cpapClinicalSummary({
+            elements: [{ recording: { startEpochMs: T0, therapyHours: 3 }, metrics: { residualAHI: 20, largeLeakPct: 12, centralIndex: 7 } }]
+          })
+        : '';
+      if (CR.cpapClinicalSummary) {
+        T.ok(
+          '266 S4 · the printed summary badges each finding it states',
+          discs(sum.slice(sum.indexOf('ccl-impression'), sum.indexOf('Key Measurements'))) >= 3,
+          sum.slice(sum.indexOf('ccl-impression'), sum.indexOf('Key Measurements'))
+        );
+        T.ok('…and the sentences are still escaped text, never markup from the export', sum.indexOf('<script') < 0 && sum.indexOf('residual AHI 20.0/hr') > 0, 'the findings lost their text');
+      }
+
+      /* ANTI-VACUITY — every leg above read markup the real module wrote. */
+      T.ok('ANTI-VACUITY · the tiles and the card rendered real markup', cov.indexOf('kpi-val') > 0 && over.indexOf('sess-row') > 0);
+    });
     group('∅ CPAPDex render — the hour axis is a span, the leak card carries its population, and a trend breaks at an absent night (Tern batch 130 F1-F4)', 'cpapdex-render · absence', function (T) {
       var CR = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
       if (!CR || typeof CR.ahiByHourBuckets !== 'function' || typeof CR.leakCard !== 'function' || typeof CR.renderHistory !== 'function') {
