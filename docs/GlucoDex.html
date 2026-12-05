@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8a8a3559fea7" data-compute-hash="d718416708f9">
+<html lang="en" data-manifest-hash="dd8a7b37174b" data-compute-hash="50450b77df97">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2K3VchmwR9i11Uo/rCogg4BQF7xeZGxuUuyFcod0KQE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-IdIBsJeGoiGukRSALcd6YNUTBFlDjh1j2yuyHAqvlPw=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gr3st/MDyycmz5zChi1Q63GEKdd4FX7b5kUM0NyXvEU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-pX3bBjFcivheoKw4ZrdspXDfvt3IuBkaCvQpL6shVZ0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-IdIBsJeGoiGukRSALcd6YNUTBFlDjh1j2yuyHAqvlPw=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cGACdqprzaheU//2EHYsZ6o4i8XQ6EVomOAeUkd8qNQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-gr3st/MDyycmz5zChi1Q63GEKdd4FX7b5kUM0NyXvEU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-meOPyh63znKiO60pKELUmByulTHGcE1IeDSGjhuNnfk=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.6.0</title>
@@ -9222,7 +9222,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
    dropout) is hours of straight line the sensor never saw; it must NOT be counted as measured glucose.
    Both used to carry FLAG.GAP, and analyzableIndex filtered neither — so a routine 14 h sensor-change gap
    was interpolated straight into TIR/GMI/CV/MAGE, the validated-tier headline KPIs (TIR read 11 % where
-   the truth was 0 %). The distinction is the fix; the code's own comment already claimed it existed. */
+   the truth was 0 %). The distinction is the fix; the code's own comment already claimed it existed.
+   GX-1 · the class is decided by the WIDTH OF THE HOLE, the time between the two readings that bound
+   it, and every cell of one hole takes one class. The bound is `gapThresh`: under 2.5 cadence steps,
+   which is one missed reading at a cadence of 3 min or slower (a 10-min hole at 5 min). The `step + 3`
+   floor admits a hole of up to 3 min at a 1-min cadence, which is two missed readings. The old test
+   compared each cell's distance to each side against the same bound, so a 15-min hole was bridged
+   whole and a 20-min hole kept ONE bridged cell in its middle between two `GAP_LONG` cells. */
   /* BELOW / ABOVE — the sensor reported, and the value is outside its range (`_gCensorSide`). The cell
      counts as sensor-active time and as time below / above range. It carries NO value: `gV` is NaN, so
      no mean, SD, percentile or trace can read one. */
@@ -9334,7 +9340,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        read back as a measured one; the typechecker proves `step` non-null because the literal is here. */
     const step = cadenceMeasured == null ? 5 : cadenceMeasured;
     const cadenceAssumed = cadenceMeasured == null ? step : null;
-    const gapThresh = Math.max(step * 2.5, step + 3); // minutes
+    const gapThresh = Math.max(step * 2.5, step + 3); // minutes — the widest hole a bridge may cross
 
     // Build a uniform timeline at `cadence` so AGP/MODD/CONGA are well-defined.
     // We resample onto a regular grid by nearest-with-interpolation; flag interpolated cells.
@@ -9381,7 +9387,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       if (Math.min(gapL, gapR) <= step * 0.75) {
         gV[i] = gapL <= gapR ? vL : vR; // snap to the real reading
         gF[i] = FLAG.OK;
-      } else if (tR > tL && gapL < gapThresh && gapR < gapThresh) {
+      } else if (t > tL && t < tR && (tR - tL) / 60000 < gapThresh) {
         const f = (t - tL) / (tR - tL);
         gV[i] = vL + (vR - vL) * f;
         gF[i] = FLAG.GAP; // short gap → interpolate
@@ -9526,6 +9532,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     // high one over-trigger). That bracketing-recovery signature separates a positional
     // artifact from a genuine insulin nocturnal hypo (gradual, within an already-low trend).
     // Flagged, not deleted — but excluded from TBR / LBGI / hypo events so artifacts don't inflate them.
+    /* GX-1 · the pass reads EVERY hour and rejects at night only (Residue
+       `2026-12-02-glucodex-compression-artefact-is-detected-only-at-night`). A run that starts outside
+       23:00-08:00 and meets the same signature is published as a daytime candidate: its start, length
+       and nadir. Its cells keep `FLAG.OK`, so `min`, the time-below shares and the events still count
+       it. A rejected real low is the worse error (Kestrel decision #11516), and the corpus cannot
+       clear a daytime rejection: one 28.4-day wear holds 7 daytime dips of an eligible length, and
+       none of them meets the shoulder test. A run is collected inside one class, night or day, as
+       the night pass always did, so a dip that crosses 23:00 or 08:00 is judged as two parts. */
+    const dayCandidates = [];
+    let dayCandidateMin = 0;
     {
       const okv = [];
       for (let i = 0; i < N; i++) {
@@ -9559,11 +9575,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       };
       let i = 0;
       while (i < N) {
-        if (gF[i] === FLAG.OK && isNight(gT[i]) && gV[i] < dipCeil) {
+        if (gF[i] === FLAG.OK && gV[i] < dipCeil) {
+          const night = isNight(gT[i]);
           let j = i,
             lo = gV[i],
             sawBelow = false;
-          while (j < N && (gF[j] === FLAG.BELOW || gV[j] < shoulderFloor) && isNight(gT[j])) {
+          while (j < N && (gF[j] === FLAG.BELOW || gV[j] < shoulderFloor) && isNight(gT[j]) === night) {
             if (gF[j] === FLAG.BELOW) sawBelow = true;
             else lo = Math.min(lo, gV[j]);
             j++;
@@ -9582,7 +9599,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
                  `_ana` admits `GAP`, so the rejected artefact's own nadir survived into `min`
                  and into the time-below share. A long-gap interpolation keeps its own class:
                  `_ana` already rejects it, and `GAP_LONG` names a hole the sensor never saw. */
-              for (let k = i; k < j; k++) if (gF[k] === FLAG.OK || gF[k] === FLAG.GAP) gF[k] = FLAG.COMPRESSION;
+              if (night) {
+                for (let k = i; k < j; k++) if (gF[k] === FLAG.OK || gF[k] === FLAG.GAP) gF[k] = FLAG.COMPRESSION;
+              } else {
+                // §∅ — the length is null when the cadence was never measured, as `compMin` is
+                dayCandidateMin += runMin;
+                dayCandidates.push({ tMs: gT[i], min: cadence == null ? null : runMin, nadir: lo });
+              }
             }
           }
           i = j;
@@ -9651,6 +9674,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       gapMin: cadence == null ? null : Math.round(gapCells * cadence),
       warmupMin: cadence == null ? null : Math.round(warmupCells * cadence),
       compMin: cadence == null ? null : Math.round(compCells * cadence),
+      /* GX-1 · daytime runs that meet the compression signature. Annotated, never rejected: every
+         figure still counts their cells. `count: 0` means the pass looked and found none. */
+      compDayCandidates: {
+        count: dayCandidates.length,
+        min: cadence == null ? null : dayCandidateMin,
+        spans: dayCandidates
+      },
       // null when the producer of this frame never looked for Low/High cells; 0 when it looked and found none
       // B1 — the off-grid censored spans count here too; `offGridBelow` / `offGridAbove` name them
       belowCells: Array.isArray(parsed.censored) ? belowCells + offGridBelow : null,
@@ -9737,8 +9767,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   //      slow physiology, so it's off by default and labelled informational)
   // ════════════════════════════════════════════════════════════════════════
   // A cell where the sensor was ABSENT. DEEP-AUDIT-2026-07-14 §4: the boundary scan below used to test
-  // FLAG.GAP, which it can NEVER see over a sensor-change hole — the FLAG.GAP branch (:215) requires BOTH
-  // neighbour gaps < gapThresh (≈12.5 min at 5-min cadence), so every interior cell of a ≥90-min hole is
+  // FLAG.GAP, which it can NEVER see over a sensor-change hole — the FLAG.GAP branch requires the hole
+  // itself to be narrower than gapThresh (≈12.5 min at 5-min cadence), so every cell of a ≥90-min hole is
   // FLAG.GAP_LONG. A run of short-GAP cells can never reach 90 min by construction, so a long gap was
   // unreachable: nSessions was ALWAYS 1, the drift fit ran across mixed sensor wears, and levelSessions
   // (which aligns each wear's median) was a silent no-op. Testing both classes keeps the boundary honest
@@ -10988,6 +11018,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       gapMin: c.gapMin,
       warmupMin: c.warmupMin,
       compMin: c.compMin,
+      compDayCandidates: c.compDayCandidates,
       nGaps: c.nGaps,
       pctActive: c.pctActive,
       nReadings: c.nRaw,
@@ -11543,6 +11574,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         gapMin: r.gapMin,
         warmupMinSuppressed: r.warmupMin,
         compressionLowMin: r.compMin,
+        /* GX-1 · daytime runs with the compression signature: annotated, and still inside every figure.
+           null = this result came from a producer that never ran the daytime pass. */
+        compressionDayCandidates: r.compDayCandidates || null,
         // the same two facts `glucoBuildNodeExport` carries on `recording`; null = the producer never looked
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
@@ -11574,7 +11608,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         },
         note: 'sensorActivePct = cells that are neither a gap nor a suppressed warm-up ÷ timeline. It is NOT the analysable share: a compression low and a censored Low/High cell count as active time here, while the analysis mask drops them (G5). Warm-up suppressed per wear; gaps interpolated+greyed; compression lows (sustained nocturnal dip with bracketing recovery — positional artifact) flagged & held out of TBR/LBGI/hypo so they do not inflate them. AGP needs ≥70%. dataQualityConfidence scales the stability-score interpretation.',
         compressionDetector:
-          'night-hours (23:00-08:00) sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it.',
+          'sustained low ≥25 min and ≤150 min, with a nadir under min(80, 0.78 × the record median) and both 2-h shoulder medians over a RELATIVE floor, max(72, 0.86 × that median); the nadir must sit 30 mg/dL under the shoulder before it and 26 mg/dL under the one after it, and a run that leaves the sensor range has no nadir and is never judged. The bounds follow the baseline of the record itself, so a low-set-point record does not escape the test and a high-set-point one does not over-trigger it. The pass reads every hour. A run that starts in 23:00-08:00 is flagged and held out of the figures (compressionLowMin). A run that starts outside those hours is listed in compressionDayCandidates and stays inside every figure, because a rejected real low is the worse error.',
         agpValid: r.pctActive >= 70
       },
       glycemic: {
@@ -12020,6 +12054,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         n: r.n == null ? null : r.n,
         nMeasured: r.nMeasured == null ? null : r.nMeasured,
         nBridged: r.nBridged == null ? null : r.nBridged,
+        // GX-1 · daytime runs with the compression signature; annotated, and still inside every figure
+        compressionDayCandidates: r.compDayCandidates || null,
         nTir: r.nTir == null ? null : r.nTir,
         ea1c: r.ea1c,
         sd: r.sd,
@@ -15159,7 +15195,15 @@ __require('glucodex-profile.js');
       '.grv-greyed strong{display:block;color:var(--text2,#9FB0C3);font-size:13px;margin-bottom:4px}' +
       '.grv-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#1f2e45);font-size:11px;line-height:1.55;color:var(--text3,#5E7187)}' +
       '.grv-disc .dxl{font-weight:700;color:var(--text2,#9FB0C3)}' +
-      '@media print{body.has-data > *:not(#glucoReviewCard){display:none !important} #glucoReviewCard .grv-print{display:none !important}}';
+      /* RC-1 — the print rule read `body.has-data > *:not(#glucoReviewCard)`, but the card sits
+         under `.app-shell` and `main`, so the rule hid the card's ancestor and printed none of the
+         card. The renderer now marks each ancestor up to body as `.grv-print-keep` and the card as
+         `.grv-print-card`, and the rule hides the non-keepers at each level. The HRVDex remedy
+         (HV-A1) is the model. */
+      '@media print{' +
+      'body.grv-reviewing > *:not(.grv-print-keep){display:none !important}' +
+      'body.grv-reviewing .grv-print-keep > *:not(.grv-print-keep):not(.grv-print-card){display:none !important}' +
+      '#glucoReviewCard .grv-print{display:none !important}}';
     var st = document.createElement('style');
     st.id = 'gluco-selfingest-css';
     st.textContent = css;
@@ -15279,6 +15323,32 @@ __require('glucodex-profile.js');
       '</div></div>';
     return h;
   }
+  /* RC-1 — the print chain. Each ancestor of the card up to body is a keeper, the card is the card,
+     and body carries the mode class that arms the print rule. Clear removes every mark. */
+  function _glucoMarkPrintChain(host) {
+    if (!host || typeof document === 'undefined') return 0;
+    _glucoClearPrintChain();
+    host.classList.add('grv-print-card');
+    var n = host.parentNode;
+    var marked = 0;
+    while (n && n.nodeType === 1 && n !== document.body) {
+      n.classList.add('grv-print-keep');
+      marked += 1;
+      n = n.parentNode;
+    }
+    if (document.body) document.body.classList.add('grv-reviewing');
+    return marked;
+  }
+  function _glucoClearPrintChain() {
+    if (typeof document === 'undefined') return 0;
+    var k = document.querySelectorAll ? document.querySelectorAll('.grv-print-keep,.grv-print-card') : [];
+    for (var i = 0; i < k.length; i += 1) {
+      k[i].classList.remove('grv-print-keep');
+      k[i].classList.remove('grv-print-card');
+    }
+    if (document.body) document.body.classList.remove('grv-reviewing');
+    return k.length;
+  }
   function glucoRenderReview(review) {
     if (typeof document === 'undefined' || !review) return;
     _glucoInjectReviewCSS();
@@ -15296,6 +15366,7 @@ __require('glucodex-profile.js');
     }
     host.innerHTML = glucoReviewView(review);
     host.style.display = '';
+    _glucoMarkPrintChain(host);
     try {
       document.body.classList.add('has-data');
     } catch {}
@@ -15306,6 +15377,7 @@ __require('glucodex-profile.js');
       h.innerHTML = '';
       h.style.display = 'none';
     }
+    _glucoClearPrintChain();
   }
   // F5 (SELF-INGEST-FOLLOWUPS-II): fleet convention — the review renderer is reachable via the node
   // namespace (<Node>.reviewView / .renderReview) so the suite's live review probe (and any global
@@ -15615,7 +15687,7 @@ __require('glucodex-profile.js');
       <div class="q-stat">${evBadge('Sensor active')}<div class="q-val ${r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'}">${r.pctActive}%</div><div class="q-lbl">Sensor active</div><div class="q-sub">AGP needs ≥70%</div></div>
       <div class="q-stat"><div class="q-val neutral">${UI.activeText(r)}</div><div class="q-lbl">${evBadge('Active time')}Active time</div><div class="q-sub">${r.activeMin == null ? UI.cadText(r) + ' · minutes need a measured rate' : `of ${(r.spanMin / 1440).toFixed(1)}d span${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}`}</div></div>
       <div class="q-stat"><div class="q-val ${r.warmupMin > 0 ? 'warn' : 'ok'}">${r.warmupMin}m</div><div class="q-lbl">${evBadge('Warm-up suppressed')}Warm-up suppressed</div><div class="q-sub">fresh-sensor low/garbage</div></div>
-      <div class="q-stat"><div class="q-val ${r.compMin > 0 ? 'warn' : 'ok'}">${r.compMin}m</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted</div></div>
+      <div class="q-stat"><div class="q-val ${r.compMin > 0 ? 'warn' : 'ok'}">${r.compMin}m</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted${r.compDayCandidates && r.compDayCandidates.count ? ` · ${r.compDayCandidates.count} daytime candidate${r.compDayCandidates.count === 1 ? '' : 's'}, still counted` : ''}</div></div>
     </div>
     ${!agpOk ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Sensor active ${r.pctActive}%</b> — below the 70% AGP-validity floor over this period. Percentile bands and time-in-range are computed on the usable signal only; treat them as indicative.</div>` : ''}
     ${r.clampSat && r.clampSat.detected ? `<div class="q-note" style="color:var(--red);border:1px solid rgba(255,107,122,.28);background:rgba(255,107,122,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Clipped export${r.clampSat.vendor === 'lingo' ? ' · Abbott Lingo (55–200 mg/dL)' : ''}.</b> ${r.clampSat.note} The blind metrics below read against the clip, not your true extremes — interpret them as floors, not facts.</div>` : ''}
