@@ -29578,6 +29578,39 @@
       T.ok('CONTROL · the same scan MATCHES a planted copy of the retracted claim', '# produce two copies on one spindle, the exact failure'.indexOf('one spindle') !== -1, 'planted text matches');
     });
 
+    /* SEO-1 (Tern batch 213 S1 + O1) — A CANONICAL NAMES THE URL THE HOST SERVES. The host answers
+       `X.html` with a 308 to `X` (measured 2026-12-05 on tepna.net/OxyDex.html). A canonical, an
+       `og:url` or a sitemap entry that names the `.html` form names a redirect. The builder legs run
+       `servedPath` from the real `tools/build-docs.mjs` source; the head legs read the 8 app heads. */
+    group('SEO-1 · a canonical names the served URL, never the .html redirect', 'tools · build-docs · canonical', function (T) {
+      if (!(env.nodeFs && env.nodePath && typeof env.repoRoot === 'string')) {
+        T.skip('env.nodeFs provided to the runner', 'Node-lane only (reads repo sources)');
+        return;
+      }
+      var rd = function (rel) {
+        return String(env.nodeFs.readFileSync(env.nodePath.join(env.repoRoot, rel), 'utf8'));
+      };
+      var src = rd('tools/build-docs.mjs');
+      var m = /const servedPath = \(rel\) => \{[\s\S]*?\n\};/.exec(src);
+      T.ok('SEO-1 · build-docs.mjs defines servedPath', !!m);
+      if (!m) return;
+      var servedPath = new Function(m[0] + '\nreturn servedPath;')();
+      T.eq('SEO-1 · a page drops its .html', servedPath('Glossary.html'), 'Glossary');
+      T.eq('SEO-1 · a space still encodes after the strip', servedPath('OxyDex Reference.html'), 'OxyDex%20Reference');
+      T.eq('SEO-1 · index.html maps to the bare root', servedPath('index.html'), '');
+      T.eq('SEO-1 · a nested index.html maps to its folder', servedPath('papers/index.html'), 'papers/');
+      T.eq('SEO-1 · a name that holds html loses only its extension', servedPath('html-notes.html'), 'html-notes');
+      T.eq('SEO-1 control · a non-page path keeps its extension', servedPath('tepna-og.png'), 'tepna-og.png');
+      T.ok('SEO-1 · the canonical and the sitemap both read servedPath', /BASE \+ servedPath\(t\.rel\)/.test(src) && /<loc>\$\{BASE \+ servedPath\(p\)/.test(src));
+      ['CPAPDex', 'ECGDex', 'GlucoDex', 'HRVDex', 'Integrator', 'OxyDex', 'PpgDex', 'PulseDex'].forEach(function (app) {
+        var h = rd(app + '.src.html');
+        var can = /<link rel="canonical" href="([^"]*)">/.exec(h);
+        var og = /<meta property="og:url" content="([^"]*)">/.exec(h);
+        T.eq('SEO-1 · ' + app + ' canonical names the served URL', can && can[1], 'https://tepna.net/' + app);
+        T.eq('SEO-1 · ' + app + ' og:url equals its canonical', og && og[1], can && can[1]);
+      });
+    });
+
     /* BUILD-DOCS --check SEES EACH DRIFT CLASS — Shrike MUT build-docs (2026-12-01): five detectors
        could be deleted with every gate green, because `--check` only ever ran on a tree expected to pass.
        Each leg plants ONE drift in a settled temp tree and asserts exit 1 AND the planted path BY NAME, so
@@ -105854,6 +105887,10 @@
             p = decodeURIComponent(p);
           } catch (_e) {}
           out[p] = 1;
+          /* SEO-1 — the sitemap names the served URL (`OxyDex`, the bare root), and the roster names
+             the file (`OxyDex.html`, `index.html`). Both forms resolve to one page. */
+          if (p === '' || p.endsWith('/')) out[p + 'index.html'] = 1;
+          else if (!/\.[a-z0-9]+$/i.test(p)) out[p + '.html'] = 1;
         }
         return out;
       }
