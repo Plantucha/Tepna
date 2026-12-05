@@ -2825,6 +2825,129 @@
     return out;
   }
 
+  /* ── SELF-INGEST — RE-LOAD THIS NODE'S OWN EXPORT AS A REVIEW ────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`. The pattern is the
+     CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03 (`cpapdex-fusion.js cpapLoadOwnExport`): detect
+     the envelope, refuse a foreign node by name, hand the stored tree back, and never recompute,
+     re-grade or re-stamp. A re-load is a VIEW of a past computation, so this path never calls
+     `GangliorProvenance.stamp()`.
+
+     PURE AND DOM-FREE. `eegReviewSummary` is the INVERSE of the field map in `buildNodeExport`
+     above: it puts each stored value back under the key the renderer reads, and it computes
+     nothing. A key the export does not carry stays `null` (§∅), so the review prints a dash with a
+     reason where the live page printed a number over the raw samples. The export carries no
+     per-epoch spectrum, no spindle detection and no slow-wave fit, so the figures over those are
+     the renderer's to grey.
+
+     THE STORED TREE IS NOT TOUCHED. The review flags sit on the view object this function builds,
+     and `raw` is the reader's own JSON, byte for byte as parsed. */
+  function eegKeep(v) {
+    return v == null ? null : v;
+  }
+
+  function eegReviewSummary(el) {
+    var rec = (el && el.recording) || {},
+      sl = (el && el.sleep) || {},
+      q = (el && el.quality) || {},
+      spm = sl.spindlesPerMin || null;
+    return {
+      _reviewMode: true,
+      _fromExport: true,
+      source: eegKeep(rec.source),
+      t0Ms: eegKeep(rec.startEpochMs),
+      offsetMin: eegKeep(rec.offsetMin),
+      durSec: eegKeep(rec.durSec),
+      fs: eegKeep(rec.sampleRateHz),
+      channel: eegKeep(rec.channel),
+      epochSec: eegKeep(sl.epochSec),
+      hypnogram: Array.isArray(sl.hypnogram) ? sl.hypnogram : [],
+      absentReasons: sl.absentReasons || {},
+      stageCounts: eegKeep(sl.stageCounts),
+      stageSource: eegKeep(sl.stageSource),
+      architecture: {
+        TST: eegKeep(sl.tstHours),
+        SE: eegKeep(sl.sleepEfficiencyPct),
+        wakePct: eegKeep(sl.wakePct),
+        lightPct: eegKeep(sl.lightPct),
+        deepPct: eegKeep(sl.deepPct),
+        remPct: eegKeep(sl.remPct),
+        latencySleepMin: eegKeep(sl.latencySleepMin),
+        latencyRemMin: eegKeep(sl.latencyRemMin),
+        wasoMin: eegKeep(sl.wasoMin),
+        stageShifts: eegKeep(sl.stageShifts),
+        remPeriods: eegKeep(sl.remPeriods)
+      },
+      architectureAbsence: sl.architectureAbsence || {},
+      spindles: {
+        density: eegKeep(sl.spindleDensity),
+        byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,
+        reason: eegKeep(sl.spindleReason),
+        population: eegKeep(sl.spindlePopulation)
+      },
+      swa: { decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod), reason: eegKeep(sl.swaReason), periods: Array.isArray(sl.swaPeriods) ? sl.swaPeriods : [] },
+      bands: eegKeep(sl.bands),
+      quality: {
+        analyzablePct: eegKeep(q.analyzablePct),
+        nUnscorable: eegKeep(q.nUnscorable),
+        nEpochs: eegKeep(q.nEpochs),
+        scoredEpochs: eegKeep(sl.scoredEpochs),
+        tailSec: eegKeep(q.tailSec)
+      },
+      nEpochs: eegKeep(q.nEpochs),
+      truncated: eegKeep(q.truncated),
+      recordsRead: eegKeep(q.recordsRead),
+      numRecords: eegKeep(q.numRecords),
+      t0Reason: eegKeep(q.t0Reason),
+      channelRule: eegKeep(q.channelRule),
+      channelCandidates: eegKeep(q.channelCandidates),
+      refused: eegKeep(q.refused)
+    };
+  }
+
+  function eegLoadOwnExport(json) {
+    // 1 · detect — a ganglior.node-export at all?
+    if (!(json && json.schema && json.schema.name === 'ganglior.node-export'))
+      return { ok: false, reason: 'not-node-export', message: 'Not a node-export — drop an EDF recording, the Muse files of one night, or EEGDex’s own .json export.' };
+    // 2 · guard — a node only re-ingests its OWN kind. A foreign export is refused with a redirect.
+    var node = ((json.schema.node || '') + '').trim();
+    if (node !== 'EEGDex')
+      return {
+        ok: false,
+        reason: 'foreign-node',
+        node: node,
+        message: 'This is a ' + (node || 'non-EEGDex') + ' export — open it in ' + (node || 'its own node') + ', or drop it into the Integrator to fuse.'
+      };
+    // 3 · unwrap. EEGDex writes ONE night per export, so the carrier is the object itself. An
+    //     envelope with neither block holds no night, and that is a named refusal, never an empty view.
+    var carrier = json.recording && json.sleep ? [json] : [];
+    if (!carrier.length) return { ok: false, reason: 'no-night', node: node, message: 'This EEGDex export carries no recording block and no sleep block, so there is no night to show.' };
+    // the events, chronological by tMs on a COPY. An event with no stamp sorts LAST in arrival
+    // order, which states the absence instead of reading it as 1970 (the CPAPDex comparator).
+    var events = Array.isArray(json.ganglior_events) ? json.ganglior_events.slice() : [];
+    events.sort(function (a, b) {
+      var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
+      var kb = b && typeof b.tMs === 'number' && isFinite(b.tMs) ? b.tMs : null;
+      if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
+      return ka - kb;
+    });
+    // 4 · provenance, kernel and events are handed back VERBATIM — the view's provenance IS the export's.
+    return {
+      ok: true,
+      reviewMode: true,
+      node: node,
+      elements: carrier,
+      view: eegReviewSummary(json),
+      events: events,
+      provenance: (json.schema && json.schema.provenance) || null,
+      generated: (json.schema && json.schema.generated) || null,
+      derivedFrom: (json.schema && json.schema.derivedFrom) || null,
+      kernel: json.kernel || null,
+      multiNight: false,
+      scrubbed: !!(json.schema && json.schema.scrubbed),
+      raw: json
+    };
+  }
+
   /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
      OFF unless the reader turns it on, and the band-power stager above stays this node's answer
      (@kestrel, #8464 rule 3). This function is the whole of the formula path inside the engine: it
@@ -3066,6 +3189,10 @@
     ingestMuseRaw: ingestMuseRaw,
     nightBands: nightBands,
     buildNodeExport: buildNodeExport,
+    /* SELF-INGEST: the pure re-load surface, on the namespace so the app and both test runners
+       reach the SAME function. */
+    loadOwnExport: eegLoadOwnExport,
+    reviewSummary: eegReviewSummary,
     genSynthetic: genSynthetic,
     /* the overnight simulator, its plan and the absence-reason helper the hypnogram now carries */
     genOvernight: genOvernight,
