@@ -1483,6 +1483,25 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var site = D.siteIdent ? D.siteIdent(r) : null;
     return site ? r.node + ' \u00B7 ' + site : r.node;
   }
+  /* ∅ F1 (Tern batch 188, #12607) — THE RECONCILED MEAN NAMES ITS POPULATION. The hat weighs only
+     the series-bearing corners, while the card above lists every source in the block, so one figure
+     read as an average of four values when it averaged three. Pure and exported, so the card text is
+     pinned with no DOM. An unreported count draws no phrase at all, rather than a fabricated
+     "over N of N"; an empty exclusion list draws none either. */
+  function reconciledSub(rm) {
+    var out = 'inverse-variance weighted';
+    if (!rm) return out;
+    if (rm.weightedMeanN != null && rm.weightedMeanOf != null) out += ', over ' + rm.weightedMeanN + ' of ' + rm.weightedMeanOf + ' sources';
+    if (rm.weightedMeanExcluded && rm.weightedMeanExcluded.length)
+      out +=
+        '; no weight for ' +
+        rm.weightedMeanExcluded
+          .map(function (x) {
+            return x.node + ' (' + x.reason + ')';
+          })
+          .join(', ');
+    return out;
+  }
   function tchBars(b, which) {
     var isHR = which === 'hr',
       t = isHR ? b.tchHR : b.tch;
@@ -1537,7 +1556,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         ? '<div class="tch-recon">Reconciled HR <b class="mono">' + b.hrReconciled + ' bpm</b> <span class="tch-recon-sub">inverse-variance weighted</span></div>'
         : ''
       : b.rmssd && b.rmssd.weightedMean != null
-        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">inverse-variance weighted</span></div>'
+        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd) + '</span></div>'
         : '';
     return '<div class="tch-block">' + rows + '</div>' + wm + tchTauSpark(b, which);
   }
@@ -1751,5 +1770,5 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (exb) exb.classList.toggle('show', recs.length > 0);
   }
 
-  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig };
+  window.IntegratorRender = { bindNav, showView, renderChips, renderAll, renderWarnings, tickGeom, pickTickAt, tipAnchor, hrvConsensusTone, hrvConsensusBig, reconciledSub };
 })();
