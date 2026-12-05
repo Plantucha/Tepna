@@ -17432,6 +17432,21 @@
           U(2026, 5, 12, 22, 28, 30, 123),
           'the ISO arm takes no right bound — a fraction may run past three digits'
         );
+        /* ∅ Tern batch 214 (265 S1) — THE ZONE THE INPUT CARRIED. `offsetMin: null` states that the
+           input named no zone, so answering it for a `+02:00` stamp is an absence reported about a
+           measurement. Contract §2 step 2: the zone is authoritative for `utcMs`, and `tMs` stays the
+           components AS WRITTEN, so no tMs in the pairs below moves with the zone. */
+        T.eq('CPAPDex · a +02:00 stamp reports 120 minutes east', (CP('2026-06-12T22:28:30+02:00') || {}).offsetMin, 120);
+        T.eq(
+          'CPAPDex · a +02:00 stamp keeps the components as written',
+          (CP('2026-06-12T22:28:30+02:00') || {}).tMs,
+          U(2026, 5, 12, 22, 28, 30),
+          'the floating wall clock is canonical; the zone travels beside it'
+        );
+        T.eq('CPAPDex · a -0430 stamp reports -270 minutes, colon or none', (CP('2026-06-12T22:28:30-0430') || {}).offsetMin, -270);
+        T.eq('CPAPDex · a Z stamp reports 0, which is a STATED zone', (CP('2026-06-12T22:28:30Z') || {}).offsetMin, 0);
+        T.eq('CPAPDex · an UNZONED stamp still reports null, never 0', (CP('2026-06-12T22:28:30') || {}).offsetMin, null, 'a 0 here would read as UTC about an input that named no zone');
+        T.eq('CPAPDex · the zone does not loosen the right bound', _cpMs('2026-06-12T22:301'), null, 'the optional zone group must not give the time field a new exit');
       }
       // ── CpapEdf `parseEdfClock` (EDF header, the primary CPAP clock) ──
       var EC = env.CpapEdf && env.CpapEdf.parseEdfClock;
@@ -72858,10 +72873,13 @@
         [Date.UTC(2026, 5, 12, 22, 30), Date.UTC(2026, 5, 12, 22, 30, 45), Date.UTC(2026, 5, 12, 22, 30, 45, 123)]
       );
       T.eq('CONTROL · a sub-millisecond fraction keeps its first three digits', pt('2026-06-12T22:30:45.123456').tMs, Date.UTC(2026, 5, 12, 22, 30, 45, 123));
+      /* ∅ Tern batch 214 (265 S1) — this leg read `offsetMin: null` for a stamp that NAMED a zone,
+         which is the defect, not the contract. The zone now travels (§2 step 2) and the components
+         stay as written, so the tMs below is the same number it always was. */
       T.eq(
-        'CONTROL · a zone suffix still terminates the field (components verbatim, offsetMin null)',
+        'CONTROL · a zone suffix terminates the field, and the zone it named travels',
         JSON.stringify(pt('2026-06-12T22:30:45+02:00')),
-        JSON.stringify({ tMs: Date.UTC(2026, 5, 12, 22, 30, 45), offsetMin: null })
+        JSON.stringify({ tMs: Date.UTC(2026, 5, 12, 22, 30, 45), offsetMin: 120 })
       );
       T.eq('CONTROL · the filename anchor the node actually reads is untouched', pt('20260612_222830_BRP.edf').tMs, Date.UTC(2026, 5, 12, 22, 28, 30));
       T.eq('CONTROL · and its own unbounded-run guard still holds', JSON.stringify(pt('9920260612_222830_BRP.edf')), 'null');
@@ -86906,6 +86924,197 @@
        nulled the fallback case too would discard a real measurement, and one that let the BRP MASK
        pressure stand in for PLD's SET pressure would relabel a different quantity (4.57 vs 6.71 cmH₂O
        on that night). ════ */
+    /* ════ CQ-2 — EVERY SHARE AND EVERY INDEX ON THIS NODE DIVIDES BY THE MASK-ON TIME ════
+       Tern batches 200 and 214 found four sites where a CPAPDex figure was measured over a window
+       the therapy did not cover, or over a window it covered twice:
+
+         244 M2  the periodic-breathing share divided by the session's WALL envelope, while every
+                 sibling lane share beside it (leak, flow limitation, snore) divides by the mask-on
+                 cells. A four-hour therapy inside a nine-hour record reported its PB over nine.
+         256 F1  the CSV road's four event indices counted every scored event over MASK-ON hours,
+                 so an event the mask was off for raised a rate over a window it sat outside. The
+                 EDF road has partitioned on the mask-on runs since Tern batch 191 S3.
+         256 F2  an absent flow lane named nothing, so the breath numbers read `null` beside the
+                 same em dash a reader sees for a refusal the detector DID name.
+         256 F3  a pair of overlapping sessions published a NEGATIVE off-mask gap, and the night's
+                 summed hours counted the overlap twice with nothing saying so.
+
+       Each leg below reds on the pre-fix file. The fixture is one 2 h record at 0.25 Hz whose mask
+       comes on for the first hour and off for the second, so a wall denominator and a mask-on
+       denominator differ by exactly a factor of two and no leg can pass on both. ════ */
+    group('∅ CQ-2 — the CPAPDex shares and indices divide by the mask-on time, and the overlap says so', 'cpapdex-dsp · absence · mask-on-denominator · known-answer', function (T) {
+      var D = env.CpapDsp || env.CPAPDSP;
+      T.ok('CpapDsp exposed', !!(D && typeof D.prepare === 'function'), 'CPAPDex not co-loaded in this runner');
+      if (!D) return;
+      var T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var FS = 0.25; // the PLD cadence: one sample every four seconds
+      var halfOn = function () {
+        // 1800 samples = 7200 s of record; the first 900 (3600 s) carry pressure, the rest none
+        var a = new Float32Array(1800);
+        for (var i = 0; i < 900; i++) a[i] = 8;
+        return a;
+      };
+      var allOff = function () {
+        return new Float32Array(1800);
+      };
+
+      // ── 256 F1 · the CSV road partitions its events on the mask-on runs ──────────────────
+      var csv = D.computeMetrics(
+        D.prepare({
+          t0Ms: T0,
+          fs: FS,
+          pressure: halfOn(),
+          events: [
+            { type: 'OA', timeSec: 100 },
+            { type: 'H', timeSec: 200 },
+            { type: 'CA', timeSec: 5000 }
+          ]
+        })
+      );
+      T.eq('F1 · the CONTROL the defect hid: the measured mask-on hour', csv.usageHours, 1);
+      T.eq('F1 · the index counts the two events the mask was on for, not all three', csv.residualAHI, 2);
+      T.eq('F1 · …and the one it dropped travels as a count', [csv.nEventsOffMaskOn, csv.nEventsUnplaced], [1, 0]);
+      T.eq('F1 · a central apnea outside the runs leaves the central index, which stays a measured 0', csv.centralIndex, 0);
+      T.eq('F1 · …and the hypopnea inside the runs still reads its own rate', csv.hypopneaIndex, 1);
+      T.eq('F1 · with something scored inside the runs the index names no absence', csv.residualAHIReason, null);
+      var csvAllOff = D.computeMetrics(
+        D.prepare({
+          t0Ms: T0,
+          fs: FS,
+          pressure: halfOn(),
+          events: [
+            { type: 'OA', timeSec: 5000 },
+            { type: 'CA', timeSec: 6000 }
+          ]
+        })
+      );
+      T.eq('F1 · a set that lies ENTIRELY outside the runs is no 0.00 — it is an absence', csvAllOff.residualAHI, null);
+      T.eq('F1 · …and names it in the EDF road’s own word', csvAllOff.residualAHIReason, 'events-outside-mask-on');
+      T.eq('F1 · …and the three siblings refuse with it', [csvAllOff.obstructiveIndex, csvAllOff.centralIndex, csvAllOff.hypopneaIndex].join(','), ',,');
+      T.eq('F1 · …while both counts still state what the partition met', [csvAllOff.nEventsOffMaskOn, csvAllOff.nEventsUnplaced], [2, 0]);
+      var csvUnplaced = D.computeMetrics(D.prepare({ t0Ms: T0, fs: FS, pressure: halfOn(), events: [{ type: 'OA', timeSec: 100 }, { type: 'CA' }] }));
+      T.eq('F1 · an event with no place is not an event outside the runs', [csvUnplaced.nEventsOffMaskOn, csvUnplaced.nEventsUnplaced], [0, 1]);
+      T.eq('F1 · …and it leaves the index rather than being counted into it', csvUnplaced.residualAHI, 1);
+      var csvNoAnchor = D.computeMetrics(
+        D.prepare({
+          t0Ms: null,
+          fs: FS,
+          pressure: halfOn(),
+          events: [
+            { type: 'OA', timeSec: 100 },
+            { type: 'CA', timeSec: 5000 }
+          ]
+        })
+      );
+      T.eq('F1 · ∅ with no anchor the runs are UNKNOWN, so no event is moved out', csvNoAnchor.residualAHI, 2);
+      T.eq('F1 · …and 0 outside an unknown set of runs is not "none"', [csvNoAnchor.nEventsOffMaskOn, csvNoAnchor.nEventsUnplaced], [null, null]);
+      var csvNoUsage = D.computeMetrics(D.prepare({ t0Ms: T0, fs: FS, pressure: allOff(), events: [{ type: 'OA', timeSec: 100 }] }));
+      T.eq('F1 · a session with no mask-on hour publishes no index', csvNoUsage.residualAHI, null);
+      T.eq('F1 · …and names the denominator, not the events', csvNoUsage.residualAHIReason, 'no-usage-hours');
+
+      // ── 244 M2 · the periodic-breathing share, numerator and denominator on the mask-on time ──
+      var pldHalf = function (press, annotations) {
+        var set = {
+          PLD: {
+            clock: { t0Ms: T0 },
+            recordsRead: 120,
+            recDurSec: 60,
+            numRecords: 120,
+            truncated: false,
+            signals: { Press: { data: press, fs: FS, _spr: 15, _w: 1800 } }
+          }
+        };
+        if (annotations) set.CSL = { annotations: annotations };
+        return set;
+      };
+      var pbIn = D.buildSessionFromEdf(pldHalf(halfOn(), [{ class: 'Cheyne-Stokes', onsetSec: 100, durSec: 300 }]), {});
+      T.eq('M2 · the CONTROL: one measured mask-on hour inside a two-hour record', [pbIn.metrics.usageHours, pbIn.durMin], [1, 120]);
+      T.eq('M2 · 300 s of PB over the 3600 s the mask was on reads 8.33 %, not 4.17 over the record', pbIn.metrics.periodicBreathingPct, 8.33);
+      T.eq('M2 · …and the share publishes both halves a reader needs to recompute it', [pbIn.metrics.pbMaskOnSec, pbIn.metrics.pbDenomSec], [300, 3600]);
+      T.eq('M2 · …and the scored seconds the mask was off for', pbIn.metrics.pbSecOffMaskOn, 0);
+      T.eq('M2 · …with no reason, because the share was measured', pbIn.metrics.periodicBreathingPctReason, null);
+      T.eq('M2 · ANTI-VACUITY · the whole scored span is still published', pbIn.metrics.pbObserved, true);
+      var pbOut = D.buildSessionFromEdf(pldHalf(halfOn(), [{ class: 'PeriodicBreathing', onsetSec: 5000, durSec: 300 }]), {});
+      T.eq('M2 · PB the mask was OFF for is a measured zero share, never 4.17 %', pbOut.metrics.periodicBreathingPct, 0);
+      T.eq('M2 · …and the 300 s it scored are reported, not dropped', [pbOut.metrics.pbMaskOnSec, pbOut.metrics.pbSecOffMaskOn], [0, 300]);
+      T.eq('M2 · …while the unclipped total stays available as the span the device scored', pbOut.pbSec, 300);
+      var pbNoOn = D.buildSessionFromEdf(pldHalf(allOff(), [{ class: 'Cheyne-Stokes', onsetSec: 100, durSec: 300 }]), {});
+      T.eq('M2 · a session whose mask never came on publishes no share', pbNoOn.metrics.periodicBreathingPct, null);
+      /* ∅ A MEASURED ZERO DENOMINATOR IS NOT AN UNMEASURED ONE. An all-zero pressure lane is a real
+         measurement — the device wrote the lane and the mask never came on — so `usageHours` reads 0
+         and the token says the mask, not the lane. `no-usage-hours` is the sibling's word for a
+         denominator nobody measured, and this session is not that case. */
+      T.eq('M2 · …and names the mask, not an unmeasured denominator', pbNoOn.metrics.periodicBreathingPctReason, 'no-mask-on-second');
+      T.eq('M2 · …and the hour it scored is still reported', pbNoOn.pbSec, 300);
+      var pbNoLane = D.buildSessionFromEdf(pldHalf(halfOn(), null), {});
+      T.eq('M2 · a device that wrote no CSL lane scored nothing, and says which absence that is', pbNoLane.metrics.periodicBreathingPctReason, 'no-csl-lane');
+      /* ∅ A span that states a LENGTH and no PLACE can be counted and never clipped, so it belongs
+         to neither side of the share — as an event with no stamp belongs to neither side of the
+         index. The seconds travel rather than being folded into the mask-on numerator. */
+      var pbNoPlace = D.buildSessionFromEdf(pldHalf(halfOn(), [{ class: 'Cheyne-Stokes', durSec: 300 }]), {});
+      T.eq('M2 · a span with no onset states a length and no place', pbNoPlace.metrics.pbSecUnplaced, 300);
+      T.eq('M2 · …so it enters neither half of the share', [pbNoPlace.metrics.pbMaskOnSec, pbNoPlace.metrics.periodicBreathingPct], [0, 0]);
+      T.eq('M2 · …while the span the device scored is still reported in full', pbNoPlace.pbSec, 300);
+      /* ∅ The clip reads the CELLS the mask-on samples stand for, not the samples' own bounds. A run
+         closes AT its last sample, so clipping against the bare run lost one sample period a run —
+         four seconds on this 0.25 Hz lane, which is the 98.56-against-98.61 the pre-CQ-2 clip read. */
+      var pbWhole = D.buildSessionFromEdf(pldHalf(halfOn(), [{ class: 'Cheyne-Stokes', onsetSec: 0, durSec: 3600 }]), {});
+      T.eq('M2 · PB over the whole mask-on hour reads 100 %, not 99.89', pbWhole.metrics.periodicBreathingPct, 100);
+
+      // ── 256 F2 · the absent flow lane names itself, at the session and at the night ────────
+      T.eq('F2 · a set with no BRP flow channel names the lane, not nothing', pbIn.metrics.breathRateReason, 'no flow channel');
+      T.eq('F2 · …and the four breath numbers are absent beside it', [pbIn.metrics.breathCount, pbIn.metrics.breathRate, pbIn.metrics.ieRatio, pbIn.metrics.breathMaskOnSec].join(','), ',,,');
+      var flowEmpty = (function () {
+        var set = pldHalf(halfOn(), null);
+        set.BRP = { clock: { t0Ms: T0 }, recordsRead: 120, recDurSec: 60, numRecords: 120, signals: { Flow: { data: new Float32Array(0), fs: 25, _spr: 1500, _w: 0 } } };
+        return D.buildSessionFromEdf(set, {});
+      })();
+      T.eq('F2 · a channel that carried an EMPTY lane is a different fact, and takes its own word', flowEmpty.metrics.breathRateReason, 'flow lane is empty');
+      var nightNoFlow = D.buildNight([pbIn]);
+      T.eq('F2 · the reason reaches the NIGHT the UI draws, as the leak lane’s does', nightNoFlow.metrics.breathRateReason, 'no flow channel');
+      T.eq('F2 · …and the night names the whole set of reasons it met', nightNoFlow.metrics.breathRateReasonSet.join(','), 'no flow channel');
+
+      // ── 256 F3 · an overlapping session pair is a seam, not a negative gap ──────────────
+      var mk = function (startMs, hours) {
+        return { t0Ms: startMs, endMs: startMs + hours * 3600000, durMin: hours * 60, metrics: {}, sessions: [] };
+      };
+      var over = D.buildNight([mk(T0, 2), mk(T0 + 1.5 * 3600000, 2)]);
+      T.eq('F3 · an overlapping pair publishes no off-mask gap, never minus thirty minutes', over.offMaskGaps[0].gapMin, null);
+      T.eq('F3 · …and the overlap travels as its own measured fact', over.offMaskGaps[0].overlapMin, 30);
+      T.eq('F3 · …with the reason beside it', over.offMaskGaps[0].gapReason, 'sessions-overlap');
+      T.eq('F3 · the summed hours still publish, and carry the seam that makes them an over-count', [over.therapyHours, over.therapyHoursSeam], [4, 'sessions-overlap']);
+      T.eq('F3 · …with the minutes it over-counts by, and the pairs it was judged over', [over.sessionOverlapMin, over.sessionOverlapPairs, over.sessionGapsJudged], [30, 1, 1]);
+      var clean = D.buildNight([mk(T0, 2), mk(T0 + 3 * 3600000, 2)]);
+      T.eq('F3 · CONTROL · a clean pair keeps its gap and carries no overlap', [clean.offMaskGaps[0].gapMin, clean.offMaskGaps[0].overlapMin], [60, null]);
+      T.eq('F3 · CONTROL · …and its summed hours carry no seam', [clean.therapyHours, clean.therapyHoursSeam, clean.sessionOverlapMin], [4, null, 0]);
+      var oneSess = D.buildNight([mk(T0, 2)]);
+      T.eq('F3 · ∅ a night with no PAIR judges no overlap, and says so rather than reporting 0', [oneSess.sessionOverlapMin, oneSess.sessionOverlapPairs, oneSess.sessionGapPairs], [null, null, 0]);
+      var undated = D.buildNight([{ t0Ms: T0, endMs: null, durMin: 120, metrics: {}, sessions: [] }, mk(T0 + 3 * 3600000, 2)]);
+      T.eq('F3 · ∅ a pair with no end is neither an overlap nor a clean seam', [undated.offMaskGaps[0].gapMin, undated.offMaskGaps[0].overlapMin, undated.sessionGapsJudged], [null, null, 0]);
+
+      // ── 244 M1 · the trend row names the weight it meaned on ───────────────────────
+      var X = env.CPAPCross;
+      T.ok('CpapCross exposed', !!(X && typeof X.crossNightBlock === 'function'), 'CPAPDex cross not co-loaded in this runner');
+      if (X && typeof X.crossNightBlock === 'function') {
+        var night = function (day, hours, ahi) {
+          return { t0Ms: Date.UTC(2026, 5, day, 22, 0, 0), metrics: { usageHours: hours, residualAHI: ahi } };
+        };
+        var blk = X.crossNightBlock([night(10, 7, 3), night(11, 8, 4), night(12, 2, 5)]);
+        var row = blk.metrics.residualAHI;
+        T.eq('M1 · the row names the basis it weighed on', row.weightBasis, 'mask-on hours');
+        T.eq('M1 · …and the cap that makes its mean differ from the uncapped tile above it', row.weightCapHours, 6);
+        T.eq('M1 · …and the hours it weighed, over the nights that carried both', [row.weighedHours, row.weighedNights], [17, 3]);
+        T.eq('M1 · …and the nights that stated no hours, which weigh at the envelope floor', row.unweighedNights, 0);
+        var blkPartial = X.crossNightBlock([night(10, 7, 3), { t0Ms: Date.UTC(2026, 5, 11, 22, 0, 0), metrics: { usageHours: null, residualAHI: 4 } }]);
+        T.eq(
+          'M1 · ∅ a night with a value and no hours is counted, not silently weighed as a full one',
+          [blkPartial.metrics.residualAHI.weighedNights, blkPartial.metrics.residualAHI.unweighedNights],
+          [1, 1]
+        );
+        T.eq('M1 · …and the weighed hours report only the nights that stated them', blkPartial.metrics.residualAHI.weighedHours, 7);
+      }
+    });
+
     group('CPAPDex nightMetrics — pooled values, thresholds and absence edges (mutation unit 3)', 'cpapdex-dsp · nightmetrics · mutation-pinned · known-answer', function (T) {
       var D = env.CpapDsp;
       var ok = !!(D && typeof D.nightMetrics === 'function');
@@ -86980,6 +87189,13 @@
           nH: 3,
           nRE: 4,
           pbSec: 180,
+          /* ∅ CQ-2 (Tern batch 200, 244 M2) — the night's share now pools the MASK-ON halves, so a
+             pooled session carries the clipped numerator and the denominator it divided by. Both
+             spans of this night sat inside the mask-on time, so the numerator is unmoved and the
+             denominator is the session's six measured hours rather than its six-hour envelope. */
+          pbMaskOnSec: 180,
+          pbDenomSec: 21600,
+          pbSecOffMaskOn: 0,
           pbObserved: true,
           durSec: 21600,
           eprDelta: 2,
@@ -87005,6 +87221,9 @@
           nH: 1,
           nRE: 0,
           pbSec: 60,
+          pbMaskOnSec: 60,
+          pbDenomSec: 7200,
+          pbSecOffMaskOn: 0,
           pbObserved: true,
           durSec: 7200,
           eprDelta: 3,
@@ -87022,9 +87241,26 @@
       T.eq('S · centralIndex = 4 / 8', S.centralIndex, 0.5);
       T.eq('S · hypopneaIndex = 4 / 8', S.hypopneaIndex, 0.5);
       T.eq('S · reraIndex = 4 / 8', S.reraIndex, 0.5);
-      T.eq('S · periodicBreathingPct = 240 / 28800', S.periodicBreathingPct, 0.83);
+      T.eq('S · periodicBreathingPct = 240 mask-on s / 28800 mask-on s', S.periodicBreathingPct, 0.83);
       T.eq('S · pbObservedHours', S.pbObservedHours, 8);
       T.eq('S · pbObservedSessions', S.pbObservedSessions, 2);
+      /* ∅ CQ-2 — the share publishes the denominator it used and the population behind it, so a
+         reader can recompute it instead of inferring which of two means the card drew. */
+      T.eq('S · …and the share names the mask-on hours it divided by', [S.pbMaskOnHours, S.pbMaskOnSessions], [8, 2]);
+      T.eq('S · …and the scored seconds the mask was off for', S.pbSecOffMaskOn, 0);
+      T.eq('S · …with no reason, because the share was measured', [S.periodicBreathingPctReason, S.periodicBreathingPctReasonSet], [null, null]);
+      /* ∅ CQ-2 — A POOL THAT STATES SECONDS AND NO PLACE IS NOT A SHARE. A session whose mask-on
+         runs are unknown cannot say which of its scored seconds the mask was on for, so it leaves
+         BOTH sides, and a night of such sessions refuses and names the absence. The old
+         denominator — the scored WALL span — would have published 1.20 % here over therapy nobody
+         measured. */
+      var pbNoPlace = D.nightMetrics([pool({ usageHours: 4, pbSec: 180, pbObserved: true, durSec: 14400 })]);
+      T.eq('a pooled session with no mask-on runs publishes no share', pbNoPlace.periodicBreathingPct, null);
+      T.eq('…and names the absence rather than borrowing a reason', pbNoPlace.periodicBreathingPctReason, 'mask-on-runs-unknown');
+      T.eq('…and counts no session in the share population', pbNoPlace.pbMaskOnSessions, 0);
+      T.eq('ANTI-VACUITY · the scored envelope is still published', pbNoPlace.pbObservedHours, 4);
+      var pbNoCsl = D.nightMetrics([pool({ usageHours: 4 })]);
+      T.eq('a night no device scored names the absent lane, not the unknown runs', pbNoCsl.periodicBreathingPctReason, 'no-csl-lane');
 
       /* ── ∅ THE FOUR GAPS §9 OF THE ABSENCE READ NAMED (gaps 1, 2, 5 and 6) ──────────────────
          Every case below pools TWO sessions, because each defect reads correctly at one session
@@ -87046,7 +87282,12 @@
       T.eq('…and the three siblings refuse with it', [eveNone.obstructiveIndex, eveNone.centralIndex, eveNone.hypopneaIndex].join(','), ',,');
 
       // gap 2 · a pooled session with a CSL lane and an unknown envelope (#11412 row 2).
-      var pbNoDur = D.nightMetrics([pool({ usageHours: 4, pbSec: 1200, pbObserved: true, durSec: 14400 }), pool({ usageHours: 4, pbSec: 1200, pbObserved: true, durSec: null })]);
+      var pbNoDur = D.nightMetrics([
+        pool({ usageHours: 4, pbSec: 1200, pbMaskOnSec: 1200, pbDenomSec: 14400, pbSecOffMaskOn: 0, pbObserved: true, durSec: 14400 }),
+        /* ∅ CQ-2 — the same gap on the mask-on halves: a session with no envelope placed no span,
+           so it states no denominator and leaves both sides of the share it cannot describe. */
+        pool({ usageHours: 4, pbSec: 1200, pbMaskOnSec: null, pbDenomSec: null, pbObserved: true, durSec: null })
+      ]);
       T.eq('gap 2 · the unknown envelope leaves BOTH sides, so the share stays 1200 / 14400', pbNoDur.periodicBreathingPct, 8.33);
       T.ok('…and no share above 100 % reaches a reader', pbNoDur.periodicBreathingPct <= 100, pbNoDur.periodicBreathingPct);
       T.eq('…and the population counts the one session that could answer', pbNoDur.pbObservedSessions, 1);

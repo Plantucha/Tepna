@@ -447,7 +447,7 @@
      states no oximetry hours returns `null`, and the envelope flags it, as `nightWeight` does. */
   function nightOdiWeight(n) {
     var p = nightOdiPool(n);
-    return p && p.hours != null ? Math.max(0.05, Math.min(1, p.hours / 6)) : null;
+    return p && p.hours != null ? Math.max(0.05, Math.min(1, p.hours / CPAP_WEIGHT_CAP_H)) : null;
   }
   /* The A5 count for a run of nights: sessions left out of a pool, and the nights that lost one. */
   function odiPoolExcluded(nights) {
@@ -541,6 +541,11 @@
   function nightTms(n) {
     return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? n.t0Ms : null;
   }
+  /* Tern batch 200 (244 M1) — the cap, named once. Both weight functions read it, and the trend
+     rows publish it beside the basis they weighed on, so a reader of a weighted mean can see WHY
+     it differs from the unweighted tile above it. Six hours is the completeness ceiling the
+     original note argues for; this change keeps the number and states it. */
+  var CPAP_WEIGHT_CAP_H = 6;
   // weight each night by MASK-ON completeness (a 40-min session weighs less than a full night)
   function nightWeight(n) {
     var h = nightUsageHours(n);
@@ -548,7 +553,7 @@
        must not outweigh a measured full night. `crossnight-envelope.js` reads this null, flags the
        row with `weightAbsent`, weights the fits at its floor and publishes that floor as the
        coefficient it applied. */
-    return h != null ? Math.max(0.05, Math.min(1, h / 6)) : null;
+    return h != null ? Math.max(0.05, Math.min(1, h / CPAP_WEIGHT_CAP_H)) : null;
   }
 
   // build the cross-night EXPORT block via the shared CrossNightEnvelope (shape only;
@@ -596,6 +601,45 @@
     }
     // Tern batch 77 A5 — the sessions each ODI pool left out, beside the ODI they shaped.
     if (block.metrics && block.metrics.odi) block.metrics.odi.poolExcluded = odiPoolExcluded(nightsChrono);
+    /* Tern batch 200 (244 M1) — THE ROW NAMES THE WEIGHT IT MEANED ON. Every mean here is weighted
+       by night completeness, capped at `CPAP_WEIGHT_CAP_H` hours, while the tile above the card
+       means over mask-on hours UNCAPPED (CT-1 #7048). The card printed two different means under
+       one label and no row said which weight produced which. The cap stays, for the reason CT-1
+       states — the slope needs it — and this annotation makes the two numbers readable as the two
+       measurements they are. It adds fields and moves no value. The unweighed count is the
+       population a reader needs: a night that carries the value and states no hours is weighed at
+       the envelope's floor, not at its own completeness. */
+    var hoursFor = function (id, n) {
+      if (id === 'odi') {
+        var pl = nightOdiPool(n);
+        return pl && pl.hours != null ? pl.hours : null;
+      }
+      return nightUsageHours(n);
+    };
+    Object.keys(block.metrics || {}).forEach(function (id) {
+      var row = block.metrics[id];
+      if (!row || typeof row !== 'object') return;
+      var d = CPAP_DEFS[id] || {};
+      var hrs = 0,
+        weighed = 0,
+        unweighed = 0;
+      for (var i = 0; i < nightsChrono.length; i++) {
+        var nn = nightsChrono[i];
+        if (d.get && _num(d.get(nn)) == null) continue;
+        var h = hoursFor(id, nn);
+        if (h == null) {
+          unweighed++;
+          continue;
+        }
+        hrs += h;
+        weighed++;
+      }
+      row.weightBasis = id === 'odi' ? 'pooled oximetry hours' : 'mask-on hours';
+      row.weightCapHours = CPAP_WEIGHT_CAP_H;
+      row.weighedHours = weighed ? +hrs.toFixed(2) : null;
+      row.weighedNights = weighed;
+      row.unweighedNights = unweighed;
+    });
     // FOLLOWUPS-II §P8 — device-SETTING change-points. crossNight() above deliberately does NOT trend
     // delivered PRESSURE (a setting, not an outcome), and classifyModeLongitudinal medians over ≥7 nights
     // (smooths a step), so a real EPAP/pressure step is structurally invisible to the trend metrics. This
