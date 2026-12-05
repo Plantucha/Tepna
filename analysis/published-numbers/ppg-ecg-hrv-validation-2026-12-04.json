@@ -1,0 +1,127 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/ppi-jitter-vs-ecg.mjs, the producer papers/ppg-ecg-hrv-validation.html names in its own Methods",
+  "producerCommit": "90d50bf68",
+  "invocation": "node tools/ppi-jitter-vs-ecg.mjs --dir '/srv/data/tepna-corpus/uploads/Ecg nightly' --device verity --max-nights 54",
+  "generated": "2026-12-04",
+  "inputs": {
+    "corpusRead": true,
+    "corpusDir": "/srv/data/tepna-corpus/uploads/Ecg nightly",
+    "note": "the capture tree sits outside the repository, so this record is the committed artifact the paper's markers read. docs/CORPUS-LOCATIONS.md names the tree. The record declares no `inputs.path`, so the trio fold-identity gate correctly reads it as naming another corpus."
+  },
+  "deterministic": false,
+  "determinismNote": "the apparatus is deterministic over a fixed capture tree and a fixed commit. Between the 2026-11-29 record (81ac0c114) and this run, 65 commits touched the producer or the three DSPs it loads, and the capture tree is not frozen. This record does not separate the two causes.",
+  "publishedIn": "papers/ppg-ecg-hrv-validation.html, the block \"Re-measured 2026-12-04\"",
+  "priorRecord": "analysis/published-numbers/ppg-ecg-hrv-validation-2026-11-29.json. It stays, and the markers that read it stay bound to it as the measurement it was.",
+  "population": {
+    "nightsScored": 30,
+    "jitterArmEpochs": 1999,
+    "perEpochHrvEpochs": 1961,
+    "hoursCovered": 163.4,
+    "droppedThin": 543,
+    "droppedNoEnvelopeLag": 0,
+    "droppedJitterRefused": 9,
+    "note": "the per-epoch HRV population is a SUBSET of the jitter population, and a figure from one arm must never be quoted against the other's n. Aggregates only: this record names no night."
+  },
+  "claims": {
+    "note": "the figures the 2026-12-04 run prints, at the precision the paper prints them. Each `CLAIM … FROM …#claims/<key>` marker in the \"Re-measured 2026-12-04\" block compares equal to this object.",
+    "nightsScored": 30,
+    "jitterSdMs": 6.34,
+    "ppiMaeMs": 4.38,
+    "ppiBiasMs": 0.01,
+    "perEpochRmssdBiasPct": 4.08,
+    "perEpochSdnnBiasPct": 2.6,
+    "beatSensitivityPct": 100,
+    "beatPpvPct": 100,
+    "rmssdBiasMeanOverNightsPct": 12.53,
+    "rmssdBiasSdOverNights": 29.57,
+    "nightsWithin10Pct": 25,
+    "nightsWithin5Pct": 15,
+    "nightsPositive": 28,
+    "kFitConstrained": 1.13,
+    "r2AgainstRmssdPpg": 0.607,
+    "bareDeviceRmssdR2": 0.668,
+    "withinNightJitterIqrMs": 4.74,
+    "referencePerEpochEcgRmssdMs": 35.4,
+    "budgetSigma1PctMs": 4.72,
+    "budgetSigma2PctMs": 6.7,
+    "budgetNightsReached1Pct": 9,
+    "budgetNightsReached2Pct": 18,
+    "sqiAucMedian": 0.862,
+    "sqiNightsAboveChance": 26,
+    "perEpochHrvEpochs": 1961,
+    "jitterArmEpochs": 1999,
+    "hoursCovered": 163.4,
+    "r2Increment": 0.111,
+    "catastrophicEpochs": 281,
+    "catastrophicSharePct": 14.3,
+    "catastrophicJitterInsideMs": 19.7,
+    "catastrophicJitterOutsideMs": 5.6
+  },
+  "movedSincePriorRecord": {
+    "rule": "a key is listed here when the printed digit differs from the 2026-11-29 record. A key that is absent here reproduces that record to the printed digit.",
+    "moved": {
+      "perEpochRmssdBiasPct": {
+        "record20261129": 4.2,
+        "measured": 4.08
+      },
+      "rmssdBiasMeanOverNightsPct": {
+        "record20261129": 12.56,
+        "measured": 12.53
+      },
+      "kFitConstrained": {
+        "record20261129": 1.21,
+        "measured": 1.13
+      },
+      "r2AgainstRmssdPpg": {
+        "record20261129": 0.579,
+        "measured": 0.607
+      },
+      "bareDeviceRmssdR2": {
+        "record20261129": 0.649,
+        "measured": 0.668
+      },
+      "withinNightJitterIqrMs": {
+        "record20261129": 4.82,
+        "measured": 4.74
+      },
+      "budgetSigma1PctMs": {
+        "record20261129": 4.57,
+        "measured": 4.72
+      },
+      "budgetSigma2PctMs": {
+        "record20261129": 6.48,
+        "measured": 6.7
+      },
+      "budgetNightsReached1Pct": {
+        "record20261129": 6,
+        "measured": 9
+      },
+      "budgetNightsReached2Pct": {
+        "record20261129": 17,
+        "measured": 18
+      },
+      "sqiAucMedian": {
+        "record20261129": 0.863,
+        "measured": 0.862
+      },
+      "r2Increment": {
+        "record20261129": 0.093,
+        "measured": 0.111
+      },
+      "catastrophicEpochs": {
+        "record20261129": 284,
+        "measured": 281
+      },
+      "perEpochHrvEpochs": {
+        "record20261129": 1962,
+        "measured": 1961
+      },
+      "jitterArmEpochs": {
+        "record20261129": 2001,
+        "measured": 1999
+      }
+    },
+    "note": "no conclusion of the paper moves. The fit still explains little of the increment (R² 0.111 against Draft v2's 0.964), the fitted k stays below the theoretical floor of 2, and the jitter sd, the PPI error, the beat-detection ceiling and the reference rMSSD reproduce exactly."
+  }
+}
