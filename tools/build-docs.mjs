@@ -43,7 +43,7 @@
  * `--check` and `--list-owned` write nothing, so they keep their own reach, and so does every read of
  * a root twin.
  */
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, unlinkSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeRootOrDie } from './write-root.mjs';
@@ -56,6 +56,12 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'suite.manifest.json'), 'utf
 const DEPLOY_REL = (manifest.deploy && manifest.deploy.dir) || 'docs';
 const DELINK_CLASS = (manifest.deploy && manifest.deploy.delinkClass) || 'tool-off';
 const PRESERVE = new Set((manifest.deploy && manifest.deploy.delinkPreserve) || []);
+/* deploy.exclude — a page that has a root source and is NOT served (Kestrel, 2026-12-05, on SM-1:
+   `templates/Visual-Language-Spec.html` is a design template with no roster row, no description and
+   no h1). The served set is the content of the deploy dir, so an excluded page leaves it here: a full
+   run deletes its served copy, and --check reds while the copy exists. The page then is not public, so
+   every served link to it de-links and the sitemap drops it, both by the existing rules. */
+const EXCLUDE = new Set((manifest.deploy && manifest.deploy.exclude) || []);
 const ARTIFACT_NAMES = new Set(['sitemap.xml', 'robots.txt', 'feed.xml', 'about.json', 'llms.txt', 'llms-full.txt']);
 const BASE = manifest.site.url.replace(/\/+$/, '') + '/';
 /* SEO-1 (Tern batch 213 S1 + O1) — the URL the host serves for a page. The host answers `X.html` with a
@@ -119,7 +125,8 @@ function walk(dir, base = dir, out = []) {
   }
   return out;
 }
-const deployFiles = walk(DEPLOY);
+const excludedPresent = walk(DEPLOY).filter((p) => EXCLUDE.has(p));
+const deployFiles = walk(DEPLOY).filter((p) => !EXCLUDE.has(p));
 const htmlPages = deployFiles.filter((p) => /\.html$/i.test(p)).sort();
 const htmlSet = new Set(htmlPages);
 
@@ -149,7 +156,7 @@ function hasNonPublic(html, dir) {
 }
 
 // ── PHASE 1 — page-body sync ────────────────────────────────────────────────
-const log = { copy: [], delink: [], preserve: [], asset: [], stale: [], missingRoot: [], assetNoTwin: [], stamp: [], meta: [], handVer: [], countDrift: [] };
+const log = { copy: [], delink: [], preserve: [], asset: [], stale: [], missingRoot: [], assetNoTwin: [], stamp: [], meta: [], handVer: [], countDrift: [], ldNoAnchor: [] };
 
 // ── PHASE 0 — project roster-derived <head> discovery meta into the guide + content pages ────
 //   REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6. suite.manifest.json is the single source; this UPSERTS a
@@ -158,8 +165,127 @@ const log = { copy: [], delink: [], preserve: [], asset: [], stale: [], missingR
 //   `<!-- meta:auto … /meta:auto -->` region is REPLACED, never duplicated — and `--check` reds if the
 //   roster moved without a re-run. The front door (index.html) keeps its bespoke hand-authored head; only
 //   the uniform guide/content set is generated (so the four surfaces can't drift from the roster).
+/* The public surfaces describe what the SITE SERVES, which is not the whole roster. Two node states
+   reach no served page: a planned node has no app yet, and a node with `deploy: false` ships in the
+   repo and is deliberately not published (the same field `fusion[]` already carries). A third state
+   has no reference page: `guide: null`. A URL built from a null guide publishes `<site>/null` —
+   absence rendered as a value (CLAUDE.md §∅), which is what this filter pair exists to stop. The
+   prose list names every served node; only the two URL projections need a guide. */
+const served = manifest.nodes.filter((n) => !n.planned && n.deploy !== false);
+const guided = served.filter((n) => n.guide);
+
 const metaEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const META_RE = /<!-- meta:auto\b[\s\S]*?<!-- \/meta:auto -->\n?/;
+/* SM-1 (Tern batch 212 shapes 2 and 4, batch 216 S12) — the app pages and the papers join the target
+   list, and each carries JSON-LD built from the same roster.
+   AN APP: the block goes into `<App>.src.html`, the source the bundler reads, so the bundle and its
+   served copy carry it after the next build. The canonical names the served app page, never the source.
+   THE APP JSON-LD GOES INTO THE SERVED COPY ONLY (`withAppLd`, in the deploy transform beside the
+   version footer). The bundler turns every inline <script> of a source into a hashed block, so a
+   JSON-LD script in `<App>.src.html` moved `manifestHash` on all 10 bundles (measured 2026-12-05).
+   The meta tags are not script, and they move neither hash. The app JSON-LD carries NO version: the
+   front page states the suite version once.
+   A PAPER: the roster holds no row per paper, so the page is its own source. The title is the page
+   `<title>`. The description is that title and the first sentence of the page's own abstract. A first sentence that
+   names a draft, states a percentage, holds an entity or runs long does not make a description (a
+   superseded figure must not become the search snippet), and the page then gets a sentence built from
+   its title alone. Only a SERVED paper is a target: an unserved one has no URL to name. */
+const ldPerson = { '@type': 'Person', name: manifest.site.author };
+const ldSuite = { '@type': 'SoftwareApplication', name: manifest.site.name, url: manifest.site.url };
+function appTargets() {
+  const dev = (n) => (n.device && n.device !== '—' ? ` for ${n.device}` : '');
+  const rows = [
+    ...served
+      .filter((n) => n.app)
+      .map((n) => ({
+        n,
+        title: `${n.id} — ${n.signal} analyzer · ${manifest.site.name}`,
+        desc: `${n.summary} ${n.id} is the local ${n.signal} analyzer${dev(n)}: open your own file and read evidence-graded metrics in your browser, with no upload and no account.`
+      })),
+    ...(manifest.fusion || [])
+      .filter((n) => n.app && n.deploy !== false)
+      .map((n) => ({ n, title: `${n.id} — ${manifest.site.name}`, desc: `${n.summary} ${n.id} reads the exports of the Tepna analyzers in your browser, with no upload and no account.` }))
+  ];
+  return rows.map(({ n, title, desc }) => ({
+    rel: n.app.replace(/\.html$/i, '.src.html'),
+    urlRel: n.app,
+    ogType: 'website',
+    title,
+    desc,
+    servedLd: {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: n.id,
+      applicationCategory: 'HealthApplication',
+      operatingSystem: 'Any (modern web browser)',
+      url: BASE + servedPath(n.app),
+      description: desc,
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      license: manifest.site.licenseUrl,
+      author: ldPerson,
+      isPartOf: ldSuite,
+      disclaimer: manifest.site.intendedUse,
+      ...(n.guide ? { softwareHelp: { '@type': 'WebPage', name: `${n.id} technical reference`, url: BASE + servedPath(n.guide) } } : {})
+    }
+  }));
+}
+const plainText = (h) =>
+  String(h)
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([:;,.)])/g, '$1')
+    .replace(/\(\s+/g, '(')
+    .trim();
+function paperTargets() {
+  const out = [];
+  for (const rel of htmlPages.filter((p) => p.startsWith('papers/') && p !== 'papers/papers.html')) {
+    const abs = join(ROOT, rel);
+    if (!existsSync(abs)) continue;
+    const html = readFileSync(abs, 'utf8');
+    const tm = html.match(/<title>([^<]*)<\/title>/i);
+    if (!tm) continue; // no title, no honest headline — the page stays without a block
+    const headline = tm[1]
+      .replace(/&amp;/g, '&')
+      .replace(/\s+—\s+Tepna (preprint|perspective)\s*$/i, '')
+      .trim();
+    const am = html.match(/<(div|section|p)\b[^>]*class="abstract"[^>]*>([\s\S]*?)<\/\1>/i);
+    if (!am) {
+      out.push({ rel, title: `${headline} — ${manifest.site.name}`, desc: `${headline}. A companion page to a ${manifest.site.name} working preprint.` });
+      continue;
+    }
+    const body = plainText(am[2])
+      .replace(/^Abstract\s+/, '')
+      .replace(/^[A-Z][a-z]+\.\s+/, '');
+    const sm = body.match(/^(.*?[.?!])\s+(?=[A-Z(])/);
+    const first = sm ? sm[1] : '';
+    const usable = first.length >= 60 && headline.length + first.length <= 300 && !/[%&]|Draft|\b(al|e\.g|i\.e|vs|cf)\.$/.test(first);
+    const desc = usable
+      ? `${headline}. ${first}`
+      : `Working preprint from the ${manifest.site.name} project: ${headline}. Methods, results and stated limits in full, open under ${manifest.site.license}.`;
+    out.push({
+      rel,
+      title: `${headline} — ${manifest.site.name} preprint`,
+      desc,
+      ld: {
+        '@context': 'https://schema.org',
+        '@type': 'ScholarlyArticle',
+        headline,
+        description: desc,
+        url: BASE + servedPath(rel),
+        inLanguage: 'en',
+        genre: 'working preprint',
+        author: ldPerson,
+        license: manifest.site.licenseUrl,
+        isPartOf: { '@type': 'WebSite', name: manifest.site.name, url: manifest.site.url }
+      }
+    });
+  }
+  return out;
+}
+/* JSON-LD inside a <script>: `<` is written as \u003c, so no value can close the element or open a comment. */
+const ldScript = (obj) => `<script type="application/ld+json">\n${JSON.stringify(obj, null, 2).replace(/</g, '\\u003c')}\n</script>`;
 const metaTargets = [
   ...manifest.nodes
     .filter((n) => !n.planned && n.guide)
@@ -168,21 +294,21 @@ const metaTargets = [
       title: `${n.id} Reference — ${n.signal} · ${manifest.site.name}`,
       desc: `${n.summary} ${n.id} is a local-first ${n.signal} analyzer${n.device && n.device !== '—' ? ` for ${n.device}` : ''} — evidence-graded metrics, 100% in your browser, no upload or account.`
     })),
-  ...manifest.content
-    .filter((c) => c.description && /\.html$/i.test(c.href) && !c.href.startsWith('papers/'))
-    .map((c) => ({ rel: c.href, title: `${c.label} — ${manifest.site.name}`, desc: c.description }))
+  ...manifest.content.filter((c) => c.description && /\.html$/i.test(c.href)).map((c) => ({ rel: c.href, title: `${c.label} — ${manifest.site.name}`, desc: c.description })),
+  ...appTargets(),
+  ...paperTargets()
 ];
 function metaBlock(t) {
   const d = metaEsc(t.desc),
     ti = metaEsc(t.title),
-    u = metaEsc(BASE + servedPath(t.rel)),
+    u = metaEsc(BASE + servedPath(t.urlRel || t.rel)),
     img = `${BASE}tepna-og.png`;
   return [
     '<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->',
     `<meta name="description" content="${d}">`,
     `<link rel="canonical" href="${u}">`,
     '<meta name="theme-color" content="#070A0E">',
-    '<meta property="og:type" content="article">',
+    `<meta property="og:type" content="${t.ogType || 'article'}">`,
     '<meta property="og:site_name" content="Tepna">',
     `<meta property="og:title" content="${ti}">`,
     `<meta property="og:description" content="${d}">`,
@@ -192,6 +318,7 @@ function metaBlock(t) {
     `<meta name="twitter:title" content="${ti}">`,
     `<meta name="twitter:description" content="${d}">`,
     `<meta name="twitter:image" content="${img}">`,
+    ...(t.ld ? [ldScript(t.ld)] : []),
     '<!-- /meta:auto -->'
   ].join('\n');
 }
@@ -209,6 +336,53 @@ function upsertMeta(abs, block) {
   if (next === orig) return false;
   if (!CHECK) writeFileSync(abs, next);
   return true;
+}
+/* THE FRONT PAGE JSON-LD IS THE SAME OBJECT AS `about.json` (Tern batch 216 S12). The hand-typed copy
+   named 7 of the 9 served nodes. A marked `ld:auto` region in index.html is REPLACED with the roster
+   object, plus the link that lets a reader find about.json. This never INSERTS the region: a front
+   page that lost its markers reads stale under --check, never silently unmanaged. */
+const LD_RE = /<!-- ld:auto\b[\s\S]*?<!-- \/ld:auto -->/;
+{
+  const abs = join(ROOT, 'index.html');
+  const orig = existsSync(abs) ? readFileSync(abs, 'utf8') : null;
+  if (orig === null || !LD_RE.test(orig)) {
+    log.stale.push('index.html (no ld:auto region)');
+    if (!CHECK) console.error('index.html holds no ld:auto region — the front-page JSON-LD is unmanaged');
+  } else {
+    const region = [
+      '<!-- ld:auto — roster-derived by tools/build-docs.mjs, the same object as about.json; do not hand-edit, re-run the builder -->',
+      '<link rel="alternate" type="application/ld+json" href="about.json">',
+      ldScript(aboutObject()),
+      '<!-- /ld:auto -->'
+    ].join('\n');
+    const next = orig.replace(LD_RE, () => region);
+    if (next !== orig) {
+      if (CHECK) log.stale.push('index.html');
+      else {
+        writeFileSync(abs, next);
+        log.meta.push('index.html');
+      }
+    }
+  }
+}
+/* served app page → its JSON-LD region. The anchor is the END of the page's own meta:auto block, never
+   `</head>`: a bundle inlines every script, and a script may hold that string. A page with no anchor
+   is left as it is and NAMED (`log.ldNoAnchor`), so an app whose source lost its block cannot ship
+   without JSON-LD in silence. */
+const APP_LD = new Map(metaTargets.filter((t) => t.servedLd).map((t) => [t.urlRel, ldScript(t.servedLd)]));
+const APP_LD_RE = /<!-- ld:app\b[\s\S]*?<!-- \/ld:app -->\n?/g;
+const META_END = '<!-- /meta:auto -->\n';
+function withAppLd(rel, html) {
+  const ld = APP_LD.get(rel);
+  if (!ld) return html;
+  const bare = html.replace(APP_LD_RE, () => '');
+  const at = bare.indexOf(META_END);
+  if (at < 0) {
+    log.ldNoAnchor.push(rel);
+    return html;
+  }
+  const cut = at + META_END.length;
+  return bare.slice(0, cut) + '<!-- ld:app — roster-derived by tools/build-docs.mjs; served copy only -->\n' + ld + '\n<!-- /ld:app -->\n' + bare.slice(cut);
 }
 for (const t of metaTargets) {
   const block = metaBlock(t);
@@ -323,7 +497,7 @@ function syncPage(rel) {
     }
     return;
   }
-  desired = withFooter(hasNonPublic(root, dir) ? mechanicalDelink(root, dir) : root);
+  desired = withAppLd(rel, withFooter(hasNonPublic(root, dir) ? mechanicalDelink(root, dir) : root));
   if (handTypedVersions(desired).length) log.handVer.push(rel);
   for (const d of countDrift(desired)) log.countDrift.push(`${rel}: ${d}`);
   const cur = existsSync(docsAbs) ? readFileSync(docsAbs, 'utf8') : null;
@@ -338,6 +512,10 @@ function syncPage(rel) {
   }
 }
 for (const rel of htmlPages) syncPage(rel);
+for (const rel of excludedPresent) {
+  if (CHECK) log.stale.push(`${DEPLOY_REL}/${rel} (excluded from the served set)`);
+  else unlinkSync(join(DEPLOY, rel));
+}
 
 // ── PHASE 1b — asset sync (css / js / images: byte-compare, copy on drift) ───
 const assetFiles = deployFiles.filter((p) => !/\.(html|md)$/i.test(p) && p !== '.nojekyll' && !ARTIFACT_NAMES.has(p));
@@ -438,15 +616,6 @@ const pageTitle = (rel) => {
     return rel;
   }
 };
-/* The public surfaces describe what the SITE SERVES, which is not the whole roster. Two node states
-   reach no served page: a planned node has no app yet, and a node with `deploy: false` ships in the
-   repo and is deliberately not published (the same field `fusion[]` already carries). A third state
-   has no reference page: `guide: null`. A URL built from a null guide publishes `<site>/null` —
-   absence rendered as a value (CLAUDE.md §∅), which is what this filter pair exists to stop. The
-   prose list names every served node; only the two URL projections need a guide. */
-const served = manifest.nodes.filter((n) => !n.planned && n.deploy !== false);
-const guided = served.filter((n) => n.guide);
-
 function buildSitemap() {
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -468,32 +637,29 @@ function buildFeed() {
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n  <title>${xmlEsc(manifest.site.name)} — working preprints</title>\n  <link href="${BASE}papers/papers.html"/>\n  <link rel="self" href="${BASE}feed.xml"/>\n  <id>${BASE}papers/papers.html</id>\n  <updated>${BUILD_DATE}T00:00:00Z</updated>\n  <author><name>${xmlEsc(manifest.site.author)}</name></author>\n${entries.join('\n')}\n</feed>\n`;
 }
+function aboutObject() {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: manifest.site.name,
+    alternateName: manifest.site.brand,
+    applicationCategory: 'HealthApplication',
+    operatingSystem: 'Any (modern web browser)',
+    softwareVersion: manifest.version,
+    url: manifest.site.url,
+    codeRepository: manifest.site.repo,
+    description: manifest.site.description,
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    license: manifest.site.licenseUrl,
+    author: { '@type': 'Person', name: manifest.site.author },
+    disclaimer: manifest.site.intendedUse,
+    featureList: ['100% local — no network, no upload, no account', 'Evidence-graded metrics (every number carries a trust badge)', ...served.map((n) => `${n.id}: ${n.signal} — ${n.summary}`)],
+    softwareHelp: guided.map((n) => ({ '@type': 'WebPage', name: `${n.id} technical reference`, url: manifest.site.url + encodeURI(n.guide) }))
+  };
+}
 function buildAbout() {
-  return (
-    JSON.stringify(
-      {
-        '@context': 'https://schema.org',
-        '@type': 'SoftwareApplication',
-        name: manifest.site.name,
-        alternateName: manifest.site.brand,
-        applicationCategory: 'HealthApplication',
-        operatingSystem: 'Any (modern web browser)',
-        softwareVersion: manifest.version,
-        url: manifest.site.url,
-        codeRepository: manifest.site.repo,
-        description: manifest.site.description,
-        isAccessibleForFree: true,
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-        license: manifest.site.licenseUrl,
-        author: { '@type': 'Person', name: manifest.site.author },
-        disclaimer: manifest.site.intendedUse,
-        featureList: ['100% local — no network, no upload, no account', 'Evidence-graded metrics (every number carries a trust badge)', ...served.map((n) => `${n.id}: ${n.signal} — ${n.summary}`)],
-        softwareHelp: guided.map((n) => ({ '@type': 'WebPage', name: `${n.id} technical reference`, url: manifest.site.url + encodeURI(n.guide) }))
-      },
-      null,
-      2
-    ) + '\n'
-  );
+  return JSON.stringify(aboutObject(), null, 2) + '\n';
 }
 function buildLlms() {
   const L = [
@@ -589,6 +755,7 @@ if (log.countDrift.length) {
   console.error(`STATED COUNT DRIFT (${log.countDrift.length}): ${log.countDrift.join('; ')} — fix the number or the links`);
   if (CHECK) process.exit(1);
 }
+if (log.ldNoAnchor.length) console.error(`APP JSON-LD NOT PLACED (${log.ldNoAnchor.length}): ${log.ldNoAnchor.join(', ')} — the bundle carries no meta:auto block yet; rebuild it from its source`);
 if (log.handVer.length) {
   console.error(`HAND-TYPED VERSION (${log.handVer.length}): ${log.handVer.join(', ')} — the stamped footer carries the version; delete the typed one (§📦)`);
   if (CHECK) process.exit(1);

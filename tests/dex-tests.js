@@ -29644,7 +29644,7 @@
       T.eq('SEO-1 · a nested index.html maps to its folder', servedPath('papers/index.html'), 'papers/');
       T.eq('SEO-1 · a name that holds html loses only its extension', servedPath('html-notes.html'), 'html-notes');
       T.eq('SEO-1 control · a non-page path keeps its extension', servedPath('tepna-og.png'), 'tepna-og.png');
-      T.ok('SEO-1 · the canonical and the sitemap both read servedPath', /BASE \+ servedPath\(t\.rel\)/.test(src) && /<loc>\$\{BASE \+ servedPath\(p\)/.test(src));
+      T.ok('SEO-1 · the canonical and the sitemap both read servedPath', /BASE \+ servedPath\(t\.urlRel \|\| t\.rel\)/.test(src) && /<loc>\$\{BASE \+ servedPath\(p\)/.test(src));
       ['CPAPDex', 'ECGDex', 'GlucoDex', 'HRVDex', 'Integrator', 'OxyDex', 'PpgDex', 'PulseDex'].forEach(function (app) {
         var h = rd(app + '.src.html');
         var can = /<link rel="canonical" href="([^"]*)">/.exec(h);
@@ -29652,6 +29652,117 @@
         T.eq('SEO-1 · ' + app + ' canonical names the served URL', can && can[1], 'https://tepna.net/' + app);
         T.eq('SEO-1 · ' + app + ' og:url equals its canonical', og && og[1], can && can[1]);
       });
+    });
+
+    /* SM-1 (Tern batch 212 shapes 2 to 4, batch 216 S12) — EACH APP AND EACH PAPER DESCRIBES ITSELF FROM
+       THE ROSTER. 34 served pages carried no description, only the front page carried JSON-LD, and that
+       hand-typed copy named 7 of the 9 served nodes. The app legs read each `<App>.src.html`; the paper
+       legs read each paper that has a served copy; the front-page leg holds the node list to
+       `suite.manifest.json`. An app source must hold NO JSON-LD script: the bundler hashes every inline
+       script, so one moved `manifestHash` on all 10 bundles (measured 2026-12-05). */
+    group('SM-1 · each app and paper carries a roster description, JSON-LD and one h1', 'tools · build-docs · head meta', function (T) {
+      if (!(env.nodeFs && env.nodePath && typeof env.repoRoot === 'string')) {
+        T.skip('env.nodeFs provided to the runner', 'Node-lane only (reads repo sources)');
+        return;
+      }
+      var fs = env.nodeFs;
+      var at = function (rel) {
+        return env.nodePath.join(env.repoRoot, rel);
+      };
+      var rd = function (rel) {
+        return String(fs.readFileSync(at(rel), 'utf8'));
+      };
+      var count = function (h, re) {
+        return (h.match(re) || []).length;
+      };
+      var autoBlock = function (h) {
+        var m = /<!-- meta:auto\b[\s\S]*?<!-- \/meta:auto -->/.exec(h);
+        return m ? m[0] : '';
+      };
+      var roster = JSON.parse(rd('suite.manifest.json'));
+      var nodes = roster.nodes.filter(function (n) {
+        return !n.planned && n.deploy !== false && n.app;
+      });
+      var apps = nodes.concat(
+        (roster.fusion || []).filter(function (n) {
+          return n.app && n.deploy !== false;
+        })
+      );
+      T.ok('SM-1 · the roster serves at least 9 node apps and one fusion app', nodes.length >= 9 && apps.length > nodes.length, nodes.length + ' nodes, ' + apps.length + ' apps');
+      apps.forEach(function (n) {
+        var h = rd(n.app.replace(/\.html$/, '.src.html'));
+        var head = h.slice(0, h.indexOf('</head>'));
+        var block = autoBlock(head);
+        var d = /<meta name="description" content="([^"]*)">/.exec(block);
+        T.eq('SM-1 · ' + n.id + ' head holds one description', count(head, /<meta name="description"/g), 1);
+        T.ok(
+          'SM-1 · ' + n.id + ' description is the generated one and opens with the roster summary',
+          !!d && d[1].indexOf(String(n.summary).replace(/&/g, '&amp;')) === 0,
+          d ? d[1].slice(0, 60) : 'no description in the meta:auto block'
+        );
+        T.ok('SM-1 · ' + n.id + ' is a website, not an article', /<meta property="og:type" content="website">/.test(block));
+        T.eq('SM-1 · ' + n.id + ' source holds no JSON-LD script (it would move manifestHash)', count(h, /<script type="application\/ld\+json"/g), 0);
+        T.eq('SM-1 · ' + n.id + ' source holds one h1', count(h, /<h1\b/g), 1);
+      });
+      var served = fs.readdirSync(at('docs/papers')).filter(function (f) {
+        return /\.html$/.test(f) && f !== 'papers.html';
+      });
+      T.ok('SM-1 · the served papers folder holds at least 20 pages', served.length >= 20, String(served.length));
+      var articles = 0;
+      served.forEach(function (f) {
+        var h = rd('papers/' + f);
+        var block = autoBlock(h);
+        var d = /<meta name="description" content="([^"]*)">/.exec(block);
+        T.ok('SM-1 · papers/' + f + ' carries a generated description', !!d && d[1].length >= 60, d ? d[1].length + ' chars' : 'absent');
+        if (!/class="abstract"/.test(h)) return; // a companion page states no article
+        var m = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(block);
+        var ld = null;
+        try {
+          ld = m ? JSON.parse(m[1]) : null;
+        } catch (_e) {
+          ld = null;
+        }
+        articles++;
+        T.ok(
+          'SM-1 · papers/' + f + ' JSON-LD parses as a ScholarlyArticle with a headline',
+          !!ld && ld['@type'] === 'ScholarlyArticle' && String(ld.headline || '').length > 10,
+          ld ? String(ld['@type']) : 'absent or unparsable'
+        );
+        T.ok('SM-1 · papers/' + f + ' JSON-LD names the served URL', !!ld && /^https:\/\/tepna\.net\/papers\/[^.]+$/.test(String(ld.url)), ld ? String(ld.url) : 'absent');
+      });
+      T.ok('SM-1 · at least 20 papers state an article', articles >= 20, String(articles));
+      var ix = rd('index.html');
+      var region = /<!-- ld:auto\b[\s\S]*?<!-- \/ld:auto -->/.exec(ix);
+      var front = null;
+      try {
+        front = region ? JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(region[0])[1]) : null;
+      } catch (_e) {
+        front = null;
+      }
+      T.ok('SM-1 · the front page JSON-LD sits in a generated region and parses', !!front);
+      T.eq('SM-1 · the front page holds one JSON-LD script', count(ix, /<script type="application\/ld\+json"/g), 1);
+      var list = front ? (front.featureList || []).join(' | ') : '';
+      nodes.forEach(function (n) {
+        T.ok('SM-1 · the front page JSON-LD names ' + n.id, list.indexOf(n.id + ':') !== -1);
+      });
+      T.ok('SM-1 · the front page links about.json', !!region && /<link rel="alternate" type="application\/ld\+json" href="about\.json">/.test(region[0]));
+      /* the escaper, run from the real source, with a planted element close as its CONTROL */
+      var src = rd('tools/build-docs.mjs');
+      /* a page the roster excludes leaves the served set (Kestrel, 2026-12-05): no sync, no sitemap row */
+      var excluded = (roster.deploy && roster.deploy.exclude) || [];
+      T.ok('SM-1 · the roster excludes the design template from the served set', excluded.indexOf('templates/Visual-Language-Spec.html') !== -1, excluded.join(', ') || 'no exclude list');
+      T.ok('SM-1 · the builder drops an excluded page from the deploy walk', /const deployFiles = walk\(DEPLOY\)\.filter\(\(p\) => !EXCLUDE\.has\(p\)\);/.test(src));
+      T.ok('SM-1 · --check reds while an excluded served copy exists, and a full run deletes it', /excluded from the served set/.test(src) && /else unlinkSync\(join\(DEPLOY, rel\)\);/.test(src));
+      excluded.forEach(function (rel) {
+        T.ok('SM-1 · excluded page ' + rel + ' has a root source (else the row is dead)', fs.existsSync(at(rel)));
+      });
+      var em = /const ldScript = \(obj\) => [^\n]*;/.exec(src);
+      T.ok('SM-1 · build-docs.mjs defines ldScript', !!em);
+      if (!em) return;
+      var ldScript = new Function(em[0] + '\nreturn ldScript;')();
+      var out = ldScript({ a: '</script><!-- x' });
+      T.eq('SM-1 control · a planted element close cannot end the JSON-LD script', count(out, /<\/script>/g), 1);
+      T.eq('SM-1 control · the escaped value still parses to the planted text', JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(out)[1]).a, '</script><!-- x');
     });
 
     /* BUILD-DOCS --check SEES EACH DRIFT CLASS — Shrike MUT build-docs (2026-12-01): five detectors

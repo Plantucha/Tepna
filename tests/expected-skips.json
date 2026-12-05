@@ -33,6 +33,7 @@
     ],
     "pins": [
       "SEO-1 · a canonical names the served URL, never the .html redirect :: env.nodeFs provided to the runner",
+      "SM-1 · each app and paper carries a roster description, JSON-LD and one h1 :: env.nodeFs provided to the runner",
       "Tern batch 19 · B · js-lex and argv-reads keep their mask in sync after a regex :: the lexer sync probes",
       "Tern batch 19 · B · probe-equivalence masks non-code without moving an offset :: the probe-equivalence mask",
       "Tern batch 19 · B12 · strip-markup removes an element whatever the case of the tag it is asked for :: stripElement",
