@@ -2456,3 +2456,35 @@ def test_a_merge_reads_the_before_window_from_where_the_span_actually_sits(tmp_p
     assert sc.errors == 0 and len(span) == 1
     assert span[0][4] == "451"
     assert span[0][8] == "unavailable/flat"
+
+
+def test_a_span_OF_an_annotation_value_reads_the_window_that_ENDS_the_deque(tmp_path):
+    """`_note_sample` drops every annotation value, so a run OF one puts nothing in the deque. The
+    before-window therefore ends at the deque's last entry, and `own` is 0. Counting the depth
+    through `n` instead walked `min_run - 1` entries back over real signal: with exactly one window
+    of signal in hand that reads `unavailable`, and the row then denies a window it holds."""
+    sc = _RunSidecar(str(tmp_path / "AN_PPG.txt"), "ppg1", T_STUCK, frozenset({156}))
+    i = 0
+    for k in range(BRACKET_WINDOW):  # exactly one window, varied, and nothing to spare
+        sc.feed("channel 0", 300 + k % 25, _phone(i))
+        i += 1
+    i = _ck_feed(sc, 156, 250, i)  # the annotation value itself, stuck past min_run
+    i = _ck_feed(sc, 400, 400, i)  # closes the span and fills its after-window
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "156"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][4] == "250"
+    assert span[0][8] == "varied/flat"
+
+
+def test_a_span_OF_an_annotation_value_with_NO_deque_is_unavailable_not_an_error(tmp_path):
+    """A recording can open on the annotation value. No non-annotation sample has arrived, so the
+    channel has no deque at all, and the before-window was never there to examine (§∅). The row
+    states `unavailable`, and the sidecar counts no error for a case the rule allows."""
+    sc = _RunSidecar(str(tmp_path / "AZ_PPG.txt"), "ppg1", T_STUCK, frozenset({156}))
+    i = _ck_feed(sc, 156, 250, 0)
+    i = _ck_feed(sc, 400, 400, i)
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "156"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][8] == "unavailable/flat"

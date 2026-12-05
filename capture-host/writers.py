@@ -1631,19 +1631,26 @@ class _RunSidecar:
             cur = self._open.get(channel)
             if cur is not None and cur[0] == value:
                 cur[2] += 1
-                cur[7] += 1  # an OPEN run holds no interruption, so its two counts agree here
                 cur[4] = phone
                 if cur[2] == self.min_run and cur[6] is None:
-                    # The run just became reportable; the samples BEFORE it are still in the deque —
-                    # everything but the run's own `min_run` values (the run has no annotation inside it,
-                    # or it would have closed). Classified NOW, because by the time the run closes the
-                    # deque holds only the run.
-                    cur[6] = self._before_from_recent(channel, cur[2] - 1)
+                    # The run just became reportable, and the samples BEFORE it end the deque. HOW
+                    # DEEP THE RUN SITS IS INDEX 7 — its own samples the deque took — never `n`.
+                    # `_note_sample` drops every annotation value, so a run OF an annotation value
+                    # puts nothing in the deque and its before-window ends at the last entry.
+                    # Reading `n` here walked `min_run - 1` entries back over real signal, and the
+                    # class then described a window that precedes nothing. Classified NOW, because
+                    # by the time the run closes the deque holds only the run.
+                    cur[6] = self._before_from_recent(channel, cur[7])
+                if value not in self.annotations:
+                    cur[7] += 1  # index 7 counts what the deque HOLDS, so an annotation adds none
                 self._note_sample(channel, value)
                 return
             if cur is not None:
                 self._close_run(channel, cur)
-            self._open[channel] = [value, self._pub_index(i), 1, phone, phone, False, None, 1]
+            new = [value, self._pub_index(i), 1, phone, phone, False, None, 1]
+            self._open[channel] = new  # REGISTERED first: an unhashable sample must still leave a run
+            if value in self.annotations:
+                new[7] = 0  # the deque takes no annotation value, so this run holds none of its own
             self._note_sample(channel, value)
         except Exception:
             # DIAGNOSTIC PATH, ISOLATED FROM P0. The sample stream is the recording; this file is a
@@ -1698,7 +1705,11 @@ class _RunSidecar:
     def _before_from_recent(self, channel: str, own: int) -> str:
         """The class of the BRACKET_WINDOW samples preceding a span whose last `own` samples are the
         newest entries of the deque. Fewer than a full window before it ⇒ unavailable."""
-        dq = self._recent[channel]  # exists: the run's own samples were noted first
+        dq = self._recent.get(channel)
+        if dq is None:
+            # No non-annotation sample has arrived on this channel, so a run OF an annotation value
+            # can reach `min_run` with no deque at all. The window was not there to examine (§∅).
+            return BRACKET_UNAVAILABLE
         avail = len(dq) - own
         if avail < BRACKET_WINDOW:
             return BRACKET_UNAVAILABLE
