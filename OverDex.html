@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="391403964a9d" data-compute-hash="5a704d72d3b7"><head>
+<html lang="en" data-manifest-hash="4b126a14c0e4" data-compute-hash="88ca5054eba4"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IBz/get7IrkQHynkoDpp5Dc9zf/BeGt+h0EkNpwnp4k=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Sm9eCawcK66wYIkAZVlVhkXB4X99wJmvJ8vEVpvP3Rw=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UEDbdDwg7dUjyQeA+Y5O42sI8KhkzrG8eVsmP1C7XIA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZDj/gxA/6FVTfQ6oZ5CFkw1Lp5uCjo41gNf+cvwIeYQ=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eOuKi28/dASUxff0v8qWMSuKgsKp/Hgw2KYqUgZNdjE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6cPFYciA/pXjbcscJWai2uhF6GeTCnx2PKm1cCHjj/w=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IBz/get7IrkQHynkoDpp5Dc9zf/BeGt+h0EkNpwnp4k=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-QP9scghHq4gRZJKleuLDDS7+W54i+tHfyY7wkmV+bqY=' 'sha256-Sm9eCawcK66wYIkAZVlVhkXB4X99wJmvJ8vEVpvP3Rw=' 'sha256-Toq1+p6mHOtqJoesbyKl72PfRqwKFzb9PQgJTRtmLDM=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UEDbdDwg7dUjyQeA+Y5O42sI8KhkzrG8eVsmP1C7XIA=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k1SV7qG63mkKAbzWej03XMy7B1v93Y97cvrRMAoPPvc=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-ozKCZq3deMSNFjHvoRhiJdJC8x4qc3KynpV3CY7k4RA=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -3022,7 +3022,9 @@
       }
       pts.push({ d: d, r: h - d });
     }
-    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: 0, nDeviceContradictions: 0 };
+    /* ∅ This refusal sits ABOVE the fold scan, so nothing counted a repeat or a contradiction. Both
+       counts are null here: a 0 states that the scan ran and found none. */
+    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: null, nDeviceContradictions: null };
     pts.sort(function (x, y) {
       return x.d - y.d;
     });
@@ -3360,6 +3362,7 @@
          it was handed. `nAnchorsAbsent` counts the rows with an absent or non-numeric field;
          `nDeviceRepeats` the copies of a row that agreed with itself; `nDeviceContradictions` the
          rows of a device stamp that carried two host instants. Three zeros mean every row counted.
+         The short-anchor refusal above the fold scan carries null for the two fold counts.
          Additive — no existing field moves. */
       nAnchorsAbsent: nAbsent,
       nDeviceRepeats: nRepeat,
@@ -30926,7 +30929,9 @@ __exports.OxyDex = window.OxyDex;
   }
 
   function _safe(v) {
-    return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
+    /* XW-1 (F-5) — ONLY A FINITE NUMBER IS MEASURED. A string, a boolean or an object passed
+       through as a value, where the four engines admit a finite number alone. */
+    return typeof v === 'number' && isFinite(v) ? v : null;
   }
 
   /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
@@ -31139,7 +31144,7 @@ __exports.OxyDex = window.OxyDex;
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="hrvdex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -31184,11 +31189,6 @@ __exports.OxyDex = window.OxyDex;
       sw += w[i];
     }
     return sw ? s / sw : NaN;
-  }
-  function mean(a) {
-    let s = 0;
-    for (const v of a) s += v;
-    return a.length ? s / a.length : NaN;
   }
   /* Coverage-WEIGHTED sample SD — the companion wmean always needed (DEEP-AUDIT-II §9.1).
      CV% was `100 * sd(vals) / wmean(vals, w)`: an UNWEIGHTED spread over a WEIGHTED centre, so a
@@ -31302,14 +31302,28 @@ __exports.OxyDex = window.OxyDex;
     return x >= 0 ? y : -y;
   }
 
+  /* XW-1 (Tern batch 233 F-2) — below this many points the Mann-Kendall test cannot reach
+     significance, so the label is `insufficient`, never `stable`. It equals
+     `CrossNightEnvelope.MK_MIN_N`; the test "XW-1 · every engine shares MK_MIN_N" pins the two. */
+  const MK_MIN_N = 4;
+
   // bootstrap 95% CI on (second-half mean − first-half mean)
-  function bootstrapDeltaCI(vals) {
+  /* XW-1 (F-4) — THE DELTA USES THE SAME WEIGHTS AS THE MEAN BESIDE IT. The engine publishes
+     `wmean(vals, w)`, but this delta read no weight, so a down-weighted partial night moved the
+     half means at full weight. Each half mean and each resample now carry the weight of the item
+     they drew. An absent `w` weighs every item 1, which gives the unweighted delta exactly. A
+     resample whose weights sum to 0 has no mean, so it leaves the distribution. */
+  function bootstrapDeltaCI(vals, w) {
     const n = vals.length;
     if (n < 7) return { delta: null, ci: null };
+    const wt = Array.isArray(w) && w.length === n ? w : vals.map(() => 1);
     const half = Math.floor(n / 2);
     const A = vals.slice(0, half),
       B = vals.slice(n - half);
-    const delta = mean(B) - mean(A);
+    const wA = wt.slice(0, half),
+      wB = wt.slice(n - half);
+    const delta = wmean(B, wB) - wmean(A, wA);
+    if (!isFinite(delta)) return { delta: null, ci: null };
     const B_iter = 1000,
       deltas = [];
     let seed = 12345;
@@ -31319,11 +31333,23 @@ __exports.OxyDex = window.OxyDex;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
-        rb = [];
-      for (let i = 0; i < A.length; i++) ra.push(A[Math.floor(rnd() * A.length)]);
-      for (let i = 0; i < B.length; i++) rb.push(B[Math.floor(rnd() * B.length)]);
-      deltas.push(mean(rb) - mean(ra));
+        rwa = [],
+        rb = [],
+        rwb = [];
+      for (let i = 0; i < A.length; i++) {
+        const j = Math.floor(rnd() * A.length);
+        ra.push(A[j]);
+        rwa.push(wA[j]);
+      }
+      for (let i = 0; i < B.length; i++) {
+        const j = Math.floor(rnd() * B.length);
+        rb.push(B[j]);
+        rwb.push(wB[j]);
+      }
+      const d = wmean(rb, rwb) - wmean(ra, rwa);
+      if (isFinite(d)) deltas.push(d);
     }
+    if (!deltas.length) return { delta: r2(delta), ci: null };
     deltas.sort((a, b) => a - b);
     return { delta: r2(delta), ci: [r2(quantile(deltas, 0.025)), r2(quantile(deltas, 0.975))] };
   }
@@ -31335,10 +31361,15 @@ __exports.OxyDex = window.OxyDex;
        (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
     const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
-    if (n < 2)
+    /* XW-1 (F-6) — WEIGHTS THAT SUM TO 0 MEASURE NOTHING. `wmean` answers no mean for them, and the
+       full return then published a median, a range and a slope beside a null mean. A series whose
+       weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
+    let sumW = 0;
+    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    if (n < 2 || !(sumW > 0))
       return {
         n,
-        mean: n ? r2(pts[0].v) : null,
+        mean: n === 1 && sumW > 0 ? r2(pts[0].v) : null,
         sd: null,
         // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
         // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
@@ -31462,7 +31493,7 @@ __exports.OxyDex = window.OxyDex;
       zLatest = z == null ? null : r2(Math.max(-Z_SAT, Math.min(Z_SAT, z)));
     }
     // significance
-    const boot = bootstrapDeltaCI(vals);
+    const boot = bootstrapDeltaCI(vals, w);
     // trend label by good-direction + Mann-Kendall significance
     /* DEEP-AUDIT-II §9.3 — the label's DIRECTION and its SIGNIFICANCE must come from the SAME test.
        `rising` was taken from the OLS slope while `signif` came from Mann–Kendall, so the sentence
@@ -31475,12 +31506,12 @@ __exports.OxyDex = window.OxyDex;
        DIRECTION, not what OLS is for.
        When the two disagree in sign the series has endpoint leverage worth knowing about, so it is
        reported rather than silently resolved. */
-    let trendLabel = 'stable';
+    let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
     const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
-    if (signif) {
+    if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
@@ -31600,7 +31631,7 @@ __exports.OxyDex = window.OxyDex;
     return out;
   }
 
-  global.HRVCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
+  global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="glucodex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -31665,11 +31696,6 @@ __exports.OxyDex = window.OxyDex;
       sw += w[i];
     }
     return sw ? s / sw : NaN;
-  }
-  function mean(a) {
-    let s = 0;
-    for (const v of a) s += v;
-    return a.length ? s / a.length : NaN;
   }
   /* Coverage-WEIGHTED sample SD — the companion wmean always needed (DEEP-AUDIT-II §9.1).
      CV% was `100 * sd(vals) / wmean(vals, w)`: an UNWEIGHTED spread over a WEIGHTED centre, so a
@@ -31783,14 +31809,28 @@ __exports.OxyDex = window.OxyDex;
     return x >= 0 ? y : -y;
   }
 
+  /* XW-1 (Tern batch 233 F-2) — below this many points the Mann-Kendall test cannot reach
+     significance, so the label is `insufficient`, never `stable`. It equals
+     `CrossNightEnvelope.MK_MIN_N`; the test "XW-1 · every engine shares MK_MIN_N" pins the two. */
+  const MK_MIN_N = 4;
+
   // bootstrap 95% CI on (second-half mean − first-half mean)
-  function bootstrapDeltaCI(vals) {
+  /* XW-1 (F-4) — THE DELTA USES THE SAME WEIGHTS AS THE MEAN BESIDE IT. The engine publishes
+     `wmean(vals, w)`, but this delta read no weight, so a down-weighted partial night moved the
+     half means at full weight. Each half mean and each resample now carry the weight of the item
+     they drew. An absent `w` weighs every item 1, which gives the unweighted delta exactly. A
+     resample whose weights sum to 0 has no mean, so it leaves the distribution. */
+  function bootstrapDeltaCI(vals, w) {
     const n = vals.length;
     if (n < 7) return { delta: null, ci: null };
+    const wt = Array.isArray(w) && w.length === n ? w : vals.map(() => 1);
     const half = Math.floor(n / 2);
     const A = vals.slice(0, half),
       B = vals.slice(n - half);
-    const delta = mean(B) - mean(A);
+    const wA = wt.slice(0, half),
+      wB = wt.slice(n - half);
+    const delta = wmean(B, wB) - wmean(A, wA);
+    if (!isFinite(delta)) return { delta: null, ci: null };
     const B_iter = 1000,
       deltas = [];
     let seed = 12345;
@@ -31800,11 +31840,23 @@ __exports.OxyDex = window.OxyDex;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
-        rb = [];
-      for (let i = 0; i < A.length; i++) ra.push(A[Math.floor(rnd() * A.length)]);
-      for (let i = 0; i < B.length; i++) rb.push(B[Math.floor(rnd() * B.length)]);
-      deltas.push(mean(rb) - mean(ra));
+        rwa = [],
+        rb = [],
+        rwb = [];
+      for (let i = 0; i < A.length; i++) {
+        const j = Math.floor(rnd() * A.length);
+        ra.push(A[j]);
+        rwa.push(wA[j]);
+      }
+      for (let i = 0; i < B.length; i++) {
+        const j = Math.floor(rnd() * B.length);
+        rb.push(B[j]);
+        rwb.push(wB[j]);
+      }
+      const d = wmean(rb, rwb) - wmean(ra, rwa);
+      if (isFinite(d)) deltas.push(d);
     }
+    if (!deltas.length) return { delta: r2(delta), ci: null };
     deltas.sort((a, b) => a - b);
     return { delta: r2(delta), ci: [r2(quantile(deltas, 0.025)), r2(quantile(deltas, 0.975))] };
   }
@@ -31816,10 +31868,15 @@ __exports.OxyDex = window.OxyDex;
        (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
     const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
-    if (n < 2)
+    /* XW-1 (F-6) — WEIGHTS THAT SUM TO 0 MEASURE NOTHING. `wmean` answers no mean for them, and the
+       full return then published a median, a range and a slope beside a null mean. A series whose
+       weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
+    let sumW = 0;
+    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    if (n < 2 || !(sumW > 0))
       return {
         n,
-        mean: n ? r2(pts[0].v) : null,
+        mean: n === 1 && sumW > 0 ? r2(pts[0].v) : null,
         sd: null,
         // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
         // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
@@ -31943,7 +32000,7 @@ __exports.OxyDex = window.OxyDex;
       zLatest = z == null ? null : r2(Math.max(-Z_SAT, Math.min(Z_SAT, z)));
     }
     // significance
-    const boot = bootstrapDeltaCI(vals);
+    const boot = bootstrapDeltaCI(vals, w);
     // trend label by good-direction + Mann-Kendall significance
     /* DEEP-AUDIT-II §9.3 — the label's DIRECTION and its SIGNIFICANCE must come from the SAME test.
        `rising` was taken from the OLS slope while `signif` came from Mann–Kendall, so the sentence
@@ -31956,12 +32013,12 @@ __exports.OxyDex = window.OxyDex;
        DIRECTION, not what OLS is for.
        When the two disagree in sign the series has endpoint leverage worth knowing about, so it is
        reported rather than silently resolved. */
-    let trendLabel = 'stable';
+    let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
     const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
-    if (signif) {
+    if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
@@ -32091,7 +32148,7 @@ __exports.OxyDex = window.OxyDex;
     return out;
   }
 
-  global.GluCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, GLU_DEFS };
+  global.GluCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, GLU_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="motiondex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -32165,11 +32222,6 @@ __exports.OxyDex = window.OxyDex;
       sw += w[i];
     }
     return sw ? s / sw : NaN;
-  }
-  function mean(a) {
-    let s = 0;
-    for (const v of a) s += v;
-    return a.length ? s / a.length : NaN;
   }
   /* Coverage-WEIGHTED sample SD — the companion wmean always needed (DEEP-AUDIT-II §9.1).
      CV% was `100 * sd(vals) / wmean(vals, w)`: an UNWEIGHTED spread over a WEIGHTED centre, so a
@@ -32283,14 +32335,28 @@ __exports.OxyDex = window.OxyDex;
     return x >= 0 ? y : -y;
   }
 
+  /* XW-1 (Tern batch 233 F-2) — below this many points the Mann-Kendall test cannot reach
+     significance, so the label is `insufficient`, never `stable`. It equals
+     `CrossNightEnvelope.MK_MIN_N`; the test "XW-1 · every engine shares MK_MIN_N" pins the two. */
+  const MK_MIN_N = 4;
+
   // bootstrap 95% CI on (second-half mean − first-half mean)
-  function bootstrapDeltaCI(vals) {
+  /* XW-1 (F-4) — THE DELTA USES THE SAME WEIGHTS AS THE MEAN BESIDE IT. The engine publishes
+     `wmean(vals, w)`, but this delta read no weight, so a down-weighted partial night moved the
+     half means at full weight. Each half mean and each resample now carry the weight of the item
+     they drew. An absent `w` weighs every item 1, which gives the unweighted delta exactly. A
+     resample whose weights sum to 0 has no mean, so it leaves the distribution. */
+  function bootstrapDeltaCI(vals, w) {
     const n = vals.length;
     if (n < 7) return { delta: null, ci: null };
+    const wt = Array.isArray(w) && w.length === n ? w : vals.map(() => 1);
     const half = Math.floor(n / 2);
     const A = vals.slice(0, half),
       B = vals.slice(n - half);
-    const delta = mean(B) - mean(A);
+    const wA = wt.slice(0, half),
+      wB = wt.slice(n - half);
+    const delta = wmean(B, wB) - wmean(A, wA);
+    if (!isFinite(delta)) return { delta: null, ci: null };
     const B_iter = 1000,
       deltas = [];
     let seed = 12345;
@@ -32300,11 +32366,23 @@ __exports.OxyDex = window.OxyDex;
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
-        rb = [];
-      for (let i = 0; i < A.length; i++) ra.push(A[Math.floor(rnd() * A.length)]);
-      for (let i = 0; i < B.length; i++) rb.push(B[Math.floor(rnd() * B.length)]);
-      deltas.push(mean(rb) - mean(ra));
+        rwa = [],
+        rb = [],
+        rwb = [];
+      for (let i = 0; i < A.length; i++) {
+        const j = Math.floor(rnd() * A.length);
+        ra.push(A[j]);
+        rwa.push(wA[j]);
+      }
+      for (let i = 0; i < B.length; i++) {
+        const j = Math.floor(rnd() * B.length);
+        rb.push(B[j]);
+        rwb.push(wB[j]);
+      }
+      const d = wmean(rb, rwb) - wmean(ra, rwa);
+      if (isFinite(d)) deltas.push(d);
     }
+    if (!deltas.length) return { delta: r2(delta), ci: null };
     deltas.sort((a, b) => a - b);
     return { delta: r2(delta), ci: [r2(quantile(deltas, 0.025)), r2(quantile(deltas, 0.975))] };
   }
@@ -32316,10 +32394,15 @@ __exports.OxyDex = window.OxyDex;
        (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
     const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
-    if (n < 2)
+    /* XW-1 (F-6) — WEIGHTS THAT SUM TO 0 MEASURE NOTHING. `wmean` answers no mean for them, and the
+       full return then published a median, a range and a slope beside a null mean. A series whose
+       weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
+    let sumW = 0;
+    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    if (n < 2 || !(sumW > 0))
       return {
         n,
-        mean: n ? r2(pts[0].v) : null,
+        mean: n === 1 && sumW > 0 ? r2(pts[0].v) : null,
         sd: null,
         // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
         // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
@@ -32443,7 +32526,7 @@ __exports.OxyDex = window.OxyDex;
       zLatest = z == null ? null : r2(Math.max(-Z_SAT, Math.min(Z_SAT, z)));
     }
     // significance
-    const boot = bootstrapDeltaCI(vals);
+    const boot = bootstrapDeltaCI(vals, w);
     // trend label by good-direction + Mann-Kendall significance
     /* DEEP-AUDIT-II §9.3 — the label's DIRECTION and its SIGNIFICANCE must come from the SAME test.
        `rising` was taken from the OLS slope while `signif` came from Mann–Kendall, so the sentence
@@ -32456,12 +32539,12 @@ __exports.OxyDex = window.OxyDex;
        DIRECTION, not what OLS is for.
        When the two disagree in sign the series has endpoint leverage worth knowing about, so it is
        reported rather than silently resolved. */
-    let trendLabel = 'stable';
+    let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
     const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
-    if (signif) {
+    if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
@@ -32604,7 +32687,7 @@ __exports.OxyDex = window.OxyDex;
     return out;
   }
 
-  global.MotionCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
+  global.MotionCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="hrvdex-dsp.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("hrvdex-dsp.js",function(__require,__exports){
@@ -68350,8 +68433,174 @@ __exports.ECGDex = window.ECGDex;
     };
   }
 
+  /* ── SELF-INGEST — RE-LOAD THIS NODE'S OWN EXPORT AS A REVIEW ────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, MotionDex leg. The
+     pattern is the CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03 (`cpapdex-fusion.js
+     cpapLoadOwnExport`), as `eegdex-dsp.js eegLoadOwnExport` copied it: detect the envelope, refuse
+     a foreign node by name, hand the stored tree back, and never recompute, re-grade or re-stamp.
+     A re-load is a VIEW of a past computation, so this path never calls `GangliorProvenance.stamp()`.
+
+     PURE AND DOM-FREE. `motionReviewSummary` is the INVERSE of the field map in `buildNodeExport`
+     above: it puts each stored value back under the key the renderer reads, and it computes
+     nothing. A key the export does not carry stays `null` (§∅). The export carries no posture
+     track, no night total of the activity counts, no covered-epoch count for the activity grid, no
+     breath count, no effort RMS and no SQI flag list, so the review names each as absent.
+
+     `hasData` states whether the export STORES an answer for the block. A block the node refused
+     wrote no key for it, and the refusal reason did not leave the node, so it reads back absent.
+
+     THE STORED TREE IS NOT TOUCHED. The review flags sit on the view objects this function builds,
+     and `raw` is the reader's own JSON as parsed. */
+  function motionKeep(v) {
+    return v == null ? null : v;
+  }
+
+  function motionReviewSummary(el) {
+    var rec = (el && el.recording) || {},
+      m = (el && el.motion) || {},
+      val = rec.validity || null,
+      tim = rec.timing || null;
+    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellFracReason != null || m.dwellCoveredEpochs != null;
+    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || m.immobileFracReason != null;
+    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || m.respRateReason != null;
+    return {
+      _reviewMode: true,
+      _fromExport: true,
+      t0Ms: motionKeep(rec.startEpochMs),
+      durSec: motionKeep(rec.durSec),
+      streams: motionKeep(m.streams),
+      ingest: motionKeep(m.ingest),
+      position: {
+        hasData: hasPos,
+        supineFrac: motionKeep(m.supineFrac),
+        dwellFrac: motionKeep(m.dwellFrac),
+        dwellFracReason: motionKeep(m.dwellFracReason),
+        coveredEpochs: motionKeep(m.dwellCoveredEpochs),
+        lowCoverageEpochs: motionKeep(m.dwellLowCoverageEpochs),
+        coveredFrac: motionKeep(m.dwellCoveredFrac),
+        track: null
+      },
+      activity: {
+        hasData: hasAct,
+        immobileFrac: motionKeep(m.immobileFrac),
+        immobileFracReason: motionKeep(m.immobileFracReason),
+        movementIndex: motionKeep(m.movementIndex),
+        // the stored series under the key names the engine wrote, one entry per stored entry
+        epochs: Array.isArray(m.activitySeries)
+          ? m.activitySeries.map(function (e) {
+              return { tStartMs: motionKeep(e && e.tMs), count: motionKeep(e && e.count), moving: motionKeep(e && e.moving), reason: motionKeep(e && e.reason) };
+            })
+          : null,
+        epochSec: motionKeep(m.activityCadenceSec),
+        coveredFrac: motionKeep(m.coveredFrac),
+        coveredEpochs: null,
+        totalCounts: null,
+        lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
+        blankedEpochs: motionKeep(m.blankedEpochs),
+        blankedEpochsReason: motionKeep(m.blankedEpochsReason),
+        constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs)
+      },
+      effort: {
+        hasData: hasEff,
+        rateBrpm: motionKeep(m.respRateBrpm),
+        respRateMethod: motionKeep(m.respRateMethod),
+        respRateReason: motionKeep(m.respRateReason),
+        series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
+        cadenceSec: motionKeep(m.effortCadenceSec),
+        floorG: motionKeep(m.effortFloorG),
+        nBreaths: null,
+        amplitudeG: null
+      },
+      sqi: { conf: motionKeep(m.sqi), reason: motionKeep(m.sqiReason), flags: null },
+      sqiActivity: { conf: motionKeep(m.sqiActivity), reason: motionKeep(m.sqiActivityReason), flags: null },
+      // the seam channel, back under the names `summary.seams` carries. No validity block is no channel.
+      seams: val
+        ? {
+            seams: motionKeep(val.seams),
+            examined: motionKeep(val.seamsExamined),
+            placed: motionKeep(val.seamsPlaced),
+            unplaced: motionKeep(val.seamsUnplaced),
+            boundMs: motionKeep(val.seamsBoundMs),
+            stream: motionKeep(val.seamsStream),
+            deviceAxis: motionKeep(val.seamsDeviceAxis),
+            reason: motionKeep(val.seamsReason),
+            sidecarStream: motionKeep(val.seamsSidecarStream)
+          }
+        : null,
+      clockResyncs: tim ? motionKeep(tim.resyncs) : null,
+      timing: tim,
+      hostAxis: motionKeep(rec.hostAxis)
+    };
+  }
+
+  function motionLoadOwnExport(json) {
+    // 1 · detect — a ganglior.node-export at all?
+    if (!(json && json.schema && json.schema.name === 'ganglior.node-export'))
+      return { ok: false, reason: 'not-node-export', message: 'Not a node-export — drop Polar Sensor Logger IMU files, or MotionDex’s own .json export.' };
+    // 2 · guard — a node only re-ingests its OWN kind. A foreign export is refused with a redirect.
+    var node = ((json.schema.node || '') + '').trim();
+    if (node !== 'MotionDex')
+      return {
+        ok: false,
+        reason: 'foreign-node',
+        node: node,
+        message: 'This is a ' + (node || 'non-MotionDex') + ' export — open it in ' + (node || 'its own node') + ', or drop it into the Integrator to fuse.'
+      };
+    // 3 · unwrap. A multi-session file holds its envelopes in `recordings[]`; a single session IS
+    //     the envelope. An element with neither block is no session, and a file with no session is
+    //     a named refusal, never an empty view.
+    var isSession = function (el) {
+      return !!(el && el.recording && el.motion);
+    };
+    var multi = Array.isArray(json.recordings);
+    var carrier = multi ? json.recordings.filter(isSession) : isSession(json) ? [json] : [];
+    if (!carrier.length) return { ok: false, reason: 'no-session', node: node, message: 'This MotionDex export carries no recording block with a motion block, so there is no session to show.' };
+    // the events of every element, chronological by tMs on a COPY. An event with no stamp sorts
+    // LAST in arrival order, which states the absence instead of reading it as 1970.
+    var events = [];
+    carrier.forEach(function (el) {
+      if (Array.isArray(el.ganglior_events)) events = events.concat(el.ganglior_events);
+    });
+    events.sort(function (a, b) {
+      var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
+      var kb = b && typeof b.tMs === 'number' && isFinite(b.tMs) ? b.tMs : null;
+      if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
+      return ka - kb;
+    });
+    var views = carrier.map(motionReviewSummary);
+    // THE SESSION ON SCREEN is the latest DATED one. With no dated session it is the first stored.
+    var shown = 0,
+      best = null;
+    views.forEach(function (v, i) {
+      if (typeof v.t0Ms === 'number' && isFinite(v.t0Ms) && (best === null || v.t0Ms > best)) {
+        best = v.t0Ms;
+        shown = i;
+      }
+    });
+    // 4 · provenance, kernel and events are handed back VERBATIM — the view's provenance IS the export's.
+    return {
+      ok: true,
+      reviewMode: true,
+      node: node,
+      elements: carrier,
+      views: views,
+      shown: shown,
+      view: views[shown],
+      events: events,
+      provenance: (json.schema && json.schema.provenance) || null,
+      generated: (json.schema && json.schema.generated) || json.generated || null,
+      derivedFrom: (json.schema && json.schema.derivedFrom) || null,
+      kernel: json.kernel || null,
+      multiNight: multi,
+      scrubbed: !!(json.schema && json.schema.scrubbed),
+      raw: json
+    };
+  }
+
   // ─── public API (dual-mode: window attach for classic co-load + ESM tail) ───
   global.MOTIONDSP = {
+    loadOwnExport: motionLoadOwnExport,
+    reviewSummary: motionReviewSummary,
     parseSensorXYZ: parseSensorXYZ,
     parseAccSeams: parseAccSeams,
     attachAccSeams: attachAccSeams,
