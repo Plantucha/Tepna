@@ -78,7 +78,12 @@
           "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "weightBasis": "mask-on hours",
+        "weightCapHours": 6,
+        "weighedHours": 0.5,
+        "weighedNights": 3,
+        "unweighedNights": 0
       },
       "usageHours": {
         "label": "Usage Hours",
@@ -120,7 +125,12 @@
           "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "weightBasis": "mask-on hours",
+        "weightCapHours": 6,
+        "weighedHours": 0.5,
+        "weighedNights": 3,
+        "unweighedNights": 0
       },
       "largeLeakPct": {
         "label": "Large Leak %",
@@ -162,7 +172,12 @@
           "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "weightBasis": "mask-on hours",
+        "weightCapHours": 6,
+        "weighedHours": 0.5,
+        "weighedNights": 3,
+        "unweighedNights": 0
       },
       "centralIndex": {
         "label": "Central Apnea Index",
@@ -204,7 +219,12 @@
           "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "weightBasis": "mask-on hours",
+        "weightCapHours": 6,
+        "weighedHours": 0.5,
+        "weighedNights": 3,
+        "unweighedNights": 0
       },
       "odi": {
         "label": "ODI",
@@ -254,7 +274,12 @@
           "sessions": 0,
           "nights": 0,
           "reason": "no-denominator"
-        }
+        },
+        "weightBasis": "pooled oximetry hours",
+        "weightCapHours": 6,
+        "weighedHours": 0.5,
+        "weighedNights": 3,
+        "unweighedNights": 0
       },
       "periodicBreathingPct": {
         "label": "Periodic Breathing",
@@ -296,7 +321,12 @@
           "zT0Ms": 1781476110000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "weightBasis": "mask-on hours",
+        "weightCapHours": 6,
+        "weighedHours": 0.5,
+        "weighedNights": 3,
+        "unweighedNights": 0
       }
     },
     "series": [
@@ -460,8 +490,14 @@
         "residualAHIReason": null,
         "reraIndex": 6,
         "periodicBreathingPct": 20,
+        "periodicBreathingPctReason": null,
+        "periodicBreathingPctReasonSet": null,
+        "pbMaskOnHours": 0.167,
+        "pbSecOffMaskOn": 0,
+        "pbMaskOnSessions": 1,
         "pbObservedHours": 0.167,
         "pbObservedSessions": 1,
+        "pbScoredSec": 120,
         "medianPressure": 10.01,
         "p95Pressure": 10.1,
         "pressureRange": 0.15,
@@ -498,6 +534,8 @@
         "breathCount": 150,
         "breathRate": 15,
         "breathMaskOnSec": 600,
+        "breathRateReason": null,
+        "breathRateReasonSet": null,
         "ieRatio": 1
       },
       "crossMetrics": {
@@ -739,8 +777,14 @@
         "residualAHIReason": null,
         "reraIndex": 6,
         "periodicBreathingPct": 20,
+        "periodicBreathingPctReason": null,
+        "periodicBreathingPctReasonSet": null,
+        "pbMaskOnHours": 0.167,
+        "pbSecOffMaskOn": 0,
+        "pbMaskOnSessions": 1,
         "pbObservedHours": 0.167,
         "pbObservedSessions": 1,
+        "pbScoredSec": 120,
         "medianPressure": 10.01,
         "p95Pressure": 10.1,
         "pressureRange": 0.15,
@@ -777,6 +821,8 @@
         "breathCount": 150,
         "breathRate": 15,
         "breathMaskOnSec": 600,
+        "breathRateReason": null,
+        "breathRateReasonSet": null,
         "ieRatio": 1
       },
       "crossMetrics": {
@@ -1018,8 +1064,14 @@
         "residualAHIReason": null,
         "reraIndex": 6,
         "periodicBreathingPct": 20,
+        "periodicBreathingPctReason": null,
+        "periodicBreathingPctReasonSet": null,
+        "pbMaskOnHours": 0.167,
+        "pbSecOffMaskOn": 0,
+        "pbMaskOnSessions": 1,
         "pbObservedHours": 0.167,
         "pbObservedSessions": 1,
+        "pbScoredSec": 120,
         "medianPressure": 10.01,
         "p95Pressure": 10.1,
         "pressureRange": 0.15,
@@ -1056,6 +1108,8 @@
         "breathCount": 150,
         "breathRate": 15,
         "breathMaskOnSec": 600,
+        "breathRateReason": null,
+        "breathRateReasonSet": null,
         "ieRatio": 1
       },
       "crossMetrics": {
