@@ -114,7 +114,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
 
   <dl class="gloss">
     <div><dt>-Dex node<small>receptor</small></dt>
-      <dd>A single-signal analyzer — OxyDex senses oxygen, ECGDex cardiac electrical activity, PulseDex raw beat-to-beat timing, GlucoDex glucose, PpgDex optical pulse, CPAPDex therapy-device data, HRVDex the variability ledger, MotionDex inertial motion. A node <em>senses</em> one signal and <em>emits</em> events; it never fuses. The suite reads as a reflex arc: receptor → relay → integration → read-out.</dd></div>
+      <dd>A single-signal analyzer — OxyDex senses oxygen, ECGDex cardiac electrical activity, PulseDex raw beat-to-beat timing, GlucoDex glucose, PpgDex optical pulse, CPAPDex therapy-device data, HRVDex the variability ledger, MotionDex inertial motion, EEGDex brain activity. A node <em>senses</em> one signal and <em>emits</em> events; it never fuses. The suite reads as a reflex arc: receptor → relay → integration → read-out.</dd></div>
 
     <div><dt>Ganglior<small>the relay bus</small></dt>
       <dd>The shared event bus where node exports converge. Named for <em>ganglia</em>, the nerve junctions where signals are relayed. Every node writes the same envelope (<code>ganglior.node-export</code>) so any consumer can read any node without a per-node parser.</dd></div>
@@ -123,7 +123,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
       <dd>The fusion layer. It ingests every node's export for a night, aligns them on one timebase, cross-checks their clocks, and produces the cross-signal picture no single receptor can — confirmed apnea, corroborated findings, clock-skew verdicts.</dd></div>
 
     <div><dt>Tepna<small>the read-out</small></dt>
-      <dd>The name of the whole system and of what it produces — an autonomic read-out. Not a ninth node; the tagline over the arc.</dd></div>
+      <dd>The name of the whole system and of what it produces — an autonomic read-out. Not another node; the tagline over the arc.</dd></div>
 
     <div><dt>tMs<small>floating wall-clock ms</small></dt>
       <dd>The suite's canonical time unit: the recording's <em>local civil time encoded as if it were UTC</em>. Two devices recording the same wall-clock minute produce the same <code>tMs</code> regardless of anyone's timezone, so cross-device alignment holds by construction — and a night renders identically on any viewer's machine. A missing stamp is <code>null</code>, never fabricated.</dd></div>
@@ -153,7 +153,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
       <dd>Oxygen Desaturation Index — desaturation events per hour of recording, at a stated depth (ODI-4: drops ≥4%; ODI-3: ≥3%). The suite grades ODI-4 against published AASM bands and deliberately leaves ODI-3 ungraded, because no published severity ladder exists for it.</dd></div>
 
     <div><dt>rMSSD<small>HRV metric</small></dt>
-      <dd>Root mean square of successive RR-interval differences — the workhorse parasympathetic HRV statistic. Extremely sensitive to missed beats (one missed beat per thousand inflates it ~20%), which is why the suite instruments detector miss-rate instead of assuming it away.</dd></div>
+      <dd>Root mean square of successive RR-interval differences — the workhorse parasympathetic HRV statistic. Extremely sensitive to missed beats, which is why the suite instruments detector miss-rate instead of assuming it away.</dd></div>
 
     <div><dt>local-first<small>the privacy stance</small></dt>
       <dd>Every analyzer is a single HTML file running entirely in your browser: no network, no CDN, no account, no upload. The page works from a file:// URL on an air-gapped machine. Verified by an automated no-network gate, not by promise.</dd></div>
@@ -172,7 +172,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
     <div class="a">No. Tepna is not a medical device and does not diagnose, treat, screen for, or prevent anything. It computes research-grade patterns from consumer wearables for personal self-quantification. If a night's numbers worry you, that is a conversation for a clinician with clinical instruments — a home wrist oximeter is not a polysomnograph.</div></details>
 
   <details class="faq"><summary>What devices work with it?</summary>
-    <div class="a">Consumer wearables with exportable data: the Wellue O2Ring / O2Ring&nbsp;S (SpO₂, pulse), Polar H10 chest strap (raw ECG, RR), Polar Verity Sense (optical PPG), ResMed CPAP machines (SD-card EDF), CGM sensors via their CSV exports, and Polar Sensor Logger captures. See <a href="How to Collect Data.html">How to Collect Data</a> for the per-device walk-through.</div></details>
+    <div class="a">Consumer wearables with exportable data: the Wellue O2Ring / O2Ring&nbsp;S (SpO₂, pulse), Polar H10 chest strap (raw ECG, RR, motion), Coospo and Wahoo chest straps (RR), Polar Verity Sense (optical PPG, motion), ResMed CPAP machines (SD-card EDF), CGM sensors via their CSV exports, the Muse headband (raw EEG), HRV-app summaries such as Welltory, and Polar Sensor Logger captures. See <a href="How to Collect Data.html">How to Collect Data</a> for the per-device walk-through.</div></details>
 
   <details class="faq"><summary>Why one app per signal instead of one big app?</summary>
     <div class="a">Because a receptor that does one transduction well is checkable. Each node has its own gates, fixtures, and validation surface; the cross-signal picture is the <em>Integrator's</em> job, fed by every node's export. Splitting sensing from fusing is what lets a single node be verified end-to-end.</div></details>

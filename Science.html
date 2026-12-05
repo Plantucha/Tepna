@@ -204,8 +204,8 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
     <div class="study">
       <div class="study-top"><span class="kind real">real data</span><span class="kind det">real detectors</span><span class="st">pilot complete</span></div>
       <h3><a href="papers/sigma-no-reference.html">Three sensors, no gold standard — let them check each other</a></h3>
-      <p class="ab">You can't calibrate against a reference you don't own. So we put the O2Ring, Polar H10 and Verity Sense in a <b>three-cornered hat</b> — each one's error falls out of how the trio disagrees, with none assumed to be truth. The O2Ring's pulse reads true (−0.34 bpm bias); the noisy optical leg sets a shared floor.</p>
-      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>2.72 / 1.86 / 1.94</b><span>reference-free σ in bpm — O2Ring / H10 / Verity, from the raw-ECG 10-night hat (122,903 s)</span></div>
+      <p class="ab">You can't calibrate against a reference you don't own. So we put the O2Ring, Polar H10 and Verity Sense in a <b>three-cornered hat</b> — each one's error falls out of how the trio disagrees, with none assumed to be truth. Against the chest-strap ECG, the O2Ring's pulse reads true (−0.20 bpm bias), but it scatters by about 3.2 bpm at rest. The hat's own per-device σ values are withdrawn, and no number replaces them.</p>
+      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>−0.20 bpm</b><span>O2Ring pulse bias against the H10 ECG · 291,561 co-recorded seconds over 26 nights</span></div>
       <div class="study-foot"><a class="rd" href="papers/sigma-no-reference.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="sigma-no-reference-analysis.html">Open live tool ↗</a></div>
     </div>
 
@@ -220,7 +220,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
     <div class="study">
       <div class="study-top"><span class="kind sim">simulation</span><span class="kind det">real detectors</span><span class="st">benchmark complete</span></div>
       <h3><a href="papers/robustness-benchmark.html">20,000 synthetic patients vs the real pipeline. What breaks?</a></h3>
-      <p class="ab">Nothing crashes — zero fatals, 99.7% cross-node fusion overlap. But it <b>quietly miscounts</b>: the worse the apnea, the more breathing events the oximeter misses, tripping the severe-recall flag in 92.8% of severe patients. The dangerous failure is the silent, severity-localized one — not a crash.</p>
+      <p class="ab">Nothing crashes — zero fatals, 99.7% cross-node fusion overlap. But it <b>quietly miscounts</b>: the worse the apnea, the more breathing events the oximeter misses. Desaturation recall falls to a cohort median of 4%, and the severe-recall flag trips across the severe stratum. The dangerous failure is the silent, severity-localized one — not a crash. A later detector fix corrected that under-count.</p>
       <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>0 crashes</b><span>across 20,000 patients · the one real failure is a quiet, predictable under-count</span></div>
       <div class="study-foot"><a class="rd" href="papers/robustness-benchmark.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="cohort-runner.html">Open live tool ↗</a></div>
     </div>
@@ -245,24 +245,24 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
 
     <div class="study">
       <div class="study-top"><span class="kind sim">simulation</span><span class="kind det">real detectors</span><span class="st">pilot complete</span></div>
-      <h3><a href="papers/qrs-yield.html">When breathing stops, which signal keeps its beat?</a></h3>
-      <p class="ab">The chest-strap ECG recovers the beat train <b>apnea-invariantly</b> (99.8% either way). The optical wrist pulse fades exactly when perfusion drops — and the quality score stays green while it does, hiding the miss. That imperfect optical train inflates HRV by a median +16%.</p>
-      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>99.8% vs 96.4%</b><span>beat recovery in apnea — ECG holds, optical pulse dips</span></div>
+      <h3><a href="papers/qrs-yield.html">Chest strap or wrist — which signal keeps its beat?</a></h3>
+      <p class="ab">The chest-strap ECG recovers the beat train <b>apnea-invariantly</b> (≈100% either way). The optical pulse recovers fewer beats (≈96%), in clean breathing and in apnea alike. Its quality score stays green throughout, so it does not show the misses. That imperfect optical train reads rMSSD low, by a median −3.92 ms (−10.4%).</p>
+      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>≈100% vs ≈96%</b><span>beat recovery — ECG vs optical pulse, in clean breathing and apnea alike</span></div>
       <div class="study-foot"><a class="rd" href="papers/qrs-yield.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="qrs-yield-analysis.html">Open live tool ↗</a></div>
     </div>
 
     <div class="study">
       <div class="study-top"><span class="kind sim">simulation</span><span class="kind det">real detectors</span><span class="st">pilot complete</span></div>
       <h3><a href="papers/rmssd-equivalence.html">Three detectors, one tachogram — who agrees on HRV?</a></h3>
-      <p class="ab">Score the same heartbeats with three independent detectors. The two <b>electrical</b> ones (ECG and RR) are interchangeable — bias +0.02 ms, r = 0.9997, sharing no code or sampling rate. The <b>optical</b> one tells a different story (+32%): pulse-arrival jitter, not error. Report it separately; don't substitute.</p>
-      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>r = 0.9997</b><span>ECG ≡ RR · optical PRV diverges +12.6 ms (+32%)</span></div>
+      <p class="ab">Score the same heartbeats with three independent detectors. The two <b>electrical</b> ones (ECG and RR) are interchangeable — bias −0.01 ms, r = 0.9998, sharing no code or sampling rate. The <b>optical</b> one reads higher (+3.31 ms, +8.2%), with several-fold wider limits. Report it separately; don't substitute.</p>
+      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>r = 0.9998</b><span>ECG ≡ RR · optical PRV reads +3.31 ms (+8.2%)</span></div>
       <div class="study-foot"><a class="rd" href="papers/rmssd-equivalence.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="qrs-equiv-analysis.html">Open live tool ↗</a></div>
     </div>
 
     <div class="study" style="grid-column:1/-1">
-      <div class="study-top"><span class="kind real">real detector</span><span class="kind">n=5 real nights</span><span class="kind">+ power analysis</span><span class="st">pilot → needs PSG</span></div>
-      <h3><a href="papers/odi4-ahi-bias.html">A $150 finger ring vs the sleep lab: it under-counts severe apnea</a></h3>
-      <p class="ab">The production oximetry detector recovers only about <b>a quarter</b> of scored respiratory events, and misses most in the sickest patients (≈−30 events/h in severe disease). The shipped <code style="font-family:var(--mono);color:var(--blue)">AHI ≈ ODI-4 × 1.1</code> rule of thumb has a 15/h error; a re-fit correction halves it. We also work out exactly how big a real validation study would need to be.</p>
+      <div class="study-top"><span class="kind real">real detector</span><span class="kind">n=5,136 real PSG nights</span><span class="kind">+ power analysis</span><span class="st">PSG replication done</span></div>
+      <h3><a href="papers/odi4-ahi-bias.html">A finger ring vs the sleep lab: it under-counts severe apnea</a></h3>
+      <p class="ab">The production oximetry detector recovered only about <b>a quarter</b> of scored respiratory events, and missed most in the sickest patients (≈−30 events/h synthetic, −50.4 on 5,136 real SHHS1 nights). The shipped <code style="font-family:var(--mono);color:var(--blue)">AHI ≈ ODI-4 × 1.1</code> rule of thumb has a 15/h error; a re-fit correction halves it. A ceiling-baseline fix has since halved the severe-stratum bias. We also work out how big a real validation study would need to be.</p>
       <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>~150–300</b><span>paired PSG nights needed to publish this for real — bound by the severe stratum</span></div>
       <div class="study-foot"><a class="rd" href="papers/odi4-ahi-bias.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="odi-bias-analysis.html">Open live tool ↗</a></div>
     </div>
@@ -280,15 +280,15 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
     <div class="study">
       <div class="study-top"><span class="kind sim">simulation</span><span class="kind det">real detector</span><span class="st">pilot complete</span></div>
       <h3><a href="papers/hrv-age-confound.html">Low HRV — is it the apnea, or just getting older?</a></h3>
-      <p class="ab">Both, about equally and additively: rMSSD falls ≈4.2 ms per decade of age and ≈2.2 ms per 10 points of apnea. A naive single-metric HRV screen flags a lot of <b>old-but-healthy</b> people — about a quarter of its alarms. Adjusting for age fixes most of it.</p>
-      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>0.69 → 0.78</b><span>screening AUC for moderate+ apnea, before → after age-adjustment</span></div>
+      <p class="ab">Both, about equally and additively: rMSSD falls ≈3.8 ms per decade of age and ≈2.3 ms per 10 points of apnea. A naive single-metric HRV screen flags a lot of <b>old-but-healthy</b> people — about a quarter of its alarms. Adjusting for age fixes most of it.</p>
+      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>0.69 → 0.77</b><span>screening AUC for moderate+ apnea, before → after age-adjustment</span></div>
       <div class="study-foot"><a class="rd" href="papers/hrv-age-confound.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="hrv-confound-analysis.html">Open live tool ↗</a></div>
     </div>
 
     <div class="study">
       <div class="study-top"><span class="kind sim">simulation</span><span class="kind det">real detector</span><span class="st">pilot complete</span></div>
       <h3><a href="papers/nights-icc.html">How many nights before a number is really <i>you</i>?</a></h3>
-      <p class="ab">Test–retest reliability of three metrics. Apnea index and HRV are stable personal traits from a <b>single night</b> (ICC 0.89 / 0.93). Daily glucose variability never settles down — it's a day-to-day <b>state, not a trait</b>, so no recording length makes it reliable as a fixed number.</p>
+      <p class="ab">Test–retest reliability of three metrics. Apnea index and HRV are stable personal traits from a <b>single night</b> (ICC 0.92 / 0.93). Daily glucose variability never settles down — it's a day-to-day <b>state, not a trait</b>, so no recording length makes it reliable as a fixed number.</p>
       <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>1 night</b><span>is enough for ODI-4 &amp; rMSSD · CGM-CV stays a daily state (ICC ≈ 0)</span></div>
       <div class="study-foot"><a class="rd" href="papers/nights-icc.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="nights-icc-analysis.html">Open live tool ↗</a></div>
     </div>
@@ -296,8 +296,8 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
     <div class="study">
       <div class="study-top"><span class="kind sim">simulation</span><span class="kind det">real detector</span><span class="st">pilot complete</span></div>
       <h3><a href="papers/treatment-response.html">Can the data alone spot the night you started CPAP?</a></h3>
-      <p class="ab">A change-point detector on the nightly oxygen and heart-rhythm trajectory finds the planted therapy-start night with <b>median error of zero nights</b>. Fusing the respiratory and autonomic channels beats either alone — exact 97% of the time, within one night 99%.</p>
-      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>AUC 0.99</b><span>detecting a real treatment response vs flat-arc controls</span></div>
+      <p class="ab">A change-point detector on the nightly oxygen and heart-rhythm trajectory finds the planted therapy-start night with <b>median error of zero nights</b>. Fusing the respiratory and autonomic channels does at least as well as either alone — exact 99% of the time, within one night 100%.</p>
+      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>AUC 1.00</b><span>detecting a real treatment response vs flat-arc controls</span></div>
       <div class="study-foot"><a class="rd" href="papers/treatment-response.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="treatment-response-analysis.html">Open live tool ↗</a></div>
     </div>
 
@@ -305,7 +305,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
       <div class="study-top"><span class="kind sim">simulation</span><span class="kind det">real detector</span><span class="st">pilot complete</span></div>
       <h3><a href="papers/cgm-hrv-coupling.html">Does overnight glucose move with your HRV?</a></h3>
       <p class="ab">Two sensors that share no code or input — CGM and RR→HRV — recover a coherent <b>negative</b> coupling: higher nocturnal glucose ↔ lower HRV. But it's not glucose hurting the heart. Partial out apnea burden and the link collapses: <b>apnea is the shared driver</b> of both.</p>
-      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>18,741</b><span>co-generated nights · coupling r −0.23, vanishes when apnea is controlled</span></div>
+      <div class="stat"><span class="ev ev-experimental" title="Experimental — a pilot result, plausible, not confirmed"></span><b>48,471</b><span>co-generated nights · within-patient coupling r −0.11, gone (+0.01) when apnea is controlled</span></div>
       <div class="study-foot"><a class="rd" href="papers/cgm-hrv-coupling.html">Read preprint →</a><span class="sep">·</span><a class="tool" href="cgm-hrv-coupling-analysis.html">Open live tool ↗</a></div>
     </div>
 
@@ -325,7 +325,7 @@ footer{border-top:1px solid var(--border);padding:32px 0 50px;margin-top:30px;}
       <a class="bx" href="synth-gen.html"><span class="bn">Synthetic Generator <span class="ar">↗</span></span><span class="bd">synth-gen.html</span><p>The frozen-seed corpus engine — SpO₂, ECG, PPG, RR, CGM with planted pathology and timestamps.</p></a>
       <a class="bx" href="cohort-regression.html"><span class="bn">Cohort Regression <span class="ar">↗</span></span><span class="bd">cohort-regression.html</span><p>Re-runs the cohort and diffs results against frozen baselines to catch drift.</p></a>
       <a class="bx" href="Dex-Test-Suite.html"><span class="bn">Dex Test Suite <span class="ar">↗</span></span><span class="bd">Dex-Test-Suite.html</span><p>The canonical regression gate — real modules, shared contract assertions, render-coverage.</p></a>
-      <a class="bx" href="verify-provenance.html"><span class="bn">Provenance Verifier <span class="ar">↗</span></span><span class="bd">verify-provenance.html</span><p>Recomputes each bundle's build hash and audits committed exports for reproducibility.</p></a>
+      <a class="bx" href="verify-provenance.html"><span class="bn">Provenance Verifier <span class="ar">↗</span></span><span class="bd">verify-provenance.html</span><p>Recomputes each bundle's manifestHash and audits committed exports for reproducibility.</p></a>
       <a class="bx" href="ECG Splitter.html"><span class="bn">ECG Splitter <span class="ar">↗</span></span><span class="bd">ECG Splitter.html</span><p>Utility to split long Polar H10 ECG captures into the analyzer's part files.</p></a>
     </div>
   </div>
