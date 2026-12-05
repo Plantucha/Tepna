@@ -435,8 +435,213 @@
   /* The helpers A1, A5, A6 and A7 added are EXPORTED, for the reason `positionPop` is: the node
      lane executes this file with a document that returns null for every id, so a helper the
      harness cannot call is a helper no gate judges. */
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  SELF-INGEST VIEW (RL-1) — a faithful, read-only VIEW of a MotionDex
+  //  node-export. The pilot is `oxydex-render.js` (SELF-INGEST-2026-06-27), and
+  //  the acceptance rule that governs every line here is the pilot's §2: the
+  //  values shown after a reload EQUAL the export's stored values. So this file
+  //  reads `review.motion` and prints it. It computes no metric, and it re-stamps
+  //  no provenance.
+  //  §∅ — every refusable number in this node's export carries its own REASON key
+  //  (`dwellFracReason`, `immobileFracReason`, `respRateReason`, `sqiReason`,
+  //  `sqiActivityReason`, `blankedEpochsReason`). A null drawn with no reason
+  //  reads as a sensor that never recorded, so `mdv()` prints the reason beside
+  //  the absence and never substitutes a 0 or a dash for it.
+  // ═══════════════════════════════════════════════════════════════════════════
+  function _mdInjectSelfIngestCSS() {
+    if (typeof document === 'undefined' || document.getElementById('mx-selfingest-css')) return;
+    var css =
+      '' +
+      '#mxReviewCard{margin:0 0 22px}' +
+      '.mrv-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:13px 18px;border-radius:12px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);font-size:13px;color:var(--text2,#9FB0C3);line-height:1.5}' +
+      '.mrv-tag{display:inline-flex;align-items:center;gap:6px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:11px;color:var(--amber,#F59E0B)}' +
+      '.mrv-dot{width:8px;height:8px;border-radius:50%;background:var(--amber,#F59E0B)}' +
+      '.mrv-meta code{font-family:ui-monospace,monospace;color:var(--text2,#9FB0C3)}' +
+      '.mrv-spacer{flex:1 1 auto}' +
+      '.mrv-print{display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:8px 15px;border-radius:9px;border:1px solid rgba(61,224,208,.4);background:rgba(61,224,208,.12);color:var(--teal,#3DE0D0);font-size:12.5px;font-weight:700}' +
+      '.mrv-card{padding:24px 26px;border-radius:14px;background:var(--surface,#10151D);border:1px solid var(--border,#1f2e45)}' +
+      '.mrv-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border,#1f2e45)}' +
+      '.mrv-title{font-size:19px;font-weight:800;color:var(--text,#E6EDF5)}' +
+      '.mrv-sub{font-size:13px;color:var(--text3,#5E7187)}' +
+      '.mrv-sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3,#5E7187);margin:18px 0 9px}' +
+      '.mrv-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}' +
+      '.mrv-kpi{padding:12px 14px;border-radius:10px;background:var(--surface2,#0C0F15);border:1px solid var(--border,#1f2e45)}' +
+      '.mrv-kpi .k-lab{font-size:11px;color:var(--text3,#5E7187);margin-bottom:5px}' +
+      '.mrv-kpi .k-val{font-size:21px;font-weight:800;color:var(--text,#E6EDF5)}' +
+      '.mrv-kpi .k-sub{font-size:11px;color:var(--text3,#5E7187);margin-top:4px;line-height:1.45}' +
+      '.mrv-kpi.is-absent .k-val{font-size:15px;font-weight:700;color:var(--text3,#5E7187)}' +
+      '.mrv-tl{width:100%;border-collapse:collapse;font-size:12.5px}' +
+      '.mrv-tl th{text-align:left;padding:6px 10px;color:var(--text3,#5E7187);font-weight:700;border-bottom:1px solid var(--border,#1f2e45)}' +
+      '.mrv-tl td{padding:6px 10px;color:var(--text2,#9FB0C3);border-bottom:1px solid rgba(31,46,69,.5)}' +
+      '.mrv-tl td code{font-family:ui-monospace,monospace}' +
+      '.mrv-grey{padding:18px;border-radius:10px;border:1px dashed var(--border,#1f2e45);color:var(--text3,#5E7187);font-size:12.5px;line-height:1.5;background:repeating-linear-gradient(45deg,rgba(94,113,135,.05) 0 10px,transparent 10px 20px)}' +
+      '@media print{.mrv-print,.mrv-banner .mrv-spacer{display:none !important}}';
+    var st = document.createElement('style');
+    st.id = 'mx-selfingest-css';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function _mdEsc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function _mdFmtGen(g) {
+    if (!g) return '';
+    try {
+      return String(g).replace('T', ' ').replace(/\..*$/, '').replace(/Z$/, ' UTC');
+    } catch (_e) {
+      return String(g);
+    }
+  }
+  /* §5 — display reads getUTC*, never a local getter, so the view prints the wall clock the capture
+     recorded whatever zone the reader sits in. */
+  function _mdStamp(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    var d = new Date(ms);
+    var p = function (n) {
+      return (n < 10 ? '0' : '') + n;
+    };
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+  function mdReviewBanner(review) {
+    var meta = [];
+    if (review.generated) meta.push('exported ' + _mdEsc(_mdFmtGen(review.generated)));
+    var bh = review.provenance && (review.provenance.buildHash || review.provenance.manifestHash);
+    if (bh) meta.push('build <code>' + _mdEsc(String(bh).slice(0, 12)) + '</code>');
+    if (review.multiNight) meta.push(review.elements.length + ' sessions');
+    if (review.scrubbed) meta.push('scrubbed for sharing');
+    return (
+      '<div class="mrv-banner"><span class="mrv-tag"><span class="mrv-dot"></span>Review mode</span>' +
+      '<span>These values come from the export and were NOT recomputed.</span>' +
+      (meta.length ? '<span class="mrv-meta">' + meta.join(' · ') + '</span>' : '') +
+      '<span class="mrv-spacer"></span>' +
+      '<button class="mrv-print" type="button" id="mxReviewPrint">⎙ Print</button></div>'
+    );
+  }
+  /* ONE value formatter for the whole view, and the only place a null is drawn. It returns the
+     ABSENCE and its reason, so no caller can quietly turn an unmeasured share into a 0. */
+  function mdv(val, unit, dec, reason) {
+    if (val == null || typeof val !== 'number' || !isFinite(val))
+      return { absent: true, text: 'not measured', sub: reason ? String(reason) : 'the export carries no value and no reason for this field' };
+    var d = typeof dec === 'number' ? dec : 0;
+    return { absent: false, text: val.toFixed(d) + (unit || ''), sub: null };
+  }
+  function _mdKpi(lab, v, sub) {
+    return (
+      '<div class="mrv-kpi' +
+      (v.absent ? ' is-absent' : '') +
+      '"><div class="k-lab">' +
+      _mdEsc(lab) +
+      '</div><div class="k-val">' +
+      _mdEsc(v.text) +
+      '</div>' +
+      '<div class="k-sub">' +
+      _mdEsc(v.absent ? v.sub : sub || '') +
+      '</div></div>'
+    );
+  }
+  function mdReviewKpis(review) {
+    var m = review.motion || {};
+    var pct = function (frac) {
+      return typeof frac === 'number' && isFinite(frac) ? frac * 100 : null;
+    };
+    var k = '';
+    k += _mdKpi('Supine time', mdv(pct(m.supineFrac), ' %', 1, m.dwellFracReason), 'share of the covered posture grid');
+    k += _mdKpi('Longest dwell', mdv(pct(m.dwellFrac), ' %', 1, m.dwellFracReason), 'share of the night in one posture');
+    k += _mdKpi(
+      'Posture coverage',
+      mdv(pct(m.dwellCoveredFrac), ' %', 1, 'no posture grid was built, so no share of it exists'),
+      m.dwellCoveredEpochs == null ? '' : m.dwellCoveredEpochs + ' epoch(s) kept'
+    );
+    k += _mdKpi('Immobility', mdv(pct(m.immobileFrac), ' %', 1, m.immobileFracReason), 'share of the actigraphy epochs with no movement');
+    k += _mdKpi('Movement index', mdv(m.movementIndex, '', 2, 'no actigraphy epoch grid exists'), 'counts per epoch');
+    k += _mdKpi('Epoch coverage', mdv(pct(m.coveredFrac), ' %', 1, 'no actigraphy epoch grid exists'), m.lowCoverageEpochs == null ? '' : m.lowCoverageEpochs + ' epoch(s) under the floor');
+    k += _mdKpi('Respiratory rate', mdv(m.respRateBrpm, ' brpm', 1, m.respRateReason), m.respRateMethod ? 'method ' + m.respRateMethod : '');
+    k += _mdKpi('Motion SQI', mdv(m.sqi, '', 2, m.sqiReason), 'the conf this node put on the bus');
+    return '<div class="mrv-kpis">' + k + '</div>';
+  }
+  function mdReviewTimeline(events) {
+    var evs = Array.isArray(events) ? events : [];
+    if (!evs.length) return '<div class="mrv-grey">The export carries no <code>ganglior_events</code>. An empty list is not a quiet night: it says this node placed no impulse.</div>';
+    var rows = evs
+      .slice(0, 60)
+      .map(function (e) {
+        var when = e && typeof e.tMs === 'number' && isFinite(e.tMs) ? _mdStamp(e.tMs) : e && e.t ? String(e.t) : null;
+        return '<tr><td><code>' + _mdEsc(when || 'unplaceable') + '</code></td><td>' + _mdEsc((e && e.impulse) || '') + '</td><td>' + _mdEsc(e && e.conf != null ? e.conf : '') + '</td></tr>';
+      })
+      .join('');
+    return (
+      '<table class="mrv-tl"><thead><tr><th>Time</th><th>Impulse</th><th>conf</th></tr></thead><tbody>' +
+      rows +
+      '</tbody></table>' +
+      (evs.length > 60 ? '<div class="mrv-sub">' + (evs.length - 60) + ' further event(s) in the export</div>' : '')
+    );
+  }
+  function mdGreyedPanel(title, why) {
+    return '<div class="mrv-sec">' + _mdEsc(title) + '</div><div class="mrv-grey">' + _mdEsc(why) + '</div>';
+  }
+  /* The view. It paints into `#mxReviewCard`, which it creates above the KPI scaffold, and it hides
+     every compute panel, because a reloaded export has no recomputed result behind those cards. */
+  function mdReviewView(review) {
+    if (typeof document === 'undefined' || !review || !review.ok) return '';
+    _mdInjectSelfIngestCSS();
+    hidePanels();
+    var m = review.motion;
+    var rec = review.recording || {};
+    var span = typeof rec.durSec === 'number' && isFinite(rec.durSec) ? (rec.durSec / 3600).toFixed(2) + ' h' : 'span not measured';
+    var html =
+      mdReviewBanner(review) +
+      '<div class="mrv-card"><div class="mrv-head"><div class="mrv-title">MotionDex — stored session</div>' +
+      '<div class="mrv-sub">' +
+      _mdEsc((_mdStamp(rec.startEpochMs) || 'start not measured') + ' · ' + span) +
+      '</div></div>';
+    if (!m) {
+      html += '<div class="mrv-grey">This MotionDex export carries no <code>motion</code> block, so there is nothing to show. The envelope is valid; its clinical payload is absent.</div>';
+    } else {
+      html += '<div class="mrv-sec">Stored summary</div>' + mdReviewKpis(review);
+      html += '<div class="mrv-sec">Ganglior events</div>' + mdReviewTimeline(review.events);
+      html += mdGreyedPanel(
+        'Raw streams',
+        'A node-export carries no samples, so the posture, effort and actigraphy traces cannot be drawn from it. Drop the raw accelerometer file to recompute them.'
+      );
+    }
+    html += '</div>';
+    var card = document.getElementById('mxReviewCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'mxReviewCard';
+      var anchor = document.getElementById('mxKPI');
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(card, anchor);
+      else (document.body || document.documentElement).appendChild(card);
+    }
+    card.innerHTML = html;
+    card.style.display = '';
+    var pb = document.getElementById('mxReviewPrint');
+    if (pb)
+      pb.addEventListener('click', function () {
+        if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
+      });
+    return html;
+  }
+  function mdClearReview() {
+    if (typeof document === 'undefined') return;
+    var card = document.getElementById('mxReviewCard');
+    if (card) {
+      card.innerHTML = '';
+      card.style.display = 'none';
+    }
+  }
   global.MOTIONUI = {
     renderSummary: renderSummary,
+    reviewView: mdReviewView, // SELF-INGEST (RL-1) — the read-only view of a stored export
+    reviewBanner: mdReviewBanner,
+    reviewKpis: mdReviewKpis,
+    reviewTimeline: mdReviewTimeline,
+    reviewValue: mdv, // pure: the one place an absence is drawn, so a gate can reach it
+    clearReview: mdClearReview,
     positionBar: positionBar,
     effortSpark: effortSpark,
     activitySpark: activitySpark,

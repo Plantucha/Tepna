@@ -3284,6 +3284,78 @@
     buildSeriesExport: motionBuildSeriesExport,
     _build: buildNodeExport
   };
+  // ═══════════════════════════════════════════════════════════════════════════
+  //  SELF-INGEST — reload MotionDex's OWN ganglior.node-export as a review-mode
+  //  clinical VIEW (RL-1; the pattern is SELF-INGEST-2026-06-27 pilot OxyDex and
+  //  the SELF-INGEST-FOLLOWUPS-2026-07-03 roll-out, whose six-node list left this
+  //  node and EEGDex out while `Glossary.html` promised the path for all nine).
+  //  PURE + DOM-FREE: detect → own-node guard → mark reviewMode → return the
+  //  stored provenance / kernel / recording / motion blocks VERBATIM. It NEVER
+  //  recomputes and NEVER re-stamps, so the values a reader sees after the reload
+  //  are the exported ones, which is the whole claim the Glossary makes.
+  //  Export-inert by construction: nothing here is reachable from `compute` or
+  //  from `buildNodeExport`.
+  // ═══════════════════════════════════════════════════════════════════════════
+  function mdLoadOwnExport(json) {
+    if (!(json && json.schema && json.schema.name === 'ganglior.node-export'))
+      return {
+        ok: false,
+        reason: 'not-node-export',
+        message: 'Not a node-export — drop a raw accelerometer export, or MotionDex’s own .json export.'
+      };
+    var node = ((json.schema.node || '') + '').trim();
+    if (node !== 'MotionDex')
+      return {
+        ok: false,
+        reason: 'foreign-node',
+        node: node,
+        message: 'This is a ' + (node || 'non-MotionDex') + ' export — open it in ' + (node || 'its own node') + ', or drop it into the Integrator to fuse.'
+      };
+    /* A single-session export IS the carrier; `motionBuildSeriesExport` wraps many into
+       `recordings[]`. Both shapes arrive here, and a one-element series must read the same as a
+       single session. */
+    var carrier = Array.isArray(json.recordings) ? json.recordings : [json];
+    var elements = carrier.map(function (el) {
+      var e = JSON.parse(JSON.stringify(el));
+      e._fromExport = true;
+      e._reviewMode = true;
+      return e;
+    });
+    /* §6 · THE CONSUMER REBUILDS A DATE-LESS STAMP, and §∅ keeps an unplaceable event visible.
+       `ganglior_events[]` carries `t` as a date-less wall-clock string, so a `t`-only export sorted
+       on a bare `tMs` key would read every event as 1970 and LED the reloaded timeline. The shared
+       sorter rebuilds each stamp from the element's OWN `recording.startEpochMs`, rolls it past
+       midnight and holds an unplaceable event last. Each element sorts under its own anchor, so no
+       anchor stands in for another. */
+    var _evAnchor = function (el) {
+      return el && el.recording ? el.recording.startEpochMs : null;
+    };
+    var evAll = Array.isArray(json.ganglior_events) ? DexClock.sortEventsByClock(json.ganglior_events, _evAnchor(json)) : [];
+    if (!evAll.length)
+      carrier.forEach(function (el) {
+        if (Array.isArray(el.ganglior_events)) evAll = evAll.concat(DexClock.sortEventsByClock(el.ganglior_events, _evAnchor(el)));
+      });
+    return {
+      ok: true,
+      reviewMode: true,
+      node: node,
+      elements: elements,
+      events: evAll,
+      provenance: (json.schema && json.schema.provenance) || null,
+      generated: (json.schema && json.schema.generated) || null,
+      derivedFrom: (json.schema && json.schema.derivedFrom) || null,
+      kernel: json.kernel || null,
+      recording: (carrier[0] && carrier[0].recording) || json.recording || null,
+      /* The clinical payload of this node. Absent on a foreign-shaped MotionDex envelope, and the
+         view says so rather than drawing an empty grid. */
+      motion: (carrier[0] && carrier[0].motion) || json.motion || null,
+      scrubbed: !!(json.schema && json.schema.scrubbed),
+      multiNight: elements.length > 1,
+      raw: json
+    };
+  }
+  global.MotionDex.loadOwnExport = mdLoadOwnExport; // SELF-INGEST reload (review-mode clinical view)
+  global.MOTIONDSP.loadOwnExport = mdLoadOwnExport; // the surface tests/dex-tests.js consumes
   global.MotionDex.scrubExport = function (env) {
     if (global.DexExport && typeof global.DexExport.scrubExport === 'function') return global.DexExport.scrubExport(env);
     if (typeof global.dexScrubExport === 'function') return global.dexScrubExport(env);

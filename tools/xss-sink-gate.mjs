@@ -373,6 +373,12 @@ export const ALLOW = [
     match: 'el.innerHTML = oxyStageNetInner(n)',
     reason:
       'the late write of the built-in stage network section, read when the section was added. oxyStageNetInner assembles markup, so the sink cannot escape its argument. Inside it every string goes through escHTML: the refusal text, the model id, the release, the licence, the first refusal reason and each limits sentence. The counts are numbers. The badge is _oxyBadgeById over a registry key. The strip is OxyDexStager.formulaSvg, which writes numbers through toFixed, colour constants, class names with the markup characters removed, and a literal label. The answer comes from the model block this page inlines and from the two numeric series of the night, so no filename and no other input string reaches the call. The slot id is checked against the same night key before the write.'
+  },
+  {
+    file: 'motiondex-render.js',
+    match: 'card.innerHTML = html',
+    reason:
+      'the one sink of the review-mode view (mdReviewView, RL-1), which assembles markup from its builders, so the sink cannot escape its argument. Every string inside goes through _mdEsc, the file-local four-character escaper: the export stamp and the build hash slice in mdReviewBanner, each label, value and reason cell in _mdKpi, the stamp, impulse and conf of each row in mdReviewTimeline, and the title and reason of mdGreyedPanel. The session count, the epoch counts and the overflow count are numbers. The values come from the dropped export through mdv, which returns a toFixed number or a literal absence text, so no filename and no raw markup reaches the call.'
   }
 ];
 
