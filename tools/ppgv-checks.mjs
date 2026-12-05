@@ -28,13 +28,14 @@
      node tools/ppgv-checks.mjs --verdict-sample     # Check A as NOT_RUN, alone on stdout
      node tools/ppgv-checks.mjs --verdict-sample --check B
      node tools/ppgv-checks.mjs --selftest */
-import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { populationVerdict, producedByOf, snapshotEntries } from './corpus-scope-core.mjs';
 import { realms } from './cvhr-gap-edge.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -51,16 +52,8 @@ export const MIN_WINDOWS = 30;
 export const PAIR_TOL_MS = 30000;
 const WIN_SEC = 120;
 
-const COMMIT = (() => {
-  try {
-    return execSync('git rev-parse --short HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-      .trim();
-  } catch {
-    return null;
-  }
-})();
-const PRODUCED_BY = COMMIT ? { tool: TOOL, commit: COMMIT } : { tool: TOOL, commit: null, commitReason: 'the tree is not a git checkout' };
+/* The shared reader resolves the commit from the git directory, so this tool spawns no child. */
+const PRODUCED_BY = producedByOf(TOOL, null);
 const CRIT_A = { name: 'spearman_rho_amplitude_lfpct_verity_vs_o2ring', threshold: RHO_TRACKS, unit: 'rho', direction: 'gte' };
 /* The brief states a STRICT bound, |rho| < 0.3. The contract's directions hold no strict form, so the
    field reads `lte`, the name says `strictly_under`, and the status below applies the strict test. */
@@ -253,10 +246,8 @@ function streamsOf(dir, re) {
     .map((f) => join(dir, f));
 }
 
-export async function run({ tree = DEFAULT_TREE, say = () => {} } = {}) {
-  if (!existsSync(tree)) return { A: notRun('A', `no capture tree at ${tree} (docs/CORPUS-LOCATIONS.md; a worktree has no corpus)`), B: notRun('B', `no capture tree at ${tree}`) };
-  const { P } = await realms();
-  const dates = readdirSync(tree)
+function dateDirsOf(tree) {
+  return readdirSync(tree)
     .filter((d) => {
       try {
         return statSync(join(tree, d)).isDirectory();
@@ -265,6 +256,21 @@ export async function run({ tree = DEFAULT_TREE, say = () => {} } = {}) {
       }
     })
     .sort();
+}
+
+/* THE POPULATION RULE: each PPG stream of the two sites, one level under a capture date. The run
+   snapshots it before and after, so a stream that arrives or leaves during the run is visible. */
+export function listPpgvStreams(tree) {
+  const out = [];
+  for (const d of dateDirsOf(tree)) for (const re of [VERITY_RE, RING_RE]) for (const p of streamsOf(join(tree, d), re)) out.push(p);
+  return out;
+}
+
+export async function run({ tree = DEFAULT_TREE, say = () => {} } = {}) {
+  if (!existsSync(tree)) return { A: notRun('A', `no capture tree at ${tree} (docs/CORPUS-LOCATIONS.md; a worktree has no corpus)`), B: notRun('B', `no capture tree at ${tree}`), population: null };
+  const popBefore = snapshotEntries(tree, { list: listPpgvStreams, unit: 'records' });
+  const { P } = await realms();
+  const dates = dateDirsOf(tree);
   const ax = [],
     ay = [],
     bx = [],
@@ -320,7 +326,8 @@ export async function run({ tree = DEFAULT_TREE, say = () => {} } = {}) {
     say(`  date ${datesVerity}: ${vs.length} Verity stream(s), ${rs.length} ring stream(s)`);
   }
   const extra = { captureDatesWithVerity: datesVerity, captureDatesWithBothSites: datesBoth, streamsRead, streamsRefused };
-  return { A: verdictA(eligA, ax, ay, extra), B: verdictB(eligB, bx, by, extra) };
+  const population = populationVerdict(popBefore, snapshotEntries(tree, { list: listPpgvStreams, unit: 'records' }), { tool: TOOL, evidence: [TOOL] });
+  return { A: verdictA(eligA, ax, ay, extra), B: verdictB(eligB, bx, by, extra), population };
 }
 
 /* ── selftest: the statistics and the pairing, on values whose answer is known ───────────────── */
@@ -369,7 +376,10 @@ if (isMain) {
   }
   const res = await run({ tree: val('--tree') || DEFAULT_TREE, say: (s) => console.error(s) });
   const out = val('--out');
-  if (out) writeFileSync(out, JSON.stringify({ checkA: res.A, checkB: res.B }, null, 1) + '\n');
+  /* A relative `--out` is a work-unit artifact, so it resolves against the checkout the run stands
+     in, and a run from another checkout refuses by name. An absolute path is the caller's own. */
+  if (out) writeFileSync(isAbsolute(out) ? out : join(writeRootOrDie(import.meta.url), out), JSON.stringify({ checkA: res.A, checkB: res.B }, null, 1) + '\n');
+  if (res.population) console.error(`corpus population: ${res.population.status} — ${res.population.population.checked} stream(s) of ${res.population.population.eligible} under the capture tree`);
   console.log(JSON.stringify(res.A, null, 1));
   console.log(JSON.stringify(res.B, null, 1));
   console.error(`▸ Check A: ${res.A.status} · Check B: ${res.B.status}`);
