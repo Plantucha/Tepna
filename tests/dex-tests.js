@@ -59296,7 +59296,9 @@
         T.eq('M18 · and both badge it', nElev, nBare, nElev + ' badges for ' + nBare + ' elevations');
         T.eq('M18 · both badge the altitude correction factor', nFactor, nBare, nFactor + ' badges for ' + nBare + ' sentences');
         T.ok('M18 · the periodic-breathing index carries a badge', /tierBadge\(\s*'experimental'[\s\S]{0,500}r\.pb\.frac/.test(ctxFn), 'the PB index is still bare');
-        T.ok('M18 · the mode score carries a badge', /tierBadge\(\s*'heuristic'[\s\S]{0,500}r\.modeConf/.test(ctxFn), 'the mode score is still bare');
+        /* OCR-1 (Tern 287 F4): the grade comes from the `modeConfidence` registry entry, not a render literal. */
+        T.ok('M18 · the mode score carries a badge, read from the registry', /evBadge\(\s*'modeConfidence'\s*\)[\s\S]{0,80}r\.modeConf/.test(ctxFn), 'the mode score is still bare');
+        T.ok('M18 · …and no render literal states its grade', !/tierBadge\(\s*'heuristic'[\s\S]{0,500}r\.modeConf/.test(ctxFn));
         var offLadder = [];
         for (const mm of ctxFn.matchAll(/tierBadge\(\s*'([a-z]+)'/g)) if (!LADDER[mm[1]]) offLadder.push(mm[1]);
         T.eq('M18 · every tier the banner states is ladder vocabulary', offLadder.length, 0, 'off-ladder: ' + offLadder.join(' · '));
@@ -84646,6 +84648,105 @@
         withDur.slice(wAt, wAt + 200)
       );
     });
+    group(
+      'OxyDex review card — the multi-night trend reads the crossnight envelope, so it prints a mean and a trend word, never [object Object] (OCR-1)',
+      'oxydex-render · crossnight · absence',
+      function (T) {
+        /* OCR-1 (Tern 283 F-1). The export ships ganglior.crossnight: `central.mean` and `trend.label`. The card read a flat
+         `mean` and printed the `trend` object whole. Same realm as the mutation-kill group above. */
+        var src = String((env.sources || {})['oxydex-render.js'] || '');
+        T.ok('ANTI-VACUITY · oxydex-render.js reaches this lane as text', src.length > 100000, src.length + ' chars');
+        if (!src) return;
+        var bare = (env.OxyDex && env.OxyDex._bare) || null;
+        T.ok('ANTI-VACUITY · the DSP _bare surface is in this lane (fmtDate/fmtTime/shortDate)', !!(bare && bare.fmtDate && bare.fmtTime && bare.shortDate));
+        var ESC = null;
+        try {
+          var _escMod = { exports: {} };
+          new Function('module', String((env.sources || {})['dex-escape.js'] || ''))(_escMod);
+          ESC = _escMod.exports && _escMod.exports.escapeHTML;
+        } catch (_escErr) {}
+        T.ok('ANTI-VACUITY · the canonical escaper reaches the realm', typeof ESC === 'function');
+        if (!bare || typeof ESC !== 'function') return;
+        /* The realm receives what PAGE SCOPE would have supplied and nothing else: the four DSP helpers
+         the module destructures from `_bare`, `sanitizeFname` (oxydex-util.js), and the four globals
+         oxydex-app.js owns (`_gcSmooth` · `_gcWindow` · `_lineChartCache` · `smoothVals`). `document`
+         is a stub because nothing below paints — every builder here RETURNS a string. */
+        function el() {
+          return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {} };
+        }
+        var docStub = {
+          head: el(),
+          documentElement: el(),
+          body: el(),
+          getElementById: function () {
+            return null;
+          },
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          createElement: el,
+          addEventListener: function () {}
+        };
+        var win = { OxyDex: { _bare: bare, setHooks: function () {} } };
+        var M = null;
+        try {
+          M = new Function(
+            'window',
+            'document',
+            'escHTML',
+            'DexClock',
+            '_gcSmooth',
+            '_gcWindow',
+            '_lineChartCache',
+            'smoothVals',
+            'sanitizeFname',
+            src +
+              '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+          )(
+            win,
+            docStub,
+            ESC,
+            {
+              sortEventsByClock: function (a) {
+                return a.slice();
+              }
+            },
+            0,
+            0,
+            {},
+            function (v) {
+              return v.slice();
+            },
+            function (v) {
+              return String(v == null ? '' : v);
+            }
+          );
+        } catch (_realmErr) {
+          T.ok('the render module loads in this realm', false, _realmErr && _realmErr.message);
+        }
+        if (!M) return;
+        var env1 = { label: 'Mean SpO2', evidence: 'measured', central: { mean: 95.4321, sd: 0.4 }, trend: { label: 'improving', slopePerDay: 0.1 } };
+        var h1 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: env1 } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        T.ok(
+          '∅ the envelope trend never prints as [object Object]',
+          h1.indexOf('[object Object]') < 0 && h1.indexOf('Multi-night trend') >= 0,
+          h1.slice(h1.indexOf('Multi-night'), h1.indexOf('Multi-night') + 400)
+        );
+        T.ok('the envelope mean prints from central.mean', h1.indexOf('95.43') >= 0);
+        T.ok('…and its trend word prints from trend.label', /k-note">improving</.test(h1));
+        var leg = { label: 'Mean SpO2', mean: 94.5, trendLabel: 'worsening' };
+        var h2 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: leg } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        T.ok('CONTROL · the legacy flat arm still prints its mean', h2.indexOf('94.50') >= 0);
+        T.ok('…and the legacy trend word prints from trendLabel, which the card never read', /k-note">worsening</.test(h2));
+        var nul = { label: 'Mean SpO2', central: { mean: null }, trend: { label: '—' } };
+        var h3 = M.oxyClinicalSummary({ events: [], crossNight: { metrics: { meanSpo2: nul } } }, [{ date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [] }]);
+        T.ok('∅ an absent envelope mean prints the dash, never 0.00 or NaN', /k-val">—</.test(h3) && h3.indexOf('NaN') < 0 && h3.indexOf('0.00') < 0);
+        T.ok('∅ …and a dash trend word draws no note', !/k-note">—</.test(h3));
+      }
+    );
 
     /* ── §∅ · AN AGGREGATE OVER AN ABSENT NIGHT (ABSENCE-SURVEY-2026-09-22, F5) ─────────────────
        The sibling group above covers a single stat rendered as a verdict. This covers the shapes
