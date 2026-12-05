@@ -32,11 +32,17 @@ import { EEGUI } from './eegdex-render.js';
      its own JSON block; `MODEL` is a file the reader dropped. `activeModel()` prefers the drop, for
      that night, and the hypnogram names whichever one scored it.
 
-     AND NOW TWO BUILT-IN MODELS, UNDER ONE SWITCH THAT STARTS ON THE FORMULA.
+     AND NOW TWO BUILT-IN MODELS, UNDER ONE SWITCH THAT STARTS ON THE NET.
      `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md` adds `tepna.stage-net/1` beside the formula, and
-     the page carries both files as data. `ENGINE` is the reader's choice between the two, it starts
-     at `formula`, and a reader who touches nothing therefore gets the series this page published
-     before the net landed (brief §7 item 5: "the net's switch starts OFF").
+     the page carries both files as data. `ENGINE` is the reader's choice between the two.
+
+     IT STARTS AT `net` SINCE 2026-12-05 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-3).
+     Until then it started at `formula` (the net brief's §7 item 5). The net file of this page holds
+     the weights of the small network of Klimbat release v0.1.0, at the rounding the file declares,
+     and the Klimbat EEG paper measured that network above its formula on clinic nights that neither
+     fit read. So a reader who touches nothing gets the model that has the better published score.
+     The formula stays one setting away, and a failed net block still shows the NET's reason: the
+     page never scores a night with the other engine behind the reader's back.
 
      DECISION (@magpie, CLAUDE.md §7 — the open question of the brief's §10): ONE control with TWO
      settings, and not two controls and not three settings. The formula's own switch was REMOVED by
@@ -54,7 +60,7 @@ import { EEGUI } from './eegdex-render.js';
   var BUILTIN_WHY = null;
   var BUILTIN_NET = null;
   var BUILTIN_NET_WHY = null;
-  var ENGINE = 'formula';
+  var ENGINE = 'net';
 
   /* THE PAGE'S OWN MODEL, READ FROM A DATA BLOCK AND NEVER FROM CODE. The element's type is not
      JavaScript, so nothing in it was ever evaluated; this function is the only thing that parses

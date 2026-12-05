@@ -122,19 +122,20 @@
         <!-- ONE CONTROL, TWO SETTINGS, AND IT STARTS ON THE FORMULA (brief
              `EEGDEX-STAGE-NET-2026-11-28` §7 item 5). The page carries TWO fitted models as data,
              and this chooses which of them scores the night; the band-power rule set the owner
-             order of 2026-11-25 removed is not one of them and never returns. The formula is the
-             `selected` option, so a reader who touches nothing gets the series this page published
-             before the net landed. A model file in the drop still wins for its own night, and
+             order of 2026-11-25 removed is not one of them and never returns. The net is the
+             `selected` option since 2026-12-05 (`KLIMBAT-STAGERS-2026-12-05`, unit KL-3): its
+             weights are the small network of Klimbat release v0.1.0, and the paper of that release
+             measured it above its formula. The formula is the second option. A model file in the drop still wins for its own night, and
              `eegdex-app.js` then MOVES this control to that file's schema, so it never names an
              engine that did not score what is on screen. -->
         <label for="egEngine">Stage model
           <select id="egEngine">
-            <option value="formula" selected>the fitted formula</option>
-            <option value="net">the fitted net</option>
+            <option value="net" selected>the fitted net</option>
+            <option value="formula">the fitted formula</option>
           </select>
         </label>
       </div>
-      <p class="chart-note">Two fitted models ship in this page and the switch above chooses between them: a polynomial formula and a small recurrent net, both over the same 35 measurements per 30 s epoch. They are two separate fits and they disagree on some epochs; neither has been judged against an expert score, so neither is the better one here. Drop a stage model file of your own beside the recording to score that night with it instead — the file's own <code>schema</code> field picks the engine that reads it, and the hypnogram names whichever model scored the night.</p>
+      <p class="chart-note">Two fitted models ship in this page and the switch above chooses between them: a polynomial formula and a small recurrent net, both over the same 35 measurements per 30 s epoch. They are two separate fits and they disagree on some epochs. The page loads with the net: it is the small network of Klimbat release v0.1.0, and the paper of that release measured it above its formula on clinic nights that neither fit read. Read the paper for the figures. Neither model has been judged on the device that made your recording. Drop a stage model file of your own beside the recording to score that night with it instead — the file's own <code>schema</code> field picks the engine that reads it, and the hypnogram names whichever model scored the night.</p>
       <p class="chart-note" id="egStatus"></p>
     </div>
 
@@ -174,8 +175,8 @@
     <p class="chart-note" style="margin-top:30px">
       <span class="dxl-stamp">Tepna · EEGDex</span> — <b>Not a medical device.</b> For personal
       wellness and research use only; not for diagnosis or treatment. Sleep stages come from a
-      fitted model over one EEG channel, no blind read has judged either of the two models this page
-      carries against an expert score, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
+      fitted model over one EEG channel, no read has judged either of the two models this page
+      carries on the device that made your recording, and they are not a polysomnogram score. Apache-2.0 · © 2026 Michal Planicka.
     </p>
     <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. The
          stage models were fitted on eight open sleep corpora, and two of the three licences ask
@@ -199,6 +200,14 @@
       and it redistributes none. © 2026 Michal Planicka for those fitted numbers, Apache-2.0.
       Each set is offered by its own creators with no warranty of any kind, and this page passes
       that on.
+      <br />
+      <b>The fitted net is the small network of Klimbat, release v0.1.0</b> (the member
+      <code>eeg/small-net</code>). That release offers the same weights, © 2026 Michal Planicka, under
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
+      Changed for this page: each weight is rounded to 6 significant digits, and nothing was fitted
+      again. Planicka M. <i>Klimbat EEG: sleep staging from one EEG channel, fitted on open data
+      only: a small network, a stager that is a coefficient table, and what an unseen clinic calls
+      deep sleep.</i>
       <br />
       <b>CC0 1.0</b> — The Bitbrain Open Access Sleep (BOAS) dataset; Surrey cEEGrid sleep data
       set; ANPHY-Sleep.
