@@ -1462,6 +1462,7 @@
       nsBadRows = 0;
     const NS_ABSENT = {}; // a pre-allocated throw target, so an absent counter costs no stack
     const axisAnchors = []; // { devMs, hostMs } — host-disciplined axis, see PPG_AXIS_EVERY
+    let axisAnchorsAbsent = 0; // HA-1: stride rows whose host or device stamp was absent
     let ns0 = null,
       t0Ms = null,
       /* THE DEVICE TIME OF THE ROW WHOSE HOST STAMP BECAME `t0Ms`, in the units the anchors carry.
@@ -1777,6 +1778,7 @@
       if (t0Ms !== null && (nsArr.length === 1 || nsArr.length % PPG_AXIS_EVERY === 0)) {
         const at = parseTimestamp(p[0]);
         if (at && isFinite(relNs)) axisAnchors.push({ devMs: relNs / 1e6, hostMs: at.tMs - t0Ms });
+        else axisAnchorsAbsent++;
       }
     }
     const n = ch0.length;
@@ -2745,6 +2747,13 @@
                (ECGDex's discipline, and deliberately ECGDex's key NAME — a consumer should not have to
                learn two spellings of one fact). */
             anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            /* HA-1 (row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`): the anchors this axis lost. This node drops an anchor with an absent
+               stamp BEFORE the spine sees it, so the spine's own `nAnchorsAbsent` reads 0 by construction;
+               the absent count is this node's. Repeats and contradictions are the spine's. Present only
+               when non-zero, the `anchorsDroppedPreResync` discipline, so a clean export keeps its bytes. */
+            nAnchorsAbsent: axisAnchorsAbsent > 0 ? axisAnchorsAbsent : undefined,
+            nDeviceRepeats: hostAx.nDeviceRepeats > 0 ? hostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: hostAx.nDeviceContradictions > 0 ? hostAx.nDeviceContradictions : undefined,
             /* ⚠️ APPLIED IS OWNED BY THE DSP THAT APPLIES THE AXIS, and this one does — see the
                `relSec[i] = (devMs + hostAx.correctionAt(devMs))` line above. Emitting it is not
                cosmetic: `pat-drift-attribution.mjs effectivePpm` reads
@@ -2811,7 +2820,10 @@
             /* Same rule, and here the floor really is `'none'`: no host anchors resolved AND the
                device concentration was never measured, so there is no timing to spend. `pat-gate.js`
                refuses on exactly this value. */
-            timingSource: rawAx && rawAx.ok ? 'host' : axisSynthetic !== false ? 'none' : 'device'
+            timingSource: rawAx && rawAx.ok ? 'host' : axisSynthetic !== false ? 'none' : 'device',
+            nAnchorsAbsent: axisAnchorsAbsent > 0 ? axisAnchorsAbsent : undefined,
+            nDeviceRepeats: hostAx.nDeviceRepeats > 0 ? hostAx.nDeviceRepeats : undefined,
+            nDeviceContradictions: hostAx.nDeviceContradictions > 0 ? hostAx.nDeviceContradictions : undefined
           }
     };
     /* `opts.seamsText` is the `…_PPGSEAMS.txt` companion's bytes when the caller paired one. LAST and
@@ -10234,6 +10246,10 @@
            unknown and §∅ forbids answering an unknown with `false`. */
         applied: r.hostAxis.applied == null ? null : r.hostAxis.applied === true,
         timingSource: r.timingSource || null,
+        // HA-1: the anchor losses, each present only when non-zero (see the parse block).
+        nAnchorsAbsent: r.hostAxis.nAnchorsAbsent > 0 ? r.hostAxis.nAnchorsAbsent : undefined,
+        nDeviceRepeats: r.hostAxis.nDeviceRepeats > 0 ? r.hostAxis.nDeviceRepeats : undefined,
+        nDeviceContradictions: r.hostAxis.nDeviceContradictions > 0 ? r.hostAxis.nDeviceContradictions : undefined,
         /* ── THE DIFFERENTIAL START CORRECTION, FORWARDED (2026-11-26) ────────────────────────────
            `recording.startEpochMs` is `t0Ms`, and the sample times a consumer rebuilds are
            host-elapsed seconds from it, so the parse layer pins the axis to 0 at the row that
