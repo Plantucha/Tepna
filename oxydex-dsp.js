@@ -3767,6 +3767,10 @@
        `stats.n` for duration and coverage. */
     var _measuredN = 0;
     for (var _mi = 0; _mi < rows.length; _mi++) if (rows[_mi].spo2 != null && isFinite(rows[_mi].spo2)) _measuredN++;
+    /* ∅ OX-5 · the SpO2 run census rides beside the basis it does NOT change (see `_spo2RunCensus`).
+       `_measuredN` above still counts every finite row, and the census only says how much of that
+       basis stood on one unchanging value. */
+    var _spo2Census = _spo2RunCensus(rows);
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr);
     var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries);
     var hb = computeHypoxicBurden(rows);
@@ -3875,6 +3879,24 @@
     /* Name the absent HR column too, for the same reason the motion branch names WHICH fault it
        found: a reader who sees `intraNightNSI` null must be able to tell why it is null. Conditional
        assignment, so a night whose rows all carry HR exports byte-identically. */
+    /* ∅ OX-5 · publish the census. The run length and its span annotate every night that reached a
+       verdict, because a reader cannot judge an ODI rate or a T90 fraction without knowing how much
+       of the measured basis held one value. `spo2ColumnStuck` names the FAULT, and it needs both
+       lanes: a frozen optical front end freezes the pulse it drives, while a healthy sleeper holds
+       one SpO2 value with a moving pulse (126 such stretches in the corpus, decision #12624).
+       Conditional assignment on the two flags, so a night that reached a verdict and a night with no
+       fault keep the shape they already had. */
+    if (_spo2Census) {
+      stats.spo2RunLongestSamples = _spo2Census.longestRunSamples;
+      stats.spo2RunLongestSec = _spo2Census.longestRunSec;
+      stats.spo2RunPulseFrozen = _spo2Census.pulseFrozenOverRun;
+      stats.spo2RunPulseSamples = _spo2Census.pulseSamplesOverRun;
+      if (_spo2Census.stuck) stats.spo2ColumnStuck = true;
+    } else {
+      /* Under a minute of measured samples the census reached NO verdict, and a reader must not read
+         "not tested" as "tested clean" (the `motionColumnStuckUnknown` rule, DA-V §2.3 F23). */
+      stats.spo2RunCensusUnknown = true;
+    }
     if (_hrAbsent) stats.hrColumnAbsent = true;
     /* ORDERING IS LOAD-BEARING (DA-V §2.3, found while fixing F15 — it is a PRE-EXISTING leak in the
        `_motionStuck` path too, not something F15 introduced). `computeSleepStabilityScore` already
@@ -5411,6 +5433,102 @@
      which is a different condition handled at the parse boundary (F15). */
   var MOTION_STUCK_MIN_SAMPLES = 60; // 1 min — below this, continuity carries no information
   var MOTION_STUCK_RUN_FRAC = 0.9; // a run covering ~the whole short record is the same evidence
+  /* ∅ OX-5 · A FROZEN SpO2 RUN STAYED IN THE MEASURED BASIS, AND NOTHING NAMED IT (Tern batch 168 F1,
+     #12436). One frozen hour at 97 % halves `odi4.rate`, and two frozen hours at 88 % publish a T90
+     fraction of 52 %. The census below measures the longest identical-SpO2 run and publishes it. Its
+     seconds leave `nSpo2`, the ODI basis, the T90 fraction and the CT dwell exactly where they are.
+
+     THE CORPUS DECIDED THE SHAPE, NOT A GUESS (decision #12624, accepted in #12625). Over 49 O2Ring
+     CSV files of the primary checkout, 1 196 697 rows at 1 Hz, 59 675 identical-SpO2 runs: median 8 s,
+     p90 39 s, p99 185 s, p99.9 988 s, longest 4524 s. 126 runs reach 600 s or more, and in every one
+     of those 126 the PULSE lane still moves. 0 runs of this corpus freeze both lanes.
+
+     So "SpO2 holds one value" is a healthy sleeper, and a detector keyed on it alone condemns 126
+     legitimate stretches. The census therefore ANNOTATES and subtracts nothing. `spo2ColumnStuck`
+     reads true only when the optical channel freezes AND the pulse lane it drives freezes with it
+     over the same span, which is what a dead optical front end looks like. That arm fires on no night
+     of this corpus by design: it names a shape nobody has measured yet, and it cuts nothing today.
+
+     ABSENCE BREAKS A RUN. A run is a claim about ONE continuous measured stretch, so a null SpO2
+     sample ends the run rather than bridging it (`_motionColumnStuck` bridges, because its question
+     is unbroken movement across a record). An absent sample never enters `nMeasured` either.
+
+     The bar is `min(absolute, frac × measured)` for the reason DEEP-AUDIT-V §2.3 F23 gives for the
+     motion twin: a fixed 600-sample bar cannot be cleared by a record of fewer than 600 samples, so
+     a wholly frozen short record would read clean. Under SPO2_STUCK_MIN_SAMPLES the question carries
+     no information, and the census returns `null` — indeterminate, never a clean bill of health. */
+  var SPO2_STUCK_RUN_SAMPLES = 600; // 10 min at the O2Ring's 1 Hz cadence — above p99.9 of the corpus
+  var SPO2_STUCK_MIN_SAMPLES = 60; // 1 min — below this, an identical run carries no information
+  var SPO2_STUCK_RUN_FRAC = 0.9; // a run covering ~the whole short record is the same evidence
+
+  function _spo2RunCensus(rows) {
+    if (!rows || !rows.length) return null;
+    var nMeasured = 0,
+      best = 0,
+      bestStart = -1,
+      bestEnd = -1,
+      run = 0,
+      runStart = -1,
+      prev = null;
+    for (var i = 0; i < rows.length; i++) {
+      var v = rows[i].spo2;
+      if (v == null || !isFinite(v)) {
+        run = 0;
+        prev = null;
+        continue;
+      }
+      nMeasured++;
+      if (prev !== null && v === prev) {
+        run++;
+      } else {
+        run = 1;
+        runStart = i;
+      }
+      prev = v;
+      if (run > best) {
+        best = run;
+        bestStart = runStart;
+        bestEnd = i;
+      }
+    }
+    if (nMeasured < SPO2_STUCK_MIN_SAMPLES) return null; // indeterminate — too short to ask
+    var bar = Math.min(SPO2_STUCK_RUN_SAMPLES, Math.ceil(SPO2_STUCK_RUN_FRAC * nMeasured));
+    /* The SPAN is a measurement, so it is null when the rows carry no usable stamps — never a sample
+       count standing in for seconds. */
+    var _stampOf = function (idx) {
+      if (idx < 0 || !rows[idx]) return null;
+      var r = rows[idx];
+      if (r.tMs != null && isFinite(r.tMs)) return r.tMs; // the canonical floating wall-clock ms
+      if (r.t instanceof Date && isFinite(r.t.getTime())) return r.t.getTime();
+      return null;
+    };
+    var sMs = _stampOf(bestStart);
+    var eMs = _stampOf(bestEnd);
+    var spanSec = sMs != null && eMs != null ? Math.round((eMs - sMs) / 1000) : null;
+    /* The pulse question over the SAME span. Fewer than two measured pulse samples cannot answer it,
+       so the answer is null and the refusal arm stays shut. */
+    var pulseSeen = 0,
+      pulseFirst = null,
+      pulseMoved = false;
+    for (var j = bestStart; j >= 0 && j <= bestEnd; j++) {
+      var h = rows[j].hr;
+      if (h == null || !isFinite(h)) continue;
+      pulseSeen++;
+      if (pulseFirst === null) pulseFirst = h;
+      else if (h !== pulseFirst) pulseMoved = true;
+    }
+    var pulseFrozen = pulseSeen < 2 ? null : !pulseMoved;
+    return {
+      nMeasured: nMeasured,
+      longestRunSamples: best,
+      longestRunSec: spanSec,
+      bar: bar,
+      pulseSamplesOverRun: pulseSeen,
+      pulseFrozenOverRun: pulseFrozen,
+      stuck: best >= bar && pulseFrozen === true
+    };
+  }
+
   function _motionColumnStuck(rows) {
     if (!rows || !rows.length) return false;
     var run = 0,
@@ -11291,6 +11409,7 @@
     computeHypoxicBurden,
     computeMotionProfile,
     _motionColumnStuck,
+    _spo2RunCensus,
     computeSleepStabilityScore,
     SELFGATE,
     selfGateDesat,
