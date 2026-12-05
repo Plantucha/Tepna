@@ -2292,3 +2292,167 @@ def test_the_clock_gap_sidecar_builds_none_of_the_stuck_rules_run_state(tmp_path
         assert not hasattr(sc, attr), f"the stuck rule's `{attr}` is not built on a clock-gap sidecar"
     assert "spo2" not in RUN_MIN_BY_STREAM, "no value rule reads the ring's SpO2 column"
     sc.close()
+
+
+# ── THE MERGE PIPELINE'S OWN COLUMNS (OB-1) ───────────────────────────────────────────────────
+# Every test below reads a column that only ONE line of the pipeline writes: the `stream`, `closed`
+# and `bracket` fields of a stale row, the before-half a merge keeps or recomputes, the after-seed
+# the following run supplies, and the window histogram the verdict line publishes as ratios. A row
+# count alone cannot see any of them, which is why each one is asserted by its own field here.
+
+
+def _ck_feed(sc, value, n, i, channel="channel 0"):
+    """`n` samples of one value on one channel, continuing the host axis at `i`."""
+    for _ in range(n):
+        sc.feed(channel, value, _phone(i))
+        i += 1
+    return i
+
+
+def test_a_stale_short_run_reaches_the_rows_as_a_span_of_its_own(tmp_path):
+    """The held value did NOT resume, so the short annotation run between them was ordinary signal.
+    It is emitted as its own span, and this pins the four arguments that emit says about it: the
+    channel it belongs to, that it CLOSED, and that its after-window was observed rather than
+    guessed. A run short of `min_run` leaves no row at all, so the whole emit was unasserted."""
+    sc = _RunSidecar(str(tmp_path / "ST_PPG.txt"), "ppg1", 4, frozenset({156}))
+    i = _ck_feed(sc, 0, 20, 0)
+    i = _ck_feed(sc, 156, 5, i)  # a declared annotation value, held as a candidate gap
+    i = _ck_feed(sc, 90, 400, i)  # a third value: the held 0 never resumed
+    sc.close()
+    rows = _rows(sc.path)
+    assert sc.errors == 0, "the stale emit raised and the isolation counted it"
+    assert sorted(r[2] for r in rows) == ["0", "156", "90"]
+    held = [r for r in rows if r[2] == "156"]
+    assert len(held) == 1, "the stale run is emitted exactly once, as a span of its own"
+    stale = held[0]
+    assert stale[1] == "channel 0", "the stale span belongs to the channel it was fed on"
+    assert stale[4] == "5"
+    assert stale[6] == "1", "it ended at a value change, so it closed"
+    assert stale[8] == "unavailable/flat", "the following run's 400 samples ARE its after-window"
+
+
+def test_a_merge_keeps_the_before_window_the_first_component_already_classified(tmp_path):
+    """`before` is recomputed at a merge ONLY when neither component reached `min_run` alone. Here
+    the first component reached it, so its own classification stands. Recomputing instead reads the
+    deque `own_before` samples early, and with both components long the window is no longer there:
+    the span then reports `unavailable` over a stretch that WAS examined."""
+    sc = _RunSidecar(str(tmp_path / "MB_PPG.txt"), "ppg1", 200, frozenset({156}))
+    i = 0
+    for k in range(500):  # a varied history: 25 distinct values, so the before-side is `varied`
+        sc.feed("channel 0", 300 + k % 25, _phone(i))
+        i += 1
+    i = _ck_feed(sc, 7, 200, i)  # reaches min_run alone and classifies its own before-window
+    i = _ck_feed(sc, 156, 3, i)
+    i = _ck_feed(sc, 7, 230, i)  # 430 own samples: a recompute would find only 345 before them
+    i = _ck_feed(sc, 50, 400, i)
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "7"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][4] == "433", "the span counts the interrupting samples too"
+    assert span[0][8] == "varied/flat"
+
+
+def test_a_span_that_only_a_merge_makes_reportable_states_its_before_window(tmp_path):
+    """The boundary case of the same line: the merged span lands EXACTLY on `min_run`. Neither
+    component was reportable, so nothing captured `before` and the merge owes it. A strict
+    comparison here leaves the span's before-side `unavailable` with the window in hand."""
+    sc = _RunSidecar(str(tmp_path / "MX_PPG.txt"), "ppg1", 5, frozenset({156}))
+    i = 0
+    for k in range(380):
+        sc.feed("channel 0", 300 + k % 25, _phone(i))
+        i += 1
+    i = _ck_feed(sc, 7, 2, i)
+    i = _ck_feed(sc, 156, 1, i)
+    i = _ck_feed(sc, 7, 2, i)  # 2 + 1 + 2 = 5, the floor itself
+    i = _ck_feed(sc, 50, 400, i)
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "7"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][4] == "5"
+    assert span[0][8] == "varied/flat"
+
+
+def test_an_interruption_of_exactly_the_bound_is_still_one_span(tmp_path):
+    """`_ANNOTATION_GAP_MAX` = 8 is inclusive, and the corpus measured the max interruption at 6.
+    A strict bound here splits the span at exactly 8: the two halves fall below `min_run` and
+    vanish, and the interruption itself is published as the only span of the stretch."""
+    sc = _RunSidecar(str(tmp_path / "GB_PPG.txt"), "ppg1", 5, frozenset({156}))
+    i = _ck_feed(sc, 7, 3, 0)
+    i = _ck_feed(sc, 156, 8, i)
+    i = _ck_feed(sc, 7, 3, i)
+    i = _ck_feed(sc, 50, 400, i)
+    sc.close()
+    rows = _rows(sc.path)
+    assert sc.errors == 0
+    assert [r[2] for r in rows if r[2] != "50"] == ["7"], "the annotation run is no span of its own"
+    assert [r for r in rows if r[2] == "7"][0][4] == "14"
+
+
+def test_an_annotation_run_after_a_span_seeds_no_after_window(tmp_path):
+    """The run that follows a span supplies its after-samples — unless that run is an annotation
+    run, whose values `_note_sample` never admits. Seeding from it would publish `flat` over a
+    stretch of marker values that were never signal, and here nothing else follows, so the honest
+    after-side is `unavailable`."""
+    sc = _RunSidecar(str(tmp_path / "AS_PPG.txt"), "ppg1", 5, frozenset({156}))
+    i = _ck_feed(sc, 7, 10, 0)
+    i = _ck_feed(sc, 156, 400, i)  # too long to be a gap, so it follows the span as a run
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "7"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][8] == "unavailable/unavailable"
+
+
+def test_the_after_seed_repeats_the_following_runs_value_not_its_index(tmp_path):
+    """The seed is the following run's VALUE repeated. Its first_index is the other candidate in
+    that row, and on a sidecar that cannot read the stream's base the index is the ABSENT form `""`
+    — a value no sample ever carries, so seeding from it adds a distinct entry and tips a 19-value
+    after-window over the `varied` threshold."""
+    sc = _RunSidecar(str(tmp_path / "SI_PPG.txt"), "ppg1", 5, frozenset({156}))
+    i = _ck_feed(sc, 7, 10, 0)
+    i = _ck_feed(sc, 310, 3, i)  # a short follower: 3 seeded samples, 372 observed after them
+    vals = [320 + k for k in range(18)] + [310]  # 19 distinct, one below BRACKET_VARIED_MIN
+    assert len(set(vals)) == BRACKET_VARIED_MIN - 1
+    for k in range(BRACKET_WINDOW - 3):
+        sc.feed("channel 0", vals[k % 19], _phone(i))
+        i += 1
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "7"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][8] == "unavailable/flat"
+
+
+def test_the_window_histogram_counts_each_run_once(tmp_path):
+    """The verdict line publishes the window histogram as ratios: the mean run length, the dominant
+    adjacent pair, and that pair's share. One window of 63 two-sample runs and one 40-sample run
+    reads 2.6 / 2,3 / 0.984. A count that starts at 1, or that subtracts, moves the mean or loses
+    the dominant pair, and the class the line states is decided on those numbers."""
+    sc = _RunSidecar(str(tmp_path / "WH_PPG.txt"), "ppg1", 5)
+    i = _ck_feed(sc, 11, 40, 0)
+    pair = (22, 11)
+    for k in range(HELD_WARMUP_RUNS + 1):  # 65 runs: 64 of them are emitted and decide the window
+        i = _ck_feed(sc, pair[k % 2], 2, i)
+    sc.close()
+    verdicts = [ln for ln in open(sc.path).read().splitlines() if "top2=" in ln]
+    assert verdicts, "the verdict line is the only place the window histogram is readable"
+    assert "ratio=2.6 top2=2,3 share=0.984" in verdicts[0]
+
+
+def test_a_merge_reads_the_before_window_from_where_the_span_actually_sits(tmp_path):
+    """`before` is captured when a run REACHES `min_run`, never earlier. A span that gets there only
+    by merging sits `own_before` samples deep in the deque, and a long span pushes the 375 samples
+    before it out of a bounded deque — so the honest before-side is `unavailable`. Capturing from
+    the first component instead publishes `varied` over a window this sidecar no longer holds."""
+    sc = _RunSidecar(str(tmp_path / "DQ_PPG.txt"), "ppg1", T_STUCK, frozenset({156}))
+    i = 0
+    for k in range(500):
+        sc.feed("channel 0", 300 + k % 25, _phone(i))
+        i += 1
+    i = _ck_feed(sc, 7, 50, i)  # short of min_run on its own, so nothing captures `before` yet
+    i = _ck_feed(sc, 156, 1, i)
+    i = _ck_feed(sc, 7, 400, i)  # 450 own samples, against a deque of 775
+    i = _ck_feed(sc, 50, 400, i)
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "7"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][4] == "451"
+    assert span[0][8] == "unavailable/flat"
