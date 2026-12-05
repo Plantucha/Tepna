@@ -729,7 +729,7 @@ import './glucodex-profile.js';
       ${cell('Sugars → mean', cc.sugarsVsMean, 'added/total sugar effect')}
       ${cell('Fiber → TIR', cc.fiberVsTIR, 'more fiber, more in-range')}
     </div>
-    ${scatter ? `<div class="mini-h" style="margin-top:8px">${carbLbl} vs daily mean glucose <span class="mini-sub">${pts.length} shared days · r = ${cc.carbsVsMean == null ? '—' : cc.carbsVsMean}</span></div>${scatter}` : ''}
+    ${scatter ? `<div class="mini-h" style="margin-top:8px">${evBadge('Mean glucose')}${carbLbl} vs daily mean glucose <span class="mini-sub">${pts.length} shared days · r = ${cc.carbsVsMean == null ? '—' : cc.carbsVsMean}</span></div>${scatter}` : ''}
     <div class="tbl-wrap show" style="margin-top:10px"><table><thead><tr><th>Day</th><th>${carbLbl}</th><th>Sugar</th><th>Fiber</th><th>Mean</th><th>TIR</th><th>CV</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="q-note" style="margin-top:10px">Pearson correlation across <b>${n.matchedDays}</b> days where both logs overlap. A positive ${carbLbl.toLowerCase()}→mean / negative ${carbLbl.toLowerCase()}→TIR is the expected diet-glucose link; fiber often protects TIR. <b>Directional, n is small, and day-totals can't see meal timing</b> — a day's carbs and its glucose are only loosely coupled without meal-level alignment. For per-meal tagging, export Cronometer's <i>timestamped servings</i> instead and it auto-seeds meal markers. <span style="opacity:.7">Correlation ≠ causation — confounded by activity, sleep, stress.</span></div>`;
   }
@@ -755,8 +755,9 @@ import './glucodex-profile.js';
       UI.tirBar(r.tir, r.nTir, r.nBridged) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
-      `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
+      `<div class="mini-h">Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
       UI.agpChart(r.hourly, { W: 720, H: 230 }) +
+      UI.agpLegend(r.hourly) +
       `<div class="q-note" style="margin-top:8px">Every day's readings collapsed onto a single 24-h day: the <b>teal line</b> is the median glucose at each time, the darker band the middle 50% (IQR), the lighter band the 10–90th percentile spread. The green zone is the ${window.GluDisp.range(70, 180)} ${window.GluDisp.label()} target. ${r.tier !== 'agp' ? '<b>Bands shown but provisional</b> — the AGP standard wants ≥14 days; with ' + (r.durDays == null ? UI.durText(r) + ' they cannot be sized' : r.durDays.toFixed(1) + ' days they will tighten as more data accrues') + '.' : '≥14 days — bands meet the AGP reporting standard.'}</div>`;
     $('agpSection').style.display = 'block';
   }
@@ -927,8 +928,8 @@ import './glucodex-profile.js';
 
     $('dailyBody').innerHTML = `
     <div class="ch-grid">
-      <div><div class="mini-h">${evBadge('Mean glucose')}Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}</div>
-      <div><div class="mini-h">${evBadge('Mean glucose')}Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}</div>
+      <div><div class="mini-h">Daily overlay <span class="mini-sub">${daysDrawn === daysCells.length ? daysCells.length + ' days' : daysDrawn + ' of ' + daysCells.length + ' days drawn (the rest hold under 3 measured points)'} · each faint line is one 24-h trace</span></div>${UI.dayOverlay(daysCells, { ymx: Math.max(300, r.max + 20) })}${UI.dayOverlayLegend(daysCells)}</div>
+      <div><div class="mini-h">Glucose distribution <span class="mini-sub">all readings · coloured by zone</span></div>${UI.distribution(dvals, { max: r.max + 20 })}${UI.distributionLegend(dvals)}</div>
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
       <table><thead><tr><th>Day</th><th>Mean</th><th>TIR</th><th>TBR</th><th>TAR</th><th>CV</th><th>GMI</th></tr></thead><tbody>${rows}</tbody></table>
@@ -1465,8 +1466,8 @@ import './glucodex-profile.js';
     ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
     <div class="ch-grid">
       <div>
-        <div class="mini-h">${evBadge('IR-risk band')}Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
-        ${scatter}
+        <div class="mini-h">Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
+        ${scatter}${UI.fusionLegend([{ x: f.autoRisk, y: f.glyVar }])}
       </div>
       <div>
         <div class="mini-h">${evBadge('IR-risk band')}Software-only IR-risk readout <span class="mini-sub">no new hardware · directional</span></div>

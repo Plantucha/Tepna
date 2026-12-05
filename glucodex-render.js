@@ -814,6 +814,45 @@ window.evBadge = evBadge;
   </svg>`;
   }
 
+  /* GB-1 · THE DISC SITS ON THE SERIES, NOT ON THE TITLE. A chart title carried the `Mean glucose` disc
+     over a median, two percentile bands, raw day traces and a histogram, and none of them is the mean.
+     Each legend below names every series its chart draws and puts one disc before each name. A series
+     that is itself a registry metric resolves through `evBadge`. A raw reading, or an order statistic
+     of the readings, has no registry entry, so it takes the `measured` disc with its own cite — the
+     registry header grades raw glucose statistics `measured`. A chart that drew nothing gets no legend. */
+  const rawDisc = (cite) => (global.MetricRegistry ? global.MetricRegistry.badge('measured', cite) : '');
+  function seriesLegend(items) {
+    if (!items.length) return '';
+    return (
+      '<div class="scope-legend">' +
+      items.map((i) => `<span>${i.ev}${i.col ? `<span class="lg-sw" style="background:${i.col}${i.op ? ';opacity:' + i.op : ''}"></span>` : ''}${i.label}</span>`).join('') +
+      '</div>'
+    );
+  }
+  function agpLegend(hourly) {
+    if (!Array.isArray(hourly) || hourly.filter(agpColumnDrawn).length < 4) return '';
+    return seriesLegend([
+      { ev: rawDisc('AGP median — the 50th percentile of the readings in each half-hour column; a direct order statistic'), col: C.teal, label: 'median' },
+      { ev: rawDisc('AGP inner band — the 25th to 75th percentile of the readings in each half-hour column; direct order statistics'), col: C.blue, op: '.5', label: 'IQR 25–75' },
+      { ev: rawDisc('AGP outer band — the 10th to 90th percentile of the readings in each half-hour column; direct order statistics'), col: C.blue, op: '.25', label: '10–90 band' }
+    ]);
+  }
+  function dayOverlayLegend(daysCells) {
+    if (!Array.isArray(daysCells) || !dayOverlayDrawn(daysCells)) return '';
+    return seriesLegend([{ ev: rawDisc('One day of sensor glucose readings on the 24-h clock — direct readings'), col: C.teal, op: '.5', label: 'one day of readings' }]);
+  }
+  function distributionLegend(vals) {
+    if (!Array.isArray(vals) || !vals.some((v) => v != null && Number.isFinite(v))) return '';
+    return seriesLegend([{ ev: rawDisc('Count of sensor glucose readings in each glucose bin — a direct count'), col: BAND.tir, label: 'readings per bin' }]);
+  }
+  function fusionLegend(items) {
+    if (!(items || []).some((i) => Number.isFinite(i.x) && Number.isFinite(i.y))) return '';
+    return seriesLegend([
+      { ev: evBadge('Autonomic risk'), label: 'x · autonomic risk' },
+      { ev: evBadge('Glycemic variability'), label: 'y · glycemic variability' }
+    ]);
+  }
+
   // ── FUSION scatter: autonomic-risk vector (x) vs glycemic variability (y) ──
   function fusionScatter(items, opts) {
     opts = opts || {};
@@ -866,6 +905,10 @@ window.evBadge = evBadge;
     dayOverlayDrawn,
     distribution,
     fusionScatter,
+    agpLegend,
+    dayOverlayLegend,
+    distributionLegend,
+    fusionLegend,
     riskGauge,
     cadToken,
     hypoCountHtml,
