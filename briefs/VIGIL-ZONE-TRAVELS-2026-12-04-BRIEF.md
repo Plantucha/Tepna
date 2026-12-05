@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED — 2026-12-04 · **Created:** 2026-12-04
+**Status:** IN-PROGRESS — 2026-12-04 · **Created:** 2026-12-04
 
 # The capture box records in the local zone of wherever it is
 
@@ -55,6 +55,11 @@ the existing `/api/clock/tz` door when the zone differs. It runs only while no s
 so no recording takes a step. The table ships with the repo, so the box needs no network. Installing
 the helper is a change on vigil, so the owner deploys it.
 
+Built (TZ-3, 2026-12-04): the table is the timezone-boundary polygon set of the pinned
+`timezonefinder` package, which the owner installs at deploy (`capture-host/requirements-gps-zone.txt`).
+The repo ships no polygon file. A nearest-point lookup over the box's own `zone1970.tab` was measured
+first, on eight probe cities. It refused Sapporo and San Francisco and named `Europe/Zurich` for Munich.
+
 ### Gap 2 — a night does not record the zone it was recorded in
 
 An off-box reader resolves a fold in its own process zone (row
@@ -93,8 +98,10 @@ value and a tripwire, not the answer.
       `zone_stated` false.
 - [ ] TZ-2: the companion measures the device zone per night and refuses an off-grid offset with a
       named reason. A test plants a device clock at UTC+9.
-- [ ] TZ-3: the helper sets the zone from a GPS fix through `/api/clock/tz`, only while no sample
-      file is open. A test plants a fix in Japan and one in Europe.
+- [x] TZ-3: the helper sets the zone from a GPS fix through `/api/clock/tz`, only while no sample
+      file is open. A test plants a fix in Japan and one in Europe. Built and tested by Wren on
+      2026-12-04: `capture-host/gps_zone.py`, `capture-host/tests/test_gps_zone.py`. The owner deploy
+      is still owed (`capture-host/systemd/tepna-gps-zone.service` lists the steps).
 - [ ] `capture-host/check.sh` passes for each unit.
 
 Fleet-Session: Kestrel
