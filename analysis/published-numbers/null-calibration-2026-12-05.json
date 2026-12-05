@@ -1,0 +1,104 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/acc-acc-control.mjs",
+  "producerCommit": "90d50bf68",
+  "invocation": [
+    "node tools/acc-acc-control.mjs",
+    "WH=15000 node tools/acc-acc-control.mjs --from 2026-07-16 --to 2026-07-28",
+    "WH=60000 node tools/acc-acc-control.mjs --from 2026-07-16 --to 2026-07-28",
+    "WH=240000 node tools/acc-acc-control.mjs --from 2026-07-16 --to 2026-07-28"
+  ],
+  "generated": "2026-12-05",
+  "inputs": {
+    "path": "~/tepna-smoketest/captures/<night>/",
+    "committed": false,
+    "note": "H10 chest ACC and Verity arm ACC written by one capture daemon on one host clock, so the true offset is 0 by construction. The tree is personal biosignal data and git ignores it, so a re-run can FLAG this record and never CLEAR it in CI. No night is named here."
+  },
+  "deterministic": "the aligner draws no random number; the arms differ only in WH, the correlation half-window, and in the night window",
+  "publishedIn": "papers/null-calibration.html, the paragraph \"Re-measured 2026-12-05\" after the dose-response paragraph",
+  "priorRecord": "analysis/published-numbers/null-calibration-2026-11-25.json. It stays, and its markers stay bound to it. This run reproduces each of its claims to the printed digit and adds the 240 s window, which that record left null.",
+  "runSeconds": {
+    "corpusWide": 5820,
+    "dose15s": 697,
+    "dose60s": 2237,
+    "dose240s": 6038
+  },
+  "population": {
+    "filesOffered": 30611,
+    "accFilesMatched": 1958,
+    "nightsKeyed": 117,
+    "corpusWide": {
+      "scored": 108,
+      "eligible": 111,
+      "excluded": 3
+    },
+    "doseResponse": {
+      "from": "2026-07-16",
+      "to": "2026-07-28",
+      "selected": 13,
+      "note": "the 13 nights the July control read; all arms judge this one population"
+    }
+  },
+  "bound": {
+    "note": "E[max spurious r] = (1/sqrt(n)) * sqrt(2 ln N), recomputed in closed form from the bin size, window half-width and search range the tool prints. Table 1 of the paper.",
+    "design": {
+      "n": 65,
+      "N": 65,
+      "eMaxSpuriousR": 0.358,
+      "rMin": 0.6
+    },
+    "wide15s": {
+      "n": 121,
+      "N": 24001,
+      "eMaxSpuriousR": 0.408,
+      "rMin": 0.35
+    },
+    "wide60s": {
+      "n": 481,
+      "N": 24001,
+      "eMaxSpuriousR": 0.205,
+      "rMin": 0.35
+    },
+    "wide240s": {
+      "n": 1921,
+      "N": 24001,
+      "eMaxSpuriousR": 0.102,
+      "rMin": 0.35
+    }
+  },
+  "claims": {
+    "note": "values EXACTLY as the paper states them. Each key of the 2026-11-25 record reproduces to the printed digit; the 240 s keys are new.",
+    "nightsScored": 108,
+    "nightsEligible": 111,
+    "fineAligned": 101,
+    "fineMedianOffsetMin": 0,
+    "fineMedianSpreadMin": 0,
+    "fineWithinFive": 101,
+    "coarseZeroMedianOffsetMin": 0.01,
+    "coarseZeroMedianSpreadMin": 90,
+    "coarseZeroWithinFive": 71,
+    "recovered39At15s": 4,
+    "recovered39At15sOf": 100,
+    "delta39At15s": -10.9,
+    "recovered175At15s": 47,
+    "delta175At15s": 9.3,
+    "boundN15": 121,
+    "boundLags15": 24001,
+    "boundE15": 0.408,
+    "boundEDesign": 0.358,
+    "boundE60": 0.205,
+    "boundE240": 0.102,
+    "doseNights": 13,
+    "doseRecovered15s": 2,
+    "doseRecovered15sOf": 13,
+    "doseDelta15s": -22.91,
+    "doseRecovered60s": 3,
+    "doseRecovered60sOf": 12,
+    "doseDelta60s": -24.38,
+    "doseRecovered240s": 5,
+    "doseRecovered240sOf": 12,
+    "doseDelta240s": -27.73,
+    "plus175Recovered240s": 10,
+    "plus175Delta240s": 17.5
+  }
+}
