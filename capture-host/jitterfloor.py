@@ -138,8 +138,44 @@ FOLD_FIT_TOL = 0.25
 def _lattice_fit(deltas: list[float], c: float) -> float:
     """Share of deltas within FOLD_FIT_TOL*c of a multiple of c — a COUNT, never a central statistic.
     The deltas of a stream with dropped frames are bimodal by construction, and a median residual over
-    a bimodal population describes whichever cluster it lands in while saying nothing about the other."""
-    return sum(1 for d in deltas if abs(d - round(d / c) * c) < c * FOLD_FIT_TOL) / len(deltas)
+    a bimodal population describes whichever cluster it lands in while saying nothing about the other.
+
+    ⛔ ZERO MULTIPLES OF A CANDIDATE IS NO FIT. A delta that rounds to `k == 0` says that no frame
+    interval elapsed, and the gap was observed, so the two statements contradict each other. The
+    tolerance is `FOLD_FIT_TOL * c`, so it grows with the candidate: against c = 4000 a 100 ms gap
+    rounds to zero multiples and lands 100 ms off the lattice, well inside a 1000 ms tolerance. Every
+    candidate COARSER than the short cluster therefore scored a perfect 1.0, and ties go to the
+    largest, so a 40× overestimate of the base read as a perfect fit. Measured 2026-12-04 on a
+    101-gap twin of 50×100 ms and 51×4000 ms: `_lattice_fit(gaps, 4000)` reads 1.000 before this
+    rule and 0.505 after it, and `_lattice_fit(gaps, 100)` reads 1.000 under both."""
+    hits = 0
+    for d in deltas:
+        k = round(d / c)
+        # The lattice of c cannot carry a gap shorter than c itself. `continue`, never `break`: the
+        # short cluster arrives first in a sorted stream, so a break would score the long one alone.
+        if k < 1:
+            continue
+        if abs(d - k * c) < c * FOLD_FIT_TOL:
+            hits += 1
+    return hits / len(deltas)
+
+
+def _low_anchor(positives: list[float]) -> float:
+    """The lower-quartile gap — the candidate ladder's second anchor, beside the median.
+
+    An order statistic over a POPULATION, so one early arrival cannot move it, and it sits in the short
+    cluster whenever that cluster holds a quarter of the gaps. A finer index widens that reach and a
+    coarser one narrows it; the quarter is the stated claim, and the test asserts this value directly
+    rather than inferring it from a base."""
+    return sorted(positives)[len(positives) // 4]
+
+
+def _candidates(med: float, low: float) -> list[float]:
+    """Every candidate base, COARSEST FIRST: each anchor over the m = 1…4 ladder, deduplicated.
+
+    Descending because ties go to the largest candidate, and ascending order would hand every tie to
+    the finest — the submultiple of the real schedule that `_folded_base` exists to refuse."""
+    return sorted({a / m for a in (med, low) for m in (1, 2, 3, 4)}, reverse=True)
 
 
 def _folded_base(host_deltas: list[float]) -> float | None:
@@ -161,9 +197,9 @@ def _folded_base(host_deltas: list[float]) -> float | None:
     is normalised.
 
     So the score counts instead: the share of deltas landing within `FOLD_FIT_TOL * c` of a multiple.
-    Ties go to the LARGEST candidate, which happens for free because `m` ascends (so `c` descends) and
-    only a STRICTLY better fit displaces the incumbent — a divisor of the true base fits equally well
-    and must not win, or the fold reports a base that is a submultiple of the real schedule."""
+    Ties go to the LARGEST candidate: the loop reads the candidates in DESCENDING order and only a
+    STRICTLY better fit displaces the incumbent — a divisor of the true base fits equally well and
+    must not win, or the fold reports a base that is a submultiple of the real schedule."""
     # ⛔ A ZERO GAP IS A REAL OBSERVATION AND NO LATTICE BASE. The host stamp carries milliseconds,
     # so two frames can share one, and that gap is 0.0 ms. A bare `min` handed `_lattice_fit` a zero
     # divisor: `night_floor` RAISED on 16 of the 98 archive nights in the 2026-08-25 → 2026-11-30
@@ -197,9 +233,30 @@ def _folded_base(host_deltas: list[float]) -> float | None:
     # fixture, whose true base 200 lies BELOW every gap it ever emits.
     smallest = min(positives)
     multiples_only = _lattice_fit(positives, smallest) >= DRAWN_CONCENTRATION
+    # 🔴 ONE CENTRAL STATISTIC CANNOT ANCHOR THE LADDER, because the ladder only DIVIDES. The base
+    # is the single-frame interval, so it sits in the SHORT cluster, and the median lands in whichever
+    # cluster holds the most members. Once the drops are the majority the true base sits near `med/40`,
+    # off a ladder that stops at `med/4`, and no candidate near it is ever scored. Measured 2026-12-04
+    # on a true twin — one carrier, one seed, and ONE delta of membership the only difference:
+    #
+    #     50×100 ms + 51×4000 ms   base 4000.0 ms   (the median sits in the LONG cluster)
+    #     51×100 ms + 50×4000 ms   base  100.0 ms   (the median sits in the SHORT cluster)
+    #
+    # So a LOW ORDER STATISTIC anchors a ladder of its own and the fit count still decides between the
+    # two. Neither half of this guard holds alone, measured on the same twin: with the median as the
+    # only anchor the 40× swing survives the zero-multiple rule, and with that rule absent c = 4000
+    # scores 1.0 and takes the tie.
+    #
+    # ⛔ NOT `min(positives)`. The minimum is ONE gap, and the zero-multiple rule gives any candidate
+    # that divides it a strictly better count than every coarser one. Measured 2026-12-04 on
+    # `[50.0] + [1000.0] * 40`: the minimum anchor reports a 50 ms base, where c = 1000 leaves that one
+    # gap unexplained and scores 0.976. A single early arrival would then set the schedule and fold
+    # every real 1000 ms gap to a zero residual — the subdivision this module already refuses, arriving
+    # from the other side. The lower-quartile gap is an order statistic over a POPULATION, so one gap
+    # cannot move it, and it sits in the short cluster whenever that cluster holds a quarter of the gaps.
+    # The median anchor stays load-bearing beside it, and keeps the coarse end of the ladder.
     best_base, best_fit = max(med, 8.0), -1.0
-    for m in (1, 2, 3, 4):
-        c = med / m
+    for c in _candidates(med, _low_anchor(positives)):
         if c < 8.0 or (not multiples_only and c < smallest * 0.9):
             break
         fit = _lattice_fit(positives, c)
