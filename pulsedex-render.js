@@ -194,7 +194,7 @@ function renderContext(r) {
     .join('');
   el.innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(r.modeWhy)}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
-      <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto · ' + tierBadge('heuristic', 'A fixed score the mode rule attaches to whichever branch it took over duration, hour of day, mean heart rate and heart-rate drift (pulsedex-dsp.js classifyRecording). It is not a probability and it measures nothing in this recording.') + r.modeConf + '%'}</div>
+      <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto · ' + evBadge('modeConfidence') + r.modeConf + '%'}</div>
     </div>${notes}`;
   el.style.display = 'block';
 }
