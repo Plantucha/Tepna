@@ -480,6 +480,20 @@
       depth: 'research',
       evidence: 'experimental',
       cite: 'Per-epoch stage series from a fitted formula over the beat series and a chest effort series. The coefficients were fitted on sleep-laboratory electrocardiogram leads and sleep-laboratory breathing belts of open corpora, and no blind read has judged this port against an expert score. Four classes: wake, light, deep and REM — `light` is neither N1 nor N2. It scores after the night, and the deep amount is not validated'
+    },
+    /* THE BUILT-IN STAGE NETWORK'S SERIES — a THIRD stage source, drawn without a switch
+       (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-2). `experimental`, and not higher: the
+       release measured the strap line blind with these networks AVERAGED WITH the waveform networks,
+       on sleep-laboratory leads, with the nights scored in padded batches. This page carries the
+       feature networks only and scores a chest-strap night alone. None of the three differences has
+       a measured score on this device. The surface publishes the series and NO stage amount. */
+    stageNet: {
+      label: 'Built-in stage network',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Four classes a 30 s epoch from the Klimbat strap feature network (release v0.1.0, five members averaged), scored after the night from the beat series. Planicka M. Klimbat Heart: sleep staging from one ECG lead, fitted on open data only: a network, a chest-strap version and a closed-form stager.'
     }
   };
 
@@ -635,7 +649,8 @@
     /* The formula card's own heading, so the series' badge resolves from the label the card renders
        and not from the fallback grade. */
     'fitted stage formula': 'stageFormula',
-    'stage formula': 'stageFormula'
+    'stage formula': 'stageFormula',
+    'built-in stage network': 'stageNet'
   };
 
   function _norm(s) {

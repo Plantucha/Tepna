@@ -373,6 +373,12 @@ export const ALLOW = [
     match: 'el.innerHTML = oxyStageNetInner(n)',
     reason:
       'the late write of the built-in stage network section, read when the section was added. oxyStageNetInner assembles markup, so the sink cannot escape its argument. Inside it every string goes through escHTML: the refusal text, the model id, the release, the licence, the first refusal reason and each limits sentence. The counts are numbers. The badge is _oxyBadgeById over a registry key. The strip is OxyDexStager.formulaSvg, which writes numbers through toFixed, colour constants, class names with the markup characters removed, and a literal label. The answer comes from the model block this page inlines and from the two numeric series of the night, so no filename and no other input string reaches the call. The slot id is checked against the same night key before the write.'
+  },
+  {
+    file: 'ecgdex-app.js',
+    match: 'body.innerHTML = _stageNetInner(r)',
+    reason:
+      'the two writes of the built-in stage network card, read when the card was added: the first draw and the late draw from the queue. _stageNetInner assembles markup, so the sink cannot escape its argument. Inside it every string goes through escapeHTML: the refusal text, the model id, the release, the licence, the first refusal reason and each limits sentence. The counts and the epoch width are numbers. The badge is evBadge over a registry key. The strip is UI.hypnogram over stage names that _stageCase made from the four class names of the model block. The answer comes from the model block this page inlines and from the beat series of the night, so no filename and no other input string reaches the builder.'
   }
 ];
 

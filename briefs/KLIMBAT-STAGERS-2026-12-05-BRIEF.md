@@ -15,8 +15,8 @@ states the blind score of its models, and this brief repeats none of those figur
 
 | unit | Dex | input | model | state |
 |---|---|---|---|---|
-| KL-1 | OxyDex | 1 Hz SpO2 and pulse rate | the oximeter feature network, five members averaged | built, this PR |
-| KL-2 | ECGDex | chest-strap beats | the strap feature network, five members averaged | open |
+| KL-1 | OxyDex | 1 Hz SpO2 and pulse rate | the oximeter feature network, five members averaged | built |
+| KL-2 | ECGDex | chest-strap beats | the strap feature network, five members averaged | built |
 | KL-3 | EEGDex | headband EEG | the small net becomes the default, only if it is byte-equal to the Klimbat `eeg/small-net` | open |
 
 Rejected, by @kestrel:
@@ -95,11 +95,58 @@ two are that night with one block blanked, and the rest come from a seeded gener
 
 ## KL-2 — ECGDex
 
-- [ ] Confirm by name that the columns of `ecgdex-stage-features.js` are the inputs of the strap
-      feature network.
-- [ ] Convert the five weight files with `tools/klimbat-seqnet-convert.mjs` and run the same parity
-      test.
-- [ ] Wire the default after EZ-1, which edits `ecgdex-dsp.js` and `ecgdex-app.js`.
+### What shipped
+
+- [x] Confirm by name that the columns of `ecgdex-stage-features.js` are the inputs of the strap
+      feature network. The network reads 261 inputs: the 155 columns of the block `ecg-hrv`, the 105
+      columns of the block `ecg-delta`, and the time of night. The names and their order equal the
+      first 261 names that the node makes: 0 differences. A test holds that on every run.
+- [x] Convert the five weight files with `tools/klimbat-seqnet-convert.mjs` and run the same parity
+      test. The file is `ecg-klimbat-feature-net-v0.1.0-f16.json`.
+- [x] Wire the network after EZ-1. `ecgdex-stager.js` scores a night, and the page shows the answer in
+      a card of its own.
+- [x] Registry entry `stageNet`, grade `experimental`.
+- [x] The notice: `THIRD-PARTY.md` and the page footer name the release, the licence, the paper and
+      the change.
+
+### The parity measurement
+
+- The reference is the network code of the release with the UNROUNDED 32-bit weights: each member
+  scored alone, then the mean.
+- The tolerance is 2e-4 on the mean posterior, and no epoch may change its stage.
+- Measured on 2026-12-05 over 4 synthetic tables, 680 epochs: the half-precision file differs by
+  1.05e-4 at worst, and 0 epochs change stage. The single-precision file differs by 1.45e-7 at worst.
+- The half-precision file is 2,905,001 bytes.
+
+Half precision ships. `tests/ecgdex-stager-tests.mjs` holds the 4 tables on every run, with a control
+that drops one member and misses the tolerance.
+
+No table is a recording. One is the seeded synthetic night of `tests/vectors/ecgdex-stage-features.json`,
+two are that night with one block blanked, and one comes from a seeded generator.
+
+### Decisions, each open to an overrule
+
+1. **A third series, and not a replacement.** The rule stager stays the answer of the node, with its
+   minutes. The formula stays on its switch. The network has a card of its own and needs no switch.
+   Rejected: the network as the answer of the node. Its use on a strap has no measurement.
+2. **Grade `experimental`.** The published strap line is the feature networks averaged with the
+   waveform networks, and this page carries the feature networks only. The paper tested on
+   sleep-laboratory leads and scored the nights in padded batches. The page scores one strap night
+   alone.
+3. **No stage minutes and no stage share.** The card shows a strip and counts epochs.
+4. **One absence policy.** `ECG_STAGE_POLICY` of the node governs the network too. The app hands it to
+   the stager.
+5. **The score is asynchronous.** The stager scores one member per tick. The card writes a late
+   answer only for the night that is still on screen.
+6. **The stager repeats two functions of `oxydex-stager.js`.** `parseNet` and `tensoriseByNames` are
+   the same arithmetic in both files. Rejected: one shared module now. It would move the identity of
+   the OxyDex bundle while other OxyDex units are open.
+
+### Open after KL-2
+
+- [ ] Move `parseNet` and `tensoriseByNames` into one shared module that both stagers load.
+- [ ] The hypnogram export of ECGDex does not carry the built-in network.
+- [ ] The network alone has no blind score on the current fit, and no score on a strap.
 
 ## KL-3 — EEGDex
 
