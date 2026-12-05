@@ -479,6 +479,9 @@ def test_web_token_reads_a_utf8_config(tmp_path):
     p = tmp_path / "config.yaml"
     p.write_bytes("web:\n  token: t\u00f6k\u00e9n\n".encode("utf-8"))
     assert gz.web_token(str(p)) == "t\u00f6k\u00e9n"
+    # A UTF-16 file with a BOM: yaml finds the encoding in the bytes, and a text-mode read cannot.
+    p.write_bytes("web:\n  token: t\u00f6k\u00e9n\n".encode("utf-16"))
+    assert gz.web_token(str(p)) == "t\u00f6k\u00e9n"
 
 
 def test_read_fix_defaults_to_gpsd_and_ten_seconds_and_takes_mode_3():
