@@ -83,6 +83,11 @@
     "n": 570,
     "nMeasured": 570,
     "nBridged": 0,
+    "compressionDayCandidates": {
+      "count": 0,
+      "min": 0,
+      "spans": []
+    },
     "nTir": 576,
     "ea1c": 5.2,
     "sd": 15,
