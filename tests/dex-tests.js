@@ -1754,7 +1754,10 @@
       /* 1 · smooth() (hrvdex-dsp.js:1152). `!isNaN(null)` is TRUE, so an absent night entered the
          trailing mean as a 0 and halved the plotted reading. */
       var sm = H.smooth([60, null, 60], 1);
-      T.eq('an absent reading is a GAP in the smoothed series, not a 0 that halves it', JSON.stringify(sm), '[60,60,60]');
+      /* HQ-1 (238 S3): the absent index keeps its hole. The old pin read '[60,60,60]', which wrote the
+         trailing mean on the day with no reading. The third value is still 60, so the absent reading
+         entered no mean as a 0. */
+      T.eq('an absent reading is a GAP in the smoothed series, not a 0 that halves it', JSON.stringify(sm), '[60,null,60]');
       T.eq('CONTROL · a real 0 is still a reading the mean carries', JSON.stringify(H.smooth([60, 0, 60], 1)), '[60,30,30]');
 
       /* 2 · day-to-day reactivity (hrvdex-dsp.js:1019). A gap of TWO days is not consecutive, so there
@@ -64335,13 +64338,17 @@
       T.ok('HRVDex._bare.smooth is reachable', !!(B && typeof B.smooth === 'function'), 'namespace not wired into env');
       if (B && typeof B.smooth === 'function') {
         var sm = B.smooth([60, null, 40], 1);
-        T.eq('a 60 beside an absent reading smooths to 60, not 30', sm[1], 60);
+        /* HQ-1 (238 S3) — this pin read `sm[1] === 60`: the day with no reading plotted the trailing
+           mean of the day before it. The hole stays, and the reading after it is not halved. */
+        T.eq('a day with no reading keeps its hole in the smoothed series', sm[1], null);
+        T.eq('…at each smoothing width, so a wide window fills no hole', JSON.stringify(B.smooth([60, null, undefined, NaN, 40], 3).slice(1, 4)), '[null,null,null]');
+        T.eq('…and the reading before the hole is not halved by it', sm[0], 60);
         T.eq('a window of one absent and one measured reading holds the measured one', sm[2], 40);
         var allAbs = B.smooth([null, null, undefined], 1);
         T.ok(
-          'an all-absent window is NaN (a gap), never 0',
+          'an all-absent window stays absent (a gap), never 0',
           allAbs.every(function (v) {
-            return isNaN(v);
+            return v == null || (typeof v === 'number' && isNaN(v));
           }),
           JSON.stringify(allAbs)
         );
@@ -74736,6 +74743,119 @@
       );
     });
 
+    /* HQ-1 (Tern batches 203, 223 and 230) — seven places where HRVDex read an absence as a value or
+       showed a window with no count. Each leg has a control that the old code also passes. */
+    group('HRVDex · a zero band power, an absent count and a partial block each stay absent (HQ-1)', 'hrvdex-dsp · hrvdex-cross · hrvdex-render · absence', function (T) {
+      var H = env.HRVDex;
+      if (!H || typeof H.derive !== 'function' || typeof H.parseRows !== 'function' || typeof H.rowFromNodeExport !== 'function') {
+        T.ok('the HRVDex headless surface is reachable', false, 'HRVDex not co-loaded in this runner — this group examined nothing');
+        return;
+      }
+      var DAY = 86400000,
+        D0 = Date.UTC(2026, 5, 1, 7);
+      function row(i, extra) {
+        var r = { _tMs: D0 + i * DAY, _rmssd: 40 + i, _sdnn: 50, _hr: 62, _meanRR: 960, _pnn50: 18, _spanMin: null };
+        for (var k in extra || {}) r[k] = extra[k];
+        return r;
+      }
+      function days(n, extraOf) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push(row(i, extraOf ? extraOf(i) : null));
+        H.derive(a);
+        return a;
+      }
+
+      /* 1 · 252 F1 — a vendor HF cell of 0 */
+      var bandHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,pNN50,Total power,HF,LF,VLF';
+      var zeroHf = H.parseRows(bandHead + '\n2026-06-04,07:00:00,58,1030,62,45,28,3200,0,1400,900\n');
+      H.derive(zeroHf);
+      T.ok('an HF cell of 0 publishes no HF n.u.', Number.isNaN(zeroHf[0].d_hfnu), 'got ' + zeroHf[0].d_hfnu);
+      T.ok('…as it publishes no LF/HF', Number.isNaN(zeroHf[0].d_lfhf), 'got ' + zeroHf[0].d_lfhf);
+      T.approx('…and the LF share beside it keeps its value', zeroHf[0].d_lfnu, (1400 / 2300) * 100, 1e-9);
+      var zeroLf = H.parseRows(bandHead + '\n2026-06-04,07:00:00,58,1030,62,45,28,3200,900,0,900\n');
+      H.derive(zeroLf);
+      T.ok('an LF cell of 0 publishes no LF n.u.', Number.isNaN(zeroLf[0].d_lfnu), 'got ' + zeroLf[0].d_lfnu);
+      var okBands = H.parseRows(bandHead + '\n2026-06-04,07:00:00,58,1030,62,45,28,3200,900,1400,900\n');
+      H.derive(okBands);
+      T.approx('CONTROL · a measured HF keeps its share', okBands[0].d_hfnu, (900 / 2300) * 100, 1e-9);
+
+      /* 2 · 252 F2 — a row that states no beat count */
+      var some = days(3, function (i) {
+        return i < 2 ? { _beats: 300 } : null;
+      });
+      T.eq('the 7-day window states how many of its rows state a beat count', some[2].d_rmssd7_beats_n, 2);
+      T.eq('…beside the count of measured days, which does not move', some[2].d_rmssd7_n, 3);
+      T.eq('a window in which no row states one publishes a measured 0', days(3)[2].d_rmssd7_beats_n, 0);
+      var noRm = [row(0, { _rmssd: null })];
+      H.derive(noRm);
+      T.eq('a window with no rMSSD reading has no beat count either', noRm[0].d_rmssd7_beats_n, null);
+      if (env.HRVCross && typeof env.HRVCross.crossNightBlock === 'function' && env.CrossNightEnvelope) {
+        var blk = env.HRVCross.crossNightBlock(some);
+        var ser = (blk && blk.series) || [];
+        T.eq('the envelope keeps each row in the population', ser.length, 3);
+        T.eq('a row with no beat count is weight-absent', ser[2] && ser[2].weightAbsent, true);
+        T.ok('CONTROL · a row that states its beats keeps the full weight', ser[0] && ser[0].weight === 1 && ser[0].weightAbsent !== true, JSON.stringify(ser[0]));
+        T.eq('the window counts the weight-absent rows', blk.window && blk.window.weightAbsentCount, 1);
+      } else T.skip('the cross-night weight leg', 'HRVCross or CrossNightEnvelope is not loaded in this lane');
+
+      /* 4 · 238 S2 — the momentum slope states its count */
+      var six = days(6);
+      T.eq('six measured days give the momentum a count of 6', six[5].d_hrv_momentum_n, 6);
+      T.ok('…and a slope', Number.isFinite(six[5].d_hrv_momentum), 'got ' + six[5].d_hrv_momentum);
+      var three = days(3);
+      T.eq('three measured days state 3', three[2].d_hrv_momentum_n, 3);
+      T.ok('…with no slope under the five-day floor', Number.isNaN(three[2].d_hrv_momentum), 'got ' + three[2].d_hrv_momentum);
+      T.eq('a window with no rMSSD day has a null count', noRm[0].d_hrv_momentum_n, null);
+
+      /* 6 · S2 — a partial stage block */
+      function viaStage(stage) {
+        return H.rowFromNodeExport({
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0) },
+          hrv: { time: { hr: 50, meanRR: 1200, sdnn: 90, rmssd: 40 }, frequency: {} },
+          sleep: { totalSleepMin: 430, stageMinutes: stage }
+        });
+      }
+      var part = viaStage({ Wake: 55, REM: 10, Light: 380 });
+      T.eq('a stage block with three buckets gives no span', part._spanMin, null);
+      T.eq('…and names the reason', part._spanReason, 'stage-block-partial');
+      T.eq('…so the row is not all-night', H.derive([part])[0].d_all_night, false);
+      var whole = viaStage({ Wake: 55, REM: 10, Light: 380, Deep: 40 });
+      T.eq('CONTROL · four buckets sum to the time in bed', whole._spanMin, 485);
+      T.eq('…with no reason', whole._spanReason, null);
+      T.eq('a bucket of 0 is a measured bucket', viaStage({ Wake: 55, REM: 0, Light: 380, Deep: 40 })._spanMin, 475);
+
+      /* 7 · 281 F1 — the only proof of the date order sits on a line with a wrong cell count */
+      var oHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,pNN50';
+      var proofShort = H.parseRows([oHead, '06/12/2026,07:00:00,58,1030,62,45,28', '06/13/2026,07:00:00,58'].join('\n'));
+      T.eq('the line with a wrong cell count is still dropped', proofShort.length, 1);
+      T.eq('…and still counted', proofShort.rowsDropped && proofShort.rowsDropped.total, 1);
+      T.eq('…but its stamp proves month-first, so 06/12 reads 12 June', new Date(proofShort[0]._tMs).toISOString().slice(0, 10), '2026-06-12');
+      var noProof = H.parseRows([oHead, '06/12/2026,07:00:00,58,1030,62,45,28'].join('\n'));
+      T.eq('CONTROL · with no proof line the default order reads 6 December', new Date(noProof[0]._tMs).toISOString().slice(0, 10), '2026-12-06');
+
+      /* 4 and 5 · the render half, from the shipped bytes */
+      var rnd = (env.sources || {})['hrvdex-render.js'];
+      if (!rnd) {
+        T.skip('hrvdex-render.js source', 'not in env.sources this lane');
+        return;
+      }
+      var mh = /\n(function hrvCountSub\(label, n\) \{[\s\S]*?\n\})\n(function hrvCountNote\(n, unit, of\) \{[\s\S]*?\n\})\n/.exec(rnd);
+      T.ok('the two count helpers are extractable from hrvdex-render.js', !!mh, mh ? 'found' : 'the anchor stopped matching — this leg tested nothing');
+      if (mh) {
+        var fns = new Function(mh[1] + '\n' + mh[2] + '\n return { sub: hrvCountSub, note: hrvCountNote };')();
+        T.eq('a caption states its count', fns.sub('rolling baseline', 5), 'rolling baseline · n=5');
+        T.eq('…and says so when there is none', fns.sub('rolling baseline', null), 'rolling baseline · no count');
+        T.eq('a sentence states its count', fns.note(9, 'day', 14), ' (9 measured days of 14)');
+        T.eq('…in the singular for one', fns.note(1, 'day', 7), ' (1 measured day of 7)');
+        T.eq('…and says so when there is none', fns.note(undefined, 'day', 7), ' (no count)');
+      }
+      T.ok('the momentum chip prints its count', /HRV trending down';\s*chips \+= `[^`]*\$\{hrvCountNote\(r\.d_hrv_momentum_n, 'day', 14\)\}/.test(rnd));
+      T.ok('the momentum tile prints its count', /sub: hrvCountSub\('14d ln\(rMSSD\) slope', r\.d_hrv_momentum_n\)/.test(rnd));
+      T.ok('the VO2 7-day tile prints its count', /sub: hrvCountSub\('rolling baseline', r\.d_vo2_roll7_n\)/.test(rnd));
+      T.ok('the SDNN z alert prints its count', /personal rolling baseline\$\{hrvCountNote\(r\.d_sdnn7_n, 'day', 7\)\}/.test(rnd));
+    });
+
     group('DMY file-lock is threaded, not just preferred (DEEP-AUDIT-II §1.10)', 'hrvdex-dsp · pulsedex-overview · integrator-dsp · clock', function (T) {
       // A Welltory-shaped export spanning 12 -> 13 June: the 06/12 rows are AMBIGUOUS (both fields <= 12)
       // while 13/06 is not. A per-row decision reads the first as 6 Dec and the second as 13 Jun.
@@ -76106,7 +76226,12 @@
          recovery debt. Each digest that holds a finite count gained it and nothing else.
          67 → 71 (Tern batch 119, HT-1): d_sdnn7_n, d_pnn50_7_n, d_stress_ac_n and d_vo2_roll7_n,
          the counts behind the SDNN z, the pNN50 slope, the Stress lag-1 and the VO2 7-day mean. */
-      T.eq('computeDerived still produces 71 derived columns', produced.length, 71);
+      /* 71 → 73 (Tern batch 203, HQ-1): d_hrv_momentum_n, the count of measured rMSSD days behind the
+         14-day slope, and d_rmssd7_beats_n, how many rows of the 7-day rMSSD window state a beat
+         count. Each digest gained the two columns and exactly 4.0: the momentum count is 4 and the
+         beat count is a measured 0. The `_hf` and `_lf` digests also lost d_hfnu or d_lfnu, which
+         was a finite 0 over a band power of 0, so their sums moved by the same 4.0. */
+      T.eq('computeDerived still produces 73 derived columns', produced.length, 73);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -76721,8 +76846,8 @@
         ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
         ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
         ['_totalPow', 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_delta'],
-        ['_hf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'],
-        ['_lf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vo2_delta'],
+        ['_hf', 'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'],
+        ['_lf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vo2_delta'],
         ['_vlf', 'd_bap d_hrv_momentum d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vo2_delta'],
         ['_stress', 'd_ans_load d_bap d_coh_energy d_crs d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
         ['_energy', 'd_ans_load d_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta d_welfare'],
@@ -76774,27 +76899,27 @@
          d_stress_ac_n and d_vo2_roll7_n where they are finite, and nothing else. With those four
          columns excluded, all 21 digests reproduce their old literals. */
       var DIGESTS = [
-        ['_hr', '53/1553.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '53/663.082438'],
-        ['_sdnn', '50/1559.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_hr', '55/1557.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '55/667.082438'],
+        ['_sdnn', '52/1563.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
         ['_rmssd', '46/1467.605837'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '58/1640.09515'],
-        ['_pnn50', '58/2126.436466'],
-        ['_amo50', '58/1640.756307'],
-        ['_mode', '58/1640.756307'],
-        ['_totalPow', '55/1562.899399'],
-        ['_hf', '50/685.657608'],
-        ['_lf', '52/1625.406149'],
-        ['_vlf', '56/1633.49236'],
-        ['_stress', '51/1589.956881'],
-        ['_energy', '50/1683.635281'],
-        ['_focus', '52/1687.970349'],
-        ['_sns', '52/1685.314502'],
-        ['_psns', '51/1683.363304'],
-        ['_coherence', '50/1586.211306'],
-        ['_hrv', '59/1691.743149'],
-        ['_cv', '59/1691.743149'],
-        ['_spanMin', '59/1691.743149']
+        ['_mxdmn', '60/1644.09515'],
+        ['_pnn50', '60/2130.436466'],
+        ['_amo50', '60/1644.756307'],
+        ['_mode', '60/1644.756307'],
+        ['_totalPow', '57/1566.899399'],
+        ['_hf', '51/689.657608'],
+        ['_lf', '53/1629.406149'],
+        ['_vlf', '58/1637.49236'],
+        ['_stress', '53/1593.956881'],
+        ['_energy', '52/1687.635281'],
+        ['_focus', '54/1691.970349'],
+        ['_sns', '54/1689.314502'],
+        ['_psns', '53/1687.363304'],
+        ['_coherence', '52/1590.211306'],
+        ['_hrv', '61/1695.743149'],
+        ['_cv', '61/1695.743149'],
+        ['_spanMin', '61/1695.743149']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -77167,17 +77292,17 @@
       T.eq(
         '_hf and _lf both absent',
         shape(at(3, { _hf: 0, _lf: 0 })),
-        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
       );
       T.eq(
         '_lf and _vlf both absent',
         shape(at(3, { _lf: 0, _vlf: 0 })),
-        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
       );
       T.eq(
         'all three bands absent',
         shape(at(3, { _hf: 0, _lf: 0, _vlf: 0 })),
-        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
       );
       T.eq(
         '_totalPow and _vlf both absent',

@@ -425,7 +425,12 @@
         unit: 'recording',
         items: list,
         t0Of: (r) => (r && isFinite(r._tMs) ? r._tMs : null),
-        weightOf: () => 1,
+        /* HQ-1 (Tern batch 203, 252 F2) — A ROW THAT STATES NO BEAT COUNT HAS NO MEASURED WEIGHT. The
+           rule answered 1 for every row, so a row with no count weighed as one full reading. A row
+           that states `_beats` keeps 1. A row that states none answers null, and the envelope marks
+           it `weightAbsent` and keeps it in the population (reduced coverage annotates). The weights
+           still follow no coverage share, so `coverageWeighted` stays false. */
+        weightOf: (r) => (r && typeof r._beats === 'number' && isFinite(r._beats) ? 1 : null),
         coverageWeighted: false,
         crossNight: crossNight,
         metrics: METRICS

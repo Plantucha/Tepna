@@ -381,7 +381,7 @@ function renderHero(r, prev) {
     const c = mom > 0 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
     const a = mom > 0 ? '↗' : mom > -0.01 ? '→' : '↘';
     const t = mom > 0 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
-    chips += `<div class="readiness-zone-chip ${c}">${a} ${t}</div>`;
+    chips += `<div class="readiness-zone-chip ${c}">${a} ${t}${hrvCountNote(r.d_hrv_momentum_n, 'day', 14)}</div>`;
   }
   const debt = num(r.d_recovery_debt);
   if (debt != null) {
@@ -525,6 +525,15 @@ const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v <
    caption says so, never a bare label that implies a full week. */
 function hrvBaselineSub(n) {
   return Number.isFinite(n) ? 'vs 7d baseline · n=' + n : 'vs 7d baseline · no count';
+}
+/* ∅ HQ-1 (Tern batches 203 and 223) — the same rule for three more figures that showed a window and
+   no count: the momentum chip and tile, the VO2 7-day tile and the SDNN z alert. `hrvCountSub` writes
+   a caption and `hrvCountNote` writes the words for a sentence. With no count, each says so. */
+function hrvCountSub(label, n) {
+  return Number.isFinite(n) ? label + ' · n=' + n : label + ' · no count';
+}
+function hrvCountNote(n, unit, of) {
+  return Number.isFinite(n) ? ' (' + n + ' measured ' + unit + (n === 1 ? '' : 's') + ' of ' + of + ')' : ' (no count)';
 }
 
 function renderKPIs(rows) {
@@ -674,7 +683,7 @@ function renderKPIs(rows) {
     {
       label: 'VO2 7d Avg',
       val: r.d_vo2_roll7 != null ? r.d_vo2_roll7.toFixed(1) : undefined,
-      sub: 'rolling baseline',
+      sub: hrvCountSub('rolling baseline', r.d_vo2_roll7_n),
       color: kgrade(r.d_vo2_roll7, (x) => (x >= 43 ? 'good' : x >= 40 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
@@ -702,7 +711,7 @@ function renderKPIs(rows) {
     {
       label: 'HRV Momentum',
       val: r.d_hrv_momentum != null && !isNaN(r.d_hrv_momentum) ? (r.d_hrv_momentum > 0 ? '+' : '') + r.d_hrv_momentum.toFixed(4) : undefined,
-      sub: '14d ln(rMSSD) slope',
+      sub: hrvCountSub('14d ln(rMSSD) slope', r.d_hrv_momentum_n),
       color: kgrade(r.d_hrv_momentum, (x) => (x > 0 ? 'good' : x > -0.01 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
@@ -965,7 +974,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📊',
-      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN more than 1.5 SD below personal rolling baseline.`
+      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN more than 1.5 SD below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
     });
   if (r._coherence > 70 && r._energy > 55)
     alerts.push({
@@ -1941,6 +1950,7 @@ const TABLE_COLS = [
   { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: (v) => (v > 45 ? 'green' : v > 30 ? 'yellow' : 'red') },
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
+  { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
