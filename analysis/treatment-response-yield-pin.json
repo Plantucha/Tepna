@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "e6c7839fada5"
+      "oxydex-dsp.js": "a8a91f2a4ce8"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -683,11 +683,18 @@
       "old": "8513b0512b49",
       "new": "46970a78d5fc",
       "reason": "RX-1 (Tern batches 142, 166, 169, 179 and 198), rebased onto PR-3. One admission test governs the band medians and the LF/HF median, lombScargle returns the span its bands were drawn over, pdDropVerdict publishes discontinuous, _pdBandMs2 keeps three significant figures under 1 ms2, and _pdZeroTally keeps a caller with no nZeroIn key apart from a key that holds no count. Three paper-scale re-cuts over these changes each read 233 tx and 239 flat from 900 and 900 candidates, so only the digest moved. The rebase onto PR-3 moved the base digest from 54ba4007027a to 8513b0512b49, so this one note replaces the three the branch recorded against the older base."
+    },
+    {
+      "date": "2026-12-05",
+      "file": "oxydex-dsp.js",
+      "old": "e6c7839fada5",
+      "new": "a8a91f2a4ce8",
+      "reason": "OX-5 (Tern batch 168 F1): _spo2RunCensus publishes the longest identical-SpO2 run and its span, and spo2ColumnStuck needs the pulse lane frozen too. No detector reads the new keys, and the measured basis does not move. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, the same counts the pin held before."
     }
   ],
-  "measuredAt": "2026-12-04T19:40:10.350Z",
+  "measuredAt": "2026-12-05T00:10:41.618Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "d286a29dd"
+    "commit": "d38dfa927"
   }
 }
