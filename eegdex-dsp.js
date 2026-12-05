@@ -297,6 +297,62 @@
     return { flatShare: +(rc.flatSamples / rc.finite).toFixed(4), railShare: rc.railable ? +(rc.railSamples / rc.finite).toFixed(4) : null };
   }
 
+  /* MAINS TONE SHARE (residue row 2026-12-04-eegdex-an-open-input-with-line-noise-stages-as-sleep).
+     An open lead neither rails nor holds a constant run, so the run census passes it, and the fit
+     staged it. This reads the share of the epoch's variance that one sinusoid at a mains line
+     holds. A Hann-windowed Goertzel sweep covers each line ±0.3 Hz in 0.1 Hz steps, because mains
+     drifts. For one tone of amplitude A the peak gives A = 2|X|/Σw, and the share is (A²/2) over
+     the windowed variance, so a pure tone reads 1 and broadband noise reads near 0. It is null when
+     the rate cannot hold the line, never 0, and null when a sample is not finite. */
+  var MAINS_LINES_HZ = [50, 60];
+  var MAINS_REFUSE_SHARE = 0.5;
+  function epochMainsShare(sig, from, to, fs) {
+    var n = to - from;
+    if (!sig || !(fs > 0) || n < fs * 5) return null;
+    var lines = MAINS_LINES_HZ.filter(function (f0) {
+      return fs > 2 * (f0 + 0.3);
+    });
+    if (!lines.length) return null;
+    var mean = 0,
+      i;
+    for (i = from; i < to; i++) {
+      if (!isFinite(sig[i])) return null;
+      mean += sig[i];
+    }
+    mean /= n;
+    var sw = 0,
+      sw2 = 0,
+      e = 0,
+      xs = new Float64Array(n);
+    for (i = 0; i < n; i++) {
+      var w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1)));
+      xs[i] = (sig[from + i] - mean) * w;
+      sw += w;
+      sw2 += w * w;
+      e += xs[i] * xs[i];
+    }
+    var variance = e / sw2;
+    if (!(variance > 0)) return null;
+    var best = 0;
+    lines.forEach(function (f0) {
+      for (var k = -3; k <= 3; k++) {
+        var om = (2 * Math.PI * (f0 + k * 0.1)) / fs,
+          c = 2 * Math.cos(om),
+          s1 = 0,
+          s2 = 0;
+        for (var j = 0; j < n; j++) {
+          var s0 = xs[j] + c * s1 - s2;
+          s2 = s1;
+          s1 = s0;
+        }
+        var pw = s1 * s1 + s2 * s2 - c * s1 * s2;
+        var share = (2 * pw) / (sw * sw * variance);
+        if (share > best) best = share;
+      }
+    });
+    return +Math.min(1, best).toFixed(4);
+  }
+
   function epochBands(sig, from, to, fs, opts) {
     var n = to - from;
     if (!(fs > 0) || n < fs * 5) return null; // under 5 s is not an epoch
@@ -874,20 +930,23 @@
          evaluator's when the signal is whole and the fit still could not read it. */
       var sigAbs = epochDiscontinuity(sig, i * spe, (i + 1) * spe, fs, rng),
         shares = epochRunShares(sig, i * spe, (i + 1) * spe, fs, rng),
-        st2 = sigAbs ? null : stages[i];
+        mainsShare = sigAbs ? null : epochMainsShare(sig, i * spe, (i + 1) * spe, fs),
+        mainsOpen = mainsShare != null && mainsShare >= MAINS_REFUSE_SHARE,
+        st2 = sigAbs || mainsOpen ? null : stages[i];
       hypnogram.push({
         epoch: i,
         tMs: rec.t0Ms == null ? null : rec.t0Ms + i * EPOCH_SEC * 1000 + (corrMs ? corrMs[i] : 0),
         stage: st2,
-        conf: sigAbs ? null : confs[i],
+        conf: sigAbs || mainsOpen ? null : confs[i],
         /* THE DEEP SCORE BESIDE THE STAGE (brief §7 item 6). It is the deep class's posterior for
            THIS epoch, from the same model that named the stage, so a reader sees how near a light
            epoch came to deep rather than only the class that won. It is not a heart-signal figure
            and no cardiac input reaches it. */
-        deepScore: sigAbs ? null : deeps[i],
-        absentReason: st2 == null ? sigAbs || reasons[i] || 'unscorable' : null,
+        deepScore: sigAbs || mainsOpen ? null : deeps[i],
+        absentReason: st2 == null ? sigAbs || (mainsOpen ? 'mains-dominated' : null) || reasons[i] || 'unscorable' : null,
         flatShare: shares.flatShare,
-        railShare: shares.railShare
+        railShare: shares.railShare,
+        mainsShare: mainsShare
       });
       if (st2 == null) nNull++;
       else if (counts[st2] != null) counts[st2]++;
@@ -3014,6 +3073,7 @@
     epochAbsence: epochAbsence,
     sleepArchitecture: sleepArchitecture,
     epochRunShares: epochRunShares,
+    epochMainsShare: epochMainsShare,
     swaTrend: swaTrend,
     remPeriodSpans: remPeriodSpans,
     detectSpindles: detectSpindles,
