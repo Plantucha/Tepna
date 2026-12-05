@@ -93,8 +93,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "953d44576e7b",
-        "computeHash": "4e1208e16206"
+        "manifestHash": "0d3569aeb7d5",
+        "computeHash": "e7a8758fbecd"
       },
       "evidence": {
         "envelopeRef": null,
@@ -106,7 +106,7 @@
         "n": 338,
         "durationMin": 6.5,
         "analyzablePct": 97,
-        "coveragePct": 97
+        "coveragePct": 100
       },
       "uncertainty": null,
       "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the device-PPI cross-check in `validation` is a comparison, not an interval)"
@@ -123,8 +123,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "953d44576e7b",
-        "computeHash": "4e1208e16206"
+        "manifestHash": "0d3569aeb7d5",
+        "computeHash": "e7a8758fbecd"
       },
       "evidence": {
         "envelopeRef": null,
@@ -136,7 +136,7 @@
         "n": 338,
         "durationMin": 6.5,
         "analyzablePct": 97,
-        "coveragePct": 97
+        "coveragePct": 100
       },
       "uncertainty": null,
       "uncertaintyReason": "not estimated — this node carries no uncertainty model for whole-record HRV summaries (the device-PPI cross-check in `validation` is a comparison, not an interval)"

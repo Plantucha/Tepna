@@ -22731,7 +22731,15 @@
          (restore the unguarded `Math.round(cleanBeatPct * ...)`) reddens the analyzable leg alone. */
       T.eq('a beat population of zero publishes NO clean-beat share', dead.cleanBeatPct, null);
       T.eq('...no analyzable share either', dead.analyzablePct, null);
-      T.eq('...and `coveragePct`, which republishes the clean-beat share, is null too', dead.coveragePct, null);
+      /* PG-4 · `coveragePct` IS NO LONGER THE CLEAN-BEAT SHARE. It is the share of the record's own
+         samples that an optical channel measured, so this plant — every sample at one value — reads
+         a MEASURED 0 rather than a refusal: the envelope was examined and held no signal, and that
+         zero is the reason the two beat shares above refuse. Before PG-4 this record published
+         `coveragePct 100`, which is the defect C1 measured. */
+      T.eq('PG-4 · the envelope share reads a MEASURED zero on a dead record, never a defaulted 100', dead.coveragePct, 0);
+      T.eq('...and a measured share carries no reason', dead.coveragePctReason, null);
+      T.eq('...the census behind it names the whole record', dead.coverageAbsentSamples, dead.coverageOfSamples);
+      T.ok('...and the control record measured an envelope of its own', live.coveragePct > 0, 'live coveragePct=' + live.coveragePct);
       T.ok(
         'the two reasons are DIFFERENT, and each names its own cause rather than the other one',
         dead.cleanBeatPctReason !== dead.analyzablePctReason &&
@@ -22825,10 +22833,22 @@
         var richDead = richOf(dead);
         var richLive = richOf(live);
         var rq = (richDead && richDead.quality) || {};
-        T.eq('`coveragePctReason` on the analyze result IS the clean-beat cause, by alias', dead.coveragePctReason, dead.cleanBeatPctReason);
+        /* PG-4 · the two causes are now INDEPENDENT: the clean-beat share refuses over an absent beat
+           population, while the envelope share was measured and reads 0. A reader of one must not be
+           sent to the other's sentence. */
+        T.ok('PG-4 · the coverage cause is no longer the clean-beat cause', dead.coveragePctReason !== dead.cleanBeatPctReason, 'cov=' + dead.coveragePctReason + ' clean=' + dead.cleanBeatPctReason);
         T.eq('the rich export publishes the clean-beat cause beside the null share', rq.cleanBeatPctReason, dead.cleanBeatPctReason);
         T.eq('...the analyzable cause too, each the producer\u2019s own sentence', rq.analyzablePctReason, dead.analyzablePctReason);
-        T.eq('...and the coverage cause, which borrows the clean-beat one', rq.coveragePctReason, dead.coveragePctReason);
+        T.ok(
+          '...and the coverage cause rides only when the share is unmeasured, which it is not here',
+          !('coveragePctReason' in rq),
+          'keys: ' +
+            Object.keys(rq)
+              .filter(function (k) {
+                return /Reason$/.test(k);
+              })
+              .join(',')
+        );
         T.eq(
           'the spread stays CONDITIONAL: a scored night exports none of the three keys',
           JSON.stringify(
@@ -74239,6 +74259,158 @@
         T.eq('CONTROL · the old denominator took 1 ms and published the short axis as a balance figure', +(ax.sd1v / (ax.sd2v || 1)).toFixed(3), ax.sd1v);
       }
     });
+    group('PpgDex coverage is a TIME share, and a lost record names the capture (PG-4)', 'ppgdex-dsp · absence · coverage · envelope', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG + analyze available', 'PPGDSP not co-loaded');
+        return;
+      }
+      /* WHY THIS EXISTS (C1 + C7 of Shrike `ABS-ppgdex-dsp.md`, Tern batch 53). `coveragePct` was an
+         ALIAS of `cleanBeatPct`, a BEAT share. A span with no pulse places no beat, so it entered
+         neither side of the division: the source measured `coveragePct 96` on a 600 s record whose
+         last 300 s sat at the ambient level, beside that record's own `flatline 50 % of samples`.
+         The bus contract gives the name to the envelope share (`dex-contracts.js`: "null =
+         UNMEASURABLE (no envelope), never a defaulted 100"), and the sibling node already computes
+         it that way (`ecgdex-dsp.js`, `coveragePct = activeSec / spanSec`).
+
+         THE PLANT IS THE SOURCE'S OWN. 600 s at 55 Hz is 33000 samples; the second half sits at the
+         ambient level on all three channels, so 16500 samples carry no envelope — the two numbers
+         C1 reports from `pinnedCoverage`. The control is the same layout, pulsatile throughout, so
+         no arm below can fire unconditionally. */
+      var p2 = function (x) {
+        return String(x).padStart(2, '0');
+      };
+      var file = function (secs, deadFromSec) {
+        var fs = 55,
+          n = Math.round(secs * fs),
+          step = 1000 / fs;
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < n; i++) {
+          var t = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + Math.round(i * step));
+          var ts =
+            t.getUTCFullYear() +
+            '-' +
+            p2(t.getUTCMonth() + 1) +
+            '-' +
+            p2(t.getUTCDate()) +
+            ' ' +
+            p2(t.getUTCHours()) +
+            ':' +
+            p2(t.getUTCMinutes()) +
+            ':' +
+            p2(t.getUTCSeconds()) +
+            '.' +
+            String(t.getUTCMilliseconds()).padStart(3, '0');
+          var ph = (i / fs) % 1;
+          var w = Math.exp(-Math.pow((ph - 0.15) / 0.07, 2)) + 0.35 * Math.exp(-Math.pow((ph - 0.42) / 0.1, 2)) - 0.15 * Math.exp(-Math.pow((ph - 0.75) / 0.25, 2));
+          var live = deadFromSec == null || i / fs < deadFromSec;
+          var v = live ? 20000 + 800 * w : 0;
+          out.push(ts + ';' + Math.round(i * step * 1e6) + ';' + Math.round(v) + ';' + Math.round(v * 0.95 + 30) + ';' + Math.round(v * 1.03 - 25) + ';400');
+        }
+        return out.join('\n');
+      };
+      var run = function (text) {
+        try {
+          return P.analyze(P.parsePPG(text, undefined), null);
+        } catch (e) {
+          return { error: String(e.message) };
+        }
+      };
+      var half = run(file(600, 300));
+      var full = run(file(600, null));
+      // ── ANTI-VACUITY ──
+      T.ok(
+        'the half-lost plant still carries a beat train, so this is about a half-dead night and not a dead one',
+        half && half.nBeats > 200,
+        'nBeats=' + (half && half.nBeats) + ' err=' + (half && half.error)
+      );
+      T.ok('...and the control carries one over the whole record', full && full.nBeats > 400, 'nBeats=' + (full && full.nBeats) + ' err=' + (full && full.error));
+      T.ok('ANTI-VACUITY · the beat share on the half-lost plant is HIGH, which is what made the old alias read 96 %', half.cleanBeatPct > 80, 'cleanBeatPct=' + half.cleanBeatPct);
+
+      // ── THE ENVELOPE SHARE ──
+      T.ok('PG-4 · half a lost record reads about HALF the envelope, not 96 %', half.coveragePct > 45 && half.coveragePct < 55, 'coveragePct=' + half.coveragePct);
+      T.eq('...and the census names the samples no channel measured', half.coverageAbsentSamples, 16500);
+      T.eq('...over the record\u2019s own sample count', half.coverageOfSamples, 33000);
+      T.eq('...counted once across the three channels, never summed per channel', half.coverageChannels, 3);
+      T.eq('CONTROL · a record that held signal throughout reads a full envelope', full.coveragePct, 100);
+      T.eq('CONTROL · and no reason rides a measured share', full.coveragePctReason, null);
+
+      // ── THE PRODUCT READS IT ──
+      T.ok(
+        'PG-4 · the analyzable share falls with the envelope, which the beat share alone cannot see',
+        half.analyzablePct < half.cleanBeatPct * 0.6,
+        'analyzable=' + half.analyzablePct + ' clean=' + half.cleanBeatPct
+      );
+      T.eq('CONTROL · on a full envelope the analyzable share is the beat share again (no motion stream here)', full.analyzablePct, full.cleanBeatPct);
+      T.ok('🔴 the two are NO LONGER EQUAL, so nothing may read one for the other', half.coveragePct !== half.cleanBeatPct, 'cov=' + half.coveragePct + ' clean=' + half.cleanBeatPct);
+
+      // ── C7 · THE DEAD RECORD NAMES THE CAPTURE, NOT THE REPAIR ARM ──
+      /* THE PLANT CANNOT REACH THIS ARM, AND THAT IS WHY THE PRODUCER IS DRIVEN. An all-zero record
+         places NO beat, so the earlier arm ("no beats were detected") answers it, which is already
+         right. C7's record is the harder one: the detector places feet on NOISE, every interval is
+         rejected, and the rate reads 100 % over a population that was never signal. Driving the
+         reason chain from the source states the ordering directly, the way this file drives the
+         share block above. */
+      var src = (env.sources || {})['ppgdex-dsp.js'] || '';
+      var c0 = src.indexOf('const hrvLowConfidenceReason = hrvShapeViolation');
+      var c1 = src.indexOf('// tier (mirror ECGDex)', c0);
+      T.ok('the reason chain is a single declaration this test can drive', c0 > 0 && c1 > c0, 'start=' + c0 + ' end=' + c1);
+      if (c0 < 0 || c1 < c0) return;
+      var reasonBlock = src.slice(c0, c1);
+      var reasonOf = function (o) {
+        var fn = new Function(
+          'hrvShapeViolation',
+          'td',
+          'sdnnRobust',
+          'r1',
+          'analyzablePct',
+          'nn',
+          'rr',
+          'correctionRate',
+          'coveragePct',
+          'hrvOmitRefusal',
+          'nOmitKept',
+          'spansOmit',
+          'nPinKept',
+          'nGapKept',
+          'hrvLowConfidence',
+          reasonBlock + '\nreturn hrvLowConfidenceReason;'
+        );
+        return fn(
+          false,
+          { rmssd: 20 },
+          20,
+          function (v) {
+            return Math.round(v * 10) / 10;
+          },
+          o.analyzablePct,
+          { length: o.nnLen },
+          { length: o.rrLen },
+          o.correctionRate,
+          o.coveragePct,
+          false,
+          0,
+          [],
+          0,
+          0,
+          o.low === undefined ? true : o.low
+        );
+      };
+      var lost = reasonOf({ analyzablePct: 0, nnLen: 0, rrLen: 6, correctionRate: 100, coveragePct: 0 });
+      T.ok('PG-4 · C7 · an empty surviving population names ITSELF, before the repair arm', /no usable interval/.test(String(lost)), 'reason=' + lost);
+      T.ok('...it never calls a dead capture a heavy repair', String(lost).indexOf('heavy correction') < 0, 'reason=' + lost);
+      T.ok('...and it keeps the rate a reader already saw, beside the coverage that explains it', /100% correction rate/.test(String(lost)) && /coverage 0%/.test(String(lost)), 'reason=' + lost);
+      var repaired = reasonOf({ analyzablePct: 80, nnLen: 40, rrLen: 60, correctionRate: 100, coveragePct: 100 });
+      T.ok('🔴 CONTROL · the repair arm still fires when intervals DID survive — the new arm is narrow', /heavy correction/.test(String(repaired)), 'reason=' + repaired);
+      var clean = reasonOf({ analyzablePct: 90, nnLen: 100, rrLen: 100, correctionRate: 2, coveragePct: 100, low: false });
+      T.eq('🔴 CONTROL · a good record still reads no reason at all', clean, null);
+
+      // ── AND THE DEAD PLANT KEEPS ITS OWN, EARLIER SENTENCE ──
+      var dead = run(file(300, 0));
+      T.eq('ANTI-VACUITY · the dead plant measured no envelope at all', dead.coveragePct, 0);
+      T.ok('a record with NO beats still names the beats, which is the stronger fact', /no beats were detected/.test(String(dead.hrvLowConfidenceReason)), 'reason=' + dead.hrvLowConfidenceReason);
+      T.eq('...while the record still reads as low confidence', dead.hrvLowConfidence, true);
+    });
     group('∅ PpgDex absence — motion rejection refuses when the gate never ran, plus four pinned fs refusals', 'ppgdex-dsp · ppgdex-app · ppgdex-profile · absence', function (T) {
       var src = env.sources || {};
       var dsp = src['ppgdex-dsp.js'] || '';
@@ -74312,12 +74484,20 @@
       T.ok('the discount and the share are declared together', b0 > 0 && b1 > b0, 'start=' + b0 + ' end=' + b1);
       if (b0 < 0 || b1 < b0) return;
       var shareBlock = dsp.slice(b0, b1 + 1);
-      var share = function (pct, clean) {
-        return new Function('motionRejectedPct', 'cleanBeatPct', shareBlock + '\nreturn analyzablePct;')(pct, clean);
+      /* PG-4 · THE SHARE NOW READS THREE FACTORS, SO THE DRIVER INJECTS THE THIRD. `_covFactor` is
+         the envelope share the record measured, declared above this block beside `coveragePct`.
+         A driver that passed only two factors would have tested a formula the node no longer
+         computes. Full coverage (1) reproduces every number this block published before PG-4. */
+      var share = function (pct, clean, cov) {
+        return new Function('motionRejectedPct', 'cleanBeatPct', '_covFactor', shareBlock + '\nreturn analyzablePct;')(pct, clean, cov === undefined ? 1 : cov);
       };
       T.eq('an unexamined gate discounts nothing, so the share stays the clean-beat share', share(null, 82), 82);
       T.eq('a measured 50 percent gate halves the share', share(50, 82), 41);
       T.eq('an unmeasured beat population still refuses the share', share(null, null), null);
+      T.eq('PG-4 · half the envelope halves the share — a beat share over half a record is not 82 % analyzable', share(null, 82, 0.5), 41);
+      T.eq('PG-4 · a dead envelope leaves nothing analyzable, and it is a measured 0, not a refusal', share(null, 82, 0), 0);
+      T.eq('PG-4 · an UNMEASURED envelope refuses the product rather than reading as full coverage', share(null, 82, null), null);
+      T.eq('PG-4 · the motion gate and the envelope compound, they do not override each other', share(50, 82, 0.5), 21);
       T.ok('the discount is explicit, never `1 - null / 100`', /const motionDiscount = motionRejectedPct == null \? 0 :/.test(dsp), shareBlock.split('\n').pop());
       // CONTROL · the numbers do NOT move here, which is why no golden output changes value
       T.eq('CONTROL · the retired arithmetic read the same share, so this half is a readability fix', Math.round(82 * (1 - 0 / 100)), 82);
