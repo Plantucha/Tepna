@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d94cb8292ced" data-compute-hash="16b604142b2f">
+<html lang="en" data-manifest-hash="84d962f8a5b4" data-compute-hash="3498e95e70b2">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-xcNXbR7UJyI2aOFPYZeF7tHBg46ynJGRaPx31wKldUM=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-eOuKi28/dASUxff0v8qWMSuKgsKp/Hgw2KYqUgZNdjE=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-fRYi2430hcNNAT9mrxTzfmJTxCNKlkK+3uw1cI3yNCo=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.6.0</title>
@@ -2726,8 +2726,31 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 @media(max-width:1080px){#exportBar{bottom:60px !important}.mobile-nav{left:0 !important}.mobile-nav-item{text-decoration:none}.main-content{padding-bottom:124px}}
 @media print{.mobile-nav{display:none !important}}
 </style>
+<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
+<meta name="description" content="Raw IMU → body position, actigraphy, motion quality. MotionDex is the local IMU analyzer for Polar Verity Sense · H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<link rel="canonical" href="https://tepna.net/MotionDex">
+<meta name="theme-color" content="#070A0E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tepna">
+<meta property="og:title" content="MotionDex — IMU analyzer · Tepna">
+<meta property="og:description" content="Raw IMU → body position, actigraphy, motion quality. MotionDex is the local IMU analyzer for Polar Verity Sense · H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta property="og:url" content="https://tepna.net/MotionDex">
+<meta property="og:image" content="https://tepna.net/tepna-og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MotionDex — IMU analyzer · Tepna">
+<meta name="twitter:description" content="Raw IMU → body position, actigraphy, motion quality. MotionDex is the local IMU analyzer for Polar Verity Sense · H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
+<meta name="twitter:image" content="https://tepna.net/tepna-og.png">
+<!-- /meta:auto -->
 </head>
 <body>
+<noscript>
+  <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
+    <h1>MotionDex — Motion / IMU Analyzer</h1>
+    <p>Raw IMU streams (Polar Verity Sense, Polar H10) → body position, actigraphy and motion quality. 100% in your browser: no upload, no account.</p>
+    <p><strong>MotionDex is an interactive analyzer that requires JavaScript.</strong> For the full method &amp; metric reference, read <a href="MotionDex%20Reference.html">the MotionDex Reference guide</a>, or see the <a href="index.html">Tepna suite overview</a>.</p>
+    <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
+  </div>
+</noscript>
 <button id="themeBtn" class="theme-toggle">☀️ Light</button>
 
 <div class="app-shell">
@@ -8298,14 +8321,26 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     }
     return n;
   }
-  // Fallback for a headerless/unknown file: the LAST THREE numeric columns. Correct for BOTH the 5-
-  // and 6-column layouts and for any future LEADING column, because XYZ is always the tail.
+  /* ∅ THE TAIL MAP KNOWS THE AXES, NOT THE STAMPS. XYZ is always the tail, so a leading column cannot move
+     the axes, but it moves both stamp fields, and the map used to name them `phone: 0` and `ns: 1`
+     regardless. Row `2026-12-04-the-xyz-tail-map-pins-the-axes-and-guesses-both-stamp-columns` owns it:
+     a leading index column read `relNs NaN` and `tMs null`, and a leading host epoch read a `tMs` 4 h
+     before the row's own stamp. The device counter is an unsigned integer in every layout this reader
+     knows (the consumer reads it with `BigInt`), so a pinned row whose field 1 is not one has its stamps
+     elsewhere. The map then refuses the layout and the caller counts the rows, in place of a guess. */
+  function tailStampsFit(p) {
+    return /^\s*\d+\s*$/.test(p.length > 1 ? p[1] : '');
+  }
+  // Fallback for a headerless/unknown file: the LAST THREE numeric columns. The AXES are right for BOTH
+  // the 5- and 6-column layouts and for any future LEADING column, because XYZ is always the tail. The
+  // STAMPS are not: they sit at 0 and 1 only in the layouts this reader knows, so `tailStampsFit` refuses
+  // any other layout and the caller counts the rows.
   function xyzColsByTail(p) {
     var nums = [];
     for (var k = 0; k < p.length; k++) {
       if (isFinite(parseFloat(p[k]))) nums.push(k);
     }
-    if (nums.length < 3) return null;
+    if (nums.length < 3 || !tailStampsFit(p)) return null;
     return { x: nums[nums.length - 3], y: nums[nums.length - 2], z: nums[nums.length - 1], ns: 1, phone: 0 };
   }
   /* THE TAIL COLUMN MAP PINS ONCE, FROM A BOUNDED PREFIX — never per row.
@@ -8952,6 +8987,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       names = null;
     var nBlankCells = 0,
       nNoHostStamp = 0,
+      nAxisAbsent = 0,
       nNoDeviceClock = 0,
       nUnparsed = 0;
     var anchors = [];
@@ -9016,9 +9052,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       }
       if (tMs === null) nNoHostStamp++;
       if (devNs === null) nNoDeviceClock++;
-      if (tMs !== null && devNs !== null && out.length % MOTION_AXIS_EVERY === 0) {
+      if (out.length % MOTION_AXIS_EVERY === 0) {
         // Both clocks from the SAME row — §🔒.7 refuses a pair assembled from two.
-        anchors.push({ devMs: devNs / 1e6, hostMs: tMs });
+        if (tMs !== null && devNs !== null) anchors.push({ devMs: devNs / 1e6, hostMs: tMs });
+        else nAxisAbsent++; // HA-1: a stride row with an absent clock never reaches the spine
       }
       out.push({ tMs: tMs, devNs: devNs, v: v });
     }
@@ -9044,6 +9081,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
             timingSource: 'device-only',
             reason: 'under 3 rows carried both clocks — too few anchors to ask the axis question (§🔒.7)'
           };
+    // HA-1: the spine counted 0 absent anchors because none reached it; the count is this parser's.
+    out._hostAxis.nAnchorsAbsent = nAxisAbsent;
     var runs = parseMuseMotionRuns(opts && opts.runsText);
     if (runs && runs.err) {
       out._runsSidecarReason =
@@ -9326,10 +9365,14 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     var lastResyncRow = resyncs && resyncs.length ? resyncs[resyncs.length - 1].idx : null;
     var anchors = [],
       dropped = 0,
+      absent = 0,
       seam = null;
     for (var i = 0; i < rows.length; i += MOTION_AXIS_EVERY) {
       var r = rows[i];
-      if (r.tMs == null || !isFinite(r.relNs)) continue;
+      if (r.tMs == null || !isFinite(r.relNs)) {
+        if (lastResyncRow === null || i >= lastResyncRow) absent++; // HA-1: post-resync only
+        continue;
+      }
       if (lastResyncRow !== null && i < lastResyncRow) {
         dropped++;
         continue;
@@ -9342,6 +9385,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     var ax = DexClock.hostAxis(anchors, {});
     ax.applied = false;
     if (dropped > 0) ax.anchorsDroppedPreResync = dropped;
+    ax.nAnchorsAbsent = absent; // HA-1: none reached the spine, so its own count is 0 by construction
     /* THE PROVENANCE VERDICT, READ BEFORE THE RATE (§7, and the suite's drawn-axis gate). `independent`
        alone cannot tell a real crystal from a counter synthesised as `index x an assumed rate` — the
        coarser the fabrication, the MORE independent it reads — so the two verdicts are spent together:
@@ -10953,6 +10997,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       /* ONE DEVICE CLOCK PER AXIS: the anchors read off the pre-resync counter never reached the
          spine, so `anchors` above is a post-seam count and this says what it cost. */
       anchorsDroppedPreResync: ax.anchorsDroppedPreResync != null ? ax.anchorsDroppedPreResync : null,
+      // HA-1: the anchor losses, each present only when non-zero.
+      nAnchorsAbsent: ax.nAnchorsAbsent > 0 ? ax.nAnchorsAbsent : undefined,
+      nDeviceRepeats: ax.nDeviceRepeats > 0 ? ax.nDeviceRepeats : undefined,
+      nDeviceContradictions: ax.nDeviceContradictions > 0 ? ax.nDeviceContradictions : undefined,
       ppm: rate.ppm,
       spanPpm: rate.spanPpm,
       /* `undefined` wherever the rate above IS the measurement, so a measured axis moves no byte of

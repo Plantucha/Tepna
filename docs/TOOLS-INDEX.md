@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**390 tools** · 389 with a purpose line · **1 without**
+**392 tools** · 391 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -260,6 +260,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`ppg-gap-bridge-scan.mjs`](../tools/ppg-gap-bridge-scan.mjs) | IS O2RING-PPG-GAP §4 REALLY UNEXERCISED BY REAL DATA? §4 (bridged-interval exclusion) is PROPOSED-deferred, and its stated reason is: |
 | [`ppg2w-rate.mjs`](../tools/ppg2w-rate.mjs) | MEASURE THE O2RING ppg2w SAMPLE RATE against the calibrated 125 Hz pleth. |
 | [`ppg2w-spo2-fit.mjs`](../tools/ppg2w-spo2-fit.mjs) | DOES THE 0x05 TWO-CHANNEL RATIO TRACK THE DEVICE'S OWN SpO₂? |
+| [`ppgv-checks.mjs`](../tools/ppgv-checks.mjs) | CHECK A — cross-site agreement. Unit: a 120 s window in which a Verity record and an O2Ring record both hold accepted beats over the same wall-clock span. |
 | [`ppi-jitter-vs-ecg.mjs`](../tools/ppi-jitter-vs-ecg.mjs) | O2RING-FINGER-HRV-VALIDATION §3, the PRIMARY endpoint PPI-jitter sd for the O2Ring FINGER pleth against paired H10 chest ECG, reported as median + IQR across nights so it is directly… |
 | [`ppi-match.mjs`](../tools/ppi-match.mjs) | PPG-beat ↔ ECG-beat alignment and jitter, shared by the §3 apparatus |
 | [`pr-caps.mjs`](../tools/pr-caps.mjs) | THE OPEN-PR CAP, IN ONE PLACE — every reader imports the number from here. |
@@ -334,6 +335,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`shellcheck-gate.mjs`](../tools/shellcheck-gate.mjs) | shellcheck over the repo's OWN shell scripts node tools/shellcheck-gate.mjs # gate (exit 1 on a finding) node tools/shellcheck-gate.mjs --json # the verdict alone node… |
 | [`sidecar-census.mjs`](../tools/sidecar-census.mjs) | WHO WRITES EACH CAPTURE-HOST SIDECAR, WHO READS IT, AND WHAT EACH READER DOES WHEN IT IS ABSENT. |
 | [`sigma-corpus-headless.mjs`](../tools/sigma-corpus-headless.mjs) | run `sigma-no-reference-analysis.html` over the canonical corpus without a human dropping a folder, and report the POPULATION it reaches. |
+| [`sigma-night-bootstrap.mjs`](../tools/sigma-night-bootstrap.mjs) | HOW FAR TO TRUST A POOLED THREE-CORNERED-HAT SIGMA: an interval that resamples NIGHTS. |
 | [`stage-lab-core.mjs`](../tools/stage-lab-core.mjs) | PURE ESM, NO node: IMPORTS — so a browser app can import the same model code it was trained with. |
 | [`stage-lab.mjs`](../tools/stage-lab.mjs) | Brief: briefs/STAGE-LAB-2026-09-27-BRIEF.md (bands and plants are PRE-STATED there, before any run). |
 | [`stamp-consumer-census.mjs`](../tools/stamp-consumer-census.mjs) | WHICH FILES READ A 14-DIGIT FILENAME STAMP BY LITERAL DIGITS — re-derived, never read off a row. |
