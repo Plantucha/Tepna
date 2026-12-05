@@ -122,13 +122,13 @@ def onset_device_readings(anchors, onsets_s, *, reach_s: float = ANCHOR_REACH_S)
     within `reach_s` is left out: its reading was not measured, and a borrowed offset from another
     week would be a guess."""
     by_host = sorted(anchors)
+    if not by_host:
+        return []  # no anchor at all: no start has a reading
     hosts = [h for h, _ in by_host]
     out = []
     for onset in onsets_s:
         i = bisect.bisect_left(hosts, onset)
-        near = [by_host[j] for j in (i - 1, i) if 0 <= j < len(by_host)]
-        if not near:
-            continue
+        near = [by_host[j] for j in (i - 1, i) if 0 <= j < len(by_host)]  # never empty: one anchor exists
         host, dev = min(near, key=lambda a: abs(a[0] - onset))
         if abs(host - onset) <= reach_s:
             out.append(onset + (dev - host))
@@ -149,13 +149,13 @@ def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict
       · `device-zone-ambiguous`     — two grid values hold the same top support."""
     support: dict[int, set[float]] = {}
     worst: dict[int, float] = {}
-    in_range = 0
+    in_range = False
     for civil in sorted(set(edf_device_starts(edf_names, 0))):
         for reading in onset_readings:
             diff_s = civil - reading
             if not ZONE_LO_MIN * 60.0 <= diff_s <= ZONE_HI_MIN * 60.0:
                 continue
-            in_range += 1
+            in_range = True
             grid = int(round(diff_s / (ZONE_GRID_MIN * 60.0))) * ZONE_GRID_MIN
             resid = round(abs(diff_s - grid * 60.0), 3)  # to the millisecond: the stamps are whole seconds
             if resid > tol_s:

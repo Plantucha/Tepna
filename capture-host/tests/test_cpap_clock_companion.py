@@ -919,3 +919,60 @@ def test_the_writer_writes_the_refusal_of_a_night_nobody_saw_start_and_leaves_it
     assert doc["deviceZoneMin"] is None and doc["reason"] == "no-witnessed-session-start"
     assert doc["offsetSec"] is None
     assert C.write_companions(dest, clock, caps, jrnl) == 0
+
+
+def test_the_zone_range_ends_at_UTC_minus_12_and_UTC_plus_14_to_the_second():
+    """A reading 30 s past either end is on the grid of the end value. Only the range refuses it."""
+    one = ["20261128_010457_BRP.edf"]
+    absent = {"zoneMin": None, "reason": "no-witnessed-session-start", "stamps": 0, "residualS": None}
+    assert C.device_zone(one, [CIV0 + 720 * 60 + 30.0]) == absent
+    assert C.device_zone(one, [CIV0 + 720 * 60 - 30.0])["zoneMin"] == -720
+    assert C.device_zone(one, [CIV0 - 840 * 60 - 30.0]) == absent
+    assert C.device_zone(one, [CIV0 - 840 * 60 + 30.0])["zoneMin"] == 840
+
+
+def test_a_reading_that_does_not_count_does_not_hide_the_reading_after_it():
+    one = ["20261128_010457_BRP.edf"]
+    measured = {"zoneMin": -240, "reason": None, "stamps": 1, "residualS": 0.0}
+    # Out of the zone range first, then the night's own start.
+    assert C.device_zone(one, [DEV0 + 86400.0, DEV0]) == measured
+    # Off the grid first, then the night's own start.
+    assert C.device_zone(one, [DEV0 + 7 * 60, DEV0]) == measured
+
+
+def test_a_file_stamp_reads_as_if_UTC_under_any_box_zone(monkeypatch):
+    """The box zone shifts a stamp and the window by one amount, so a night document hides it."""
+    one = ["20261128_010457_BRP.edf"]
+    for tz in ("Asia/Tokyo", "America/New_York", "UTC"):
+        monkeypatch.setenv("TZ", tz)
+        time.tzset()
+        assert C.edf_device_starts(one, 0) == [CIV0], tz
+        assert C.edf_device_starts(one) == [DEV0], tz
+        assert C.device_zone(one, ON)["zoneMin"] == -240, tz
+
+
+def test_a_night_with_no_measured_zone_waits_on_its_LAST_stamp():
+    three = EDFS + ["20261128_040457_BRP.edf"]  # a second session 3 h later: three distinct stamps
+    end = CIV0 + 3 * 3600 + 12 * 3600 + C.PAD_S
+    assert C.night_companion(NIGHT, three, [(end - 1.0 - AHEAD_S, end - 1.0)], []) is None
+    assert C.night_companion(NIGHT, three, [(end - AHEAD_S, end)], [])["edfFiles"] == 3
+    # One stamp is its own last stamp.
+    one = ["20261128_010457_BRP.edf"]
+    end = CIV0 + 12 * 3600 + C.PAD_S
+    assert C.night_companion(NIGHT, one, [(end - AHEAD_S, end)], [])["reason"] == "no-witnessed-session-start"
+
+
+def test_a_start_with_no_anchor_at_all_has_no_reading_for_any_start():
+    assert C.onset_device_readings([], []) == []
+    assert C.onset_device_readings([], [140.0, 150.0, 160.0]) == []
+    # One anchor is in reach of each start on either side of it.
+    assert C.onset_device_readings([(100.0, 110.0)], [90.0, 120.0]) == [100.0, 130.0]
+
+
+def test_the_writer_reads_a_journal_with_a_torn_byte_and_still_writes(tmp_path):
+    dest, clock, caps, jrnl = _box(tmp_path)
+    with open(jrnl, "ab") as fh:
+        fh.write(b"17;\xff;torn\n")
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME), encoding="utf-8").read())
+    assert doc["deviceZoneMin"] == -240 and doc["offsetSec"] == AHEAD_S
