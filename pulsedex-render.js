@@ -709,7 +709,15 @@ function _pulseInjectReviewCSS() {
     '.prv-greyed strong{display:block;color:var(--text2,#9FB0C3);font-size:13px;margin-bottom:4px}' +
     '.prv-disc{margin-top:20px;padding-top:14px;border-top:1px solid var(--border,#1f2e45);font-size:11px;line-height:1.55;color:var(--text3,#5E7187)}' +
     '.prv-disc .dxl{font-weight:700;color:var(--text2,#9FB0C3)}' +
-    '@media print{body.has-data > *:not(#pulseReviewCard){display:none !important} #pulseReviewCard .prv-print{display:none !important}}';
+    /* RC-1 — the print rule read `body.has-data > *:not(#pulseReviewCard)`, but the card sits under
+       `.app-shell` and `main`, so the rule hid the card's ancestor and printed none of the card. The
+       renderer now marks each ancestor up to body as `.prv-print-keep` and the card as
+       `.prv-print-card`, and the rule hides the non-keepers at each level. The card is not a keeper,
+       so the second selector never reaches inside it. The HRVDex remedy (HV-A1) is the model. */
+    '@media print{' +
+    'body.prv-reviewing > *:not(.prv-print-keep){display:none !important}' +
+    'body.prv-reviewing .prv-print-keep > *:not(.prv-print-keep):not(.prv-print-card){display:none !important}' +
+    '#pulseReviewCard .prv-print{display:none !important}}';
   var st = document.createElement('style');
   st.id = 'pulse-selfingest-css';
   st.textContent = css;
@@ -896,6 +904,32 @@ function pulseReviewView(review) {
     '</div></div>';
   return h;
 }
+/* RC-1 — the print chain. Each ancestor of the card up to body is a keeper, the card is the card,
+   and body carries the mode class that arms the print rule. Clear removes every mark. */
+function _pulseMarkPrintChain(host) {
+  if (!host || typeof document === 'undefined') return 0;
+  _pulseClearPrintChain();
+  host.classList.add('prv-print-card');
+  var n = host.parentNode;
+  var marked = 0;
+  while (n && n.nodeType === 1 && n !== document.body) {
+    n.classList.add('prv-print-keep');
+    marked += 1;
+    n = n.parentNode;
+  }
+  if (document.body) document.body.classList.add('prv-reviewing');
+  return marked;
+}
+function _pulseClearPrintChain() {
+  if (typeof document === 'undefined') return 0;
+  var k = document.querySelectorAll ? document.querySelectorAll('.prv-print-keep,.prv-print-card') : [];
+  for (var i = 0; i < k.length; i += 1) {
+    k[i].classList.remove('prv-print-keep');
+    k[i].classList.remove('prv-print-card');
+  }
+  if (document.body) document.body.classList.remove('prv-reviewing');
+  return k.length;
+}
 // DOM glue: inject CSS, create/populate the review container, mark body has-data.
 function pulseRenderReview(review) {
   if (typeof document === 'undefined' || !review) return;
@@ -914,6 +948,7 @@ function pulseRenderReview(review) {
   }
   host.innerHTML = pulseReviewView(review);
   host.style.display = '';
+  _pulseMarkPrintChain(host);
   try {
     document.body.classList.add('has-data');
   } catch {}
@@ -927,6 +962,7 @@ function pulseClearReview() {
     host.innerHTML = '';
     host.style.display = 'none';
   }
+  _pulseClearPrintChain();
 }
 // F5 (SELF-INGEST-FOLLOWUPS-II): fleet convention — the review renderer is reachable via the node
 // namespace (<Node>.reviewView / .renderReview) so the suite's live review probe (and any global
