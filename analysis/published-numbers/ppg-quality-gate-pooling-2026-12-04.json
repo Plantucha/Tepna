@@ -1,0 +1,106 @@
+{
+  "schema": "tepna.published-number-record/1",
+  "producer": "tools/ppi-jitter-vs-ecg.mjs, the producer papers/ppg-quality-gate-pooling.html names in its own §3.5 and §3.6",
+  "producerCommit": "90d50bf68",
+  "invocation": "node tools/ppi-jitter-vs-ecg.mjs --dir '/srv/data/tepna-corpus/uploads/Ecg nightly' --device verity --pooling   (and the same line with --retention; the tool refuses both arms in one run)",
+  "generated": "2026-12-04",
+  "inputs": {
+    "corpusRead": true,
+    "corpusDir": "/srv/data/tepna-corpus/uploads/Ecg nightly",
+    "corpusWalk": "1980 file(s) walked · 54 matched verity PPG · 50 paired H10 ECG",
+    "note": "the capture tree sits outside the repository, so this record is the committed artifact the paper's §3.7 markers read. docs/CORPUS-LOCATIONS.md names the tree. The record declares no `inputs.path`, so the trio fold-identity gate correctly reads it as naming another corpus."
+  },
+  "deterministic": false,
+  "determinismNote": "deterministic over a fixed capture tree and a fixed commit. Between the 2026-11-30 record (6691bf26f) and this run, commits touched the producer and the DSPs it loads, and the capture tree is not frozen. This record does not separate the two causes.",
+  "publishedIn": "papers/ppg-quality-gate-pooling.html §3.8 (added 2026-12-04)",
+  "priorRecord": "analysis/published-numbers/ppg-quality-gate-pooling-2026-11-30.json. It stays, and the §3.7 markers stay bound to it.",
+  "population": {
+    "nightsScored": 19,
+    "nightsEvaluableForClusteredAuc": 18,
+    "epochsScored": 1335,
+    "catastrophicEpochs": 226,
+    "catastrophicSharePct": 16.9,
+    "hoursCovered": 111.3,
+    "referencePerEpochRmssdMs": 36.4,
+    "nightsExcludedFromClusteredAuc": 1,
+    "exclusionReason": "no-catastrophic-epoch",
+    "note": "aggregates only: this record names no night."
+  },
+  "claims": {
+    "nightsScored": 19,
+    "nightsEvaluable": 18,
+    "epochsScored": 1335,
+    "catastrophicEpochs": 226,
+    "sqiPooledAuc": 0.802,
+    "ledPooledAuc": 0.747,
+    "covPooledAuc": 0.689,
+    "sqiClusteredAuc": 0.874,
+    "ledClusteredAuc": 0.858,
+    "covClusteredAuc": 0.677,
+    "covNightsAboveChance": 15,
+    "ungatedMedianPct": 6.43,
+    "ungatedP90Pct": 42.55,
+    "keptAt70Pct": 935,
+    "sqi70MedianPct": 5.52,
+    "sqi70P90Pct": 24.9,
+    "cov70MedianPct": 5.93
+  },
+  "verdicts": {
+    "pooling": {
+      "status": "FAIL",
+      "reason": "the order does NOT reverse: pooled sqi>led>cov against clustered sqi>led>cov",
+      "population": {
+        "checked": 1335,
+        "excluded": 0,
+        "eligible": 1335
+      }
+    },
+    "retention": {
+      "status": "FAIL",
+      "reason": "the shipped SQI improves the median and the p90; coverage never makes the median worse, so the published harm does not reproduce",
+      "population": {
+        "checked": 1335,
+        "excluded": 0,
+        "eligible": 1335
+      }
+    }
+  },
+  "movedSincePriorRecord": {
+    "rule": "a key is listed here when the printed digit differs from the 2026-11-30 record. A key that is absent here reproduces that record to the printed digit.",
+    "moved": {
+      "catastrophicEpochs": {
+        "record20261130": 227,
+        "measured": 226
+      },
+      "sqiPooledAuc": {
+        "record20261130": 0.804,
+        "measured": 0.802
+      },
+      "ledPooledAuc": {
+        "record20261130": 0.749,
+        "measured": 0.747
+      },
+      "covPooledAuc": {
+        "record20261130": 0.692,
+        "measured": 0.689
+      },
+      "covClusteredAuc": {
+        "record20261130": 0.689,
+        "measured": 0.677
+      },
+      "ungatedMedianPct": {
+        "record20261130": 6.48,
+        "measured": 6.43
+      },
+      "ungatedP90Pct": {
+        "record20261130": 44.51,
+        "measured": 42.55
+      },
+      "cov70MedianPct": {
+        "record20261130": 5.99,
+        "measured": 5.93
+      }
+    },
+    "note": "no conclusion of §3.7 moves: the shipped SQI ranks first pooled and within nights, the order does not reverse, and the coverage gate does not harm the median."
+  }
+}
