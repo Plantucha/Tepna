@@ -242,7 +242,14 @@
       };
     const vals = pts.map((p) => p.v),
       w = pts.map((p) => (p.w != null ? p.w : 1));
-    const idx = pts.map((p, i) => i);
+    /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
+       observed points. The envelope writes `x: i` before it drops an absent value, so a series with
+       one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
+       the hole and steepened the slope (8 items, one absent: 1.21 against 1.0). The positions are
+       read only when EVERY point carries one and they strictly rise as whole numbers; any other
+       series keeps the rank axis, which is all it has. */
+    const hasPos = pts.every((p, i) => Number.isInteger(p.x) && p.x >= 0 && (i === 0 || p.x > pts[i - 1].x));
+    const idx = pts.map((p, i) => (hasPos ? p.x : i));
     const m = wmean(vals, w),
       s = wsd(vals, w);
     const med = median(vals),
