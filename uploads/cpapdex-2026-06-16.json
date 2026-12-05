@@ -544,6 +544,7 @@
         "truncated": false,
         "recordsRead": 372,
         "numRecords": 372,
+        "nEventsUnplaced": 0,
         "oximeter": "oximeter-not-connected"
       }
     ],

@@ -72623,6 +72623,112 @@
         T.ok('the plant is not vacuous — the former key led the page with that same event', byOldKey.indexOf('conf 0.11') === 0, byOldKey);
       }
     });
+    /* Tern batch 238 F1 · CEX-1 — `cpapdex-fusion.js` summed a `null` session anchor with an event
+       offset, so a scored apnea left the export stamped 1970-01-01. The writer now writes
+       `tMs: null` with a named reason, and each session row counts the events it could not place. */
+    group('Tern batch 238 · CEX-1 — a CPAP event with no anchor leaves the export with no stamp, a reason and a count', 'cpapdex-fusion · absence · clock · export', function (T) {
+      var F = env.CpapFusion;
+      T.ok('CpapFusion.cpapEvents and cpapBuildExport are loaded in this lane', !!(F && typeof F.cpapEvents === 'function' && typeof F.cpapBuildExport === 'function'), 'cpapdex-fusion.js is absent');
+      if (!F || typeof F.cpapEvents !== 'function' || typeof F.cpapBuildExport !== 'function') return;
+      var T0 = Date.UTC(2026, 5, 13, 23, 0, 0);
+      var sess = function (t0, events, extra) {
+        var s = { t0Ms: t0, durMin: 60, usageHours: 1, mode: 'CPAP', recordsRead: 1, numRecords: 1, sqi: 0.9, events: events, metrics: {} };
+        for (var k in extra || {}) s[k] = extra[k];
+        return s;
+      };
+      var night = function (sessions) {
+        return { t0Ms: sessions[0].t0Ms, dateAnchorMs: null, nSessions: sessions.length, sessions: sessions, metrics: {} };
+      };
+      var slim = function (list) {
+        return JSON.stringify(
+          list.map(function (e) {
+            return [e.impulse, e.t, e.tMs, e.tMsReason === undefined ? '-' : e.tMsReason];
+          })
+        );
+      };
+
+      /* 1 · the defect: a scored apnea 20 s into a session that parsed no start. */
+      var noAnchor = F.cpapEvents(night([sess(null, [{ type: 'OA', timeSec: 20, durSec: 12 }])]));
+      T.eq('a null anchor writes no stamp and names the anchor', slim(noAnchor), '[["apnea",null,null,"no-session-anchor"]]');
+      T.ok('the plant is not vacuous: the former sum reads 20000, which is 1970-01-01 00:00:20', null + 20 * 1000 === 20000, String(null + 20 * 1000));
+
+      /* 2 · CONTROL — the same event under a real anchor takes its stamp and carries no reason key. */
+      var anchored = F.cpapEvents(night([sess(T0, [{ type: 'OA', timeSec: 20, durSec: 12 }])]));
+      T.eq('CONTROL · an anchored event is stamped at anchor + offset', slim(anchored), JSON.stringify([['apnea', '23:00:20', T0 + 20000, '-']]));
+      T.ok('CONTROL · a placed event has no `tMsReason` key', !('tMsReason' in anchored[0]), JSON.stringify(Object.keys(anchored[0])));
+
+      /* 3 · an absent offset is not offset 0: the event is not at the session start. */
+      var noOffset = F.cpapEvents(night([sess(T0, [{ type: 'H', durSec: 11 }])]));
+      T.eq('an event with no offset writes no stamp and names the offset', slim(noOffset), '[["hypopnea",null,null,"no-event-offset"]]');
+
+      /* 4 · the event's own stamp wins, with or without a session anchor. */
+      var own = F.cpapEvents(night([sess(null, [{ type: 'CA', tMs: T0 + 5000, durSec: 14 }])]));
+      T.eq('an event that carries its own stamp keeps it', slim(own), JSON.stringify([['apnea', '23:00:05', T0 + 5000, '-']]));
+
+      /* 5 · the three other impulses of an unanchored session: none takes a 1970 stamp. */
+      var others = F.cpapEvents(
+        night([
+          sess(null, [], {
+            pbSec: 120,
+            metrics: { periodicBreathingPct: 3, largeLeakPct: 12, p95Leak: 30, maxLeak: 40 },
+            oximetry: { available: true, events: [{ nadirIdx: 300, startIdx: 290, depth: 5, duration: 20, nadir: 88 }] }
+          })
+        ])
+      );
+      T.eq(
+        'a periodic-breathing span, a desat and a leak excursion each write no stamp and name the anchor',
+        slim(others),
+        '[["periodic_breathing",null,null,"no-session-anchor"],["desat_event",null,null,"no-session-anchor"],["large_leak",null,null,"no-session-anchor"]]'
+      );
+      var desatOk = F.cpapEvents(night([sess(T0, [], { oximetry: { available: true, events: [{ nadirIdx: 300, startIdx: 290, depth: 5, duration: 20, nadir: 88 }] } })]));
+      T.eq('CONTROL · an anchored desat is stamped at its nadir second', slim(desatOk), JSON.stringify([['desat_event', '23:05:00', T0 + 300000, '-']]));
+
+      /* 6 · no event in any arm carries a stamp before 2000. */
+      var every = noAnchor.concat(anchored, noOffset, own, others, desatOk);
+      var early = every.filter(function (e) {
+        return e.tMs != null && e.tMs < Date.UTC(2000, 0, 1);
+      });
+      T.eq('no event of the ' + every.length + ' written carries a stamp before 2000', early.length, 0);
+
+      /* 7 · the export: each session row counts the events that left with no stamp. */
+      var nt = night([
+        sess(T0, [
+          { type: 'OA', timeSec: 20, durSec: 12 },
+          { type: 'H', durSec: 11 }
+        ]),
+        sess(null, [
+          { type: 'CA', timeSec: 40, durSec: 13 },
+          { type: 'OA', timeSec: 90, durSec: 15 }
+        ])
+      ]);
+      var ex = F.cpapBuildExport(nt);
+      T.eq(
+        'each session row carries `nEventsUnplaced`',
+        JSON.stringify(
+          ex.recording.sessions.map(function (r) {
+            return r.nEventsUnplaced;
+          })
+        ),
+        '[1,2]'
+      );
+      var nullStamped = ex.ganglior_events.filter(function (e) {
+        return e.tMs == null;
+      });
+      T.eq('the row counts add up to the null-stamp events in `ganglior_events`', nullStamped.length, 3);
+      T.eq('the export keeps every scored event', ex.ganglior_events.length, 4);
+      T.eq(
+        'the placed event sorts first, and the unplaced ones follow in arrival order',
+        slim(ex.ganglior_events),
+        JSON.stringify([
+          ['apnea', '23:00:20', T0 + 20000, '-'],
+          ['hypopnea', null, null, 'no-event-offset'],
+          ['apnea', null, null, 'no-session-anchor'],
+          ['apnea', null, null, 'no-session-anchor']
+        ])
+      );
+      var clean = F.cpapBuildExport(night([sess(T0, [{ type: 'OA', timeSec: 20, durSec: 12 }])]));
+      T.eq('CONTROL · a fully placed session counts 0, a number and not an absence', JSON.stringify(clean.recording.sessions[0].nEventsUnplaced), '0');
+    });
     group('CPAPDex ∅ — a NaN panel is not a measurement: an empty mask-on lane refuses with a named reason', 'cpapdex-dsp · absence · known-answer', function (T) {
       var C = env.CpapDsp || env.CPAPDSP;
       if (!C || typeof C.computeMetrics !== 'function' || typeof C.prepare !== 'function' || typeof C._synthEdfSet !== 'function') {

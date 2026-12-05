@@ -63,6 +63,7 @@
         "truncated": false,
         "recordsRead": 383,
         "numRecords": 383,
+        "nEventsUnplaced": 0,
         "oximeter": "oximeter-not-connected"
       },
       {
@@ -74,6 +75,7 @@
         "truncated": false,
         "recordsRead": 41,
         "numRecords": 41,
+        "nEventsUnplaced": 0,
         "oximeter": "oximeter-not-connected"
       }
     ],
