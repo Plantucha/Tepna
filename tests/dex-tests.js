@@ -64437,6 +64437,75 @@
       T.eq('a gap across a month end counts each day', ax([r('2026-01-30', 1), r('2026-02-02', 2)]).length, 4);
     });
 
+    group('HRVDex CAMQ chart — a day with no CAMQ score is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
+      /* The CAMQ chart draws through `drawSimpleLine`, not `mkChart`, so #7091 did not reach it. The
+         function is cut from the source and run with its helpers injected, and the call is captured. */
+      var src = env.sources && env.sources['hrvdex-render.js'];
+      T.ok('the HRVDex render source is readable in this lane', !!src, 'hrvdex-render.js not in env.sources');
+      if (!src) return;
+      var cut = function (head) {
+        var a = src.indexOf(head);
+        var b = a >= 0 ? src.indexOf('\n}\n', a) : -1;
+        return a >= 0 && b > a ? src.slice(a, b + 2) : null;
+      };
+      var axSrc = cut('function hrvDayAxis(rows) {');
+      var cvSrc = cut('function renderCardiovascularResearch(rows) {');
+      T.ok('both functions are sliceable out of the render', !!axSrc && !!cvSrc, 'the slice markers moved: update this group with them');
+      if (!axSrc || !cvSrc) return;
+      var calls = [];
+      var run = null;
+      try {
+        run = new Function('computeCAMQ', 'camqSympMeasured', 'camqParaCount', 'drawSimpleLine', axSrc + '\n' + cvSrc + '\nreturn renderCardiovascularResearch;')(
+          function (r) {
+            return r.camq;
+          },
+          function () {
+            return true;
+          },
+          function () {
+            return 3;
+          },
+          function (id, dates, values, opts) {
+            calls.push({ id: id, dates: dates, values: values, opts: opts });
+          }
+        );
+      } catch (_e) {
+        run = null;
+      }
+      T.ok('the sliced function evaluates with its helpers injected', typeof run === 'function', 'it now reads more render state: inject it here');
+      if (typeof run !== 'function') return;
+      var r = function (iso, camq) {
+        var p = iso.split('-');
+        return { _date: new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 22)), camq: camq };
+      };
+      run([r('2026-11-01', 50), r('2026-11-02', 55), r('2026-11-20', 60)]);
+      T.eq('ANTI-VACUITY · the CAMQ chart is drawn once', calls.length, 1);
+      if (calls.length !== 1) return;
+      var c = calls[0];
+      T.eq('…on its own canvas', c.id, 'ch_camq');
+      T.eq('Nov 1, Nov 2 and Nov 20 take 20 day slots, not 3', c.values.length, 20);
+      T.eq('…and one date per slot', c.dates.length, 20);
+      T.eq('the first two slots hold the measured scores', c.values.slice(0, 2).join(','), '50,55');
+      T.eq('…and the last slot holds Nov 20', c.values[19], 60);
+      var gaps = c.values.slice(2, 19).filter(function (v) {
+        return Number.isNaN(v);
+      }).length;
+      T.eq('the 17 empty days are NaN, which breaks the stroke', gaps, 17);
+      T.eq('slot 3 is Nov 3', c.dates[2].toISOString().slice(0, 10), '2026-11-03');
+      T.eq('every marker list has one entry per slot', [c.opts.pointStyles.length, c.opts.pointColors.length, c.opts.pointRadii.length, c.opts.pointNotes.length].join(','), '20,20,20,20');
+      T.eq('an empty day names itself in its note', c.opts.pointNotes[2], 'no CAMQ score on this day');
+      T.eq('a measured point keeps its coverage note', c.opts.pointNotes[0], '3 of 3 parasympathetic indicators');
+      calls.length = 0;
+      run([r('2026-11-01', 50), r('2026-11-02', null), r('2026-11-03', 60)]);
+      T.eq('a day whose only session has no score is a gap too', calls.length === 1 && Number.isNaN(calls[0].values[1]) && calls[0].values.length === 3, true);
+      calls.length = 0;
+      run([r('2026-11-01', 50), r('2026-11-02', 55), r('2026-11-03', 60)]);
+      T.eq('consecutive days add no slot (control)', calls.length === 1 && calls[0].values.join(','), '50,55,60');
+      calls.length = 0;
+      run([]);
+      T.eq('no rows draw no chart (control)', calls.length, 0);
+    });
+
     group('ECGDex app sorts — an undated record sorts last, never as 1970 (§∅)', 'ecgdex-app', function (T) {
       /* ecgdex-app.js attaches its sort to no global, so the comparator is cut from the source and
          run. Before the fix both sorts read an or-zero key, so an undated recording took first place. */
