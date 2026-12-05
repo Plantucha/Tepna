@@ -67082,6 +67082,59 @@
       T.eq('CONTROL · the nadir is the lowest episode', q([{ min: 60 }, { min: 52 }], 480, 450, 470, 'M').minNightGlucose, 52);
     });
 
+    group('GlucoDex GH-2/G4 — a day row names its coverage', 'glucodex-dsp · absence · coverage', function (T) {
+      var G = env.GLUDSP;
+      if (!G || typeof G.analyze !== 'function') {
+        T.ok('GLUDSP.analyze is available', false, 'not loaded');
+        return;
+      }
+      var M5 = 300000,
+        DAY = 288;
+      function build(cells) {
+        var t0 = Date.UTC(2026, 4, 10, 0, 0, 0),
+          t = [],
+          v = [];
+        for (var i = 0; i < cells.length; i++) {
+          if (cells[i] == null) continue;
+          t.push(t0 + i * M5);
+          v.push(cells[i]);
+        }
+        return G.analyze({ tMs: t, vMgdl: v, unit: 'mg/dL', t0Ms: t0 }, null, {});
+      }
+      // day 1 holds 288 readings; day 2 holds 7 readings (35 min) at 120 mg/dL
+      var cells = [];
+      for (var i = 0; i < DAY; i++) cells.push(110 + (i % 7));
+      for (var j = 0; j < DAY; j++) cells.push(j < 7 ? 120 : null);
+      var r = build(cells);
+      T.eq('ANTI-VACUITY · the rate is measured', r.cadence, 5);
+      T.eq('two day rows publish', r.daily.length, 2);
+      T.eq('a full day reads coveredFrac 1', r.daily[0].coveredFrac, 1);
+      T.eq('35 minutes of readings read coveredFrac 0.024, never a bare TIR 100 %', r.daily[1].coveredFrac, 0.024);
+      T.eq('…and the row still carries its n beside it', r.daily[1].n, 7);
+      // a rate-less record has no cell count for a day
+      var t0 = Date.UTC(2026, 4, 10, 2, 0, 0),
+        H = 3600000,
+        tt = [],
+        vv = [];
+      for (var k = 0; k < 24; k++) {
+        tt.push(t0 + k * 5 * H);
+        vv.push(120);
+      }
+      var slow = G.analyze({ tMs: tt, vMgdl: vv, unit: 'mg/dL', t0Ms: t0 }, null, {});
+      T.eq(
+        'CONTROL · an unmeasured rate leaves no day row to mislabel',
+        JSON.stringify(
+          (slow.daily || []).map(function (d) {
+            return d.coveredFrac;
+          })
+        ),
+        JSON.stringify(
+          (slow.daily || []).map(function () {
+            return null;
+          })
+        )
+      );
+    });
     group('GlucoDex GH-1 — a record with no night reading withholds the night lows, and the cross GMI carries its days of wear', 'glucodex-dsp · cross · absence', function (T) {
       var G = env.GLUDSP;
       var X = env.GluCross;
