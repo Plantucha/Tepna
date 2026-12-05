@@ -38,6 +38,7 @@ from writers import (
     missing_identity,
     night_dir,
     open_sample_writers,
+    phone_stamp,
     sample_writers_idle_epoch,
 )
 import writers  # the MODULE too: the live loss guard asks it for the open set
@@ -228,6 +229,10 @@ _civil_shift: float = 0.0  # seconds ABSORBED since the anchor rather than appli
 # −3600 and stamps AHEAD of civil. `absorbed_shift_sec` carries the whole rule.
 _shift_epoch: int = 0  # `sample_writers_idle_epoch()` when the shift was absorbed. A later epoch means
 # the files it protected have ALL closed, whatever is open now.
+_shift_since: _dt.datetime | None = None  # the FIRST capture stamp the current shift applies to, so a
+# reader places the step on a row rather than between two polls of the
+# host-clock sidecar. `None` means nothing is absorbed — §∅: an absent
+# instant is null, never the epoch and never the poll time.
 
 
 def _utcoffset(when: _dt.datetime) -> _dt.timedelta:
@@ -240,12 +245,17 @@ def _reanchor(shift: float = 0.0) -> _dt.datetime:
     absorbed, so a genuine NTP correction landing on a night that has crossed a transition re-anchors
     within the session's original offset frame instead of dropping back to civil time — which would
     rewind the file by the width of the transition, the exact failure this whole path exists to stop."""
-    global _anchor_wall, _anchor_mono, _anchor_utcoff, _civil_shift
+    global _anchor_wall, _anchor_mono, _anchor_utcoff, _civil_shift, _shift_since
     now = _dt.datetime.now()
     _anchor_wall = now - _dt.timedelta(seconds=shift)
     _anchor_mono = _time.monotonic()
     _anchor_utcoff = _utcoffset(now)
     _civil_shift = shift
+    if not shift:
+        # A re-anchor to CIVIL TIME ends the absorption, so the instant it began stops being a fact
+        # about this session. The NTP path re-anchors WITH the shift (`_reanchor(_civil_shift)`) and
+        # keeps both values: the same shift still applies, from the same first stamp.
+        _shift_since = None
     return _anchor_wall
 
 
@@ -300,6 +310,21 @@ def absorbed_shift_sec() -> float:
     return _civil_shift
 
 
+def absorbed_shift_since() -> _dt.datetime | None:
+    """The FIRST capture stamp the absorbed shift applies to, or `None` when nothing is absorbed.
+
+    `absorbed_shift_sec()` says HOW FAR this session's stamps sit from civil time, and this says WHERE
+    the step is. A reader needs both. The host-clock sidecar writes one row per poll, so the newest row
+    before a fall-back still reads `0.0` while the sample rows already run an hour ahead of civil. The
+    size alone puts the step anywhere inside a whole poll interval, and this stamp puts it on a row
+    (row 2026-12-02-the-absorbed-shift-reaches-only-a-poll-cadence-sidecar).
+
+    The value is the stamp `_now()` RETURNED for the call that absorbed the shift. It sits on the
+    capture axis, the axis every sample row carries, so a reader holds it against a `Phone timestamp`
+    with no conversion. §∅: `None` is the absence, never the epoch and never the poll instant."""
+    return _shift_since
+
+
 def device_clock_now() -> _dt.datetime:
     """True civil time, for a stamp that LEAVES this host and lands in another device's clock.
 
@@ -351,7 +376,7 @@ def _now() -> _dt.datetime:
     🔴 **A STAMP THAT LEAVES THIS HOST TAKES `device_clock_now()`, NEVER THIS ONE.** A device RTC does
     not share our frame, so a pushed stamp carries the shift into captured data, where no later reader
     can see it as a frame at all (row 2026-11-01-the-ring-rtc-push-carries-the-absorbed-dst-shift)."""
-    global _civil_shift, _shift_epoch
+    global _civil_shift, _shift_epoch, _shift_since
     # Bind a LOCAL rather than re-reading the global. `_anchor_wall` is `datetime | None`, and mypy
     # cannot narrow a global across the `_reanchor()` call that sets it — so the add below read as
     # `None + timedelta` and every `return predicted` as `datetime | timedelta`, five errors from one
@@ -400,6 +425,7 @@ def _now() -> _dt.datetime:
         )
         _civil_shift = off_delta
         _shift_epoch = sample_writers_idle_epoch()
+        _shift_since = predicted
         return predicted
     step = drift - _civil_shift
     # §A1 rule 1 AGAIN, for the case it was never applied to. The DST branch above absorbs a relabelling
@@ -423,6 +449,7 @@ def _now() -> _dt.datetime:
         )
         _civil_shift = drift
         _shift_epoch = sample_writers_idle_epoch()
+        _shift_since = predicted
         return predicted
     log.warning("wall-clock step %.3fs — re-anchoring capture stamps here (NTP correction?)", step)
     _reanchor(_civil_shift)
@@ -10253,6 +10280,11 @@ async def host_clock_poller(cfg: dict, root: str | None = None):
                 # both matter to the same question ("can I trust this night's absolute time?"), so they
                 # ride the same surface. Absent-as-zero is honest here: zero IS the steady state.
                 st["capture_absorbed_sec"] = round(absorbed_shift_sec(), 3)
+                # The size alone cannot place the step, because this surface is written per poll:
+                # the row before a fall-back reads 0.0 while the samples already run an hour ahead.
+                # The first affected stamp rides beside it, in the sidecar's own column format.
+                since = absorbed_shift_since()
+                st["capture_absorbed_since"] = phone_stamp(since) if since else None
                 STATUS["host_clock"] = st
                 if prev_trust is not None and st.get("trust") != prev_trust:
                     # A transition is the newsworthy event: losing discipline mid-night means every

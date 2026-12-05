@@ -673,7 +673,12 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # raises. test_cpap_clock_companion.py judges both. +2, the whole delta.
     # 360 → 362 on 2026-12-02 (Tern batch 32, unit R2): `_reservation_holds`, the one reservation
     # matcher, and `_hci_of`. Both are pure, and test_adapter_enumeration.py judges both. +2, the whole delta.
-    assert n == 362, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 362 → 363 on 2026-12-04 (row 2026-12-02-the-absorbed-shift-reaches-only-a-poll-cadence-sidecar):
+    # `absorbed_shift_since`, which names the first capture stamp an absorbed civil shift applies to. The
+    # size alone cannot place the step, because the host-clock sidecar writes one row per poll. It is pure,
+    # and test_capture_clock.py judges each road, including the two re-anchors that differ on purpose. +1,
+    # the whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 363, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

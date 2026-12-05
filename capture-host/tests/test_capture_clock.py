@@ -50,6 +50,9 @@ def _install(monkeypatch, clk: _Clock, writers_open: int = 1) -> None:
     monkeypatch.setattr(capture, "_anchor_mono", 0.0)
     monkeypatch.setattr(capture, "_anchor_utcoff", dt.timedelta(0))
     monkeypatch.setattr(capture, "_civil_shift", 0.0)
+    # And the instant that shift began. `_now()` writes both globals, so a test that absorbs a step
+    # would otherwise hand the next test an instant from a session it never ran.
+    monkeypatch.setattr(capture, "_shift_since", None)
     # A RECORDING IS IN PROGRESS. Every test below the transition group is about a file that must not
     # rewind, and "a file is open" is the precondition that entitles `_now()` to absorb a civil
     # relabelling at all (CAPTURE-HOST-DEEP-AUDIT §A1). It used to be implicit — which is exactly how
@@ -465,6 +468,98 @@ def test_re_anchoring_clears_the_reported_shift(monkeypatch):
     assert capture.absorbed_shift_sec() == 0.0, "a re-anchor discards the shift, so the report must too"
 
 
+def test_the_steady_state_NAMES_NO_FIRST_AFFECTED_STAMP(monkeypatch):
+    """§∅ — with nothing absorbed there is no step to place, and `None` is the only honest answer."""
+    clk = _Clock(dt.datetime(2026, 11, 1, 22, 0, 0))
+    _install(monkeypatch, clk)
+    capture._now()
+    clk.tick(10.0)
+    capture._now()
+    assert capture.absorbed_shift_since() is None, "a steady session carries no step"
+
+
+def test_an_absorbed_backward_step_NAMES_THE_FIRST_STAMP_IT_APPLIES_TO(monkeypatch):
+    """The size alone places the step anywhere inside a poll interval. This names the row it starts on.
+
+    The host-clock sidecar lands one row per poll, so the stamp has to belong to the ABSORBING call,
+    and a later sample must never move it. A reader who lost that is back to bracketing the step
+    between two polls, which is the defect this answers."""
+    clk = _Clock(dt.datetime(2026, 11, 1, 22, 0, 0))
+    _install(monkeypatch, clk)
+    capture._now()
+    clk.tick(10.0)
+    clk.step(-30.0)
+    first = capture._now()
+    assert capture.absorbed_shift_since() == first, "the shift applies from the stamp that absorbed it"
+    clk.tick(120.0)
+    later = capture._now()
+    assert later > first, "the session keeps counting, so this is a real second sample"
+    assert capture.absorbed_shift_since() == first, "a later sample is not where the step began"
+
+
+def test_an_absorbed_RELABELLING_names_its_first_stamp_too(monkeypatch):
+    """Both absorbers answer the same operator question, so both publish the same pair of facts."""
+    clk = _Clock(dt.datetime(2026, 11, 1, 1, 30, 0), offset_h=-4.0)
+    _install(monkeypatch, clk)
+    capture._now()
+    clk.tick(60.0)
+    clk.step(-3600.0, offset_h=-5.0)  # fall back: wall AND zone move together
+    first = capture._now()
+    assert capture.absorbed_shift_sec() == pytest.approx(-3600.0, abs=0.01)
+    assert capture.absorbed_shift_since() == first
+
+
+def test_A_SECOND_SHIFT_MOVES_THE_FIRST_AFFECTED_STAMP(monkeypatch):
+    """Each change owns its own instant, because each one starts a new frame.
+
+    A second absorber on one night leaves the stamps off by the SUM, from the second step onward. An
+    instant frozen at the first absorption would name a row the newest size never applied to."""
+    clk = _Clock(dt.datetime(2026, 11, 1, 22, 0, 0))
+    _install(monkeypatch, clk)
+    capture._now()
+    clk.tick(10.0)
+    clk.step(-30.0)
+    first = capture._now()
+    clk.tick(60.0)
+    clk.step(-30.0)
+    second = capture._now()
+    assert capture.absorbed_shift_sec() == pytest.approx(-60.0, abs=0.01), "the two steps sum"
+    assert second != first
+    assert capture.absorbed_shift_since() == second, "the newest size applies from the newest step"
+
+
+def test_re_anchoring_CLEARS_the_first_affected_stamp(monkeypatch):
+    """A stale instant is worse than an absent one: it names a step in a session that has none."""
+    clk = _Clock(dt.datetime(2026, 11, 1, 22, 0, 0))
+    _install(monkeypatch, clk)
+    capture._now()
+    clk.tick(10.0)
+    clk.step(-30.0)
+    capture._now()
+    assert capture.absorbed_shift_since() is not None
+    capture.reset_clock_anchor("operator set the timezone")
+    assert capture.absorbed_shift_since() is None, "a re-anchor discards the shift, so its instant goes too"
+
+
+def test_an_NTP_REANCHOR_KEEPS_the_first_affected_stamp(monkeypatch):
+    """`_reanchor(_civil_shift)` carries the shift across an NTP correction, so its instant survives.
+
+    The two re-anchor roads differ, and a single rule for both would be wrong one way or the other.
+    Clearing here erases a step the stamps still carry; keeping on the civil road publishes a step a
+    re-pinned session no longer has."""
+    clk = _Clock(dt.datetime(2026, 11, 1, 22, 0, 0))
+    _install(monkeypatch, clk)
+    capture._now()
+    clk.tick(10.0)
+    clk.step(-30.0)
+    first = capture._now()
+    clk.tick(10.0)
+    clk.step(45.0)  # a FORWARD correction is applied, and the absorbed shift rides across it
+    capture._now()
+    assert capture.absorbed_shift_sec() == pytest.approx(-30.0, abs=0.01), "the shift survives the re-anchor"
+    assert capture.absorbed_shift_since() == first, "and so does the stamp it applies from"
+
+
 @pytest.mark.sets_capture_events
 def test_the_absorbed_shift_REACHES_status_json(monkeypatch):
     """The accessor being right is not the point — the operator reading it is.
@@ -480,7 +575,7 @@ def test_the_absorbed_shift_REACHES_status_json(monkeypatch):
     # A FRACTIONAL step on purpose: rounding the report to whole seconds would turn a sub-second
     # absorbed shift into "no shift at all", which is the same silent trade in miniature.
     clk.step(-30.25)
-    capture._now()  # absorbed: the session is now 30.25 s behind
+    first = capture._now()  # absorbed: the session is now 30.25 s behind
 
     async def _fake_read_state():
         return {"trust": "ntp", "absolute_ok": True, "reason": "chrony"}
@@ -507,6 +602,9 @@ def test_the_absorbed_shift_REACHES_status_json(monkeypatch):
         "sub-second resolution is load-bearing — a rounded report hides a small absorbed shift entirely"
     )
     assert hc.get("trust") == "ntp", "and it must ride ALONGSIDE the host facts, not replace them"
+    assert hc.get("capture_absorbed_since") == capture.phone_stamp(first), (
+        "the size places the step inside a poll interval, and this places it on a row"
+    )
 
 
 def test_the_device_clock_stays_civil_while_the_capture_frame_absorbs_a_fall_back(monkeypatch):
