@@ -1,7 +1,8 @@
 {
   "schema": "tepna.published-number-record/1",
   "producer": "tools/sigma-night-bootstrap.mjs",
-  "producerCommit": "f0f2f564e7ab5ee18abda3cb88112cb571cbe5b2",
+  "producerCommit": "f9e6a3e9968ee63571ceedca95a7836ce14e005e",
+  "producerCommitNote": "the branch commit HEAD sat at when this tool ran, and a weak pointer two ways: a squash merge replaces it, so resolve this record through publishedIn and the pull request that carried it rather than expecting this sha on main; and a named commit is a hypothesis about the inputs and never proof, so only a digest that reproduces over a tree identifies this cut",
   "invocation": "node tools/sigma-night-bootstrap.mjs --dir uploads/trio --reps 2000 --seed 1 --record <this file>",
   "generated": "2026-12-05",
   "inputs": {
@@ -138,8 +139,8 @@
     "reason": null,
     "producedBy": {
       "tool": "tools/sigma-night-bootstrap.mjs",
-      "commit": "f0f2f564e7ab5ee18abda3cb88112cb571cbe5b2"
+      "commit": "f9e6a3e9968ee63571ceedca95a7836ce14e005e"
     },
-    "at": "2026-12-05T11:01:49Z"
+    "at": "2026-12-05T11:12:51Z"
   }
 }
