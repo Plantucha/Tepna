@@ -1,0 +1,26 @@
+# tepna-capture — the box takes the zone of the place its GPS fix reads (VIGIL-ZONE-TRAVELS TZ-3)
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# USER SCOPE, like tepna-report.service: the pass reads gpsd and the daemon's web doors and needs no
+# privilege. The zone change itself runs inside the daemon's own `/api/clock/tz` handler, which owns
+# the sudo grant and re-anchors the capture clock.
+#
+# The pass changes the zone only while `live_loss.open_files` reads 0, so a recording takes no step.
+# A refusal (no fix, a file open, a fix at sea) exits 0: it is the normal answer on most passes.
+# Exit 1 is a read error or a door that refused the set.
+#
+# OWNER DEPLOY (the helper is a change on vigil, so the owner installs it):
+#   /opt/tepna/capture-host/.venv/bin/python -m pip install -r /opt/tepna/capture-host/requirements-gps-zone.txt
+#   /opt/tepna/capture-host/.venv/bin/python /opt/tepna/capture-host/gps_zone.py      # plan only; read the line
+#   install -m 0644 /opt/tepna/capture-host/systemd/tepna-gps-zone.{service,timer} ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now tepna-gps-zone.timer
+[Unit]
+Description=Tepna — set the box's zone from a GPS fix
+Documentation=file:/opt/tepna/capture-host/gps_zone.py
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/tepna/capture-host
+ExecStart=/opt/tepna/capture-host/.venv/bin/python /opt/tepna/capture-host/gps_zone.py --apply
+Nice=19
+TimeoutStartSec=120

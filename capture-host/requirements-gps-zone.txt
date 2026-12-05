@@ -1,0 +1,9 @@
+# tepna-capture — requirements-gps-zone.txt
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# The boundary polygons for gps_zone.py (VIGIL-ZONE-TRAVELS TZ-3). The owner installs them on vigil at
+# deploy; requirements.txt does not carry them, so the capture daemon and CI need none of this.
+# PINNED EXACTLY: a new dataset can move the answer for a coordinate near a seam. Move both lines
+# together, and only on purpose. The wheel holds its data, so a lookup needs no network.
+timezonefinder==9.2.0           # MIT — the lookup
+timezonefinder-data==4.2026.6   # ODbL-1.0 — timezone-boundary-builder 2026f, from OpenStreetMap data

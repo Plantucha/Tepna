@@ -177,6 +177,28 @@ packages publish a licence classifier rather than an SPDX expression
 from the `LICENSE` text each one ships. No copyleft licence appears anywhere in
 the closure, and none of these packages reaches a browser bundle.
 
+#### The zone helper's closure (installed by the owner, not by `requirements.txt`)
+
+`capture-host/requirements-gps-zone.txt` pins the boundary lookup for
+`gps_zone.py` (VIGIL-ZONE-TRAVELS TZ-3). The owner installs it on the capture box
+at deploy. The daemon and CI do not install it. I read each licence from a
+`pip install --target` of the pinned pair on the rig on 2026-12-04. The box does
+not carry the pair yet.
+
+| Library | Version | Licence | Pulled in by |
+|---|---|---|---|
+| **timezonefinder** | 9.2.0 | MIT | `requirements-gps-zone.txt` |
+| **timezonefinder-data** | 4.2026.6 | **ODbL-1.0** | timezonefinder |
+| **numpy** | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | timezonefinder |
+| **flatbuffers** | 25.12.19 | Apache-2.0 | timezonefinder |
+| **cffi** | 2.1.1 | MIT-0 | timezonefinder |
+| **pycparser** | 3.12 | BSD-3-Clause | cffi |
+
+`timezonefinder-data` holds the boundary polygons of timezone-boundary-builder
+release 2026f, which derives them from OpenStreetMap data. ODbL-1.0 covers the
+data, not the code that reads it. The box only reads the polygons and
+redistributes none of them, and no browser bundle reaches them.
+
 ---
 
 ## Development tools (not shipped)

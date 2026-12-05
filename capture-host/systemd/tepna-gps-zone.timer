@@ -1,0 +1,14 @@
+# tepna-capture — the zone helper's timer (USER scope; see the .service header)
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# Every 15 minutes, and 5 minutes after boot. A box that arrives powers up; the first pass after the
+# night's files close sets the zone, before the daytime timers read their local hours.
+[Unit]
+Description=Tepna — zone-from-GPS timer
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
