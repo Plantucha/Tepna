@@ -244,7 +244,7 @@ network.
 | tool | version or pin | licence | use | where it runs |
 |---|---|---|---|---|
 | **xerj** | v1.0.0-rc.105 (licence read 2026-11-30) | Apache-2.0 (read from its own repository; the binary prints none) | the hybrid index behind `tools/doc-search.mjs` | dev box, loopback only |
-| the **local model runtime** (`ollama`) | 0.40.18 (licence read 2026-11-28) | MIT (read from its own repository) | serves the three models below | dev box, loopback only |
+| the **local model runtime** (`ollama`) | 0.40.21 (licence read 2026-12-05) | MIT (read from its own repository) | serves the three models below | dev box, loopback only |
 | **bge-m3** | the runtime's own tag | MIT (read from the model's own licence) | embeds a query and each document chunk for the search above | dev box, loopback only |
 | **qwen3-coder:30b** | the runtime's own tag | Apache-2.0 (read from the model's own licence) | the local review baseline that `tools/dsp-review-qwen.mjs` measures | dev box, loopback only |
 | **qwen3.8:27b** | the runtime's own tag | Apache-2.0 (read from the model's own licence) | the local baseline behind `tools/qwen-mypy-fix.mjs`, which proposes type patches a human reads | dev box, loopback only |
@@ -488,4 +488,32 @@ the formula's own. So the corpus notice of the page answers for both artefacts, 
 no licence to the set above.
 
 **The notice travels with the bundle.** The footer of `OxyDex.html` names the network, the release,
+the licence with its link, the paper and the change.
+
+## The Klimbat stage network in ECGDex
+
+`ECGDex.html` inlines `ecg-klimbat-feature-net-v0.1.0-f16.json` since 2026-12-05. The file is the
+strap feature network of the Klimbat project, release `v0.1.0`: five fitted members, which the page
+averages. The file holds fitted weights and no recording.
+
+| artefact | source | identifier and version | licence | what this project did |
+|---|---|---|---|---|
+| `ecg-klimbat-feature-net-v0.1.0-f16.json` | Klimbat, the member `strap/feature-net`, five weight files | release `v0.1.0`; the file states the SHA-256 of each weight file, as the release manifest gives it | CC BY 4.0, © 2026 Michal Planicka | `tools/klimbat-seqnet-convert.mjs` checked each checksum, then stored each weight in half precision. Nothing was fitted again. |
+
+**The paper.** Planicka M. *Klimbat Heart: sleep staging from one ECG lead, fitted on open data only:
+a network, a chest-strap version and a closed-form stager.* Klimbat release `v0.1.0`.
+
+**The change is stated, as CC BY 4.0 §3(a)(1)(B) asks.** The release stores 32-bit weights. The page
+stores each weight as the nearest half-precision number, which halves the file. The largest rounding
+step is 4.9e-4 on one weight. `tests/ecgdex-stager-tests.mjs` holds the rounded file against
+posteriors of the unrounded weights: the mean posterior stays within 2e-4 and no epoch changes its
+stage, on 680 epochs of four synthetic tables.
+
+**The fit corpora are twelve of the thirteen of the ECG section above.** The file names them in
+`source.fit_corpora`: every set of the formula's fit except `dodo`, the apnoea cohort of the Dreem
+Open Datasets. The group `ECGDex built-in stage network wiring` of `tests/dex-tests.js` holds that
+relation. So the corpus notice of the page answers for both artefacts, and this section adds no
+licence to the set above.
+
+**The notice travels with the bundle.** The footer of `ECGDex.html` names the network, the release,
 the licence with its link, the paper and the change.

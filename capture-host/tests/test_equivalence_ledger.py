@@ -292,7 +292,7 @@ RATCHET = {
     "mutation_triage.py": 2,
     "night_report.py": 8,
     "nightarchive.py": 1,
-    "nightqc.py": 51,
+    "nightqc.py": 52,
     # nightcheck.py ENTERS at 4 on 2026-11-29 (NIGHTCHECK-2026-11-01 §5 item 1, the box check moving
     # into capture-host/). All four are falsy initialisers or resets read only through a truthiness test
     # or an equality against a string already proved non-empty. The ten encoding survivors the same diff

@@ -161,6 +161,15 @@ import { EEGUI } from './eegdex-render.js';
       /* EITHER SCHEMA THIS NODE EVALUATES, and the file's own `schema` field says which — never the
          filename, and never the switch (brief §7 item 5). A file of a schema this node does not
          evaluate is named and dropped, and it never reaches the EDF reader. */
+      /* SELF-INGEST: a `ganglior.node-export` is not a model. The envelope's `schema` is an OBJECT
+         with a `name`, so the same field that picks an engine also tells an export apart, and the
+         DSP's own loader decides whether it is this node's. A foreign export is refused there with
+         the node it belongs to, and it never reaches the model slot. */
+      if (m && m.schema && m.schema.name === 'ganglior.node-export') {
+        if (!(EEGDSP && typeof EEGDSP.loadOwnExport === 'function')) return { ok: false, why: file.name + ' — this build publishes no EEGDSP.loadOwnExport, so the export cannot be shown' };
+        var rv = EEGDSP.loadOwnExport(m);
+        return rv.ok ? { ok: true, review: rv, why: file.name + ' — EEGDex export shown as stored, not recomputed' } : { ok: false, why: file.name + ' — ' + rv.message };
+      }
       var eng = m && m.schema === 'tepna.stage-net/1' ? 'net' : m && m.schema === 'tepna.stage-formula/1' ? 'formula' : null;
       if (!eng) {
         return {
@@ -200,8 +209,23 @@ import { EEGUI } from './eegdex-render.js';
     files = files.filter(function (f) {
       return !/\.json$/i.test(f.name);
     });
+    var withRecording = files.length > 0;
     if (models.length) {
       takeModel(models[0]).then(function (r) {
+        /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
+           frame and result are dropped, and the export button is disarmed, because a review holds
+           no live result to write and a second export of a view would re-stamp a past computation. */
+        if (r.review) {
+          /* A RECORDING IN THE SAME DROP WINS. The two reads finish in no fixed order, so a review
+             painted here could land over the live night or under it; the recording is the richer
+             answer, and the status line of that night is left alone. */
+          if (withRecording) return;
+          FRAME = null;
+          RESULT = null;
+          setExportReady(false);
+          EEGUI.renderReview(r.review);
+          return;
+        }
         /* `rescore` paints the summary, and a refused summary writes the status line, so the model's own
            reason goes AFTER it or the reader never sees why the file was not taken (Tern batch 65, A5). */
         rescore();

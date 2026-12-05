@@ -1347,6 +1347,19 @@
         fusionScatter: function () {
           return '<scatter/>';
         },
+        /* GB-1: the app asks the render module for each chart's series legend. */
+        agpLegend: function () {
+          return '<agp-legend/>';
+        },
+        dayOverlayLegend: function () {
+          return '<overlay-legend/>';
+        },
+        distributionLegend: function () {
+          return '<dist-legend/>';
+        },
+        fusionLegend: function () {
+          return '<fusion-legend/>';
+        },
         riskGauge: function () {
           return '<gauge/>';
         },
@@ -6955,6 +6968,82 @@
           T.eq('no tile in the array builds its value by concatenation', (ovw.match(/v: r\.\w+ \+ ''/g) || []).length, 0);
         }
       }
+    });
+
+    group('PulseDex PX-3 — the cross-night card gates on measured pairs, and the momentum reads the stamp', 'pulsedex-app · pulsedex-overview · absence · PX-3', function (T) {
+      var src = (env.sources || {})['pulsedex-app.js'] || '';
+      var i = src.indexOf('function _pxCrossPlan(');
+      var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+      T.ok('PX-3 · the plan helper is present in pulsedex-app.js', i >= 0 && j > i, 'function _pxCrossPlan( not found');
+      if (i >= 0 && j > i) {
+        var plan = new Function(src.slice(i, j + 3) + '\nreturn _pxCrossPlan;')();
+        var ms = [{ get: (s) => s.a }, { get: (s) => s.b }];
+        var card = function (ns) {
+          return { metrics: ns.map((n) => ({ st: { n: n } })) };
+        };
+        /* Three recordings. Metric a holds one measured value, metric b none. The old gate drew the
+           card over three recordings and printed "a consistent stretch" over an empty table. */
+        var thin = plan(
+          card([1, null]),
+          [
+            { a: 40, b: null },
+            { a: null, b: null },
+            { a: NaN, b: null }
+          ],
+          ms
+        );
+        T.eq('PX-3 M1 · no metric draws a row, so the card has nothing to draw', thin.reached, 0);
+        T.eq('PX-3 M1 · two recordings measured no metric, and the note counts them', thin.refused, 2);
+        var two = plan(
+          card([2, 1]),
+          [
+            { a: 40, b: null },
+            { a: 42, b: 7 },
+            { a: null, b: null }
+          ],
+          ms
+        );
+        T.eq('PX-3 M1 control · one metric that draws a row draws the card', [two.reached, two.refused, two.of], [1, 1, 2]);
+        T.eq(
+          'PX-3 M1 control · a measured 0 is a value, not a refusal',
+          plan(
+            card([2, 0]),
+            [
+              { a: 0, b: null },
+              { a: 0, b: null }
+            ],
+            ms
+          ),
+          { reached: 1, refused: 0, of: 2 }
+        );
+        T.eq('PX-3 M1 control · an engine stat with no count draws no row', plan(card([undefined]), [{ a: 1 }], [ms[0]]).reached, 0);
+      }
+      T.ok('PX-3 M1 · the card hides when no metric draws a row', /if \(!plan\.reached\) \{\s*sec\.style\.display = 'none';/.test(src), 'no reached gate before the card draws');
+      T.ok('PX-3 M1 · the "consistent stretch" sentence is gone', src.indexOf('a consistent stretch') < 0, 'the sentence still renders');
+      T.ok('PX-3 L1 · the CV cell prints a dash for a null CV', src.indexOf("st.cv == null ? '—' : st.cv + '%'") >= 0, 'no null arm on the CV cell');
+      var K = env.PXKPI;
+      if (!K || typeof K.pxMomentum !== 'function') {
+        T.skip('env.PXKPI.pxMomentum wired', 'Node-lane only; the browser lane runs the overview in iframe rigs');
+        return;
+      }
+      var D = 86400000,
+        T0 = Date.UTC(2026, 5, 1, 7, 0, 0);
+      /* Five rows over 10 days. Four sit in the first day at a falling rMSSD, and one sits 10 days
+         later above their mean. Against the index the fit reads a fall; against the stamp it reads
+         the rise. */
+      var rows = [
+        { tMs: T0, rmssd: 60 },
+        { tMs: T0 + 3600000, rmssd: 50 },
+        { tMs: T0 + 7200000, rmssd: 40 },
+        { tMs: T0 + 10800000, rmssd: 30 },
+        { tMs: T0 + 10 * D, rmssd: 55 }
+      ];
+      var mo = K.pxMomentum(rows);
+      T.ok('PX-3 M2 · the stamp fit reads the 10-day rise', mo && mo.slopePerDay > 0.002, 'slope=' + (mo && mo.slopePerDay));
+      T.eq('PX-3 M2 · it states its count and span', mo && [mo.n, mo.spanDays], [5, 11]);
+      T.eq('PX-3 M2 · an unstamped row leaves the fit', K.pxMomentum(rows.concat([{ tMs: NaN, rmssd: 10 }])).n, 5);
+      T.eq('PX-3 M2 · four rows at one stamp have no slope', K.pxMomentum([0, 1, 2, 3].map((k) => ({ tMs: T0, rmssd: 40 + k }))), null);
+      T.eq('PX-3 M2 control · three placed rows are under the floor', K.pxMomentum(rows.slice(2)), null);
     });
 
     /* ── §U3 THE MID-FILE SEAM ────────────────────────────────────────────────────────────────────
@@ -67603,6 +67692,142 @@
       T.eq('CONTROL · a rate below the line cannot see it, so the share is null and not 0', D.epochMainsShare(night(0, 0), 0, 30 * 100, 100), null);
       T.eq('CONTROL · a rate that holds both lines measures a share', typeof D.epochMainsShare(night(0, 0), 0, SPE, FS), 'number');
     });
+    /* RL-2 · row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, EEGDex leg. The
+       node wrote a `ganglior.node-export` and read none back. `EEGDSP.loadOwnExport` is the CPAPDex
+       pattern of SELF-INGEST-FOLLOWUPS-2026-07-03: detect, refuse a foreign node by name, hand the
+       stored tree back and compute nothing. "Lossless" is held here as a round trip: every number
+       the live summary showed and the export carries reads back equal. */
+    group('EEGDex RL-2 — the node re-loads its own export as stored, and refuses any other', 'eegdex-dsp · self-ingest · rl2', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D || typeof D.loadOwnExport !== 'function' || typeof D.reviewSummary !== 'function') {
+        T.ok('EEGDSP.loadOwnExport and reviewSummary are available', false, 'not loaded');
+        return;
+      }
+      /* THE THREE REFUSALS, each with its own reason. */
+      T.eq('a JSON that is no node-export is refused by name', D.loadOwnExport({ schema: 'tepna.stage-formula/1' }).reason, 'not-node-export');
+      T.eq('a null is refused the same way and does not throw', D.loadOwnExport(null).reason, 'not-node-export');
+      var foreign = D.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex' }, recording: {}, sleep: {} });
+      T.eq(
+        'a foreign export is refused, and the refusal names its node',
+        JSON.stringify([foreign.ok, foreign.reason, foreign.node, /OxyDex/.test(foreign.message)]),
+        JSON.stringify([false, 'foreign-node', 'OxyDex', true])
+      );
+      T.eq('an own envelope with no night is a named refusal, never an empty view', D.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'EEGDex' } }).reason, 'no-night');
+      /* §∅ — a block that is present and empty reads back as nulls, never as zeros. */
+      var bare = D.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'EEGDex' }, recording: {}, sleep: {} });
+      T.eq(
+        'an empty night reads back absent on every key the review prints',
+        JSON.stringify([bare.ok, bare.view.architecture.TST, bare.view.fs, bare.view.t0Ms, bare.view.spindles.density, bare.view.quality.analyzablePct, bare.view.hypnogram.length, bare.view.bands]),
+        JSON.stringify([true, null, null, null, null, null, 0, null])
+      );
+      T.eq('and it carries no provenance it was not given', JSON.stringify([bare.provenance, bare.generated, bare.kernel, bare.scrubbed]), JSON.stringify([null, null, null, false]));
+      /* THE EVENT ORDER. An event with no stamp sorts LAST in arrival order, and the stored array
+         keeps its own order because the sort runs on a copy. */
+      var evJson = {
+        schema: { name: 'ganglior.node-export', node: 'EEGDex', provenance: { buildHash: 'abc123' }, scrubbed: true },
+        recording: {},
+        sleep: {},
+        ganglior_events: [
+          { t: '01:00:00', impulse: 'a' },
+          { t: '03:00:00', tMs: 300, impulse: 'b' },
+          { t: '02:00:00', tMs: 200, impulse: 'c' },
+          { t: '04:00:00', tMs: null, impulse: 'd' }
+        ]
+      };
+      var ev = D.loadOwnExport(evJson);
+      T.eq(
+        'stamped events sort by tMs and the unstamped ones follow in arrival order',
+        ev.events
+          .map(function (e) {
+            return e.impulse;
+          })
+          .join(''),
+        'cbad'
+      );
+      T.eq(
+        'the stored event array keeps its own order',
+        evJson.ganglior_events
+          .map(function (e) {
+            return e.impulse;
+          })
+          .join(''),
+        'abcd'
+      );
+      T.ok('the provenance handed back IS the stored object, so nothing re-stamped it', ev.provenance === evJson.schema.provenance, 'a copy or a new stamp');
+      T.eq('the scrubbed flag is the stored one', ev.scrubbed, true);
+      /* THE ROUND TRIP over the page's own model and the synthetic night. */
+      if (!env.stageModel || typeof D.buildNodeExport !== 'function') {
+        T.skip('env.stageModel and buildNodeExport available', 'the stage model did not reach this lane');
+        return;
+      }
+      var res = D.compute(D.genSynthetic(), { model: env.stageModel });
+      var text = JSON.stringify(D.buildNodeExport(res, { kernel: null }));
+      var rv = D.loadOwnExport(JSON.parse(text));
+      var v = rv.view;
+      T.eq('the own export loads in review mode', JSON.stringify([rv.ok, rv.reviewMode, rv.node, v._reviewMode, rv.elements.length]), JSON.stringify([true, true, 'EEGDex', true, 1]));
+      T.eq('the stored tree is byte for byte what the reader gave', JSON.stringify(rv.raw), text);
+      var keys = D.ARCH_KEYS || [],
+        moved = [],
+        i;
+      for (i = 0; i < keys.length; i++) if (JSON.stringify(v.architecture[keys[i]]) !== JSON.stringify(res.architecture[keys[i]] == null ? null : res.architecture[keys[i]])) moved.push(keys[i]);
+      T.eq('the examined architecture keys are the eleven the node publishes', keys.length, 11);
+      T.eq('every architecture number reads back equal', moved.join(','), '');
+      T.eq('the stage counts read back equal', JSON.stringify(v.stageCounts), JSON.stringify(res.stageCounts));
+      T.eq(
+        'the stage series reads back equal over all 60 epochs',
+        JSON.stringify(
+          v.hypnogram.map(function (e) {
+            return [e.epoch, e.tMs, e.stage, e.absentReason];
+          })
+        ),
+        JSON.stringify(
+          res.hypnogram.map(function (e) {
+            return [e.epoch, e.tMs, e.stage, e.absentReason || null];
+          })
+        )
+      );
+      T.eq('the epoch count examined', v.hypnogram.length, 60);
+      T.eq('the band summary reads back equal', JSON.stringify(v.bands), JSON.stringify(res.bands));
+      T.eq(
+        'the spindle answer reads back with its population and its reason',
+        JSON.stringify([v.spindles.density, v.spindles.population, v.spindles.reason]),
+        JSON.stringify([res.spindles.density == null ? null : res.spindles.density, res.spindles.population || null, res.spindles.reason || null])
+      );
+      T.eq(
+        'the recording facts read back equal',
+        JSON.stringify([v.t0Ms, v.durSec, v.fs, v.channel, v.source, v.nEpochs, v.epochSec]),
+        JSON.stringify([res.t0Ms, res.durSec, res.fs, res.channel, res.source, res.nEpochs, res.epochSec])
+      );
+      T.eq('the quality share reads back equal', JSON.stringify([v.quality.analyzablePct, v.quality.nUnscorable]), JSON.stringify([res.quality.analyzablePct, res.quality.nUnscorable]));
+      T.eq('who staged the night reads back equal', JSON.stringify(v.stageSource), JSON.stringify(res.stageSource));
+      T.eq('the stage-change events are all handed back', rv.events.length, JSON.parse(text).ganglior_events.length);
+      /* THE SURFACE. The same builders draw the stored night, so the band card is identical markup. */
+      if (!U || typeof U.reviewBannerHtml !== 'function') {
+        T.skip('EEGUI review builders available', 'eegdex-render.js did not load in this lane');
+        return;
+      }
+      T.eq('the band card over the stored night is the live card, character for character', U.bandHtml(v), U.bandHtml(res));
+      var ban = U.reviewBannerHtml({ provenance: null, events: [1, 2], scrubbed: false, generated: '<b>x</b>' });
+      T.ok('the banner says the night is not recomputed', /not recomputed on load/.test(ban), ban);
+      T.ok('a missing build stamp is named as missing', /names no build stamp/.test(ban), ban);
+      T.ok('the banner counts the stored events', /2 stage-change events are stored/.test(ban), ban);
+      T.ok('a stored string reaches the banner escaped', ban.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1 && ban.indexOf('<b>x</b>') === -1, ban);
+      T.ok('a stored build stamp is printed', /The build that made it: abc123\./.test(U.reviewBannerHtml(ev)), 'the stamp is absent from the banner');
+      T.ok('a scrubbed export says so', /scrubbed/.test(U.reviewBannerHtml(ev)), 'the banner is silent on the scrub');
+      var slots = {};
+      for (i = 0; i < U.SUMMARY_SLOTS.length; i++) slots[U.SUMMARY_SLOTS[i][0]] = U.SUMMARY_SLOTS[i][1];
+      T.eq(
+        'each greyed figure names a card and a heading the page declares',
+        U.REVIEW_GREYED.filter(function (g) {
+          return slots[g[0]] !== g[1];
+        }).length,
+        0
+      );
+      T.eq('five figures are greyed, one for each input the export lacks', U.REVIEW_GREYED.length, 5);
+      var gh = U.greyedHtml('A <figure>', 'the <input>');
+      T.ok('a greyed card names its absent input, escaped', /not in this export/.test(gh) && gh.indexOf('the &lt;input&gt;') !== -1 && gh.indexOf('<figure>') === -1, gh);
+    });
     /* HR-3 F2, DSP leg (Tern batch 192, board #12641; Kestrel #12643). `DexUnits.asSecondsDispersion`
        flags a null input, so a row with no Mode or MxDMn carried `d_si_flagged = true` and the render
        raised a unit alert over a value that was never measured. The flag now needs both inputs. */
@@ -122259,6 +122484,8 @@
            adapter-id equality did not exist these would not be exempt on my word. */
         'oxydex-stager.js':
           'OxyDex sleep stager (unit 2b): an ES module with sibling imports (tools/stage-lab-core.mjs, tools/seqnet-infer.mjs) that the owned bundler inlines; it exposes window.OxyDexStager for the render only, so a RESOLVE global would assert a DOM-side alias, not the compute. COVERING GATE: tests/oxydex-stager-tests.mjs (run-check step test:oxydex-stager) imports the module as ESM and stages a synthetic night through it — series→night contract, column selection by name, presence flags, refusals, hypnogram markup; the net arithmetic is held to torch in tests/seqnet-port-tests.mjs.',
+        'ecgdex-stager.js':
+          'ECGDex built-in stage network (KLIMBAT-STAGERS KL-2): an ES module that imports tools/seqnet-infer.mjs, which the owned bundler inlines; it exposes window.ECGDexStager for the app card only, so a RESOLVE global would assert a DOM-side alias, not the compute. COVERING GATE: tests/ecgdex-stager-tests.mjs (run-check step test:ecgdex-stager) imports the module as ESM and holds its mean posterior against the release code over the unrounded weights, with the input names, the refusals and the queue.',
         'hypno-export.js':
           'the shared hypnogram export (OxyDex, ECGDex): a pure ES module the owned bundler inlines; it exposes window.HypnoExport for the render and the export buttons only, so a RESOLVE global would assert a DOM-side alias. COVERING GATE: `test:hypno-export` (tests/hypno-export-tests.mjs, in npm run check) asserts every pure function the buttons call.',
         'coospo-rr.js':
@@ -153400,6 +153627,120 @@
       }
     });
 
+    /* ── THE BUILT-IN NETWORK'S SURFACE, ECGDex ════════════════════════════════════════════════════
+       `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-2. The numbers are held by
+       `tests/ecgdex-stager-tests.mjs` against the release's own posteriors. This group holds what a
+       reader of the PAGE meets: the network is a third stage series in its own card and needs no
+       switch, its weights ride as data, its card publishes no stage amount, its series carries the
+       node's grade, and the notice for the weights travels with the bytes. */
+    group('ECGDex built-in stage network wiring — a third series with no switch, the weights ride as data, and the notice travels', 'ecgdex · stage-net · wiring · licensing · §🎫', function (T) {
+      var html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      var reg = (env.sources || {})['ecgdex-registry.js'] || '';
+      var stg = (env.sources || {})['ecgdex-stager.js'] || '';
+      T.ok(
+        'the page shell, the app, the registry and the stager all reached this lane',
+        !!html && !!app && !!reg && !!stg,
+        'srcHtml=' + !!html + ' app=' + !!app + ' registry=' + !!reg + ' stager=' + !!stg
+      );
+      if (!html || !app || !reg || !stg) return;
+      var model = env.ecgNetModel;
+      T.ok('the network file reached this lane', !!model && !!model.source, 'env.ecgNetModel is absent');
+      if (!model || !model.source) return;
+      var file = 'ecg-klimbat-feature-net-v0.1.0-f16.json';
+
+      /* ── 1 · THE WEIGHTS RIDE AS DATA AND NEVER AS CODE ───────────────────────────────────────── */
+      T.ok('1 · the network rides as a DATA block', html.indexOf('<script type="application/json" id="ecBuiltinNet" src="' + file + '">') > 0, 'no application/json block naming the network file');
+      T.ok('1 · …and the stager reads that element id', /const ECG_NET_BLOCK_ID = 'ecBuiltinNet';/.test(stg) && /getElementById\(ECG_NET_BLOCK_ID\)/.test(stg));
+      T.ok('1 · …and nothing imports it as a module', html.indexOf('type="module" src="ecg-klimbat') < 0);
+      T.ok('1 · the forward pass is loaded before the stager that calls it', html.indexOf('seqnet-infer.mjs') > 0 && html.indexOf('seqnet-infer.mjs') < html.indexOf('src="ecgdex-stager.js"'));
+      T.ok('1 · the card and its body are in the shell', html.indexOf('id="ecNetCard"') > 0 && html.indexOf('id="ecNetBody"') > 0);
+      T.ok('1 · …after the formula’s card, so the rule stager’s answer stays first', html.indexOf('id="ecStageCard"') > 0 && html.indexOf('id="ecStageCard"') < html.indexOf('id="ecNetCard"'));
+
+      /* ── 2 · NO SWITCH, AND THE RENDER NEVER WAITS FOR THE SCORE ──────────────────────────────── */
+      var fnAt = app.indexOf('function renderStageNet(');
+      var inAt = app.indexOf('function _stageNetInner(');
+      T.ok('2 · the app’s network card functions are found', fnAt > 0 && inAt > 0);
+      var secTxt = fnAt > 0 ? app.slice(fnAt, app.indexOf('\n  }', fnAt)) : '';
+      var bodyTxt = inAt > 0 ? app.slice(inAt, app.indexOf('\n  }', inAt)) : '';
+      T.ok('2 · the card reads no switch: the formula’s flag does not gate it', secTxt.indexOf('EC_STAGE_ON') < 0 && bodyTxt.indexOf('EC_STAGE_ON') < 0);
+      T.ok('2 · the sleep render draws it after the formula’s card', /renderStageFormula\(r\);[\s\S]{0,200}renderStageNet\(r\);/.test(app));
+      T.ok('2 · the card QUEUES the score and never computes it in the render', secTxt.indexOf('netQueue(') > 0 && secTxt.indexOf('ecgNetStages(') < 0 && bodyTxt.indexOf('ecgNetStages(') < 0);
+      T.ok('2 · a late answer is written only for the night still on screen', /if \(EC_NET_SHOWN === r\) body\.innerHTML = _stageNetInner\(r\);/.test(secTxt));
+      T.ok('2 · …and a reset clears that slot', /EC_STAGE_CACHE = null;[\s\S]{0,400}EC_NET_SHOWN = null;/.test(app));
+      T.ok('2 · the card follows the rule stager’s own gate', /!r \|\| !r\.longRec \|\| r\.ambulatory/.test(secTxt));
+      T.ok('2 · the refusal policy is the node’s one ruling, handed in', secTxt.indexOf('policy: DSP.ECG_STAGE_POLICY') > 0);
+      T.ok('2 · the epoch count comes from the span the beats cover', /r\.tt\[r\.tt\.length - 1\] - r\.tt\[0\]/.test(secTxt));
+      T.ok('2 · a night with no answer yet says so, and a refusal is drawn as a refusal', bodyTxt.indexOf('scoring this night') > 0 && bodyTxt.indexOf('not scored — ') > 0);
+      T.ok('2 · an absent stager module is a named reason and never a blank card', bodyTxt.indexOf('did not load') > 0);
+
+      /* ── 3 · NO STAGE AMOUNT, ON THIS CARD ────────────────────────────────────────────────────── */
+      T.ok('3 · the card publishes no stage minute count', !/\bminutes\b|\bmin'/.test(bodyTxt), bodyTxt.slice(0, 160));
+      T.ok('3 · …and no stage share', !/\* 100|toFixed\(0\) \+ '%'/.test(bodyTxt));
+      T.ok('3 · it counts epochs instead, and names them', bodyTxt.indexOf('epochs scored') > 0);
+      T.ok('3 · it states the limits the answer carries rather than a list of its own', bodyTxt.indexOf('out.limits') > 0);
+      T.ok('3 · the answer is cached beside the result and never written onto it', !/\br\.[A-Za-z_]+\s*=[^=]/.test(secTxt) && !/\br\.[A-Za-z_]+\s*=[^=]/.test(bodyTxt));
+
+      /* ── 4 · §🎫 THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ─────────────────── */
+      T.ok('4 · the registry grades the network series experimental', /stageNet:\s*\{[\s\S]{0,900}?evidence: 'experimental'/.test(reg), 'no experimental grade for stageNet');
+      T.ok('4 · the card takes its badge from the registry by that id', bodyTxt.indexOf("evBadge('stageNet')") > 0);
+      T.ok('4 · …and writes no tier word of its own', !/'(measured|validated|emerging|experimental|heuristic)'/.test(bodyTxt));
+      T.ok('4 · the registry declares no stage-minute tile for the network', !/\bstageNet(Deep|Light|Wake|Rem|Minutes)\s*:/.test(reg));
+
+      /* ── 5 · THE FILE STATES ITS SOURCE, AND THE PAGE AND THE TABLE REPEAT IT ─────────────────── */
+      var pageFlat = html.replace(/\s+/g, ' ');
+      T.eq('5 · the file names its project', model.source.project, 'Klimbat');
+      T.eq('5 · …its release', model.source.release, 'v0.1.0');
+      T.eq('5 · …its member', model.source.member, 'strap/feature-net');
+      T.eq('5 · …and its licence', model.source.licence, 'CC-BY-4.0');
+      T.eq('5 · the file carries five members', (model.members || []).length, 5);
+      T.ok('5 · the page names the network and its release', pageFlat.indexOf('Klimbat strap feature network, release v0.1.0') > 0);
+      T.ok('5 · …the licence of the weights, with its link', /Klimbat strap feature network[\s\S]{0,300}creativecommons\.org\/licenses\/by\/4\.0\//.test(pageFlat));
+      T.ok('5 · …the paper by its title', pageFlat.indexOf('Klimbat Heart: sleep staging from one ECG lead, fitted on open data only') > 0);
+      T.ok('5 · …and the one change this page made to the weights (CC BY 4.0 §3(a)(1)(B))', /each weight is rounded to half precision/.test(pageFlat));
+      T.ok('5 · CONTROL · a project the file does not name is absent from the page', pageFlat.indexOf('Blorp stage network') < 0);
+      var fitNames = model.source.fit_corpora;
+      if (typeof fitNames === 'string') fitNames = fitNames.split(',');
+      fitNames = (fitNames || []).map(function (x) {
+        return String(x).trim();
+      });
+      var formula = env.ecgStageModel;
+      if (formula && formula.fit && formula.fit.names) {
+        var formulaNames = String(formula.fit.names)
+          .split(',')
+          .map(function (x) {
+            return x.trim();
+          })
+          .filter(Boolean);
+        /* THE RELATION THE NOTICE STATES. The page says the network was fitted on every set of the
+           formula except one, so the corpus notice answers for both only while that stays true. */
+        T.eq(
+          '5 · the network’s fit corpora are the formula’s minus `dodo`, as the page’s notice says',
+          fitNames.slice().sort().join(' · '),
+          formulaNames
+            .filter(function (x) {
+              return x !== 'dodo';
+            })
+            .sort()
+            .join(' · ')
+        );
+        T.ok('5 · CONTROL · the formula does name `dodo`, so the subtraction removes a real member', formulaNames.indexOf('dodo') >= 0 && fitNames.indexOf('dodo') < 0);
+      } else {
+        T.skip('5 · the fit corpora were compared with the formula’s', 'env.ecgStageModel is absent in this lane');
+      }
+      T.ok('5 · the page’s corpus notice names both fitted artefacts', pageFlat.indexOf('The fitted stage formula and the built-in stage network are fitted on open sleep data') > 0);
+      T.ok('5 · …and names the one set the network did not use', /The network was fitted on every set below except the apnoea cohort of the Dreem Open Datasets/.test(pageFlat));
+      var tpAll = (env.docs || {})['THIRD-PARTY.md'];
+      if (tpAll) {
+        T.ok('5 · the table answers for the network file this page inlines, by name', tpAll.indexOf(file) >= 0, 'THIRD-PARTY.md does not name the network file');
+        var tpAt = tpAll.indexOf('## The Klimbat stage network in ECGDex');
+        T.ok('5 · …in its own section', tpAt > 0);
+        T.ok('5 · …which names the release and the licence beside it', tpAt > 0 && /v0\.1\.0[\s\S]{0,2500}CC BY 4\.0/.test(tpAll.slice(tpAt)));
+      } else {
+        T.skip('5 · the licence table was read', 'env.docs carries no THIRD-PARTY.md in this lane');
+      }
+    });
+
     /* DEEP-AUDIT-III-FOLLOWUPS §1.3 — the SNS/PSNS score at HF = 0, decided 2026-07-28: NULL.
        `ansBalance()` carried `lf / (hf || 1)`: a 1 ms² HF invented so the arithmetic keeps working.
        The alternative on the table was a documented floor, which would have kept the KPI alive at the
@@ -160824,6 +161165,93 @@
       };
       T.eq('four measured hours and one empty hour draw four median points', medianPath(GU.agpChart([hr(0, 100), hr(3, null), hr(6, 110), hr(12, 120), hr(18, 105)])), 4);
       T.ok('three measured hours plus an empty one are too few for an envelope', /Not enough coverage/.test(GU.agpChart([hr(0, 100), hr(6, null), hr(12, 120), hr(18, 105)])), 'an envelope was drawn');
+    });
+
+    /* Tern batch 211 · GB-1 — the disc sits on the series (S1 to S5). Five GlucoDex charts drew series with
+       no disc under a title disc that named another metric. Each chart now has a legend with one disc per
+       series, and a chart that drew nothing has no legend. The render file is Node-lane only. */
+    group('Tern batch 211 · GB-1 — each GlucoDex chart series carries its own disc', 'glucodex-render · glucodex-app · render-harness · badges', function (T) {
+      var GU = env.GLUUI;
+      var app = (env.sources || {})['glucodex-app.js'] || '';
+      if (!(GU && GU.agpLegend && GU.dayOverlayLegend && GU.distributionLegend && GU.fusionLegend && app)) {
+        T.skip('env.GLUUI series legends and the app source wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var tiers = function (html) {
+        return (html.match(/<span class="ev ev-[a-z]+"/g) || []).map(function (m) {
+          return m.slice(19, -1);
+        });
+      };
+      var tierBefore = function (html, label) {
+        var i = html.indexOf(label);
+        if (i < 0) return 'LABEL-ABSENT';
+        var m = /<span class="ev ev-([a-z]+)"[^>]*><\/span>(?:<[^>]*>)*$/.exec(html.slice(0, i));
+        return m ? m[1] : '';
+      };
+      var hr = function (h, p) {
+        return { h: h, n: 40, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
+      };
+
+      /* S1 · the AGP draws a median and two bands. */
+      var agp = GU.agpLegend([hr(0, 100), hr(6, 110), hr(12, 120), hr(18, 105)]);
+      T.eq('S1 · the AGP legend carries three discs', tiers(agp).join(','), 'measured,measured,measured');
+      T.eq('S1 · a disc sits before `median`', tierBefore(agp, 'median</span>'), 'measured');
+      T.eq('S1 · a disc sits before `IQR 25–75`', tierBefore(agp, 'IQR 25–75'), 'measured');
+      T.eq('S1 · a disc sits before `10–90 band`', tierBefore(agp, '10–90 band'), 'measured');
+      T.ok('S1 · each AGP disc cites its own percentiles', /50th percentile/.test(agp) && /25th to 75th/.test(agp) && /10th to 90th/.test(agp), agp.slice(0, 120));
+      T.eq('S1 · three drawn columns draw no envelope, so no legend', GU.agpLegend([hr(0, 100), hr(6, null), hr(12, 120), hr(18, 105)]), '');
+      T.eq('S1 · an absent column list has no legend', GU.agpLegend(null), '');
+
+      /* S3 · the daily overlay draws one trace per day. */
+      var day = function (n) {
+        var pts = [];
+        for (var k = 0; k < n; k++) pts.push({ h: k, v: 100 + k });
+        return { pts: pts };
+      };
+      T.eq('S3 · a drawn day gives the overlay legend one disc', tiers(GU.dayOverlayLegend([day(3)])).join(','), 'measured');
+      T.eq('S3 · the disc sits before the series name', tierBefore(GU.dayOverlayLegend([day(3)]), 'one day of readings'), 'measured');
+      T.eq('S3 · a day under 3 measured points draws nothing, so no legend', GU.dayOverlayLegend([day(2)]), '');
+
+      /* S2 · the distribution draws one count series. */
+      T.eq('S2 · a reading gives the distribution legend one disc', tiers(GU.distributionLegend([100])).join(','), 'measured');
+      T.eq('S2 · the disc sits before the series name', tierBefore(GU.distributionLegend([100]), 'readings per bin'), 'measured');
+      T.eq('S2 · no reading has no legend', GU.distributionLegend([]), '');
+      T.eq('S2 · an absent reading has no legend', GU.distributionLegend([null]), '');
+
+      /* S4 · the fusion scatter draws one point on two registry axes, and both are experimental. */
+      var fus = GU.fusionLegend([{ x: 0.3, y: 0.4 }]);
+      T.eq('S4 · the x axis takes the Autonomic risk tier from the registry', tierBefore(fus, 'x · autonomic risk'), 'experimental');
+      T.eq('S4 · the y axis takes the Glycemic variability tier from the registry', tierBefore(fus, 'y · glycemic variability'), 'experimental');
+      T.eq('S4 · a point with an absent x is not drawn, so no legend', GU.fusionLegend([{ x: null, y: 0.4 }]), '');
+      T.eq('S4 · a measured zero is a point, so it keeps its legend', tiers(GU.fusionLegend([{ x: 0, y: 0 }])).length, 2);
+
+      /* The app: no title borrows a disc, each chart is followed by its legend, and S5 names its own series. */
+      T.ok(
+        'S1 · the AGP title borrows no disc',
+        app.indexOf("evBadge('Mean glucose')}Ambulatory Glucose Profile") < 0 && app.indexOf('<div class="mini-h">Ambulatory Glucose Profile') >= 0,
+        'the title disc is back'
+      );
+      T.ok('S1 · the AGP chart is followed by its legend', /UI\.agpChart\(r\.hourly, \{[^}]*\}\) \+\s+UI\.agpLegend\(r\.hourly\)/.test(app), 'no agpLegend after agpChart');
+      T.ok(
+        'S3 · the overlay title borrows no disc, and its legend follows the chart',
+        app.indexOf("evBadge('Mean glucose')}Daily overlay") < 0 && /UI\.dayOverlay\(daysCells, \{[^}]*\}\)\}\$\{UI\.dayOverlayLegend\(daysCells\)\}/.test(app),
+        'overlay site'
+      );
+      T.ok(
+        'S2 · the distribution title borrows no disc, and its legend follows the chart',
+        app.indexOf("evBadge('Mean glucose')}Glucose distribution") < 0 && /UI\.distribution\(dvals, \{[^}]*\}\)\}\$\{UI\.distributionLegend\(dvals\)\}/.test(app),
+        'distribution site'
+      );
+      T.ok(
+        'S4 · the fusion title borrows no disc, and its legend reads the plotted pair',
+        app.indexOf("evBadge('IR-risk band')}Autonomic") < 0 && /\$\{scatter\}\$\{UI\.fusionLegend\(\[\{ x: f\.autoRisk, y: f\.glyVar \}\]\)\}/.test(app),
+        'fusion site'
+      );
+      T.ok(
+        'S5 · the carbs chart draws daily mean glucose, and its title disc names that series',
+        /\$\{evBadge\('Mean glucose'\)\}\$\{carbLbl\} vs daily mean glucose/.test(app),
+        'the carbs title is bare'
+      );
     });
 
     /* Tern batch 71 · GR-1 — a hole in the record is drawn as a hole (A1, A2, A3, A8). The AGP breaks its

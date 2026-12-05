@@ -38,7 +38,11 @@ def test_append_start_RECORDS_THE_UTC_OFFSET_at_the_session_instant(tmp_path, mo
             path = os.path.join(writers.night_dir(root, when), writers.STARTS_NAME)
             lines = [ln for ln in open(path, encoding="utf-8").read().split("\n") if ln.strip()]
             head = lines[0].split(";")
-            assert head[-1] == "utc_offset_sec", head
+            # `tz` was appended AFTER this column on 2026-12-04 (brief VIGIL-ZONE-TRAVELS), so the
+            # offset is no longer last. The test reads the column by NAME, which is why one append
+            # moved one assertion and no reader of the first six columns moved at all.
+            assert head[-1] == "tz", head
+            assert head[-2] == "utc_offset_sec", head
             col = head.index("utc_offset_sec")
             got[want] = lines[1].split(";")[col]
         assert got[-14400] == "-14400", f"a summer session must record EDT: {got}"

@@ -151,6 +151,7 @@ export const STEPS = [
   'test:seqnet-port',
   'test:stage-lab-core',
   'test:oxydex-stager',
+  'test:ecgdex-stager',
   'test:hypno-export',
   'test:reconcile',
   'build:check',
