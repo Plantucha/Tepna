@@ -7,6 +7,8 @@
    classify each stream by filename (Verity ACC/GYRO/MAGN → wrist; H10 ACC →
    chest effort), MOTIONDSP.compute() → MOTIONUI.renderSummary(). Demo button
    runs the deterministic synthetic. Export → scrubbed ganglior.node-export.
+   A dropped `.json` that is this node's own export is shown as stored
+   (MOTIONDSP.loadOwnExport → MOTIONUI.renderReview), never recomputed.
    ESM-from-birth: imports the DSP + render exports (no window reads).
    ════════════════════════════════════════════════════════════════════════ */
 import { MOTIONDSP } from './motiondex-dsp.js';
@@ -122,12 +124,29 @@ import { MOTIONUI } from './motiondex-render.js';
       .join('; ');
   }
 
+  /* SELF-INGEST — one dropped `.json` → the DSP's own loader. Each refusal keeps its own reason: an
+     unreadable file, an empty one, a file that is not JSON, and the loader's three (no node-export,
+     a foreign node, no session). The loader computes nothing and stamps nothing. */
+  function readOwnExport(r) {
+    if (r.txt === null) return { ok: false, why: 'the file could not be read' };
+    if (!r.txt) return { ok: false, why: 'the file holds no bytes' };
+    var j = null;
+    try {
+      j = JSON.parse(r.txt);
+    } catch (e) {
+      return { ok: false, why: 'not readable JSON: ' + ((e && e.message) || String(e)) };
+    }
+    var rv = MOTIONDSP.loadOwnExport(j);
+    return rv.ok ? { ok: true, review: rv } : { ok: false, why: rv.message };
+  }
+
   function ingestFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
     var input = {},
       names = [],
-      aside = [];
+      aside = [],
+      stored = [];
     Promise.all(
       files.map(function (f) {
         var slot = slotFor(f.name);
@@ -141,6 +160,12 @@ import { MOTIONUI } from './motiondex-render.js';
          overwrote each other by whichever read finished last, and the loser stayed counted in the
          status line. The first file in the drop wins the slot now, and a later one is set aside. */
       read.forEach(function (r) {
+        /* SELF-INGEST: a `.json` is never an IMU stream, so it is held apart and judged below,
+           after the drop has said whether it also carries a recording. */
+        if (/\.json$/i.test(r.name)) {
+          stored.push(r);
+          return;
+        }
         if (!r.slot || !r.txt) {
           aside.push({ name: r.name, why: asideReason(r.name, r.slot, r.txt) });
           return;
@@ -152,7 +177,32 @@ import { MOTIONUI } from './motiondex-render.js';
         input[r.slot] = r.txt;
         names.push(r.name);
       });
+      /* A RECORDING IN THE SAME DROP WINS, as it does on EEGDex: the recording is the richer answer,
+         and each stored export is named as set aside. With no recording, the FIRST stored export in
+         the drop is shown and a later one is named. */
+      var hasRecording = Object.keys(input).length > 0;
+      stored.forEach(function (r, i) {
+        if (hasRecording) aside.push({ name: r.name, why: 'a stored export beside a recording in one drop — the recording is read' });
+        else if (i > 0) aside.push({ name: r.name, why: 'a second stored export — the first one in the drop is shown' });
+      });
       var asideNote = aside.length ? ' · set aside ' + aside.length + ': ' + asideList(aside) : '';
+      if (stored.length && !hasRecording) {
+        var own = readOwnExport(stored[0]);
+        if (!own.ok) {
+          // a refused file leaves the screen as it was, and the status line carries the reason
+          setStatus(stored[0].name + ' — ' + own.why + asideNote);
+          return;
+        }
+        /* The stored session REPLACES the one on screen. RESULT is dropped and the export is
+           disarmed, because a review holds no live result to write, and a second export of a view
+           would re-stamp a past computation. The held live sessions stay in the store untouched. */
+        RESULT = null;
+        setExportReady(false);
+        MOTIONUI.renderReview(own.review);
+        var nEl = own.review.elements.length;
+        setStatus(stored[0].name + ' — MotionDex export shown as stored, not recomputed · ' + nEl + ' session' + (nEl === 1 ? '' : 's') + asideNote);
+        return;
+      }
       if (!Object.keys(input).length) {
         MOTIONUI.renderSummary(null);
         setStatus('No ACC / GYRO / MAGN stream read from ' + files.length + ' dropped file(s) — set aside ' + asideList(aside));
@@ -295,6 +345,7 @@ import { MOTIONUI } from './motiondex-render.js';
           var el = $(id);
           if (el) el.style.display = 'none';
         });
+        MOTIONUI.clearReviewChrome();
         setExportReady(false);
         if ($('mxInput')) $('mxInput').value = '';
         setStatus('Cleared.');

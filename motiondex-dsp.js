@@ -3256,8 +3256,174 @@
     };
   }
 
+  /* ── SELF-INGEST — RE-LOAD THIS NODE'S OWN EXPORT AS A REVIEW ────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, MotionDex leg. The
+     pattern is the CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03 (`cpapdex-fusion.js
+     cpapLoadOwnExport`), as `eegdex-dsp.js eegLoadOwnExport` copied it: detect the envelope, refuse
+     a foreign node by name, hand the stored tree back, and never recompute, re-grade or re-stamp.
+     A re-load is a VIEW of a past computation, so this path never calls `GangliorProvenance.stamp()`.
+
+     PURE AND DOM-FREE. `motionReviewSummary` is the INVERSE of the field map in `buildNodeExport`
+     above: it puts each stored value back under the key the renderer reads, and it computes
+     nothing. A key the export does not carry stays `null` (§∅). The export carries no posture
+     track, no night total of the activity counts, no covered-epoch count for the activity grid, no
+     breath count, no effort RMS and no SQI flag list, so the review names each as absent.
+
+     `hasData` states whether the export STORES an answer for the block. A block the node refused
+     wrote no key for it, and the refusal reason did not leave the node, so it reads back absent.
+
+     THE STORED TREE IS NOT TOUCHED. The review flags sit on the view objects this function builds,
+     and `raw` is the reader's own JSON as parsed. */
+  function motionKeep(v) {
+    return v == null ? null : v;
+  }
+
+  function motionReviewSummary(el) {
+    var rec = (el && el.recording) || {},
+      m = (el && el.motion) || {},
+      val = rec.validity || null,
+      tim = rec.timing || null;
+    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellFracReason != null || m.dwellCoveredEpochs != null;
+    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || m.immobileFracReason != null;
+    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || m.respRateReason != null;
+    return {
+      _reviewMode: true,
+      _fromExport: true,
+      t0Ms: motionKeep(rec.startEpochMs),
+      durSec: motionKeep(rec.durSec),
+      streams: motionKeep(m.streams),
+      ingest: motionKeep(m.ingest),
+      position: {
+        hasData: hasPos,
+        supineFrac: motionKeep(m.supineFrac),
+        dwellFrac: motionKeep(m.dwellFrac),
+        dwellFracReason: motionKeep(m.dwellFracReason),
+        coveredEpochs: motionKeep(m.dwellCoveredEpochs),
+        lowCoverageEpochs: motionKeep(m.dwellLowCoverageEpochs),
+        coveredFrac: motionKeep(m.dwellCoveredFrac),
+        track: null
+      },
+      activity: {
+        hasData: hasAct,
+        immobileFrac: motionKeep(m.immobileFrac),
+        immobileFracReason: motionKeep(m.immobileFracReason),
+        movementIndex: motionKeep(m.movementIndex),
+        // the stored series under the key names the engine wrote, one entry per stored entry
+        epochs: Array.isArray(m.activitySeries)
+          ? m.activitySeries.map(function (e) {
+              return { tStartMs: motionKeep(e && e.tMs), count: motionKeep(e && e.count), moving: motionKeep(e && e.moving), reason: motionKeep(e && e.reason) };
+            })
+          : null,
+        epochSec: motionKeep(m.activityCadenceSec),
+        coveredFrac: motionKeep(m.coveredFrac),
+        coveredEpochs: null,
+        totalCounts: null,
+        lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
+        blankedEpochs: motionKeep(m.blankedEpochs),
+        blankedEpochsReason: motionKeep(m.blankedEpochsReason),
+        constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs)
+      },
+      effort: {
+        hasData: hasEff,
+        rateBrpm: motionKeep(m.respRateBrpm),
+        respRateMethod: motionKeep(m.respRateMethod),
+        respRateReason: motionKeep(m.respRateReason),
+        series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
+        cadenceSec: motionKeep(m.effortCadenceSec),
+        floorG: motionKeep(m.effortFloorG),
+        nBreaths: null,
+        amplitudeG: null
+      },
+      sqi: { conf: motionKeep(m.sqi), reason: motionKeep(m.sqiReason), flags: null },
+      sqiActivity: { conf: motionKeep(m.sqiActivity), reason: motionKeep(m.sqiActivityReason), flags: null },
+      // the seam channel, back under the names `summary.seams` carries. No validity block is no channel.
+      seams: val
+        ? {
+            seams: motionKeep(val.seams),
+            examined: motionKeep(val.seamsExamined),
+            placed: motionKeep(val.seamsPlaced),
+            unplaced: motionKeep(val.seamsUnplaced),
+            boundMs: motionKeep(val.seamsBoundMs),
+            stream: motionKeep(val.seamsStream),
+            deviceAxis: motionKeep(val.seamsDeviceAxis),
+            reason: motionKeep(val.seamsReason),
+            sidecarStream: motionKeep(val.seamsSidecarStream)
+          }
+        : null,
+      clockResyncs: tim ? motionKeep(tim.resyncs) : null,
+      timing: tim,
+      hostAxis: motionKeep(rec.hostAxis)
+    };
+  }
+
+  function motionLoadOwnExport(json) {
+    // 1 · detect — a ganglior.node-export at all?
+    if (!(json && json.schema && json.schema.name === 'ganglior.node-export'))
+      return { ok: false, reason: 'not-node-export', message: 'Not a node-export — drop Polar Sensor Logger IMU files, or MotionDex’s own .json export.' };
+    // 2 · guard — a node only re-ingests its OWN kind. A foreign export is refused with a redirect.
+    var node = ((json.schema.node || '') + '').trim();
+    if (node !== 'MotionDex')
+      return {
+        ok: false,
+        reason: 'foreign-node',
+        node: node,
+        message: 'This is a ' + (node || 'non-MotionDex') + ' export — open it in ' + (node || 'its own node') + ', or drop it into the Integrator to fuse.'
+      };
+    // 3 · unwrap. A multi-session file holds its envelopes in `recordings[]`; a single session IS
+    //     the envelope. An element with neither block is no session, and a file with no session is
+    //     a named refusal, never an empty view.
+    var isSession = function (el) {
+      return !!(el && el.recording && el.motion);
+    };
+    var multi = Array.isArray(json.recordings);
+    var carrier = multi ? json.recordings.filter(isSession) : isSession(json) ? [json] : [];
+    if (!carrier.length) return { ok: false, reason: 'no-session', node: node, message: 'This MotionDex export carries no recording block with a motion block, so there is no session to show.' };
+    // the events of every element, chronological by tMs on a COPY. An event with no stamp sorts
+    // LAST in arrival order, which states the absence instead of reading it as 1970.
+    var events = [];
+    carrier.forEach(function (el) {
+      if (Array.isArray(el.ganglior_events)) events = events.concat(el.ganglior_events);
+    });
+    events.sort(function (a, b) {
+      var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
+      var kb = b && typeof b.tMs === 'number' && isFinite(b.tMs) ? b.tMs : null;
+      if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
+      return ka - kb;
+    });
+    var views = carrier.map(motionReviewSummary);
+    // THE SESSION ON SCREEN is the latest DATED one. With no dated session it is the first stored.
+    var shown = 0,
+      best = null;
+    views.forEach(function (v, i) {
+      if (typeof v.t0Ms === 'number' && isFinite(v.t0Ms) && (best === null || v.t0Ms > best)) {
+        best = v.t0Ms;
+        shown = i;
+      }
+    });
+    // 4 · provenance, kernel and events are handed back VERBATIM — the view's provenance IS the export's.
+    return {
+      ok: true,
+      reviewMode: true,
+      node: node,
+      elements: carrier,
+      views: views,
+      shown: shown,
+      view: views[shown],
+      events: events,
+      provenance: (json.schema && json.schema.provenance) || null,
+      generated: (json.schema && json.schema.generated) || json.generated || null,
+      derivedFrom: (json.schema && json.schema.derivedFrom) || null,
+      kernel: json.kernel || null,
+      multiNight: multi,
+      scrubbed: !!(json.schema && json.schema.scrubbed),
+      raw: json
+    };
+  }
+
   // ─── public API (dual-mode: window attach for classic co-load + ESM tail) ───
   global.MOTIONDSP = {
+    loadOwnExport: motionLoadOwnExport,
+    reviewSummary: motionReviewSummary,
     parseSensorXYZ: parseSensorXYZ,
     parseAccSeams: parseAccSeams,
     attachAccSeams: attachAccSeams,
