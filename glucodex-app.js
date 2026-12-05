@@ -752,7 +752,7 @@ import './glucodex-profile.js';
 
   function renderAGP(r) {
     $('tirBody').innerHTML =
-      UI.tirBar(r.tir, r.nReadings) +
+      UI.tirBar(r.tir, r.nTir, r.nBridged) +
       `<div class="q-note" style="margin-top:10px"><b>Time in Tight Range (70–140)</b>: <b style="color:${r.titr >= 50 ? 'var(--green)' : r.titr >= 30 ? 'var(--amber)' : 'var(--red)'}">${r.titr}%</b> — the stricter 2023-consensus target (vs ${r.tir.tir}% in the standard 70–180 range). A useful stretch goal once standard TIR is solid.</div>`;
     $('agpBody').innerHTML =
       `<div class="mini-h">${evBadge('Mean glucose')}Ambulatory Glucose Profile <span class="mini-sub">median (teal) · IQR 25–75 · 10–90 band · ${r.durDays == null ? UI.durText(r) + ',' : r.durDays.toFixed(1) + ' days'} stacked onto one 24-h clock${Array.isArray(r.hourly) ? ' · ' + r.hourly.filter(UI.agpColumnDrawn).length + ' of ' + r.hourly.length + ' half-hour columns hold ' + UI.AGP_MIN_COLUMN_N + '+ readings' : ''}</span></div>` +
@@ -773,9 +773,12 @@ import './glucodex-profile.js';
     const cells = parts
       .map(([k, lbl, win]) => {
         const s = d[k];
+        /* GQ-1 (report 240 F2) · the CV and the mean of a daypart come from the cells that fell in its
+           window, and the card printed no count: a figure from six cells read like one from a full window. */
+        const dpN = (x) => (x && x.n != null ? ' · n ' + x.n.toLocaleString() : '');
         const cv = s && s.cv != null ? s.cv : null;
         const sev = cv == null ? 'neutral' : cv < 36 ? 'ok' : cv < 45 ? 'warn' : 'bad';
-        return `<div class="q-stat"><div class="q-val ${sev}">${evBadge(lbl + ' CV')}${cv == null ? '—' : cv + '<span style="font-size:12px;font-weight:600;color:var(--text3)">%</span>'}</div><div class="q-lbl">${lbl} CV</div><div class="q-sub">${win}${s && s.mean ? ' · mean ' + window.GluDisp.val(s.mean) : ''}</div></div>`;
+        return `<div class="q-stat"><div class="q-val ${sev}">${evBadge(lbl + ' CV')}${cv == null ? '—' : cv + '<span style="font-size:12px;font-weight:600;color:var(--text3)">%</span>'}</div><div class="q-lbl">${lbl} CV</div><div class="q-sub">${win}${s && s.mean ? ' · mean ' + window.GluDisp.val(s.mean) : ''}${dpN(s)}</div></div>`;
       })
       .join('');
     return `<div class="mini-h" style="margin-top:6px">${evBadge('CV')}Variability by time of day <span class="mini-sub">CV split into dayparts — localises where the swings live · total CV ${d.total}%</span></div>
@@ -949,7 +952,14 @@ import './glucodex-profile.js';
       }
       NUTRITION = nut;
       const st = $('nutStatus');
-      st.textContent = '✅ ' + nut.nDays + '-day ' + (nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary');
+      // GQ-1 F1 · a file that proved both day orders refused its slash dates; the status says how many.
+      const nutRefused = nut.rowsDropped && nut.rowsDropped.dayOrder ? nut.rowsDropped.dayOrder : 0;
+      st.textContent =
+        '✅ ' +
+        nut.nDays +
+        '-day ' +
+        (nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary') +
+        (nutRefused ? ' · ' + nutRefused + ' row(s) refused: the file proves both day orders' : '');
       st.classList.add('ok');
       $('nutLoad').classList.add('loaded');
       if (nut.shape === 'servings' && nut.mealMarkers && nut.mealMarkers.length) {
@@ -1546,6 +1556,8 @@ import './glucodex-profile.js';
   }
 
   function renderTable(r) {
+    // GQ-1 (report 240 F2) · the note of a daypart row names the analysed cells behind its CV.
+    const dpNote = (x) => (x && x.n != null ? ' · n ' + x.n.toLocaleString() : '');
     const f = r.fusion;
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic CGM (demo)' : 'CGM file', '—', '—', 'neutral', 'One signal in — glucose'],
@@ -1597,18 +1609,32 @@ import './glucodex-profile.js';
               '%',
               '<36',
               r.daypart.overnight.cv == null ? 'neutral' : r.daypart.overnight.cv < 36 ? 'ok' : 'warn',
-              '00–06h'
+              '00–06h' + dpNote(r.daypart.overnight)
             ],
-            ['CV · morning', r.daypart.morning.cv == null ? '—' : r.daypart.morning.cv, '%', '<36', r.daypart.morning.cv == null ? 'neutral' : r.daypart.morning.cv < 36 ? 'ok' : 'warn', '06–12h'],
+            [
+              'CV · morning',
+              r.daypart.morning.cv == null ? '—' : r.daypart.morning.cv,
+              '%',
+              '<36',
+              r.daypart.morning.cv == null ? 'neutral' : r.daypart.morning.cv < 36 ? 'ok' : 'warn',
+              '06–12h' + dpNote(r.daypart.morning)
+            ],
             [
               'CV · afternoon',
               r.daypart.afternoon.cv == null ? '—' : r.daypart.afternoon.cv,
               '%',
               '<36',
               r.daypart.afternoon.cv == null ? 'neutral' : r.daypart.afternoon.cv < 36 ? 'ok' : 'warn',
-              '12–18h'
+              '12–18h' + dpNote(r.daypart.afternoon)
             ],
-            ['CV · evening', r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv, '%', '<36', r.daypart.evening.cv == null ? 'neutral' : r.daypart.evening.cv < 36 ? 'ok' : 'warn', '18–24h']
+            [
+              'CV · evening',
+              r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv,
+              '%',
+              '<36',
+              r.daypart.evening.cv == null ? 'neutral' : r.daypart.evening.cv < 36 ? 'ok' : 'warn',
+              '18–24h' + dpNote(r.daypart.evening)
+            ]
           ]
         : []),
       ['J-index', r.jIndex, '—', '<30', r.jIndex < 30 ? 'ok' : r.jIndex < 45 ? 'warn' : 'bad', '0.001·(mean+SD)²'],

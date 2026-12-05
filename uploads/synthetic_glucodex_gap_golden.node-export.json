@@ -19,7 +19,9 @@
     "nNonPositiveIn": 0,
     "rowsDropped": {
       "value": 0,
-      "stamp": 0
+      "stamp": 0,
+      "dayOrder": 0,
+      "change": 0
     },
     "outOfRange": {
       "below": 0,
