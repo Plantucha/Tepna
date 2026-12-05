@@ -505,27 +505,36 @@ def _arrival_rows(n: int = 120) -> list[tuple[str, int]]:
 
 
 def test_ARRIVAL_QUALITY_resolves_every_stamp_in_the_NIGHTS_zone_and_never_the_READERS(tmp_path, monkeypatch):
-    """🔴 The offset a consumer spends is `host − device`, so the zone that reads the host stamp sets
-    it. The night states `America/New_York`, and a reader in `UTC` must publish the box's own 200 ms.
+    """🔴 The offset a consumer spends is `host − device`, so whatever reads the host stamp sets it.
+    The night states `America/New_York`, and a reader in `UTC` must publish the box's own 200 ms.
 
-    The second night is the witness. It states no zone, nothing configures one, and the same rows
-    then read four hours early — which is the size of the error a stated zone removes.
+    THREE NIGHTS, ONE PER ROAD, in the order `arrival_quality` tries them.
+      · `stated` records an offset and a zone.
+      · `silent` records the offset and NO zone. LS-1 made that road arithmetic, so the writer's own
+        `-14400` converts every stamp and this reader publishes the same 200 ms with no zone to read.
+        Before LS-1 this night was the witness, and it drifted.
+      · `mute` records NEITHER, nothing configures one, and the same rows then read four hours early —
+        which is the size of the error the two statements remove.
     """
     monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
     rows = _arrival_rows()
     when = dt.datetime(2026, 10, 31, 23, 0, 0)
     stated = _starts(str(tmp_path / "stated"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;" + NY])
     silent = _starts(str(tmp_path / "silent"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;"])
-    _arrival_csv(stated, rows)
-    _arrival_csv(silent, rows)
+    mute = _starts(str(tmp_path / "mute"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;;"])
+    for _nd in (stated, silent, mute):
+        _arrival_csv(_nd, rows)
     before = os.environ.get("TZ")
     try:
         monkeypatch.setenv("TZ", "UTC")
         time.tzset()
         assert nightqc.night_zone(stated) == (ZoneInfo(NY), "stated")
         assert nightqc.night_zone(silent) == (None, "absent")
+        assert nightqc.night_zone(mute) == (None, "absent")
+        assert nightqc.recorded_writer_offset(mute) is None
         got = nightqc.arrival_quality(stated)[0]["offset"]
-        bare = nightqc.arrival_quality(silent)[0]["offset"]
+        recorded = nightqc.arrival_quality(silent)[0]["offset"]
+        bare = nightqc.arrival_quality(mute)[0]["offset"]
     finally:
         if before is None:
             monkeypatch.delenv("TZ", raising=False)
@@ -533,5 +542,7 @@ def test_ARRIVAL_QUALITY_resolves_every_stamp_in_the_NIGHTS_zone_and_never_the_R
             monkeypatch.setenv("TZ", before)
         time.tzset()
     assert abs(got["offset_ms"] - _ARRIVAL_DELAY_MS) < 50.0, got
+    # The RECORDED road answers without a zone, which is the whole of LS-1 at this call site.
+    assert abs(recorded["offset_ms"] - _ARRIVAL_DELAY_MS) < 50.0, recorded
     adrift = bare.get("offset_ms")
     assert adrift is None or abs(adrift - _ARRIVAL_DELAY_MS) > 1000.0, bare
