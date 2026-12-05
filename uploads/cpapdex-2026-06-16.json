@@ -580,8 +580,14 @@
     "residualAHIReason": null,
     "reraIndex": null,
     "periodicBreathingPct": 0,
+    "periodicBreathingPctReason": null,
+    "periodicBreathingPctReasonSet": null,
+    "pbMaskOnHours": 6.2,
+    "pbSecOffMaskOn": 0,
+    "pbMaskOnSessions": 1,
     "pbObservedHours": 6.2,
     "pbObservedSessions": 1,
+    "pbScoredSec": 0,
     "medianPressure": 8.68,
     "p95Pressure": 12.52,
     "pressureRange": 2.12,
@@ -618,6 +624,8 @@
     "breathCount": 6238,
     "breathRate": 16.8,
     "breathMaskOnSec": 22320,
+    "breathRateReason": null,
+    "breathRateReasonSet": null,
     "ieRatio": 0.9
   },
   "crossMetrics": {
