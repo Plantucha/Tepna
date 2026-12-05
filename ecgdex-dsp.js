@@ -2078,6 +2078,27 @@
     return n ? +s.toFixed(1) : null;
   }
 
+  /* ── ∅ 255 F3 (Tern batch 255, unit EZ-1) — THE SHORT-GAP SECONDS INSIDE `coveredSec`, NAMED ───────
+     `_epCovered` drops an interval that crosses a REMOVED span, which is a hole over `GAP_S`. A hole
+     under that cut stays in the sum: the difference across it is longer than any heartbeat interval
+     and it still counts as covered time. Reduced coverage ANNOTATES (owner ruling 2026-09-17), so
+     `coveredSec` keeps its value and this figure rides beside it: the seconds of the kept
+     differences that exceed `EP_SHORT_GAP_S`, the 2000 ms ceiling `buildNN` holds an interval to.
+     A reader subtracts it to get the beat-to-beat time. Same refusal as `_epCovered`: a window with
+     no kept difference has no figure, and a window with none over the ceiling reads a measured 0. */
+  const EP_SHORT_GAP_S = 2;
+  function _epShortGap(segT, segSkip) {
+    let s = 0,
+      n = 0;
+    for (let k = 1; k < segT.length; k++) {
+      if (segSkip[k]) continue;
+      const d = segT[k] - segT[k - 1];
+      if (d > EP_SHORT_GAP_S) s += d;
+      n++;
+    }
+    return n ? +s.toFixed(1) : null;
+  }
+
   function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor) {
     winSec = winSec || 300;
     const N = nn.length,
@@ -2157,6 +2178,7 @@
              279 s hole — `n` 23, `hr` 62.5, `gaps` 1, and 21 s of rate behind all three. The
              record's own `coveragePct` read 96.9 there, above its cut, so the tier stayed silent. */
           coveredSec: _epCovered(segT, segSkip),
+          shortGapSec: _epShortGap(segT, segSkip),
           /* EPOCH-LEVEL SIGNAL QUALITY (TRIO-ARTIFACT-GATE §1). `null` when no per-beat SQI reached
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
@@ -7012,6 +7034,7 @@
             /* The seconds those beats cover — see the node export's own projection (Tern batch
                121 A3). The two lists move together by the SHARED-SHAPE mandate. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
+            shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             /* The window's mean beat quality, as the node export's row carries it (EP-1). A reader
                of this export could not see how clean a published window was. Null is an epoch
                that no per-beat quality reached. */
@@ -11062,6 +11085,7 @@
                and 23 beats sat on 21 s of signal in the measured case. ∅ `null` where one kept beat
                spans no interval. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
+            shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             motionIndex: _mot == null ? null : _mot,
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately

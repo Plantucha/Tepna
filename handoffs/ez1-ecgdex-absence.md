@@ -44,8 +44,10 @@ with 9 assertions.
 Item 3 is done and committed: `coveredSec` feeds `longRec` and the tier, and the group "255 F2"
 passes with 7 assertions.
 
-Next step: item 4 (carry the short-gap seconds on the epoch row beside `coveredSec`, in
-`epochEngine`). Then items 5 to 7,
+Item 4 is done and committed: `_epShortGap` writes `shortGapSec` on each epoch row and in both
+exports, and the group "255 F3" passes with 8 assertions.
+
+Next step: item 5 (the CVHR floor returns a `reason`). Then items 6 and 7,
 then typecheck, lint, `build.mjs --all`, the ECGDex goldens, `verify-fixtures`, the changeset and
 the PR.
 

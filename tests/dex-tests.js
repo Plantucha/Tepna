@@ -96227,6 +96227,56 @@
       T.ok('CONTROL · a 6 min record with real beats keeps the short tier', six.tier === 'short' && /^5-min standard/.test(six.tierMsg), JSON.stringify([six.tier, six.tierMsg]));
     });
 
+    /* ── ∅ 255 F3 (Tern batch 255, unit EZ-1) — AN EPOCH NAMES THE SHORT-GAP SECONDS IN ITS COVERAGE ──
+       A hole under the 10 s gap cut is no removed span, so the epoch's `coveredSec` counts it. The
+       row now carries `shortGapSec` beside it. Reduced coverage annotates: `coveredSec` does not move.
+       THE PLANT: one 300 s window of beats 1 s apart, with one 8 s hole. `buildNN` has repaired the
+       interval across the hole, so `nn` reads 1000 ms there and only the beat times show the hole. */
+    group('∅ ECGDex epochEngine — an epoch row carries its short-gap seconds beside coveredSec (255 F3)', 'ecgdex-dsp · absence · epoch · coverage · plant · EZ-1', function (T) {
+      var D = env.ECGDSP || env.EcgDsp;
+      if (!(D && typeof D.epochEngine === 'function')) {
+        T.skip('ECGDSP.epochEngine available', 'not loaded');
+        return;
+      }
+      var series = function (holeSec) {
+        var nn = [],
+          tt = [];
+        for (var k = 0; k < 300; k++) {
+          var t = k < 150 ? k : k + holeSec - 1;
+          if (t >= 300) break;
+          tt.push(t);
+          nn.push(1000);
+        }
+        return {
+          nn: nn,
+          tt: tt,
+          mask: nn.map(function () {
+            return 0;
+          })
+        };
+      };
+      var run = function (holeSec) {
+        var p = series(holeSec),
+          ref = [];
+        return D.epochEngine(p.nn, p.tt, 300, null, p.mask, [], ref);
+      };
+      var holed = run(8),
+        clean = run(1);
+      T.ok('ANTI-VACUITY · each arm yields its one epoch', holed.length === 1 && clean.length === 1, holed.length + ' and ' + clean.length);
+      T.eq('the row names the 8 s the hole took', holed[0].shortGapSec, 8);
+      T.eq('…and coveredSec keeps the whole span: reduced coverage annotates', holed[0].coveredSec, 299);
+      T.ok(
+        '…so the beat-to-beat time is the difference of the two',
+        Math.abs(holed[0].coveredSec - holed[0].shortGapSec - (holed[0].n - 2)) < 0.11,
+        JSON.stringify([holed[0].coveredSec, holed[0].shortGapSec, holed[0].n])
+      );
+      T.eq('CONTROL · a window with no hole reads a measured 0, never null', clean[0].shortGapSec, 0);
+      T.eq('CONTROL · …and its coveredSec is the span of its beats', clean[0].coveredSec, 299);
+      /* The cut is the 2000 ms interval ceiling: a 2 s difference is a slow beat, 3 s is a hole. */
+      T.eq('a 3 s hole is named', run(3)[0].shortGapSec, 3);
+      T.eq('CONTROL · a 2 s difference is at the ceiling and is no hole', run(2)[0].shortGapSec, 0);
+    });
+
     group('§∅ the trio HR walk refuses an RR interval that touches a blanking run', 'ecgdex-dsp · sensor-trio · §∅ · source-scan · regression', function (T) {
       var E = env.ECGDSP || env.EcgDsp;
       if (!E) {
