@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (DSP, export, registry and app surface BUILT on `claude/ppgv-lrk`; the guide, the citation row and Checks A and B remain — verified 2026-12-05) · **Created:** 2026-11-28
+**Status:** IN-PROGRESS (DSP, export, registry and app surface BUILT on `claude/ppgv-lrk`; Checks A and B ran and both missed their criteria, recorded in §5.1; the guide review and the final gates remain — verified 2026-12-05) · **Created:** 2026-11-28
 
 # Pulse-amplitude variability in PpgDex (PPGV), from Kiselev 2024
 
@@ -228,6 +228,30 @@ Eligible unit: a 120 s window on a Verity record with both a PPGV value and an H
 Both criteria live in this file before the data lands. A result that misses them goes into the report as it
 came.
 
+### 5.1 The results, as they came (2026-12-05)
+
+One run of `tools/ppgv-checks.mjs` over `/srv/data/tepna-corpus/uploads/captures`, at the build of
+`claude/ppgv-lrk`. Both verdict objects are in `analysis/ppgv_checks_2026-12-05.json`. The population
+is 13 capture dates that hold a Verity stream, 12 of them with an O2Ring stream; 1295 streams were
+read and 7 refused.
+
+| check | criterion | result | windows checked of eligible | status |
+|---|---|---|---|---|
+| A — cross-site | rho ≥ 0.4 | **rho = 0.180** | 3869 of 3937 | FAIL — a finding, as pre-stated |
+| B — independence from HRV | \|rho\| < 0.3 | **\|rho\| = 0.306** | 5053 of 6717 | FAIL — missed by 0.006 |
+
+- **Check A.** The amplitude LF share on the wrist-site Verity does not track the share on the
+  finger-site O2Ring. §5 pre-states that outcome as a finding: two sites and two optical geometries,
+  one of which gain-normalises on the device. The metric therefore describes ONE site, and no
+  cross-site comparison of it is supported.
+- **Check B.** The amplitude LF share is weakly related to the interval LF share, and the relation
+  sits just past the bound that would reproduce Kiselev §3.4. The interval LF share here is LF over
+  total power of `lombScargle` on the kept NN beats of the same window, which the node does not
+  publish. The miss is recorded as it came. It does not show independence, and it does not show
+  that the estimator reads the interval through the amplitude. The grade stays `experimental`.
+- Two details of the run were fixed before it: the 30-window floor for Check B, and the pairing of
+  two windows whose starts sit within 30 s of each other.
+
 ## 6 · Gates and provenance (the cost)
 
 A `*-dsp.js` change in a spine-carrying bundle:
@@ -264,7 +288,7 @@ A `*-dsp.js` change in a spine-carrying bundle:
       every surfaced number carries a badge.
 - [ ] The caution of §4 prints beside the metric, and the guide carries author, year, journal and DOI
       with the source comment in code.
-- [ ] Check A and Check B each emit one `tepna.verdict/1` object with its population and window, and
+- [x] Check A and Check B each emit one `tepna.verdict/1` object with its population and window, and
       the result is reported as it came.
 - [ ] The gates of §6 pass, and the PR carries no build output.
 
