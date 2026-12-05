@@ -73698,6 +73698,75 @@
       }
     });
 
+    group('PpgDex + MotionDex §∅ — the headerless tail map refuses a layout whose stamps it cannot place', 'ppgdex-dsp · motiondex-dsp · acc-parser · absence', function (T) {
+      var P = env.PPGDSP,
+        M = env.MOTIONDSP;
+      if (!P || typeof P.parseSensorXYZ !== 'function' || !M || typeof M.parseSensorXYZ !== 'function' || typeof P.parsePPG !== 'function') {
+        T.skip('both ACC parsers and the PPG parser available', 'PPGDSP or MOTIONDSP not co-loaded in this runner');
+        return;
+      }
+      var iso = function (i) {
+        return '2026-06-21T06:05:2' + (i % 10) + '.441';
+      };
+      var nsOf = function (i) {
+        return String(835351535554916992 + i * 20000000);
+      };
+      var rows = function (n, lead, mid) {
+        var s = '';
+        for (var i = 0; i < n; i++) s += (lead ? lead(i) + ';' : '') + iso(i) + ';' + nsOf(i) + ';' + (mid ? mid(i) + ';' : '') + (10 + i) + ';' + (20 + i) + ';' + (30 + i) + '\n';
+        return s;
+      };
+      var CANON5 = rows(4),
+        CANON6 = rows(4, null, function (i) {
+          return (i * 20).toFixed(1);
+        }),
+        LEAD_IDX = rows(4, function (i) {
+          return String(i);
+        }),
+        LEAD_EPOCH = rows(4, function (i) {
+          return String(1782583200000 + i * 20);
+        });
+      var both = function (txt) {
+        return { p: P.parseSensorXYZ(txt), m: M.parseSensorXYZ(txt) };
+      };
+      var c5 = both(CANON5),
+        c6 = both(CANON6);
+      T.eq('control · the canonical 5-column layout parses all rows in both nodes', c5.p.length + ',' + c5.m.length, '4,4');
+      T.eq('control · the canonical 6-column layout parses all rows in both nodes', c6.p.length + ',' + c6.m.length, '4,4');
+      T.eq('control · a canonical row keeps its host stamp', c5.p[0].tMs, Date.UTC(2026, 5, 21, 6, 5, 20, 441));
+      var li = both(LEAD_IDX),
+        le = both(LEAD_EPOCH);
+      T.eq('a leading index column maps no row in either node', li.p.length + ',' + li.m.length, '0,0');
+      T.eq('…and every row is counted as unmapped, never read from the wrong field', li.p._unmappedDropped + ',' + li.m._unmappedDropped, '4,4');
+      T.eq('a leading host-epoch column maps no row in either node', le.p.length + ',' + le.m.length, '0,0');
+      T.eq('…and every row is counted as unmapped (it read a tMs 4 h off before)', le.p._unmappedDropped + ',' + le.m._unmappedDropped, '4,4');
+      var ws = both(CANON5.replace(/;(\d{18});/g, '; $1 ;'));
+      T.eq('control · padding around the device counter does not refuse the layout', ws.p.length + ',' + ws.m.length, '4,4');
+      T.eq('a counter field that is not an unsigned integer refuses the layout', both(CANON5.replace(/;(\d{18});/g, ';-$1;')).p.length, 0);
+      // the PPG tail map holds the same two constants, but its row-atomic check already drops a row whose counter is not an integer
+      var ppg = function (lead, n) {
+        var s = '';
+        for (var i = 0; i < n; i++) s += (lead ? i + ';' : '') + iso(i) + ';' + nsOf(i) + ';' + (200000 + i) + ';' + (200011 + i) + ';' + (200022 + i) + ';' + (200033 + i) + '\n';
+        return s;
+      };
+      var okPpg = true,
+        msg = '';
+      try {
+        P.parsePPG(ppg(false, 40));
+      } catch (e) {
+        okPpg = false;
+        msg = e.message;
+      }
+      T.ok('control · a canonical headerless PPG file still parses', okPpg, msg);
+      var leadThrew = false;
+      try {
+        P.parsePPG(ppg(true, 40));
+      } catch (_e) {
+        leadThrew = true;
+      }
+      T.ok('control · a headerless PPG file with a leading column is refused, not read at the wrong stamps', leadThrew, 'the leading-column file parsed');
+    });
+
     // A replicated channel must never manufacture optical agreement. Our capture host fans the
     // O2Ring's SINGLE finger pleth across ppg0/1/2 so it routes through the Polar PSL layout with no
     // new parser branch (capture.py) — without the guard those three identical copies vote with
