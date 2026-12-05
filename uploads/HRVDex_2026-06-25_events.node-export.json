@@ -236,7 +236,7 @@
       "coverageWeighted": false,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
-      "weightAbsentCount": 0
+      "weightAbsentCount": 4
     },
     "metrics": {
       "rmssd": {
@@ -455,57 +455,61 @@
         "i": 0,
         "t0Ms": 1780297200000,
         "date": "2026-06-01",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 15,
           "sdnn": 28,
           "hrRest": 75,
           "stress": 75,
           "hrvScore": 38
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 1,
         "t0Ms": 1780383600000,
         "date": "2026-06-02",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 14,
           "sdnn": 30,
           "hrRest": 65,
           "stress": 35,
           "hrvScore": 55
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 2,
         "t0Ms": 1780470000000,
         "date": "2026-06-03",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 40,
           "sdnn": 45,
           "hrRest": 72,
           "stress": 82,
           "hrvScore": 40
-        }
+        },
+        "weightAbsent": true
       },
       {
         "i": 3,
         "t0Ms": 1780556400000,
         "date": "2026-06-04",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.05,
+        "lowQuality": null,
         "values": {
           "rmssd": 50,
           "sdnn": 60,
           "hrRest": 60,
           "stress": 25,
           "hrvScore": 60
-        }
+        },
+        "weightAbsent": true
       }
     ],
     "headline": [

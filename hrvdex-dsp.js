@@ -287,9 +287,14 @@
     const _stamps = [];
     for (let _si = 1; _si < lines.length; _si++) {
       const _sc = _hrvSplitCsv(lines[_si]);
-      if (_sc.length < 5 || _hrvFieldCount(_sc, headers.length) !== headers.length) continue;
+      /* HQ-1 (Tern batch 230, 281 F1) — THE SCAN READS EVERY LINE THAT HOLDS A STAMP. It used the row
+         parser's cell-count rule, so a line with a wrong cell count gave no proof. If that line held
+         the only day over 12, the kept rows read in the default order and `06/12` became 6 December.
+         A stamp cell is evidence of the file's order whatever the rest of its line holds. The row
+         parser below still drops the line and counts it. */
       const _sd = _dIdx >= 0 && _sc[_dIdx] ? _sc[_dIdx].trim().replace(/\r/g, '') : '';
       const _st = _tIdx >= 0 && _sc[_tIdx] ? _sc[_tIdx].trim().replace(/\r/g, '') : '';
+      if (!_sd && !_st) continue;
       _stamps.push(_st && !/\d{1,2}:\d{2}/.test(_sd) ? (_sd + ' ' + _st).trim() : _sd || _st);
     }
     const _order = typeof DexClock !== 'undefined' && DexClock.resolveDMY ? DexClock.resolveDMY(_stamps, true) : { dmy: true, locked: false };
@@ -444,6 +449,8 @@
   /* `_beats` stays too (HI-2): it counts the record's intervals, so it describes the record that
      refused rather than a value measured over it. */
   const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
+  /* The four stage buckets an upstream export fills (`ecgdex-dsp.js` `stageMin`). */
+  const HRV_STAGE_BUCKETS = ['Wake', 'REM', 'Light', 'Deep'];
   /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
      (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
      an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
@@ -470,7 +477,7 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -789,12 +796,19 @@
     // which _hrvIsAllNight reads as "not provably all-night" (i.e. keep spot-sample treatment).
     const _epochs = (env.timeseries && env.timeseries.epochs) || null;
     const _stage = (env.sleep && env.sleep.stageMinutes) || null;
+    let spanReason = null;
     let spanMin = n(rec.durationMin); //  1 · an emitter that states it outright (PulseDex)
     if (spanMin == null && _epochs && _epochs.length) spanMin = _epochs.length * 5; //  2 · 5-min epoch grid (ECGDex rich)
     if (spanMin == null && _stage) {
       //  3 · time in bed = every stage bucket, wake included
-      const t = Object.keys(_stage).reduce((a, k) => a + (n(_stage[k]) || 0), 0);
-      if (t > 0) spanMin = t;
+      /* HQ-1 (S2) — A PARTIAL STAGE BLOCK GIVES NO SPAN. An absent bucket read as 0, so a block with
+         three buckets summed to a short span, and the span decides the all-night class. The sum is
+         time in bed only when each of the four buckets holds a number. */
+      const _buckets = HRV_STAGE_BUCKETS.map((k) => n(_stage[k]));
+      if (_buckets.every((v) => v != null)) {
+        const t = _buckets.reduce((a, v) => a + v, 0);
+        if (t > 0) spanMin = t;
+      } else spanReason = 'stage-block-partial';
     }
     /* ── THE UPSTREAM'S VALIDITY BLOCK TRAVELS WITH THE ROW (residue row
        `2026-11-06-hrvdex-drops-the-upstream-recording-validity-and-emits-none`) ──
@@ -837,6 +851,7 @@
       tMs,
       offsetMin: rec.offsetMin == null ? null : rec.offsetMin,
       _spanMin: spanMin,
+      _spanReason: spanMin == null ? spanReason : null,
       _upNode: upNode,
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
@@ -1023,8 +1038,12 @@
       const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow > r._vlf;
       const _hasBands = r._hf > 0 && r._lf > 0 && r._vlf > 0;
       r.d_lfhf = _hasLfHf ? r._lf / r._hf : NaN;
-      r.d_hfnu = _hasNu && _all(r._hf) ? (r._hf / (r._totalPow - r._vlf)) * 100 : NaN;
-      r.d_lfnu = _hasNu && _all(r._lf) ? (r._lf / (r._totalPow - r._vlf)) * 100 : NaN;
+      /* HQ-1 (Tern batch 203, 252 F1) — A BAND POWER OF 0 IS NO READING. `_all` accepts a literal 0,
+         so a vendor `HF` cell of 0 published an HF n.u. of 0 % and a row whose `d_lfhf` refused the
+         same cell. A spectral band of a real recording holds power, so both shares ask the question
+         `_hasLfHf` asks: is the band above zero. */
+      r.d_hfnu = _hasNu && r._hf > 0 ? (r._hf / (r._totalPow - r._vlf)) * 100 : NaN;
+      r.d_lfnu = _hasNu && r._lf > 0 ? (r._lf / (r._totalPow - r._vlf)) * 100 : NaN;
       r.d_vlf_pct = r._totalPow > 0 && r._vlf != null ? (r._vlf / r._totalPow) * 100 : NaN;
       r.d_svi = _hasLfHf ? Math.log(r._lf) - Math.log(r._hf) : NaN;
       // spectral entropy over normalized [hf,lf,vlf] — needs all THREE bands; the old `||0.0001` floor
@@ -1280,9 +1299,8 @@
     // Rolling windows  (`_rows`, not `allRows` — see the note on the pass above)
     _rows.forEach((r, i, arr) => {
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
-      const rmssd7 = _dayWindow(arr, i, 7, _hasRmssd)
-        .map((x) => x._rmssd)
-        .filter((v) => !isNaN(v) && v > 0);
+      const _rmssd7rows = _dayWindow(arr, i, 7, _hasRmssd).filter((x) => !isNaN(x._rmssd) && x._rmssd > 0);
+      const rmssd7 = _rmssd7rows.map((x) => x._rmssd);
       const sdnn7 = _dayWindow(arr, i, 7, _hasSdnn)
         .map((x) => x._sdnn)
         .filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
@@ -1311,6 +1329,10 @@
          count behind this ratio and behind the two rolling columns below; it is null when the
          window holds no reading, never a 0 that stands for a covered window. */
       r.d_rmssd7_n = rmssd7.length ? rmssd7.length : null;
+      /* HQ-1 (252 F2) — the window holds no beat count, so each row weighs the same in the mean. This
+         count states how many of the measured rows stated one. It annotates and sets no floor: a
+         Welltory row states none, and its mean is still the mean of its readings. Null with no row. */
+      r.d_rmssd7_beats_n = rmssd7.length ? _rmssd7rows.filter((x) => typeof x._beats === 'number' && isFinite(x._beats)).length : null;
       r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && rmssd7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
@@ -1375,6 +1397,8 @@
         const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
       } else r.d_hrv_momentum = NaN;
+      // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
+      r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
       // Cumulative Recovery Debt: count of ARI < 0.9 days in last 14 days
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
@@ -1435,6 +1459,10 @@
   function smooth(arr, k) {
     if (k === 0) return arr;
     return arr.map((v, i, a) => {
+      /* HQ-1 (238 S3) — A DAY WITH NO VALUE STAYS A HOLE. The trailing mean was written at each index,
+         so a day with no session plotted the mean of the days before it. Only an index that holds a
+         reading gets a smoothed reading; an absent index answers the absence it came with. */
+      if (!(typeof v === 'number' && isFinite(v))) return v;
       /* §∅ `isNaN(null)` is false, so the old `!isNaN` filter kept an absent reading and `mean` summed
          it as 0: a 60 beside an absent night plotted 30, and an all-absent window plotted 0, not a gap.
          Only a finite number is a reading. */
