@@ -16780,6 +16780,107 @@
       );
     });
 
+    /* CK-2 — THE NODE LEG OF THE GROUP ABOVE. The spine counts the anchors it dropped, and until this
+       diff no node read one: residue row `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`
+       measured seven `DexClock.hostAxis(` call sites outside `clock.js`, and a grep for the three field
+       names over every other tracked `*.js` returned 0 hits. ECGDex's axis report RENAMES the spine's
+       block, so an unlisted field is dropped — these legs hold the three counts inside it, and hold the
+       drift card's sentence over them. */
+    group('ECGDex forwards the anchor counts its axis dropped, and the card states them', 'ecgdex · host-axis · absence-counts', function (T) {
+      var D = env.ECGDSP || env.EcgDsp,
+        EU = env.ECGUI,
+        C = env.DexClock;
+      if (!(D && typeof D.ecgTimingScan === 'function' && typeof D.ecgTimingResolve === 'function')) {
+        T.skip('ECGDSP.ecgTimingScan/ecgTimingResolve available', 'not loaded');
+        return;
+      }
+      var HDR = 'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]';
+      var STP = 1000 / 130;
+      var T0 = Date.UTC(2026, 5, 17, 1, 6, 17, 723);
+      /* The shipped PSL layout, with the phone stamp advancing WITH the sample clock, because the
+         anchors are sampled every 500th row (`AXIS_EVERY`) and a file whose host column never moves
+         yields no axis at all. `blankNs` empties the ns cell of a named anchor row: the row still
+         carries a parseable stamp and a `[ms]` value, so the scan keeps it as an anchor and the
+         resolver hands the spine a `devMs: null` — which is exactly what `nAnchorsAbsent` counts. */
+      var resolve = function (n, blankNs) {
+        var sc = D.ecgTimingScan(),
+          m = 0;
+        sc.header(HDR.split(';'));
+        for (var z = 0; z < n; z++) {
+          var ms = z * STP;
+          var row = [new Date(T0 + Math.round(ms)).toISOString().replace('Z', ''), String(Math.round(ms * 1e6)), String(Math.round(ms)), String(100 + (z % 50))];
+          m++;
+          if (blankNs && blankNs.indexOf(m) >= 0) row[1] = '';
+          sc.row(row, m);
+        }
+        return D.ecgTimingResolve(sc.done());
+      };
+
+      var clean = resolve(2500, null).hostAxis;
+      T.ok('the clean control resolves an axis over the sampled anchors', !!clean && clean.ok === true, JSON.stringify(clean && { ok: clean.ok, anchors: clean.anchors }));
+      T.eq(
+        'all three spine counts reach the node report as NUMBERS, so a reader sees a measurement and not an absence',
+        clean && [typeof clean.nAnchorsAbsent, typeof clean.nDeviceRepeats, typeof clean.nDeviceContradictions].join(','),
+        'number,number,number'
+      );
+      T.eq('…and the clean file drops nothing', clean && [clean.nAnchorsAbsent, clean.nDeviceRepeats, clean.nDeviceContradictions].join(','), '0,0,0');
+
+      /* DEFECT DIRECTION, EXECUTED. One anchor row of six loses its device cell. Before this diff the
+         node published `anchors: 5` and nothing else, so the dropped row left no trace on any surface. */
+      var holed = resolve(2500, [1000]).hostAxis;
+      T.ok('an axis over a dropped anchor still resolves', !!holed && holed.ok === true, JSON.stringify(holed && { ok: holed.ok, anchors: holed.anchors }));
+      T.eq('…and the dropped anchor is STATED on the node report', holed && holed.nAnchorsAbsent, 1);
+      T.ok(
+        'ANTI-VACUITY · the surviving anchor count moved with it, so the two numbers describe one file',
+        !!holed && !!clean && holed.anchors === clean.anchors - 1,
+        JSON.stringify({ clean: clean && clean.anchors, holed: holed && holed.anchors })
+      );
+
+      /* THE REFUSAL ARM carries the same three, and it is the arm that needs them most: the spine
+         refuses over the anchors it was LEFT with, so what it threw away is the diagnosis. */
+      var refused = resolve(1500, [500, 1000]).hostAxis;
+      T.ok('two dropped anchors of four put the axis under the floor a rate needs', !!refused && refused.ok === false, JSON.stringify(refused && { ok: refused.ok, reason: refused.reason }));
+      T.eq('…and the refusal still states how many anchor rows went unread', refused && refused.nAnchorsAbsent, 2);
+      T.eq(
+        '…while the two FOLD counts read `null`, because that refusal lands before the fold scan runs',
+        JSON.stringify(refused && [refused.nDeviceRepeats, refused.nDeviceContradictions]),
+        '[null,null]'
+      );
+      if (C && typeof C.hostAxis === 'function') {
+        var tiny = C.hostAxis([{ devMs: 0, hostMs: 1000 }], {});
+        T.eq(
+          'ANTI-VACUITY · the spine writes a literal `0` for both fold counts on that arm, so the `null` above is a correction and not a copy',
+          [tiny.ok, tiny.nDeviceRepeats, tiny.nDeviceContradictions].join(','),
+          'false,0,0'
+        );
+      } else T.skip('DexClock.hostAxis available for the spine control', 'clock.js not loaded');
+
+      if (!(EU && typeof EU.axisDropNote === 'function')) {
+        T.skip('ECGUI.axisDropNote available', 'ecgdex-render.js not loaded');
+        return;
+      }
+      T.eq('no axis at all draws no note', EU.axisDropNote(null), '');
+      T.eq('an axis that dropped nothing draws no note, because the panel already says what it did', EU.axisDropNote({ ok: true, nAnchorsAbsent: 0, nDeviceRepeats: 0, nDeviceContradictions: 0 }), '');
+      var note = EU.axisDropNote({ ok: true, nAnchorsAbsent: 3, nDeviceRepeats: 0, nDeviceContradictions: 0 });
+      T.ok('a dropped row is named with its count', note.indexOf('3 rows with no usable host or device stamp') > 0, note);
+      T.ok('…and the note points the reader back at the count that survived', note.indexOf('is what survived') > 0, note);
+      T.ok(
+        'one row reads singular',
+        EU.axisDropNote({ ok: true, nAnchorsAbsent: 1, nDeviceRepeats: 0, nDeviceContradictions: 0 }).indexOf('1 row with') > 0,
+        EU.axisDropNote({ ok: true, nAnchorsAbsent: 1, nDeviceRepeats: 0, nDeviceContradictions: 0 })
+      );
+      T.ok(
+        'a count the axis never published is NAMED beside a positive one, never drawn as a zero',
+        EU.axisDropNote({ ok: false, nAnchorsAbsent: 2, nDeviceRepeats: null, nDeviceContradictions: null }).indexOf('an unpublished count of rows repeating a device stamp, folded') > 0,
+        EU.axisDropNote({ ok: false, nAnchorsAbsent: 2, nDeviceRepeats: null, nDeviceContradictions: null })
+      );
+      T.ok(
+        'a fold count of its own earns the note on an otherwise clean axis',
+        EU.axisDropNote({ ok: true, nAnchorsAbsent: 0, nDeviceRepeats: 2, nDeviceContradictions: 1 }).indexOf('2 rows repeating a device stamp, folded') > 0,
+        EU.axisDropNote({ ok: true, nAnchorsAbsent: 0, nDeviceRepeats: 2, nDeviceContradictions: 1 })
+      );
+    });
+
     group('hostAxis — recover a planted device drift without disturbing the intervals', 'clock · host-axis', function (T) {
       var C = env.DexClock;
       if (!C || typeof C.hostAxis !== 'function') {

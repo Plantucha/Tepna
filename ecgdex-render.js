@@ -807,6 +807,25 @@ window.evBadge = evBadge;
     SQ_DRIFT_SERIES = SQTable.SQ_DRIFT_SERIES,
     SQ_LEDGER_ID = SQTable.SQ_LEDGER_ID;
 
+  /* THE NOTE UNDER THE DRIFT CARD (CK-2) — the three dropped-anchor counts the spine publishes, as
+     one sentence. It lives on `ECGUI` rather than in `sq-table.js`, which five bundles carry: a
+     sentence only ECGDex reads would move the computeHash of all five, and each one would owe every
+     corpus fixture a re-verification (§🔏). This file is display-only, so it moves neither hash.
+     An axis that dropped nothing earns no line: a `0` there is a scan that looked and found none, and
+     the panel above already says what the axis did. A `null` beside a positive count is a count the axis
+     never published, so it is NAMED rather than drawn as a zero (§∅). */
+  function axisDropNote(ax) {
+    if (!ax) return '';
+    const rows = [
+      { n: ax.nAnchorsAbsent, lbl: 'with no usable host or device stamp' },
+      { n: ax.nDeviceRepeats, lbl: 'repeating a device stamp, folded' },
+      { n: ax.nDeviceContradictions, lbl: 'repeating a device stamp against a different host one' }
+    ];
+    if (!rows.some((q) => typeof q.n === 'number' && q.n > 0)) return '';
+    const parts = rows.map((q) => (typeof q.n === 'number' ? `${q.n.toLocaleString()} row${q.n === 1 ? '' : 's'} ${q.lbl}` : `an unpublished count of rows ${q.lbl}`));
+    return `<div class="q-note">⚠ <b>Anchor rows the host axis did not use:</b> ${parts.join(' · ')}. The anchor count in the panel above is what survived, so read the correction against that number.</div>`;
+  }
+
   global.ECGUI = {
     ECGScope,
     beatMarkLabel,
@@ -820,6 +839,7 @@ window.evBadge = evBadge;
     scopeAxisLabel,
     sqTable,
     sqDriftPanels,
+    axisDropNote,
     SQ_ROWS,
     SQ_DRIFT_SERIES,
     SQ_LEDGER_ID,

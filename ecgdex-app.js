@@ -850,7 +850,11 @@ self.onmessage = async (e) => {
        6514), and the brief's box text moved with this diff. */
     var _sq = _sqObject(r);
     _sqSet('sqTableCard', UI.sqTable(_sq.sq, _sq.why));
-    _sqSet('sqDriftCard', UI.sqDriftPanels(r.driftProfile || null, r.hostAxis || null));
+    /* THE ANCHORS THE AXIS DROPPED, STATED (CK-2, residue row
+       `2026-12-04-the-new-hostaxis-anchor-counts-reach-no-node-surface`). The drift card explains the
+       axis, and it explained it over `anchors` alone — the count that SURVIVED. `ECGUI.axisDropNote`
+       builds the sentence, and that file's own note says why it does not sit in `sq-table.js`. */
+    _sqSet('sqDriftCard', UI.sqDriftPanels(r.driftProfile || null, r.hostAxis || null) + UI.axisDropNote(r.hostAxis || null));
     $('qualitySection').style.display = 'block';
     _renderTrustLine(r);
   }

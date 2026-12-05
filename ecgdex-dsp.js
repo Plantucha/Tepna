@@ -7751,7 +7751,15 @@
     // A single anchor gap carrying more than this is a host clock STEP, not delivery jitter — see the
     // refusal arm below for the derivation (§7's 287 ms worst wander; 138.4 ms worst measured here).
     var ECG_AXIS_MAX_STEP_MS = 1000;
-    var ecgHostAx = typeof DexClock !== 'undefined' && DexClock.hostAxis ? DexClock.hostAxis(ecgAxisAnchors, {}) : { ok: false };
+    /* THE SPINE COUNTS AN UNREADABLE ANCHOR, so it receives the UNFILTERED list (CK-2). This node
+       used to hand over `ecgAxisAnchors` — the list above with every `devMs: null` row already gone —
+       and that filter counted nothing, so a row whose device cell went blank left no trace on any
+       surface: the spine had nothing to count and `anchors` published the survivors alone.
+       `DexClock.hostAxis` skips an unreadable pair and COUNTS it (`nAnchorsAbsent`, `clock.js`'s ∅ A1
+       arm), so the surviving count, the rate and every refusal threshold read exactly as before and
+       the drop now travels. The filtered list stays for the span and the drift profile below, which
+       index the first and last anchor and take a number from each. */
+    var ecgHostAx = typeof DexClock !== 'undefined' && DexClock.hostAxis ? DexClock.hostAxis(parsedAnchors, {}) : { ok: false };
     /* Span from the anchors themselves — they are pushed in row order, so first→last IS the baseline
        the rate was divided by. Computed here rather than added to `DexClock.hostAxis` on purpose:
        clock.js is inlined into every bundle, so a field only ECGDex reads would re-stamp all eight
@@ -8085,6 +8093,17 @@
                counter were not fed to the spine. Present only when it happened, so clean fixtures keep
                today's bytes; a consumer reading `anchors` beside this knows the count is post-seam. */
             anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            /* THE ANCHORS THE SPINE NEVER USED, FORWARDED (CK-2). This block RENAMES, so an unlisted
+               field is dropped — and these three were. `DexClock.hostAxis` counts the rows whose host
+               or device cell it could not read (`nAnchorsAbsent`), the repeated device stamps it folded
+               (`nDeviceRepeats`) and the repeats that disagreed about the host (`nDeviceContradictions`).
+               Dropping them published `anchors` alone, so a recording whose host column went blank for a
+               third of its rows read as a clean axis here, in the node-export and on the drift card.
+               §∅ puts that absence out of band, and a reader who cannot see it cannot discount the
+               correction. The spine's own names travel unchanged, so one grep answers for both layers. */
+            nAnchorsAbsent: _ecgAxisCount(ecgHostAx.nAnchorsAbsent),
+            nDeviceRepeats: _ecgAxisCount(ecgHostAx.nDeviceRepeats),
+            nDeviceContradictions: _ecgAxisCount(ecgHostAx.nDeviceContradictions),
             // The gate that actually fired (see `ecgAxisRefusal` in the fs block) — never a stock string.
             reason: ecgAxisApplied ? undefined : ecgAxisRefusal || undefined
           }
@@ -8094,7 +8113,17 @@
             reason: ecgHostAx.reason || 'no host anchors',
             // No usable host↔device anchor set ⇒ the published axis rides the device crystal alone.
             timingSource: 'device',
-            anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined
+            anchorsDroppedPreResync: preResyncAnchorsDropped > 0 ? preResyncAnchorsDropped : undefined,
+            /* A REFUSAL CARRIES THE SAME THREE COUNTS, and this is the arm that needs them most: the
+               spine refuses over the anchor count it was left with, so what it threw away IS the
+               diagnosis. ⚠️ Two of the three are unmeasured on the shortest refusal. `clock.js` answers
+               `need ≥3 host anchors` before it folds the repeated device stamps, and it writes a literal
+               `0` for both fold counts there. A `0` for a scan that never ran is the §∅ bug, so this
+               node reads them as absent under that arm, and the test is STRUCTURAL rather than a quoted
+               reason: under three usable anchors there is nothing for the fold to have examined. */
+            nAnchorsAbsent: _ecgAxisCount(ecgHostAx.nAnchorsAbsent),
+            nDeviceRepeats: _ecgAxisPreScan(ecgHostAx) ? null : _ecgAxisCount(ecgHostAx.nDeviceRepeats),
+            nDeviceContradictions: _ecgAxisPreScan(ecgHostAx) ? null : _ecgAxisCount(ecgHostAx.nDeviceContradictions)
           }
     };
   }
@@ -9664,6 +9693,20 @@
      quoted rate fields as published, every other field as it stands. `dex-export.js timingBlock`
      reads `ppm`/`spanPpm` off this object, so `recording.timing` inherits the discipline without a
      spine edit — and a measured axis hands over an identical copy. */
+  /* A COUNT THE SPINE REPORTED, or `null`. A count is a measurement, so a non-numeric field is an
+     absence and never a `0` (§∅). A negative value is nobody's count, so it reads as absent too. */
+  function _ecgAxisCount(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  }
+
+  /* TRUE when the spine refused BEFORE its fold scan ran, so its two fold counts examined nothing.
+     `clock.js` folds the repeated device stamps only after it holds three usable anchors, and the
+     refusal below that floor reports `n` as the count it was left with. Structural, so no reason
+     string is quoted across the module boundary. */
+  function _ecgAxisPreScan(ax) {
+    return !!ax && ax.ok !== true && (typeof ax.n !== 'number' || ax.n < 3);
+  }
+
   function _ecgPubAxis(ax) {
     if (!ax) return ax;
     var out = /** @type {any} */ ({});
