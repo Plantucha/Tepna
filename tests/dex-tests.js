@@ -78681,6 +78681,39 @@
           T.eq(N + '∅ · …and publishes no per-day slope', undated.slopePerDay, null);
           T.eq(N + '∅ · …and no r² against the date axis', undated.r2date, null);
 
+          /* G2 · XS-1 — THE RECORDING AXIS IS THE ITEM'S POSITION. The envelope writes `x: i` before
+           it drops an absent value, so eight items with one absent cell arrive as seven points whose
+           `x` skips 3. Each value equals its position, so the slope per recording is exactly 1. An
+           index rebuilt from the seven points closed the hole and read 1.21. A series with no
+           position, a repeated one or a fractional one keeps the rank axis. */
+          var holed = function (xs) {
+            return [0, 1, 2, 4, 5, 6, 7].map(function (v, i) {
+              var q = { v: v, w: 1 };
+              if (xs) q.x = xs[i];
+              return q;
+            });
+          };
+          var pos = c.cross.crossNight(holed([0, 1, 2, 4, 5, 6, 7]), { good: 'up' });
+          T.eq(N + 'XS-1 · one absent cell keeps its place: the slope per recording is 1', pos.slopePerRecording, 1);
+          T.eq(N + 'XS-1 · …and the index slope is the same 1', pos.slope, 1);
+          T.eq(N + 'XS-1 · …on the recording axis', pos.slopeBasis, 'recording');
+          T.eq(N + 'XS-1 · …with an exact fit', pos.r2, 1);
+          var shifted = c.cross.crossNight(holed([10, 11, 12, 14, 15, 16, 17]), { good: 'up' });
+          T.eq(N + 'XS-1 · positions that start past zero give the same slope', shifted.slopePerRecording, 1);
+          var rank = c.cross.crossNight(holed(null), { good: 'up' });
+          T.eq(N + 'XS-1 · a series with no position keeps the rank axis', rank.slopePerRecording, 1.21);
+          var onePos = holed([0, 1, 2, 4, 5, 6, 7]);
+          delete onePos[6].x;
+          T.eq(N + 'XS-1 · one point without a position puts every point on the rank axis', c.cross.crossNight(onePos, { good: 'up' }).slopePerRecording, 1.21);
+          T.eq(N + 'XS-1 · a repeated position is no axis', c.cross.crossNight(holed([0, 1, 2, 2, 5, 6, 7]), { good: 'up' }).slopePerRecording, 1.21);
+          T.eq(N + 'XS-1 · a repeated FIRST pair is no axis', c.cross.crossNight(holed([0, 0, 2, 4, 5, 6, 7]), { good: 'up' }).slopePerRecording, 1.21);
+          T.eq(N + 'XS-1 · a falling position is no axis', c.cross.crossNight(holed([0, 1, 2, 4, 5, 7, 6]), { good: 'up' }).slopePerRecording, 1.21);
+          T.eq(N + 'XS-1 · a fractional position is no axis', c.cross.crossNight(holed([0, 1, 2, 4.5, 5, 6, 7]), { good: 'up' }).slopePerRecording, 1.21);
+          T.eq(N + 'XS-1 · a negative position is no axis', c.cross.crossNight(holed([-1, 1, 2, 4, 5, 6, 7]), { good: 'up' }).slopePerRecording, 1.21);
+          var first = holed([3, 4, 5, 7, 8, 9, 10]);
+          first[0].x = 3.5;
+          T.eq(N + 'XS-1 · a fractional FIRST position is no axis', c.cross.crossNight(first, { good: 'up' }).slopePerRecording, 1.21);
+
           /* H · THE SATURATION BOUND IS 20σ. Three steady values and one fragment saturate, and the
            bound KEEPS ITS VALUE: a reader's "≥ 20σ" is off by a factor of two under the survivor,
            which clamped at 10 with the same `zSaturated` flag (CP6, MO11's twin). */
