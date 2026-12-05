@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d5705d0f246f" data-compute-hash="0d8bfea34356">
+<html lang="en" data-manifest-hash="8b7039da8763" data-compute-hash="71ecf966efe8">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-fTmjtVvbBAoAxjEnS//639Di7mLoNYiiR3TQtZvJeL4=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3VcE3VwZAghBRISUu2DVALN5nBJf6F2LKW8O50tD1OE=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8PRBTa79fUaN2zhWDMHlkkyA9S3dSTeqfWILOdsEo0k=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JsIMb0DfUbmVoWywmueeMxpz8c9CglpfvND8qPpnUSg=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+dy13MfY4L9v0RldZFfj5NvqV884bbkblaDQSlfKWs=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plM1EjGSSfEORYXpu3XIRtT3mSDc/tpIIqMRUZYN4KQ=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-vl6tow0L7WsGiN4dVUarolrMpkD739GxIfw/7QK+aBs=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.6.0</title>
@@ -10840,7 +10840,8 @@ body.light .topbar::after{ opacity:.25; }
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
-                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
+                  weightOf(item)→0..1|null   (OPTIONAL — this metric's own weight; see mW below) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -10901,10 +10902,25 @@ body.light .topbar::after{ opacity:.25; }
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
+    /* ── per-metric weight (Tern batch 77 A4) ──
+       One weight per item fits a metric measured over the item's whole span. CPAPDex ODI is
+       measured over the oximetry hours only, so a night with 15 min of oximetry weighed as much as
+       a night with 6 h. A metric def MAY carry its own `weightOf(item)`, read with the SAME clamp,
+       floor and §∅ absent arm as the item weight above. A def without one reads the item weight, so
+       every other metric and every other node keeps its bytes. */
+    const mW = {};
+    metricsDef.forEach((m) => {
+      if (typeof m.weightOf !== 'function') return;
+      const raw = items.map((x) => m.weightOf(x.it));
+      const absent = raw.map((w) => w == null || typeof w !== 'number' || !isFinite(w));
+      mW[m.id] = { w: raw.map((w, i) => (absent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w)))), absent };
+    });
+
     // ── metrics block ──
     const metrics = {};
     metricsDef.forEach((m) => {
-      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
+      const own = mW[m.id];
+      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: own ? own.w[i] : weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
       /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
          its last point as the subject of `zLatest` and every earlier point as the baseline. An
@@ -10928,6 +10944,9 @@ body.light .topbar::after{ opacity:.25; }
         }
       }
       metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      /* Additive, present only on a metric that carries its own weight: the count of the items in
+         its series whose weight nobody measured. */
+      if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -10943,6 +10962,14 @@ body.light .topbar::after{ opacity:.25; }
          `schema.version`). `window.weightAbsentCount` below is always present instead, because a
          `0` there is a MEASURED zero — the envelope counted and found none. */
       if (wAbsent[i]) row.weightAbsent = true;
+      /* The per-metric weight travels on the row for a re-derivation, beside the value it weighs.
+         Present only where a metric carries its own weight and the row has its value. */
+      metricsDef.forEach((m) => {
+        const own = mW[m.id];
+        if (!own || values[m.id] == null) return;
+        (row.metricWeights || (row.metricWeights = {}))[m.id] = _round(own.w[i], 3);
+        if (own.absent[i]) (row.metricWeightAbsent || (row.metricWeightAbsent = [])).push(m.id);
+      });
       return row;
     });
 
@@ -11167,6 +11194,11 @@ body.light .topbar::after{ opacity:.25; }
     });
     ser.forEach((it, i) => {
       if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    ser.forEach((it, i) => {
+      (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
+        E(it.metricWeights && it.metricWeights[id] === _round(W_FLOOR, 3), `series[${i}] metricWeightAbsent "${id}" but its weight ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      });
     });
     if (env.window && env.window.weightAbsentCount != null)
       E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
@@ -14874,8 +14906,34 @@ function _hileBarTitle(count, measured) {
   return count + ' of ' + measured + ' days with scores';
 }
 
+/* ∅ A DAY WITH NO SESSION IS A GAP, NOT A NEIGHBOUR. The canvas places point i by its index, so a trend
+   built from one label per session row closed up every day that held none: sessions on Nov 1, Nov 2 and
+   Nov 20 drew the same path as Nov 1, 2 and 3. This puts one placeholder row on each UTC day between two
+   sessions, every numeric field NaN, which the stroke already breaks on. Several sessions on one day stay
+   adjacent. Kept pure so tests/dex-tests.js can slice it out. */
+function hrvDayAxis(rows) {
+  const DAY = 86400000;
+  const out = [];
+  rows.forEach((r, i) => {
+    if (i > 0) {
+      const a = Math.floor(rows[i - 1]._date.getTime() / DAY);
+      const b = Math.floor(r._date.getTime() / DAY);
+      for (let d = a + 1; d < b; d++) {
+        const g = { _gap: true, _date: new Date(d * DAY) };
+        Object.keys(rows[i - 1]).forEach((k) => {
+          if (typeof rows[i - 1][k] === 'number') g[k] = NaN;
+        });
+        out.push(g);
+      }
+    }
+    out.push(r);
+  });
+  return out;
+}
+
 /* ===== RENDER ALL CHARTS ===== */
-function renderAllCharts(rows, sm) {
+function renderAllCharts(sessionRows, sm) {
+  const rows = hrvDayAxis(sessionRows);
   const labs = rows.map((r) => r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
   const S = (k) =>
     smooth(
@@ -15046,8 +15104,8 @@ function renderAllCharts(rows, sm) {
       datasets: [
         {
           label: 'CVI vs CSI',
-          data: rows.map((r) => ({ x: r.d_csi, y: r.d_cvi })),
-          backgroundColor: rows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.7) : rgba('red', 0.7)))),
+          data: sessionRows.map((r) => ({ x: r.d_csi, y: r.d_cvi })),
+          backgroundColor: sessionRows.map((r) => hrvFillFor(r.d_abs, (v) => (v > 0 ? rgba('green', 0.7) : rgba('red', 0.7)))),
           pointRadius: 4
         }
       ]
@@ -15174,8 +15232,8 @@ function renderAllCharts(rows, sm) {
       datasets: [
         {
           label: 'HR vs VO2',
-          data: rows.map((r) => ({ x: r._hr, y: r.d_vo2_hrv, label: r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) })),
-          backgroundColor: rows.map((r) => hrvFillFor(r._stress, (v) => (v > 65 ? rgba('red', 0.75) : v > 45 ? rgba('yellow', 0.75) : rgba('green', 0.75)))),
+          data: sessionRows.map((r) => ({ x: r._hr, y: r.d_vo2_hrv, label: r._date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) })),
+          backgroundColor: sessionRows.map((r) => hrvFillFor(r._stress, (v) => (v > 65 ? rgba('red', 0.75) : v > 45 ? rgba('yellow', 0.75) : rgba('green', 0.75)))),
           pointRadius: 5
         }
       ]
@@ -15280,7 +15338,7 @@ function renderAllCharts(rows, sm) {
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
   // High-stress/low-energy bar
-  const hile = hileByMonth(rows);
+  const hile = hileByMonth(sessionRows);
   barChart('ch_hile', hile.labels, [{ label: 'High-Stress days (of days with scores)', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
     type: 'bar',
     extra: {

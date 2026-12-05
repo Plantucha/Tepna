@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ce8414e267cf" data-compute-hash="61bc32c851e8">
+<html lang="en" data-manifest-hash="52f24f790506" data-compute-hash="b095475177f4">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4U/WhVjQr0nT9MCiRPV8lly1AYUlYHEekP/3Q2sV8Es=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NjDi8+s5tL8/Teqd4IXf9eyiWHEmpN89ATgFtmW/IA8=' 'sha256-Rhj1IYU7V3cp/IDYKuvSshMo9QENnuWNeGmLLUjzq0s=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-mGCQFkbweSwbA7neaIRXFbh/lEMA/AwTX5oKeiN9oWE=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4U/WhVjQr0nT9MCiRPV8lly1AYUlYHEekP/3Q2sV8Es=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JnhVj/r8/8atzxx5qsxy3DSR2hRMpPboRRcvJ65oLYk=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RjJLw6Mx8HZ3QqdNf1/wdxjZJhBU41B6eu2cDwGTXzY=' 'sha256-X9Q2hIp8FMLJ5pcQR+zJbMcBcRdkxZ+oVDcP6xxd+bU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gaIQoSoG5+aDjXFiaDTmj9SBvWVPrZMP8rPle+cJrT0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lVagqtKcJJ5/MjP4PPMIYEwCDgxGDHwTWALh6hhw0Ac=' 'sha256-mGCQFkbweSwbA7neaIRXFbh/lEMA/AwTX5oKeiN9oWE=' 'sha256-sR1lSx66vJVLujsUQDzr9QauVZ7syVoyvVM528GQyTE=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.6.0</title>
@@ -5619,7 +5619,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
-                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric) } ],
+                  reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
+                  weightOf(item)→0..1|null   (OPTIONAL — this metric's own weight; see mW below) } ],
      crossNight,                         // the caller's LOCAL crossNight(series,opts) fn (math)
      engineVersion                       // optional override of the local engine's version
    }
@@ -5680,10 +5681,25 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
+    /* ── per-metric weight (Tern batch 77 A4) ──
+       One weight per item fits a metric measured over the item's whole span. CPAPDex ODI is
+       measured over the oximetry hours only, so a night with 15 min of oximetry weighed as much as
+       a night with 6 h. A metric def MAY carry its own `weightOf(item)`, read with the SAME clamp,
+       floor and §∅ absent arm as the item weight above. A def without one reads the item weight, so
+       every other metric and every other node keeps its bytes. */
+    const mW = {};
+    metricsDef.forEach((m) => {
+      if (typeof m.weightOf !== 'function') return;
+      const raw = items.map((x) => m.weightOf(x.it));
+      const absent = raw.map((w) => w == null || typeof w !== 'number' || !isFinite(w));
+      mW[m.id] = { w: raw.map((w, i) => (absent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w)))), absent };
+    });
+
     // ── metrics block ──
     const metrics = {};
     metricsDef.forEach((m) => {
-      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: weights[i] })).filter((p) => p.v != null);
+      const own = mW[m.id];
+      const series = items.map((x, i) => ({ x: i, t: x.t0, v: _safe(m.get(x.it)), w: own ? own.w[i] : weights[i] })).filter((p) => p.v != null);
       const st = CN(series, { good: m.goodDirection || 'up' }); // ← local node math, untouched
       /* A4 (Tern batch 76) — the sort above puts an undated item LAST, and every node engine takes
          its last point as the subject of `zLatest` and every earlier point as the baseline. An
@@ -5707,6 +5723,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         }
       }
       metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      /* Additive, present only on a metric that carries its own weight: the count of the items in
+         its series whose weight nobody measured. */
+      if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
     });
 
     // ── series block (raw provenance for the Integrator to re-align/re-derive) ──
@@ -5722,6 +5741,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          `schema.version`). `window.weightAbsentCount` below is always present instead, because a
          `0` there is a MEASURED zero — the envelope counted and found none. */
       if (wAbsent[i]) row.weightAbsent = true;
+      /* The per-metric weight travels on the row for a re-derivation, beside the value it weighs.
+         Present only where a metric carries its own weight and the row has its value. */
+      metricsDef.forEach((m) => {
+        const own = mW[m.id];
+        if (!own || values[m.id] == null) return;
+        (row.metricWeights || (row.metricWeights = {}))[m.id] = _round(own.w[i], 3);
+        if (own.absent[i]) (row.metricWeightAbsent || (row.metricWeightAbsent = [])).push(m.id);
+      });
       return row;
     });
 
@@ -5946,6 +5973,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     });
     ser.forEach((it, i) => {
       if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+    });
+    ser.forEach((it, i) => {
+      (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
+        E(it.metricWeights && it.metricWeights[id] === _round(W_FLOOR, 3), `series[${i}] metricWeightAbsent "${id}" but its weight ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      });
     });
     if (env.window && env.window.weightAbsentCount != null)
       E(env.window.weightAbsentCount === ser.filter((it) => it.weightAbsent === true).length, 'window.weightAbsentCount ≠ the series rows marked weightAbsent');
@@ -11407,31 +11439,61 @@ __exports.CPAPDex = window.CPAPDex;
   // night-level ODI = desats POOLED over analyzed hours across available-oximeter sessions (null if
   // no oximeter that night). NOT a mean of the per-session rates — that would let a 40-minute nap
   // weigh as much as a 6-hour sleep. Same arithmetic as residualAHI. DEEP-AUDIT §20.
-  function nightOdi(n) {
-    if (!n.sessions) return null;
+  /* Tern batch 77 A5 — when one session carried denominators, the pool dropped every session
+     that had a rate but no denominator, and nothing said so. `nightOdiPool` names the count it
+     left out (`excluded`, reason `no-denominator`) and the hours it pooled (`hours`), which also
+     weigh the night's ODI (A4). The legacy arm states `hours: null`: nobody measured them. */
+  function nightOdiPool(n) {
+    if (!n || !n.sessions) return null;
     var live = n.sessions.filter(function (s) {
-      return s.oximetry && s.oximetry.available && s.oximetry.odi != null;
+      return s.oximetry && s.oximetry.available && typeof s.oximetry.odi === 'number' && isFinite(s.oximetry.odi);
     });
     if (!live.length) return null;
     var desats = 0,
-      hours = 0;
+      hours = 0,
+      pooled = 0;
     live.forEach(function (s) {
       var o = s.oximetry;
-      if (o.desatCount != null && o.analyzedHours) {
+      if (typeof o.desatCount === 'number' && isFinite(o.desatCount) && typeof o.analyzedHours === 'number' && o.analyzedHours > 0) {
         desats += o.desatCount;
         hours += o.analyzedHours;
+        pooled++;
       }
     });
     // 2 dp — the same precision the lane and the cross-metrics report ODI at (an unrounded quotient
     // would ship 5.99880023995201 into the crossnight series for what is a 6.00 /hr night).
-    if (hours > 0) return +(desats / hours).toFixed(2);
+    if (hours > 0) return { odi: +(desats / hours).toFixed(2), hours: hours, excluded: live.length - pooled };
     // LEGACY session objects (no lane denominators recorded) — fall back to the per-session rate,
     // which is exact for the single-session case and only approximate when several are pooled.
     var sum = 0;
     live.forEach(function (s) {
       sum += s.oximetry.odi;
     });
-    return sum / live.length;
+    return { odi: sum / live.length, hours: null, excluded: 0 };
+  }
+  function nightOdi(n) {
+    var p = nightOdiPool(n);
+    return p ? p.odi : null;
+  }
+  /* Tern batch 77 A4 — ODI is measured over the oximetry hours, not the mask-on hours, so it
+     weighs by them: a night with 15 min of oximetry no longer weighs as a 6 h night. A night that
+     states no oximetry hours returns `null`, and the envelope flags it, as `nightWeight` does. */
+  function nightOdiWeight(n) {
+    var p = nightOdiPool(n);
+    return p && p.hours != null ? Math.max(0.05, Math.min(1, p.hours / 6)) : null;
+  }
+  /* The A5 count for a run of nights: sessions left out of a pool, and the nights that lost one. */
+  function odiPoolExcluded(nights) {
+    var sessions = 0,
+      nightsHit = 0;
+    nights.forEach(function (n) {
+      var p = nightOdiPool(n);
+      if (p && p.excluded > 0) {
+        sessions += p.excluded;
+        nightsHit++;
+      }
+    });
+    return { sessions: sessions, nights: nightsHit, reason: 'no-denominator' };
   }
   // CPAPDex outcome metric defs — each an OUTCOME with a clear good-direction.
   /* §∅ — THE NIGHT'S USAGE IS ITS POOLED MASK-ON FIGURE, never its recording envelope.
@@ -11491,7 +11553,7 @@ __exports.CPAPDex = window.CPAPDex;
         return n.metrics ? _num(n.metrics.centralIndex) : null;
       }
     },
-    odi: { good: 'down', label: 'ODI', unit: '/hr', evidence: 'validated', get: nightOdi },
+    odi: { good: 'down', label: 'ODI', unit: '/hr', evidence: 'validated', get: nightOdi, weightOf: nightOdiWeight },
     // -III §1: device-scored PERIODIC-BREATHING burden (% therapy in CSL Cheyne-Stokes/PB spans) so the
     // Integrator Longitudinal view trends PB across nights + couples it against residualAHI/centralIndex/etc.
     // The generic ganglior.crossnight ingester picks it up with no Integrator code. MEASURED per
@@ -11537,7 +11599,7 @@ __exports.CPAPDex = window.CPAPDex;
         crossNight: crossNight,
         metrics: Object.keys(CPAP_DEFS).map(function (id) {
           var d = CPAP_DEFS[id];
-          return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
+          return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get, weightOf: d.weightOf };
         })
       });
     } else {
@@ -11556,13 +11618,17 @@ __exports.CPAPDex = window.CPAPDex;
       });
       for (var k in CPAP_DEFS) {
         var d = CPAP_DEFS[k];
+        /* A metric with its own weight (ODI, Tern batch 77 A4) reads it here too, with the same floor. */
         var ser = nightsChrono.map(function (n, i) {
-          return { x: i, t: nightTms(n), v: d.get(n), w: wUse[i] };
+          var ow = d.weightOf ? d.weightOf(n) : undefined;
+          return { x: i, t: nightTms(n), v: d.get(n), w: d.weightOf ? (ow == null ? 0.05 : ow) : wUse[i] };
         });
         block.metrics[k] = crossNight(ser, { good: d.good });
       }
       block.weightAbsentCount = wAbsent.filter(Boolean).length;
     }
+    // Tern batch 77 A5 — the sessions each ODI pool left out, beside the ODI they shaped.
+    if (block.metrics && block.metrics.odi) block.metrics.odi.poolExcluded = odiPoolExcluded(nightsChrono);
     // FOLLOWUPS-II §P8 — device-SETTING change-points. crossNight() above deliberately does NOT trend
     // delivered PRESSURE (a setting, not an outcome), and classifyModeLongitudinal medians over ≥7 nights
     // (smooths a step), so a real EPAP/pressure step is structurally invisible to the trend metrics. This
@@ -11989,6 +12055,8 @@ __exports.CPAPDex = window.CPAPDex;
     nightTms,
     nightWeight,
     nightOdi,
+    nightOdiPool,
+    nightOdiWeight,
     cpapCompare,
     compareChannel,
     buildCompareSets,
