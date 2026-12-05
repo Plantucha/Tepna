@@ -34,9 +34,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { BIRDS } from './fleet-names.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FLEET = ['kestrel', 'heron', 'osprey', 'magpie', 'finch', 'wren', 'crane', 'plover', 'tern'];
+const FLEET = BIRDS;
 const boardBin = () => process.env.AGENT_BOARD_BIN || path.join(os.homedir(), '.local/bin/agent-board');
 
 export function parseArgs(argv) {
@@ -110,6 +111,10 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   const good = parseArgs(['--as', 'magpie', 'n.md']);
   ok('a bird and a file parse, thread 8 by default', !good.err && good.as === 'magpie' && good.thread === '8' && good.file === 'n.md', JSON.stringify(good));
   ok('--thread overrides the default', parseArgs(['--as', 'heron', '--thread', '3', 'n.md']).thread === '3');
+  ok(
+    'every bird FL-1 added may post a note',
+    ['rook', 'lark', 'kite', 'ibis', 'swift', 'egret'].every((b) => !parseArgs(['--as', b, 'n.md']).err)
+  );
   ok('a missing --as refuses', /required/.test(parseArgs(['n.md']).err || ''));
   ok('a name outside the fleet refuses', /not a fleet name/.test(parseArgs(['--as', 'claude', 'n.md']).err || ''));
   ok('a non-numeric thread refuses', /thread number/.test(parseArgs(['--as', 'wren', '--thread', 'q', 'n.md']).err || ''));

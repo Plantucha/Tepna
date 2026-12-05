@@ -33,6 +33,7 @@
  *   node tools/pr-caps.mjs --selftest # the table and its edges
  */
 import { isCliEntry } from './argv-guard.mjs';
+import { JUNIOR_SUFFIXES } from './fleet-names.mjs';
 
 /** Open PRs an adult bird may hold at once, drafts included (board #11342, #11972). */
 export const ADULT_CAP = 5;
@@ -44,7 +45,7 @@ export const JUNIOR_CAP = 1;
  * The junior branch suffixes: magpie-sonnet, crane-sonnet and osprey-fable. Lower-case, no dash.
  * A bird joins this list in the commit that gives it a suffix, never by a reader's guess.
  */
-export const JUNIOR_SUFFIXES = Object.freeze(['mgs', 'cr1', 'osn']);
+export { JUNIOR_SUFFIXES };
 
 /**
  * The cap for one branch suffix. An absent or unknown suffix reads as an adult bird (see the banner).
