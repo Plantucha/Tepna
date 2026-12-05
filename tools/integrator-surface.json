@@ -623,6 +623,9 @@
       "qc": "card",
       "note": "card",
       "divergenceReason": "export-only",
+      "sharedWindowMin": "export-only",
+      "sharedWindowShare": "export-only",
+      "sharedWindowReason": "export-only",
       "windowMs": "export-only"
      },
      "notes": {
@@ -648,6 +651,9 @@
       "qc": "picks the card colour at integrator-render.js:1103, and the warn class at overdex-app.js:857",
       "note": "the card body sentence at integrator-render.js:1105, and the OverDex line at overdex-app.js:863",
       "divergenceReason": "ID-1. Why the block publishes no divergence percentage, `zero-median` when a shared metric has a median of 0. Null when a percentage exists, so a consumer reading a null divergence can ask why. The prose in `note` states the same reason, and no realm reads the key.",
+      "sharedWindowMin": "FW-1. The minutes the sources of this block share, so a consumer can see how much signal the comparison stood on. Null when the sources share no window. No realm reads it off an element.",
+      "sharedWindowShare": "FW-1. The same shared window as a fraction of the SHORTEST source record, which is the figure the divergence floor tests. Null when any source leaves a bound unknown. No realm reads it off an element.",
+      "sharedWindowReason": "FW-1. Why no share exists, `no-window-on-every-source` or `no-shared-window`, and null when a share exists. The prose in `note` states the same reason, and no realm reads the key.",
       "windowMs": "IM-1: the bounds behind the `window` label, which names a day and carries no span. The motion gate scores each block over this window, so the block must state it. Null when the block's sources share no window, and null when one of them leaves a bound unknown. No realm reads it; it exists so a consumer can re-derive the span the gate used."
      }
     }
