@@ -23314,7 +23314,7 @@
            Keying each badge call by id instead would bind them through route 1, but the full-table
            rows all badge through one generic `r()` helper that carries no id (Preservation Rule). */
         oxydex:
-          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrMaxKpi hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower mafHr meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings oscWindows pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
+          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
         /* `meanSqi` LEFT this baseline on 2026-11-25: the signal-quality table badges the mean
            per-beat score through this node's EXISTING id, so `ppgdex-render.js` names the id as a
            string and route 1 binds it. The table deliberately declares no second id for that one
@@ -160399,6 +160399,59 @@
       }
     );
 
+    group('OxyDex and PulseDex render BX-1 — each surfaced number carries its disc, and T90 names its measured span', 'oxydex-render · pulsedex-render · badges', function (T) {
+      var src = env.sources || {};
+      var rend = src['oxydex-render.js'] || '';
+      var prend = src['pulsedex-render.js'] || '';
+      if (!rend || !prend) {
+        T.skip('render sources are available', 'Node-lane only');
+        return;
+      }
+      var body = function (text, name) {
+        var at = text.indexOf('function ' + name + '(');
+        return at < 0 ? '' : text.slice(at, text.indexOf('\n}\n', at));
+      };
+      // F1 · the VO₂ card's four proof rows
+      var proj = body(rend, 'renderProjectionCards');
+      T.ok('F1 · the projection card is found', proj.length > 500);
+      ['hrRest', 'hrMaxKpi', 'vo2est', 'vo2Conf'].forEach(function (id) {
+        T.ok('F1 · the card badges ' + id + ' through the registry id', proj.indexOf("_oxyBadgeById('" + id + "')") > 0);
+      });
+      // F5 · the single figures on the training-zone line
+      var zoneLine = { hrRest: 'HRrest ', hrMaxKpi: 'HRmax ', mafHr: 'MAF ' };
+      Object.keys(zoneLine).forEach(function (id) {
+        T.ok(
+          'F5 · the zone line badges ' + id + ' before its figure',
+          body(rend, 'nightDetail')
+            .replace(/\s+/g, ' ')
+            .indexOf("_oxyBadgeById('" + id + "') + '" + zoneLine[id] + "'") > 0,
+          id
+        );
+      });
+      // F2 · every legend series of the charts that draw two metrics
+      ['meanSpo2', 'minSpo2', 't95', 'hrSpikes', 'oscWindows'].forEach(function (id) {
+        T.ok('F2 · a legend row badges ' + id, rend.indexOf("></div>' + _oxyBadgeById('" + id + "')") > 0 || rend.indexOf("_oxyBadgeById('" + id + "') +\n        '<span title=") > 0, id);
+      });
+      // F4 · the spike list
+      T.ok('F4 · the spike list leads each value with the spike disc', /spike-lbl">' \+\s*_oxyBadgeById\('hrSpikes'\)/.test(rend));
+      // F3 · PulseDex reloaded card
+      T.ok('F3 · the reloaded PulseDex card badges the beat count', /evBadge\('N \(beats\)', false\) \+ rec\.beats/.test(prend));
+      // F7 · runtime: the T90 KPI names the measured span
+      if (env.OxyDex && typeof env.OxyDex.reviewView === 'function') {
+        var kp = function (stats) {
+          var ns = [{ stats: stats }];
+          return env.OxyDex.reviewView({ events: [], nights: ns }, ns);
+        };
+        var withSec = kp({ meanSpo2: 95, minSpo2: 90, t90pct: 2, spo2MeasuredSec: 7200 });
+        T.ok(
+          'F7 · the T90 KPI prints the measured span beside the share',
+          /time below 90% · 2 h|time below 90% · 120 min|time below 90% · 2h/.test(withSec.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')) || /below 90%[^<]*measured/.test(withSec),
+          withSec.slice(withSec.indexOf('T90'), withSec.indexOf('T90') + 200)
+        );
+        var noSec = kp({ meanSpo2: 95, minSpo2: 90, t90pct: 2 });
+        T.ok('F7 · CONTROL · a night with no measured span prints the share alone, never a made-up span', /time below 90%/.test(noSec) && !/below 90%[^<]*measured/.test(noSec));
+      }
+    });
     group('Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals', 'ppgdex-render · render-harness · known-answer · §∅', function (T) {
       var PU = env.PPGUI;
       if (!(PU && PU.poincare)) {
