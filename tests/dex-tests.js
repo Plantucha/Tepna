@@ -86388,7 +86388,10 @@
       // ── the anchor ──
       T.eq('DX-1 · a finite anchor outside the Date range is undated', X({ node: 'ECGDex', t0Ms: 9e15, kind: 'summary' }), 'ECGDex_undated_summary.json');
       T.eq('DX-1 · and so is one far below it', X({ node: 'ECGDex', t0Ms: -9e15, kind: 'summary' }), 'ECGDex_undated_summary.json');
-      T.eq('DX-1 control · the Date range edge still places', X({ node: 'ECGDex', t0Ms: 8.64e15, kind: 'summary' }), 'ECGDex_275760-09-13_0000_summary.json');
+      // DE-1 changed this leg deliberately. DX-1 drew the line at the Date range, so the range edge
+      // placed the year 275760. The bound is now the plausible floating-epoch window that `clock.js`
+      // reads for a numeric stamp, and 8.64e15 sits far outside it, so it places nothing.
+      T.eq('DE-1 · the Date range edge is outside the plausible window, so it is undated', X({ node: 'ECGDex', t0Ms: 8.64e15, kind: 'summary' }), 'ECGDex_undated_summary.json');
       T.eq('DX-1 control · a NaN anchor stays undated', X({ node: 'ECGDex', t0Ms: NaN, kind: 'summary' }), 'ECGDex_undated_summary.json');
       // ── the span ──
       T.eq('DX-1 · a span under half a day keeps the window form', X({ node: 'PulseDex', t0Ms: t, kind: 'series', spanDays: 0.3 }), 'PulseDex_2026-06-10_lt1d_series.json');
@@ -86416,6 +86419,36 @@
       T.eq('DX-1 control · a 2 s hole keeps its rounded numbers', wide && [wide.spanSec, wide.recordedSec], [122, 120]);
       var openOnly = C([{ startMs: 0 }, { startMs: 5000 }]);
       T.eq('DX-1 control · open segments alone keep a null recorded time', openOnly && [openOnly.spanSec, openOnly.recordedSec], [5, null]);
+    });
+
+    /* ════ DE-1 (Tern batch 208, report 247 F3) — THE DATE RANGE IS NOT THE PLAUSIBLE RANGE ════
+       DX-1 refused an anchor outside the `Date` range. A `t0Ms` of 0 passed every test it added and
+       named the file `1970-01-01_0000`, so a caller that writes 0 for "no recording start" got a
+       confident date where §∅ promises an absence. `dex-export.js` now holds the same floating-epoch
+       window `clock.js` reads for a numeric stamp: 1e11 (1973-03-03) to 4e12 (2096-10-02). ════ */
+    group('DE-1 — exportName places a date only from a plausible epoch, so a t0Ms of 0 is undated', 'dex-export · absence · DE-1', function (T) {
+      var DE = env.DexExport || (typeof globalThis !== 'undefined' && globalThis.DexExport) || null;
+      if (!DE || typeof DE.exportName !== 'function') {
+        T.skip('DexExport available', 'dex-export.js not co-loaded in this runner');
+        return;
+      }
+      var X = DE.exportName;
+      // ── the defect ──
+      T.eq('DE-1 · a t0Ms of 0 places no date', X({ node: 'ECGDex', t0Ms: 0, kind: 'summary' }), 'ECGDex_undated_summary.json');
+      T.eq('DE-1 · and a span does not make 0 datable', X({ node: 'OxyDex', t0Ms: 0, kind: 'series', spanDays: 12.2 }), 'OxyDex_undated_series.json');
+      // ── the numbers that reach this field by mistake ──
+      T.eq('DE-1 · an epoch in SECONDS is below the window', X({ node: 'PulseDex', t0Ms: 1.7709e9, kind: 'summary' }), 'PulseDex_undated_summary.json');
+      T.eq('DE-1 · a small positive id is below it too', X({ node: 'PulseDex', t0Ms: 1e10, kind: 'summary' }), 'PulseDex_undated_summary.json');
+      T.eq('DE-1 · a pre-window negative anchor is undated', X({ node: 'HRVDex', t0Ms: -5e11, kind: 'summary' }), 'HRVDex_undated_summary.json');
+      // ── the two edges, which are INSIDE the window ──
+      T.eq('DE-1 · the floor 1e11 places 1973-03-03', X({ node: 'ECGDex', t0Ms: 1e11, kind: 'summary' }), 'ECGDex_1973-03-03_0946_summary.json');
+      T.eq('DE-1 · the ceiling 4e12 places 2096-10-02', X({ node: 'ECGDex', t0Ms: 4e12, kind: 'summary' }), 'ECGDex_2096-10-02_0706_summary.json');
+      T.eq('DE-1 · one millisecond under the floor is undated', X({ node: 'ECGDex', t0Ms: 1e11 - 1, kind: 'summary' }), 'ECGDex_undated_summary.json');
+      T.eq('DE-1 · one millisecond over the ceiling is undated', X({ node: 'ECGDex', t0Ms: 4e12 + 1, kind: 'summary' }), 'ECGDex_undated_summary.json');
+      // ── the controls a real recording must keep ──
+      T.eq('DE-1 control · a real 2026 night still places its date and HHMM', X({ node: 'OxyDex', t0Ms: Date.UTC(2026, 5, 10, 22, 15, 0), kind: 'summary' }), 'OxyDex_2026-06-10_2215_summary.json');
+      T.eq('DE-1 control · an absent anchor is still undated', X({ node: 'OverDex', t0Ms: null, kind: 'summary' }), 'OverDex_undated_summary.json');
+      T.eq('DE-1 control · a string anchor is still undated', X({ node: 'OverDex', t0Ms: '1770900000000', kind: 'summary' }), 'OverDex_undated_summary.json');
     });
 
     /* ════ Integrator §6 — the retired per-session CPAP `mode` must NOT be resurrected (DEEP-AUDIT-2026-07-14 §6)
