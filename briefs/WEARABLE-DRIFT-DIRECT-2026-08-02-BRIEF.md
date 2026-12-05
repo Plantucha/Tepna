@@ -400,7 +400,9 @@ The sign follows §1: a negative value means the device crystal runs fast agains
 
 The method differs from `tools/dual-clock-rate.mjs`, because node is absent on the box. The script takes host minus device time in ten-minute bins. Then it takes the median slope over every bin pair at least 2 h apart. The script is in §9.4.
 
-⚠ The H10 fragment holds one step in `sensor timestamp [ns]` of about 2.86 days. Bin pairs that cross the step give absurd slopes, and only the median rejects them. Treat the H10 figure as robust to the step, not free of it. A rate on the two sides of the step separately is the next check.
+⚠ The H10 fragment holds one step in `sensor timestamp [ns]` of about 2 862 days. Bin pairs that cross the step give absurd slopes, and only the median rejects them. Treat the H10 figure as robust to the step, not free of it. A rate on the two sides of the step separately is the next check.
+
+*Corrected 2026-12-05 (osprey-fable, unit WD-1): this paragraph and the §9.3 table read "2.86 days". The figure lost a factor of 1 000. The fragment's seam sidecar `Polar_H10_02849638_20261101221540_ECGSEAMS.txt` holds one row, with `device_step_ms` 247 288 567 844 at host 22:22:01.564. That is 2 862.14 days. `papers/wearable-clocks-stratum1.html` §3.4 quotes the old wording.*
 
 ### 9.2 · The O2Ring RTC runs about 24 ppm fast
 
@@ -429,7 +431,7 @@ No vendor publishes a crystal tolerance for the H10, the Verity or the O2Ring. T
 | Brønd et al. 2021, *Sensors* 21(14):4777, doi:10.3390/s21144777 | RTC accuracy is commonly ±20 ppm at +25 °C; ±12 s per 7-day recording is expected | All three devices sit at or just above that band |
 | Schuna et al. 2015, cited in Brønd et al. 2021 | ActiGraph RTC drift of −4 to +14 s over 7 days (about −7 to +23 ppm) | Same range |
 | `polar-ble-sdk` issue #674 (one user, not reviewed) | H10 against Verity: 0.62 s at start, 2.4 s after 24 h, about 21 ppm between the two | Ours is 6.7 ppm between them. Different units, one two-point measurement |
-| `polar-ble-sdk` `TimeSystemExplained.md` | The H10 resets its clock to the firmware default when it shuts down | A possible source of the 2.86-day step in §9.1 |
+| `polar-ble-sdk` `TimeSystemExplained.md` | The H10 resets its clock to the firmware default when it shuts down | A possible source of the 2 862-day step in §9.1 |
 | `polar-ble-sdk` `KnownIssues.md` | `setLocalTime` does not change stream stamps until a power cycle | Relevant to any offset, not to a rate |
 
 The direct measurement in §1, §7.2, §8 and §9.1 stays the better evidence. It uses one reference clock, one method and many nights.
