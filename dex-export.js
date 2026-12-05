@@ -113,8 +113,26 @@
 
     /* DX-1 (residue 2026-12-02-exportname-reads-an-out-of-range-anchor-and-a-sub-day-span) — a finite
        anchor outside the Date range (|t| > 8.64e15 ms) read as an invalid Date and named the file
-       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`. */
-    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && isFinite(new Date(t0Ms).getTime());
+       `NaN-NaN-NaN`. Such an anchor places nothing, so it is `undated`.
+
+       DE-1 (Tern batch 208, report 247 F3) — THE DATE RANGE IS NOT THE PLAUSIBLE RANGE. A `t0Ms` of
+       0 passed every test above it and named the file `1970-01-01_0000`, so a caller that writes 0
+       for "no recording start" got a confident date where §∅ promises an absence. A serial, a row
+       id and an epoch in seconds land in the same place. The bound is the plausible floating-epoch
+       window: 1e11 is 1973-03-03 and 4e12 is 2096-10-02, the same two numbers `clock.js` reads as
+       `CK_EPOCH_MIN_MS` and `CK_EPOCH_MAX_MS` for `_ckNumEpoch` and `_ckAnchorMs`.
+
+       The numbers sit here as literals, and they cannot delegate: `dex-export.js` is inlined into
+       every one of the app bundles, and GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is
+       undefined there (CLAUDE.md §3). A delegating alias would throw at module evaluation.
+
+       The window replaces DX-1's `Date` range test, and does not join it: every anchor the `Date`
+       range refuses sits outside 1e11 to 4e12 as well, so a second test would never decide a case.
+       DX-1's two legs on 9e15 and -9e15 stay green, and its leg on the range edge 8.64e15 now reads
+       `undated` — the one assertion this change moves. */
+    var DE_EPOCH_MIN_MS = 1e11,
+      DE_EPOCH_MAX_MS = 4e12;
+    var dated = typeof t0Ms === 'number' && isFinite(t0Ms) && t0Ms >= DE_EPOCH_MIN_MS && t0Ms <= DE_EPOCH_MAX_MS;
     var spanOk = typeof spanDays === 'number' && isFinite(spanDays);
     var stamp;
     if (!dated) {
