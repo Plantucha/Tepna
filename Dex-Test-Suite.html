@@ -609,6 +609,12 @@ async function main(){
      file of this schema that names `inputs.blocks`, and the group runs the engine on main over its
      coefficients — the hand-off's claim that it needs no engine code is what that group measures. */
   const oxyStageModel = await fetchJSON('oxy-two-pass-f4-dis-2026-11-24.json');
+  /* The built-in network's file, without its weights: the wiring group reads what the file says
+     about itself, and the Node lane `tests/oxydex-stager-tests.mjs` holds the numbers. */
+  const oxyNetModel = await (async () => {
+    const j = await fetchJSON('oxy-klimbat-feature-net-v0.1.0-f16.json');
+    return j ? { ...j, members: (j.members || []).map(mm => ({ file: mm.file, sha256: mm.sha256 })) } : null;
+  })();
   const oxyStageModelDigest = await (async () => {
     try {
       const r = await fetch('oxy-two-pass-f4-dis-2026-11-24.json');
@@ -1226,6 +1232,7 @@ async function main(){
     ecgStageModel, ecgStageModelDigest,
     ecgLowrankStageModel, ecgLowrankStageModelDigest,
     oxyStageModel, oxyStageModelDigest,
+    oxyNetModel,
     // published so `adapter sources reach BOTH lanes` can tell an EMPTY adapter manifest from a
     // lane that simply has no adapters — a silent `[]` there is the blindness that group closes.
     adapterSourcesMissing: window.__adapterSourcesMissing === true,

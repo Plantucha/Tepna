@@ -3370,6 +3370,46 @@ function oxyStageFormulaSection(n) {
   h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
   return h + '</div>';
 }
+/* THE BUILT-IN NETWORK'S SECTION — the node's default stage source
+   (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-1). The stager scores a night in the
+   background, one member a tick, so this function never runs the network: it draws what the night
+   already holds, or a line that says the night is being scored, and the stager calls back to
+   redraw this one slot. NO STAGE MINUTES and no stage share, for the reason the formula's section
+   gives: the deep amount is not validated on this device. */
+function oxyStageNetInner(n) {
+  var out = window.OxyDexStager.netPeek(n);
+  var h = '<div class="sec-label">Sleep Stages — built-in network ' + '<span class="cite-note">(30 s epochs · scored after the night · research aid)</span></div>';
+  if (!out) return h + '<div class="cite-note">scoring this night…</div>';
+  if (out.err) return h + '<div class="cite-note">not scored — ' + escHTML(out.err) + '</div>';
+  /* §🎫 — THE BADGE SITS ON THE SERIES, through the registry id `stageNet`. */
+  h +=
+    '<div class="cite-note">' +
+    _oxyBadgeById('stageNet') +
+    'model <code>' +
+    escHTML(String(out.id || 'unnamed')) +
+    '</code>' +
+    (out.release ? ' · ' + escHTML(String(out.release)) : '') +
+    (out.licence ? ' · weights ' + escHTML(String(out.licence)) : '') +
+    '</div>';
+  h += window.OxyDexStager.formulaSvg(out.epochs, out.classes, 640, 56, 'built-in stage network strip');
+  var firstReason = null;
+  for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
+  h += '<div class="cite-note">' + out.scored + ' of ' + out.nEpochs + ' epochs scored · ' + out.refused + ' refused' + (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') + '</div>';
+  h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
+  return h;
+}
+function oxyStageNetSection(n, idx) {
+  if (typeof window === 'undefined' || !window.OxyDexStager || !window.OxyDexStager.netPeek) return '';
+  var slot = 'oxStageNet' + idx;
+  var key = String(n.key || '');
+  if (!window.OxyDexStager.netPeek(n)) {
+    window.OxyDexStager.netQueue(n, function () {
+      var el = typeof document !== 'undefined' ? document.getElementById(slot) : null;
+      if (el && el.getAttribute('data-night') === key) el.innerHTML = oxyStageNetInner(n);
+    });
+  }
+  return '<div class="sec-section" data-tier="secondary" id="' + slot + '" data-night="' + escHTML(key) + '">' + oxyStageNetInner(n) + '</div>';
+}
 function nightTraces(n) {
   var sp = n.spo2Series,
     hr = n.hrSeries,
@@ -3929,6 +3969,11 @@ function nightDetail(n, idx) {
       '</div>';
     html += '</div>'; // /.sec-section secondary
   }
+  /* ── THE BUILT-IN NETWORK, THE DEFAULT STAGE SOURCE ───────────────────────────────────────────
+     Drawn for every night with no action from the reader. The two sections below are unchanged: the
+     control net appears once a reader loads a weights file, and the fitted formula once they choose
+     it on the switch. Three sources, three sections, and none is drawn into another's. */
+  html += oxyStageNetSection(n, idx);
   // Sleep Stages — the control stager (oxydex-stager.js): shown only once a weights file is loaded.
   // The label says what it is; the file's own provenance (tag, fold, inner-validation κ) rides the card.
   if (n.stager && n.stager.stages && n.stager.stages.length) {
