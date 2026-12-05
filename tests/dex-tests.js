@@ -127345,6 +127345,107 @@
       T.ok('∅ · …as a PRESENT key, so the count is readable', 'undatedEvents' in noN[0].summary, JSON.stringify(Object.keys(noN[0].summary).slice(0, 12)));
     });
 
+    group('Integrator IJ-1 — an import path reads its anchor and its stamps as measured numbers', 'integrator-dsp · clock · adapters', function (T) {
+      var NF = env.normalizeFile;
+      if (typeof NF !== 'function') {
+        T.ok('env.normalizeFile available', false, 'not wired');
+        return;
+      }
+      var HR = 3600000;
+      var t0 = U(2026, 5, 13, 22, 0, 0);
+      var recsOf = function (r) {
+        return Array.isArray(r) ? r : (r && r.recs) || [];
+      };
+      var oxy = function (night, top, label) {
+        var j = { schema: { node: 'OxyDex' }, nights: [night] };
+        if (top) for (var k in top) j[k] = top[k];
+        return recsOf(NF(j, label));
+      };
+      var desat = function (anchor) {
+        return { t0Ms: anchor, stats: { durationMin: 480, n: 960 }, desatProfile: { events: [{ nadirIdx: 100, nadir: 88, duration: 30 }] } };
+      };
+      // F1 · a string anchor is no anchor. It never reaches `new Date(str)`, and never concatenates with a duration.
+      var good = oxy(desat(t0), null, 'OxyDex_2026-06-13_2200_summary.json');
+      T.ok(
+        'F1 · CONTROL · a numeric anchor dates the night and places the desat',
+        good[0].dateUnknown === false && good[0].events.length === 1,
+        JSON.stringify([good[0].dateUnknown, good[0].events.length])
+      );
+      var str = oxy(desat('2026-06-13T22:00:00'), null, 'OxyDex_2026-06-13_2201_summary.json');
+      T.eq('F1 · a string anchor leaves the night undated', str[0].t0Ms, null);
+      T.eq('F1 · …and flags dateUnknown', str[0].dateUnknown, true);
+      T.eq('F1 · …and the end is null, never a string glued to a duration', str[0].endMs, null);
+      T.eq('F1 · …and the desat it could not place is counted', str[0].summary.undatedEvents, 1);
+      T.eq('F1 · …with the reason no-anchor', str[0].summary.undatedReason, 'no-anchor');
+      T.eq('F1 · CONTROL · a placed night carries no undated reason', 'undatedReason' in good[0].summary, false);
+      // F2 · a bare HH:MM:SS spike 13 h after the start rolls to the next day.
+      var spk = function (time) {
+        return {
+          t0Ms: t0,
+          stats: { durationMin: 960, n: 960 },
+          hr_spikes: { events: [{ time: time, peak: 95, baseline: 60, idx: 10 }] },
+          pulseSpikes: { events: [{ time: time, peak: 95, baseline: 60, idx: 10 }] }
+        };
+      };
+      var spikesOf = function (night) {
+        var r = oxy(night, null, 'OxyDex_2026-06-13_2202_summary.json');
+        return r[0].events.filter(function (e) {
+          return e.impulse === 'autonomic_arousal';
+        });
+      };
+      var late = spikesOf(spk('11:00:00'));
+      T.ok(
+        'F2 · a bare 11:00:00 spike at 13 h after a 22:00 start lands 13 h AFTER it',
+        late.length >= 1 && late[0].tMs === t0 + 13 * HR,
+        JSON.stringify(
+          late.map(function (e) {
+            return e.tMs - t0;
+          })
+        )
+      );
+      var soon = spikesOf(spk('23:00:00'));
+      T.ok(
+        'F2 · CONTROL · a spike 1 h after the start keeps its day',
+        soon.length >= 1 && soon[0].tMs === t0 + HR,
+        JSON.stringify(
+          soon.map(function (e) {
+            return e.tMs - t0;
+          })
+        )
+      );
+      // F3 · a top-level startEpochMs anchors the envelope events when `recording` carries none.
+      var evs = [{ t: '22:30:00', impulse: 'desat_event', node: 'OxyDex', conf: 0.8 }];
+      var top = recsOf(NF({ schema: { node: 'OxyDex' }, startEpochMs: t0, ganglior_events: evs, nights: [{ t0Ms: t0, stats: { durationMin: 480, n: 960 } }] }, 'OxyDex_2026-06-13_2203_summary.json'));
+      T.eq('F3 · a top-level startEpochMs places the envelope event', top[0].events.length === 1 && top[0].events[0].tMs, t0 + HR / 2);
+      var none = recsOf(NF({ schema: { node: 'OxyDex' }, ganglior_events: evs, nights: [{ t0Ms: t0, stats: { durationMin: 480, n: 960 } }] }, 'OxyDex_2026-06-13_2204_summary.json'));
+      T.ok('F3 · CONTROL · with no anchor anywhere the event is not stamped from nothing', none[0].events.length === 0 || none[0].events[0].tMs !== t0 + HR / 2, JSON.stringify(none[0].events.length));
+      // F4 · a non-numeric minute offset is no sample, so it never becomes a NaN position stamp.
+      var ecg = recsOf(
+        NF(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: t0, durationMin: 480 },
+            acc: [
+              { tMin: 'abc', position: 'supine' },
+              { tMin: 5, position: 'prone' }
+            ],
+            ganglior_events: []
+          },
+          'ECGDex_2026-06-13_2200_summary.json'
+        )
+      );
+      var post = ecg[0] && ecg[0].summary && ecg[0].summary.posture;
+      T.ok('F4 · the position series holds the one finite sample', Array.isArray(post) && post.length === 1 && post[0].pos === 'prone', JSON.stringify(post));
+      T.ok(
+        'F4 · …and no stamp is NaN',
+        Array.isArray(post) &&
+          post.every(function (q) {
+            return q.tMs == null || isFinite(q.tMs);
+          }),
+        JSON.stringify(post)
+      );
+    });
+
     group('Integrator §8.3 — long-gap interpolation is not measured glucose, and not coverage', 'integrator-dsp · glucose · regression', function (T) {
       var IG = env.IntegratorDSP;
       var gmw = IG && IG.glucoseMetricsInWindow;
