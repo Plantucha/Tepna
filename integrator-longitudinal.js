@@ -530,6 +530,16 @@
     return sxy / Math.sqrt(sxx * syy);
   }
 
+  /* IL-2 F1 — shared nights where NEITHER side is floor-weighted or low-quality. A night can be both,
+     so this is counted, never derived as `n` minus the two counts. */
+  function _nMeasured(ma, mb, dts) {
+    var k = 0;
+    dts.forEach(function (d) {
+      if (!ma[d].wa && !mb[d].wa && !ma[d].lq && !mb[d].lq) k++;
+    });
+    return k;
+  }
+
   // cross-node metric couplings: for each pair of (nodeA·metricA, nodeB·metricB)
   // with nodeA≠nodeB, join on shared DATE and Pearson-correlate. Ranked by |r|.
   // EXPLORATORY (not multiple-comparison corrected) — surfaced as such.
@@ -544,7 +554,9 @@
         mid = parts.slice(1).join('|');
       var map = {};
       seriesFor(node, mid, includeSynthetic).forEach(function (p) {
-        map[p.date] = p.v;
+        /* IL-2 F1 — the weight facts stay beside the value. A floor-weighted night still carries a
+           measured value, and only its weight is unknown, so the pair is annotated and never dropped. */
+        map[p.date] = { v: p.v, wa: !!p.weightAbsent, lq: !!p.lowQuality };
       });
       idx[k] = { node: node, mid: mid, map: map };
     });
@@ -556,12 +568,16 @@
         if (A.node === B.node) continue; // cross-NODE only
         var xs = [],
           ys = [],
-          dts = [];
+          dts = [],
+          nFloor = 0,
+          nLow = 0;
         for (var dt in A.map) {
           if (B.map[dt] != null) {
-            xs.push(A.map[dt]);
-            ys.push(B.map[dt]);
+            xs.push(A.map[dt].v);
+            ys.push(B.map[dt].v);
             dts.push(dt);
+            if (A.map[dt].wa || B.map[dt].wa) nFloor++;
+            if (A.map[dt].lq || B.map[dt].lq) nLow++;
           }
         }
         if (xs.length < minShared) continue;
@@ -584,6 +600,9 @@
           bCite: dB.cite,
           r: +r.toFixed(2),
           n: xs.length,
+          nFloorWeighted: nFloor,
+          nLowQuality: nLow,
+          nMeasured: _nMeasured(A.map, B.map, dts),
           dates: dts
         });
       }
@@ -619,7 +638,29 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
     });
   }
-  function _spark(vals, color, w, h) {
+  /* IL-2 I1 — the delta is rounded ONCE, and the arrow and the sign read that rounded value. A raw
+     delta of +0.003 used to draw "↑ +0" beside a value that printed unchanged. */
+  function _deltaParts(first, last) {
+    var d = +(last - first).toFixed(2);
+    return { delta: d, dir: d === 0 ? '→' : d > 0 ? '↑' : '↓', sign: d > 0 ? '+' : '' };
+  }
+
+  /* IL-2 F2 — the count of distinct placed dates AFTER the newest reading of this metric, among the
+     rows its node stored. A newer stored row holds no value for the metric (else it would be the
+     newest reading), so the count is the nights since the last reading. */
+  function _nightsSince(nodeRows, lastPoint) {
+    var seen = {},
+      k = 0;
+    nodeRows.forEach(function (r) {
+      if (_placed(r) && _byKey(r, lastPoint) > 0 && !seen[r.date]) {
+        seen[r.date] = 1;
+        k++;
+      }
+    });
+    return k;
+  }
+
+  function _spark(vals, color, w, h, marks) {
     w = w || 130;
     h = h || 34;
     var n = vals.length;
@@ -640,6 +681,12 @@
       })
       .join(' ');
     var mean = _mean(vals);
+    /* IL-2 F3 — a floor-weighted or low-quality night draws as a hollow point on the line. */
+    var hollow = (marks || [])
+      .map(function (m, i) {
+        return m ? '<circle cx="' + sx(i).toFixed(1) + '" cy="' + sy(vals[i]).toFixed(1) + '" r="2" fill="none" stroke="' + color + '" stroke-width="1"/>' : '';
+      })
+      .join('');
     return (
       '<svg viewBox="0 0 ' +
       w +
@@ -664,6 +711,7 @@
       '" fill="none" stroke="' +
       color +
       '" stroke-width="1.6" stroke-linejoin="round"/>' +
+      hollow +
       '<circle cx="' +
       sx(n - 1).toFixed(1) +
       '" cy="' +
@@ -761,13 +809,17 @@
 
     // ── 3 · per-node metric trends (sparklines) ──
     html += '<div class="section-block"><h3>Per-node trends</h3><div class="long-trend-grid">';
-    var sup = { one: 0, unplaced: 0, nonNumeric: 0 };
+    var sup = { one: 0, unplaced: 0, nonNumeric: 0, noValue: 0 };
+    var withValue = {};
     st.nodes.forEach(function (node) {
       var mids = {};
       _allRows(inc).forEach(function (r) {
         if (r.node === node)
           Object.keys(r.values || {}).forEach(function (m) {
-            if (r.values[m] != null) mids[m] = 1;
+            if (r.values[m] != null) {
+              mids[m] = 1;
+              withValue[node + '|' + m] = 1;
+            }
           });
       });
       Object.keys(mids).forEach(function (mid) {
@@ -800,8 +852,18 @@
         });
         var first = vals[0],
           last = vals[vals.length - 1];
-        var delta = last - first;
-        var dir = Math.abs(delta) < 1e-9 ? '→' : delta > 0 ? '↑' : '↓';
+        var dp = _deltaParts(first, last);
+        var marks = placed.map(function (p) {
+          return !!(p.weightAbsent || p.lowQuality);
+        });
+        var nMarked = marks.filter(Boolean).length;
+        var lastP = placed[placed.length - 1];
+        var since = _nightsSince(
+          _allRows(inc).filter(function (r) {
+            return r.node === node;
+          }),
+          lastP
+        );
         var synChip = placed.some(function (p) {
           return p.synthetic;
         })
@@ -817,24 +879,38 @@
           _esc(def.label) +
           evBadge(def) +
           '</span></div>' +
-          _spark(vals, col) +
+          _spark(vals, col, null, null, marks) +
           '<div class="ltc-foot"><span class="mono">' +
           +last.toFixed(2) +
           ' ' +
           _esc(def.unit) +
+          ' · ' +
+          _esc(String(lastP.date)) +
           '</span><span class="mono ltc-dir">' +
-          dir +
+          dp.dir +
           ' ' +
-          (delta > 0 ? '+' : '') +
-          +delta.toFixed(2) +
+          dp.sign +
+          dp.delta +
           ' over ' +
           _spanLabel(placed) +
           '</span>' +
+          (since ? '<span class="ltc-stale" title="The node stored a newer date that holds no value for this metric.">no reading in ' + since + (since === 1 ? ' night' : ' nights') + '</span>' : '') +
+          (nMarked
+            ? '<span class="ltc-flag" title="' +
+              _esc(nMarked + ' night(s) are floor-weighted (no measured weight) or low-quality; the line draws them as hollow points') +
+              '">' +
+              nMarked +
+              ' floor-weighted/low-quality</span>'
+            : '') +
           (offAxis
             ? '<span class="ltc-offaxis" title="' + _esc(offAxis + ' recording(s) carry a date the axis cannot place, so the delta leaves them out') + '">' + offAxis + ' off-axis</span>'
             : '') +
           '</div></div>';
       });
+    });
+    /* IL-2 I2 — a metric a node DECLARED that holds no value on any stored date has no cell, so it is counted. */
+    Object.keys(_defs).forEach(function (k) {
+      if (!withValue[k] && st.nodes.indexOf(k.split('|')[0]) >= 0) sup.noValue++;
     });
     html += '</div>' + _trendSupLine(sup) + '</div>';
 
@@ -883,6 +959,7 @@
     if (sup.one) parts.push(phrase(sup.one, 'with one night, no trend'));
     if (sup.unplaced) parts.push(phrase(sup.unplaced, 'with no date the axis can place'));
     if (sup.nonNumeric) parts.push(phrase(sup.nonNumeric, 'with no numeric value'));
+    if (sup.noValue) parts.push(phrase(sup.noValue, 'declared, with no value on any stored date'));
     if (!parts.length) return '';
     return '<p class="long-sub long-trend-sup">' + _esc(parts.join(' · ')) + '</p>';
   }
@@ -990,7 +1067,17 @@
       c.r +
       '</span><span class="cor-n">' +
       c.n +
-      ' shared days</span></div>' +
+      ' shared days</span>' +
+      (c.nMeasured != null
+        ? '<span class="cor-n cor-q" title="Of the shared days: nights with neither side floor-weighted or low-quality, nights where a side has no measured weight (it took the floor), and nights where a side is low-quality.">' +
+          c.nMeasured +
+          ' measured · ' +
+          c.nFloorWeighted +
+          ' floor-weighted · ' +
+          c.nLowQuality +
+          ' low-quality</span>'
+        : '') +
+      '</div>' +
       '<div class="cor-note">' +
       (strong ? 'Strong' : mod ? 'Moderate' : 'Weak') +
       ' — metrics ' +
@@ -1011,6 +1098,9 @@
     _spanLabel: _spanLabel, // §8.4 — pure, exposed so the span/count distinction is gateable
     _sortKey: _sortKey, // §2.7 — pure, exposed so the out-of-range refusal is gateable
     _byKey: _byKey, // ∅ pure, exposed so the nulls-last order is gateable
+    _deltaParts: _deltaParts, // IL-2 I1 — pure, exposed so the one-rounding arrow is gateable
+    _nightsSince: _nightsSince, // IL-2 F2 — pure, exposed so the stale-reading count is gateable
+    _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
     open: open,
     ingest: ingest,
