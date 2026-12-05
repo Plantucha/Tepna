@@ -1560,7 +1560,10 @@ class _RunSidecar:
         self._contact = contact  # the device's own word, or None (bracketing only)
         self.runs = 0
         self.errors = 0  # swallowed exceptions — isolation must not be silence
-        self._open: dict[str, list] = {}  # channel -> [value, first_index, n, first_phone, last_phone]
+        # channel -> [value, first_index, n, first_phone, last_phone, eof, before, own]. `own`
+        # counts the run's OWN samples: the ones `_note_sample` put in `_recent`, interruptions
+        # excluded. `n` counts the whole span, so only `own` locates the span inside the deque.
+        self._open: dict[str, list] = {}
         self._idx: dict[str, int] = {}  # per-channel samples THIS session fed — the `examined` census
         self._held: dict[str, list] = {}  # a closed run awaiting a possible merge across a gap
         self._gap: dict[str, list] = {}  # the candidate interruption RUN itself, if one is pending
@@ -1628,6 +1631,7 @@ class _RunSidecar:
             cur = self._open.get(channel)
             if cur is not None and cur[0] == value:
                 cur[2] += 1
+                cur[7] += 1  # an OPEN run holds no interruption, so its two counts agree here
                 cur[4] = phone
                 if cur[2] == self.min_run and cur[6] is None:
                     # The run just became reportable; the samples BEFORE it are still in the deque —
@@ -1639,7 +1643,7 @@ class _RunSidecar:
                 return
             if cur is not None:
                 self._close_run(channel, cur)
-            self._open[channel] = [value, self._pub_index(i), 1, phone, phone, False, None]
+            self._open[channel] = [value, self._pub_index(i), 1, phone, phone, False, None, 1]
             self._note_sample(channel, value)
         except Exception:
             # DIAGNOSTIC PATH, ISOLATED FROM P0. The sample stream is the recording; this file is a
@@ -1730,8 +1734,13 @@ class _RunSidecar:
             # span INCLUDING the interrupting samples, because the span is what was not measured,
             # not a tally of samples at one value.
             gap = self._gap.pop(channel)
-            own_before = held[2] + run[2]  # the merged span's own NON-annotation samples in the deque
+            # WHERE THE SPAN SITS IN THE DEQUE is the sum of its COMPONENTS' own samples, never `n`.
+            # `_note_sample` drops every annotation value, so an interruption adds to `n` samples the
+            # deque never held. A second merge counted through `n` subtracted those samples twice, and
+            # the window then sat `gapsum` samples early or read `unavailable`.
+            own_before = held[7] + run[7]
             held[2] += gap[2] + run[2]
+            held[7] += run[7]
             held[4] = run[4]
             held[5] = run[5]  # the span inherits the last component's fate
             if held[6] is None and held[2] >= self.min_run:
@@ -1768,7 +1777,7 @@ class _RunSidecar:
         self._held[channel] = run
 
     def _emit(self, channel: str, run: list, closed: int, after_seed=None) -> None:
-        value, first_index, n, first_phone, last_phone, _eof, before = run
+        value, first_index, n, first_phone, last_phone, _eof, before, _own = run
         h = self._hist.setdefault(channel, {})
         h[n] = h.get(n, 0) + 1  # EVERY run, threshold or not — the shape needs all
         wh = self._whist.setdefault(channel, {})

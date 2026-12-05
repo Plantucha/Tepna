@@ -336,7 +336,11 @@ RATCHET = {
     # non-negative guard, where floor and truncation agree over 9236065 measured values. And
     # `self._counted = None` is falsy where only truthiness is read, over all 9 lines that name it.
     # Seven OTHER mutants on the same three functions are killed by new tests, each by a hand plant.
-    "writers.py": 92,
+    # writers.py goes 92 -> 94 on 2026-12-05 (#7110): the window histogram's own writer,
+    # `wh[n] = wh.get(n, 0) + 1` in `_RunSidecar._emit`, survived as `- 1` and as `+ 2`.
+    # `_decide` is its only reader and reads it only as ratios, so a UNIFORM scale on every
+    # count cancels in each one. The shift mutant `wh.get(n, 1) + 1` is killed by a test here.
+    "writers.py": 94,
 }
 
 
