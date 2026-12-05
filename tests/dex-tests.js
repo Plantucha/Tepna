@@ -72695,11 +72695,24 @@
         .sort()
         .join(' ');
       T.eq(
-        'exactly four curated sources mix mask-on hours with the recording envelope',
+        'exactly five curated sources mix mask-on hours with the recording envelope',
         _mixers,
-        'cpapdex-cross.js cpapdex-dsp.js cpapdex-fusion.js cpapdex-render.js',
+        'cpapdex-app.js cpapdex-cross.js cpapdex-dsp.js cpapdex-fusion.js cpapdex-render.js',
         'a new mixer owes its own legs here'
       );
+      /* CTH-1 made the app the fifth mixer: its header and its summary CSV print both figures, each
+         under its own name. The app carries no usage resolver, so its leg is the bare one: the
+         coercion shape occurs nowhere in the file. The CTH-1 group holds the labels themselves. */
+      var _app = _srcs['cpapdex-app.js'] || '';
+      if (_app) {
+        T.eq(
+          'cpapdex-app.js · no reader prefers therapyHours over the mask-on figure',
+          (_app.match(/therapyHours\s*!=\s*null\s*\?\s*[a-z]+\.therapyHours\s*:/g) || []).length,
+          0,
+          'that ternary IS the defect'
+        );
+        T.ok('cpapdex-app.js · the mask-on figure is read from the night metrics', /\.usageHours/.test(_app));
+      }
 
       /* Fusion's two call sites, pinned by shape. The envelope keeps exactly one formatter, and it
          sits under its own `h recorded` label — a bare envelope value would break the equality. */
@@ -72927,6 +72940,75 @@
       );
       var clean = F.cpapBuildExport(night([sess(T0, [{ type: 'OA', timeSec: 20, durSec: 12 }])]));
       T.eq('CONTROL · a fully placed session counts 0, a number and not an absence', JSON.stringify(clean.recording.sessions[0].nEventsUnplaced), '0');
+    });
+    /* Tern batch 248 F1 · CTH-1 — the CPAPDex night header and the summary CSV printed the sum of the
+       session wall spans as therapy time. The span now reads as recorded, and the mask-on figure
+       comes from `metrics.usageHours`, with a named reason when it is absent. */
+    group('Tern batch 248 · CTH-1 — the CPAPDex header and CSV name the recorded span, and give mask-on hours their own place', 'cpapdex-app · absence · labels · csv', function (T) {
+      var src = (env.sources || {})['cpapdex-app.js'] || '';
+      var a = src.indexOf('  /* ∅ CTH-1 (Tern batch 248 F1)'),
+        b = src.indexOf('  /* CTH-1 END */');
+      T.ok('the app source and the CTH-1 block are readable in this lane', a !== -1 && b > a, 'env.sources carries no cpapdex-app.js, or the block markers moved');
+      if (!(a !== -1 && b > a)) return;
+      var api = null,
+        err = '';
+      try {
+        api = new Function(src.slice(a, b) + '\nreturn { line: nightHoursLine, rows: summaryCsvRows, maskOn: nightMaskOn };')();
+      } catch (e) {
+        err = String(e && e.message);
+      }
+      T.ok('the block evaluates with no outside name', !!api, err);
+      if (!api) return;
+
+      /* The report's night: 2.0 h recorded, the mask on for 1.0 h. */
+      var worn = { t0Ms: Date.UTC(2026, 5, 13, 23, 0, 0), therapyHours: 2, nSessions: 1, metrics: { usageHours: 1, residualAHI: 3.2 }, sessions: [] };
+      var unmeasured = { t0Ms: Date.UTC(2026, 5, 14, 23, 0, 0), therapyHours: 6.5, nSessions: 2, metrics: { usageHours: null, usageReason: 'no-pressure-channel' }, sessions: [] };
+      var unstated = { t0Ms: null, therapyHours: null, nSessions: 1, metrics: { usageHours: null }, sessions: [] };
+      var stub = { t0Ms: null, therapyHours: 4, nSessions: 1, sessions: [] };
+      var zero = { t0Ms: null, therapyHours: 3, nSessions: 1, metrics: { usageHours: 0 }, sessions: [] };
+
+      /* 1 · the header clause. */
+      T.eq('the header gives each figure its own label', api.line(worn), '2 h recorded · 1 h mask on');
+      T.ok('the header never calls the recorded span therapy', !/therapy/i.test(api.line(worn) + api.line(unmeasured) + api.line(unstated)), api.line(worn));
+      T.eq('an unmeasured mask-on figure prints no number and names its reason', api.line(unmeasured), '6.5 h recorded · mask-on hours not measured (no-pressure-channel)');
+      T.eq('a session that named no reason reads `unstated`, and an absent span says so', api.line(unstated), 'recorded span unknown · mask-on hours not measured (unstated)');
+      T.eq('a night with no metrics block does not lend its span to the mask-on figure', api.line(stub), '4 h recorded · mask-on hours not measured (no-night-metrics)');
+      T.eq('a measured 0 h is a number, not an absence', api.line(zero), '3 h recorded · 0 h mask on');
+      T.eq('the disc goes before the mask-on figure', api.line(worn, { badge: '<i></i>' }), '2 h recorded · <i></i>1 h mask on');
+      T.eq(
+        'the reason goes through the words the caller supplies, and is escaped',
+        api.line(unmeasured, {
+          reasonText: function (t) {
+            return 'W<' + t + '>';
+          }
+        }),
+        '6.5 h recorded · mask-on hours not measured (W&lt;no-pressure-channel&gt;)'
+      );
+      T.ok('the plant is not vacuous: the two figures of the worn night differ', worn.therapyHours !== worn.metrics.usageHours, worn.therapyHours + ' vs ' + worn.metrics.usageHours);
+
+      /* 2 · the CSV rows. */
+      var rows = api.rows([worn, unmeasured, zero], function (t) {
+        return t == null ? '' : 'D' + t;
+      });
+      var widths = rows.map(function (r) {
+        return r.length;
+      });
+      var therapyHeads = rows[0].filter(function (h) {
+        return /therapy/i.test(h);
+      });
+      T.eq('the CSV head names the span, the mask-on hours and the reason', JSON.stringify(rows[0].slice(0, 5)), '["Date","Recorded h","Mask-on h","Mask-on h absent reason","Sessions"]');
+      T.eq('no CSV column is named therapy', therapyHeads.length, 0);
+      T.eq('each row is as wide as the head', JSON.stringify(widths), JSON.stringify([16, 16, 16, 16]));
+      T.eq('a worn night writes both figures and no reason', JSON.stringify(rows[1].slice(1, 5)), '[2,1,null,1]');
+      T.eq('an unmeasured night writes the span, an empty mask-on cell and the reason', JSON.stringify(rows[2].slice(1, 5)), '[6.5,null,"no-pressure-channel",2]');
+      T.eq('a measured 0 h writes 0', JSON.stringify(rows[3].slice(1, 5)), '[3,0,null,1]');
+      T.eq('the later columns keep their order', JSON.stringify([rows[0][5], rows[1][5]]), '["Residual AHI (/hr)",3.2]');
+      T.eq('an empty night list writes the head alone', api.rows([], null).length, 1);
+
+      /* 3 · the page wires both. */
+      T.eq('the header calls the clause once', (src.match(/nightHoursLine\(CURRENT, \{/g) || []).length, 1);
+      T.eq('the export calls the row builder once', (src.match(/var rows = summaryCsvRows\(/g) || []).length, 1);
+      T.eq('the old header wording is gone', (src.match(/' therapy · '/g) || []).length, 0);
     });
     group('CPAPDex ∅ — a NaN panel is not a measurement: an empty mask-on lane refuses with a named reason', 'cpapdex-dsp · absence · known-answer', function (T) {
       var C = env.CpapDsp || env.CPAPDSP;

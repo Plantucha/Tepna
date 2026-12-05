@@ -237,8 +237,11 @@ import { CpapRender } from './cpapdex-render.js';
         '<div class="nh-meta">' +
         (D ? D.fmtClock(CURRENT.t0Ms) : '') +
         ' start · ' +
-        (CURRENT.therapyHours != null ? CURRENT.therapyHours + ' h' : 'unknown hours of') +
-        ' therapy · ' +
+        nightHoursLine(CURRENT, {
+          badge: global.CpapRegistry && global.CpapRegistry.evBadge ? global.CpapRegistry.evBadge('usageHours') : '',
+          reasonText: global.CpapRender && global.CpapRender.reasonText ? global.CpapRender.reasonText : null
+        }) +
+        ' · ' +
         CURRENT.nSessions +
         ' session' +
         (CURRENT.nSessions === 1 ? '' : 's') +
@@ -935,13 +938,46 @@ import { CpapRender } from './cpapdex-render.js';
    Dates via CpapDsp.fmt* (Clock Contract); every cell via csvCell so an un-computed
    metric is blank, never a fabricated 0. Oximetry columns come from the night's first
    SpO₂-bearing session and stay blank on nights with no oximeter connected. */
-  function exportCSV() {
-    var nights = (LOADED_NIGHTS || []).slice().sort(_cpByStamp('t0Ms'));
-    if (!nights.length) return;
-    var D = CpapDsp;
+  /* ∅ CTH-1 (Tern batch 248 F1) — `night.therapyHours` SUMS the sessions' wall spans, so the
+     mask-off time inside a session is in it. The header printed it as "h therapy" and the CSV
+     wrote it under "Therapy h": a night that recorded 2.0 h with the mask on for 1.0 h read as
+     2.0 h of therapy. The span keeps its figure under a RECORDED label, and the mask-on figure is
+     `metrics.usageHours`, the pooled figure the usage tile already draws. An unmeasured mask-on
+     figure prints no number: the header names the reason, and the CSV leaves the cell empty beside
+     a reason cell. */
+  function _cpFin(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  function nightMaskOn(n) {
+    var m = n && n.metrics;
+    if (m && _cpFin(m.usageHours)) return { hours: m.usageHours, reason: null };
+    return { hours: null, reason: !m ? 'no-night-metrics' : m.usageReason ? String(m.usageReason) : 'unstated' };
+  }
+  /* The hours clause of the night header. `opts.badge` is the evidence disc of the mask-on figure
+     and `opts.reasonText` turns a reason token into words; both are optional, so the clause is a
+     pure function of the night. The result is HTML: every non-literal part is a number or escaped. */
+  function nightHoursLine(n, opts) {
+    var o = opts || {},
+      on = nightMaskOn(n),
+      rec = n && _cpFin(n.therapyHours) ? n.therapyHours + ' h recorded' : 'recorded span unknown',
+      why = on.hours == null ? (typeof o.reasonText === 'function' ? o.reasonText(on.reason) : on.reason) : null;
+    return rec + ' · ' + (on.hours != null ? (o.badge || '') + +on.hours.toFixed(2) + ' h mask on' : 'mask-on hours not measured (' + _cpEsc(why) + ')');
+  }
+  function _cpEsc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  /* The rows of the summary CSV, header row first. Pure, so the test reads the rows the file gets. */
+  function summaryCsvRows(nights, fmtDate) {
     var head = [
       'Date',
-      'Therapy h',
+      'Recorded h',
+      'Mask-on h',
+      'Mask-on h absent reason',
       'Sessions',
       'Residual AHI (/hr)',
       'Obstructive (/hr)',
@@ -956,15 +992,18 @@ import { CpapRender } from './cpapdex-render.js';
       'SpO2 Mean (%)'
     ];
     var rows = [head];
-    nights.forEach(function (n) {
+    (nights || []).forEach(function (n) {
       var nm = n.metrics || {};
       var s0 = (n.sessions || []).filter(function (s) {
         return s.oximetry && s.oximetry.available;
       })[0];
       var o = (s0 && s0.oximetry) || {};
+      var on = nightMaskOn(n);
       rows.push([
-        D ? D.fmtDate(n.t0Ms) : '',
+        fmtDate ? fmtDate(n.t0Ms) : '',
         n.therapyHours,
+        on.hours,
+        on.reason,
         n.nSessions,
         nm.residualAHI,
         nm.obstructiveIndex,
@@ -979,6 +1018,21 @@ import { CpapRender } from './cpapdex-render.js';
         o.spo2Mean
       ]);
     });
+    return rows;
+  }
+  /* CTH-1 END */
+  function exportCSV() {
+    var nights = (LOADED_NIGHTS || []).slice().sort(_cpByStamp('t0Ms'));
+    if (!nights.length) return;
+    var D = CpapDsp;
+    var rows = summaryCsvRows(
+      nights,
+      D
+        ? function (t) {
+            return D.fmtDate(t);
+          }
+        : null
+    );
     var blob = new Blob([csvDoc(rows)], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -1115,6 +1169,8 @@ import { CpapRender } from './cpapdex-render.js';
   else init();
 
   global.CpapApp = {
+    nightHoursLine: nightHoursLine,
+    summaryCsvRows: summaryCsvRows,
     groupEdfFiles: groupEdfFiles,
     analyzeSet: analyzeSet,
     mergeNights: mergeNights,
