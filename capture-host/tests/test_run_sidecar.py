@@ -1934,7 +1934,8 @@ def test_a_GAP_run_left_at_the_END_reports_whether_IT_ran_to_the_end(tmp_path):
         ]
     ], _rows(eof.path)
     ended = _RunSidecar(str(tmp_path / "H_PPG.txt"), "ppg1", 4, frozenset({9999}))
-    ended._gap["channel 0"] = [9999, 7, 5, t0, t0 + _dt.timedelta(milliseconds=32), False, "flat"]
+    # The last cell is the run's OWN sample count, which equals `n` for a run with no interruption.
+    ended._gap["channel 0"] = [9999, 7, 5, t0, t0 + _dt.timedelta(milliseconds=32), False, "flat", 5]
     ended.close()
     assert _rows(ended.path) == [
         [writers._phone_ts(t0), "channel 0", "9999", "7", "5", "32.0", "1", "stuck", "flat/unavailable", "none"]
@@ -2102,14 +2103,13 @@ def test_a_span_reportable_ONLY_BY_MERGING_reads_its_window_at_the_MERGE_not_at_
     samples — a window decided at the first component's second sample reads two samples further into
     the span.
 
-    PINS TODAY'S COUNT. `own_before` is `held[2] + run[2]`, and after the first merge `held[2]`
-    already counts the interrupting samples, which never entered the deque — so the window sits
-    `gapsum` samples early (2 here: two one-sample gaps precede the merge that captures it). The
-    planted value is at exactly that edge. A change to the count is a deliberate change to this
-    assertion, not a test defect: the fleet logs the count itself as residue.
+    THE COUNT IS THE SPAN'S COMPONENTS, never its `n`. The interrupting samples never entered the
+    deque, so a count through `n` pushes the window `gapsum` samples early (2 here: two one-sample
+    gaps precede the merge that captures it) and drops the samples NEAREST the span. The planted value
+    sits on the sample beside the span: in the window under the component count, outside it under `n`.
     """
     seq = _cycling(400)
-    seq[23] = 7777  # inside the window as it is counted today; outside it from the span's first sample
+    seq[399] = 7777  # the sample beside the span: in the window under the component count alone
     sc = _RunSidecar(str(tmp_path / "D_PPG.txt"), "ppg1", 10, frozenset({9999}))
     t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
     _feed_seq(sc, seq + [555, 555, 9999] * 3 + [555, 555], t0=t0)
@@ -2127,6 +2127,36 @@ def test_a_span_reportable_ONLY_BY_MERGING_reads_its_window_at_the_MERGE_not_at_
             "0",
             "stuck",
             "varied/unavailable",
+            "none",
+        ]
+    ], _rows(sc.path)
+
+
+def test_the_window_of_a_MERGED_span_stops_at_the_span_and_never_reaches_INTO_it(tmp_path):
+    """The other edge of the same count. Counting the span's components too LOW walks the window
+    forward into the span itself, and the span's own value then decides the class of the samples
+    before it — a window that reads the span is not a window before the span.
+
+    Nothing is planted here. The cycling samples hold one value short of `varied`, and the span's
+    value is a twentieth one, so the window reads `flat` only while it stops at the span. Any count
+    that reaches even one sample in reads `varied`."""
+    seq = _cycling(400)
+    sc = _RunSidecar(str(tmp_path / "E_PPG.txt"), "ppg1", 10, frozenset({9999}))
+    t0 = _dt.datetime(2026, 9, 19, 18, 40, 49)
+    _feed_seq(sc, seq + [555, 555, 9999] * 3 + [555, 555], t0=t0)
+    sc.close()
+    assert sc.errors == 0
+    assert _rows(sc.path) == [
+        [
+            writers._phone_ts(t0 + _dt.timedelta(milliseconds=8 * 400)),
+            "channel 0",
+            "555",
+            "400",
+            "11",
+            "80.0",
+            "0",
+            "stuck",
+            "flat/unavailable",
             "none",
         ]
     ], _rows(sc.path)
