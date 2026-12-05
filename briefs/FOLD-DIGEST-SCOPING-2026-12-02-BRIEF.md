@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED — 2026-12-02 · **Created:** 2026-12-02
+**Status:** DONE — 2026-12-05 · **Created:** 2026-12-02
 
 # Must one code change void every night stamp the fold wrote?
 
@@ -116,12 +116,29 @@ nights carry the current digest. So the fold should write that count beside its 
 
 ## Acceptance
 
-- [ ] `tools/trio-batch.mjs` reports the count of stamped nights whose digest equals the current one.
-- [ ] The same count reaches the fold's `tepna.verdict/1` object as evidence, per §🧾.
-- [ ] `tools/fold-generation.mjs --era` names the stale-digest nights, as it already names era-less ones.
-- [ ] A test pins the count against a fixture that holds one current and one stale stamp.
-- [ ] This brief records the option-4 trade, so a later session reads the measurement rather than
+- [x] `tools/trio-batch.mjs` reports the count of stamped nights whose digest equals the current one.
+- [x] The same count reaches the fold's `tepna.verdict/1` object as evidence, per §🧾.
+- [x] `tools/fold-generation.mjs --era` names the stale-digest nights, as it already names era-less ones.
+- [x] A test pins the count against a fixture that holds one current and one stale stamp.
+- [x] This brief records the option-4 trade, so a later session reads the measurement rather than
       re-deriving it.
+
+## Outcome — 2026-12-05 (FD-1, option 5 built)
+
+The tools now print the coverage that option 5 accepts. `trio-batch.mjs` counts the stamped nights
+whose `codeDigest` equals today's, and prints the count as `digest cover`. The count rides the fold's
+`tepna.verdict/1` object as `result.digestCoverage` plus one evidence string. A stamp with no readable
+digest counts as `unrecorded`, never as current and never as stale.
+
+`fold-generation.mjs --era` names the stale-digest nights on the console. The committed era artifact
+does not carry the list, because the artifact is checked through `verdict.result` and the list moves
+with every code change. On 2026-12-05, 0 of 127 stamped nights carry today's digest `56b315b2042e9bc7`.
+
+Option 4 stays VIABLE and unbuilt. It needs a stamp schema change and a per-leg plan, and no measured
+need has earned either yet. A later session reads this record, and does not re-derive the trade.
+
+VERIFIED-BY tools/trio-batch.mjs#one current stamp and one stale stamp count 1 of 2
+VERIFIED-BY tools/fold-generation.mjs#the digest this reader computes IS the digest trio-batch stamps
 
 ## What this brief does not do
 

@@ -12937,7 +12937,10 @@ def _cpap_clock_companions(root, dest):
 
     try:
         n = cpap_clock_companion.write_companions(
-            dest, os.path.join(root, "AS11CLOCK.csv"), os.path.join(root, "captures")
+            dest,
+            os.path.join(root, "AS11CLOCK.csv"),
+            os.path.join(root, "captures"),
+            os.path.join(root, "SESSIONDETECT.csv"),
         )
     except Exception:  # noqa: BLE001 — a reporter must not be able to change a harvest's outcome
         log.exception("cpap clock companion write failed; the harvest itself is unaffected")

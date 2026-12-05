@@ -1479,6 +1479,7 @@
   function variability(c, ana, core) {
     const sd = core.sd;
     const _gvpMeta = {};
+    const _adrr = adrrStats(c);
     return {
       mage: mage(ana.vals, sd),
       conga1: conga(c, 1),
@@ -1492,7 +1493,10 @@
       jIndex: round(0.001 * Math.pow(core.mean + sd, 2), 1),
       magRate: magRate(c),
       grade: grade(ana.vals),
-      adrr: adrr(c),
+      adrr: _adrr.score,
+      // §∅ — the days the mean averaged, of the calendar days the record holds.
+      adrrDays: _adrr.days,
+      adrrDaysOf: _adrr.daysOf,
       ...bgRisk(ana.vals)
     };
   }
@@ -1535,8 +1539,15 @@
     return { score: round(sum / n, 1), hypoPct: round((hypo / tot) * 100, 0), euPct: round((eu / tot) * 100, 0), hyperPct: round((hyper / tot) * 100, 0) };
   }
 
-  // ADRR — Average Daily Risk Range (Kovatchev): mean over days of (LRmax + HRmax) in risk space
-  function adrr(c) {
+  /* ADRR — Average Daily Risk Range (Kovatchev): mean over days of (LRmax + HRmax) in risk space.
+
+     GC-1 §∅ · THE MEAN NAMES THE DAYS IT AVERAGED, AND THE DAYS IT HAD
+     (Residue `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`). The floor is 20
+     readings in a day, which is under two hours at a 5-minute cadence, and each day that clears it
+     counts as one full day in the mean. The figure stays — the alternative is a refusal over a
+     defined measurement — and it now travels with `adrrDays` of `adrrDaysOf`, the same disclosure
+     `gvpPairs` carries for the path length. A consumer reads a 2-of-7 mean for what it is. */
+  function adrrStats(c) {
     const days = byDay(c);
     let sum = 0,
       nd = 0;
@@ -1559,7 +1570,7 @@
         nd++;
       }
     }
-    return nd >= 2 ? round(sum / nd, 1) : null;
+    return { score: nd >= 2 ? round(sum / nd, 1) : null, days: nd, daysOf: days.size };
   }
 
   // ─── POSTPRANDIAL RESPONSE (leverages meal markers) ───
@@ -1999,11 +2010,27 @@
         if (refused) refused.push({ day: k, n: cm.n, reason: cm.n < 6 ? 'under-6-readings' : 'no-tir' });
         continue;
       }
+      /* GC-1 §∅ · THE SHARE OF THE DAY THE READINGS COVER, AND THE POPULATION IT COMES FROM
+         (Residue `2026-12-02-glucodex-a-day-row-publishes-tir-from-thirty-minutes`). A day that
+         holds 30 minutes of readings took a full row with `tir 100`, and the row stated `n` only.
+         The owner rule says a reduced coverage annotates, so the row now carries the share.
+
+         THE POPULATION IS THE FULL CALENDAR DAY, NEVER THE CELLS THE GRID HOLDS FOR THIS DAY.
+         The grid spans the record, so a 30-minute day holds 6 cells, and `nMeasured / cellsHere`
+         reads 100 % on exactly the day the figure exists for. The denominator is 1440 minutes at
+         the MEASURED cadence. When the cadence is an assumption the share rests on it, so the
+         share is `null` with a named reason — the same rule the record-level quantities follow. */
+      const cellsFullDay = c.cadence == null ? null : Math.round(1440 / c.cadence);
+      const coveragePct = cellsFullDay == null ? null : round((100 * nMeasured) / cellsFullDay, 1);
       out.push({
         day: k,
         startMs: c.gT[cells[0]],
         n: cm.n,
         nMeasured,
+        cellsInDay: cells.length,
+        coverageOf: cellsFullDay,
+        coveragePct,
+        ...(coveragePct == null ? { coverageReason: 'cadence-unmeasured' } : {}),
         nBelow: cm.nBelow,
         nAbove: cm.nAbove,
         mean: cm.mean,
@@ -2973,6 +3000,9 @@
         mag: r.magRate,
         grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
         adrr: r.adrr,
+        // §∅ — the days the ADRR mean averaged, of the calendar days the record holds.
+        adrrDays: r.adrrDays == null ? null : r.adrrDays,
+        adrrDaysOf: r.adrrDaysOf == null ? null : r.adrrDaysOf,
         byDaypart: r.daypart
           ? {
               totalCV: r.daypart.total,
@@ -3375,6 +3405,9 @@
         mage: r.mage == null ? null : r.mage,
         modd: r.modd == null ? null : r.modd,
         adrr: r.adrr == null ? null : r.adrr,
+        // the days the mean averaged, of the calendar days the record holds — a 2-of-7 mean is not a week
+        adrrDays: r.adrrDays == null ? null : r.adrrDays,
+        adrrDaysOf: r.adrrDaysOf == null ? null : r.adrrDaysOf,
         gvp: r.gvp == null ? null : r.gvp,
         // the path length's basis — steps actually traced, of steps in the grid. Without it a
         // consumer cannot tell a fully-observed night from one mostly reconstructed across gaps.

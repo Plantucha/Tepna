@@ -25,6 +25,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "a write run rebundles the analysis tool pages under `tools/` in place, a generated tree CI re-checks with `--check`, so a wrong checkout leaves this unit's pages stale; `--check` and `--selftest` write nothing"
     },
+    "tools/build-docs.mjs": {
+     "since": "2026-12-05",
+     "wrapper": "writeRootOrDie",
+     "reading": "a run with no flags rewrites the tracked `docs/` deploy tree and the stamped root twins, which CI re-checks with `--check`, so a cross-checkout run would rebuild the shared root and leave the caller's `docs/` stale; `--check` and `--list-owned` write nothing and keep their reach"
+    },
     "tools/defect-bench.mjs": {
      "since": "2026-11-29",
      "wrapper": "writeRootOrDie",
@@ -45,6 +50,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "it writes two tracked artifacts of one work unit — the stage-net model the EEGDex bundle inlines, and the known-answer vector the suite holds it against. A run from another worktree would write both into a tree that no PR of this unit carries. A non-default `--digits` writes a suffixed twin beside them, inside the same root, so it measures and commits nothing."
     },
+    "tools/mutate-triage.mjs": {
+     "since": "2026-12-05",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--apply` plants a mutant in a tracked source file and `--revert` restores every backed-up file beside it, so a cross-checkout run would leave another session's tree mutated under a gate that reads green; `--list` and `--report` write nothing and keep their reach"
+    },
     "tools/new-changeset.mjs": {
      "since": "2026-11-03",
      "wrapper": "writeRootOrDie",
@@ -64,6 +74,11 @@
      "since": "2026-12-05",
      "wrapper": "writeRootOrDie",
      "reading": "a relative `--out` writes the tracked work-unit artifact `analysis/ppgv_checks_2026-12-05.json`, which a wrong checkout loses; an absolute `--out` is the caller's own path, and every corpus read keeps its own reach"
+    },
+    "tools/reanchor-equivalence.mjs": {
+     "since": "2026-12-05",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write` is the only form that rewrites the tracked `tools/mutate-equivalence.json`, so a cross-checkout run would move the shared root's anchors and leave the caller's ledger behind; a report-only run reads it and keeps its reach, and the `--prune-list`, `--settle-list` and probe-list paths reach no checkout"
     },
     "tools/record-privacy.mjs": {
      "since": "2026-11-30",
@@ -126,7 +141,6 @@
     "tools/analysis-rerun.mjs",
     "tools/beat-error-recovery.mjs",
     "tools/board-note.mjs",
-    "tools/build-docs.mjs",
     "tools/compute-feeder.mjs",
     "tools/corpus-census.mjs",
     "tools/cvhr-edge-widen.mjs",
@@ -136,7 +150,6 @@
     "tools/killcheck.mjs",
     "tools/known-clock-recovery.mjs",
     "tools/mutate-ledger-merge.mjs",
-    "tools/mutate-triage.mjs",
     "tools/mutate.mjs",
     "tools/mutation-crawl.mjs",
     "tools/mutation-draft-py.mjs",
@@ -152,7 +165,6 @@
     "tools/ppi-jitter-vs-ecg.mjs",
     "tools/probe-equivalence.mjs",
     "tools/qwen-lead-check.mjs",
-    "tools/reanchor-equivalence.mjs",
     "tools/rebase-safe.mjs",
     "tools/release-land.mjs",
     "tools/ring-offset-census.mjs",

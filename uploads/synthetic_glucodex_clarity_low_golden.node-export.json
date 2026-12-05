@@ -103,6 +103,8 @@
     "mage": 51,
     "modd": 0,
     "adrr": 4.4,
+    "adrrDays": 2,
+    "adrrDaysOf": 2,
     "gvp": 8.4,
     "gvpPairs": 568,
     "gvpComparable": 575,

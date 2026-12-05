@@ -35,19 +35,39 @@
  * (Phase 1a, with the de-link / preserve logic) + CSS/JS/image assets (Phase 1b, byte-compare + copy)
  * + the generated artifacts (Phase 2). Archival .md, .nojekyll, and the artifacts have no root twin and
  * are left untouched. A brand-new file not yet present in docs/ needs a first manual add.
+ *
+ * THE WRITE READING (§3 of `WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`). A run with no flags rewrites
+ * the tracked `docs/` deploy tree and the stamped root twins, and CI re-checks that tree with
+ * `--check`. A run launched from another worktree would rebuild the shared root's `docs/` and leave
+ * this checkout stale, so the writing form resolves the write tree through `writeRootOrDie`.
+ * `--check` and `--list-owned` write nothing, so they keep their own reach, and so does every read of
+ * a root twin.
  */
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeRootOrDie } from './write-root.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+/* Every read keeps its own reach, so this starts at the tool's own checkout. A WRITING run reassigns
+   it to the agreed write tree below, or `writeRootOrDie` refuses two checkouts that disagree. */
+const SELF_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let ROOT = SELF_ROOT;
 const manifest = JSON.parse(readFileSync(join(ROOT, 'suite.manifest.json'), 'utf8'));
 const DEPLOY_REL = (manifest.deploy && manifest.deploy.dir) || 'docs';
-const DEPLOY = join(ROOT, DEPLOY_REL);
 const DELINK_CLASS = (manifest.deploy && manifest.deploy.delinkClass) || 'tool-off';
 const PRESERVE = new Set((manifest.deploy && manifest.deploy.delinkPreserve) || []);
 const ARTIFACT_NAMES = new Set(['sitemap.xml', 'robots.txt', 'feed.xml', 'about.json', 'llms.txt', 'llms-full.txt']);
 const BASE = manifest.site.url.replace(/\/+$/, '') + '/';
+/* SEO-1 (Tern batch 213 S1 + O1) — the URL the host serves for a page. The host answers `X.html` with a
+   308 to `X`, and `index.html` with a 308 to the root (measured 2026-12-05 on tepna.net/OxyDex.html and
+   tepna.net/index.html). A canonical or a sitemap entry that names the `.html` form names a redirect, so
+   both name the served form. `encodeURI` runs after the strip, so a space still reads `%20`. */
+const servedPath = (rel) => {
+  const bare = String(rel)
+    .replace(/(^|\/)index\.html$/i, '$1')
+    .replace(/\.html$/i, '');
+  return encodeURI(bare);
+};
 /* ── the date stamped into sitemap <lastmod> / feed <updated> / llms-full's header ────────────
    THE RELEASE DATE, NOT `new Date()`. A wall-clock stamp made this tool NON-DETERMINISTIC: it
    rewrote three committed artifacts every time the calendar rolled over, with no content change — so
@@ -84,6 +104,10 @@ const LIST_OWNED = process.argv.includes('--list-owned');
 const OWNED = new Set();
 const CHECK = process.argv.includes('--check') || LIST_OWNED;
 const FORCE_DELINK = process.argv.includes('--force-delink');
+/* The write tree (header, THE WRITE READING). A writing run must agree with the caller's checkout.
+   A `--check` or `--list-owned` run writes nothing, so it keeps its own reach. */
+if (!CHECK) ROOT = writeRootOrDie(import.meta.url);
+const DEPLOY = join(ROOT, DEPLOY_REL);
 
 // ── walk a dir for files (relative paths) ───────────────────────────────────
 function walk(dir, base = dir, out = []) {
@@ -151,7 +175,7 @@ const metaTargets = [
 function metaBlock(t) {
   const d = metaEsc(t.desc),
     ti = metaEsc(t.title),
-    u = metaEsc(BASE + encodeURI(t.rel)),
+    u = metaEsc(BASE + servedPath(t.rel)),
     img = `${BASE}tepna-og.png`;
   return [
     '<!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->',
@@ -428,7 +452,7 @@ function buildSitemap() {
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
     htmlPages
       .filter((p) => p !== '404.html') // the not-found page is served at any unknown path, never indexed
-      .map((p) => `  <url>\n    <loc>${BASE + (p === 'index.html' ? '' : encPath(p))}</loc>\n    <lastmod>${BUILD_DATE}</lastmod>\n  </url>`)
+      .map((p) => `  <url>\n    <loc>${BASE + servedPath(p).replace(/&/g, '&amp;')}</loc>\n    <lastmod>${BUILD_DATE}</lastmod>\n  </url>`)
       .join('\n') +
     `\n</urlset>\n`
   );

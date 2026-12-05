@@ -133,6 +133,18 @@ it as agreement.
       `analysis/tri_device_nights.json`. A write launched from another checkout exits 2 and writes
       nothing (measured per tool). The write arm reads 16 adopted, 41 pending and 7 exempt, and the
       `write-targets` control reads PASS at 13 checked of 16 eligible, with 0 contradictions.
+      PROGRESS 2026-12-05 (Heron, slice 3): `build-docs`, `mutate-triage` and
+      `reanchor-equivalence` adopt. Each one writes a TRACKED path. `build-docs` rebuilds the `docs/`
+      deploy tree that CI holds with `--check`, `mutate-triage --apply` replaces a line in a source
+      file, and `reanchor-equivalence --write` rewrites `tools/mutate-equivalence.json`. A write
+      launched from another checkout exits 2 and writes nothing, measured per tool, and a reading run
+      keeps its reach: `build-docs --check` still reports from another checkout. The write arm reads
+      22 adopted, 39 pending and 9 exempt. The `write-targets` control reads PASS at 16 checked of 22
+      eligible, with 0 contradictions, and the scan reads every `docs/`, source-plant and ledger site
+      as `guarded`. The three sites it leaves `undecidable` or `outside-repo` are the caller's own
+      `--prune-list` and `--settle-list` paths and one probe list under `tmpdir()`. One fixture had
+      to answer the refusal: the `build-docs` drift probe settles a temp tree with one write run, so
+      it now copies `write-root.mjs` and runs `git init` on that copy.
 - [ ] Every writer of a tracked work-unit artifact calls `writeRootOrDie`.
 - [x] A gate names the adopted set, so a new writing tool joins it deliberately rather than by habit.
       Done 2026-11-11: `tools/write-root-adoption.mjs --check` reads every `tools/*.mjs` against §1's grep and

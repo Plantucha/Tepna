@@ -392,8 +392,31 @@ export function foldLedgerNights(ledger = FOLD_LEDGER, { cwd = ROOT, commit = nu
   return { ok: true, reason: null, planned, folds: doc.folds.length };
 }
 
+/* THE DIGEST TODAY'S CODE WOULD STAMP. `tools/trio-batch.mjs` owns the recipe: `sha16` over the text of
+   its `COMPUTE_MODULES`, joined by NUL, a missing file reading as empty. That file runs a fold when it
+   loads, so this reader cannot import it. It reads the array literal out of the text instead, and a test
+   in `tests/dex-tests.js` pins the two digests equal, so the recipe cannot drift in silence.
+   ∅ An unreadable orchestrator returns null, never a digest of nothing. */
+export function currentCodeDigest(root = ROOT) {
+  let tb;
+  try {
+    tb = readFileSync(join(root, 'tools', 'trio-batch.mjs'), 'utf8');
+  } catch {
+    return null;
+  }
+  const decl = tb.match(/const COMPUTE_MODULES = \[([^\]]*)\]/);
+  if (!decl) return null;
+  const mods = decl[1]
+    .split(',')
+    .map((x) => x.trim().replace(/^'|'$/g, ''))
+    .filter(Boolean);
+  if (!mods.length) return null;
+  const text = mods.map((f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : '')).join('\0');
+  return createHash('sha256').update(text).digest('hex').slice(0, 16);
+}
+
 /* ∅ An unlistable tree returns nulls and `ok:false`, never a census of zero exports. */
-export function eraCensus(root = TRIO, { cwd = ROOT, commit = null, ledger = FOLD_LEDGER } = {}) {
+export function eraCensus(root = TRIO, { cwd = ROOT, commit = null, ledger = FOLD_LEDGER, currentDigest = null } = {}) {
   const files = trackedFiles(root, { cwd, commit });
   const empty = {
     root,
@@ -409,7 +432,10 @@ export function eraCensus(root = TRIO, { cwd = ROOT, commit = null, ledger = FOL
     unstampedByReason: null,
     foldLedger: null,
     proxy: null,
-    proxies: null
+    proxies: null,
+    currentDigest: null,
+    digestCurrent: null,
+    staleDigestNights: null
   };
   if (files == null || files.all.length === 0) return empty;
   const read = readerFor({ cwd, commit });
@@ -463,6 +489,17 @@ export function eraCensus(root = TRIO, { cwd = ROOT, commit = null, ledger = FOL
   /* ∅ The key for "the ledger could not say" is spelled, so a null reason is countable too. */
   const unstampedByReason = {};
   for (const r of [...reasons.keys()].sort((x, y) => String(x).localeCompare(String(y)))) unstampedByReason[r == null ? 'unknown-no-ledger' : r] = reasons.get(r);
+  /* A stamp names the code that folded its night. Against the digest today's code would stamp, a night
+     is CURRENT when the two match and STALE when they differ. With no current digest the comparison is
+     unmade, so both fields read null and never 0 (∅). */
+  const staleDigestNights =
+    currentDigest == null
+      ? null
+      : [...era.entries()]
+          .filter(([, d]) => d !== currentDigest)
+          .map(([night, digest]) => ({ night, digest }))
+          .sort((a, b) => a.night.localeCompare(b.night));
+  const digestCurrent = currentDigest == null ? null : era.size - staleDigestNights.length;
   const allNights = new Set([...byNight.keys(), ...era.keys()]);
   /* Every triple a three-leg reader requires, each under its own test. `proxy` stays the fold
      triple's own numbers, because the committed artifact and the suite read that spelling. */
@@ -482,7 +519,10 @@ export function eraCensus(root = TRIO, { cwd = ROOT, commit = null, ledger = FOL
     unstampedByReason,
     foldLedger: { path: ledger, ok: led.ok, reason: led.reason, folds: led.folds, nights: led.planned == null ? null : led.planned.size },
     proxy: { threeLegNights, stampedNights: era.size, disagreements },
-    proxies
+    proxies,
+    currentDigest,
+    digestCurrent,
+    staleDigestNights
   };
 }
 
@@ -522,6 +562,16 @@ export function eraOfNights(dir, nights, { cwd = ROOT, commit = null } = {}) {
     };
   }
   return corpusIdentity(rel, { cwd, commit, nights });
+}
+
+/** PURE. The lines a report owes about stale digests. Null census fields read as the absence they are. */
+export function staleDigestLines(census, { names = ERA_LINE_NAMES } = {}) {
+  if (census == null || census.staleDigestNights == null || census.digestCurrent == null) return ["  digest: not compared — no digest for today's code could be read"];
+  const stale = census.staleDigestNights;
+  const head = `  ${census.digestCurrent} of ${census.stamped} stamped night(s) carry today's code digest ${census.currentDigest}; ${stale.length} carry another`;
+  if (!stale.length) return [head];
+  const shown = stale.slice(0, names).map((x) => `${x.night} (${x.digest})`);
+  return [`${head}:`, `    ${shown.join(', ')}${stale.length > names ? `, and ${stale.length - names} more` : ''}`];
 }
 
 /** PURE. The era coverage of one consumer's own population. ∅ An unresolvable identity is nulls. */
@@ -1258,6 +1308,54 @@ function selftest() {
         JSON.stringify(cL.unstampedByReason)
       );
 
+      /* ── STALE DIGEST · a stamp names the code that folded its night, so against today's digest a night
+         is current or stale. The fixture holds ONE of each, in a root of its own. */
+      {
+        const ER2 = 'uploads/era-digest';
+        for (const [night, dg] of [
+          ['2026-08-01', 'CUR00000'],
+          ['2026-08-02', 'OLD11111']
+        ]) {
+          mk(`${ER2}/${night}/OxyDex_${night}${EXPORT_SUFFIX}`, '{"x":1}');
+          mk(`${ER2}/${night}/${STAMP}`, JSON.stringify({ codeDigest: dg }));
+        }
+        execFileSync('git', ['add', '-A'], { cwd });
+        execFileSync('git', ['commit', '-qm', 'digest fixture'], { cwd });
+        const cd = eraCensus(ER2, { cwd, currentDigest: 'CUR00000' });
+        ok('1 of 2 stamped nights carries the current digest', cd.stamped === 2 && cd.digestCurrent === 1, `${cd.stamped}/${cd.digestCurrent}`);
+        ok(
+          '🔴 the stale night is NAMED with the digest it carries',
+          JSON.stringify(cd.staleDigestNights) === JSON.stringify([{ night: '2026-08-02', digest: 'OLD11111' }]),
+          JSON.stringify(cd.staleDigestNights)
+        );
+        ok(
+          'CONTROL · every stamp current ⇒ no stale night, and the count is the whole',
+          (() => {
+            const all = eraCensus(ER2, { cwd, currentDigest: 'OLD11111' });
+            return all.digestCurrent === 1 && all.staleDigestNights.length === 1;
+          })()
+        );
+        const none = eraCensus(ER2, { cwd });
+        ok('∅ no current digest ⇒ the comparison is unmade, so null and never 0', none.digestCurrent === null && none.staleDigestNights === null && none.currentDigest === null);
+        ok(
+          'the report line carries the count and the name',
+          staleDigestLines(cd).join('\n').includes('1 of 2 stamped night(s) carry today') && staleDigestLines(cd).join('\n').includes('2026-08-02 (OLD11111)')
+        );
+        ok('∅ the report line of an unmade comparison says so', /not compared/.test(staleDigestLines(none).join('')));
+        ok('the committed verdict result holds no field that moves with the code', !('currentDigest' in eraVerdict(cd, { commit: 'abcd1234', at: '2026-10-27T00:00:00Z' }).result));
+        const cur = currentCodeDigest();
+        ok("today's digest resolves to sixteen hex digits", typeof cur === 'string' && /^[0-9a-f]{16}$/.test(cur), String(cur));
+        /* THE DRIFT PIN. The orchestrator's own block is evaluated with this checkout's root, so a
+           change to its recipe that this reader does not copy reds here and not in a stale report. */
+        {
+          const tb = readFileSync(join(ROOT, 'tools', 'trio-batch.mjs'), 'utf8');
+          const mods = tb.slice(tb.indexOf('const COMPUTE_MODULES'), tb.indexOf('const inputDigest'));
+          const theirs = new Function('join', 'ROOT', 'existsSync', 'readFileSync', 'createHash', `${mods}\nreturn CODE_DIGEST;`)(join, ROOT, existsSync, readFileSync, createHash);
+          ok('🔴 the digest this reader computes IS the digest trio-batch stamps', cur === theirs, `${cur} vs ${theirs}`);
+        }
+        ok('∅ a root with no orchestrator yields null, not a digest of nothing', currentCodeDigest(join(cwd, 'no-such-root')) === null);
+      }
+
       const v = eraVerdict(c, { commit: 'abcd1234', at: '2026-10-27T00:00:00Z' });
       ok(
         '🔴 a three-leg night with no stamp is a NAMED disagreement, not a count',
@@ -1505,7 +1603,9 @@ function recoverMain(argv, commit) {
    committed, so a reader who cannot run the tool still sees which exports carry no recorded era, and
    the suite holds the committed bytes against the live tree. */
 function eraMain(argv, commit) {
-  const run = withPopulation(TRIO, () => eraCensus(TRIO, { commit: null }));
+  /* The digest today's code would stamp rides the census for the CONSOLE only. The committed artifact
+     holds `eraVerdict`'s own fields, so an edit to a compute module never makes it stale. */
+  const run = withPopulation(TRIO, () => eraCensus(TRIO, { commit: null, currentDigest: currentCodeDigest() }));
   const census = run.value;
   const verdict = eraVerdict(census, { commit });
   const target = join(ROOT, ERA_ARTIFACT);
@@ -1543,6 +1643,7 @@ function eraMain(argv, commit) {
   console.log(`  ${census.exports.recorded} of ${census.exports.total} tracked export(s) sit in a stamped night, so a code digest names the fold that wrote them.`);
   console.log(`  ${census.exports.unrecorded} sit in ${census.unstamped} unstamped night(s), where no stamp records the code, and --force never offers the night again.`);
   for (const [node, n] of Object.entries(census.unrecordedByNode)) console.log(`    ${node.padEnd(14)} ${n}`);
+  for (const l of staleDigestLines(census)) console.log(l);
   console.log(`\n  the stamp as a leg test: ${census.proxy.threeLegNights} three-leg night(s), ${census.proxy.stampedNights} stamped, ${census.proxy.disagreements.length} disagreement(s)`);
   for (const e of census.proxies ?? []) {
     const away = e.oneAway === 0 ? '' : ` · ${e.oneAway} unstamped night(s) one export short (${e.oneAwayNights.join(', ')})`;
