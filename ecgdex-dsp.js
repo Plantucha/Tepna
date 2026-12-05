@@ -1277,7 +1277,14 @@
            where the entire ±5-beat neighbourhood failed the gate and there is nothing to interpolate
            from. Keeping the measured value and flagging it (`corrected`) says "do not trust this"
            without inventing a heart rate. */
-        const repl = med || nn[k + 1] || nn[k - 1];
+        /* ∅ 255 F1 (Tern batch 255, unit EZ-1) — A NEIGHBOUR IS A REPLACEMENT ONLY WHEN IT IS A
+           HEARTBEAT INTERVAL ITSELF. The bare `nn[k + 1] || nn[k - 1]` took any non-zero neighbour:
+           an interval across a removed span, or one outside 300-2000 ms. The slot then held a copy
+           of a span that is no interval, in range or not, and read as a repaired beat. Only a
+           neighbour that crosses no gap and sits in the physiological range may fill the slot. With
+           no such neighbour the slot keeps its measured value and its `corrected` mark. */
+        const _usable = (j) => j >= 0 && j < n && !spansGap[j] && nn[j] >= 300 && nn[j] <= 2000;
+        const repl = med || (_usable(k + 1) ? nn[k + 1] : _usable(k - 1) ? nn[k - 1] : 0);
         if (repl) nn[k] = repl;
         corrected[k] = 1;
         if (ectopic && !rangeBad) nEctopy++;
@@ -2071,6 +2078,27 @@
     return n ? +s.toFixed(1) : null;
   }
 
+  /* ── ∅ 255 F3 (Tern batch 255, unit EZ-1) — THE SHORT-GAP SECONDS INSIDE `coveredSec`, NAMED ───────
+     `_epCovered` drops an interval that crosses a REMOVED span, which is a hole over `GAP_S`. A hole
+     under that cut stays in the sum: the difference across it is longer than any heartbeat interval
+     and it still counts as covered time. Reduced coverage ANNOTATES (owner ruling 2026-09-17), so
+     `coveredSec` keeps its value and this figure rides beside it: the seconds of the kept
+     differences that exceed `EP_SHORT_GAP_S`, the 2000 ms ceiling `buildNN` holds an interval to.
+     A reader subtracts it to get the beat-to-beat time. Same refusal as `_epCovered`: a window with
+     no kept difference has no figure, and a window with none over the ceiling reads a measured 0. */
+  const EP_SHORT_GAP_S = 2;
+  function _epShortGap(segT, segSkip) {
+    let s = 0,
+      n = 0;
+    for (let k = 1; k < segT.length; k++) {
+      if (segSkip[k]) continue;
+      const d = segT[k] - segT[k - 1];
+      if (d > EP_SHORT_GAP_S) s += d;
+      n++;
+    }
+    return n ? +s.toFixed(1) : null;
+  }
+
   function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor) {
     winSec = winSec || 300;
     const N = nn.length,
@@ -2150,6 +2178,7 @@
              279 s hole — `n` 23, `hr` 62.5, `gaps` 1, and 21 s of rate behind all three. The
              record's own `coveragePct` read 96.9 there, above its cut, so the tier stayed silent. */
           coveredSec: _epCovered(segT, segSkip),
+          shortGapSec: _epShortGap(segT, segSkip),
           /* EPOCH-LEVEL SIGNAL QUALITY (TRIO-ARTIFACT-GATE §1). `null` when no per-beat SQI reached
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
@@ -2717,7 +2746,10 @@
        variation and there was none" — a clinically meaningful negative — when the truth is that
        fewer than 60 beats cannot carry a 20–60 s cycle at all. `events` stays [] because "no events
        found" is honest for a list; the INDEX is the claim that has to refuse. */
-    if (N < 60) return { events: [], index: null, hrSeries: [] };
+    /* ∅ 255 I2 (Tern batch 255, unit EZ-1) — THE BEAT FLOOR REFUSES UNDER A NAME. This arm returned
+       `index: null` and no `reason`, so the export left `apnea.cvhrReason` empty and the fusion
+       layer could not say why the index was absent. The span guards beside it each state theirs. */
+    if (N < 60) return { events: [], index: null, hrSeries: [], reason: `${N} beats < 60` };
     // resample instantaneous HR to 1 Hz
     const tEnd = tt[N - 1];
     const M = Math.floor(tEnd);
@@ -3879,6 +3911,41 @@
     // at k must set skip[k] (pair k-1,k) and skip[k+1] (pair k,k+1). Widening the other way (i, i+1)
     // leaves the second pair live and rMSSD stayed at 1020 ms, which is how this was caught.
     const _gapPair = nnSpansGap.length ? nnSpansGap.map((_, i) => (nnSpansGap[i] || nnSpansGap[i - 1] ? 1 : 0)) : nnSpansGap;
+    /* ∅ 239 S2 (Tern batch 239, unit EZ-1) — THIS BLOCK MOVED UP, UNCHANGED. The interval family below
+       reads it now, and `epochEngine` reads it as before. It depends on `fs`, `beatAxis` and
+       `rec.gaps` only, and all three are settled above. */
+    /* §∅ SAMPLE-VALIDITY-ENVELOPE §3.2 — the `_ECGRUNS.txt` spans, in SAMPLES as the box wrote them,
+       converted to the seconds frame `tt` and the epoch windows use. `rec.blankingSpans` is absent
+       unless a sidecar was ingested, so this is [] on every existing path and moves no fixture.
+       The box's own sampling rate is used, never the 130 Hz fallback: a fabricated rate would place
+       the refusal on the wrong seconds, which is worse than not refusing at all. */
+    /* §∅ S1 (Tern batch 194) — THE SPANS BELONG ON THE AXIS THE WINDOWS CUT. The sidecar writes a run
+       in SAMPLES, so `b.first / fs` is its second on the RAW sample axis. The epoch windows cut on
+       `tt`, which the dead-time fold above moves forward by the excess of every dropped-sample gap
+       that precedes a beat. The two frames therefore disagree by the whole dead time before the run:
+       a run behind one 40 s dropout sat 40 s early, and the window it had to refuse kept its figures.
+       `_foldToBeatSec` carries a span endpoint through that same fold, so both frames agree by
+       construction. A record on a stamped axis takes no fold, and the conversion stays the plain
+       rate — the fold above is the `beatAxis === 'index'` branch and nothing else. */
+    const _blankFoldStepMs = fs > 0 ? 1000 / fs : 0;
+    const _blankGaps =
+      beatAxis === 'index' && Array.isArray(rec.gaps) && rec.gaps.length ? rec.gaps.filter((g) => g && Number.isFinite(g.idx) && Number.isFinite(g.ms)).sort((a, b) => a.idx - b.idx) : [];
+    /** @param {number} sample @returns {number} the sample's second on the folded beat axis `tt` */
+    function _foldToBeatSec(sample) {
+      let dead = 0;
+      for (const g of _blankGaps) {
+        if (g.idx > sample) break;
+        dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
+      }
+      return sample / fs + dead;
+    }
+    const _blankSec = [];
+    if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
+      for (const b of rec.blankingSpans) {
+        if (!b || !(b.n > 0) || !Number.isFinite(b.first)) continue;
+        _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
+      }
+    }
     const _rrOnly = nnSpansGap.some((v) => v) ? nn.filter((_, i) => !nnSpansGap[i]) : nn;
     // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
     // inside `maxRR`, where a reader took it for the longest heartbeat interval.
@@ -3907,8 +3974,25 @@
        `meanRR 180000` and `sdnn 0`, each one a statistic of the gaps BETWEEN the windows. The
        fallback stays, because the beat counts and the span rows below need a non-empty array. The
        interval family refuses instead, under its own name, beside the `zero-span` refusal below. */
-    const noInterval = _rrOnly.length < 2;
-    const _base = _rrOnly.length >= 2 ? _rrOnly : nn; // never let the omission empty the record
+    /* ∅ 239 S2 (Tern batch 239, unit EZ-1) — A BEAT INSIDE A BLANKING SPAN IS NO BEAT. The box wrote
+       no sample there, so an R peak found in a span is a peak of the fill, and an interval that
+       starts or ends on it is no heartbeat interval. `_rrOnly` drops only the intervals ACROSS a
+       removed span. The spans went to `epochEngine` alone, so each epoch refused and the night
+       `hr` and `meanRR` still read those intervals. `_rrMeasured` drops them for the DISTRIBUTION
+       rows of `_base`. The pair statistics and the spectral axis keep `_rrOnly` with its own masks.
+       Interval i runs from `tt[i] - nn[i] / 1000` to `tt[i]`; either end in a span removes it.
+       With no span on the record the set IS `_rrOnly`, so no existing figure moves. */
+    const _inBlank = (sec) => {
+      for (const b of _blankSec) if (sec >= b.t0 && sec < b.t1) return true;
+      return false;
+    };
+    const _rrMeasured = _blankSec.length ? nn.filter((v, i) => !nnSpansGap[i] && !_inBlank(tt[i]) && !_inBlank(tt[i] - v / 1000)) : _rrOnly;
+    const nBlankedIntervals = _rrOnly.length - _rrMeasured.length;
+    /* Below two intervals the family refuses. The reason names its own cause: `blanking-span` when
+       the spans alone emptied the set, and `no-interval-series` when the removed spans did. */
+    const noInterval = _rrMeasured.length < 2;
+    const noIntervalReason = !noInterval ? null : _rrOnly.length >= 2 ? 'blanking-span' : 'no-interval-series';
+    const _base = _rrMeasured.length >= 2 ? _rrMeasured : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
       rm = rmssd(nn, _gapPair),
@@ -3931,7 +4015,14 @@
        :1258: a null here must not become 0 one line later. */
     const spanSec = nnRes.spanSec > 0 ? nnRes.spanSec : null;
     const durSec = nnRes.activeSec > 0 ? nnRes.activeSec : rec.durSec > 0 ? rec.durSec : null;
-    const longRec = durSec != null && durSec >= 90 * 60;
+    /* ∅ 255 F2 (Tern batch 255, unit EZ-1) — THE GRADE READS THE BEAT-COVERED TIME AND NOTHING ELSE.
+       `durSec` above falls back to the FILE's length when no interval is usable. That fallback keeps
+       the rows that need a length. The record grade must not take it: a 2 h file with no usable
+       interval then read `longRec` true and the tier `overnight`. `coveredSec` is the active time
+       alone, null when there is none, and `longRec` and the tier below read it. On every record
+       with usable beats the two are the same number, so no existing grade moves. */
+    const coveredSec = nnRes.activeSec > 0 ? nnRes.activeSec : null;
+    const longRec = coveredSec != null && coveredSec >= 90 * 60;
     /* ── THE FILE'S OWN LENGTH, MEASURED BESIDE THE BEAT-COVERED ONE (Tern batch 121 A1, batch
        131 F1) ───────────────────────────────────────────────────────────────────────────────────
        `durSec` above is the ACTIVE time between beats and `spanSec` is the span of the beats. A
@@ -3986,38 +4077,6 @@
        is measured by a second engine pass over this list, never by subtracting a count from the
        population below. */
     const _seamSecNode = _seamSec.slice();
-    /* §∅ SAMPLE-VALIDITY-ENVELOPE §3.2 — the `_ECGRUNS.txt` spans, in SAMPLES as the box wrote them,
-       converted to the seconds frame `tt` and the epoch windows use. `rec.blankingSpans` is absent
-       unless a sidecar was ingested, so this is [] on every existing path and moves no fixture.
-       The box's own sampling rate is used, never the 130 Hz fallback: a fabricated rate would place
-       the refusal on the wrong seconds, which is worse than not refusing at all. */
-    /* §∅ S1 (Tern batch 194) — THE SPANS BELONG ON THE AXIS THE WINDOWS CUT. The sidecar writes a run
-       in SAMPLES, so `b.first / fs` is its second on the RAW sample axis. The epoch windows cut on
-       `tt`, which the dead-time fold above moves forward by the excess of every dropped-sample gap
-       that precedes a beat. The two frames therefore disagree by the whole dead time before the run:
-       a run behind one 40 s dropout sat 40 s early, and the window it had to refuse kept its figures.
-       `_foldToBeatSec` carries a span endpoint through that same fold, so both frames agree by
-       construction. A record on a stamped axis takes no fold, and the conversion stays the plain
-       rate — the fold above is the `beatAxis === 'index'` branch and nothing else. */
-    const _blankFoldStepMs = fs > 0 ? 1000 / fs : 0;
-    const _blankGaps =
-      beatAxis === 'index' && Array.isArray(rec.gaps) && rec.gaps.length ? rec.gaps.filter((g) => g && Number.isFinite(g.idx) && Number.isFinite(g.ms)).sort((a, b) => a.idx - b.idx) : [];
-    /** @param {number} sample @returns {number} the sample's second on the folded beat axis `tt` */
-    function _foldToBeatSec(sample) {
-      let dead = 0;
-      for (const g of _blankGaps) {
-        if (g.idx > sample) break;
-        dead += Math.max(0, g.ms - _blankFoldStepMs) / 1000;
-      }
-      return sample / fs + dead;
-    }
-    const _blankSec = [];
-    if (rec && fs > 0 && Array.isArray(rec.blankingSpans)) {
-      for (const b of rec.blankingSpans) {
-        if (!b || !(b.n > 0) || !Number.isFinite(b.first)) continue;
-        _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
-      }
-    }
     /* …AND THE SEAMS THE BOX ITSELF RECORDED (`<base>ECGSEAMS.txt`; SEAM-SIDECAR-CONSUMPTION §4,
        owner ruling 2026-11-05). This node detects its own steps above (`clockResyncs`) and the box's
        sidecar is a SECOND, independent observer of the same fact: it judges device-minus-host at
@@ -4064,7 +4123,10 @@
       sidecarEpochEffect = {
         epochSec: 300,
         applied: true,
+        /* ∅ 239 S2 — `blankedIntervals` (a NEW field beside `placed`, whose shape is pinned) counts the
+           intervals the night interval family dropped because a beat of theirs sits in a blanking run. */
         placed: { blankingRuns: _blankSec.length, recordedSeams: _recSeamPlaced, unplacedSeams: _recSeamUnplaced },
+        blankedIntervals: nBlankedIntervals,
         before: { analysed: _epochsBefore.length, refused: _refusedBefore.length, byReason: _sqByReason(_refusedBefore) },
         after: _sqAfter,
         afterReason: null,
@@ -4529,7 +4591,12 @@
     // validity tier
     const durMin = durSec == null ? null : durSec / 60;
     let tier, tierMsg;
-    if (durMin == null) {
+    if (coveredSec == null && durMin != null) {
+      /* ∅ 255 F2 — the file has a length and the beats cover none of it. The tier names that, with
+         both numbers, and grades nothing from the file length. */
+      tier = 'insufficient';
+      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file — no interval is usable, so no validity tier can be graded`;
+    } else if (durMin == null) {
       /* `null < 2` is true in JavaScript, so an unguarded first arm graded an untimed record
          "insufficient" and, worse, `durMin.toFixed(1)` published `0.0` min for it. The tier names
          the absence instead of grading a number nobody measured. */
@@ -4540,7 +4607,9 @@
       tierMsg = '< 2 min — HRV not reliable';
     } else if (durMin < 5) {
       tier = 'ultra-short';
-      tierMsg = 'Ultra-short: HR · rMSSD · pNN50 · SD1 · HF valid; SDNN/LF/VLF/LF:HF withheld';
+      /* ∅ 255 I1 (Tern batch 255, unit EZ-1) — the word was "withheld", and the four figures publish.
+         The message says what the record does: it annotates them. */
+      tierMsg = 'Ultra-short: HR · rMSSD · pNN50 · SD1 · HF valid; SDNN/LF/VLF/LF:HF annotated — not reliable under 5 min';
     } else if (durMin < 90) {
       tier = 'short';
       tierMsg = '5-min standard: full short-term suite valid (Task Force 1996)';
@@ -4715,7 +4784,7 @@
       // time domain
       /* ∅ `hrvAbsentReason` names the one refusal that takes the whole statistic family at once. It is
          null on every record whose beats span time, so a reader tells that state from a measured 0. */
-      hrvAbsentReason: zeroSpan ? 'zero-span' : noInterval ? 'no-interval-series' : null,
+      hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
       hr: _iv(hr),
       meanRR: _iv(+meanRR.toFixed(1)),
       sdnn: _iv(+sdnn.toFixed(1)),
@@ -4778,7 +4847,10 @@
          path builds its own `spec`, so an absent median carries its own sentence. */
       /* ∅ S2 — the PUBLISHED band is what the reason explains, so the family refusals come first.
          `lfhf` keeps its own refusal, because a ratio over a measured zero HF is a third fact. */
-      bandsAbsentReason: zeroSpan ? 'zero-span' : noInterval ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
+      /* ∅ 239 S2 — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN. The transform reads
+         `_rrOnly` and the epochs, never `_base`. So `blanking-span` is the interval family's reason
+         and not this block's: only the removed-span refusal (`no-interval-series`) reaches here. */
+      bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
@@ -6970,6 +7042,7 @@
             /* The seconds those beats cover — see the node export's own projection (Tern batch
                121 A3). The two lists move together by the SHARED-SHAPE mandate. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
+            shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             /* The window's mean beat quality, as the node export's row carries it (EP-1). A reader
                of this export could not see how clean a published window was. Null is an epoch
                that no per-beat quality reached. */
@@ -11020,6 +11093,7 @@
                and 23 beats sat on 21 s of signal in the measured case. ∅ `null` where one kept beat
                spans no interval. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
+            shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             motionIndex: _mot == null ? null : _mot,
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
