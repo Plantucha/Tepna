@@ -5487,14 +5487,26 @@
     }
     return idx.x >= 0 && idx.y >= 0 && idx.z >= 0 ? idx : null;
   }
-  // Fallback for a headerless/unknown file: the LAST THREE numeric columns. Correct for BOTH the 5-
-  // and 6-column layouts and for any future LEADING column, because XYZ is always the tail.
+  /* ∅ THE TAIL MAP KNOWS THE AXES, NOT THE STAMPS. XYZ is always the tail, so a leading column cannot move
+     the axes, but it moves both stamp fields, and the map used to name them `phone: 0` and `ns: 1`
+     regardless. Row `2026-12-04-the-xyz-tail-map-pins-the-axes-and-guesses-both-stamp-columns` owns it:
+     a leading index column read `relNs NaN` and `tMs null`, and a leading host epoch read a `tMs` 4 h
+     before the row's own stamp. The device counter is an unsigned integer in every layout this reader
+     knows (the consumer reads it with `BigInt`), so a pinned row whose field 1 is not one has its stamps
+     elsewhere. The map then refuses the layout and the caller counts the rows, in place of a guess. */
+  function tailStampsFit(p) {
+    return /^\s*\d+\s*$/.test(p.length > 1 ? p[1] : '');
+  }
+  // Fallback for a headerless/unknown file: the LAST THREE numeric columns. The AXES are right for BOTH
+  // the 5- and 6-column layouts and for any future LEADING column, because XYZ is always the tail. The
+  // STAMPS are not: they sit at 0 and 1 only in the layouts this reader knows, so `tailStampsFit` refuses
+  // any other layout and the caller counts the rows.
   function xyzColsByTail(p) {
     var nums = [];
     for (var k = 0; k < p.length; k++) {
       if (isFinite(parseFloat(p[k]))) nums.push(k);
     }
-    if (nums.length < 3) return null;
+    if (nums.length < 3 || !tailStampsFit(p)) return null;
     return { x: nums[nums.length - 3], y: nums[nums.length - 2], z: nums[nums.length - 1], ns: 1, phone: 0 };
   }
   /* THE TAIL COLUMN MAP PINS ONCE, FROM A BOUNDED PREFIX — never per row.
