@@ -1347,6 +1347,19 @@
         fusionScatter: function () {
           return '<scatter/>';
         },
+        /* GB-1: the app asks the render module for each chart's series legend. */
+        agpLegend: function () {
+          return '<agp-legend/>';
+        },
+        dayOverlayLegend: function () {
+          return '<overlay-legend/>';
+        },
+        distributionLegend: function () {
+          return '<dist-legend/>';
+        },
+        fusionLegend: function () {
+          return '<fusion-legend/>';
+        },
         riskGauge: function () {
           return '<gauge/>';
         },
@@ -160900,6 +160913,93 @@
       };
       T.eq('four measured hours and one empty hour draw four median points', medianPath(GU.agpChart([hr(0, 100), hr(3, null), hr(6, 110), hr(12, 120), hr(18, 105)])), 4);
       T.ok('three measured hours plus an empty one are too few for an envelope', /Not enough coverage/.test(GU.agpChart([hr(0, 100), hr(6, null), hr(12, 120), hr(18, 105)])), 'an envelope was drawn');
+    });
+
+    /* Tern batch 211 · GB-1 — the disc sits on the series (S1 to S5). Five GlucoDex charts drew series with
+       no disc under a title disc that named another metric. Each chart now has a legend with one disc per
+       series, and a chart that drew nothing has no legend. The render file is Node-lane only. */
+    group('Tern batch 211 · GB-1 — each GlucoDex chart series carries its own disc', 'glucodex-render · glucodex-app · render-harness · badges', function (T) {
+      var GU = env.GLUUI;
+      var app = (env.sources || {})['glucodex-app.js'] || '';
+      if (!(GU && GU.agpLegend && GU.dayOverlayLegend && GU.distributionLegend && GU.fusionLegend && app)) {
+        T.skip('env.GLUUI series legends and the app source wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var tiers = function (html) {
+        return (html.match(/<span class="ev ev-[a-z]+"/g) || []).map(function (m) {
+          return m.slice(19, -1);
+        });
+      };
+      var tierBefore = function (html, label) {
+        var i = html.indexOf(label);
+        if (i < 0) return 'LABEL-ABSENT';
+        var m = /<span class="ev ev-([a-z]+)"[^>]*><\/span>(?:<[^>]*>)*$/.exec(html.slice(0, i));
+        return m ? m[1] : '';
+      };
+      var hr = function (h, p) {
+        return { h: h, n: 40, p10: p == null ? null : p - 20, p25: p == null ? null : p - 10, p50: p, p75: p == null ? null : p + 10, p90: p == null ? null : p + 20 };
+      };
+
+      /* S1 · the AGP draws a median and two bands. */
+      var agp = GU.agpLegend([hr(0, 100), hr(6, 110), hr(12, 120), hr(18, 105)]);
+      T.eq('S1 · the AGP legend carries three discs', tiers(agp).join(','), 'measured,measured,measured');
+      T.eq('S1 · a disc sits before `median`', tierBefore(agp, 'median</span>'), 'measured');
+      T.eq('S1 · a disc sits before `IQR 25–75`', tierBefore(agp, 'IQR 25–75'), 'measured');
+      T.eq('S1 · a disc sits before `10–90 band`', tierBefore(agp, '10–90 band'), 'measured');
+      T.ok('S1 · each AGP disc cites its own percentiles', /50th percentile/.test(agp) && /25th to 75th/.test(agp) && /10th to 90th/.test(agp), agp.slice(0, 120));
+      T.eq('S1 · three drawn columns draw no envelope, so no legend', GU.agpLegend([hr(0, 100), hr(6, null), hr(12, 120), hr(18, 105)]), '');
+      T.eq('S1 · an absent column list has no legend', GU.agpLegend(null), '');
+
+      /* S3 · the daily overlay draws one trace per day. */
+      var day = function (n) {
+        var pts = [];
+        for (var k = 0; k < n; k++) pts.push({ h: k, v: 100 + k });
+        return { pts: pts };
+      };
+      T.eq('S3 · a drawn day gives the overlay legend one disc', tiers(GU.dayOverlayLegend([day(3)])).join(','), 'measured');
+      T.eq('S3 · the disc sits before the series name', tierBefore(GU.dayOverlayLegend([day(3)]), 'one day of readings'), 'measured');
+      T.eq('S3 · a day under 3 measured points draws nothing, so no legend', GU.dayOverlayLegend([day(2)]), '');
+
+      /* S2 · the distribution draws one count series. */
+      T.eq('S2 · a reading gives the distribution legend one disc', tiers(GU.distributionLegend([100])).join(','), 'measured');
+      T.eq('S2 · the disc sits before the series name', tierBefore(GU.distributionLegend([100]), 'readings per bin'), 'measured');
+      T.eq('S2 · no reading has no legend', GU.distributionLegend([]), '');
+      T.eq('S2 · an absent reading has no legend', GU.distributionLegend([null]), '');
+
+      /* S4 · the fusion scatter draws one point on two registry axes, and both are experimental. */
+      var fus = GU.fusionLegend([{ x: 0.3, y: 0.4 }]);
+      T.eq('S4 · the x axis takes the Autonomic risk tier from the registry', tierBefore(fus, 'x · autonomic risk'), 'experimental');
+      T.eq('S4 · the y axis takes the Glycemic variability tier from the registry', tierBefore(fus, 'y · glycemic variability'), 'experimental');
+      T.eq('S4 · a point with an absent x is not drawn, so no legend', GU.fusionLegend([{ x: null, y: 0.4 }]), '');
+      T.eq('S4 · a measured zero is a point, so it keeps its legend', tiers(GU.fusionLegend([{ x: 0, y: 0 }])).length, 2);
+
+      /* The app: no title borrows a disc, each chart is followed by its legend, and S5 names its own series. */
+      T.ok(
+        'S1 · the AGP title borrows no disc',
+        app.indexOf("evBadge('Mean glucose')}Ambulatory Glucose Profile") < 0 && app.indexOf('<div class="mini-h">Ambulatory Glucose Profile') >= 0,
+        'the title disc is back'
+      );
+      T.ok('S1 · the AGP chart is followed by its legend', /UI\.agpChart\(r\.hourly, \{[^}]*\}\) \+\s+UI\.agpLegend\(r\.hourly\)/.test(app), 'no agpLegend after agpChart');
+      T.ok(
+        'S3 · the overlay title borrows no disc, and its legend follows the chart',
+        app.indexOf("evBadge('Mean glucose')}Daily overlay") < 0 && /UI\.dayOverlay\(daysCells, \{[^}]*\}\)\}\$\{UI\.dayOverlayLegend\(daysCells\)\}/.test(app),
+        'overlay site'
+      );
+      T.ok(
+        'S2 · the distribution title borrows no disc, and its legend follows the chart',
+        app.indexOf("evBadge('Mean glucose')}Glucose distribution") < 0 && /UI\.distribution\(dvals, \{[^}]*\}\)\}\$\{UI\.distributionLegend\(dvals\)\}/.test(app),
+        'distribution site'
+      );
+      T.ok(
+        'S4 · the fusion title borrows no disc, and its legend reads the plotted pair',
+        app.indexOf("evBadge('IR-risk band')}Autonomic") < 0 && /\$\{scatter\}\$\{UI\.fusionLegend\(\[\{ x: f\.autoRisk, y: f\.glyVar \}\]\)\}/.test(app),
+        'fusion site'
+      );
+      T.ok(
+        'S5 · the carbs chart draws daily mean glucose, and its title disc names that series',
+        /\$\{evBadge\('Mean glucose'\)\}\$\{carbLbl\} vs daily mean glucose/.test(app),
+        'the carbs title is bare'
+      );
     });
 
     /* Tern batch 71 · GR-1 — a hole in the record is drawn as a hole (A1, A2, A3, A8). The AGP breaks its
