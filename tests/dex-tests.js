@@ -17336,6 +17336,15 @@
         T.eq('CpapEdf · Apr 31 "31.04.26" → null (LEAKED this → May 1)', EC('31.04.26', '22.28.30'), null);
         T.eq('CpapEdf · month 13 "01.13.26" → null', EC('01.13.26', '22.28.30'), null);
         T.eq('CpapEdf · hour 25 "25.28.30" → null', EC('12.06.26', '25.28.30'), null);
+        /* HX-1 · `24.00.00` is the one legal overflow (§2.7). A bare `hh > 23` refused it, and the night
+           carried `t0Ms: null` under `edf-header-stamp-unparseable`. */
+        T.eq('CpapEdf · HX-1 hour 24 "24.00.00" → the next day at 00:00:00', (EC('12.06.26', '24.00.00') || {}).t0Ms, U(2026, 5, 13, 0, 0, 0));
+        T.eq('CpapEdf · HX-1 hour 24 moves the date anchor to that next day', (EC('12.06.26', '24.00.00') || {}).dateAnchorMs, U(2026, 5, 13, 0, 0, 0));
+        T.eq('CpapEdf · HX-1 hour 24 carries no zone', (EC('12.06.26', '24.00.00') || {}).offsetMin, null);
+        T.eq('CpapEdf · HX-1 hour 24 on 31 December rolls the year', (EC('31.12.26', '24.00.00') || {}).t0Ms, U(2027, 0, 1, 0, 0, 0));
+        T.eq('CpapEdf · HX-1 CONTROL "24.00.01" → null (hour 24 with a second is out of range)', EC('12.06.26', '24.00.01'), null);
+        T.eq('CpapEdf · HX-1 CONTROL "24.01.00" → null (hour 24 with a minute is out of range)', EC('12.06.26', '24.01.00'), null);
+        T.eq('CpapEdf · HX-1 CONTROL Feb 30 at "24.00.00" → null (the date must still round-trip)', EC('30.02.26', '24.00.00'), null);
         /* §2.7 boundary pairs. This guard is the ONE that differs in shape — it has no `< 0` arms
            and no ms component (an EDF header carries none), so month/day are the only closed bands
            with a low edge, and they are pinned here at BOTH ends. */
