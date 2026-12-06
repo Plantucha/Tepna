@@ -3578,10 +3578,13 @@
           kpiSub(CR.renderKPIs({ metrics: { residualAHI: 0.5, usageHours: 8 }, therapyHours: 8, t0Ms: T0, sessions: [] })),
           'device-scored over 8.00 h mask-on'
         );
+        /* CLH-1 F2 — the wording moved from the mask-on span to the SCORED span, deliberately: a
+           night divides by `eveObservedHours`, so the sentence can no longer name the mask-on span
+           as the denominator. This leg's night states neither, so the tile states neither. */
         T.eq(
-          '189 A1 · an unstated mask-on span says so rather than printing a bare label',
+          '189 A1 · an unstated span says so rather than printing a bare label',
           kpiSub(CR.renderKPIs({ metrics: { residualAHI: 24, usageHours: null }, therapyHours: 6, t0Ms: T0, sessions: [] })),
-          'device-scored · mask-on span unstated'
+          'device-scored · scored span unstated'
         );
         /* when the NODE refused the rate it already states its own token, and that token is the honest
          sub — a span sentence under an absent number would explain the wrong absence. */
@@ -3609,8 +3612,15 @@
         T.eq('189 A1 · an unstated span scores no tier', tierOf(heroH(null)), 'Control not scored');
         /* the NUMBER stays — reduced coverage annotates. A withheld tier that also dropped the rate
          would answer the coverage question by deleting the measurement. */
-        T.ok('189 A1 · the withheld tier still prints the rate and the span it was measured over', /Residual AHI reads 20\.0\/hr over 0\.17 h of mask-on time/.test(heroH(0.17)));
-        T.ok('189 A1 · …and an unstated span says that in words rather than printing a number', /over a mask-on span this night never stated/.test(heroH(null)));
+        /* CLH-1 F2 — the note now names the rate's own denominator first and the mask-on span the
+           4 h floor tested second. These nights publish no `eveObservedHours`, so the first span is
+           their mask-on one, and the two sentences state the same number under its two roles. */
+        T.ok('189 A1 · the withheld tier still prints the rate and the span it was measured over', /Residual AHI reads 20\.0\/hr over 0\.17 h mask-on/.test(heroH(0.17)));
+        T.ok('189 A1 · …and names the mask-on span the 4 h floor tested', /The night states 0\.17 h of mask-on time/.test(heroH(0.17)));
+        T.ok(
+          '189 A1 · …and an unstated span says that in words rather than printing a number',
+          /over a span this night never stated/.test(heroH(null)) && /The night states no mask-on time/.test(heroH(null))
+        );
         T.ok('189 A1 · the withheld tier never claims the controlled range or asks for a pressure review', !/controlled range/.test(heroH(2)) && !/pressure\/fit review is warranted/.test(heroH(2)));
         /* an ABSENT AHI keeps its own verdict: the span arm sits BELOW it, so a night with no events
          parsed does not read as a coverage problem. */
@@ -72857,6 +72867,124 @@
       T.ok('F1: the axis reads the last session end', /axisBasis/.test(src) && /coveredMin/.test(src), 'the bucketing states no basis');
       T.ok('F2: the card reads the refusal token and the population', /_cpLeakPopulation/.test(src) && /leakReason \? /.test(src), 'the leak card reads four numbers only');
       T.ok('F3: the trend breaks its path at a null', /if \(started\) \{\n\s*ctx\.stroke\(\);/.test(src) || /segLen/.test(src), 'the null is skipped with a bare continue');
+    });
+
+    /* ∅ CLH-1 — TWO DENOMINATORS THAT WERE NEVER THE QUANTITY BESIDE THEM. `largeLeakPct`
+       divides the finite mask-on leak CELLS, and the only population that travelled with it was
+       `leakObservedSessions`, a count of sessions: ten minutes of leak lane and seven hours of it
+       reached every surface as the same `1 of 1 session`. And a night divides its event counts by
+       `eveObservedHours`, the span of the sessions that carried the event lane, while the tile and
+       the hero printed `usageHours`, the mask-on span of every session. */
+    group('∅ CPAPDex leak hours and the scored span — a session count holds no length (CLH-1)', 'cpapdex-dsp · cpapdex-render · absence', function (T) {
+      var C = env.CpapDsp || env.CPAPDex;
+      var CR = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!C || typeof C.nightMetrics !== 'function' || !CR || typeof CR.leakCard !== 'function') {
+        T.skip('CpapDsp.nightMetrics + CpapRender.leakCard', 'both lanes are needed to pin the span the share divided over');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* The pooled-session shape `nightMetrics` reads, with the leak fields this unit added. A
+         caller-built pool is the road that states no cadence of its own. */
+      function pool(over) {
+        var p = {
+          pressureMaskOn: [8],
+          epapMaskOn: [],
+          leakMaskOn: [10, 30],
+          rrMaskOn: [],
+          tvMaskOn: [],
+          mvMaskOn: [],
+          snMaskOn: [],
+          flMaskOn: [],
+          usageHours: 4,
+          nApnea: 0,
+          nOA: 0,
+          nCA: 0,
+          nH: 0,
+          nRE: 0,
+          pbSec: 0,
+          pbObserved: false,
+          eveObserved: true,
+          durSec: 14400,
+          maskOnLatency: 1,
+          leakMaskOnSec: 300,
+          leakMaskOnSecReason: null
+        };
+        Object.keys(over || {}).forEach(function (k) {
+          p[k] = over[k];
+        });
+        return { _pool: p };
+      }
+
+      // ── 1 · F1 — the night pools the SPAN, and publishes none while one session cannot state it.
+      var both = C.nightMetrics([pool({}), pool({ leakMaskOnSec: 600 })]);
+      T.eq('F1 · a night whose leak sessions can all be timed publishes the pooled span', both.leakMaskOnHours, 0.25);
+      T.eq('F1 · …with no reason beside a measured span', both.leakMaskOnHoursReason, null);
+      T.eq('F1 · …and the sessions that could answer travel beside it', both.leakMaskOnSessions, 2);
+      T.eq('CONTROL · the share itself does not move', both.largeLeakPct, 50);
+
+      var mixed = C.nightMetrics([pool({}), pool({ leakMaskOnSec: null, leakMaskOnSecReason: 'leak-cadence-unstated' })]);
+      T.eq('F1 · one untimed leak session publishes NO hours — a sum over the sessions that could answer is a lower bound', mixed.leakMaskOnHours, null);
+      T.eq('F1 · …under the session road’s own token', mixed.leakMaskOnHoursReason, 'leak-cadence-unstated');
+      T.eq('F1 · …with the set it met', JSON.stringify(mixed.leakMaskOnHoursReasonSet), JSON.stringify(['leak-cadence-unstated']));
+      T.eq('F1 · …and the count of sessions that could state a span', mixed.leakMaskOnSessions, 1);
+      T.eq('CONTROL · the leak share is still pooled over both sessions', mixed.leakObservedSessions, 2);
+
+      var noLane = C.nightMetrics([pool({ leakMaskOn: [], leakMaskOnSec: null })]);
+      T.eq('F1 · a night with no leak lane at all publishes no span', noLane.leakMaskOnHours, null);
+      T.eq('F1 · …and no session that could state one', noLane.leakMaskOnSessions, 0);
+      T.ok('F1 · …and it does not borrow the cadence token for an absent lane', noLane.leakMaskOnHoursReason !== 'leak-cadence-unstated', String(noLane.leakMaskOnHoursReason));
+
+      // ── 2 · F1 — the detail road times its cells at the lane’s own rate.
+      var d = C.prepare({
+        t0Ms: T0,
+        fs: 1,
+        pressure: Float32Array.from([4, 4, 4, 4, 0, 0]),
+        leak: Float32Array.from([5, 5, 5, 40, 30, 30])
+      });
+      var dm = C.computeMetrics(d);
+      T.eq('F1 · the detail road states the span of its four mask-on leak cells', dm.leakMaskOnSec, 4);
+      T.eq('F1 · …as hours too', dm.leakMaskOnHours, 0.001);
+      T.eq('F1 · …and names no refusal', dm.leakMaskOnHoursReason, null);
+      var dNoRate = C.computeMetrics({ leakMaskOn: [5, 5, 5], pressureMaskOn: [], epapMaskOn: [], events: [], maskOn: new Uint8Array(0), fs: null, leakFs: null });
+      T.eq('F1 · a caller that states no leak cadence gets a span of null', dNoRate.leakMaskOnSec, null);
+      T.eq('F1 · …under its own token, never the mask’s rate', dNoRate.leakMaskOnHoursReason, 'leak-cadence-unstated');
+
+      // ── 3 · F1 — every leak surface states the span, and the token has prose.
+      T.ok('F1 · the new token reaches a reader as a sentence', /sample rate/.test(CR.reasonText('leak-cadence-unstated')), CR.reasonText('leak-cadence-unstated'));
+      var card = CR.leakCard({ nSessions: 3, metrics: { leakReason: null, leakObservedSessions: 1, medianLeak: 8.4, p95Leak: 19.2, largeLeakPct: 3.1, leakCV: 11, leakMaskOnHours: 2.5 } });
+      T.ok('F1 · the leak card states the span the share divided over', /2\.5 h mask-on/.test(card), card.slice(0, 500));
+      T.ok('CONTROL · …beside the session count it already carried', /1 of 3 sessions carried a leak lane/.test(card), card.slice(0, 500));
+      var cardUnstated = CR.leakCard({
+        nSessions: 1,
+        metrics: { leakReason: null, leakObservedSessions: 1, medianLeak: 8.4, p95Leak: 19.2, largeLeakPct: 3.1, leakCV: 11, leakMaskOnHours: null, leakMaskOnHoursReason: 'leak-cadence-unstated' }
+      });
+      T.ok('F1 · a span the night could not measure says so, with the cause', /span unmeasured/.test(cardUnstated) && /sample rate/.test(cardUnstated), cardUnstated.slice(0, 500));
+      var cardOld = CR.leakCard({ nSessions: 3, metrics: { leakReason: null, leakObservedSessions: 1, medianLeak: 8.4, p95Leak: 19.2, largeLeakPct: 3.1, leakCV: 11 } });
+      T.ok('CONTROL · an export written before the field stays silent rather than guessing', /h mask-on/.test(cardOld) === false && /span unmeasured/.test(cardOld) === false, cardOld.slice(0, 500));
+      var hist = CR.renderHistory([
+        { t0Ms: T0, nSessions: 1, sessions: [], metrics: { residualAHI: 2, usageHours: 5, largeLeakPct: 4, leakMaskOnHours: 2.5 } },
+        { t0Ms: T0 - 86400000, nSessions: 1, sessions: [], metrics: { residualAHI: 3, usageHours: 5, largeLeakPct: 4, leakMaskOnHours: 2.5 } }
+      ]);
+      T.ok('F1 · the per-night row states the span beside the share', /of 2\.5 h/.test(hist), hist.slice(0, 1200));
+
+      // ── 4 · F2 — the rate names the span it divided by.
+      var kpiScored = CR.renderKPIs({ metrics: { residualAHI: 2, usageHours: 7, eveObservedHours: 3 }, therapyHours: 7, nSessions: 1, t0Ms: T0, sessions: [] });
+      T.ok('F2 · the AHI tile states the span the EVENT lane scored', /3\.00 h the event lane scored/.test(kpiScored), kpiScored.slice(0, 1200));
+      T.ok('F2 · …and no longer prints the whole night’s mask-on span as that denominator', /7\.00 h mask-on/.test(kpiScored) === false, 'the tile still reads usageHours');
+      var kpiSession = CR.renderKPIs({ metrics: { residualAHI: 2, usageHours: 7 }, therapyHours: 7, nSessions: 1, t0Ms: T0, sessions: [] });
+      T.ok('CONTROL · a road that publishes no scored span keeps its own mask-on wording', /7\.00 h mask-on/.test(kpiSession), kpiSession.slice(0, 1200));
+      var kpiNeither = CR.renderKPIs({ metrics: { residualAHI: 2 }, therapyHours: 7, nSessions: 1, t0Ms: T0, sessions: [] });
+      T.ok('F2 · a rate with neither span states that, rather than a number', /scored span unstated/.test(kpiNeither), kpiNeither.slice(0, 1200));
+      var hero = CR.renderNight({ metrics: { residualAHI: 4, usageHours: 1, eveObservedHours: 0.5 }, therapyHours: 6, nSessions: 1, t0Ms: T0, sessions: [] });
+      T.ok('F2 · the hero note states the scored span the rate divided by', /0\.50 h the event lane scored/.test(hero), hero.slice(0, 1500));
+      T.ok('F2 · …and the mask-on span the 4 h floor tested, as a second fact', /1\.00 h of mask-on time/.test(hero), hero.slice(0, 1500));
+
+      /* ── 5 · ANTI-VACUITY: the two surfaces read out of the shipped source, so a later edit that
+         restores either denominator cannot pass the legs above. */
+      var src = (env.sources || {})['cpapdex-render.js'] || '';
+      T.ok('the source is readable in this lane', src.length > 2000, 'cpapdex-render.js not in env.sources');
+      T.ok('F2 · one helper answers the scored span for both surfaces', /_cpScoredSpan/.test(src) && (src.match(/_cpScoredSpan\(/g) || []).length >= 3, 'the span is resolved twice by hand');
+      T.ok('F1 · the population reads the span field', /leakMaskOnHours/.test(src), 'the leak population counts sessions only');
     });
 
     group('∅ CPAPDex AHI-by-hour — an event with no time has no hour', 'cpapdex-dsp · cpapdex-render · absence', function (T) {

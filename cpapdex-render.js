@@ -151,6 +151,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'leak-lane-empty': 'the leak channel holds no sample, so no leak was measured',
     'leak-unit-unstated': 'the leak channel states no unit, so L/min and L/s cannot be told apart',
     'leak-unit-unrecognised': 'the leak channel states a unit this reader does not convert',
+    'leak-cadence-unstated': 'the leak channel states no sample rate, so the span its cells cover is unknown',
     'no-mask-on-leak-sample': 'the mask was never on while the leak channel ran',
     /* The four tokens the degenerate header and the unpaired cadence can write (Tern batch 118 L1,
        L2, batch 137 F1, F2). A lane of only non-finite cells is not an empty lane, and a lane this
@@ -287,12 +288,24 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (!(typeof n === 'number' && n > 0) || !(typeof unk === 'number' && unk > 0)) return '';
     return ' \u00b7 ' + unk + ' of ' + n + ' session' + (n === 1 ? '' : 's') + ' with no measured mask-on time';
   }
+  /* ∅ CLH-1 F2 — THE SPAN THE RATE DIVIDED BY, which is not always the mask-on span. A night
+     divides its event counts by `eveObservedHours`, the span of the sessions that carried the event
+     lane, and the two surfaces below printed `usageHours`, the mask-on span of every session. A
+     night that scored one session of three therefore read as scored over the whole night. A session
+     road publishes no `eveObservedHours` and divides by its own mask-on hours, so that arm stays
+     and keeps its own wording. */
+  function _cpScoredSpan(nm) {
+    if (nm && nm.eveObservedHours != null && isFinite(nm.eveObservedHours) && nm.eveObservedHours > 0) return { h: nm.eveObservedHours, word: ' h the event lane scored' };
+    if (nm && nm.usageHours != null && isFinite(nm.usageHours)) return { h: nm.usageHours, word: ' h mask-on' };
+    return null;
+  }
   function _cpAhiSub(nm, night) {
     /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
        bare token does not tell a reader that the device kept scoring after the mask came off. The
        dictionary above already holds the sentence for every token the node can write. */
     if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored';
-    return (nm.usageHours == null ? 'device-scored \u00b7 mask-on span unstated' : 'device-scored over ' + fnum(nm.usageHours, 2) + ' h mask-on') + _cpUnmeasuredClause(night);
+    var span = _cpScoredSpan(nm);
+    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night);
   }
 
   function renderKPIs(night) {
@@ -724,7 +737,14 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var obs = nm.leakObservedSessions,
       tot = night && night.nSessions;
     if (obs == null || !isFinite(obs) || tot == null || !isFinite(tot) || tot < 1) return null;
-    return obs + ' of ' + tot + ' session' + (tot === 1 ? '' : 's') + ' carried a leak lane';
+    var txt = obs + ' of ' + tot + ' session' + (tot === 1 ? '' : 's') + ' carried a leak lane';
+    /* ∅ CLH-1 F1 — A SESSION COUNT HOLDS NO LENGTH. The share divides leak CELLS, so ten minutes
+       of leak lane and seven hours of it reached this sentence as the same `1 of 1 session`. The
+       span the cells cover travels beside the count, and a lane that states no cadence of its own
+       names that token rather than printing nothing. */
+    if (nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)) return txt + ' \u00b7 ' + fnum(nm.leakMaskOnHours, 1) + ' h mask-on';
+    if (obs > 0 && nm.leakMaskOnHoursReason) return txt + ' \u00b7 span unmeasured: ' + _cpReason(nm.leakMaskOnHoursReason);
+    return txt;
   }
   function leakCard(night) {
     var nm = night.metrics || {};
@@ -1265,7 +1285,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
           ' · ' +
           evBadge('largeLeakPct') +
           'leak ' +
-          (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%') +
+          /* ∅ CLH-1 F1 — the span the share divided over, which the row carried for no other
+             value on it. A row states the exposure beside every rate it prints. */
+          (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%' + (nm.leakMaskOnHours != null ? ' of ' + fnum(nm.leakMaskOnHours, 1) + ' h' : '')) +
           ' · ' +
           ((n.sessions || []).some(function (s) {
             return s.oximetry && s.oximetry.available;
@@ -1424,12 +1446,18 @@ import { CpapDsp } from './cpapdex-dsp.js';
          card already applies to usage. The span travels in the note, so a reader sees why. */
       color = 'neutral';
       tier = 'Control not scored';
+      /* ∅ CLH-1 F2 — the rate's own denominator leads the note, and the mask-on span follows it,
+         because the 4 h floor above tests the mask-on span and the rate divides by the scored one.
+         One number stood for both facts before this. */
+      var heroSpan = _cpScoredSpan(nm);
       note =
         'Residual AHI reads ' +
         fnum(ahi, 1) +
         '/hr over ' +
-        (nm.usageHours == null ? 'a mask-on span this night never stated' : fnum(nm.usageHours, 2) + ' h of mask-on time') +
-        '. That is below the 4 h adherence floor this card applies, so no control tier is scored for it.';
+        (heroSpan == null ? 'a span this night never stated' : fnum(heroSpan.h, 2) + heroSpan.word) +
+        '. The night states ' +
+        (nm.usageHours == null ? 'no mask-on time' : fnum(nm.usageHours, 2) + ' h of mask-on time') +
+        ', below the 4 h adherence floor this card applies, so no control tier is scored for it.';
     } else if (ahi < 5) {
       color = 'good';
       tier = 'Well-controlled';
@@ -1941,7 +1969,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
     if (m.medianPressure != null)
       h += kpi('medianPressure', 'Median Pressure', fnum(m.medianPressure, 1), 'cmH\u2082O \u00b7 P95 ' + (m.p95Pressure != null ? fnum(m.p95Pressure, 1) : '\u2014'), 'neutral');
     if (m.largeLeakPct != null)
-      h += kpi('largeLeakPct', 'Large Leak', fnum(m.largeLeakPct, 1) + '%', 'median ' + (m.medianLeak != null ? fnum(m.medianLeak, 1) + ' L/min' : '\u2014'), sev(m.largeLeakPct, 2, 5));
+      /* ∅ CLH-1 F1 — the stored export carries the span, and this tile printed the share with
+         no exposure beside it. An export written before the DSP published the field says nothing,
+         and the clause stays silent for it. */
+      h += kpi(
+        'largeLeakPct',
+        'Large Leak',
+        fnum(m.largeLeakPct, 1) + '%',
+        'median ' + (m.medianLeak != null ? fnum(m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
+        sev(m.largeLeakPct, 2, 5)
+      );
     var oxi = (recent.oximetry || []).filter(function (o) {
       return o && o.available;
     })[0];
