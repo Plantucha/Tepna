@@ -503,13 +503,55 @@
     return o;
   }, {});
 
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-session fold with 6
+     absent values read `n: 14` and no key said which 6 went. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A session missing from a metric reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     session sorts last per `_byStamp` above and the engine trends over the index, which is a real
+     axis and not a chronological one. The stamp reader is `_t0`, the same one both arms use. */
+  function _mxFmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function _mxDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const e of items) {
+        const v = m.get(e);
+        const t = _t0(e);
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_mxFmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   /* Build the cross-session EXPORT block from MotionDex's per-session node-export envelopes.
      Standardized `ganglior.crossnight` v1.0 via the shared CrossNightEnvelope.build (SHAPE only) —
      the MATH is the local crossNight() above. A realm without the shared builder gets the legacy
      shape, the same fallback the other six cross modules carry. */
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'MotionDex',
         nodeVersion: '1.0',
         unit: 'session',
@@ -523,6 +565,7 @@
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _mxDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     const sorted = [...list].sort((a, b) => _byStamp(_t0(a), _t0(b)));
@@ -531,7 +574,7 @@
       const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return out;
+    return _mxDroppedCensus(out, sorted);
   }
 
   global.MotionCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
