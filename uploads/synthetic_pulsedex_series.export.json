@@ -75,7 +75,21 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 2,
+          "undated": 0,
+          "tMs": [
+            1781383490944,
+            1781478720400
+          ],
+          "dates": [
+            "2026-06-13",
+            "2026-06-14"
+          ]
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "sdnn": {
         "label": "SDNN",
@@ -117,7 +131,21 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 2,
+          "undated": 0,
+          "tMs": [
+            1781383490944,
+            1781478720400
+          ],
+          "dates": [
+            "2026-06-13",
+            "2026-06-14"
+          ]
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "lnRMSSD": {
         "label": "ln rMSSD",
@@ -159,7 +187,15 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "hr": {
         "label": "Pulse HR",
@@ -201,7 +237,21 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 2,
+          "undated": 0,
+          "tMs": [
+            1781383490944,
+            1781478720400
+          ],
+          "dates": [
+            "2026-06-13",
+            "2026-06-14"
+          ]
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "stress": {
         "label": "Stress",
@@ -243,7 +293,15 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "hrvScore": {
         "label": "HRV Score",
@@ -285,7 +343,15 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "dfaAlpha1": {
         "label": "DFA α1",
@@ -327,7 +393,21 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 2,
+          "undated": 0,
+          "tMs": [
+            1781383490944,
+            1781478720400
+          ],
+          "dates": [
+            "2026-06-13",
+            "2026-06-14"
+          ]
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "si": {
         "label": "Baevsky SI",
@@ -369,7 +449,21 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 2,
+          "undated": 0,
+          "tMs": [
+            1781383490944,
+            1781478720400
+          ],
+          "dates": [
+            "2026-06-13",
+            "2026-06-14"
+          ]
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       }
     },
     "series": [
