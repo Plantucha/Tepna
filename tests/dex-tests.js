@@ -136030,7 +136030,7 @@
 
       var SL = env.StageLab;
       if (!SL || !SL.core || typeof SL.core.harmonizeSpo2Covered !== 'function') {
-        T.skip('StageLab not in env (browser lane — .mjs)', 'the wiring legs above still ran');
+        T.skip('StageLab not in env (browser lane — .mjs)', 'StageLab not in env (browser lane — .mjs); the wiring legs above still ran');
         return;
       }
       var C = SL.core;
