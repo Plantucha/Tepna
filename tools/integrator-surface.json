@@ -198,19 +198,23 @@
   },
   "autoGly": {
    "builtBy": "fuseAutonomicGlycemic",
-   "enumeratedWith": "the depth-1 keys of the single `return {` inside fuseAutonomicGlycemic(), at integrator-dsp.js:2897 — 6 keys, one return shape, so no key here rides a branch. Read from SOURCE in blanked code on 2026-11-15. The builder holds two more returns of a VALUE, at :2889 and :2895, and both sit in a predicate callback that `nestedShapes` excludes from the builder's own shape. The two export routes DISAGREE on this key. The full export writes `autoGly: autoGly` at :7985, and the slim `var _exp = {` projection attaches no `autoGly` key at all: it reads ONE member at :8126 and :8127, renamed twice, inside `glucodex_ready.glucose_autonomic_correlation` and `ecgdex_ready.glucoseCorrelation`. So a slim-export consumer receives `glucoseAutonomicCorrelation` under two other names and never meets the other five keys.",
+   "enumeratedWith": "the depth-1 keys of the single `return {` inside fuseAutonomicGlycemic() — 10 keys, one return shape, so no key here rides a branch. IC-1b (2026-12-06) added `nPairs`, `nSlope`, `nGlucose` and `reason`: the three counts name the populations the two arms ran over, and the token names which of five states the builder reached. Read from SOURCE in blanked code on 2026-11-15. The builder holds two more returns of a VALUE, at :2889 and :2895, and both sit in a predicate callback that `nestedShapes` excludes from the builder's own shape. The two export routes DISAGREE on this key. The full export writes `autoGly: autoGly` at :7985, and the slim `var _exp = {` projection attaches no `autoGly` key at all: it reads ONE member at :8126 and :8127, renamed twice, inside `glucodex_ready.glucose_autonomic_correlation` and `ecgdex_ready.glucoseCorrelation`. So a slim-export consumer receives `glucoseAutonomicCorrelation` under two other names and never meets the other five keys.",
    "readAs": "an anchored read: `<alias>.<key>` inside the enclosing function of a site that binds the whole path, or a read through the whole path itself. integrator-render.js binds `var ag = fusion.autoGly` at :1060 and reads `ag.<key>` inside that scope, and it also reads `fusion.autoGly.<key>` directly at :521 and :522. integrator-app.js and overdex-app.js name `autoGly` zero times, so this subtree's whole reader surface sits in the render layer.",
-   "seededFrom": "Hand-checked on 2026-11-15 against the builder and all three reader realms, from the read sites and never from a token match. The bare-token trap is live here twice, and both traps hit the ELEMENT layer. `integrator-render.js:416` and `:1416` read `.overlapMin` off an overlap-window object, and `integrator-app.js:651` reads `.glucoseCV` off a GlucoDex row. Neither object is an autoGly pair, so a token reader would call two export-only element keys card. Held against a positive control on the same scan: `directional`, `ecg`, `glu`, `slope` and `dawnSurge` have zero property-access hits in all three realms.",
+   "seededFrom": "Hand-checked on 2026-11-15 against the builder and all three reader realms, from the read sites and never from a token match. The bare-token trap is live here twice, and both traps hit the ELEMENT layer. `integrator-render.js:416` and `:1416` read `.overlapMin` off an overlap-window object, and `integrator-app.js:651` reads `.glucoseCV` off a GlucoDex row. Neither object is an autoGly pair, so a token reader would call two export-only element keys card. Held against a positive control on the same scan of 2026-11-15: `directional`, `ecg`, `glu`, `slope` and `dawnSurge` had zero property-access hits in all three realms. `directional` no longer does, as `exportOnlyWhy` states: IC-1b (2026-12-06) gave integrator-render.js an anchored read of it.",
    "nullWhen": "three guards, and each one states its own reason. `integrator-dsp.js:2841` refuses when either node contributed no record, `:2869` refuses when no night overlaps, and the export site at `:7821` writes null when `anyOverlap` is false. So an absent coupling is never a zero.",
-   "exportOnlyWhy": "`directional` is the fallback estimate the builder folds into `glucoseAutonomicCorrelation` at :2893, so the render layer reads the fused value and never the input. It rides the export for a consumer that must tell a one-night direction from a correlation.",
+   "exportOnlyWhy": "no key of this subtree is `export-only` any more. `directional` was, on the ground that the render reads the fused value and never the input. IC-1b (2026-12-06) made the card print WHICH absence it met when neither arm answered, and `_agUnit` in integrator-render.js tells a directional estimate from a refusal by reading `ag.directional`. The read is anchored on the `ag` alias, so the key is `card` now, measured and not asserted.",
    "depthNote": "`pairs` holds objects, so this subtree owns an element layer, which the `elements` block below declares. The element keys are flat: no member of a pair holds an object, so nothing here sits deeper than the declaration reaches. The DEPTH is not the limit here, the HOP is. One element read sits past an array variable the walk does not cross, and `elementReadsUnjudged` reads 0 with an empty where-list, so the walk does not report the read it missed. `exportOnlyWhy` on the element names the line.",
    "surfaces": {
     "pairs": "card",
     "r": "card",
-    "directional": "export-only",
+    "directional": "card",
     "glucoseAutonomicCorrelation": "card",
     "n": "card",
-    "note": "card"
+    "note": "card",
+    "nPairs": "card",
+    "nSlope": "card",
+    "nGlucose": "card",
+    "reason": "card"
    },
    "notes": {
     "pairs": "integrator-render.js:1062 — `(ag.pairs || []).filter` opens the windowed-coverage sentence",
