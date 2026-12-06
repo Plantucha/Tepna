@@ -1234,7 +1234,9 @@
       }
       pts.push({ d: d, r: h - d });
     }
-    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: 0, nDeviceContradictions: 0 };
+    /* ∅ This refusal sits ABOVE the fold scan, so nothing counted a repeat or a contradiction. Both
+       counts are null here: a 0 states that the scan ran and found none. */
+    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: null, nDeviceContradictions: null };
     pts.sort(function (x, y) {
       return x.d - y.d;
     });
@@ -1572,6 +1574,7 @@
          it was handed. `nAnchorsAbsent` counts the rows with an absent or non-numeric field;
          `nDeviceRepeats` the copies of a row that agreed with itself; `nDeviceContradictions` the
          rows of a device stamp that carried two host instants. Three zeros mean every row counted.
+         The short-anchor refusal above the fold scan carries null for the two fold counts.
          Additive — no existing field moves. */
       nAnchorsAbsent: nAbsent,
       nDeviceRepeats: nRepeat,

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="578963f38f38" data-compute-hash="697c8d158859">
+<html lang="en" data-manifest-hash="7c48c1b1dffd" data-compute-hash="809e033e3faf">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bgRDCcuPh7DwQ/r9URyYXMb2AXw4sRIULRDodNFlIko=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cf0VfQ+3dDZqSt8NmfI8OKXeOR5XOl1+mbNJ1x2pZWM=' 'sha256-eOuKi28/dASUxff0v8qWMSuKgsKp/Hgw2KYqUgZNdjE=' 'sha256-eT2g4kGB+h49Xs4A5ZSVW3x7q1Np+KR3n4sWSMbA4Jg=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Pl/sOTsj2GXOfpDWui6wsEYkduPUI3U56BiMukiLhI=' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QP9scghHq4gRZJKleuLDDS7+W54i+tHfyY7wkmV+bqY=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-ozKCZq3deMSNFjHvoRhiJdJC8x4qc3KynpV3CY7k4RA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.7.0</title>
@@ -2800,8 +2800,8 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     <div class="section-title" id="sec-input">IMU Input <span class="st-note">Polar Sensor Logger <code>_ACC / _GYRO / _MAGN</code> (Verity + H10) · parsed &amp; analyzed locally</span></div>
     <div class="card">
       <label class="mx-zone" id="mxZone">
-        <input type="file" id="mxInput" multiple accept=".txt,.csv" hidden>
-        Drop your IMU files here, or click to choose.
+        <input type="file" id="mxInput" multiple accept=".txt,.csv,.json" hidden>
+        Drop your IMU files here, or click to choose. A MotionDex <code>.json</code> export opens as a review of the stored session.
       </label>
       <div class="controls" style="margin-top:12px">
         <button class="btn" type="button" id="mxDemo">▶ Demo</button>
@@ -6624,7 +6624,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       }
       pts.push({ d: d, r: h - d });
     }
-    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: 0, nDeviceContradictions: 0 };
+    /* ∅ This refusal sits ABOVE the fold scan, so nothing counted a repeat or a contradiction. Both
+       counts are null here: a 0 states that the scan ran and found none. */
+    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: null, nDeviceContradictions: null };
     pts.sort(function (x, y) {
       return x.d - y.d;
     });
@@ -6962,6 +6964,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
          it was handed. `nAnchorsAbsent` counts the rows with an absent or non-numeric field;
          `nDeviceRepeats` the copies of a row that agreed with itself; `nDeviceContradictions` the
          rows of a device stamp that carried two host instants. Three zeros mean every row counted.
+         The short-anchor refusal above the fold scan carries null for the two fold counts.
          Additive — no existing field moves. */
       nAnchorsAbsent: nAbsent,
       nDeviceRepeats: nRepeat,
@@ -7509,7 +7512,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
   }
 
   function _safe(v) {
-    return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
+    /* XW-1 (F-5) — ONLY A FINITE NUMBER IS MEASURED. A string, a boolean or an object passed
+       through as a value, where the four engines admit a finite number alone. */
+    return typeof v === 'number' && isFinite(v) ? v : null;
   }
 
   /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
@@ -7722,7 +7727,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="motiondex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -7796,11 +7801,6 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       sw += w[i];
     }
     return sw ? s / sw : NaN;
-  }
-  function mean(a) {
-    let s = 0;
-    for (const v of a) s += v;
-    return a.length ? s / a.length : NaN;
   }
   /* Coverage-WEIGHTED sample SD — the companion wmean always needed (DEEP-AUDIT-II §9.1).
      CV% was `100 * sd(vals) / wmean(vals, w)`: an UNWEIGHTED spread over a WEIGHTED centre, so a
@@ -7914,14 +7914,28 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     return x >= 0 ? y : -y;
   }
 
+  /* XW-1 (Tern batch 233 F-2) — below this many points the Mann-Kendall test cannot reach
+     significance, so the label is `insufficient`, never `stable`. It equals
+     `CrossNightEnvelope.MK_MIN_N`; the test "XW-1 · every engine shares MK_MIN_N" pins the two. */
+  const MK_MIN_N = 4;
+
   // bootstrap 95% CI on (second-half mean − first-half mean)
-  function bootstrapDeltaCI(vals) {
+  /* XW-1 (F-4) — THE DELTA USES THE SAME WEIGHTS AS THE MEAN BESIDE IT. The engine publishes
+     `wmean(vals, w)`, but this delta read no weight, so a down-weighted partial night moved the
+     half means at full weight. Each half mean and each resample now carry the weight of the item
+     they drew. An absent `w` weighs every item 1, which gives the unweighted delta exactly. A
+     resample whose weights sum to 0 has no mean, so it leaves the distribution. */
+  function bootstrapDeltaCI(vals, w) {
     const n = vals.length;
     if (n < 7) return { delta: null, ci: null };
+    const wt = Array.isArray(w) && w.length === n ? w : vals.map(() => 1);
     const half = Math.floor(n / 2);
     const A = vals.slice(0, half),
       B = vals.slice(n - half);
-    const delta = mean(B) - mean(A);
+    const wA = wt.slice(0, half),
+      wB = wt.slice(n - half);
+    const delta = wmean(B, wB) - wmean(A, wA);
+    if (!isFinite(delta)) return { delta: null, ci: null };
     const B_iter = 1000,
       deltas = [];
     let seed = 12345;
@@ -7931,11 +7945,23 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
-        rb = [];
-      for (let i = 0; i < A.length; i++) ra.push(A[Math.floor(rnd() * A.length)]);
-      for (let i = 0; i < B.length; i++) rb.push(B[Math.floor(rnd() * B.length)]);
-      deltas.push(mean(rb) - mean(ra));
+        rwa = [],
+        rb = [],
+        rwb = [];
+      for (let i = 0; i < A.length; i++) {
+        const j = Math.floor(rnd() * A.length);
+        ra.push(A[j]);
+        rwa.push(wA[j]);
+      }
+      for (let i = 0; i < B.length; i++) {
+        const j = Math.floor(rnd() * B.length);
+        rb.push(B[j]);
+        rwb.push(wB[j]);
+      }
+      const d = wmean(rb, rwb) - wmean(ra, rwa);
+      if (isFinite(d)) deltas.push(d);
     }
+    if (!deltas.length) return { delta: r2(delta), ci: null };
     deltas.sort((a, b) => a - b);
     return { delta: r2(delta), ci: [r2(quantile(deltas, 0.025)), r2(quantile(deltas, 0.975))] };
   }
@@ -7947,10 +7973,15 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
        (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
     const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
-    if (n < 2)
+    /* XW-1 (F-6) — WEIGHTS THAT SUM TO 0 MEASURE NOTHING. `wmean` answers no mean for them, and the
+       full return then published a median, a range and a slope beside a null mean. A series whose
+       weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
+    let sumW = 0;
+    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    if (n < 2 || !(sumW > 0))
       return {
         n,
-        mean: n ? r2(pts[0].v) : null,
+        mean: n === 1 && sumW > 0 ? r2(pts[0].v) : null,
         sd: null,
         // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
         // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
@@ -8074,7 +8105,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       zLatest = z == null ? null : r2(Math.max(-Z_SAT, Math.min(Z_SAT, z)));
     }
     // significance
-    const boot = bootstrapDeltaCI(vals);
+    const boot = bootstrapDeltaCI(vals, w);
     // trend label by good-direction + Mann-Kendall significance
     /* DEEP-AUDIT-II §9.3 — the label's DIRECTION and its SIGNIFICANCE must come from the SAME test.
        `rising` was taken from the OLS slope while `signif` came from Mann–Kendall, so the sentence
@@ -8087,12 +8118,12 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
        DIRECTION, not what OLS is for.
        When the two disagree in sign the series has endpoint leverage worth knowing about, so it is
        reported rather than silently resolved. */
-    let trendLabel = 'stable';
+    let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
     const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
-    if (signif) {
+    if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
@@ -8235,7 +8266,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     return out;
   }
 
-  global.MotionCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
+  global.MotionCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="motiondex-dsp.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("motiondex-dsp.js",function(__require,__exports){
@@ -11497,8 +11528,174 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     };
   }
 
+  /* ── SELF-INGEST — RE-LOAD THIS NODE'S OWN EXPORT AS A REVIEW ────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, MotionDex leg. The
+     pattern is the CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03 (`cpapdex-fusion.js
+     cpapLoadOwnExport`), as `eegdex-dsp.js eegLoadOwnExport` copied it: detect the envelope, refuse
+     a foreign node by name, hand the stored tree back, and never recompute, re-grade or re-stamp.
+     A re-load is a VIEW of a past computation, so this path never calls `GangliorProvenance.stamp()`.
+
+     PURE AND DOM-FREE. `motionReviewSummary` is the INVERSE of the field map in `buildNodeExport`
+     above: it puts each stored value back under the key the renderer reads, and it computes
+     nothing. A key the export does not carry stays `null` (§∅). The export carries no posture
+     track, no night total of the activity counts, no covered-epoch count for the activity grid, no
+     breath count, no effort RMS and no SQI flag list, so the review names each as absent.
+
+     `hasData` states whether the export STORES an answer for the block. A block the node refused
+     wrote no key for it, and the refusal reason did not leave the node, so it reads back absent.
+
+     THE STORED TREE IS NOT TOUCHED. The review flags sit on the view objects this function builds,
+     and `raw` is the reader's own JSON as parsed. */
+  function motionKeep(v) {
+    return v == null ? null : v;
+  }
+
+  function motionReviewSummary(el) {
+    var rec = (el && el.recording) || {},
+      m = (el && el.motion) || {},
+      val = rec.validity || null,
+      tim = rec.timing || null;
+    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellFracReason != null || m.dwellCoveredEpochs != null;
+    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || m.immobileFracReason != null;
+    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || m.respRateReason != null;
+    return {
+      _reviewMode: true,
+      _fromExport: true,
+      t0Ms: motionKeep(rec.startEpochMs),
+      durSec: motionKeep(rec.durSec),
+      streams: motionKeep(m.streams),
+      ingest: motionKeep(m.ingest),
+      position: {
+        hasData: hasPos,
+        supineFrac: motionKeep(m.supineFrac),
+        dwellFrac: motionKeep(m.dwellFrac),
+        dwellFracReason: motionKeep(m.dwellFracReason),
+        coveredEpochs: motionKeep(m.dwellCoveredEpochs),
+        lowCoverageEpochs: motionKeep(m.dwellLowCoverageEpochs),
+        coveredFrac: motionKeep(m.dwellCoveredFrac),
+        track: null
+      },
+      activity: {
+        hasData: hasAct,
+        immobileFrac: motionKeep(m.immobileFrac),
+        immobileFracReason: motionKeep(m.immobileFracReason),
+        movementIndex: motionKeep(m.movementIndex),
+        // the stored series under the key names the engine wrote, one entry per stored entry
+        epochs: Array.isArray(m.activitySeries)
+          ? m.activitySeries.map(function (e) {
+              return { tStartMs: motionKeep(e && e.tMs), count: motionKeep(e && e.count), moving: motionKeep(e && e.moving), reason: motionKeep(e && e.reason) };
+            })
+          : null,
+        epochSec: motionKeep(m.activityCadenceSec),
+        coveredFrac: motionKeep(m.coveredFrac),
+        coveredEpochs: null,
+        totalCounts: null,
+        lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
+        blankedEpochs: motionKeep(m.blankedEpochs),
+        blankedEpochsReason: motionKeep(m.blankedEpochsReason),
+        constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs)
+      },
+      effort: {
+        hasData: hasEff,
+        rateBrpm: motionKeep(m.respRateBrpm),
+        respRateMethod: motionKeep(m.respRateMethod),
+        respRateReason: motionKeep(m.respRateReason),
+        series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
+        cadenceSec: motionKeep(m.effortCadenceSec),
+        floorG: motionKeep(m.effortFloorG),
+        nBreaths: null,
+        amplitudeG: null
+      },
+      sqi: { conf: motionKeep(m.sqi), reason: motionKeep(m.sqiReason), flags: null },
+      sqiActivity: { conf: motionKeep(m.sqiActivity), reason: motionKeep(m.sqiActivityReason), flags: null },
+      // the seam channel, back under the names `summary.seams` carries. No validity block is no channel.
+      seams: val
+        ? {
+            seams: motionKeep(val.seams),
+            examined: motionKeep(val.seamsExamined),
+            placed: motionKeep(val.seamsPlaced),
+            unplaced: motionKeep(val.seamsUnplaced),
+            boundMs: motionKeep(val.seamsBoundMs),
+            stream: motionKeep(val.seamsStream),
+            deviceAxis: motionKeep(val.seamsDeviceAxis),
+            reason: motionKeep(val.seamsReason),
+            sidecarStream: motionKeep(val.seamsSidecarStream)
+          }
+        : null,
+      clockResyncs: tim ? motionKeep(tim.resyncs) : null,
+      timing: tim,
+      hostAxis: motionKeep(rec.hostAxis)
+    };
+  }
+
+  function motionLoadOwnExport(json) {
+    // 1 · detect — a ganglior.node-export at all?
+    if (!(json && json.schema && json.schema.name === 'ganglior.node-export'))
+      return { ok: false, reason: 'not-node-export', message: 'Not a node-export — drop Polar Sensor Logger IMU files, or MotionDex’s own .json export.' };
+    // 2 · guard — a node only re-ingests its OWN kind. A foreign export is refused with a redirect.
+    var node = ((json.schema.node || '') + '').trim();
+    if (node !== 'MotionDex')
+      return {
+        ok: false,
+        reason: 'foreign-node',
+        node: node,
+        message: 'This is a ' + (node || 'non-MotionDex') + ' export — open it in ' + (node || 'its own node') + ', or drop it into the Integrator to fuse.'
+      };
+    // 3 · unwrap. A multi-session file holds its envelopes in `recordings[]`; a single session IS
+    //     the envelope. An element with neither block is no session, and a file with no session is
+    //     a named refusal, never an empty view.
+    var isSession = function (el) {
+      return !!(el && el.recording && el.motion);
+    };
+    var multi = Array.isArray(json.recordings);
+    var carrier = multi ? json.recordings.filter(isSession) : isSession(json) ? [json] : [];
+    if (!carrier.length) return { ok: false, reason: 'no-session', node: node, message: 'This MotionDex export carries no recording block with a motion block, so there is no session to show.' };
+    // the events of every element, chronological by tMs on a COPY. An event with no stamp sorts
+    // LAST in arrival order, which states the absence instead of reading it as 1970.
+    var events = [];
+    carrier.forEach(function (el) {
+      if (Array.isArray(el.ganglior_events)) events = events.concat(el.ganglior_events);
+    });
+    events.sort(function (a, b) {
+      var ka = a && typeof a.tMs === 'number' && isFinite(a.tMs) ? a.tMs : null;
+      var kb = b && typeof b.tMs === 'number' && isFinite(b.tMs) ? b.tMs : null;
+      if (ka === null || kb === null) return ka === null && kb === null ? 0 : ka === null ? 1 : -1;
+      return ka - kb;
+    });
+    var views = carrier.map(motionReviewSummary);
+    // THE SESSION ON SCREEN is the latest DATED one. With no dated session it is the first stored.
+    var shown = 0,
+      best = null;
+    views.forEach(function (v, i) {
+      if (typeof v.t0Ms === 'number' && isFinite(v.t0Ms) && (best === null || v.t0Ms > best)) {
+        best = v.t0Ms;
+        shown = i;
+      }
+    });
+    // 4 · provenance, kernel and events are handed back VERBATIM — the view's provenance IS the export's.
+    return {
+      ok: true,
+      reviewMode: true,
+      node: node,
+      elements: carrier,
+      views: views,
+      shown: shown,
+      view: views[shown],
+      events: events,
+      provenance: (json.schema && json.schema.provenance) || null,
+      generated: (json.schema && json.schema.generated) || json.generated || null,
+      derivedFrom: (json.schema && json.schema.derivedFrom) || null,
+      kernel: json.kernel || null,
+      multiNight: multi,
+      scrubbed: !!(json.schema && json.schema.scrubbed),
+      raw: json
+    };
+  }
+
   // ─── public API (dual-mode: window attach for classic co-load + ESM tail) ───
   global.MOTIONDSP = {
+    loadOwnExport: motionLoadOwnExport,
+    reviewSummary: motionReviewSummary,
     parseSensorXYZ: parseSensorXYZ,
     parseAccSeams: parseAccSeams,
     attachAccSeams: attachAccSeams,
@@ -11877,6 +12074,16 @@ __exports.MotionDex = window.MotionDex;
     return head + (lost.length ? ' Rows dropped by the parser: ' + lost.join(', ') + '.' : '');
   }
 
+  /* ONE ROW BUILDER PER LABEL, read by the live page and by the review of a stored export, so the
+     two surfaces cannot print one label two ways. */
+  function supineRow(pos) {
+    return row('Supine time', pct(pos.supineFrac), positionPop(pos));
+  }
+  function effortPresentRow(series) {
+    var presentPct = effortPresentPct(series);
+    return row('Effort present', presentPct == null ? '—' : presentPct + '%', 'of recorded epochs');
+  }
+
   /* A1 (Tern batch 62) — THE SURFACE'S OWN MEMORY. `fill` reveals a card and nothing hid one again,
      and `motiondex-app.js` clears no panel before it calls the render. A second drop therefore kept
      the first drop's numbers under a KPI grid that described the new file, and the empty-state return
@@ -11901,6 +12108,169 @@ __exports.MotionDex = window.MotionDex;
     }
     var kt = $('mxKPI');
     if (kt) kt.style.display = 'none';
+    clearReviewChrome(); // a live render, an empty state and a second review all start with no banner
+  }
+
+  /* ── SELF-INGEST · THE REVIEW OF THIS NODE'S OWN EXPORT ──────────────────────────────────────────
+     Row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, MotionDex leg; the
+     pattern is the CPAPDex pass of SELF-INGEST-FOLLOWUPS-2026-07-03. It draws only when the app
+     hands it the result of `MOTIONDSP.loadOwnExport`. The CSS is injected from THIS module and
+     never from the `.src.html` shell.
+
+     EVERY NUMBER IS THE STORED ONE. The cards use the same builders the live page uses, over the
+     view `MOTIONDSP.reviewSummary` rebuilt from the export, so a stored value keeps its badge and
+     its own absence reason. A figure the export does not carry prints a dash beside the words
+     "not in this export", and nothing is summed or counted to fill it (§∅).
+
+     The banner is built with `textContent`, so no stored string reaches an HTML sink through it. */
+  var REVIEW_BANNER_ID = 'mxReviewBanner';
+  var NOT_STORED = 'not in this export';
+
+  function injectSelfIngestCSS() {
+    if (typeof document === 'undefined' || document.getElementById('motion-selfingest-css')) return;
+    var css =
+      '.motion-review-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 18px;padding:13px 18px;border-radius:12px;background:rgba(255,184,77,.08);border:1px solid rgba(255,184,77,.28);font-size:13px;color:var(--text2);line-height:1.5}' +
+      '.motion-review-banner .mrb-tag{display:inline-flex;align-items:center;gap:6px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:11px;color:var(--amber,#FFB84D)}' +
+      '.motion-review-banner .mrb-dot{width:8px;height:8px;border-radius:50%;background:var(--amber,#FFB84D)}';
+    var st = document.createElement('style');
+    st.id = 'motion-selfingest-css';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function clearReviewChrome() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    var b = document.getElementById(REVIEW_BANNER_ID);
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    if (document.body && document.body.classList) document.body.classList.remove('motion-review');
+  }
+
+  // Clock Contract §5 — a floating stamp reads through getUTC* only. An absent stamp is null.
+  function mxStamp(tMs) {
+    if (typeof tMs !== 'number' || !isFinite(tMs)) return null;
+    var d = new Date(tMs),
+      p = function (n) {
+        return (n < 10 ? '0' : '') + n;
+      };
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+
+  /* The banner names the build that MADE the export, never this page's own build. A field the
+     export does not carry is named as absent. Plain text: the caller sets it as `textContent`. */
+  function reviewBannerText(review) {
+    var p = (review && review.provenance) || null,
+      made = p && (p.buildHash || p.manifestHash || p.build) ? String(p.buildHash || p.manifestHash || p.build) : null,
+      n = review && review.events ? review.events.length : 0,
+      els = review && review.elements ? review.elements.length : 0,
+      at = mxStamp(review && review.view ? review.view.t0Ms : null);
+    return (
+      'This is MotionDex’s own export, shown as stored and not recomputed on load. ' +
+      (made ? 'The build that made it: ' + made + '. ' : 'The export names no build stamp. ') +
+      (review && review.generated ? 'Written ' + review.generated + '. ' : '') +
+      (review && review.scrubbed ? 'Device identifiers were scrubbed before it was written. ' : '') +
+      (els > 1 ? 'The file stores ' + els + ' sessions, and the page shows the latest dated one. ' : '') +
+      (at ? 'The session on screen starts ' + at + '. ' : 'The session on screen carries no start stamp. ') +
+      n +
+      ' posture-change events are stored. The export carries no raw samples, so a figure over them reads “' +
+      NOT_STORED +
+      '”.'
+    );
+  }
+
+  // the share of the activity grid the node recorded, as stored; the count itself did not leave the node
+  function reviewActPop(act) {
+    var f = act && act.coveredFrac;
+    return (typeof f === 'number' && isFinite(f) ? pct(f) + ' of the epoch grid recorded' : 'recorded share absent') + refusedPop(act && act.lowCoverageEpochs);
+  }
+
+  function reviewKpiHtml(v) {
+    var pos = v.position || {},
+      act = v.activity || {},
+      eff = v.effort || {},
+      sqi = v.sqi || {},
+      k = '';
+    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || 'stored posture share' : 'no posture answer in this export');
+    k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? act.immobileFracReason || 'below movement threshold' : 'no actigraphy answer in this export');
+    k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? 'per-epoch activity' : 'no actigraphy answer in this export');
+    k += kpi(
+      'Respiratory rate',
+      eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
+      eff.rateBrpm == null ? eff.respRateReason || 'no rate in this export' : eff.respRateMethod || 'method ' + NOT_STORED
+    );
+    k += kpi('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || 'no quality answer in this export' : 'flag list ' + NOT_STORED);
+    return k;
+  }
+
+  /* One HTML string per card, and `null` for a card the export stores no answer for. Pure, so the
+     node lane can read the markup without a document. */
+  function reviewCardsHtml(v) {
+    var pos = v.position || {},
+      act = v.activity || {},
+      eff = v.effort || {},
+      sqi = v.sqi || {},
+      st = v.streams || {},
+      out = { position: null, effort: null, activity: null, quality: null };
+    if (pos.hasData) {
+      var posBody = pos.dwellFracReason
+        ? mxNote('⏱ Posture distribution refused', pos.dwellFracReason, 'The export stores this reason beside null posture fractions, so the strip would describe nothing.')
+        : positionBar(pos.dwellFrac);
+      out.position = posBody + supineRow(pos);
+    }
+    if (eff.hasData) {
+      out.effort =
+        effortSpark(eff.series) +
+        row('Respiratory rate', eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min', eff.rateBrpm == null ? eff.respRateReason || '' : eff.respRateMethod || '') +
+        mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
+        effortPresentRow(eff.series);
+    }
+    if (act.hasData) {
+      out.activity =
+        activitySpark(act.epochs) +
+        mxNote('Activity counts', null, 'night total ' + NOT_STORED) +
+        row('Movement index', num(act.movementIndex, 2), 'per ' + (act.epochSec == null ? '—' : act.epochSec) + ' s epoch') +
+        row('Immobile time', pct(act.immobileFrac), reviewActPop(act));
+    }
+    var q = _mxProvenanceNote(v);
+    q += row('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || '' : 'flag list ' + NOT_STORED);
+    q += row('Streams', 'ACC ' + mxRows(st.acc) + ' · GYRO ' + mxRows(st.gyro) + ' · MAGN ' + mxRows(st.mag) + ' · chest ' + mxRows(st.chestAcc), 'rows the parser kept, per stream');
+    q += row('Recording span', mxSpan(v.durSec), 'first to last kept sample');
+    out.quality = q;
+    return out;
+  }
+
+  function renderReview(review) {
+    hidePanels();
+    var grid = $('mxKpiGrid'),
+      v = review && review.ok ? review.view : null;
+    if (!v) {
+      if (grid) grid.textContent = (review && review.message) || 'nothing to review';
+      return;
+    }
+    var kt = $('mxKPI');
+    if (typeof document !== 'undefined' && kt && kt.parentNode) {
+      injectSelfIngestCSS();
+      var ban = document.createElement('div'),
+        tag = document.createElement('span'),
+        dot = document.createElement('span'),
+        txt = document.createElement('span');
+      ban.id = REVIEW_BANNER_ID;
+      ban.className = 'motion-review-banner';
+      tag.className = 'mrb-tag';
+      dot.className = 'mrb-dot';
+      tag.appendChild(dot);
+      tag.appendChild(document.createTextNode('Review mode'));
+      txt.textContent = reviewBannerText(review);
+      ban.appendChild(tag);
+      ban.appendChild(txt);
+      kt.parentNode.insertBefore(ban, kt);
+      if (document.body && document.body.classList) document.body.classList.add('motion-review');
+    }
+    fill('mxKpiGrid', 'mxKPI', reviewKpiHtml(v));
+    var cards = reviewCardsHtml(v);
+    if (cards.position != null) fill('mxPositionCard', 'mxPosition', cards.position);
+    if (cards.effort != null) fill('mxEffortCard', 'mxEffort', cards.effort);
+    if (cards.activity != null) fill('mxActivityCard', 'mxActivity', cards.activity);
+    fill('mxQualityCard', 'mxQuality', cards.quality);
   }
 
   // renderSummary(summary) → paints every section of the shared scaffold
@@ -11938,19 +12308,18 @@ __exports.MotionDex = window.MotionDex;
             'No epoch in this recording carried a readable gravity vector, so every posture fraction is null and the strip would describe nothing. The dwell counts stay at zero beside a covered population of zero.'
           )
         : positionBar(pos.dwellFrac);
-      fill('mxPositionCard', 'mxPosition', posBody + row('Supine time', pct(pos.supineFrac), positionPop(pos)));
+      fill('mxPositionCard', 'mxPosition', posBody + supineRow(pos));
     }
 
     // ── effort (incl. the per-epoch presence series — standalone read + the fusion's input) ──
     if (eff.hasData) {
-      var presentPct = effortPresentPct(eff.series);
       var e = effortSpark(eff.series);
       e += row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', eff.nBreaths + ' breaths');
       e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
       // registry id rather than a relabel onto effortAmp.
-      e += row('Effort present', presentPct == null ? '—' : presentPct + '%', 'of recorded epochs');
+      e += effortPresentRow(eff.series);
       fill('mxEffortCard', 'mxEffort', e);
     }
 
@@ -12002,6 +12371,12 @@ __exports.MotionDex = window.MotionDex;
     mxSpan: mxSpan,
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
+    renderReview: renderReview,
+    reviewBannerText: reviewBannerText,
+    reviewKpiHtml: reviewKpiHtml,
+    reviewCardsHtml: reviewCardsHtml,
+    injectSelfIngestCSS: injectSelfIngestCSS,
+    clearReviewChrome: clearReviewChrome,
     hidePanels: hidePanels
   };
 })(window);
@@ -12021,6 +12396,8 @@ __exports.MOTIONUI = window.MOTIONUI;
    classify each stream by filename (Verity ACC/GYRO/MAGN → wrist; H10 ACC →
    chest effort), MOTIONDSP.compute() → MOTIONUI.renderSummary(). Demo button
    runs the deterministic synthetic. Export → scrubbed ganglior.node-export.
+   A dropped `.json` that is this node's own export is shown as stored
+   (MOTIONDSP.loadOwnExport → MOTIONUI.renderReview), never recomputed.
    ESM-from-birth: imports the DSP + render exports (no window reads).
    ════════════════════════════════════════════════════════════════════════ */
 const { MOTIONDSP } = __require('motiondex-dsp.js');
@@ -12136,12 +12513,29 @@ const { MOTIONUI } = __require('motiondex-render.js');
       .join('; ');
   }
 
+  /* SELF-INGEST — one dropped `.json` → the DSP's own loader. Each refusal keeps its own reason: an
+     unreadable file, an empty one, a file that is not JSON, and the loader's three (no node-export,
+     a foreign node, no session). The loader computes nothing and stamps nothing. */
+  function readOwnExport(r) {
+    if (r.txt === null) return { ok: false, why: 'the file could not be read' };
+    if (!r.txt) return { ok: false, why: 'the file holds no bytes' };
+    var j = null;
+    try {
+      j = JSON.parse(r.txt);
+    } catch (e) {
+      return { ok: false, why: 'not readable JSON: ' + ((e && e.message) || String(e)) };
+    }
+    var rv = MOTIONDSP.loadOwnExport(j);
+    return rv.ok ? { ok: true, review: rv } : { ok: false, why: rv.message };
+  }
+
   function ingestFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
     var input = {},
       names = [],
-      aside = [];
+      aside = [],
+      stored = [];
     Promise.all(
       files.map(function (f) {
         var slot = slotFor(f.name);
@@ -12155,6 +12549,12 @@ const { MOTIONUI } = __require('motiondex-render.js');
          overwrote each other by whichever read finished last, and the loser stayed counted in the
          status line. The first file in the drop wins the slot now, and a later one is set aside. */
       read.forEach(function (r) {
+        /* SELF-INGEST: a `.json` is never an IMU stream, so it is held apart and judged below,
+           after the drop has said whether it also carries a recording. */
+        if (/\.json$/i.test(r.name)) {
+          stored.push(r);
+          return;
+        }
         if (!r.slot || !r.txt) {
           aside.push({ name: r.name, why: asideReason(r.name, r.slot, r.txt) });
           return;
@@ -12166,7 +12566,32 @@ const { MOTIONUI } = __require('motiondex-render.js');
         input[r.slot] = r.txt;
         names.push(r.name);
       });
+      /* A RECORDING IN THE SAME DROP WINS, as it does on EEGDex: the recording is the richer answer,
+         and each stored export is named as set aside. With no recording, the FIRST stored export in
+         the drop is shown and a later one is named. */
+      var hasRecording = Object.keys(input).length > 0;
+      stored.forEach(function (r, i) {
+        if (hasRecording) aside.push({ name: r.name, why: 'a stored export beside a recording in one drop — the recording is read' });
+        else if (i > 0) aside.push({ name: r.name, why: 'a second stored export — the first one in the drop is shown' });
+      });
       var asideNote = aside.length ? ' · set aside ' + aside.length + ': ' + asideList(aside) : '';
+      if (stored.length && !hasRecording) {
+        var own = readOwnExport(stored[0]);
+        if (!own.ok) {
+          // a refused file leaves the screen as it was, and the status line carries the reason
+          setStatus(stored[0].name + ' — ' + own.why + asideNote);
+          return;
+        }
+        /* The stored session REPLACES the one on screen. RESULT is dropped and the export is
+           disarmed, because a review holds no live result to write, and a second export of a view
+           would re-stamp a past computation. The held live sessions stay in the store untouched. */
+        RESULT = null;
+        setExportReady(false);
+        MOTIONUI.renderReview(own.review);
+        var nEl = own.review.elements.length;
+        setStatus(stored[0].name + ' — MotionDex export shown as stored, not recomputed · ' + nEl + ' session' + (nEl === 1 ? '' : 's') + asideNote);
+        return;
+      }
       if (!Object.keys(input).length) {
         MOTIONUI.renderSummary(null);
         setStatus('No ACC / GYRO / MAGN stream read from ' + files.length + ' dropped file(s) — set aside ' + asideList(aside));
@@ -12309,6 +12734,7 @@ const { MOTIONUI } = __require('motiondex-render.js');
           var el = $(id);
           if (el) el.style.display = 'none';
         });
+        MOTIONUI.clearReviewChrome();
         setExportReady(false);
         if ($('mxInput')) $('mxInput').value = '';
         setStatus('Cleared.');

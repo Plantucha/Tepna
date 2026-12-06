@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d78dadbfd3d5" data-compute-hash="6ee55083a9dd">
+<html lang="en" data-manifest-hash="80cb778b6ba5" data-compute-hash="ebf6b62b3d98">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7EW3xtHfPbmCyhuf15TAEN36r1Puc5mULy3ToM8Gqgc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-i2Vdhxq3C/A6SsJaWPFhIcsQRjrCnmy6rOy7qQZo83c=' 'sha256-iVhZWfCVdmasfjJu77loDk3Kx1qw5MikfGsCVK/Z+I0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sCgt0rhMQkAp7THKnzG6nbce/+1XhuK9haX44JJWyaQ=' 'sha256-svHJEAlRfgDv+0It7DwUbOfCNcgF7HCFX2FKsviM5dM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-ytS4H5knY/ayN3ZCEUXTHKothlc/cBAC39E8ATkYLdQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-hAmw1GxsfixS8+UWsmTGwKaf3zE/iZwBiqe43Mjmvww=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-i2Vdhxq3C/A6SsJaWPFhIcsQRjrCnmy6rOy7qQZo83c=' 'sha256-iVhZWfCVdmasfjJu77loDk3Kx1qw5MikfGsCVK/Z+I0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-ozKCZq3deMSNFjHvoRhiJdJC8x4qc3KynpV3CY7k4RA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-svHJEAlRfgDv+0It7DwUbOfCNcgF7HCFX2FKsviM5dM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-ytS4H5knY/ayN3ZCEUXTHKothlc/cBAC39E8ATkYLdQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.7.0</title>
@@ -9146,7 +9146,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
       pts.push({ d: d, r: h - d });
     }
-    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: 0, nDeviceContradictions: 0 };
+    /* ∅ This refusal sits ABOVE the fold scan, so nothing counted a repeat or a contradiction. Both
+       counts are null here: a 0 states that the scan ran and found none. */
+    if (pts.length < 3) return { ok: false, reason: 'need ≥3 host anchors, got ' + pts.length, n: pts.length, nAnchorsAbsent: nAbsent, nDeviceRepeats: null, nDeviceContradictions: null };
     pts.sort(function (x, y) {
       return x.d - y.d;
     });
@@ -9484,6 +9486,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          it was handed. `nAnchorsAbsent` counts the rows with an absent or non-numeric field;
          `nDeviceRepeats` the copies of a row that agreed with itself; `nDeviceContradictions` the
          rows of a device stamp that carried two host instants. Three zeros mean every row counted.
+         The short-anchor refusal above the fold scan carries null for the two fold counts.
          Additive — no existing field moves. */
       nAnchorsAbsent: nAbsent,
       nDeviceRepeats: nRepeat,
@@ -28469,7 +28472,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   }
 
   function _safe(v) {
-    return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
+    /* XW-1 (F-5) — ONLY A FINITE NUMBER IS MEASURED. A string, a boolean or an object passed
+       through as a value, where the four engines admit a finite number alone. */
+    return typeof v === 'number' && isFinite(v) ? v : null;
   }
 
   /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
@@ -28682,7 +28687,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="ecgdex-cross.js">/* ════════════════════════════════════════════════════════════════════════
@@ -28737,11 +28742,6 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       sw += w[i];
     }
     return sw ? s / sw : NaN;
-  }
-  function mean(a) {
-    let s = 0;
-    for (const v of a) s += v;
-    return a.length ? s / a.length : NaN;
   }
   /* Coverage-WEIGHTED sample SD — the companion wmean always needed (DEEP-AUDIT-II §9.1).
      CV% was `100 * sd(vals) / wmean(vals, w)`: an UNWEIGHTED spread over a WEIGHTED centre, so a
@@ -28855,14 +28855,28 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     return x >= 0 ? y : -y;
   }
 
+  /* XW-1 (Tern batch 233 F-2) — below this many points the Mann-Kendall test cannot reach
+     significance, so the label is `insufficient`, never `stable`. It equals
+     `CrossNightEnvelope.MK_MIN_N`; the test "XW-1 · every engine shares MK_MIN_N" pins the two. */
+  const MK_MIN_N = 4;
+
   // bootstrap 95% CI on (second-half mean − first-half mean)
-  function bootstrapDeltaCI(vals) {
+  /* XW-1 (F-4) — THE DELTA USES THE SAME WEIGHTS AS THE MEAN BESIDE IT. The engine publishes
+     `wmean(vals, w)`, but this delta read no weight, so a down-weighted partial night moved the
+     half means at full weight. Each half mean and each resample now carry the weight of the item
+     they drew. An absent `w` weighs every item 1, which gives the unweighted delta exactly. A
+     resample whose weights sum to 0 has no mean, so it leaves the distribution. */
+  function bootstrapDeltaCI(vals, w) {
     const n = vals.length;
     if (n < 7) return { delta: null, ci: null };
+    const wt = Array.isArray(w) && w.length === n ? w : vals.map(() => 1);
     const half = Math.floor(n / 2);
     const A = vals.slice(0, half),
       B = vals.slice(n - half);
-    const delta = mean(B) - mean(A);
+    const wA = wt.slice(0, half),
+      wB = wt.slice(n - half);
+    const delta = wmean(B, wB) - wmean(A, wA);
+    if (!isFinite(delta)) return { delta: null, ci: null };
     const B_iter = 1000,
       deltas = [];
     let seed = 12345;
@@ -28872,11 +28886,23 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
-        rb = [];
-      for (let i = 0; i < A.length; i++) ra.push(A[Math.floor(rnd() * A.length)]);
-      for (let i = 0; i < B.length; i++) rb.push(B[Math.floor(rnd() * B.length)]);
-      deltas.push(mean(rb) - mean(ra));
+        rwa = [],
+        rb = [],
+        rwb = [];
+      for (let i = 0; i < A.length; i++) {
+        const j = Math.floor(rnd() * A.length);
+        ra.push(A[j]);
+        rwa.push(wA[j]);
+      }
+      for (let i = 0; i < B.length; i++) {
+        const j = Math.floor(rnd() * B.length);
+        rb.push(B[j]);
+        rwb.push(wB[j]);
+      }
+      const d = wmean(rb, rwb) - wmean(ra, rwa);
+      if (isFinite(d)) deltas.push(d);
     }
+    if (!deltas.length) return { delta: r2(delta), ci: null };
     deltas.sort((a, b) => a - b);
     return { delta: r2(delta), ci: [r2(quantile(deltas, 0.025)), r2(quantile(deltas, 0.975))] };
   }
@@ -28888,10 +28914,15 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
     const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
-    if (n < 2)
+    /* XW-1 (F-6) — WEIGHTS THAT SUM TO 0 MEASURE NOTHING. `wmean` answers no mean for them, and the
+       full return then published a median, a range and a slope beside a null mean. A series whose
+       weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
+    let sumW = 0;
+    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    if (n < 2 || !(sumW > 0))
       return {
         n,
-        mean: n ? r2(pts[0].v) : null,
+        mean: n === 1 && sumW > 0 ? r2(pts[0].v) : null,
         sd: null,
         // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
         // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
@@ -29015,7 +29046,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       zLatest = z == null ? null : r2(Math.max(-Z_SAT, Math.min(Z_SAT, z)));
     }
     // significance
-    const boot = bootstrapDeltaCI(vals);
+    const boot = bootstrapDeltaCI(vals, w);
     // trend label by good-direction + Mann-Kendall significance
     /* DEEP-AUDIT-II §9.3 — the label's DIRECTION and its SIGNIFICANCE must come from the SAME test.
        `rising` was taken from the OLS slope while `signif` came from Mann–Kendall, so the sentence
@@ -29028,12 +29059,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        DIRECTION, not what OLS is for.
        When the two disagree in sign the series has endpoint leverage worth knowing about, so it is
        reported rather than silently resolved. */
-    let trendLabel = 'stable';
+    let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
     const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
-    if (signif) {
+    if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
@@ -29170,7 +29201,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     return out;
   }
 
-  global.ECGCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, fmtDateUTC, fmtDateTimeUTC, METRICS, ECG_DEFS };
+  global.ECGCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, fmtDateUTC, fmtDateTimeUTC, METRICS, ECG_DEFS };
 })(window);
 </script>
 <script data-inline-src="dex-ingest.js">/*

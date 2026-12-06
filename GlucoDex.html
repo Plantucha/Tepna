@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e16e4fc144f4" data-compute-hash="fc43d9374a63">
+<html lang="en" data-manifest-hash="b00ac9f15eb2" data-compute-hash="dc0201b07d94">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1FVoPul6bS/+2dOr2ev2hjDsxeONKdMgTo3HKgwY+BY=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-yiL31j21ur0TBNSn+y2RSXh2+IxrT4ymY3Wc+9DEmdg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6cPFYciA/pXjbcscJWai2uhF6GeTCnx2PKm1cCHjj/w=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.7.0</title>
@@ -8090,7 +8090,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   }
 
   function _safe(v) {
-    return v == null || (typeof v === 'number' && !isFinite(v)) ? null : v;
+    /* XW-1 (F-5) — ONLY A FINITE NUMBER IS MEASURED. A string, a boolean or an object passed
+       through as a value, where the four engines admit a finite number alone. */
+    return typeof v === 'number' && isFinite(v) ? v : null;
   }
 
   /* §∅ — A REFUSAL AND A METRIC THE NODE NEVER COMPUTED READ THE SAME (Tern batch 58 IN-2). The
@@ -8303,7 +8305,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="glucodex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -8368,11 +8370,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       sw += w[i];
     }
     return sw ? s / sw : NaN;
-  }
-  function mean(a) {
-    let s = 0;
-    for (const v of a) s += v;
-    return a.length ? s / a.length : NaN;
   }
   /* Coverage-WEIGHTED sample SD — the companion wmean always needed (DEEP-AUDIT-II §9.1).
      CV% was `100 * sd(vals) / wmean(vals, w)`: an UNWEIGHTED spread over a WEIGHTED centre, so a
@@ -8486,14 +8483,28 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return x >= 0 ? y : -y;
   }
 
+  /* XW-1 (Tern batch 233 F-2) — below this many points the Mann-Kendall test cannot reach
+     significance, so the label is `insufficient`, never `stable`. It equals
+     `CrossNightEnvelope.MK_MIN_N`; the test "XW-1 · every engine shares MK_MIN_N" pins the two. */
+  const MK_MIN_N = 4;
+
   // bootstrap 95% CI on (second-half mean − first-half mean)
-  function bootstrapDeltaCI(vals) {
+  /* XW-1 (F-4) — THE DELTA USES THE SAME WEIGHTS AS THE MEAN BESIDE IT. The engine publishes
+     `wmean(vals, w)`, but this delta read no weight, so a down-weighted partial night moved the
+     half means at full weight. Each half mean and each resample now carry the weight of the item
+     they drew. An absent `w` weighs every item 1, which gives the unweighted delta exactly. A
+     resample whose weights sum to 0 has no mean, so it leaves the distribution. */
+  function bootstrapDeltaCI(vals, w) {
     const n = vals.length;
     if (n < 7) return { delta: null, ci: null };
+    const wt = Array.isArray(w) && w.length === n ? w : vals.map(() => 1);
     const half = Math.floor(n / 2);
     const A = vals.slice(0, half),
       B = vals.slice(n - half);
-    const delta = mean(B) - mean(A);
+    const wA = wt.slice(0, half),
+      wB = wt.slice(n - half);
+    const delta = wmean(B, wB) - wmean(A, wA);
+    if (!isFinite(delta)) return { delta: null, ci: null };
     const B_iter = 1000,
       deltas = [];
     let seed = 12345;
@@ -8503,11 +8514,23 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     };
     for (let b = 0; b < B_iter; b++) {
       const ra = [],
-        rb = [];
-      for (let i = 0; i < A.length; i++) ra.push(A[Math.floor(rnd() * A.length)]);
-      for (let i = 0; i < B.length; i++) rb.push(B[Math.floor(rnd() * B.length)]);
-      deltas.push(mean(rb) - mean(ra));
+        rwa = [],
+        rb = [],
+        rwb = [];
+      for (let i = 0; i < A.length; i++) {
+        const j = Math.floor(rnd() * A.length);
+        ra.push(A[j]);
+        rwa.push(wA[j]);
+      }
+      for (let i = 0; i < B.length; i++) {
+        const j = Math.floor(rnd() * B.length);
+        rb.push(B[j]);
+        rwb.push(wB[j]);
+      }
+      const d = wmean(rb, rwb) - wmean(ra, rwa);
+      if (isFinite(d)) deltas.push(d);
     }
+    if (!deltas.length) return { delta: r2(delta), ci: null };
     deltas.sort((a, b) => a - b);
     return { delta: r2(delta), ci: [r2(quantile(deltas, 0.025)), r2(quantile(deltas, 0.975))] };
   }
@@ -8519,10 +8542,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        (Tern batch 76 A1). A series value is a number or it is absent; the reader is not a parser. */
     const pts = series.filter((p) => typeof p.v === 'number' && isFinite(p.v));
     const n = pts.length;
-    if (n < 2)
+    /* XW-1 (F-6) — WEIGHTS THAT SUM TO 0 MEASURE NOTHING. `wmean` answers no mean for them, and the
+       full return then published a median, a range and a slope beside a null mean. A series whose
+       weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
+    let sumW = 0;
+    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    if (n < 2 || !(sumW > 0))
       return {
         n,
-        mean: n ? r2(pts[0].v) : null,
+        mean: n === 1 && sumW > 0 ? r2(pts[0].v) : null,
         sd: null,
         // XC-2 (A6) — this return carries every key of the full return, so no key leaves the JSON.
         // One item gives no order statistic, no spread, no trend and no baseline: each key is null.
@@ -8646,7 +8674,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       zLatest = z == null ? null : r2(Math.max(-Z_SAT, Math.min(Z_SAT, z)));
     }
     // significance
-    const boot = bootstrapDeltaCI(vals);
+    const boot = bootstrapDeltaCI(vals, w);
     // trend label by good-direction + Mann-Kendall significance
     /* DEEP-AUDIT-II §9.3 — the label's DIRECTION and its SIGNIFICANCE must come from the SAME test.
        `rising` was taken from the OLS slope while `signif` came from Mann–Kendall, so the sentence
@@ -8659,12 +8687,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        DIRECTION, not what OLS is for.
        When the two disagree in sign the series has endpoint leverage worth knowing about, so it is
        reported rather than silently resolved. */
-    let trendLabel = 'stable';
+    let trendLabel = n < MK_MIN_N ? 'insufficient' : 'stable';
     const rising = (mk.tau || 0) > 0; // §9.3 — direction from the significance test, not OLS
     const olsRising = (byIdx.slope || 0) > 0;
     const dirDisagree = !!(mk.tau && byIdx.slope) && rising !== olsRising;
     const signif = mk.p != null && mk.p < DexKernel.K.SIGNIF_P && Math.abs(mk.tau || 0) > DexKernel.K.SIGNIF_TAU;
-    if (signif) {
+    if (signif && n >= MK_MIN_N) {
       const improving = (good === 'up' && rising) || (good === 'down' && !rising);
       trendLabel = improving ? 'improving' : 'declining';
     }
@@ -8794,7 +8822,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return out;
   }
 
-  global.GluCross = { crossNight, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, GLU_DEFS };
+  global.GluCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, GLU_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="glucodex-dsp.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("glucodex-dsp.js",function(__require,__exports){

@@ -94,13 +94,13 @@ only a louder one.
 | Tier | Means | Example |
 |---|---|---|
 | **measured** | read off the device | mean SpO₂, mean HR |
-| **validated** | anchored to a published standard | ODI-4 · rMSSD · SDNN · QTc · Time in Range · GMI · hypoxic burden |
+| **validated** | anchored to a published standard | ODI-4 · rMSSD · SDNN · QTc · Time in Range · GMI |
 | **emerging** | published, device-dependent | nonlinear HRV, cardiopulmonary coupling |
-| **experimental** | internally consistent, not externally confirmed | composite indices |
-| **heuristic** | directional only | sleep-derived BP estimate |
+| **experimental** | internally consistent, not externally confirmed | hypoxic burden (fixed-94 % area) |
+| **heuristic** | directional only | VO₂ max estimate from HRV |
 
-The nine registries define **566 graded metrics**; just under half have the measured or validated grade and
-nearly two-fifths sit at experimental or heuristic. The distribution is the honest version of the
+Each node states the grade of every metric it shows in its own `<node>-registry.js`, in the `evidence`
+field. A large share sits at experimental or heuristic. That distribution is the honest version of the
 count, which is why the ladder leads. If you read nothing else, read the validated row.
 
 ---
@@ -114,7 +114,8 @@ Policy with `connect-src 'none'` and hash-only `script-src`. [`verify-provenance
 content-addresses every bundle and every known-answer fixture, so a shipped app is provably the code
 it claims to be.
 
-**Every pull request must pass nine checks:** `tests` (**32,692 assertions** across **1442 groups**,
+**Every pull request must pass every protected check** (the list is `FALLBACK_REQUIRED` in
+[`tools/pr-walker.mjs`](tools/pr-walker.mjs))**:** `tests` (**32,692 assertions** across **1442 groups**,
 six partitioned shards) · `no-network` · `types` · `biome` · `browser-gates` (every bundle booted
 headless, computed values asserted in the DOM) · `stale-file` (an edit that never read the upstream
 version cannot overwrite a brief) · `capture-host` on py3.12, py3.13 and py3.14 —
@@ -231,7 +232,7 @@ device** and does not diagnose, treat or monitor any condition.
 ==============================================================================
 
 <!-- SPDX: Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
-**Status:** REFERENCE (living orientation map) · **last-verified:** 2026-06-30 · **Audience:** a new AI coder or code auditor, first 5 minutes
+**Status:** REFERENCE (living orientation map) · **last-verified:** 2026-12-05 · **Audience:** a new AI coder or code auditor, first 5 minutes
 
 # Tepna Dex Suite — Orientation (start here)
 
@@ -273,7 +274,7 @@ a standalone `<App>.html`. **Edit the `.js` + `.src.html`, never the bundled `.h
 
 | Dex | Signal | Typical input (vendor) | Computes | Core file |
 |---|---|---|---|---|
-| **OxyDex** | SpO₂ / oximetry | O2Ring / Wellue CSV | ODI, desaturation/hypoxic burden, periodic-breathing proxy | `oxydex-dsp.js` |
+| **OxyDex** | SpO₂ / oximetry | O2Ring / Wellue CSV | ODI, desaturation/hypoxic burden, periodic-breathing screen | `oxydex-dsp.js` |
 | **PulseDex** | raw RR intervals | Polar H10 `*_RR.txt` (Coospo/Wahoo too) | time/freq HRV from RR | `pulsedex-dsp.js` |
 | **HRVDex** | HRV **summaries** | Welltory-style summary CSV | HRV trends + Baevsky SI/CSI (unit-guarded) | `hrvdex-dsp.js` |
 | **ECGDex** | raw ECG waveform | Polar H10 `*_ECG.txt` (~130 Hz) | R-peak detection → NN → HRV, CVHR, QTc | `ecgdex-dsp.js` |
@@ -281,13 +282,13 @@ a standalone `<App>.html`. **Edit the `.js` + `.src.html`, never the bundled `.h
 | **GlucoDex** | CGM glucose | Abbott Lingo / Libre CSV | TIR, variability, nocturnal hypo, dawn surge | `glucodex-dsp.js` |
 | **CPAPDex** | CPAP therapy (EDF) | ResMed AirSense `*.edf` set | AHI/CSL residual, periodic-breathing %, usage | `cpapdex-dsp.js` |
 | **MotionDex** | inertial motion (IMU) | Polar Sensor Logger `*_ACC/_GYRO/_MAGN` (Verity + H10) | body position, actigraphy, respiratory effort, motion SQI | `motiondex-dsp.js` |
+| **EEGDex** | raw EEG | Muse EDF / Muse raw-frame files | band powers, hypnogram, sleep architecture | `eegdex-dsp.js` |
 | **Integrator** | *(fusion)* | N× `ganglior.node-export` | cross-node consensus + corroborated findings | `integrator-dsp.js` |
 
-**EEGDex** (Muse EEG) ships a bundle and an overnight synthetic simulator since 2026-11-14, and no
-real recording has passed it yet — so the landing tile still reads "soon" and the README still reads
-*planned*. **SpiroDex** (flow-volume) stays planned and introduces a *new* signal → it still needs
-real new DSP. **UltrahumanDex / Coospo** are pure adapter wins (signals we already
-analyze). New node names follow `docs/LEXICON.md` (closed compound, capital-D, acronym stems all-caps).
+**EEGDex** (Muse EEG) ships a bundle and an overnight synthetic simulator since 2026-11-14, and the
+README roster lists it. **SpiroDex** (flow-volume) stays planned and introduces a *new* signal → it
+still needs real new DSP. **UltrahumanDex** is a pure adapter win (signals we already analyze). The
+Coospo adapter already ships as `adapters/coospo-rr.js`. New node names follow `docs/LEXICON.md` (closed compound, capital-D, acronym stems all-caps).
 
 Each node ships the same file pattern: `-dsp.js` (signal math, headless), `-render.js`, `-app.js`,
 `-registry.js` (the metric truth source), usually `-cross.js` (cross-night envelope), plus any node-
@@ -313,7 +314,7 @@ node imports them; delete either and every node + the Integrator stay byte-ident
   through — then fuses everything via the Integrator. It sets unknown files aside (never guessed); the user confirms
   ambiguous routes.
 
-Both are now **owned plain-inline bundles**: `tools/build.mjs`'s non-provenance `ORCHESTRATORS` set turns a `.src.html` split into `Foo.html`. Both are still served front-door + same-origin (shared profile/longitudinal store). They stay OUT of provenance (no `BUILD-MANIFEST`/fixtures) and out of render-coverage. So they touch **only** `build.mjs --check` (committed ≡ build(src), the drift guard), not the two behavior/provenance gates. A shared-module edit must re-bundle both (`build.mjs --all`). The router
+Both are now **owned plain-inline bundles**: `tools/build.mjs`'s non-provenance `ORCHESTRATORS` set turns a `.src.html` split into `Foo.html`. Both are still served front-door + same-origin (shared profile/longitudinal store). They stay OUT of provenance (no `provenance/<App>.json` ledger, no fixtures) and out of render-coverage. So they touch **only** `build.mjs --check` (committed ≡ build(src), the drift guard), not the two behavior/provenance gates. A shared-module edit must re-bundle both (`build.mjs --all`). The router
 (`SignalAdapters.route`) and the orchestrator (`signal-orchestrate.js`) are **shared single modules** — fix
 a routing bug once and both tools inherit it.
 
@@ -339,7 +340,7 @@ a routing bug once and both tools inherit it.
   `*-registry.js`.
 - **Orchestrators** — the two consumers-on-top (**Data Unifier**, **OverDex**) have their own section
   above; they are not nodes.
-- **Research tools** — `*-analysis.html` (the live tool behind each paper in `papers/`), `cohort-*`,
+- **Research tools** — `*-analysis.html` (the live tools behind the papers in `papers/`; not every paper has one), `cohort-*`,
   `synth-gen.js`. Architecture wiring diagrams → `wiring/`.
 
 ---
@@ -357,8 +358,8 @@ CI cycle (`CLAUDE.md` §5). Run `npm run build` before you open either gate. Nev
    **all green** after the group count stops climbing (~30–50 s). Run after ANY `*-dsp.js` /
    `*-cross.js` / `*-app.js` change.
 2. **Provenance — `verify-provenance.html`** (CI mirror: `node tests/verify-manifest.mjs`). PURE-STATIC,
-   content-addressed. **GATE A**: each bundle's `manifestHash` matches `BUILD-MANIFEST.json`. **GATE B**:
-   each `FIXTURE-PROVENANCE.json` fixture is a known-answer triple `hash(input) + manifestHash →
+   content-addressed. **GATE A**: each bundle's `manifestHash` matches its `provenance/<App>.json` ledger. **GATE B**:
+   each fixture in that ledger is a known-answer triple `hash(input) + manifestHash →
    hash(output)`. `buildHash` is retired (no gate reads it). Read `window.__provenanceOK`.
 
 ---
@@ -373,7 +374,7 @@ CI cycle (`CLAUDE.md` §5). Run `npm run build` before you open either gate. Nev
 | the time model | `CLAUDE.md` "Clock Contract" + `clock.js` (`DexClock` — THE parser, single-sourced by A5 2026-07-03; ppgdex/glucodex/cpapdex carry deliberate node-local variants) | round-trip tests + WP-G truth table |
 | the event / impulse vocabulary | `docs/EVENT-LEXICON.md` | event-lexicon test group |
 | the canonical signal shape + signal types | `signal-frame.js` / `signal-spec.js` | `validateFrame` + property/round-trip tests |
-| provenance (code identity + fixtures) | `BUILD-MANIFEST.json` / `FIXTURE-PROVENANCE.json` / `manifest-gate.js` | GATE A / GATE B + the equiv gate |
+| provenance (code identity + fixtures) | `provenance/<App>.json` (one ledger per app) / `manifest-gate.js` | GATE A / GATE B + the equiv gate |
 | status of every brief / what's done | `DOCS-INDEX.md` | the dashboard; kept in sync on each status flip |
 | the layered architecture model | `ARCHITECTURE-PRINCIPLES.md` | — |
 | naming a new node | `docs/LEXICON.md` | — |
@@ -402,8 +403,8 @@ changing truth instead of copying it. Keep it that way:
   `*-registry.js` + `tests/dex-tests.js`, each gated. A catalog here would silently drift and become a
   liability (the project's whole philosophy is single-source-of-truth + tests catch drift).
 - The **one volatile list** is the Dex roster table, and it is now **gate-backed**: the `tests/dex-tests.js`
-  group *“Orientation map — roster covers the shipped fleet”* asserts that this map names every committed
-  `BUILD-MANIFEST.json` bundle, so shipping a node and forgetting the map turns the suite RED. Update the roster +
+  group *“Orientation map — roster covers the shipped fleet”* asserts that this map names every bundle in the
+  build manifest the runner derives from `provenance/`, so shipping a node and forgetting the map turns the suite RED. Update the roster +
   bump `last-verified` when a node ships; that's the only upkeep this file needs.
 
 
