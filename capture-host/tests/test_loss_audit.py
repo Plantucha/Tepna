@@ -4923,6 +4923,16 @@ def test_apply_daemon_wear_makes_a_quiet_end_a_doff_on_a_not_worn_run_at_the_fil
     kept["doff_witness"] = "verity-final-epoch"
     loss_audit.apply_daemon_wear([kept], rows)
     assert (kept["worn_end_at"], kept["doff_witness"]) == ("2026-09-24T00:00:01", "verity-final-epoch"), kept
+    # a doff it skips never stops the ends after it
+    first = _end(name, "2026-09-24T00:00:01", "doff")
+    later = _end("Polar_VeritySense_ABCD0001_20260924010000_PPG.txt", "2026-09-24T02:00:01")
+    two = [(_WT + dt.timedelta(hours=2), True, "w", False), (_WT + dt.timedelta(hours=3), False, "n", False)]
+    loss_audit.apply_daemon_wear([first, later], rows + two)
+    assert (later["worn_end_at"], later["reason"], later["doff_witness"]) == (
+        "2026-09-24T02:00:00",
+        "doff",
+        "daemon-not-worn-at-end",
+    ), later
 
 
 def test_an_abstention_is_no_decision():
