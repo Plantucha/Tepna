@@ -3,6 +3,7 @@
 """The `no_host_journal` fixture: six journal readers, all null, and a named reader still wins."""
 
 import datetime as dt
+import inspect
 
 import pytest
 
@@ -15,7 +16,11 @@ DEV = [{"name": "Polar H10 0284", "model": "H10"}]
 
 def test_the_six_reader_names_are_the_ones_audit_night_takes():
     assert list(journal_nulls.READER_NAMES) == SIX
-    assert set(SIX) <= set(loss_audit.audit_night.__kwdefaults__)
+    # the signature, never `__kwdefaults__`: mutmut 3.9 wraps each function in a `(*args, **kwargs)`
+    # trampoline whose `__kwdefaults__` is None, and `inspect.signature` follows its `__wrapped__`
+    params = inspect.signature(loss_audit.audit_night).parameters.values()
+    kw = {p.name for p in params if p.kind is p.KEYWORD_ONLY and p.default is not p.empty}
+    assert set(SIX) <= kw
 
 
 def test_five_null_readers_report_unavailable_whatever_they_are_asked():
@@ -40,9 +45,9 @@ def test_the_stall_null_has_the_shape_the_real_reader_returns_for_an_unreadable_
 @pytest.mark.usefixtures("no_host_journal")
 def test_the_fixture_replaces_all_six_defaults_of_audit_night_and_the_five_of_write_night():
     for name in SIX[:-1]:
-        assert loss_audit.audit_night.__kwdefaults__[name] is journal_nulls._null, name
-    assert loss_audit.audit_night.__kwdefaults__["stall_attr"] is journal_nulls._null_stall
-    kw = loss_audit.write_night.__kwdefaults__
+        assert inspect.unwrap(loss_audit.audit_night).__kwdefaults__[name] is journal_nulls._null, name
+    assert inspect.unwrap(loss_audit.audit_night).__kwdefaults__["stall_attr"] is journal_nulls._null_stall
+    kw = inspect.unwrap(loss_audit.write_night).__kwdefaults__
     assert sorted(k for k, v in kw.items() if v is journal_nulls._null) == sorted(SIX[:-1])
     assert "stall_attr" not in kw  # write_night has no such parameter; audit_night's null answers
     assert kw["commit"] is None  # a default that is no reader stays as it was
@@ -50,8 +55,11 @@ def test_the_fixture_replaces_all_six_defaults_of_audit_night_and_the_five_of_wr
 
 def test_the_defaults_come_back_when_the_test_ends():
     for name in SIX:
-        assert loss_audit.audit_night.__kwdefaults__[name] not in (journal_nulls._null, journal_nulls._null_stall), name
-    assert loss_audit.write_night.__kwdefaults__["journal"] is loss_audit.read_journal
+        assert inspect.unwrap(loss_audit.audit_night).__kwdefaults__[name] not in (
+            journal_nulls._null,
+            journal_nulls._null_stall,
+        ), name
+    assert inspect.unwrap(loss_audit.write_night).__kwdefaults__["journal"] is loss_audit.read_journal
 
 
 @pytest.mark.usefixtures("no_host_journal")

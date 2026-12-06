@@ -4884,6 +4884,57 @@ def test_five_minutes_of_not_worn_decisions_end_a_wear_at_their_first_stamp():
     assert _wear([_dw(0, True), _dw(400, False), _dw(900, False)], 900)["decisions"] == 3
 
 
+def test_a_not_worn_run_that_holds_to_the_file_end_ends_the_wear_at_its_first_stamp():
+    """NIGHT 2026-12-02: the Verity left the skin and its stream stopped 1 s after one not-worn
+    decision. A run that holds to the file end ends the wear, however short. A run that a worn
+    decision breaks ends nothing."""
+    w = _wear([_dw(0, True), _dw(400, False)], 401)
+    assert (w["wear"], w["ended_at"], w["ended_by"]) == (True, "2026-09-23T23:06:40", "not-worn-at-end"), w
+    # a run of several decisions starts at its first one
+    w = _wear([_dw(0, True), _dw(400, False), _dw(450, False)], 500)
+    assert (w["ended_at"], w["ended_by"]) == ("2026-09-23T23:06:40", "not-worn-at-end"), w
+    # a lone not-worn blip that a worn decision follows ends nothing
+    w = _wear([_dw(0, True), _dw(400, False), _dw(405, True)], 900)
+    assert (w["ended_at"], w["ended_by"]) == (None, None), w
+    # a last decision of worn ends nothing: the link-loss shape
+    assert _wear([_dw(0, True), _dw(400, True)], 401)["ended_by"] is None
+    # a run that reaches the sustain is the plain not-worn end
+    w = _wear([_dw(0, True), _dw(400, False)], 700)
+    assert (w["ended_at"], w["ended_by"]) == ("2026-09-23T23:06:40", "not-worn"), w
+
+
+def test_apply_daemon_wear_makes_a_quiet_end_a_doff_on_a_not_worn_run_at_the_file_end():
+    rows = [(_WT, True, "w", False), (_WT + dt.timedelta(seconds=3600), False, "n", False)]
+    name = "Polar_VeritySense_ABCD0001_20260923230000_PPG.txt"
+    quiet = _end(name, "2026-09-24T00:00:01")
+    loss_audit.apply_daemon_wear([quiet], rows)
+    assert (quiet["usable"], quiet["worn_end_at"], quiet["reason"], quiet["doff_witness"]) == (
+        True,
+        "2026-09-24T00:00:00",
+        "doff",
+        "daemon-not-worn-at-end",
+    ), quiet
+    # control: a last decision of worn keeps the quiet end as it was
+    held = _end(name, "2026-09-24T00:00:01")
+    loss_audit.apply_daemon_wear([held], rows[:1] + [(rows[1][0], True, "w", False)])
+    assert held == _end(name, "2026-09-24T00:00:01"), held
+    # control: an existing doff keeps its worn end and its witness, though the run is earlier
+    kept = _end(name, "2026-09-24T00:00:01", "doff")
+    kept["doff_witness"] = "verity-final-epoch"
+    loss_audit.apply_daemon_wear([kept], rows)
+    assert (kept["worn_end_at"], kept["doff_witness"]) == ("2026-09-24T00:00:01", "verity-final-epoch"), kept
+    # a doff it skips never stops the ends after it
+    first = _end(name, "2026-09-24T00:00:01", "doff")
+    later = _end("Polar_VeritySense_ABCD0001_20260924010000_PPG.txt", "2026-09-24T02:00:01")
+    two = [(_WT + dt.timedelta(hours=2), True, "w", False), (_WT + dt.timedelta(hours=3), False, "n", False)]
+    loss_audit.apply_daemon_wear([first, later], rows + two)
+    assert (later["worn_end_at"], later["reason"], later["doff_witness"]) == (
+        "2026-09-24T02:00:00",
+        "doff",
+        "daemon-not-worn-at-end",
+    ), later
+
+
 def test_an_abstention_is_no_decision():
     """176 Hz has no worn detector in domain, and the daemon abstains. An abstention neither starts,
     breaks nor ends a wear: the decision before it holds. A span of abstentions alone is unchanged."""
@@ -4891,7 +4942,7 @@ def test_an_abstention_is_no_decision():
     assert _wear([], 900) is None
     assert _wear([_dw(0, True), _dw(100, None)], 900)["wear"] is True
     w = _wear([_dw(0, True), _dw(400, None), _dw(500, False), _dw(600, None)], 799)
-    assert (w["decisions"], w["ended_at"]) == (2, None)
+    assert (w["decisions"], w["ended_at"], w["ended_by"]) == (2, "2026-09-23T23:08:20", "not-worn-at-end")
     w = _wear([_dw(0, True), _dw(400, None), _dw(500, False), _dw(600, None)], 800)
     assert w["ended_at"] == "2026-09-23T23:08:20", "the not-worn decision holds through the abstention"
     # rows outside the span are not read
