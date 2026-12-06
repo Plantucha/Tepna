@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="80cb778b6ba5" data-compute-hash="ebf6b62b3d98">
+<html lang="en" data-manifest-hash="72f40a0020a7" data-compute-hash="55b6f986941f">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-hAmw1GxsfixS8+UWsmTGwKaf3zE/iZwBiqe43Mjmvww=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-i2Vdhxq3C/A6SsJaWPFhIcsQRjrCnmy6rOy7qQZo83c=' 'sha256-iVhZWfCVdmasfjJu77loDk3Kx1qw5MikfGsCVK/Z+I0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-ozKCZq3deMSNFjHvoRhiJdJC8x4qc3KynpV3CY7k4RA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-svHJEAlRfgDv+0It7DwUbOfCNcgF7HCFX2FKsviM5dM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-ytS4H5knY/ayN3ZCEUXTHKothlc/cBAC39E8ATkYLdQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1x9G+sxJBwZFPxqIKjhPYobXhpCdsFHncGbQAH4fYv4=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FXQjVqcRoGJP7rGbeJdtB4/yLfJKEEDKMXTR8vdgWnU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-hAmw1GxsfixS8+UWsmTGwKaf3zE/iZwBiqe43Mjmvww=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-iVhZWfCVdmasfjJu77loDk3Kx1qw5MikfGsCVK/Z+I0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-svHJEAlRfgDv+0It7DwUbOfCNcgF7HCFX2FKsviM5dM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.7.0</title>
@@ -9752,9 +9752,22 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      Promoted from `glucodex-dsp.js`, where this pair shipped first and still carries its own suite legs.
      GlucoDex keeps that node-local copy, because the GlucoDex bundle inlines no `clock.js` by design
      (CLAUDE.md §✅). That is the one duplicate of this pair which stays, and it is deliberate. */
+  /* CKE-1 (Tern batch 255, report 305 F1) · AN ABSOLUTE STAMP IS A PLAUSIBLE INSTANT, or it is no
+     stamp. The first arm took ANY finite `tMs`, so a `0`, an epoch written in seconds, or a row id
+     read as an absolute stamp and led a review timeline at 1970 — §∅, a number standing in for an
+     absence. The window below is the one `dex-export.js` already uses to decide `undated`, so a
+     recording whose own export name reads `undated` places no event by `tMs` either. Outside the
+     window the key falls through to the `t` rebuild, and it answers `null` when no `t` places it.
+     The window is `CK_EPOCH_MIN_MS` to `CK_EPOCH_MAX_MS`, which `_ckNumEpoch` and `_ckAnchorMs`
+     already read: 1973-03-03 to 2096-10-02. Below the floor a stamp is a count, an index or a zero.
+     `dex-export.js` and `glucodex-dsp.js` hold the same pair as literals of their own, and no copy
+     can delegate to another: GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is undefined
+     there, and a delegating alias throws at module evaluation (CLAUDE.md §👥.3). The suite holds the
+     three copies against one another at the window edges. */
   var _CK_EV_HHMM = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
   function eventSortKeyMs(ev, t0Ms) {
-    if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // §6: an absolute stamp wins
+    // §6: an absolute stamp wins, and only inside the window (a NaN fails both tests and falls through)
+    if (ev && typeof ev.tMs === 'number' && ev.tMs >= CK_EPOCH_MIN_MS && ev.tMs <= CK_EPOCH_MAX_MS) return ev.tMs;
     if (!ev || ev.t == null || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return null;
     var m = String(ev.t).trim().match(_CK_EV_HHMM);
     if (!m) return null;
@@ -15276,6 +15289,36 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
   //  PER-BEAT SQI  (composite 0..1 → Ganglior conf)
   //  flatline/rail · kurtosis · two-detector agreement (bSQI) · RR plausibility · range
   // ════════════════════════════════════════════════════════════════════════
+  /* ∅ F1 (Tern batch 148) — THE PER-BEAT LEG CANNOT REPORT A SPAN THAT HELD NO BEAT. `computeSQI`
+     tests for a flat run only inside a ±130 ms window around a detected peak, and the strip's greyed
+     spans are keyed to those same beats, so a lead-off carried no beat, no quality entry and no
+     shading while the waveform arm painted every one of its samples as ordinary measured trace: a 9 s
+     lead-off inside a 60 s record drew one unbroken polyline and 0 shading rects. This scan reads the
+     WHOLE record and decides by RUN LENGTH (CLAUDE.md §∅), never by value membership — a run whose
+     successive samples differ by less than the 2-LSB step the per-beat leg already uses is a stretch
+     in which the amplifier reported no movement at ANY dc offset, so a disconnected lead at 0 µV and
+     one parked at a rail both qualify, and a legal 0 sample inside a real QRS does not. The floor is
+     2 s: longer than the isoelectric stretch a 30 bpm beat can hold (about 1.2 s) and far shorter than
+     the spans this exists to mark. The spans STATE AN ABSENCE and carry no score: a consumer shades
+     them, and it never reads a value out of one.
+     THE AXIS IS THE SAMPLE AXIS, `i / fs`, which is the axis the strip paints. It is deliberately not
+     the beat axis: `analyze` can fold a dropout's dead time into beat times, and a device counter can
+     replace them altogether, so a span expressed on that axis would not land where the trace is. */
+  const EC_FLAT_MIN_SEC = 2;
+  function ecgFlatSpans(int16, fs, minSec) {
+    const out = [];
+    if (!int16 || !int16.length || !Number.isFinite(fs) || fs <= 0) return out;
+    const need = Math.max(2, Math.round((Number.isFinite(minSec) && minSec > 0 ? minSec : EC_FLAT_MIN_SEC) * fs));
+    let a = 0;
+    for (let i = 1; i <= int16.length; i++) {
+      // the run a..i-1 ends at the first step the amplifier did move, and at the end of the record
+      if (i < int16.length && Math.abs(int16[i] - int16[i - 1]) < 2) continue;
+      if (i - a >= need) out.push({ t0: +(a / fs).toFixed(3), t1: +((i - 1) / fs).toFixed(3) });
+      a = i;
+    }
+    return out;
+  }
+
   function computeSQI(int16, fs, peaks, times, peaksB) {
     /* ONCE per record, not per beat: a rail is a property of the whole signal's histogram, and
        computing it inside the ±130 ms beat window would ask 130 samples what the recording's
@@ -15394,7 +15437,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       // null, not 0, when no rail qualified: an unmeasured record is not an unsaturated one (§∅)
       samples: rails.absent ? null : railSamples
     };
-    return { sqi, rr, terms, ecgRail };
+    return { sqi, rr, terms, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -16241,6 +16284,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          the pair mask, mean/SDNN/spectrum via the kept set) and the epoch says `gaps: <n>`.
        · clock seam inside the window ⇒ the window does not describe ONE stretch of signal: refused,
          `reason: 'clock-seam'`, the epoch is absent from the series and present in `refusedOut`.
+       · no detected beat in the window ⇒ refused, `reason: 'no-beats'`, `n: 0` — the one window the
+         old `nAll > 0` push could not record at all (Tern batch 148 F2).
        · fewer than 20 scorable beats  ⇒ refused, `reason: 'too-few-beats'` (was a silent skip).
        · mean beat quality below `sqiFloor` ⇒ refused, `reason: 'low-sqi'`, and the row carries the
          `sqi` that convicted it (Tern batch 170 F1, EP-1). Measured on a 5-min rail span: every beat
@@ -16339,8 +16384,17 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       const epSqi = segQ.length ? +(segQ.reduce((a, b) => a + b, 0) / segQ.length).toFixed(3) : null;
       const lowSqi = Number.isFinite(sqiFloor) && epSqi != null && epSqi < sqiFloor;
       if (seamHere || blankHere || seg.length < 20 || lowSqi) {
-        if (refusedOut && nAll > 0) {
-          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
+        /* ∅ F2 (Tern batch 148) — A WINDOW THE DETECTOR NEVER ENTERED IS THE ONE THE SERIES MUST
+           NAME. The push was gated `nAll > 0`, so a 300 s window holding no detected beat at all
+           incremented nothing and left no row: the epoch list jumped from the window before it to the
+           window after it, the chart drew one straight segment over the hole, and `dispHr` meaned the
+           windows that survived with no field stating how many there were. Measured on a 100 min
+           synthetic night with 50-55 min at 0 µV: 19 epochs, `epochsRefused []`, and a 10 min join on
+           the HR card. `no-beats` is its own reason and never borrows `too-few-beats`, which reports a
+           window the detector DID enter. A seam or a blanking run still wins the name, because each is
+           the harder statement about the same window. */
+        if (refusedOut) {
+          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
           const row = { tMin: +(w0 / 60).toFixed(1), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
@@ -17979,7 +18033,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       }
     }
     prog(46, 'Per-beat signal-quality scoring…');
-    const { sqi, rr, terms: sqiTerms, ecgRail } = computeSQI(int16, fs, peaks, times, peaksB);
+    const { sqi, rr, terms: sqiTerms, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
     // TCH-FUSED-ROBUST-HAT: exclude SUSTAINED-artifact windows the per-beat gate misses (a burst of
@@ -18941,6 +18995,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       /* The file's own saturation rails (`ecgRails`), matched by magnitude, and how many samples sit
          at them over the WHOLE record. `absent: true` + `samples: null` is "unmeasured", never clean. */
       ecgRail,
+      /* ∅ F1 — the spans in which the amplifier reported no movement, on the SAMPLE axis the strip
+         paints (`ecgFlatSpans`). The strip shades and labels them, and `flatSec` states how much of
+         the record they cover, which the rich export publishes beside the other quality headlines. */
+      flatSpans,
+      flatSec: +flatSpans.reduce((a, b) => a + (b.t1 - b.t0), 0).toFixed(3),
       nGaps: nnRes.nGaps,
       /* ∅ A COUNT OF ZERO MUST MEAN THE GATE LOOKED. `beatConfidence` reports every second at
          trust 1 when it could not calibrate — no per-beat SQI reached it, or the SQI carries no
@@ -21385,6 +21444,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     bandpass,
     detectPeaks,
     ecgRails,
+    // ∅ F1 — gated directly, because the span list is the only statement a lead-off makes
+    ecgFlatSpans,
     /* Additive export for the PAT worker. `detectPeaks` returns INTEGER sample indices; `refinePeaks`
        is what turns them into the sub-sample R positions the rest of this node uses, and it was
        unreachable from outside — so every external consumer was silently stuck on whole samples, with
@@ -24988,8 +25049,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         return rs;
       });
     /* §∅ — 5-min windows the epoch engine REFUSED to score (a clock seam or a blanking run inside
-       the window, too few scorable beats, or a mean beat quality below the floor; the last row
-       carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
+       the window, no detected beat at all, too few scorable beats, or a mean beat quality below the
+       floor; the `low-sqi` row carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
        fixtures keep today's bytes. A consumer counting `timeseries.epochs` against the span now has
        the holes named rather than inferred. */
     if (Array.isArray(r.epochsRefused) && r.epochsRefused.length)
@@ -25117,7 +25178,16 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       var amb = !!r.ambulatory,
         lng = !!r.longRec;
       var _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
-      out.quality = { analyzablePct: nz(r.analyzablePct), cleanBeatPct: nz(r.cleanBeatPct), coveragePct: nz(r.coveragePct), ecgRail: r.ecgRail || null };
+      /* ∅ F1 — `flatRuns` and `flatSec` are null when no scan ran, never 0: a consumer must be able
+         to separate a record whose amplifier never stopped moving from one nobody scanned. */
+      out.quality = {
+        analyzablePct: nz(r.analyzablePct),
+        cleanBeatPct: nz(r.cleanBeatPct),
+        coveragePct: nz(r.coveragePct),
+        ecgRail: r.ecgRail || null,
+        flatRuns: Array.isArray(r.flatSpans) ? r.flatSpans.length : null,
+        flatSec: Array.isArray(r.flatSpans) ? nz(r.flatSec) : null
+      };
       /* …AND THE SIGNAL-QUALITY TABLE BESIDE IT (SIGNAL-QUALITY-TABLE-2026-11-14 §4). `quality`
          above is four headline numbers; this is the table a reader sees BEFORE the first result
          card — one row per input channel, one cell per quality fact, and a ledger of every sidecar
@@ -25753,6 +25823,12 @@ window.evBadge = evBadge;
       this.times = rec.times || [];
       this.sqi = rec.sqi || [];
       this.types = rec.morph ? rec.morph.types : null; // N/V/S ectopy classes
+      /* ∅ F1 (Tern batch 148) — the spans in which the amplifier reported no movement, read from the
+         DSP's whole-record scan (`ecgFlatSpans`). The greyed spans below are keyed to DETECTED BEATS,
+         so a lead-off — which holds none — could never enter them, and the trace arm paints every
+         sample it is given. These spans are on the sample axis this canvas draws, and they are the
+         only statement on the strip that a stretch of it was never measured. */
+      this.flatSpans = Array.isArray(rec.flatSpans) ? rec.flatSpans : [];
       // whole-recording amplitude range — the MINI-MAP's scale only (the main view scales per
       // window; see `_viewScale`)
       let lo = 32767,
@@ -25914,6 +25990,30 @@ window.evBadge = evBadge;
             const x1 = padL + ((te - secStart) / secSpan) * plotW;
             if (x1 > padL && x0 < padL + plotW) ctx.fillRect(Math.max(padL, x0), padT, Math.min(padL + plotW, x1) - Math.max(padL, x0), plotH);
             runS = null;
+          }
+        }
+      }
+
+      // ── flat spans: the amplifier reported no movement, so nothing here was measured (∅ F1) ──
+      if (this.flatSpans.length) {
+        for (let k = 0; k < this.flatSpans.length; k++) {
+          const sp = this.flatSpans[k];
+          if (!sp || !(sp.t1 > sp.t0)) continue;
+          if (sp.t1 < secStart || sp.t0 > secStart + secSpan) continue;
+          const x0 = Math.max(padL, padL + ((sp.t0 - secStart) / secSpan) * plotW);
+          const x1 = Math.min(padL + plotW, padL + ((sp.t1 - secStart) / secSpan) * plotW);
+          if (!(x1 > x0)) continue;
+          ctx.fillStyle = 'rgba(148,163,184,.22)';
+          ctx.fillRect(x0, padT, x1 - x0, plotH);
+          /* The label is the point of the span, not decoration: the shading alone reads as a
+             quality tint, and this strip's other tint means low beat quality — a different
+             sentence. Drawn only where the span is wide enough to hold the words. */
+          if (x1 - x0 > 96 * dpr) {
+            ctx.save();
+            ctx.fillStyle = C.dim;
+            ctx.textAlign = 'center';
+            ctx.fillText('flat trace — not measured', (x0 + x1) / 2, padT + 12 * dpr);
+            ctx.restore();
           }
         }
       }
@@ -30667,12 +30767,24 @@ self.onmessage = async (e) => {
     const _nEpScored = r.dispEpochsScored;
     const _epWord = _nEpScored == null ? 'epochs scored not counted' : _nEpScored + ' epoch' + (_nEpScored === 1 ? '' : 's') + ' scored';
     const _basisSub = r.longRec && !_epMed ? 'whole record · ' + _epWord + ' · ' : '';
+    /* ∅ F2 (Tern batch 148) — A MEDIAN NAMES THE POPULATION IT RAN OVER. The Mean HR tile read
+       `bpm · median`, and nothing on the card counted the windows the engine refused: a 100 min night
+       with one dead 5 min window printed the median of 19 windows and said nothing about the
+       twentieth. The count is a COVERAGE annotation under the owner ruling of 2026-09-17, because the
+       value still rests on windows that were measured. A result that carries no refusal list states
+       that, rather than letting a missing array read as a complete census. */
+    const _nEpRefused = Array.isArray(r.epochsRefused) ? r.epochsRefused.length : null;
+    const _hrSub = !_epMed
+      ? 'bpm'
+      : _nEpScored == null || _nEpRefused == null
+        ? 'bpm · median · windows not counted'
+        : 'bpm · median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
          arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
          name as that tile's sub-line when `analyze` named one. */
-      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: _epMed ? 'bpm · median' : 'bpm', s: hrStat(r.dispHr) },
+      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: _hrSub, s: hrStat(r.dispHr) },
       {
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, 'ms'),
@@ -30924,7 +31036,7 @@ self.onmessage = async (e) => {
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${_medWord} ${pv(r.dispRm, ' ms')}${_refNote}</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.dispRm, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' ms' }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}</span></div>` +
+        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' });
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';

@@ -1434,9 +1434,22 @@
      Promoted from `glucodex-dsp.js`, where this pair shipped first and still carries its own suite legs.
      GlucoDex keeps that node-local copy, because the GlucoDex bundle inlines no `clock.js` by design
      (CLAUDE.md §✅). That is the one duplicate of this pair which stays, and it is deliberate. */
+  /* CKE-1 (Tern batch 255, report 305 F1) · AN ABSOLUTE STAMP IS A PLAUSIBLE INSTANT, or it is no
+     stamp. The first arm took ANY finite `tMs`, so a `0`, an epoch written in seconds, or a row id
+     read as an absolute stamp and led a review timeline at 1970 — §∅, a number standing in for an
+     absence. The window below is the one `dex-export.js` already uses to decide `undated`, so a
+     recording whose own export name reads `undated` places no event by `tMs` either. Outside the
+     window the key falls through to the `t` rebuild, and it answers `null` when no `t` places it.
+     The window is `CK_EPOCH_MIN_MS` to `CK_EPOCH_MAX_MS`, which `_ckNumEpoch` and `_ckAnchorMs`
+     already read: 1973-03-03 to 2096-10-02. Below the floor a stamp is a count, an index or a zero.
+     `dex-export.js` and `glucodex-dsp.js` hold the same pair as literals of their own, and no copy
+     can delegate to another: GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is undefined
+     there, and a delegating alias throws at module evaluation (CLAUDE.md §👥.3). The suite holds the
+     three copies against one another at the window edges. */
   var _CK_EV_HHMM = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
   function eventSortKeyMs(ev, t0Ms) {
-    if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // §6: an absolute stamp wins
+    // §6: an absolute stamp wins, and only inside the window (a NaN fails both tests and falls through)
+    if (ev && typeof ev.tMs === 'number' && ev.tMs >= CK_EPOCH_MIN_MS && ev.tMs <= CK_EPOCH_MAX_MS) return ev.tMs;
     if (!ev || ev.t == null || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return null;
     var m = String(ev.t).trim().match(_CK_EV_HHMM);
     if (!m) return null;

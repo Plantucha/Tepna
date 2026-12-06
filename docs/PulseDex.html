@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4b7c76eb3ae2" data-compute-hash="05353db4ef6b"><head>
+<html lang="en" data-manifest-hash="7e239e5a3a4a" data-compute-hash="357b5d5a49f6"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-26Mk4IKaFY0bUNlV3yef/4jBH0oYD94CJ9s8A+W/2e0=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-RZ7pE9HJ27sBawtnyNdkTV3nFqOROa8WN2eEcXhamC8=' 'sha256-Sm9eCawcK66wYIkAZVlVhkXB4X99wJmvJ8vEVpvP3Rw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oWNNg/bhaezy3bxwg6JVWUP7pc/QGxUgQ91OI4haFdk=' 'sha256-ozKCZq3deMSNFjHvoRhiJdJC8x4qc3KynpV3CY7k4RA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-TJ+ZopbLtDwo9A+Bwi39WrdUS5CcPTBjWcSdb5n9Wjw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oWNNg/bhaezy3bxwg6JVWUP7pc/QGxUgQ91OI4haFdk=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.7.0</title>
@@ -7697,9 +7697,22 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
      Promoted from `glucodex-dsp.js`, where this pair shipped first and still carries its own suite legs.
      GlucoDex keeps that node-local copy, because the GlucoDex bundle inlines no `clock.js` by design
      (CLAUDE.md §✅). That is the one duplicate of this pair which stays, and it is deliberate. */
+  /* CKE-1 (Tern batch 255, report 305 F1) · AN ABSOLUTE STAMP IS A PLAUSIBLE INSTANT, or it is no
+     stamp. The first arm took ANY finite `tMs`, so a `0`, an epoch written in seconds, or a row id
+     read as an absolute stamp and led a review timeline at 1970 — §∅, a number standing in for an
+     absence. The window below is the one `dex-export.js` already uses to decide `undated`, so a
+     recording whose own export name reads `undated` places no event by `tMs` either. Outside the
+     window the key falls through to the `t` rebuild, and it answers `null` when no `t` places it.
+     The window is `CK_EPOCH_MIN_MS` to `CK_EPOCH_MAX_MS`, which `_ckNumEpoch` and `_ckAnchorMs`
+     already read: 1973-03-03 to 2096-10-02. Below the floor a stamp is a count, an index or a zero.
+     `dex-export.js` and `glucodex-dsp.js` hold the same pair as literals of their own, and no copy
+     can delegate to another: GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is undefined
+     there, and a delegating alias throws at module evaluation (CLAUDE.md §👥.3). The suite holds the
+     three copies against one another at the window edges. */
   var _CK_EV_HHMM = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
   function eventSortKeyMs(ev, t0Ms) {
-    if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // §6: an absolute stamp wins
+    // §6: an absolute stamp wins, and only inside the window (a NaN fails both tests and falls through)
+    if (ev && typeof ev.tMs === 'number' && ev.tMs >= CK_EPOCH_MIN_MS && ev.tMs <= CK_EPOCH_MAX_MS) return ev.tMs;
     if (!ev || ev.t == null || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return null;
     var m = String(ev.t).trim().match(_CK_EV_HHMM);
     if (!m) return null;
@@ -8403,15 +8416,40 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     return n;
   };
   /** PZ-1 · the pairs the metrics above read, and the pairs they skipped.
-   *  @param {number[]} a @param {Uint8Array|null} brk @returns {{pairs:number, straddling:number}} */
-  const _pdPairs = (a, brk) => {
+   *  PLB-1 (Tern batch 253, O1) · …AND HOW MANY OF THE READ PAIRS CARRY A VALUE THE CLEANER WROTE.
+   *  `straddling` counts the PARSER's removals only, so a pair across a value the CLEANER
+   *  manufactured read as ordinary: `pairs 21599` counted two pairs over a number no device
+   *  measured. `corrected` is a census and nothing else — it OVERLAPS `pairs` by construction, it
+   *  changes no metric, and `pairs + straddling === a.length - 1` stays the arithmetic a consumer
+   *  checks. A pair counts when EITHER member's value moved, because `rmssd` and `pnn50` read the
+   *  difference of the two. `null` when no mask arrived: then no step measured which values moved
+   *  (§∅), which is not the same as a record the cleaner left alone.
+   *  @param {number[]} a @param {Uint8Array|null} brk @param {Uint8Array|null} [made]
+   *  @returns {{pairs:number, straddling:number, corrected:number|null}} */
+  const _pdPairs = (a, brk, made) => {
     let pairs = 0,
-      straddling = 0;
+      straddling = 0,
+      corrected = 0;
     for (let i = 1; i < a.length; i++) {
       if (brk && brk[i]) straddling++;
       else pairs++;
+      if (made && (made[i] || made[i - 1])) corrected++;
     }
-    return { pairs, straddling };
+    return { pairs, straddling, corrected: made ? corrected : null };
+  };
+  /** PLB-1 · the mask of the intervals whose value the CLEANER wrote. Read from the pre-clean
+   *  `vals` against the cleaner's own output, so a FLAG that moved no value is not counted — the
+   *  same distinction `nReplaced` draws one layer down. null when either side is absent: then no
+   *  step measured which values moved (§∅).
+   *  @param {number[]|null|undefined} vals
+   *  @param {{clean:number[], flags:Uint8Array}|null|undefined} cleanR @returns {Uint8Array|null} */
+  const _pdMadeMask = (vals, cleanR) => {
+    if (!Array.isArray(vals) || !cleanR || !Array.isArray(cleanR.clean) || !cleanR.flags) return null;
+    const n = cleanR.clean.length;
+    if (n !== vals.length) return null;
+    const m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (cleanR.flags[i] && cleanR.clean[i] !== vals[i]) m[i] = 1;
+    return m;
   };
   /** PZ-1 · the mask from a list of kept indices, each one with a removal just before it. null when
    *  no list arrived: then no step measured the positions (§∅).
@@ -10083,6 +10121,47 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
      ectopy it was meant to remove. The number and the rule it governs stay in one place. */
   const ART_W = 5,
     ART_MED_WIN = 2 * ART_W + 1;
+  /* PLB-1 · the stated multiple of the record median above which an interval is counted as holding
+     a beat the device did not write. 1.5 is below two median beats and well above the 20 % local
+     deviation the cleaner tests, so a bridge of two beats is counted and an ordinary fast-slow
+     swing is not. Named once: the census is the only reader. */
+  const PD_LONG_MULT = 1.5;
+  /** PLB-1 · the long-interval census. Reads the PRE-clean intervals and the record's own median.
+   *  Every field is `null` when the record carried no positive interval to take a median of (§∅);
+   *  `n: 0` over a measured median is a measurement, because the loop ran over every interval.
+   *  @param {number[]} vals
+   *  @returns {{mult:number, medianMs:number|null, n:number|null, excessSec:number|null, maxSec:number|null, pct:number|null}} */
+  function _pdLongBeats(vals) {
+    const src = [];
+    const arr = Array.isArray(vals) ? vals : [];
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (typeof v === 'number' && isFinite(v) && v > 0) src.push(v);
+    }
+    if (!src.length) return { mult: PD_LONG_MULT, medianMs: null, n: null, excessSec: null, maxSec: null, pct: null };
+    const sorted = src.slice().sort((x, y) => x - y);
+    const med = sorted[sorted.length >> 1];
+    const bound = med * PD_LONG_MULT;
+    let n = 0,
+      excessMs = 0,
+      maxMs = 0;
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] < bound) continue;
+      n++;
+      excessMs += src[i] - med;
+      if (src[i] > maxMs) maxMs = src[i];
+    }
+    return {
+      mult: PD_LONG_MULT,
+      medianMs: Math.round(med),
+      n,
+      excessSec: +(excessMs / 1000).toFixed(1),
+      /* the LONGEST single interval, which is the hole length a reader asks for. 0 when none was
+         counted, and that 0 is measured. */
+      maxSec: +(maxMs / 1000).toFixed(1),
+      pct: +((n / src.length) * 100).toFixed(2)
+    };
+  }
   function artifactClean(vals) {
     const n = vals.length,
       out = vals.slice(),
@@ -10155,10 +10234,21 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       if (run > runMax) runMax = run;
       if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
+    /* PLB-1 (Tern batch 253, F1) — THE INTERVALS A DROPPED BEAT MADE LONG, COUNTED AGAINST THE
+       RECORD'S OWN MEDIAN. The local pool above is 11 beats wide, so a run of `ART_MED_WIN` or more
+       bridged intervals SETS its own median: the deviation test then passes and only the two edges
+       of a strap loss are flagged. Measured on 40 bridged intervals: `coverage 100`, rMSSD +32.9 %,
+       SDNN +134.5 % and `hrvReason null` — nothing in the record said a beat was missing.
+       The census is a TRIPWIRE and refuses nothing (the 2026-09-17 ruling: a dropout inside one
+       continuous recording is reduced coverage, which annotates). It reads the RECORD median, which
+       a local run cannot move, and it reads `vals`, never `out`, so the replacement cannot hide the
+       interval. `mult` travels so a reader sees which bound judged each interval. */
+    const _long = _pdLongBeats(vals);
     return {
       clean: out,
       flags,
       nArt,
+      longBeats: _long,
       pct: +((nArt / n) * 100).toFixed(2),
       nReplaced,
       replacedPct: +((nReplaced / n) * 100).toFixed(2),
@@ -10811,7 +10901,10 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     if (N < 10) return null;
     // PZ-1 — `artifactClean` keeps the length, so the boundary's positions index `a` one for one.
     const _brk = _pdBreakMask(N, f.removedBefore);
-    const _pairs = _pdPairs(a, _brk);
+    /* PLB-1 (253 O1) — the mask of the values the CLEANER wrote. `artifactClean` keeps the length,
+       so it indexes `a` one for one, exactly as the boundary's mask does. */
+    const _made = _pdMadeMask(f.vals, cleanR);
+    const _pairs = _pdPairs(a, _brk, _made);
 
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
@@ -11122,6 +11215,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          always ran over every parsed interval — a clean record reads 0, and 0 here is measured. */
       artifactPct: cleanR.pct,
       nArtifact: cleanR.nArt,
+      /* PLB-1 (253 F1) — the long-interval census, beside the flagged count that cannot see it. */
+      longBeats: cleanR.longBeats,
       // PZ-1 (257 I1) — the flagged beats whose value the cleaner actually moved.
       nReplaced: cleanR.nReplaced,
       replacedPct: cleanR.replacedPct,
@@ -11152,6 +11247,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          members it did not place (§∅). `nRemoved` sums the removals measured before the cleaner. */
       pairs: _pairs.pairs,
       pairsStraddling: f.straddleKnown ? _pairs.straddling : null,
+      /* PLB-1 (253 O1) — of the pairs the metrics READ, the ones carrying a value the cleaner
+         wrote. It overlaps `pairs` and changes nothing the metrics do. */
+      pairsCorrected: _pairs.corrected,
       nRemoved: _pdRemovedCount(f.nAbsentIn, f.nZeroIn, f.nBlocked),
       hrvReason: _drop.reason,
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
@@ -11368,6 +11466,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        /* PLB-1 (253 F1) — the intervals a dropped beat made long, which the flagged count above
+           cannot see: a bridged run sets its own local median and passes the deviation test. */
+        longBeats: r.longBeats ?? null,
         // PZ-1 (257 I1) — of the flagged beats, the ones whose value moved.
         nReplaced: r.nReplaced ?? null,
         replacedPct: r.replacedPct ?? null,
@@ -11650,6 +11751,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     sdsd,
     _pdPairs,
     _pdBreakMask,
+    _pdMadeMask,
+    _pdLongBeats,
     _pdRemovedCount,
     minmax,
     mxdmn,
@@ -14485,9 +14588,51 @@ Object.assign(window, {
       p2 = (x) => (x < 10 ? '0' : '') + x;
     return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
   }
+  /* PXC-1 (Shrike 318 F1, F2) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT.
+     `crossNight` filters a non-finite value out and publishes `n` over the survivors alone, so a
+     20-recording window with 6 absent values read `n: 14` and no key said which 6 went. The engine
+     region is byte-identical across six `*-cross.js` files (test group "Cross-Dex constant drift
+     (P12)"), so this census stays OUTSIDE it, in the node block layer, which is where the sibling
+     `cpapdex-cross.js` already names `weighedNights` and `unweighedNights` per metric. §∅ asks an
+     output over absent input to report the absence; a gap between recordings reduces COVERAGE and
+     never breaks one continuous stretch of signal, so this annotates and refuses nothing (owner
+     ruling 2026-09-17).
+     The population is the node's own item list, which is the list each metric drew from.
+     F2 — AN UNDATED RECORDING EARNS ITS PLACE BY ARRIVING. `_byStamp` sorts an undated recording
+     last and keeps arrival order among the undated ones, and the engine then trends over the index
+     axis: it nulls `slopePerDay` and keeps `slope`, `r2` and `tau`. The index axis is a real axis,
+     it is just not a chronological one here, and one undated recording must not discard a trend
+     measured over twenty dated ones. So the fix is a NAME: `orderBasis` tells a consumer what
+     ordered the series it is reading. */
+  function _pxDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const s of items) {
+        const v = m.get(s);
+        const t = s && typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_fmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function crossNightBlock(list) {
     if (window.CrossNightEnvelope) {
-      return window.CrossNightEnvelope.build({
+      const block = window.CrossNightEnvelope.build({
         node: 'PulseDex',
         nodeVersion: '1.0',
         unit: 'recording',
@@ -14504,6 +14649,7 @@ Object.assign(window, {
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _pxDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -14529,7 +14675,7 @@ Object.assign(window, {
       }
       return row;
     });
-    return out;
+    return _pxDroppedCensus(out, sorted);
   }
 
   /* 166 F3 — THE CARD AND THE EXPORT READ ONE BLOCK. `renderCrossNightPx` held its own list of
@@ -17139,6 +17285,7 @@ const {
   nn50c,
   _pdPairs,
   _pdBreakMask,
+  _pdMadeMask,
   _pdRemovedCount,
   mxdmn,
   quant,
@@ -17844,7 +17991,10 @@ function calculate() {
   /* PZ-1 — the parser lists each kept index with a removed member just before it. The pair across
      it is a seam, so the successive-difference metrics below skip it, as the export road does. */
   const _brk = _pdBreakMask(a.length, parsed.removedBefore);
-  const _pairs = _pdPairs(a, _brk);
+  /* PLB-1 (253 O1) — the values the CLEANER wrote, so the pair census of this road counts a pair
+     over a manufactured value exactly as the export road does. */
+  const _made = _pdMadeMask(parsed.vals, clean);
+  const _pairs = _pdPairs(a, _brk, _made);
   const N = a.length;
   if (N < 10) {
     showErr('Fewer than 10 usable RR values found.');
@@ -18219,12 +18369,16 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
+    /* PLB-1 (253 F1) — the long-interval census, which the flagged count cannot see. */
+    longBeats: clean.longBeats,
     nReplaced: clean.nReplaced,
     replacedPct: clean.replacedPct,
     /* PZ-1 (220 F1, F3) — the pairs the metrics read and the pairs they skipped. The parser places
        every removal it makes, so the straddle count is measured on this road. */
     pairs: _pairs.pairs,
     pairsStraddling: Array.isArray(parsed.removedBefore) ? _pairs.straddling : null,
+    /* PLB-1 (253 O1) — of the READ pairs, the ones carrying a value the cleaner wrote. */
+    pairsCorrected: _pairs.corrected,
     nRemoved: _pdRemovedCount(null, parsed.nZeroIn, parsed.nBlocked),
     // 142 F2 — the correction's SPAN, so this road publishes what the export road does.
     repairedSec: clean.repairedSec,
