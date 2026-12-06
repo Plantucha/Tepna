@@ -20,7 +20,7 @@ the bird. The launcher takes the slug from the filename.
 
 ## The nine fields
 
-Write all nine fields. The launcher refuses a file with a missing or empty field. Write each field on
+Write all nine fields. The launcher refuses a file with an absent or empty field. Write each field on
 one line, in this shape: `**field:** value`.
 
 | field | what it holds |
@@ -37,6 +37,13 @@ one line, in this shape: `**field:** value`.
 
 Write open questions and blockers under `## Open questions`. The launcher does not read that section.
 The session does.
+
+`node tools/handoff-lint.mjs <file>` names every field a handoff holds in no form, and it exits 1 on
+one. `--all` reads every file of this directory, and `--all --advisory` keeps the report at exit 0 for
+a sweep over the backlog. The tool reads the fields through `parseHandoff` in `tools/unit-start.mjs`,
+which is the reader the launcher uses, so a file the tool passes is a file the launcher accepts. The
+tool counts and prints a field written in prose, as `- Unit: X-1`, and that field never decides the
+verdict.
 
 ## Keep the file under 40 lines
 
