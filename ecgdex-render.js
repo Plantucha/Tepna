@@ -110,6 +110,12 @@ window.evBadge = evBadge;
       this.times = rec.times || [];
       this.sqi = rec.sqi || [];
       this.types = rec.morph ? rec.morph.types : null; // N/V/S ectopy classes
+      /* ∅ F1 (Tern batch 148) — the spans in which the amplifier reported no movement, read from the
+         DSP's whole-record scan (`ecgFlatSpans`). The greyed spans below are keyed to DETECTED BEATS,
+         so a lead-off — which holds none — could never enter them, and the trace arm paints every
+         sample it is given. These spans are on the sample axis this canvas draws, and they are the
+         only statement on the strip that a stretch of it was never measured. */
+      this.flatSpans = Array.isArray(rec.flatSpans) ? rec.flatSpans : [];
       // whole-recording amplitude range — the MINI-MAP's scale only (the main view scales per
       // window; see `_viewScale`)
       let lo = 32767,
@@ -271,6 +277,30 @@ window.evBadge = evBadge;
             const x1 = padL + ((te - secStart) / secSpan) * plotW;
             if (x1 > padL && x0 < padL + plotW) ctx.fillRect(Math.max(padL, x0), padT, Math.min(padL + plotW, x1) - Math.max(padL, x0), plotH);
             runS = null;
+          }
+        }
+      }
+
+      // ── flat spans: the amplifier reported no movement, so nothing here was measured (∅ F1) ──
+      if (this.flatSpans.length) {
+        for (let k = 0; k < this.flatSpans.length; k++) {
+          const sp = this.flatSpans[k];
+          if (!sp || !(sp.t1 > sp.t0)) continue;
+          if (sp.t1 < secStart || sp.t0 > secStart + secSpan) continue;
+          const x0 = Math.max(padL, padL + ((sp.t0 - secStart) / secSpan) * plotW);
+          const x1 = Math.min(padL + plotW, padL + ((sp.t1 - secStart) / secSpan) * plotW);
+          if (!(x1 > x0)) continue;
+          ctx.fillStyle = 'rgba(148,163,184,.22)';
+          ctx.fillRect(x0, padT, x1 - x0, plotH);
+          /* The label is the point of the span, not decoration: the shading alone reads as a
+             quality tint, and this strip's other tint means low beat quality — a different
+             sentence. Drawn only where the span is wide enough to hold the words. */
+          if (x1 - x0 > 96 * dpr) {
+            ctx.save();
+            ctx.fillStyle = C.dim;
+            ctx.textAlign = 'center';
+            ctx.fillText('flat trace — not measured', (x0 + x1) / 2, padT + 12 * dpr);
+            ctx.restore();
           }
         }
       }
