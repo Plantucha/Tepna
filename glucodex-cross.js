@@ -477,9 +477,51 @@
   function crossNightBlock(list) {
     return _withGmiDays(_crossNightBlock(list), list);
   }
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-day window with 6
+     absent values read `n: 14` and no key said which 6 went. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A gap between days reduces COVERAGE and
+     breaks no continuous stretch of signal, so this annotates and refuses nothing (owner ruling
+     2026-09-17). `orderBasis` names the axis that ordered the series: an undated day sorts last and
+     the engine trends over the index, which is a real axis and not a chronological one.
+     The stamp reader is the clone's own `_sortKey`, so a NaN `startMs` travels as absent here too. */
+  function _gluFmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function _gluDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const r of items) {
+        const v = m.get(r);
+        const t = r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_gluFmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function _crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'GlucoDex',
         nodeVersion: '1.0',
         unit: 'day',
@@ -490,6 +532,7 @@
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _gluDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     /* ∅ §6 — the former `(a.startMs || 0)` key read an undated entry as 1970-01-01, so it sorted
@@ -509,7 +552,7 @@
       const ser = sorted.map((r, i) => ({ x: i, t: _sortKey(r), v: m.get(r), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return out;
+    return _gluDroppedCensus(out, sorted);
   }
 
   global.GluCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, GLU_DEFS };
