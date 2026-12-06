@@ -734,9 +734,9 @@
       "reason": "PLB-1 (board 13363, Tern batch 253, F1 and O1): the cleaner gains a longBeats census against the record median and the pair census gains pairsCorrected, both additive. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale on 541742041 reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
     }
   ],
-  "measuredAt": "2026-12-06T00:32:59.132Z",
+  "measuredAt": "2026-12-06T02:10:34.894Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "fb7afacf3"
+    "commit": "536e80a6e"
   }
 }
