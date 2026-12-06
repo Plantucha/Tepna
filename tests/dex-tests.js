@@ -17193,7 +17193,36 @@
       var t0 = U(2026, 5, 10, 22, 30, 0, 0); // 2026-06-10 22:30, floating
 
       /* ── the key ── */
-      T.eq('an absolute tMs wins over the anchor (§6)', K({ tMs: 1234, t: '23:00:00' }, t0), 1234);
+      T.eq('a plausible absolute tMs wins over the anchor (§6)', K({ tMs: U(2026, 5, 11, 2, 0, 0, 0), t: '23:00:00' }, t0), U(2026, 5, 11, 2, 0, 0, 0));
+
+      /* CKE-1 (Tern batch 255, report 305 F1) · THIS CONTRACT MOVED DELIBERATELY. The leg above read
+         `tMs: 1234` and expected 1234, because the first arm took any finite number. A 1234 is a
+         count, an index or a zero, and it led a review timeline at 1970 — §∅. The key now reads an
+         absolute stamp only inside the plausible floating-epoch window, and outside it the event
+         falls back on its own `t`. */
+      T.eq('an implausible absolute tMs falls through to the `t` rebuild (CKE-1)', K({ tMs: 1234, t: '23:00:00' }, t0), U(2026, 5, 10, 23, 0, 0, 0));
+      T.eq('…and with no `t` beside it the key is null, never 1234', K({ tMs: 1234 }, t0), null);
+      T.eq('a tMs of 0 never leads the list at 1970', K({ tMs: 0, t: '23:00:00' }, t0), U(2026, 5, 10, 23, 0, 0, 0));
+      T.eq('an epoch written in SECONDS places nothing on its own', K({ tMs: 1780000000 }, t0), null);
+      T.eq('the window admits its own floor', K({ tMs: 1e11 }, null), 1e11);
+      T.eq('…and refuses one millisecond below it', K({ tMs: 1e11 - 1 }, null), null);
+      T.eq('the window admits its own ceiling', K({ tMs: 4e12 }, null), 4e12);
+      T.eq('…and refuses one millisecond above it', K({ tMs: 4e12 + 1 }, null), null);
+      T.eq('a negative tMs places nothing', K({ tMs: -1780000000000 }, null), null);
+
+      /* The window is three literal pairs: `clock.js`, `dex-export.js` and `glucodex-dsp.js`. None
+         can delegate, because GlucoDex and CPAPDex carry no `clock.js`. So the suite holds them
+         against one another: an anchor the export name calls `undated` places no event either. */
+      var DEx = env.DexExport || (typeof globalThis !== 'undefined' && globalThis.DexExport) || null;
+      if (DEx && typeof DEx.exportName === 'function') {
+        var named = function (ms) {
+          return /undated/.test(DEx.exportName({ node: 'OxyDex', t0Ms: ms, kind: 'summary', ext: 'json' })) ? 'undated' : 'dated';
+        };
+        T.eq('`dex-export.js` and `clock.js` agree on the floor', named(1e11) + '/' + (K({ tMs: 1e11 }, null) == null ? 'null' : 'key'), 'dated/key');
+        T.eq('…and on one millisecond below it', named(1e11 - 1) + '/' + (K({ tMs: 1e11 - 1 }, null) == null ? 'null' : 'key'), 'undated/null');
+        T.eq('…and on the ceiling', named(4e12) + '/' + (K({ tMs: 4e12 }, null) == null ? 'null' : 'key'), 'dated/key');
+        T.eq('…and on one millisecond above it', named(4e12 + 1) + '/' + (K({ tMs: 4e12 + 1 }, null) == null ? 'null' : 'key'), 'undated/null');
+      } else T.ok('env.DexExport.exportName reachable for the window parity legs', false, 'DexExport not wired');
       T.eq('a `t`-only event rebuilds on the anchor date', K({ t: '23:15:00' }, t0), U(2026, 5, 10, 23, 15, 0, 0));
       T.eq('a `t` past midnight rolls to the next day', K({ t: '01:05:00' }, t0), U(2026, 5, 11, 1, 5, 0, 0));
       T.eq('a `t` inside the 60 s pre-roll stays on the anchor day', K({ t: '22:29:30' }, t0), U(2026, 5, 10, 22, 29, 30, 0));
@@ -55287,12 +55316,25 @@
          an ordering: a list already ascending comes back ascending under any key. The shared key's
          own legs live in the `clock · absence · census` group; these three read it THROUGH this
          node, which is the only place a wrong ANCHOR can show. */
-      var ev = L(ne({ sessions: [{ a: 1 }], ganglior_events: [{ tMs: 9 }, { tMs: 1 }, { tMs: 5 }] }));
+      /* CKE-1 (Tern batch 255, report 305 F1) · THE THREE STAMPS ARE PLAUSIBLE INSTANTS NOW. They
+         read `tMs: 9`, `1` and `5`, which the key took for absolute stamps near 1970. Such a number
+         places nothing any more, so all three events would keep their arrival order and the leg
+         below would prove nothing. The stamps now sit inside the plausible epoch window, and the
+         order the leg asserts is unchanged. */
+      var evAnchor = Date.UTC(2026, 0, 2, 22, 0, 0);
+      T.ok('∅ §6 · the fixture anchor is a plausible instant to stamp against', evAnchor >= 1e11 && evAnchor <= 4e12, String(evAnchor));
+      var ev = L(
+        ne({
+          recording: { startEpochMs: evAnchor },
+          sessions: [{ a: 1 }],
+          ganglior_events: [{ tMs: evAnchor + 9000 }, { tMs: evAnchor + 1000 }, { tMs: evAnchor + 5000 }]
+        })
+      );
       T.eq(
         'ganglior_events are sorted ASCENDING by tMs, from an out-of-order list',
         JSON.stringify(
           ((ev && ev.events) || []).map(function (e) {
-            return e.tMs;
+            return (e.tMs - evAnchor) / 1000;
           })
         ),
         '[1,5,9]'
@@ -55300,12 +55342,18 @@
       T.eq('…and none is dropped by the sort', ((ev && ev.events) || []).length, 3);
       /* An unplaceable element sorts LAST rather than first, which states the absence instead of
          fabricating 1970-01-01 for it, and a null element must still not throw. */
-      var evNull = L(ne({ sessions: [{ a: 1 }], ganglior_events: [{ tMs: 4 }, null, { tMs: 2 }] }));
+      var evNull = L(
+        ne({
+          recording: { startEpochMs: evAnchor },
+          sessions: [{ a: 1 }],
+          ganglior_events: [{ tMs: evAnchor + 4000 }, null, { tMs: evAnchor + 2000 }]
+        })
+      );
       T.eq(
         '…an unplaceable event sorts LAST, never ahead of a stamped one',
         JSON.stringify(
           ((evNull && evNull.events) || []).map(function (e) {
-            return e && e.tMs;
+            return e && (e.tMs - evAnchor) / 1000;
           })
         ),
         '[2,4,null]'
@@ -119917,10 +119965,17 @@
          because a list already ascending comes back ascending under any key, and it carries no
          date-less `t`, so this expectation holds whether or not this node can rebuild one. */
       var ordSrc = JSON.parse(JSON.stringify(pristine));
+      /* CKE-1 (Tern batch 255, report 305 F1) · THE TWO STAMPS ARE PLAUSIBLE INSTANTS NOW. They read
+         `tMs: 30` and `tMs: 10`, which the sort key took for absolute stamps near 1970. Such a number
+         places nothing any more, so all three events would keep their arrival order and this leg
+         would prove nothing. Both stamps now sit inside the record's own window, and the expectation
+         below is unchanged. */
+      var ordT0 = ordSrc.recording ? ordSrc.recording.startEpochMs : null;
+      T.ok('∅ §6 · the reload fixture carries a plausible anchor to stamp against', typeof ordT0 === 'number' && ordT0 >= 1e11 && ordT0 <= 4e12, String(ordT0));
       ordSrc.ganglior_events = [
-        { tMs: 30, impulse: 'c', conf: 0.5 },
+        { tMs: ordT0 + 30000, impulse: 'c', conf: 0.5 },
         { impulse: 'u', conf: 0.5 },
-        { tMs: 10, impulse: 'a', conf: 0.5 }
+        { tMs: ordT0 + 10000, impulse: 'a', conf: 0.5 }
       ];
       var ordRes = CF.cpapLoadOwnExport(ordSrc);
       T.eq(
@@ -120121,10 +120176,19 @@
          because a list already ascending comes back ascending under any key, and it carries no
          date-less `t`, so this expectation holds whether or not this node can rebuild one. */
       var ordSrc = JSON.parse(JSON.stringify(pristine));
+      /* CKE-1 (Tern batch 255, report 305 F1) · THE TWO STAMPS ARE PLAUSIBLE INSTANTS NOW. They read
+         `tMs: 30` and `tMs: 10`, which the sort key took for absolute stamps near 1970. Such a number
+         places nothing any more, so all three events would keep their arrival order and this leg
+         would prove nothing. Both stamps now sit inside the record's own window, and the expectation
+         below is unchanged. */
+      /* This node's `compute(NN[])` publishes no `recording.startEpochMs`, so the group's own event
+         anchor `_evT0` stands in. It anchors a FIXTURE, and it states no recording's start. */
+      var ordT0 = ordSrc.recording && typeof ordSrc.recording.startEpochMs === 'number' ? ordSrc.recording.startEpochMs : _evT0;
+      T.ok('∅ §6 · the reload fixture carries a plausible anchor to stamp against', typeof ordT0 === 'number' && ordT0 >= 1e11 && ordT0 <= 4e12, String(ordT0));
       ordSrc.ganglior_events = [
-        { tMs: 30, impulse: 'c', conf: 0.5 },
+        { tMs: ordT0 + 30000, impulse: 'c', conf: 0.5 },
         { impulse: 'u', conf: 0.5 },
-        { tMs: 10, impulse: 'a', conf: 0.5 }
+        { tMs: ordT0 + 10000, impulse: 'a', conf: 0.5 }
       ];
       var ordRes = PD.loadOwnExport(ordSrc);
       T.eq(
@@ -120328,10 +120392,17 @@
          because a list already ascending comes back ascending under any key, and it carries no
          date-less `t`, so this expectation holds whether or not this node can rebuild one. */
       var ordSrc = JSON.parse(JSON.stringify(pristine));
+      /* CKE-1 (Tern batch 255, report 305 F1) · THE TWO STAMPS ARE PLAUSIBLE INSTANTS NOW. They read
+         `tMs: 30` and `tMs: 10`, which the sort key took for absolute stamps near 1970. Such a number
+         places nothing any more, so all three events would keep their arrival order and this leg
+         would prove nothing. Both stamps now sit inside the record's own window, and the expectation
+         below is unchanged. */
+      var ordT0 = ordSrc.recording ? ordSrc.recording.startEpochMs : null;
+      T.ok('∅ §6 · the reload fixture carries a plausible anchor to stamp against', typeof ordT0 === 'number' && ordT0 >= 1e11 && ordT0 <= 4e12, String(ordT0));
       ordSrc.ganglior_events = [
-        { tMs: 30, impulse: 'c', conf: 0.5 },
+        { tMs: ordT0 + 30000, impulse: 'c', conf: 0.5 },
         { impulse: 'u', conf: 0.5 },
-        { tMs: 10, impulse: 'a', conf: 0.5 }
+        { tMs: ordT0 + 10000, impulse: 'a', conf: 0.5 }
       ];
       var ordRes = GD.loadOwnExport(ordSrc);
       T.eq(
@@ -120424,7 +120495,17 @@
       var _kf = env.GLUDSP && env.GLUDSP._evSortKeyMs;
       if (typeof _kf === 'function') {
         T.eq('key: a t-only 02:30 event rebuilds onto the NEXT day (§6 roll)', _kf({ t: '02:30' }, _mt0), _mt0 + 6.5 * 3600000);
-        T.eq('key: an absolute tMs wins over the t string', _kf({ t: '02:30', tMs: 12345 }, _mt0), 12345);
+        T.eq('key: a plausible absolute tMs wins over the t string', _kf({ t: '02:30', tMs: _mt0 + 3600000 }, _mt0), _mt0 + 3600000);
+        /* CKE-1 moved this leg deliberately: it read `tMs: 12345` and expected 12345. The node-local
+           key now reads an absolute stamp only inside the plausible epoch window, in step with
+           `clock.js` and with the `undated` test of `dex-export.js`. */
+        T.eq('key: an implausible tMs falls through to the rebuild (CKE-1)', _kf({ t: '02:30', tMs: 12345 }, _mt0), _mt0 + 6.5 * 3600000);
+        T.ok('key: a tMs of 0 never leads the list at 1970 (CKE-1)', _kf({ t: '02:30', tMs: 0 }, _mt0) === _mt0 + 6.5 * 3600000);
+        T.ok('key: an implausible tMs with no `t` is null, never a position', _kf({ tMs: 12345 }, _mt0) === null);
+        T.ok('key: the window admits its own floor', _kf({ tMs: 1e11 }, null) === 1e11);
+        T.ok('key: …and refuses one millisecond below it', _kf({ tMs: 1e11 - 1 }, null) === null);
+        T.ok('key: the window admits its own ceiling', _kf({ tMs: 4e12 }, null) === 4e12);
+        T.ok('key: …and refuses one millisecond above it', _kf({ tMs: 4e12 + 1 }, null) === null);
         T.ok('key: no anchor → null, never 0 (§∅)', _kf({ t: '02:30' }, null) === null);
         T.ok('key: an out-of-range time → null, never 0 (§2.7)', _kf({ t: '25:99' }, _mt0) === null);
       } else T.ok('env.GLUDSP._evSortKeyMs reachable', false, 'namespace not wired — key legs skipped');
@@ -120531,10 +120612,17 @@
          because a list already ascending comes back ascending under any key, and it carries no
          date-less `t`, so this expectation holds whether or not this node can rebuild one. */
       var ordSrc = JSON.parse(JSON.stringify(pristine));
+      /* CKE-1 (Tern batch 255, report 305 F1) · THE TWO STAMPS ARE PLAUSIBLE INSTANTS NOW. They read
+         `tMs: 30` and `tMs: 10`, which the sort key took for absolute stamps near 1970. Such a number
+         places nothing any more, so all three events would keep their arrival order and this leg
+         would prove nothing. Both stamps now sit inside the record's own window, and the expectation
+         below is unchanged. */
+      var ordT0 = ordSrc.recording ? ordSrc.recording.startEpochMs : null;
+      T.ok('∅ §6 · the reload fixture carries a plausible anchor to stamp against', typeof ordT0 === 'number' && ordT0 >= 1e11 && ordT0 <= 4e12, String(ordT0));
       ordSrc.ganglior_events = [
-        { tMs: 30, impulse: 'c', conf: 0.5 },
+        { tMs: ordT0 + 30000, impulse: 'c', conf: 0.5 },
         { impulse: 'u', conf: 0.5 },
-        { tMs: 10, impulse: 'a', conf: 0.5 }
+        { tMs: ordT0 + 10000, impulse: 'a', conf: 0.5 }
       ];
       var ordRes = ED.loadOwnExport(ordSrc);
       T.eq(
@@ -120758,10 +120846,17 @@
          because a list already ascending comes back ascending under any key, and it carries no
          date-less `t`, so this expectation holds whether or not this node can rebuild one. */
       var ordSrc = JSON.parse(JSON.stringify(pristine));
+      /* CKE-1 (Tern batch 255, report 305 F1) · THE TWO STAMPS ARE PLAUSIBLE INSTANTS NOW. They read
+         `tMs: 30` and `tMs: 10`, which the sort key took for absolute stamps near 1970. Such a number
+         places nothing any more, so all three events would keep their arrival order and this leg
+         would prove nothing. Both stamps now sit inside the record's own window, and the expectation
+         below is unchanged. */
+      var ordT0 = ordSrc.recording ? ordSrc.recording.startEpochMs : null;
+      T.ok('∅ §6 · the reload fixture carries a plausible anchor to stamp against', typeof ordT0 === 'number' && ordT0 >= 1e11 && ordT0 <= 4e12, String(ordT0));
       ordSrc.ganglior_events = [
-        { tMs: 30, impulse: 'c', conf: 0.5 },
+        { tMs: ordT0 + 30000, impulse: 'c', conf: 0.5 },
         { impulse: 'u', conf: 0.5 },
-        { tMs: 10, impulse: 'a', conf: 0.5 }
+        { tMs: ordT0 + 10000, impulse: 'a', conf: 0.5 }
       ];
       var ordRes = HD.loadOwnExport(ordSrc);
       T.eq(

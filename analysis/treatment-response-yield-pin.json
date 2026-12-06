@@ -19,7 +19,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "a3328266addd",
+      "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
@@ -30,7 +30,7 @@
       "synth-gen.js": "a653cf5afb78",
       "cohort-gen.js": "f80cbb02a8f6",
       "kernel-constants.js": "0050ad3f9dc7",
-      "clock.js": "a3328266addd",
+      "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
       "pulsedex-dsp.js": "1bd3a1636d30"
     }
@@ -732,11 +732,18 @@
       "old": "41e6ae49c045",
       "new": "1bd3a1636d30",
       "reason": "PLB-1 (board 13363, Tern batch 253, F1 and O1): the cleaner gains a longBeats census against the record median and the pair census gains pairsCorrected, both additive. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale on 541742041 reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
+    },
+    {
+      "date": "2026-12-06",
+      "file": "clock.js",
+      "old": "a3328266addd",
+      "new": "14cfe2fde372",
+      "reason": "CKE-1 (Tern batch 255, report 305 F1): eventSortKeyMs reads an absolute tMs only inside the plausible epoch window CK_EPOCH_MIN_MS to CK_EPOCH_MAX_MS, so a count, an index or a zero no longer places an event at 1970. Neither realm sorts ganglior events. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, with 667 and 661 skipped, the same counts the pin held before."
     }
   ],
-  "measuredAt": "2026-12-06T02:10:34.894Z",
+  "measuredAt": "2026-12-06T03:11:50.365Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "536e80a6e"
+    "commit": "cf2bf58fd"
   }
 }
