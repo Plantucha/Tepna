@@ -42,6 +42,14 @@
     },
     "artifactPct": 0.37,
     "nArtifact": 2,
+    "longBeats": {
+      "mult": 1.5,
+      "medianMs": 815,
+      "n": 0,
+      "excessSec": 0,
+      "maxSec": 0,
+      "pct": 0
+    },
     "nReplaced": 2,
     "replacedPct": 0.37,
     "flatRuns": {
