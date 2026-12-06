@@ -18395,10 +18395,21 @@ const PulseDex = window.PulseDex;
     // Contract §3 file-level DMY/MDY lock: pre-scan the timestamp column ONCE so a single day>12 row
     // fixes the order for the WHOLE file (a European DMY Libre export can no longer let ambiguous rows
     // silently flip to the MDY default mid-file). preferDMY:false = the CGM tiebreaker (Libre/Dexcom MDY).
-    const tsStamps = nonEmpty.map((line) => {
+    /* GZ-1 F1 · ONLY A LINE THE ROW LOOP KEEPS MAY PROVE THE ORDER (Tern batch 247). This scan read
+       the stamp cell of every non-empty line. On an MDY file no reading can prove DMY, because a
+       month never exceeds 12, so the one line that could was a line the loop below never reads as
+       a sample: a note, a metadata cell, a text row. One such line with a first field above 12
+       locked the file to DMY, moved every ambiguous reading by up to 11 months, and left all four
+       `rowsDropped` counters at 0. The vote now belongs to the two row types the loop places: a
+       reading (a number or Low/High) and a declared sensor change. */
+    const tsStamps = [];
+    for (const line of nonEmpty) {
       const cells = line.split(delim);
-      return tsCol < cells.length ? (cells[tsCol] || '').trim() : '';
-    });
+      if (gCol >= cells.length || tsCol >= cells.length) continue;
+      const gRaw0 = (cells[gCol] || '').trim().replace(/^["']|["']$/g, '');
+      const isReading = isFinite(_gNumCell(gRaw0)) || !!_gCensorSide(gRaw0);
+      if (isReading || (!gRaw0 && _SENSOR_CHANGE_RE.test(line))) tsStamps.push((cells[tsCol] || '').trim());
+    }
     const dmyOrder = _ckResolveDMY(tsStamps, false);
     // GQ-1 F1 · a file that proves both orders has no order: its slash stamps refuse, and `rowsDropped.dayOrder` counts them.
     const dmyContradictory = dmyOrder.contradictory === true;
@@ -18419,6 +18430,14 @@ const PulseDex = window.PulseDex;
     /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
        The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
     const declaredChanges = [];
+    /* GZ-1 F2 · THE STATED ZONE OF EACH PLACED ROW (Tern batch 247, Kestrel #13323). `_ckParse` keeps
+       the zone a stamp states in `offsetMin`, and this loop read `tMs` only. Across a daylight
+       saving change the civil clock repeats or skips an hour, so two readings an hour apart share
+       one `tMs`, or two readings 5 minutes apart sit 65 minutes apart. A change of stated offset
+       inside one file is a CLOCK SEAM (owner ruling 2026-09-17: a discontinuity refuses). The rows
+       keep their values and their floating stamps. The parser records the seam and counts the
+       stamps that two readings share, and `perDay` refuses the day the seam sits in. */
+    const stated = /** @type {{ tMs: number, offsetMin: number }[]} */ ([]);
     let started = false;
     for (const line of nonEmpty) {
       const cells = line.split(delim);
@@ -18444,6 +18463,7 @@ const PulseDex = window.PulseDex;
         continue; // need a timestamp to place the sample
       }
       started = true;
+      if (tParsed && tParsed.offsetMin != null && isFinite(tParsed.offsetMin)) stated.push({ tMs: ms, offsetMin: tParsed.offsetMin });
       if (side) {
         censored.push({ tMs: ms, side });
         continue;
@@ -18477,6 +18497,34 @@ const PulseDex = window.PulseDex;
     const Ts = idx.map((i) => T[i]),
       Vs = idx.map((i) => V[i]);
 
+    /* GZ-1 F2 · the seams, read in the order of the real instants. The instant is used HERE ONLY, to
+       find where the stated offset changes: the output stays on floating `tMs` (Clock Contract §1).
+       `tMs` on a seam is the civil stamp of the first row under the new offset. `stepMin` is the
+       jump of the civil clock: negative when an hour repeats, positive when the clock skips one. */
+    const byInstant = stated.slice().sort((a, b) => a.tMs - a.offsetMin * 60000 - (b.tMs - b.offsetMin * 60000));
+    const clockSeams = [];
+    for (let q = 1; q < byInstant.length; q++) {
+      const p0 = byInstant[q - 1],
+        p1 = byInstant[q];
+      if (p1.offsetMin !== p0.offsetMin) clockSeams.push({ tMs: p1.tMs, fromOffsetMin: p0.offsetMin, toOffsetMin: p1.offsetMin, stepMin: p1.offsetMin - p0.offsetMin, reason: 'clock-seam' });
+    }
+    /* The stamps two readings share. `total` counts each reading that repeats the stamp of an
+       earlier one. `atSeam` counts those of them that sit inside the hour a seam repeats, and the
+       rest carry no cause this parser can name. 0 says the parser looked and found none. */
+    let dupTotal = 0,
+      dupAtSeam = 0;
+    for (let q = 1; q < Ts.length; q++) {
+      if (Ts[q] !== Ts[q - 1]) continue;
+      dupTotal++;
+      for (const sm of clockSeams) {
+        if (sm.stepMin < 0 && Ts[q] >= sm.tMs && Ts[q] < sm.tMs - sm.stepMin * 60000) {
+          dupAtSeam++;
+          break;
+        }
+      }
+    }
+    const duplicateStamps = { total: dupTotal, atSeam: dupAtSeam, unexplained: dupTotal - dupAtSeam };
+
     // unit auto-detect: physiologic mmol/L sit ~3–22; mg/dL ~50–400. Median<30 ⇒ mmol/L.
     const med = median(Vs);
     let unit = 'mg/dL',
@@ -18495,7 +18543,11 @@ const PulseDex = window.PulseDex;
       rowsDropped,
       // GQ-1 F1 · null unless the file proved both day orders; then the reason `rowsDropped.dayOrder` was refused under.
       dayOrderReason: dmyContradictory ? DAY_ORDER_CONTRADICTORY : null,
-      declaredChanges: declaredChanges.sort((a, b) => a - b)
+      declaredChanges: declaredChanges.sort((a, b) => a - b),
+      // GZ-1 F2 · [] when no stated offset changed; a file that states no offset can prove no seam.
+      clockSeams,
+      nStatedOffsets: stated.length,
+      duplicateStamps
     };
   }
 
@@ -18957,6 +19009,8 @@ const PulseDex = window.PulseDex;
       t0Ms,
       // GS-1 · wear boundaries the file declared, as floating wall-clock ms; [] when it declared none.
       declaredChanges: Array.isArray(parsed.declaredChanges) ? parsed.declaredChanges : [],
+      // GZ-1 F2 · the clock seams the parser recorded; [] when it recorded none or never looked.
+      clockSeams: Array.isArray(parsed.clockSeams) ? parsed.clockSeams : [],
       cadence,
       // null unless the cadence was unmeasurable; then the step the grid used, named as an assumption.
       cadenceAssumed,
@@ -19978,6 +20032,12 @@ const PulseDex = window.PulseDex;
   function perDay(c, refused) {
     const days = byDay(c);
     const out = [];
+    /* GZ-1 F2 · A DAY THAT HOLDS A CLOCK SEAM REFUSES (owner ruling 2026-09-17). On that day the
+       civil clock repeated or skipped an hour, so its cells are not one continuous stretch: a
+       repeated hour holds two passes in one set of cells, and a skipped hour reads as a gap no
+       sensor made. The day takes no row and is named with the reason `clock-seam`. Every other
+       day keeps its row and its values. */
+    const seamDays = new Set((c.clockSeams || []).map((sm) => dayKey(sm.tMs)));
     for (const [k, cells] of days) {
       const vals = [];
       let nMeasured = 0;
@@ -19989,6 +20049,10 @@ const PulseDex = window.PulseDex;
              cells take no row. `nMeasured` is published beside `n`. */
           if (c.gF[i] !== c.FLAG.GAP) nMeasured++;
         }
+      }
+      if (seamDays.has(k)) {
+        if (refused) refused.push({ day: k, n: nMeasured, reason: 'clock-seam' });
+        continue;
       }
       if (nMeasured < 6) {
         if (refused) refused.push({ day: k, n: nMeasured, reason: 'under-6-readings' });
@@ -20361,6 +20425,10 @@ const PulseDex = window.PulseDex;
       nNonPositiveIn: _ab.nNonPositiveIn,
       // null when the frame came from a producer that does not count rows (only `parseCSV` does)
       rowsDropped: frame.rowsDropped || null,
+      /* GZ-1 F2 · the clock seams and the shared stamps `parseCSV` recorded. `null` when the frame
+         came from a producer that does not look; `[]` and a 0 count say the parser looked. */
+      clockSeams: Array.isArray(frame.clockSeams) ? frame.clockSeams : null,
+      duplicateStamps: frame.duplicateStamps || null,
       outOfRange:
         c.belowCells == null || c.aboveCells == null
           ? null
@@ -20930,6 +20998,9 @@ const PulseDex = window.PulseDex;
         // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         rowsDropped: r.rowsDropped || null,
+        // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
+        clockSeams: r.clockSeams || null,
+        duplicateStamps: r.duplicateStamps || null,
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
@@ -21315,6 +21386,9 @@ const PulseDex = window.PulseDex;
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         // rows the CSV parser read and could not use; null when this frame did not come from it
         rowsDropped: r.rowsDropped || null,
+        // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
+        clockSeams: r.clockSeams || null,
+        duplicateStamps: r.duplicateStamps || null,
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
@@ -21540,6 +21614,8 @@ const PulseDex = window.PulseDex;
         // §∅ — the Low/High readings and the drop counts travel beside the samples (libre-cgm adapter)
         censored: Array.isArray(input.censored) ? input.censored : undefined,
         rowsDropped: input.rowsDropped || undefined,
+        clockSeams: Array.isArray(input.clockSeams) ? input.clockSeams : undefined,
+        duplicateStamps: input.duplicateStamps || undefined,
         // B3 — the device's declared warm-up length, when the producer knows it
         warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };
