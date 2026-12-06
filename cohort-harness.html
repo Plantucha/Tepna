@@ -20032,6 +20032,14 @@ const PulseDex = window.PulseDex;
   function perDay(c, refused) {
     const days = byDay(c);
     const out = [];
+    /* GXC-1 F2 (Shrike 308) · THE DAY ROW CARRIES THE RECORD'S DAYS OF WEAR.
+       `glucodex-cross.js` reads `gmiDays` off each day row to raise the short-record GMI label
+       (`GMI (under 14 d)`). No day row carried the field, so the label read a bare `GMI` on a
+       6-hour record and `gmiShortRecords` counted 0. The wear length is a RECORD fact, so every
+       row of one wear states the same number, which is what the label asks about. The record-level
+       field keeps its own site; this is the same quantity, written where the cross layer reads it.
+       §∅ — `null` when the cadence was never measured, because `activeMin` is `null` then. */
+    const recordGmiDays = c.activeMin == null ? null : +(c.activeMin / 1440).toFixed(2);
     /* GZ-1 F2 · A DAY THAT HOLDS A CLOCK SEAM REFUSES (owner ruling 2026-09-17). On that day the
        civil clock repeated or skipped an hour, so its cells are not one continuous stretch: a
        repeated hour holds two passes in one set of cells, and a skipped hour reads as a gap no
@@ -20081,6 +20089,7 @@ const PulseDex = window.PulseDex;
         day: k,
         startMs: c.gT[cells[0]],
         n: cm.n,
+        gmiDays: recordGmiDays,
         nMeasured,
         cellsInDay: cells.length,
         coverageOf: cellsFullDay,

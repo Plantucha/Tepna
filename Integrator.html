@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7d70f4d39ac6" data-compute-hash="0b1b1b5480ed"><head>
+<html lang="en" data-manifest-hash="158307070f2e" data-compute-hash="e23a6acd5e17"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/fWn7tTn6OO82uCXzMS1Qyr1u6EgeGaNFIqzmSacux8=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-mpjMy6KbKb8nPTXKCwNVHgGfiecMTv5MOF3EIWc6Rvo=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-swPvgwHPDVDoXZIHagK0+vK6GhNUAVD77xFSnLRvi0U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wNFVM0XuYGXmdqObUaLZi+b5j7i4u70M4buOJpotP84=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.7.0</title>
@@ -8150,6 +8150,15 @@ function _eventsFromEnvelope(json, node) {
   var rawCh = Array.isArray(json.ganglior_events) ? json.ganglior_events : Array.isArray(json.fascia_events) ? json.fascia_events : Array.isArray(json.events) ? json.events : null;
   var channel = rawCh == null ? 'absent' : rawCh.length ? 'present' : 'empty';
   var raw = rawCh || [];
+  /* ── IZ-1 · A DERIVED ANCHOR DATES NO `t`-ONLY ROW (Tern batch 244, shape 1) ─────────────────────
+     With no declared start, the earliest ABSOLUTE row becomes `t0Ms` below. That value is good as a
+     window start. It is not a date anchor for a sibling row that carries only a wall-clock `t`:
+     the roll in `reconstructEventTMs` reads `t0Ms` as the first instant of the recording, so a
+     `t`-only row from BEFORE the earliest absolute row landed one day late, with no mark on it.
+     The file never said which day that row belongs to. Such a row now refuses under its own reason,
+     `no-date-anchor`, with its own count, and no sibling stamp dates it. A declared start keeps the
+     old path byte for byte. */
+  var anchorDerived = false;
   // If no t0Ms but events carry absolute tMs, derive t0Ms from earliest.
   if (t0Ms == null) {
     var abs = raw
@@ -8159,16 +8168,24 @@ function _eventsFromEnvelope(json, node) {
       .filter(function (v) {
         return v != null;
       });
-    if (abs.length) t0Ms = Math.min.apply(null, abs);
+    if (abs.length) {
+      t0Ms = Math.min.apply(null, abs);
+      anchorDerived = true;
+    }
   }
   var events = [];
   /* ∅ A3 (Tern batch 73) — a stampless event left this loop with no record of the drop, so a file
      carrying three desats read as a node with 0 events and no surface said why. Count the drops here
      and carry the count onto the record. The count is a MEASUREMENT: 0 says this path read every
      event in the envelope, and an ABSENT count says no adapter counted, which is not the same claim. */
-  var nDropped = 0;
+  var nDropped = 0,
+    nNoAnchor = 0;
   for (var i = 0; i < raw.length; i++) {
     var e = raw[i] || {};
+    if (anchorDerived && !(typeof e.tMs === 'number' && isFinite(e.tMs)) && e.t != null) {
+      nNoAnchor++;
+      continue;
+    }
     var tMs = reconstructEventTMs(e, t0Ms);
     if (tMs == null) {
       nDropped++;
@@ -8187,7 +8204,7 @@ function _eventsFromEnvelope(json, node) {
   events.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
-  return { t0Ms: t0Ms, events: events, nDropped: nDropped, channel: channel };
+  return { t0Ms: t0Ms, events: events, nDropped: nDropped, nNoAnchor: nNoAnchor, anchorDerived: anchorDerived, channel: channel };
 }
 
 /* ── THE NODE'S RECORDED-SEAM CHANNEL, READ AT THE FUSION BOUNDARY (board finding #3933, brief
@@ -8791,6 +8808,10 @@ function adaptEnvelopeNode(json, node, filename) {
          channel holds no events to drop, so the count refuses under its own cause and never says
          that this path read every event of a channel that never existed. */
       nEventsDropped: r.channel === 'absent' ? { total: null, reason: 'no-event-channel' } : { total: r.nDropped, reason: 'no-stamp' },
+      /* IZ-1 — the `t`-only rows this adapter REFUSED to date, in a field of their own. The row has
+         a readable clock time, so `no-stamp` is not its cause: the file declared no start, and a
+         sibling row's stamp is not a date for it. `total: 0` says no row took that refusal. */
+      nEventsUndated: r.channel === 'absent' ? { total: null, reason: 'no-event-channel' } : { total: r.nNoAnchor, reason: 'no-date-anchor' },
       // P8/kernel: carry the source build's physiology-kernel stamp so the fusion can
       // detect a node built against a DIFFERENT rulebook (cross-deployment drift).
       kernelHash: _kernelHash(json.kernel),
@@ -9130,6 +9151,7 @@ function adaptOxyDex(json, filename) {
       : null;
   var _topEvents = _topEnv ? _topEnv.events : null;
   var _topDropped = _topEnv ? _topEnv.nDropped : null;
+  var _topNoAnchor = _topEnv ? _topEnv.nNoAnchor : null; // IZ-1: the file-level `no-date-anchor` refusals
   var _eventBuckets = null;
   if (_topEvents) {
     var _wins = nights.map(function (nn) {
@@ -9196,6 +9218,7 @@ function adaptOxyDex(json, filename) {
        already-parsed list, so this night cannot own that file's drops, and the honest answer there
        stays unknown. */
     var _nDropped = null;
+    var _nNoAnchor = null; // IZ-1: counted beside the drops, on the same two paths
     // 0) v2.0 envelope: this night's slice of the authoritative top-level ganglior_events[]
     if (_topEvents) {
       events = (_eventBuckets[ni] || []).slice();
@@ -9204,6 +9227,7 @@ function adaptOxyDex(json, filename) {
       var rr = _eventsFromEnvelope({ ganglior_events: n.ganglior_events, startEpochMs: t0Ms }, 'OxyDex');
       events = rr.events;
       _nDropped = rr.nDropped;
+      _nNoAnchor = rr.nNoAnchor;
     } else {
       // 2) synthesize desaturation events from the desat profile
       var dp = n.desatProfile || n.desat || null;
@@ -9383,6 +9407,8 @@ function adaptOxyDex(json, filename) {
          builder count it once. `null` says no path here counted, and branch 2 publishes its own
          `summary.undatedEvents` instead. */
       nEventsDropped: _nDropped != null ? { total: _nDropped, reason: 'no-stamp' } : _topDropped != null ? { total: _topDropped, reason: 'no-stamp', perFile: true } : null,
+      // IZ-1 — the same two paths, the other refusal: a `t`-only row beside a start no one declared.
+      nEventsUndated: _nNoAnchor != null ? { total: _nNoAnchor, reason: 'no-date-anchor' } : _topNoAnchor != null ? { total: _topNoAnchor, reason: 'no-date-anchor', perFile: true } : null,
       raw: n,
       _src: filename
     });
@@ -9411,19 +9437,40 @@ var MULTI_CARRIERS = [
 /* ∅ A3 — ONE WARNING PER FILE, from the counts the adapters measured. A reader who sees a node with
    0 events must also see that the file HELD events this path could not place. A `null` count is an
    adapter that never counted, and it raises no warning: an unknown count is not a zero. */
-function _dropWarnings(recs, filename) {
+function _dropTotal(recs, key) {
   var tot = 0,
     perFile = 0;
   for (var i = 0; i < (recs || []).length; i++) {
-    var d = recs[i] && recs[i].nEventsDropped;
+    var d = recs[i] && recs[i][key];
     if (!d || typeof d.total !== 'number' || !isFinite(d.total)) continue;
     // a perFile count describes the whole file and rides on every record of it, so take it once
     if (d.perFile) perFile = Math.max(perFile, d.total);
     else tot += d.total;
   }
-  tot += perFile;
-  if (!tot) return [];
-  return ['"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'];
+  return tot + perFile;
+}
+function _dropWarnings(recs, filename) {
+  var tot = _dropTotal(recs, 'nEventsDropped');
+  /* IZ-1 — the second refusal gets its own line, because its cause and its remedy differ: the row
+     has a clock time, and what the file lacks is a declared start. */
+  var und = _dropTotal(recs, 'nEventsUndated');
+  var undLine = und
+    ? [
+        '"' +
+          (filename || 'file') +
+          '" — ' +
+          und +
+          ' event' +
+          (und === 1 ? '' : 's') +
+          ' carried a clock time and no date, and the file declares no start, so the fusion placed ' +
+          (und === 1 ? 'it' : 'them') +
+          ' on no day (no-date-anchor)'
+      ]
+    : [];
+  if (!tot) return undLine;
+  return undLine.concat([
+    '"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'
+  ]);
 }
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
@@ -9716,11 +9763,24 @@ function segmentsOverlap(a, b) {
   if (!sa) sa = wa ? [[wa.startMs, wa.endMs]] : null;
   if (!sb) sb = wb ? [[wb.startMs, wb.endMs]] : null;
   if (!sa || !sb) return null;
+  /* ── IZ-1 · THE SAME ZONE RULE AS THE TWO SIBLINGS BELOW (Tern batch 244, shape 3) ────────────────
+     This intersected the wall-clock segments as written. `overlapInterval` and `overlapIntervals`
+     shift both records onto real instants when BOTH declare an `offsetMin` and the two differ. So
+     for one pair of sparse records in two zones, `_mayOverlap` answered from one frame and the
+     published intervals came from the other: two records one real hour apart could read as a full
+     overlap here and as 60 fewer minutes there. The rule is now the one rule. With no declared
+     offset on either side, or two equal ones, both shifts are 0 and the answer is the old answer. */
+  var shA = 0,
+    shB = 0;
+  if (a.offsetMin != null && b.offsetMin != null && a.offsetMin !== b.offsetMin) {
+    shA = a.offsetMin * 60000;
+    shB = b.offsetMin * 60000;
+  }
   var totalMs = 0;
   for (var i = 0; i < sa.length; i++) {
     for (var j = 0; j < sb.length; j++) {
-      var s = Math.max(sa[i][0], sb[j][0]),
-        e = Math.min(sa[i][1], sb[j][1]);
+      var s = Math.max(sa[i][0] - shA, sb[j][0] - shB),
+        e = Math.min(sa[i][1] - shA, sb[j][1] - shB);
       if (e > s) totalMs += e - s;
     }
   }
@@ -20620,6 +20680,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var d = r && r.nEventsDropped;
     if (d && typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
       out += ' <span class="chip-warn">· ' + d.total + ' unstamped' + (d.perFile ? ' in this file' : '') + '</span>';
+    }
+    // IZ-1 — a `t`-only row beside an undeclared start: a clock time on no day, so it reads "undated".
+    var nd = r && r.nEventsUndated;
+    if (nd && typeof nd.total === 'number' && isFinite(nd.total) && nd.total > 0) {
+      out += ' <span class="chip-warn">· ' + nd.total + ' undated' + (nd.perFile ? ' in this file' : '') + '</span>';
     }
     var u = r && r.summary && r.summary.undatedEvents;
     if (typeof u === 'number' && isFinite(u) && u > 0) {
