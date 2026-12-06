@@ -332,7 +332,17 @@
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
-      'rowsDropped'
+      'rowsDropped',
+      /* `coverage` on the per-element block, the twin of the `recording.coverage` key declared
+         above and the same content per night: `{ kind, spanSec, segments[], recordedSec, n,
+         source }`, which `dex-export.js coverageFromSegments` builds. Measured 2026-12-06 on a
+         two-segment OxyDex night — the scrub reported `scrubDropped: ["nights[].coverage"]`, so a
+         multi-night export left the app with no coverage on any night, and a ring dropout counted
+         as recorded time in the consumer. The envelope twin survived the same scrub, which is why
+         a single-night export kept its claim and every multi-night one lost it. It names no
+         device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
+         and `recording.startEpochMs` already state. */
+      'coverage'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [

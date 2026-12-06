@@ -10218,6 +10218,16 @@
       // What the parser could not read ships with the night, clean case included (∅): a reader cannot
       // tell "counted, nothing dropped" from "no counter on this path" unless the clean case says so.
       rowsDropped: n.rowsDropped || null,
+      /* ∅ SPARSE COVERAGE TRAVELS WITH EVERY NIGHT, not with single-night exports alone (residue
+         `2026-12-05-a-multi-night-oxydex-export-states-no-per-night-coverage`). The night object has
+         carried `coverage` since INTEGRATOR-GAP-AWARE-OVERLAP part 2 (`:4235`), and the single-night
+         writer puts it on `recording.coverage` (`:10781`). This element wrote no `coverage` key, so
+         `adaptOxyDex` read null for every night of a multi-night export, `recSegments` fell back to
+         the envelope, and a ring dropout inside such a night counted as recorded time in the overlap
+         hours. The key rides the night it describes, where a coverage claim is a claim about ONE
+         recording. Written only when the night declares one, so a contiguous night's export bytes do
+         not move, and `null` is never spelled as a full-coverage number. */
+      ...(n.coverage ? { coverage: n.coverage } : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
       ...(n.startSource ? { startSource: n.startSource } : {}),
       ...(Array.isArray(n.clockSeams) && n.clockSeams.length ? { clockSeams: n.clockSeams } : {}),
