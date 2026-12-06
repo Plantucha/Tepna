@@ -69374,6 +69374,79 @@
         )
       );
     });
+    group('GXC-1 (Shrike 308) — a day weighs the share of itself it covers, and a day row carries the record wear days', 'glucodex-dsp · glucodex-cross · absence · ∅ · gxc1', function (T) {
+      var G = env.GLUDSP;
+      var X = env.GluCross;
+      if (!G || typeof G.analyze !== 'function' || !X || typeof X.crossNightBlock !== 'function') {
+        T.ok('GLUDSP.analyze and GluCross.crossNightBlock are available', false, 'not loaded');
+        return;
+      }
+      var M5 = 300000;
+      /* F1 · THE DEFECT. `weightOf` answered 1 for every row, so three days of 30 minutes at
+           TIR 100 outvoted one full day at TIR 0 and the block published 75. The rows below are the
+           report's own P2 population. */
+      function row(i, pct, tir) {
+        return {
+          day: '2026-05-0' + (1 + i),
+          startMs: Date.UTC(2026, 4, 1 + i, 0, 0, 0),
+          n: 288,
+          mean: 120,
+          gmi: 6.5,
+          cv: 30,
+          tir: tir,
+          tbr: 0,
+          tar: 100 - tir,
+          nMeasured: 288,
+          cellsInDay: 288,
+          coverageOf: 288,
+          coveragePct: pct
+        };
+      }
+      var mixed = X.crossNightBlock([row(0, 100, 0), row(1, 2.1, 100), row(2, 2.1, 100), row(3, 2.1, 100)]);
+      T.eq('F1 · the window declares coverage weighting', mixed.window.coverageWeighted, true);
+      T.ok('F1 · one full day at TIR 0 outweighs three 30-minute days at TIR 100', mixed.metrics.tir.central.mean < 25, 'mean ' + mixed.metrics.tir.central.mean);
+      T.eq('F1 · the three thin days are named as low quality', mixed.window.lowQualityCount, 3);
+      T.eq('F1 · and every weight was measured, so none is absent', mixed.window.weightAbsentCount, 0);
+      var full = X.crossNightBlock([row(0, 100, 0), row(1, 100, 100), row(2, 100, 100), row(3, 100, 100)]);
+      T.eq('F1 · CONTROL · four full days still read the plain mean 75', full.metrics.tir.central.mean, 75);
+      T.eq('F1 · CONTROL · and no full day is low quality', full.window.lowQualityCount, 0);
+      /* ∅ · a day whose cadence nobody measured answers null, never 1 and never 0. The envelope
+           holds such a row at full weight and reads `lowQuality` null, because an unknown coverage
+           is not a low one. */
+      var unk = X.crossNightBlock([row(0, null, 0), row(1, null, 100), row(2, null, 100), row(3, null, 100)]);
+      T.eq('∅ · an unmeasured coverage is weight-ABSENT', unk.window.weightAbsentCount, 4);
+      T.eq('∅ · an unknown coverage is not a low one', unk.window.lowQualityCount, 0);
+      T.eq('∅ · and the rows keep the plain mean, never a fabricated weight', unk.metrics.tir.central.mean, 75);
+      /* F2 · `glucodex-cross.js` reads `gmiDays` off each day row. No row carried it, so the
+           short-record label never fired on the shipped road. */
+      var t0 = Date.UTC(2026, 4, 10, 6, 0, 0);
+      var tt = [];
+      var vv = [];
+      for (var i = 0; i < 72; i++) {
+        tt.push(t0 + i * M5);
+        vv.push(120);
+      }
+      var six = G.analyze({ tMs: tt, vMgdl: vv, unit: 'mg/dL', t0Ms: t0 }, null, {});
+      T.eq('ANTI-VACUITY · the rate is measured', six.cadence, 5);
+      T.eq('F2 · one day row publishes', six.daily.length, 1);
+      T.eq('F2 · the day row carries the record wear days', six.daily[0].gmiDays, six.gmiDays);
+      T.ok('F2 · and that is under the 14-day consensus floor', six.daily[0].gmiDays < 14, String(six.daily[0].gmiDays));
+      var sixB = X.crossNightBlock(six.daily);
+      T.eq('F2 · the short-record GMI label now fires on the shipped road', sixB.metrics.gmi.gmiLabel, 'GMI (under 14 d)');
+      T.eq('F2 · and the short record is counted', sixB.metrics.gmi.gmiShortRecords, 1);
+      T.eq('F2 · and the days ride beside the number, never as a null', JSON.stringify(sixB.metrics.gmi.gmiDays), JSON.stringify([six.gmiDays]));
+      /* CONTROL · a record whose cadence nobody measured writes a null, and the label does not
+           read a null as a short record. */
+      var H = 3600000;
+      var st = [];
+      var sv = [];
+      for (var k = 0; k < 24; k++) {
+        st.push(Date.UTC(2026, 4, 10, 2, 0, 0) + k * 5 * H);
+        sv.push(120);
+      }
+      var slow = G.analyze({ tMs: st, vMgdl: sv, unit: 'mg/dL', t0Ms: Date.UTC(2026, 4, 10, 2, 0, 0) }, null, {});
+      T.eq('∅ · CONTROL · an unmeasured rate writes a null wear length on the record', JSON.stringify(slow.gmiDays), 'null');
+    });
     group('GlucoDex GH-1 — a record with no night reading withholds the night lows, and the cross GMI carries its days of wear', 'glucodex-dsp · cross · absence', function (T) {
       var G = env.GLUDSP;
       var X = env.GluCross;
@@ -125601,7 +125674,13 @@
         T.eq('GlucoDex GLU_DEFS is the id-keyed projection of METRICS', Object.keys(GU.GLU_DEFS || {}).sort(), ['cv', 'gmi', 'mean', 'timeAbove', 'timeBelow', 'tir']);
         T.eq('GlucoDex n flows through (8 days)', guB.metrics.mean.n, 8);
         T.eq("GlucoDex unit is 'day' (one CGM day — not a night, and not the wear)", guB.window.unit, 'day');
-        T.eq('GlucoDex window.coverageWeighted = false (a perDay row states no coverage fraction)', guB.window.coverageWeighted, false);
+        /* GXC-1 F1 (Shrike 308) · the flag flipped DELIBERATELY. `perDay` ships `coveragePct`, so
+           `weightOf` reads it and the window declares coverage weighting. These stub rows carry no
+           `coveragePct`, so each weight is UNMEASURED: §∅ holds the row at full weight and reads
+           `lowQuality` as null, because an unknown coverage is not a low one. */
+        T.eq('GlucoDex window.coverageWeighted = true (perDay ships coveragePct, and weightOf reads it)', guB.window.coverageWeighted, true);
+        T.eq('GXC-1 · a stub row with no coveragePct is weight-ABSENT, never weight 0', guB.window.weightAbsentCount, 8);
+        T.eq('GXC-1 · an unknown coverage is not a low one', guB.window.lowQualityCount, 0);
         T.eq('GlucoDex window.count = 8 days', guB.window.count, 8);
         T.eq('GlucoDex window.spanDays = 7 (first to last of 8 consecutive days)', guB.window.spanDays, 7);
         T.eq('GlucoDex mean rising + good:down → declining', guB.metrics.mean.trend.label, 'declining');

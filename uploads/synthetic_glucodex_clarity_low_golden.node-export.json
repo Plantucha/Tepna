@@ -3059,7 +3059,7 @@
       "lastT0Ms": 1778457600000,
       "spanDays": 1,
       "undatedCount": 0,
-      "coverageWeighted": false,
+      "coverageWeighted": true,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
       "weightAbsentCount": 0
@@ -3073,7 +3073,7 @@
         "cite": null,
         "n": 2,
         "central": {
-          "mean": 102.5,
+          "mean": 102.49,
           "sd": 0.7,
           "median": 102.5,
           "iqr": 0.5,
@@ -3165,11 +3165,11 @@
         "undatedKept": 0,
         "orderBasis": "date",
         "gmiDays": [
-          null,
-          null
+          2,
+          2
         ],
-        "gmiShortRecords": 0,
-        "gmiLabel": "GMI"
+        "gmiShortRecords": 2,
+        "gmiLabel": "GMI (under 14 d)"
       },
       "cv": {
         "label": "CV",
@@ -3229,7 +3229,7 @@
         "cite": null,
         "n": 2,
         "central": {
-          "mean": 98.95,
+          "mean": 98.96,
           "sd": 1.5,
           "median": 98.95,
           "iqr": 1,
@@ -3279,13 +3279,13 @@
         "cite": null,
         "n": 2,
         "central": {
-          "mean": 1.05,
+          "mean": 1.04,
           "sd": 1.5,
           "median": 1.05,
           "iqr": 1.1,
           "min": 0,
           "max": 2.1,
-          "cv": 141.4
+          "cv": 142.9
         },
         "trend": {
           "slopePerIndex": -2.1,
@@ -3377,7 +3377,7 @@
         "i": 0,
         "t0Ms": 1778371200000,
         "date": "2026-05-10",
-        "weight": 1,
+        "weight": 0.979,
         "lowQuality": false,
         "values": {
           "mean": 103,

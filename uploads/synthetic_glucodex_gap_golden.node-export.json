@@ -4503,7 +4503,7 @@
       "lastT0Ms": 1777939200000,
       "spanDays": 2,
       "undatedCount": 0,
-      "coverageWeighted": false,
+      "coverageWeighted": true,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
       "weightAbsentCount": 0
@@ -4517,21 +4517,21 @@
         "cite": null,
         "n": 3,
         "central": {
-          "mean": 103.33,
+          "mean": 103.07,
           "sd": 1.5,
           "median": 103,
           "iqr": 1.5,
           "min": 102,
           "max": 105,
-          "cv": 1.5
+          "cv": 1.4
         },
         "trend": {
-          "slopePerIndex": 0.5,
-          "slopePerDay": 0.5,
+          "slopePerIndex": 0.556,
+          "slopePerDay": 0.56,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0.11,
-          "r2date": 0.11,
+          "r2": 0.17,
+          "r2date": 0.17,
           "mannKendall": {
             "tau": 0.33,
             "p": 1
@@ -4542,9 +4542,9 @@
         "change": null,
         "baseline": {
           "window": "prior-2",
-          "mean": 103.5,
+          "mean": 103.11,
           "sd": 2.1,
-          "zLatest": -0.24,
+          "zLatest": -0.05,
           "zItem": 2,
           "zT0Ms": 1777939200000,
           "zSaturated": false,
@@ -4609,12 +4609,12 @@
         "undatedKept": 0,
         "orderBasis": "date",
         "gmiDays": [
-          null,
-          null,
-          null
+          2.42,
+          2.42,
+          2.42
         ],
-        "gmiShortRecords": 0,
-        "gmiLabel": "GMI"
+        "gmiShortRecords": 3,
+        "gmiLabel": "GMI (under 14 d)"
       },
       "cv": {
         "label": "CV",
@@ -4624,21 +4624,21 @@
         "cite": null,
         "n": 3,
         "central": {
-          "mean": 14.5,
-          "sd": 1,
+          "mean": 14.58,
+          "sd": 0.9,
           "median": 14.4,
           "iqr": 0.9,
           "min": 13.6,
           "max": 15.5,
-          "cv": 6.6
+          "cv": 6.2
         },
         "trend": {
-          "slopePerIndex": 0.55,
-          "slopePerDay": 0.55,
+          "slopePerIndex": 0.52,
+          "slopePerDay": 0.52,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0.33,
-          "r2date": 0.33,
+          "r2": 0.38,
+          "r2date": 0.38,
           "mannKendall": {
             "tau": 0.33,
             "p": 1
@@ -4649,9 +4649,9 @@
         "change": null,
         "baseline": {
           "window": "prior-2",
-          "mean": 14,
+          "mean": 14.1,
           "sd": 0.6,
-          "zLatest": 2.65,
+          "zLatest": 2.47,
           "zItem": 2,
           "zT0Ms": 1777939200000,
           "zSaturated": false,
@@ -4837,7 +4837,7 @@
         "i": 1,
         "t0Ms": 1777852800000,
         "date": "2026-05-04",
-        "weight": 1,
+        "weight": 0.587,
         "lowQuality": false,
         "values": {
           "mean": 105,
@@ -4852,7 +4852,7 @@
         "i": 2,
         "t0Ms": 1777939200000,
         "date": "2026-05-05",
-        "weight": 1,
+        "weight": 0.833,
         "lowQuality": false,
         "values": {
           "mean": 103,
@@ -4865,7 +4865,7 @@
       }
     ],
     "headline": [
-      "CV +2.65σ vs your 2-night baseline"
+      "CV +2.47σ vs your 2-night baseline"
     ]
   },
   "crossNightRefused": {
