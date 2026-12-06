@@ -3715,7 +3715,11 @@
   }
   /* A parsed JSON object → the companion, or null when it is not one. Strict on the fields the shift
      reads: a companion whose zones or window are not numbers cannot be placed, so it is refused, never
-     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason. */
+     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason.
+     CZJ-1 · `hostZoneMin: null` is legal too, since CC-ZONE (#7240): the box zone changed inside the
+     therapy (`clock-seam`) or the end of the therapy is unread (`edf-span-unread`). The companion is
+     kept with `hostZoneReason`, and `clockAlignment` refuses it under that name. A MISSING or
+     non-numeric `hostZoneMin` is still malformed: only an explicit null is a measured absence. */
   function parseClockCompanion(obj, name) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
     var named = typeof name === 'string' && /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(name);
@@ -3725,7 +3729,8 @@
       hi = Array.isArray(w) ? _ccNum(w[1]) : null;
     var dz = _ccNum(obj.deviceZoneMin),
       hz = _ccNum(obj.hostZoneMin);
-    if (lo == null || hi == null || hi < lo || dz == null || hz == null) return null;
+    if (lo == null || hi == null || hi < lo || dz == null) return null;
+    if (hz == null && obj.hostZoneMin !== null) return null; // absent or non-numeric: malformed, never a seam
     var off = _ccNum(obj.offsetSec);
     if (obj.offsetSec != null && off == null) return null; // a present, non-numeric offset is malformed
     var hs = obj.hostSync && typeof obj.hostSync === 'object' ? obj.hostSync : null;
@@ -3735,6 +3740,10 @@
       reason: typeof obj.reason === 'string' ? obj.reason : off == null ? 'offset-absent' : null,
       deviceZoneMin: dz,
       hostZoneMin: hz,
+      hostZoneReason: hz != null ? null : typeof obj.hostZoneReason === 'string' ? obj.hostZoneReason : 'host-zone-absent',
+      hostZoneStartMin: _ccNum(obj.hostZoneStartMin),
+      hostZoneEndMin: _ccNum(obj.hostZoneEndMin),
+      crossesZoneChange: typeof obj.crossesZoneChange === 'boolean' ? obj.crossesZoneChange : null,
       windowDeviceEpochS: [lo, hi],
       anchors: _ccNum(obj.anchors),
       spanS: _ccNum(obj.spanS),
@@ -3783,6 +3792,9 @@
        are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
     if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
     var c = meas[0];
+    /* CZJ-1 · a measured offset without ONE box zone cannot be placed: a zone change inside the therapy
+       is a seam, and a seam refuses under its own name (owner ruling 2026-09-17). */
+    if (c.hostZoneMin == null) return _ccNone(c.hostZoneReason || 'host-zone-absent', c);
     var held = !!(c.hostSync && c.hostSync.held === true);
     var zoneShiftMin = c.hostZoneMin - c.deviceZoneMin;
     return {
