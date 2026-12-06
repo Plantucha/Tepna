@@ -131997,6 +131997,80 @@
       }
     });
 
+    /* ── CGA-1B · Shrike 364 A3 — the synthetic marker rides the record, and one node that
+       published the generator's output as measured now states it. */
+    group('CGA-1B · a generated night carries its own synthetic marker', 'dex-patient-gen · synth-gen · known-answer · §∅', function (T) {
+      var PG = env.DexPatientGen;
+      if (!PG || typeof PG.buildNights !== 'function' || !env.SYNTH) {
+        T.ok('DexPatientGen and SYNTH are reachable', false, 'env.DexPatientGen / env.SYNTH absent in this lane');
+        return;
+      }
+      /* §∅ — THE RECORD HELD NO MARKER. The only carrier was an opt-in `chip()` call in each app,
+         and `hrvdex-app.js` never made it, so a generated patient entered the HRV table through the
+         path a dropped Welltory export takes. */
+      var nights = PG.buildNights('severe', 2);
+      T.ok('two nights come back', Array.isArray(nights) && nights.length === 2, 'nights=' + (nights && nights.length));
+      if (!nights || nights.length !== 2) return;
+      T.eq(
+        'each night states that it is generated, by which profile and from which generator',
+        JSON.stringify(
+          nights.map(function (tl) {
+            return [tl.synthetic, tl.syntheticProfile, tl.syntheticGenerator];
+          })
+        ),
+        JSON.stringify([
+          [true, 'severe', 'dex-patient-gen'],
+          [true, 'severe', 'dex-patient-gen']
+        ])
+      );
+      T.ok('…and the two nights carry two different seeds', nights[0].syntheticSeed !== nights[1].syntheticSeed, nights[0].syntheticSeed + ' vs ' + nights[1].syntheticSeed);
+
+      /* A profile id the table does not hold fell back to `baseline` in SILENCE, and `resolve` ran
+         the same fallback a second time on its own copy. Both ids ride the night now. */
+      var fell = PG.buildNights('no-such-profile', 1);
+      T.eq(
+        'an unknown profile states the id it used and the id it was asked for',
+        JSON.stringify([fell[0].syntheticProfile, fell[0].syntheticRequested]),
+        JSON.stringify(['baseline', 'no-such-profile'])
+      );
+
+      var r = PG.resolve('cpap', 3);
+      T.eq(
+        'the answer carries the marker beside the profile it ran',
+        JSON.stringify({ s: r.synthetic, p: r.profile, q: r.requested, d: r.days, g: r.generator, k: typeof r.seed }),
+        JSON.stringify({ s: true, p: 'cpap', q: 'cpap', d: 3, g: 'dex-patient-gen', k: 'number' })
+      );
+      T.eq('a resolved fallback names both ids on the answer too', JSON.stringify([PG.resolve('nope', 1).profile, PG.resolve('nope', 1).requested]), JSON.stringify(['baseline', 'nope']));
+
+      /* The caption is the ONLY place a reader learns the data is generated, so it refuses an
+         object with no marker rather than printing the word over anything it is handed. */
+      T.eq('the chip over no record refuses by name', PG.chip(null), 'unmarked generator record — no synthetic marker');
+      T.eq('the chip over an unmarked object refuses the same way', PG.chip({ days: 3, label: 'untreated OSA' }), 'unmarked generator record — no synthetic marker');
+      T.eq('a marked record gives the caption', PG.chip(PG.resolve('healthy', 7)), 'synthetic · 7-day · healthy');
+      T.eq('…and a fallback profile says what it was asked for', PG.chip(PG.resolve('nope', 1)), 'synthetic · 1-day · untreated OSA (asked for "nope")');
+    });
+
+    group('CGA-1B · the HRVDex generator states the nights it generated', 'hrvdex-app · dex-patient-gen · source-parity · §∅', function (T) {
+      var src = (env.sources || {})['hrvdex-app.js'] || '';
+      if (!src) {
+        T.skip('hrvdex-app.js readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      /* §∅ — the six sibling nodes each say "synthetic" somewhere: a chip, a filename, or a schema
+         field. This one said nothing. An HRVDex import is ADDITIVE, so the caption names the DATES
+         it describes rather than the table, and a mixed table cannot read as a generated one. */
+      T.ok('the node has a chip writer', /function showSynthChip\(text\)/.test(src), 'pattern: showSynthChip');
+      T.ok('the generator calls it through the shared caption', /showSynthChip\(DexPatientGen\.chip\(r\)/.test(src), 'pattern: the call site');
+      T.ok('…and names the dates it generated', /dates\[0\] \+ ' to ' \+ dates\[dates\.length - 1\]/.test(src), 'pattern: the date span');
+      T.ok('a run with no dated night says so rather than printing an empty span', /no dated night/.test(src), 'pattern: the undated branch');
+      var gen = (env.sources || {})['dex-patient-gen.js'] || '';
+      if (!gen) {
+        T.skip('dex-patient-gen.js readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      T.ok('the module ships the chip rule, so a node adds no per-app CSS', /\.synth-chip\{/.test(gen), 'pattern: .synth-chip');
+    });
+
     group('GlucoDex synthetic coherence (DexPatientGen → renderGlucoAll → parseCSV)', 'dex-patient-gen · synth-gen · glucodex-dsp', function (T) {
       var DPG = env.DexPatientGen,
         S = env.SYNTH,

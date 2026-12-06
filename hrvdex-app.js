@@ -93,6 +93,15 @@ function loadPasted() {
 }
 
 // ── Synthetic patient generator (shared coherence engine · dex-patient-gen.js) ──
+/* The generator chip. §∅ — an HRVDex import is ADDITIVE, so a later Welltory drop stacks real
+   nights beside the generated ones. The caption therefore names the DATES it describes rather than
+   the table, and a mixed table cannot read as a wholly generated one. */
+function showSynthChip(text) {
+  const el = document.getElementById('synthChip');
+  if (!el) return;
+  el.textContent = text || '';
+  el.classList.toggle('show', !!text);
+}
 // HRV is multi-day by nature → render N nights for one patient as a Welltory CSV.
 function genSyntheticPatient() {
   if (!window.DexPatientGen || !window.SYNTH) {
@@ -101,6 +110,16 @@ function genSyntheticPatient() {
   const r = DexPatientGen.fromControls('genScenario', 'genDays');
   if (!r) return;
   document.getElementById('pasteArea').value = SYNTH.renderHRVAll(r.tls);
+  /* §∅ — THIS NODE PUBLISHED THE GENERATOR'S OUTPUT AS MEASURED. The six sibling nodes each say
+     "synthetic" somewhere — a chip, a filename, or a schema field — and this one said nothing, so a
+     generated patient entered the table through the same path a dropped Welltory export takes. The
+     record carries `synthetic` now, and this surface states it. */
+  var dates = r.tls
+    .map(function (tl) {
+      return tl && tl.cfg ? tl.cfg.date : null;
+    })
+    .filter(Boolean);
+  showSynthChip(DexPatientGen.chip(r) + (dates.length ? ' · ' + dates[0] + ' to ' + dates[dates.length - 1] : ' · no dated night'));
   // Generating a fresh synthetic patient REPLACES the table (a new subject, not more data).
   parseCSV(document.getElementById('pasteArea').value, { replace: true });
 }
