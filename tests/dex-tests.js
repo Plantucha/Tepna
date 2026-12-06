@@ -121664,6 +121664,75 @@
       T.eq('…while it does NOT name the key this row is about', (scr.schema.scrubDropped || []).indexOf('recording.offsetSegments') >= 0, false);
     });
 
+    /* ════ EXPORT-SCRUB-ALLOWLIST · A PER-NIGHT COVERAGE CLAIM SURVIVES THE SCRUB ════
+       Residue `2026-12-05-a-multi-night-oxydex-export-states-no-per-night-coverage`, second half.
+       `oxyBuildNightElement` now writes `coverage` on the night it describes, and `ALLOW.element`
+       never declared the key, so `dexScrubExport` deleted it again on the way out of the app — the
+       default-ON scrub is the road every real export takes. Measured 2026-12-06 on a two-segment
+       OxyDex night: the scrub reported `scrubDropped: ["nights[].coverage"]` while the envelope
+       twin `recording.coverage` survived, which is exactly why a single-night export kept its
+       claim and every multi-night one lost it. The browser GATE C leg
+       (`app exportJSON() ≡ compute()`) reads the scrubbed payload, so it named the drop by value.
+       A SEPARATE GROUP with its own control, for the same reason the offset group above is one:
+       the five-declarations group asserts `scrubDropped` by exact value. The control is
+       `recording.clockSeams`, undeclared by deliberate decision. RED before the declaration. */
+    group('EXPORT-SCRUB-ALLOWLIST · a scrubbed export keeps the coverage claim of every night', 'dex-export · export-schema · scrub · coverage · absence · plant', function (T) {
+      var DX = env.DexExport;
+      if (!(DX && typeof DX.scrubExport === 'function')) {
+        T.ok('env.DexExport.scrubExport available', false, 'namespace not wired — gate skipped');
+        return;
+      }
+      /* The block `dex-export.js coverageFromSegments` builds, with the two numbers that answer
+         different questions: `spanSec` is the envelope, `recordedSec` is the data. */
+      function cov(a, b) {
+        return {
+          kind: 'sparse',
+          spanSec: 27599,
+          segments: [
+            { startMs: a, durSec: 12695 },
+            { startMs: b, durSec: 14833 }
+          ],
+          recordedSec: 27528,
+          nWithDuration: 2,
+          n: 2,
+          source: 'sensor-dropout'
+        };
+      }
+      var raw = {
+        schema: { name: 'ganglior.node-export', node: 'OxyDex', multiNight: true },
+        recording: {
+          startEpochMs: 1778541000000,
+          contentId: 'cid',
+          coverage: cov(1778541000000, 1778553766000),
+          /* THE CONTROL · the per-seam detail list the allow-list leaves undeclared. */
+          clockSeams: [{ idx: 7, deviceStepMs: 20000, phoneDeltaMs: null }]
+        },
+        nights: [
+          { date: '2026-06-10', t0Ms: 1778541000000, coverage: cov(1778541000000, 1778553766000), stats: { meanSpo2: 94.1 } },
+          /* The second night declares NO claim, because it is contiguous. */
+          { date: '2026-06-11', t0Ms: 1778627400000, stats: { meanSpo2: 95.2 } }
+        ]
+      };
+      var scr = DX.scrubExport(raw);
+      var n0 = scr.nights[0],
+        n1 = scr.nights[1];
+
+      // ── the claim SURVIVES on the night that makes one, read back by value ──
+      T.ok('the night keeps its coverage block', !!n0.coverage, 'keys=' + Object.keys(n0).join());
+      T.eq('…whole, all seven keys of the builder', Object.keys(n0.coverage).join(), 'kind,spanSec,segments,recordedSec,nWithDuration,n,source');
+      T.eq('…with recordedSec as the DATA and spanSec as the envelope', [n0.coverage.recordedSec, n0.coverage.spanSec].join(), '27528,27599');
+      T.eq('…and both segments, so the hole between them is still visible', n0.coverage.segments.length, 2);
+      T.eq('…each keeping its own start and duration', [n0.coverage.segments[1].startMs, n0.coverage.segments[1].durSec].join(), '1778553766000,14833');
+      T.eq('§∅ · the contiguous night still declares NO key, never a fabricated 100 %', 'coverage' in n1, false);
+      T.eq('…and the scrub does not name an absence as a drop', (scr.schema.scrubDropped || []).indexOf('nights[].coverage') >= 0, false);
+      T.ok('the envelope twin survives too, so a single-night reader is unchanged', !!scr.recording.coverage && scr.recording.coverage.recordedSec === 27528);
+
+      /* ── ANTI-VACUITY · the allow-list did not turn into everything ── */
+      T.eq('the undeclared per-seam detail list is still dropped', 'clockSeams' in scr.recording, false);
+      T.eq('…and the report names that drop', (scr.schema.scrubDropped || []).indexOf('recording.clockSeams') >= 0, true);
+      T.eq('the document states it was scrubbed', scr.schema.scrubbed, true);
+    });
+
     /* ════ SELF-INGEST §5 — A PER-ELEMENT ENVELOPE IS SCRUBBED TOO (the shape F13 never planted) ════
        `_scrubElement` scrubbed `el.provenance` and `el.recording` and never visited
        `el.schema.provenance`, while `scrubExport` reduces `schema.provenance` at the TOP level only.
@@ -148064,6 +148133,114 @@
         Math.abs(dm * 60 - cov.spanSec) < 5 && Math.abs(dm * 60 - cov.recordedSec) > 500,
         'durationMin*60=' + (dm * 60).toFixed(0) + 's · spanSec=' + cov.spanSec.toFixed(0) + ' · recordedSec=' + cov.recordedSec.toFixed(0)
       );
+    });
+
+    /* ════ A COVERAGE CLAIM RIDES THE NIGHT IT DESCRIBES ═══════════════════════════════════════════
+       Residue `2026-12-05-a-multi-night-oxydex-export-states-no-per-night-coverage`, read by another
+       session as board #13324 against main `38663279e`.
+
+       `oxyCoverage` builds the block (`oxydex-dsp.js:4235` puts it on the night object), and
+       `oxydex-app.js exportJSON` copies it to `recording.coverage` when `nights.length === 1`. A
+       two-night export reached the fusion layer with the block nowhere: `oxyBuildNightElement` wrote
+       no `coverage` key, `adaptOxyDex` read null for each night, and `recSegments` fell back to the
+       envelope. A ring dropout inside such a night then counted as recorded time in the overlap
+       hours — the §∅ shape, where the absent measurement arrives as a plausible full number.
+
+       The remedy puts the key on the night element, which is the only per-night road in the export,
+       and `adaptOxyDex` already reads `n.coverage` before the envelope. Two legs are the contract
+       here, and they pull in opposite directions: a night WITH a claim carries it, and a contiguous
+       night carries NO key, so a contiguous export's bytes do not move and no night ever publishes a
+       fabricated 100 %. The single-night `recording.coverage` road stays as it is, because the
+       envelope block answers a question about the recording rather than about one night. ════ */
+    group('a per-night coverage claim reaches the export element, and a contiguous night declares none', 'oxydex-dsp · export · per-night-coverage', function (T) {
+      var NS = env.OxyDex || env.OxyDSP || null;
+      var OD = (NS && NS._bare) || NS;
+      var B = OD && (OD.oxyBuildNightElement || OD.buildNightElement);
+      var cover = NS && NS.coverage;
+      if (typeof B !== 'function') {
+        T.skip('oxyBuildNightElement not in env — wire env.OxyDex into this lane');
+        return;
+      }
+
+      /* The block comes from the real builder where it is reachable, so the leg reads the shape the
+         node actually publishes rather than a hand-typed twin. */
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var real = null;
+      if (typeof cover === 'function') {
+        var rows = function (n, from) {
+          var a = [];
+          for (var i = 0; i < n; i++) {
+            var ms = (from || t0) + i * 1000;
+            a.push({ tMs: ms, t: new Date(ms), spo2: 96, hr: 58, motion: 0, pi: null });
+          }
+          return a;
+        };
+        var gapped = rows(1800).concat(rows(1800, t0 + (1800 + 600) * 1000));
+        real = cover(gapped, t0);
+        T.ok(
+          'ANTI-VACUITY · the real builder answers a block for a gapped night',
+          !!real && real.spanSec != null && real.recordedSec != null,
+          JSON.stringify(real && { kind: real.kind, spanSec: real.spanSec, recordedSec: real.recordedSec })
+        );
+      }
+      var block = real || {
+        kind: 'sparse',
+        spanSec: 4200,
+        recordedSec: 3600,
+        source: 'sensor-dropout',
+        segments: [
+          { startMs: t0, endMs: t0 + 1800000 },
+          { startMs: t0 + 2400000, endMs: t0 + 4200000 }
+        ]
+      };
+
+      // ── a night that declares a hole carries the claim on its own element ──
+      var withCov = B({ date: '2026-06-10', t0Ms: t0, coverage: block });
+      T.ok('a night holding a coverage block exports a `coverage` key', 'coverage' in withCov, 'keys: ' + Object.keys(withCov).slice(0, 8).join(','));
+      T.eq('…and the block travels unchanged, so recordedSec stays the DATA', JSON.stringify(withCov.coverage), JSON.stringify(block));
+
+      // ── and a contiguous night publishes no key at all ──
+      var noCov = B({ date: '2026-06-11', t0Ms: t0 });
+      T.ok('a night with no claim exports NO `coverage` key, never a fabricated 100 %', !('coverage' in noCov), 'coverage=' + JSON.stringify(noCov.coverage));
+      T.ok('…and an explicit null is the same absence, not a null-valued key', !('coverage' in B({ date: '2026-06-11', t0Ms: t0, coverage: null })));
+
+      /* ── the multi-night case the row names: every night of the array answers for itself ── */
+      var arr = [
+        { date: '2026-06-10', t0Ms: t0, coverage: block },
+        { date: '2026-06-11', t0Ms: t0 + 86400000 }
+      ].map(function (n) {
+        return B(n);
+      });
+      T.eq(
+        'a two-night export states the claim on the night that holds one',
+        arr.filter(function (e) {
+          return !!e.coverage;
+        }).length,
+        1,
+        'nights carrying coverage: ' +
+          arr.filter(function (e) {
+            return !!e.coverage;
+          }).length +
+          '/2'
+      );
+      T.eq('…and names the date it belongs to', arr[0].date, '2026-06-10');
+
+      /* ── the consumer reads the night key first, which is why the key belongs here ── */
+      var S = env.sources || {};
+      var intg = S['integrator-dsp.js'],
+        app = S['oxydex-app.js'];
+      T.ok('both consumer sources wired in (scan is non-vacuous)', !!(intg && app), 'integrator-dsp.js + oxydex-app.js must be in this lane source list');
+      if (intg) {
+        var at = intg.indexOf('function adaptOxyDex');
+        /* The whole function, not a fixed window: `adaptOxyDex` is ~280 lines and the coverage line
+           sits past the 4000 characters the sibling adapter-keys leg reads. */
+        var end = intg.indexOf('\nfunction ', at + 1);
+        var fn = at >= 0 ? intg.slice(at, end > at ? end : intg.length) : '';
+        T.ok('adaptOxyDex reads the per-night key BEFORE the envelope block', /coverage:\s*n\.coverage\s*\|\|/.test(fn), 'the night key must lead the fallback chain · function chars=' + fn.length);
+      }
+      if (app) {
+        T.ok('the envelope road stays single-night, because it answers about the recording', /nights\.length === 1 && nights\[0\] && nights\[0\]\.coverage/.test(app), 'oxydex-app.js _aCov');
+      }
     });
 
     /* ════ THE FOUR UNGATED NODES — envelope-tracking on a gapped twin ═══════════════════════════════
