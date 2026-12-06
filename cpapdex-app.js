@@ -171,8 +171,19 @@ import { CpapRender } from './cpapdex-render.js';
     if (!ca) return '';
     var MR = global.MetricRegistry;
     if (ca.shiftMs == null) return 'device clock \u2014 not aligned' + (ca.reason ? ' (' + ca.reason + ')' : '');
-    var tier = ca.rungLevel === 1 ? 'measured' : 'emerging';
-    var b = MR && MR.badge ? MR.badge(tier, 'AS11 clock read against the capture box, ' + (ca.anchors != null ? ca.anchors + ' anchors' : 'anchors unstated') + ' on this night') + ' ' : '';
+    /* BD-1 (Shrike 309 F1 and F2) — TWO FAULTS ON ONE LINE.
+       F1: the tier was a literal here, `measured` on rung 1 and `emerging` on rung 2, which no
+       registry row declared and which graded a measured number below what the DSP measured. The
+       grade now comes from `clockOffsetNight` in `cpapdex-registry.js`, one source, visible to
+       `cohesion-badges`. The anchor count stays in the TITLE of the disc, beside the registry cite.
+       F2: the guard answered `''` with no engine, so the offset printed as a bare number with no
+       disc and no marker — an unbadged number, which §🎫 calls a bug of wrong-unit severity. It now
+       prints the words in the disc's place, as `integrator-longitudinal.js:539` does. */
+    var anchorNote = ca.anchors != null ? ca.anchors + ' anchors on this night' : 'anchor count unstated';
+    var reg = global.CpapRegistry;
+    var disc = reg && typeof reg.evBadge === 'function' ? reg.evBadge('clockOffsetNight') : '';
+    if (!disc && MR && MR.badge) disc = MR.badge('measured', 'AS11 clock read against the capture box, ' + anchorNote);
+    var b = disc ? disc + ' ' : '<span class="ev-none" title="The evidence engine did not load, so this number carries no tier. ' + anchorNote + '">tier not stated</span> ';
     var min = ca.offsetSec / 60;
     return (
       b +

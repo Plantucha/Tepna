@@ -307,6 +307,20 @@
       evidence: 'measured',
       cite: 'Bland–Altman ±1.96·SD span (half-width) around the bias — where 95% of sample differences fall. Narrower = the two paths agree more tightly.'
     },
+    /* BD-1 (Shrike 309 F1) — THE NIGHT CLOCK OFFSET IS A GRADED NUMBER, and its grade lived as a
+       literal in `cpapdex-app.js`. That literal read `measured` on rung 1 and `emerging` on rung 2,
+       while `cpapdex-dsp.js` names BOTH rungs measured (`measured-disciplined` and
+       `measured-host-relative`). The rung states what the clock is measured AGAINST, which the night
+       header already says in prose; it does not weaken the measurement. The grade now sits here, as
+       §🎫 requires, so `cohesion-badges` can see it and a regrade reaches it. */
+    clockOffsetNight: {
+      label: 'AS11 Clock Offset',
+      unit: 'min',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'The device-clock offset of the night, read against the capture box clock from the companion Tepna_CPAPCLOCK.json (CpapDsp.clockAlignment). Rung 1 is held on the box reference; rung 2 is host-relative, and the night header states which.'
+    },
     cmpAlignOffset: {
       label: 'Alignment Offset',
       unit: 's',

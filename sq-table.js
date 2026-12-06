@@ -236,7 +236,14 @@
        in a browser, because line 27 publishes it — but a realm that loads this module without that
        publication reaching it would draw a table with no disc in it, and the badge rule calls an
        unbadged number a bug of wrong-unit severity. The lexical name cannot be absent. */
-      return evBadge(label);
+      var b = evBadge(label);
+      /* ∅ A HOOK THAT ANSWERS '' DRAWS AN UNGRADED NUMBER (BD-1, board finding 323). The factory
+       can test that the hook EXISTS, and that is the whole of what it can test at wiring time: a
+       stub answering '' passes it, and every tile below then prints a number with no disc and no
+       line to read. The empty answer is the one condition this file CAN test, so it tests it at the
+       single place every tile and panel header passes through. */
+      if (b) return b;
+      return '<span class="ev-none" title="The evidence engine named no tier for ' + String(label).replace(/[^\w .:-]/g, '') + ', so this number carries no tier.">tier not stated</span> ';
     }
 
     /* A number for a reader. `null` stays null here — the CALLER decides what an absence prints,

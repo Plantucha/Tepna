@@ -1057,6 +1057,20 @@ import { PPGUI } from './ppgdex-render.js';
     $('validationSection').style.display = 'block';
   }
 
+  /* ∅ ONE DISC PER COLUMN, NEVER ONE PER CELL (BD-1, board finding 317). The event table, the
+     summary chips and the review timeline each printed a number with no tier beside it. Every
+     PpgDex event is detected off the measured signal and each `conf` is SQI × the motion gate, so
+     the tier is a fact of the COLUMN, and the cite is the one `#gangliorSection` already states.
+     The chips are a count of what the session emitted. An absent engine says so in words, in the
+     form `integrator-render.js:1511` uses for a slot that carries no disc. */
+  var _PG_CONF_CITE = 'Events detected directly off the measured signal \u00b7 conf = SQI \u00d7 motion gate';
+  var _PG_COUNT_CITE = 'A count of the events this session emitted, by impulse \u2014 counted, not modelled.';
+  function _pgColDisc(cite) {
+    var R = window.MetricRegistry;
+    if (R && typeof R.badge === 'function') return R.badge('measured', cite);
+    return '<span class="ev-none" title="The evidence engine did not load, so this column carries no tier.">tier not stated</span> ';
+  }
+
   function renderGanglior(r) {
     const ev = r.events || [];
     const counts = {};
@@ -1065,7 +1079,8 @@ import { PPGUI } from './ppgdex-render.js';
     });
     const chip = (k, col) => (counts[k] ? `<span class="g-chip ${col}">${counts[k]} ${k}</span>` : '');
     $('gangliorSummary').innerHTML = ev.length
-      ? chip('hrv_drop', 'bad') +
+      ? _pgColDisc(_PG_COUNT_CITE) +
+        chip('hrv_drop', 'bad') +
         chip('autonomic_surge', 'warn') +
         chip('cvhr_cluster', 'bad') +
         chip('perfusion_drop', 'warn') +
@@ -1087,7 +1102,7 @@ import { PPGUI } from './ppgdex-render.js';
       )
       .join('');
     $('gangliorBody').innerHTML = ev.length
-      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}`
+      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>${_pgColDisc(_PG_CONF_CITE)}conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}`
       : `<div class="q-note" style="padding:16px 8px;text-align:center">No events emitted — no HRV collapse, perfusion drop, or sustained motion this session.</div>`;
     $('gangliorSection').style.display = 'block';
   }
@@ -1491,6 +1506,9 @@ import { PPGUI } from './ppgdex-render.js';
     };
     var h =
       '<div class="pgrv-tl">' +
+      '<div class="pgrv-tlrow"><span class="tl-t">time</span><span>event</span><span class="tl-t">' +
+      _pgColDisc(_PG_CONF_CITE) +
+      'conf</span></div>' +
       evs
         .slice(0, 40)
         .map(function (e) {

@@ -58553,6 +58553,198 @@
       b.H.decorate();
       T.eq('∅ · a second pass does not repeat the warning', b.warns.length, 1);
     });
+    /* ════ BD-1 (Shrike 309/312/314/317/323) — A BADGE HOOK THAT ANSWERS NOTHING, AND A BADGE THAT
+       GRADES A COUNT IT INVENTED. Nine verified rows over seven surfaces. Two shapes repeat:
+       a hook whose engine-absent arm returns '', which every caller reads as "no disc belongs
+       here", so the number ships ungraded with no line to read; and a grade formed from a literal
+       in place of the figure the reader measured. The remedy is one shape too: the absence names
+       itself in words (`integrator-render.js:1511`), and a grade comes from the registry or from
+       the measurement. ════ */
+    group('BD-1 — seven badge surfaces state an absent tier instead of drawing an ungraded number', 'badges · §🎫 · ∅ · bd-1', function (T) {
+      var src = env.sources || {};
+      var cpApp = src['cpapdex-app.js'] || '',
+        cpReg = src['cpapdex-registry.js'] || '',
+        owApp = src['overdex-app.js'] || '',
+        moRen = src['motiondex-render.js'] || '',
+        pdRen = src['pulsedex-render.js'] || '',
+        pdApp = src['pulsedex-app.js'] || '',
+        pgApp = src['ppgdex-app.js'] || '',
+        sqSrc = src['sq-table.js'] || '';
+      T.ok('every touched source reaches this lane', !!(cpApp && cpReg && owApp && moRen && pdRen && pdApp && pgApp && sqSrc), 'a file is missing from readSources() or SOURCE_FILES');
+
+      /* ── 309 · CPAPDex · the clock-offset tier was a literal in the app ─────────────────── */
+      T.ok(
+        '309 F1 · the registry declares the night clock offset, so cohesion-badges can see the tier',
+        /clockOffsetNight:\s*\{/.test(cpReg) && /evidence: 'measured'/.test(cpReg.slice(cpReg.indexOf('clockOffsetNight'), cpReg.indexOf('clockOffsetNight') + 400))
+      );
+      T.eq('309 F1 · the app forms no tier of its own for that line', /ca\.rungLevel === 1 \? 'measured' : 'emerging'/.test(cpApp), false);
+      T.ok('309 F1 · …it reads the node registry instead', /CpapRegistry[\s\S]{0,120}evBadge\('clockOffsetNight'\)/.test(cpApp));
+      T.ok('309 F2 · and an engine that answered nothing says so in words', /ev-none[^\n]*tier not stated/.test(cpApp));
+      T.ok('309 F2 · …with the anchor count beside it, so the reader keeps the population', /anchor count unstated/.test(cpApp));
+
+      /* ── 312 · OverDex · a PASS graded from a literal, and two fail-open hooks ──────────── */
+      T.eq('312 F1 · the per-file badge invents no stream counts', /streams: \{ opened: 1, verified: 1, tampered: \[\] \}/.test(owApp), false);
+      T.ok(
+        '312 F1 · the seal record carries the counts the reader measured',
+        /streams: \{ opened: outcome\.streams\.opened, verified: outcome\.streams\.verified, tampered: outcome\.streams\.tampered\.slice\(\) \}/.test(owApp)
+      );
+      T.ok('312 F1 · …and the badge grades the status that was recorded, not a hardcoded PASS', /status: s\.nightStatus \|\| 'PASS'[\s\S]{0,160}streams: s\.streams/.test(owApp));
+      T.ok('312 F1 · a record with no counts claims none', /the record carries no stream count, so none is claimed/.test(owApp));
+      T.ok(
+        '312 F2 · both badge hooks name an absent tier rather than returning an empty string',
+        /function statBadge[\s\S]{0,420}_evWords\(/.test(owApp) && /function findingBadge[\s\S]{0,420}_evWords\(/.test(owApp)
+      );
+      T.ok('312 F2 · the finding rows carry a disc per finding type', /findingBadge\(f\) \+/.test(owApp));
+      T.ok('312 F2 · …from the five types the fusion layer grades', /FINDING_EV = \{[\s\S]{0,1800}sleep_wake_unreconciled/.test(owApp));
+
+      /* ── 314 · MotionDex + PulseDex · three silent no-ops ───────────────────────────────── */
+      T.eq(
+        '314 F1 · motiondex-render no longer answers an absent engine with an empty string',
+        /return global\.MotionRegistry \? global\.MotionRegistry\.badgeForLabel\(label, fallback !== false\) : ''/.test(moRen),
+        false
+      );
+      T.ok('314 F1 · …it names the absence', /function evBadge\(label, fallback\) \{[\s\S]{0,300}ev-none[^\n]*tier not stated/.test(moRen));
+      T.ok(
+        '314 F2 · pulsedex-render says the same in both hooks',
+        /function evBadge\(label, fallback\) \{[\s\S]{0,340}_pdEvWords\(/.test(pdRen) && /function tierBadge\(tier, cite\) \{[\s\S]{0,300}_pdEvWords\(/.test(pdRen)
+      );
+      T.ok('314 F2 · …and a registry that answered nothing on purpose still answers nothing', /badgeForLabel\(label, fallback !== false\) \|\| ''/.test(pdRen));
+      T.ok('314 F2 · the matched-beat line carries the tier of a count', /tierBadge\('measured', 'Counted beats/.test(pdApp));
+
+      /* ── 317 · PpgDex · one disc per column, never one per cell ─────────────────────────── */
+      T.ok('317 F1 · the event table grades its conf column', /\$\{_pgColDisc\(_PG_CONF_CITE\)\}conf<\/th>/.test(pgApp));
+      T.ok('317 F1 · the summary chips grade the count they are', /_pgColDisc\(_PG_COUNT_CITE\)/.test(pgApp));
+      T.ok('317 F1 · the review timeline grades its conf column too', /_pgColDisc\(_PG_CONF_CITE\) \+\n\s*'conf<\/span>/.test(pgApp));
+      T.eq('317 F1 · …and never one disc per row, which would draw a disc per event', (pgApp.match(/_pgColDisc\(/g) || []).length, 4);
+      T.ok('317 F1 · an absent engine names the untiered column', /function _pgColDisc[\s\S]{0,260}ev-none[^\n]*tier not stated/.test(pgApp));
+
+      /* ── 323 · the spine hook and the chart decorator ───────────────────────────────────── */
+      T.eq('323 F1 · the quality table forwards no bare empty answer', /^\s*return evBadge\(label\);$/m.test(sqSrc), false);
+      T.ok('323 F1 · …it names the id the engine could not grade', /function _sqBadge[\s\S]{0,1200}ev-none[^\n]*tier not stated/.test(sqSrc));
+
+      /* BEHAVIOUR · a stub badge hook passes the factory guard, and that is the whole point of the
+         finding: the factory can only see that the hook EXISTS. */
+      var S = env.SQTable;
+      if (!S || typeof S.makeTable !== 'function' || typeof S.sqCell !== 'function') T.skip('323 F1 behaviour · SQTable.makeTable unavailable in this realm');
+      else {
+        var sq = { epochSec: 30, sidecars: [], channels: { eeg: { stream: 'eeg', scopeNote: 'one staged derivation', coverage: S.sqCell(99.5, '% of samples', null, { samples: 400, real: 398 }) } } };
+        var stub = S.makeTable({
+          badge: function () {
+            return '';
+          },
+          lineChart: function () {
+            return '';
+          },
+          colors: { amber: '#f0a', blue: '#09f', teal: '#0fc' }
+        });
+        var html = stub.sqTable(sq, null);
+        T.ok('323 F1 behaviour · a stub hook still builds the table', /sq-stat/.test(html), html.slice(0, 160));
+        T.ok('323 F1 behaviour · …and every number in it says no tier was stated', /ev-none[^>]*>tier not stated</.test(html), html.slice(0, 400));
+        var real = S.makeTable({
+          badge: function (id) {
+            return '<span class="ev ev-measured" data-id="' + id + '"></span>';
+          },
+          lineChart: function () {
+            return '';
+          },
+          colors: { amber: '#f0a', blue: '#09f', teal: '#0fc' }
+        });
+        var rhtml = real.sqTable(sq, null);
+        T.ok('323 F1 behaviour · a real hook is forwarded unchanged', /class="ev ev-measured"/.test(rhtml));
+        T.eq('323 F1 behaviour · …and draws no words beside the disc', /tier not stated/.test(rhtml), false);
+      }
+
+      /* BEHAVIOUR · the chart decorator, in the realm the sibling group above builds. The two new
+         cases are a card with no direct-child title, and a page with no evidence engine at all. */
+      var csrc = src['hrvdex-chartbadges.js'] || '';
+      if (!csrc) T.skip('323 F2 behaviour · hrvdex-chartbadges.js source unavailable');
+      else {
+        var mkRealm = function (cards, withEngine) {
+          var warns = [];
+          /* The stub REFLECTS WHAT WAS INSERTED, unlike the sibling group's: a second `decorate()`
+             pass must find the words it already wrote, or the page doubles them. */
+          var h4Of = function (card) {
+            var h4 = {
+              textContent: card.title,
+              html: '',
+              querySelector: function (sel) {
+                if (card.badged) return { nodeType: 1 };
+                if (sel === '.ev-none' && /ev-none/.test(h4.html)) return { nodeType: 1 };
+                if (sel === '.ev' && /class="ev /.test(h4.html)) return { nodeType: 1 };
+                return null;
+              },
+              insertAdjacentHTML: function (pos, html) {
+                h4.html += html;
+              }
+            };
+            return h4;
+          };
+          var nodes = cards.map(function (card) {
+            return {
+              querySelector: function (sel) {
+                if (sel === 'canvas') return card.canvasId ? { id: card.canvasId } : null;
+                /* ONE h4 PER CARD, memoized: a fresh object on each query would forget what the
+                   first pass wrote, and the doubling leg below would pass over nothing. */
+                if (/:scope > h4/.test(sel)) return card.noTitle ? null : (card.h4 = card.h4 || h4Of(card));
+                return null;
+              }
+            };
+          });
+          var box = {
+            console: {
+              warn: function (m) {
+                warns.push(String(m));
+              }
+            },
+            document: {
+              readyState: 'complete',
+              getElementById: function () {
+                return null;
+              },
+              createElement: function (t) {
+                return { tagName: t, id: '', textContent: '' };
+              },
+              head: { appendChild: function () {} },
+              documentElement: { appendChild: function () {} },
+              querySelectorAll: function () {
+                return nodes;
+              }
+            }
+          };
+          if (withEngine)
+            box.MetricRegistry = {
+              badge: function (tier, cite) {
+                return '<span class="ev ev-' + tier + '" title="' + cite + '"></span>';
+              }
+            };
+          new Function('window', 'console', csrc)(box, box.console);
+          return { H: box.HrvChartBadges, warns: warns, cards: cards };
+        };
+        /* 1 · A CARD WHOSE TITLE IS NOT A DIRECT CHILD. The old guard sent it out the
+              already-badged exit, and nothing said a graded card had drawn bare. */
+        var a = mkRealm([{ title: 'RMSSD', canvasId: 'ch_rmssd', noTitle: true }], true);
+        T.eq('323 F2 · a card with no direct-child title warns once', a.warns.length, 1);
+        T.ok('323 F2 · …naming the canvas and the reason', /"ch_rmssd"/.test(a.warns[0] || '') && /no direct-child h4/.test(a.warns[0] || ''), a.warns[0]);
+        var b2 = mkRealm([{ title: 'Poincaré scatter', canvasId: 'ch_corr', noTitle: true }], true);
+        T.eq('323 F2 · an explorer in UNGRADED still warns nothing', b2.warns.length, 0);
+        var c = mkRealm([{ title: 'RMSSD', canvasId: 'ch_rmssd', badged: true, noTitle: false }], true);
+        T.eq('323 F2 · an already-badged card is still left alone', c.cards[0].h4.html, '');
+        /* 2 · NO EVIDENCE ENGINE. Every card drew bare and the page held no line to read. */
+        var d = mkRealm(
+          [
+            { title: 'RMSSD', canvasId: 'ch_rmssd' },
+            { title: 'SDNN', canvasId: 'ch_sdnn' }
+          ],
+          false
+        );
+        T.ok('323 F2 · with no engine, each card says no tier was stated', /ev-none[^>]*>tier not stated</.test(d.cards[0].h4.html) && /ev-none/.test(d.cards[1].h4.html), d.cards[0].h4.html);
+        T.eq('323 F2 · …and the console states it once, not once per card', d.warns.length, 1);
+        T.ok('323 F2 · …with the number of cards that carry no disc', /2 chart card\(s\)/.test(d.warns[0] || ''), d.warns[0]);
+        d.H.decorate();
+        T.eq('323 F2 · a second pass repeats neither the words nor the line', d.warns.length, 1);
+        T.eq('323 F2 · …and does not double the words on the card', (d.cards[0].h4.html.match(/tier not stated/g) || []).length, 1);
+      }
+    });
 
     /* ════ 9 · STATIC / MIRROR CONSISTENCY (source text) ════ */
     group('Static checks — mirror consistency & regression guards', 'sources', function (T) {
