@@ -273,7 +273,15 @@
         "poolExcluded": {
           "sessions": 0,
           "nights": 0,
-          "reason": "no-denominator"
+          "pooledNights": 3,
+          "meanedSessions": null,
+          "meanedNights": 0,
+          "meanedUnstated": 0,
+          "reason": null,
+          "reasonSet": [],
+          "basisSet": [
+            "pooled-hours"
+          ]
         },
         "weightBasis": "pooled oximetry hours",
         "weightCapHours": 6,

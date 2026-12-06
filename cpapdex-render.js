@@ -1092,6 +1092,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
   function nightUsageH(n) {
     if (!n) return null;
     if (n.metrics) return n.metrics.usageHours != null ? n.metrics.usageHours : null;
+    /* ∅ CQX-1 F2 — `buildNight` states which quantity `therapyHours` sums, and anything but
+       mask-on leaves this reader. A stub states no basis and keeps the reading the note above
+       defends. */
+    if (n.therapyHoursBasis && n.therapyHoursBasis !== 'mask-on') return null;
     return n.therapyHours != null ? n.therapyHours : null;
   }
 

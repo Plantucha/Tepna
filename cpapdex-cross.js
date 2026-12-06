@@ -460,14 +460,37 @@
     });
     // 2 dp — the same precision the lane and the cross-metrics report ODI at (an unrounded quotient
     // would ship 5.99880023995201 into the crossnight series for what is a 6.00 /hr night).
-    if (hours > 0) return { odi: +(desats / hours).toFixed(2), hours: hours, excluded: live.length - pooled };
+    if (hours > 0)
+      return {
+        odi: +(desats / hours).toFixed(2),
+        hours: hours,
+        excluded: live.length - pooled,
+        excludedReason: live.length - pooled > 0 ? 'no-denominator' : null,
+        basis: 'pooled-hours',
+        meaned: null
+      };
     // LEGACY session objects (no lane denominators recorded) — fall back to the per-session rate,
     // which is exact for the single-session case and only approximate when several are pooled.
     var sum = 0;
     live.forEach(function (s) {
       sum += s.oximetry.odi;
     });
-    return { odi: sum / live.length, hours: null, excluded: 0 };
+    /* ∅ CQX-1 F1 — A COUNT THE CODE NEVER TOOK IS NOT A ZERO. This arm ran because NO session
+       stated a denominator, and it returned `excluded: 0` — a measured count of none left out —
+       for sessions it never counted. `odiPoolExcluded` below read that 0 as a fact and published
+       `{ sessions: 0, nights: 0, reason: 'no-denominator' }`: a reason that names the condition
+       the count reports as absent. The count is `null` here, under its own token, and the arm
+       names the BASIS it meaned on, because a mean over `live.length` weighs a 20-minute oximetry
+       session exactly as a 6-hour one. `meaned` carries the population that mean covered, so the
+       night block can state it. The value itself does not move. */
+    return {
+      odi: sum / live.length,
+      hours: null,
+      excluded: null,
+      excludedReason: 'no-denominator-legacy',
+      basis: 'session-mean',
+      meaned: live.length
+    };
   }
   function nightOdi(n) {
     var p = nightOdiPool(n);
@@ -480,18 +503,55 @@
     var p = nightOdiPool(n);
     return p && p.hours != null ? Math.max(0.05, Math.min(1, p.hours / CPAP_WEIGHT_CAP_H)) : null;
   }
-  /* The A5 count for a run of nights: sessions left out of a pool, and the nights that lost one. */
+  /* The A5 count for a run of nights: sessions left out of a pool, and the nights that lost one.
+     ∅ CQX-1 F1 — and the population those two counts were MEASURED over, because a 0 beside no
+     population reads as "nothing was left out" on a run of nights where nothing was ever counted.
+     `pooledNights` states how many nights took the arm that can count an exclusion; the session-mean
+     arm reports its own nights and the sessions it meaned under `no-denominator-legacy`, and the
+     basis set names which arms produced the series a reader is looking at. */
   function odiPoolExcluded(nights) {
     var sessions = 0,
-      nightsHit = 0;
+      nightsHit = 0,
+      pooledNights = 0,
+      meanedSessions = 0,
+      meanedNights = 0,
+      meanedUnstated = 0,
+      tokens = {},
+      bases = {};
     nights.forEach(function (n) {
       var p = nightOdiPool(n);
-      if (p && p.excluded > 0) {
+      if (!p) return;
+      if (p.basis) bases[p.basis] = 1;
+      if (p.excluded == null) {
+        /* ∅ Adding a bare zero for an arm that stated no population would make the sum read as a
+           measured count of the sessions meaned. A pool that states no population travels on its
+           own counter instead, and the sum refuses while one does. */
+        if (typeof p.meaned === 'number' && isFinite(p.meaned)) meanedSessions += p.meaned;
+        else meanedUnstated++;
+        meanedNights++;
+        tokens[p.excludedReason || 'no-denominator-legacy'] = 1;
+        return;
+      }
+      pooledNights++;
+      if (p.excluded > 0) {
         sessions += p.excluded;
         nightsHit++;
+        tokens[p.excludedReason || 'no-denominator'] = 1;
       }
     });
-    return { sessions: sessions, nights: nightsHit, reason: 'no-denominator' };
+    var tok = Object.keys(tokens).sort();
+    return {
+      sessions: pooledNights ? sessions : null,
+      nights: pooledNights ? nightsHit : null,
+      pooledNights: pooledNights,
+      meanedSessions: meanedNights && !meanedUnstated ? meanedSessions : null,
+      meanedNights: meanedNights,
+      // ∅ the session-mean nights whose own population went unstated, so a null above has a count.
+      meanedUnstated: meanedUnstated,
+      reason: tok.length === 1 ? tok[0] : tok.length > 1 ? 'mixed-absences' : null,
+      reasonSet: tok,
+      basisSet: Object.keys(bases).sort()
+    };
   }
   // CPAPDex outcome metric defs — each an OUTCOME with a clear good-direction.
   /* §∅ — THE NIGHT'S USAGE IS ITS POOLED MASK-ON FIGURE, never its recording envelope.
@@ -506,6 +566,10 @@
   function nightUsageHours(n) {
     if (!n) return null;
     if (n.metrics) return n.metrics.usageHours != null ? n.metrics.usageHours : null;
+    /* ∅ CQX-1 F2 — `buildNight` states which quantity `therapyHours` sums, and anything but
+       mask-on leaves this reader. A stub states no basis and keeps the reading the note above
+       defends. */
+    if (n.therapyHoursBasis && n.therapyHoursBasis !== 'mask-on') return null;
     return n.therapyHours != null ? n.therapyHours : null;
   }
 
@@ -1100,6 +1164,10 @@
     nightOdi,
     nightOdiPool,
     nightOdiWeight,
+    /* ∅ CQX-1 — the two readers the fix is about, so a test can hold them directly instead of
+       reading them back out of a built block. */
+    odiPoolExcluded,
+    nightUsageHours,
     cpapCompare,
     compareChannel,
     buildCompareSets,
