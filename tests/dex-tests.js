@@ -21804,6 +21804,326 @@
       T.eq('  ... and the width refusal costs no assessability beyond the 2 unreached edges', JSON.stringify([mixed.beatsAssessed, mixed.beatsUnassessed]), '[58,2]');
     });
 
+    /* ∅ A1 (Tern batch 255, unit ECR-1) — A BLANKED SAMPLE IS NOT A WAVEFORM, and two of the five
+       morphology roads took no blanking runs while this file's own comment claimed all five.
+       `classifyBeats` reads the band-passed energy around each beat for its width, its template and
+       its correlation, so a beat inside a run contributed a waveform the box never wrote. */
+    group('ECGDex morphology ∅ A1 — a blanked beat contributes no width, no template and no correlation', 'ecgdex-morph · absence · blanking-runs', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      var E = env.ECGDSP || env.EcgDsp;
+      if (!M || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGMorph.classifyBeats exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      T.ok('the overlap rule has one body, and the morphology road calls it', !!(E && typeof E.intersectsRun === 'function'), 'ECGDSP.intersectsRun is what _runHit calls');
+      /* 60 beats at 1 s, fs 130, each a triangular QRS 9 samples wide — the plant of the zero-energy
+         group above, so both groups read one shape. The width search is ±12 samples and the template
+         window ±9, so a span that opens 60 samples before beat 10 and closes 60 after beat 19 meets
+         the windows of beats 10 to 19 and of no other beat. */
+      var fs = 130,
+        n = 60;
+      var refIdx = [],
+        rr = [],
+        sqi = [];
+      for (var k = 0; k < n; k++) {
+        refIdx.push(5 * fs + k * fs);
+        rr.push(1000);
+        sqi.push(0.9);
+      }
+      var len = refIdx[n - 1] + 5 * fs;
+      var int16 = new Int16Array(len),
+        bp = new Int16Array(len);
+      for (var b = 0; b < n; b++) {
+        var c = refIdx[b];
+        for (var j = -4; j <= 4; j++) {
+          var v = Math.round(1000 * (1 - Math.abs(j) / 6));
+          int16[c + j] = v;
+          bp[c + j] = v;
+        }
+      }
+      var spans = [{ first: refIdx[10] - 60, n: refIdx[19] + 60 - (refIdx[10] - 60) }];
+      var live = M.classifyBeats(int16, bp, fs, refIdx, rr, sqi),
+        cut = M.classifyBeats(int16, bp, fs, refIdx, rr, sqi, spans);
+
+      // THE CONTROL. Every beat of this record is live, so no leg below can pass on a blanket refusal.
+      T.eq('control (anti-vacuity): with no span the record blanks nothing and measures every width', JSON.stringify([live.beatsBlanked, live.widthsPlausible, live.beatsAssessed]), '[0,60,58]');
+      T.ok(
+        'control (anti-vacuity): …and beat 12 carries a measured width, a type and a correlation',
+        live.qrsW[12] > 0 && live.types[12] !== 'U' && live.corr[12] != null,
+        'w ' + live.qrsW[12] + ' t ' + live.types[12] + ' corr ' + live.corr[12]
+      );
+
+      // THE DEFECT. The ten beats inside the run are the ones that must measure nothing.
+      T.eq('a beat whose own window meets a blanking run measures no width, and the count travels', JSON.stringify([cut.beatsBlanked, cut.widthsPlausible]), '[10,50]');
+      T.eq('…so that beat reads 0 ms, which is the refusal this file already owns', cut.qrsW[12].toFixed(1), '0.0');
+      T.eq("…it contributes no correlation either, and its type is 'U'", JSON.stringify([cut.corr[12], cut.types[12]]), '[null,"U"]');
+      T.eq('…and the burden divides by the 48 beats left assessable, never by all 60', JSON.stringify([cut.beatsAssessed, cut.beatsUnassessed]), '[48,12]');
+
+      // PER BEAT, NOT PER RECORD. The run must cost its own beats and no neighbour.
+      T.eq(
+        'the beat before the run and the beat after it keep their own measurements',
+        JSON.stringify([cut.qrsW[9] > 0, cut.qrsW[20] > 0, cut.corr[9] != null, cut.corr[20] != null]),
+        '[true,true,true,true]'
+      );
+      T.eq('the template rests on the beats outside the run alone', cut.nTemplate, live.nTemplate - 10);
+      T.eq('…and the measured correlations number 10 fewer', cut.corrMeasured, live.corrMeasured - 10);
+
+      // The source mirrors, so a revert reds here as well as in the counts above.
+      var src = (env.sources && env.sources['ecgdex-morph.js']) || null;
+      if (src) {
+        T.eq('all three sample-reading loops of classifyBeats test the runs', (src.match(/_runHit\(_blank, i - tHalf, tLen\)/g) || []).length, 2);
+        T.ok('…and the width loop tests its own search window', /_runHit\(_blank, s, e - s \+ 1\)/.test(src), 'the width window is the one the count reports');
+      }
+    });
+
+    /* ∅ A1 — the alternans screen reads the ST-T samples of every beat it accepts, so a run inside
+       that window reached both running templates and the 47 µV flag they decide. */
+    group('ECGDex morphology ∅ A1 — the alternans flag never reads a sample the box did not write', 'ecgdex-morph · absence · blanking-runs · alternans', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.tWaveAlternans !== 'function') {
+        T.skip('ECGMorph.tWaveAlternans exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      /* 100 beats at 1 s, fs 130. The ST-T window is samples +10 to +52 after each beat, and the
+         plant puts a half-cosine T wave there. Beats 0 to 57 carry one amplitude; beats 58 to 99
+         alternate by 400 µV, which is what the MMA templates separate on. `types` is passed in, so
+         this group tests the screen and not the classifier. */
+      var fs = 130,
+        n = 100;
+      var refIdx = [],
+        rr = [],
+        sqi = [],
+        types = [];
+      for (var k = 0; k < n; k++) {
+        refIdx.push(5 * fs + k * fs);
+        rr.push(1000);
+        sqi.push(0.9);
+        types.push('N');
+      }
+      var len = refIdx[n - 1] + 5 * fs;
+      var int16 = new Int16Array(len);
+      for (var b = 0; b < n; b++) {
+        var c = refIdx[b],
+          amp = b >= 58 ? (b % 2 ? 700 : 300) : 300;
+        for (var j = 10; j <= 52; j++) int16[c + j] = Math.round((amp * (1 - Math.cos((2 * Math.PI * (j - 10)) / 42))) / 2);
+      }
+      /* The span opens 60 samples after beat 57 and closes 60 after the last beat, so it meets the
+         ST-T window of every alternating beat the loop reaches, which is beats 58 to 97. */
+      var spans = [{ first: refIdx[58] - 60, n: refIdx[99] + 60 - (refIdx[58] - 60) }];
+      var live = M.tWaveAlternans(int16, fs, refIdx, rr, sqi, types),
+        cut = M.tWaveAlternans(int16, fs, refIdx, rr, sqi, types, spans);
+
+      T.ok('control (anti-vacuity): the alternation is real, so the screen flags it', !!live && live.abnormal === true, 'uv ' + (live && live.uv) + ' over ' + (live && live.nBeats) + ' beats');
+      T.eq('control (anti-vacuity): …and it blanked nothing', live.beatsBlanked, 0);
+      T.ok('a run over the alternating beats costs the flag, because no sample there was measured', cut.abnormal === false, 'uv ' + cut.uv + ' over ' + cut.nBeats + ' beats');
+      T.eq('…and the population the refusal cost is published beside it', JSON.stringify([cut.beatsBlanked, cut.nBeats]), '[40,56]');
+      T.ok('…over a beat count that still clears the 40-beat floor, so the screen refused nothing else', cut.nBeats >= 40, cut.nBeats + ' beats');
+      T.ok(
+        'ANTI-VACUITY · the two readings are different measurements, not one refusal twice',
+        live.uv !== cut.uv && live.nBeats !== cut.nBeats,
+        live.uv + '/' + live.nBeats + ' against ' + cut.uv + '/' + cut.nBeats
+      );
+    });
+
+    /* ∅ A2 (Tern batch 255, unit ECR-1) — THE MEDIAN OF NOTHING IS NO MEDIAN. Three helpers here
+       answered 0 over an empty array, so a record with no plausible interval published `medRR: 0`
+       and matched every beat against it. 0 ms is also a legal arithmetic result, which is why the
+       helpers return null and each road refuses under its own name. */
+    group('ECGDex morphology ∅ A2 — no plausible interval is no median, not a measured 0 ms', 'ecgdex-morph · absence · median-of-nothing', function (T) {
+      var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!M || typeof M.medianBeat !== 'function') {
+        T.skip('ECGMorph.medianBeat exposed', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      /* 70 beats at 1 s, fs 130. The plant varies ONE thing: the interval array. 1000 ms is inside
+         the 300 to 2000 ms plausibility band, and 2500 ms is outside it, so the second record holds
+         no interval the template can match a beat against. */
+      var fs = 130,
+        n = 70;
+      var refIdx = [],
+        sqi = [],
+        types = [];
+      for (var k = 0; k < n; k++) {
+        refIdx.push(5 * fs + k * fs);
+        sqi.push(0.9);
+        types.push('N');
+      }
+      var len = refIdx[n - 1] + 5 * fs;
+      var int16 = new Int16Array(len);
+      for (var b = 0; b < n; b++) {
+        var c = refIdx[b];
+        for (var j = -4; j <= 4; j++) int16[c + j] = Math.round(1000 * (1 - Math.abs(j) / 6));
+        for (var jt = 10; jt <= 52; jt++) int16[c + jt] = Math.round((200 * (1 - Math.cos((2 * Math.PI * (jt - 10)) / 42))) / 2);
+      }
+      var okRR = [],
+        badRR = [];
+      for (var q = 0; q < n; q++) {
+        okRR.push(1000);
+        badRR.push(2500);
+      }
+      var kList = [];
+      for (var kk = 2; kk < n - 2; kk++) kList.push(kk);
+
+      var liveMB = M.medianBeat(int16, fs, refIdx, okRR, sqi, types),
+        cutMB = M.medianBeat(int16, fs, refIdx, badRR, sqi, types);
+      T.ok(
+        'control (anti-vacuity): a plausible train builds a template on a measured median',
+        liveMB.valid === true && liveMB.medRR === 1000 && liveMB.nUsed > 0,
+        'medRR ' + liveMB.medRR + ' over ' + liveMB.nUsed + ' beats'
+      );
+      T.eq(
+        'a record with no plausible interval publishes NO median, and names its refusal',
+        JSON.stringify([cutMB.valid, cutMB.beat, cutMB.medRR, cutMB.nUsed, cutMB.invalidReason]),
+        '[false,null,null,0,"no-plausible-interval"]'
+      );
+
+      var liveMF = M.medianBeatFrom(int16, fs, refIdx, okRR, sqi, types, kList),
+        cutMF = M.medianBeatFrom(int16, fs, refIdx, badRR, sqi, types, kList);
+      T.ok('control (anti-vacuity): the subset road builds its own template too', liveMF.valid === true && liveMF.medRR === 1000, 'medRR ' + liveMF.medRR);
+      T.eq('the subset road refuses under the same name, over the beats it was handed', JSON.stringify([cutMF.valid, cutMF.medRR, cutMF.invalidReason]), '[false,null,"no-plausible-interval"]');
+
+      var liveTWA = M.tWaveAlternans(int16, fs, refIdx, okRR, sqi, types),
+        cutTWA = M.tWaveAlternans(int16, fs, refIdx, badRR, sqi, types);
+      T.ok('control (anti-vacuity): the alternans screen reads the plausible train', !!liveTWA && liveTWA.nBeats > 40, 'beats ' + (liveTWA && liveTWA.nBeats));
+      T.eq('the alternans screen has no median to match beats against, so it answers nothing', cutTWA, null);
+
+      var src = (env.sources && env.sources['ecgdex-morph.js']) || null;
+      if (src) {
+        T.ok('the three helpers refuse an empty array rather than dividing by its length', /const mean = \(a\) => \{\s*if \(!a\.length\) return null;/.test(src), 'mean must answer null over nothing');
+        T.ok('…and the median does the same', /const median = \(a\) => \{\s*if \(!a\.length\) return null;/.test(src), 'median must answer null over nothing');
+        T.eq('both template roads name the refusal, and the screen answers nothing at all', (src.match(/'no-plausible-interval'/g) || []).length, 2);
+        T.ok('…so the screen refuses before it selects a beat', /if \(medRR == null\) return null;/.test(src), 'the RR match IS the selection rule');
+      }
+    });
+
+    /* ∅ F1 and F2 (Tern batch 255, unit ECR-1) — TWO SLOTS OF THE INTERVAL TRAIN HOLD NO ELAPSED
+       TIME. Slot 0 is a copy `computeSQI` writes because the first beat has no predecessor, and an
+       interval spanning a clock seam measures the counter's step. Both reached `meanRR`, `sdnn`,
+       `minRR` and the displayed HR as measurements, and slot 0 reached rMSSD as a 0 ms difference. */
+    group('ECGDex ∅ F1/F2 — slot 0 holds no interval, and an interval across a seam is no elapsed time', 'ecgdex-dsp · absence · intervals · clock-seam', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      if (!(E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function')) {
+        T.skip('ECGDSP.analyze/genSynthetic not exported in this lane');
+        return;
+      }
+      function mean(a) {
+        var s = 0;
+        for (var i = 0; i < a.length; i++) s += a[i];
+        return s / a.length;
+      }
+      function sum(a) {
+        return a.reduce(function (x, v) {
+          return x + v;
+        }, 0);
+      }
+      /* 300 s of synthetic beats is the cheapest record carrying a full interval train. F1 needs no
+         plant at all: every record ever analysed carries the copied slot. */
+      var base = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261206 })),
+        sb = base.stageBeats;
+      T.eq('the plant is dropout-free, so the dropout census removes nothing here', sum(base.nnSpansGap), 0);
+      T.eq('F1 · the kept slot that holds no interval is counted, and it is exactly one', base.nNoIntervalSlots, 1);
+      T.eq('F1 · …and a record with no seam counts no seam interval', base.nSeamIntervals, 0);
+      T.eq('F1 · meanRR is the mean of the slots that hold an interval', base.meanRR, +mean(sb.nn.slice(1)).toFixed(1));
+      T.ok(
+        'ANTI-VACUITY · counting the copied slot reported a different figure',
+        +mean(sb.nn).toFixed(1) !== +mean(sb.nn.slice(1)).toFixed(1),
+        +mean(sb.nn).toFixed(1) + ' with the copy against ' + +mean(sb.nn.slice(1)).toFixed(1) + ' without'
+      );
+      T.ok('ANTI-VACUITY · slot 0 IS a copy of slot 1, which is why rMSSD read a 0 ms difference there', sb.nn[0] === sb.nn[1], sb.nn[0] + ' against ' + sb.nn[1]);
+      T.eq('F1 · the refusal family stays silent, because reduced coverage annotates', base.hrvAbsentReason, null);
+
+      /* F2 · ONE SEAM, on the sample of a mid-record kept beat. `rec.clockResyncs` is this node's own
+         stepped-counter output, and the engine places each entry on the first kept beat at or after
+         its sample index. The record holds no dropout, so the interval the seam takes was in the
+         measured set before it. */
+      var rec = E.genSynthetic({ durSec: 300, seed: 20261206 });
+      rec.clockResyncs = [{ idx: Math.round(sb.t[150] * rec.fs) }];
+      var seam = E.analyze(rec);
+      T.eq('F2 · the interval ending on the seam beat leaves the measured set, and is counted', seam.nSeamIntervals, 1);
+      T.eq('F2 · …and it leaves the dropout census alone, which counts dropouts only', sum(seam.nnSpansGap), 0);
+      T.eq('F2 · the slot-0 count stands beside it, under its own name', seam.nNoIntervalSlots, 1);
+      T.eq('F2 · one seam on a 300 s record annotates and refuses nothing', seam.hrvAbsentReason, null);
+      T.ok(
+        'F2 · …and the record is otherwise the same one, so the count is the only difference',
+        seam.nBeats === base.nBeats && sum(seam.nnSpansGap) === sum(base.nnSpansGap),
+        'beats ' + seam.nBeats + ' against ' + base.nBeats
+      );
+
+      /* F2 · A SEAM ON EVERY BEAT empties the measured set, and the refusal must name the seam and
+         not borrow the dropout's name. 120 s keeps the record over the 12-beat floor. */
+      var allRec = E.genSynthetic({ durSec: 120, seed: 20261206 }),
+        allBase = E.analyze(E.genSynthetic({ durSec: 120, seed: 20261206 }));
+      allRec.clockResyncs = allBase.stageBeats.t.map(function (t) {
+        return { idx: Math.round(t * allRec.fs) };
+      });
+      var all = E.analyze(allRec);
+      T.eq('F2 · a seam on every beat leaves no interval to measure, and the reason names the seam', all.hrvAbsentReason, 'clock-seam');
+      T.eq('F2 · …so the interval family refuses rather than publishing a figure', JSON.stringify([all.meanRR, all.sdnn, all.hr, all.minRR, all.maxRR]), '[null,null,null,null,null]');
+      T.eq('F2 · …over one seam interval per slot that held one', all.nSeamIntervals, allBase.stageBeats.nn.length - 1);
+      T.ok(
+        'ANTI-VACUITY · the same record with no seam publishes the whole family',
+        allBase.meanRR > 0 && allBase.sdnn != null && allBase.hrvAbsentReason === null,
+        'meanRR ' + allBase.meanRR + ' reason ' + allBase.hrvAbsentReason
+      );
+
+      /* F2 · BOTH DISCONTINUITIES AT ONCE. A blanking run takes the first half of the record and
+         seams take the rest, so neither population alone emptied the set and the reason says so. */
+      var bothRec = E.genSynthetic({ durSec: 120, seed: 20261206 });
+      bothRec.blankingSpans = [{ first: 0, n: Math.round(60 * bothRec.fs) }];
+      bothRec.clockResyncs = allBase.stageBeats.t
+        .filter(function (t) {
+          return t >= 60;
+        })
+        .map(function (t) {
+          return { idx: Math.round(t * bothRec.fs) };
+        });
+      var both = E.analyze(bothRec);
+      T.eq('F2 · a run and a seam each taking a share of the train name both causes', both.hrvAbsentReason, 'blanking-span-and-clock-seam');
+      T.ok(
+        'ANTI-VACUITY · both populations are non-empty, so neither name alone would be true',
+        both.nSeamIntervals > 0 && both.nSeamIntervals < allBase.stageBeats.nn.length - 1,
+        'seam intervals ' + both.nSeamIntervals
+      );
+
+      var src = (env.sources && env.sources['ecgdex-dsp.js']) || null;
+      if (src) {
+        T.ok('slot 0 carries its own mask, and it stays out of the dropout census', /nnNoInt\.push\(i === 0 \? 1 : 0\);/.test(src), 'the F1 mask must be its own array');
+        T.ok('the seam mask is half-open on the interval, so one seam takes one interval', /if \(_sS > _t0 && _sS <= _t1\) _hit = 1;/.test(src), 'the half-open test is what makes the count exact');
+        T.ok('the measured set is one pass, and each omission is counted under its own name', /let nBlankedIntervals = 0,\s*nSeamIntervals = 0;/.test(src), 'two names, one pass');
+      }
+
+      /* THE EXPLAINING SURFACE OWES EVERY NAME THE ENGINE CAN PUBLISH. A reason the node emits and
+         the app does not know reaches the reader as a bare dash on a row that should carry its
+         cause, so the two vocabularies are held against one another here rather than by eye. */
+      var app = (env.sources && env.sources['ecgdex-app.js']) || null;
+      if (src && app) {
+        var block = src.slice(src.indexOf('const noIntervalReason'), src.indexOf('const noIntervalReason') + 420);
+        var emitted = (block.match(/'[a-z-]+'/g) || []).map(function (q) {
+          return q.slice(1, -1);
+        });
+        var famLine = (app.match(/const FAMILY_ONLY = new Set\(\[([^\]]*)\]\)/) || [])[1] || '';
+        var explained = (famLine.match(/'[a-z-]+'/g) || []).map(function (q) {
+          return q.slice(1, -1);
+        });
+        T.eq('the engine publishes four reasons for the interval family', emitted.slice().sort().join(','), 'blanking-span,blanking-span-and-clock-seam,clock-seam,no-interval-series');
+        T.eq(
+          '\u2026and the three that take the family alone are the ones the app holds off a spectral row',
+          explained.slice().sort().join(','),
+          'blanking-span,blanking-span-and-clock-seam,clock-seam'
+        );
+        T.ok(
+          '\u2026which leaves the dropout reason explaining every row, spectral ones included',
+          emitted.indexOf('no-interval-series') >= 0 && explained.indexOf('no-interval-series') < 0,
+          'the dropout reason takes the whole family'
+        );
+        T.ok(
+          'the row note consults both sets, so one of them alone cannot decide it',
+          /FAMILY_ONLY\.has\(r\.hrvAbsentReason\) && SPEC_ROWS\.has\(label\)/.test(app),
+          'hrvFamilyWhy must read the label too'
+        );
+      }
+    });
+
     group('ECGDex morphology — ∅ a measurement nobody took is not a number', 'ecgdex-morph · absence', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.classifyBeats !== 'function') {
@@ -65004,13 +65324,19 @@
         T.eq('ANTI-VACUITY · …and the plant really put a dropout in the gappy twin', gappy.poincarePairsCut, 1);
         T.ok('ANTI-VACUITY · …which really cost intervals', gappy.nn.length === 585 && clean.nn.length === 653, 'clean 653, gappy 585');
 
-        T.eq('the clean twin is the reference · DFA α1', clean.dfa1, 1.118);
-        T.eq('the clean twin is the reference · sample entropy', clean.sampen, 1.008);
+        /* MOVED 2026-12-06, F1 (Tern batch 255, unit ECR-1): `_rrOnly` no longer carries slot 0, whose
+           value is a COPY of interval 1 and no elapsed time at all. So every statistic over that
+           segment reads one interval fewer on every record, and these four references moved with it:
+           DFA 1.118 -> 1.086, sample entropy 1.008 -> 1.007, and the gappy twin 1.084 -> 1.072 and
+           1.006 -> 1.004. The claim of the group is unchanged, and the DISCRIMINATOR below still
+           holds both readings within 0.04 of the clean twin. */
+        T.eq('the clean twin is the reference · DFA α1', clean.dfa1, 1.086);
+        T.eq('the clean twin is the reference · sample entropy', clean.sampen, 1.007);
         /* THE DEFECT IN TWO NUMBERS. Over the same generator and the same seed, one 60 s dropout
            took sample entropy from 1.008 to 0.003 — a reading that says "no complexity at all" —
            and lifted DFA α1 from 1.118 to 1.73, out of the 0.9-1.2 band the app grades against. */
-        T.eq('§∅ · the gappy twin now reads DFA α1 beside the clean one', gappy.dfa1, 1.084);
-        T.eq('§∅ · …and sample entropy beside it too', gappy.sampen, 1.006);
+        T.eq('§∅ · the gappy twin now reads DFA α1 beside the clean one', gappy.dfa1, 1.072);
+        T.eq('§∅ · …and sample entropy beside it too', gappy.sampen, 1.004);
         T.ok(
           '§∅ · THE DISCRIMINATOR · both readings sit within 0.04 of the clean twin',
           Math.abs(gappy.dfa1 - clean.dfa1) < 0.04 && Math.abs(gappy.sampen - clean.sampen) < 0.04,
@@ -65022,8 +65348,9 @@
           'the old road published sampen 0.003 and alpha1 1.73 for this same plant'
         );
 
-        T.eq('the longest unbroken stretch is published, so a reader can check the refusal arms', gappy.repLongestRun, 305);
-        T.eq('…and a contiguous record publishes its whole length', clean.repLongestRun, 653);
+        /* MOVED with the four above, and by exactly one interval each: slot 0 left the segment. */
+        T.eq('the longest unbroken stretch is published, so a reader can check the refusal arms', gappy.repLongestRun, 304);
+        T.eq('…and a contiguous record publishes its whole length', clean.repLongestRun, 652);
         T.eq('§∅ · a MEASURED statistic carries no reason · DFA', gappy.dfa1Reason, null);
         T.eq('§∅ · a MEASURED statistic carries no reason · sample entropy', gappy.sampenReason, null);
 
@@ -65044,7 +65371,7 @@
         T.ok('the default segment is the gap-free `_rrOnly`, never the gap-carrying `nn`', /let repSeg = _rrOnly,/.test(src) && !/let repSeg = nn,/.test(src), 'ecgdex-dsp.js analyze');
         T.ok(
           '…on its own filtered axis, never `tt`',
-          /repT = _rrT,/.test(src) && /const _rrT = nnSpansGap\.some\(\(v\) => v\) \? tt\.filter\(\(_, i\) => !nnSpansGap\[i\]\) : tt;/.test(src),
+          /repT = _rrT,/.test(src) && /const _rrT = _dropIv\.some\(\(v\) => v\) \? tt\.filter\(\(_, i\) => !_dropIv\[i\]\) : tt;/.test(src),
           'ecgdex-dsp.js analyze'
         );
         T.ok('…and with the mask that names the adjacencies the filter made', /repSplice = _rrSplice,/.test(src), 'ecgdex-dsp.js analyze');
@@ -80180,17 +80507,24 @@
 
       // (2) the same refusals through analyze(), on a train whose beats are all 104 samples apart
       var BEAT = [0, 20, 60, 120, 60, 0, -80, 400, 1200, 500, -200, -60, 0, 10, 30, 60, 90, 110, 90, 50, 20, 0];
-      var train = function (alt) {
+      var train = function (alt, wander) {
         var x = new Int16Array(200 * 104 + 200),
           at = 40;
         for (var b = 0; b < 200; b++) {
           for (var j = 0; j < BEAT.length; j++) if (at + j < x.length) x[at + j] += BEAT[j];
-          at += 104 + (b % 2 ? alt : -alt);
+          at += 104 + (b % 2 ? alt : -alt) + (wander ? Math.round(wander * Math.sin((b / 200) * 2 * Math.PI)) : 0);
         }
         return D.analyze({ int16: x, fs: 130, source: 'synthetic', t0Ms: Date.UTC(2026, 5, 17, 1, 0, 0) });
       };
-      var flat = train(0),
-        alt = train(8);
+      /* THE WANDER IS THE CONTROL'S OWN PREMISE, added 2026-12-06 under F1 (unit ECR-1). A PERFECTLY
+         alternating train puts its Poincare cloud on the anti-diagonal, so SD2 is 0 by construction
+         and the ratio below rightly refuses. The control read an SD2 above 0 only because slot 0
+         carried a COPY of interval 1, which broke the symmetry by one sample. F1 removed that copy
+         from the dispersion base, the plant read SD2 0, and the leg failed for the right reason. One
+         slow cycle of wander gives the train a real long-range dispersion, so the control now rests
+         on a measurement of its own. `flat` takes none of it, and still measures 0 four times. */
+      var flat = train(0, 0),
+        alt = train(8, 6);
       T.eq('ANTI-VACUITY · the flat train measured SD1, SD2, HF and LF, and each is 0', JSON.stringify([flat.sd1, flat.sd2, flat.hf, flat.lf]), '[0,0,0,0]');
       T.eq('flat train: HF and LF shares refuse (published 0.0 and 0.0)', JSON.stringify([flat.hfnu, flat.lfnu]), '[null,null]');
       T.eq('flat train: SD1/SD2 refuses over an SD2 of 0 (published 0)', flat.sd1sd2, null);

@@ -3881,7 +3881,16 @@
          (`ecgdex-stage-features.js`). Pushed in this pass for the frame reason the five fields above
          give: `bp` and `peaks` index the UNFILTERED series, so reading them at a filtered index is
          the same off-by-a-drop error. */
-      nnAmp = [];
+      nnAmp = [],
+      /* ∅ F1 (Tern batch 255) — SLOT 0 HOLDS NO INTERVAL. `computeSQI` writes `rr[0] = rr[1] || 1000`
+         because every per-beat term there needs a number at every beat, and the first beat has no
+         predecessor: that number is a COPY of the next interval, or a 1000 ms literal when the record
+         holds one beat. The copy reached `meanRR`, `sdnn`, `minRR` and `hr` as a second sample of
+         `rr[1]`, and it reached rMSSD and pNN50 as a 0 ms successive difference, which is the most
+         reassuring value in that range. The per-beat terms keep the number; this mask is how the
+         interval statistics refuse it, and it stays OUT of `nnSpansGap` so the dropout census
+         (`nSpansGap`) keeps counting dropouts alone. */
+      nnNoInt = [];
     let _lastKept = -1;
     let artifactSec = 0,
       _pSec = null;
@@ -3900,6 +3909,8 @@
         // straddled a dropout in the source frame, OR the filter dropped a beat between this one and
         // the previous survivor (first survivor has no predecessor, so its pair is vacuous)
         nnSpansGap.push(nn.length === 1 ? 0 : (nnRes.spansGap && nnRes.spansGap[i]) || i !== _lastKept + 1 ? 1 : 0);
+        // ∅ F1 — only raw beat 0 carries the copied slot; a later first survivor carries a real elapsed time
+        nnNoInt.push(i === 0 ? 1 : 0);
         _lastKept = i;
       } else if (secAbs !== _pSec) {
         artifactSec++;
@@ -3948,10 +3959,63 @@
            what keeps the two nodes comparable.
 
        All-zero mask ⇒ every pair and every interval, so a contiguous recording is byte-identical. */
+    /* A clock seam on the beat axis: the first kept beat at or after the resync's sample index. §7
+       "ONE DEVICE CLOCK PER AXIS" re-anchors the axis across it, which makes the axis continuous —
+       not the same clock; the epoch containing it is refused, not annotated (see epochEngine).
+       ∅ F2 (Tern batch 255) — THIS BLOCK MOVED UP, UNCHANGED, for the reason the blanking block below
+       gives: the interval family reads it now, and `epochEngine` reads it as before. It depends on
+       `rec`, `nnPeak`, `tt` and `N` only, and all four are settled above. */
+    const _seamSec = [];
+    for (const c of rec.clockResyncs || []) {
+      let k = 0;
+      while (k < N && nnPeak[k] < c.idx) k++;
+      if (k < N) _seamSec.push(tt[k]);
+    }
+    /* THE NODE'S OWN SEAMS ALONE, snapshotted before the box's sidecar rows join them below
+       (SIGNAL-QUALITY-TABLE-2026-11-14 §6). A `clock-seam` refusal has TWO possible authors — this
+       node's stepped-counter detector above and the box's `_ECGSEAMS.txt` — so the BEFORE population
+       is measured by a second engine pass over this list, never by subtracting a count from the
+       population below. */
+    const _seamSecNode = _seamSec.slice();
+    /* …AND THE SEAMS THE BOX ITSELF RECORDED (`<base>ECGSEAMS.txt`; SEAM-SIDECAR-CONSUMPTION §4,
+       owner ruling 2026-11-05). This node detects its own steps above (`clockResyncs`) and the box's
+       sidecar is a SECOND, independent observer of the same fact: it judges device-minus-host at
+       every sample, where this node reads a stepped counter. Either can see a seam the other misses,
+       and the owner's ruling is that a window spanning one REFUSES whoever saw it.
+
+       Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
+       (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
+       ingested, so this loop is a no-op on every existing path and moves no epoch. */
+    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N);
+    for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
+    const _recSeamPlaced = _rsPlaced.placed,
+      _recSeamUnplaced = _rsPlaced.unplaced;
+    /* ∅ F2 — AN INTERVAL THAT CROSSES A SEAM IS NOT AN ELAPSED TIME. The axis is re-anchored across a
+       seam, so the interval spanning it measures the counter's step and not a heartbeat. Every 5-min
+       epoch already REFUSES the window holding one, while `meanRR`, `sdnn`, `minRR` and the displayed
+       HR read the whole record and took the same interval as a measurement — a repaired one, because
+       `buildNN`'s relative-plausibility rule median-fills it. A seam sits ON a kept beat's own second,
+       so the half-open test below marks exactly one interval per seam: the one ENDING at that beat. */
+    const _seamIv = [];
+    if (_seamSec.length)
+      for (let i = 0; i < nn.length; i++) {
+        const _t1 = tt[i],
+          _t0 = tt[i] - nn[i] / 1000;
+        let _hit = 0;
+        for (const _sS of _seamSec) if (_sS > _t0 && _sS <= _t1) _hit = 1;
+        _seamIv.push(_hit);
+      }
+    /* ∅ F1 — the interval-level drop mask: a dropout, a beat the confidence filter removed, or the
+       copied slot 0. `nnSpansGap` stays the dropout census on its own. */
+    const _dropIv = nnNoInt.some((v) => v) ? nnSpansGap.map((v, i) => (v || nnNoInt[i] ? 1 : 0)) : nnSpansGap;
+    const _nNoIntSlots = nnNoInt.reduce((a, b) => a + b, 0);
     // `skip[i]` governs the pair (i-1, i), whose ENDPOINTS are intervals i-1 and i — so a bad interval
     // at k must set skip[k] (pair k-1,k) and skip[k+1] (pair k,k+1). Widening the other way (i, i+1)
     // leaves the second pair live and rMSSD stayed at 1020 ms, which is how this was caught.
-    const _gapPair = nnSpansGap.length ? nnSpansGap.map((_, i) => (nnSpansGap[i] || nnSpansGap[i - 1] ? 1 : 0)) : nnSpansGap;
+    /* ∅ F1/F2 — the three interval-level absences share one widening. Slot 0 takes pair (0,1) out,
+       which is the 0 ms difference the copy produced, and a seam takes its own pair and the next. */
+    const _pairBad = nnSpansGap.map((v, i) => (v || nnNoInt[i] || (_seamIv.length ? _seamIv[i] : 0) ? 1 : 0));
+    const _gapPair = nnSpansGap.length ? _pairBad.map((_, i) => (_pairBad[i] || _pairBad[i - 1] ? 1 : 0)) : nnSpansGap;
     /* ∅ 239 S2 (Tern batch 239, unit EZ-1) — THIS BLOCK MOVED UP, UNCHANGED. The interval family below
        reads it now, and `epochEngine` reads it as before. It depends on `fs`, `beatAxis` and
        `rec.gaps` only, and all three are settled above. */
@@ -3987,7 +4051,7 @@
         _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
       }
     }
-    const _rrOnly = nnSpansGap.some((v) => v) ? nn.filter((_, i) => !nnSpansGap[i]) : nn;
+    const _rrOnly = _dropIv.some((v) => v) ? nn.filter((_, i) => !_dropIv[i]) : nn;
     // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
     // inside `maxRR`, where a reader took it for the longest heartbeat interval.
     const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
@@ -3996,10 +4060,10 @@
        (j-1, j) is an adjacency the filter fabricated. `_rrOnly` answers a DISTRIBUTION question on
        its own; a PAIR statistic reading it needs this mask beside it. */
     const _rrSplice = [];
-    if (nnSpansGap.some((v) => v)) {
+    if (_dropIv.some((v) => v)) {
       let _prevKept = -2;
       for (let i = 0; i < nn.length; i++) {
-        if (nnSpansGap[i]) continue;
+        if (_dropIv[i]) continue;
         _rrSplice.push(_prevKept === i - 1 ? 0 : 1);
         _prevKept = i;
       }
@@ -4007,7 +4071,7 @@
     /* §∅ EC-7b — the beat offsets OF `_rrOnly`, filtered by the same predicate so index j of one
        array describes index j of the other. A transform that reads real stamps (`lombScargle`) takes
        this axis, never `tt`, whose extra entries would pair a kept value with a dropped beat's time. */
-    const _rrT = nnSpansGap.some((v) => v) ? tt.filter((_, i) => !nnSpansGap[i]) : tt;
+    const _rrT = _dropIv.some((v) => v) ? tt.filter((_, i) => !_dropIv[i]) : tt;
     /* ∅ F1 (Tern batch 186) — A FALLBACK THAT KEEPS THE COUNT MUST NOT KEEP THE RATE. `_rrOnly`
        drops every interval that crosses a removed span. When fewer than two survive, the line below
        hands the whole gap-carrying `nn` back, and the DISTRIBUTION rows then read spans that are no
@@ -4027,12 +4091,37 @@
       for (const b of _blankSec) if (sec >= b.t0 && sec < b.t1) return true;
       return false;
     };
-    const _rrMeasured = _blankSec.length ? nn.filter((v, i) => !nnSpansGap[i] && !_inBlank(tt[i]) && !_inBlank(tt[i] - v / 1000)) : _rrOnly;
-    const nBlankedIntervals = _rrOnly.length - _rrMeasured.length;
+    /* ∅ F2 — one pass over the kept intervals, so each omission is counted under its own name. A
+       blanking run and a clock seam are both discontinuities, and a reader owes the two populations
+       apart: one says the box wrote no sample, and the other says the axis was re-anchored. */
+    const _rrMeasured = [];
+    let nBlankedIntervals = 0,
+      nSeamIntervals = 0;
+    for (let i = 0; i < nn.length; i++) {
+      if (_dropIv[i]) continue; // not in `_rrOnly` either, and counted by `nSpansGap`
+      if (_seamIv.length && _seamIv[i]) {
+        nSeamIntervals++;
+        continue;
+      }
+      if (_blankSec.length && (_inBlank(tt[i]) || _inBlank(tt[i] - nn[i] / 1000))) {
+        nBlankedIntervals++;
+        continue;
+      }
+      _rrMeasured.push(nn[i]);
+    }
     /* Below two intervals the family refuses. The reason names its own cause: `blanking-span` when
-       the spans alone emptied the set, and `no-interval-series` when the removed spans did. */
+       the spans alone emptied the set, `clock-seam` when the seams alone did, the pair when both
+       contributed, and `no-interval-series` when the removed dropouts did. */
     const noInterval = _rrMeasured.length < 2;
-    const noIntervalReason = !noInterval ? null : _rrOnly.length >= 2 ? 'blanking-span' : 'no-interval-series';
+    const noIntervalReason = !noInterval
+      ? null
+      : _rrOnly.length < 2
+        ? 'no-interval-series'
+        : nSeamIntervals === 0
+          ? 'blanking-span'
+          : nBlankedIntervals === 0
+            ? 'clock-seam'
+            : 'blanking-span-and-clock-seam';
     const _base = _rrMeasured.length >= 2 ? _rrMeasured : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -4103,34 +4192,6 @@
     const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
     prog(72, '5-min epoch engine…');
-    /* A clock seam on the beat axis: the first kept beat at or after the resync's sample index. §7
-       "ONE DEVICE CLOCK PER AXIS" re-anchors the axis across it, which makes the axis continuous —
-       not the same clock; the epoch containing it is refused, not annotated (see epochEngine). */
-    const _seamSec = [];
-    for (const c of rec.clockResyncs || []) {
-      let k = 0;
-      while (k < N && nnPeak[k] < c.idx) k++;
-      if (k < N) _seamSec.push(tt[k]);
-    }
-    /* THE NODE'S OWN SEAMS ALONE, snapshotted before the box's sidecar rows join them below
-       (SIGNAL-QUALITY-TABLE-2026-11-14 §6). A `clock-seam` refusal has TWO possible authors — this
-       node's stepped-counter detector above and the box's `_ECGSEAMS.txt` — so the BEFORE population
-       is measured by a second engine pass over this list, never by subtracting a count from the
-       population below. */
-    const _seamSecNode = _seamSec.slice();
-    /* …AND THE SEAMS THE BOX ITSELF RECORDED (`<base>ECGSEAMS.txt`; SEAM-SIDECAR-CONSUMPTION §4,
-       owner ruling 2026-11-05). This node detects its own steps above (`clockResyncs`) and the box's
-       sidecar is a SECOND, independent observer of the same fact: it judges device-minus-host at
-       every sample, where this node reads a stepped counter. Either can see a seam the other misses,
-       and the owner's ruling is that a window spanning one REFUSES whoever saw it.
-
-       Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
-       (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
-       ingested, so this loop is a no-op on every existing path and moves no epoch. */
-    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N);
-    for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
-    const _recSeamPlaced = _rsPlaced.placed,
-      _recSeamUnplaced = _rsPlaced.unplaced;
     const epochsRefused = [];
     const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
@@ -4773,6 +4834,12 @@
          export's `validation.dRMSSDPct` read 65 797.8 on 2026-09-03 (oracle-ecg-firmware-rr). Published
          so every consumer can exclude what the node itself calls a non-measurement. */
       nnSpansGap,
+      /* ∅ F1/F2 — the two populations the MEASURED interval set leaves out beside the dropouts, each
+         under its own name. `nNoIntervalSlots` counts the kept slots holding no interval at all, and
+         it is 1 whenever raw beat 0 survived the confidence filter. `nSeamIntervals` counts the
+         intervals that cross a clock seam. Both stand whatever `hrvAbsentReason` reads. */
+      nNoIntervalSlots: _nNoIntSlots,
+      nSeamIntervals,
       /* The stage formula's input, in the kept-beat frame — see its own block above. Published so the
          formula path is a reader of the analysis and never a second analysis. */
       stageBeats,
@@ -4893,9 +4960,11 @@
          path builds its own `spec`, so an absent median carries its own sentence. */
       /* ∅ S2 — the PUBLISHED band is what the reason explains, so the family refusals come first.
          `lfhf` keeps its own refusal, because a ratio over a measured zero HF is a third fact. */
-      /* ∅ 239 S2 — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN. The transform reads
-         `_rrOnly` and the epochs, never `_base`. So `blanking-span` is the interval family's reason
-         and not this block's: only the removed-span refusal (`no-interval-series`) reaches here. */
+      /* ∅ 239 S2, and F2 (Tern batch 255) — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN
+         OR A CLOCK SEAM. The transform reads `_rrOnly` and the epochs, never `_base`, and both of
+         those absences are filtered out of `_base` alone. So `blanking-span`, `clock-seam` and the
+         pair of them are the interval family's reasons and not this block's: only the removed-span
+         refusal (`no-interval-series`) reaches here. */
       bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
       respStats,
