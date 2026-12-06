@@ -132334,6 +132334,149 @@
       T.ok('the rebound is LATER than the trough, never before it', peakTMs > tMs);
     });
 
+    group('CGA-1C · the synthetic device names the span its own optical channel lost', 'synth-gen · ppgdex-dsp · absence', function (T) {
+      var S = env.SYNTH;
+      var P = env.PPGDSP;
+      var CK = env.DexClock;
+      if (
+        !S ||
+        typeof S.renderPPI !== 'function' ||
+        typeof S.renderPPG !== 'function' ||
+        typeof S.buildTimelines !== 'function' ||
+        !P ||
+        typeof P.parseDevicePPI !== 'function' ||
+        typeof P.validatePPI !== 'function' ||
+        !CK ||
+        typeof CK.parseTimestamp !== 'function'
+      ) {
+        T.skip('SYNTH + PPGDSP + DexClock reachable', 'not loaded into env');
+        return;
+      }
+      var tls = S.buildTimelines();
+      var tl = tls[0];
+      var win = S.pickWindow(tl);
+      var tOf = function (raw) {
+        var pt = CK.parseTimestamp(raw);
+        return pt ? pt.tMs : null;
+      };
+
+      /* The flatline span of the optical stream, measured by RUN LENGTH against the stream's own
+         distribution rather than by value membership (CLAUDE.md §∅). A held DC baseline is the
+         longest run of seconds whose channel-0 range collapses. */
+      var rows = S.renderPPG(tl, win).trim().split('\n');
+      var lo = {};
+      var hi = {};
+      var order = [];
+      for (var i = 1; i < rows.length; i++) {
+        var c = rows[i].split(';');
+        if (c.length < 6) continue;
+        var t = tOf(c[0]);
+        var v = parseFloat(c[2]);
+        if (t == null || !isFinite(v)) continue;
+        var k = Math.floor(t / 1000);
+        if (lo[k] == null) {
+          lo[k] = v;
+          hi[k] = v;
+          order.push(k);
+        } else {
+          if (v < lo[k]) lo[k] = v;
+          if (v > hi[k]) hi[k] = v;
+        }
+      }
+      order.sort(function (a, b) {
+        return a - b;
+      });
+      var runA = null;
+      var runN = 0;
+      var bestA = null;
+      var bestB = null;
+      var bestN = 0;
+      for (var j = 0; j < order.length; j++) {
+        if (hi[order[j]] - lo[order[j]] < 600) {
+          if (runA == null) runA = order[j];
+          runN++;
+          if (runN > bestN) {
+            bestN = runN;
+            bestA = runA;
+            bestB = order[j];
+          }
+        } else {
+          runA = null;
+          runN = 0;
+        }
+      }
+      T.ok('the optical stream holds one long flatline run', bestN >= 10 && bestA != null, 'run of ' + bestN + ' second(s)');
+      var spanA = bestA == null ? null : bestA * 1000 - 1500;
+      var spanB = bestB == null ? null : bestB * 1000 + 2500;
+
+      var dev = P.parseDevicePPI(S.renderPPI(tl, win));
+      T.ok('the companion PPI parses', !!(dev && dev.length > 10), 'rows ' + (dev ? dev.length : 0));
+      var zero = [];
+      var one = [];
+      var supported = {};
+      for (var d = 0; d < (dev || []).length; d++) {
+        var row = dev[d];
+        supported[String(row.contactSupported)] = 1;
+        if (row.contact === 0) zero.push(row);
+        else if (row.contact === 1) one.push(row);
+      }
+      T.ok('both contact arms reach the file', zero.length > 0 && one.length > zero.length, 'contact 0 on ' + zero.length + ' row(s), contact 1 on ' + one.length);
+      T.eq('the capability column states one value for the whole file', Object.keys(supported).join(','), '1');
+
+      var outside = 0;
+      for (var z = 0; z < zero.length; z++) {
+        var tz = zero[z].tMs != null ? zero[z].tMs : tOf(zero[z].raw || '');
+        if (tz == null || spanA == null || tz < spanA || tz > spanB) outside++;
+      }
+      T.ok(
+        'every contact-0 beat sits inside the flatline span of its own optical stream',
+        zero.length > 0 && outside === 0,
+        zero.length + ' contact-0 beat(s), ' + outside + ' of them outside the span'
+      );
+      var away = 0;
+      for (var o = 0; o < one.length; o++) {
+        var to = one[o].tMs != null ? one[o].tMs : tOf(one[o].raw || '');
+        if (to != null && spanA != null && (to < spanA || to > spanB)) away++;
+      }
+      T.ok('a worn beat sits outside that span', away > 0, 'away ' + away);
+
+      var self = [];
+      for (var q = 0; q < (dev || []).length; q++) {
+        if (isFinite(dev[q].ppi)) self.push(dev[q].ppi);
+      }
+      var val = P.validatePPI(self, dev, { source: 'device-ppi' });
+      T.eq('the consumer counts the beats the contact bit took', val.nDeviceContactZero, zero.length);
+      T.eq('…and names the arm it took them from', val.contactFilterScope, 'device-arm');
+
+      /* Two heads, two ticks. A device counter carries no wall-clock anchor, so the generator names
+         each one rather than repeating a bare 18-digit literal. */
+      var ppgNs = rows[1].split(';')[1];
+      var accRows = S.renderXYZ(tl, win, 'ACC').trim().split('\n');
+      var accNs = accRows[1].split(';')[1];
+      T.eq('the optical head starts on its own named tick', ppgNs, '834363814065321088');
+      T.eq('the motion head starts on its own named tick', accNs, '834363823499951360');
+      T.ok('the two heads do not share one counter', ppgNs !== accNs, 'pattern: two device epochs');
+
+      /* The ring keeps its motion head running through a finger-off span. */
+      var absent = 0;
+      var absentMoving = 0;
+      var optical = 0;
+      for (var n = 0; n < tls.length; n++) {
+        var oxy = S.renderOxy(tls[n]).trim().split('\n');
+        for (var k2 = 1; k2 < oxy.length; k2++) {
+          var col = oxy[k2].split(',');
+          if (col.length < 4) continue;
+          if (col[1] !== '--') continue;
+          absent++;
+          if (col[2] !== '--') optical++;
+          if (col[3] !== '0') absentMoving++;
+        }
+      }
+      T.ok('the corpus carries finger-off rows', absent > 50, 'absent ' + absent);
+      T.eq('both optical columns stay absent on such a row', optical, 0);
+      T.ok('a finger-off row carries the motion of its own second', absentMoving > 0, 'nonzero motion on ' + absentMoving + ' of ' + absent + ' absent row(s)');
+    });
+
     group("synth-gen PPG passes PPGDSP's validity checks (the SpO₂ defect, asked of the armband)", 'synth-gen · ppgdex-dsp · fixture-realism', function (T) {
       var S = env.SYNTH;
       var P = env.PPGDSP;

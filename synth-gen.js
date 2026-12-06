@@ -16,6 +16,14 @@
 (function (global) {
   'use strict';
 
+  /* The synthetic device tick. §∅ — A DEVICE COUNTER CARRIES NO WALL-CLOCK ANCHOR, and the host
+     column of the SAME row is the anchor a consumer pairs it with (`DexClock.hostAxis`). Both values
+     below are arbitrary by design: they stand for heads that booted long before the night, and the
+     optical head and the motion head boot at their own moments. Nothing here derives a date from a
+     tick, and no consumer may. */
+  const DEV_NS0_OPTICAL = 834363814065321088n;
+  const DEV_NS0_MOTION = 834363823499951360n;
+
   // ─── deterministic RNG ─────────────────────────────────────────────────────
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -277,7 +285,12 @@
       // injected finger-off dropout spans (sensor realism) — leave a clean span intact
       const inDrop = dropoutAt(cfg, s, 'oxy');
       if (inDrop) {
-        lines.push(fmtOxy(ms) + ',--,--,0');
+        /* §∅ — AN ABSENT OPTICAL READING LEAVES THE ACCELEROMETER MEASURING. The ring keeps its
+           motion head running through a finger-off span: 60 of the 1544 absent rows across 40 of
+           the corpus's 49 ring exports carry a NON-ZERO motion byte. This writer answered a hard 0
+           for every such row, which reads as "no optical reading, and no movement either". The
+           motion of this second rides the row now, and both optical columns stay absent. */
+        lines.push(fmtOxy(ms) + ',--,--,' + motion);
         continue;
       }
       lines.push(fmtOxy(ms) + ',' + spo2 + ',' + pr + ',' + motion);
@@ -628,6 +641,14 @@
     return { startRel: Math.round(start), lenSec: WIN_MIN * 60 };
   }
 
+  /* §∅ — ONE CONTACT-LOSS SPAN, TWO WRITERS. `renderPPG` flatlines the three LEDs over this span,
+     and the companion PPI writer has to name the SAME seconds. Two inline copies of the arithmetic
+     drift, and the drifted corpus states skin contact over seconds where its own optical channel
+     measured nothing. Both writers read this helper. */
+  function ppgContactLossAt(win, relSec) {
+    return relSec > win.startRel + win.lenSec * 0.62 && relSec < win.startRel + win.lenSec * 0.66;
+  }
+
   function renderPPG(tl, win) {
     const r = mulberry32(tl.seed + 303);
     const fs = 176,
@@ -662,7 +683,7 @@
       amb0 = -650000;
     const header = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient';
     const lines = [header];
-    let ns = 834363814065321088n,
+    let ns = DEV_NS0_OPTICAL,
       dtNsB = BigInt(dtNs); // exact 18-digit monotonic ns (BigInt)
     const N = Math.round(win.lenSec * fs);
     let bi = 0;
@@ -688,7 +709,7 @@
       const slow = 1800 * Math.sin((2 * Math.PI * rel) / 12); // baseline wander
       // motion-artifact span + a contact-loss dropout to exercise the QC gate
       const motion = motionBurstAt(tl, rel) ? 950 * gaussFrom(r) : 0;
-      const drop = rel > win.startRel + win.lenSec * 0.62 && rel < win.startRel + win.lenSec * 0.66;
+      const drop = ppgContactLossAt(win, rel);
       let c0, c1, c2;
       if (drop) {
         // contact loss → the pulsatile AC vanishes (flatline), but the channel HOLDS its
@@ -740,7 +761,7 @@
     const t0Ms = tl.t0Ms + win.startRel * 1000;
     const header = kind === 'ACC' ? 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]' : 'Phone timestamp;sensor timestamp [ns];X [dps];Y [dps];Z [dps]';
     const lines = [header];
-    let ns = 834363823499951360n,
+    let ns = DEV_NS0_MOTION,
       dtNsB = BigInt(dtNs);
     const N = Math.round(win.lenSec * fs);
     // resting posture: gravity mostly on Y (~ -960 mg) like the real sample
@@ -778,11 +799,27 @@
       const rel = (b.tMs - tl.t0Ms) / 1000;
       const st = apneaStateAt(tl, rel);
       const motion = motionBurstAt(tl, rel);
+      /* §∅ — THE COMPANION FILE NAMES THE SPAN THIS DEVICE'S OWN OPTICAL CHANNEL LOST. This writer
+         answered `contact 1` on every row, so a generated night asserted skin contact over the
+         seconds `renderPPG` flatlines. `validatePPI` reads this column, filters the device arm and
+         publishes `nDeviceContactZero` beside `contactFilterScope`, so no generated night reached
+         that branch either. A lost beat carries `contact 0` now, and its blocker stays as the
+         device writes it. */
+      const lost = ppgContactLossAt(win, rel);
       const blocker = motion ? 1 : 0; // device flags motion-blocked beats
-      const contact = 1; // skin contact good
+      /* MEASURED on the corpus: across 315 real PPI exports the device wrote `contact 0` with
+         `blocker 0` on 160355 rows, and `contact 0` with `blocker 1` on 87. So a contact loss rides
+         the contact column alone, and raising the blocker here would both contradict the device and
+         hide the loss: `validatePPI` drops a blocked row before it counts the contact zeros. */
+      const contact = lost ? 0 : 1; // this beat's skin contact
+      /* The two trailing columns are DIFFERENT quantities, and `parseDevicePPI` reads them that way
+         (`ppgdex-dsp.js` C6): the first is the beat's contact, the second is the capability flag a
+         device states once. A capability of 0 says the device cannot report contact at all, which
+         is not what this device does. */
+      const contactSupported = 1;
       const err = +(2 + r() * 6 + (st.inApnea ? 4 : 0)).toFixed(3);
       const hr = Math.round(60000 / b.rr);
-      lines.push(fmtISO(b.tMs, true) + ';' + b.rr + ';' + err + ';' + blocker + ';' + contact + ';' + contact + ';' + hr);
+      lines.push(fmtISO(b.tMs, true) + ';' + b.rr + ';' + err + ';' + blocker + ';' + contact + ';' + contactSupported + ';' + hr);
     }
     return lines.join('\n') + '\n';
   }
@@ -920,7 +957,7 @@
       dtNs = Math.round(1e9 / fs);
     const header = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
     const lines = [header];
-    let ns = 834363823499951360n;
+    let ns = DEV_NS0_MOTION;
     const dtNsB = BigInt(dtNs);
     const N = Math.round(durSec * fs);
     for (let i = 0; i < N; i++) {
