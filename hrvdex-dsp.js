@@ -1005,6 +1005,14 @@
         var _si = r._amo50 && _baev.modeS && _baev.mxdmnS ? DexUnits.baevskySI(r._amo50, _baev.modeS, _baev.mxdmnS) : null;
         r.d_si = _si == null ? NaN : _si;
         r.d_si_ms = _baev.assumedMs; // ms-scale Mode/MxDMn detected → normalized to s
+        /* SPN-1 — WHICH operand carried the ms scale. `d_si_ms` is an OR over two independent guards,
+           so a file that sends Mode in ms and MxDMn in seconds set one flag and the render named both.
+           The two flags carry a `_` prefix because they EXPLAIN `d_si_ms` rather than publishing a
+           column: the derived-column contract stays at 73, and it stays the same 73 on every night.
+           Each flag is written ONLY when its own guard converted, so a seconds-unit night keeps its
+           export bytes byte-identical. */
+        if (_baev.modeAssumedMs) r._siMsMode = true;
+        if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
