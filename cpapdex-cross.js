@@ -651,6 +651,46 @@
     return h != null ? Math.max(0.05, Math.min(1, h / CPAP_WEIGHT_CAP_H)) : null;
   }
 
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-night fold with 6 absent
+     values read `n: 14` and no key said which 6 went. The annotations below are different facts:
+     `weighedNights` and `unweighedNights` count the nights that DID carry the value, and
+     `weightAbsentCount` counts an absent weight. PXC-1 (#7257) fixed the loss for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A night missing from one metric reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated night
+     carries no stamp for the engine to place, and the trend then runs over the index, which is a real
+     axis and not a chronological one. One call covers both arms, as the weight-basis pass does. */
+  function _cpDroppedCensus(block, items) {
+    var rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (var id in CPAP_DEFS) {
+      var row = rows[id];
+      if (!row || typeof row !== 'object') continue;
+      var dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      var undatedKept = 0;
+      var get = CPAP_DEFS[id].get;
+      for (var i = 0; i < items.length; i++) {
+        var v = get ? get(items[i]) : null;
+        var raw = nightTms(items[i]);
+        var t = typeof raw === 'number' && isFinite(raw) ? raw : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(fmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   // build the cross-night EXPORT block via the shared CrossNightEnvelope (shape only;
   // math is CPAPDex's local crossNight). nightsChrono = ascending by time.
   function crossNightBlock(nightsChrono) {
@@ -735,6 +775,7 @@
       row.weighedNights = weighed;
       row.unweighedNights = unweighed;
     });
+    _cpDroppedCensus(block, nightsChrono);
     // FOLLOWUPS-II §P8 — device-SETTING change-points. crossNight() above deliberately does NOT trend
     // delivered PRESSURE (a setting, not an outcome), and classifyModeLongitudinal medians over ≥7 nights
     // (smooths a step), so a real EPAP/pressure step is structurally invisible to the trend metrics. This
