@@ -352,6 +352,11 @@
                     } catch {
                       f._relPath = prefix + c.name;
                     }
+                    /* ∅ THE BADGE MAY NOT INVENT THE COUNTS IT GRADES (BD-1, board finding 312).
+                       The per-file record held no stream counts, so `sealBadge` passed a literal
+                       `opened: 1, verified: 1, tampered: []` to the grader and every opened file
+                       drew a clean night. The night's own tally rides the record now, so the badge
+                       reports what the reader measured, and a night with a tampered sibling says so. */
                     f.__seal = {
                       boxId: header.boxId,
                       night: header.night,
@@ -360,7 +365,11 @@
                       consent: r.consent,
                       verified: c.ok,
                       tampered: !c.ok,
-                      kind: c.kind || null
+                      kind: c.kind || null,
+                      nightStatus: outcome.status,
+                      nightKind: outcome.kind || null,
+                      nightDetail: outcome.detail || null,
+                      streams: { opened: outcome.streams.opened, verified: outcome.streams.verified, tampered: outcome.streams.tampered.slice() }
                     };
                     return f;
                   });
@@ -845,7 +854,9 @@
       b = s.tampered
         ? { cls: 'seal-bad', text: 'TAMPERED: ' + f.name }
         : NS
-          ? NS.badge({ status: 'PASS', header: { boxId: s.boxId, closedAt: s.closedAt }, streams: { opened: 1, verified: 1, tampered: [] } })
+          ? s.streams
+            ? NS.badge({ status: s.nightStatus || 'PASS', kind: s.nightKind || undefined, detail: s.nightDetail || undefined, header: { boxId: s.boxId, closedAt: s.closedAt }, streams: s.streams })
+            : { cls: 'seal-unknown', text: 'sealed stream — the record carries no stream count, so none is claimed' }
           : null;
     else b = { cls: 'seal-unknown', text: 'unsealed folder — provenance unknown' };
     if (!b) return '';
@@ -922,10 +933,52 @@
         cite: 'Cross-signal corroboration — O₂ desaturation ⟷ autonomic surge in a directional window (AASM ODI framing; Azarbarzin 2019). A corroboration signal, not a scored AHI.'
       }
     };
+    /* Each finding row prints a confidence, and the Integrator grades that number BY FINDING TYPE
+       (`integrator-render.js` TYPE_EV → FINDING_EVIDENCE). OverDex does not carry
+       `integrator-render.js`, so the five entries are inherited VERBATIM here, as
+       `STAT_EV['HRV consensus']` already is. §🎫: a tier is the owner's fact, never OverDex's own. */
+    var FINDING_EV = {
+      confirmed_apnea_event: {
+        ev: 'emerging',
+        cite: 'Cross-signal corroboration — O₂ desaturation ⟷ autonomic surge in a directional window (AASM ODI framing; Azarbarzin 2019). A corroboration signal, not a scored AHI.'
+      },
+      glucose_autonomic_correlation: { ev: 'heuristic', cite: 'Directional night-to-night association between glucose variability and autonomic load. Hypothesis-generating, not causal.' },
+      periodic_breathing: {
+        ev: 'experimental',
+        cite: 'Cross-signal corroboration of periodic breathing / Cheyne–Stokes — SpO₂ oscillation (OxyDex), device flow (CPAPDex), and/or cardiac CVHR (ECGDex). Tier-weighted, down-weighted; a corroboration signal, not a scored CSR index.'
+      },
+      staging_disagreement: {
+        ev: 'heuristic',
+        cite: 'Disagreement between per-node sleep-stage PROXIES (HR/HRV-derived, not EEG). Inherits the heuristic tier of the estimators it compares (ECGDex deepMin/remMin). A flag that two proxies disagree — never evidence that either is right, and not a staging claim.'
+      },
+      sleep_wake_unreconciled: {
+        ev: 'heuristic',
+        cite: 'Two sleep/wake numbers for one night on different clocks — OxyDex counts the motion-quiet share of the RECORDING, ECGDex counts wake minutes inside the STAGED span. Both are reported with their basis; no gap is computed, because converting one onto the other misses ECGDex total sleep time by a median 58 min over 76 nights. A reconciliation flag, never a wake measurement.'
+      }
+    };
+    /* ∅ A FAIL-OPEN BADGE DRAWS AN UNGRADED NUMBER (BD-1, board finding 312). Both arms returned
+       '' — an absent engine and an undeclared label — so the figure beside it read as if no tier
+       applied to it, and a NEW finding type would ship bare with nothing to read. Each arm names
+       itself now, in the shape `integrator-render.js:1511` uses for a slot that carries no disc. */
+    function _evWords(why) {
+      return '<span class="ev-none" title="' + esc(why) + '">tier not stated</span> ';
+    }
     function statBadge(label) {
       var R = window.MetricRegistry,
         e = STAT_EV[label];
-      return R && R.badge && e ? R.badge(e.ev, e.cite) : '';
+      if (e && R && R.badge) return R.badge(e.ev, e.cite);
+      return _evWords(e ? 'The evidence engine did not load, so this figure carries no tier.' : 'This page declares no evidence entry for ' + label + ', so the figure carries no tier.');
+    }
+    function findingBadge(f) {
+      var R = window.MetricRegistry,
+        t = String((f && f.type) || ''),
+        e = FINDING_EV[t];
+      if (e && R && R.badge) return R.badge(e.ev, e.cite);
+      return _evWords(
+        e
+          ? 'The evidence engine did not load, so this confidence carries no tier.'
+          : 'The fusion layer grades a finding by its type, and this page holds no tier for "' + t + '", so the confidence carries no tier.'
+      );
     }
     function stat(label, val, cls, sub) {
       return (
@@ -1025,6 +1078,7 @@
         var conf = f.conf == null ? '—' : f.conf.toFixed(2);
         html +=
           '<div class="finding"><div class="fr1"><span class="ftype">' +
+          findingBadge(f) +
           esc(findingType(f)) +
           '</span>' +
           '<span class="ftime">' +
