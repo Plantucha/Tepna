@@ -89,7 +89,11 @@ function fromEpochList(list, opts) {
   return { startMs, epochSec, stages, confidence: null, source: o.source || null };
 }
 
-/** Minutes per stage, sleep onset, awakenings and the confidence read — from the epochs themselves. */
+/**
+ * Minutes per stage, sleep onset, awakenings and the confidence read — from the epochs themselves.
+ * §∅ — every one of those figures POOLS the scored epochs, so a night nothing scored answers `null`
+ * for each of them with `reason: 'no-scored-epoch'`. `epochs` and `scored` stay numbers.
+ */
 function summarize(h) {
   const T = h.stages.length;
   const min = { Wake: 0, Light: 0, Deep: 0, REM: 0 };
@@ -121,6 +125,29 @@ function summarize(h) {
       lowConfidencePct = Math.round((c.filter((v) => v < LOW_CONFIDENCE).length / c.length) * 1000) / 10;
     }
   }
+  /* §∅ — A NIGHT NOTHING SCORED IS NOT A NIGHT OF ZEROS (residue
+     `2026-12-06-ecgdex-stager-one-epoch-night-gets-a-stage`, measured 2026-12-06). Each figure below
+     POOLS the scored epochs, and the accumulators above start at 0, so a night whose every epoch
+     carries `stage: null` published `minutes {Wake:0,Light:0,Deep:0,REM:0}`, `sleepMin: 0` and
+     `awakenings: 0`. Four zeros, nothing measured, and `toJson` shipped them in `summary`. A reader
+     of `sleepMin: 0` reads a night of no sleep, which is a MEASUREMENT this night never took.
+     `epochs` and `scored` stay numbers, because the epoch count and the zero ARE measured — the
+     reason names which rule left the pool empty. `no-scored-epoch` is the reason EEGDex already uses
+     for this state (`eegdex-dsp.js`), so this path invents no vocabulary.
+     THE LINE IS NOT A NIGHT-LENGTH FLOOR. A one-epoch night that DID score keeps its half minute
+     beside `scored: 1`; the floor those two residue rows ask for is a node ruling and is not here. */
+  if (!scored)
+    return {
+      epochs: T,
+      scored: 0,
+      minutes: null,
+      sleepMin: null,
+      sleepOnsetMin: null,
+      awakenings: null,
+      meanConfidence,
+      lowConfidencePct,
+      reason: 'no-scored-epoch'
+    };
   return {
     epochs: T,
     scored,
@@ -129,7 +156,8 @@ function summarize(h) {
     sleepOnsetMin: onset >= 0 ? (onset * h.epochSec) / 60 : null,
     awakenings,
     meanConfidence,
-    lowConfidencePct
+    lowConfidencePct,
+    reason: null
   };
 }
 
@@ -158,6 +186,9 @@ function toViewerCsv(h) {
   if (!_finite(h.startMs)) throw new Error('hypno-export: the recording has no start time, and the viewer places a night by it');
   const slots = viewerSlots(h);
   if (!slots.some((c) => c > 0)) throw new Error('hypno-export: no scored epoch to export');
+  /* THE ORDER ABOVE IS LOAD-BEARING. `summarize` answers `minutes: null` for a night nothing scored
+     (§∅, above), and the columns below read `s.minutes.Wake`. The refusal one line up is what makes
+     that read safe, so no null guard is owed here and none is written. */
   const s = summarize(h);
   const end = wallClock(h.startMs + slots.length * VIEWER_SLOT_S * 1000);
   const groups = [];
