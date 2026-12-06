@@ -23,6 +23,12 @@
       "dayOrder": 0,
       "change": 0
     },
+    "clockSeams": [],
+    "duplicateStamps": {
+      "total": 0,
+      "atSeam": 0,
+      "unexplained": 0
+    },
     "outOfRange": {
       "below": 0,
       "above": 0,

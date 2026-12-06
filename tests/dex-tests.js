@@ -68363,6 +68363,146 @@
         T.eq('240 F2: each of the four table rows prints n', (appSrc.match(/dpNote\(r\.daypart\.(overnight|morning|afternoon|evening)\)/g) || []).length, 4);
       } else T.skip('N1 and 240 F2: app source', 'env.sources carries no glucodex-app.js in this runner');
     });
+    /* GZ-1 (Tern batch 247, report 297) — two clock items in `parseCSV`.
+       F1: a line the row loop never reads as a sample voted on the day order of the whole file.
+       F2: a change of stated offset inside one file is a clock seam (Kestrel #13323, owner ruling
+       2026-09-17). The parser records it and counts the shared stamps, and the day refuses. */
+    group('GlucoDex — only a placed row proves the day order, and a change of stated offset is a clock seam (GZ-1)', 'glucodex-dsp · clock · gz1', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      if (!G || typeof G.analyze !== 'function' || typeof G.parseCSV !== 'function') {
+        T.skip('GlucoDex parseCSV and analyze available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000;
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      function drops(p) {
+        return p.rowsDropped.value + p.rowsDropped.stamp + p.rowsDropped.dayOrder + p.rowsDropped.change;
+      }
+
+      // ── F1 · report legs A1 to A4 ──
+      var JUN5 = Date.UTC(2026, 5, 5, 8, 0, 0);
+      function mdyRows() {
+        var out = ['Timestamp,Glucose'];
+        for (var i = 0; i < 12; i++) out.push('06/05/2026 08:' + p2(i * 5) + ',100');
+        return out;
+      }
+      var a1 = G.parseCSV(mdyRows().join('\n'));
+      T.eq('F1 A1: 12 ambiguous readings take the CGM month/day order', a1.t0Ms, JUN5);
+      T.eq('F1 A1: …all 12 are kept', a1.tMs.length, 12);
+      var a2 = G.parseCSV(mdyRows().concat(['13/05/2026,']).join('\n'));
+      T.eq('F1 A2: a line with a stamp and no reading does not lock the file to day/month', a2.t0Ms, JUN5);
+      T.eq('F1 A2: …and the 12 readings are kept', a2.tMs.length, 12);
+      var a3 = G.parseCSV(mdyRows().concat(['13/05/2026 09:00,Sensor change']).join('\n'));
+      T.eq('F1 A3: a text row with a stamp does not lock the file either', a3.t0Ms, JUN5);
+      T.eq('F1 A3: …and the parser counts that text cell as a dropped value', a3.rowsDropped.value, 1);
+      var a4rows = mdyRows();
+      for (var k = 0; k < 6; k++) a4rows.push('06/13/2026 08:' + p2(k * 5) + ',100');
+      var a4 = G.parseCSV(a4rows.join('\n'));
+      T.eq('F1 A4 control: readings that prove month/day keep the first reading on June 5', a4.tMs[0], JUN5);
+      T.eq('F1 A4 control: …and the last reading on June 13', a4.tMs[a4.tMs.length - 1], Date.UTC(2026, 5, 13, 8, 25, 0));
+      T.eq('F1 A4 control: …with no row dropped', drops(a4), 0);
+      // A READING still locks the order: the vote moved to the placed rows, and it did not vanish.
+      var dmyRows = ['Timestamp,Glucose'];
+      for (var d = 0; d < 12; d++) dmyRows.push('06/05/2026 08:' + p2(d * 5) + ',100');
+      dmyRows.push('13/05/2026 08:00,100');
+      var aD = G.parseCSV(dmyRows.join('\n'));
+      T.eq('F1 control: one READING with a day above 12 locks the file to day/month', aD.tMs[aD.tMs.length - 1], Date.UTC(2026, 4, 13, 8, 0, 0));
+      T.eq('F1 control: …and the ambiguous readings follow it to May 6', aD.tMs[0], Date.UTC(2026, 4, 6, 8, 0, 0));
+      // A declared sensor change is a placed row, so its stamp may prove the order.
+      var chg = G.parseCSV(mdyRows().concat(['13/05/2026 09:00,,Sensor change']).join('\n').replace('Timestamp,Glucose', 'Timestamp,Glucose,Note'));
+      T.eq('F1 control: a declared sensor change is a placed row, and its stamp proves the order', chg.declaredChanges[0], Date.UTC(2026, 4, 13, 9, 0, 0));
+
+      // ── F2 · the stated offset changes inside the file ──
+      // One reading each 5 real minutes. `offAt(utc)` is the zone the file states at that instant.
+      function zoned(startUtc, n, offAt) {
+        var out = ['Timestamp,Glucose'];
+        for (var i = 0; i < n; i++) {
+          var u = startUtc + i * 5 * M,
+            off = offAt(u),
+            civil = new Date(u + off * M).toISOString().slice(0, 19);
+          out.push(civil + (off == null ? '' : '+' + p2(off / 60) + ':00') + ',' + (100 + (i % 7)));
+        }
+        return out.join('\n');
+      }
+      // Fall back: civil 03:00 at +02:00 becomes 02:00 at +01:00, on 2026-10-25 at 01:00 UTC.
+      var CHANGE = Date.UTC(2026, 9, 25, 1, 0, 0),
+        START = Date.UTC(2026, 9, 23, 22, 0, 0); // civil 2026-10-24 00:00 at +02:00
+      var N_ROWS = 589; // 49 real hours: civil 10-24 00:00 to civil 10-26 00:00
+      var fall = G.parseCSV(
+        zoned(START, N_ROWS, function (u) {
+          return u < CHANGE ? 120 : 60;
+        })
+      );
+      T.eq('F2: every reading on each side of the seam keeps its row', fall.tMs.length, N_ROWS);
+      T.eq('F2: the parser records ONE clock seam', fall.clockSeams.length, 1);
+      var sm = fall.clockSeams[0] || {};
+      T.eq('F2: …at the civil stamp of the first row under the new offset', sm.tMs, Date.UTC(2026, 9, 25, 2, 0, 0));
+      T.eq('F2: …with the offset it left', sm.fromOffsetMin, 120);
+      T.eq('F2: …the offset it took', sm.toOffsetMin, 60);
+      T.eq('F2: …the step of the civil clock, negative for a repeated hour', sm.stepMin, -60);
+      T.eq('F2: …and the named reason', sm.reason, 'clock-seam');
+      T.eq('F2: the 12 readings that repeat a stamp are COUNTED', fall.duplicateStamps.total, 12);
+      T.eq('F2: …all 12 inside the hour the seam repeats', fall.duplicateStamps.atSeam, 12);
+      T.eq('F2: …and none without a cause', fall.duplicateStamps.unexplained, 0);
+      T.eq('F2: the count of rows that state an offset travels with the seams', fall.nStatedOffsets, N_ROWS);
+      T.eq('F2: no reading is counted as dropped', drops(fall), 0);
+      var rFall = G.analyze(fall, null, {});
+      var refFall = (rFall.dailyRefused && rFall.dailyRefused.days) || [];
+      function reasonOf(list, day) {
+        for (var q = 0; q < list.length; q++) if (list[q].day === day) return list[q].reason;
+        return null;
+      }
+      function hasDay(r, day) {
+        var dk = function (ms) {
+          var x = new Date(ms);
+          return x.getUTCFullYear() + '-' + (x.getUTCMonth() + 1) + '-' + x.getUTCDate();
+        };
+        return (r.daily || []).some(function (row) {
+          return row.day === day || dk(row.startMs) === day;
+        });
+      }
+      T.eq('F2: the day that holds the seam refuses under `clock-seam`', reasonOf(refFall, '2026-10-25'), 'clock-seam');
+      T.eq('F2: …so it takes no day row', hasDay(rFall, '2026-10-25'), false);
+      T.eq('F2: the day before the seam keeps its row', hasDay(rFall, '2026-10-24'), true);
+      T.eq('F2: …and takes no refusal', reasonOf(refFall, '2026-10-24'), null);
+      T.eq('F2: the result carries the seam list', rFall.clockSeams && rFall.clockSeams.length, 1);
+      T.eq('F2: …and the shared-stamp count', rFall.duplicateStamps && rFall.duplicateStamps.total, 12);
+
+      // Spring forward: civil 02:00 at +01:00 becomes 03:00 at +02:00. No stamp repeats.
+      var spring = G.parseCSV(
+        zoned(Date.UTC(2026, 2, 27, 23, 0, 0), 589, function (u) {
+          return u < Date.UTC(2026, 2, 29, 1, 0, 0) ? 60 : 120;
+        })
+      );
+      T.eq('F2: a skipped hour is ONE seam too', spring.clockSeams.length, 1);
+      T.eq('F2: …with a positive step', spring.clockSeams[0] && spring.clockSeams[0].stepMin, 60);
+      T.eq('F2: …and no shared stamp', spring.duplicateStamps.total, 0);
+      var rSpring = G.analyze(spring, null, {});
+      T.eq('F2: the day of the skipped hour refuses under `clock-seam`', reasonOf((rSpring.dailyRefused && rSpring.dailyRefused.days) || [], '2026-3-29'), 'clock-seam');
+
+      // CONTROLS — one stated offset, and no stated offset.
+      var oneZone = G.parseCSV(
+        zoned(START, N_ROWS, function () {
+          return 120;
+        })
+      );
+      T.eq('F2 control: one stated offset is no seam', oneZone.clockSeams.length, 0);
+      T.eq('F2 control: …and no shared stamp', oneZone.duplicateStamps.total, 0);
+      var rOne = G.analyze(oneZone, null, {});
+      T.eq('F2 control: …so the same civil day keeps its row', hasDay(rOne, '2026-10-25'), true);
+      var bare = zoned(START, 40, function () {
+        return null;
+      }).replace(/\+null:00/g, '');
+      var bareRows = bare.split('\n');
+      bareRows.push(bareRows[5]); // one reading repeats a stamp, and the file states no zone
+      var noZone = G.parseCSV(bareRows.join('\n'));
+      T.eq('F2 control: a file that states no offset can prove no seam', noZone.clockSeams.length, 0);
+      T.eq('F2 control: …it says that no row stated one', noZone.nStatedOffsets, 0);
+      T.eq('F2 control: …and the repeated stamp is counted with no cause', noZone.duplicateStamps.unexplained, 1);
+      T.eq('F2 control: …and not as a seam', noZone.duplicateStamps.atSeam, 0);
+    });
     /* EG-7 (Tern batch 177, #12543 S2 + report 199 S3) — the stager seam and `sleepArchitecture`. A model file
        that named `N3` in place of `deep` passed the class-count check, and `tally[st]` skipped the unknown name,
        so 296 epochs left every total. The stager now refuses the file, and `sleepArchitecture` refuses a series
