@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1f805e87bd73" data-compute-hash="96fc835efe5f">
+<html lang="en" data-manifest-hash="ff4d45e628c9" data-compute-hash="96fc835efe5f">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.7.0</title>
@@ -5587,6 +5587,10 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
  *   · eraseAll()  — remove every LOCAL_KEY + ANALYSIS_KEY (+ DexProfile.LEGACY_KEYS
  *                   if loaded) and deleteDatabase() each IDB + analysis checkpoint.
  *                   removeItem is a no-op on an absent key → superset-safe union.
+ *                   Returns { removed, idb, idbOutcome, idbReport(), whenSettled(cb, ms) }.
+ *                   `idb` names the delete REQUESTS; `idbReport()` names the OUTCOMES it can
+ *                   prove (deleted / blocked / errored / unmeasured), because deleteDatabase
+ *                   is asynchronous and one open connection blocks it.
  *   · ensureControl(mount) — idempotently render the button + a "what's stored
  *                   here" disclosure into a panel, wired to confirm→erase→reload.
  *
@@ -5674,8 +5678,21 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     return IDB_DBS.concat(ANALYSIS_IDB);
   }
 
+  // How long a caller waits for the delete requests to settle before it reports what it knows.
+  var SETTLE_MS = 5000;
+
   // Wipe every known key + delete the IndexedDB stores. Returns a summary.
   // opts.localStorage / opts.indexedDB override root's (a test seam; production passes nothing).
+  //
+  // ABSENCE IS NULL (CLAUDE.md §∅) — `IDBFactory.deleteDatabase` is ASYNCHRONOUS, and it is
+  // BLOCKED for as long as one connection to that database stays open. That is the ordinary
+  // two-tab case here, because `integrator-longitudinal.js` opens `ganglior_integrator` and
+  // `night-seal.js` opens `tepna-night-seal`. The call therefore reports a REQUEST, and a
+  // request is not a deletion. Each name starts at `null` (not settled), and only the request's
+  // own `success` event moves it to `deleted`. `whenSettled(cb, ms)` gives the caller the
+  // outcome it can prove, with a deadline, so a blocked erase is visible instead of silent.
+  //
+  // The returned `idb` keeps its old meaning for existing callers: the names the erase REQUESTED.
   function eraseAll(opts) {
     opts = opts || {};
     var removed = [],
@@ -5691,8 +5708,11 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
     if (ls) {
       _keys().forEach(function (k) {
         try {
-          if (ls.getItem(k) != null) removed.push(k);
+          // The push follows the removal, so a `removeItem` that throws (a quota or a
+          // security error) does not leave the key reported as removed.
+          var had = ls.getItem(k) != null;
           ls.removeItem(k);
+          if (had) removed.push(k);
         } catch {}
       });
     }
@@ -5704,15 +5724,95 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         db = null;
       }
     }
-    if (db) {
-      _idbs().forEach(function (name) {
+    // name -> null (requested, not settled) | 'deleted' | 'blocked' | 'error' | 'unobservable'.
+    // `blocked` is NOT terminal: the other tab can still close, and the delete then completes.
+    var outcome = {},
+      waiting = [],
+      pending = 0;
+
+    function report() {
+      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], settled: pending === 0 };
+      idb.forEach(function (n) {
+        var st = outcome[n];
+        if (st === 'deleted') out.deleted.push(n);
+        else if (st === 'blocked') out.blocked.push(n);
+        else if (st === 'error') out.errored.push(n);
+        else out.unmeasured.push(n); // null (still waiting) or 'unobservable' — never counted as deleted
+      });
+      return out;
+    }
+    function drain() {
+      if (pending > 0) return;
+      var cbs = waiting;
+      waiting = [];
+      cbs.forEach(function (cb) {
         try {
-          db.deleteDatabase(name);
-          idb.push(name);
+          cb(report());
         } catch {}
       });
     }
-    return { removed: removed, idb: idb };
+    function terminal(name, state) {
+      if (outcome[name] === 'deleted' || outcome[name] === 'error') return; // first terminal state wins
+      outcome[name] = state;
+      pending--;
+      drain();
+    }
+    // Hand the caller the outcome it can prove. `ms` bounds the wait, because a delete that
+    // stays blocked never settles; at the deadline the unsettled names are `unmeasured`.
+    function whenSettled(cb, ms) {
+      if (typeof cb !== 'function') return report();
+      if (pending === 0) {
+        cb(report());
+        return report();
+      }
+      var fired = false;
+      var once = function () {
+        if (fired) return;
+        fired = true;
+        cb(report());
+      };
+      waiting.push(once);
+      try {
+        if (typeof root.setTimeout === 'function') root.setTimeout(once, ms == null ? SETTLE_MS : ms);
+      } catch {}
+      return report();
+    }
+
+    if (db) {
+      _idbs().forEach(function (name) {
+        var req;
+        try {
+          req = db.deleteDatabase(name);
+        } catch {
+          return; // the request was never made, so the name is not in `requested` either
+        }
+        idb.push(name);
+        if (!req || typeof req !== 'object') {
+          // No request object to listen on (an old shim, or a test seam). The outcome is not
+          // observable here, and that is a named absence, not a deletion.
+          outcome[name] = 'unobservable';
+          return;
+        }
+        outcome[name] = null;
+        pending++;
+        try {
+          req.onsuccess = function () {
+            terminal(name, 'deleted');
+          };
+          req.onerror = function () {
+            terminal(name, 'error');
+          };
+          // `blocked` keeps the name pending: the holding tab can close and the delete can then run.
+          req.onblocked = function () {
+            if (outcome[name] == null) outcome[name] = 'blocked';
+          };
+        } catch {
+          outcome[name] = 'unobservable';
+          pending--;
+        }
+      });
+    }
+    return { removed: removed, idb: idb, idbOutcome: outcome, idbReport: report, whenSettled: whenSettled };
   }
 
   // Idempotently render the erase-all control into `mount` (a DOM element). Safe to
@@ -5743,14 +5843,37 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         ok = root.confirm('Erase ALL Tepna data on this device?\n\nThis removes your profile, every node’s saved readings, and the Integrator’s longitudinal history. It cannot be undone.');
       } catch {}
       if (!ok) return;
-      eraseAll();
       try {
         btn.disabled = true;
-        btn.textContent = 'Erased — reloading…';
+        btn.textContent = 'Erasing…';
       } catch {}
-      try {
-        root.location.reload();
-      } catch {}
+      // The button states what the erase can prove. A database that another tab holds open is
+      // NOT deleted, and the old control said "Erased" over that state and then reloaded.
+      var res = eraseAll();
+      var done = function (rep) {
+        var left = rep.blocked.concat(rep.errored).concat(rep.unmeasured);
+        if (left.length === 0) {
+          try {
+            btn.textContent = 'Erased — reloading…';
+          } catch {}
+          try {
+            root.location.reload();
+          } catch {}
+          return;
+        }
+        try {
+          btn.disabled = false;
+          btn.textContent = 'Erase all data on this device';
+          note.textContent =
+            'This device no longer holds your profile, your saved readings or your settings. ' +
+            left.length +
+            ' database(s) stayed: ' +
+            left.join(', ') +
+            '. Another tab holds them open. Close every other Tepna tab, then press the button again. The page did not reload, because the erase is not complete.';
+        } catch {}
+      };
+      if (res && typeof res.whenSettled === 'function') res.whenSettled(done, SETTLE_MS);
+      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], settled: true });
     });
 
     wrap.appendChild(note);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a23c3a13ee06" data-compute-hash="0a41a55b37f2">
+<html lang="en" data-manifest-hash="400c35d7fecb" data-compute-hash="b920e4c56a0e">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.7.0</title>
@@ -6030,6 +6030,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
  *   · eraseAll()  — remove every LOCAL_KEY + ANALYSIS_KEY (+ DexProfile.LEGACY_KEYS
  *                   if loaded) and deleteDatabase() each IDB + analysis checkpoint.
  *                   removeItem is a no-op on an absent key → superset-safe union.
+ *                   Returns { removed, idb, idbOutcome, idbReport(), whenSettled(cb, ms) }.
+ *                   `idb` names the delete REQUESTS; `idbReport()` names the OUTCOMES it can
+ *                   prove (deleted / blocked / errored / unmeasured), because deleteDatabase
+ *                   is asynchronous and one open connection blocks it.
  *   · ensureControl(mount) — idempotently render the button + a "what's stored
  *                   here" disclosure into a panel, wired to confirm→erase→reload.
  *
@@ -6117,8 +6121,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return IDB_DBS.concat(ANALYSIS_IDB);
   }
 
+  // How long a caller waits for the delete requests to settle before it reports what it knows.
+  var SETTLE_MS = 5000;
+
   // Wipe every known key + delete the IndexedDB stores. Returns a summary.
   // opts.localStorage / opts.indexedDB override root's (a test seam; production passes nothing).
+  //
+  // ABSENCE IS NULL (CLAUDE.md §∅) — `IDBFactory.deleteDatabase` is ASYNCHRONOUS, and it is
+  // BLOCKED for as long as one connection to that database stays open. That is the ordinary
+  // two-tab case here, because `integrator-longitudinal.js` opens `ganglior_integrator` and
+  // `night-seal.js` opens `tepna-night-seal`. The call therefore reports a REQUEST, and a
+  // request is not a deletion. Each name starts at `null` (not settled), and only the request's
+  // own `success` event moves it to `deleted`. `whenSettled(cb, ms)` gives the caller the
+  // outcome it can prove, with a deadline, so a blocked erase is visible instead of silent.
+  //
+  // The returned `idb` keeps its old meaning for existing callers: the names the erase REQUESTED.
   function eraseAll(opts) {
     opts = opts || {};
     var removed = [],
@@ -6134,8 +6151,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (ls) {
       _keys().forEach(function (k) {
         try {
-          if (ls.getItem(k) != null) removed.push(k);
+          // The push follows the removal, so a `removeItem` that throws (a quota or a
+          // security error) does not leave the key reported as removed.
+          var had = ls.getItem(k) != null;
           ls.removeItem(k);
+          if (had) removed.push(k);
         } catch {}
       });
     }
@@ -6147,15 +6167,95 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         db = null;
       }
     }
-    if (db) {
-      _idbs().forEach(function (name) {
+    // name -> null (requested, not settled) | 'deleted' | 'blocked' | 'error' | 'unobservable'.
+    // `blocked` is NOT terminal: the other tab can still close, and the delete then completes.
+    var outcome = {},
+      waiting = [],
+      pending = 0;
+
+    function report() {
+      var out = { requested: idb.slice(), deleted: [], blocked: [], errored: [], unmeasured: [], settled: pending === 0 };
+      idb.forEach(function (n) {
+        var st = outcome[n];
+        if (st === 'deleted') out.deleted.push(n);
+        else if (st === 'blocked') out.blocked.push(n);
+        else if (st === 'error') out.errored.push(n);
+        else out.unmeasured.push(n); // null (still waiting) or 'unobservable' — never counted as deleted
+      });
+      return out;
+    }
+    function drain() {
+      if (pending > 0) return;
+      var cbs = waiting;
+      waiting = [];
+      cbs.forEach(function (cb) {
         try {
-          db.deleteDatabase(name);
-          idb.push(name);
+          cb(report());
         } catch {}
       });
     }
-    return { removed: removed, idb: idb };
+    function terminal(name, state) {
+      if (outcome[name] === 'deleted' || outcome[name] === 'error') return; // first terminal state wins
+      outcome[name] = state;
+      pending--;
+      drain();
+    }
+    // Hand the caller the outcome it can prove. `ms` bounds the wait, because a delete that
+    // stays blocked never settles; at the deadline the unsettled names are `unmeasured`.
+    function whenSettled(cb, ms) {
+      if (typeof cb !== 'function') return report();
+      if (pending === 0) {
+        cb(report());
+        return report();
+      }
+      var fired = false;
+      var once = function () {
+        if (fired) return;
+        fired = true;
+        cb(report());
+      };
+      waiting.push(once);
+      try {
+        if (typeof root.setTimeout === 'function') root.setTimeout(once, ms == null ? SETTLE_MS : ms);
+      } catch {}
+      return report();
+    }
+
+    if (db) {
+      _idbs().forEach(function (name) {
+        var req;
+        try {
+          req = db.deleteDatabase(name);
+        } catch {
+          return; // the request was never made, so the name is not in `requested` either
+        }
+        idb.push(name);
+        if (!req || typeof req !== 'object') {
+          // No request object to listen on (an old shim, or a test seam). The outcome is not
+          // observable here, and that is a named absence, not a deletion.
+          outcome[name] = 'unobservable';
+          return;
+        }
+        outcome[name] = null;
+        pending++;
+        try {
+          req.onsuccess = function () {
+            terminal(name, 'deleted');
+          };
+          req.onerror = function () {
+            terminal(name, 'error');
+          };
+          // `blocked` keeps the name pending: the holding tab can close and the delete can then run.
+          req.onblocked = function () {
+            if (outcome[name] == null) outcome[name] = 'blocked';
+          };
+        } catch {
+          outcome[name] = 'unobservable';
+          pending--;
+        }
+      });
+    }
+    return { removed: removed, idb: idb, idbOutcome: outcome, idbReport: report, whenSettled: whenSettled };
   }
 
   // Idempotently render the erase-all control into `mount` (a DOM element). Safe to
@@ -6186,14 +6286,37 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         ok = root.confirm('Erase ALL Tepna data on this device?\n\nThis removes your profile, every node’s saved readings, and the Integrator’s longitudinal history. It cannot be undone.');
       } catch {}
       if (!ok) return;
-      eraseAll();
       try {
         btn.disabled = true;
-        btn.textContent = 'Erased — reloading…';
+        btn.textContent = 'Erasing…';
       } catch {}
-      try {
-        root.location.reload();
-      } catch {}
+      // The button states what the erase can prove. A database that another tab holds open is
+      // NOT deleted, and the old control said "Erased" over that state and then reloaded.
+      var res = eraseAll();
+      var done = function (rep) {
+        var left = rep.blocked.concat(rep.errored).concat(rep.unmeasured);
+        if (left.length === 0) {
+          try {
+            btn.textContent = 'Erased — reloading…';
+          } catch {}
+          try {
+            root.location.reload();
+          } catch {}
+          return;
+        }
+        try {
+          btn.disabled = false;
+          btn.textContent = 'Erase all data on this device';
+          note.textContent =
+            'This device no longer holds your profile, your saved readings or your settings. ' +
+            left.length +
+            ' database(s) stayed: ' +
+            left.join(', ') +
+            '. Another tab holds them open. Close every other Tepna tab, then press the button again. The page did not reload, because the erase is not complete.';
+        } catch {}
+      };
+      if (res && typeof res.whenSettled === 'function') res.whenSettled(done, SETTLE_MS);
+      else done({ requested: [], deleted: [], blocked: [], errored: [], unmeasured: [], settled: true });
     });
 
     wrap.appendChild(note);
@@ -14212,6 +14335,14 @@ __exports.GLUUI = window.GLUUI;
 (function (global) {
   'use strict';
 
+  /* The synthetic device tick. §∅ — A DEVICE COUNTER CARRIES NO WALL-CLOCK ANCHOR, and the host
+     column of the SAME row is the anchor a consumer pairs it with (`DexClock.hostAxis`). Both values
+     below are arbitrary by design: they stand for heads that booted long before the night, and the
+     optical head and the motion head boot at their own moments. Nothing here derives a date from a
+     tick, and no consumer may. */
+  const DEV_NS0_OPTICAL = 834363814065321088n;
+  const DEV_NS0_MOTION = 834363823499951360n;
+
   // ─── deterministic RNG ─────────────────────────────────────────────────────
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -14473,7 +14604,12 @@ __exports.GLUUI = window.GLUUI;
       // injected finger-off dropout spans (sensor realism) — leave a clean span intact
       const inDrop = dropoutAt(cfg, s, 'oxy');
       if (inDrop) {
-        lines.push(fmtOxy(ms) + ',--,--,0');
+        /* §∅ — AN ABSENT OPTICAL READING LEAVES THE ACCELEROMETER MEASURING. The ring keeps its
+           motion head running through a finger-off span: 60 of the 1544 absent rows across 40 of
+           the corpus's 49 ring exports carry a NON-ZERO motion byte. This writer answered a hard 0
+           for every such row, which reads as "no optical reading, and no movement either". The
+           motion of this second rides the row now, and both optical columns stay absent. */
+        lines.push(fmtOxy(ms) + ',--,--,' + motion);
         continue;
       }
       lines.push(fmtOxy(ms) + ',' + spo2 + ',' + pr + ',' + motion);
@@ -14824,6 +14960,14 @@ __exports.GLUUI = window.GLUUI;
     return { startRel: Math.round(start), lenSec: WIN_MIN * 60 };
   }
 
+  /* §∅ — ONE CONTACT-LOSS SPAN, TWO WRITERS. `renderPPG` flatlines the three LEDs over this span,
+     and the companion PPI writer has to name the SAME seconds. Two inline copies of the arithmetic
+     drift, and the drifted corpus states skin contact over seconds where its own optical channel
+     measured nothing. Both writers read this helper. */
+  function ppgContactLossAt(win, relSec) {
+    return relSec > win.startRel + win.lenSec * 0.62 && relSec < win.startRel + win.lenSec * 0.66;
+  }
+
   function renderPPG(tl, win) {
     const r = mulberry32(tl.seed + 303);
     const fs = 176,
@@ -14858,7 +15002,7 @@ __exports.GLUUI = window.GLUUI;
       amb0 = -650000;
     const header = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient';
     const lines = [header];
-    let ns = 834363814065321088n,
+    let ns = DEV_NS0_OPTICAL,
       dtNsB = BigInt(dtNs); // exact 18-digit monotonic ns (BigInt)
     const N = Math.round(win.lenSec * fs);
     let bi = 0;
@@ -14884,7 +15028,7 @@ __exports.GLUUI = window.GLUUI;
       const slow = 1800 * Math.sin((2 * Math.PI * rel) / 12); // baseline wander
       // motion-artifact span + a contact-loss dropout to exercise the QC gate
       const motion = motionBurstAt(tl, rel) ? 950 * gaussFrom(r) : 0;
-      const drop = rel > win.startRel + win.lenSec * 0.62 && rel < win.startRel + win.lenSec * 0.66;
+      const drop = ppgContactLossAt(win, rel);
       let c0, c1, c2;
       if (drop) {
         // contact loss → the pulsatile AC vanishes (flatline), but the channel HOLDS its
@@ -14936,7 +15080,7 @@ __exports.GLUUI = window.GLUUI;
     const t0Ms = tl.t0Ms + win.startRel * 1000;
     const header = kind === 'ACC' ? 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]' : 'Phone timestamp;sensor timestamp [ns];X [dps];Y [dps];Z [dps]';
     const lines = [header];
-    let ns = 834363823499951360n,
+    let ns = DEV_NS0_MOTION,
       dtNsB = BigInt(dtNs);
     const N = Math.round(win.lenSec * fs);
     // resting posture: gravity mostly on Y (~ -960 mg) like the real sample
@@ -14974,11 +15118,27 @@ __exports.GLUUI = window.GLUUI;
       const rel = (b.tMs - tl.t0Ms) / 1000;
       const st = apneaStateAt(tl, rel);
       const motion = motionBurstAt(tl, rel);
+      /* §∅ — THE COMPANION FILE NAMES THE SPAN THIS DEVICE'S OWN OPTICAL CHANNEL LOST. This writer
+         answered `contact 1` on every row, so a generated night asserted skin contact over the
+         seconds `renderPPG` flatlines. `validatePPI` reads this column, filters the device arm and
+         publishes `nDeviceContactZero` beside `contactFilterScope`, so no generated night reached
+         that branch either. A lost beat carries `contact 0` now, and its blocker stays as the
+         device writes it. */
+      const lost = ppgContactLossAt(win, rel);
       const blocker = motion ? 1 : 0; // device flags motion-blocked beats
-      const contact = 1; // skin contact good
+      /* MEASURED on the corpus: across 315 real PPI exports the device wrote `contact 0` with
+         `blocker 0` on 160355 rows, and `contact 0` with `blocker 1` on 87. So a contact loss rides
+         the contact column alone, and raising the blocker here would both contradict the device and
+         hide the loss: `validatePPI` drops a blocked row before it counts the contact zeros. */
+      const contact = lost ? 0 : 1; // this beat's skin contact
+      /* The two trailing columns are DIFFERENT quantities, and `parseDevicePPI` reads them that way
+         (`ppgdex-dsp.js` C6): the first is the beat's contact, the second is the capability flag a
+         device states once. A capability of 0 says the device cannot report contact at all, which
+         is not what this device does. */
+      const contactSupported = 1;
       const err = +(2 + r() * 6 + (st.inApnea ? 4 : 0)).toFixed(3);
       const hr = Math.round(60000 / b.rr);
-      lines.push(fmtISO(b.tMs, true) + ';' + b.rr + ';' + err + ';' + blocker + ';' + contact + ';' + contact + ';' + hr);
+      lines.push(fmtISO(b.tMs, true) + ';' + b.rr + ';' + err + ';' + blocker + ';' + contact + ';' + contactSupported + ';' + hr);
     }
     return lines.join('\n') + '\n';
   }
@@ -15116,7 +15276,7 @@ __exports.GLUUI = window.GLUUI;
       dtNs = Math.round(1e9 / fs);
     const header = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
     const lines = [header];
-    let ns = 834363823499951360n;
+    let ns = DEV_NS0_MOTION;
     const dtNsB = BigInt(dtNs);
     const N = Math.round(durSec * fs);
     for (let i = 0; i < N; i++) {
@@ -15363,6 +15523,10 @@ __exports.GLUUI = window.GLUUI;
     opts = opts || {};
     var glucKind = opts.gluc || 'flat';
     var P = PROFILES[profile] || PROFILES.baseline;
+    /* §∅ — THE PROFILE THE CALLER ASKED FOR IS NOT ALWAYS THE PROFILE THIS RUN USED. An id the
+       table does not hold falls back to `baseline`, and `resolve` ran the same fallback a second
+       time on its own copy. Both the asked-for id and the used id ride each night now. */
+    var profUsed = PROFILES.hasOwnProperty(profile) ? profile : 'baseline';
     var N = Math.max(1, nDays | 0);
     var walk = S.mulberry32((BASE_SEED ^ 0x5bd1e995) >>> 0); // persistent drift RNG
     var sev = 1; // shared severity factor ~1
@@ -15393,18 +15557,40 @@ __exports.GLUUI = window.GLUUI;
         rsaGain: Math.max(0.4, jit(P.rsaGain / sev, 0.15)),
         story: P.label + ' · day ' + (i + 1) + '/' + N
       };
-      tls.push(S.masterTimeline(cfg, seed));
+      var tl = S.masterTimeline(cfg, seed);
+      /* §∅ — A SYNTHETIC NIGHT CARRIED NO MARKER, so the only thing that said "synthetic" was an
+         opt-in `chip()` call in the app. A node that did not call it published the generator's
+         output through the same path a dropped recording takes, and one consumer did exactly that.
+         The marker rides the night itself now, so a caller cannot forget it. */
+      tl.synthetic = true;
+      tl.syntheticProfile = profUsed;
+      tl.syntheticRequested = typeof profile === 'string' ? profile : null;
+      tl.syntheticSeed = seed;
+      tl.syntheticGenerator = 'dex-patient-gen';
+      tls.push(tl);
     }
     return tls;
   }
 
-  // Resolve a request → { tls, profile, days, label }.
+  // Resolve a request → { tls, profile, days, label, synthetic, requested, seed, generator }.
   function resolve(profile, nDays, opts) {
     var prof = PROFILES.hasOwnProperty(profile) ? profile : 'baseline';
     var days = Math.max(1, nDays | 0 || 1);
     var tls = buildNights(prof, days, opts);
     if (!tls) return null;
-    return { tls: tls, profile: prof, days: days, label: PROFILES[prof].label };
+    /* §∅ — the marker rides the ANSWER as well as each night, so a consumer that reads the record
+       and never touches a timeline still knows what it holds. `requested` names the id the caller
+       passed, so a silent fallback to `baseline` is visible to the surface that prints the chip. */
+    return {
+      tls: tls,
+      profile: prof,
+      days: days,
+      label: PROFILES[prof].label,
+      synthetic: true,
+      requested: typeof profile === 'string' ? profile : null,
+      seed: BASE_SEED,
+      generator: 'dex-patient-gen'
+    };
   }
 
   // Read profile + days from two DOM controls (by id), then resolve.
@@ -15414,9 +15600,13 @@ __exports.GLUUI = window.GLUUI;
     return resolve(pf ? pf.value : 'baseline', dy ? +dy.value : 1);
   }
 
-  // Short chip caption, e.g. "synthetic · 7-day · untreated OSA".
+  /* Short chip caption, e.g. "synthetic · 7-day · untreated OSA". §∅ — the caption is the only
+     place a reader learns the data is generated, so it REFUSES a record that carries no marker
+     rather than printing the word over an unknown object. A fallback profile says so. */
   function chip(r) {
-    return 'synthetic · ' + r.days + '-day · ' + r.label;
+    if (!r || r.synthetic !== true) return 'unmarked generator record — no synthetic marker';
+    var fell = r.requested != null && r.requested !== r.profile;
+    return 'synthetic · ' + r.days + '-day · ' + r.label + (fell ? ' (asked for "' + r.requested + '")' : '');
   }
 
   // ── injected stylesheet (single source — mirrors the metric-registry pattern) ──
@@ -15428,7 +15618,12 @@ __exports.GLUUI = window.GLUUI;
     '.synth-line .synth-days{display:inline-flex;align-items:center;gap:4px}' +
     '.synth-link{background:none;border:none;color:var(--blue);font:inherit;font-size:11.5px;' +
     'font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:0}' +
-    '.synth-link:hover{color:var(--teal)}';
+    '.synth-link:hover{color:var(--teal)}' +
+    /* §∅ — the one surface that tells a reader the table holds generated nights. It ships with the
+       module, so a node that adds the span needs no per-app rule. */
+    '.synth-chip{display:none;padding:2px 8px;border-radius:999px;background:var(--surface);' +
+    'border:1px solid var(--border);color:var(--text2);font-size:11px;font-weight:600}' +
+    '.synth-chip.show{display:inline-block}';
   function injectCSS() {
     try {
       if (document.getElementById('dex-synth-css')) return;
