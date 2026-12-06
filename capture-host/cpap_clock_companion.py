@@ -30,6 +30,22 @@
 # and a named `deviceZoneReason`, never the constant. `DEVICE_ZONE_MIN` is the expected value: the
 # file states it as `deviceZoneExpectedMin`, and `deviceZoneAsExpected` is the tripwire.
 #
+# 🔴 THE BOX ZONE IS READ AT BOTH ENDS OF THE THERAPY (C-1, Tern #10978, Kestrel #10979). The box
+# zone came from the newest anchor, which can sit up to `PAD_S` past the last EDF. A night that ended
+# before a DST change then carried the zone from after it, and every event moved 60 min. Now the file
+# carries `hostZoneStartMin` at the host instant of the first EDF start and `hostZoneEndMin` at the
+# host instant of the last EDF end (start + the header's own span). Different values set
+# `crossesZoneChange`: a zone change inside the therapy is a clock seam, and a seam refuses (owner
+# ruling 2026-09-17). So `hostZoneMin` is the one zone of a night that crosses nothing, and `null`
+# with `hostZoneReason` `clock-seam` for a night that crosses one. An EDF whose header gives no span
+# leaves the end unread: `hostZoneReason` `edf-span-unread`, never the start zone borrowed for it.
+#
+# 🔴 THE HOST CLOCK ROWS ARE FILTERED ON REAL HOST SECONDS (C-2, C-3). A floating span fails twice on
+# a fall-back night: the span's ends can invert, and a row stamped in the session's pre-change frame
+# (`capture_absorbed_sec`) sits an hour away from the zone the span follows. Each row now becomes a
+# real instant: its stamp plus `capture_absorbed_sec` gives civil time, and `localstamp.
+# LocalStampResolver` resolves that civil time, the repeated hour by continuity.
+#
 # ABSENCE (§∅). A night with fewer than two anchors in its window gets `offsetSec: null` and a reason,
 # never a zero: a zero says the clocks agreed. No host clock rows in the anchor span gives
 # `hostSync: null` and a reason, and a consumer must then treat the value as host-relative (#9603
@@ -45,7 +61,9 @@ import re
 import time as _time
 
 import as11_clock
+import cpap_edf
 import cpap_live
+import localstamp
 
 SCHEMA = "tepna.cpap-clock/1"
 FILENAME = "Tepna_CPAPCLOCK.json"
@@ -85,18 +103,48 @@ def edf_device_starts(names, zone_min: float = DEVICE_ZONE_MIN) -> list[float]:
     the zone off puts it on the same axis as `AS11CLOCK.csv`'s `device_epoch_s`. A name with no
     stamp, or a stamp with an impossible component (a 31 November), is skipped, never guessed.
     `zone_min=0` gives the civil stamp itself, read as if UTC."""
-    out = []
+    return sorted(s for s in (_edf_start(name, zone_min) for name in names) if s is not None)
+
+
+def _edf_start(name: str, zone_min: float) -> float | None:
+    """One EDF name → its device-epoch start second, or None for a name with no real stamp."""
+    m = _EDF.match(name)
+    if m is None:
+        return None
+    y, mo, d, h, mi, s = (int(g) for g in m.groups())
+    try:
+        civil = _dt.datetime(y, mo, d, h, mi, s, tzinfo=_dt.timezone.utc)
+    except ValueError:  # an impossible component (31 November): not a stamp, so not a start
+        return None
+    return civil.timestamp() - zone_min * 60.0
+
+
+def edf_device_end(names, zone_min: float, spans) -> float | None:
+    """The device-epoch second at which the night's last EDF ends: the latest start + span. PURE.
+
+    `spans` maps an EDF name to its header span in seconds (`edf_span_s`). None when any stamped EDF
+    has no span: the end of an unread file is unknown, and the latest start is no stand-in for it."""
+    ends = []
     for name in names:
-        m = _EDF.match(name)
-        if m is None:
+        start = _edf_start(name, zone_min)
+        if start is None:
             continue
-        y, mo, d, h, mi, s = (int(g) for g in m.groups())
-        try:
-            civil = _dt.datetime(y, mo, d, h, mi, s, tzinfo=_dt.timezone.utc)
-        except ValueError:  # an impossible component (31 November): not a stamp, so not a start
-            continue
-        out.append(civil.timestamp() - zone_min * 60.0)
-    return sorted(out)
+        span = (spans or {}).get(name)
+        if not isinstance(span, (int, float)) or isinstance(span, bool) or span < 0:
+            return None
+        ends.append(start + span)
+    return max(ends) if ends else None
+
+
+def edf_span_s(path: str) -> float | None:
+    """`records × record duration` from the EDF main header (`cpap_edf.read_span`), or None."""
+    try:
+        with open(path, "rb") as fh:
+            n, dur = cpap_edf.read_span(fh.read(256))
+        span = n * float(dur)
+    except (OSError, ValueError):  # no file, a short or torn header: the span is unread, never a zero
+        return None
+    return span if span >= 0 else None
 
 
 def witnessed_onsets_s(journal_text, *, witness_s: float = ONSET_WITNESS_S) -> list[float]:
@@ -172,19 +220,16 @@ def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict
     return {"zoneMin": winners[0], "reason": None, "stamps": top, "residualS": max(resids[winners[0]])}
 
 
-def _floating_ms(stamp: str) -> float | None:
-    """A zone-less ISO stamp (`2026-11-27T00:01:43.978`) → Clock-Contract floating ms, or None."""
+def _stamp(stamp: str) -> _dt.datetime | None:
+    """A zone-less ISO stamp (`2026-11-27T00:01:43.978`) → a naive civil datetime, or None."""
     m = _STAMP.match(stamp.strip())
     if m is None:
         return None
     y, mo, d, h, mi, s, frac = m.groups()
     try:
-        t = _dt.datetime(
-            int(y), int(mo), int(d), int(h), int(mi), int(s), int((frac or "0").ljust(6, "0")), tzinfo=_dt.timezone.utc
-        )
+        return _dt.datetime(int(y), int(mo), int(d), int(h), int(mi), int(s), int((frac or "0").ljust(6, "0")))
     except ValueError:  # an impossible component: the row has no stamp, and the caller skips it
         return None
-    return t.timestamp() * 1000.0
 
 
 def _num(text: str) -> float | None:
@@ -197,13 +242,17 @@ def _num(text: str) -> float | None:
 _SYNC_COLS = ("Phone timestamp", "absolute_ok", "stratum", "reference", "root_dispersion_ms")
 
 
-def host_sync(clock_logs, lo_ms: float, hi_ms: float) -> dict | None:
-    """The host clock's state over `[lo_ms, hi_ms]` (floating ms), from the box's `*_CLOCK.csv` texts.
+def host_sync(clock_logs, lo_s: float, hi_s: float, *, zone=None) -> dict | None:
+    """The host clock's state over `[lo_s, hi_s]` (REAL host epoch seconds), from the `*_CLOCK.csv` texts.
 
-    PURE. None when no row falls in the span: nothing recorded the host clock during the reads.
+    PURE apart from the zone read. None when no row falls in the span: nothing recorded the host clock
+    during the reads. Each row's civil time is its stamp plus `capture_absorbed_sec` (the sign rule of
+    `capture.absorbed_shift_sec`), and one `LocalStampResolver` per log turns it into a real instant.
+    `zone` names the zone that wrote the stamps; None asks `localstamp.capture_zone()`. A row with no
+    `capture_absorbed_sec` cell is read as written and counted in `absorbedUnknownRows`.
     `held` is true only when EVERY row in the span reads `absolute_ok` = 1. The log has no host-offset
     column, so `rootDispersionMsMax` (chrony's error bound) stands in for the host offset estimate."""
-    rows = ok = 0
+    rows = ok = unknown = 0
     strata: list[float] = []
     refs: set[str] = set()
     disp: list[float] = []
@@ -217,14 +266,23 @@ def host_sync(clock_logs, lo_ms: float, hi_ms: float) -> dict | None:
         if not all(c in head for c in _SYNC_COLS):
             continue  # not a host clock log, or an empty file
         col = {c: head.index(c) for c in _SYNC_COLS}
+        k_abs = head.index("capture_absorbed_sec") if "capture_absorbed_sec" in head else None
+        resolver = localstamp.LocalStampResolver(zone)
         for line in lines[k + 1 :]:
             parts = line.split(";")
             if len(parts) != len(head):
                 continue  # a torn line
-            t = _floating_ms(parts[col["Phone timestamp"]])
-            if t is None or not lo_ms <= t <= hi_ms:
+            civil = _stamp(parts[col["Phone timestamp"]])
+            if civil is None:
+                continue
+            absorbed = None if k_abs is None else _num(parts[k_abs])
+            if absorbed is not None:
+                civil += _dt.timedelta(seconds=absorbed)
+            t = resolver.resolve_ms(civil) / 1000.0
+            if not lo_s <= t <= hi_s:
                 continue
             rows += 1
+            unknown += absorbed is None
             ok += parts[col["absolute_ok"]] == "1"
             st = _num(parts[col["stratum"]])
             if st is not None:
@@ -243,14 +301,31 @@ def host_sync(clock_logs, lo_ms: float, hi_ms: float) -> dict | None:
         "references": sorted(refs),
         "stratumMax": max(strata) if strata else None,
         "rootDispersionMsMax": max(disp) if disp else None,
+        "absorbedUnknownRows": unknown,
     }
 
 
+def _zone_min_at(epoch_s: float) -> int:
+    """The box zone at a real host instant, in minutes east of UTC."""
+    return _time.localtime(epoch_s).tm_gmtoff // 60
+
+
 def night_companion(
-    night: str, edf_names, anchors, clock_logs, *, onset_readings=(), pad_s: float = PAD_S, analyze_fn=None
+    night: str,
+    edf_names,
+    anchors,
+    clock_logs,
+    *,
+    onset_readings=(),
+    pad_s: float = PAD_S,
+    analyze_fn=None,
+    edf_spans=None,
 ):
     """The companion document for one night, or None when there is nothing to write yet. PURE
-    except for the box's local zone (`hostZoneMin`, `measuredAtMs`).
+    except for the box's local zone (`hostZoneMin` and its two ends, `measuredAtMs`).
+
+    `edf_spans` maps each EDF name to its header span in seconds (`edf_span_s`). Without a span for
+    every stamped EDF the end of the therapy is unread, so `hostZoneMin` is null (`edf-span-unread`).
 
     `onset_readings` is `onset_device_readings(...)`: the night's zone is measured from it, and a
     night it cannot measure gets `deviceZoneMin: null`, no window and no offset. A consumer cannot
@@ -282,6 +357,10 @@ def night_companion(
         "spanS": None,
         "measuredAtMs": None,
         "hostZoneMin": None,
+        "hostZoneStartMin": None,
+        "hostZoneEndMin": None,
+        "crossesZoneChange": None,
+        "hostZoneReason": None,
         "hostSync": None,
         "hostSyncReason": None,
         "reason": zone["reason"],
@@ -305,16 +384,24 @@ def night_companion(
         return doc
     first_h = min(h for h, _ in scoped)
     last_h = max(h for h, _ in scoped)
-    sync = host_sync(
-        clock_logs, as11_clock._host_epoch_to_floating_ms(first_h), as11_clock._host_epoch_to_floating_ms(last_h)
-    )
+    sync = host_sync(clock_logs, first_h, last_h)
+    # NEGATED, as in `offset_for_envelope`: analyze gives host − device, the file device − host.
+    off = -float(res["offset_s"])
+    # C-1: the box zone at the host instants of the first EDF start and the last EDF end.
+    end = edf_device_end(edf_names, zone_min, edf_spans)
+    z0 = _zone_min_at(starts[0] - off)
+    z1 = None if end is None else _zone_min_at(end - off)
+    crosses = None if z1 is None else z0 != z1
     doc.update(
         {
-            # NEGATED, as in `offset_for_envelope`: analyze gives host − device, the file device − host.
-            "offsetSec": -float(res["offset_s"]),
+            "offsetSec": off,
             "spanS": last_h - first_h,
             "measuredAtMs": as11_clock._host_epoch_to_floating_ms(last_h),
-            "hostZoneMin": _time.localtime(last_h).tm_gmtoff // 60,
+            "hostZoneMin": z0 if crosses is False else None,
+            "hostZoneStartMin": z0,
+            "hostZoneEndMin": z1,
+            "crossesZoneChange": crosses,
+            "hostZoneReason": "edf-span-unread" if z1 is None else "clock-seam" if crosses else None,
             "hostSync": sync,
             "hostSyncReason": None if sync else "no-host-clock-rows",
             "reason": None,
@@ -403,7 +490,8 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
     wrote = 0
     for n, names in todo:
         nd = os.path.join(datalog, n)
-        doc = night_companion(n, names, anchors, _clock_logs(captures_dir, n), onset_readings=readings)
+        spans = {name: edf_span_s(os.path.join(nd, name)) for name in names if _EDF.match(name)}
+        doc = night_companion(n, names, anchors, _clock_logs(captures_dir, n), onset_readings=readings, edf_spans=spans)
         if doc is None:
             continue
         tmp = os.path.join(nd, FILENAME + ".tmp")
