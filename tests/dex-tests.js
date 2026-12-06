@@ -1381,6 +1381,10 @@
         excursionCountHtml: function () {
           return 'excursion count';
         },
+        /* GZD-1: the day card calls this for the days the day table refused. */
+        refusedDays: function () {
+          return 'refused days';
+        },
         /* GR-2: the app calls these two for an absent GMI; the stub mirrors their contract. */
         pctText: function (v) {
           return v == null ? '\u2014' : v + '%';
