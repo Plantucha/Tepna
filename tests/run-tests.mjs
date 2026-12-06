@@ -3940,6 +3940,12 @@ async function main() {
     QrsEquiv: ctx.QrsEquiv,
     HrvCalcVo2Cat: ctx.calcVo2Cat,
     HrvGetAgeBand: ctx.getAgeBand,
+    /* PFN-1 · the two pure halves of the HRVDex profile banner, and the OxyDex pool phrase. Each
+       surfaced figure names the population behind it, and each of these is reachable with no DOM. */
+    HrvDaySpan: ctx.hrvDaySpan,
+    HrvSpanPhrase: ctx.hrvSpanPhrase,
+    OxyPoolPhrase: ctx.oxyPoolPhrase,
+    OxyAutoDetect: ctx.oxyAutoDetect,
     OxyKarvonenZone: ctx.upKarvonenZone,
     /* ABSENCE-SURVEY profile group — the resting-HR source decision, the chip text, the two recompute paths, and a
        NARROW accessor for the three realm globals they read (UP, allNights, _upHRrest) so a test can set and restore them. */
