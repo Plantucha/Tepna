@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="10dd00309556" data-compute-hash="bb1be10286cb">
+<html lang="en" data-manifest-hash="4329d7f07a61" data-compute-hash="4b2192b71e23">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-WS4p6Qkz0ImrVCK1Wc31s7B+tZr03bCBrWVkLipBZE0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-Zhju4RhTMURA1jVuVQ3LcZZlwV+KGNu498sMpHoe69g=' 'sha256-ZrQ2UAqXqjzIUpH39554ojfrEV58tcL1YficqyOnPa4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Sd+Zz8mMU0IaKdITnyiCt18FQ9M449cXBwMFyIkzvqI=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-WS4p6Qkz0ImrVCK1Wc31s7B+tZr03bCBrWVkLipBZE0=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-Zhju4RhTMURA1jVuVQ3LcZZlwV+KGNu498sMpHoe69g=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-s8Ip44jawETSphVJuced0R4kACwmeSEAANa6noqwSvM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.7.0</title>
@@ -6771,9 +6771,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var c = String(v).toLowerCase().charAt(0);
     return c === 'f' ? 'F' : c === 'm' ? 'M' : null;
   }
+  /* PRF-1 (Shrike 324) · a token that spells neither yes nor no is unread, so it is null. A legacy
+     answer nobody can read must not become a stated "no" in the manual tier, which outranks detection. */
   function _yn(v) {
     if (v == null) return null;
-    return v === true || v === 'yes' || v === 'true' ? 'yes' : 'no';
+    if (v === true || v === 'yes' || v === 'true') return 'yes';
+    if (v === false || v === 'no' || v === 'false') return 'no';
+    return null;
   }
   function _readJSON(k) {
     try {
@@ -21133,7 +21137,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         restingHR: r.rhrEff ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,
         hrMax: r.hrmaxEff ?? null,
-        hrMaxSource: r.hrmaxRejected ? 'tanaka(entry-rejected)' : p.hrmax > 0 ? 'user' : 'tanaka',
+        /* PFN-1 (Shrike 345 B1) · an entry the margin test could not check reads as such, never as a
+           plain `user`: with no resting HR the 45 bpm margin leg did not run (`hrmaxMarginChecked`). */
+        hrMaxSource: r.hrmaxRejected ? 'tanaka(entry-rejected)' : p.hrmax > 0 ? (r.hrmaxMarginChecked === false ? 'user(margin-unchecked)' : 'user') : 'tanaka',
         vo2maxBase: r.vo2base ?? null,
         vo2maxAdjusted: r.vo2adj ?? null,
         vo2maxGroundTruth: r.vo2gt ?? null,
@@ -27948,6 +27954,30 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
   };
 
+  /* PFN-1 (Shrike 345 A3) · THE WITHIN-NIGHT TREND, AND THE TWO COUNTS BEHIND IT.
+     The chip mapped `x.rmssd` straight into `median` with no finite filter. The engine writes NULL
+     for an epoch whose rMSSD it refused (`ecgdex-dsp.js:2194`), the `(x, y) => x - y` comparator
+     sorts a null as 0, and the even-length branch AVERAGES two middle values — so one refused epoch
+     could halve the late median and publish `↘ HRV declining` in the `bad` colour out of an epoch
+     that measured nothing. The counts never reached the surface either.
+     §∅ · REDUCED COVERAGE ANNOTATES, A DISCONTINUITY REFUSES (owner ruling 2026-09-17). Refused
+     epochs are coverage, so the ratio stands and the chip names both n. Below two measured epochs in
+     either third there is no median to compare, and the answer is null with a named reason. */
+  const EC_TREND_MIN_EPOCHS = 2;
+  function hrvTrend(epochs) {
+    const w = epochs || [];
+    const fin = (xs) => xs.map((x) => (x ? x.rmssd : null)).filter((v) => typeof v === 'number' && Number.isFinite(v));
+    if (w.length < 6) return { ratio: null, reason: 'too-few-epochs', nEarly: 0, nLate: 0 };
+    const t = Math.floor(w.length / 3);
+    const early = fin(w.slice(0, t)),
+      late = fin(w.slice(-t));
+    if (early.length < EC_TREND_MIN_EPOCHS || late.length < EC_TREND_MIN_EPOCHS) return { ratio: null, reason: 'too-few-measured-epochs', nEarly: early.length, nLate: late.length };
+    const eMed = median(early),
+      lMed = median(late);
+    if (!(eMed > 0)) return { ratio: null, reason: 'early-median-not-positive', nEarly: early.length, nLate: late.length };
+    return { ratio: lMed / eMed, reason: null, nEarly: early.length, nLate: late.length };
+  }
+
   // ─── profile read / persistence — thin wrapper over the shared DexProfile engine ──
   // Storage, identity and the shared formulas live in dex-profile.js (window.DexProfile,
   // key `tepna_profile`). ECGDex keeps its own DOM panel + node-specific rendering, but
@@ -28178,15 +28208,36 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const p = getProfile();
     const tanaka = Math.round(208 - 0.7 * p.age);
     // resting HR: overnight = nocturnal floor (p5 of epoch HR) + 8 (awake est); short = measured
+    /* PFN-1 (Shrike 345 B2) · THE FLOOR NAMES THE EPOCHS IT STANDS ON.
+       Two things sat here. The p5 mapped `e.hr` with no finite filter, and an epoch whose HR the
+       engine refused sorts as 0 under `(a, b) => a - b` — at a 5 % index one refused epoch IS the
+       answer, so the floor could read 0 and the awake estimate 8. And the count never reached a
+       surface: the floor feeds the shared DETECTED tier and the Rest HR tile, and both published it
+       with no population. The `>= 3` floor now applies to the MEASURED epochs, not to the list. */
     let hrFloor = null,
+      hrFloorN = 0,
       autoRHR = Number.isFinite(r.hr) ? Math.round(r.hr) : null;
-    if (r.longRec && r.epochs && r.epochs.length >= 3) {
-      const hrs = r.epochs.map((e) => e.hr).sort((a, b) => a - b);
-      hrFloor = Math.round(hrs[Math.floor(hrs.length * 0.05)]);
-      autoRHR = hrFloor + 8;
+    if (r.longRec && r.epochs) {
+      const hrs = r.epochs
+        .map((e) => (e ? e.hr : null))
+        .filter((v) => typeof v === 'number' && Number.isFinite(v))
+        .sort((a, b) => a - b);
+      hrFloorN = hrs.length;
+      if (hrs.length >= 3) {
+        hrFloor = Math.round(hrs[Math.floor(hrs.length * 0.05)]);
+        autoRHR = hrFloor + 8;
+      }
     }
     const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
-    const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && p.hrmax > rhrEff + 45;
+    /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
+       The guard read `p.hrmax > rhrEff + 45`, and `null + 45` is 45 — so with no resting HR at all
+       the margin leg tested an entry against a number nobody measured, and it waved through
+       anything over 45. The entry still stands on the `>= 140` floor, which is the only leg a
+       missing resting HR leaves testable; what changes is that the margin no longer runs against a
+       fabricated 45, and `hrmaxMarginChecked` states whether it ran. The sibling
+       `hrvdex-profile.js:83` carries the same `!= null` leg. */
+    const hrmaxMarginChecked = rhrEff != null;
+    const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && (!hrmaxMarginChecked || p.hrmax > rhrEff + 45);
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
     const altF = altVO2Factor(p.elev);
     // The math applies a neutral 1 when nobody entered an elevation. `altFactor` below publishes
@@ -28216,10 +28267,14 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       profile: p,
       tanaka,
       hrFloor,
+      /* PFN-1 · the measured epoch HRs the p5 floor was taken over, 0 when none were. */
+      hrFloorEpochs: hrFloorN,
       autoRHR,
       rhrEff,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
+      /* PFN-1 · false means no resting HR existed, so the 45 bpm margin leg never ran. */
+      hrmaxMarginChecked,
       altFactor: altF,
       vo2base: vo2b,
       vo2adj: vo2a,
@@ -28241,7 +28296,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     // estimate ever masquerading as a user-entered value.
     if (DP()) {
       try {
-        var _det = { vo2: vo2a, hrRest: autoRHR, _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 + 8)' : 'ECGDex strip · resting HR measured awake' };
+        var _det = {
+          vo2: vo2a,
+          hrRest: autoRHR,
+          /* PFN-1 (Shrike 345 B2) · the note names the population of the p5. */
+          _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)' : 'ECGDex strip · resting HR measured awake'
+        };
         if (hrFloor != null) _det._floor = hrFloor;
         DP().setDetected(_det);
         DP().prefillFrom(_det);
@@ -28299,7 +28359,14 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: r.ageEntered ? (v) => (v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') : () => 'neutral' },
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
-      { v: r.rhrEff, fmt: (v) => v.toFixed(0), label: 'Rest HR', cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral' },
+      /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
+         the epochs behind it; an entered or awake-measured value needs no such count. */
+      {
+        v: r.rhrEff,
+        fmt: (v) => v.toFixed(0),
+        label: r.hrFloor != null && !(r.profile && r.profile.rhr > 0) ? 'Rest HR · p5 of ' + r.hrFloorEpochs : 'Rest HR',
+        cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral'
+      },
       /* Label was 'Apnea/h' with a severity colour from `apneaRisk` — both asserted these events ARE
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
          colouring it would need a validated cut-point, which is exactly what §9 could not find. */
@@ -28315,16 +28382,14 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
 
     // trend chip from epoch rMSSD (within-night)
     let chips = '';
-    if (r.epochs && r.epochs.length >= 6) {
-      const w = r.epochs,
-        t = Math.floor(w.length / 3);
-      const early = median(w.slice(0, t).map((x) => x.rmssd)),
-        late = median(w.slice(-t).map((x) => x.rmssd));
-      if (early > 0) {
-        const mom = late / early;
+    {
+      /* PFN-1 (Shrike 345 A3) · the chip states the two populations it compared. */
+      const tr = hrvTrend(r.epochs);
+      if (tr.ratio != null) {
+        const mom = tr.ratio;
         const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
         const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight</div>`;
+        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
       }
     }
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity
@@ -28551,7 +28616,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, applyNorms, hrvScore };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, applyNorms, hrvScore, hrvTrend };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle, ecgApplyNorms: applyNorms });
 })(window);
 </script>

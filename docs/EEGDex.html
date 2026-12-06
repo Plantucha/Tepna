@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2107ddc37bf6" data-compute-hash="0014db6f1bf4">
+<html lang="en" data-manifest-hash="51d30d2f87ec" data-compute-hash="efea5adee338">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-ABgRIoBgJXJttXlRfsSe5PrwK+qydqazJMs+WFxDZqI=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3JX3BPoonWqyggsE1BQw7kBujWC4S6030gHiDkOPymo=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-h9iFuPBKS0JYXX6TirwFc89COofUKO0jYz3ISuuwbfE=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.7.0</title>
@@ -10531,6 +10531,33 @@ global.EegRegistry = {
     return S;
   }
 
+  /* EVERY GATE TENSOR OF A BIDIRECTIONAL LAYER, by the name `runPrepared` reads it under. A net that
+     lacks one of the four cannot run at all — `_t` throws on the read — so this list is the same
+     population the evaluator demands, written once. */
+  var REV_KEYS = ['g.weight_ih_l0_reverse', 'g.weight_hh_l0_reverse', 'g.bias_ih_l0_reverse', 'g.bias_hh_l0_reverse'];
+
+  /* §∅ · THE WHOLE-NIGHT REQUIREMENT IS STRUCTURAL, AND NEVER THE FILE'S WORD FOR IT. `netStages`
+     read `model.needs_whole_night` alone, so a `tepna.stage-net/1` file that omits the field dropped
+     the floor in silence and staged a 40-minute import against a fit whose population was whole
+     nights. The file's header states that a better net is a new file and no new code, which is what
+     made the omission reachable.
+     A reverse gate tensor IS the look-ahead: every net this evaluator can run carries all four, and
+     `runPrepared` folds both directions into one answer. So the requirement reads off the weights
+     the net actually holds, and `needs_whole_night` only ADDS to it — a file may raise the bar and
+     may never lower it. A model with no net, or one net short of its reverse weights, reads false
+     here and fails its own read later with a named error rather than staging a cut window. */
+  function readsWholeNight(model) {
+    if (!model || !Array.isArray(model.nets) || !model.nets.length) return false;
+    for (var i = 0; i < model.nets.length; i++) {
+      var net = model.nets[i];
+      if (!net) return false;
+      for (var j = 0; j < REV_KEYS.length; j++) {
+        if (net[REV_KEYS[j]] == null) return false;
+      }
+    }
+    return true;
+  }
+
   function _check(model) {
     if (!model || model.schema !== SCHEMA) {
       throw new Error('the model file reads schema ' + (model && model.schema) + ', not ' + SCHEMA);
@@ -10552,6 +10579,12 @@ global.EegRegistry = {
       if (model.classes.indexOf(w) < 0) {
         throw new Error('the model file names classes ' + JSON.stringify(model.classes) + ', and the stager reads exactly wake, light, deep and REM');
       }
+    }
+    /* A FILE MAY NOT CONTRADICT ITS OWN WEIGHTS. `needs_whole_night: false` beside a full set of
+       reverse tensors asks the stager to read a cut window with a look-ahead, which no reader could
+       reconcile with the answer. The stager refuses the FILE rather than picking one of the two. */
+    if (model.needs_whole_night === false && readsWholeNight(model)) {
+      throw new Error('the model file states needs_whole_night false and every net carries reverse weights, so the file disagrees with itself');
     }
     return H;
   }
@@ -10724,7 +10757,8 @@ global.EegRegistry = {
     prepare: prepare,
     runPrepared: runPrepared,
     evaluate: evaluate,
-    stages: stages
+    stages: stages,
+    readsWholeNight: readsWholeNight
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -15001,7 +15035,8 @@ global.EegRegistry = {
      number of its own.
 
      §∅ · THE WHOLE-NIGHT FLOOR IS THE FORMULA'S, AND THE REASON IS ITS OWN. The net reads the
-     night in BOTH directions, which its file states as `needs_whole_night`, so every epoch of a
+     night in BOTH directions, which `EEGNET.readsWholeNight` reads off the net's own reverse gate
+     weights rather than off the file's `needs_whole_night` word, so every epoch of a
      short import carries a look-ahead that is cut at an end which is not the end of the night —
      the same discontinuity the formula's second pass refuses. A bidirectional reach is the whole
      series rather than a stated number of epochs, so this port defends the floor this node already
@@ -15020,7 +15055,10 @@ global.EegRegistry = {
       return { err: 'the model file reads schema ' + model.schema + ', not tepna.stage-net/1' };
     }
     var pre = stagePreflight(rec, model, function (nEp) {
-      if (!(nEp < SECOND_PASS_REACH && model.needs_whole_night)) return null;
+      /* The structure decides, and the field may only ADD to it (`eegdex-stage-net.js`). A file that
+         omits `needs_whole_night` no longer drops the floor, and `_check` refuses a file that denies
+         it while carrying the weights. */
+      if (!(nEp < SECOND_PASS_REACH && (N.readsWholeNight(model) || model.needs_whole_night === true))) return null;
       return (
         'the net ' +
         (model.id || 'unnamed') +

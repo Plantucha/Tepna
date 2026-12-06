@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="66cb68b57d43" data-compute-hash="707d40691e1c"><head>
+<html lang="en" data-manifest-hash="140d0cf7fe89" data-compute-hash="02cea19c6e42"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gw11lcv8blJcNbiMvb4s3sd7DfVjt6uoUruXL/aYluA=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JDa02iZtqoiCB1hBPrIPTX3NcaTmTVw3KWQBmG1JovU=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-Kq9JoDCJG2ucIGWMaMZXWFGaS4Yncc2QC4XXRHUW4c8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZrQ2UAqXqjzIUpH39554ojfrEV58tcL1YficqyOnPa4=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-n1Ve7hTTcZx/7zcFYrtlzPPEESAe5CRuyXbm5PCkBKE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-swPvgwHPDVDoXZIHagK0+vK6GhNUAVD77xFSnLRvi0U=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gw11lcv8blJcNbiMvb4s3sd7DfVjt6uoUruXL/aYluA=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JDa02iZtqoiCB1hBPrIPTX3NcaTmTVw3KWQBmG1JovU=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-SXe8++9knzkYW3MbTeOAtEj9WmI6wUGYnNANoWr67cM=' 'sha256-Sd+Zz8mMU0IaKdITnyiCt18FQ9M449cXBwMFyIkzvqI=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-swPvgwHPDVDoXZIHagK0+vK6GhNUAVD77xFSnLRvi0U=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -42220,7 +42220,12 @@ __exports.PulseDex = window.PulseDex;
             sex: ent('sex', p.sex),
             diabetesStatus: ent('diabetes', p.diab),
             therapy: ent('dxTherapy', p.therapy),
-            targetRangeMgdl: [r.tgtLo, r.tgtHi],
+            /* PFN-1 (Shrike 347 A3) · THE TARGET BAND IS NOT ALWAYS A STATEMENT BY THIS USER. It
+               sat here raw, inside an object whose note says "null = default/auto", so the
+               consensus 70-180 default read as a band the user chose. Each bound carries its own
+               origin (`glucoseTargetLo` / `glucoseTargetHi`), so each bound answers for itself and
+               the unentered one appears under `assumedDefaults` below (CLAUDE.md §∅). */
+            targetRangeMgdl: [ent('glucoseTargetLo', r.tgtLo), ent('glucoseTargetHi', r.tgtHi)],
             labA1cGroundTruth: p.a1c && p.a1c > 0 ? p.a1c : null,
             note: 'fields the user set in the profile panel; null = default/auto'
           };
@@ -42235,6 +42240,7 @@ __exports.PulseDex = window.PulseDex;
             sex: asm('sex', p.sex),
             diabetesStatus: asm('diabetes', p.diab),
             therapy: asm('dxTherapy', p.therapy),
+            targetRangeMgdl: [asm('glucoseTargetLo', r.tgtLo), asm('glucoseTargetHi', r.tgtHi)],
             source: 'population norm / code default — the value the analysis ran on',
             note: 'NOT a statement by this user. A null diabetesStatus here means they did tell us.'
           };
@@ -54296,7 +54302,11 @@ __exports.GlucoDex = window.GlucoDex;
         ? {
             riseTimeMs: m.riseTimeMs,
             crestTimeMs: m.crestTimeMs,
-            dicroticNotchPresent: !!m.dicroticNotchPresent,
+            /* §∅ — AND THE SAME RULE ONE STATE DEEPER. The `!!` read a REFUSED template as a
+               measured "no notch", which is the shape the block comment above names for an absent
+               builder. Three states travel now: true, false, and null with the refusal's reason. */
+            dicroticNotchPresent: m.dicroticNotchPresent == null ? null : !!m.dicroticNotchPresent,
+            dicroticNotchReason: m.dicroticNotchReason != null ? m.dicroticNotchReason : null,
             augmentationIndexPct: m.augmentationIndexPct,
             reflectionIndex: m.reflectionIndex,
             pulseWidthMs: m.pulseWidthMs,
@@ -54304,7 +54314,23 @@ __exports.GlucoDex = window.GlucoDex;
             sdppgBA: m.sdppgBA,
             sdppgAGI: m.sdppgAGI,
             perfusionIndexPct: m.perfusionIndexPct,
-            medianBeat: m.medianBeat ? { fs: m.medianBeat.fs, pre: m.medianBeat.pre, nUsed: m.medianBeat.nUsed, samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4)) } : null,
+            /* THE POPULATION BEHIND THE INDEX, and behind the template. A reader cannot weigh either
+               number without the span it covered and the beats it dropped. */
+            perfusionIndexSpan: m.perfusionIndexSpan != null ? m.perfusionIndexSpan : null,
+            perfusionIndexCoveredAc: m.perfusionIndexCoveredAc != null ? m.perfusionIndexCoveredAc : null,
+            perfusionIndexCoveredDc: m.perfusionIndexCoveredDc != null ? m.perfusionIndexCoveredDc : null,
+            perfusionIndexReason: m.perfusionIndexReason != null ? m.perfusionIndexReason : null,
+            medianBeat: m.medianBeat
+              ? {
+                  fs: m.medianBeat.fs,
+                  pre: m.medianBeat.pre,
+                  nUsed: m.medianBeat.nUsed,
+                  nEligible: m.medianBeat.nEligible != null ? m.medianBeat.nEligible : null,
+                  nAbsentSkipped: m.medianBeat.nAbsentSkipped != null ? m.medianBeat.nAbsentSkipped : null,
+                  nFlatSkipped: m.medianBeat.nFlatSkipped != null ? m.medianBeat.nFlatSkipped : null,
+                  samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))
+                }
+              : null,
             perWindow: m.perWindow || []
           }
         : null,
@@ -61436,7 +61462,9 @@ __exports.PpgDex = window.PpgDex;
         restingHR: r.rhrEff ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,
         hrMax: r.hrmaxEff ?? null,
-        hrMaxSource: r.hrmaxRejected ? 'tanaka(entry-rejected)' : p.hrmax > 0 ? 'user' : 'tanaka',
+        /* PFN-1 (Shrike 345 B1) · an entry the margin test could not check reads as such, never as a
+           plain `user`: with no resting HR the 45 bpm margin leg did not run (`hrmaxMarginChecked`). */
+        hrMaxSource: r.hrmaxRejected ? 'tanaka(entry-rejected)' : p.hrmax > 0 ? (r.hrmaxMarginChecked === false ? 'user(margin-unchecked)' : 'user') : 'tanaka',
         vo2maxBase: r.vo2base ?? null,
         vo2maxAdjusted: r.vo2adj ?? null,
         vo2maxGroundTruth: r.vo2gt ?? null,

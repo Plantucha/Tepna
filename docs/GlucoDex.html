@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="df9601fed3b6" data-compute-hash="18acc709122e">
+<html lang="en" data-manifest-hash="a23c3a13ee06" data-compute-hash="0a41a55b37f2">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e3lYbSaQ1c4d3RrcThac0ONV7kOgx7c985GJvMrRvAI=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-n1Ve7hTTcZx/7zcFYrtlzPPEESAe5CRuyXbm5PCkBKE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.7.0</title>
@@ -6528,9 +6528,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var c = String(v).toLowerCase().charAt(0);
     return c === 'f' ? 'F' : c === 'm' ? 'M' : null;
   }
+  /* PRF-1 (Shrike 324) · a token that spells neither yes nor no is unread, so it is null. A legacy
+     answer nobody can read must not become a stated "no" in the manual tier, which outranks detection. */
   function _yn(v) {
     if (v == null) return null;
-    return v === true || v === 'yes' || v === 'true' ? 'yes' : 'no';
+    if (v === true || v === 'yes' || v === 'true') return 'yes';
+    if (v === false || v === 'no' || v === 'false') return 'no';
+    return null;
   }
   function _readJSON(k) {
     try {
@@ -12174,7 +12178,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             sex: ent('sex', p.sex),
             diabetesStatus: ent('diabetes', p.diab),
             therapy: ent('dxTherapy', p.therapy),
-            targetRangeMgdl: [r.tgtLo, r.tgtHi],
+            /* PFN-1 (Shrike 347 A3) · THE TARGET BAND IS NOT ALWAYS A STATEMENT BY THIS USER. It
+               sat here raw, inside an object whose note says "null = default/auto", so the
+               consensus 70-180 default read as a band the user chose. Each bound carries its own
+               origin (`glucoseTargetLo` / `glucoseTargetHi`), so each bound answers for itself and
+               the unentered one appears under `assumedDefaults` below (CLAUDE.md §∅). */
+            targetRangeMgdl: [ent('glucoseTargetLo', r.tgtLo), ent('glucoseTargetHi', r.tgtHi)],
             labA1cGroundTruth: p.a1c && p.a1c > 0 ? p.a1c : null,
             note: 'fields the user set in the profile panel; null = default/auto'
           };
@@ -12189,6 +12198,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
             sex: asm('sex', p.sex),
             diabetesStatus: asm('diabetes', p.diab),
             therapy: asm('dxTherapy', p.therapy),
+            targetRangeMgdl: [asm('glucoseTargetLo', r.tgtLo), asm('glucoseTargetHi', r.tgtHi)],
             source: 'population norm / code default — the value the analysis ran on',
             note: 'NOT a statement by this user. A null diabetesStatus here means they did tell us.'
           };
@@ -14043,7 +14053,10 @@ __exports.GLUUI = window.GLUUI;
     // status/therapy-relative note — the personalization payoff
     const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
     let note;
-    const tirGoal = p.diab === 'none' ? 70 : 70;
+    /* PFN-1 (Shrike 347 B1) · ONE THRESHOLD, NOT A BRANCH THAT CANNOT BRANCH. This read
+       `p.diab === 'none' ? 70 : 70`, which looks like a therapy-aware goal and is one number. The
+       consensus >70% target does not depend on diabetes status here, so the code says so. */
+    const tirGoal = 70;
     if (r.tir.tir >= tirGoal) note = `Time-in-range <b>${r.tir.tir}%</b> meets the consensus &gt;70% target`;
     else note = `Time-in-range <b>${r.tir.tir}%</b> is below the &gt;70% consensus target`;
     note += `; CV <b>${r.cv}%</b> is ${r.cv < 36 ? 'within' : 'above'} the &lt;36% stability threshold`;
