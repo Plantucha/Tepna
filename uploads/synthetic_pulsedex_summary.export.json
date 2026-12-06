@@ -39,6 +39,14 @@
   "N": 1800,
   "artifactPct": 0,
   "nArtifact": 0,
+  "longBeats": {
+    "mult": 1.5,
+    "medianMs": 1000,
+    "n": 0,
+    "excessSec": 0,
+    "maxSec": 0,
+    "pct": 0
+  },
   "nReplaced": 0,
   "replacedPct": 0,
   "repairedSec": 0,
@@ -56,6 +64,7 @@
   "pnn50": 39,
   "pairs": 1799,
   "pairsStraddling": null,
+  "pairsCorrected": 0,
   "nRemoved": 0,
   "hrvReason": null,
   "ectopicRuns": null,

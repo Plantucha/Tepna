@@ -60938,6 +60938,86 @@
       T.eq('finding D · Polar zoned ISO unaffected (default)', pd && pd.t0Ms != null ? day(pd.t0Ms) : null, '2026-06-05');
     });
 
+    /* PLB-1 (Tern batch 253, F1 and O1) — a run of bridged intervals sets its own local median, so
+       the cleaner flags only the two edges of a strap loss. The census below reads the RECORD median
+       instead, which a run cannot move. It refuses nothing: the 2026-09-17 ruling says a dropout
+       inside one continuous recording is reduced coverage, and reduced coverage annotates. */
+    group(
+      'PLB-1 · a bridged run is counted against the record median, and a value the cleaner wrote is counted in the pair census',
+      'pulsedex-dsp · known-answer · absence · Tern batch 253',
+      function (T) {
+        var P = env.PulseDex;
+        var B = (P && P._bare) || null;
+        if (!B || typeof B._pdLongBeats !== 'function' || typeof B._pdMadeMask !== 'function' || typeof P.computeResult !== 'function') {
+          T.skip('PulseDex._bare PLB-1 helpers available', 'PulseDex not co-loaded in this runner');
+          return;
+        }
+        // ── 1 · the long-interval census. Median 800, bound 1.5 × 800 = 1200.
+        T.eq('F1 · one bridged interval of five is counted, with its excess and its length', B._pdLongBeats([800, 800, 800, 800, 1600]), {
+          mult: 1.5,
+          medianMs: 800,
+          n: 1,
+          excessSec: 0.8,
+          maxSec: 1.6,
+          pct: 20
+        });
+        T.eq('F1 · a clean record reads a MEASURED zero over a measured median', B._pdLongBeats([800, 800, 810]), {
+          mult: 1.5,
+          medianMs: 800,
+          n: 0,
+          excessSec: 0,
+          maxSec: 0,
+          pct: 0
+        });
+        /* ∅ — no positive interval means no median, so every field is null. A 0 here would claim a
+         census over a record nothing measured. */
+        T.eq('∅ an empty record measures nothing, and says so', B._pdLongBeats([]), { mult: 1.5, medianMs: null, n: null, excessSec: null, maxSec: null, pct: null });
+        T.eq('∅ a record of non-finite and zero members measures nothing either', B._pdLongBeats([0, NaN, -5, Infinity]), {
+          mult: 1.5,
+          medianMs: null,
+          n: null,
+          excessSec: null,
+          maxSec: null,
+          pct: null
+        });
+        T.eq('∅ an absent array is absent, not a crash', B._pdLongBeats(null).medianMs, null);
+        T.eq('F1 · the bound is 1.5 × the median, so 1.49 × is NOT counted', B._pdLongBeats([800, 800, 800, 1192]).n, 0);
+        T.eq('F1 · …and exactly 1.5 × IS counted', B._pdLongBeats([800, 800, 800, 1200]).n, 1);
+        // ── 2 · the mask of the values the CLEANER wrote.
+        T.eq('O1 · a replaced value is masked', Array.prototype.slice.call(B._pdMadeMask([800, 5000, 800], { clean: [800, 800, 800], flags: Uint8Array.from([0, 1, 0]) })), [0, 1, 0]);
+        /* PZ-1 drew this distinction one layer down: with no in-range neighbour the median falls back
+         to the beat itself, so the cleaner FLAGS the beat and writes nothing. No value was made. */
+        T.eq('O1 · a flag that moved no value is not a value the cleaner wrote', Array.prototype.slice.call(B._pdMadeMask([800, 800], { clean: [800, 800], flags: Uint8Array.from([1, 0]) })), [0, 0]);
+        T.eq('∅ no cleaner output is no mask: nothing measured which values moved', B._pdMadeMask([800, 800], null), null);
+        T.eq('∅ a length mismatch measures nothing', B._pdMadeMask([800, 800], { clean: [800], flags: Uint8Array.from([0]) }), null);
+        // ── 3 · the pair census. Both pairs touch the middle member, so both carry a made value.
+        T.eq('O1 · both pairs over a manufactured middle member are counted', B._pdPairs([800, 820, 1000], null, Uint8Array.from([0, 1, 0])), { pairs: 2, straddling: 0, corrected: 2 });
+        T.eq('O1 · a clean mask counts no corrected pair, and that 0 is measured', B._pdPairs([800, 820, 1000], null, Uint8Array.from([0, 0, 0])), { pairs: 2, straddling: 0, corrected: 0 });
+        /* The census OVERLAPS `pairs` and changes nothing the metrics read: the arithmetic a consumer
+         checks is still `pairs + straddling === n - 1`. */
+        var _pc = B._pdPairs([800, 820, 1000], B._pdBreakMask(3, [2]), Uint8Array.from([0, 1, 0]));
+        T.eq('O1 · the read/skipped arithmetic is unchanged by the new census', _pc.pairs + _pc.straddling, 2);
+        // ── 4 · end to end: 40 bridged intervals inside one continuous record.
+        var vals = [];
+        for (var i = 0; i < 400; i++) vals.push(800 + ((i * 37) % 11) - 5);
+        for (var j = 0; j < 40; j++) vals.push(1600 + ((j * 13) % 9));
+        for (var k = 0; k < 200; k++) vals.push(800 + ((k * 29) % 11) - 5);
+        var r = P.computeResult({ vals: vals });
+        T.eq('🔴 F1 · the flagged count sees the two EDGES of the run only', r.nArtifact, 2);
+        T.eq('🔴 F1 · …and the census counts all 40 bridged intervals', r.longBeats.n, 40);
+        T.eq('F1 · the excess seconds travel beside the count', r.longBeats.excessSec, 32.2);
+        T.eq('F1 · and the longest single interval is named', r.longBeats.maxSec, 1.6);
+        T.eq('F1 · the record median judged them, not a local pool', r.longBeats.medianMs, 800);
+        /* The ruling: this is reduced coverage inside one stretch of signal, so the metrics stay and
+         the census states what the cleaner could not see. A refusal here would be the wrong remedy. */
+        T.ok('F1 · the census refuses nothing — rMSSD still publishes', r.rmssd != null && r.sdnn != null, 'rmssd ' + r.rmssd + ' sdnn ' + r.sdnn);
+        T.eq('O1 · the pairs over the values the cleaner wrote are counted on the record', r.pairsCorrected, 4);
+        var ctrl = P.computeResult({ vals: vals.slice(0, 400).concat(vals.slice(440)) });
+        T.eq('F1 · control · the same record without the run reads a measured 0', ctrl.longBeats.n, 0);
+        T.eq('O1 · control · and no pair carries a manufactured value', ctrl.pairsCorrected, 0);
+      }
+    );
+
     group('PZ-1 · a pair across a removed beat leaves the successive metrics, and the counts travel', 'pulsedex-dsp · known-answer · Tern batches 207 and 220', function (T) {
       var P = env.PulseDex;
       var B = (P && P._bare) || null;
@@ -60956,7 +61036,9 @@
       T.eq('pnn50 over both pairs', B.pnn50(a3), 50);
       T.eq('pnn50 skips the straddling pair', B.pnn50(a3, m3), 0);
       T.eq('nn50c skips it too', B.nn50c(a3, m3), 0);
-      T.eq('the pair counts', B._pdPairs(a3, m3), { pairs: 1, straddling: 1 });
+      /* PLB-1 · `corrected` joined this return. It is `null` on a two-argument call, because then
+         no mask of the cleaner's own writes arrived and nothing measured which values moved (§∅). */
+      T.eq('the pair counts', B._pdPairs(a3, m3), { pairs: 1, straddling: 1, corrected: null });
       T.eq('sdsd needs two differences that survive', B.sdsd(a3, m3), null);
       // ── 2 · I1: no pair is null, as std answers, never NaN or -0.
       T.eq('rmssd of one beat is null', B.rmssd([800]), null);

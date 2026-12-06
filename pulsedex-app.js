@@ -24,6 +24,7 @@ const {
   nn50c,
   _pdPairs,
   _pdBreakMask,
+  _pdMadeMask,
   _pdRemovedCount,
   mxdmn,
   quant,
@@ -729,7 +730,10 @@ function calculate() {
   /* PZ-1 — the parser lists each kept index with a removed member just before it. The pair across
      it is a seam, so the successive-difference metrics below skip it, as the export road does. */
   const _brk = _pdBreakMask(a.length, parsed.removedBefore);
-  const _pairs = _pdPairs(a, _brk);
+  /* PLB-1 (253 O1) — the values the CLEANER wrote, so the pair census of this road counts a pair
+     over a manufactured value exactly as the export road does. */
+  const _made = _pdMadeMask(parsed.vals, clean);
+  const _pairs = _pdPairs(a, _brk, _made);
   const N = a.length;
   if (N < 10) {
     showErr('Fewer than 10 usable RR values found.');
@@ -1104,12 +1108,16 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     untimedWindowBeats: win ? win.nUntimed : null,
     artifactPct: clean.pct,
     nArtifact: clean.nArt,
+    /* PLB-1 (253 F1) — the long-interval census, which the flagged count cannot see. */
+    longBeats: clean.longBeats,
     nReplaced: clean.nReplaced,
     replacedPct: clean.replacedPct,
     /* PZ-1 (220 F1, F3) — the pairs the metrics read and the pairs they skipped. The parser places
        every removal it makes, so the straddle count is measured on this road. */
     pairs: _pairs.pairs,
     pairsStraddling: Array.isArray(parsed.removedBefore) ? _pairs.straddling : null,
+    /* PLB-1 (253 O1) — of the READ pairs, the ones carrying a value the cleaner wrote. */
+    pairsCorrected: _pairs.corrected,
     nRemoved: _pdRemovedCount(null, parsed.nZeroIn, parsed.nBlocked),
     // 142 F2 — the correction's SPAN, so this road publishes what the export road does.
     repairedSec: clean.repairedSec,
