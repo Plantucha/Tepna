@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7e239e5a3a4a" data-compute-hash="357b5d5a49f6"><head>
+<html lang="en" data-manifest-hash="48a0a69887ad" data-compute-hash="357b5d5a49f6"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-TJ+ZopbLtDwo9A+Bwi39WrdUS5CcPTBjWcSdb5n9Wjw=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oWNNg/bhaezy3bxwg6JVWUP7pc/QGxUgQ91OI4haFdk=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UV6gmFxrNBdoVaSBT4MS9bZ+k6lelRcR24bEoucY824=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-thXrtVoQ7UVthtRPk2QdEfCqmjAjEC3KeqrY0rfUqBs=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.7.0</title>
@@ -11840,11 +11840,20 @@ const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
 // registry is unloaded. Global so overview/app can call it too.
+/* ∅ A SILENT NO-OP DRAWS AN UNGRADED NUMBER (BD-1, board finding 314). An absent engine and a
+   throwing one both answered '', which every caller reads as "no disc belongs on this one" — the
+   answer the registry gives a separator. Each of those two states names itself now, in the form
+   `integrator-render.js:1511` uses for a slot that carries no disc. A '' that the registry itself
+   returns still means what it always meant. */
+function _pdEvWords(why) {
+  return '<span class="ev-none" title="' + why + '">tier not stated</span>';
+}
 function evBadge(label, fallback) {
+  if (!window.PulseRegistry || !window.MetricRegistry) return _pdEvWords('The evidence engine did not load, so this number carries no tier.');
   try {
-    return (window.PulseRegistry && window.PulseRegistry.badgeForLabel(label, fallback !== false)) || '';
+    return window.PulseRegistry.badgeForLabel(label, fallback !== false) || '';
   } catch {
-    return '';
+    return _pdEvWords('The evidence engine could not resolve this label, so the number carries no tier.');
   }
 }
 
@@ -11855,10 +11864,11 @@ function evBadge(label, fallback) {
    cite, and the engine draws the disc, so no surface hardcodes disc CSS. */
 function tierBadge(tier, cite) {
   try {
-    return window.MetricRegistry ? window.MetricRegistry.badge(tier, cite || '') : '';
+    if (window.MetricRegistry) return window.MetricRegistry.badge(tier, cite || '');
   } catch {
-    return '';
+    /* fall through to the words below — a throwing engine is an absent one */
   }
+  return _pdEvWords('The evidence engine did not load, so this number carries no tier.');
 }
 
 /* SNS/PSNS are NULL when HF = 0 (DEEP-AUDIT-III-FOLLOWUPS §1.3, decided 2026-07-28 — the DSP no longer
@@ -17821,7 +17831,13 @@ function renderComparison() {
 
   card.innerHTML =
     '<div style="background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:16px 18px 18px;overflow-x:auto">' +
-    '<div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5"><b>' +
+    /* ∅ TWO FIGURES OPENED THIS CARD WITH NO DISC (BD-1, board finding 314). The beat count and
+       the match rate are counted quantities, so the tier is `measured`, stated here through the
+       shared engine as every tile below it does. §🎫: an unbadged number is a bug of wrong-unit
+       severity, and this line is the first number a reader of the card meets. */
+    '<div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5">' +
+    tierBadge('measured', 'Counted beats: the pairs the matcher resolved between the two streams, and that count over the beats it read. A count, not a model.') +
+    ' <b>' +
     res.matched.toLocaleString() +
     '</b> beats matched (' +
     res.matchRatePct +

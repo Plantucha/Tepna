@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e2d5eb4b321b" data-compute-hash="e765101c28b7">
+<html lang="en" data-manifest-hash="3039a94ae4b3" data-compute-hash="afb32d3bc0d2">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Pl/sOTsj2GXOfpDWui6wsEYkduPUI3U56BiMukiLhI=' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-ulLiF5yGhRokYp88WwtKoiYytcg9gnvMlBmkWKxXdeM=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.7.0</title>
@@ -8294,6 +8294,87 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
      Standardized `ganglior.crossnight` v1.0 via the shared CrossNightEnvelope.build (SHAPE only) —
      the MATH is the local crossNight() above. A realm without the shared builder gets the legacy
      shape, the same fallback the other six cross modules carry. */
+  /* 🔴 F2 (item 311) · THE PER-DAY SLOPE RIDES A CLOCK, AND NO KEY NAMED IT. `crossNight` fits
+     `slopePerDay` on `p.t`, which is each item's `startEpochMs`, and those stamps are HOST stamps.
+     Test group "Cross-Dex constant drift (P12)" holds the engine region byte-identical across six
+     `*-cross.js` files, so this census sits OUTSIDE it, in `_mxDroppedCensus`'s shape, and no number
+     moves. A refused axis does not make the slope wrong — it leaves the slope UNQUALIFIED. Reduced
+     coverage annotates and only a discontinuity refuses (owner ruling 2026-09-17), so this names the
+     population and refuses nothing.
+     Three shapes carry the verdict, because three realms build the list: a node session holds
+     `hostAxis`, a parsed node-export holds `recording.timing`, and a flattened row holds
+     `timingSource` on itself. An item with none of them counts as UNKNOWN rather than as `'none'`:
+     an unread verdict and a measured absence of timing are different facts (§∅). */
+  function _mxItemTiming(it) {
+    if (!it || typeof it !== 'object') return { source: null, refused: null, reason: null };
+    var ha = it.hostAxis || (it.recording && it.recording.hostAxis) || null;
+    var tm = (it.recording && it.recording.timing) || null;
+    var src = (ha && ha.timingSource) || (tm && tm.timingSource) || it.timingSource || null;
+    if (src == null) return { source: null, refused: null, reason: null };
+    var okFlag = ha && ha.ok != null ? ha.ok === true : tm && tm.ok != null ? tm.ok === true : null;
+    return {
+      source: src,
+      refused: okFlag == null ? null : okFlag !== true,
+      reason: okFlag === false ? (ha && ha.reason) || (tm && tm.reason) || 'the host axis refused and named no reason' : null
+    };
+  }
+  /* The item's own date, through `getUTC*` per the Clock Contract §5. One reader for both
+     censuses below, because two copies of the same null rule drift apart. */
+  function _mxDateOf(it) {
+    return _mxFmtDateUTC(_t0(it));
+  }
+  function _mxTimingCensus(block, items) {
+    if (!block || typeof block !== 'object' || !Array.isArray(items)) return block;
+    var bySource = {},
+      unknownSource = 0,
+      axisRefused = 0,
+      noTimebase = 0,
+      noTimebaseDates = [],
+      refusedDates = [],
+      refusedReasons = [];
+    for (var i = 0; i < items.length; i++) {
+      var t = _mxItemTiming(items[i]);
+      if (t.source == null) {
+        unknownSource++;
+        continue;
+      }
+      /* A COUNTER STARTS AT A LEGAL ZERO, and `|| 0` over an absent key reads as the §∅ bug to
+         every reader and to `verify:absence-regression`. The first sighting of a source token
+         seeds its own count, so no absent value becomes a measured one here. */
+      if (bySource[t.source] == null) bySource[t.source] = 0;
+      bySource[t.source] += 1;
+      /* A SOURCE TOKEN OF `'none'` IS A MEASUREMENT, AND IT IS NOT A REFUSAL. `dex-export.js`
+         writes `'none'` where the device column is drawn and the host column is not independent of
+         it, so the recording carries no second timebase at all. The axis itself can still read
+         `ok: true` there, which is how a fold over two such recordings first read
+         `host-stamps-axis-qualified` with `bySource {none: 2}` beside it. The two facts stay apart
+         under their own names, and either one leaves the slope UNQUALIFIED. */
+      if (t.source === 'none') {
+        noTimebase++;
+        noTimebaseDates.push(_mxDateOf(items[i]));
+      }
+      if (t.refused === true) {
+        axisRefused++;
+        refusedDates.push(_mxDateOf(items[i]));
+        if (t.reason && refusedReasons.indexOf(t.reason) < 0) refusedReasons.push(t.reason);
+      }
+    }
+    block.slopeTiming = {
+      items: items.length,
+      bySource: bySource,
+      unknownSource: unknownSource,
+      axisRefused: axisRefused,
+      noTimebase: noTimebase,
+      noTimebaseDates: noTimebaseDates,
+      refusedDates: refusedDates,
+      refusedReasons: refusedReasons,
+      /* The fit's own qualification, in one token a card can print. `unqualified` says a
+         contributor's axis refused OR carried no timebase, `partly-unread` says an item carried no
+         verdict to read at all. */
+      basis: axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
+    };
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
@@ -8310,7 +8391,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
         crossNight: crossNight,
         metrics: METRICS
       });
-      return _mxDroppedCensus(block, list);
+      return _mxTimingCensus(_mxDroppedCensus(block, list), list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     const sorted = [...list].sort((a, b) => _byStamp(_t0(a), _t0(b)));
@@ -8319,10 +8400,17 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return _mxDroppedCensus(out, sorted);
+    return _mxTimingCensus(_mxDroppedCensus(out, sorted), sorted);
   }
 
-  global.MotionCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
+  /* THE CENSUS, CALLABLE BY A CARD. The visible trend card fits its own series rather than reading
+     the export envelope, so it needs the same verdict without the whole block. Answers `null` over
+     anything that is not an array, because a census over an unread population is not a measurement. */
+  function timingCensus(items) {
+    var b = _mxTimingCensus({}, items);
+    return b && b.slopeTiming ? b.slopeTiming : null;
+  }
+  global.MotionCross = { crossNight, timingCensus, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script data-inline-src="motiondex-dsp.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("motiondex-dsp.js",function(__require,__exports){
@@ -11879,8 +11967,14 @@ __exports.MotionDex = window.MotionDex;
   // fallback !== false matches every sibling render helper (oxy/pulse/ppg/ecg/gluco/hrv). MotionDex
   // was the fleet's sole hardcoded `false`, which fails OPEN: an unresolved label returned '' and the
   // number rendered UNBADGED — the bug CLAUDE.md's coverage mandate rates as severe as a wrong unit.
+  /* ∅ AN ABSENT ENGINE DREW AN UNGRADED NUMBER IN SILENCE (BD-1, board finding 314). The two
+     engine halves both answered '' here, and every caller reads '' as "no disc belongs on this
+     one" — the shape the registry uses for a separator. The absence says so now, in the form
+     `integrator-render.js:1511` uses for a slot that carries no disc. A '' the registry itself
+     returns keeps its meaning. */
   function evBadge(label, fallback) {
-    return global.MotionRegistry ? global.MotionRegistry.badgeForLabel(label, fallback !== false) : '';
+    if (global.MotionRegistry && global.MetricRegistry) return global.MotionRegistry.badgeForLabel(label, fallback !== false);
+    return '<span class="ev-none" title="The evidence engine did not load, so this number carries no tier.">tier not stated</span>';
   }
   // fleet .kpi tile — badge LEADS the label inside .kpi-label > .kpi-ev (the cohesion-gated pattern)
   function kpi(label, val, sub) {

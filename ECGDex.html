@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b1a5398a104a" data-compute-hash="5548f0f7ec98">
+<html lang="en" data-manifest-hash="5b0885b04047" data-compute-hash="775a1db3b3a1">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1x9G+sxJBwZFPxqIKjhPYobXhpCdsFHncGbQAH4fYv4=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FXQjVqcRoGJP7rGbeJdtB4/yLfJKEEDKMXTR8vdgWnU=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-iVhZWfCVdmasfjJu77loDk3Kx1qw5MikfGsCVK/Z+I0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-svHJEAlRfgDv+0It7DwUbOfCNcgF7HCFX2FKsviM5dM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-WS4p6Qkz0ImrVCK1Wc31s7B+tZr03bCBrWVkLipBZE0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZrQ2UAqXqjzIUpH39554ojfrEV58tcL1YficqyOnPa4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-iVhZWfCVdmasfjJu77loDk3Kx1qw5MikfGsCVK/Z+I0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.7.0</title>
@@ -10023,7 +10023,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        in a browser, because line 27 publishes it — but a realm that loads this module without that
        publication reaching it would draw a table with no disc in it, and the badge rule calls an
        unbadged number a bug of wrong-unit severity. The lexical name cannot be absent. */
-      return evBadge(label);
+      var b = evBadge(label);
+      /* ∅ A HOOK THAT ANSWERS '' DRAWS AN UNGRADED NUMBER (BD-1, board finding 323). The factory
+       can test that the hook EXISTS, and that is the whole of what it can test at wiring time: a
+       stub answering '' passes it, and every tile below then prints a number with no disc and no
+       line to read. The empty answer is the one condition this file CAN test, so it tests it at the
+       single place every tile and panel header passes through. */
+      if (b) return b;
+      return '<span class="ev-none" title="The evidence engine named no tier for ' + String(label).replace(/[^\w .:-]/g, '') + ', so this number carries no tier.">tier not stated</span> ';
     }
 
     /* A number for a reader. `null` stays null here — the CALLER decides what an absence prints,
@@ -18047,7 +18054,16 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          (`ecgdex-stage-features.js`). Pushed in this pass for the frame reason the five fields above
          give: `bp` and `peaks` index the UNFILTERED series, so reading them at a filtered index is
          the same off-by-a-drop error. */
-      nnAmp = [];
+      nnAmp = [],
+      /* ∅ F1 (Tern batch 255) — SLOT 0 HOLDS NO INTERVAL. `computeSQI` writes `rr[0] = rr[1] || 1000`
+         because every per-beat term there needs a number at every beat, and the first beat has no
+         predecessor: that number is a COPY of the next interval, or a 1000 ms literal when the record
+         holds one beat. The copy reached `meanRR`, `sdnn`, `minRR` and `hr` as a second sample of
+         `rr[1]`, and it reached rMSSD and pNN50 as a 0 ms successive difference, which is the most
+         reassuring value in that range. The per-beat terms keep the number; this mask is how the
+         interval statistics refuse it, and it stays OUT of `nnSpansGap` so the dropout census
+         (`nSpansGap`) keeps counting dropouts alone. */
+      nnNoInt = [];
     let _lastKept = -1;
     let artifactSec = 0,
       _pSec = null;
@@ -18066,6 +18082,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         // straddled a dropout in the source frame, OR the filter dropped a beat between this one and
         // the previous survivor (first survivor has no predecessor, so its pair is vacuous)
         nnSpansGap.push(nn.length === 1 ? 0 : (nnRes.spansGap && nnRes.spansGap[i]) || i !== _lastKept + 1 ? 1 : 0);
+        // ∅ F1 — only raw beat 0 carries the copied slot; a later first survivor carries a real elapsed time
+        nnNoInt.push(i === 0 ? 1 : 0);
         _lastKept = i;
       } else if (secAbs !== _pSec) {
         artifactSec++;
@@ -18114,10 +18132,63 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            what keeps the two nodes comparable.
 
        All-zero mask ⇒ every pair and every interval, so a contiguous recording is byte-identical. */
+    /* A clock seam on the beat axis: the first kept beat at or after the resync's sample index. §7
+       "ONE DEVICE CLOCK PER AXIS" re-anchors the axis across it, which makes the axis continuous —
+       not the same clock; the epoch containing it is refused, not annotated (see epochEngine).
+       ∅ F2 (Tern batch 255) — THIS BLOCK MOVED UP, UNCHANGED, for the reason the blanking block below
+       gives: the interval family reads it now, and `epochEngine` reads it as before. It depends on
+       `rec`, `nnPeak`, `tt` and `N` only, and all four are settled above. */
+    const _seamSec = [];
+    for (const c of rec.clockResyncs || []) {
+      let k = 0;
+      while (k < N && nnPeak[k] < c.idx) k++;
+      if (k < N) _seamSec.push(tt[k]);
+    }
+    /* THE NODE'S OWN SEAMS ALONE, snapshotted before the box's sidecar rows join them below
+       (SIGNAL-QUALITY-TABLE-2026-11-14 §6). A `clock-seam` refusal has TWO possible authors — this
+       node's stepped-counter detector above and the box's `_ECGSEAMS.txt` — so the BEFORE population
+       is measured by a second engine pass over this list, never by subtracting a count from the
+       population below. */
+    const _seamSecNode = _seamSec.slice();
+    /* …AND THE SEAMS THE BOX ITSELF RECORDED (`<base>ECGSEAMS.txt`; SEAM-SIDECAR-CONSUMPTION §4,
+       owner ruling 2026-11-05). This node detects its own steps above (`clockResyncs`) and the box's
+       sidecar is a SECOND, independent observer of the same fact: it judges device-minus-host at
+       every sample, where this node reads a stepped counter. Either can see a seam the other misses,
+       and the owner's ruling is that a window spanning one REFUSES whoever saw it.
+
+       Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
+       (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
+       ingested, so this loop is a no-op on every existing path and moves no epoch. */
+    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N);
+    for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
+    const _recSeamPlaced = _rsPlaced.placed,
+      _recSeamUnplaced = _rsPlaced.unplaced;
+    /* ∅ F2 — AN INTERVAL THAT CROSSES A SEAM IS NOT AN ELAPSED TIME. The axis is re-anchored across a
+       seam, so the interval spanning it measures the counter's step and not a heartbeat. Every 5-min
+       epoch already REFUSES the window holding one, while `meanRR`, `sdnn`, `minRR` and the displayed
+       HR read the whole record and took the same interval as a measurement — a repaired one, because
+       `buildNN`'s relative-plausibility rule median-fills it. A seam sits ON a kept beat's own second,
+       so the half-open test below marks exactly one interval per seam: the one ENDING at that beat. */
+    const _seamIv = [];
+    if (_seamSec.length)
+      for (let i = 0; i < nn.length; i++) {
+        const _t1 = tt[i],
+          _t0 = tt[i] - nn[i] / 1000;
+        let _hit = 0;
+        for (const _sS of _seamSec) if (_sS > _t0 && _sS <= _t1) _hit = 1;
+        _seamIv.push(_hit);
+      }
+    /* ∅ F1 — the interval-level drop mask: a dropout, a beat the confidence filter removed, or the
+       copied slot 0. `nnSpansGap` stays the dropout census on its own. */
+    const _dropIv = nnNoInt.some((v) => v) ? nnSpansGap.map((v, i) => (v || nnNoInt[i] ? 1 : 0)) : nnSpansGap;
+    const _nNoIntSlots = nnNoInt.reduce((a, b) => a + b, 0);
     // `skip[i]` governs the pair (i-1, i), whose ENDPOINTS are intervals i-1 and i — so a bad interval
     // at k must set skip[k] (pair k-1,k) and skip[k+1] (pair k,k+1). Widening the other way (i, i+1)
     // leaves the second pair live and rMSSD stayed at 1020 ms, which is how this was caught.
-    const _gapPair = nnSpansGap.length ? nnSpansGap.map((_, i) => (nnSpansGap[i] || nnSpansGap[i - 1] ? 1 : 0)) : nnSpansGap;
+    /* ∅ F1/F2 — the three interval-level absences share one widening. Slot 0 takes pair (0,1) out,
+       which is the 0 ms difference the copy produced, and a seam takes its own pair and the next. */
+    const _pairBad = nnSpansGap.map((v, i) => (v || nnNoInt[i] || (_seamIv.length ? _seamIv[i] : 0) ? 1 : 0));
+    const _gapPair = nnSpansGap.length ? _pairBad.map((_, i) => (_pairBad[i] || _pairBad[i - 1] ? 1 : 0)) : nnSpansGap;
     /* ∅ 239 S2 (Tern batch 239, unit EZ-1) — THIS BLOCK MOVED UP, UNCHANGED. The interval family below
        reads it now, and `epochEngine` reads it as before. It depends on `fs`, `beatAxis` and
        `rec.gaps` only, and all three are settled above. */
@@ -18153,7 +18224,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         _blankSec.push({ t0: _foldToBeatSec(b.first), t1: _foldToBeatSec(b.first + b.n) });
       }
     }
-    const _rrOnly = nnSpansGap.some((v) => v) ? nn.filter((_, i) => !nnSpansGap[i]) : nn;
+    const _rrOnly = _dropIv.some((v) => v) ? nn.filter((_, i) => !_dropIv[i]) : nn;
     // The removed spans, kept so the longest one can be published UNDER ITS OWN NAME rather than
     // inside `maxRR`, where a reader took it for the longest heartbeat interval.
     const _cutRR = nnSpansGap.some((v) => v) ? nn.filter((_, i) => nnSpansGap[i]) : [];
@@ -18162,10 +18233,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        (j-1, j) is an adjacency the filter fabricated. `_rrOnly` answers a DISTRIBUTION question on
        its own; a PAIR statistic reading it needs this mask beside it. */
     const _rrSplice = [];
-    if (nnSpansGap.some((v) => v)) {
+    if (_dropIv.some((v) => v)) {
       let _prevKept = -2;
       for (let i = 0; i < nn.length; i++) {
-        if (nnSpansGap[i]) continue;
+        if (_dropIv[i]) continue;
         _rrSplice.push(_prevKept === i - 1 ? 0 : 1);
         _prevKept = i;
       }
@@ -18173,7 +18244,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     /* §∅ EC-7b — the beat offsets OF `_rrOnly`, filtered by the same predicate so index j of one
        array describes index j of the other. A transform that reads real stamps (`lombScargle`) takes
        this axis, never `tt`, whose extra entries would pair a kept value with a dropped beat's time. */
-    const _rrT = nnSpansGap.some((v) => v) ? tt.filter((_, i) => !nnSpansGap[i]) : tt;
+    const _rrT = _dropIv.some((v) => v) ? tt.filter((_, i) => !_dropIv[i]) : tt;
     /* ∅ F1 (Tern batch 186) — A FALLBACK THAT KEEPS THE COUNT MUST NOT KEEP THE RATE. `_rrOnly`
        drops every interval that crosses a removed span. When fewer than two survive, the line below
        hands the whole gap-carrying `nn` back, and the DISTRIBUTION rows then read spans that are no
@@ -18193,12 +18264,37 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       for (const b of _blankSec) if (sec >= b.t0 && sec < b.t1) return true;
       return false;
     };
-    const _rrMeasured = _blankSec.length ? nn.filter((v, i) => !nnSpansGap[i] && !_inBlank(tt[i]) && !_inBlank(tt[i] - v / 1000)) : _rrOnly;
-    const nBlankedIntervals = _rrOnly.length - _rrMeasured.length;
+    /* ∅ F2 — one pass over the kept intervals, so each omission is counted under its own name. A
+       blanking run and a clock seam are both discontinuities, and a reader owes the two populations
+       apart: one says the box wrote no sample, and the other says the axis was re-anchored. */
+    const _rrMeasured = [];
+    let nBlankedIntervals = 0,
+      nSeamIntervals = 0;
+    for (let i = 0; i < nn.length; i++) {
+      if (_dropIv[i]) continue; // not in `_rrOnly` either, and counted by `nSpansGap`
+      if (_seamIv.length && _seamIv[i]) {
+        nSeamIntervals++;
+        continue;
+      }
+      if (_blankSec.length && (_inBlank(tt[i]) || _inBlank(tt[i] - nn[i] / 1000))) {
+        nBlankedIntervals++;
+        continue;
+      }
+      _rrMeasured.push(nn[i]);
+    }
     /* Below two intervals the family refuses. The reason names its own cause: `blanking-span` when
-       the spans alone emptied the set, and `no-interval-series` when the removed spans did. */
+       the spans alone emptied the set, `clock-seam` when the seams alone did, the pair when both
+       contributed, and `no-interval-series` when the removed dropouts did. */
     const noInterval = _rrMeasured.length < 2;
-    const noIntervalReason = !noInterval ? null : _rrOnly.length >= 2 ? 'blanking-span' : 'no-interval-series';
+    const noIntervalReason = !noInterval
+      ? null
+      : _rrOnly.length < 2
+        ? 'no-interval-series'
+        : nSeamIntervals === 0
+          ? 'blanking-span'
+          : nBlankedIntervals === 0
+            ? 'clock-seam'
+            : 'blanking-span-and-clock-seam';
     const _base = _rrMeasured.length >= 2 ? _rrMeasured : nn; // never let the omission empty the record
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
@@ -18269,34 +18365,6 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
     prog(72, '5-min epoch engine…');
-    /* A clock seam on the beat axis: the first kept beat at or after the resync's sample index. §7
-       "ONE DEVICE CLOCK PER AXIS" re-anchors the axis across it, which makes the axis continuous —
-       not the same clock; the epoch containing it is refused, not annotated (see epochEngine). */
-    const _seamSec = [];
-    for (const c of rec.clockResyncs || []) {
-      let k = 0;
-      while (k < N && nnPeak[k] < c.idx) k++;
-      if (k < N) _seamSec.push(tt[k]);
-    }
-    /* THE NODE'S OWN SEAMS ALONE, snapshotted before the box's sidecar rows join them below
-       (SIGNAL-QUALITY-TABLE-2026-11-14 §6). A `clock-seam` refusal has TWO possible authors — this
-       node's stepped-counter detector above and the box's `_ECGSEAMS.txt` — so the BEFORE population
-       is measured by a second engine pass over this list, never by subtracting a count from the
-       population below. */
-    const _seamSecNode = _seamSec.slice();
-    /* …AND THE SEAMS THE BOX ITSELF RECORDED (`<base>ECGSEAMS.txt`; SEAM-SIDECAR-CONSUMPTION §4,
-       owner ruling 2026-11-05). This node detects its own steps above (`clockResyncs`) and the box's
-       sidecar is a SECOND, independent observer of the same fact: it judges device-minus-host at
-       every sample, where this node reads a stepped counter. Either can see a seam the other misses,
-       and the owner's ruling is that a window spanning one REFUSES whoever saw it.
-
-       Placed by the beat's own host-disciplined `tMsAt`, never by the sidecar's `at_rel_ms` or `idx`
-       (see `parseEcgSeams` for why both are unusable). `recordedSeams` is absent unless a sidecar was
-       ingested, so this loop is a no-op on every existing path and moves no epoch. */
-    const _rsPlaced = placeRecordedSeams(rec.recordedSeams, typeof rec.tMsAt === 'function' ? rec.tMsAt : null, nnPeak, tt, N);
-    for (const _rsSec of _rsPlaced.seamSec) _seamSec.push(_rsSec);
-    const _recSeamPlaced = _rsPlaced.placed,
-      _recSeamUnplaced = _rsPlaced.unplaced;
     const epochsRefused = [];
     const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
@@ -18939,6 +19007,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          export's `validation.dRMSSDPct` read 65 797.8 on 2026-09-03 (oracle-ecg-firmware-rr). Published
          so every consumer can exclude what the node itself calls a non-measurement. */
       nnSpansGap,
+      /* ∅ F1/F2 — the two populations the MEASURED interval set leaves out beside the dropouts, each
+         under its own name. `nNoIntervalSlots` counts the kept slots holding no interval at all, and
+         it is 1 whenever raw beat 0 survived the confidence filter. `nSeamIntervals` counts the
+         intervals that cross a clock seam. Both stand whatever `hrvAbsentReason` reads. */
+      nNoIntervalSlots: _nNoIntSlots,
+      nSeamIntervals,
       /* The stage formula's input, in the kept-beat frame — see its own block above. Published so the
          formula path is a reader of the analysis and never a second analysis. */
       stageBeats,
@@ -19059,9 +19133,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          path builds its own `spec`, so an absent median carries its own sentence. */
       /* ∅ S2 — the PUBLISHED band is what the reason explains, so the family refusals come first.
          `lfhf` keeps its own refusal, because a ratio over a measured zero HF is a third fact. */
-      /* ∅ 239 S2 — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN. The transform reads
-         `_rrOnly` and the epochs, never `_base`. So `blanking-span` is the interval family's reason
-         and not this block's: only the removed-span refusal (`no-interval-series`) reaches here. */
+      /* ∅ 239 S2, and F2 (Tern batch 255) — THE SPECTRUM NAMES ITS OWN REFUSAL UNDER A BLANKING RUN
+         OR A CLOCK SEAM. The transform reads `_rrOnly` and the epochs, never `_base`, and both of
+         those absences are filtered out of `_base` alone. So `blanking-span`, `clock-seam` and the
+         pair of them are the interval family's reasons and not this block's: only the removed-span
+         refusal (`no-interval-series`) reaches here. */
       bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
       respStats,
@@ -26820,19 +26896,29 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
 (function (global) {
   'use strict';
 
+  /* §∅ A2 (Tern batch 255) — THE MEAN OF NOTHING IS NOT 0, AND NEITHER IS THE MEDIAN. Both helpers
+     answered a legal value over an empty array. A 0 µV amplitude, a 0 ms width and a 0 ms median RR
+     are each legal in this file, so no caller could tell that answer from a measurement. Both answer
+     null now, and `std` inherits the absence through `mean`. Every call site below either proves its
+     array non-empty at the line above it, or refuses under its own name.
+     @param {ArrayLike<number>} a @returns {number|null} */
   const mean = (a) => {
+    if (!a.length) return null;
     let s = 0;
     for (let i = 0; i < a.length; i++) s += a[i];
-    return a.length ? s / a.length : 0;
+    return s / a.length;
   };
+  /** @param {ArrayLike<number>} a @returns {number|null} */
   const std = (a) => {
     const m = mean(a);
+    if (m == null) return null;
     let s = 0;
     for (let i = 0; i < a.length; i++) s += (a[i] - m) * (a[i] - m);
-    return Math.sqrt(s / (a.length || 1));
+    return Math.sqrt(s / a.length);
   };
+  /** @param {ArrayLike<number>} a @returns {number|null} */
   const median = (a) => {
-    if (!a.length) return 0;
+    if (!a.length) return null;
     const s = [...a].sort((x, y) => x - y),
       n = s.length;
     return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
@@ -26844,7 +26930,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     for (let j = Math.max(1, k - half); j <= Math.min(rr.length - 1, k + half); j++) {
       if (j !== k && rr[j] >= 300 && rr[j] <= 2000) seg.push(rr[j]);
     }
-    /* §∅ — NO NEIGHBOUR IS NO LOCAL MEDIAN. `median([])` answers 0, so this line used to fall back
+    /* §∅ — NO NEIGHBOUR IS NO LOCAL MEDIAN. `median([])` answered 0 before A2, so this line fell back
        to the beat's own RR and then to a flat 900 ms. Both arms are claims. `rr[k]` makes
        `prem = rr[k] / lm` exactly 1, which asserts the beat is on time; 900 asserts a 67 bpm
        neighbourhood nothing measured. The caller now reads `null` and declines to type the beat. */
@@ -26856,7 +26942,17 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   //  features: prematurity (rr / local-median) · QRS width (band-passed energy) ·
   //  template cross-correlation · compensatory pause.
   // ════════════════════════════════════════════════════════════════════════
-  function classifyBeats(int16, bp, fs, refIdx, rr, sqi) {
+  /* ∅ A1 (Tern batch 255) — THE BLANKING RUNS REACH THIS ROAD TOO. `medianBeat`, `medianBeatFrom`
+     and `qtcTrend` already take the spans, and these two read the SAME raw samples: the width, the
+     template, the correlation and the alternans templates are all built from them. A beat inside a
+     run therefore carried a manufactured waveform into the burdens and into the 47 µV flag. The
+     parameter sits LAST and optional, so a caller holding no sidecar keeps today's bytes.
+     @param {Int16Array|Float64Array} int16 @param {ArrayLike<number>} bp @param {number} fs
+     @param {ArrayLike<number>} refIdx @param {ArrayLike<number>} rr @param {ArrayLike<number>} sqi
+     @param {{first:number,n:number}[]} [blankSpans] */
+  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans) {
+    const _blank = _blankSpans(blankSpans);
+    let nBlanked = 0;
     const n = refIdx.length;
     const peakI = new Int32Array(n);
     for (let k = 0; k < n; k++) peakI[k] = Math.round(refIdx[k]);
@@ -26884,6 +26980,13 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
          `qrsW[k]` keeps its 0, which the plausibility filter below already rejects, and `medW` is null
          when nothing measured — the same shape as `qrsSaturated` and `qtSaturated` in `delineate`. */
       if (!(pk > 0)) continue;
+      /* ∅ A1 — the beat's own search window meets a run the box did not measure, so no width can be
+         read from it. `qrsW[k]` keeps its 0, which the 30-200 ms filter below already rejects, and
+         `beatsBlanked` publishes the population that refusal costs. */
+      if (_runHit(_blank, s, e - s + 1)) {
+        nBlanked++;
+        continue;
+      }
       const thr = 0.25 * pk;
       let lo = i,
         hi = i;
@@ -26898,7 +27001,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       qrsW[k] = ((hi - lo) / fs) * 1000;
     }
     /* §∅ — A WIDTH NO BEAT PRODUCED IS NOT 0 ms. The 30-200 ms filter can reject every beat (a flat
-       or saturated stretch), and `median([])` answers 0. That 0 then propagated three ways: the
+       or saturated stretch), and `median([])` answered 0 before A2. That 0 propagated three ways: the
        template filter below excluded every beat because `qrsW[k] > 0` holds, `wide` read TRUE for
        every beat, and the return published `medW: 0` as a measured QRS width. The app renders it in
        prose and in `medianQRSWidthMs`. `widthsPlausible` publishes what the median rests on. */
@@ -26911,12 +27014,19 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const acc = new Float64Array(tLen);
     let nAcc = 0;
     const medRR = median(Array.from(rr).filter((v) => v >= 300 && v <= 2000));
+    /* §∅ A2 — NO PLAUSIBLE INTERVAL IS NO RATE TO MATCH AGAINST. The template takes beats whose RR
+       sits near the record's median, and with no plausible interval there is no median. The bounds
+       are NaN then, so every comparison below reads false and no beat accumulates — which is the
+       same refusal `haveTmpl` already carries, rather than a match against a 0 ms median. */
+    const _tLo = medRR == null ? NaN : 0.88 * medRR,
+      _tHi = medRR == null ? NaN : 1.12 * medRR;
     for (let k = 2; k < n - 2; k++) {
       if (sqi[k] < 0.6) continue;
-      if (rr[k] < 0.88 * medRR || rr[k] > 1.12 * medRR) continue;
+      if (!(rr[k] >= _tLo && rr[k] <= _tHi)) continue;
       if (medW != null && qrsW[k] > medW * 1.25) continue;
       const i = peakI[k];
       if (i - tHalf < 0 || i + tHalf >= int16.length) continue;
+      if (_runHit(_blank, i - tHalf, tLen)) continue; // ∅ A1 — no sample, so no template contribution
       const b = int16[i - tHalf];
       for (let j = 0; j < tLen; j++) acc[j] += int16[i - tHalf + j] - b;
       nAcc++;
@@ -26930,8 +27040,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const tmpl = new Float64Array(tLen);
     if (haveTmpl) for (let j = 0; j < tLen; j++) tmpl[j] = acc[j] / nAcc;
     // normalize template
-    let tm = mean(Array.from(tmpl)),
-      ts = std(Array.from(tmpl)) || 1;
+    // `tmpl` holds `tLen` elements, and `tLen` is 2 * tHalf + 1, so both helpers measure something
+    let tm = /** @type {number} */ (mean(Array.from(tmpl))),
+      ts = /** @type {number} */ (std(Array.from(tmpl))) || 1;
     const tN = tmpl.map((v) => (v - tm) / ts);
 
     /* §∅ — A CORRELATION NOBODY COMPUTED IS NOT 1.0. A beat within `tHalf` of either record edge has
@@ -26943,6 +27054,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     for (let k = 0; k < n; k++) {
       const i = peakI[k];
       if (!haveTmpl || i - tHalf < 0 || i + tHalf >= int16.length) continue;
+      // ∅ A1 — a correlation against samples the box never wrote is arithmetic, not a measurement
+      if (_runHit(_blank, i - tHalf, tLen)) continue;
       let s = 0,
         ss = 0;
       const win = new Float64Array(tLen);
@@ -27049,6 +27162,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       corr,
       medW: medW != null ? +medW.toFixed(0) : null,
       widthsPlausible: wPlausible.length,
+      /* ∅ A1 — beats whose own QRS window met a blanking run. Each one keeps its 'U' type, because
+         no width, no template contribution and no correlation could be read from it. */
+      beatsBlanked: nBlanked,
       corrMeasured: corr.reduce((c, v) => c + (v != null ? 1 : 0), 0),
       /* ∅ A count over nothing assessed is not 0. The burdens below already refuse, and these
          two raw counts travelled past that refusal into the export and onto three tiles. */
@@ -27104,6 +27220,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       post = Math.round(0.46 * fs),
       L = pre + post + 1;
     const medRR = median(Array.from(rr).filter((v) => v >= 300 && v <= 2000));
+    /* §∅ A2 — the RR match below has no median to match against, and the return publishes that
+       median as a measured figure. The template refuses under its own name instead. */
+    if (medRR == null) return { beat: null, pre, post, L, fs, nUsed: 0, medRR: null, valid: false, invalidReason: 'no-plausible-interval' };
     const rWin = Math.round(0.03 * fs); // ±30 ms re-find window for raw R-peak
     // try progressively looser SQI gates so real (noisier) recordings still build a beat
     for (const sqiGate of [0.65, 0.5, 0.35, 0]) {
@@ -27135,9 +27254,22 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       }
       if (used >= 8) {
         const beat = new Float64Array(L);
-        for (let j = 0; j < L; j++) beat[j] = cols[j].length ? median(cols[j]) : 0;
+        /* §∅ A2 — EVERY USED BEAT PUSHED TO EVERY COLUMN, so each column holds `used` values and
+           the median measures something. The arm answered 0 for an empty column, which is a legal
+           µV sample here; the template refuses as a whole instead, so a later change to the push
+           above cannot publish a flat sample inside a measured waveform. */
+        let _colGap = -1;
+        for (let j = 0; j < L; j++) {
+          const _m = median(cols[j]);
+          if (_m == null) {
+            _colGap = j;
+            break;
+          }
+          beat[j] = _m;
+        }
+        if (_colGap >= 0) return { beat: null, pre, post, L, fs, nUsed: used, medRR: +medRR.toFixed(0), valid: false, invalidReason: 'template-column-empty' };
         // validity: R peak must actually stand out from baseline
-        const B = mean(Array.from(beat).slice(0, Math.round(0.05 * fs)));
+        const B = /** @type {number} */ (mean(Array.from(beat).slice(0, Math.max(1, Math.round(0.05 * fs)))));
         const Ramp = Math.abs(beat[pre] - B);
         if (Ramp >= 80) return { beat: Array.from(beat), pre, post, L, fs, nUsed: used, medRR: +medRR.toFixed(0), valid: true };
       }
@@ -27152,6 +27284,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       post = Math.round(0.46 * fs),
       L = pre + post + 1;
     const medRR = median(kList.map((k) => rr[k]).filter((v) => v >= 300 && v <= 2000));
+    // §∅ A2 — no plausible interval among the listed beats, so no median to match them against
+    if (medRR == null) return { beat: null, pre, post, L, fs, nUsed: 0, medRR: null, valid: false, invalidReason: 'no-plausible-interval' };
     const rWin = Math.round(0.03 * fs);
     for (const sqiGate of [0.6, 0.45, 0.3, 0]) {
       const cols = [];
@@ -27182,8 +27316,18 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       }
       if (used >= 8) {
         const beat = new Float64Array(L);
-        for (let j = 0; j < L; j++) beat[j] = cols[j].length ? median(cols[j]) : 0;
-        const B = mean(Array.from(beat).slice(0, Math.round(0.05 * fs)));
+        // §∅ A2 — see `medianBeat`: every used beat pushed to every column, and an empty one refuses
+        let _colGap = -1;
+        for (let j = 0; j < L; j++) {
+          const _m = median(cols[j]);
+          if (_m == null) {
+            _colGap = j;
+            break;
+          }
+          beat[j] = _m;
+        }
+        if (_colGap >= 0) return { beat: null, pre, post, L, fs, nUsed: used, medRR: +medRR.toFixed(0), valid: false, invalidReason: 'template-column-empty' };
+        const B = /** @type {number} */ (mean(Array.from(beat).slice(0, Math.max(1, Math.round(0.05 * fs)))));
         const Ramp = Math.abs(beat[pre] - B);
         if (Ramp >= 80) return { beat: Array.from(beat), pre, post, L, fs, nUsed: used, medRR: +medRR.toFixed(0), valid: true };
       }
@@ -27265,7 +27409,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   //  |odd − even| across the ST-T window. ≥47 µV = abnormal (MTWA marker of
   //  electrical instability). RR-matched normal beats only. Single lead, screen.
   // ════════════════════════════════════════════════════════════════════════
-  function tWaveAlternans(int16, fs, refIdx, rr, sqi, types) {
+  /* ∅ A1 — the alternans templates read the ST-T samples of each beat, so they take the blanking
+     runs for the reason `medianBeat` does. The parameter sits last and optional.
+     @param {{first:number,n:number}[]} [blankSpans] */
+  function tWaveAlternans(int16, fs, refIdx, rr, sqi, types, blankSpans) {
+    const _blank = _blankSpans(blankSpans);
+    let nBlanked = 0;
     const n = refIdx.length;
     if (n < 60) return null;
     const pre = Math.round(0.03 * fs);
@@ -27274,6 +27423,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       L = je - js; // ST-T window after R
     if (L < 4) return null;
     const medRR = median(Array.from(rr).filter((v) => v >= 300 && v <= 2000));
+    // §∅ A2 — the RR match below is the whole beat-selection rule, so no median is no selection
+    if (medRR == null) return null;
     let A = null,
       B = null,
       parity = 0,
@@ -27284,7 +27435,13 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       if (rr[k] < 0.85 * medRR || rr[k] > 1.15 * medRR) continue; // exclude RR-driven T changes
       const i = Math.round(refIdx[k]);
       if (i + je >= int16.length || i - pre < 0) continue;
-      const base = median([int16[i - pre], int16[i - pre + 1], int16[i - pre + 2]]);
+      /* ∅ A1 — the beat's whole ST-T window, baseline samples included. A run inside it would reach
+         both running templates and the 47 µV flag they decide. */
+      if (_runHit(_blank, i - pre, pre + je + 1)) {
+        nBlanked++;
+        continue;
+      }
+      const base = /** @type {number} */ (median([int16[i - pre], int16[i - pre + 1], int16[i - pre + 2]]));
       const vec = new Float64Array(L);
       for (let j = 0; j < L; j++) vec[j] = int16[i + js + j] - base;
       if (!A) {
@@ -27310,7 +27467,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       const d = Math.abs(A[j] - B[j]);
       if (d > twa) twa = d;
     }
-    return { uv: +twa.toFixed(0), nBeats: used, abnormal: twa >= 47, method: 'MMA (modified moving average, ST-T window)' };
+    return { uv: +twa.toFixed(0), nBeats: used, beatsBlanked: nBlanked, abnormal: twa >= 47, method: 'MMA (modified moving average, ST-T window)' };
   }
   function delineate(mb) {
     if (!mb || !mb.valid || !mb.beat) {
@@ -27337,7 +27494,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const { beat, pre, fs } = mb;
     const ms = (s) => (s / fs) * 1000;
     const R = pre;
-    const B = mean(beat.slice(0, Math.round(0.05 * fs))); // baseline (early window)
+    // the slice holds at least one sample, so the baseline measures something
+    const B = /** @type {number} */ (mean(beat.slice(0, Math.max(1, Math.round(0.05 * fs))))); // baseline (early window)
     const Ramp = beat[R] - B;
     const qrsPk = Math.abs(Ramp);
     const thr = 0.08 * qrsPk;
@@ -27594,8 +27752,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       }
       if (seg.length < 20) continue;
       total++;
-      const m = mean(seg),
-        sd = std(seg),
+      // `seg.length >= 20` at the guard above, so both helpers measure something
+      const m = /** @type {number} */ (mean(seg)),
+        sd = /** @type {number} */ (std(seg)),
         cv = sd / m;
       // Shannon entropy of ΔRR binned at 25 ms (normalized 0..1; AF → high)
       const bins = {};
@@ -27644,11 +27803,14 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
   // ════════════════════════════════════════════════════════════════════════
   function analyze(int16, bp, fs, refIdx, rr, sqi, spansGap, opts) {
     const rrArr = Array.isArray(rr) ? rr : Array.from(rr);
-    /* ∅ F2 — the blanking runs reach every morphology road that reads samples. `opts` is last and
-       optional, so a caller that holds no sidecar keeps today's bytes. */
+    /* ∅ F2, and A1 (Tern batch 255) — the blanking runs reach every morphology road that reads
+       samples: `classifyBeats`, `medianBeat`, `medianBeatFrom` through `qtcTrend`, and
+       `tWaveAlternans`. Two of those five took no spans while this comment claimed all five, so the
+       beat burdens and the alternans flag could rest on samples the box never wrote. `opts` is last
+       and optional, so a caller that holds no sidecar keeps today's bytes. */
     const _blank = _blankSpans(opts && opts.blankSpans);
     const _qtcRefused = [];
-    const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi);
+    const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank);
     const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
     mb.medW = cls.medW; // validated energy-median QRS width → delineate anchor
     const del = delineate(mb);
@@ -27661,7 +27823,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       qtcTr = null;
     }
     try {
-      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, cls.types);
+      twa = tWaveAlternans(int16, fs, refIdx, rrArr, sqi, cls.types, _blank);
     } catch {
       twa = null;
     }
@@ -30661,12 +30823,14 @@ self.onmessage = async (e) => {
   /* ∅ THE REASON TRAVELS WITH THE DASH. `analyze` refuses the whole HRV family when the beat series
      spans no time, and it names the cause in `hrvAbsentReason`. A tile or a table row that prints an
      em dash for one of those figures prints that name beside it, in place of its normal sub-line. */
-  /* ∅ 239 S2 (unit EZ-1) — `blanking-span` REFUSES THE INTERVAL FAMILY AND NOT THE SPECTRUM. The
-     night intervals drop the beats of a blanking run; the transform reads its own windows and names
-     its own refusal (`bandsAbsentReason`). So a spectral row takes the family reason for every
-     cause except that one. `zero-span` and `no-interval-series` still cover the bands too. */
+  /* ∅ 239 S2 (unit EZ-1), and F2 (Tern batch 255) — THREE REASONS REFUSE THE INTERVAL FAMILY AND
+     NOT THE SPECTRUM. The night intervals drop the beats of a blanking run and the interval that
+     crosses a clock seam; the transform reads its own windows and names its own refusal
+     (`bandsAbsentReason`). So a spectral row takes the family reason for every cause except those
+     three. `zero-span` and `no-interval-series` still cover the bands too. */
   const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
-  const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(r.hrvAbsentReason === 'blanking-span' && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
+  const FAMILY_ONLY = new Set(['blanking-span', 'clock-seam', 'blanking-span-and-clock-seam']);
+  const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(FAMILY_ONLY.has(r.hrvAbsentReason) && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
   const hrvWhy = (r, v, sub, label) =>
     (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
       ? 'unmeasured · ' + hrvFamilyWhy(r, label)
@@ -32230,8 +32394,8 @@ self.onmessage = async (e) => {
     )
   );
   /* The note of one metric-table row: the family refusal in place of the row's own note, for a row
-     of the HRV family with no value (batch 68, row A2; `hrvFamilyWhy` keeps a spectral row off
-     `blanking-span`). */
+     of the HRV family with no value (batch 68, row A2; `hrvFamilyWhy` keeps a spectral row off the
+     three reasons that take the interval family alone). */
   const hrvRowNote = (r, m, v, n) => ((v == null || v === '—') && hrvFamilyWhy(r, m) && HRV_ROWS.has(m) ? 'unmeasured · ' + hrvFamilyWhy(r, m) : n);
   /* ∅ S3 — THE BASIS AND THE POPULATION TRAVEL WITH EVERY BAND THE SPECTRUM DREW. A night whose
      windows nearly all refused printed the same static note as a full night, so a median over two
