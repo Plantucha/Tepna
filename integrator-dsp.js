@@ -2741,7 +2741,23 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // underpowered, and the block honestly says so instead of over-claiming. */
   var _EC = (typeof EventCoupling !== 'undefined' && EventCoupling) || (typeof window !== 'undefined' && window.EventCoupling) || null;
   var coupling = null;
-  if (_EC && typeof _EC.coupling === 'function' && desats.length && surges.length && merged.length) {
+  /* EVX-1 (Shrike 341 A2) · ONE NIGHT, ONE SEAM RULE. The event-pair estimator refuses a rec with a
+     recorded seam (`_recHasRecordedSeam`, D17), and this block measured a lift over the same span. The
+     node publishes a seam COUNT and no instant (`seamsPlaced` is not consulted), so no span can be cut
+     at the seam here. The block refuses by name; `EventCoupling` takes `opts.seams` for a caller that
+     holds the instants. */
+  var _ecSeamRecs = oxy.concat(cardiac).filter(_recHasRecordedSeam);
+  if (_ecSeamRecs.length) {
+    coupling = {
+      lift: null,
+      usable: false,
+      real: false,
+      refused: 'clock-seam',
+      seamNodes: _ecSeamRecs.map(function (r) {
+        return r.node;
+      })
+    };
+  } else if (_EC && typeof _EC.coupling === 'function' && desats.length && surges.length && merged.length) {
     // §3.2: buy enough surrogates that a p < ALPHA verdict is REACHABLE. The primitive's default
     // 10 shifts floor p at 1/11 = 0.091, so "significant at 0.05" would be arithmetically
     // impossible off them — the power has to be bought before the claim can be made.

@@ -86,6 +86,22 @@ import { PPGUI } from './ppgdex-render.js';
   // Measured on the 7 recordings of 2026-11-15 to 2026-11-22 that overlap a chest ECG, same beats both
   // sides, 5-min epochs: rMSSD +5 to +72 percent at 8 Hz, +1 to +18 percent at 3 Hz, against 27 to 39 ms.
   const MUSE_FOOT_HI_HZ = 3;
+  /* EVX-1 (Shrike 351 A2) · THE DECODER'S LOSS TALLY REACHES THE RESULT LINE. The loader read the text
+     and dropped `info`, so a recording that lost three hundred records read as a clean file. Each count
+     appears only when it is above 0. `unverifiedSteps` are record steps with no host stamp, where the
+     8-bit counter cannot see a loss of exactly 256 records. PURE, so the suite reads it with no DOM. */
+  function museLossNote(name, info) {
+    if (!info) return null;
+    const bits = [];
+    const n = (k, word) => {
+      if (typeof info[k] === 'number' && info[k] > 0) bits.push(info[k] + ' ' + word + (info[k] === 1 ? '' : 's'));
+    };
+    n('lostRecords', 'lost record');
+    n('refusedRows', 'refused row');
+    n('unparsable', 'unparsable row');
+    n('unverifiedSteps', 'record step with no host stamp to check a loss of 256');
+    return bits.length ? name + ': ' + bits.join(', ') : null;
+  }
   async function readMuseOptics(f) {
     const reader = f.stream().pipeThrough(new TextDecoderStream()).getReader();
     const ppg = new window.MuseFrame.OpticsPpg({
@@ -118,6 +134,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (!files.length) return;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
+    const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
     const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
     Promise.all(files.filter((f) => !MUSE_RAW_RE.test(f.name)).map(readPlain))
@@ -127,6 +144,8 @@ import { PPGUI } from './ppgdex-render.js';
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
           const got = await readMuseOptics(f);
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
+          const lossNote = museLossNote(f.name, got.info);
+          if (got.text && lossNote) museLoss.push(lossNote);
           if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
@@ -313,6 +332,7 @@ import { PPGUI } from './ppgdex-render.js';
             msg += ' Ignored ' + bits.join(' + ') + '.';
           }
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
+          if (museLoss.length) msg += ' Muse link loss: ' + museLoss.join('; ') + '.';
           showOK(msg);
         }
         setTimeout(() => {

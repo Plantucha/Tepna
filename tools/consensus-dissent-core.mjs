@@ -43,6 +43,8 @@ export function dissentOf(signs) {
     else if (s === 1) pos++;
   }
   if (neg === pos) return { maj: 0, dissenters: [], shape: neg === 0 ? 'unsigned' : 'tie' };
+  // EVX-1 (Shrike 355 A1) · one signed channel has nobody to agree with, whatever the set's length.
+  if (neg + pos < 2) return { maj: 0, dissenters: [], shape: 'alone' };
   if (neg === 0 || pos === 0) return { maj: 0, dissenters: [], shape: 'unanimous' };
   const maj = neg > pos ? -1 : 1;
   const dissenters = [];
@@ -63,7 +65,9 @@ export function signsOf(perChannel) {
    the dissenter carries the majority sign and the record reads unanimous. */
 export function dissentStampOf(signs, corrected) {
   const d = dissentOf(signs);
-  return { shape: d.shape, corrected: Number.isFinite(corrected) ? corrected : null, dissenters: d.dissenters, channels: signs ? signs.length : 0 };
+  // EVX-1 (Shrike 355 A1) · `signed` counts the channels that carried a sign, beside the set's length.
+  const signed = signs ? signs.filter((x) => x === 1 || x === -1).length : 0;
+  return { shape: d.shape, corrected: Number.isFinite(corrected) ? corrected : null, dissenters: d.dissenters, channels: signs ? signs.length : 0, signed };
 }
 
 /* One stream's own line, for a leg that reads a single stream per run — where a pooled tally would

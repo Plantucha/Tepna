@@ -191,7 +191,9 @@
   /* Packets (or records of one tag) lost between two consecutive 8-bit counters. The
      counter is modulo 256, so A LOSS OF EXACTLY 256 READS AS 0 and a repeated counter
      reads as 255. That is the Python's caveat verbatim and it is NOT improved here: the
-     caller pairs this with the device tick when the stream has one. `null` for `prev` is
+     caller pairs this with the device tick when the stream has one. A step with no host stamp
+     cannot check this count, so `OpticsPpg` states those steps as `unverifiedSteps` (EVX-1,
+     Shrike 351 A2). `null` for `prev` is
      the start of a chain, which is 0 lost, never an unknown count. */
   function lostBetween(prev, cur) {
     if (prev == null) return 0;
@@ -385,6 +387,7 @@
     this.rows = 0;
     this.records = 0;
     this.lostRecords = 0;
+    this.unverifiedSteps = 0;
     this.reanchors = 0;
     this.repeats = 0;
     this.refusedRows = {};
@@ -408,6 +411,8 @@
         gapNs = host !== null && this.host !== null ? (host - this.host) * 1e6 : null,
         elapsed = (missed + 1) * REC34_NS,
         off;
+      // EVX-1 · no host gap to check the count against: a loss of exactly 256 records reads as 0 here.
+      if (gapNs === null) this.unverifiedSteps++;
       if (gapNs !== null && gapNs > elapsed) elapsed += Math.round((gapNs - elapsed) / CYCLE34_NS) * CYCLE34_NS;
       off = foldDiff(tickNs - this.tickNs, elapsed);
       if (2 * Math.abs(off) <= REC34_NS) {
@@ -475,6 +480,7 @@
       rows: this.rows,
       records: this.records,
       lostRecords: this.lostRecords,
+      unverifiedSteps: this.unverifiedSteps,
       reanchors: this.reanchors,
       repeats: this.repeats,
       refusedRows: this.refusedRows,

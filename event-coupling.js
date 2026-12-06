@@ -110,6 +110,9 @@
  *                                       (e.g. durSec) ride along and are used by stratifyBy.
  *   opts.window       : [loMs, hiMs]  — a "hit" = some B lands in [tA+lo, tA+hi]. Default [0, 60s].
  *   opts.nullShifts   : [ms, …]       — surrogate displacements. Default ±5–15 min, incommensurate.
+ *   opts.seams        : [tMs, …] — clock seams inside the coverage (EVX-1, Shrike 341 A2). Each one splits
+ *                                      the span it falls in, so no hit window spans a seam. Omit it and
+ *                                      `seams` reads null (unknown), never 0.
  *   opts.coverage     : [[t0,t1], …] — ⚠️ THE SPANS IN WHICH **B WAS OBSERVING**. Pass this whenever
  *                                      you know it. See the coverage caveat below — omitting it is
  *                                      what made the primitive report ANTI-coupling on real data.
@@ -258,6 +261,35 @@
       else out.push(s[i]);
     }
     return out;
+  }
+
+  /* EVX-1 (Shrike 341 A2) · A CLOCK SEAM SPLITS THE SPAN IT FALLS IN. Eligibility tests containment, so
+     a window inside one span reads as one continuous stretch of signal. A seam inside the span breaks
+     that: the two sides sit on two clocks, and a hit across the jump is arithmetic, not a coupling
+     (owner ruling 2026-09-17: a discontinuity refuses). Splitting AFTER the merge matters, because the
+     merge fuses two spans that touch and would join the halves again. `n` counts the seams that fell
+     strictly inside a span, so a reader sees how many cuts the coverage took. */
+  function _splitAtSeams(spans, seams) {
+    var out = [],
+      n = 0;
+    for (var i = 0; i < spans.length; i++) {
+      var a = spans[i][0],
+        b = spans[i][1];
+      var cuts = seams
+        .filter(function (x) {
+          return x > a && x < b;
+        })
+        .sort(function (x, y) {
+          return x - y;
+        });
+      n += cuts.length;
+      for (var k = 0; k < cuts.length; k++) {
+        out.push([a, cuts[k]]);
+        a = cuts[k];
+      }
+      out.push([a, b]);
+    }
+    return { spans: out, n: n };
   }
 
   /* An A-event is ELIGIBLE for a given window only if its ENTIRE window [t+lo, t+hi] lies inside a
@@ -428,6 +460,18 @@
       });
       spans = all.length ? _mergeSpans([[Math.min.apply(null, all), Math.max.apply(null, all)]]) : [];
     }
+    /* EVX-1 · the seam list is optional; a non-finite entry is no seam at all, never a cut at 0. */
+    var seamsIn = null;
+    if (Array.isArray(opts.seams)) {
+      var _cut = _splitAtSeams(
+        spans,
+        opts.seams.filter(function (x) {
+          return typeof x === 'number' && isFinite(x);
+        })
+      );
+      spans = _cut.spans;
+      seamsIn = _cut.n;
+    }
     var coverageMs = spans.reduce(function (s, x) {
       return s + (x[1] - x[0]);
     }, 0);
@@ -442,6 +486,8 @@
     // unobserved, and counting them as misses is what manufactured anti-coupling.
     out.excluded = A.length - E.length;
     out.nSupplied = A.length;
+    // EVX-1 · the seams that cut the coverage; null when the caller supplied no seam list (unknown).
+    out.seams = seamsIn;
 
     // ── window sweep: is the lift stable across windows, or an artifact of one? ──
     // Eligibility is re-computed PER WINDOW: a wider window needs more observed room after the

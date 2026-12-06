@@ -786,11 +786,16 @@
      list: a renamed shape reds there rather than falling through to a blank line here. */
   /* PURE, so a planted stamp is testable with no DOM — the `gateRatioText` precedent below. */
   const POL_TEXT = {
-    unanimous: (pol) => pol.channels + ' LEDs unanimous — nothing corrected',
+    /* EVX-1 (Shrike 355 A1) · an LED that never oriented took no part in the agreement, so the
+       sentence counts the LEDs that signed and names the rest. */
+    unanimous: (pol) =>
+      pol.signed != null && pol.signed < pol.channels
+        ? pol.signed + ' of ' + pol.channels + ' LEDs signed and agree, ' + (pol.channels - pol.signed) + ' never oriented — nothing corrected'
+        : pol.channels + ' LEDs unanimous — nothing corrected',
     majority: (pol) => pol.channels + '-LED majority overruled ' + pol.corrected + ' channel' + (pol.corrected === 1 ? '' : 's') + ' [' + pol.dissenters.join(',') + ']',
     tie: (pol) => pol.channels + '-LED tie — nothing corrected, and a tie is not agreement',
     unsigned: () => 'no channel carried a sign — nothing corrected',
-    alone: () => 'one channel — nobody to agree with'
+    alone: (pol) => (pol && pol.signed === 1 && pol.channels > 1 ? 'one of ' + pol.channels + ' LEDs signed — nobody to agree with' : 'one channel — nobody to agree with')
   };
   function polarityText(pol) {
     /* ∅ No stamp is not agreement: a PPI or device-HR corner never met a channel set, and a result
