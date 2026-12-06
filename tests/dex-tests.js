@@ -72183,6 +72183,16 @@
       T.eq('CONTROL · a measured 0 h night IS scored and IS below the line', JSON.stringify([D.buildLongitudinal(withZero).compliancePct, D.buildLongitudinal(withZero).complianceNights]), '[50,2]');
       T.eq('CONTROL · a metrics.usageHours of 0 scores too', D.buildLongitudinal([{ metrics: { usageHours: 0 } }]).complianceNights, 1);
       T.eq('∅ a metrics object carrying no usageHours is NOT scored', D.buildLongitudinal([{ metrics: { residualAHI: 4 } }]).complianceNights, 0);
+      /* ∅ CQX-1 F2 — the DSP holds its own copy of the usage reader, and the two must not
+         disagree: this one feeds the KPI tile the cross block sits under. */
+      T.eq('∅ F2 · a night whose sum is the recording envelope is NOT scored', D.buildLongitudinal([{ therapyHours: 7, therapyHoursBasis: 'recording-envelope' }]).complianceNights, 0);
+      T.eq('CONTROL · a night that states a mask-on sum is scored', D.buildLongitudinal([{ therapyHours: 7, therapyHoursBasis: 'mask-on' }]).complianceNights, 1);
+      T.eq(
+        '∅ F2 · a night of mask-on sessions states its basis',
+        D.buildNight([{ t0Ms: Date.UTC(2026, 5, 10, 23, 0), endMs: null, durMin: 60, metrics: {}, sessions: [] }]).therapyHoursBasis,
+        'mask-on'
+      );
+      T.eq('CONTROL · a night of no sessions states no basis', D.buildNight([]).therapyHoursBasis, null);
 
       /* 2 · the exported cross-night twin. No module in the repo calls it today, so this suite is
          its only consumer; the rule binds it because the export is public. */
@@ -72191,6 +72201,30 @@
         T.eq('∅ cross · nothing scored → null, never 0 %', CP.compliancePct([{}, {}], 4), null);
         T.eq('CONTROL · cross · a measured 0 h night still gives 50 %', CP.compliancePct([{ therapyHours: 7 }, { therapyHours: 0 }], 4), 50);
         T.eq('CONTROL · cross · a night exactly ON the threshold still counts', CP.compliancePct([{ therapyHours: 4 }], 4), 100);
+        /* ∅ CQX-1 F2 — WHICH QUANTITY THE SUM COVERS IS NOW A FIELD. `metrics.usageHours` closed
+           the envelope-under-the-mask-on-label row one branch up, and the fallback below it still
+           read `therapyHours` for any night with no metrics block. `buildNight` states the basis,
+           and a basis that is not mask-on leaves every usage reader. A back-compat stub states no
+           basis and keeps the reading the row's own note defends. */
+        if (typeof CP.nightUsageHours === 'function') {
+          T.eq('∅ F2 · cross · a sum over the recording envelope states no mask-on hours', CP.nightUsageHours({ therapyHours: 7, therapyHoursBasis: 'recording-envelope' }), null);
+          T.eq('∅ F2 · cross · a mixed-basis sum refuses too', CP.nightUsageHours({ therapyHours: 7, therapyHoursBasis: 'mixed' }), null);
+          T.eq(
+            '∅ F2 · cross · …so such a night leaves the adherence ratio',
+            CP.compliancePct(
+              [
+                { therapyHours: 7, therapyHoursBasis: 'recording-envelope' },
+                { therapyHours: 5, therapyHoursBasis: 'mask-on' }
+              ],
+              4
+            ),
+            100
+          );
+          T.eq('∅ F2 · cross · …and states no weight for the fits', CP.nightWeight({ therapyHours: 7, therapyHoursBasis: 'recording-envelope' }), null);
+          T.eq('CONTROL · cross · a stated mask-on sum reads as before', CP.nightUsageHours({ therapyHours: 5, therapyHoursBasis: 'mask-on' }), 5);
+          T.eq('CONTROL · cross · a stub states no basis and keeps its figure', CP.nightUsageHours({ therapyHours: 7 }), 7);
+          T.eq('CONTROL · cross · a metrics block still wins over any basis', CP.nightUsageHours({ therapyHours: 7, therapyHoursBasis: 'recording-envelope', metrics: { usageHours: 3 } }), 3);
+        } else T.skip('CPAPCross.nightUsageHours', 'not exposed by this build');
       } else {
         T.skip('CPAPCross.compliancePct', 'cpapdex-cross.js not co-loaded in this runner');
       }
@@ -72867,11 +72901,16 @@
         }
         /* The one legal occurrence of that ternary is the back-compat arm INSIDE each file's own
            resolver, which reaches it only for a `{therapyHours}` stub whose figure is mask-on
-           already. So the leg strips that two-line body, proves the strip hit exactly once, and
-           then demands zero occurrences across every reader above it. The pattern is the COERCION
-           shape alone (`x != null ? x.therapyHours :`), so the sub that states the envelope under
-           its own `h recorded` label stays legal. */
-        var _resolver = /if \(n\.metrics\) return n\.metrics\.usageHours != null \? n\.metrics\.usageHours : null;\s*return n\.therapyHours != null \? n\.therapyHours : null;/g;
+           already. So the leg strips that body, proves the strip hit exactly once, and then demands
+           zero occurrences across every reader above it. The pattern is the COERCION shape alone
+           (`x != null ? x.therapyHours :`), so the sub that states the envelope under its own
+           `h recorded` label stays legal.
+           ∅ CQX-1 F2 — the strip now also REQUIRES the basis guard directly above that arm, so a
+           resolver that drops it fails this leg instead of silently reading a wall envelope under
+           the mask-on label. The gap holds the note each file carries; a resolver that states the
+           guard anywhere else does not match. */
+        var _resolver =
+          /if \(n\.metrics\) return n\.metrics\.usageHours != null \? n\.metrics\.usageHours : null;[\s\S]{0,900}?if \(n\.therapyHoursBasis && n\.therapyHoursBasis !== 'mask-on'\) return null;\s*return n\.therapyHours != null \? n\.therapyHours : null;/g;
         T.eq(f + ' · carries exactly one usage resolver', (s.match(_resolver) || []).length, 1, 'the strip below reads it');
         T.eq(
           f + ' · no reader outside that resolver prefers therapyHours over the mask-on figure',
@@ -81759,11 +81798,54 @@
         T.approx('A5 · the pool reads only the session with denominators', pm.odi, 6, 1e-9);
         T.eq('A5 · …and names the session it left out', pm.excluded, 1);
         T.approx('A5 · …and the hours it pooled', pm.hours, 1, 1e-9);
+        /* ∅ CQX-1 F1 — the session-mean arm COUNTED nothing, so it states no exclusion count:
+           `excluded: 0` read as a measured none-left-out over sessions it never examined, and
+           `odiPoolExcluded` published that 0 beside the reason `no-denominator`, which names the
+           condition the count reported as absent. The arm also names the basis it meaned on,
+           because `sum / live.length` weighs a 20-minute oximetry session as a 6-hour one. */
         T.eq(
-          'CONTROL · a legacy night (no denominators) states no hours and leaves nothing out',
+          '∅ F1 · a legacy night (no denominators) states no hours and counts no exclusion',
           JSON.stringify(CP.nightOdiPool({ sessions: [ses(4), ses(8)] })),
-          JSON.stringify({ odi: 6, hours: null, excluded: 0 })
+          JSON.stringify({ odi: 6, hours: null, excluded: null, excludedReason: 'no-denominator-legacy', basis: 'session-mean', meaned: 2 })
         );
+        T.eq(
+          'CONTROL · the pooled arm still counts, and names its own basis',
+          JSON.stringify([pm.excluded, pm.excludedReason, pm.basis, pm.meaned]),
+          JSON.stringify([1, 'no-denominator', 'pooled-hours', null])
+        );
+        if (typeof CP.odiPoolExcluded === 'function') {
+          var lgRun = [
+            { t0Ms: T0, metrics: { usageHours: 6 }, sessions: [ses(4), ses(8)] },
+            { t0Ms: T0 + D, metrics: { usageHours: 6 }, sessions: [ses(6)] }
+          ];
+          T.eq(
+            '∅ F1 · a run of session-mean nights reports no exclusion count and names what it meaned',
+            JSON.stringify(CP.odiPoolExcluded(lgRun)),
+            JSON.stringify({
+              sessions: null,
+              nights: null,
+              pooledNights: 0,
+              meanedSessions: 3,
+              meanedNights: 2,
+              meanedUnstated: 0,
+              reason: 'no-denominator-legacy',
+              reasonSet: ['no-denominator-legacy'],
+              basisSet: ['session-mean']
+            })
+          );
+          T.eq('∅ F1 · a run that mixes the two arms names both', JSON.stringify(CP.odiPoolExcluded([mixed, lgRun[0]]).basisSet), JSON.stringify(['pooled-hours', 'session-mean']));
+          T.eq(
+            '∅ F1 · …and reports the set of tokens, as the leak road does',
+            JSON.stringify(CP.odiPoolExcluded([mixed, lgRun[0]]).reasonSet),
+            JSON.stringify(['no-denominator', 'no-denominator-legacy'])
+          );
+          T.eq('CONTROL · a run where every pool was complete states no reason at all', CP.odiPoolExcluded([{ t0Ms: T0, sessions: [ses(6, 6, 1)] }]).reason, null);
+          T.eq(
+            'CONTROL · …and its measured 0 carries the population it was measured over',
+            JSON.stringify([CP.odiPoolExcluded([{ t0Ms: T0, sessions: [ses(6, 6, 1)] }]).sessions, CP.odiPoolExcluded([{ t0Ms: T0, sessions: [ses(6, 6, 1)] }]).pooledNights]),
+            JSON.stringify([0, 1])
+          );
+        } else T.skip('CPAPCross.odiPoolExcluded', 'not exposed by this build');
         T.eq('∅ a string rate is no rate', CP.nightOdiPool({ sessions: [ses('6')] }), null);
         // A4 — the ODI weight is the oximetry hours / 6, never the mask-on hours.
         var half = { t0Ms: T0, metrics: { usageHours: 6 }, sessions: [ses(10, 5, 0.5)] };
@@ -81783,7 +81865,21 @@
         T.eq('CONTROL · a metric with no weightOf carries no metric weight', B.series[7].metricWeights && B.series[7].metricWeights.residualAHI, undefined);
         T.eq('A4 · the ODI metric counts no absent weight here', B.metrics.odi.ownWeight && B.metrics.odi.ownWeight.weightAbsentCount, 0);
         T.ok('A4 · the weighted ODI mean sits near the full nights, not at the unweighted mean', B.metrics.odi.central.mean < 5.5, 'mean=' + B.metrics.odi.central.mean);
-        T.eq('A5 · the ODI block names the sessions its pools left out', JSON.stringify(B.metrics.odi.poolExcluded), JSON.stringify({ sessions: 1, nights: 1, reason: 'no-denominator' }));
+        T.eq(
+          'A5 · the ODI block names the sessions its pools left out, over the nights it counted',
+          JSON.stringify(B.metrics.odi.poolExcluded),
+          JSON.stringify({
+            sessions: 1,
+            nights: 1,
+            pooledNights: 8,
+            meanedSessions: null,
+            meanedNights: 0,
+            meanedUnstated: 0,
+            reason: 'no-denominator',
+            reasonSet: ['no-denominator'],
+            basisSet: ['pooled-hours']
+          })
+        );
         // ∅ — an absent ODI weight takes the floor and the flag, and the validator holds the pair.
         var legacy = nights.slice();
         legacy[0] = { t0Ms: T0, metrics: { usageHours: 6 }, sessions: [ses(5)] };
@@ -87609,6 +87705,11 @@
       T.ok('adaptEnvelopeNode + CpapDsp + CpapFusion co-loaded', ok, ok ? '' : 'wire into both runners');
       if (!ok) return;
       var night = D.buildNight([D.buildSessionFromEdf(D._synthEdfSet({ oxi: true, cs: true }), {})]);
+      /* ∅ CQX-1 F2 — the full-set constructor sums the RECORD ENVELOPE into `therapyHours`, and
+         the night says so. Every usage reader takes the pooled mask-on branch here, because this
+         road also attaches a `_pool`; the basis is what keeps that true if one ever does not. */
+      T.eq('∅ F2 · an EDF-road night states the recording-envelope basis', night.therapyHoursBasis, 'recording-envelope');
+      T.ok('CONTROL · …and it carries a metrics block, so no reader reaches the fallback', !!night.metrics, JSON.stringify(night.therapyHoursBasis));
       var exp = F.cpapBuildExport(night);
       // a device that DID score a per-session mode, while the node's night-level metrics.mode stays null (retired).
       exp.recording.sessions[0].mode = 'APAP';
