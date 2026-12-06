@@ -2,7 +2,7 @@
   "_note": "Author-time verification of every DOI cited anywhere in this repo, resolved against api.crossref.org. NOT a runtime input and NEVER fetched by a bundle — the no-network rule governs shipped code; this file is the OFFLINE record of a network check, so a later reader can re-check a citation without repeating it. `year` is Crossref's issued year, which for online-first papers is up to one year before the print/issue year a citation normally quotes; treat a one-year gap as agreement.",
   "_verifiedOn": "2026-08-05",
   "_resolver": "https://api.crossref.org/works/{doi}",
-  "_count": 166,
+  "_count": 170,
   "dois": {
     "10.5664/jcsm.9814": {
       "firstAuthor": "Ni",
@@ -982,6 +982,34 @@
       "firstAuthor": "Kiselev",
       "year": "2024",
       "container": "Biomedicines"
+    },
+    "10.5281/zenodo.24862630": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (software, Klimbat release v0.1.0)",
+      "verifiedOn": "2026-12-06",
+      "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-05)"
+    },
+    "10.5281/zenodo.24862551": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (preprint, Klimbat EEG, version 1)",
+      "verifiedOn": "2026-12-06",
+      "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-05)"
+    },
+    "10.5281/zenodo.24862580": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (preprint, Klimbat Heart, version 1)",
+      "verifiedOn": "2026-12-06",
+      "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-05)"
+    },
+    "10.5281/zenodo.24862590": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (preprint, Klimbat Oximeter, version 1)",
+      "verifiedOn": "2026-12-06",
+      "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-05)"
     }
   },
   "_aliasPolicy": "authorAliases: additional spellings that are CORRECT for this DOI. Needed because a Crossref surname can be a corporate name, a differently-spaced surname, or absent entirely; without them a correct citation reds and the noise buries a real finding (CITATION-ATTRIBUTION-FOLLOWUPS §3, constraint 1). EVERY entry carrying authorAliases MUST also carry aliasSource, because the two kinds are not the same evidential class: \"crossref-variant\" = the alias is a spelling or short form of the author Crossref actually recorded, so the check still rests on Crossref; \"from-paper\" = Crossref carries NO author for this record and the name was read off the paper itself, which is mildly circular (the citation being checked supplied the answer) and is therefore marked rather than hidden. Gate-enforced by tests/dex-tests.js group citation-ledger.",

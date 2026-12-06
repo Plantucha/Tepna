@@ -379,9 +379,12 @@ member `eeg/small-net`.
 |---|---|---|---|---|
 | `eeg-stage-net-p88-2026-11-28.json` | Klimbat, the member `eeg/small-net`, one weight file of three nets | release `v0.1.0`; `tests/vectors/eegdex-klimbat-small-net.json` states the SHA-256 of the weight file, as the release manifest gives it | CC BY 4.0 in the release, © 2026 Michal Planicka; Apache-2.0 in this repository, from the same author | It compared the two files, number for number, and it changed no byte of the file in this repository. |
 
-**The paper.** Planicka M. *Klimbat EEG: sleep staging from one EEG channel, fitted on open data
+**The paper.** Planicka M. (2026). *Klimbat EEG: sleep staging from one EEG channel, fitted on open data
 only: a small network, a stager that is a coefficient table, and what an unseen clinic calls deep
-sleep.* Klimbat release `v0.1.0`.
+sleep.* Klimbat release `v0.1.0`. Zenodo, preprint, version 1. doi:10.5281/zenodo.24862551.
+
+**The release.** Planicka M. (2026). *Klimbat: small sleep stagers from open data (code, formulas and network
+weights)*, version 0.1.0. Zenodo, software. doi:10.5281/zenodo.24862630.
 
 **The comparison, measured on 2026-12-05.** Each file holds 32 tensors, and every shape is equal.
 The 76 standardisation numbers are bit-equal. 13,956 of 13,956 weights equal the release weight
@@ -501,8 +504,12 @@ page averages. The file holds fitted weights and no recording.
 |---|---|---|---|---|
 | `oxy-klimbat-feature-net-v0.1.0-f16.json` | Klimbat, the member `oximeter/feature-net`, five weight files | release `v0.1.0`; the file states the SHA-256 of each weight file, as the release manifest gives it | CC BY 4.0, © 2026 Michal Planicka | `tools/klimbat-seqnet-convert.mjs` checked each checksum, then stored each weight in half precision. Nothing was fitted again. |
 
-**The paper.** Planicka M. *Klimbat Oximeter: sleep staging from a finger oximeter with models fitted
-on openly licensed data only.* Klimbat release `v0.1.0`.
+**The paper.** Planicka M. (2026). *Klimbat Oximeter: sleep staging from a finger oximeter with models fitted
+on openly licensed data only.* Klimbat release `v0.1.0`. Zenodo, preprint, version 1.
+doi:10.5281/zenodo.24862590.
+
+**The release.** Planicka M. (2026). *Klimbat: small sleep stagers from open data (code, formulas and network
+weights)*, version 0.1.0. Zenodo, software. doi:10.5281/zenodo.24862630.
 
 **The change is stated, as CC BY 4.0 §3(a)(1)(B) asks.** The release stores 32-bit weights. The page
 stores each weight as the nearest half-precision number, which halves the file. The largest rounding
@@ -528,8 +535,12 @@ averages. The file holds fitted weights and no recording.
 |---|---|---|---|---|
 | `ecg-klimbat-feature-net-v0.1.0-f16.json` | Klimbat, the member `strap/feature-net`, five weight files | release `v0.1.0`; the file states the SHA-256 of each weight file, as the release manifest gives it | CC BY 4.0, © 2026 Michal Planicka | `tools/klimbat-seqnet-convert.mjs` checked each checksum, then stored each weight in half precision. Nothing was fitted again. |
 
-**The paper.** Planicka M. *Klimbat Heart: sleep staging from one ECG lead, fitted on open data only:
-a network, a chest-strap version and a closed-form stager.* Klimbat release `v0.1.0`.
+**The paper.** Planicka M. (2026). *Klimbat Heart: sleep staging from one ECG lead, fitted on open data only:
+a network, a chest-strap version and a closed-form stager.* Klimbat release `v0.1.0`. Zenodo, preprint,
+version 1. doi:10.5281/zenodo.24862580.
+
+**The release.** Planicka M. (2026). *Klimbat: small sleep stagers from open data (code, formulas and network
+weights)*, version 0.1.0. Zenodo, software. doi:10.5281/zenodo.24862630.
 
 **The change is stated, as CC BY 4.0 §3(a)(1)(B) asks.** The release stores 32-bit weights. The page
 stores each weight as the nearest half-precision number, which halves the file. The largest rounding
