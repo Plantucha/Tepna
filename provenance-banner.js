@@ -106,6 +106,20 @@
         '<span class="pill bad">GATE B FAIL — ' +
         gateBFail +
         ' fixture(s) drifted (code / input / output content hash)</span> — the known-answer no longer holds. Re-run the producing app on its committed inputs and re-export (never hand-edit), then re-record the fixture in FIXTURE-PROVENANCE.json.';
+    } else if (gateBChecked === 0) {
+      /* §∅ — A PASS OVER ZERO FIXTURES STATES NOTHING. `gateBEvaluate` returns `ok: fail === 0`, and
+         that holds for a population of none; its own comment hands an `absent` row's severity to the
+         CALLER, and this banner is that caller. Two roads reach zero and they need different remedies,
+         so the branch names which one it took. GATE A already refuses its own empty run by name
+         (`_zeroMatch` in verify-provenance.html), so this is the same rail on the B side. */
+      gateB =
+        '<span class="pill bad">GATE B EXAMINED NOTHING — 0 fixture(s) checked</span> — ' +
+        (gateBAbsent > 0
+          ? 'this page read no committed fixture file, so it audited no known-answer. ' +
+            gateBAbsent +
+            ' fixture(s) skipped. Serve uploads/ beside this page (docs/CORPUS-LOCATIONS.md), or run the Node lane.'
+          : 'the fixture set holds no record. A ?bundle= filter selects no fixture, or the ledger carries none. Remove the filter, or name a bundle that owns a fixture.') +
+        ' GATE B counts a DRIFT, so fail === 0 is also true of a population of none.';
     } else {
       gateB =
         '<span class="pill ok">FIXTURE-PROVENANCE.json parsed — GATE B PASS: ' +

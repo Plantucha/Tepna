@@ -102290,8 +102290,12 @@
         T.ok('GATE B banner → FAIL when FIXPROV_ERR is set', /GATE B FAIL — FIXTURE-PROVENANCE\.json failed to load\/parse/.test(bFix.gateB), bFix.gateB);
         var bMan = pickBanner({ MANIFEST: null, MANIFEST_ERR: err, bundlesLength: 8 });
         T.ok('GATE A banner → FAIL when MANIFEST absent + MANIFEST_ERR set', /GATE A FAIL — BUILD-MANIFEST\.json failed to load\/parse/.test(bMan.gateA), bMan.gateA);
-        // GREEN contrast: a clean parse + complete manifest must NOT trip either FAIL branch (catches an inverted predicate).
-        var bOk = pickBanner({ MANIFEST: { bundles: {} }, gateAChecked: 8, gateAComplete: true, bundlesLength: 8, FIXPROV_ERR: null });
+        /* GREEN contrast: a clean parse + complete manifest must NOT trip either FAIL branch (catches an
+           inverted predicate). `gateBChecked` JOINED this state on 2026-12-06 (GBZ-1), and it is part of
+           the contrast now: a parse that reads a ledger and then audits zero fixtures is not a pass, so
+           the state has to name the population it means. The old state left the field at 0 and read
+           GATE B PASS over nothing, which is the defect that branch exists to name. */
+        var bOk = pickBanner({ MANIFEST: { bundles: {} }, gateAChecked: 8, gateAComplete: true, bundlesLength: 8, FIXPROV_ERR: null, gateBChecked: 8 });
         T.ok('GATE B banner → parsed (no FAIL) when FIXPROV_ERR is null', /FIXTURE-PROVENANCE\.json parsed/.test(bOk.gateB) && !/FAIL/.test(bOk.gateB));
         T.ok('GATE A banner → PASS (no FAIL) when MANIFEST present + complete', /GATE A PASS/.test(bOk.gateA) && !/FAIL/.test(bOk.gateA));
       })();
@@ -162053,6 +162057,115 @@
         drifted.indexOf('provenance/PpgDex.json') > 0 && drifted.indexOf('provenance/HRVDex.json') > 0 && drifted.indexOf('2 provenance fragment(s) DID NOT LOAD') > 0
       );
       T.ok('a non-array field is ignored rather than rendered', pick(Object.assign({}, base, { missingFragments: 'MotionDex' })).gateA === without);
+    });
+
+    /* ── GATE B over an EMPTY population ─────────────────────────────────────────────────────────
+       `ManifestGate.gateBEvaluate` returns `ok: fail === 0`, and §79 above PINS that an `absent` row
+       keeps `ok:true` on purpose: the function grades rows, and its own comment hands the severity of
+       a skip to the CALLER. There are two callers. `verify-provenance.html` sets the machine-readable
+       flag, and `pickProvenanceBanner` writes the sentence a reader sees. Neither decided.
+
+       MEASURED 2026-12-06 over the committed ledger (50 non-metadata fixtures, 103 gateBFiles entries,
+       10 bundles), by assembling the `provenance/<App>.json` fragments through `ProvenanceLedger`
+       and running `gateBEvaluate` three ways:
+
+           serving state                  checked  fail  absent   ok
+           a served checkout                   50     0       0   true   ← the lane, unchanged
+           uploads/ not served                  0     0      50   true   ← a PASS over nothing
+           ?bundle= selects no fixture           0     0       0   true   ← a PASS over nothing
+
+       Both zero rows reach a reader as `GATE B PASS: 0 fixture(s) content-addressed reproducible` in a
+       green pill, and `__gateB_ok` reads true. GATE A refuses its own empty run by name on the same
+       page (`_zeroMatch = !!_bfilter && BUNDLES.length === 0`), so the A side already held this rail
+       and the B side did not. The two zero roads need DIFFERENT remedies — serve the files, or drop
+       the filter — so the branch names which road it took. CLAUDE.md §4b: success reported about
+       something never examined. */
+    group('GATE B examined nothing — a pass over zero fixtures states nothing', 'provenance · banner · gate-b · absence · verify-provenance', function (T) {
+      var pick = env.pickProvenanceBanner;
+      if (typeof pick !== 'function') {
+        T.skip('pickProvenanceBanner wired', 'load provenance-banner.js + expose env.pickProvenanceBanner');
+        return;
+      }
+      /* GATE A clean in every row below, so every assertion is about the B half alone. */
+      var A = { MANIFEST: { bundles: {} }, gateAFail: 0, gateAMissing: 0, gateAChecked: 10, gateAComplete: true, bundlesLength: 10 };
+      var st = function (o) {
+        return pick(Object.assign({}, A, o));
+      };
+      var absentRoad = st({ gateBChecked: 0, gateBAbsent: 50 }).gateB;
+      var emptyRoad = st({ gateBChecked: 0, gateBAbsent: 0 }).gateB;
+      var full = st({ gateBChecked: 50, gateBAbsent: 0 }).gateB;
+      var partial = st({ gateBChecked: 48, gateBAbsent: 2 }).gateB;
+
+      T.ok(
+        'ANTI-VACUITY · the four states really are four different sentences',
+        new Set([absentRoad, emptyRoad, full, partial]).size === 4,
+        'distinct=' + new Set([absentRoad, emptyRoad, full, partial]).size + '/4'
+      );
+
+      // ── zero checked, whichever road ──
+      T.ok('0 checked with every fixture skipped is NOT a pass', absentRoad.indexOf('EXAMINED NOTHING') > 0 && absentRoad.indexOf('GATE B PASS') < 0, absentRoad.slice(0, 120));
+      T.ok('…and it carries the FAIL pill, never the ok one', absentRoad.indexOf('pill bad') > 0 && absentRoad.indexOf('pill ok') < 0);
+      T.ok('…it names how many it skipped', absentRoad.indexOf('50 fixture(s) skipped') > 0, absentRoad.slice(-200));
+      T.ok('…and the remedy is to serve the files, not to re-record a hash', absentRoad.indexOf('Serve uploads/') > 0 && absentRoad.indexOf('re-record') < 0);
+      T.ok('0 checked with nothing skipped is NOT a pass either', emptyRoad.indexOf('EXAMINED NOTHING') > 0 && emptyRoad.indexOf('GATE B PASS') < 0, emptyRoad.slice(0, 120));
+      T.ok('…and that road gets the FILTER remedy, which the other road must not borrow', emptyRoad.indexOf('?bundle=') > 0 && absentRoad.indexOf('?bundle=') < 0);
+      T.ok('…the empty-set road does not claim a skip it never counted', emptyRoad.indexOf('skipped') < 0, emptyRoad.slice(-180));
+      T.ok('both roads say WHY fail === 0 proves nothing here', absentRoad.indexOf('population of none') > 0 && emptyRoad.indexOf('population of none') > 0);
+
+      // ── CONTROL: a real population still passes, and a partial read still passes by design ──
+      T.ok('CONTROL · 50 of 50 checked still reads GATE B PASS in the ok pill', full.indexOf('GATE B PASS: 50 fixture(s)') > 0 && full.indexOf('pill ok') > 0, full.slice(0, 120));
+      T.ok(
+        'CONTROL · a PARTIAL read keeps its pass and still names the skips',
+        partial.indexOf('GATE B PASS: 48 fixture(s)') > 0 && partial.indexOf('2 skipped') > 0 && partial.indexOf('pill ok') > 0,
+        partial.slice(0, 140)
+      );
+      T.ok('CONTROL · one checked fixture is a population, so it is not the empty branch', st({ gateBChecked: 1, gateBAbsent: 49 }).gateB.indexOf('EXAMINED NOTHING') < 0);
+
+      // ── precedence: a real failure outranks the empty report ──
+      T.ok('a DRIFT at 0 checked still reads as the drift, not as the empty set', st({ gateBChecked: 0, gateBAbsent: 0, gateBFail: 3 }).gateB.indexOf('3 fixture(s) drifted') > 0);
+      T.ok('…and an unreadable ledger still reads as the parse failure', st({ gateBChecked: 0, FIXPROV_ERR: 'Unexpected token }' }).gateB.indexOf('failed to load/parse') > 0);
+      T.ok('an absent gateBChecked field reads as zero, so a caller that forgets it gets the honest branch', st({ gateBAbsent: 0 }).gateB.indexOf('EXAMINED NOTHING') > 0);
+
+      /* ── the PAGE's half · read as TEXT, because nothing imports a page ──
+         The banner writes a sentence; `verify-provenance.html` writes the verdict every reader is
+         told to use. A fix in the banner alone would leave `__gateB_ok` true over zero fixtures, so
+         the rule is pinned where it lives. */
+      var page = (env.sources || {})['verify-provenance.html'] || '';
+      if (!page) {
+        T.skip('verify-provenance.html readable as text', 'list it in BOTH lanes — run-tests.mjs readSources + Dex-Test-Suite.html SOURCE_FILES');
+      } else {
+        T.ok('ANTI-VACUITY · the page text really arrived', page.length > 5000 && page.indexOf('__gateB_ok') > 0, page.length + ' bytes');
+        var gbLine = (page.match(/window\.__gateB_ok\s*=\s*[^;]*;/) || [''])[0];
+        T.ok('the page composes __gateB_ok on ONE line a gate can read', gbLine.length > 0, gbLine || 'no assignment found');
+        T.ok('__gateB_ok carries a zero-population term — a grader pass is not the page verdict', /_zeroCheck|checked\s*===\s*0|checked\s*>\s*0/.test(gbLine), gbLine);
+        T.ok(
+          '…and the term is DEFINED from gateB.checked, never from the absent count',
+          /_zeroCheck\s*=\s*gateB\.checked\s*===\s*0/.test(page) || /gateB\.checked\s*===\s*0/.test(gbLine),
+          (page.match(/_zeroCheck\s*=\s*[^;]*;/) || ['NO DEFINITION'])[0]
+        );
+        T.ok('CONTROL · GATE A still holds its own empty-run rail (_zeroMatch), so this is a pair', page.indexOf('_zeroMatch') > 0 && /window\.__gateA_ok\s*=\s*[^;]*_zeroMatch/.test(page));
+        T.ok(
+          'the page still publishes the checked count a reader needs to tell the two zeros apart',
+          /gateBChecked:\s*gateB\.checked/.test(page),
+          (page.match(/gateBChecked:\s*[a-zA-Z.]+/) || ['NOT EXPOSED'])[0]
+        );
+      }
+
+      // ── the join: the pure function keeps its pinned contract, and the CALLER decides ──
+      var MG = env.ManifestGate || (typeof ManifestGate !== 'undefined' ? ManifestGate : null);
+      if (!MG || typeof MG.gateBEvaluate !== 'function') {
+        T.skip('ManifestGate.gateBEvaluate reachable for the join leg', 'expose env.ManifestGate in this lane');
+      } else {
+        var none = MG.gateBEvaluate({}, {}, {});
+        T.ok('the GRADER still answers ok:true over an empty ledger — §79 keeps that contract', none.ok === true && none.checked === 0 && none.fail === 0, JSON.stringify(none));
+        var H = 'abcdef012345';
+        var allAbsent = MG.gateBEvaluate({ 'out.json': { bundle: 'A.html', manifestHash: H, inputHashes: {}, outputHash: 'ffff000011112222' } }, { 'A.html': H }, {});
+        T.ok('…and ok:true with every row absent, which is the state the page used to publish', allAbsent.ok === true && allAbsent.checked === 0 && allAbsent.absent === 1, JSON.stringify(allAbsent));
+        T.ok(
+          'the BANNER over that same grader state refuses — the caller is where the decision lives',
+          st({ gateBChecked: allAbsent.checked, gateBAbsent: allAbsent.absent }).gateB.indexOf('EXAMINED NOTHING') > 0
+        );
+      }
     });
 
     group('codegen — the committed generated guide is byte-compared with its generator', 'codegen · frozen-copy · verify-codegen', function (T) {

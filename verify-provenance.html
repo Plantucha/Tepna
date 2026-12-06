@@ -245,14 +245,20 @@ async function fileHash16(relPath){
   // Honesty guard: a ?bundle= filter that matched ZERO bundles is NOT a pass (nothing was checked).
   const _zeroMatch = !!_bfilter && BUNDLES.length === 0;
   window.__gateA_ok = gateA.ok && !MANIFEST_ERR && !_zeroMatch;
-  window.__gateB_ok = gateB.ok && !FIXPROV_ERR;
+  /* §∅ — GATE B examined nothing ⇒ the flag is NOT ok. `gateBEvaluate` returns `ok: fail===0`,
+     which is also true of a population of none, and its own comment hands an `absent` row's severity
+     to the caller. This page IS that caller, and `_zeroMatch` above is the same rail on the A side.
+     Measured 2026-12-06 over the committed ledger: a served checkout checks 50 of 50 fixtures, so this
+     term is inert there; a tree that does not serve uploads/ checks 0 of 50 and used to read PASS. */
+  const _zeroCheck = gateB.checked === 0;
+  window.__gateB_ok = gateB.ok && !FIXPROV_ERR && !_zeroCheck;
   window.__provenanceOK = !!(window.__gateA_ok && window.__gateB_ok);
   // Back-compat: the gate is now PURE-STATIC (fetch + hash) and host-independent — there is no iframe
   // reach-in, so "same-origin" is no longer a constraint. Keep the signal defined (CONTRIBUTING.md /
   // Dex-Test-Suite.html / verifier read it) and TRUE whenever the gate actually ran (both ledgers loaded).
   window.__sameOriginBlocked = false;
   window.__sameOriginOK = !!(MANIFEST && FIXPROV);
-  window.sameOriginStatus = function(){ return { ok: window.__sameOriginOK, blocked: false, gateA: window.__gateA_ok, gateB: window.__gateB_ok, gateBAbsent: gateB.absent, missingFragments: MISSING_FRAGS, note: 'verify-provenance is a PURE-STATIC content-addressed gate (Phase 7) — no iframe reach-in, host-independent; ok = both ledgers loaded' }; };
+  window.sameOriginStatus = function(){ return { ok: window.__sameOriginOK, blocked: false, gateA: window.__gateA_ok, gateB: window.__gateB_ok, gateBChecked: gateB.checked, gateBAbsent: gateB.absent, missingFragments: MISSING_FRAGS, note: 'verify-provenance is a PURE-STATIC content-addressed gate (Phase 7) — no iframe reach-in, host-independent; ok = both ledgers loaded' }; };
 
   document.getElementById('ci').textContent =
 `# CI: "same input + same code → same output" — content-addressed (R1, Phase 7)

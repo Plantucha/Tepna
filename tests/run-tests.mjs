@@ -759,6 +759,12 @@ function readSources() {
        entries or the scan reads nothing there — exactly the motiondex-dsp.js hole noted in that file. */
     'cohort-regression.js',
     'cohort-runner.html',
+    /* GBZ-1 — BOTH LANES OR NEITHER. `verify-provenance.html` composes the machine-readable
+       verdict CLAUDE.md §🔏 tells every reader to use (`__gateA_ok` / `__gateB_ok`), and that
+       composition is the half `pickProvenanceBanner` cannot see: the page decides an empty
+       population, the banner only writes the sentence. Nothing imports a page, so the rule is read
+       as TEXT. */
+    'verify-provenance.html',
     /* CR-1 F2 — the headless driver's gate is read as TEXT, because the driver needs `playwright`
        and this checkout does not carry it. Listed in BOTH lanes; the browser lane's SOURCE_FILES
        carries the same entry, or the F2 legs there read nothing and the group reds on its own
