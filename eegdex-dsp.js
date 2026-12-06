@@ -3097,7 +3097,12 @@
       for (j = 0; j < got.cols.length; j++) r.push(got.cols[j][i]);
       rows.push(r);
     }
-    return { rows: rows, nEp: nEp };
+    /* THE CENSUS TRAVELS WITH THE ROWS (Shrike report 338). `eeg.ev.alpha` rides a fixed 30 s
+       denominator and `eeg.ev.arousal` writes a 0 for an epoch nobody could test, because a fit
+       outside this repository read both numbers. The feature block counts those two populations
+       per night, and this road carries the count to whichever model reads the rows, so no reader
+       of a stage re-derives it. Neither model changes its answer for it. */
+    return { rows: rows, nEp: nEp, coverage: got.coverage };
   }
 
   function formulaStages(rec, model) {

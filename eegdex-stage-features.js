@@ -46,6 +46,23 @@
  * is a legal value in every one of these columns, so the tests read finiteness
  * and never truthiness. The conversion of NaN to the suite's `null` happens one
  * layer out, in the evaluator, where the contract is JSON.
+ *
+ * ── THE FIXED DENOMINATOR OF TWO FITTED FLAGS (Shrike report 338) ────────────
+ * `eeg.ev.alpha` sums one flag per second and divides by a flat 30, and a second
+ * nobody measured takes the `0` branch of that flag: every comparison against a
+ * NaN spectrum is false. A half-measured epoch therefore states half the real
+ * share, and the column guard keeps that epoch at 15 measured seconds.
+ * `eeg.ev.arousal` writes a 0 for an epoch whose 10 s lead-in held too little
+ * signal to run the stability test at all.
+ *
+ * THIS FILE CORRECTS NEITHER QUANTITY. Both are inputs of the fit, the files
+ * that produced the coefficients sit outside this repository, and the rule above
+ * forbids a changed order of operations. It publishes the POPULATION beside each
+ * flag instead: every `epochEvidence` record carries `alphaSeconds`,
+ * `alphaSecondsDecidable`, `alphaDenominatorSeconds` and `arousalUntested`, and
+ * `eegBlockExtract` returns a `coverage` census over the night. A reader divides
+ * the numerator by the decidable count for the honest share. A re-fit of the two
+ * coefficients is a residue row, never an edit here.
  */
 
 (function (root) {
@@ -509,8 +526,10 @@
       ev = [];
     for (let s = 0; s < S; s++) alphaSec[s] = sp.alpha[s] > 0 && sp.alpha[s] >= C.alphaPeak * sp.low[s] && sp.alpha[s] >= C.alphaPeak * sp.high[s] ? 1 : 0;
     /* Runs of at least 3 fast seconds. A second is fast when its 18–45 Hz power is at least 3 times the median of the
-     10 s before the run began, or when `extra` says so. [start, end, stable]: stable = 10 s before the run with at
-     least half of them measured and at most 2 of them `quietMark`ed. */
+     10 s before the run began, or when `extra` says so. [start, end, stable, untested]: stable = 10 s before the run with at
+     least half of them measured and at most 2 of them `quietMark`ed. `untested` says the stability
+     test could not run at all: fewer than half the lead-in seconds held a measurement, so `ref` is
+     NaN and no comparison against it decides anything. */
     const runsOf = (extra, quietMark) => {
       const out = [];
       for (let s = 0; s < S; ) {
@@ -529,7 +548,7 @@
         }
         let e = s;
         while (e < S && fast(e)) e++;
-        if (e - s >= C.arousalMinS) out.push([s, e, s >= C.arousalQuietS && enough && marked <= C.arousalQuietAlpha]);
+        if (e - s >= C.arousalMinS) out.push([s, e, s >= C.arousalQuietS && enough && marked <= C.arousalQuietAlpha, !enough]);
         s = e;
       }
       return out;
@@ -547,8 +566,20 @@
     for (const e of spind) for (let t = Math.max(0, Math.floor(e.t0) - 1); t <= Math.min(S - 1, Math.floor(e.t1) + 1); t++) spSec[t] = 1;
     const alphaA = (t) => alphaSec[t] === 1 && spSec[t] === 0;
     // 3. arousals: a fast run (power or alpha) after 10 s of stable signal; it belongs to the epoch in which it starts
-    const arousal = new Uint8Array(nE);
-    for (const [s, , stable] of runsOf(alphaA, alphaA)) if (stable && Math.floor(s / 30) < nE) arousal[Math.floor(s / 30)] = 1;
+    const arousal = new Uint8Array(nE),
+      /* A RUN WHOSE TEST COULD NOT RUN IS NOT A QUIET EPOCH. `stable` reads false for three
+         separate reasons, and one of them alone is an absence: the 10 s lead-in held fewer than
+         half its seconds measured, so `enough` is false and `ref` is NaN. The other two are
+         measurements — the run starts inside the record's first 10 s, or the lead-in carried
+         alpha. The flag below cannot say which, so the record carries the absence under its own
+         name and `eeg.ev.arousal` keeps the number the coefficients describe. */
+      arousalUntested = new Uint8Array(nE);
+    for (const [s, , stable, untested] of runsOf(alphaA, alphaA)) {
+      const ep = Math.floor(s / 30);
+      if (ep >= nE) continue;
+      if (stable) arousal[ep] = 1;
+      else if (untested) arousalUntested[ep] = 1;
+    }
     const sw = detectSlowWaves(x, fs, crit),
       swShare = slowWaveFraction(sw, nE),
       eyes = eye ? detectEyeMovements(eye, fs, C.eye) : null,
@@ -590,11 +621,24 @@
     }
     const med = medianOf(Array.from(hf).filter((v, ep) => Number.isFinite(v) && measured[ep] >= minMeasured));
     for (let ep = 0; ep < nE; ep++) {
-      let al = 0;
-      for (let s = ep * 30; s < (ep + 1) * 30 && s < S; s++) al += alphaSec[s];
+      let al = 0,
+        alDecidable = 0;
+      for (let s = ep * 30; s < (ep + 1) * 30 && s < S; s++) {
+        al += alphaSec[s];
+        if (Number.isFinite(sp.alpha[s]) && Number.isFinite(sp.low[s]) && Number.isFinite(sp.high[s])) alDecidable++;
+      }
       ev.push({
         measured: measured[ep],
         alphaShare: al / 30,
+        /* THE SHARE ABOVE RIDES A FIXED 30, AND THESE THREE FIELDS SAY SO. `alphaSeconds` is the
+           numerator, `alphaSecondsDecidable` counts the seconds whose three spectra were all
+           finite, and the denominator is the constant the fit read. A reader takes the honest
+           share from the first two. The fitted column keeps the number the coefficients
+           describe, and the sibling `eeg.ev.spd` keeps its own measured-minute denominator. */
+        alphaSeconds: al,
+        alphaSecondsDecidable: alDecidable,
+        alphaDenominatorSeconds: 30,
+        arousalUntested: arousal[ep] !== 1 && arousalUntested[ep] === 1,
         hfRatio: med > 0 ? hf[ep] / med : NaN,
         swShare: swShare[ep],
         spindles: nSp[ep],
@@ -804,7 +848,7 @@
       g = night.signals && night.signals.eeg,
       cols = EEG_NAMES.map(() => new Float64Array(n).fill(NaN)),
       col = Object.fromEntries(EEG_NAMES.map((nm, i) => [nm, cols[i]]));
-    if (!g || !g.data) return { names: EEG_NAMES, cols };
+    if (!g || !g.data) return { names: EEG_NAMES, cols, coverage: _blockCoverage(n, null) };
     const x = g.data,
       fs = g.fs,
       L = Math.round(EPOCH_S * fs),
@@ -827,10 +871,11 @@
       meas[e] = fin / L;
     }
     const amp = nightAmplitude(x, fs);
+    let ev = null;
     if (amp > 0) {
       const k = AMP72.refUv / amp,
-        xs = Float64Array.from(x, (v) => v * k),
-        ev = epochEvidence(xs, fs, { eye: xs });
+        xs = Float64Array.from(x, (v) => v * k);
+      ev = epochEvidence(xs, fs, { eye: xs });
       for (let e = 0; e < n && e < ev.length; e++) {
         const r = ev[e];
         if (!(r.measured >= EEGBLOCK.minMeasured)) continue;
@@ -844,7 +889,48 @@
         col['eeg.ev.arousal'][e] = r.arousal ? 1 : 0;
       }
     }
-    return { names: EEG_NAMES, cols };
+    return { names: EEG_NAMES, cols, coverage: _blockCoverage(n, ev) };
+  }
+
+  /* THE CENSUS THAT NAMES THE POPULATION BEHIND THE TWO FLAGS (Shrike report 338). It changes no
+     column: `eeg.ev.alpha` keeps its fixed denominator and `eeg.ev.arousal` keeps its 0, because
+     a fit this repository does not hold read both. What a consumer gains is the means to tell a
+     halved share from a real one, and an untested epoch from a quiet one.
+
+     `basis` is one token for what the census could look at, and the two counts stand under their
+     own names beside it. AN ABSENT EVIDENCE LIST IS NOT A ZERO COUNT: a night with no signal, or
+     one whose amplitude is not positive, produced no record to count, so every count reads `null`
+     and the basis says so. The epoch lists hold indices, never a clock — this file holds none. */
+  function _blockCoverage(nEpochs, ev) {
+    const out = {
+      basis: 'no-evidence-records',
+      epochs: nEpochs,
+      valued: null,
+      alphaDenominatorSeconds: EPOCH_S,
+      alphaPartlyDecidable: null,
+      alphaPartlyDecidableEpochs: null,
+      arousalUntested: null,
+      arousalUntestedEpochs: null
+    };
+    if (!ev) return out;
+    const partly = [],
+      untested = [];
+    let valued = 0;
+    for (let e = 0; e < nEpochs && e < ev.length; e++) {
+      const r = ev[e];
+      /* The same floor the column write uses, so the census population is the published one. */
+      if (!(r.measured >= EEGBLOCK.minMeasured)) continue;
+      valued++;
+      if (r.alphaSecondsDecidable < r.alphaDenominatorSeconds) partly.push(e);
+      if (r.arousalUntested) untested.push(e);
+    }
+    out.basis = 'epoch-populations-counted';
+    out.valued = valued;
+    out.alphaPartlyDecidable = partly.length;
+    out.alphaPartlyDecidableEpochs = partly;
+    out.arousalUntested = untested.length;
+    out.arousalUntestedEpochs = untested;
+    return out;
   }
 
   root.EEGFEAT = {
