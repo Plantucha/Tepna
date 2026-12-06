@@ -1744,6 +1744,19 @@
    },
    "note": "wave-2 adopter (Magpie, group C; read before flipping \u2014 exact): FAIL iff \u2265 1 lower-tier band issues a clinical directive with no declared disclaimer (the same `undeclared` list the exit code keys on) \u00b7 the two REFUSE paths (< 7 guides; 0 lower cards or 0 bands) are the examined-nothing shape \u2192 UNDERPOWERED with the counts, still exit 2. Population = lower-tier cards, checked = those carrying a band, band-less cards excluded. --json prints { \u2026verdict, census, hits } \u2014 a superset of the old shape; the cmd is the real run over the seven reference guides in the tree."
   },
+  "tools/handoff-lint.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "since": "2026-12-06",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/handoff-lint.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "the HANDOFF FIELD checker. CLAUDE.md \u00a76 names what a handoff must hold and handoffs/README.md states the machine form as nine `**field:** value` lines; tools/unit-launch.sh refuses an absent field AT LAUNCH, so a file nobody launches was read by nothing. It imports `parseHandoff` and `FIELDS` from tools/unit-start.mjs, the reader the launcher's own path uses, and adds no second parser. Two rules and one decider: `absent-field` is the defect and an armed run exits 1 on it; `loose-field` (the field is in prose, as `- Unit: X-1`, not in the machine form) is counted and printed and never decides, because the backlog carries hundreds. PASS no absent field, FAIL any, NOT_RUN no file examined, NOT_APPLICABLE under --advisory with the count beside it. Measured 2026-12-06 over handoffs/*.md: 235 files examined, 1 directory document excluded, 893 absent fields and 1273 prose fields; done-when 206, state 185, bird 177 and open-questions 75 lead the absent tally and worktree 4 trails it. NOT wired as a required gate: that is a separate decision after the sweep (board #13432)."
+  },
   "tools/h10-confidence-join-census.mjs": {
    "bin": "decides",
    "status": "adopted",
