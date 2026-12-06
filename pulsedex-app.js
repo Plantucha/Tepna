@@ -595,7 +595,13 @@ function renderComparison() {
 
   card.innerHTML =
     '<div style="background:var(--surface);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:16px 18px 18px;overflow-x:auto">' +
-    '<div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5"><b>' +
+    /* ∅ TWO FIGURES OPENED THIS CARD WITH NO DISC (BD-1, board finding 314). The beat count and
+       the match rate are counted quantities, so the tier is `measured`, stated here through the
+       shared engine as every tile below it does. §🎫: an unbadged number is a bug of wrong-unit
+       severity, and this line is the first number a reader of the card meets. */
+    '<div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.5">' +
+    tierBadge('measured', 'Counted beats: the pairs the matcher resolved between the two streams, and that count over the beats it read. A count, not a model.') +
+    ' <b>' +
     res.matched.toLocaleString() +
     '</b> beats matched (' +
     res.matchRatePct +
