@@ -95839,13 +95839,14 @@
         T.eq(n + ' · A5 an infinite stamp has a null date', inf.nights[0].date, null);
         var late = M.crossNightBlock([Object.assign({}, items[n][0], { t0Ms: Date.UTC(2026, 10, 9, 23, 59, 59) })]);
         T.eq(n + ' · A5 the date reads the floating stamp through getUTC, with zero padding', late.nights[0].date, '2026-11-09');
-        /* A one-item metric in the fallback block keeps the 24 engine keys (A6 through the block).
-           PXC-1 (Shrike 318 F1/F2) — PulseDex's BLOCK layer annotates three more: `droppedItems`,
-           `undatedKept` and `orderBasis`. The count is per node on purpose. The `crossNight` engine
-           region is byte-identical across the six SHARED_ENGINE files (group "Cross-Dex constant
-           drift (P12)"), so the census had to live outside it, and the other nodes keep 24 until
-           each one adds its own. */
-        var a6Keys = n === 'PulseDex' ? 27 : 24;
+        /* A one-item metric in the fallback block keeps the 24 engine keys (A6 through the block),
+           plus whatever that node's own BLOCK layer annotates. PXC-1 (Shrike 318 F1/F2) added three
+           for PulseDex: `droppedItems`, `undatedKept` and `orderBasis`. XCF-1 (board #13490) added
+           the same three to the seven other clones, so all three nodes this loop reads now publish
+           27. The count stays per node, because the `crossNight` engine region is byte-identical
+           across the six SHARED_ENGINE files (group "Cross-Dex constant drift (P12)") and every
+           annotation lives outside it. */
+        var a6Keys = 27;
         T.eq(n + ' · A6 a one-item metric in the fallback block keeps ' + a6Keys + ' keys', Object.keys(JSON.parse(JSON.stringify(nan.metrics.rmssd))).length, a6Keys);
       });
       /* ECGDex exports its date helpers, and they share the guard. */
