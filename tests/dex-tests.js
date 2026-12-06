@@ -166499,6 +166499,207 @@
       T.ok('three intervals make two pairs and draw', PU.poincare([800, 820, 810], null, null).indexOf('<svg') >= 0, 'no svg');
     });
 
+    /* ════ PFN-1 — FOUR PROFILE SURFACES NAME THE POPULATION BEHIND THE NUMBER ════
+       Shrike reports 345 (ECGDex) · 346 (HRVDex) · 347 (GlucoDex) · 348 (OxyDex). Every row here is
+       one of two defects. A pooled figure reached a surface with no count, so a median of six read
+       as a median of ten. Or a null entered a pool, because the GLOBAL `isFinite(null)` is TRUE and
+       `(a, b) => a - b` sorts a null as 0 — so an unmeasured epoch became a measured zero at a 5 %
+       index, and `null + 45` became a margin of 45. `Number.isFinite` is the guard, and every pool
+       publishes its own size beside its value. */
+    group(
+      'PFN-1 — four profile surfaces state their population, and no null enters a pool',
+      'oxydex-profile · hrvdex-profile · ecgdex-profile · glucodex-dsp · glucodex-profile · absence · ∅ · pfn1',
+      function (T) {
+        // ── 346 (HRVDex) · the banner span ──────────────────────────────────────────────────────
+        var span = env.HrvDaySpan,
+          phrase = env.HrvSpanPhrase;
+        if (typeof span !== 'function' || typeof phrase !== 'function') {
+          T.skip('hrvDaySpan + hrvSpanPhrase wired', 'hrvdex-profile not co-loaded in this runner');
+        } else {
+          var D = function (y, m, d) {
+            return new Date(Date.UTC(y, m - 1, d));
+          };
+          var two = span([{ _date: D(2026, 6, 10) }, { _date: D(2026, 7, 5) }]);
+          T.eq('346 · two dated rows span the real number of days', two.days, 25);
+          T.eq('346 · …and the span names the rows it read', two.dated, 2);
+          /* THE DEFECT. The old line filtered with `!isNaN(d)`, and `isNaN(null)` is FALSE, so a row
+           carrying no date passed, `getTime` was never asked, and the sort put the row first —
+           the banner then printed a span measured from the epoch. */
+          var undated = span([{ _date: null }, { _date: D(2026, 7, 5) }]);
+          T.eq('346 · a row with no date never enters the span', undated.dated, 1);
+          T.eq('346 · …so one dated row answers NULL, not a span from the epoch', undated.days, null);
+          /* `new Date(NaN)`, not `new Date('nope')`: the house rule bans the string form, and an
+           Invalid Date is an Invalid Date whichever way the test builds one. */
+          T.eq('346 · an Invalid Date is not a date either', span([{ _date: new Date(NaN) }, { _date: D(2026, 7, 5) }]).dated, 1);
+          T.eq('346 · one measurement names no span, because a span needs two', phrase(1, span([{ _date: D(2026, 7, 5) }])), '1 measurement');
+          T.eq('346 · an unmeasurable span says so in words', phrase(3, { days: null, dated: 1 }), '3 measurements over an unrecorded span');
+          T.eq('346 · reduced coverage ANNOTATES (owner ruling 2026-09-17)', phrase(3, { days: 4, dated: 2 }), '3 measurements over 4 days (span over 2 dated)');
+          T.eq('346 · control · full coverage adds no clause', phrase(3, { days: 4, dated: 3 }), '3 measurements over 4 days');
+          T.eq('346 · control · a measured zero reads as one day, never as unrecorded', phrase(2, { days: 0, dated: 2 }), '2 measurements within one day');
+        }
+
+        // ── 348 (OxyDex) · the auto-detect pills ────────────────────────────────────────────────
+        var pool = env.OxyPoolPhrase,
+          auto = env.OxyAutoDetect;
+        if (typeof pool !== 'function' || typeof auto !== 'function') {
+          T.skip('oxyPoolPhrase + oxyAutoDetect wired', 'oxydex-profile not co-loaded in this runner');
+        } else {
+          T.eq('348 · a pool names itself against the nights it was handed', pool(6, 10), '6 of 10 nights');
+          T.eq('348 · …and agrees with its own number', pool(1, 1), '1 of 1 night');
+          T.eq('348 · an empty pool is still a stated population', pool(0, 3), '0 of 3 nights');
+          T.eq('348 · a count nobody measured prints nothing', pool(null, 3), null);
+          var night = function (o) {
+            return Object.assign({ date: '2026-07-01' }, o);
+          };
+          /* THE DEFECT (348 B1). `hrMins.push(n.stats.minHr)` ran unfiltered, so one night with no
+           minimum put `undefined` in the array, `Math.min.apply` answered NaN, and the falsy pill
+           guard then dropped the HR range for EVERY night — one absent stat erased the surface. */
+          var mixed = auto([
+            night({ date: '2026-07-01', stats: { minHr: 48, maxHr: 92 } }),
+            night({ date: '2026-07-02', stats: { minHr: null, maxHr: null } }),
+            night({ date: '2026-07-03', stats: { minHr: 52, maxHr: 88 } })
+          ]);
+          T.eq('348 · one night with no extreme does not NaN the HR range', mixed.hrMin, 48);
+          T.eq('348 · …the range still reads its true maximum', mixed.hrMax, 92);
+          T.eq('348 · …and the pill names the nights it read, not the nights it was handed', mixed.hrExtremeNights, 2);
+          T.ok(
+            '348 · the HR-range pill states that population in words',
+            mixed.parts.some(function (s) {
+              return s.indexOf('HR range: 48–92 bpm (over 2 of 3 nights)') === 0;
+            }),
+            mixed.parts.join(' | ')
+          );
+          var floors = auto([night({ date: '2026-07-01', hrv: { hrFloor: 46 } }), night({ date: '2026-07-02', hrv: { hrFloor: 50 } }), night({ date: '2026-07-03' }), night({ date: '2026-07-04' })]);
+          T.eq('348 · the p5 median pools only the nights carrying a floor', floors.hrFloorNights, 2);
+          T.ok(
+            '348 · …and says so beside the median (B2)',
+            floors.parts.some(function (s) {
+              return s.indexOf('Resting HR: 50 bpm (nocturnal p5, median of 2 of 4 nights)') === 0;
+            }),
+            floors.parts.join(' | ')
+          );
+          var vo2 = auto([night({ date: '2026-07-01', vo2est: { vo2est: 40 } }), night({ date: '2026-07-02', vo2est: { vo2est: 44 } }), night({ date: '2026-07-03', vo2est: { vo2est: null } })]);
+          T.eq('348 · the VO₂ median pools only the nights that estimated one', vo2.vo2Nights, 2);
+          T.eq('348 · …and the median is unmoved by the night that did not', vo2.vo2Med, 44);
+          T.ok(
+            '348 · …and the pill carries that population (A3)',
+            vo2.parts.some(function (s) {
+              return s.indexOf('VO₂max: 44 mL/kg/min (median of 2 of 3 nights)') === 0;
+            }),
+            vo2.parts.join(' | ')
+          );
+          T.eq('348 · ANTI-VACUITY · an empty night list answers nothing at all', auto([]), null);
+        }
+
+        // ── 345 (ECGDex) · the HRV trend, the p5 floor and the HRmax margin ─────────────────────
+        var EP = env.ECGProfile;
+        if (!EP || typeof EP.hrvTrend !== 'function') {
+          T.skip('ECGProfile.hrvTrend wired', 'ecgdex-profile not co-loaded in this runner');
+        } else {
+          var ep = function (rm) {
+            return { rmssd: rm };
+          };
+          T.eq('345 · fewer than six epochs refuse, and name the reason', EP.hrvTrend([ep(40), ep(40), ep(50), ep(50), ep(50)]).reason, 'too-few-epochs');
+          T.eq('345 · …with no ratio beside it', EP.hrvTrend([ep(40)]).ratio, null);
+          var ok = EP.hrvTrend([ep(40), ep(40), ep(45), ep(45), ep(60), ep(60)]);
+          T.eq('345 · control · six measured epochs answer a ratio', ok.ratio, 1.5);
+          T.eq('345 · …and the chip can name the thirds it compared', ok.nEarly + '→' + ok.nLate, '2→2');
+          /* THE DEFECT. The thirds were filtered with the global `isFinite`, which accepts a null, so
+           a refused epoch sorted as 0 inside the median — a late third of [null, 20] answered 10
+           and the chip drew a 50 % fall that nothing measured. */
+          var halfLate = EP.hrvTrend([ep(40), ep(40), ep(45), ep(45), ep(null), ep(20)]);
+          T.eq('345 · a null epoch is not a zero: the late third is too thin to compare', halfLate.reason, 'too-few-measured-epochs');
+          T.eq('345 · …so no ratio is published', halfLate.ratio, null);
+          T.eq('345 · …and the refusal states how many epochs each third measured', halfLate.nEarly + '→' + halfLate.nLate, '2→1');
+          T.eq('345 · an early median of zero cannot be divided into', EP.hrvTrend([ep(0), ep(0), ep(45), ep(45), ep(60), ep(60)]).reason, 'early-median-not-positive');
+
+          var PS = env.DexProfile;
+          if (typeof EP.personalize !== 'function' || !PS || typeof PS._setStore !== 'function') {
+            T.skip('ECGProfile.personalize + the DexProfile store wired', 'personalize or _setStore not exposed in this runner');
+          } else {
+            /* THE STORE IS A SHARED REALM GLOBAL. A pristine store is installed here, so a resting HR
+             another group entered cannot decide whether the margin check below ran. */
+            var mkStore = function () {
+              var m = {};
+              return {
+                getItem: function (k) {
+                  return k in m ? m[k] : null;
+                },
+                setItem: function (k, v) {
+                  m[k] = String(v);
+                },
+                removeItem: function (k) {
+                  delete m[k];
+                }
+              };
+            };
+            PS._setStore(mkStore());
+            if (typeof PS.setDetected === 'function') PS.setDetected({}); // a peer group's DETECTED resting HR is not this group's input
+            PS.setManual('age', 40);
+            PS.setManual('sex', 'M');
+            var mkEp = function (hr) {
+              return { hr: hr, rmssd: 40 };
+            };
+            /* 345 B2 · the p5 floor. `map(e => e.hr)` ran unfiltered, so a refused epoch sorted as 0,
+             and at a 5 % index ONE refused epoch is the answer — the floor read 0 and the awake
+             estimate 8 bpm. The `>= 3` floor now applies to the measured epochs. */
+            var withNull = EP.personalize({ hr: 58, longRec: true, dispRm: 40, ambulatory: false, epochs: [mkEp(null), mkEp(54), mkEp(56), mkEp(58), mkEp(60)] });
+            T.eq('345 · an epoch whose HR was refused never floors the p5', withNull.hrFloor, 54);
+            T.eq('345 · …and the floor names the epochs it stood on (B2)', withNull.hrFloorEpochs, 4);
+            var tooThin = EP.personalize({ hr: 58, longRec: true, dispRm: 40, ambulatory: false, epochs: [mkEp(null), mkEp(null), mkEp(56)] });
+            T.eq('345 · fewer than three MEASURED epochs publish no floor', tooThin.hrFloor, null);
+            T.eq('345 · …and the count is still stated, so a reader sees why', tooThin.hrFloorEpochs, 1);
+            /* 345 B1 · the HRmax margin. `p.hrmax > rhrEff + 45` read `null + 45` as 45 whenever no
+             resting HR existed, so an unentered margin passed a test nothing had measured. The
+             guard runs only when a resting HR exists, and the export discloses which happened. */
+            /* `personalize` PERSISTS its own resting HR into the DETECTED tier on every call, so the
+             legs above left an hrRest of 58 behind and `p.rhr` read it. The store and the runtime
+             map are both replaced here: this leg is about a profile that carries no resting HR. */
+            PS._setStore(mkStore());
+            if (typeof PS.setDetected === 'function') PS.setDetected({});
+            PS.setManual('age', 40);
+            var noRest = EP.personalize({ hr: null, longRec: false, dispRm: 40, ambulatory: false });
+            T.eq('345 · ANTI-VACUITY · this profile really carries no resting HR', String(noRest.rhrEff), 'null');
+            T.eq('345 · with no resting HR the margin check did not run', noRest.hrmaxMarginChecked, false);
+            T.eq('345 · control · a measured resting HR runs it', EP.personalize({ hr: 58, longRec: false, dispRm: 40, ambulatory: false }).hrmaxMarginChecked, true);
+            PS._setStore(mkStore()); // leave a pristine record for later groups
+          }
+        }
+
+        // ── 347 (GlucoDex) · the target band is not always a statement by this user ─────────────
+        var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+        if (!G || typeof G.glucoComputeResult !== 'function' || typeof G.glucoBuildSummaryExport !== 'function') {
+          T.skip('GLUDSP.glucoComputeResult + glucoBuildSummaryExport available', 'GlucoDex not co-loaded in this runner');
+        } else {
+          var M = 60000,
+            T0 = Date.UTC(2026, 6, 13, 12, 0, 0),
+            tMs = [],
+            vals = [];
+          for (var i = 0; i < 97; i++) {
+            tMs.push(T0 + i * 5 * M);
+            vals.push(110 + 6 * Math.sin(i / 7));
+          }
+          var base = G.glucoComputeResult({ tMs: tMs, vMgdl: vals, unit: 'mg/dL', t0Ms: T0 }, {});
+          var exportWith = function (origins, lo, hi) {
+            var r = Object.assign({}, base, { profile: Object.assign({}, base.profile, { _origins: origins }), tgtLo: lo, tgtHi: hi });
+            return G.glucoBuildSummaryExport(r, {}).personalization;
+          };
+          /* THE DEFECT. The band rode `personalization.profile` raw, inside an object whose own note
+           says "null = default/auto", so the shipped 70–180 consensus default read as a band this
+           user chose — and it appeared under no `assumedDefaults` key at all. */
+          var popBand = exportWith({ glucoseTargetLo: 'pop', glucoseTargetHi: 'pop' }, 70, 180);
+          T.eq('347 · an unentered band is NULL in the entered-fields object', JSON.stringify(popBand.profile.targetRangeMgdl), '[null,null]');
+          T.eq('347 · …and the value the analysis ran on is disclosed as a default', JSON.stringify(popBand.assumedDefaults.targetRangeMgdl), '[70,180]');
+          var ownBand = exportWith({ glucoseTargetLo: 'you', glucoseTargetHi: 'you' }, 80, 160);
+          T.eq('347 · control · a band the user entered IS published as theirs', JSON.stringify(ownBand.profile.targetRangeMgdl), '[80,160]');
+          T.eq('347 · …and claims no default', JSON.stringify(ownBand.assumedDefaults.targetRangeMgdl), '[null,null]');
+          var halfBand = exportWith({ glucoseTargetLo: 'you', glucoseTargetHi: 'pop' }, 80, 180);
+          T.eq('347 · each bound answers for itself', JSON.stringify(halfBand.profile.targetRangeMgdl), '[80,null]');
+          T.eq('347 · …and the other bound is disclosed as the default', JSON.stringify(halfBand.assumedDefaults.targetRangeMgdl), '[null,180]');
+        }
+      }
+    );
+
     /* Selection already happened at declaration time (see group() above) — a group that
        was not selected never RAN, so here we only drop its placeholder from the report.
        `totalGroups` stays the full declaration count, so "N of 134" is still honest. */

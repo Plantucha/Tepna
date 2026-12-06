@@ -110,11 +110,17 @@ function inferFromData() {
   window._projVO2 = vo2Est;
 
   // Date range info
-  const dates = allRows
-    .map((r) => r._date)
-    .filter((d) => !isNaN(d))
-    .sort((a, b) => a - b);
-  const daySpan = dates.length > 1 ? Math.round((dates[dates.length - 1] - dates[0]) / 86400000) : 0;
+  /* PFN-1 (Shrike 346 A3) · A SPAN NOBODY COULD MEASURE IS NULL, AND THE BANNER NAMES WHAT IT READ.
+     Two defects sat on these three lines. `.filter((d) => !isNaN(d))` kept an UNDATED row, because
+     `_rowFromSeed` writes `_date: null` and `isNaN(null)` is FALSE — the global coerces, and
+     `+null` is 0. The `(a, b) => a - b` sort then read that null as the epoch, so one undated row
+     among dated ones did not answer 0: it answered a span near 20000 days. Under two dated rows the
+     span answered a measured `0`, which is the one thing it was not, and the banner paired it with
+     `allRows.length` described as measurements — twelve undated rows read `12 measurements over
+     0 days`. The vocabulary below is `oxydex-profile.js`'s (`:410`-`:418`), not a second one:
+     null is unmeasurable, 0 is measured-and-zero, and reduced coverage ANNOTATES (owner ruling
+     2026-09-17) by naming the dated count beside the span. */
+  const _span = hrvDaySpan(allRows);
   const morningPct = allRows.length ? Math.round((morningRows.length / allRows.length) * 100) : 0;
 
   // ── Populate fields (only if not already user-modified) ────────────
@@ -147,7 +153,7 @@ function inferFromData() {
   if (banner) {
     banner.innerHTML = [
       '🔍 <strong>Auto-detected from your data</strong> &nbsp;·&nbsp;',
-      allRows.length + ' measurements over ' + daySpan + ' days',
+      hrvSpanPhrase(allRows.length, _span),
       ' &nbsp;·&nbsp; ' + morningPct + '% morning',
       ' &nbsp;·&nbsp; Resting HR: <strong>' + (restingHR != null ? restingHR + ' bpm' : 'not detected') + '</strong>',
       ' &nbsp;·&nbsp; HR range: <strong>' + (hrs.length ? Math.min(...hrs) + '–' + Math.max(...hrs) : '?–?') + ' bpm</strong>',
@@ -699,8 +705,15 @@ function updateProfile() {
      targets. The table is skipped rather than drawn empty. */
   if (pz && hrRest != null) {
     const zr = (label, lo, hi, cls) => `<div class="prof-zone-row ${cls}"><span class="prof-zone-label">${label}</span><span class="prof-zone-val">${lo}–${hi} bpm</span></div>`;
+    /* PFN-1 (Shrike 346 B1) · FIVE BANDS REST ON ONE NUMBER, SO THE CAPTION NAMES IT AND ITS n.
+       `hrRest` is the MEAN of the rows that carry a heart rate, and this file holds a SECOND
+       resting-HR definition (the morning median at `:48`). The caption said neither, so a reader
+       could not tell which statistic moved the bands, nor over how many rows. */
+    const zCap = 'Karvonen HR Zones · HRrest ' + hrRest + ' bpm (mean of ' + _hrRestVals.length + ' row' + (_hrRestVals.length === 1 ? '' : 's') + ' carrying one)';
     document.getElementById('profileZones').innerHTML =
-      '<div class="prof-zone-label-sm">Karvonen HR Zones</div>' +
+      '<div class="prof-zone-label-sm">' +
+      zCap +
+      '</div>' +
       zr('Z1 Recovery', z1_lo, z1_hi, 'zone-1') +
       zr('Z2 Aerobic', z2_lo, z2_hi, 'zone-2') +
       zr('Z3 Threshold', z3_lo, z3_hi, 'zone-3') +
@@ -793,8 +806,32 @@ function toggleProfilePanel() {
 // ESM-MIGRATION deep-3: profile is now an ES module — publish the cross-file surface
 // (hrvdex-dsp's inferFromData/getProfile/calcVo2Cat reach-ins, hrvdex-app's loadProfile/
 // toggleProfilePanel calls, and the updateProfile data-act wrapper).
+/* PFN-1 (Shrike 346 A3) · THE SPAN AND ITS SENTENCE, BOTH PURE AND BOTH TESTABLE.
+   `hrvDaySpan` answers `{ days, dated }`: `days` is null when fewer than two rows carry a date, so
+   an unmeasurable span can never read as a measured 0, and `dated` is the population the span was
+   taken over. The date predicate asks for a finite `getTime()`, never the global `isNaN`, which
+   accepts a null (see the call site), and never `instanceof Date`, which answers false for a Date
+   built in another realm — the headless suite builds one. `hrvSpanPhrase` is the only place the
+   two numbers become words. One measurement names no span, because a span needs two. */
+function hrvDaySpan(rows) {
+  const ms = (rows || [])
+    .map((r) => (r && r._date && typeof r._date.getTime === 'function' ? r._date.getTime() : NaN))
+    .filter((t) => Number.isFinite(t))
+    .sort((a, b) => a - b);
+  return { days: ms.length > 1 ? Math.round((ms[ms.length - 1] - ms[0]) / 86400000) : null, dated: ms.length };
+}
+function hrvSpanPhrase(nRows, span) {
+  const s = span || { days: null, dated: 0 };
+  if (nRows === 1) return '1 measurement';
+  const phrase = s.days == null ? ' over an unrecorded span' : s.days === 0 ? ' within one day' : ' over ' + s.days + ' days';
+  const cover = s.days != null && s.dated < nRows ? ' (span over ' + s.dated + ' dated)' : '';
+  return nRows + ' measurements' + phrase + cover;
+}
+
 Object.assign(window, {
   inferFromData,
+  hrvDaySpan,
+  hrvSpanPhrase,
   loadProfile,
   getProfile,
   updateProfile,
