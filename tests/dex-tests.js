@@ -136010,6 +136010,57 @@
        Arithmetic and contracts only. Never evidence about staging accuracy: that needs expert PSG labels,
        and REM-STAGING-FOLLOWUPS §1 bans validating staging on synthetic nights.
        NODE-ONLY: .mjs modules imported by run-tests.mjs, so the browser lane skips. */
+    /* ∅ — the virtual oximeter's covered count leaves the function and travels on the signal
+       (row 2026-12-06-harmonizespo2-publishes-an-8s-mean-with-no-count). `harmonizeSpo2` averages the
+       MEASURED seconds of a centred 8 s window and used to discard `q`, so a second backed by one
+       measured neighbour published a number that reads as a full 8 s mean. Reduced coverage annotates,
+       so the value stays and the count rides beside it. Both legs matter: the arithmetic, and the
+       WIRING, because a count the two callers drop on the floor is the same defect one layer up. */
+    group('The virtual oximeter states how many seconds back each value', 'staging · stage-lab · absence · coverage · harmonizespo2', function (T) {
+      var src = env.sources || {};
+      // ── the WIRING reads in both lanes, because a source text needs no .mjs import ──
+      var stager = src['oxydex-stager.js'] || '';
+      T.ok('ANTI-VACUITY · the stager source is in this lane', stager.length > 2000, 'oxydex-stager.js source length=' + stager.length);
+      var call = (stager.match(/harmonizeSpo2Covered\(seriesToSignal[^;]*/) || [''])[0];
+      T.ok('the stager asks for the covered count', call.length > 0, call || 'NO harmonizeSpo2Covered CALL IN THE STAGER');
+      var sig = (stager.match(/signals\.spo2 = \{[^}]*\}/) || [''])[0];
+      T.ok('…and the count rides on the signal it builds', /covered:/.test(sig) && /window:/.test(sig), sig || 'NO SIGNAL ASSIGNMENT FOUND');
+      var imp = (stager.match(/import \{[^}]*\} from '\.\/tools\/stage-lab-core\.mjs'/) || [''])[0];
+      T.ok('…and the import names the covered form', /harmonizeSpo2Covered/.test(imp), imp || 'NO stage-lab-core IMPORT FOUND');
+
+      var SL = env.StageLab;
+      if (!SL || !SL.core || typeof SL.core.harmonizeSpo2Covered !== 'function') {
+        T.skip('StageLab not in env (browser lane — .mjs)', 'StageLab not in env (browser lane — .mjs); the wiring legs above still ran');
+        return;
+      }
+      var C = SL.core;
+      // ── the arithmetic: one measured second is a value of one, never of eight ──
+      var lone = Float64Array.from([NaN, NaN, NaN, NaN, 93, NaN, NaN, NaN, NaN, NaN]);
+      var hc = C.harmonizeSpo2Covered(lone);
+      T.ok('a lone measured second keeps its value and reads covered=1', hc.data[4] === 93 && hc.covered[4] === 1, 'value=' + hc.data[4] + ' covered=' + hc.covered[4]);
+      T.ok('…and the window it could hold is the full 8 s', hc.window[4] === 8 && hc.avgS === 8, 'window=' + hc.window[4] + ' avgS=' + hc.avgS);
+      var zeros = 0;
+      for (var i = 0; i < hc.covered.length; i++) if (hc.covered[i] === 0 && !isFinite(hc.data[i])) zeros++;
+      T.eq('covered is 0 exactly where the value is absent', zeros, 9, 'covered=' + Array.from(hc.covered).join(','));
+      var part = C.harmonizeSpo2Covered(Float64Array.from([96, 96, 96, NaN, NaN, NaN, NaN, NaN, NaN, NaN]));
+      T.ok('a 3-of-8 window publishes its count, below the window it could hold', part.covered[1] === 3 && part.covered[1] < part.window[1], part.covered[1] + ' of ' + part.window[1]);
+      var full = C.harmonizeSpo2Covered(
+        Float64Array.from({ length: 20 }, function () {
+          return 95;
+        })
+      );
+      var allMatch = true;
+      for (var j = 0; j < full.covered.length; j++) if (full.covered[j] !== full.window[j]) allMatch = false;
+      T.ok('a night with no absence reads covered === window at every second', allMatch && full.covered[10] === 8, 'interior covered=' + full.covered[10]);
+      // ── back-compatible: every present caller of the 2-argument form reads the same series ──
+      var d2 = Float64Array.from([96, 96, 96, 96, NaN, 92, 92, 92, 92, 92]);
+      var plain = C.harmonizeSpo2(d2),
+        both = C.harmonizeSpo2Covered(d2);
+      var same = plain.length === both.data.length;
+      for (var k = 0; k < plain.length; k++) if (!(isNaN(plain[k]) ? isNaN(both.data[k]) : plain[k] === both.data[k])) same = false;
+      T.ok('harmonizeSpo2 returns exactly harmonizeSpo2Covered().data', same, 'plain=' + Array.from(plain).join(',') + ' covered-form=' + Array.from(both.data).join(','));
+    });
+
     group('Stage-lab — GBDT, HMM, kappa, absence and the WFDB adapter (STAGE-LAB)', 'staging · gbdt · hmm · absence', function (T) {
       var SL = env.StageLab;
       if (!SL) {

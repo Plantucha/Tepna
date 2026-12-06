@@ -538,7 +538,13 @@ function buildOne(cohort, dir, cache, id, blocks, harm, tagOverride = null) {
     writeFileSync(p.meta, JSON.stringify({ id, skipped: `SpO2 valid ${(valid * 100).toFixed(0)} % < 50 %` }));
     return 'none';
   }
-  if (harm && night.signals.spo2) night.signals.spo2 = { fs: 1, data: Core.harmonizeSpo2(night.signals.spo2.data) }; // one virtual oximeter
+  if (harm && night.signals.spo2) {
+    // one virtual oximeter. ∅ — the harmoniser's per-second covered count travels ON the signal, so a
+    // value backed by one measured second does not read as a full 8 s mean downstream. The feature
+    // layout does not read it: a new column moves the fitted inputs and owes a re-fit.
+    const hs = Core.harmonizeSpo2Covered(night.signals.spo2.data);
+    night.signals.spo2 = { fs: 1, data: hs.data, covered: hs.covered, window: hs.window, avgS: hs.avgS };
+  }
   if (blocks.includes('ecg-hrv')) {
     const raw = night.ecgRaw || (ECG_SOURCES[cohort] ? ECG_SOURCES[cohort](dir, id) : null),
       beats = raw ? ecgBeats(raw.data, Math.round(raw.fs)) : null;

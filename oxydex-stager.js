@@ -36,7 +36,7 @@
  * Pure except the DOM wiring at the bottom, which only runs inside a page. Exports through one list
  * (the owned bundler leaves `export function` in place and strips `export const`'s binding).
  */
-import { EPOCH_S, STAGES, harmonizeSpo2, nightFeatures } from './tools/stage-lab-core.mjs';
+import { EPOCH_S, STAGES, harmonizeSpo2Covered, nightFeatures } from './tools/stage-lab-core.mjs';
 import { loadMembers, loadWeights, seqnetForward, viterbi } from './tools/seqnet-infer.mjs';
 import { fromIndexed, summarize } from './hypno-export.js';
 
@@ -65,7 +65,12 @@ function nightFromSeries(spo2Series, hrSeries) {
   const nEpochs = Math.floor(len / EPOCH_S);
   if (nEpochs < 1) return null;
   const signals = {};
-  if (spo2Series && spo2Series.length) signals.spo2 = { fs: 1, data: harmonizeSpo2(seriesToSignal(spo2Series, 50, 100)) };
+  if (spo2Series && spo2Series.length) {
+    // ∅ — the harmoniser's per-second covered count travels ON the signal. A second whose centred
+    // window holds one measured neighbour is still a value, and `covered` is how many seconds back it.
+    const hs = harmonizeSpo2Covered(seriesToSignal(spo2Series, 50, 100));
+    signals.spo2 = { fs: 1, data: hs.data, covered: hs.covered, window: hs.window, avgS: hs.avgS };
+  }
   if (hrSeries && hrSeries.length) signals.pulse = { fs: 1, data: seriesToSignal(hrSeries, 30, 200) };
   return { nEpochs, signals };
 }
