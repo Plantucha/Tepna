@@ -3,6 +3,7 @@
 """The `no_host_journal` fixture: six journal readers, all null, and a named reader still wins."""
 
 import datetime as dt
+import inspect
 
 import pytest
 
@@ -15,7 +16,11 @@ DEV = [{"name": "Polar H10 0284", "model": "H10"}]
 
 def test_the_six_reader_names_are_the_ones_audit_night_takes():
     assert list(journal_nulls.READER_NAMES) == SIX
-    assert set(SIX) <= set(loss_audit.audit_night.__kwdefaults__)
+    # the signature, never `__kwdefaults__`: mutmut 3.9 wraps each function in a `(*args, **kwargs)`
+    # trampoline whose `__kwdefaults__` is None, and `inspect.signature` follows its `__wrapped__`
+    params = inspect.signature(loss_audit.audit_night).parameters.values()
+    kw = {p.name for p in params if p.kind is p.KEYWORD_ONLY and p.default is not p.empty}
+    assert set(SIX) <= kw
 
 
 def test_five_null_readers_report_unavailable_whatever_they_are_asked():
