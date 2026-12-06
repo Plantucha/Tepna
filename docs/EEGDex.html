@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2347b446ce12" data-compute-hash="c446f78c17cd">
+<html lang="en" data-manifest-hash="2107ddc37bf6" data-compute-hash="0014db6f1bf4">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-JnJ85GLjJYizW+NKDJefmhDymanfB6Nyeiu16btHR9w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-l/1nEFDBijmAGlGhex+306liT8MpQA5SjIpFYZAoE6A=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-ABgRIoBgJXJttXlRfsSe5PrwK+qydqazJMs+WFxDZqI=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g1vPcu2QwlNjgBKZpg6r/6NUjgL1YyRwPqj6wtQO+lg=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.7.0</title>
@@ -4232,7 +4232,17 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
-      'rowsDropped'
+      'rowsDropped',
+      /* `coverage` on the per-element block, the twin of the `recording.coverage` key declared
+         above and the same content per night: `{ kind, spanSec, segments[], recordedSec, n,
+         source }`, which `dex-export.js coverageFromSegments` builds. Measured 2026-12-06 on a
+         two-segment OxyDex night — the scrub reported `scrubDropped: ["nights[].coverage"]`, so a
+         multi-night export left the app with no coverage on any night, and a ring dropout counted
+         as recorded time in the consumer. The envelope twin survived the same scrub, which is why
+         a single-night export kept its claim and every multi-night one lost it. It names no
+         device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
+         and `recording.startEpochMs` already state. */
+      'coverage'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -8607,6 +8617,23 @@ global.EegRegistry = {
  * is a legal value in every one of these columns, so the tests read finiteness
  * and never truthiness. The conversion of NaN to the suite's `null` happens one
  * layer out, in the evaluator, where the contract is JSON.
+ *
+ * ── THE FIXED DENOMINATOR OF TWO FITTED FLAGS (Shrike report 338) ────────────
+ * `eeg.ev.alpha` sums one flag per second and divides by a flat 30, and a second
+ * nobody measured takes the `0` branch of that flag: every comparison against a
+ * NaN spectrum is false. A half-measured epoch therefore states half the real
+ * share, and the column guard keeps that epoch at 15 measured seconds.
+ * `eeg.ev.arousal` writes a 0 for an epoch whose 10 s lead-in held too little
+ * signal to run the stability test at all.
+ *
+ * THIS FILE CORRECTS NEITHER QUANTITY. Both are inputs of the fit, the files
+ * that produced the coefficients sit outside this repository, and the rule above
+ * forbids a changed order of operations. It publishes the POPULATION beside each
+ * flag instead: every `epochEvidence` record carries `alphaSeconds`,
+ * `alphaSecondsDecidable`, `alphaDenominatorSeconds` and `arousalUntested`, and
+ * `eegBlockExtract` returns a `coverage` census over the night. A reader divides
+ * the numerator by the decidable count for the honest share. A re-fit of the two
+ * coefficients is a residue row, never an edit here.
  */
 
 (function (root) {
@@ -9070,8 +9097,10 @@ global.EegRegistry = {
       ev = [];
     for (let s = 0; s < S; s++) alphaSec[s] = sp.alpha[s] > 0 && sp.alpha[s] >= C.alphaPeak * sp.low[s] && sp.alpha[s] >= C.alphaPeak * sp.high[s] ? 1 : 0;
     /* Runs of at least 3 fast seconds. A second is fast when its 18–45 Hz power is at least 3 times the median of the
-     10 s before the run began, or when `extra` says so. [start, end, stable]: stable = 10 s before the run with at
-     least half of them measured and at most 2 of them `quietMark`ed. */
+     10 s before the run began, or when `extra` says so. [start, end, stable, untested]: stable = 10 s before the run with at
+     least half of them measured and at most 2 of them `quietMark`ed. `untested` says the stability
+     test could not run at all: fewer than half the lead-in seconds held a measurement, so `ref` is
+     NaN and no comparison against it decides anything. */
     const runsOf = (extra, quietMark) => {
       const out = [];
       for (let s = 0; s < S; ) {
@@ -9090,7 +9119,7 @@ global.EegRegistry = {
         }
         let e = s;
         while (e < S && fast(e)) e++;
-        if (e - s >= C.arousalMinS) out.push([s, e, s >= C.arousalQuietS && enough && marked <= C.arousalQuietAlpha]);
+        if (e - s >= C.arousalMinS) out.push([s, e, s >= C.arousalQuietS && enough && marked <= C.arousalQuietAlpha, !enough]);
         s = e;
       }
       return out;
@@ -9108,8 +9137,20 @@ global.EegRegistry = {
     for (const e of spind) for (let t = Math.max(0, Math.floor(e.t0) - 1); t <= Math.min(S - 1, Math.floor(e.t1) + 1); t++) spSec[t] = 1;
     const alphaA = (t) => alphaSec[t] === 1 && spSec[t] === 0;
     // 3. arousals: a fast run (power or alpha) after 10 s of stable signal; it belongs to the epoch in which it starts
-    const arousal = new Uint8Array(nE);
-    for (const [s, , stable] of runsOf(alphaA, alphaA)) if (stable && Math.floor(s / 30) < nE) arousal[Math.floor(s / 30)] = 1;
+    const arousal = new Uint8Array(nE),
+      /* A RUN WHOSE TEST COULD NOT RUN IS NOT A QUIET EPOCH. `stable` reads false for three
+         separate reasons, and one of them alone is an absence: the 10 s lead-in held fewer than
+         half its seconds measured, so `enough` is false and `ref` is NaN. The other two are
+         measurements — the run starts inside the record's first 10 s, or the lead-in carried
+         alpha. The flag below cannot say which, so the record carries the absence under its own
+         name and `eeg.ev.arousal` keeps the number the coefficients describe. */
+      arousalUntested = new Uint8Array(nE);
+    for (const [s, , stable, untested] of runsOf(alphaA, alphaA)) {
+      const ep = Math.floor(s / 30);
+      if (ep >= nE) continue;
+      if (stable) arousal[ep] = 1;
+      else if (untested) arousalUntested[ep] = 1;
+    }
     const sw = detectSlowWaves(x, fs, crit),
       swShare = slowWaveFraction(sw, nE),
       eyes = eye ? detectEyeMovements(eye, fs, C.eye) : null,
@@ -9151,11 +9192,24 @@ global.EegRegistry = {
     }
     const med = medianOf(Array.from(hf).filter((v, ep) => Number.isFinite(v) && measured[ep] >= minMeasured));
     for (let ep = 0; ep < nE; ep++) {
-      let al = 0;
-      for (let s = ep * 30; s < (ep + 1) * 30 && s < S; s++) al += alphaSec[s];
+      let al = 0,
+        alDecidable = 0;
+      for (let s = ep * 30; s < (ep + 1) * 30 && s < S; s++) {
+        al += alphaSec[s];
+        if (Number.isFinite(sp.alpha[s]) && Number.isFinite(sp.low[s]) && Number.isFinite(sp.high[s])) alDecidable++;
+      }
       ev.push({
         measured: measured[ep],
         alphaShare: al / 30,
+        /* THE SHARE ABOVE RIDES A FIXED 30, AND THESE THREE FIELDS SAY SO. `alphaSeconds` is the
+           numerator, `alphaSecondsDecidable` counts the seconds whose three spectra were all
+           finite, and the denominator is the constant the fit read. A reader takes the honest
+           share from the first two. The fitted column keeps the number the coefficients
+           describe, and the sibling `eeg.ev.spd` keeps its own measured-minute denominator. */
+        alphaSeconds: al,
+        alphaSecondsDecidable: alDecidable,
+        alphaDenominatorSeconds: 30,
+        arousalUntested: arousal[ep] !== 1 && arousalUntested[ep] === 1,
         hfRatio: med > 0 ? hf[ep] / med : NaN,
         swShare: swShare[ep],
         spindles: nSp[ep],
@@ -9365,7 +9419,7 @@ global.EegRegistry = {
       g = night.signals && night.signals.eeg,
       cols = EEG_NAMES.map(() => new Float64Array(n).fill(NaN)),
       col = Object.fromEntries(EEG_NAMES.map((nm, i) => [nm, cols[i]]));
-    if (!g || !g.data) return { names: EEG_NAMES, cols };
+    if (!g || !g.data) return { names: EEG_NAMES, cols, coverage: _blockCoverage(n, null) };
     const x = g.data,
       fs = g.fs,
       L = Math.round(EPOCH_S * fs),
@@ -9388,10 +9442,11 @@ global.EegRegistry = {
       meas[e] = fin / L;
     }
     const amp = nightAmplitude(x, fs);
+    let ev = null;
     if (amp > 0) {
       const k = AMP72.refUv / amp,
-        xs = Float64Array.from(x, (v) => v * k),
-        ev = epochEvidence(xs, fs, { eye: xs });
+        xs = Float64Array.from(x, (v) => v * k);
+      ev = epochEvidence(xs, fs, { eye: xs });
       for (let e = 0; e < n && e < ev.length; e++) {
         const r = ev[e];
         if (!(r.measured >= EEGBLOCK.minMeasured)) continue;
@@ -9405,7 +9460,48 @@ global.EegRegistry = {
         col['eeg.ev.arousal'][e] = r.arousal ? 1 : 0;
       }
     }
-    return { names: EEG_NAMES, cols };
+    return { names: EEG_NAMES, cols, coverage: _blockCoverage(n, ev) };
+  }
+
+  /* THE CENSUS THAT NAMES THE POPULATION BEHIND THE TWO FLAGS (Shrike report 338). It changes no
+     column: `eeg.ev.alpha` keeps its fixed denominator and `eeg.ev.arousal` keeps its 0, because
+     a fit this repository does not hold read both. What a consumer gains is the means to tell a
+     halved share from a real one, and an untested epoch from a quiet one.
+
+     `basis` is one token for what the census could look at, and the two counts stand under their
+     own names beside it. AN ABSENT EVIDENCE LIST IS NOT A ZERO COUNT: a night with no signal, or
+     one whose amplitude is not positive, produced no record to count, so every count reads `null`
+     and the basis says so. The epoch lists hold indices, never a clock — this file holds none. */
+  function _blockCoverage(nEpochs, ev) {
+    const out = {
+      basis: 'no-evidence-records',
+      epochs: nEpochs,
+      valued: null,
+      alphaDenominatorSeconds: EPOCH_S,
+      alphaPartlyDecidable: null,
+      alphaPartlyDecidableEpochs: null,
+      arousalUntested: null,
+      arousalUntestedEpochs: null
+    };
+    if (!ev) return out;
+    const partly = [],
+      untested = [];
+    let valued = 0;
+    for (let e = 0; e < nEpochs && e < ev.length; e++) {
+      const r = ev[e];
+      /* The same floor the column write uses, so the census population is the published one. */
+      if (!(r.measured >= EEGBLOCK.minMeasured)) continue;
+      valued++;
+      if (r.alphaSecondsDecidable < r.alphaDenominatorSeconds) partly.push(e);
+      if (r.arousalUntested) untested.push(e);
+    }
+    out.basis = 'epoch-populations-counted';
+    out.valued = valued;
+    out.alphaPartlyDecidable = partly.length;
+    out.alphaPartlyDecidableEpochs = partly;
+    out.arousalUntested = untested.length;
+    out.arousalUntestedEpochs = untested;
+    return out;
   }
 
   root.EEGFEAT = {
@@ -14818,7 +14914,12 @@ global.EegRegistry = {
       for (j = 0; j < got.cols.length; j++) r.push(got.cols[j][i]);
       rows.push(r);
     }
-    return { rows: rows, nEp: nEp };
+    /* THE CENSUS TRAVELS WITH THE ROWS (Shrike report 338). `eeg.ev.alpha` rides a fixed 30 s
+       denominator and `eeg.ev.arousal` writes a 0 for an epoch nobody could test, because a fit
+       outside this repository read both numbers. The feature block counts those two populations
+       per night, and this road carries the count to whichever model reads the rows, so no reader
+       of a stage re-derives it. Neither model changes its answer for it. */
+    return { rows: rows, nEp: nEp, coverage: got.coverage };
   }
 
   function formulaStages(rec, model) {
