@@ -51,6 +51,10 @@
     opts = opts || {};
     var glucKind = opts.gluc || 'flat';
     var P = PROFILES[profile] || PROFILES.baseline;
+    /* §∅ — THE PROFILE THE CALLER ASKED FOR IS NOT ALWAYS THE PROFILE THIS RUN USED. An id the
+       table does not hold falls back to `baseline`, and `resolve` ran the same fallback a second
+       time on its own copy. Both the asked-for id and the used id ride each night now. */
+    var profUsed = PROFILES.hasOwnProperty(profile) ? profile : 'baseline';
     var N = Math.max(1, nDays | 0);
     var walk = S.mulberry32((BASE_SEED ^ 0x5bd1e995) >>> 0); // persistent drift RNG
     var sev = 1; // shared severity factor ~1
@@ -81,18 +85,40 @@
         rsaGain: Math.max(0.4, jit(P.rsaGain / sev, 0.15)),
         story: P.label + ' · day ' + (i + 1) + '/' + N
       };
-      tls.push(S.masterTimeline(cfg, seed));
+      var tl = S.masterTimeline(cfg, seed);
+      /* §∅ — A SYNTHETIC NIGHT CARRIED NO MARKER, so the only thing that said "synthetic" was an
+         opt-in `chip()` call in the app. A node that did not call it published the generator's
+         output through the same path a dropped recording takes, and one consumer did exactly that.
+         The marker rides the night itself now, so a caller cannot forget it. */
+      tl.synthetic = true;
+      tl.syntheticProfile = profUsed;
+      tl.syntheticRequested = typeof profile === 'string' ? profile : null;
+      tl.syntheticSeed = seed;
+      tl.syntheticGenerator = 'dex-patient-gen';
+      tls.push(tl);
     }
     return tls;
   }
 
-  // Resolve a request → { tls, profile, days, label }.
+  // Resolve a request → { tls, profile, days, label, synthetic, requested, seed, generator }.
   function resolve(profile, nDays, opts) {
     var prof = PROFILES.hasOwnProperty(profile) ? profile : 'baseline';
     var days = Math.max(1, nDays | 0 || 1);
     var tls = buildNights(prof, days, opts);
     if (!tls) return null;
-    return { tls: tls, profile: prof, days: days, label: PROFILES[prof].label };
+    /* §∅ — the marker rides the ANSWER as well as each night, so a consumer that reads the record
+       and never touches a timeline still knows what it holds. `requested` names the id the caller
+       passed, so a silent fallback to `baseline` is visible to the surface that prints the chip. */
+    return {
+      tls: tls,
+      profile: prof,
+      days: days,
+      label: PROFILES[prof].label,
+      synthetic: true,
+      requested: typeof profile === 'string' ? profile : null,
+      seed: BASE_SEED,
+      generator: 'dex-patient-gen'
+    };
   }
 
   // Read profile + days from two DOM controls (by id), then resolve.
@@ -102,9 +128,13 @@
     return resolve(pf ? pf.value : 'baseline', dy ? +dy.value : 1);
   }
 
-  // Short chip caption, e.g. "synthetic · 7-day · untreated OSA".
+  /* Short chip caption, e.g. "synthetic · 7-day · untreated OSA". §∅ — the caption is the only
+     place a reader learns the data is generated, so it REFUSES a record that carries no marker
+     rather than printing the word over an unknown object. A fallback profile says so. */
   function chip(r) {
-    return 'synthetic · ' + r.days + '-day · ' + r.label;
+    if (!r || r.synthetic !== true) return 'unmarked generator record — no synthetic marker';
+    var fell = r.requested != null && r.requested !== r.profile;
+    return 'synthetic · ' + r.days + '-day · ' + r.label + (fell ? ' (asked for "' + r.requested + '")' : '');
   }
 
   // ── injected stylesheet (single source — mirrors the metric-registry pattern) ──
@@ -116,7 +146,12 @@
     '.synth-line .synth-days{display:inline-flex;align-items:center;gap:4px}' +
     '.synth-link{background:none;border:none;color:var(--blue);font:inherit;font-size:11.5px;' +
     'font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:0}' +
-    '.synth-link:hover{color:var(--teal)}';
+    '.synth-link:hover{color:var(--teal)}' +
+    /* §∅ — the one surface that tells a reader the table holds generated nights. It ships with the
+       module, so a node that adds the span needs no per-app rule. */
+    '.synth-chip{display:none;padding:2px 8px;border-radius:999px;background:var(--surface);' +
+    'border:1px solid var(--border);color:var(--text2);font-size:11px;font-weight:600}' +
+    '.synth-chip.show{display:inline-block}';
   function injectCSS() {
     try {
       if (document.getElementById('dex-synth-css')) return;
