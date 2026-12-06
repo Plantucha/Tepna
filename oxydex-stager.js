@@ -128,11 +128,43 @@ function tensoriseByNames(feat, names, prefixes) {
   return { X, kin, T, presence };
 }
 
-/** Stage one night with a parsed weights file. Returns null when the night has no whole epoch. */
+/**
+ * Stage one night with a parsed weights file. Returns null when the night has no whole epoch.
+ *
+ * THE CONTROL PATH OBEYS THE NODE'S ONE RULE (Shrike report 365). It read no policy, so a night with
+ * no measured SpO2 column reached the card as four stage minutes. A night rule now refuses the whole
+ * night by name, and the epoch rule counts the refusals beside the minutes. The minutes stay the
+ * count over every DECODED epoch, and `minutesBasis` says so.
+ */
 function stageNight(parsed, night) {
   if (!night) return null;
   const { model, meta, prefixes } = parsed;
   const feat = nightFeatures(night, BLOCKS_USED);
+  const nEpochsIn = feat.X.length / feat.k;
+  for (const rule of OXY_STAGE_POLICY.night) {
+    if (!blockMeasured(feat, rule.prefix)) {
+      /* THE FLAGS OF A REFUSED NIGHT ARE MEASURED HERE, never written as zeros: the tensor that
+         usually carries them never runs on this arm (CLAUDE.md §∅). */
+      const pres = {};
+      for (const b of BLOCKS_USED) pres[b] = blockMeasured(feat, b + '.') ? 1 : 0;
+      return {
+        epochSec: EPOCH_S,
+        nEpochs: nEpochsIn,
+        stages: null,
+        proba: null,
+        confidence: null,
+        meanConfidence: null,
+        lowConfidencePct: null,
+        minutes: null,
+        minutesBasis: 'refused',
+        scored: 0,
+        refused: nEpochsIn,
+        refusedReason: rule.reason,
+        presence: { spo2: pres.spo2, pulse: pres.pulse, motion: pres.motion },
+        model: controlModelFacts(meta)
+      };
+    }
+  }
   const { X, T, presence } = tensoriseByNames(feat, meta.names, prefixes);
   const r = seqnetForward(model, X, T);
   const K = r.K;
@@ -148,6 +180,18 @@ function stageNight(parsed, night) {
   STAGES.forEach((s, i) => {
     minutes[s.toLowerCase()] = (counts[i] * EPOCH_S) / 60;
   });
+  /* THE EPOCH RULE OF THE NODE, COUNTED ON THIS PATH TOO. The decoder answers every epoch, so the
+     minutes above hold every epoch; `refused` states how many of them the node's own rule would not
+     publish. A reader of four minute figures needs that count beside them. */
+  const ruled = [];
+  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(OXY_STAGE_POLICY.epoch.prefix)) ruled.push(j);
+  let refused = 0;
+  if (ruled.length)
+    for (let t = 0; t < T; t++) {
+      let miss = 0;
+      for (const j of ruled) if (!Number.isFinite(feat.X[t * feat.k + j])) miss++;
+      if (miss / ruled.length >= OXY_STAGE_POLICY.epoch.threshold) refused++;
+    }
   return {
     epochSec: EPOCH_S,
     nEpochs: T,
@@ -157,15 +201,24 @@ function stageNight(parsed, night) {
     meanConfidence: hs.meanConfidence,
     lowConfidencePct: hs.lowConfidencePct,
     minutes,
+    minutesBasis: 'every-decoded-epoch',
+    scored: T - refused,
+    refused,
+    refusedReason: refused ? OXY_STAGE_POLICY.epoch.reason : null,
     presence: { spo2: presence[0], pulse: presence[1], motion: presence[2] },
-    model: {
-      tag: meta.tag || null,
-      fold: meta.fold != null ? meta.fold : null,
-      innerValKappa: meta.inner_val_kappa != null ? meta.inner_val_kappa : null,
-      classWeight: meta.class_weight || null,
-      cohorts: typeof meta.cohorts === 'string' ? meta.cohorts.split(',').length : null,
-      random: !!meta.random
-    }
+    model: controlModelFacts(meta)
+  };
+}
+
+/** The control file's own facts, read by both arms of `stageNight`. */
+function controlModelFacts(meta) {
+  return {
+    tag: meta.tag || null,
+    fold: meta.fold != null ? meta.fold : null,
+    innerValKappa: meta.inner_val_kappa != null ? meta.inner_val_kappa : null,
+    classWeight: meta.class_weight || null,
+    cohorts: typeof meta.cohorts === 'string' ? meta.cohorts.split(',').length : null,
+    random: !!meta.random
   };
 }
 
@@ -483,12 +536,38 @@ function netOpen(parsed, spo2Series, hrSeries) {
     return { answer: { err: (e && e.message) || String(e) } };
   }
   const T = tensor.T;
+  /* THE RULED COLUMN FAMILIES, READ BEFORE ANY ANSWER (Shrike report 365). `ruled` is the family the
+     epoch rule weighs, and `fams` is every family a night rule names. The epoch rule weighs `spo2.`
+     alone, so an epoch whose pulse columns are all absent cleared it and reached the strip with
+     `reason: null`. The counts below say what each epoch rests on; the rule itself is unchanged. */
+  const ruled = [];
+  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(OXY_STAGE_POLICY.epoch.prefix)) ruled.push(j);
+  if (!ruled.length)
+    return {
+      answer: {
+        err: 'the refusal policy weighs the column family "' + OXY_STAGE_POLICY.epoch.prefix + '", which this layout does not produce'
+      }
+    };
+  const fams = OXY_STAGE_POLICY.night.map((rule) => {
+    const name = rule.prefix.replace(/\.$/, '');
+    const cols = [];
+    for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(rule.prefix)) cols.push(j);
+    return { name, cols };
+  });
+  const blockInputs = {};
+  for (const f of fams) blockInputs[f.name] = f.cols.length;
   const base = {
     engine: 'net',
     id: parsed.id,
     classes: parsed.classes,
     nEpochs: T,
     epochSec: OXY_STAGE_EPOCH_S,
+    /* THE POPULATION OF THE RULE, beside the answers it rules. `presenceScope` names the reach of the
+       presence flags the network reads: one flag per block for the WHOLE night. */
+    ruledPrefix: OXY_STAGE_POLICY.epoch.prefix,
+    ruledInputs: ruled.length,
+    blockInputs: blockInputs,
+    presenceScope: 'night-global',
     limits: OXY_NET_LIMITS,
     members: parsed.members.length,
     release: parsed.source ? `${parsed.source.project || ''} ${parsed.source.release || ''}`.trim() : null,
@@ -498,20 +577,46 @@ function netOpen(parsed, spo2Series, hrSeries) {
   /* THE NIGHT RULES, IN THE RULED ORDER, and the first that fires names every epoch. */
   for (const rule of OXY_STAGE_POLICY.night) {
     if (!blockMeasured(feat, rule.prefix)) {
-      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason }));
+      /* A NIGHT RULE FIRES BEFORE THE EPOCH RULE RUNS, so no epoch of this answer holds a measured
+         count. `nMeasured` travels as `null` rather than as a 0 that reads as a measurement. */
+      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason, nMeasured: null, nInputs: ruled.length, measuredByBlock: null }));
       return { answer: { ...base, epochs, scored: 0, refused: T } };
     }
   }
-  /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch. */
-  const cols = [];
-  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(OXY_STAGE_POLICY.epoch.prefix)) cols.push(j);
+  /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch.
+     `measuredAt` and `byBlock` hold the other half of that fraction, one count per epoch and one per
+     ruled family. The fitted formula of this node already carries the pair (`nMeasured`, `nInputs`
+     in `stage-formula.js`); the network path dropped both. Neither count enters the tensor. */
   const refusedAt = new Uint8Array(T);
+  const measuredAt = new Int32Array(T);
+  const byBlock = fams.map(() => new Int32Array(T));
   for (let t = 0; t < T; t++) {
+    for (let b = 0; b < fams.length; b++) {
+      let m = 0;
+      for (const j of fams[b].cols) if (Number.isFinite(feat.X[t * feat.k + j])) m++;
+      byBlock[b][t] = m;
+    }
     let miss = 0;
-    for (const j of cols) if (!Number.isFinite(feat.X[t * feat.k + j])) miss++;
-    if (cols.length && miss / cols.length >= OXY_STAGE_POLICY.epoch.threshold) refusedAt[t] = 1;
+    for (const j of ruled) if (!Number.isFinite(feat.X[t * feat.k + j])) miss++;
+    measuredAt[t] = ruled.length - miss;
+    if (miss / ruled.length >= OXY_STAGE_POLICY.epoch.threshold) refusedAt[t] = 1;
   }
-  return { job: { parsed, base, X: tensor.X, T, K: parsed.classes.length, refusedAt, sum: new Float64Array(T * parsed.classes.length), next: 0 } };
+  return {
+    job: {
+      parsed,
+      base,
+      X: tensor.X,
+      T,
+      K: parsed.classes.length,
+      refusedAt,
+      measuredAt,
+      nInputs: ruled.length,
+      famNames: fams.map((f) => f.name),
+      byBlock,
+      sum: new Float64Array(T * parsed.classes.length),
+      next: 0
+    }
+  };
 }
 function netStep(job) {
   const m = job.parsed.members[job.next];
@@ -521,13 +626,20 @@ function netStep(job) {
   return job.next < job.parsed.members.length;
 }
 function netFinish(job) {
-  const { T, K, sum, refusedAt, parsed } = job;
+  const { T, K, sum, refusedAt, measuredAt, nInputs, famNames, byBlock, parsed } = job;
   const n = parsed.members.length;
   const epochs = new Array(T);
   let scored = 0;
   for (let t = 0; t < T; t++) {
+    /* EVERY RECORD CARRIES ITS OWN POPULATION, refused or scored (Shrike report 365). `nMeasured`
+       counts the ruled family in THIS epoch, and `measuredByBlock` counts every family a night rule
+       names. An epoch with no measured pulse column now says so, and the rule still weighs `spo2.`
+       alone, so no stage moves. */
+    const mb = {};
+    for (let b = 0; b < famNames.length; b++) mb[famNames[b]] = byBlock[b][t];
+    const pop = { nMeasured: measuredAt[t], nInputs: nInputs, measuredByBlock: mb };
     if (refusedAt[t]) {
-      epochs[t] = { stage: null, posterior: null, reason: OXY_STAGE_POLICY.epoch.reason };
+      epochs[t] = { stage: null, posterior: null, reason: OXY_STAGE_POLICY.epoch.reason, ...pop };
       continue;
     }
     const post = new Array(K);
@@ -536,7 +648,7 @@ function netFinish(job) {
       post[c] = sum[t * K + c] / n;
       if (post[c] > post[arg]) arg = c;
     }
-    epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null };
+    epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null, ...pop };
     scored++;
   }
   return { ...job.base, epochs, scored, refused: T - scored };

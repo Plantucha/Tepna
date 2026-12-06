@@ -4060,7 +4060,30 @@ function nightDetail(n, idx) {
       metric('REM', sm.rem != null ? Math.round(sm.rem) : '—', 'min', '', 'secondary', 'data-key="d_stager_rem"') +
       metric('Epochs', st.nEpochs, '× 30 s', '', 'secondary', 'data-key="d_stager_epochs"') +
       '</div>';
+    /* THE FOUR MINUTE FIGURES NAME THEIR POPULATION (Shrike report 365). The decoder answers every
+       epoch, so the minutes count every epoch; the node's own epoch rule would publish fewer. The
+       two non-control sections print the same tally, and this card printed none. */
+    if (st.scored != null)
+      html +=
+        '<div class="cite-note">' +
+        st.scored +
+        ' of ' +
+        st.nEpochs +
+        ' epochs scored · ' +
+        st.refused +
+        ' refused' +
+        (st.refused && st.refusedReason ? ' (' + escHTML(st.refusedReason) + ')' : '') +
+        ' · the minutes count every decoded epoch</div>';
     html += '</div>'; // /.sec-section secondary
+  } else if (n.stager && n.stager.refusedReason && n.stager.minutesBasis === 'refused') {
+    /* A NIGHT RULE OF THE NODE REFUSED THE WHOLE NIGHT, and the card says which rule. Without this
+       branch the refusal drew no section at all, and an absent card states nothing. */
+    html +=
+      '<div class="sec-section" data-tier="secondary"><div class="sec-label">Sleep Stages <span class="cite-note">not staged — ' +
+      escHTML(n.stager.refusedReason) +
+      ' (' +
+      n.stager.nEpochs +
+      ' epochs refused)</span></div></div>';
   } else if (n.stagerError) {
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Sleep Stages <span class="cite-note">not staged — ' + escHTML(n.stagerError) + '</span></div></div>';
   }
