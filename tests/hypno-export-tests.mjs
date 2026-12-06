@@ -58,6 +58,29 @@ const T0 = Date.UTC(2026, 10, 2, 23, 0, 0); // floating 2026-11-02 23:00:00
   ok(s.awakenings === 2, 'two awakenings; the final wake is not one');
   ok(s.minutes.Wake === 3 && s.sleepMin === 2, 'minutes from epochs');
   ok(s.meanConfidence === null && s.lowConfidencePct === null, 'no confidence → its read is null');
+  ok(s.reason === null, 'a night that scored names no refusal reason');
+}
+
+// ── §∅ summarize: a night NOTHING scored publishes no pooled figure (SNF-1) ──
+{
+  /* THE DEFECT. Every figure below pools the scored epochs, and the accumulators start at 0, so a
+     night whose every epoch is null read `sleepMin: 0` and `awakenings: 0` — four zeros over nothing
+     measured, shipped by `toJson` in `summary`. The ECGDex stager reaches this state by its own night
+     rule: 30 s of beats cannot fill the ruled `ecg.` block, so it refuses all of one epoch. */
+  const none = summarize({ stages: [null, null, null], epochSec: 30 });
+  ok(none.minutes === null && none.sleepMin === null, '§∅ nothing scored → no stage minutes and no sleep total, never 0');
+  ok(none.awakenings === null && none.sleepOnsetMin === null, '§∅ nothing scored → no awakening count and no onset, never 0');
+  ok(none.reason === 'no-scored-epoch', `§∅ the refusal names the rule that left the pool empty: ${none.reason}`);
+  ok(none.epochs === 3 && none.scored === 0, 'ANTI-VACUITY · the two counts that WERE measured stay numbers: 3 epochs, 0 scored');
+  /* CONTROL · one scored epoch out of the same three keeps every figure, so the empty pool is the
+     cause and not the night's length. A one-epoch night is NOT what this leg refuses. */
+  const one = summarize({ stages: [null, 'Light', null], epochSec: 30 });
+  ok(one.sleepMin === 0.5 && one.minutes.Light === 0.5 && one.awakenings === 0, `CONTROL · one scored epoch of three keeps its half minute: ${one.sleepMin}`);
+  ok(summarize({ stages: ['Wake'], epochSec: 30 }).sleepMin === 0, 'CONTROL · a measured all-Wake night keeps its MEASURED zero sleep total');
+  /* THE EXPORT IS THE CONSUMER THAT SHIPPED THE ZEROS. */
+  const j = toJson({ stages: [null, null], epochSec: 30, startMs: T0, confidence: null });
+  ok(j.summary.sleepMin === null && j.summary.reason === 'no-scored-epoch', 'the lossless file carries the refusal, not a zero');
+  throws(() => toViewerCsv({ stages: [null, null], epochSec: 30, startMs: T0 }), /no scored epoch/, 'the viewer CSV refuses the same night one line before it reads minutes.Wake');
 }
 
 // ── the viewer raster: 5-min epochs → ten 30 s slots each, null → 0 ──

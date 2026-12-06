@@ -158076,6 +158076,23 @@
          no policy gets stages on every epoch, which is why the policy is pinned above. */
       var bare = S.stages(model, nightOf(pin.parity.cases.no_beats), null);
       T.eq('with no policy the engine refuses nothing, even with no beats', bare.refused, 0);
+      /* SNF-1 · §∅ — A RULE THAT COVERS NOTHING COUNTS NOTHING. With no policy there is no ruled
+         block, so `nMeasured` and `nInputs` were a pair of ZEROS that read as "0 of 0 measured".
+         `eegdex-dsp.js` calls this function with no policy, so that pair shipped on every epoch of
+         every EEGDex formula night. Both are null now, and the substitution count is what a reader
+         of ANY epoch can always ask for: `prepare` writes a 0 in the place of each absent input and
+         hands the network the SHARE, so until now the network saw the substitution and no reader of
+         the posterior did (residue 2026-12-06-stage-formula-prepare-writes-zero-for-an-absent-input). */
+      T.eq('SNF-1 · with no ruled block the measured count is null, never a 0 of 0', bare.epochs[0].nMeasured, null);
+      T.eq('SNF-1 · …and so is the block width', bare.epochs[0].nInputs, null);
+      T.eq('SNF-1 · …while the whole design width IS known', bare.epochs[0].nAll, model.inputs.names.length);
+      T.ok(
+        'SNF-1 · a night with no beat block substituted a 0 for the beat columns, and the epoch now says how many',
+        bare.epochs[0].nSubstituted > 0 && bare.epochs[0].nSubstituted <= bare.epochs[0].nAll,
+        bare.epochs[0].nSubstituted + ' of ' + bare.epochs[0].nAll
+      );
+      T.eq('SNF-1 · CONTROL · a night of measured zeros substituted nothing, so the count is a measured 0', S.stages(model, zeroNight({}), POL).epochs[0].nSubstituted, 0);
+      T.eq('SNF-1 · …and the ruled population still rides a POLICIED epoch, so the null above is the absent rule and not the new field', bnd.epochs[1].nSubstituted, 78);
 
       /* ── A FILE NAMING A KIND THE CODE DOES NOT HOLD MUST THROW ───────────────────────
          Not guess, and not skip the pass. Each leg names the token in the message, because a

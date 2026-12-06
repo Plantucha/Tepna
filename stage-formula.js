@@ -441,25 +441,42 @@
 
     const eb = o.epoch ? byPrefix[o.epoch.prefix] : null;
     if (o.epoch && !eb) throw new Error('the model file holds no input block with prefix ' + o.epoch.prefix);
+    /* THE WHOLE ROW IS THE SUBSTITUTION POPULATION (residue
+       `2026-12-06-stage-formula-prepare-writes-zero-for-an-absent-input`). `prepare` writes 0 in the
+       place of every absent input before the network, and it hands the SHARE to the network in the
+       `miss` column. The network therefore sees the substitution and, until now, no reader of the
+       posterior did. `nSubstituted` is that count per epoch over all `nAll` inputs the model names,
+       so a reader of one stage can ask how much of the epoch the answer rests on, whatever the
+       node's own epoch rule covers. An infinity is MEASURED here, exactly as `prepare` has it
+       (`np.isnan`, never `isfinite`), so the two counts cannot disagree. */
+    const nAll = model.inputs.names.length;
     const epochs = [];
     let scored = 0;
     for (let i = 0; i < n; i++) {
-      let nMeasured = 0;
-      const nInputs = eb ? eb.count : 0;
+      /* §∅ — A RULE THAT COVERS NOTHING COUNTS NOTHING. With no epoch rule handed in, there is no
+         ruled block, so `nMeasured` and `nInputs` were a pair of zeros that read as "0 of 0
+         measured" — a population nothing took. EEGDex's formula path calls this function with no
+         policy (`eegdex-dsp.js`), so that pair shipped on every epoch of every EEGDex night. Both
+         are `null` now, and `nSubstituted` beside them is the count that always exists. */
+      let nMeasured = eb ? 0 : null;
+      const nInputs = eb ? eb.count : null;
       if (eb) {
         for (let j = eb.first; j < eb.first + eb.count; j++) if (_measured(rows[i][j])) nMeasured++;
       }
+      let nSubstituted = 0;
+      for (let j = 0; j < nAll; j++) if (!_measured(rows[i][j])) nSubstituted++;
+      const pop = { nMeasured: nMeasured, nInputs: nInputs, nSubstituted: nSubstituted, nAll: nAll };
       let reason = nightReason;
       if (!reason && eb && nMeasured <= nInputs * (1 - o.epoch.threshold)) reason = o.epoch.reason;
       if (reason) {
-        epochs.push({ stage: null, reason: reason, nMeasured: nMeasured, nInputs: nInputs, posterior: null });
+        epochs.push({ stage: null, reason: reason, ...pop, posterior: null });
         continue;
       }
       const row = p.posterior[i];
       let k = 0;
       for (let j = 1; j < row.length; j++) if (row[j] > row[k]) k = j;
       scored++;
-      epochs.push({ stage: p.classes[k], reason: null, nMeasured: nMeasured, nInputs: nInputs, posterior: row });
+      epochs.push({ stage: p.classes[k], reason: null, ...pop, posterior: row });
     }
     return { id: p.id, classes: p.classes.slice(), epochs: epochs, scored: scored, refused: n - scored };
   }
