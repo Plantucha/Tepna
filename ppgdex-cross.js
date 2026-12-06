@@ -545,6 +545,88 @@
     }
     return block;
   }
+  /* 🔴 F2 (item 311) · THE PER-DAY SLOPE RIDES A CLOCK, AND NO KEY NAMED IT. `crossNight` fits
+     `slopePerDay` on `p.t`, which is each session's `t0Ms`, and the engine region is held
+     byte-identical across six `*-cross.js` files by test group "Cross-Dex constant drift (P12)". So
+     this census sits OUTSIDE that region, in `_ppgDroppedCensus`'s shape, and no number moves.
+     The stamps are HOST stamps, so a refused axis does not make the slope wrong — it leaves it
+     UNQUALIFIED. Reduced coverage annotates and only a discontinuity refuses (owner ruling
+     2026-09-17), so this names the population and refuses nothing.
+     Three shapes carry the verdict, because three realms build the list: a node session holds
+     `hostAxis`, a parsed node-export holds `recording.timing`, and a flattened row holds
+     `timingSource` on itself. An item with none of them counts as UNKNOWN rather than as `'none'`:
+     an unread verdict and a measured absence of timing are different facts (§∅). */
+  function _ppgItemTiming(it) {
+    if (!it || typeof it !== 'object') return { source: null, refused: null, reason: null };
+    var ha = it.hostAxis || (it.recording && it.recording.hostAxis) || null;
+    var tm = (it.recording && it.recording.timing) || null;
+    var src = (ha && ha.timingSource) || (tm && tm.timingSource) || it.timingSource || null;
+    if (src == null) return { source: null, refused: null, reason: null };
+    var okFlag = ha && ha.ok != null ? ha.ok === true : tm && tm.ok != null ? tm.ok === true : null;
+    return {
+      source: src,
+      refused: okFlag == null ? null : okFlag !== true,
+      reason: okFlag === false ? (ha && ha.reason) || (tm && tm.reason) || 'the host axis refused and named no reason' : null
+    };
+  }
+  /* The item's own date, through `getUTC*` per the Clock Contract §5. One reader for both
+     censuses below, because two copies of the same null rule drift apart. */
+  function _ppgDateOf(it) {
+    var raw = ppgSessionT0(it);
+    return _fmtDateUTC(typeof raw === 'number' && isFinite(raw) ? raw : null);
+  }
+  function _ppgTimingCensus(block, items) {
+    if (!block || typeof block !== 'object' || !Array.isArray(items)) return block;
+    var bySource = {},
+      unknownSource = 0,
+      axisRefused = 0,
+      noTimebase = 0,
+      noTimebaseDates = [],
+      refusedDates = [],
+      refusedReasons = [];
+    for (var i = 0; i < items.length; i++) {
+      var t = _ppgItemTiming(items[i]);
+      if (t.source == null) {
+        unknownSource++;
+        continue;
+      }
+      /* A COUNTER STARTS AT A LEGAL ZERO, and `|| 0` over an absent key reads as the §∅ bug to
+         every reader and to `verify:absence-regression`. The first sighting of a source token
+         seeds its own count, so no absent value becomes a measured one here. */
+      if (bySource[t.source] == null) bySource[t.source] = 0;
+      bySource[t.source] += 1;
+      /* A SOURCE TOKEN OF `'none'` IS A MEASUREMENT, AND IT IS NOT A REFUSAL. `dex-export.js`
+         writes `'none'` where the device column is drawn and the host column is not independent of
+         it, so the recording carries no second timebase at all. The axis itself can still read
+         `ok: true` there, which is how a fold over two such recordings first read
+         `host-stamps-axis-qualified` with `bySource {none: 2}` beside it. The two facts stay apart
+         under their own names, and either one leaves the slope UNQUALIFIED. */
+      if (t.source === 'none') {
+        noTimebase++;
+        noTimebaseDates.push(_ppgDateOf(items[i]));
+      }
+      if (t.refused === true) {
+        axisRefused++;
+        refusedDates.push(_ppgDateOf(items[i]));
+        if (t.reason && refusedReasons.indexOf(t.reason) < 0) refusedReasons.push(t.reason);
+      }
+    }
+    block.slopeTiming = {
+      items: items.length,
+      bySource: bySource,
+      unknownSource: unknownSource,
+      axisRefused: axisRefused,
+      noTimebase: noTimebase,
+      noTimebaseDates: noTimebaseDates,
+      refusedDates: refusedDates,
+      refusedReasons: refusedReasons,
+      /* The fit's own qualification, in one token a card can print. `unqualified` says a
+         contributor's axis refused OR carried no timebase, `partly-unread` says an item carried no
+         verdict to read at all. */
+      basis: axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
+    };
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
@@ -562,7 +644,7 @@
           return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
         })
       });
-      return _ppgDroppedCensus(block, list);
+      return _ppgTimingCensus(_ppgDroppedCensus(block, list), list);
     }
     // ── legacy fallback (pre-envelope flat shape) — only when the shared builder is ABSENT ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -587,8 +669,15 @@
       }
       return row;
     });
-    return _ppgDroppedCensus(out, sorted);
+    return _ppgTimingCensus(_ppgDroppedCensus(out, sorted), sorted);
   }
 
-  global.PPGCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS };
+  /* THE CENSUS, CALLABLE BY A CARD. The visible trend card fits its own series rather than reading
+     the export envelope, so it needs the same verdict without the whole block. Answers `null` over
+     anything that is not an array, because a census over an unread population is not a measurement. */
+  function timingCensus(items) {
+    var b = _ppgTimingCensus({}, items);
+    return b && b.slopeTiming ? b.slopeTiming : null;
+  }
+  global.PPGCross = { crossNight, timingCensus, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS };
 })(window);

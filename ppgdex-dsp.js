@@ -1008,7 +1008,16 @@
            unmeasured test is never `false`. A segment of fewer than 2 anchors is the only such case,
            and `tooFew` has already refused it. */
         flat: jitter == null ? null : !notFlat,
-        /* §7 — a ppm never travels without its anchor count and span, which are in this same object. */
+        /* §7 — a ppm never travels without its anchor count and span, which are in this same object.
+           🔴 F1 (item 311) · AND IT NEVER TRAVELS WITHOUT ITS ESTIMATOR EITHER. Clock Contract §🔒.7
+           reads `ppmEstimator` first, and this number is the difference of the segment's two END
+           offsets over its span — two anchors, whatever the other 5000 say. The axis correction does
+           NOT come from here: the per-segment block below calls `DexClock.hostAxis` over the same
+           anchors and `fs` takes its ppm, so the report's wider claim is refuted. What held is that
+           a reader met this number as a bare `rate: 'measured'` and could not tell which instrument
+           produced it. `endpoint-pair` names it, and `axisPpm` beside it carries the shared
+           instrument's answer wherever the per-segment axis resolved one. */
+        ppmEstimator: rated ? 'endpoint-pair' : null,
         ppm: rated ? slopePpm : null,
         rate: rated ? 'measured' : 'unknown',
         rateReason: rated
@@ -2458,9 +2467,17 @@
          object beside it. */
       offsetSegments:
         offSegs.ok && offSegs.segments.length > 1
-          ? offSegs.segments.map(function (s) {
+          ? offSegs.segments.map(function (s, i) {
               /* `lo`/`hi` are indices into the anchor series and are plumbing, not a finding — the
                  export carries what a reader needs, not what the implementation happens to hold. */
+              /* 🔴 F1 (item 311) · TWO INSTRUMENTS, TWO NAMES, ONE OBJECT. `ppm` above is this file's
+                 endpoint-pair difference, and `segAxes[i]` is `DexClock.hostAxis` over the SAME
+                 anchors — a running median of width 21 per §🔒.7. The axis already governs `fs`, so
+                 nothing here changes a correction; what changes is that a reader can tell the two
+                 apart and compare them. `axisPpm` is `null` with a named reason wherever the shared
+                 instrument answered none: a realm without `clock.js`, or a segment the axis refused
+                 after the split. An absent spine and a refused segment are different facts. */
+              var _ax = segAxes ? segAxes[i] : null;
               return {
                 fromDevMs: s.fromDevMs,
                 toDevMs: s.toDevMs,
@@ -2469,7 +2486,16 @@
                 flatOffsetMs: s.flatOffsetMs,
                 residualRmsMs: s.residualRmsMs,
                 jitterMs: s.jitterMs,
+                ppmEstimator: s.ppmEstimator,
                 ppm: s.ppm,
+                axisPpm: _ax && _ax.ok === true && isFinite(_ax.ppm) ? Math.round(_ax.ppm * 100) / 100 : null,
+                axisPpmEstimator: _ax && _ax.ok === true ? _ax.ppmEstimator || null : null,
+                axisAnchors: _ax && _ax.n != null ? _ax.n : null,
+                axisPpmReason: !segAxes
+                  ? 'no clock.js in this realm, so the shared instrument was not callable'
+                  : _ax && _ax.ok === true
+                    ? null
+                    : (_ax && _ax.reason) || 'the per-segment axis refused',
                 rate: s.rate,
                 rateReason: s.rateReason
               };
@@ -7062,6 +7088,21 @@
        writer leaves the column empty where it measured nothing (`buildSelfPPIText` above), so an
        absent bit is no accusation. `nDeviceContactZero` publishes the count whenever it fires, and
        stays off the object otherwise, which keeps every clean fixture's bytes. */
+    /* 🔴 F1 (item 319) · THE BIT GOVERNS THE DEVICE'S OWN INTERVALS AND NOTHING ELSE, and the shape
+       below says so rather than leaving one count to answer for two arms. Report 319 asks for the
+       contact-0 stamps as a mask over the beat axis, applied to `nn`. Decision 2026-12-06 (board
+       #13539, CLAUDE.md §7) declines that mask on two measurements already in hand:
+         · the bit is a VOTE, never a verdict — memory `verity-contact-bit-lies` measured it asserting
+           skin contact in the charging dock, and for ten hours on a desk. It outranks the optics in
+           one direction only, which is "contact says worn, optics say not". A beat the waveform
+           found inside a contact-0 span is the INVERSE case, where the bit carries no authority.
+         · the two stamps sit on different clocks — the stability leg below states it: a `_PPI.txt`
+           carries the host's ARRIVAL stamps, so a difference against our `relSec` feet measures BLE
+           transport jitter. A mask built from those stamps places the span by the wrong clock.
+       So the remedy is a NAMED SCOPE, not an invented placement. `contactFilterScope` says which arm
+       the filter reached, and `selfContactFilterReason` says why the other one takes none. Both ride
+       the `_contactZero > 0` condition, so a night with a worn sensor throughout keeps its bytes. */
+    const PPG_SELF_CONTACT_REASON = 'device-stamps-are-host-arrivals-off-the-beat-axis';
     const _devKept = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0));
     const _contactZero = _devKept.reduce((n, d) => n + (d.contact === 0 ? 1 : 0), 0);
     const dev = _devKept.filter((d) => d.contact !== 0).map((d) => d.ppi);
@@ -7072,6 +7113,8 @@
       const _out = { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
       if (_contactZero > 0) {
         _out.nDeviceContactZero = _contactZero;
+        _out.contactFilterScope = 'device-arm';
+        _out.selfContactFilterReason = PPG_SELF_CONTACT_REASON;
         if (dev.length < 3) _out.reason = 'device-reports-no-skin-contact';
       }
       return _out;
@@ -7089,7 +7132,15 @@
       dC = _ppiCorrect(dev);
     const self = sC.out,
       devc = dC.out;
-    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length, ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {}) };
+    if (self.length < 3 || devc.length < 3)
+      return {
+        hasData: true,
+        filePresent: true,
+        usable: false,
+        source,
+        nDevice: dev.length,
+        ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {})
+      };
     const sM = mean(self),
       dM = mean(devc);
     const sR = rmssdOf(self),
@@ -7122,8 +7173,11 @@
       devRawRMSSD: r1(devRaw),
       deviceAgreementPct: r1(agree),
       /* The denominator a reader needs beside `nDevice`: how many device rows the contact bit took
-         out. Conditional, so a night with a worn sensor the whole time keeps its export bytes. */
-      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {})
+         out. Conditional, so a night with a worn sensor the whole time keeps its export bytes.
+         🔴 F1 (item 319) · `nSelf`, `selfRMSSD` and `selfSDNN` beside this count read the waveform's
+         own beats, which no contact filter reached. The two fields below name that, so the count
+         stops reading as the record's answer. */
+      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {})
     };
   }
   function rmssdOf(rr) {
@@ -7255,12 +7309,20 @@
            `bandReason` above, so a fully measured epoch keeps a byte-stable shape. */
         ...(td.dispersionReason ? { dispersionReason: td.dispersionReason } : {}),
         /* ∅ The excluded share of THIS window, with its own population beside it. `omittedOf` is
-           this epoch's kept-interval count, which is what `beats` above counts, stated again here so
-           the share never has to borrow a denominator from another field. */
+           this window's ELIGIBLE interval count, which is what `beats` above counts, stated again
+           here so the share never has to borrow a denominator from another field.
+           🔴 F2 (item 319) · this comment used to call `omittedOf` the KEPT count, and it never was:
+           `idx` holds every interval in the window, and `omit` declares some of them
+           non-measurements. `beats` publishes the same total under a beat label, beside an `hr` that
+           `timeDomain` measured over the kept set alone (`:4660`). So no field named the population
+           behind the rate. `keptIntervals` below is that set — `timeDomain` had computed it as
+           `nDispersionIntervals` since 2026-11-15 and no surface published it — and
+           `keptIntervals + omittedIntervals = omittedOf` closes the §🧾 arithmetic on the epoch. */
         omittedIntervals: nOmitHere,
         omittedOf: nOmitHere == null ? null : idx.length,
         omittedPct: nOmitHere == null ? null : r1((100 * nOmitHere) / idx.length),
         ...(nOmitHere == null ? { omittedPctReason: 'no-omit-mask' } : {}),
+        keptIntervals: td.nDispersionIntervals,
         // §1.6 link 2 — was a hardcoded `null` sitting among computed siblings, which is why the
         // modulation showed up as hf power on every epoch and never as a rate.
         respRate: ls ? ls.respRate : null,
@@ -8887,6 +8949,11 @@
          exclude from" (null) without reading another field. */
       hrvOmittedIntervals,
       hrvOmittedOf,
+      /* 🔴 F2 (item 319) · the record's twin of the epoch field. `hrvOmittedOf` is the eligible
+         series and `hrvOmittedIntervals` the excluded part, so the checked part was the one number
+         no key carried. `timeDomain` measured it as `nDispersionIntervals`, and `TD_ABSENT` answers
+         `null` where no interval series exists at all. */
+      hrvKeptIntervals: hrvOmittedOf == null ? null : td.nDispersionIntervals,
       hrvOmittedPct,
       // §2 — WHY the confidence dropped, as a field rather than a substring of the reason. Coverage
       // and shape call for different consumer responses: a sparse night can still be down-weighted
@@ -10217,7 +10284,15 @@
           flatOffsetMs: s.flatOffsetMs,
           residualRmsMs: s.residualRmsMs,
           jitterMs: s.jitterMs,
+          /* 🔴 F1 (item 311) · the whitelist drops what it does not name, so the estimator names and
+             the shared instrument's own answer leave the node only because they sit here. A `ppm`
+             with no estimator beside it is the shape §🔒.7 forbids. */
+          ppmEstimator: s.ppmEstimator == null ? null : s.ppmEstimator,
           ppm: s.ppm == null ? null : s.ppm,
+          axisPpm: s.axisPpm == null ? null : s.axisPpm,
+          axisPpmEstimator: s.axisPpmEstimator == null ? null : s.axisPpmEstimator,
+          axisAnchors: s.axisAnchors == null ? null : s.axisAnchors,
+          axisPpmReason: s.axisPpmReason == null ? null : s.axisPpmReason,
           rate: s.rate,
           rateReason: s.rateReason == null ? null : s.rateReason
         };
@@ -10780,6 +10855,7 @@
              base, and a saturated run moved `sdnnRobust` with nothing beside it. */
           omittedIntervals: nz(r.hrvOmittedIntervals),
           omittedOf: nz(r.hrvOmittedOf),
+          keptIntervals: nz(r.hrvKeptIntervals),
           omittedPct: nz(r.hrvOmittedPct),
           // \u00a72 \u2014 additive: absent on every clean night, so no existing export moves.
           ...(r.hrvShapeViolation ? { shapeViolation: true } : {}),
@@ -10912,6 +10988,10 @@
             omittedOf: nz(e.omittedOf),
             omittedPct: nz(e.omittedPct),
             ...(e.omittedPctReason ? { omittedPctReason: e.omittedPctReason } : {}),
+            /* 🔴 F2 (item 319) · the whitelist drops what it does not name, so the checked set
+               leaves the node only because it sits here. `beats` beside it counts the eligible
+               intervals, and the rate rests on this one. */
+            keptIntervals: nz(e.keptIntervals),
             motionIndex: nz(e.motionIndex),
             ledAgreementPct: nz(e.ledAgreementPct),
             position: e.position || 'unknown',

@@ -1027,7 +1027,7 @@ import { PPGUI } from './ppgdex-render.js';
          branch is the surface that explains them (PG-2, Tern batch 53 C6). */
       body =
         v.reason === 'device-reports-no-skin-contact'
-          ? `<div class="q-note" style="padding:20px 8px">Firmware intervals present, and the device reported <b>no skin contact</b> on ${v.nDeviceContactZero} of them. Those rows measured nothing, so they are out of the comparison and ${v.nDevice} remain — too few to validate against. Showing self-PPI only.</div>`
+          ? `<div class="q-note" style="padding:20px 8px">Firmware intervals present, and the device reported <b>no skin contact</b> on ${v.nDeviceContactZero} of them. Those rows measured nothing, so they are out of the comparison and ${v.nDevice} remain — too few to validate against. Showing self-PPI only. <span class="dim">The contact bit reached the <b>device arm only</b> (<code>${v.contactFilterScope || 'device-arm'}</code>): the self-PPI below keeps every beat the waveform found, because the device rows carry the host's arrival stamps and not this recording's beat axis.</span></div>`
           : `<div class="q-note" style="padding:20px 8px">Firmware intervals present (${v.nDevice}) but too sparse / blocker-flagged to validate against${v.nDeviceContactZero ? `, after ${v.nDeviceContactZero} row(s) the device reported off-skin` : ''}. Showing self-PPI only.</div>`;
     } else {
       /* The ECGDex `valCard` shape (Metric · Self · Firmware · Δ · Verdict), because a per-metric Δ is
@@ -1047,7 +1047,14 @@ import { PPGUI } from './ppgdex-render.js';
       <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
     </table>
     <div class="q-note">Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
-    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it. This is a validation lane only: self-PPI is never replaced by firmware PPI.</span></div>${stabilityBlock(v)}`;
+    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it. This is a validation lane only: self-PPI is never replaced by firmware PPI.</span></div>${
+      /* ∅ F1 (item 319) · the count said rows left, and no surface said WHICH ARM lost them. The
+         self column of this table reads the waveform's own beats, which no contact filter reached,
+         so the note names the scope rather than leaving the reader to assume a record-wide filter. */
+      v.nDeviceContactZero
+        ? `<div class="q-note"><b>Contact bit — device arm only.</b> The device reported no skin contact on ${v.nDeviceContactZero} row${v.nDeviceContactZero === 1 ? '' : 's'}, and those left the firmware column. The self column keeps every beat the waveform found: <span class="dim">the device rows carry the host's arrival stamps, so they place no span on this recording's beat axis (<code>${v.selfContactFilterReason || 'device-stamps-are-host-arrivals-off-the-beat-axis'}</code>).</span></div>`
+        : ''
+    }${stabilityBlock(v)}`;
     }
     /* APPENDED OUTSIDE the branches above, deliberately. The device's beat markers are in the PPG file
        itself, so the referee exists whether or not a `*_PPI.txt` comparison does — gating it on
@@ -1374,8 +1381,26 @@ import { PPGUI } from './ppgdex-render.js';
           .map((h) => `<div class="cn-head-item">${h}</div>`)
           .join('')
       : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">No metric is beyond ±1σ of its personal baseline — a consistent stretch.</div>`;
+    /* 🔴 F2 (item 311) · THE SLOPE'S CLOCK, NAMED ON THE CARD THAT PRINTS IT. The column above
+       states a per-day slope, and the day it divides by is each session's `t0Ms`, which is a HOST
+       stamp. A host axis that refused does not make the slope wrong — it leaves the slope
+       unqualified — so this annotates and refuses nothing (owner ruling 2026-09-17). The card fits
+       its own series rather than reading the export envelope, so it calls the cross module's census
+       over the same list. An absent census prints nothing: a claim about the clock needs a
+       measurement of the clock. */
+    const _tc = window.PPGCross && window.PPGCross.timingCensus ? window.PPGCross.timingCensus(list) : null;
+    const _tcRefused =
+      _tc && _tc.axisRefused
+        ? ` · <b>${_tc.axisRefused} of ${_tc.items}</b> sessions carry a host axis that refused, so the slope is unqualified for them (${_tc.refusedDates.filter(Boolean).join(', ') || 'no date was readable'})`
+        : '';
+    const _tcNoTb =
+      _tc && _tc.noTimebase
+        ? ` · <b>${_tc.noTimebase} of ${_tc.items}</b> sessions carry no second timebase at all, so the slope is unqualified for them (${_tc.noTimebaseDates.filter(Boolean).join(', ') || 'no date was readable'})`
+        : '';
+    const _tcUnread = _tc && _tc.unknownSource ? ` · ${_tc.unknownSource} of ${_tc.items} sessions carry no timing verdict to read` : '';
+    const _tcNote = _tc ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
     $('crossNightNote').innerHTML =
-      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
+      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
   }
   function trendColor(label, good) {
     if (label === 'improving') return UI.COLORS.green;
