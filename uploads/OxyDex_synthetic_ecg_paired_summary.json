@@ -396,8 +396,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "2f2159aea9a0",
-          "computeHash": "fe432901ca52"
+          "manifestHash": "9e4d451b8012",
+          "computeHash": "076011d9ef60"
         },
         "evidence": {
           "envelopeRef": null,
@@ -425,8 +425,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "2f2159aea9a0",
-          "computeHash": "fe432901ca52"
+          "manifestHash": "9e4d451b8012",
+          "computeHash": "076011d9ef60"
         },
         "evidence": {
           "envelopeRef": null,
@@ -454,8 +454,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "2f2159aea9a0",
-          "computeHash": "fe432901ca52"
+          "manifestHash": "9e4d451b8012",
+          "computeHash": "076011d9ef60"
         },
         "evidence": {
           "envelopeRef": null,
@@ -483,8 +483,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "2f2159aea9a0",
-          "computeHash": "fe432901ca52"
+          "manifestHash": "9e4d451b8012",
+          "computeHash": "076011d9ef60"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1381,7 +1381,8 @@
       "confirmedApnea": {
         "confirmed": 4,
         "desaturations": 4,
-        "pct": null
+        "pct": null,
+        "indexTimed": 0
       },
       "desatArousalLatencySec": 1,
       "apneaType": "mixed / co-incident",
@@ -1392,12 +1393,14 @@
       "nadirDepthByStage": {
         "Deep": {
           "count": 1,
+          "measured": 1,
           "deepestPct": 9,
           "meanPct": 9,
           "unstaged": false
         },
         "Light": {
           "count": 3,
+          "measured": 3,
           "deepestPct": 9,
           "meanPct": 8.3,
           "unstaged": false

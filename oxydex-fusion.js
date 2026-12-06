@@ -306,7 +306,8 @@ function oxyComputeFusion(n, ecg) {
     });
   }
   var desatMs = [],
-    desatDepth = [];
+    desatDepth = [],
+    desIdxTimed = 0; // OXF-1 · desats placed on the assumed 1 Hz row index, not on a stamp of their own
   if (n.desat && Array.isArray(n.desat.events) && n.t0Ms != null) {
     // §8 (DEEP-AUDIT-2026-07-11): use the event's OWN parsed row stamp. `t0Ms + idx*1000` hard-codes
     // 1 Hz and ignores the rows parseCSV dropped, so on a real lossy night a desat landed up to 849 s
@@ -315,6 +316,7 @@ function oxyComputeFusion(n, ecg) {
     n.desat.events.forEach(function (e) {
       var idx = e.nadirIdx != null ? e.nadirIdx : e.startIdx;
       var tMs = e.tMs != null ? e.tMs : idx != null ? n.t0Ms + idx * 1000 : null;
+      if (tMs != null && e.tMs == null) desIdxTimed++; // counted, so a confirmed % over them is never unflagged
       if (tMs != null) {
         desatMs.push(tMs);
         // ∅ an event with no recorded depth carries null — not a 0 % dip that drags its stage's mean toward "shallow"
@@ -472,6 +474,7 @@ function oxyComputeFusion(n, ecg) {
     surges: surges,
     confirmed: confirmed,
     desN: desN,
+    desIdxTimed: desIdxTimed,
     coveredDesats: coveredDesats,
     coveragePct: coveragePct,
     confPct: confPct,
@@ -517,6 +520,7 @@ function oxyEcgFusionSection(n, ecg) {
     surges = F.surges;
   var confirmed = F.confirmed,
     desN = F.desN,
+    desIdxTimed = F.desIdxTimed || 0,
     coveredDesats = F.coveredDesats,
     confPct = F.confPct,
     latencies = F.latencies;
@@ -600,7 +604,7 @@ function oxyEcgFusionSection(n, ecg) {
   // apnea confirmation tile
   if (desN) {
     var gateTxt = '−' + GATE.leadMaxSec + 's…+' + GATE.trailMaxSec + 's';
-    var covTxt = coveredDesats + ' of ' + desN + ' desats within ECG coverage';
+    var covTxt = coveredDesats + ' of ' + desN + ' desats within ECG coverage' + (desIdxTimed ? '; ' + desIdxTimed + ' placed on the 1 Hz row index, no stamp of their own' : '');
     if (coveredDesats == null) {
       // ∅ no usable ECG window — what it covered is unknown, so no confirmed fraction is asserted
       html += tile('—', 'blue', 'Confirmed apnea', 'the paired ECG has no usable recording window — its coverage of the ' + desN + ' scored desats is unknown, so no cross-confirmation is asserted');
@@ -1248,7 +1252,7 @@ function oxyEcgFusionBlock(F) {
   if (!F) return null;
   return {
     pairedEcgDate: typeof _oxyEcgDate === 'function' && F.rec ? _oxyEcgDate(F.rec.startEpochMs) : null,
-    confirmedApnea: { confirmed: F.confirmed, desaturations: F.desN, pct: F.confPct },
+    confirmedApnea: { confirmed: F.confirmed, desaturations: F.desN, pct: F.confPct, indexTimed: F.desIdxTimed != null ? F.desIdxTimed : null },
     desatArousalLatencySec: F.medLat,
     apneaType: F.apneaType,
     pairedEvents: F.latencies.length,
@@ -1257,7 +1261,14 @@ function oxyEcgFusionBlock(F) {
     doseDenominator: F.doseDenom,
     nadirDepthByStage: Object.keys(F.stageAgg).reduce(function (o, k) {
       var a = F.stageAgg[k];
-      o[k] = { count: a.count, deepestPct: +a.deepest.toFixed(1), meanPct: +(a.sum / a.count).toFixed(1), unstaged: !!a.unstaged };
+      // OXF-1 · the mean divides by the events that CARRY a depth (as the render arm does); none carried one ⇒ null, never a throw
+      o[k] = {
+        count: a.count,
+        measured: a.measured,
+        deepestPct: a.measured ? +a.deepest.toFixed(1) : null,
+        meanPct: a.measured ? +(a.sum / a.measured).toFixed(1) : null,
+        unstaged: !!a.unstaged
+      };
       return o;
     }, {}),
     stageProxyContext: F.stageProxyCtx,

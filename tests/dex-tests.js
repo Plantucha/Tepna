@@ -119733,6 +119733,37 @@
       } finally {
         setByDate(undefined);
       }
+      /* OXF-1 (Shrike 320) · the export's stage depth mean divides by the events that carry a depth, a stage
+         with no depth exports null instead of throwing, and a desat placed on the 1 Hz row index is counted. */
+      var block = typeof env.oxyEcgFusionBlock === 'function' ? env.oxyEcgFusionBlock : W.oxyEcgFusionBlock;
+      T.ok('OXF-1 · oxyEcgFusionBlock is reachable', typeof block === 'function');
+      if (typeof block === 'function') {
+        var NIGHT = { startEpochMs: t0, durationMin: 600 };
+        var part = G.oxyComputeFusion(nightAt([{ tMs: t0 + 1800000, depth: 12 }, { tMs: t0 + 3600000 }, { tMs: t0 + 5400000 }]), ecg(NIGHT, []));
+        var pb = block(part).nadirDepthByStage.Unstaged;
+        T.eq('OXF-1 · F1 · the mean is 12.0 over the 1 event with a depth, not 4.0 over all 3', pb.meanPct, 12);
+        T.eq('OXF-1 · F1 · …and the block names both counts', [pb.count, pb.measured, pb.deepestPct], [3, 1, 12]);
+        var none = G.oxyComputeFusion(nightAt([{ tMs: t0 + 1800000 }, { tMs: t0 + 3600000 }]), ecg(NIGHT, []));
+        var nb = null,
+          threw = null;
+        try {
+          nb = block(none);
+        } catch (e) {
+          threw = e.message;
+        }
+        T.eq('OXF-1 · F2 · a stage with no recorded depth does not throw the ECG block away', threw, null);
+        T.eq('OXF-1 · F2 · …it exports null depth with its event count', nb && nb.nadirDepthByStage.Unstaged, { count: 2, measured: 0, deepestPct: null, meanPct: null, unstaged: true });
+        var idx = G.oxyComputeFusion(
+          nightAt([
+            { nadirIdx: 1800, depth: 6 },
+            { tMs: t0 + 3600000, depth: 6 }
+          ]),
+          ecg(NIGHT, [])
+        );
+        T.eq('OXF-1 · F3 · a stamp-less desat placed on the 1 Hz index is counted', idx.desIdxTimed, 1);
+        T.eq('OXF-1 · F3 · …and the export carries the count beside the confirmed %', block(idx).confirmedApnea.indexTimed, 1);
+        T.eq('OXF-1 · F3 CONTROL · a stamped night counts 0 index-timed desats', block(part).confirmedApnea.indexTimed, 0);
+      }
     });
 
     group(
