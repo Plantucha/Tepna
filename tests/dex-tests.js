@@ -41785,6 +41785,121 @@
       T.eq('F2 control · a measured 45 bpm step at the edge still collapses', sg(ev(), edgeReal.p, edgeReal.s).reason, 'perfusion-collapse');
     });
 
+    group('OxyDex OXS-1 — a file holding two sessions becomes two nights, and the .bin anchor names its source', 'oxydex-dsp · clock · session-split · known-answer', function (T) {
+      var O = env.OxyDex || null;
+      var B = (O && O._bare) || null;
+      var parse = (O && O.parseCSV) || (B && B.parseCSV);
+      var split = (O && O.splitSessions) || (B && B._o2SplitSessions);
+      var binStart = (O && O.binStart) || (B && B._o2BinStartMs);
+      var binAnchor = (O && O.binAnchor) || (B && B._o2BinAnchor);
+      var night = B && B.processNight;
+      if (typeof parse !== 'function' || typeof split !== 'function' || typeof binAnchor !== 'function' || typeof night !== 'function' || !B) {
+        T.skip('OxyDex parseCSV/splitSessions/binAnchor/processNight reachable', 'wire env.OxyDex into this lane');
+        return;
+      }
+      /* 🔴 TWO SESSIONS IN ONE TIME-ONLY FILE USED TO IMPORT AS ONE NIGHT. The evening session steps
+         BACK 8 h from the morning one, `clock.js` rolls only past its 12 h slack, so the second
+         session landed on the first session's day and `processNight` returned one night. Worse, both
+         sessions then shared one start instant, so `handleFiles` would have dropped the second as a
+         duplicate recording even once it existed. The numbers below are 1 Hz and exact. */
+      var pad = function (n) {
+        return (n < 10 ? '0' : '') + n;
+      };
+      var hms = function (h, i) {
+        var sec = h * 3600 + i;
+        return pad(Math.floor(sec / 3600) % 24) + ':' + pad(Math.floor(sec / 60) % 60) + ':' + pad(sec % 60);
+      };
+      var block = function (h, n, suffix) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(hms(h, i) + (suffix || '') + ',96,58,0');
+        return out;
+      };
+      var HEAD = 'Time,Oxygen Level,Pulse Rate,Motion';
+      var session = function () {
+        return block(22, 60).concat(block(6, 60));
+      };
+      var meta = { fname: '20260610220000.csv', file: null };
+      var rowsOne = parse([HEAD].concat(session()).join('\n'), meta);
+      var rowsTwo = parse([HEAD].concat(session()).concat(session()).join('\n'), meta);
+      // CONTROL · the one-session file parses whole, rolls its own midnight, and states its shape
+      T.eq('CONTROL · one session parses 120 rows', rowsOne.length, 120);
+      T.eq('CONTROL · and its stamps carried no date', rowsOne.stampShape, 'time-only');
+      T.eq('CONTROL · the morning block rolled to the next day', rowsOne[119].tMs - rowsOne[0].tMs, 8 * 3600000 + 59000);
+      var segsOne = split(rowsOne);
+      T.eq('CONTROL · an unsplit file is one session', segsOne.length, 1);
+      T.ok('CONTROL · and it returns the parser’s own array, so columnSource and rowsDropped ride it', segsOne[0] === rowsOne);
+      T.ok('CONTROL · an unsplit night carries no sessionSplit field', night(rowsOne, 'one').sessionSplit === undefined);
+      // THE DEFECT, measured on the parsed rows: the second session lands 24 h before its true time
+      T.eq('two sessions parse 240 rows', rowsTwo.length, 240);
+      T.ok('the second session steps the clock BACK', rowsTwo[120].tMs < rowsTwo[119].tMs);
+      T.eq('and it lands on the first session’s own start instant, 24 h early', rowsTwo[120].tMs, rowsTwo[0].tMs);
+      var segs = split(rowsTwo);
+      T.eq('F1 · the file splits into two sessions', segs.length, 2);
+      T.eq('F1 · the first session keeps 120 rows', segs[0].length, 120);
+      T.eq('F1 · the second session keeps 120 rows', segs[1].length, 120);
+      T.eq('F1 · and the cut names why it is there', segs[1].sessionSplit.reason, 'clock-step-back');
+      T.eq('F1 · the time-only roll moved it one whole day', segs[1].sessionSplit.rolledDays, 1);
+      T.eq('F1 · so the two nights no longer share a start instant', segs[1][0].tMs - segs[0][0].tMs, 86400000);
+      T.eq('F1 · the first session states it starts the file', segs[0].sessionSplit.reason, 'file-start');
+      T.eq('F1 · the first session moved no stamp', segs[0].sessionSplit.rolledDays, 0);
+      T.eq('F1 · and each segment knows the population it came from', segs[0].sessionSplit.count, 2);
+      T.ok('F1 · the roll left the parsed array untouched', rowsTwo[120].tMs === rowsTwo[0].tMs);
+      T.eq('F1 · the column source rides every segment', segs[1].columnSource, rowsTwo.columnSource);
+      /* ∅ A DROPPED LINE PRODUCED NO STAMP, so no session can own it. Each segment reports the count
+         as unmeasured — never a zero — and the file's own count travels beside the split. */
+      T.ok('∅ · a segment claims no drop count of its own', segs[1].rowsDropped === undefined);
+      T.eq('∅ · and the night says so with null', night(segs[1], 'two').rowsDropped, null);
+      T.eq('∅ · the file’s own count rides the split record', segs[1].sessionSplit.fileRowsDropped.total, rowsTwo.rowsDropped.total);
+      var n1 = night(segs[0], 'two');
+      var n2 = night(segs[1], 'two');
+      T.eq('F1 · the first night is the file’s own day', n1.date, '2026-06-10');
+      T.eq('F1 · the second night is the day after', n2.date, '2026-06-11');
+      T.eq('F1 · and the two nights are 24 h apart', n2.stats.startTs - n1.stats.startTs, 86400000);
+      T.eq('F1 · the night that came out of a longer file says so', n2.sessionSplit.index, 1);
+      /* 🔴 A DATED FILE STATES ITS OWN ORDER, so a backward step there is evidence, never a missed
+         roll. The split still reports it; the stamps do not move. Day 13 locks DMY (§3). */
+      var datedBack = parse(
+        [HEAD]
+          .concat(block(22, 60, ' 13/06/2026'))
+          .concat(block(22, 60, ' 12/06/2026'))
+          .join('\n'),
+        meta
+      );
+      T.eq('CONTROL · the dated file parses whole', datedBack.length, 120);
+      T.eq('CONTROL · and it states that its stamps carried dates', datedBack.stampShape, 'dated');
+      var dSegs = split(datedBack);
+      T.eq('F1 · a dated backward step still splits', dSegs.length, 2);
+      T.eq('F1 · and the dated segment moves no stamp', dSegs[1].sessionSplit.rolledDays, 0);
+      T.eq('F1 · the second dated session keeps the day the file stated', dSegs[1][0].tMs, Date.UTC(2026, 5, 12, 22, 0, 0));
+      var datedGap = parse(
+        [HEAD]
+          .concat(block(22, 60, ' 12/06/2026'))
+          .concat(block(20, 60, ' 13/06/2026'))
+          .join('\n'),
+        meta
+      );
+      var gSegs = split(datedGap);
+      T.eq('F1 · a hole longer than a night splits too', gSegs.length, 2);
+      T.eq('F1 · and it names the hole, not a step', gSegs[1].sessionSplit.reason, 'gap-exceeds-night');
+      /* F2 · THE ANCHOR CARRIES ITS SOURCE, and the bare helper keeps its own answer. `_o2BinStartMs` is a
+         shared assertion of this suite, so the source rides a second function beside it. */
+      var fromName = binAnchor('20260610220000.bin', null);
+      T.eq('F2 · the bare helper still answers the instant alone', binStart('20260610220000.bin', null), Date.UTC(2026, 5, 10, 22, 0, 0));
+      T.eq('F2 · a 14-digit filename stamp is the ring’s own clock', fromName.source, 'filename-stamp');
+      T.eq('F2 · and it reads the stamp as written', fromName.tMs, Date.UTC(2026, 5, 10, 22, 0, 0));
+      var fromMtime = binAnchor('ring.bin', { lastModified: Date.UTC(2026, 5, 11, 2, 30, 0) });
+      T.eq('F2 · a write time is the FILE’s clock, and it says so', fromMtime.source, 'file-mtime');
+      T.eq('F2 · neither source present leaves the date unknown', binAnchor('ring.bin', null), null);
+      T.eq('F2 · …and the bare helper refuses it too', binStart('ring.bin', null), null);
+      /* ∅ F3 · the decoder used to promise an undated night. The two anchor helpers read the same two
+         sources in the same order, so an undated decode always meets a parser that refuses. */
+      T.eq('F3 · the anchor helper refuses the same file the start helper refuses', B._o2DateAnchorMs('ring.bin', null), null);
+      var undated = parse([HEAD].concat(block(0, 120)).join('\n'), { fname: 'ring.bin', file: null });
+      T.eq('F3 · with no anchor the parser builds no row', undated.length, 0);
+      T.eq('F3 · and every refusal is counted', undated.rowsDropped.stamp, 120);
+      T.eq('F3 · so no night is left undated — there is no night', undated.stampShape, null);
+    });
+
     group('OxyDex CT — seconds derive from the stamps, and the 1 Hz case is unchanged', 'oxydex-dsp · math-correctness · clock · absence', function (T) {
       var B = (env.OxyDex && env.OxyDex._bare) || null;
       if (!B || typeof B.computeCTprecise !== 'function') {
