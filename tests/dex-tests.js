@@ -47841,6 +47841,124 @@
        compare every epoch. An epoch missing 18 or more of its 36 inputs reads `null` with a named
        reason — the fit's own threshold, not a new one — and counting is by finiteness, so a MEASURED
        zero still scores. */
+    /* ESF-1 · Shrike report 338, findings A1 and A2, and the control the file had for neither.
+       `eeg.ev.alpha` sums one flag per second over a FIXED 30, and a second nobody measured takes
+       the `0` branch, because every comparison against a NaN spectrum is false. A half-measured
+       epoch therefore publishes half the real share, and the column guard keeps that epoch at 15
+       measured seconds. `eeg.ev.arousal` writes a measured 0 for an epoch whose 10 s lead-in held
+       too little signal to run the stability test at all.
+
+       NEITHER COLUMN MOVES HERE. Both are inputs of the 35-column fit, the files that produced the
+       coefficients sit outside this repository, and the parity vector pins every cell. What this
+       group asserts is that the POPULATION now travels beside the number: the numerator, the count
+       of seconds the flag could decide, the constant denominator the fit read, and the untested
+       fact. The honest share is then one division a reader can do, and the owed re-fit is a row. */
+    group('EEGDex ESF-1 — the alpha share names its denominator, and an untested arousal is not a quiet one', 'eegdex · stage-formula · absence · ESF-1', function (T) {
+      T.ok('env.EEGFEAT is published by the lane', !!env.EEGFEAT, 'eegdex-stage-features.js did not load');
+      if (!env.EEGFEAT) return;
+      var F = env.EEGFEAT;
+
+      /* A 10 Hz night: every second a spectrum can decide is an alpha second, so the honest share
+         of any measured span is 1 and a diluted share can only come from the denominator. `blanks`
+         holds the [first, last) sample spans this plant did not measure. */
+      function plant(fs, nEpochs, blanks) {
+        var N = fs * 30 * nEpochs,
+          x = new Float64Array(N),
+          a = 7,
+          i,
+          j;
+        var rnd = function () {
+          a = (a * 1103515245 + 12345) & 0x7fffffff;
+          return a / 0x7fffffff - 0.5;
+        };
+        for (i = 0; i < N; i++) x[i] = 20 * Math.sin((2 * Math.PI * 10 * i) / fs) + 2 * rnd();
+        for (j = 0; j < blanks.length; j++) for (i = blanks[j][0]; i < blanks[j][1]; i++) x[i] = NaN;
+        return x;
+      }
+
+      var fs = 100,
+        n = 24,
+        L = 30 * fs,
+        /* Epoch 10 keeps 20 of its 30 seconds, which is over the floor. Epoch 20 keeps none. */
+        holed = plant(fs, n, [
+          [10 * L, 10 * L + 10 * fs],
+          [20 * L, 21 * L]
+        ]),
+        whole = plant(fs, n, []),
+        gotH = F.eegBlockExtract({ nEpochs: n, signals: { eeg: { data: holed, fs: fs } } }),
+        gotW = F.eegBlockExtract({ nEpochs: n, signals: { eeg: { data: whole, fs: fs } } }),
+        ia = gotH.names.indexOf('eeg.ev.alpha'),
+        im = gotH.names.indexOf('eeg.meas'),
+        iar = gotH.names.indexOf('eeg.ev.arousal'),
+        cH = gotH.coverage,
+        cW = gotW.coverage,
+        interior = function (list) {
+          return String(
+            list.filter(function (e) {
+              return e > 0 && e < n - 1;
+            })
+          );
+        };
+
+      T.eq('the block still names 35 columns', gotH.names.length, 35);
+      T.eq('…in the order the module itself names', String(gotH.names), String(F.EEG_NAMES));
+
+      /* A1's control. Gap 1 of the report: no leg held an epoch with a blanked span. */
+      T.ok('the half-measured epoch keeps a value, so the column guard admits it', Number.isFinite(gotH.cols[ia][10]), 'eeg.ev.alpha[10] is ' + gotH.cols[ia][10]);
+      T.approx('…and it reads 0.633 where the same epoch of the unbroken night reads 1', gotH.cols[ia][10], 19 / 30, 1e-9);
+      T.approx('the unbroken night reads the undiluted share', gotW.cols[ia][10], 1, 1e-9);
+      T.approx('eeg.meas says the same epoch was two thirds measured', gotH.cols[im][10], 2 / 3, 1e-9);
+      T.ok('the wholly blank epoch carries NaN, never a 0', !Number.isFinite(gotH.cols[ia][20]), 'eeg.ev.alpha[20] is ' + gotH.cols[ia][20]);
+
+      /* The population the record publishes. Gap 2: no leg held the share against its own span. */
+      var k = F.AMP72.refUv / F.nightAmplitude(holed, fs),
+        ev = F.epochEvidence(
+          Float64Array.from(holed, function (v) {
+            return v * k;
+          }),
+          fs,
+          { eye: null }
+        ),
+        r10 = ev[10],
+        r11 = ev[11];
+      T.eq('the denominator the fit read is a constant 30 s', r10.alphaDenominatorSeconds, 30);
+      T.eq('the half-measured epoch could decide 19 of its seconds', r10.alphaSecondsDecidable, 19);
+      T.ok('…which is over the 15 s floor that keeps the epoch', r10.alphaSecondsDecidable >= F.EEGBLOCK.minSeconds, 'decidable ' + r10.alphaSecondsDecidable);
+      T.eq('every decidable second of this plant was an alpha second', r10.alphaSeconds, r10.alphaSecondsDecidable);
+      T.approx('so the published share is the numerator over the fixed 30', r10.alphaShare, r10.alphaSeconds / 30, 1e-12);
+      T.approx('…and the honest share of the measured span is 1', r10.alphaSeconds / r10.alphaSecondsDecidable, 1, 1e-12);
+      T.eq('the fully measured epoch decides all 30', r11.alphaSecondsDecidable, 30);
+
+      /* A2's control. Gap 3: no leg held an epoch whose pre-run window was too thin to test. */
+      T.eq('the epoch whose lead-in was blank writes a measured 0 arousal', gotH.cols[iar][10], 0);
+      T.eq('…and the record says the test could not run', r10.arousalUntested, true);
+      T.eq('the next epoch writes the same 0 from a test that DID run', gotH.cols[iar][11], 0);
+      T.eq('…so only the record separates the two zeros', r11.arousalUntested, false);
+
+      /* The census, and the control that keeps it from firing on nothing. */
+      T.eq('the census ran', cH.basis, 'epoch-populations-counted');
+      T.eq('its population is every epoch of the night', cH.epochs, n);
+      T.eq('23 of the 24 epochs carry a value', cH.valued, 23);
+      T.eq('the count equals the list it names', cH.alphaPartlyDecidable, cH.alphaPartlyDecidableEpochs.length);
+      T.eq('the untested count equals its own list', cH.arousalUntested, cH.arousalUntestedEpochs.length);
+      /* THE CONTROL IS A NAMED SET, not "it finds something". The only partly decidable epochs of an
+         unbroken night are the two the record's own ends cut, because the per-second window leaves
+         the record there. An interior epoch in that list would mean the census counts noise. */
+      T.eq('an unbroken night names only its two end epochs', String(cW.alphaPartlyDecidableEpochs), '0,23');
+      T.eq('…so it names no interior epoch at all', interior(cW.alphaPartlyDecidableEpochs), '');
+      T.eq('the holed night names the four epochs the two spans touch', interior(cH.alphaPartlyDecidableEpochs), '9,10,19,21');
+      T.eq('an unbroken night leaves one untested epoch, the record start', String(cW.arousalUntestedEpochs), '0');
+      T.eq('…and the holed night adds the two spans that break the lead-in', String(cH.arousalUntestedEpochs), '0,10,21');
+
+      /* §∅ — a night with no record to count says so, and never counts 0 of them. */
+      var none = F.eegBlockExtract({ nEpochs: 4, signals: {} });
+      T.eq('a signal-less night names its own basis', none.coverage.basis, 'no-evidence-records');
+      T.eq('…its valued count is null, not 0', none.coverage.valued, null);
+      T.eq('…its partly decidable count is null, not 0', none.coverage.alphaPartlyDecidable, null);
+      T.eq('…its untested count is null, not 0', none.coverage.arousalUntested, null);
+      T.eq('…and it still names the denominator of the fit', none.coverage.alphaDenominatorSeconds, 30);
+    });
+
     group('EEGDex stage formula — the evaluator reproduces the fit, and absence stays null', 'eegdex · stage-formula · evaluator · parity · absence', function (T) {
       T.ok('env.EEGSTAGE is published by the lane', !!env.EEGSTAGE, 'eegdex-stage-model.js did not load — both loaders report that as a console line only');
       var SV = env.stageVectors || {};
