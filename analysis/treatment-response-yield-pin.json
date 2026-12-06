@@ -24,7 +24,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
       "oxydex-profile.js": "75945b3093b7",
-      "oxydex-dsp.js": "199e6a98a579"
+      "oxydex-dsp.js": "15df30d8f8f9"
     },
     "pulse": {
       "synth-gen.js": "a653cf5afb78",
@@ -746,11 +746,18 @@
       "old": "1bd3a1636d30",
       "new": "b93f0bd89f78",
       "reason": "EVC-1 (Shrike 288 F3): pdEventsFromResult takes an optional census out-parameter and counts the impulses it cannot place, and the window filters read Number.isFinite instead of the global isFinite, so a REFUSED window (rmssd null) no longer joins the measured set. Every change sits on the EVENT road, which treatment-response-analysis.js never calls. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, with 667 and 661 skipped, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
+    },
+    {
+      "date": "2026-12-06",
+      "file": "oxydex-dsp.js",
+      "old": "199e6a98a579",
+      "new": "15df30d8f8f9",
+      "reason": "OXC-1: oxyBuildNightElement copies a night's own coverage block onto the night element it publishes, and export-schema.js declares `coverage` on the per-element allow-list so the scrub lets it out. Both halves sit on the EXPORT road, which treatment-response-analysis.js never calls \u2014 it reads computeNight and the cross-night readers. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, with 667 and 661 skipped, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
     }
   ],
-  "measuredAt": "2026-12-06T10:21:56.717Z",
+  "measuredAt": "2026-12-06T12:12:32.364Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "688efb1ca"
+    "commit": "2cfff9172"
   }
 }
