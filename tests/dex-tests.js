@@ -136751,11 +136751,16 @@
       T.eq('edfToOxyRows · resolved SpO₂ label', conv.spo2Label, 'SpO2');
       // Clock Contract §5 — floating tMs read back via getUTC* is viewer-TZ-independent (22:00 as written)
       T.eq('edfToOxyRows · getUTCHours reads the wall clock as written (22:00)', new Date(conv.rows[0].tMs).getUTCHours(), 22);
-      // no HR channel ⇒ hr 0 + hadHR false; no clock ⇒ 22:00 fallback anchor
-      var conv2 = N.edfToOxyRows({ signals: { Osat: { fs: 1, data: [96, 96] } } });
-      T.eq('edfToOxyRows · no pulse channel ⇒ hr 0', conv2.rows[0].hr, 0);
+      // NSR-1 (Shrike 333) · no HR channel ⇒ hr null + hadHR false; no clock ⇒ refused by name, never 22:00
+      var conv2 = N.edfToOxyRows({ signals: { Osat: { fs: 1, data: [96, 96] } }, clock: { t0Ms: t0 } });
+      T.eq('edfToOxyRows · no pulse channel ⇒ hr null on every row (absent, never a rate of 0)', [conv2.rows[0].hr, conv2.rows[1].hr], [null, null]);
       T.eq('edfToOxyRows · no pulse channel ⇒ hadHR false', conv2.hadHR, false);
-      T.eq('edfToOxyRows · absent EDF clock ⇒ 22:00 fallback anchor', new Date(conv2.t0Ms).getUTCHours(), 22);
+      T.eq('edfToOxyRows · control · the SpO₂ rows still carry their values', [conv2.rows[0].spo2, conv2.rows[1].spo2], [96, 96]);
+      T.eq('edfToOxyRows · absent EDF clock ⇒ null (never an invented 2020-01-01 22:00)', N.edfToOxyRows({ signals: { Osat: { fs: 1, data: [96, 96] } } }), null);
+      T.eq('edfToOxyRows · …and the refusal names its reason', N.edfToOxyRows.lastReason, 'edf-clock-absent');
+      T.eq('edfToOxyRows · a clock object with a null t0Ms refuses too', N.edfToOxyRows({ signals: { Osat: { fs: 1, data: [96] } }, clock: { t0Ms: null } }), null);
+      N.edfToOxyRows({ signals: { Osat: { fs: 1, data: [96] } }, clock: { t0Ms: t0 } });
+      T.eq('edfToOxyRows · control · a later success clears the reason', N.edfToOxyRows.lastReason, null);
       T.eq('edfToOxyRows · no SpO₂ channel ⇒ null (never fabricate a night)', N.edfToOxyRows({ signals: { EEG: { fs: 1, data: [1, 2] } } }), null);
 
       // ── AHI severity bands (mirror the clinical categories) ──
@@ -136786,6 +136791,34 @@
         T.eq('parseNsrrXml · first event classified apnea', p.events[0].kind, 'apnea');
         T.eq('parseNsrrXml · Clock-Contract absolute tMs = t0 + Start·1000', p.events[0].tMs, t0 + 100000);
         T.eq('parseNsrrXml · second event classified hypopnea', p.events[1].kind, 'hypopnea');
+        // NSR-1 (Shrike 333 A3) · no staging ⇒ no TST, so no scored AHI; the recording duration is not a sleep time
+        var pNo = N.parseNsrrXml(
+          '<CMPStudyConfig><ScoredEvents><ScoredEvent><EventConcept>Hypopnea|Hypopnea</EventConcept><Start>200</Start><Duration>20</Duration></ScoredEvent></ScoredEvents></CMPStudyConfig>',
+          t0
+        );
+        T.eq('parseNsrrXml · no staging ⇒ tstHours null', pNo.tstHours, null);
+        T.eq('parseNsrrXml · no staging ⇒ scoredAHI null, never events over the recording span', pNo.scoredAHI, null);
+        T.eq('parseNsrrXml · control · the event still counts', pNo.nHypop, 1);
+      }
+      var nsrrSrc = (env.sources && env.sources['nsrr-adapter.js']) || '';
+      if (!nsrrSrc && typeof require === 'function') {
+        try {
+          nsrrSrc = require('fs').readFileSync('nsrr-adapter.js', 'utf8');
+        } catch {}
+      }
+      if (nsrrSrc) {
+        T.eq('NSR-1 · the docblock no longer promises a recording-duration TST fallback', (nsrrSrc.match(/falls back to recording duration/gi) || []).length, 0);
+        T.eq('NSR-1 · analyzeRecord names the absent-clock refusal', nsrrSrc.split("edfToOxyRows.lastReason === 'edf-clock-absent'").length - 1, 1);
+      }
+      var stvSrc = '';
+      if (typeof require === 'function') {
+        try {
+          stvSrc = require('fs').readFileSync('tools/nsrr-stage-validate.mjs', 'utf8');
+        } catch {}
+      }
+      if (stvSrc) {
+        T.eq('NSR-1 · nsrr-stage-validate invents no 2020-01-01 22:00 anchor', stvSrc.split('Date.UTC(2020, 0, 1, 22, 0, 0)').length - 1, 0);
+        T.eq('NSR-1 · …it refuses an absent EDF clock by name', stvSrc.split('if (!edf.clock || edf.clock.t0Ms == null || !Number.isFinite(edf.clock.t0Ms)) return { err:').length - 1, 1);
       }
 
       /* ── PER-EPOCH STAGE LABELS (REM-STAGING-FOLLOWUPS §2a) ────────────────────────────────────
@@ -137298,6 +137331,13 @@
       for (var f2 = 0; f2 < DUR; f2++) flat[f2] = 97;
       var clean = env.NSRR.analyzeRecord({ id: 'synthetic-clean', edfBuffer: edfOf(flat) });
       T.eq('CONTROL · a flat 97 % night ⇒ ODI-4 zero', clean.odi4, 0);
+
+      /* NSR-1 (Shrike 333 A2) · an EDF with SpO₂ and NO pulse channel. The old `hr: 0` on every row made
+         this record publish ODI-4 0, a clean night, over 12 engineered desaturations. */
+      var noHr = env.NSRR.analyzeRecord({ id: 'synthetic-no-hr', edfBuffer: writeEDF([{ label: 'SpO2', dim: '%', max: 100, data: night(10, 10, 15, 7, 97) }], '22.00.00') });
+      T.ok('NSR-1 · an SpO₂-only record runs end-to-end', !noHr.err, noHr.err || '');
+      T.eq('NSR-1 · an SpO₂-only record finds the same 12 desaturations, never a clean 0', noHr.odi4, 12);
+      T.eq('NSR-1 · …and states no HR seconds', noHr.hrValidSec, null);
       T.eq('CONTROL · …so the surrogate is 0, never a fabricated floor', clean.ahiOxyEst, 0);
 
       /* CONTROL 2 — THE SHAPE CONTROL, and the reason the leg above is not an accident of counting

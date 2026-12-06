@@ -12,7 +12,7 @@
 
    Reuses window.CpapEdf.readEDF (the suite's existing EDF reader) and OxyDex's
    real DSP — no second copy of either. Clock Contract honored: EDF clock → floating
-   t0Ms; rows are t0Ms + i·1000.
+   t0Ms; rows are t0Ms + i·1000. An EDF with no clock is refused, never anchored on an invented date.
 
    Exposes window.NSRR.
    ════════════════════════════════════════════════════════════════════════════ */
@@ -183,7 +183,15 @@
       edfToOxyRows.lastReason = 'hr-fs-absent';
       return null;
     }
-    var t0Ms = edf.clock && edf.clock.t0Ms != null ? edf.clock.t0Ms : Date.UTC(2020, 0, 1, 22, 0, 0);
+    /* NSR-1 (Shrike 333 A1) · an absent EDF clock is absent. No start instant exists to anchor a row,
+       a scored event or a stage block on, so the adapter refuses by name, as it refuses a channel with
+       no rate. It never invents 2020-01-01 22:00, a plausible bedtime that reads as measured
+       (Clock Contract §4: else null, never fabricated). */
+    if (!edf.clock || edf.clock.t0Ms == null || !isFinite(edf.clock.t0Ms)) {
+      edfToOxyRows.lastReason = 'edf-clock-absent';
+      return null;
+    }
+    var t0Ms = edf.clock.t0Ms;
     var rows = [];
     for (var i = 0; i < spo2.length; i++) {
       var tMs = t0Ms + i * 1000;
@@ -212,11 +220,11 @@
         tMs: tMs,
         t: new Date(tMs),
         spo2: sv == null ? null : Math.round(sv),
-        /* When the EDF carries NO HR channel at all, this stays 0 — unchanged from before, and it is
-           why such a record yields no usable rows (0 fails `hr < 20`). That is a separate defect and
-           is deliberately not altered here; what changes is that a DROPOUT within a present channel is
-           now null instead of the previous beat. */
-        hr: hr ? (hv == null ? null : Math.round(hv)) : 0,
+        /* NSR-1 (Shrike 333 A2) · an EDF with NO HR channel has no rate on any row, so `hr` is null,
+           the same shape as a dropout inside a present channel. The old `0` claimed asystole for every
+           second and contradicted `hadHR: false`. Measured on a synthetic SpO2-only EDF with 12
+           engineered desaturations: the `0` published ODI-4 0 (a clean night); null publishes 12. */
+        hr: hr ? (hv == null ? null : Math.round(hv)) : null,
         /* §∅ — this adapter has NO motion source: a PSG EDF carries no accelerometer channel.
            `null` is therefore the only honest value, and a literal 0 read as "still" at every
            consumer that tests `motion === 0`. `computeMotionSleep` counted every row quiet, so
@@ -359,7 +367,9 @@
          stages:[{stage,sec,durSec,tMs?}], epochs:[stage…], epochSec, stageCounts, remFrac, hasStageLabels }.
      Robust to the two common shapes: <ScoredEvents><ScoredEvent><EventConcept>…</EventConcept>
      <Start>…</Start><Duration>…</Duration></ScoredEvent>…  AHI = (apnea+hypopnea)/TST_hours.
-     TST from staged sleep epochs (each 30 s, non-Wake). Falls back to recording duration if no staging. */
+     TST from staged sleep epochs (each 30 s, non-Wake). With no staging, TST and scoredAHI stay null
+     (NSR-1, Shrike 333 A3): the recording duration is not a sleep time. analyzeRecord labels that
+     source `xml(no-staging)`. */
   function parseNsrrXml(xmlText, t0Ms) {
     var doc;
     try {
@@ -457,7 +467,9 @@
           ? 'SpO₂ channel carries no sample rate (EDF record duration 0) — refused, never assumed 1 Hz'
           : edfToOxyRows.lastReason === 'hr-fs-absent'
             ? 'HR channel carries no sample rate (EDF record duration 0) — refused, never assumed 1 Hz'
-            : 'no SpO₂ channel in EDF (labels: ' + Object.keys(edf.signals).join(',') + ')';
+            : edfToOxyRows.lastReason === 'edf-clock-absent'
+              ? 'EDF header carries no start date and time — refused, never anchored on an invented date'
+              : 'no SpO₂ channel in EDF (labels: ' + Object.keys(edf.signals).join(',') + ')';
       return out;
     }
     out.spo2Label = conv.spo2Label;

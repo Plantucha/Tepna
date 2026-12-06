@@ -176,7 +176,10 @@ function edfToEcgRec(edf) {
   }
   const span = hi - lo || 1;
   for (let i = 0; i < data.length; i++) int16[i] = Math.round(((data[i] - lo) / span) * 60000 - 30000);
-  const t0Ms = edf.clock && edf.clock.t0Ms != null ? edf.clock.t0Ms : Date.UTC(2020, 0, 1, 22, 0, 0);
+  /* NSR-1 (Shrike 333 A1, the same anchor in this tool) · an absent EDF clock refuses by name. It never
+     invents 2020-01-01 22:00 for the expert join and the detector to share. */
+  if (!edf.clock || edf.clock.t0Ms == null || !Number.isFinite(edf.clock.t0Ms)) return { err: 'EDF header carries no start date and time — refused, never anchored on an invented date' };
+  const t0Ms = edf.clock.t0Ms;
   return { rec: { int16, fs: sig.fs, t0Ms, durSec: Math.floor(data.length / (sig.fs || 1)), gaps: [] }, label: key };
 }
 
