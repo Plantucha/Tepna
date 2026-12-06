@@ -2826,11 +2826,28 @@
         els = {},
         had = Object.prototype.hasOwnProperty.call(g, 'document'),
         prev = g.document;
-      g.document = {
+      var stub = {
         getElementById: function (id) {
           return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
         }
       };
+      /* MRB-1 · THIS LEG PLANTS AN ELEMENT MAP, AND ONE REALM FORBIDS IT. A browser window exposes
+         `document` through a getter with no setter, so the assignment below throws
+         `Cannot set property document` and takes the whole group with it. The throw arrived the day
+         this lane began EXECUTING motiondex-render.js, not the day the leg was written. So probe by
+         RESULT, never by realm name: plant the stub, then ask whether it took. A `typeof window`
+         test would read the vm context as a browser and a headless browser as neither. */
+      var planted = false;
+      try {
+        g.document = stub;
+        planted = g.document === stub;
+      } catch (_e) {
+        planted = false;
+      }
+      if (!planted) {
+        T.skip('this realm permits a document stub', 'browser lane cannot plant a document stub — the realm exposes document through a getter with no setter, so the leg cannot plant its element map');
+        return;
+      }
       try {
         MU.renderSummary({
           streams: { acc: 0, gyro: 120, mag: 0, chestAcc: 0 },
