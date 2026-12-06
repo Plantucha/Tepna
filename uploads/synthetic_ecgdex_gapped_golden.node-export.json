@@ -108,8 +108,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "4612c9936501",
-        "computeHash": "fc4d0f87a52f"
+        "manifestHash": "5b0885b04047",
+        "computeHash": "775a1db3b3a1"
       },
       "evidence": {
         "envelopeRef": null,
@@ -128,7 +128,7 @@
     },
     "rmssd": {
       "metricId": "rmssd",
-      "value": 34.7,
+      "value": 35.9,
       "window": {
         "startTMs": 1781658377723,
         "endTMs": 1781658437815,
@@ -138,8 +138,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "4612c9936501",
-        "computeHash": "fc4d0f87a52f"
+        "manifestHash": "5b0885b04047",
+        "computeHash": "775a1db3b3a1"
       },
       "evidence": {
         "envelopeRef": null,
@@ -158,7 +158,7 @@
     },
     "sdnn": {
       "metricId": "sdnn",
-      "value": 27.2,
+      "value": 28,
       "window": {
         "startTMs": 1781658377723,
         "endTMs": 1781658437815,
@@ -168,8 +168,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "4612c9936501",
-        "computeHash": "fc4d0f87a52f"
+        "manifestHash": "5b0885b04047",
+        "computeHash": "775a1db3b3a1"
       },
       "evidence": {
         "envelopeRef": null,

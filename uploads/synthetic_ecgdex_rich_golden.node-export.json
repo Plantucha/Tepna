@@ -79,8 +79,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "4612c9936501",
-        "computeHash": "fc4d0f87a52f"
+        "manifestHash": "5b0885b04047",
+        "computeHash": "775a1db3b3a1"
       },
       "evidence": {
         "envelopeRef": null,
@@ -99,7 +99,7 @@
     },
     "rmssd": {
       "metricId": "rmssd",
-      "value": 35.9,
+      "value": 36.2,
       "window": {
         "startTMs": 1781658377723,
         "endTMs": 1781658437715,
@@ -109,8 +109,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "4612c9936501",
-        "computeHash": "fc4d0f87a52f"
+        "manifestHash": "5b0885b04047",
+        "computeHash": "775a1db3b3a1"
       },
       "evidence": {
         "envelopeRef": null,
@@ -129,7 +129,7 @@
     },
     "sdnn": {
       "metricId": "sdnn",
-      "value": 28.2,
+      "value": 28.4,
       "window": {
         "startTMs": 1781658377723,
         "endTMs": 1781658437715,
@@ -139,8 +139,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "4612c9936501",
-        "computeHash": "fc4d0f87a52f"
+        "manifestHash": "5b0885b04047",
+        "computeHash": "775a1db3b3a1"
       },
       "evidence": {
         "envelopeRef": null,
@@ -672,14 +672,14 @@
   "hrv": {
     "time": {
       "hr": 59.6,
-      "meanRR": 1006.7,
-      "sdnn": 28.2,
-      "rmssd": 35.9,
-      "pnn50": 10.2,
+      "meanRR": 1006.8,
+      "sdnn": 28.4,
+      "rmssd": 36.2,
+      "pnn50": 10.3,
       "sdnnIndex": null,
       "wholeRecordHR": 59.6,
-      "wholeRecordSDNN": 28.2,
-      "wholeRecordRMSSD": 35.9,
+      "wholeRecordSDNN": 28.4,
+      "wholeRecordRMSSD": 36.2,
       "amo50": 48.3,
       "mode": 1000,
       "mxDMn": 0.086,
@@ -689,10 +689,10 @@
     },
     "frequency": {
       "vlf": 3,
-      "lf": 9,
-      "hf": 766,
-      "totalPower": 778,
-      "lfhf": 0.012,
+      "lf": 10,
+      "hf": 777,
+      "totalPower": 790,
+      "lfhf": 0.013,
       "window": "wholeRecord",
       "basis": "whole-record",
       "windows": 0,

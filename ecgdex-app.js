@@ -643,12 +643,14 @@ self.onmessage = async (e) => {
   /* ∅ THE REASON TRAVELS WITH THE DASH. `analyze` refuses the whole HRV family when the beat series
      spans no time, and it names the cause in `hrvAbsentReason`. A tile or a table row that prints an
      em dash for one of those figures prints that name beside it, in place of its normal sub-line. */
-  /* ∅ 239 S2 (unit EZ-1) — `blanking-span` REFUSES THE INTERVAL FAMILY AND NOT THE SPECTRUM. The
-     night intervals drop the beats of a blanking run; the transform reads its own windows and names
-     its own refusal (`bandsAbsentReason`). So a spectral row takes the family reason for every
-     cause except that one. `zero-span` and `no-interval-series` still cover the bands too. */
+  /* ∅ 239 S2 (unit EZ-1), and F2 (Tern batch 255) — THREE REASONS REFUSE THE INTERVAL FAMILY AND
+     NOT THE SPECTRUM. The night intervals drop the beats of a blanking run and the interval that
+     crosses a clock seam; the transform reads its own windows and names its own refusal
+     (`bandsAbsentReason`). So a spectral row takes the family reason for every cause except those
+     three. `zero-span` and `no-interval-series` still cover the bands too. */
   const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
-  const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(r.hrvAbsentReason === 'blanking-span' && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
+  const FAMILY_ONLY = new Set(['blanking-span', 'clock-seam', 'blanking-span-and-clock-seam']);
+  const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(FAMILY_ONLY.has(r.hrvAbsentReason) && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
   const hrvWhy = (r, v, sub, label) =>
     (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
       ? 'unmeasured · ' + hrvFamilyWhy(r, label)
@@ -2212,8 +2214,8 @@ self.onmessage = async (e) => {
     )
   );
   /* The note of one metric-table row: the family refusal in place of the row's own note, for a row
-     of the HRV family with no value (batch 68, row A2; `hrvFamilyWhy` keeps a spectral row off
-     `blanking-span`). */
+     of the HRV family with no value (batch 68, row A2; `hrvFamilyWhy` keeps a spectral row off the
+     three reasons that take the interval family alone). */
   const hrvRowNote = (r, m, v, n) => ((v == null || v === '—') && hrvFamilyWhy(r, m) && HRV_ROWS.has(m) ? 'unmeasured · ' + hrvFamilyWhy(r, m) : n);
   /* ∅ S3 — THE BASIS AND THE POPULATION TRAVEL WITH EVERY BAND THE SPECTRUM DREW. A night whose
      windows nearly all refused printed the same static note as a full night, so a median over two
