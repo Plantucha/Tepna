@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b1838aceeb22" data-compute-hash="40728735ee2d"><head>
+<html lang="en" data-manifest-hash="434bcf47b460" data-compute-hash="f324ad5ef586"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-6cPFYciA/pXjbcscJWai2uhF6GeTCnx2PKm1cCHjj/w=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-QP9scghHq4gRZJKleuLDDS7+W54i+tHfyY7wkmV+bqY=' 'sha256-Sm9eCawcK66wYIkAZVlVhkXB4X99wJmvJ8vEVpvP3Rw=' 'sha256-Toq1+p6mHOtqJoesbyKl72PfRqwKFzb9PQgJTRtmLDM=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-aMjjLi9pa1OShj38dWgYlJ44J39qM5DgSgehR3eC6Ao=' 'sha256-aUbinzqH9HqKts8pO3zGschE7W4H85fqrbDMCbu7/PM=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-ozKCZq3deMSNFjHvoRhiJdJC8x4qc3KynpV3CY7k4RA=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-sVEcdOf0H7CHPoL0VhtwEPZZtrtiPt9plD+cr4hNnoo=' 'sha256-saVl4SACZEwrOeGiDMrnczh6nP3T/gFCKx5qLJxJeAw=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-1aFMLHsXcZrbgNRkDQtR6KTARdIYHZFuRc2wvZumgIo=' 'sha256-1x9G+sxJBwZFPxqIKjhPYobXhpCdsFHncGbQAH4fYv4=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-6cPFYciA/pXjbcscJWai2uhF6GeTCnx2PKm1cCHjj/w=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-QP9scghHq4gRZJKleuLDDS7+W54i+tHfyY7wkmV+bqY=' 'sha256-Toq1+p6mHOtqJoesbyKl72PfRqwKFzb9PQgJTRtmLDM=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cwOYaBPj1HkaUsm6aPs3m1xRFqco7F2IVKtSHlf61dM=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-saVl4SACZEwrOeGiDMrnczh6nP3T/gFCKx5qLJxJeAw=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -5686,9 +5686,22 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      Promoted from `glucodex-dsp.js`, where this pair shipped first and still carries its own suite legs.
      GlucoDex keeps that node-local copy, because the GlucoDex bundle inlines no `clock.js` by design
      (CLAUDE.md §✅). That is the one duplicate of this pair which stays, and it is deliberate. */
+  /* CKE-1 (Tern batch 255, report 305 F1) · AN ABSOLUTE STAMP IS A PLAUSIBLE INSTANT, or it is no
+     stamp. The first arm took ANY finite `tMs`, so a `0`, an epoch written in seconds, or a row id
+     read as an absolute stamp and led a review timeline at 1970 — §∅, a number standing in for an
+     absence. The window below is the one `dex-export.js` already uses to decide `undated`, so a
+     recording whose own export name reads `undated` places no event by `tMs` either. Outside the
+     window the key falls through to the `t` rebuild, and it answers `null` when no `t` places it.
+     The window is `CK_EPOCH_MIN_MS` to `CK_EPOCH_MAX_MS`, which `_ckNumEpoch` and `_ckAnchorMs`
+     already read: 1973-03-03 to 2096-10-02. Below the floor a stamp is a count, an index or a zero.
+     `dex-export.js` and `glucodex-dsp.js` hold the same pair as literals of their own, and no copy
+     can delegate to another: GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is undefined
+     there, and a delegating alias throws at module evaluation (CLAUDE.md §👥.3). The suite holds the
+     three copies against one another at the window edges. */
   var _CK_EV_HHMM = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
   function eventSortKeyMs(ev, t0Ms) {
-    if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // §6: an absolute stamp wins
+    // §6: an absolute stamp wins, and only inside the window (a NaN fails both tests and falls through)
+    if (ev && typeof ev.tMs === 'number' && ev.tMs >= CK_EPOCH_MIN_MS && ev.tMs <= CK_EPOCH_MAX_MS) return ev.tMs;
     if (!ev || ev.t == null || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return null;
     var m = String(ev.t).trim().match(_CK_EV_HHMM);
     if (!m) return null;
@@ -23283,15 +23296,40 @@ __exports.HRVDex = window.HRVDex;
     return n;
   };
   /** PZ-1 · the pairs the metrics above read, and the pairs they skipped.
-   *  @param {number[]} a @param {Uint8Array|null} brk @returns {{pairs:number, straddling:number}} */
-  const _pdPairs = (a, brk) => {
+   *  PLB-1 (Tern batch 253, O1) · …AND HOW MANY OF THE READ PAIRS CARRY A VALUE THE CLEANER WROTE.
+   *  `straddling` counts the PARSER's removals only, so a pair across a value the CLEANER
+   *  manufactured read as ordinary: `pairs 21599` counted two pairs over a number no device
+   *  measured. `corrected` is a census and nothing else — it OVERLAPS `pairs` by construction, it
+   *  changes no metric, and `pairs + straddling === a.length - 1` stays the arithmetic a consumer
+   *  checks. A pair counts when EITHER member's value moved, because `rmssd` and `pnn50` read the
+   *  difference of the two. `null` when no mask arrived: then no step measured which values moved
+   *  (§∅), which is not the same as a record the cleaner left alone.
+   *  @param {number[]} a @param {Uint8Array|null} brk @param {Uint8Array|null} [made]
+   *  @returns {{pairs:number, straddling:number, corrected:number|null}} */
+  const _pdPairs = (a, brk, made) => {
     let pairs = 0,
-      straddling = 0;
+      straddling = 0,
+      corrected = 0;
     for (let i = 1; i < a.length; i++) {
       if (brk && brk[i]) straddling++;
       else pairs++;
+      if (made && (made[i] || made[i - 1])) corrected++;
     }
-    return { pairs, straddling };
+    return { pairs, straddling, corrected: made ? corrected : null };
+  };
+  /** PLB-1 · the mask of the intervals whose value the CLEANER wrote. Read from the pre-clean
+   *  `vals` against the cleaner's own output, so a FLAG that moved no value is not counted — the
+   *  same distinction `nReplaced` draws one layer down. null when either side is absent: then no
+   *  step measured which values moved (§∅).
+   *  @param {number[]|null|undefined} vals
+   *  @param {{clean:number[], flags:Uint8Array}|null|undefined} cleanR @returns {Uint8Array|null} */
+  const _pdMadeMask = (vals, cleanR) => {
+    if (!Array.isArray(vals) || !cleanR || !Array.isArray(cleanR.clean) || !cleanR.flags) return null;
+    const n = cleanR.clean.length;
+    if (n !== vals.length) return null;
+    const m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (cleanR.flags[i] && cleanR.clean[i] !== vals[i]) m[i] = 1;
+    return m;
   };
   /** PZ-1 · the mask from a list of kept indices, each one with a removal just before it. null when
    *  no list arrived: then no step measured the positions (§∅).
@@ -24963,6 +25001,47 @@ __exports.HRVDex = window.HRVDex;
      ectopy it was meant to remove. The number and the rule it governs stay in one place. */
   const ART_W = 5,
     ART_MED_WIN = 2 * ART_W + 1;
+  /* PLB-1 · the stated multiple of the record median above which an interval is counted as holding
+     a beat the device did not write. 1.5 is below two median beats and well above the 20 % local
+     deviation the cleaner tests, so a bridge of two beats is counted and an ordinary fast-slow
+     swing is not. Named once: the census is the only reader. */
+  const PD_LONG_MULT = 1.5;
+  /** PLB-1 · the long-interval census. Reads the PRE-clean intervals and the record's own median.
+   *  Every field is `null` when the record carried no positive interval to take a median of (§∅);
+   *  `n: 0` over a measured median is a measurement, because the loop ran over every interval.
+   *  @param {number[]} vals
+   *  @returns {{mult:number, medianMs:number|null, n:number|null, excessSec:number|null, maxSec:number|null, pct:number|null}} */
+  function _pdLongBeats(vals) {
+    const src = [];
+    const arr = Array.isArray(vals) ? vals : [];
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (typeof v === 'number' && isFinite(v) && v > 0) src.push(v);
+    }
+    if (!src.length) return { mult: PD_LONG_MULT, medianMs: null, n: null, excessSec: null, maxSec: null, pct: null };
+    const sorted = src.slice().sort((x, y) => x - y);
+    const med = sorted[sorted.length >> 1];
+    const bound = med * PD_LONG_MULT;
+    let n = 0,
+      excessMs = 0,
+      maxMs = 0;
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] < bound) continue;
+      n++;
+      excessMs += src[i] - med;
+      if (src[i] > maxMs) maxMs = src[i];
+    }
+    return {
+      mult: PD_LONG_MULT,
+      medianMs: Math.round(med),
+      n,
+      excessSec: +(excessMs / 1000).toFixed(1),
+      /* the LONGEST single interval, which is the hole length a reader asks for. 0 when none was
+         counted, and that 0 is measured. */
+      maxSec: +(maxMs / 1000).toFixed(1),
+      pct: +((n / src.length) * 100).toFixed(2)
+    };
+  }
   function artifactClean(vals) {
     const n = vals.length,
       out = vals.slice(),
@@ -25035,10 +25114,21 @@ __exports.HRVDex = window.HRVDex;
       if (run > runMax) runMax = run;
       if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
+    /* PLB-1 (Tern batch 253, F1) — THE INTERVALS A DROPPED BEAT MADE LONG, COUNTED AGAINST THE
+       RECORD'S OWN MEDIAN. The local pool above is 11 beats wide, so a run of `ART_MED_WIN` or more
+       bridged intervals SETS its own median: the deviation test then passes and only the two edges
+       of a strap loss are flagged. Measured on 40 bridged intervals: `coverage 100`, rMSSD +32.9 %,
+       SDNN +134.5 % and `hrvReason null` — nothing in the record said a beat was missing.
+       The census is a TRIPWIRE and refuses nothing (the 2026-09-17 ruling: a dropout inside one
+       continuous recording is reduced coverage, which annotates). It reads the RECORD median, which
+       a local run cannot move, and it reads `vals`, never `out`, so the replacement cannot hide the
+       interval. `mult` travels so a reader sees which bound judged each interval. */
+    const _long = _pdLongBeats(vals);
     return {
       clean: out,
       flags,
       nArt,
+      longBeats: _long,
       pct: +((nArt / n) * 100).toFixed(2),
       nReplaced,
       replacedPct: +((nReplaced / n) * 100).toFixed(2),
@@ -25691,7 +25781,10 @@ __exports.HRVDex = window.HRVDex;
     if (N < 10) return null;
     // PZ-1 — `artifactClean` keeps the length, so the boundary's positions index `a` one for one.
     const _brk = _pdBreakMask(N, f.removedBefore);
-    const _pairs = _pdPairs(a, _brk);
+    /* PLB-1 (253 O1) — the mask of the values the CLEANER wrote. `artifactClean` keeps the length,
+       so it indexes `a` one for one, exactly as the boundary's mask does. */
+    const _made = _pdMadeMask(f.vals, cleanR);
+    const _pairs = _pdPairs(a, _brk, _made);
 
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
@@ -26002,6 +26095,8 @@ __exports.HRVDex = window.HRVDex;
          always ran over every parsed interval — a clean record reads 0, and 0 here is measured. */
       artifactPct: cleanR.pct,
       nArtifact: cleanR.nArt,
+      /* PLB-1 (253 F1) — the long-interval census, beside the flagged count that cannot see it. */
+      longBeats: cleanR.longBeats,
       // PZ-1 (257 I1) — the flagged beats whose value the cleaner actually moved.
       nReplaced: cleanR.nReplaced,
       replacedPct: cleanR.replacedPct,
@@ -26032,6 +26127,9 @@ __exports.HRVDex = window.HRVDex;
          members it did not place (§∅). `nRemoved` sums the removals measured before the cleaner. */
       pairs: _pairs.pairs,
       pairsStraddling: f.straddleKnown ? _pairs.straddling : null,
+      /* PLB-1 (253 O1) — of the pairs the metrics READ, the ones carrying a value the cleaner
+         wrote. It overlaps `pairs` and changes nothing the metrics do. */
+      pairsCorrected: _pairs.corrected,
       nRemoved: _pdRemovedCount(f.nAbsentIn, f.nZeroIn, f.nBlocked),
       hrvReason: _drop.reason,
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
@@ -26248,6 +26346,9 @@ __exports.HRVDex = window.HRVDex;
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        /* PLB-1 (253 F1) — the intervals a dropped beat made long, which the flagged count above
+           cannot see: a bridged run sets its own local median and passes the deviation test. */
+        longBeats: r.longBeats ?? null,
         // PZ-1 (257 I1) — of the flagged beats, the ones whose value moved.
         nReplaced: r.nReplaced ?? null,
         replacedPct: r.replacedPct ?? null,
@@ -26530,6 +26631,8 @@ __exports.HRVDex = window.HRVDex;
     sdsd,
     _pdPairs,
     _pdBreakMask,
+    _pdMadeMask,
+    _pdLongBeats,
     _pdRemovedCount,
     minmax,
     mxdmn,
@@ -26747,10 +26850,15 @@ __exports.PulseDex = window.PulseDex;
   function tzOffset(instantMs) {
     return new Date(instantMs).getTimezoneOffset() * 60000;
   }
+  /* The plausible floating-epoch window, 1973-03-03 to 2096-10-02. `_ckNumEpoch` carried the two
+     numbers as bare literals, and CKE-1 gave them a name, because `_gluEvSortKey` now reads the same
+     window. `clock.js` and `dex-export.js` hold their own copies of the pair (CLAUDE.md §✅). */
+  var _GLU_EPOCH_MIN_MS = 1e11,
+    _GLU_EPOCH_MAX_MS = 4e12;
   function _ckNumEpoch(n) {
     if (!isFinite(n)) return null;
-    if (n < 1e11) n = n * 1000;
-    if (n < 1e11 || n > 4e12) return null;
+    if (n < _GLU_EPOCH_MIN_MS) n = n * 1000; // 10-digit (or smaller) → seconds → ms
+    if (n < _GLU_EPOCH_MIN_MS || n > _GLU_EPOCH_MAX_MS) return null;
     var off = tzOffset(n);
     /* §1: a numeric epoch states no zone, so it is granted no `offsetMin`. The node-local copy carried
        the same host-offset defect as `clock.js`, and the two sites move together. */
@@ -30338,9 +30446,18 @@ __exports.PulseDex = window.PulseDex;
      it answers null for an event it cannot place: an absent stamp is never a position.
      The rebuild sits here and not in `_ckParse`, which holds no time-only shape by design — for a CGM
      READING a stamp with no date is a defect, and for a bus EVENT it is the contract's own shape. */
+  /* CKE-1 (Tern batch 255, report 305 F1) · AN ABSOLUTE STAMP IS A PLAUSIBLE INSTANT, or it is no
+     stamp. The first arm took ANY finite `tMs`, so a `0`, an epoch written in seconds, or a row id
+     read as an absolute stamp and led the review timeline at 1970. The window is the one
+     `dex-export.js` uses to decide `undated`, and this node names it `_GLU_EPOCH_MIN_MS` to
+     `_GLU_EPOCH_MAX_MS`. Outside it the key falls through to the `t` rebuild, and it answers `null`
+     when no `t` places it. `clock.js` carries its own copy of the pair, and this one cannot delegate
+     to it: the GlucoDex bundle inlines no `clock.js` by design, so `DexClock` is undefined here
+     (CLAUDE.md §✅). The suite holds the two copies in step. */
   var _GLU_EV_HHMM = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
   function _gluEvSortKey(ev, t0Ms) {
-    if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // §6: an absolute stamp wins
+    // §6: an absolute stamp wins, and only inside the window (a NaN fails both tests and falls through)
+    if (ev && typeof ev.tMs === 'number' && ev.tMs >= _GLU_EPOCH_MIN_MS && ev.tMs <= _GLU_EPOCH_MAX_MS) return ev.tMs;
     if (!ev || ev.t == null || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return null;
     var m = String(ev.t).trim().match(_GLU_EV_HHMM);
     if (!m) return null;
@@ -43133,6 +43250,36 @@ __exports.PpgDex = window.PpgDex;
   //  PER-BEAT SQI  (composite 0..1 → Ganglior conf)
   //  flatline/rail · kurtosis · two-detector agreement (bSQI) · RR plausibility · range
   // ════════════════════════════════════════════════════════════════════════
+  /* ∅ F1 (Tern batch 148) — THE PER-BEAT LEG CANNOT REPORT A SPAN THAT HELD NO BEAT. `computeSQI`
+     tests for a flat run only inside a ±130 ms window around a detected peak, and the strip's greyed
+     spans are keyed to those same beats, so a lead-off carried no beat, no quality entry and no
+     shading while the waveform arm painted every one of its samples as ordinary measured trace: a 9 s
+     lead-off inside a 60 s record drew one unbroken polyline and 0 shading rects. This scan reads the
+     WHOLE record and decides by RUN LENGTH (CLAUDE.md §∅), never by value membership — a run whose
+     successive samples differ by less than the 2-LSB step the per-beat leg already uses is a stretch
+     in which the amplifier reported no movement at ANY dc offset, so a disconnected lead at 0 µV and
+     one parked at a rail both qualify, and a legal 0 sample inside a real QRS does not. The floor is
+     2 s: longer than the isoelectric stretch a 30 bpm beat can hold (about 1.2 s) and far shorter than
+     the spans this exists to mark. The spans STATE AN ABSENCE and carry no score: a consumer shades
+     them, and it never reads a value out of one.
+     THE AXIS IS THE SAMPLE AXIS, `i / fs`, which is the axis the strip paints. It is deliberately not
+     the beat axis: `analyze` can fold a dropout's dead time into beat times, and a device counter can
+     replace them altogether, so a span expressed on that axis would not land where the trace is. */
+  const EC_FLAT_MIN_SEC = 2;
+  function ecgFlatSpans(int16, fs, minSec) {
+    const out = [];
+    if (!int16 || !int16.length || !Number.isFinite(fs) || fs <= 0) return out;
+    const need = Math.max(2, Math.round((Number.isFinite(minSec) && minSec > 0 ? minSec : EC_FLAT_MIN_SEC) * fs));
+    let a = 0;
+    for (let i = 1; i <= int16.length; i++) {
+      // the run a..i-1 ends at the first step the amplifier did move, and at the end of the record
+      if (i < int16.length && Math.abs(int16[i] - int16[i - 1]) < 2) continue;
+      if (i - a >= need) out.push({ t0: +(a / fs).toFixed(3), t1: +((i - 1) / fs).toFixed(3) });
+      a = i;
+    }
+    return out;
+  }
+
   function computeSQI(int16, fs, peaks, times, peaksB) {
     /* ONCE per record, not per beat: a rail is a property of the whole signal's histogram, and
        computing it inside the ±130 ms beat window would ask 130 samples what the recording's
@@ -43251,7 +43398,7 @@ __exports.PpgDex = window.PpgDex;
       // null, not 0, when no rail qualified: an unmeasured record is not an unsaturated one (§∅)
       samples: rails.absent ? null : railSamples
     };
-    return { sqi, rr, terms, ecgRail };
+    return { sqi, rr, terms, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -44098,6 +44245,8 @@ __exports.PpgDex = window.PpgDex;
          the pair mask, mean/SDNN/spectrum via the kept set) and the epoch says `gaps: <n>`.
        · clock seam inside the window ⇒ the window does not describe ONE stretch of signal: refused,
          `reason: 'clock-seam'`, the epoch is absent from the series and present in `refusedOut`.
+       · no detected beat in the window ⇒ refused, `reason: 'no-beats'`, `n: 0` — the one window the
+         old `nAll > 0` push could not record at all (Tern batch 148 F2).
        · fewer than 20 scorable beats  ⇒ refused, `reason: 'too-few-beats'` (was a silent skip).
        · mean beat quality below `sqiFloor` ⇒ refused, `reason: 'low-sqi'`, and the row carries the
          `sqi` that convicted it (Tern batch 170 F1, EP-1). Measured on a 5-min rail span: every beat
@@ -44196,8 +44345,17 @@ __exports.PpgDex = window.PpgDex;
       const epSqi = segQ.length ? +(segQ.reduce((a, b) => a + b, 0) / segQ.length).toFixed(3) : null;
       const lowSqi = Number.isFinite(sqiFloor) && epSqi != null && epSqi < sqiFloor;
       if (seamHere || blankHere || seg.length < 20 || lowSqi) {
-        if (refusedOut && nAll > 0) {
-          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
+        /* ∅ F2 (Tern batch 148) — A WINDOW THE DETECTOR NEVER ENTERED IS THE ONE THE SERIES MUST
+           NAME. The push was gated `nAll > 0`, so a 300 s window holding no detected beat at all
+           incremented nothing and left no row: the epoch list jumped from the window before it to the
+           window after it, the chart drew one straight segment over the hole, and `dispHr` meaned the
+           windows that survived with no field stating how many there were. Measured on a 100 min
+           synthetic night with 50-55 min at 0 µV: 19 epochs, `epochsRefused []`, and a 10 min join on
+           the HR card. `no-beats` is its own reason and never borrows `too-few-beats`, which reports a
+           window the detector DID enter. A seam or a blanking run still wins the name, because each is
+           the harder statement about the same window. */
+        if (refusedOut) {
+          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
           const row = { tMin: +(w0 / 60).toFixed(1), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
@@ -45836,7 +45994,7 @@ __exports.PpgDex = window.PpgDex;
       }
     }
     prog(46, 'Per-beat signal-quality scoring…');
-    const { sqi, rr, terms: sqiTerms, ecgRail } = computeSQI(int16, fs, peaks, times, peaksB);
+    const { sqi, rr, terms: sqiTerms, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
     // TCH-FUSED-ROBUST-HAT: exclude SUSTAINED-artifact windows the per-beat gate misses (a burst of
@@ -46798,6 +46956,11 @@ __exports.PpgDex = window.PpgDex;
       /* The file's own saturation rails (`ecgRails`), matched by magnitude, and how many samples sit
          at them over the WHOLE record. `absent: true` + `samples: null` is "unmeasured", never clean. */
       ecgRail,
+      /* ∅ F1 — the spans in which the amplifier reported no movement, on the SAMPLE axis the strip
+         paints (`ecgFlatSpans`). The strip shades and labels them, and `flatSec` states how much of
+         the record they cover, which the rich export publishes beside the other quality headlines. */
+      flatSpans,
+      flatSec: +flatSpans.reduce((a, b) => a + (b.t1 - b.t0), 0).toFixed(3),
       nGaps: nnRes.nGaps,
       /* ∅ A COUNT OF ZERO MUST MEAN THE GATE LOOKED. `beatConfidence` reports every second at
          trust 1 when it could not calibrate — no per-beat SQI reached it, or the SQI carries no
@@ -49242,6 +49405,8 @@ __exports.PpgDex = window.PpgDex;
     bandpass,
     detectPeaks,
     ecgRails,
+    // ∅ F1 — gated directly, because the span list is the only statement a lead-off makes
+    ecgFlatSpans,
     /* Additive export for the PAT worker. `detectPeaks` returns INTEGER sample indices; `refinePeaks`
        is what turns them into the sub-sample R positions the rest of this node uses, and it was
        unreachable from outside — so every external consumer was silently stuck on whole samples, with
@@ -52845,8 +53010,8 @@ __exports.PpgDex = window.PpgDex;
         return rs;
       });
     /* §∅ — 5-min windows the epoch engine REFUSED to score (a clock seam or a blanking run inside
-       the window, too few scorable beats, or a mean beat quality below the floor; the last row
-       carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
+       the window, no detected beat at all, too few scorable beats, or a mean beat quality below the
+       floor; the `low-sqi` row carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
        fixtures keep today's bytes. A consumer counting `timeseries.epochs` against the span now has
        the holes named rather than inferred. */
     if (Array.isArray(r.epochsRefused) && r.epochsRefused.length)
@@ -52974,7 +53139,16 @@ __exports.PpgDex = window.PpgDex;
       var amb = !!r.ambulatory,
         lng = !!r.longRec;
       var _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
-      out.quality = { analyzablePct: nz(r.analyzablePct), cleanBeatPct: nz(r.cleanBeatPct), coveragePct: nz(r.coveragePct), ecgRail: r.ecgRail || null };
+      /* ∅ F1 — `flatRuns` and `flatSec` are null when no scan ran, never 0: a consumer must be able
+         to separate a record whose amplifier never stopped moving from one nobody scanned. */
+      out.quality = {
+        analyzablePct: nz(r.analyzablePct),
+        cleanBeatPct: nz(r.cleanBeatPct),
+        coveragePct: nz(r.coveragePct),
+        ecgRail: r.ecgRail || null,
+        flatRuns: Array.isArray(r.flatSpans) ? r.flatSpans.length : null,
+        flatSec: Array.isArray(r.flatSpans) ? nz(r.flatSec) : null
+      };
       /* …AND THE SIGNAL-QUALITY TABLE BESIDE IT (SIGNAL-QUALITY-TABLE-2026-11-14 §4). `quality`
          above is four headline numbers; this is the table a reader sees BEFORE the first result
          card — one row per input channel, one cell per quality fact, and a ledger of every sidecar
@@ -58194,6 +58368,12 @@ __exports.MotionDex = window.MotionDex;
       pressureMaskOn: _filterBy((raw && raw.pressure) || [], maskOn),
       leakMaskOn: leakPair.values,
       leakPairReason: leakPair.reason,
+      /* ∅ CLH-1 F1 — this road samples every lane at ONE rate (`_maskByTime` pairs the leak
+         cells against the mask at `raw.fs` two lines up), so the leak lane's cadence is that rate
+         and `computeMetrics` can time its mask-on cells. A `raw` that states no rate states none
+         for this lane either, and the metric refuses by name rather than counting cells as
+         seconds. */
+      leakFs: hasRate ? raw.fs : null,
       usageHours: !raw
         ? 0
         : hasPressureSample && hasRate
@@ -58320,6 +58500,12 @@ __exports.MotionDex = window.MotionDex;
             nLeakOn) *
           100
         : null,
+      /* ∅ CLH-1 F1 — the span behind the share on the detail road too. A caller states the leak
+         lane's cadence as `d.leakFs`; with no cadence the cells cannot be timed, so the hours
+         refuse by name instead of borrowing `d.fs`, which times the mask and not this lane. */
+      leakMaskOnSec: nLeakOn && d.leakFs > 0 && isFinite(d.leakFs) ? +((nLeakOn * (1000 / d.leakFs)) / 1000).toFixed(3) : null,
+      leakMaskOnHours: nLeakOn && d.leakFs > 0 && isFinite(d.leakFs) ? +(nLeakOn / d.leakFs / 3600).toFixed(3) : null,
+      leakMaskOnHoursReason: nLeakOn && !(d.leakFs > 0 && isFinite(d.leakFs)) ? 'leak-cadence-unstated' : null,
       leakCV: _leakCV(d.leakMaskOn), // floor-guarded like the real paths (§ near-zero-leak); raw _cov blows up on a well-sealed mask
       /* One condition empties the pressure percentiles and the event denominator together, and a
          second empties the leak lane. Named here, they leave the node with the nulls they explain. */
@@ -59537,6 +59723,18 @@ __exports.MotionDex = window.MotionDex;
       return isFinite(v);
     });
     var leakLaneUnusable = !!(leak && leak.length > 0 && leakMaskOnAll.length > 0 && leakMaskOn.length === 0);
+    /* ∅ CLH-1 F1 — THE SHARE'S DENOMINATOR IS A SPAN, AND A SESSION COUNT IS NOT ONE.
+       `largeLeakPct` divides the finite mask-on leak CELLS above, and the only population that
+       travelled beside it was `leakObservedSessions`, a count of sessions. 10 min of leak lane and
+       7 h of leak lane therefore reached every surface as the same `1 of 1 session`, while the
+       pressure and PB siblings beside them publish hours (`eveObservedHours`, `pbMaskOnHours`).
+       A cell stands for one leak sample period, so the covered span is the cell count over the
+       leak lane's OWN cadence — the `_cpPbOnMaskSec` rule: a run marks samples, a share needs
+       cells. A lane that pairs sample for sample with the mask states no cadence of its own, so
+       that case publishes null under its own token rather than borrowing the mask's rate. */
+    var leakCellMs = leakCh && leakCh.fs > 0 && isFinite(leakCh.fs) ? 1000 / leakCh.fs : null;
+    var leakMaskOnSec = leakMaskOn.length && leakCellMs != null ? +((leakMaskOn.length * leakCellMs) / 1000).toFixed(3) : null;
+    var leakMaskOnSecReason = leakMaskOn.length && leakCellMs == null ? 'leak-cadence-unstated' : null;
     var usageHours =
       hasPressureSample && fsOk
         ? _countWhere(pressure, function (v) {
@@ -59832,6 +60030,14 @@ __exports.MotionDex = window.MotionDex;
           ).toFixed(2)
         : null,
       leakCV: leak ? _leakCV(leakMaskOn) : null,
+      /* ∅ CLH-1 F1 — the share's own window, in the spelling of `pbMaskOnHours`. The seconds
+         stay beside the hours so a reader can recompute the span the cells cover. */
+      leakMaskOnSec: leakMaskOnSec,
+      leakMaskOnHours: leakMaskOnSec == null ? null : +(leakMaskOnSec / 3600).toFixed(3),
+      /* The span's own absence, which is NOT the share's: a lane with cells and no stated cadence
+         publishes a share and no hours, so it cannot borrow `leakReason` (which reads `null`
+         there). A lane with no cell at all leaves this null and `leakReason` states why. */
+      leakMaskOnHoursReason: leakMaskOnSecReason,
       /* ∅ FOUR FACTS, FOUR TOKENS (Tern batch 111 A2, A3). A refused unit is not an absent lane,
          and a lane that holds no sample is not a mask that never came on — 300 mask-on pressure
          samples beside an empty leak lane read `no-mask-on-leak-sample`, which blames the mask for
@@ -59982,6 +60188,11 @@ __exports.MotionDex = window.MotionDex;
            the mask was never on for. The night's reasons below distinguish the two, and they can
            only do that if the fact travels here. */
         leakLane: !!leak,
+        /* ∅ CLH-1 F1 — the span travels on the POOL, because a field on `metrics` alone never
+           reaches `nightMetrics` (the `breathMaskOnSec` note below states the same mechanism).
+           The night sums these, so the level the UI draws answers in hours too. */
+        leakMaskOnSec: leakMaskOnSec,
+        leakMaskOnSecReason: leakMaskOnSecReason,
         pressureLane: pressureSource,
         durSec: durSec,
         rrMaskOn: rrMaskOn,
@@ -60080,6 +60291,10 @@ __exports.MotionDex = window.MotionDex;
       eveLanes = 0;
     // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
     var leakSessions = 0,
+      /* ∅ CLH-1 F1 — the pooled leak span and the sessions that could state one. */
+      leakOnSec = 0,
+      leakHourSessions = 0,
+      leakHourTokens = {},
       pressSessions = 0,
       pressLanes = 0,
       brpLanes = 0;
@@ -60135,6 +60350,12 @@ __exports.MotionDex = window.MotionDex;
       }
       if (p.leakMaskOn && p.leakMaskOn.length) {
         leakSessions++;
+        if (p.leakMaskOnSec != null && isFinite(p.leakMaskOnSec)) {
+          leakOnSec += p.leakMaskOnSec;
+          leakHourSessions++;
+        } else if (p.leakMaskOnSecReason) {
+          leakHourTokens[p.leakMaskOnSecReason] = 1;
+        }
       } else {
         /* A pool this node built always carries the session's own token. A pool a CALLER hands
            over carries the lane boolean only, so the night names THAT fact rather than claiming
@@ -60315,6 +60536,16 @@ __exports.MotionDex = window.MotionDex;
       medianLeak: L.length ? +_p(L, 50).toFixed(2) : null,
       p95Leak: L.length ? +_p(L, 95).toFixed(2) : null,
       leakObservedSessions: leakSessions,
+      /* ∅ CLH-1 F1 — the span the pooled leak percentiles and `largeLeakPct` below cover, which
+         `leakObservedSessions` above cannot state: the share divides cells, and a session count
+         holds no length. A night where ONE of its leak sessions could not be timed publishes no
+         hours at all, on the argument the usage road above makes — a sum over the sessions that
+         could answer is a LOWER BOUND, and a lower bound printed as the covered time reads as the
+         whole of it. The session count that could answer travels beside it. */
+      leakMaskOnHours: leakSessions > 0 && leakHourSessions === leakSessions ? +(leakOnSec / 3600).toFixed(3) : null,
+      leakMaskOnHoursReason: leakSessions > 0 && leakHourSessions === leakSessions ? null : leakSessions > 0 ? _cpTokenPick(Object.keys(leakHourTokens)) : _cpTokenPick(Object.keys(leakTokens)),
+      leakMaskOnHoursReasonSet: leakSessions > 0 && leakHourSessions === leakSessions ? null : (leakSessions > 0 ? Object.keys(leakHourTokens) : Object.keys(leakTokens)).sort(),
+      leakMaskOnSessions: leakHourSessions,
       /* ∅ Tern batch 161 F1 — the tokens are the session twin's own, and the night reports the SET
          it met, exactly as `usageReasonSet` does below. Two pooled booleans could not express a
          refused unit or a mixture, so this line stated a fact the file does not support. A session
@@ -61383,7 +61614,11 @@ __exports.MotionDex = window.MotionDex;
   }
   /* A parsed JSON object → the companion, or null when it is not one. Strict on the fields the shift
      reads: a companion whose zones or window are not numbers cannot be placed, so it is refused, never
-     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason. */
+     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason.
+     CZJ-1 · `hostZoneMin: null` is legal too, since CC-ZONE (#7240): the box zone changed inside the
+     therapy (`clock-seam`) or the end of the therapy is unread (`edf-span-unread`). The companion is
+     kept with `hostZoneReason`, and `clockAlignment` refuses it under that name. A MISSING or
+     non-numeric `hostZoneMin` is still malformed: only an explicit null is a measured absence. */
   function parseClockCompanion(obj, name) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
     var named = typeof name === 'string' && /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(name);
@@ -61393,7 +61628,8 @@ __exports.MotionDex = window.MotionDex;
       hi = Array.isArray(w) ? _ccNum(w[1]) : null;
     var dz = _ccNum(obj.deviceZoneMin),
       hz = _ccNum(obj.hostZoneMin);
-    if (lo == null || hi == null || hi < lo || dz == null || hz == null) return null;
+    if (lo == null || hi == null || hi < lo || dz == null) return null;
+    if (hz == null && obj.hostZoneMin !== null) return null; // absent or non-numeric: malformed, never a seam
     var off = _ccNum(obj.offsetSec);
     if (obj.offsetSec != null && off == null) return null; // a present, non-numeric offset is malformed
     var hs = obj.hostSync && typeof obj.hostSync === 'object' ? obj.hostSync : null;
@@ -61403,6 +61639,10 @@ __exports.MotionDex = window.MotionDex;
       reason: typeof obj.reason === 'string' ? obj.reason : off == null ? 'offset-absent' : null,
       deviceZoneMin: dz,
       hostZoneMin: hz,
+      hostZoneReason: hz != null ? null : typeof obj.hostZoneReason === 'string' ? obj.hostZoneReason : 'host-zone-absent',
+      hostZoneStartMin: _ccNum(obj.hostZoneStartMin),
+      hostZoneEndMin: _ccNum(obj.hostZoneEndMin),
+      crossesZoneChange: typeof obj.crossesZoneChange === 'boolean' ? obj.crossesZoneChange : null,
       windowDeviceEpochS: [lo, hi],
       anchors: _ccNum(obj.anchors),
       spanS: _ccNum(obj.spanS),
@@ -61451,6 +61691,9 @@ __exports.MotionDex = window.MotionDex;
        are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
     if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
     var c = meas[0];
+    /* CZJ-1 · a measured offset without ONE box zone cannot be placed: a zone change inside the therapy
+       is a seam, and a seam refuses under its own name (owner ruling 2026-09-17). */
+    if (c.hostZoneMin == null) return _ccNone(c.hostZoneReason || 'host-zone-absent', c);
     var held = !!(c.hostSync && c.hostSync.held === true);
     var zoneShiftMin = c.hostZoneMin - c.deviceZoneMin;
     return {

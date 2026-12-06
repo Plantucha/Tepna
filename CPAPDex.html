@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="016a5e67f863" data-compute-hash="0baef327e914">
+<html lang="en" data-manifest-hash="c879af54a139" data-compute-hash="2b5b65575f0f">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VpXNOYPRy5vs9F7ps8v0azNk+w22ffUUErXLu0PBa9o=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-htPL4EZWmRzdNiBCW0oc3r+snfIRWvWhAXAi3l3sE2E=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lmSKClEa7ZE8YC+VXroPOMtC9gpj7NL7r8pSRdL7U2U=' 'sha256-o0zMbg5WwkzhSQU7t4kaxB7Vxhl0XWedtMt7hQKdKf4=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jYWwt+RlctA1oLKVxm82ejorGyN7yQinwaFRlHLoqjo=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-lmSKClEa7ZE8YC+VXroPOMtC9gpj7NL7r8pSRdL7U2U=' 'sha256-o0zMbg5WwkzhSQU7t4kaxB7Vxhl0XWedtMt7hQKdKf4=' 'sha256-tNA+Z0bcxEDDSAtStUUWR6iaE5gbxxPZMmCJPSWoD0o=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.7.0</title>
@@ -7927,6 +7927,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       pressureMaskOn: _filterBy((raw && raw.pressure) || [], maskOn),
       leakMaskOn: leakPair.values,
       leakPairReason: leakPair.reason,
+      /* ∅ CLH-1 F1 — this road samples every lane at ONE rate (`_maskByTime` pairs the leak
+         cells against the mask at `raw.fs` two lines up), so the leak lane's cadence is that rate
+         and `computeMetrics` can time its mask-on cells. A `raw` that states no rate states none
+         for this lane either, and the metric refuses by name rather than counting cells as
+         seconds. */
+      leakFs: hasRate ? raw.fs : null,
       usageHours: !raw
         ? 0
         : hasPressureSample && hasRate
@@ -8053,6 +8059,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             nLeakOn) *
           100
         : null,
+      /* ∅ CLH-1 F1 — the span behind the share on the detail road too. A caller states the leak
+         lane's cadence as `d.leakFs`; with no cadence the cells cannot be timed, so the hours
+         refuse by name instead of borrowing `d.fs`, which times the mask and not this lane. */
+      leakMaskOnSec: nLeakOn && d.leakFs > 0 && isFinite(d.leakFs) ? +((nLeakOn * (1000 / d.leakFs)) / 1000).toFixed(3) : null,
+      leakMaskOnHours: nLeakOn && d.leakFs > 0 && isFinite(d.leakFs) ? +(nLeakOn / d.leakFs / 3600).toFixed(3) : null,
+      leakMaskOnHoursReason: nLeakOn && !(d.leakFs > 0 && isFinite(d.leakFs)) ? 'leak-cadence-unstated' : null,
       leakCV: _leakCV(d.leakMaskOn), // floor-guarded like the real paths (§ near-zero-leak); raw _cov blows up on a well-sealed mask
       /* One condition empties the pressure percentiles and the event denominator together, and a
          second empties the leak lane. Named here, they leave the node with the nulls they explain. */
@@ -9270,6 +9282,18 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       return isFinite(v);
     });
     var leakLaneUnusable = !!(leak && leak.length > 0 && leakMaskOnAll.length > 0 && leakMaskOn.length === 0);
+    /* ∅ CLH-1 F1 — THE SHARE'S DENOMINATOR IS A SPAN, AND A SESSION COUNT IS NOT ONE.
+       `largeLeakPct` divides the finite mask-on leak CELLS above, and the only population that
+       travelled beside it was `leakObservedSessions`, a count of sessions. 10 min of leak lane and
+       7 h of leak lane therefore reached every surface as the same `1 of 1 session`, while the
+       pressure and PB siblings beside them publish hours (`eveObservedHours`, `pbMaskOnHours`).
+       A cell stands for one leak sample period, so the covered span is the cell count over the
+       leak lane's OWN cadence — the `_cpPbOnMaskSec` rule: a run marks samples, a share needs
+       cells. A lane that pairs sample for sample with the mask states no cadence of its own, so
+       that case publishes null under its own token rather than borrowing the mask's rate. */
+    var leakCellMs = leakCh && leakCh.fs > 0 && isFinite(leakCh.fs) ? 1000 / leakCh.fs : null;
+    var leakMaskOnSec = leakMaskOn.length && leakCellMs != null ? +((leakMaskOn.length * leakCellMs) / 1000).toFixed(3) : null;
+    var leakMaskOnSecReason = leakMaskOn.length && leakCellMs == null ? 'leak-cadence-unstated' : null;
     var usageHours =
       hasPressureSample && fsOk
         ? _countWhere(pressure, function (v) {
@@ -9565,6 +9589,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           ).toFixed(2)
         : null,
       leakCV: leak ? _leakCV(leakMaskOn) : null,
+      /* ∅ CLH-1 F1 — the share's own window, in the spelling of `pbMaskOnHours`. The seconds
+         stay beside the hours so a reader can recompute the span the cells cover. */
+      leakMaskOnSec: leakMaskOnSec,
+      leakMaskOnHours: leakMaskOnSec == null ? null : +(leakMaskOnSec / 3600).toFixed(3),
+      /* The span's own absence, which is NOT the share's: a lane with cells and no stated cadence
+         publishes a share and no hours, so it cannot borrow `leakReason` (which reads `null`
+         there). A lane with no cell at all leaves this null and `leakReason` states why. */
+      leakMaskOnHoursReason: leakMaskOnSecReason,
       /* ∅ FOUR FACTS, FOUR TOKENS (Tern batch 111 A2, A3). A refused unit is not an absent lane,
          and a lane that holds no sample is not a mask that never came on — 300 mask-on pressure
          samples beside an empty leak lane read `no-mask-on-leak-sample`, which blames the mask for
@@ -9715,6 +9747,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            the mask was never on for. The night's reasons below distinguish the two, and they can
            only do that if the fact travels here. */
         leakLane: !!leak,
+        /* ∅ CLH-1 F1 — the span travels on the POOL, because a field on `metrics` alone never
+           reaches `nightMetrics` (the `breathMaskOnSec` note below states the same mechanism).
+           The night sums these, so the level the UI draws answers in hours too. */
+        leakMaskOnSec: leakMaskOnSec,
+        leakMaskOnSecReason: leakMaskOnSecReason,
         pressureLane: pressureSource,
         durSec: durSec,
         rrMaskOn: rrMaskOn,
@@ -9813,6 +9850,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       eveLanes = 0;
     // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
     var leakSessions = 0,
+      /* ∅ CLH-1 F1 — the pooled leak span and the sessions that could state one. */
+      leakOnSec = 0,
+      leakHourSessions = 0,
+      leakHourTokens = {},
       pressSessions = 0,
       pressLanes = 0,
       brpLanes = 0;
@@ -9868,6 +9909,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       }
       if (p.leakMaskOn && p.leakMaskOn.length) {
         leakSessions++;
+        if (p.leakMaskOnSec != null && isFinite(p.leakMaskOnSec)) {
+          leakOnSec += p.leakMaskOnSec;
+          leakHourSessions++;
+        } else if (p.leakMaskOnSecReason) {
+          leakHourTokens[p.leakMaskOnSecReason] = 1;
+        }
       } else {
         /* A pool this node built always carries the session's own token. A pool a CALLER hands
            over carries the lane boolean only, so the night names THAT fact rather than claiming
@@ -10048,6 +10095,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       medianLeak: L.length ? +_p(L, 50).toFixed(2) : null,
       p95Leak: L.length ? +_p(L, 95).toFixed(2) : null,
       leakObservedSessions: leakSessions,
+      /* ∅ CLH-1 F1 — the span the pooled leak percentiles and `largeLeakPct` below cover, which
+         `leakObservedSessions` above cannot state: the share divides cells, and a session count
+         holds no length. A night where ONE of its leak sessions could not be timed publishes no
+         hours at all, on the argument the usage road above makes — a sum over the sessions that
+         could answer is a LOWER BOUND, and a lower bound printed as the covered time reads as the
+         whole of it. The session count that could answer travels beside it. */
+      leakMaskOnHours: leakSessions > 0 && leakHourSessions === leakSessions ? +(leakOnSec / 3600).toFixed(3) : null,
+      leakMaskOnHoursReason: leakSessions > 0 && leakHourSessions === leakSessions ? null : leakSessions > 0 ? _cpTokenPick(Object.keys(leakHourTokens)) : _cpTokenPick(Object.keys(leakTokens)),
+      leakMaskOnHoursReasonSet: leakSessions > 0 && leakHourSessions === leakSessions ? null : (leakSessions > 0 ? Object.keys(leakHourTokens) : Object.keys(leakTokens)).sort(),
+      leakMaskOnSessions: leakHourSessions,
       /* ∅ Tern batch 161 F1 — the tokens are the session twin's own, and the night reports the SET
          it met, exactly as `usageReasonSet` does below. Two pooled booleans could not express a
          refused unit or a mixture, so this line stated a fact the file does not support. A session
@@ -11116,7 +11173,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   }
   /* A parsed JSON object → the companion, or null when it is not one. Strict on the fields the shift
      reads: a companion whose zones or window are not numbers cannot be placed, so it is refused, never
-     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason. */
+     guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason.
+     CZJ-1 · `hostZoneMin: null` is legal too, since CC-ZONE (#7240): the box zone changed inside the
+     therapy (`clock-seam`) or the end of the therapy is unread (`edf-span-unread`). The companion is
+     kept with `hostZoneReason`, and `clockAlignment` refuses it under that name. A MISSING or
+     non-numeric `hostZoneMin` is still malformed: only an explicit null is a measured absence. */
   function parseClockCompanion(obj, name) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
     var named = typeof name === 'string' && /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(name);
@@ -11126,7 +11187,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       hi = Array.isArray(w) ? _ccNum(w[1]) : null;
     var dz = _ccNum(obj.deviceZoneMin),
       hz = _ccNum(obj.hostZoneMin);
-    if (lo == null || hi == null || hi < lo || dz == null || hz == null) return null;
+    if (lo == null || hi == null || hi < lo || dz == null) return null;
+    if (hz == null && obj.hostZoneMin !== null) return null; // absent or non-numeric: malformed, never a seam
     var off = _ccNum(obj.offsetSec);
     if (obj.offsetSec != null && off == null) return null; // a present, non-numeric offset is malformed
     var hs = obj.hostSync && typeof obj.hostSync === 'object' ? obj.hostSync : null;
@@ -11136,6 +11198,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       reason: typeof obj.reason === 'string' ? obj.reason : off == null ? 'offset-absent' : null,
       deviceZoneMin: dz,
       hostZoneMin: hz,
+      hostZoneReason: hz != null ? null : typeof obj.hostZoneReason === 'string' ? obj.hostZoneReason : 'host-zone-absent',
+      hostZoneStartMin: _ccNum(obj.hostZoneStartMin),
+      hostZoneEndMin: _ccNum(obj.hostZoneEndMin),
+      crossesZoneChange: typeof obj.crossesZoneChange === 'boolean' ? obj.crossesZoneChange : null,
       windowDeviceEpochS: [lo, hi],
       anchors: _ccNum(obj.anchors),
       spanS: _ccNum(obj.spanS),
@@ -11184,6 +11250,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
     if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
     var c = meas[0];
+    /* CZJ-1 · a measured offset without ONE box zone cannot be placed: a zone change inside the therapy
+       is a seam, and a seam refuses under its own name (owner ruling 2026-09-17). */
+    if (c.hostZoneMin == null) return _ccNone(c.hostZoneReason || 'host-zone-absent', c);
     var held = !!(c.hostSync && c.hostSync.held === true);
     var zoneShiftMin = c.hostZoneMin - c.deviceZoneMin;
     return {
@@ -12730,6 +12799,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     'leak-lane-empty': 'the leak channel holds no sample, so no leak was measured',
     'leak-unit-unstated': 'the leak channel states no unit, so L/min and L/s cannot be told apart',
     'leak-unit-unrecognised': 'the leak channel states a unit this reader does not convert',
+    'leak-cadence-unstated': 'the leak channel states no sample rate, so the span its cells cover is unknown',
     'no-mask-on-leak-sample': 'the mask was never on while the leak channel ran',
     /* The four tokens the degenerate header and the unpaired cadence can write (Tern batch 118 L1,
        L2, batch 137 F1, F2). A lane of only non-finite cells is not an empty lane, and a lane this
@@ -12866,12 +12936,24 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     if (!(typeof n === 'number' && n > 0) || !(typeof unk === 'number' && unk > 0)) return '';
     return ' \u00b7 ' + unk + ' of ' + n + ' session' + (n === 1 ? '' : 's') + ' with no measured mask-on time';
   }
+  /* ∅ CLH-1 F2 — THE SPAN THE RATE DIVIDED BY, which is not always the mask-on span. A night
+     divides its event counts by `eveObservedHours`, the span of the sessions that carried the event
+     lane, and the two surfaces below printed `usageHours`, the mask-on span of every session. A
+     night that scored one session of three therefore read as scored over the whole night. A session
+     road publishes no `eveObservedHours` and divides by its own mask-on hours, so that arm stays
+     and keeps its own wording. */
+  function _cpScoredSpan(nm) {
+    if (nm && nm.eveObservedHours != null && isFinite(nm.eveObservedHours) && nm.eveObservedHours > 0) return { h: nm.eveObservedHours, word: ' h the event lane scored' };
+    if (nm && nm.usageHours != null && isFinite(nm.usageHours)) return { h: nm.usageHours, word: ' h mask-on' };
+    return null;
+  }
   function _cpAhiSub(nm, night) {
     /* Tern batch 191 S3 — the token set this line explains gained `events-outside-mask-on`, and a
        bare token does not tell a reader that the device kept scoring after the mask came off. The
        dictionary above already holds the sentence for every token the node can write. */
     if (nm.residualAHI == null || !isFinite(nm.residualAHI)) return nm.residualAHIReason ? _cpReason(nm.residualAHIReason) : 'device-scored';
-    return (nm.usageHours == null ? 'device-scored \u00b7 mask-on span unstated' : 'device-scored over ' + fnum(nm.usageHours, 2) + ' h mask-on') + _cpUnmeasuredClause(night);
+    var span = _cpScoredSpan(nm);
+    return (span == null ? 'device-scored \u00b7 scored span unstated' : 'device-scored over ' + fnum(span.h, 2) + span.word) + _cpUnmeasuredClause(night);
   }
 
   function renderKPIs(night) {
@@ -13303,7 +13385,14 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var obs = nm.leakObservedSessions,
       tot = night && night.nSessions;
     if (obs == null || !isFinite(obs) || tot == null || !isFinite(tot) || tot < 1) return null;
-    return obs + ' of ' + tot + ' session' + (tot === 1 ? '' : 's') + ' carried a leak lane';
+    var txt = obs + ' of ' + tot + ' session' + (tot === 1 ? '' : 's') + ' carried a leak lane';
+    /* ∅ CLH-1 F1 — A SESSION COUNT HOLDS NO LENGTH. The share divides leak CELLS, so ten minutes
+       of leak lane and seven hours of it reached this sentence as the same `1 of 1 session`. The
+       span the cells cover travels beside the count, and a lane that states no cadence of its own
+       names that token rather than printing nothing. */
+    if (nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)) return txt + ' \u00b7 ' + fnum(nm.leakMaskOnHours, 1) + ' h mask-on';
+    if (obs > 0 && nm.leakMaskOnHoursReason) return txt + ' \u00b7 span unmeasured: ' + _cpReason(nm.leakMaskOnHoursReason);
+    return txt;
   }
   function leakCard(night) {
     var nm = night.metrics || {};
@@ -13844,7 +13933,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           ' · ' +
           evBadge('largeLeakPct') +
           'leak ' +
-          (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%') +
+          /* ∅ CLH-1 F1 — the span the share divided over, which the row carried for no other
+             value on it. A row states the exposure beside every rate it prints. */
+          (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%' + (nm.leakMaskOnHours != null ? ' of ' + fnum(nm.leakMaskOnHours, 1) + ' h' : '')) +
           ' · ' +
           ((n.sessions || []).some(function (s) {
             return s.oximetry && s.oximetry.available;
@@ -14003,12 +14094,18 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
          card already applies to usage. The span travels in the note, so a reader sees why. */
       color = 'neutral';
       tier = 'Control not scored';
+      /* ∅ CLH-1 F2 — the rate's own denominator leads the note, and the mask-on span follows it,
+         because the 4 h floor above tests the mask-on span and the rate divides by the scored one.
+         One number stood for both facts before this. */
+      var heroSpan = _cpScoredSpan(nm);
       note =
         'Residual AHI reads ' +
         fnum(ahi, 1) +
         '/hr over ' +
-        (nm.usageHours == null ? 'a mask-on span this night never stated' : fnum(nm.usageHours, 2) + ' h of mask-on time') +
-        '. That is below the 4 h adherence floor this card applies, so no control tier is scored for it.';
+        (heroSpan == null ? 'a span this night never stated' : fnum(heroSpan.h, 2) + heroSpan.word) +
+        '. The night states ' +
+        (nm.usageHours == null ? 'no mask-on time' : fnum(nm.usageHours, 2) + ' h of mask-on time') +
+        ', below the 4 h adherence floor this card applies, so no control tier is scored for it.';
     } else if (ahi < 5) {
       color = 'good';
       tier = 'Well-controlled';
@@ -14520,7 +14617,16 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     if (m.medianPressure != null)
       h += kpi('medianPressure', 'Median Pressure', fnum(m.medianPressure, 1), 'cmH\u2082O \u00b7 P95 ' + (m.p95Pressure != null ? fnum(m.p95Pressure, 1) : '\u2014'), 'neutral');
     if (m.largeLeakPct != null)
-      h += kpi('largeLeakPct', 'Large Leak', fnum(m.largeLeakPct, 1) + '%', 'median ' + (m.medianLeak != null ? fnum(m.medianLeak, 1) + ' L/min' : '\u2014'), sev(m.largeLeakPct, 2, 5));
+      /* ∅ CLH-1 F1 — the stored export carries the span, and this tile printed the share with
+         no exposure beside it. An export written before the DSP published the field says nothing,
+         and the clause stays silent for it. */
+      h += kpi(
+        'largeLeakPct',
+        'Large Leak',
+        fnum(m.largeLeakPct, 1) + '%',
+        'median ' + (m.medianLeak != null ? fnum(m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
+        sev(m.largeLeakPct, 2, 5)
+      );
     var oxi = (recent.oximetry || []).filter(function (o) {
       return o && o.available;
     })[0];
