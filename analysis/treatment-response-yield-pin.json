@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "1bd3a1636d30"
+      "pulsedex-dsp.js": "b93f0bd89f78"
     }
   },
   "yield": {
@@ -739,11 +739,18 @@
       "old": "a3328266addd",
       "new": "14cfe2fde372",
       "reason": "CKE-1 (Tern batch 255, report 305 F1): eventSortKeyMs reads an absolute tMs only inside the plausible epoch window CK_EPOCH_MIN_MS to CK_EPOCH_MAX_MS, so a count, an index or a zero no longer places an event at 1970. Neither realm sorts ganglior events. Paper-scale re-cut: 233 tx / 239 flat from 900 / 900 candidates, with 667 and 661 skipped, the same counts the pin held before."
+    },
+    {
+      "date": "2026-12-06",
+      "file": "pulsedex-dsp.js",
+      "old": "1bd3a1636d30",
+      "new": "b93f0bd89f78",
+      "reason": "EVC-1 (Shrike 288 F3): pdEventsFromResult takes an optional census out-parameter and counts the impulses it cannot place, and the window filters read Number.isFinite instead of the global isFinite, so a REFUSED window (rmssd null) no longer joins the measured set. Every change sits on the EVENT road, which treatment-response-analysis.js never calls. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, with 667 and 661 skipped, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
     }
   ],
-  "measuredAt": "2026-12-06T03:11:50.365Z",
+  "measuredAt": "2026-12-06T10:21:56.717Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "cf2bf58fd"
+    "commit": "688efb1ca"
   }
 }

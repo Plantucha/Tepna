@@ -7952,6 +7952,126 @@
       T.eq('a zero median refuses a drop even when the published surface is handed a negative rMSSD', nImp(hostile, 'hrv_drop'), 0);
     });
 
+    group('EVC-1 (Shrike 288 F3) — PulseDex and HRVDex count the impulses they could not place', 'pulsedex-dsp · hrvdex-dsp · absence · ∅ · evc1', function (T) {
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      var H = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!P || typeof P.pdEventsFromResult !== 'function' || typeof P.pdBuildNodeExport !== 'function') {
+        T.skip('PulseDex._bare.pdEventsFromResult and pdBuildNodeExport exposed', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var winsOf = function (rms) {
+        return rms.map(function (v, i) {
+          return { tMin: i * 5, rmssd: v, sdnn: 20, hr: 60, meanRR: 1000, pnn: 5 };
+        });
+      };
+      /* THE DEFECT. The whole body sat under `if (t0 != null)`, so a recording with no anchor
+           returned an empty list and the export published it with no count. The probe in the report
+           is two events at a set anchor and none at a null one. */
+      var dated = P.pdEventsFromResult({ t0Ms: t0, windows: winsOf([40, 20, 12]), rmssd: 15, stress: 80 });
+      var cDated = {};
+      P.pdEventsFromResult({ t0Ms: t0, windows: winsOf([40, 20, 12]), rmssd: 15, stress: 80 }, cDated);
+      T.ok('ANTI-VACUITY · the dated recording raises impulses', dated.length > 0, String(dated.length));
+      T.eq('CONTROL · and it withholds none', cDated.n, 0);
+      var cNull = {};
+      var undated = P.pdEventsFromResult({ t0Ms: null, windows: winsOf([40, 20, 12]), rmssd: 15, stress: 80 }, cNull);
+      T.eq('F3 · a recording with no anchor still raises no impulse', undated.length, 0);
+      T.eq('F3 · and the census counts every impulse the anchor cost', cNull.n, dated.length);
+      T.eq('F3 · under its own named reason', JSON.stringify(cNull.byReason), JSON.stringify({ 'no-date-anchor': dated.length, 'no-window-stamp': 0 }));
+      /* A window with a measured rMSSD and no `tMin` is a measurement this road cannot place. A
+           window that measured no rMSSD is absent, and absence is not a withheld impulse. */
+      var cStamp = {};
+      P.pdEventsFromResult(
+        {
+          t0Ms: t0,
+          windows: [
+            { tMin: 0, rmssd: 40, sdnn: 20 },
+            { tMin: null, rmssd: 12, sdnn: 20 },
+            { tMin: 10, rmssd: 20, sdnn: 20 }
+          ]
+        },
+        cStamp
+      );
+      T.eq('∅ · a measured window with no stamp is counted, never dropped in silence', cStamp.byReason['no-window-stamp'], 1);
+      var cAbsent = {};
+      P.pdEventsFromResult(
+        {
+          t0Ms: t0,
+          windows: [
+            { tMin: 0, rmssd: 40, sdnn: 20 },
+            { tMin: 5, rmssd: null, sdnn: null }
+          ]
+        },
+        cAbsent
+      );
+      T.eq('∅ · CONTROL · a window that measured nothing is absent, not withheld', cAbsent.n, 0);
+      /* ∅ F3's SIBLING, found on the same road: `pdWindows` writes `rmssd: null` for a REFUSED
+         window, and the global `isFinite` accepted it, so such a window joined `wins`. The
+         `(a, b) => a - b` median then sorted the nulls as zeros, and `null < 0.7 * med` read 0, so
+         the refused window pushed an `hrv_drop` of its own at the clamp, with `meta.rmssd: null`
+         inside it. Board #6802 is the same defect on the divisor. */
+      var refused = P.pdEventsFromResult({
+        t0Ms: t0,
+        windows: [
+          { tMin: 0, rmssd: 40, sdnn: 20, hr: 60 },
+          { tMin: 5, rmssd: null, hr: null, reason: 'too-few-beats' },
+          { tMin: 10, rmssd: 38, sdnn: 20, hr: 60 }
+        ]
+      });
+      T.eq('∅ · a REFUSED window raises no impulse of its own', refused.length, 0);
+      T.eq(
+        '∅ · so no impulse carries an absent rMSSD in its meta',
+        refused.filter(function (e) {
+          return e.meta && !Number.isFinite(e.meta.rmssd);
+        }).length,
+        0
+      );
+      T.eq('BACK-COMPAT · the published one-argument surface still answers an array', Array.isArray(P.pdEventsFromResult({ t0Ms: t0, windows: winsOf([40, 20, 12]) })), true);
+      /* THE EXPORT IS THE ROAD. Both fields are unconditional, so a reader never counts an absent
+           block as a night that lost nothing. */
+      var expNull = P.pdBuildNodeExport({ t0Ms: null, windows: winsOf([40, 20, 12]), rmssd: 15, stress: 80 }, {});
+      T.eq('F3 · the export states the withheld count', expNull.nEventsWithheld, dated.length);
+      T.eq('F3 · and the reason beside it', JSON.stringify(expNull.eventsWithheldByReason), JSON.stringify({ 'no-date-anchor': dated.length, 'no-window-stamp': 0 }));
+      T.eq('F3 · while `ganglior_events` stays the empty list it honestly is', JSON.stringify(expNull.ganglior_events), '[]');
+      var expOk = P.pdBuildNodeExport({ t0Ms: t0, windows: winsOf([40, 20, 12]), rmssd: 15, stress: 80 }, {});
+      T.eq('CONTROL · a dated export carries the field reading 0, never an absent field', expOk.nEventsWithheld, 0);
+      T.ok('CONTROL · and the field is present on both roads', 'nEventsWithheld' in expOk && 'nEventsWithheld' in expNull, '');
+      // ── HRVDex: the row keeps its measurement, and the impulse it would have raised is counted
+      if (!H || typeof H.hrvWithheldFromRows !== 'function' || typeof H.hrvBuildNodeExport !== 'function') {
+        T.skip('HRVDex._bare.hrvWithheldFromRows and hrvBuildNodeExport exposed', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      var hT0 = Date.UTC(2026, 5, 12, 7, 0, 0);
+      var lowRow = function (tMs) {
+        return { _tMs: tMs, _rmssd: 12, _sdnn: 30, _hr: 60, _stress: 85 };
+      };
+      var whBoth = H.hrvWithheldFromRows([lowRow(null)]);
+      T.eq('F3 · one undated row that would raise two impulses counts two', whBoth.n, 2);
+      T.eq('F3 · under the row-stamp reason', JSON.stringify(whBoth.byReason), JSON.stringify({ 'no-row-stamp': 2 }));
+      T.eq('CONTROL · a dated row is no loss', H.hrvWithheldFromRows([lowRow(hT0)]).n, 0);
+      /* NaN is THIS FILE'S sentinel for an unparsed stamp (`_rowFromSeed`), so it is the shape the
+         in-tree ingests produce. `null` is the shape an outside caller of the published surface
+         hands in, and the global `isFinite` accepted it. Both must read as absent. */
+      T.eq('F3 · the in-tree sentinel counts the same as a null stamp', H.hrvWithheldFromRows([lowRow(NaN)]).n, 2);
+      T.eq('∅ · an undated row with no measurement is absent, not withheld', H.hrvWithheldFromRows([{ _tMs: null, _rmssd: null, _stress: null }]).n, 0);
+      var hExp = H.hrvBuildNodeExport([lowRow(hT0), lowRow(null)], {});
+      T.eq('F3 · the HRVDex export states the count the event list dropped', hExp.nEventsWithheld, 2);
+      T.eq('F3 · and names the reason', JSON.stringify(hExp.eventsWithheldByReason), JSON.stringify({ 'no-row-stamp': 2 }));
+      T.ok('ANTI-VACUITY · the dated row still raised its own impulses', hExp.ganglior_events.length > 0, String(hExp.ganglior_events.length));
+      /* The undated row must place NOTHING. Before EVC-1 it raised both impulses at `tMs: null`,
+         which `_hrvClockS` renders as the wall clock 00:00:00 (Clock Contract §2.6). */
+      T.eq('∅ · and the undated row placed no impulse at a fabricated clock', hExp.ganglior_events.length, 2);
+      T.eq(
+        '∅ · so no exported impulse carries an absent stamp',
+        hExp.ganglior_events.filter(function (e) {
+          return !Number.isFinite(e.tMs);
+        }).length,
+        0
+      );
+      var hClean = H.hrvBuildNodeExport([lowRow(hT0)], {});
+      T.eq('CONTROL · a clean export carries the field reading 0', hClean.nEventsWithheld, 0);
+    });
+
     group('∅ radio-clock sidecar — the under-2 ms band, and the four streams that would have forged it', 'clock · radio-clock · absence', function (T) {
       var DR = env.DexRadio || (typeof DexRadio !== 'undefined' ? DexRadio : null);
       if (!DR || typeof DR.radioAxis !== 'function') {
