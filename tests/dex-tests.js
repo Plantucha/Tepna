@@ -95539,6 +95539,138 @@
       T.eq('∅ · and its date reads null too', b3.metrics.rmssd.droppedItems.dates[0], null);
       T.eq('∅ · and the survivor-side undated count stays 0', b3.metrics.rmssd.undatedKept, 0);
     });
+    /* XCF-1 (board #13490) — PXC-1's census, applied to the seven other cross clones. Each clone
+       filters a non-finite value out of its series and publishes `n` over the survivors, so the
+       count of what went, and the dates it went from, reached no reader. The helper sits in each
+       clone's own NODE BLOCK layer, never in the `crossNight` engine region that group "Cross-Dex
+       constant drift (P12)" holds byte-identical across six files.
+       Both arms are exercised, because a clone that wires one arm and not the other publishes the
+       census on a realm that carries `crossnight-envelope.js` and not on a realm that does not. A
+       bare box carries no envelope, so it runs the legacy arm; a box seeded with the envelope source
+       runs the shared builder. `cpapdex-cross.js` reaches both arms through one call site, after the
+       weight-basis pass, and these legs hold that too.
+       The fixtures are the minimum each clone's own stamp reader and first metric accept. */
+    group('XCF-1 (board #13490) — seven cross clones name the recordings a metric dropped, on both arms', 'crossnight · absence · ∅ · xcf-1', function (T) {
+      var D0 = Date.UTC(2026, 5, 10),
+        DAY = 86400000;
+      var CLONES = [
+        [
+          'ecgdex-cross.js',
+          'ECGCross',
+          'rmssd',
+          function (i, v) {
+            return { t0Ms: i == null ? undefined : D0 + i * DAY, dispRm: v, coverage: 90 };
+          }
+        ],
+        [
+          'glucodex-cross.js',
+          'GluCross',
+          'mean',
+          function (i, v) {
+            return { startMs: i == null ? undefined : D0 + i * DAY, mean: v };
+          }
+        ],
+        [
+          'hrvdex-cross.js',
+          'HRVCross',
+          'rmssd',
+          function (i, v) {
+            return { _tMs: i == null ? undefined : D0 + i * DAY, _rmssd: v, _beats: 400 };
+          }
+        ],
+        [
+          'motiondex-cross.js',
+          'MotionCross',
+          'movementIndex',
+          function (i, v) {
+            return { recording: { startEpochMs: i == null ? undefined : D0 + i * DAY }, motion: { movementIndex: v, coveredFrac: 0.9 } };
+          }
+        ],
+        [
+          'oxydex-cross.js',
+          'OXYCross',
+          'odi4',
+          function (i, v) {
+            return { stats: { startTs: i == null ? undefined : D0 + i * DAY, coveragePct: 90 }, odi4: v == null ? null : { rate: v } };
+          }
+        ],
+        [
+          'ppgdex-cross.js',
+          'PPGCross',
+          'rmssd',
+          function (i, v) {
+            return { t0Ms: i == null ? undefined : D0 + i * DAY, analyzablePct: 90, dispRm: v, rmssd: v };
+          }
+        ],
+        [
+          'cpapdex-cross.js',
+          'CPAPCross',
+          'residualAHI',
+          function (i, v) {
+            return { t0Ms: i == null ? undefined : D0 + i * DAY, metrics: { residualAHI: v, usageHours: 6 } };
+          }
+        ]
+      ];
+      var ENV_SRC = (env.sources || {})['crossnight-envelope.js'];
+      T.ok('the envelope source is co-loaded, so the builder arm can run here', !!ENV_SRC);
+      CLONES.forEach(function (row) {
+        var file = row[0],
+          name = row[1],
+          id = row[2],
+          mk = row[3];
+        var src = (env.sources || {})[file];
+        if (!src) {
+          T.skip(file + ' block census', file + ' source not available in this runner');
+          return;
+        }
+        ['legacy arm', 'envelope arm'].forEach(function (arm) {
+          if (arm === 'envelope arm' && !ENV_SRC) return;
+          var box = {};
+          if (arm === 'envelope arm') new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', ENV_SRC)(box, box, box, undefined, env.DexKernel, env.DexClock);
+          new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', src)(box, box, box, undefined, env.DexKernel, env.DexClock);
+          var M = box[name];
+          var tag = file + ' (' + arm + ')';
+          T.ok(tag + ': crossNightBlock is reachable', !!(M && typeof M.crossNightBlock === 'function'));
+          if (!(M && typeof M.crossNightBlock === 'function')) return;
+          var b = M.crossNightBlock([mk(0, 40), mk(1, null), mk(2, 44)]);
+          var r = b.metrics[id];
+          T.ok(tag + ': the metric row is published', !!r);
+          if (!r) return;
+          T.eq(tag + ': `n` counts the SURVIVORS, as it always did', r.n, 2);
+          T.eq(tag + ': and the census counts the recording the filter dropped', r.droppedItems.n, 1);
+          T.eq(tag + ': with that recording own stamp', r.droppedItems.tMs[0], D0 + DAY);
+          T.eq(tag + ': and its date, read through getUTC', r.droppedItems.dates[0], '2026-06-11');
+          T.eq(tag + ': a dropped recording that carries a stamp is not undated', r.droppedItems.undated, 0);
+          T.eq(tag + ': a date ordered the series, so `orderBasis` says so', r.orderBasis, 'date');
+          /* ∅ A metric that lost nothing publishes an EMPTY census. An absent key reads as
+             "this clone does not count", which is a different fact from "it counted none". */
+          var ids = Object.keys(b.metrics).filter(function (k) {
+            return k !== id && b.metrics[k] && typeof b.metrics[k] === 'object' && b.metrics[k].droppedItems;
+          });
+          T.ok(tag + ': every other metric row carries a census too', ids.length > 0);
+          var un = M.crossNightBlock([mk(0, 40), mk(2, 44), mk(null, 41)]);
+          var ru = un.metrics[id];
+          T.eq(tag + ': a SURVIVING recording with no stamp is counted, never dropped', ru.undatedKept, 1);
+          T.eq(tag + ': and nothing is in the dropped census', ru.droppedItems.n, 0);
+          T.eq(tag + ': so the order basis reads arrival, not date', ru.orderBasis, 'arrival');
+          var nd = M.crossNightBlock([mk(0, 40), mk(2, 44), mk(null, null)]);
+          var rn = nd.metrics[id];
+          T.eq(tag + ': a DROPPED recording with no stamp counts as undated', rn.droppedItems.undated, 1);
+          T.eq(tag + ': its stamp reads null, never 0', rn.droppedItems.tMs[0], null);
+          T.eq(tag + ': and its date reads null too', rn.droppedItems.dates[0], null);
+        });
+      });
+      /* The engine region is untouched: the census names are absent from every `crossNight` body.
+         A source leg states that, because an edit inside the region reds the P12 drift group only
+         when the six files drift APART, and all six moving together would pass it. */
+      CLONES.concat([['pulsedex-cross.js', 'PulseCross', 'rmssd', null]]).forEach(function (row) {
+        var src = (env.sources || {})[row[0]];
+        if (!src) return;
+        var eng = src.indexOf('function crossNight(');
+        var body = eng < 0 ? '' : src.slice(eng, eng + 9000);
+        T.ok(row[0] + ': the `crossNight` engine body names no census key', eng >= 0 && body.indexOf('droppedItems') < 0 && body.indexOf('orderBasis') < 0);
+      });
+    });
     group('XC-2 (Tern batch 78 A4-A6) — the fallback rows carry every metric, and one item keeps every key', 'crossnight · fallback · absence · §∅ · xc-2', function (T) {
       var FILES = {
         ECGDex: ['ecgdex-cross.js', 'ECGCross'],
