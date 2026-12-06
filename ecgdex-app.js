@@ -751,12 +751,24 @@ self.onmessage = async (e) => {
     const _nEpScored = r.dispEpochsScored;
     const _epWord = _nEpScored == null ? 'epochs scored not counted' : _nEpScored + ' epoch' + (_nEpScored === 1 ? '' : 's') + ' scored';
     const _basisSub = r.longRec && !_epMed ? 'whole record · ' + _epWord + ' · ' : '';
+    /* ∅ F2 (Tern batch 148) — A MEDIAN NAMES THE POPULATION IT RAN OVER. The Mean HR tile read
+       `bpm · median`, and nothing on the card counted the windows the engine refused: a 100 min night
+       with one dead 5 min window printed the median of 19 windows and said nothing about the
+       twentieth. The count is a COVERAGE annotation under the owner ruling of 2026-09-17, because the
+       value still rests on windows that were measured. A result that carries no refusal list states
+       that, rather than letting a missing array read as a complete census. */
+    const _nEpRefused = Array.isArray(r.epochsRefused) ? r.epochsRefused.length : null;
+    const _hrSub = !_epMed
+      ? 'bpm'
+      : _nEpScored == null || _nEpRefused == null
+        ? 'bpm · median · windows not counted'
+        : 'bpm · median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
          arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
          name as that tile's sub-line when `analyze` named one. */
-      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: _epMed ? 'bpm · median' : 'bpm', s: hrStat(r.dispHr) },
+      { l: 'Mean HR', v: pv(r.dispHr), hv: r.dispHr, sub: _hrSub, s: hrStat(r.dispHr) },
       {
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, 'ms'),
@@ -1008,7 +1020,7 @@ self.onmessage = async (e) => {
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${_medWord} ${pv(r.dispRm, ' ms')}${_refNote}</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.dispRm, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' ms' }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}</span></div>` +
+        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' });
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
