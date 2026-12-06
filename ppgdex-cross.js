@@ -506,9 +506,48 @@
     const pct = s == null ? null : s.analyzablePct;
     return typeof pct === 'number' && isFinite(pct) ? Math.max(0.05, pct / 100) : null;
   }
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-session fold with 6
+     absent values read `n: 14` and no key said which 6 went. `weightAbsentCount` beside it counts
+     an absent WEIGHT, which is a different fact and names no session. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A session missing from one metric reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     session sorts last in both arms above and the engine trends over the index, which is a real axis
+     and not a chronological one. */
+  function _ppgDroppedCensus(block, items) {
+    var rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (var id in PPG_DEFS) {
+      var row = rows[id];
+      if (!row || typeof row !== 'object') continue;
+      var dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      var undatedKept = 0;
+      var get = PPG_DEFS[id].get;
+      for (var i = 0; i < items.length; i++) {
+        var v = get(items[i]);
+        var raw = ppgSessionT0(items[i]);
+        var t = typeof raw === 'number' && isFinite(raw) ? raw : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_fmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'PpgDex',
         nodeVersion: '1.0',
         unit: 'session',
@@ -523,6 +562,7 @@
           return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
         })
       });
+      return _ppgDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope flat shape) — only when the shared builder is ABSENT ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -547,7 +587,7 @@
       }
       return row;
     });
-    return out;
+    return _ppgDroppedCensus(out, sorted);
   }
 
   global.PPGCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS };
