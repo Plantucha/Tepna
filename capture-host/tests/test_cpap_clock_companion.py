@@ -208,6 +208,38 @@ def test_edf_device_end_reads_only_stamped_names():
     assert C.edf_device_end([EDFS[0]], -240, None) is None
 
 
+def test_edf_device_end_skips_an_unstamped_name_and_keeps_reading():
+    """`continue`, never `break`: a name with no stamp BEFORE a stamped EDF still yields its end."""
+    assert C.edf_device_end(["Identification.json", EDFS[0]], -240, SPANS) == DEV0 + 3600.0
+    assert C.edf_device_end(["20261131_010000_BRP.edf", EDFS[1]], -240, SPANS) == DEV1 + 3600.0
+
+
+def test_edf_span_s_reads_the_256_byte_main_header_only(tmp_path, monkeypatch):
+    """An EDF can hold tens of MB. The span sits in the main header, so the reader asks for 256 bytes."""
+    asked = []
+    real = open
+
+    class _Fh:
+        def __init__(self, fh):
+            self.fh = fh
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.fh.close()
+
+        def read(self, size=-1):
+            asked.append(size)
+            return self.fh.read(size)
+
+    p = tmp_path / "a.edf"
+    p.write_bytes(_edf_head(b"60", b"60") + b"\0" * 4096)
+    monkeypatch.setattr(C, "open", lambda path, mode="r": _Fh(real(path, mode)), raising=False)
+    assert C.edf_span_s(str(p)) == 3600.0
+    assert asked == [256]
+
+
 def _edf_head(n=b"60", dur=b"60"):
     raw = bytearray(b" " * 256)
     raw[236 : 236 + len(n)] = n
@@ -324,6 +356,12 @@ def test_a_row_with_no_absorbed_value_is_read_as_written_and_COUNTED():
     log_blank = "\n".join([CLK, _clk("2026-11-27T23:00:00", absorbed=""), _clk("2026-11-27T23:30:00")])
     got = _hs([log_old, log_blank], _fl("2026-11-27T21:00:00"), _fl("2026-11-28T01:00:00"))
     assert got["rows"] == 3 and got["absorbedUnknownRows"] == 2
+
+
+def test_host_sync_skips_a_row_with_no_stamp_and_keeps_reading():
+    """`continue`, never `break`: a stampless row BEFORE a good row in the same log still yields it."""
+    log = "\n".join([CLK, _clk("not a stamp"), _clk("2026-13-28T00:30:00"), _clk("2026-11-27T22:00:00")])
+    assert _hs([log], _fl("2026-11-27T21:00:00"), _fl("2026-11-28T01:00:00"))["rows"] == 1
 
 
 def test_one_row_without_absolute_time_breaks_held():
