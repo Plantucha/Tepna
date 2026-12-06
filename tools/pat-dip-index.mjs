@@ -144,6 +144,7 @@ function main() {
       rows.push({
         night,
         skip: r.reason,
+        seamsApplied: r.seams ? r.seams.applied : null,
         noiseFloorMs: r.medianAbsDevMs != null ? +r.medianAbsDevMs.toFixed(1) : undefined,
         artifactPct: r.artifactShare != null ? +(100 * r.artifactShare).toFixed(1) : undefined
       });
@@ -165,7 +166,12 @@ function main() {
             [r.nEvents >> 1].toFixed(1)
         : null,
       artifactPct: +(100 * r.artifactShare).toFixed(1),
-      noiseFloorMs: +r.medianAbsDevMs.toFixed(1)
+      noiseFloorMs: +r.medianAbsDevMs.toFixed(1),
+      /* PAT-1 (321 F1) — this tool reads a night's beat trains and passes NO seam list, so the
+         denominator above is seam-blind. The field says so, rather than letting a reader assume the
+         index refused every seam. `false` means no list reached the detector, not a seam-free night. */
+      seamsApplied: r.seams ? r.seams.applied : null,
+      seamExcludedMin: r.seams && r.seams.excludedMs ? +(r.seams.excludedMs / 60000).toFixed(2) : 0
     });
   }
   const population = populationVerdict(popBefore, snapshotNights(ROOT), { tool: 'tools/pat-dip-index.mjs' });

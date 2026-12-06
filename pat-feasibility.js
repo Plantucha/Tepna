@@ -1181,7 +1181,15 @@
     var cards = [];
     cards.push(hcard('shared clock', sc.ok ? 'YES' : 'NO', '', 'Δstart ' + (sc.dT0 / 1000).toFixed(1) + ' s · beats ' + (sc.beatRatio * 100).toFixed(1) + '%', sc.ok ? C.green : C.red, 'clock'));
     if (cp.ok) {
-      cards.push(hcard('beats coupled', (cp.matchRate * 100).toFixed(0), '%', cp.nCoupled + ' beats (local baseline)', cp.matchRate >= G.COUPLING_MIN ? C.green : C.amber, 'coupling'));
+      /* PAT-1 (Shrike 336 A1) — the card states the arrivals the local-median filter discarded. They
+         are paired beats, so the rate above charges them as absent arrivals, and a reader cannot see
+         that from the rate alone. The KPI carries the badge, and this census rides its sub-line, as
+         the floor-window coverage line below already does. */
+      var cpSub = cp.nCoupled + ' beats (local baseline)';
+      if (cp.nLocalOutliers) {
+        cpSub += ' · ' + cp.nLocalOutliers + ' paired arrivals over ' + cp.localTolMs + ' ms from the local median dropped (' + (cp.matchRateAdmitted * 100).toFixed(0) + ' % admitted)';
+      }
+      cards.push(hcard('beats coupled', (cp.matchRate * 100).toFixed(0), '%', escHtml(cpSub), cp.matchRate >= G.COUPLING_MIN ? C.green : C.amber, 'coupling'));
       cards.push(hcard('chest→ankle median lag', cp.med.toFixed(0), 'ms', 'IQR ' + cp.p25.toFixed(0) + '–' + cp.p75.toFixed(0), C.blue, 'lag'));
       cards.push(
         hcard(

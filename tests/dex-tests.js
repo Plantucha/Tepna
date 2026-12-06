@@ -53263,6 +53263,134 @@
       );
     });
 
+    /* PAT-1 (Shrike 321 F1, 325 F1, 325 F2, 336 A1) — four censuses that an absent value earns.
+       321 F2 is a figure path in `pat-classic-vs-fused.js`, so the browser render lane covers it. */
+    group('PAT-1 — an absent leg, a seam and a discarded arrival each carry their own count', 'pat · absence · ∅ · pat-1', function (T) {
+      var KS = dexAnalysisStats(env),
+        S = KS.S;
+      if (!S || typeof S.patDifferencedHat !== 'function') {
+        T.skip('analysis-stats PAT-hat kernel', KS.reason || 'patDifferencedHat not exported');
+      } else {
+        var STEP = 300000;
+        var mk = function (N) {
+          var W = [];
+          for (var k = 0; k < N; k++) W.push({ t: (k + 0.5) * STEP, ab: 400 + ((k * 7) % 11) - 5, ac: 500 + ((k * 5) % 13) - 6, bc: 100 + ((k * 3) % 9) - 4 });
+          return W;
+        };
+        var clean = S.patDifferencedHat(mk(40), STEP);
+        T.eq('325 F1 · CONTROL · a clean night differences every adjacent pair', clean.n, 39);
+        T.eq('325 F1 · and it excludes none', clean.excludedPairs.n, 0);
+        var nanW = mk(40);
+        nanW[10].ac = NaN;
+        var withNaN = S.patDifferencedHat(nanW, STEP);
+        T.eq('325 F1 · a NaN leg is no longer a pair: the two pairs it touches leave', withNaN.n, 37);
+        T.eq('325 F1 · and the census names the reason that excluded them', withNaN.excludedPairs.nonFiniteLeg, 2);
+        T.ok(
+          '325 F1 · so the solved variance is finite, where a NaN pair made the whole hat NaN',
+          isFinite(withNaN.variance.chest) && isFinite(withNaN.variance.finger) && isFinite(withNaN.variance.ankle),
+          JSON.stringify(withNaN.variance)
+        );
+        var nullW = mk(40);
+        nullW[20].ab = null;
+        var withNull = S.patDifferencedHat(nullW, STEP);
+        T.eq('∅ · a null leg leaves too, because `isFinite(null)` is TRUE and 0 is not a measured difference', withNull.excludedPairs.nonFiniteLeg, 2);
+        var stepGap = mk(20).concat(mk(40).slice(30));
+        T.ok(
+          '325 F1 · a step mismatch keeps its own counter, apart from the absent legs',
+          stepGap.length ? S.patDifferencedHat(stepGap, STEP).excludedPairs.stepMismatch >= 1 : false,
+          JSON.stringify(S.patDifferencedHat(stepGap, STEP).excludedPairs)
+        );
+        var tooFew = S.patDifferencedHat(mk(8), STEP);
+        T.ok('325 F1 · the refusal carries the census too, never only the clean count', tooFew.ok === false && !!tooFew.excludedPairs, JSON.stringify(tooFew));
+        var ci = S.patHatBootstrapCI([1, 2, 3, 4, 5, 6, 7, 8], [2, 3, 4, 5, 6, 7, 8, 9], [3, 4, 5, 6, 7, 8, 9, 10], { B: 40 });
+        T.eq('325 F2 · the interval names the window count it resampled', ci.nWindows, 8);
+        T.ok('325 F2 · beside the replicate count and the block length it already gave', ci.B === 40 && ci.block === 6, JSON.stringify({ B: ci.B, block: ci.block, nWindows: ci.nWindows }));
+      }
+
+      var P = env.PATAlign;
+      if (!P || typeof P.patDipEvents !== 'function') {
+        T.skip('321 F1 · patDipEvents', 'PATAlign not in env');
+      } else {
+        var R = [],
+          F = [],
+          T0 = Date.UTC(2026, 5, 10, 23, 0, 0);
+        for (var i = 0; i < 600; i++) {
+          R.push(T0 + i * 1000);
+          F.push(R[i] + 400 + (((i * 13) % 17) - 8));
+        }
+        var free = P.patDipEvents(R, F, { minDipMs: 10, minBeats: 4, minPairs: 100 });
+        T.ok('321 F1 · CONTROL · the night indexes', free.ok, free.ok ? free.nPairs + ' pairs' : free.reason);
+        T.eq('∅ · a caller that passes NO seam list reads `applied: false`, never a seam-free night', free.seams.applied, false);
+        T.eq('∅ · and the census counts no exclusion it did not make', free.seams.spansExcluded, 0);
+        var seamAt = T0 + 300 * 1000 + 500;
+        var seamed = P.patDipEvents(R, F, { minDipMs: 10, minBeats: 4, minPairs: 100, seamsMs: [seamAt] });
+        T.eq('321 F1 · a seam list reaches the detector, and the census says so', seamed.seams.applied, true);
+        T.eq('321 F1 · the span that holds the seam leaves the denominator', seamed.seams.spansExcluded, 1);
+        T.ok(
+          '321 F1 · so the covered span SHRINKS by that span, never grows',
+          seamed.ok && free.ok && seamed.coveredHr < free.coveredHr,
+          JSON.stringify({ free: free.coveredHr, seamed: seamed.coveredHr })
+        );
+        T.eq('321 F1 · and the run breaks there, because a seam is a discontinuity', seamed.seams.runBreaks, 1);
+        T.eq('321 F1 · the reason is the module own name for it', seamed.seams.reason, 'clock-seam');
+        T.eq('∅ · an EMPTY seam list is applied and excludes nothing', P.patDipEvents(R, F, { minDipMs: 10, minBeats: 4, minPairs: 100, seamsMs: [] }).seams.applied, true);
+      }
+
+      var wsrc = (env.sources && env.sources['pat-feasibility-worker.js']) || '';
+      if (!wsrc || !env.PATGate || !env.PATAlign || !env.DexClock) {
+        T.skip('336 A1 · coupledPAT', 'worker source or a dependency is not in env');
+        return;
+      }
+      var W = null;
+      try {
+        var shim = { postMessage: function () {} };
+        shim.self = shim;
+        W = new Function(
+          'ECGDSP',
+          'PPGDSP',
+          'PATGate',
+          'PATAlign',
+          'DexClock',
+          'AnalysisStats',
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          wsrc.replace(/self\.onmessage[\s\S]*$/, '') + '\nreturn { coupledPAT: coupledPAT };'
+        )(
+          env.ECGDSP,
+          env.PPGDSP,
+          env.PATGate,
+          env.PATAlign,
+          env.DexClock,
+          env.AnalysisStats,
+          shim,
+          function () {},
+          function () {}
+        );
+      } catch (e) {
+        T.ok('336 A1 · the worker body EVALUATES', false, e.message);
+        return;
+      }
+      var R2 = [],
+        F2 = [];
+      for (var j = 0; j < 4000; j++) {
+        R2.push(1e9 + j * 1000 + (j % 7) * 11);
+        // every 50th beat arrives 550 ms after its R: inside [200, 650], and 150 ms off the local median.
+        F2.push(R2[j] + (j % 50 === 0 ? 550 : 400));
+      }
+      var cp = W.coupledPAT(R2, F2);
+      T.ok('336 A1 · CONTROL · the night couples', cp.ok, cp.ok ? cp.nCoupled + ' pairs' : cp.reason);
+      T.ok('336 A1 · the discarded arrivals are counted, where no field held them', cp.nLocalOutliers > 0, 'nLocalOutliers = ' + cp.nLocalOutliers);
+      T.eq('336 A1 · and the admitted population is the two added', cp.nAdmitted, cp.nCoupled + cp.nLocalOutliers);
+      T.eq('336 A1 · the tolerance that discarded them travels beside the count', cp.localTolMs, 90);
+      T.ok(
+        '336 A1 · the arrival-presence share is above the coupling share, by exactly the drops',
+        Math.abs(cp.matchRateAdmitted - cp.matchRate - cp.nLocalOutliers / cp.nCoverable) < 1e-12,
+        JSON.stringify({ admitted: cp.matchRateAdmitted, coupled: cp.matchRate })
+      );
+      T.ok('336 A1 · and `matchRate` itself does NOT move, because COUPLING_MIN reads it', Math.abs(cp.matchRate - cp.nCoupled / Math.max(cp.nCoverable, 1)) < 1e-12, String(cp.matchRate));
+    });
+
     group(
       'PAT hat — a negative corner says WHICH negative, and the drift-removed hat recovers a shared drift (PAT-HAT-DRIFT-DIFFERENCED)',
       'analysis-stats · pat · hat · known-answer · plant',
