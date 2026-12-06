@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c27795f768b5" data-compute-hash="54e37ad4efd8"><head>
+<html lang="en" data-manifest-hash="2bdd46f9ea50" data-compute-hash="b8d2b73b5d79"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-jQ+z4iiyCOxa1KAfflFTaqEC6yZJRiQEMGdZnbsZbQ4=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-ozKCZq3deMSNFjHvoRhiJdJC8x4qc3KynpV3CY7k4RA=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-xNx8gHSBD06SRTxJ1/Pm+4BSQnc+yuj2wOx49AuGrVo=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-xNx8gHSBD06SRTxJ1/Pm+4BSQnc+yuj2wOx49AuGrVo=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.7.0</title>
@@ -7046,9 +7046,22 @@ body.light .cov-grid td.cg-node{ background:#fff; }
      Promoted from `glucodex-dsp.js`, where this pair shipped first and still carries its own suite legs.
      GlucoDex keeps that node-local copy, because the GlucoDex bundle inlines no `clock.js` by design
      (CLAUDE.md §✅). That is the one duplicate of this pair which stays, and it is deliberate. */
+  /* CKE-1 (Tern batch 255, report 305 F1) · AN ABSOLUTE STAMP IS A PLAUSIBLE INSTANT, or it is no
+     stamp. The first arm took ANY finite `tMs`, so a `0`, an epoch written in seconds, or a row id
+     read as an absolute stamp and led a review timeline at 1970 — §∅, a number standing in for an
+     absence. The window below is the one `dex-export.js` already uses to decide `undated`, so a
+     recording whose own export name reads `undated` places no event by `tMs` either. Outside the
+     window the key falls through to the `t` rebuild, and it answers `null` when no `t` places it.
+     The window is `CK_EPOCH_MIN_MS` to `CK_EPOCH_MAX_MS`, which `_ckNumEpoch` and `_ckAnchorMs`
+     already read: 1973-03-03 to 2096-10-02. Below the floor a stamp is a count, an index or a zero.
+     `dex-export.js` and `glucodex-dsp.js` hold the same pair as literals of their own, and no copy
+     can delegate to another: GlucoDex and CPAPDex carry no `clock.js`, so `DexClock` is undefined
+     there, and a delegating alias throws at module evaluation (CLAUDE.md §👥.3). The suite holds the
+     three copies against one another at the window edges. */
   var _CK_EV_HHMM = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
   function eventSortKeyMs(ev, t0Ms) {
-    if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // §6: an absolute stamp wins
+    // §6: an absolute stamp wins, and only inside the window (a NaN fails both tests and falls through)
+    if (ev && typeof ev.tMs === 'number' && ev.tMs >= CK_EPOCH_MIN_MS && ev.tMs <= CK_EPOCH_MAX_MS) return ev.tMs;
     if (!ev || ev.t == null || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return null;
     var m = String(ev.t).trim().match(_CK_EV_HHMM);
     if (!m) return null;
@@ -19423,6 +19436,27 @@ window.IntegratorDSP = {
     var days = Math.round((hi - lo) / 86400000);
     return days + 'd (' + n + (n === 1 ? ' recording' : ' recordings') + ')';
   }
+  /* IL-3 F2 (Tern batch 254) — the span of a set of DATE strings, in days, or null when no span is
+     knowable. `_spanLabel` above answers the same question for a series that carries `t0Ms`; a
+     coupling carries only its shared date strings. A count without a span reads the same for 4
+     nights in a row and 4 nights over 12 weeks, so the card prints both. One unplaceable date
+     leaves the whole span unstated, for the reason §8.4 gives: a partial span is not a span. */
+  function _dateSpanDays(dates) {
+    var n = dates ? dates.length : 0;
+    if (!n) return null;
+    var lo = Infinity,
+      hi = -Infinity,
+      dated = 0;
+    for (var i = 0; i < n; i++) {
+      var k = _sortKey({ date: dates[i] });
+      if (k == null) continue;
+      dated++;
+      if (k < lo) lo = k;
+      if (k > hi) hi = k;
+    }
+    if (dated !== n || !(hi > lo)) return null;
+    return Math.round((hi - lo) / 86400000);
+  }
   function defOf(node, mid) {
     return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: null };
   }
@@ -19444,10 +19478,15 @@ window.IntegratorDSP = {
     }
   }
 
+  /* IL-3 O2 (Tern batch 254) — an empty list has no mean. A `0` here is a measured-looking value over
+     a population of none, which is the absence bug CLAUDE.md asks a reviewer to flag. Both callers
+     guard the length first (`_pearson` under 3, `_spark` under 2), so this answer reaches no surface
+     today; it is the shape that matters when a third caller arrives. */
   function _mean(a) {
     var s = 0;
+    if (!a || !a.length) return null;
     for (var i = 0; i < a.length; i++) s += a[i];
-    return a.length ? s / a.length : 0;
+    return s / a.length;
   }
   function _pearson(xs, ys) {
     var n = xs.length;
@@ -19574,6 +19613,9 @@ window.IntegratorDSP = {
           startSkewMaxMin: skewMax == null ? null : Math.round(skewMax / 60000),
           startSkewKnown: skewKnown,
           skewRefused: nSkewRefused,
+          /* IL-3 F2 — the span the shared days cover, in days, or null when one of them carries no
+             placeable date. A count alone reads the same for 4 nights in a row and 4 over 12 weeks. */
+          spanDays: _dateSpanDays(dts),
           dates: dts
         });
       }
@@ -19624,19 +19666,48 @@ window.IntegratorDSP = {
     return { delta: d, dir: d === 0 ? '→' : d > 0 ? '↑' : '↓', sign: d > 0 ? '+' : '' };
   }
 
-  /* IL-2 F2 — the count of distinct placed dates AFTER the newest reading of this metric, among the
-     rows its node stored. A newer stored row holds no value for the metric (else it would be the
-     newest reading), so the count is the nights since the last reading. */
-  function _nightsSince(nodeRows, lastPoint) {
-    var seen = {},
-      k = 0;
-    nodeRows.forEach(function (r) {
-      if (_placed(r) && _byKey(r, lastPoint) > 0 && !seen[r.date]) {
-        seen[r.date] = 1;
-        k++;
+  /* IL-3 F1 (Tern batch 254) — the staleness of one metric, read on the VIEW'S AXIS.
+
+     IL-2 F2 counted only the dates the node itself stored after its newest reading. A node that
+     STOPPED WRITING stores no such date, so the count answered 0 and the chip stayed away: the
+     metric read as current while the axis ran N nights past its last row. The two states need
+     different words, because they are different facts about the node:
+       nodeReturned true  — the node wrote again and that row holds no value for this metric;
+       nodeReturned false — the node wrote nothing at all after that date.
+     `basis` says which population the count ran over, so a caller that hands no axis still reads an
+     honest number rather than an axis-shaped one. An unplaceable last reading answers null: there is
+     no instant to count from, and 0 would claim the reading is current. */
+  function _staleSince(nodeRows, lastPoint, axisDates) {
+    var k = _sortKey(lastPoint);
+    if (k == null) return null;
+    var seenNode = {},
+      nodeAfter = 0;
+    (nodeRows || []).forEach(function (r) {
+      if (_placed(r) && _sortKey(r) > k && !seenNode[r.date]) {
+        seenNode[r.date] = 1;
+        nodeAfter++;
       }
     });
-    return k;
+    if (!axisDates || !axisDates.length) return { nights: nodeAfter, nodeReturned: nodeAfter > 0, basis: 'node-rows' };
+    var seenAxis = {},
+      axisAfter = 0;
+    for (var i = 0; i < axisDates.length; i++) {
+      var d = axisDates[i];
+      if (seenAxis[d]) continue;
+      var ka = _sortKey({ date: d });
+      if (ka != null && ka > k) {
+        seenAxis[d] = 1;
+        axisAfter++;
+      }
+    }
+    return { nights: axisAfter, nodeReturned: nodeAfter > 0, basis: 'axis' };
+  }
+  /* IL-2 F2 — the count of distinct placed dates AFTER the newest reading of this metric, among the
+     rows its node stored. Kept as the node-rows projection of `_staleSince`, which every caller in
+     this file now reads instead. */
+  function _nightsSince(nodeRows, lastPoint) {
+    var res = _staleSince(nodeRows, lastPoint);
+    return res ? res.nights : 0;
   }
 
   function _spark(vals, color, w, h, marks, breaks) {
@@ -19854,11 +19925,12 @@ window.IntegratorDSP = {
         });
         var nBreaks = breaks.filter(Boolean).length;
         var lastP = placed[placed.length - 1];
-        var since = _nightsSince(
+        var stale = _staleSince(
           _allRows(inc).filter(function (r) {
             return r.node === node;
           }),
-          lastP
+          lastP,
+          st.dates
         );
         var synChip = placed.some(function (p) {
           return p.synthetic;
@@ -19890,7 +19962,20 @@ window.IntegratorDSP = {
           ' over ' +
           _spanLabel(placed) +
           '</span>' +
-          (since ? '<span class="ltc-stale" title="The node stored a newer date that holds no value for this metric.">no reading in ' + since + (since === 1 ? ' night' : ' nights') + '</span>' : '') +
+          /* IL-3 F1 — the chip now counts the axis, and it names which absence it found. */
+          (stale && stale.nights
+            ? '<span class="ltc-stale" title="' +
+              _esc(
+                stale.nodeReturned
+                  ? 'The node stored a newer date that holds no value for this metric. The count is the placed dates on the view axis after the last reading.'
+                  : 'The node stored nothing after this date, and the view axis runs on. The count is the placed dates on the axis after the last reading.'
+              ) +
+              '">' +
+              (stale.nodeReturned ? 'no reading in ' : 'node absent for ') +
+              stale.nights +
+              (stale.nights === 1 ? ' night' : ' nights') +
+              '</span>'
+            : '') +
           (nMarked
             ? '<span class="ltc-flag" title="' +
               _esc(nMarked + ' night(s) are floor-weighted (no measured weight) or low-quality; the line draws them as hollow points') +
@@ -20089,9 +20174,14 @@ window.IntegratorDSP = {
       '<div class="cor-r"><span class="cor-rval">r = ' +
       (c.r > 0 ? '+' : '') +
       c.r +
-      '</span><span class="cor-n">' +
+      '</span><span class="cor-n" title="' +
+      _esc(c.spanDays == null ? 'A shared day carries no placeable date, so the span these days cover is not stated.' : 'The shared days span ' + c.spanDays + ' day(s) end to end.') +
+      '">' +
       c.n +
-      ' shared days</span>' +
+      ' shared days' +
+      /* IL-3 F2 — the span beside the count, as the trend cell prints it. */
+      (c.spanDays == null ? ' · span not stated' : ' over ' + c.spanDays + 'd') +
+      '</span>' +
       (c.nMeasured != null
         ? '<span class="cor-n cor-q" title="Of the shared days: nights with neither side floor-weighted or low-quality, nights where a side has no measured weight (it took the floor), and nights where a side is low-quality.">' +
           c.nMeasured +
@@ -20125,6 +20215,8 @@ window.IntegratorDSP = {
     _byKey: _byKey, // ∅ pure, exposed so the nulls-last order is gateable
     _deltaParts: _deltaParts, // IL-2 I1 — pure, exposed so the one-rounding arrow is gateable
     _nightsSince: _nightsSince, // IL-2 F2 — pure, exposed so the stale-reading count is gateable
+    _staleSince: _staleSince, // IL-3 F1 — pure, exposed so the axis-counted staleness is gateable
+    _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable
     _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
     open: open,
