@@ -500,6 +500,27 @@
     var days = Math.round((hi - lo) / 86400000);
     return days + 'd (' + n + (n === 1 ? ' recording' : ' recordings') + ')';
   }
+  /* IL-3 F2 (Tern batch 254) — the span of a set of DATE strings, in days, or null when no span is
+     knowable. `_spanLabel` above answers the same question for a series that carries `t0Ms`; a
+     coupling carries only its shared date strings. A count without a span reads the same for 4
+     nights in a row and 4 nights over 12 weeks, so the card prints both. One unplaceable date
+     leaves the whole span unstated, for the reason §8.4 gives: a partial span is not a span. */
+  function _dateSpanDays(dates) {
+    var n = dates ? dates.length : 0;
+    if (!n) return null;
+    var lo = Infinity,
+      hi = -Infinity,
+      dated = 0;
+    for (var i = 0; i < n; i++) {
+      var k = _sortKey({ date: dates[i] });
+      if (k == null) continue;
+      dated++;
+      if (k < lo) lo = k;
+      if (k > hi) hi = k;
+    }
+    if (dated !== n || !(hi > lo)) return null;
+    return Math.round((hi - lo) / 86400000);
+  }
   function defOf(node, mid) {
     return _defs[node + '|' + mid] || { label: mid, unit: '', goodDirection: null };
   }
@@ -521,10 +542,15 @@
     }
   }
 
+  /* IL-3 O2 (Tern batch 254) — an empty list has no mean. A `0` here is a measured-looking value over
+     a population of none, which is the absence bug CLAUDE.md asks a reviewer to flag. Both callers
+     guard the length first (`_pearson` under 3, `_spark` under 2), so this answer reaches no surface
+     today; it is the shape that matters when a third caller arrives. */
   function _mean(a) {
     var s = 0;
+    if (!a || !a.length) return null;
     for (var i = 0; i < a.length; i++) s += a[i];
-    return a.length ? s / a.length : 0;
+    return s / a.length;
   }
   function _pearson(xs, ys) {
     var n = xs.length;
@@ -651,6 +677,9 @@
           startSkewMaxMin: skewMax == null ? null : Math.round(skewMax / 60000),
           startSkewKnown: skewKnown,
           skewRefused: nSkewRefused,
+          /* IL-3 F2 — the span the shared days cover, in days, or null when one of them carries no
+             placeable date. A count alone reads the same for 4 nights in a row and 4 over 12 weeks. */
+          spanDays: _dateSpanDays(dts),
           dates: dts
         });
       }
@@ -701,19 +730,48 @@
     return { delta: d, dir: d === 0 ? '→' : d > 0 ? '↑' : '↓', sign: d > 0 ? '+' : '' };
   }
 
-  /* IL-2 F2 — the count of distinct placed dates AFTER the newest reading of this metric, among the
-     rows its node stored. A newer stored row holds no value for the metric (else it would be the
-     newest reading), so the count is the nights since the last reading. */
-  function _nightsSince(nodeRows, lastPoint) {
-    var seen = {},
-      k = 0;
-    nodeRows.forEach(function (r) {
-      if (_placed(r) && _byKey(r, lastPoint) > 0 && !seen[r.date]) {
-        seen[r.date] = 1;
-        k++;
+  /* IL-3 F1 (Tern batch 254) — the staleness of one metric, read on the VIEW'S AXIS.
+
+     IL-2 F2 counted only the dates the node itself stored after its newest reading. A node that
+     STOPPED WRITING stores no such date, so the count answered 0 and the chip stayed away: the
+     metric read as current while the axis ran N nights past its last row. The two states need
+     different words, because they are different facts about the node:
+       nodeReturned true  — the node wrote again and that row holds no value for this metric;
+       nodeReturned false — the node wrote nothing at all after that date.
+     `basis` says which population the count ran over, so a caller that hands no axis still reads an
+     honest number rather than an axis-shaped one. An unplaceable last reading answers null: there is
+     no instant to count from, and 0 would claim the reading is current. */
+  function _staleSince(nodeRows, lastPoint, axisDates) {
+    var k = _sortKey(lastPoint);
+    if (k == null) return null;
+    var seenNode = {},
+      nodeAfter = 0;
+    (nodeRows || []).forEach(function (r) {
+      if (_placed(r) && _sortKey(r) > k && !seenNode[r.date]) {
+        seenNode[r.date] = 1;
+        nodeAfter++;
       }
     });
-    return k;
+    if (!axisDates || !axisDates.length) return { nights: nodeAfter, nodeReturned: nodeAfter > 0, basis: 'node-rows' };
+    var seenAxis = {},
+      axisAfter = 0;
+    for (var i = 0; i < axisDates.length; i++) {
+      var d = axisDates[i];
+      if (seenAxis[d]) continue;
+      var ka = _sortKey({ date: d });
+      if (ka != null && ka > k) {
+        seenAxis[d] = 1;
+        axisAfter++;
+      }
+    }
+    return { nights: axisAfter, nodeReturned: nodeAfter > 0, basis: 'axis' };
+  }
+  /* IL-2 F2 — the count of distinct placed dates AFTER the newest reading of this metric, among the
+     rows its node stored. Kept as the node-rows projection of `_staleSince`, which every caller in
+     this file now reads instead. */
+  function _nightsSince(nodeRows, lastPoint) {
+    var res = _staleSince(nodeRows, lastPoint);
+    return res ? res.nights : 0;
   }
 
   function _spark(vals, color, w, h, marks, breaks) {
@@ -931,11 +989,12 @@
         });
         var nBreaks = breaks.filter(Boolean).length;
         var lastP = placed[placed.length - 1];
-        var since = _nightsSince(
+        var stale = _staleSince(
           _allRows(inc).filter(function (r) {
             return r.node === node;
           }),
-          lastP
+          lastP,
+          st.dates
         );
         var synChip = placed.some(function (p) {
           return p.synthetic;
@@ -967,7 +1026,20 @@
           ' over ' +
           _spanLabel(placed) +
           '</span>' +
-          (since ? '<span class="ltc-stale" title="The node stored a newer date that holds no value for this metric.">no reading in ' + since + (since === 1 ? ' night' : ' nights') + '</span>' : '') +
+          /* IL-3 F1 — the chip now counts the axis, and it names which absence it found. */
+          (stale && stale.nights
+            ? '<span class="ltc-stale" title="' +
+              _esc(
+                stale.nodeReturned
+                  ? 'The node stored a newer date that holds no value for this metric. The count is the placed dates on the view axis after the last reading.'
+                  : 'The node stored nothing after this date, and the view axis runs on. The count is the placed dates on the axis after the last reading.'
+              ) +
+              '">' +
+              (stale.nodeReturned ? 'no reading in ' : 'node absent for ') +
+              stale.nights +
+              (stale.nights === 1 ? ' night' : ' nights') +
+              '</span>'
+            : '') +
           (nMarked
             ? '<span class="ltc-flag" title="' +
               _esc(nMarked + ' night(s) are floor-weighted (no measured weight) or low-quality; the line draws them as hollow points') +
@@ -1166,9 +1238,14 @@
       '<div class="cor-r"><span class="cor-rval">r = ' +
       (c.r > 0 ? '+' : '') +
       c.r +
-      '</span><span class="cor-n">' +
+      '</span><span class="cor-n" title="' +
+      _esc(c.spanDays == null ? 'A shared day carries no placeable date, so the span these days cover is not stated.' : 'The shared days span ' + c.spanDays + ' day(s) end to end.') +
+      '">' +
       c.n +
-      ' shared days</span>' +
+      ' shared days' +
+      /* IL-3 F2 — the span beside the count, as the trend cell prints it. */
+      (c.spanDays == null ? ' · span not stated' : ' over ' + c.spanDays + 'd') +
+      '</span>' +
       (c.nMeasured != null
         ? '<span class="cor-n cor-q" title="Of the shared days: nights with neither side floor-weighted or low-quality, nights where a side has no measured weight (it took the floor), and nights where a side is low-quality.">' +
           c.nMeasured +
@@ -1202,6 +1279,8 @@
     _byKey: _byKey, // ∅ pure, exposed so the nulls-last order is gateable
     _deltaParts: _deltaParts, // IL-2 I1 — pure, exposed so the one-rounding arrow is gateable
     _nightsSince: _nightsSince, // IL-2 F2 — pure, exposed so the stale-reading count is gateable
+    _staleSince: _staleSince, // IL-3 F1 — pure, exposed so the axis-counted staleness is gateable
+    _dateSpanDays: _dateSpanDays, // IL-3 F2 — pure, exposed so the unstated span is gateable
     _spark: _spark, // IL-2 F3 — pure, exposed so the hollow-point mark is gateable
     _trendSupLine: _trendSupLine, // ∅ pure, exposed so each stated absence is gateable
     open: open,
