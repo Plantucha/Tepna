@@ -93340,10 +93340,160 @@
         T.ok('S1 · an epoch-median basis keeps the (med) label', !!tile(kM, 'rMSSD (med)'), 'the label the basis earns');
         T.ok('S1 · a long record that fell back to the whole record drops that label', !tile(kR, 'rMSSD (med)') && !!tile(kR, 'rMSSD'));
         T.eq('S1 · and the sub-line names the basis and the epochs that scored', (tile(kR, 'rMSSD') || [])[2], 'whole record · 1 epoch scored · ≥30 good');
-        T.eq('S1 · the Mean HR unit line reads median only on the epoch-median basis', (tile(kM, 'Mean HR') || [])[2], 'bpm · median');
+        /* ∅ F2 (Tern batch 148) UPDATED THESE TWO LEGS DELIBERATELY. The sub-line said `bpm · median`
+           and named no population, which is the finding: the median ran over the windows that
+           scored, and the ones the engine refused were counted nowhere on the card. `ctrl` carries a
+           real `epochsRefused` from `analyze`, so the count below is the result's own. */
+        var kAll = kpi(Object.assign({}, ctrl, { longRec: true, dispBasis: 'epoch-median', dispEpochsScored: 96, epochsRefused: [] }));
+        T.eq('F2 · the Mean HR median names the window population it ran over', (tile(kAll, 'Mean HR') || [])[2], 'bpm · median of 96 of 96 windows');
+        T.ok('ANTI-VACUITY · the tile reader found the Mean HR tile at all', !!tile(kM, 'Mean HR'), String(tile(kM, 'Mean HR')));
         T.eq('S1 CONTROL · and reads the bare unit when the value is the whole record', (tile(kR, 'Mean HR') || [])[2], 'bpm');
+        var kHole = kpi(Object.assign({}, ctrl, { longRec: true, dispBasis: 'epoch-median', dispEpochsScored: 19, epochsRefused: [{ tMin: 50, n: 0, reason: 'no-beats' }] }));
+        T.eq('F2 · a refused window enters the denominator and leaves the numerator', (tile(kHole, 'Mean HR') || [])[2], 'bpm · median of 19 of 20 windows');
+        var kBlind = kpi(Object.assign({}, ctrl, { longRec: true, dispBasis: 'epoch-median', dispEpochsScored: 19, epochsRefused: null }));
+        T.eq('F2 · a result carrying no refusal list says so, and never reads as a complete census', (tile(kBlind, 'Mean HR') || [])[2], 'bpm · median · windows not counted');
+        T.ok(
+          'F2 · the per-epoch HR chart names the refusals the rMSSD chart already named',
+          /Heart rate per epoch <span class="mini-sub">\$\{_medWord\} \$\{pv\(r\.dispHr, ' bpm'\)\}\$\{_refNote\}<\/span>/.test(app),
+          'the HR header draws the same holes as the series above it'
+        );
       }
     );
+
+    /* ∅ ECGDex — A SPAN WITH NO BEAT IN IT (Tern batch 148, unit EV-1: rows F1 and F2). Two layers of
+       the same absence. The epoch engine skipped a 300 s window that held no detected beat without
+       recording it, so the series jumped the hole, the chart ruled a line across it and the night
+       median named no population. And the strip's greyed spans are keyed to detected beats, so a
+       lead-off — which holds none — reached the canvas as ordinary measured trace. The engine and the
+       whole-record flat scan are gated directly, and one real `analyze` over a 100 min night with a
+       dead 5 min span carries both findings end to end. */
+    group('∅ ECGDex — a window with no beat is named, and a flat trace is marked as unmeasured (Tern batch 148 F1-F2)', 'ecgdex-dsp · ecgdex-render · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp,
+        EU = env.ECGUI;
+      if (!E || typeof E.epochEngine !== 'function' || typeof E.ecgFlatSpans !== 'function' || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function') {
+        T.skip('ECGDSP.epochEngine + ecgFlatSpans + analyze + genSynthetic available', 'not loaded');
+        return;
+      }
+      var dsp = String((env.sources || {})['ecgdex-dsp.js'] || ''),
+        rnd = String((env.sources || {})['ecgdex-render.js'] || '');
+
+      // ── F2 · the engine records the window it could not enter ─────────────────────
+      /* Three 300 s windows of clean 1 Hz beats with the middle one empty: beats run 0-299 s and
+           600-899 s, so window 300-600 holds nothing at all. */
+      var nn = [],
+        tt = [];
+      for (var t = 0; t < 300; t++) {
+        nn.push(1000);
+        tt.push(t);
+      }
+      for (var t2 = 600; t2 < 900; t2++) {
+        nn.push(1000);
+        tt.push(t2);
+      }
+      var ref = [];
+      var eps = E.epochEngine(nn, tt, 300, null, null, [], ref);
+      T.eq('ANTI-VACUITY · the two populated windows still score', eps.length, 2);
+      T.eq('F2 · the empty window is recorded, and it is not inferred from a hole in the series', ref.length, 1);
+      T.eq('F2 · the row sits at the minute of the window it names', ref[0].tMin, 5);
+      T.eq('F2 · and it states that no beat was detected, never 0 as a beat count nobody counted', ref[0].reason, 'no-beats');
+      T.eq('F2 · `n` is the beats the detector found there, which is none', ref[0].n, 0);
+      var ref2 = [];
+      E.epochEngine(nn, tt, 300, null, null, [420], ref2);
+      T.eq(
+        'F2 · a clock seam inside the empty window keeps its own name, because a seam is the harder statement',
+        (
+          ref2.filter(function (r) {
+            return r.tMin === 5;
+          })[0] || {}
+        ).reason,
+        'clock-seam'
+      );
+      var thin = [],
+        thinT = [],
+        ref3 = [];
+      for (var k = 0; k < 5; k++) {
+        thin.push(1000);
+        thinT.push(k);
+      }
+      E.epochEngine(thin, thinT, 300, null, null, [], ref3);
+      T.eq('F2 CONTROL · a window the detector DID enter keeps `too-few-beats`, which `no-beats` never borrows', ref3[0].reason, 'too-few-beats');
+      T.eq('F2 CONTROL · and that row still carries the beats it counted', ref3[0].n, 5);
+      if (EU && typeof EU.epochSeries === 'function' && typeof EU.lineChart === 'function') {
+        var ser = EU.epochSeries(
+          eps.map(function (e) {
+            return { tMin: e.tMin, rmssd: e.rmssd, hr: e.hr };
+          }),
+          ref
+        );
+        T.eq(
+          'F2 · the refused window reaches the series as a null point',
+          JSON.stringify(
+            ser.hr
+              .map(function (pt) {
+                return pt.y;
+              })
+              .slice(1, 2)
+          ),
+          '[null]'
+        );
+        T.eq('F2 · and the chart note can name it, because the reason is counted', ser.byReason['no-beats'], 1);
+        var lifted = String(EU.lineChart(ser.hr, '#00ffff', { W: 200, H: 100 }));
+        T.ok('F2 · the drawn path lifts at the empty window', (lifted.match(/M\d/g) || []).length > 1, (lifted.match(/M\d/g) || []).length + ' subpath mark(s)');
+      } else T.skip('ECGUI.epochSeries + lineChart', 'not loaded');
+      if (dsp) {
+        T.ok('F2 · the push is no longer gated on a beat count', /if \(refusedOut\) \{/.test(dsp) && !/refusedOut && nAll > 0/.test(dsp), 'the `nAll > 0` gate was the defect');
+        T.ok('F2 · the engine contract names the new reason', /reason: 'no-beats'/.test(dsp));
+      } else T.skip('ecgdex-dsp.js source', 'not in env.sources');
+
+      // ── F1 · the whole-record flat scan ────────────────────────────────
+      var fs = 100,
+        clean = new Int16Array(60 * fs);
+      for (var i = 0; i < clean.length; i++) clean[i] = Math.round(800 * Math.sin((2 * Math.PI * i) / 40));
+      T.eq('F1 CONTROL · a trace that never stops moving yields no span, and the scan still ran', E.ecgFlatSpans(clean, fs, 2).length, 0);
+      var lead = Int16Array.from(clean);
+      for (var j = 20 * fs; j < 29 * fs; j++) lead[j] = 0;
+      var sp = E.ecgFlatSpans(lead, fs, 2);
+      T.eq('F1 · a 9 s lead-off is one span, which the per-beat quality leg could never see', sp.length, 1);
+      T.ok('F1 · the span lands on the seconds the amplifier stopped moving', sp[0].t0 >= 19.9 && sp[0].t0 <= 20.1 && sp[0].t1 >= 28.8 && sp[0].t1 <= 29.1, JSON.stringify(sp[0]));
+      var railed = Int16Array.from(clean);
+      for (var j2 = 20 * fs; j2 < 29 * fs; j2++) railed[j2] = 1200;
+      T.eq('F1 · RUN LENGTH decides, not the value 0: the same span parked at 1200 counts too', E.ecgFlatSpans(railed, fs, 2).length, 1);
+      var brief = Int16Array.from(clean);
+      for (var j3 = 20 * fs; j3 < 21 * fs; j3++) brief[j3] = 0;
+      T.eq('F1 CONTROL · a run under the floor is not a span, so an isoelectric stretch inside a beat is safe', E.ecgFlatSpans(brief, fs, 2).length, 0);
+      T.eq('F1 CONTROL · an absent record answers an empty list, never a span over nothing', E.ecgFlatSpans(null, fs, 2).length, 0);
+      T.eq('F1 CONTROL · and a record with no stated rate answers the same', E.ecgFlatSpans(clean, 0, 2).length, 0);
+      if (rnd) {
+        T.ok('F1 · the strip reads the span list the DSP published', /this\.flatSpans = Array\.isArray\(rec\.flatSpans\)/.test(rnd));
+        T.ok('F1 · and it shades and names those spans on the canvas', /flat trace — not measured/.test(rnd) && /this\.flatSpans\.length/.test(rnd));
+      } else T.skip('ecgdex-render.js source', 'not in env.sources');
+
+      // ── both findings over one real record ───────────────────────────
+      var FSR = 130,
+        SYN = E.genSynthetic({ durSec: 100 * 60, fs: FSR, scenario: 'overnight' });
+      for (var d = 50 * 60 * FSR; d < 55 * 60 * FSR; d++) SYN.int16[d] = 0;
+      var r = E.analyze({ int16: SYN.int16, fs: FSR, source: 'synthetic', t0Ms: Date.UTC(2026, 6, 31, 0, 0, 0) });
+      T.ok('ANTI-VACUITY · the night analysed its beats and scored its windows', r.nBeats > 1000 && r.epochs.length > 10, 'nBeats=' + r.nBeats + ' epochs=' + r.epochs.length);
+      var hole = (r.epochsRefused || []).filter(function (e) {
+        return e.reason === 'no-beats';
+      });
+      T.eq('F2 · the dead 5 min span is named once on a real night', hole.length, 1);
+      T.eq('F2 · at the minute it starts', hole[0].tMin, 50);
+      T.eq(
+        'F2 · and the epoch it would have been is absent from the scored series',
+        r.epochs.filter(function (e) {
+          return e.tMin === 50;
+        }).length,
+        0
+      );
+      T.ok('F1 · the same span reaches the strip as a flat span', (r.flatSpans || []).length === 1 && r.flatSpans[0].t0 >= 2999 && r.flatSpans[0].t0 <= 3001, JSON.stringify(r.flatSpans));
+      T.ok('F1 · and the record states how many seconds it covers', r.flatSec > 290 && r.flatSec < 310, String(r.flatSec));
+      T.eq(
+        'F1 CONTROL · a night with no flat run publishes an empty list, which is not a null',
+        JSON.stringify(E.analyze({ int16: E.genSynthetic({ durSec: 300, fs: FSR, scenario: 'overnight' }).int16, fs: FSR, source: 'synthetic' }).flatSpans),
+        '[]'
+      );
+    });
 
     /* ∅ A RECORD WHOSE BEATS SPAN NO TIME — THE DSP REFUSAL AND THE PAGE THAT DRAWS IT (Tern batch 68,
        unit EC-R1: rows A2, A3, A4, A5). The duration group above stops at the span fields. This group

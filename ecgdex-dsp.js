@@ -1088,6 +1088,36 @@
   //  PER-BEAT SQI  (composite 0..1 → Ganglior conf)
   //  flatline/rail · kurtosis · two-detector agreement (bSQI) · RR plausibility · range
   // ════════════════════════════════════════════════════════════════════════
+  /* ∅ F1 (Tern batch 148) — THE PER-BEAT LEG CANNOT REPORT A SPAN THAT HELD NO BEAT. `computeSQI`
+     tests for a flat run only inside a ±130 ms window around a detected peak, and the strip's greyed
+     spans are keyed to those same beats, so a lead-off carried no beat, no quality entry and no
+     shading while the waveform arm painted every one of its samples as ordinary measured trace: a 9 s
+     lead-off inside a 60 s record drew one unbroken polyline and 0 shading rects. This scan reads the
+     WHOLE record and decides by RUN LENGTH (CLAUDE.md §∅), never by value membership — a run whose
+     successive samples differ by less than the 2-LSB step the per-beat leg already uses is a stretch
+     in which the amplifier reported no movement at ANY dc offset, so a disconnected lead at 0 µV and
+     one parked at a rail both qualify, and a legal 0 sample inside a real QRS does not. The floor is
+     2 s: longer than the isoelectric stretch a 30 bpm beat can hold (about 1.2 s) and far shorter than
+     the spans this exists to mark. The spans STATE AN ABSENCE and carry no score: a consumer shades
+     them, and it never reads a value out of one.
+     THE AXIS IS THE SAMPLE AXIS, `i / fs`, which is the axis the strip paints. It is deliberately not
+     the beat axis: `analyze` can fold a dropout's dead time into beat times, and a device counter can
+     replace them altogether, so a span expressed on that axis would not land where the trace is. */
+  const EC_FLAT_MIN_SEC = 2;
+  function ecgFlatSpans(int16, fs, minSec) {
+    const out = [];
+    if (!int16 || !int16.length || !Number.isFinite(fs) || fs <= 0) return out;
+    const need = Math.max(2, Math.round((Number.isFinite(minSec) && minSec > 0 ? minSec : EC_FLAT_MIN_SEC) * fs));
+    let a = 0;
+    for (let i = 1; i <= int16.length; i++) {
+      // the run a..i-1 ends at the first step the amplifier did move, and at the end of the record
+      if (i < int16.length && Math.abs(int16[i] - int16[i - 1]) < 2) continue;
+      if (i - a >= need) out.push({ t0: +(a / fs).toFixed(3), t1: +((i - 1) / fs).toFixed(3) });
+      a = i;
+    }
+    return out;
+  }
+
   function computeSQI(int16, fs, peaks, times, peaksB) {
     /* ONCE per record, not per beat: a rail is a property of the whole signal's histogram, and
        computing it inside the ±130 ms beat window would ask 130 samples what the recording's
@@ -1206,7 +1236,7 @@
       // null, not 0, when no rail qualified: an unmeasured record is not an unsaturated one (§∅)
       samples: rails.absent ? null : railSamples
     };
-    return { sqi, rr, terms, ecgRail };
+    return { sqi, rr, terms, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -2053,6 +2083,8 @@
          the pair mask, mean/SDNN/spectrum via the kept set) and the epoch says `gaps: <n>`.
        · clock seam inside the window ⇒ the window does not describe ONE stretch of signal: refused,
          `reason: 'clock-seam'`, the epoch is absent from the series and present in `refusedOut`.
+       · no detected beat in the window ⇒ refused, `reason: 'no-beats'`, `n: 0` — the one window the
+         old `nAll > 0` push could not record at all (Tern batch 148 F2).
        · fewer than 20 scorable beats  ⇒ refused, `reason: 'too-few-beats'` (was a silent skip).
        · mean beat quality below `sqiFloor` ⇒ refused, `reason: 'low-sqi'`, and the row carries the
          `sqi` that convicted it (Tern batch 170 F1, EP-1). Measured on a 5-min rail span: every beat
@@ -2151,8 +2183,17 @@
       const epSqi = segQ.length ? +(segQ.reduce((a, b) => a + b, 0) / segQ.length).toFixed(3) : null;
       const lowSqi = Number.isFinite(sqiFloor) && epSqi != null && epSqi < sqiFloor;
       if (seamHere || blankHere || seg.length < 20 || lowSqi) {
-        if (refusedOut && nAll > 0) {
-          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
+        /* ∅ F2 (Tern batch 148) — A WINDOW THE DETECTOR NEVER ENTERED IS THE ONE THE SERIES MUST
+           NAME. The push was gated `nAll > 0`, so a 300 s window holding no detected beat at all
+           incremented nothing and left no row: the epoch list jumped from the window before it to the
+           window after it, the chart drew one straight segment over the hole, and `dispHr` meaned the
+           windows that survived with no field stating how many there were. Measured on a 100 min
+           synthetic night with 50-55 min at 0 µV: 19 epochs, `epochsRefused []`, and a 10 min join on
+           the HR card. `no-beats` is its own reason and never borrows `too-few-beats`, which reports a
+           window the detector DID enter. A seam or a blanking run still wins the name, because each is
+           the harder statement about the same window. */
+        if (refusedOut) {
+          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
           const row = { tMin: +(w0 / 60).toFixed(1), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
@@ -3791,7 +3832,7 @@
       }
     }
     prog(46, 'Per-beat signal-quality scoring…');
-    const { sqi, rr, terms: sqiTerms, ecgRail } = computeSQI(int16, fs, peaks, times, peaksB);
+    const { sqi, rr, terms: sqiTerms, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
     // TCH-FUSED-ROBUST-HAT: exclude SUSTAINED-artifact windows the per-beat gate misses (a burst of
@@ -4753,6 +4794,11 @@
       /* The file's own saturation rails (`ecgRails`), matched by magnitude, and how many samples sit
          at them over the WHOLE record. `absent: true` + `samples: null` is "unmeasured", never clean. */
       ecgRail,
+      /* ∅ F1 — the spans in which the amplifier reported no movement, on the SAMPLE axis the strip
+         paints (`ecgFlatSpans`). The strip shades and labels them, and `flatSec` states how much of
+         the record they cover, which the rich export publishes beside the other quality headlines. */
+      flatSpans,
+      flatSec: +flatSpans.reduce((a, b) => a + (b.t1 - b.t0), 0).toFixed(3),
       nGaps: nnRes.nGaps,
       /* ∅ A COUNT OF ZERO MUST MEAN THE GATE LOOKED. `beatConfidence` reports every second at
          trust 1 when it could not calibrate — no per-beat SQI reached it, or the SQI carries no
@@ -7197,6 +7243,8 @@
     bandpass,
     detectPeaks,
     ecgRails,
+    // ∅ F1 — gated directly, because the span list is the only statement a lead-off makes
+    ecgFlatSpans,
     /* Additive export for the PAT worker. `detectPeaks` returns INTEGER sample indices; `refinePeaks`
        is what turns them into the sub-sample R positions the rest of this node uses, and it was
        unreachable from outside — so every external consumer was silently stuck on whole samples, with
@@ -10800,8 +10848,8 @@
         return rs;
       });
     /* §∅ — 5-min windows the epoch engine REFUSED to score (a clock seam or a blanking run inside
-       the window, too few scorable beats, or a mean beat quality below the floor; the last row
-       carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
+       the window, no detected beat at all, too few scorable beats, or a mean beat quality below the
+       floor; the `low-sqi` row carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
        fixtures keep today's bytes. A consumer counting `timeseries.epochs` against the span now has
        the holes named rather than inferred. */
     if (Array.isArray(r.epochsRefused) && r.epochsRefused.length)
@@ -10929,7 +10977,16 @@
       var amb = !!r.ambulatory,
         lng = !!r.longRec;
       var _geom = baevskyGeom(r.hrvAbsentReason ? [] : r.nn); // ∅ a zero-span series holds no interval · Baevsky-SI inputs for the envelope (FOLLOWUP-FINDINGS P4)
-      out.quality = { analyzablePct: nz(r.analyzablePct), cleanBeatPct: nz(r.cleanBeatPct), coveragePct: nz(r.coveragePct), ecgRail: r.ecgRail || null };
+      /* ∅ F1 — `flatRuns` and `flatSec` are null when no scan ran, never 0: a consumer must be able
+         to separate a record whose amplifier never stopped moving from one nobody scanned. */
+      out.quality = {
+        analyzablePct: nz(r.analyzablePct),
+        cleanBeatPct: nz(r.cleanBeatPct),
+        coveragePct: nz(r.coveragePct),
+        ecgRail: r.ecgRail || null,
+        flatRuns: Array.isArray(r.flatSpans) ? r.flatSpans.length : null,
+        flatSec: Array.isArray(r.flatSpans) ? nz(r.flatSec) : null
+      };
       /* …AND THE SIGNAL-QUALITY TABLE BESIDE IT (SIGNAL-QUALITY-TABLE-2026-11-14 §4). `quality`
          above is four headline numbers; this is the table a reader sees BEFORE the first result
          card — one row per input channel, one cell per quality fact, and a ledger of every sidecar
