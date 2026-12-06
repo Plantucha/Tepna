@@ -520,7 +520,7 @@ function oxyEcgFusionSection(n, ecg) {
     surges = F.surges;
   var confirmed = F.confirmed,
     desN = F.desN,
-    desIdxTimed = F.desIdxTimed || 0,
+    desIdxTimed = F.desIdxTimed != null ? F.desIdxTimed : null,
     coveredDesats = F.coveredDesats,
     confPct = F.confPct,
     latencies = F.latencies;
