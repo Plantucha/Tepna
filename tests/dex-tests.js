@@ -48919,6 +48919,38 @@
       var out = E.runPrepared(N, fx.inputs);
       T.eq('the net returns one posterior per epoch', out.posterior.length, fx.expected_posterior.length);
       T.eq('…and it is the mean over every net the file carries', out.nets, (N.nets || []).length);
+
+      /* §∅ THE COVERAGE OF EVERY POSTERIOR (EPC-1, residue
+         `2026-12-06-eegdex-net-posterior-carries-no-coverage-count`). The posterior published four
+         probabilities for every epoch and said nothing about how much of that epoch was measured.
+         `runPrepared` cannot count absence from the values it holds — `prepare` clipped an absent
+         input to 0, and 0 is a legal value — so the count inverts `prepare`'s own `miss` share. The
+         legs below hold the inversion against a PLANTED share, because a count that merely exists
+         is not a count that is right. */
+      T.eq('the net states a coverage entry for every posterior', out.coverage.length, out.posterior.length);
+      var covAll = out.coverage.filter(function (c) {
+        return c.nAll !== 36;
+      }).length;
+      T.eq('…and the denominator is the 36 the epoch record counts, on every entry', covAll, 0);
+      var covSum = out.coverage.filter(function (c) {
+        return c.nMeasured + c.nSubstituted !== c.nAll;
+      }).length;
+      T.eq('…and the measured and substituted counts of each entry add to it', covSum, 0);
+      var plant = [fx.inputs[0].slice(), fx.inputs[0].slice(), fx.inputs[0].slice()];
+      plant[0][36] = 0;
+      plant[1][36] = 7 / 36;
+      plant[2][36] = NaN;
+      var pc = E.runPrepared(N, plant).coverage;
+      T.eq('a planted share of 0 reads 0 substituted — a MEASURED zero, not an absence', pc[0].nSubstituted, 0);
+      T.eq('…and 36 measured of 36', pc[0].nMeasured, 36);
+      T.eq('a planted share of 7 of 36 reads exactly 7 substituted, never a truncated 6', pc[1].nSubstituted, 7);
+      T.eq('…and 29 measured', pc[1].nMeasured, 29);
+      T.ok(
+        '§∅ an unreadable share is null coverage, never 0 substituted',
+        pc[2].nSubstituted === null && pc[2].nMeasured === null,
+        'nSubstituted ' + pc[2].nSubstituted + ', nMeasured ' + pc[2].nMeasured
+      );
+      T.eq('…and the denominator still answers, because the design width is known', pc[2].nAll, 36);
       var worst = 0,
         worstAt = '',
         ni,
@@ -48982,6 +49014,13 @@
           for (nj = 0; nj < 4; nj++) if (viaRaw.posterior[ni][nj] !== viaPrepared.posterior[ni][nj]) same = false;
         }
         T.ok('the raw-column path is the prepared path of the formula, to the last bit', same, 'evaluate() and runPrepared(EEGSTAGE.prepare()) disagree');
+        var covSame =
+          viaRaw.coverage.length === viaPrepared.coverage.length &&
+          viaRaw.coverage.every(function (c, ci) {
+            var q = viaPrepared.coverage[ci];
+            return c.nAll === q.nAll && c.nMeasured === q.nMeasured && c.nSubstituted === q.nSubstituted;
+          });
+        T.ok('…and it carries the same coverage, so the raw entry point states it too', covSame, 'the two paths disagree on coverage');
       }
       var saved = env.realmGlobal ? env.realmGlobal.EEGSTAGE : null;
       if (env.realmGlobal && saved) {

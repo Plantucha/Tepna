@@ -57,6 +57,12 @@
 
   const SCHEMA = 'tepna.stage-net/1';
   const NIN = 38; // the 35 columns of block `eeg`, time_of_night, miss, present
+  /* THE DESIGN WIDTH the `miss` share divides by: the 36 columns `prepare` received, which are the
+     35 of block `eeg` plus `time_of_night`. The two columns `prepare` ADDS (`miss`, `present`) are
+     its own record and were never inputs of the night, so a coverage count that divided by NIN
+     would report 36 measured of 38 for a fully measured epoch. */
+  const NDESIGN = 36;
+  const IMISS = NDESIGN; // the column `prepare` writes the absent SHARE of the epoch into
   const NCLASS = 4;
   const GATES = 3; // reset, update, new — in that row order, which the layout states
 
@@ -225,12 +231,39 @@
     if (R.m !== NIN) throw new Error('the prepared inputs hold ' + R.m + ' columns, ' + NIN + ' expected');
     const mu = model.mu;
     const sd = model.sd;
+    /* §∅ THE COVERAGE OF EACH POSTERIOR, READ FROM THE DESIGN'S OWN RECORD OF ABSENCE (residue
+       `2026-12-06-eegdex-net-posterior-carries-no-coverage-count`, Shrike 375 A1). This file CANNOT
+       count absence from the values it was handed: `prepare` clips an absent input to 0, and 0 is a
+       legal standardised value, so a value-keyed count here would read every measured zero as
+       absent. The `miss` column IS the record — `prepare` writes `nan / NDESIGN` into it from the
+       raw row, before the clip erased the evidence — so the count below inverts that share and
+       invents nothing.
+       The share is stored through `Float32Array`, so it is read back with a round rather than a
+       truncation; over 0 to 36 absent of 36 the round recovers the integer exactly.
+       An unreadable share reports `null` and never 0: a caller may hand `runPrepared` a matrix this
+       file did not prepare, and a NaN there is an unknown coverage rather than full coverage. The
+       posterior of that epoch is NaN too, and this field says so instead of claiming 36 measured.
+       THE DENOMINATOR IS THE SAME 36 the epoch record counts (`eegdex-stage-model.js`:
+       `nInputs = rows[0].length` after `rows` widens the night with `time_of_night`), so the two
+       numbers are comparable. ONE DIVERGENCE IS REAL AND IT IS THE FIT'S: the epoch record counts
+       FINITENESS, so an infinite input reads absent there, while `prepare` counts NaN alone and an
+       infinite input reads measured here, because the posterior must reproduce the fit's own
+       numbers. On a night of finite values and nulls — every real night — the two counts agree. A
+       reader who finds them one apart is holding an infinity, not a defect. */
+    const cov = [];
     const X = new Float64Array(n * NIN);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < NIN; j++) {
         if (!(sd[j] > 0)) throw new Error('the model file gives sd ' + sd[j] + ' for input ' + j);
         X[i * NIN + j] = (R.d[i * R.m + j] - mu[j]) / sd[j];
       }
+      const share = R.d[i * R.m + IMISS];
+      const sub = Number.isFinite(share) ? Math.round(share * NDESIGN) : null;
+      cov.push({
+        nAll: NDESIGN,
+        nSubstituted: sub,
+        nMeasured: sub === null ? null : NDESIGN - sub
+      });
     }
     const m = 2 * H;
     const cat = new Float64Array(n * m);
@@ -268,7 +301,7 @@
       for (let k = 0; k < NCLASS; k++) r.push(acc[i * NCLASS + k] / nNets);
       out.push(r);
     }
-    return { classes: model.classes.slice(), id: model.id, posterior: out, nets: nNets };
+    return { classes: model.classes.slice(), id: model.id, posterior: out, nets: nNets, coverage: cov };
   }
 
   /* THE POSTERIOR from the 36 RAW columns, in the order `model.inputs.names` gives followed by
