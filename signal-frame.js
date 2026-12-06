@@ -312,9 +312,28 @@
     if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'], warnings: warnings };
 
     var spec = _spec(frame.signalType);
-    if (!frame.signalType || !spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
+    /* SPN-1B · report 377 — NAME THE ABSENT DECLARATION, RATHER THAN A BAD TYPE. `_spec` answers null
+       over two different facts: a type the registry does not hold, and a realm that carries no
+       registry at all. Nine of the eleven bundles that inline this file carry no `signal-spec.js`, so
+       every spec-dependent rule below is inert there, and the one message named the frame. Both apps
+       that call `validateFrame` carry the registry, so this closes a hole rather than a path. */
+    if (!frame.signalType) push('unknown signalType: ' + frame.signalType);
+    else if (!root.SignalSpec || typeof root.SignalSpec !== 'object') push('SignalSpec is absent in this realm, so signalType ' + frame.signalType + ' reached no declaration');
+    else if (!spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
     if (frame.kind !== 'intervals' && frame.kind !== 'samples') push('kind must be intervals|samples, got ' + frame.kind);
     if (spec && typeof spec === 'object' && frame.kind && spec.kind !== frame.kind) push('kind ' + frame.kind + ' != SignalSpec.' + frame.signalType + '.kind ' + spec.kind);
+    /* SPN-1B · report 377 — THE DECLARED FIELD SET IS A CHECK, NOT A COMMENT. `SignalSpec[type]
+       .frameFields` names the fields a frame of that type carries, and no reader held a frame against
+       the list, so a frame that lacked one passed as conformant and the suite pinned the ARRAY alone.
+       The loop reads the PRESENCE of each key, never its value: a declared field holding `null` is a
+       measured absence, which the per-field rules below judge, and a key that is absent altogether is
+       a frame the spec does not describe. */
+    if (spec && typeof spec === 'object' && Array.isArray(spec.frameFields)) {
+      for (var _ff = 0; _ff < spec.frameFields.length; _ff++) {
+        var _fname = spec.frameFields[_ff];
+        if (!(_fname in frame)) push('frame lacks the field SignalSpec.' + frame.signalType + '.frameFields names: ' + _fname);
+      }
+    }
     if (typeof frame.usable !== 'boolean') push('usable must be boolean');
 
     // t0Ms: explicit null OR a finite number — never undefined/NaN (no fabrication, no silent gap).
