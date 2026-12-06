@@ -3308,21 +3308,40 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
     if (p0) directional = clamp(0.5 + clamp(p0.slope, -0.5, 0.5), 0, 1);
   }
   var value = r != null ? r : directional != null ? +directional.toFixed(2) : null;
-  var anyGlucose = pairs.some(function (p) {
-    return p.glucoseCV != null;
+  var nGlucose = 0,
+    nSlope = 0;
+  pairs.forEach(function (p) {
+    if (p.glucoseCV != null) nGlucose++;
+    if (p.slope != null) nSlope++;
   });
+  var anyGlucose = nGlucose > 0;
+  /* IC-1b F1 (Tern batch 206, report 258) — THE CARD PRINTED A DASH AND THE WORD "directional", and
+     nothing told a reader WHICH of the three absences it had met or over what population. The prose
+     `note` carried the distinction, and prose is not machine-readable: a consumer of the export, and
+     the KPI strip beside the card, both read the dash as one state. The token below names the state,
+     and the three counts name the populations the arms ran over. `n` stays the count of pairs that
+     carried BOTH values, because that is the Pearson denominator. */
+  var reason = r != null ? 'pearson' : directional != null ? 'single-pair-directional' : !anyGlucose ? 'no-glucose-cv' : nSlope === 0 ? 'no-autonomic-slope' : 'no-paired-slope-and-cv';
   return {
     pairs: pairs,
     r: r,
     directional: directional != null ? +directional.toFixed(2) : null,
     glucoseAutonomicCorrelation: value,
     n: xs.length,
+    nPairs: pairs.length,
+    nSlope: nSlope,
+    nGlucose: nGlucose,
+    reason: reason,
     note:
       r != null
         ? 'Pearson r over ' + xs.length + ' overlapping nights between ECG autonomic-instability slope and CGM glucose variability. Directional, small n.'
-        : !anyGlucose
-          ? 'No glucose variability reached the fusion (the CGM export carried no CV on the overlapping window), so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
-          : 'Single overlapping night — directional estimate only (need ≥3 nights for a correlation). Rising autonomic instability co-travels with glycemic variability.'
+        : reason === 'single-pair-directional'
+          ? 'Single overlapping night — directional estimate only (need ≥3 nights for a correlation). Rising autonomic instability co-travels with glycemic variability.'
+          : reason === 'no-glucose-cv'
+            ? 'No glucose variability reached the fusion (the CGM export carried no CV on the overlapping window), so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
+            : reason === 'no-autonomic-slope'
+              ? 'No overlapping night carried an autonomic-instability slope, so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
+              : 'No single overlapping night carried BOTH an autonomic slope and a glucose CV, so neither arm could run on a pair. Reported as unknown, not zero.'
   };
 }
 

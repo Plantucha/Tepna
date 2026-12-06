@@ -147674,6 +147674,115 @@
       T.ok('§3.6 · n is honest about how many paired nights were actually used', !!noGlu && noGlu.n === 0, noGlu && 'n=' + noGlu.n);
     });
 
+    /* ∅ IC-1b (Tern batch 206, report 258 F1/F2/F4) — THREE SURFACES PUBLISHED A STATE THEY DID NOT NAME.
+       F1: the autonomic⟷glycemic card printed a dash and the word "directional", so a reader could not
+       tell a CGM that carried no CV from a night that carried no autonomic slope, and no surface named
+       the population either arm ran over. F4: the amber hero runs on `!anyOverlap`, which counts
+       CROSS-node pairs alone, so a pair of ONE node's own files that DID overlap read as no overlap at
+       all. F2: `findingCard` printed its evidence disc unconditionally, so a card counting 0 confirmed
+       events carried a grade for findings that do not exist. */
+    group(
+      '∅ Integrator IC-1b — the glycemic coupling names its absence and its population, the amber hero counts the same-node overlap, and a card over no finding carries no grade (Tern batch 206)',
+      'integrator-dsp · integrator-render · absence · fusion',
+      function (T) {
+        var RF = env.runFusion;
+        T.ok('runFusion available', typeof RF === 'function');
+        if (typeof RF !== 'function') return;
+        var H = 3600000;
+        function ecgRec(id, startMs, slope) {
+          var s = {};
+          if (slope != null) s.autonomicInstabilitySlope = slope;
+          return { node: 'ECGDex', label: 'ecg-' + id, t0Ms: startMs, endMs: startMs + 8 * H, dateUnknown: false, offsetMin: null, events: [], nEvents: 0, summary: s, series: {} };
+        }
+        function gluRec(id, startMs, cv) {
+          var s = {};
+          if (cv != null) s.glucoseCV = cv;
+          return { node: 'GlucoDex', label: 'glu-' + id, t0Ms: startMs, endMs: startMs + 8 * H, dateUnknown: false, offsetMin: null, events: [], nEvents: 0, summary: s, series: {} };
+        }
+        var n1 = U(2026, 5, 20, 22, 0, 0),
+          n2 = U(2026, 5, 24, 22, 0, 0),
+          n3 = U(2026, 5, 28, 22, 0, 0);
+
+        // ── F1 · each arm names itself, and the three counts name the populations it ran over
+        var both = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, 28)], {}).autoGly;
+        T.eq('F1 · one night carrying both values reads the directional arm by name', both && both.reason, 'single-pair-directional');
+        T.eq('F1 · …over a population of one pair', both && both.nPairs, 1);
+        T.eq('F1 · …one of which carried a slope', both && both.nSlope, 1);
+        T.eq('F1 · …one a glucose CV', both && both.nGlucose, 1);
+        T.eq('F1 · …and one both, which is the Pearson denominator', both && both.n, 1);
+
+        var noCv = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, null)], {}).autoGly;
+        T.eq('F1 · a CGM with no CV names THAT absence, not a generic one', noCv && noCv.reason, 'no-glucose-cv');
+        T.eq('F1 · …and the pair it did hold is still counted', noCv && noCv.nPairs, 1);
+        T.eq('F1 · …with the slope side intact', noCv && noCv.nSlope, 1);
+        T.eq('F1 · …and no glucose side', noCv && noCv.nGlucose, 0);
+        T.eq('F1 · CONTROL · the published value stays null (the §3.6 pin)', noCv && noCv.glucoseAutonomicCorrelation, null);
+
+        var noSlope = RF([ecgRec(1, n1, null), gluRec(1, n1, 28)], {}).autoGly;
+        T.eq('F1 · an ECG with no slope names the other absence, which the old code could not', noSlope && noSlope.reason, 'no-autonomic-slope');
+        T.eq('F1 · …counting no slope', noSlope && noSlope.nSlope, 0);
+        T.eq('F1 · …and one glucose CV', noSlope && noSlope.nGlucose, 1);
+        T.ok(
+          'F1 · …under a note that says a coupling CANNOT be estimated, never one describing a coupling',
+          !!(noSlope && /CANNOT be estimated/i.test(noSlope.note || '')),
+          noSlope && (noSlope.note || '').slice(0, 80)
+        );
+
+        /* Two disjoint nights: the slope rides night 1 and the CV rides night 2, so each side reached the
+         fusion and NO pair carried both. The old code read this as the single-pair directional case. */
+        var split = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, null), ecgRec(2, n2, null), gluRec(2, n2, 28)], {}).autoGly;
+        T.eq('F1 · both sides present and no pair carrying both names its own state', split && split.reason, 'no-paired-slope-and-cv');
+        T.eq('F1 · …over two pairs', split && split.nPairs, 2);
+        T.eq('F1 · …one with a slope', split && split.nSlope, 1);
+        T.eq('F1 · …one with a CV', split && split.nGlucose, 1);
+        T.eq('F1 · …and none with both', split && split.n, 0);
+        T.eq('F1 · …so no value is published', split && split.glucoseAutonomicCorrelation, null);
+
+        var three = RF([ecgRec(1, n1, 0.1), gluRec(1, n1, 20), ecgRec(2, n2, 0.4), gluRec(2, n2, 28), ecgRec(3, n3, 0.7), gluRec(3, n3, 36)], {}).autoGly;
+        T.eq('F1 · three paired nights read the Pearson arm by name', three && three.reason, 'pearson');
+        T.eq('F1 · …with the pair count beside the denominator', three && three.nPairs, 3);
+        T.eq('F1 · …and a measured r', three && three.r != null, true);
+
+        // ── F4 · a same-node overlap is counted, and the fusion still refuses
+        function oxyRec(id, startMs) {
+          return { node: 'OxyDex', label: 'oxy-' + id, t0Ms: startMs, endMs: startMs + 4 * H, dateUnknown: false, offsetMin: null, events: [], nEvents: 0, summary: {}, series: {} };
+        }
+        var sameF = RF([oxyRec(1, n1), oxyRec(2, n1 + 2 * H), ecgRec(9, n2, null)], {});
+        var sameOv = (sameF.pairs || []).filter(function (p) {
+          return !!p.overlap && !!p.sameNode;
+        });
+        var crossOv = (sameF.pairs || []).filter(function (p) {
+          return !!p.overlap && !p.sameNode;
+        });
+        T.eq('F4 · one node dropped two files that do overlap', sameOv.length, 1);
+        T.eq('F4 · …and no CROSS-node pair overlaps', crossOv.length, 0);
+        T.eq('F4 · …so the fusion refuses, which is the node-level rule', sameF.anyOverlap, false);
+        T.ok(
+          'F4 · …and the excluded same-node pairs are counted on the window',
+          sameF.window && sameF.window.samePairsExcluded > 0,
+          sameF.window && 'samePairsExcluded=' + sameF.window.samePairsExcluded
+        );
+
+        // ── source legs · the three reader surfaces
+        var rsrc = (env.sources || {})['integrator-render.js'] || '';
+        T.ok('source available · integrator-render.js', rsrc.length > 1000, 'len=' + rsrc.length);
+        if (rsrc.length > 1000) {
+          T.ok('F1 · the card unit reads the reason token when neither arm answered', /function _agUnit\(ag\) \{[\s\S]{0,260}IC_AG_REASON\[ag\.reason\]/.test(rsrc));
+          T.ok('F1 · …and the three absences each carry words', /'no-glucose-cv':[\s\S]{0,200}'no-paired-slope-and-cv':/.test(rsrc));
+          T.ok('F1 · the card calls the unit reader rather than printing "directional" for every null', /fc-unit[^\n]*esc\(_agUnit\(ag\)\)/.test(rsrc));
+          T.ok('F1 · …and prints the population beside the note', /ag\.note \+ _agPopulation\(ag\)/.test(rsrc));
+          T.ok('F1 · the population names the nights, the slopes and the CVs', /_agPopulation[\s\S]{0,700}ag\.nSlope[\s\S]{0,200}ag\.nGlucose/.test(rsrc));
+          T.ok('F4 · the amber branch counts the same-node pairs that overlapped', /var sameOverlap = \(fusion\.pairs \|\| \[\]\)\.filter/.test(rsrc));
+          T.ok('F4 · …and says one node cannot corroborate itself', /cannot corroborate itself/.test(rsrc));
+          T.ok('F4 · …and that clause reaches the hero sub', /sameSentence \+\s*\n?\s*unkSentence;/.test(rsrc));
+          T.ok('F2 · findingCard takes the finding count as its LAST, optional parameter', /function findingCard\(title, color, big, note, nodes, evKey, nFindings\)/.test(rsrc));
+          T.ok('F2 · a card over no finding prints words in place of the disc', /nFindings === 0\s*\?\s*'<span class="ev-none"[^\n]*no finding to grade/.test(rsrc));
+          T.ok('F2 · …and the apnea card hands it the count it printed', /'confirmed_apnea',\s*\n\s*a\.findings\.length/.test(rsrc));
+          T.ok('F2 · CONTROL · the unstated-tier wording stays its own case', /tier not stated/.test((env.sources || {})['integrator-longitudinal.js'] || ''));
+        }
+      }
+    );
+
     /* §4.1 AGAIN — BECAUSE THE GROUP ABOVE DOES NOT ACTUALLY TEST IT.
        The assertion labelled "§4.1 · a clock hole does not move the measured rate" drives
        `respiratoryRate`, and `respiratoryRate` DOES NOT CALL `sampleHz` — it measures its own rate in

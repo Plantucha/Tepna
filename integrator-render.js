@@ -540,6 +540,20 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var unkLines = endUnknown.map(function (n) {
         return esc(n.node) + ' (' + (n.date ? esc(n.date) : '?') + ')';
       });
+      /* IC-1b F4 (Tern batch 206, report 258) — THIS BRANCH RUNS ON `!fusion.anyOverlap`, and
+         `integrator-dsp.js` computes that over the CROSS-node pairs alone. A pair of two files from
+         ONE node that DID overlap therefore landed here and read as no overlap at all. Two files of
+         one node are not a second witness, so the fusion is still right to refuse; the page owes the
+         reader the measurement it holds. The count comes from the pair records themselves. */
+      var sameOverlap = (fusion.pairs || []).filter(function (p) {
+        return !!p.overlap && !!p.sameNode;
+      }).length;
+      var sameSentence = sameOverlap
+        ? ' ' +
+          sameOverlap +
+          (sameOverlap === 1 ? ' pair of files from ONE node does overlap' : ' pairs of files from ONE node do overlap') +
+          ', and one node cannot corroborate itself, so the cross-validation below counts NODES and still refuses.'
+        : '';
       var unkSentence = unkLines.length
         ? ' ' + unkLines.join(' and ') + (unkLines.length > 1 ? ' declare no end' : ' declares no end') + ', so the overlap there is UNKNOWN (end-unknown), never absent.'
         : '';
@@ -555,7 +569,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             ? lines[0] + ' is the only recording with a known window, so no pair could be compared. The node chips name every file this view read. No correlations are asserted.'
             : unkLines.length
               ? 'No dated recording declares an end, so no pair could be compared. The node chips name every file this view read. No correlations are asserted.'
-              : 'No recording carries a date, so no pair reaches the shared clock. The node chips name every file this view read. No correlations are asserted.') + unkSentence;
+              : 'No recording carries a date, so no pair reaches the shared clock. The node chips name every file this view read. No correlations are asserted.') +
+        sameSentence +
+        unkSentence;
       box.innerHTML =
         '<div class="hero-card hero-amber">' +
         '<div class="hero-eyebrow">' +
@@ -1204,7 +1220,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
              tag for a node that contributed nothing. The tags now come from the findings this
              card counts, and a card over no finding names nobody. */
           _findingNodes(a.findings),
-          'confirmed_apnea'
+          'confirmed_apnea',
+          a.findings.length
         )
       );
       if (a.apneaAuthority) {
@@ -1292,8 +1309,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         findingCard(
           'Autonomic ⟷ glycemic',
           '#FFB84D',
-          '<div class="fc-big">' + (ag.glucoseAutonomicCorrelation != null ? ag.glucoseAutonomicCorrelation : '—') + '<span class="fc-unit"> ' + (ag.r != null ? 'r' : 'directional') + '</span></div>',
-          ag.note + wnote + ' Closes the reserved handshake both nodes stub (GlucoDex.glucose_autonomic_correlation ↔ ECGDex.glucoseCorrelation).',
+          '<div class="fc-big">' + (ag.glucoseAutonomicCorrelation != null ? ag.glucoseAutonomicCorrelation : '—') + '<span class="fc-unit"> ' + esc(_agUnit(ag)) + '</span></div>',
+          ag.note + _agPopulation(ag) + wnote + ' Closes the reserved handshake both nodes stub (GlucoDex.glucose_autonomic_correlation ↔ ECGDex.glucoseCorrelation).',
           ['ECGDex', 'GlucoDex'],
           'auto_glycemic'
         )
@@ -1445,14 +1462,56 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'motion-acc': 'MotionDex (IMU)',
     'limb-acc': 'PpgDex (ACC)'
   };
-  function findingCard(title, color, big, note, nodes, evKey) {
+  /* IC-1b F1 (Tern batch 206, report 258) — THE CARD PRINTED A DASH AND THE WORD "directional".
+     A reader could not tell which of the three absences the fusion met, and the prose note carried
+     that distinction in a form no consumer can read. `fuseAutonomicGlycemic` publishes a `reason`
+     token now, and these are its words. An unknown token prints itself, never a default phrase. */
+  var IC_AG_REASON = {
+    'no-glucose-cv': 'no glucose CV',
+    'no-autonomic-slope': 'no autonomic slope',
+    'no-paired-slope-and-cv': 'no night carried both'
+  };
+  function _agUnit(ag) {
+    if (ag.r != null) return 'r';
+    if (ag.directional != null) return 'directional';
+    return IC_AG_REASON[ag.reason] || ag.reason || 'reason not stated';
+  }
+  /* The populations the two arms ran over. A count with no population is the shape CLAUDE.md §∅
+     asks a reader to flag, and `n` alone named only the Pearson denominator. */
+  function _agPopulation(ag) {
+    if (ag.nPairs == null) return '';
+    return (
+      ' Measured over ' +
+      ag.nPairs +
+      (ag.nPairs === 1 ? ' overlapping night: ' : ' overlapping nights: ') +
+      ag.nSlope +
+      ' carried an autonomic slope, ' +
+      ag.nGlucose +
+      ' a glucose CV, and ' +
+      ag.n +
+      ' both.'
+    );
+  }
+  /* IC-1b F2 (Tern batch 206, report 258) — A CARD OVER NO FINDING CANNOT CARRY A GRADE. The disc
+     printed unconditionally, so a card counting 0 confirmed events still showed an evidence tier for
+     findings that do not exist. `_findingNodes` already makes such a card name nobody (∅ N1). The
+     tier is a fact about the metric, so the registry entry stays right; what is absent is the finding
+     to grade. The card prints that in words, the way IC-1 229 F1 rules for an unstated tier, because
+     §🎫 reads an unbadged number as a bug of wrong-unit severity. `nFindings` is the LAST parameter
+     and optional, so every existing caller keeps its disc unchanged. */
+  function findingCard(title, color, big, note, nodes, evKey, nFindings) {
     var tags = (nodes || [])
       .map(function (n) {
         var base = n.split(' ')[0];
         return '<span class="fc-tag" style="--c:' + D.nodeColor(base) + '">' + esc(n) + '</span>';
       })
       .join('');
-    var badge = evKey ? evBadge(evKey) : '';
+    var badge =
+      nFindings === 0
+        ? '<span class="ev-none" title="The card counts no finding, so there is nothing here to grade. The metric keeps its stated tier.">no finding to grade</span>'
+        : evKey
+          ? evBadge(evKey)
+          : '';
     return (
       '<div class="finding-card chart-card" style="--card-accent:' +
       color +
