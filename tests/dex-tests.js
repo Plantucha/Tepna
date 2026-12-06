@@ -71177,7 +71177,7 @@
         printed ? 'the dailyBody template interpolates ' + printed : body ? 'the dailyBody template ENDS with no refusedBlock: ' + body.slice(-120) : 'NO dailyBody TEMPLATE FOUND'
       );
       if (!U || typeof U.refusedDays !== 'function') {
-        T.ok('GLUUI.refusedDays is available', false, 'GLUUI not loaded in this lane');
+        T.skip('GLUUI.refusedDays is available', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
         return;
       }
       // ── §∅ · an ABSENT record is absent, never 0 refused ──
