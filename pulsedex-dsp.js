@@ -133,15 +133,40 @@
     return n;
   };
   /** PZ-1 · the pairs the metrics above read, and the pairs they skipped.
-   *  @param {number[]} a @param {Uint8Array|null} brk @returns {{pairs:number, straddling:number}} */
-  const _pdPairs = (a, brk) => {
+   *  PLB-1 (Tern batch 253, O1) · …AND HOW MANY OF THE READ PAIRS CARRY A VALUE THE CLEANER WROTE.
+   *  `straddling` counts the PARSER's removals only, so a pair across a value the CLEANER
+   *  manufactured read as ordinary: `pairs 21599` counted two pairs over a number no device
+   *  measured. `corrected` is a census and nothing else — it OVERLAPS `pairs` by construction, it
+   *  changes no metric, and `pairs + straddling === a.length - 1` stays the arithmetic a consumer
+   *  checks. A pair counts when EITHER member's value moved, because `rmssd` and `pnn50` read the
+   *  difference of the two. `null` when no mask arrived: then no step measured which values moved
+   *  (§∅), which is not the same as a record the cleaner left alone.
+   *  @param {number[]} a @param {Uint8Array|null} brk @param {Uint8Array|null} [made]
+   *  @returns {{pairs:number, straddling:number, corrected:number|null}} */
+  const _pdPairs = (a, brk, made) => {
     let pairs = 0,
-      straddling = 0;
+      straddling = 0,
+      corrected = 0;
     for (let i = 1; i < a.length; i++) {
       if (brk && brk[i]) straddling++;
       else pairs++;
+      if (made && (made[i] || made[i - 1])) corrected++;
     }
-    return { pairs, straddling };
+    return { pairs, straddling, corrected: made ? corrected : null };
+  };
+  /** PLB-1 · the mask of the intervals whose value the CLEANER wrote. Read from the pre-clean
+   *  `vals` against the cleaner's own output, so a FLAG that moved no value is not counted — the
+   *  same distinction `nReplaced` draws one layer down. null when either side is absent: then no
+   *  step measured which values moved (§∅).
+   *  @param {number[]|null|undefined} vals
+   *  @param {{clean:number[], flags:Uint8Array}|null|undefined} cleanR @returns {Uint8Array|null} */
+  const _pdMadeMask = (vals, cleanR) => {
+    if (!Array.isArray(vals) || !cleanR || !Array.isArray(cleanR.clean) || !cleanR.flags) return null;
+    const n = cleanR.clean.length;
+    if (n !== vals.length) return null;
+    const m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (cleanR.flags[i] && cleanR.clean[i] !== vals[i]) m[i] = 1;
+    return m;
   };
   /** PZ-1 · the mask from a list of kept indices, each one with a removal just before it. null when
    *  no list arrived: then no step measured the positions (§∅).
@@ -1813,6 +1838,47 @@
      ectopy it was meant to remove. The number and the rule it governs stay in one place. */
   const ART_W = 5,
     ART_MED_WIN = 2 * ART_W + 1;
+  /* PLB-1 · the stated multiple of the record median above which an interval is counted as holding
+     a beat the device did not write. 1.5 is below two median beats and well above the 20 % local
+     deviation the cleaner tests, so a bridge of two beats is counted and an ordinary fast-slow
+     swing is not. Named once: the census is the only reader. */
+  const PD_LONG_MULT = 1.5;
+  /** PLB-1 · the long-interval census. Reads the PRE-clean intervals and the record's own median.
+   *  Every field is `null` when the record carried no positive interval to take a median of (§∅);
+   *  `n: 0` over a measured median is a measurement, because the loop ran over every interval.
+   *  @param {number[]} vals
+   *  @returns {{mult:number, medianMs:number|null, n:number|null, excessSec:number|null, maxSec:number|null, pct:number|null}} */
+  function _pdLongBeats(vals) {
+    const src = [];
+    const arr = Array.isArray(vals) ? vals : [];
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (typeof v === 'number' && isFinite(v) && v > 0) src.push(v);
+    }
+    if (!src.length) return { mult: PD_LONG_MULT, medianMs: null, n: null, excessSec: null, maxSec: null, pct: null };
+    const sorted = src.slice().sort((x, y) => x - y);
+    const med = sorted[sorted.length >> 1];
+    const bound = med * PD_LONG_MULT;
+    let n = 0,
+      excessMs = 0,
+      maxMs = 0;
+    for (let i = 0; i < src.length; i++) {
+      if (src[i] < bound) continue;
+      n++;
+      excessMs += src[i] - med;
+      if (src[i] > maxMs) maxMs = src[i];
+    }
+    return {
+      mult: PD_LONG_MULT,
+      medianMs: Math.round(med),
+      n,
+      excessSec: +(excessMs / 1000).toFixed(1),
+      /* the LONGEST single interval, which is the hole length a reader asks for. 0 when none was
+         counted, and that 0 is measured. */
+      maxSec: +(maxMs / 1000).toFixed(1),
+      pct: +((n / src.length) * 100).toFixed(2)
+    };
+  }
   function artifactClean(vals) {
     const n = vals.length,
       out = vals.slice(),
@@ -1885,10 +1951,21 @@
       if (run > runMax) runMax = run;
       if (run >= ART_MED_WIN && (i + 1 === n || !flags[i + 1])) refusedRuns.push({ i0: i - run + 1, i1: i, beats: run });
     }
+    /* PLB-1 (Tern batch 253, F1) — THE INTERVALS A DROPPED BEAT MADE LONG, COUNTED AGAINST THE
+       RECORD'S OWN MEDIAN. The local pool above is 11 beats wide, so a run of `ART_MED_WIN` or more
+       bridged intervals SETS its own median: the deviation test then passes and only the two edges
+       of a strap loss are flagged. Measured on 40 bridged intervals: `coverage 100`, rMSSD +32.9 %,
+       SDNN +134.5 % and `hrvReason null` — nothing in the record said a beat was missing.
+       The census is a TRIPWIRE and refuses nothing (the 2026-09-17 ruling: a dropout inside one
+       continuous recording is reduced coverage, which annotates). It reads the RECORD median, which
+       a local run cannot move, and it reads `vals`, never `out`, so the replacement cannot hide the
+       interval. `mult` travels so a reader sees which bound judged each interval. */
+    const _long = _pdLongBeats(vals);
     return {
       clean: out,
       flags,
       nArt,
+      longBeats: _long,
       pct: +((nArt / n) * 100).toFixed(2),
       nReplaced,
       replacedPct: +((nReplaced / n) * 100).toFixed(2),
@@ -2541,7 +2618,10 @@
     if (N < 10) return null;
     // PZ-1 — `artifactClean` keeps the length, so the boundary's positions index `a` one for one.
     const _brk = _pdBreakMask(N, f.removedBefore);
-    const _pairs = _pdPairs(a, _brk);
+    /* PLB-1 (253 O1) — the mask of the values the CLEANER wrote. `artifactClean` keeps the length,
+       so it indexes `a` one for one, exactly as the boundary's mask does. */
+    const _made = _pdMadeMask(f.vals, cleanR);
+    const _pairs = _pdPairs(a, _brk, _made);
 
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
@@ -2852,6 +2932,8 @@
          always ran over every parsed interval — a clean record reads 0, and 0 here is measured. */
       artifactPct: cleanR.pct,
       nArtifact: cleanR.nArt,
+      /* PLB-1 (253 F1) — the long-interval census, beside the flagged count that cannot see it. */
+      longBeats: cleanR.longBeats,
       // PZ-1 (257 I1) — the flagged beats whose value the cleaner actually moved.
       nReplaced: cleanR.nReplaced,
       replacedPct: cleanR.replacedPct,
@@ -2882,6 +2964,9 @@
          members it did not place (§∅). `nRemoved` sums the removals measured before the cleaner. */
       pairs: _pairs.pairs,
       pairsStraddling: f.straddleKnown ? _pairs.straddling : null,
+      /* PLB-1 (253 O1) — of the pairs the metrics READ, the ones carrying a value the cleaner
+         wrote. It overlaps `pairs` and changes nothing the metrics do. */
+      pairsCorrected: _pairs.corrected,
       nRemoved: _pdRemovedCount(f.nAbsentIn, f.nZeroIn, f.nBlocked),
       hrvReason: _drop.reason,
       /* THE RUN, AND WHETHER IT REFUSED — the shape `clockGaps` already uses. A run under the pool
@@ -3098,6 +3183,9 @@
            these, so a `null` here names a result object from neither — never a clean record. */
         artifactPct: r.artifactPct ?? null,
         nArtifact: r.nArtifact ?? null,
+        /* PLB-1 (253 F1) — the intervals a dropped beat made long, which the flagged count above
+           cannot see: a bridged run sets its own local median and passes the deviation test. */
+        longBeats: r.longBeats ?? null,
         // PZ-1 (257 I1) — of the flagged beats, the ones whose value moved.
         nReplaced: r.nReplaced ?? null,
         replacedPct: r.replacedPct ?? null,
@@ -3380,6 +3468,8 @@
     sdsd,
     _pdPairs,
     _pdBreakMask,
+    _pdMadeMask,
+    _pdLongBeats,
     _pdRemovedCount,
     minmax,
     mxdmn,
