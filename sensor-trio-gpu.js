@@ -348,11 +348,16 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
    * than accumulated into a single { med } array. This lets count reach the millions without
    * runCell (or its caller) ever holding O(count) memory: the caller folds each block into a fixed
    * histogram and drops it. onBlock is optional; absent, medians are computed and discarded.
-   * Returns { negCount, negTot } (the neg-variance rates, which stay O(1)).
+   * Returns { negCount, negTot, medFrom, medN, medThin, medNone } — the neg-variance rates and the
+   * population behind the streamed medians, all O(1).
    */
   async function runCell(regime, rho, N, t0, count, ar1, winSec, stream, onBlock) {
     const negCount = { o2: 0, h10: 0, verity: 0 };
     const negTot = { o2: 0, h10: 0, verity: 0 };
+    const medFrom = { o2: 0, h10: 0, verity: 0 };
+    const medN = { o2: 0, h10: 0, verity: 0 };
+    const medThin = { o2: 0, h10: 0, verity: 0 };
+    const medNone = { o2: 0, h10: 0, verity: 0 };
 
     const perDispatch = Math.max(N, Math.floor(MAX_WIN_PER_DISPATCH / N) * N);
     let doneTrials = 0;
@@ -374,12 +379,27 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
             else negCount[k]++;
           }
         }
-        if (block) for (const k of DKEYS) if (per[k].length) block[k].push(median(per[k]));
+        /* §∅ — A TRIAL'S MEDIAN CARRIED NO POPULATION. A corner that kept 1 positive window of N
+           contributed that single window as the trial's median, and a corner that kept none
+           contributed nothing at all, so the cell's histogram mixed N-window medians with
+           one-window draws and dropped the empty trials uncounted. Each corner now carries the
+           windows behind its medians, the thin trials and the empty ones. */
+        for (const k of DKEYS) {
+          const got = per[k].length;
+          if (!got) {
+            medNone[k]++;
+            continue;
+          }
+          medN[k]++;
+          medFrom[k] += got;
+          if (got < N) medThin[k]++;
+          if (block) block[k].push(median(per[k]));
+        }
       }
       if (onBlock) onBlock(block);
       doneTrials += trials;
     }
-    return { negCount, negTot };
+    return { negCount, negTot, medFrom, medN, medThin, medNone };
   }
 
   /** ρ-leg: per-window negative-variance count over M single windows (resting). */

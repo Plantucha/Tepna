@@ -388,20 +388,71 @@
     const fw = firmwareHostTimes(dev, 300),
       fwMs = [],
       fwRR = [];
+    /* §∅ — THE TWO SKIP CAUSES WERE INVISIBLE, and the docblock above promises a named refusal. A
+       night whose every window skipped, or whose device series is empty, left here as `ok: true`
+       with an EMPTY map and `reason: null`. The next layer then refused it for having too few
+       shared seconds with the corners, so a firmware leg that produced no pair at all read as a
+       night with no agreement. Each cause carries its own count now. */
+    let nWindows = 0,
+      nThinSkip = 0,
+      nLagSkip = 0,
+      nCarried = 0;
     for (let a = 0; a < fw.timesMs.length; a += 600) {
       const b = Math.min(fw.timesMs.length, a + 600),
         w = Array.from(fw.timesMs.subarray(a, b));
+      nWindows++;
       const near = selfMs.filter((t) => t >= w[0] - 6200 && t <= w[w.length - 1] + 6200);
-      if (near.length < 50) continue;
+      if (near.length < 50) {
+        nThinSkip++;
+        continue;
+      }
       const L = coincidenceLag(near, w, 150, 6000);
-      if (L.refused) continue;
+      if (L.refused) {
+        nLagSkip++;
+        continue;
+      }
+      nCarried++;
       for (let i = a; i < b; i++) {
         fwMs.push(fw.timesMs[i] - L.lagMs);
         fwRR.push(dev[i].rr);
       }
     }
+    const windows = { n: nWindows, carried: nCarried, thinSkip: nThinSkip, lagSkip: nLagSkip };
+    if (!nCarried)
+      return {
+        ok: false,
+        reason: !nWindows
+          ? 'the device series carries no 600-beat firmware window, so no window reached the ECG beats'
+          : nThinSkip === nWindows
+            ? 'all ' + nWindows + ' firmware window(s) hold under 50 nearby ECG beats, so none carried onto the beat axis'
+            : nLagSkip === nWindows
+              ? 'all ' + nWindows + ' firmware window(s) refused a coincidence lag, so none carried onto the beat axis'
+              : nThinSkip + ' of ' + nWindows + ' firmware window(s) hold too few nearby beats and ' + nLagSkip + ' refused a lag, so none carried onto the beat axis',
+        ref,
+        cp: null,
+        REF: null,
+        windows
+      };
     const cp = consensusPairs(selfMs, selfNN, fwMs, fwRR);
-    return { ok: true, reason: null, ref, cp, REF: perSecondMedian(cp.pairs) };
+    const REF = perSecondMedian(cp.pairs);
+    if (!REF.size)
+      return {
+        ok: false,
+        reason:
+          nCarried +
+          ' of ' +
+          nWindows +
+          ' firmware window(s) carried onto the beat axis, and ' +
+          cp.consecutive +
+          ' consecutive pair(s) hold no beat inside the ' +
+          AGREE_MS +
+          ' ms agreement band, so the reference map is empty',
+        ref,
+        cp,
+        REF: null,
+        windows
+      };
+    return { ok: true, reason: null, ref, cp, REF, windows };
   }
 
   const TrioReference = {
