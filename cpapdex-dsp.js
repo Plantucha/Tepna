@@ -469,6 +469,12 @@
       pressureMaskOn: _filterBy((raw && raw.pressure) || [], maskOn),
       leakMaskOn: leakPair.values,
       leakPairReason: leakPair.reason,
+      /* ∅ CLH-1 F1 — this road samples every lane at ONE rate (`_maskByTime` pairs the leak
+         cells against the mask at `raw.fs` two lines up), so the leak lane's cadence is that rate
+         and `computeMetrics` can time its mask-on cells. A `raw` that states no rate states none
+         for this lane either, and the metric refuses by name rather than counting cells as
+         seconds. */
+      leakFs: hasRate ? raw.fs : null,
       usageHours: !raw
         ? 0
         : hasPressureSample && hasRate
@@ -595,6 +601,12 @@
             nLeakOn) *
           100
         : null,
+      /* ∅ CLH-1 F1 — the span behind the share on the detail road too. A caller states the leak
+         lane's cadence as `d.leakFs`; with no cadence the cells cannot be timed, so the hours
+         refuse by name instead of borrowing `d.fs`, which times the mask and not this lane. */
+      leakMaskOnSec: nLeakOn && d.leakFs > 0 && isFinite(d.leakFs) ? +((nLeakOn * (1000 / d.leakFs)) / 1000).toFixed(3) : null,
+      leakMaskOnHours: nLeakOn && d.leakFs > 0 && isFinite(d.leakFs) ? +(nLeakOn / d.leakFs / 3600).toFixed(3) : null,
+      leakMaskOnHoursReason: nLeakOn && !(d.leakFs > 0 && isFinite(d.leakFs)) ? 'leak-cadence-unstated' : null,
       leakCV: _leakCV(d.leakMaskOn), // floor-guarded like the real paths (§ near-zero-leak); raw _cov blows up on a well-sealed mask
       /* One condition empties the pressure percentiles and the event denominator together, and a
          second empties the leak lane. Named here, they leave the node with the nulls they explain. */
@@ -1812,6 +1824,18 @@
       return isFinite(v);
     });
     var leakLaneUnusable = !!(leak && leak.length > 0 && leakMaskOnAll.length > 0 && leakMaskOn.length === 0);
+    /* ∅ CLH-1 F1 — THE SHARE'S DENOMINATOR IS A SPAN, AND A SESSION COUNT IS NOT ONE.
+       `largeLeakPct` divides the finite mask-on leak CELLS above, and the only population that
+       travelled beside it was `leakObservedSessions`, a count of sessions. 10 min of leak lane and
+       7 h of leak lane therefore reached every surface as the same `1 of 1 session`, while the
+       pressure and PB siblings beside them publish hours (`eveObservedHours`, `pbMaskOnHours`).
+       A cell stands for one leak sample period, so the covered span is the cell count over the
+       leak lane's OWN cadence — the `_cpPbOnMaskSec` rule: a run marks samples, a share needs
+       cells. A lane that pairs sample for sample with the mask states no cadence of its own, so
+       that case publishes null under its own token rather than borrowing the mask's rate. */
+    var leakCellMs = leakCh && leakCh.fs > 0 && isFinite(leakCh.fs) ? 1000 / leakCh.fs : null;
+    var leakMaskOnSec = leakMaskOn.length && leakCellMs != null ? +((leakMaskOn.length * leakCellMs) / 1000).toFixed(3) : null;
+    var leakMaskOnSecReason = leakMaskOn.length && leakCellMs == null ? 'leak-cadence-unstated' : null;
     var usageHours =
       hasPressureSample && fsOk
         ? _countWhere(pressure, function (v) {
@@ -2107,6 +2131,14 @@
           ).toFixed(2)
         : null,
       leakCV: leak ? _leakCV(leakMaskOn) : null,
+      /* ∅ CLH-1 F1 — the share's own window, in the spelling of `pbMaskOnHours`. The seconds
+         stay beside the hours so a reader can recompute the span the cells cover. */
+      leakMaskOnSec: leakMaskOnSec,
+      leakMaskOnHours: leakMaskOnSec == null ? null : +(leakMaskOnSec / 3600).toFixed(3),
+      /* The span's own absence, which is NOT the share's: a lane with cells and no stated cadence
+         publishes a share and no hours, so it cannot borrow `leakReason` (which reads `null`
+         there). A lane with no cell at all leaves this null and `leakReason` states why. */
+      leakMaskOnHoursReason: leakMaskOnSecReason,
       /* ∅ FOUR FACTS, FOUR TOKENS (Tern batch 111 A2, A3). A refused unit is not an absent lane,
          and a lane that holds no sample is not a mask that never came on — 300 mask-on pressure
          samples beside an empty leak lane read `no-mask-on-leak-sample`, which blames the mask for
@@ -2257,6 +2289,11 @@
            the mask was never on for. The night's reasons below distinguish the two, and they can
            only do that if the fact travels here. */
         leakLane: !!leak,
+        /* ∅ CLH-1 F1 — the span travels on the POOL, because a field on `metrics` alone never
+           reaches `nightMetrics` (the `breathMaskOnSec` note below states the same mechanism).
+           The night sums these, so the level the UI draws answers in hours too. */
+        leakMaskOnSec: leakMaskOnSec,
+        leakMaskOnSecReason: leakMaskOnSecReason,
         pressureLane: pressureSource,
         durSec: durSec,
         rrMaskOn: rrMaskOn,
@@ -2355,6 +2392,10 @@
       eveLanes = 0;
     // ∅ CX-2 C1 — the population behind the pooled leak and pressure percentiles below.
     var leakSessions = 0,
+      /* ∅ CLH-1 F1 — the pooled leak span and the sessions that could state one. */
+      leakOnSec = 0,
+      leakHourSessions = 0,
+      leakHourTokens = {},
       pressSessions = 0,
       pressLanes = 0,
       brpLanes = 0;
@@ -2410,6 +2451,12 @@
       }
       if (p.leakMaskOn && p.leakMaskOn.length) {
         leakSessions++;
+        if (p.leakMaskOnSec != null && isFinite(p.leakMaskOnSec)) {
+          leakOnSec += p.leakMaskOnSec;
+          leakHourSessions++;
+        } else if (p.leakMaskOnSecReason) {
+          leakHourTokens[p.leakMaskOnSecReason] = 1;
+        }
       } else {
         /* A pool this node built always carries the session's own token. A pool a CALLER hands
            over carries the lane boolean only, so the night names THAT fact rather than claiming
@@ -2590,6 +2637,16 @@
       medianLeak: L.length ? +_p(L, 50).toFixed(2) : null,
       p95Leak: L.length ? +_p(L, 95).toFixed(2) : null,
       leakObservedSessions: leakSessions,
+      /* ∅ CLH-1 F1 — the span the pooled leak percentiles and `largeLeakPct` below cover, which
+         `leakObservedSessions` above cannot state: the share divides cells, and a session count
+         holds no length. A night where ONE of its leak sessions could not be timed publishes no
+         hours at all, on the argument the usage road above makes — a sum over the sessions that
+         could answer is a LOWER BOUND, and a lower bound printed as the covered time reads as the
+         whole of it. The session count that could answer travels beside it. */
+      leakMaskOnHours: leakSessions > 0 && leakHourSessions === leakSessions ? +(leakOnSec / 3600).toFixed(3) : null,
+      leakMaskOnHoursReason: leakSessions > 0 && leakHourSessions === leakSessions ? null : leakSessions > 0 ? _cpTokenPick(Object.keys(leakHourTokens)) : _cpTokenPick(Object.keys(leakTokens)),
+      leakMaskOnHoursReasonSet: leakSessions > 0 && leakHourSessions === leakSessions ? null : (leakSessions > 0 ? Object.keys(leakHourTokens) : Object.keys(leakTokens)).sort(),
+      leakMaskOnSessions: leakHourSessions,
       /* ∅ Tern batch 161 F1 — the tokens are the session twin's own, and the night reports the SET
          it met, exactly as `usageReasonSet` does below. Two pooled booleans could not express a
          refused unit or a mixture, so this line stated a fact the file does not support. A session
