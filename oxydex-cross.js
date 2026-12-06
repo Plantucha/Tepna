@@ -521,13 +521,52 @@
        finite-coverage-through). The global `isFinite` keeps a numeric string weighing as before. */
     return c != null && isFinite(c) ? Math.max(0.05, c / 100) : null;
   }
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-night fold with 6
+     absent values read `n: 14` and no key said which 6 went. `weightAbsentCount` beside it counts
+     an absent WEIGHT, which is a different fact and names no night. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A night missing from one metric reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     night sorts last in both arms above and the engine trends over the index, which is a real axis
+     and not a chronological one. */
+  function _oxyDroppedCensus(block, items) {
+    var rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (var id in OXY_DEFS) {
+      var row = rows[id];
+      if (!row || typeof row !== 'object') continue;
+      var dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      var undatedKept = 0;
+      var get = OXY_DEFS[id].get;
+      for (var i = 0; i < items.length; i++) {
+        var v = get(items[i]);
+        var raw = nightTms(items[i]);
+        var t = typeof raw === 'number' && isFinite(raw) ? raw : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(fmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   // build the cross-night EXPORT block. MIGRATED to ganglior.crossnight v1.0 via the
   // shared CrossNightEnvelope.build (shape only) — math is OxyDex's local crossNight().
   // nightsChrono = ascending by time. Falls back to the legacy shape if the shared
   // builder isn't bundled.
   function crossNightBlock(nightsChrono) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      var block = global.CrossNightEnvelope.build({
         node: 'OxyDex',
         nodeVersion: '1.0',
         unit: 'night',
@@ -540,6 +579,7 @@
           return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
         })
       });
+      return _oxyDroppedCensus(block, nightsChrono);
     }
     // ── legacy fallback (pre-envelope shape) ──
     /* The caller's order numbered the nights here, so reversed input flipped the sign of `zLatest`
@@ -576,7 +616,7 @@
     out.nights = nightsChrono.map(function (n) {
       return { date: n.date || fmtDateUTC(nightTms(n)), startTs: nightTms(n), odi4: n.odi4 ? n.odi4.rate : null, meanSpo2: n.stats ? n.stats.meanSpo2 : null, nsi: n.comp ? n.comp.nsi : null };
     });
-    return out;
+    return _oxyDroppedCensus(out, nightsChrono);
   }
 
   global.OXYCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, fmtDateUTC, fmtDateTimeUTC, OXY_DEFS, nightTms, nightWeight };
