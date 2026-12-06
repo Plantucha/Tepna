@@ -682,6 +682,9 @@
      a split this node measured. */
   var ARCH_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct', 'wakePct', 'latencySleepMin', 'latencyRemMin', 'wasoMin', 'stageShifts', 'remPeriods'];
   var REM_GAP_EP = 10; // 5 min at a 30 s epoch
+  /* THE NODE'S WHOLE STAGE VOCABULARY, in the order the fit wrote it. `sleepArchitecture` tallies these four
+     keys and `formulaStages` holds a model file against them. */
+  var STAGE_CLASSES = ['wake', 'light', 'deep', 'REM'];
 
   function isSleepStage(st) {
     return st === 'light' || st === 'deep' || st === 'REM';
@@ -3127,6 +3130,26 @@
     if (pre.err) return { err: pre.err, reason: pre.reason || null };
     var rows = pre.rows,
       nEp = pre.nEp;
+    /* S1 (Shrike report 259, Tern batch 256) · THE COUNT IS NOT THE NAMES, and this road never read the
+       names at all. A file that names `N3` in place of `deep` still carries four classes, still evaluates, and
+       stages 296 of 960 epochs as `N3`. `sleepArchitecture` sees an unkeyed name and nulls all eleven keys with
+       `unknown-stage-name`, so no total lies. The SERIES keeps the name though, so the legend counts 664 of 960
+       and the strip paints those 296 columns as unscored. The net road already refuses such a file
+       (`eegdex-stage-net.js`), so this road refuses it too, and no epoch carries a name the node cannot tally.
+
+       THE RECORD'S OWN PRECONDITIONS ANSWER FIRST. The epoch floor and the input names refuse above this
+       check, so a short or renamed import still names its own cause rather than the class list. */
+    var cls = Array.isArray(model.classes) ? model.classes : [];
+    if (cls.length !== STAGE_CLASSES.length) {
+      return { err: 'the model file names ' + cls.length + ' classes, ' + STAGE_CLASSES.length + ' expected' };
+    }
+    for (var ci = 0; ci < STAGE_CLASSES.length; ci++) {
+      if (cls.indexOf(STAGE_CLASSES[ci]) < 0) {
+        return {
+          err: 'the model file names classes ' + JSON.stringify(cls) + ', and the stager reads exactly wake, light, deep and REM'
+        };
+      }
+    }
     var out;
     try {
       out = S.stages(model, rows);

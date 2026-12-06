@@ -48229,6 +48229,29 @@
       var mismatch = D.formulaStages(frame, renamed);
       T.ok('a model that renames one input refuses, naming both names', /eeg\.not\.a\.name/.test(mismatch.err || ''), String(mismatch.err));
 
+      /* S1 · THE CLASS LIST IS THE OTHER JOINT. A file that names `N3` in place of `deep` carries four
+         classes, evaluates, and stages every such epoch into a vocabulary the node cannot tally:
+         `sleepArchitecture` nulls all eleven keys, and the legend and the strip still read those epochs as
+         unscored. The net road refuses such a file, so this road refuses it in the same words. */
+      var withClasses = function (list) {
+        var m = {},
+          k;
+        for (k in M) if (Object.prototype.hasOwnProperty.call(M, k)) m[k] = M[k];
+        if (list) m.classes = list;
+        else delete m.classes;
+        return m;
+      };
+      T.eq('the shipped file names the four classes this node stages into', (M.classes || []).slice().sort().join(','), 'REM,deep,light,wake');
+      var fiveStage = D.formulaStages(frame, withClasses(['wake', 'light', 'N3', 'REM']));
+      T.ok('a file that names `N3` in place of `deep` refuses', /names classes/.test(fiveStage.err || ''), String(fiveStage.err));
+      T.ok('…and the refusal lists the names the file carried', /N3/.test(fiveStage.err || ''), String(fiveStage.err));
+      T.ok('…and it names the four the stager reads', /exactly wake, light, deep and REM/.test(fiveStage.err || ''), String(fiveStage.err));
+      T.eq('…and it stages no epoch at all', fiveStage.epochs, undefined);
+      var threeClass = D.formulaStages(frame, withClasses(['wake', 'light', 'deep']));
+      T.ok('a file of three classes refuses, and counts both sides', /names 3 classes, 4 expected/.test(threeClass.err || ''), String(threeClass.err));
+      var noClasses = D.formulaStages(frame, withClasses(null));
+      T.ok('a file with no class list refuses rather than reading an empty one', /names 0 classes, 4 expected/.test(noClasses.err || ''), String(noClasses.err));
+
       /* THE HAPPY PATH. The formula scores the simulator's night, and the series it hands back is
          the evaluator's own: four classes, one entry per epoch, and no stage invented for an epoch
          the evaluator refused. */
