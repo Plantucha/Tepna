@@ -163,7 +163,13 @@
       sumV2: z(),
       cnt: z(),
       negCount: z(),
-      negTot: z()
+      negTot: z(),
+      /* §∅ — the population behind the folded medians: windows summed, medians folded, medians over
+         fewer than N windows, and trials that produced none (`sensor-trio-gpu.js runCell`). */
+      medFrom: z(),
+      medN: z(),
+      medThin: z(),
+      medNone: z()
     };
   }
   function foldMedian(a, k, v) {
@@ -316,7 +322,17 @@
             else a.negCount[k]++;
           }
         }
-        for (const k of DKEYS) if (per[k].length) foldMedian(a, k, median(per[k]));
+        for (const k of DKEYS) {
+          const got = per[k].length;
+          if (!got) {
+            a.medNone[k]++;
+            continue;
+          }
+          a.medN[k]++;
+          a.medFrom[k] += got;
+          if (got < N) a.medThin[k]++;
+          foldMedian(a, k, median(per[k]));
+        }
       }
       const fc = finalizeCell(a, tgt);
       for (const k of DKEYS) res[k][N] = fc[k];
@@ -707,7 +723,14 @@
         half: lo != null && hi != null ? (hi - lo) / 2 : null,
         bias: m != null ? m - tgt[k] : null,
         rmse: rmse,
-        negRate: a.negTot[k] ? a.negCount[k] / a.negTot[k] : 0
+        negRate: a.negTot[k] ? a.negCount[k] / a.negTot[k] : 0,
+        /* §∅ — the sigma above is a median OF MEDIANS, so the reader owes the second population:
+           how many trials produced one, how many windows stood behind them, and how many trials
+           produced none. A null `windowsPerMedian` states that no trial produced a median. */
+        medianTrials: a.medN[k],
+        windowsPerMedian: a.medN[k] ? a.medFrom[k] / a.medN[k] : null,
+        thinMedianTrials: a.medThin[k],
+        absentMedianTrials: a.medNone[k]
       };
     }
     return res;
@@ -863,6 +886,10 @@
         for (const k of DKEYS) {
           a.negCount[k] += r.negCount[k];
           a.negTot[k] += r.negTot[k];
+          a.medFrom[k] += r.medFrom[k];
+          a.medN[k] += r.medN[k];
+          a.medThin[k] += r.medThin[k];
+          a.medNone[k] += r.medNone[k];
         }
       };
       for (const regime of ['dynamic', 'resting']) {
@@ -947,6 +974,10 @@
               for (let i = 0; i < src.length; i++) foldMedian(a, k, src[i]);
               a.negCount[k] += r.negCount[k];
               a.negTot[k] += r.negTot[k];
+              a.medFrom[k] += r.medFrom[k];
+              a.medN[k] += r.medN[k];
+              a.medThin[k] += r.medThin[k];
+              a.medNone[k] += r.medNone[k];
             }
           } else {
             rhoAcc[j.rho].neg += r.neg;
@@ -1799,13 +1830,33 @@
     return u;
   };
   function exportCsv() {
-    const rows = [['regime', 'device', 'N_windows', 'sigma_hat', 'bias', 'ci_lo', 'ci_hi', 'ci_half', 'rmse', 'neg_var_rate', 'target_sigma']];
+    /* §∅ — the export carries the median population beside each sigma, so a reader can tell a cell
+       fitted over N-window medians from one fitted over single-window draws. */
+    const rows = [
+      [
+        'regime',
+        'device',
+        'N_windows',
+        'sigma_hat',
+        'bias',
+        'ci_lo',
+        'ci_hi',
+        'ci_half',
+        'rmse',
+        'neg_var_rate',
+        'median_trials',
+        'windows_per_median',
+        'thin_median_trials',
+        'absent_median_trials',
+        'target_sigma'
+      ]
+    ];
     for (const reg of ['dynamic', 'resting']) {
       const sw = RESULT[reg];
       for (const k of DKEYS)
         for (const N of N_GRID) {
           const r = sw.dev[k][N];
-          rows.push([reg, k, N, r.sigma, r.bias, r.ciLo, r.ciHi, r.half, r.rmse, r.negRate, sw.target[k]]);
+          rows.push([reg, k, N, r.sigma, r.bias, r.ciLo, r.ciHi, r.half, r.rmse, r.negRate, r.medianTrials, r.windowsPerMedian, r.thinMedianTrials, r.absentMedianTrials, sw.target[k]]);
         }
     }
     rows.push([]);

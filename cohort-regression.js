@@ -127,18 +127,19 @@
         return e.type === 'apnea' || e.type === 'hypopnea';
       });
       var truthAHI = gt.ahiTarget;
-      var truthFloor =
-        100 -
-        Math.max.apply(
-          null,
-          truthEvents
-            .map(function (e) {
-              return e.desatPct || 0;
-            })
-            .concat([4])
-        );
+      var tf = truthFloorOf(truthEvents);
+      var nTruthDepth = tf.nDepth;
+      var truthFloor = tf.floor;
 
-      var row = { n: cfg.n, story: gt.story, truthAHI: truthAHI, nTruth: truthEvents.length, checks: [], t0Truth: gt.t0Ms };
+      var row = {
+        n: cfg.n,
+        story: gt.story,
+        truthAHI: truthAHI,
+        nTruth: truthEvents.length,
+        nTruthDepth: nTruthDepth,
+        checks: [],
+        t0Truth: gt.t0Ms
+      };
 
       // —— OxyDex ——
       if (oxyCSV) {
@@ -165,10 +166,17 @@
           row.odiRatio = odiRatio;
           row.checks.push(['ODI/AHI in band', odiRatio != null && odiRatio >= TOL.odiRatioLo && odiRatio <= TOL.odiRatioHi, odiRatio != null ? odiRatio.toFixed(3) : 'n/a']);
           // recall is INFORMATIONAL (co-varies with the documented undercount) — not a pass/fail
+          /* The floor is a measurement over `nTruthDepth` of `truthEvents.length` events. At 0 of
+             them the floor is the 4 % DEFAULT and not a property of this truth file, so the check
+             says so rather than grading against it. */
           row.checks.push([
             'min SpO₂ ≈ truth floor',
-            sc.minSpo2 != null && Math.abs(sc.minSpo2 - truthFloor) <= TOL.minSpo2AbsMax,
-            sc.minSpo2 != null ? sc.minSpo2 + ' vs ' + truthFloor.toFixed(0) : 'n/a'
+            nTruthDepth > 0 && sc.minSpo2 != null && Math.abs(sc.minSpo2 - truthFloor) <= TOL.minSpo2AbsMax,
+            nTruthDepth === 0
+              ? 'no truth event states a depth (0 of ' + truthEvents.length + ') — the 4% default is not a floor'
+              : sc.minSpo2 != null
+                ? sc.minSpo2 + ' vs ' + truthFloor.toFixed(0) + ' (depth on ' + nTruthDepth + '/' + truthEvents.length + ')'
+                : 'n/a'
           ]);
           row.checks.push(['t0 matches truth', sc.t0Ms != null && Math.abs(sc.t0Ms - gt.t0Ms) <= TOL.t0DriftMsMax, sc.t0Ms != null ? sc.t0Ms - gt.t0Ms + 'ms' : 'n/a']);
         }
@@ -209,16 +217,37 @@
         ys.push(r.odi);
       }
     });
+    /* §∅ — THE POOL IS NOT THE NIGHT COUNT. A failed fetch, an OxyDex error or a null `odi` drops a
+       night here, and the caption read "across 5 nights" whatever survived. The gate publishes the
+       pool it fitted, and names the refusal when the pool sits under the three points `olsR2` needs. */
+    var nPool = xs.length;
     var r2 = olsR2(xs, ys);
     var calibPass = r2 != null && r2 >= TOL.calibR2Min;
     totalChecks++;
     if (!calibPass) failed++;
-    renderCalib(r2, calibPass);
+    renderCalib(r2, calibPass, nPool, NIGHTS.length);
 
     var passed = totalChecks - failed;
-    if (failed === 0) setSummary('✓ all green — ' + passed + '/' + totalChecks + ' checks · 5 nights', 'pass');
+    if (failed === 0) setSummary('✓ all green — ' + passed + '/' + totalChecks + ' checks · ' + rows.length + ' nights', 'pass');
     else setSummary('✗ ' + failed + ' of ' + totalChecks + ' checks failed', 'fail');
     document.getElementById('runBtn').disabled = false;
+  }
+
+  /* §∅ — AN EVENT THAT STATES NO DESATURATION DEPTH DID NOT MEASURE 0 %. The or-zero idiom read such
+     an event as a 0 % dip, so `Math.max` fell back to the 4 % default and the floor became 96. That
+     floor GRADES the reader's `min SpO₂ ≈ truth floor` check, so a truth file with no depths produced
+     a verdict about a number nobody measured. The depths travel with their own population now, and
+     `nDepth === 0` means the floor is the DEFAULT rather than a property of this truth file. */
+  function truthFloorOf(events) {
+    var ev = Array.isArray(events) ? events : [];
+    var depths = ev
+      .map(function (e) {
+        return e && e.desatPct;
+      })
+      .filter(function (d) {
+        return Number.isFinite(d);
+      });
+    return { floor: 100 - Math.max.apply(null, depths.concat([4])), nDepth: depths.length, nEvents: ev.length };
   }
 
   function olsR2(xs, ys) {
@@ -246,7 +275,7 @@
     var r = sxy / Math.sqrt(sxx * syy);
     return +(r * r).toFixed(3);
   }
-  function renderCalib(r2, pass) {
+  function renderCalib(r2, pass, nPool, nNights) {
     var el = document.getElementById('calib');
     if (!el) {
       el = document.createElement('div');
@@ -256,7 +285,11 @@
     }
     el.innerHTML =
       '<h2>Cross-night calibration gate</h2><table><tr>' +
-      '<td class="muted">ODI-vs-truth-AHI R² across 5 nights (≥' +
+      '<td class="muted">ODI-vs-truth-AHI R² across ' +
+      nPool +
+      ' of ' +
+      nNights +
+      ' nights (≥' +
       TOL.calibR2Min +
       ')</td>' +
       '<td class="num ' +
@@ -346,7 +379,7 @@
   // `matchRecall` joins `olsR2` per CLOCK-MUTATION-AUDIT §6 item 4: the mutation audit killed 0 of 12
   // sampled mutants here because only 5 of the file's 65 live inside olsR2. matchRecall is the other
   // pure kernel — it computes the desat recall that the page grades pass/fail — and it was unassertable.
-  (typeof window !== 'undefined' ? window : this).CohortRegression = { olsR2: olsR2, matchRecall: matchRecall };
+  (typeof window !== 'undefined' ? window : this).CohortRegression = { olsR2: olsR2, matchRecall: matchRecall, truthFloorOf: truthFloorOf };
   // Guard the top-level DOM wiring so the module also loads headlessly (getElementById → null in the
   // test realm). Behavior-preserving in the browser; defensive if the button is ever absent.
   var _crRunBtn = document.getElementById('runBtn');

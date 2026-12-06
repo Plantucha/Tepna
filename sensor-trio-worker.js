@@ -386,7 +386,11 @@ function tchSigmasFused(hh, vv, oo, cH, cV, cO) {
 function runCell(regime, rho, N, t0, count, ar, n, stream) {
   var med = { o2: [], h10: [], verity: [] },
     negCount = { o2: 0, h10: 0, verity: 0 },
-    negTot = { o2: 0, h10: 0, verity: 0 };
+    negTot = { o2: 0, h10: 0, verity: 0 },
+    medFrom = { o2: 0, h10: 0, verity: 0 },
+    medN = { o2: 0, h10: 0, verity: 0 },
+    medThin = { o2: 0, h10: 0, verity: 0 },
+    medNone = { o2: 0, h10: 0, verity: 0 };
   for (var t = 0; t < count; t++) {
     seed(trialSeed(stream, N, t0 + t));
     var per = { o2: [], h10: [], verity: [] };
@@ -400,12 +404,22 @@ function runCell(regime, rho, N, t0, count, ar, n, stream) {
         else negCount[k]++;
       }
     }
+    /* §∅ — the GPU twin carries the same counters (`sensor-trio-gpu.js runCell`): a one-window
+       median and an empty trial were both invisible to the cell that folds them. */
     for (var kj = 0; kj < DKEYS.length; kj++) {
-      var kk = DKEYS[kj];
-      if (per[kk].length) med[kk].push(median(per[kk]));
+      var kk = DKEYS[kj],
+        got = per[kk].length;
+      if (!got) {
+        medNone[kk]++;
+        continue;
+      }
+      medN[kk]++;
+      medFrom[kk] += got;
+      if (got < N) medThin[kk]++;
+      med[kk].push(median(per[kk]));
     }
   }
-  return { med: med, negCount: negCount, negTot: negTot };
+  return { med: med, negCount: negCount, negTot: negTot, medFrom: medFrom, medN: medN, medThin: medThin, medNone: medNone };
 }
 
 // ════════════════════════════════════════════════════════════════════════
