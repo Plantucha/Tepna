@@ -145,13 +145,25 @@
     const rootName = rootNameForDocument(doc, location);
     runtime.markFetched(rootName);
     runtime.adoptParsed(rootName, parsed);
+    /* §∅ — THREE FAILURES REACHED ONE EMPTY CATCH. This re-fetch replaces the inline template
+       with the served copy. A network rejection, a response that is not ok, and a parse with no
+       `<x-dc>` block each left the INLINE copy live: a default standing in for a template that
+       never arrived. The catch bound no parameter, so no message existed for any later reader,
+       and the page rendered as though it had mounted the served copy.
+       The sibling loader one function down is the shape to follow: it logs the reason and stores
+       it on the entry, where `resolveExternalError` reads it back. */
+    const templateHeld = (why) => {
+      runtime.registry.get(rootName).templateFetchError = why;
+      console.error('[dc-runtime] boot: the served copy of', location.href, 'did not replace the inline template \u2014', why);
+    };
     fetch(location.href)
-      .then((res) => (res.ok ? res.text() : ''))
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error('the fetch returned ' + res.status))))
       .then((t) => {
         const raw = t ? parseDcText(t) : null;
         if (raw?.template) runtime.updateHtml(rootName, raw.template);
+        else templateHeld(raw ? 'the served copy carried no template' : 'the served copy has no <x-dc> block');
       })
-      .catch(() => {});
+      .catch((e) => templateHeld(e instanceof Error && e.message ? e.message : String(e)));
     const dc = doc.querySelector('x-dc');
     const hostEl = doc.createElement('div');
     hostEl.id = 'dc-root';
@@ -1295,6 +1307,7 @@
         return (r.tpl && r.tpl.__annotated) || null;
       },
       templateSource: (name) => registry.get(name).html || null,
+      templateFetchError: (name) => registry.get(name).templateFetchError || null,
       StreamableLogic
     };
   }

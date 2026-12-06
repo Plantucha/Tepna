@@ -119,7 +119,17 @@ function doJob(seed) {
       break;
     }
   }
-  if (!night) return { seed: seed, skip: true };
+  /* §∅ — A SKIP WITH NO REASON IS AN ABSENCE NOBODY CAN COUNT. The result shape carries an
+     `errors` map, and a patient with no usable night carried none of it: the pooled row could not
+     tell a patient who generated no night from one whose every night lacked an ECG and an RR
+     timeline. Both answers are now named, with the number of nights the loop read. */
+  if (!night)
+    return {
+      seed: seed,
+      skip: true,
+      skipReason: pf.nights.length ? 'no night of this patient carries an ECGDex or PulseDex timeline' : 'this patient generated no night',
+      nightsSeen: pf.nights.length
+    };
   var tl = night.tl,
     win = SYNTH.pickWindow(tl);
   var t0Win = tl.t0Ms + win.startRel * 1000,
@@ -141,9 +151,14 @@ function doJob(seed) {
   var ecgRmssd = null;
   try {
     var rec = CohortFull.renderECGInt16(tl, win, SYNTH);
-    if (rec) {
+    /* §∅ — TWO ABSENCES USED TO PRINT ONE NULL. A window that rendered no record and a record
+       the node analysed without reporting an rMSSD both left `ecgRmssd: null` and an empty
+       `errors` map, so a reader could not tell "nothing to analyse" from "analysed, no value". */
+    if (!rec) errs.ECG = 'renderECGInt16 produced no record for this window';
+    else {
       var er = ECGDSP.analyze(rec);
       ecgRmssd = er.rmssd != null ? er.rmssd : null;
+      if (ecgRmssd == null) errs.ECG = 'ECGDex analysed the window and reported no rMSSD';
     }
   } catch (e) {
     errs.ECG = String((e && e.message) || e);
@@ -153,7 +168,8 @@ function doJob(seed) {
   var ppgRmssd = null;
   try {
     var pr = PPGDSP.analyze(PPGDSP.parsePPG(SYNTH.renderPPG(tl, win)));
-    ppgRmssd = pr.rmssd != null ? pr.rmssd : null;
+    ppgRmssd = pr && pr.rmssd != null ? pr.rmssd : null;
+    if (ppgRmssd == null) errs.PPG = pr ? 'PpgDex analysed the window and reported no rMSSD' : 'PpgDex returned no analysis for this window';
   } catch (e) {
     errs.PPG = String((e && e.message) || e);
   }

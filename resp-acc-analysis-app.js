@@ -248,12 +248,20 @@
     // they fix the sample-rate precision and the double-filtering that both silently destroy
     // the lock (see the notes on nativeHz and recoverOffset).
     var t0 = rows[0].tMs;
+    /* §∅ — THE OTHER OPERAND OF THE SAME SUBTRACTION. The BRP start is guarded two screens up,
+       and `t0` was not. `parseSensorXYZ` keeps a row whose phone stamp did not parse and writes
+       `tMs: null` for it (`motiondex-dsp.js`, the `out.push` at the end of the row loop), so
+       `(null - best.startMs) / 1000` reads about -1.7e9 s: a finite number, far outside the
+       ±90 min search, which returns a lock that placed nothing against a night it never read. */
+    if (t0 == null) return { name: nt.name, skip: 'the first ACC row carried no readable phone stamp (acc-stamp-unreadable)' };
     var rc = A.respChannel(rows);
-    if (!rc) return { name: nt.name, skip: 'no usable sample rate' };
+    /* Two refusals, named apart: no rate at all, or no row axis to place the samples on. The
+       second one used to be the index grid, which compressed every dropout out of the stream. */
+    if (!rc) return { name: nt.name, skip: A.rowTimeSec(rows) ? 'no usable sample rate' : 'the ACC rows carry no clock to place them on (acc-axis-unplaceable)' };
     var accHz = rc.hz;
     var flowG = A.flowChannel(flow, fsF);
     var accT0 = (t0 - best.startMs) / 1000;
-    var lock = A.recoverOffset(rc.channel, accT0, flowG, 90, 25);
+    var lock = A.recoverOffset(rc.channel, accT0, flowG, 90, 25, { absent: rc.absent });
 
     /* ── THE CPAP CLOCK, MEASURED BY THE VALIDATED POOLED FIT ───────────────────────────────────
        `recoverOffset` above is a single band-passed channel cross-correlated over ±90 min. On the
@@ -294,6 +302,11 @@
       selfAg: selfAg,
       selfR: selfR,
       lock: lock,
+      /* §∅ · WHAT THE LOCK HAD TO READ. `respChannel` places each sample by the row axis and
+         masks the grid points a dropout left unplaced; the correlation reads the measured ones.
+         A night states the share it covered and the axis that placed it, so a lock over a holed
+         stream is never read as a lock over a whole one. */
+      lockCoverage: { placedBy: rc.placedBy, absentSec: rc.absentSec, coveredFrac: rc.coveredFrac, chunksLeftForAbsence: lock ? lock.chunksLeftForAbsence : null },
       est: est,
       /* §🎫 the series this night reports, with the validity it rests on — named, never implied */
       validity: rows._runsSidecar
@@ -1056,10 +1069,29 @@
     var nightLabel = function (name) {
       return escapeHTML(name.replace(/Polar_H10_\d+_/, '').replace('_ACC.txt', ''));
     };
+    /* The cover the lock actually read, stated only where it is short of whole. `absentSec` is
+       the grid time no sample placed, and the axis is the clock that placed the rest. */
+    var coverNote = function (d) {
+      var c = d.lockCoverage;
+      if (!c || !(c.coveredFrac < 1)) return '';
+      var txt =
+        'grid covered ' +
+        fmt(100 * c.coveredFrac, 1) +
+        ' % on the ' +
+        (c.placedBy === 'relNs' ? 'sensor counter' : 'phone stamp') +
+        ', ' +
+        Math.round(c.absentSec) +
+        ' s unplaced' +
+        (c.chunksLeftForAbsence ? ', ' + c.chunksLeftForAbsence + ' chunk(s) left for absence' : '');
+      return ' · <span style="color:var(--dim)">' + txt + '</span>';
+    };
     for (i = 0; i < done.length; i++) {
       var d = done[i];
       if (!d.lock) {
-        row(tc, [nightLabel(d.name), '—', '—', '—', '—', '—', '<span style="color:var(--red)">no lock</span>']);
+        /* §∅ — A REFUSAL NAMES ITS REASON. A night whose ACC grid lost spans to a dropout read
+           the same bare "no lock" as a night the correlation simply could not place, so the one
+           cause the page already measured never reached the reader. */
+        row(tc, [nightLabel(d.name), '—', '—', '—', '—', '—', '<span style="color:var(--red)">no lock</span>' + coverNote(d)]);
         continue;
       }
       var predOff = drift ? drift.predict(d.dayNum) : NaN;
@@ -1113,6 +1145,7 @@
             v += ' · <span style="color:var(--teal)">pooled ' + fmt(-d.pooled.offsetSec, 1) + 's (z=' + fmt(d.pooled.z, 1) + ', p=' + fmt(d.pooled.pValue, 3) + ')</span>';
           else if (d.pooled) v += ' · <span style="color:var(--dim)">pooled: ' + (d.pooled.underpowered ? 'underpowered' : d.pooled.ambiguous ? 'ambiguous' : 'not confident') + '</span>';
           else if (d.pooledWhy) v += ' · <span style="color:var(--dim)">pooled: ' + d.pooledWhy + '</span>';
+          v += coverNote(d);
           return v;
         })()
       ]);

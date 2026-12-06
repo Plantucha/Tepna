@@ -3208,6 +3208,7 @@
         'escapeHTML',
         'readText',
         'ORCH',
+        '_hostFail',
         'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
           ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'rerender', 'setStatus']
             .map(function (n) {
@@ -3224,7 +3225,8 @@
         function () {
           return 'txt';
         },
-        win.SignalOrchestrate
+        win.SignalOrchestrate,
+        {}
       );
       var route = function (sig) {
         return { best: { vendor: 'v', signalType: sig, confidence: 0.9, adapter: 'ad' } };
@@ -3366,12 +3368,14 @@
             }
           }
         };
+        st.hostFail = {};
         var F = new Function(
           'window',
           'document',
           'escapeHTML',
           'readText',
           'ORCH',
+          '_hostFail',
           'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
             ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'rerender', 'setStatus']
               .map(function (n) {
@@ -3389,7 +3393,8 @@
             if (file && file.__unreadable) throw new Error('could not read');
             return 'txt';
           },
-          win.SignalOrchestrate
+          win.SignalOrchestrate,
+          st.hostFail
         );
         var route = function (sig) {
           return { best: { vendor: 'v', signalType: sig, confidence: 0.9, adapter: 'ad' } };
@@ -3454,6 +3459,15 @@
         T.eq('L3 · CONTROL · an UNUSABLE frame states its own reason, not a missing compute path', refusedFrame.indexOf('no compute path'), -1);
         var invalid = draw(mkFrame({}), { ok: false, errors: ['missing unit'] });
         T.eq('L3 · CONTROL · a frame the validator rejected states its errors, not a missing path', invalid.indexOf('no compute path'), -1);
+
+        /* APX-1 · the same card, with a parser host that failed to boot. The page HAS a compute
+           path for that type; it has no host. The two causes now read apart on the foot. */
+        st.hostFail.rr = 'SyntaxError: unexpected token';
+        var hostDown = draw(mkFrame({}));
+        T.ok('APX-1 · a parser host that failed to boot names its error on the foot', hostDown.indexOf('the rr parser host did not boot: SyntaxError: unexpected token') > 0, hostDown.slice(-300));
+        T.eq('APX-1 · …and that foot no longer blames an absent compute path', hostDown.indexOf('no compute path'), -1);
+        delete st.hostFail.rr;
+        T.ok('APX-1 · CONTROL · with every host up the foot names the compute path again', draw(mkFrame({})).indexOf('no compute path for signalType rr') > 0, 'the map is empty again');
         st.emit = true;
         var emits = draw(mkFrame({}));
         T.ok('L3 · CONTROL · an emittable frame keeps the export button', emits.indexOf('class="emit"') > 0, emits.slice(-300));
@@ -149520,6 +149534,235 @@
         '§4 · …and the 0.25 Hz passband survives essentially unattenuated',
         Math.abs(20 * Math.log10(rms(inBand.subarray(edge, inBand.length - edge)) / rms(x))) < 0.5,
         'dB=' + (20 * Math.log10(rms(inBand.subarray(edge, inBand.length - edge)) / rms(x))).toFixed(2)
+      );
+    });
+
+    /* ════ APX-1 · A DROPOUT IS ABSENCE, NOT A SHORTER NIGHT (Shrike reports 313, 315, 322, 329) ══
+       `toGrid` places a sample at `index / fsIn`, which is the sample's time only while every
+       sample is present. A BLE dropout REMOVES rows, so the hole closes up and every later sample
+       moves earlier by the whole absent span — then the resampler interpolates across the join.
+       `nativeHz` cannot see it either: a MEDIAN inter-sample interval survives one dropout intact.
+       The displacement is the SUM of the gaps before the chunk, and this file already measured what
+       a drift of that size costs — ~18 s of skew over a 22-minute chunk flattens the correlation
+       peak and moves the recovered offset by tens of minutes.
+       The legs below are known answers over a planted 61 s dropout: the time-placed grid keeps the
+       phase of the native signal, and the index-placed grid is a quarter-cycle out at the same
+       instant. A 61 s gap at 0.25 Hz is 15.25 cycles, so the two placements disagree by 90° — the
+       one gap width at which neither aliasing nor luck can hide the displacement. ════ */
+    group('resp-acc grid placement — a dropout moves every later sample, and the axis holds it', 'resp-acc-analysis · rate · §∅ · known-answer', function (T) {
+      var R = env.RespAccAnalysis;
+      if (!(R && typeof R.toGridAt === 'function' && typeof R.rowTimeSec === 'function' && typeof R.respChannel === 'function')) {
+        T.ok('RespAccAnalysis (toGridAt · rowTimeSec · respChannel) available', false, 'resp-acc-analysis.js not wired into this lane — add it to BOTH runners');
+        return;
+      }
+      var FSC = R._const.FSC,
+        HZ = 25.34,
+        F = 0.25,
+        SEC = 1200,
+        GAP0 = 400,
+        GAPL = 61;
+      var sine = function (t) {
+        return 1000 * Math.sin(2 * Math.PI * F * t);
+      };
+      var rows = [],
+        whole = [],
+        i,
+        n = Math.round(HZ * SEC);
+      for (i = 0; i < n; i++) {
+        var t = i / HZ,
+          r = { relNs: Math.round(t * 1e9), tMs: Math.round(t * 1000), x: sine(t), y: 0, z: 0 };
+        whole.push(r);
+        if (t >= GAP0 && t < GAP0 + GAPL) continue; // the dropout: these rows are GONE
+        rows.push(r);
+      }
+      // ANTI-VACUITY — the plant really removed rows, and the stream still spans the whole night.
+      var dropped = n - rows.length;
+      T.ok('ANTI-VACUITY · the plant dropped the rows of a ' + GAPL + ' s span', dropped > 0.95 * GAPL * HZ && dropped < 1.05 * GAPL * HZ, dropped + ' row(s)');
+
+      var ax = R.rowTimeSec(rows);
+      T.eq('the axis is the sensor counter, not the array index', ax && ax.source, 'relNs');
+      T.ok('the axis spans the whole night, dropout included', ax && Math.abs(ax.t[ax.t.length - 1] - (n - 1) / HZ) < 0.05, ax ? String(ax.t[ax.t.length - 1]) : 'null');
+
+      var xs = new Float64Array(rows.length);
+      for (i = 0; i < rows.length; i++) xs[i] = rows[i].x;
+      var placed = R.toGridAt(xs, ax.t, HZ),
+        byIndex = R.toGrid(xs, HZ);
+      // the index grid is SHORTER by exactly the dropout — it compressed the absence out
+      var shortBy = placed.grid.length - byIndex.length;
+      T.ok(
+        '§∅ · the index grid is short by the dropout (' + Math.round(GAPL * FSC) + ' grid points)',
+        Math.abs(shortBy - GAPL * FSC) <= 2,
+        'placed ' + placed.grid.length + ', byIndex ' + byIndex.length
+      );
+      var nAbs = 0;
+      for (i = 0; i < placed.absent.length; i++) if (placed.absent[i]) nAbs++;
+      T.ok('§∅ · the mask names the grid points no sample placed', Math.abs(nAbs - GAPL * FSC) <= 3, nAbs + ' of ' + placed.absent.length);
+
+      /* THE KNOWN ANSWER. At 900 s the native signal is `sine(900)`. The time-placed grid reads it.
+         The index-placed grid reads `sine(900 - 61)`, a quarter cycle away — and a quarter cycle of
+         a 1000 mg sine is 1000 mg of error, which no tolerance can absorb. */
+      var probe = 901, // the sine is AT ITS PEAK here, so neither leg can pass at a zero crossing
+        want = sine(probe);
+      var gotPlaced = placed.grid[Math.round(probe * FSC)],
+        gotIndex = byIndex[Math.round(probe * FSC)];
+      T.ok('the time-placed grid keeps the phase at ' + probe + ' s', Math.abs(gotPlaced - want) < 40, 'want ' + want.toFixed(1) + ', got ' + gotPlaced.toFixed(1));
+      T.ok('the index-placed grid is a quarter cycle out at the same instant', Math.abs(gotIndex - want) > 900, 'want ' + want.toFixed(1) + ', got ' + gotIndex.toFixed(1));
+
+      var rc = R.respChannel(rows);
+      T.ok('respChannel places by the axis and names it', !!rc && rc.placedBy === 'relNs', rc ? rc.placedBy : 'null');
+      T.ok('respChannel reports the seconds it could not place', !!rc && rc.absentSec >= GAPL && rc.absentSec <= GAPL + 2 * R._const.GRID_SMEAR_SEC + 1, rc ? rc.absentSec.toFixed(1) + ' s' : 'null');
+      T.ok('respChannel reports a cover under 1', !!rc && rc.coveredFrac < 1 && rc.coveredFrac > 0.9, rc ? rc.coveredFrac.toFixed(4) : 'null');
+
+      // the control: the same night with every row present covers the whole grid
+      var rcWhole = R.respChannel(whole);
+      T.eq('CONTROL · a whole stream reports no absent second', rcWhole && rcWhole.absentSec, 0);
+      T.eq('CONTROL · a whole stream covers its grid', rcWhole && rcWhole.coveredFrac, 1);
+
+      // a row array with neither axis places nothing, and says so rather than falling back
+      var noAxis = [];
+      for (i = 0; i < 200; i++) noAxis.push({ relNs: null, tMs: null, x: 1, y: 0, z: 0 });
+      T.eq('§∅ · rows with no clock place nothing', R.rowTimeSec(noAxis), null);
+      T.eq('§∅ · respChannel refuses them rather than using the index', R.respChannel(noAxis), null);
+    });
+
+    /* ════ APX-1 · THE CORRELATION READS THE SAMPLES IT HAS, AND COUNTS THE CHUNKS IT LEFT ════════
+       `recoverOffset` cross-correlates three chunks of the ACC channel against the CPAP flow. A
+       chunk sitting over a dropout used to correlate the interpolation that filled it, and nothing
+       said so. The mask from `respChannel` now leaves such a chunk out of the vote, and the winning
+       vote carries the count. ════ */
+    group('resp-acc recoverOffset leaves a chunk that leans on absence', 'resp-acc-analysis · clock · §∅ · known-answer', function (T) {
+      var R = env.RespAccAnalysis;
+      if (!(R && typeof R.recoverOffset === 'function')) {
+        T.ok('RespAccAnalysis.recoverOffset available', false, 'resp-acc-analysis.js not wired into this lane');
+        return;
+      }
+      var FSC = R._const.FSC,
+        N = 30 * 60 * FSC;
+      var ch = new Float64Array(N),
+        flow = new Float64Array(N),
+        i;
+      // two incommensurate tones, so the correlation peak at lag 0 is a spike and not a ridge
+      for (i = 0; i < N; i++) {
+        var t = i / FSC,
+          v = Math.sin(2 * Math.PI * 0.2 * t) + 0.7 * Math.sin(2 * Math.PI * 0.37 * t + 1.1);
+        ch[i] = v;
+        flow[i] = v;
+      }
+      var plain = R.recoverOffset(ch, 0, flow, 1, 2);
+      T.ok('ANTI-VACUITY · the unmasked run locks at lag 0', !!plain && plain.off === 0, plain ? String(plain.off) : 'null');
+      T.eq('three chunks voted, none left', plain && plain.chunks + '/' + plain.chunksLeftForAbsence, '3/0');
+
+      // mask the middle chunk whole — its samples are grid points no sample placed
+      var absent = new Uint8Array(N),
+        st = Math.floor(N * 0.45),
+        nCh = 2 * 60 * FSC;
+      for (i = st; i < st + nCh; i++) absent[i] = 1;
+      var masked = R.recoverOffset(ch, 0, flow, 1, 2, { absent: absent });
+      T.ok('the lock stands on the chunks it could read', !!masked && masked.off === 0, masked ? String(masked.off) : 'null');
+      T.eq('§∅ · the vote names the chunk it left for absence', masked && masked.chunks + '/' + masked.chunksLeftForAbsence, '2/1');
+      T.ok('the winning vote states its own absent share', !!masked && masked.absentShare === 0, masked ? String(masked.absentShare) : 'null');
+    });
+
+    /* ════ APX-1 · THE COVERAGE CURVE RANKS ONLY WHAT CARRIES A CONFIDENCE (report 322 F2) ════════
+       `coverageCurve` sorted on `conf[k]`. An epoch whose node published none gave `undefined`,
+       `b.c - a.c` read NaN, and the comparator answered 0 for every pair — so the sort left the
+       array in INSERTION order. "The error at the top 25 % of coverage" was then the error of the
+       first 25 % of the file, with `confMin: undefined` printed beside it. ════ */
+    group('resp-acc coverage curve — an epoch with no confidence cannot be ranked', 'resp-acc-analysis · coverage · §∅ · known-answer', function (T) {
+      var R = env.RespAccAnalysis;
+      if (!(R && typeof R.coverageCurve === 'function')) {
+        T.ok('RespAccAnalysis.coverageCurve available', false, 'resp-acc-analysis.js not wired into this lane');
+        return;
+      }
+      /* 40 epochs. The error FALLS as the confidence RISES, and the insertion order is the
+         opposite of the confidence order — so a selector that does not sort picks the worst
+         epochs and reports them as the best-covered ones. */
+      var pred = [],
+        ref = [],
+        conf = [],
+        i;
+      for (i = 0; i < 40; i++) {
+        var err = 4 - (i * 4) / 39;
+        ref.push(15);
+        pred.push(15 + err);
+        conf.push(i / 39);
+      }
+      var full = R.coverageCurve([{ name: 'n1', pred: pred, ref: ref, conf: conf }], [0.25, 1]);
+      T.eq('two rows, one per coverage step', full.length, 2);
+      T.ok('ANTI-VACUITY · the 100 % row reads the whole population', Math.abs(full[1].coverage - 1) < 1e-9, String(full[1].coverage));
+      T.ok('the top 25 % is the CONFIDENT quarter, so its error is lower', full[0].mae < full[1].mae, 'top ' + full[0].mae.toFixed(3) + ' vs all ' + full[1].mae.toFixed(3));
+      T.ok('every row prints a finite confidence threshold', isFinite(full[0].confMin) && isFinite(full[1].confMin), String(full[0].confMin) + ', ' + String(full[1].confMin));
+      T.eq('no epoch left the population', full[0].unrankedEpochs, 0);
+
+      // a night whose node published no confidence series ranks nothing, and counts what left
+      var none = R.coverageCurve([{ name: 'n2', pred: pred, ref: ref, conf: [] }], [0.25, 1]);
+      T.eq('§∅ · a night with no confidence yields no coverage row', none.length, 0);
+      T.eq('§∅ · and the epochs that left are counted', none.unrankedEpochs, 40);
+    });
+
+    /* ════ APX-1 · THE FOUR SURFACES THIS LANE CAN ONLY READ AS SOURCE ════════════════════════════
+       `resp-acc-analysis-app.js`, `data-unifier-app.js`, `support.js` and `qrs-equiv-worker.js` are
+       a page, a page, a browser runtime and a worker: none of the four is callable here, and the
+       source scan is what this lane can hold. Every leg below names the line it reads, and each
+       group opens on an anti-vacuity length check — a scan over an empty string passes everything.
+       ════ */
+    group('APX-1 · an absent value reaches the reader on all four surfaces', 'resp-acc-analysis-app · data-unifier-app · support · qrs-equiv-worker · §∅ · source', function (T) {
+      var S = env.sources || {};
+      var app = S['resp-acc-analysis-app.js'] || '',
+        du = S['data-unifier-app.js'] || '',
+        sup = S['support.js'] || '',
+        qw = S['qrs-equiv-worker.js'] || '';
+      T.ok(
+        'ANTI-VACUITY · all four sources are readable in this lane',
+        app.length > 10000 && du.length > 5000 && sup.length > 10000 && qw.length > 2000,
+        [app.length, du.length, sup.length, qw.length].join(', ')
+      );
+
+      /* ── report 313 F1 · the ACC stamp is the other operand of the BRP subtraction ───────────── */
+      var guard = app.indexOf("if (t0 == null) return { name: nt.name, skip: 'the first ACC row carried no readable phone stamp");
+      var use = app.indexOf('var accT0 = (t0 - best.startMs) / 1000;');
+      T.ok('313 F1 · an unreadable first ACC stamp refuses with its own reason', guard > 0, 'index ' + guard);
+      T.ok('313 F1 · and the guard stands BEFORE the subtraction that used it', guard > 0 && use > guard, 'guard ' + guard + ', use ' + use);
+      T.ok('322 F1 · the page names the axis refusal apart from the rate refusal', app.indexOf('acc-axis-unplaceable') > 0 && app.indexOf('A.rowTimeSec(rows)') > 0, 'both tokens present');
+      T.ok('322 F1 · the lock reads the mask the channel published', app.indexOf('{ absent: rc.absent }') > 0, 'recoverOffset carries the mask');
+      T.ok('322 F1 · and the night states the cover the lock had', app.indexOf('lockCoverage:') > 0 && app.indexOf('coveredFrac: rc.coveredFrac') > 0, 'lockCoverage present');
+
+      /* ── report 315 F1 · a host that did not boot left its reason in a map nobody opened ─────── */
+      T.eq('315 F1 · no surface reads the rr host alone any more', du.split('hostFail.rr').length - 1, 0);
+      T.ok(
+        '315 F1 · the pill names every host that failed to boot',
+        du.indexOf('parser host(s) failed to boot: ') > 0 && du.indexOf('var failedHosts = Object.keys(hostFail);') > 0,
+        'failedHosts read'
+      );
+      T.ok('315 F1 · the final count carries the hosts that never booted', du.indexOf("' · host(s) that did not boot: ' + failedHosts.join(', ')") > 0, 'status line');
+      T.ok('315 F1 · the card foot names the failed host, not the signal type', du.indexOf('_hostFail[f.signalType]') > 0 && du.indexOf("' parser host did not boot: '") > 0, 'foot reads _hostFail');
+      T.ok('315 F1 · the emit click reports a null export instead of returning', du.indexOf("'no export: ") > 0, 'click note');
+
+      /* ── report 329 F1 · the template re-fetch failed into a catch that bound nothing ───────── */
+      var boot = sup.slice(sup.indexOf('fetch(location.href)'), sup.indexOf('fetch(location.href)') + 1400);
+      T.ok('ANTI-VACUITY · the boot fetch is the slice read below', boot.indexOf('fetch(location.href)') === 0 && boot.length > 400, 'len ' + boot.length);
+      T.eq('329 F1 · the empty catch is gone from the boot path', boot.split('.catch(() => {})').length - 1, 0);
+      /* Three failures, two recording sites: the not-ok response now REJECTS, so it reaches the
+         catch beside the network error, and the else arm covers both parse outcomes. */
+      T.ok(
+        '329 F1 · every arm of the re-fetch records a reason',
+        boot.split('templateHeld(').length - 1 >= 2 && boot.indexOf('Promise.reject(new Error(') > 0,
+        boot.split('templateHeld(').length - 1 + ' recording site(s)'
+      );
+      T.ok('329 F1 · the reason is stored where a reader can find it', sup.indexOf('templateFetchError = why') > 0 && sup.indexOf('templateFetchError: (name)') > 0, 'stored and exported');
+
+      /* ── report 329 F2 and F3 · a skip and two nulls carried no reason ───────────────────────── */
+      T.eq('329 F2 · the bare skip is gone', qw.split('return { seed: seed, skip: true };').length - 1, 0);
+      T.ok('329 F2 · a skipped patient names the reason and the nights it read', qw.indexOf('skipReason:') > 0 && qw.indexOf('nightsSeen: pf.nights.length') > 0, 'both fields');
+      T.ok(
+        '329 F3 · a window that rendered nothing reads apart from one that scored nothing',
+        qw.indexOf('renderECGInt16 produced no record for this window') > 0 && qw.indexOf('ECGDex analysed the window and reported no rMSSD') > 0,
+        'ECG arms'
+      );
+      T.ok(
+        '329 F3 · the PPG arm says the same two things',
+        qw.indexOf('PpgDex returned no analysis for this window') > 0 && qw.indexOf('PpgDex analysed the window and reported no rMSSD') > 0,
+        'PPG arms'
       );
     });
 
