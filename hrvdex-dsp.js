@@ -1619,11 +1619,38 @@
     return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds());
   }
 
+  /* EVC-1 (Shrike 288 F3) · THE ROWS THIS WRITER CANNOT PLACE ARE COUNTED.
+     `hrvEventsFromRows` returns early on a row whose `_tMs` is not finite, and the caller filters
+     the same rows out before it calls. Such a row can still carry a measured rMSSD or a Stress
+     score, so the export's `measurements` list keeps the number while `ganglior_events` drops the
+     impulse it would have raised. The counter below runs the SAME two tests on the undated rows, so
+     the count is the impulses lost and not the rows skipped. */
+  function hrvWithheldFromRows(rows) {
+    var wh = { 'no-row-stamp': 0 };
+    (rows || []).forEach(function (r) {
+      if (!r || _hrvStamped(r)) return;
+      if (Number.isFinite(r._rmssd) && r._rmssd > 0 && r._rmssd < 20) wh['no-row-stamp']++;
+      if (Number.isFinite(r._stress) && r._stress >= 70) wh['no-row-stamp']++;
+    });
+    return { n: wh['no-row-stamp'], byReason: wh };
+  }
+
+  /* EVC-1 · ONE PREDICATE FOR "THIS ROW CARRIES A STAMP", read by the event road and by the
+     withheld census beside it. `Number.isFinite`, never the global: this file's sentinel for an
+     unparsed stamp is NaN (`_rowFromSeed`), which both spellings reject, but a row handed in by an
+     outside caller of the published `HRVDex.eventsFromRows` carries `tMs: null`, and
+     `isFinite(null)` is TRUE. Such a row used to raise its impulses at `tMs: null`, which
+     `_hrvClockS` renders as 00:00:00 — a fabricated wall clock, against Clock Contract §2.6. The
+     two readers must agree, or an impulse is counted twice or not at all. */
+  function _hrvStamped(r) {
+    return Number.isFinite(r._tMs);
+  }
+
   // Shared event set — used by BOTH the app's exportGanglior AND HRVDex.compute.
   function hrvEventsFromRows(rows) {
     var ev = [];
     (rows || []).forEach(function (r) {
-      if (!r || !isFinite(r._tMs)) return;
+      if (!r || !_hrvStamped(r)) return;
       var tMs = r._tMs;
       if (isFinite(r._rmssd) && r._rmssd > 0 && r._rmssd < 20)
         // parasympathetic-low measurement (measured)
@@ -1745,6 +1772,9 @@
     var t0 = dated.length ? dated[0]._tMs : null;
     var last = dated.length ? dated[dated.length - 1] : null;
     var ev = hrvEventsFromRows(dated);
+    /* EVC-1 · the census reads the WHOLE row list, never the dated subset, because the undated rows
+       are exactly the loss it reports. Both fields are unconditional. */
+    var evWh = hrvWithheldFromRows(rows);
     var BUS = 'ganglior';
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : typeof DexKernel !== 'undefined' && DexKernel ? { version: DexKernel.VERSION, hash: DexKernel.HASH } : null;
     var schema = {
@@ -1917,6 +1947,8 @@
          the DSP loads the module, and tests/dex-tests.js holds that against the filesystem. */
       crossNight: dated.length && root && root.HRVCross && root.CrossNightEnvelope ? root.HRVCross.crossNightBlock(dated) : null,
       ganglior_events: ev,
+      nEventsWithheld: evWh.n,
+      eventsWithheldByReason: evWh.byReason,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
   }
@@ -2007,6 +2039,7 @@
     return s ? _rowFromSeed(s) : null;
   };
   HRVDex.eventsFromRows = hrvEventsFromRows;
+  HRVDex.withheldFromRows = hrvWithheldFromRows;
   HRVDex.buildNodeExport = hrvBuildNodeExport;
   HRVDex.loadOwnExport = hrvLoadOwnExport; // SELF-INGEST reload (review-mode clinical view)
   // scrub-for-sharing → the SHARED dexScrubExport (D1); lazy delegate, co-load order irrelevant.
@@ -2070,6 +2103,7 @@
     camqParaCount,
     _hrvClockS,
     hrvEventsFromRows,
+    hrvWithheldFromRows,
     hrvBuildNodeExport,
     _hrvRowsFromInput,
     _hrvUpdateExportHint,

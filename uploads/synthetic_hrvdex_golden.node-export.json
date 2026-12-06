@@ -1920,6 +1920,10 @@
     ]
   },
   "ganglior_events": [],
+  "nEventsWithheld": 0,
+  "eventsWithheldByReason": {
+    "no-row-stamp": 0
+  },
   "reserved": {
     "doc": "Awaiting other fleet nodes; null until available.",
     "glucoseCorrelation": null,
