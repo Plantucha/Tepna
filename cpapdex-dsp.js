@@ -782,6 +782,19 @@
     }
     // night-level metrics = therapy-hour-weighted recompute over pooled mask-on time
     // ∅ one session with no duration makes the night's wall total unknown: null, never a short sum
+    /* ∅ CQX-1 F2 — WHICH QUANTITY `therapyHours` SUMS IS A FACT OF THE CONSTRUCTOR, and no field
+       stated it. `buildSessionFromEdf` sets `durMin` from the record envelope (:2185) and always
+       attaches a `_pool`, so its nights carry a metrics block and every usage reader takes the
+       pooled mask-on branch. `buildSession` sets `durMin` from `prepared.usageHours`, which is
+       mask-on, and attaches no pool, so its nights carry no metrics block and every reader falls
+       back to this sum. The fallback is therefore right today by CONSTRUCTION alone, and a future
+       wall-span constructor that attaches no pool reopens row
+       `2026-11-07-the-cpap-usage-kpi-draws-the-recording-envelope-under-the-mask-on-label` in
+       silence. The basis says itself here, and the four usage readers refuse any basis that is not
+       mask-on. A back-compat `{therapyHours}` stub states no basis and keeps the old reading. */
+    var poolCount = 0;
+    for (var bi = 0; bi < s.length; bi++) if (s[bi] && s[bi]._pool) poolCount++;
+    var therapyHoursBasis = !s.length ? null : poolCount === s.length ? 'recording-envelope' : poolCount ? 'mixed' : 'mask-on';
     var spanUnknown = s.some(function (x) {
       return x.durMin == null;
     });
@@ -816,6 +829,8 @@
       offMaskGaps: gaps,
       nSessions: s.length,
       therapyHours: totalHours == null ? null : +totalHours.toFixed(2),
+      // ∅ CQX-1 F2 — the quantity that sum covers, so no reader has to infer it from the pools.
+      therapyHoursBasis: therapyHoursBasis,
       // ∅ 256 F3 — the seam, its size and the pairs it was judged over. `null` where no pair exists.
       therapyHoursSeam: overlapPairs ? 'sessions-overlap' : null,
       sessionOverlapMin: gapsJudged ? +overlapMinTotal.toFixed(1) : null,
@@ -897,6 +912,9 @@
      `2026-11-07-the-cpap-usage-kpi-draws-the-recording-envelope-under-the-mask-on-label`. */
     var usageH = function (n) {
       if (n.metrics) return n.metrics.usageHours != null ? n.metrics.usageHours : null;
+      // ∅ CQX-1 F2 — a stated basis that is not mask-on is the recording envelope, which this
+      // reader must never grade, weigh or count. An absent basis is a back-compat stub.
+      if (n.therapyHoursBasis && n.therapyHoursBasis !== 'mask-on') return null;
       return n.therapyHours != null ? n.therapyHours : null;
     };
     var ahiOf = function (n) {
