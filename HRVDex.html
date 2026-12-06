@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0bbd87376e1e" data-compute-hash="12eb3dccdfff">
+<html lang="en" data-manifest-hash="4560634bb5f3" data-compute-hash="5db6bf003998">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-YQi3A3MzOW/Mso22mXKQrrWKK+IAft9r+kfvqRHA/4w=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.7.0</title>
@@ -5985,7 +5985,17 @@ body.light .topbar::after{ opacity:.25; }
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
-      'rowsDropped'
+      'rowsDropped',
+      /* `coverage` on the per-element block, the twin of the `recording.coverage` key declared
+         above and the same content per night: `{ kind, spanSec, segments[], recordedSec, n,
+         source }`, which `dex-export.js coverageFromSegments` builds. Measured 2026-12-06 on a
+         two-segment OxyDex night — the scrub reported `scrubDropped: ["nights[].coverage"]`, so a
+         multi-night export left the app with no coverage on any night, and a ring dropout counted
+         as recorded time in the consumer. The envelope twin survived the same scrub, which is why
+         a single-night export kept its claim and every multi-night one lost it. It names no
+         device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
+         and `recording.startEpochMs` already state. */
+      'coverage'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -13558,11 +13568,38 @@ body.light .topbar::after{ opacity:.25; }
     return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds());
   }
 
+  /* EVC-1 (Shrike 288 F3) · THE ROWS THIS WRITER CANNOT PLACE ARE COUNTED.
+     `hrvEventsFromRows` returns early on a row whose `_tMs` is not finite, and the caller filters
+     the same rows out before it calls. Such a row can still carry a measured rMSSD or a Stress
+     score, so the export's `measurements` list keeps the number while `ganglior_events` drops the
+     impulse it would have raised. The counter below runs the SAME two tests on the undated rows, so
+     the count is the impulses lost and not the rows skipped. */
+  function hrvWithheldFromRows(rows) {
+    var wh = { 'no-row-stamp': 0 };
+    (rows || []).forEach(function (r) {
+      if (!r || _hrvStamped(r)) return;
+      if (Number.isFinite(r._rmssd) && r._rmssd > 0 && r._rmssd < 20) wh['no-row-stamp']++;
+      if (Number.isFinite(r._stress) && r._stress >= 70) wh['no-row-stamp']++;
+    });
+    return { n: wh['no-row-stamp'], byReason: wh };
+  }
+
+  /* EVC-1 · ONE PREDICATE FOR "THIS ROW CARRIES A STAMP", read by the event road and by the
+     withheld census beside it. `Number.isFinite`, never the global: this file's sentinel for an
+     unparsed stamp is NaN (`_rowFromSeed`), which both spellings reject, but a row handed in by an
+     outside caller of the published `HRVDex.eventsFromRows` carries `tMs: null`, and
+     `isFinite(null)` is TRUE. Such a row used to raise its impulses at `tMs: null`, which
+     `_hrvClockS` renders as 00:00:00 — a fabricated wall clock, against Clock Contract §2.6. The
+     two readers must agree, or an impulse is counted twice or not at all. */
+  function _hrvStamped(r) {
+    return Number.isFinite(r._tMs);
+  }
+
   // Shared event set — used by BOTH the app's exportGanglior AND HRVDex.compute.
   function hrvEventsFromRows(rows) {
     var ev = [];
     (rows || []).forEach(function (r) {
-      if (!r || !isFinite(r._tMs)) return;
+      if (!r || !_hrvStamped(r)) return;
       var tMs = r._tMs;
       if (isFinite(r._rmssd) && r._rmssd > 0 && r._rmssd < 20)
         // parasympathetic-low measurement (measured)
@@ -13684,6 +13721,9 @@ body.light .topbar::after{ opacity:.25; }
     var t0 = dated.length ? dated[0]._tMs : null;
     var last = dated.length ? dated[dated.length - 1] : null;
     var ev = hrvEventsFromRows(dated);
+    /* EVC-1 · the census reads the WHOLE row list, never the dated subset, because the undated rows
+       are exactly the loss it reports. Both fields are unconditional. */
+    var evWh = hrvWithheldFromRows(rows);
     var BUS = 'ganglior';
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : typeof DexKernel !== 'undefined' && DexKernel ? { version: DexKernel.VERSION, hash: DexKernel.HASH } : null;
     var schema = {
@@ -13856,6 +13896,8 @@ body.light .topbar::after{ opacity:.25; }
          the DSP loads the module, and tests/dex-tests.js holds that against the filesystem. */
       crossNight: dated.length && root && root.HRVCross && root.CrossNightEnvelope ? root.HRVCross.crossNightBlock(dated) : null,
       ganglior_events: ev,
+      nEventsWithheld: evWh.n,
+      eventsWithheldByReason: evWh.byReason,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
   }
@@ -13946,6 +13988,7 @@ body.light .topbar::after{ opacity:.25; }
     return s ? _rowFromSeed(s) : null;
   };
   HRVDex.eventsFromRows = hrvEventsFromRows;
+  HRVDex.withheldFromRows = hrvWithheldFromRows;
   HRVDex.buildNodeExport = hrvBuildNodeExport;
   HRVDex.loadOwnExport = hrvLoadOwnExport; // SELF-INGEST reload (review-mode clinical view)
   // scrub-for-sharing → the SHARED dexScrubExport (D1); lazy delegate, co-load order irrelevant.
@@ -14009,6 +14052,7 @@ body.light .topbar::after{ opacity:.25; }
     camqParaCount,
     _hrvClockS,
     hrvEventsFromRows,
+    hrvWithheldFromRows,
     hrvBuildNodeExport,
     _hrvRowsFromInput,
     _hrvUpdateExportHint,
@@ -19384,7 +19428,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     /* ── Frequency domain ── */
     ch_lfhf: 'validated',
     ch_lfhf_nu: 'validated',
-    ch_vlf_pct: 'emerging',
+    ch_vlf_pct: 'validated' /* = REGISTRY.vlfPct, measured 2026-12-06 */,
     ch_svi: 'emerging',
     ch_spectral_ent: 'emerging',
     ch_lfhf_total: 'emerging',
@@ -19403,7 +19447,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_rmssd_cv: 'emerging',
     ch_stress_ac: 'experimental',
     ch_hrv_momentum: 'emerging',
-    ch_welfare: 'experimental',
+    ch_welfare: 'heuristic' /* = REGISTRY.welfare */,
     ch_recovery_debt: 'experimental',
     ch_rmssd_reactivity: 'emerging',
     /* ── Clinical ── */
@@ -19423,13 +19467,13 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_vlf_hf_sai: 'emerging',
     ch_cai: 'emerging' /* ch_auto_age REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */,
     /* ── Cognitive & resilience ── */
-    ch_efc: 'experimental',
-    ch_crs: 'experimental',
+    ch_efc: 'heuristic' /* = REGISTRY.efc */,
+    ch_crs: 'heuristic' /* = REGISTRY.crs */,
     ch_abs: 'experimental',
     ch_sfd: 'experimental',
     ch_focus_eff: 'experimental',
     ch_pns_eff: 'experimental',
-    ch_otr: 'experimental',
+    ch_otr: 'heuristic' /* = REGISTRY.otr */,
     ch_rmssd_circ: 'emerging',
     ch_rsa_nn50: 'emerging',
     /* ── VO₂max (population projection) ── */
@@ -19456,6 +19500,88 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     corrHeatmap: 'user-selected correlation heatmap (a div, never decorated)'
   };
 
+  /* ── canvas id → THE REGISTRY METRIC ids THE CARD ACTUALLY DRAWS ─────────────
+     CLAUDE.md §🎫: a tier is a node fact, and `hrvdex-registry.js` holds it. The map
+     above states a tier in its own words, so the two drifted: measured 2026-12-06 over
+     the 61 chart calls in `hrvdex-render.js`, 25 draw at least one series the registry
+     grades, 19 agreed and 6 did not. `ch_efc`, `ch_crs`, `ch_otr` and `ch_welfare` each
+     drew ONE heuristic metric under an experimental disc, so the card over-claimed;
+     `ch_vlf_pct` drew a validated metric under an emerging one. The cause is the rule in
+     this file's own header, which grades a multi-signal score `experimental` — correct for
+     a card that maps to no registered metric, and wrong for these, which map to one.
+     So the tier is now READ from the registry at decorate time, and `CHART_EV` is the
+     projection that the `hrvdex · chartbadges · tier parity` group holds equal to it.
+     An entry here is a list, because 4 of the 25 cards draw more than one graded series.
+     The card itself then states the WEAKEST tier of its series, which can never
+     over-claim, and a card whose series do NOT share one tier also gets a disc per
+     series — §🎫 badge the series, not the caption. Only `ch_hrv_sdnn` is such a card
+     today (experimental `hrvScore` beside validated `sdnn`).
+     A label that resolves to no registry entry claims nothing and is not listed: a
+     threshold line (`Zero`, `Good (40)`, `Saturated (500)`) is not a measurement. */
+  var CHART_METRIC = {
+    ch_stressEnergy: ['stress', 'energy'],
+    ch_hrv_sdnn: ['hrvScore', 'sdnn'],
+    ch_rmssd: ['rmssd', 'lnRMSSD'],
+    ch_sns_psns: ['coherence'],
+    ch_ov_lfhf: ['lfhf'],
+    ch_ov_si: ['si'],
+    ch_si: ['si'],
+    ch_lnrmssd: ['lnRMSSD'],
+    ch_lfhf: ['lfhf'],
+    ch_lfhf_nu: ['hfnu'],
+    ch_vlf_pct: ['vlfPct'],
+    ch_spectral_ent: ['spectralEnt'],
+    ch_ari: ['recovIndex'],
+    ch_sdnn_z: ['sdnnZ'],
+    ch_sd1_sd2: ['sd1', 'sd2'],
+    ch_sd1sd2_ratio: ['sd1sd2'],
+    ch_efc: ['efc'],
+    ch_crs: ['crs'],
+    ch_abs: ['abs'],
+    ch_focus_eff: ['focusEff'],
+    ch_pns_eff: ['pnsEff'],
+    ch_otr: ['otr'],
+    ch_vo2_trend: ['vo2'],
+    ch_ortho: ['ortho'],
+    ch_welfare: ['welfare']
+  };
+
+  /* Ladder ranks 0→4 (CLAUDE.md §🎫). The WEAKEST tier of a card's series is the one with
+     the HIGHEST rank, so a card never states more trust than its weakest series earns. */
+  var RANK = { measured: 0, validated: 1, emerging: 2, experimental: 3, heuristic: 4 };
+
+  function regEntry(metric) {
+    var R = global.HrvRegistry;
+    var reg = R && R.REGISTRY ? R.REGISTRY[metric] : null;
+    return reg && RANK[reg.evidence] != null ? reg : null;
+  }
+
+  /* `{ tiers, entries }` for a declared card, or null when the registry cannot answer for
+     EVERY metric the card draws. A partial answer is refused on purpose: a card that drew
+     a disc for the series the registry still knows would state a tier for the others too. */
+  function fromRegistry(id) {
+    var metrics = CHART_METRIC[id];
+    if (!metrics) return null;
+    var entries = [];
+    for (var i = 0; i < metrics.length; i++) {
+      var reg = regEntry(metrics[i]);
+      if (!reg) return null;
+      entries.push({ metric: metrics[i], reg: reg });
+    }
+    return entries;
+  }
+
+  function weakest(entries) {
+    var tier = entries[0].reg.evidence;
+    for (var i = 1; i < entries.length; i++) if (RANK[entries[i].reg.evidence] > RANK[tier]) tier = entries[i].reg.evidence;
+    return tier;
+  }
+
+  function spansTiers(entries) {
+    for (var i = 1; i < entries.length; i++) if (entries[i].reg.evidence !== entries[0].reg.evidence) return true;
+    return false;
+  }
+
   var CITE = {
     validated: 'Established HRV measure',
     emerging: 'Published, less standardized / device-dependent',
@@ -19470,7 +19596,14 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     /* disc base styles come from metric-registry.js; this only places the disc
      inline IMMEDIATELY BEFORE the chart-card title (never over the canvas) —
      CLAUDE.md coverage mandate: inline .ev sits before the label. */
-    s.textContent = '.chart-card > h4 > .ev{position:static;margin-right:7px;vertical-align:middle;opacity:.8;}' + '.chart-card:hover > h4 > .ev{opacity:1;}';
+    s.textContent =
+      '.chart-card > h4 > .ev{position:static;margin-right:7px;vertical-align:middle;opacity:.8;}' +
+      '.chart-card:hover > h4 > .ev{opacity:1;}' +
+      /* the per-series line of a card whose series do NOT share one tier. Placement only:
+         the disc itself is `MetricRegistry.badge()`, and no rule here draws one. */
+      '.chart-card > .chart-series-ev{display:flex;flex-wrap:wrap;gap:4px 14px;margin:-2px 0 6px;font-size:10px;line-height:1.5;opacity:.85;}' +
+      '.chart-card > .chart-series-ev > span{display:inline-flex;align-items:center;gap:5px;}' +
+      '.chart-card > .chart-series-ev .ev{position:static;vertical-align:middle;}';
     (global.document.head || global.document.documentElement).appendChild(s);
   }
 
@@ -19503,6 +19636,40 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
      disc on a chart card, so one early return left a full page of series with no tier and no line
      to read. The words go on the card itself, in the form `integrator-render.js:1511` uses for a
      slot that carries no disc, and the console states the count once. */
+  /* ∅ A DECLARED CARD THE REGISTRY CANNOT ANSWER FOR. `CHART_METRIC` names the metric ids a card
+     draws, so a renamed or retired id would silently send the card back to `CHART_EV` — the very
+     map that drifted. The fallback still draws a disc, because a card with none is the worse
+     failure, and this line says which card stopped reading the registry. */
+  function reportNoRegistry(id) {
+    var key = 'no-registry:' + id;
+    if (reported[key]) return;
+    reported[key] = 1;
+    if (typeof console === 'undefined' || !console || typeof console.warn !== 'function') return;
+    console.warn(
+      '[HrvChartBadges] hrvdex-registry.js answers for no metric of canvas "' +
+        id +
+        '" (' +
+        (CHART_METRIC[id] || []).join(', ') +
+        '), so its disc falls back to the CHART_EV tier "' +
+        CHART_EV[id] +
+        '"'
+    );
+  }
+
+  /* §🎫 BADGE THE SERIES, NOT THE CAPTION. A canvas cannot hold a disc, and chart.js draws its
+     legend inside the canvas, so the per-series tiers go in a DOM line under the title. Each disc
+     is `MetricRegistry.badge()` and each label is the registry's own, so the row states nothing
+     this file decides. The card title keeps the weakest tier of the series. */
+  function seriesRow(MR, card, h4, entries) {
+    if (card.querySelector && card.querySelector('.chart-series-ev')) return;
+    var html = '';
+    for (var i = 0; i < entries.length; i++) {
+      var reg = entries[i].reg;
+      html += '<span>' + MR.badge(reg.evidence, reg.cite || CITE[reg.evidence] || '') + String(reg.label || entries[i].metric) + '</span>';
+    }
+    h4.insertAdjacentHTML('afterend', '<div class="chart-series-ev">' + html + '</div>');
+  }
+
   var NO_ENGINE = '<span class="ev-none" title="The evidence engine did not load, so the series on this card carry no tier.">tier not stated</span> ';
   function reportNoEngine(n) {
     if (reported['no-engine']) return;
@@ -19532,16 +19699,26 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
         h4.insertAdjacentHTML('afterbegin', NO_ENGINE);
         continue;
       }
-      var tier = CHART_EV[id];
+      var entries = fromRegistry(id);
+      if (!entries && CHART_METRIC[id]) reportNoRegistry(id);
+      var tier = entries ? weakest(entries) : CHART_EV[id];
       if (!tier) {
         if (id && !UNGRADED[id]) reportUnmapped(id, h4);
         continue;
       }
-      h4.insertAdjacentHTML('afterbegin', MR.badge(tier, CITE[tier] || '') + ' ');
+      /* One metric ⇒ its OWN citation, which names the measure; several ⇒ the tier's words,
+         because no one metric's citation describes the card. */
+      var cite = entries && entries.length === 1 ? entries[0].reg.cite || CITE[tier] || '' : CITE[tier] || '';
+      h4.insertAdjacentHTML('afterbegin', MR.badge(tier, cite) + ' ');
+      if (entries && spansTiers(entries)) seriesRow(MR, card, h4, entries);
     }
   }
 
   function run() {
+    /* A realm with no DOM reads this file for its MAPS alone (the `tier parity` test group), and
+       `decorate` already refuses without a document. This line read `readyState` off it first, so
+       the module threw at evaluation and the maps never arrived. */
+    if (!global.document) return;
     if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', decorate, { once: true });
     else decorate();
     // re-assert once more after first paint in case a late script rebuilds a header
@@ -19549,7 +19726,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
   }
   run();
 
-  global.HrvChartBadges = { decorate: decorate, MAP: CHART_EV, UNGRADED: UNGRADED };
+  global.HrvChartBadges = { decorate: decorate, MAP: CHART_EV, UNGRADED: UNGRADED, METRIC: CHART_METRIC, RANK: RANK };
 })(typeof window !== 'undefined' ? window : this);
 </script>
   </main>

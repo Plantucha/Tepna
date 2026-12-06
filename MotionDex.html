@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3039a94ae4b3" data-compute-hash="afb32d3bc0d2">
+<html lang="en" data-manifest-hash="1f805e87bd73" data-compute-hash="96fc835efe5f">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1Ix7ae98wayCQQabz5w/OhcBA2ljc7WD6lWvWNlmklY=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BNBBs8Hkuht4kBW0ParCI0w6FC5s/HKipQlJ6fB6kto=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VhzrKVU4wQjNhmTpIKmM8T0jLvJLKn6+aXio/Tnl9/A=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v3.7.0</title>
@@ -4127,7 +4127,17 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
-      'rowsDropped'
+      'rowsDropped',
+      /* `coverage` on the per-element block, the twin of the `recording.coverage` key declared
+         above and the same content per night: `{ kind, spanSec, segments[], recordedSec, n,
+         source }`, which `dex-export.js coverageFromSegments` builds. Measured 2026-12-06 on a
+         two-segment OxyDex night — the scrub reported `scrubDropped: ["nights[].coverage"]`, so a
+         multi-night export left the app with no coverage on any night, and a ring dropout counted
+         as recorded time in the consumer. The envelope twin survived the same scrub, which is why
+         a single-night export kept its claim and every multi-night one lost it. It names no
+         device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
+         and `recording.startEpochMs` already state. */
+      'coverage'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
