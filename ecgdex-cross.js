@@ -463,9 +463,45 @@
   // crossNight() — injected into the builder — so numbers are unchanged.
   // Falls back to the legacy {doc,metrics,nights} block if the shared builder
   // isn't present (e.g. a partial bundle).
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-recording window with
+     6 absent values read `n: 14` and no key said which 6 went. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A gap between recordings reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     recording sorts last and the engine trends over the index, which is a real axis and not a
+     chronological one. */
+  function _ecgDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const s of items) {
+        const v = m.get(s);
+        const t = s && typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(fmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'ECGDex',
         nodeVersion: '1.1',
         unit: 'recording',
@@ -482,6 +518,7 @@
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _ecgDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -506,7 +543,7 @@
       }
       return row;
     });
-    return out;
+    return _ecgDroppedCensus(out, sorted);
   }
 
   global.ECGCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, fmtDateUTC, fmtDateTimeUTC, METRICS, ECG_DEFS };

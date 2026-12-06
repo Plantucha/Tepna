@@ -75,7 +75,15 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "immobileFrac": {
         "label": "Immobile time",
@@ -117,7 +125,15 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "sqiConf": {
         "label": "Signal quality",
@@ -159,7 +175,15 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "supineFrac": {
         "label": "Supine time",
@@ -204,7 +228,15 @@
         },
         "ownWeight": {
           "weightAbsentCount": 0
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "respRate": {
         "label": "Respiratory rate",
@@ -246,7 +278,15 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       }
     },
     "series": [

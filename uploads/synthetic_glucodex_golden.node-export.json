@@ -4545,7 +4545,15 @@
           "zT0Ms": 1777939200000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "gmi": {
         "label": "GMI",
@@ -4588,6 +4596,14 @@
           "zSaturated": false,
           "flag": null
         },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date",
         "gmiDays": [
           null,
           null,
@@ -4636,7 +4652,15 @@
           "zT0Ms": 1777939200000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "tir": {
         "label": "Time in Range",
@@ -4678,7 +4702,15 @@
           "zT0Ms": 1777939200000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "timeBelow": {
         "label": "Time Below",
@@ -4720,7 +4752,15 @@
           "zT0Ms": 1777939200000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "timeAbove": {
         "label": "Time Above",
@@ -4762,7 +4802,15 @@
           "zT0Ms": 1777939200000,
           "zSaturated": false,
           "flag": null
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       }
     },
     "series": [

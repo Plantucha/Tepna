@@ -279,7 +279,15 @@
           "zT0Ms": 1780556400000,
           "zSaturated": false,
           "flag": "above-1sigma"
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "sdnn": {
         "label": "SDNN",
@@ -321,7 +329,15 @@
           "zT0Ms": 1780556400000,
           "zSaturated": false,
           "flag": "above-2sigma"
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "hrRest": {
         "label": "Resting HR",
@@ -363,7 +379,15 @@
           "zT0Ms": 1780556400000,
           "zSaturated": false,
           "flag": "below-2sigma"
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "stress": {
         "label": "Stress",
@@ -405,7 +429,15 @@
           "zT0Ms": 1780556400000,
           "zSaturated": false,
           "flag": "below-1sigma"
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "hrvScore": {
         "label": "HRV Score",
@@ -447,7 +479,15 @@
           "zT0Ms": 1780556400000,
           "zSaturated": false,
           "flag": "above-1sigma"
-        }
+        },
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       }
     },
     "series": [

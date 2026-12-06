@@ -443,9 +443,51 @@
      fallback the other four cross modules carry.
      `unit:'recording'` — an HRVDex item is one Welltory measurement, as a PulseDex item is one
      reading; neither is a whole night. */
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-measurement window
+     with 6 absent values read `n: 14` and no key said which 6 went. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A gap between measurements reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     measurement sorts last and the engine trends over the index, which is a real axis and not a
+     chronological one. The stamp reader guards `_tMs` the way both arms above do. */
+  function _hrvFmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function _hrvDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const r of items) {
+        const v = m.get(r);
+        const t = r && typeof r._tMs === 'number' && isFinite(r._tMs) ? r._tMs : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_hrvFmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'HRVDex',
         nodeVersion: '1.0',
         unit: 'recording',
@@ -461,6 +503,7 @@
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _hrvDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     /* ∅ §6 — the former `(a._tMs || 0)` key read an undated entry as 1970-01-01, so it sorted
@@ -479,7 +522,7 @@
       const ser = sorted.map((r, i) => ({ x: i, t: r._tMs, v: m.get(r), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return out;
+    return _hrvDroppedCensus(out, sorted);
   }
 
   global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };

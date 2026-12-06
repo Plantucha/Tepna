@@ -83,7 +83,15 @@
         "weightCapHours": 6,
         "weighedHours": 0.5,
         "weighedNights": 3,
-        "unweighedNights": 0
+        "unweighedNights": 0,
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "usageHours": {
         "label": "Usage Hours",
@@ -130,7 +138,15 @@
         "weightCapHours": 6,
         "weighedHours": 0.5,
         "weighedNights": 3,
-        "unweighedNights": 0
+        "unweighedNights": 0,
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "largeLeakPct": {
         "label": "Large Leak %",
@@ -177,7 +193,15 @@
         "weightCapHours": 6,
         "weighedHours": 0.5,
         "weighedNights": 3,
-        "unweighedNights": 0
+        "unweighedNights": 0,
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "centralIndex": {
         "label": "Central Apnea Index",
@@ -224,7 +248,15 @@
         "weightCapHours": 6,
         "weighedHours": 0.5,
         "weighedNights": 3,
-        "unweighedNights": 0
+        "unweighedNights": 0,
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "odi": {
         "label": "ODI",
@@ -287,7 +319,15 @@
         "weightCapHours": 6,
         "weighedHours": 0.5,
         "weighedNights": 3,
-        "unweighedNights": 0
+        "unweighedNights": 0,
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       },
       "periodicBreathingPct": {
         "label": "Periodic Breathing",
@@ -334,7 +374,15 @@
         "weightCapHours": 6,
         "weighedHours": 0.5,
         "weighedNights": 3,
-        "unweighedNights": 0
+        "unweighedNights": 0,
+        "droppedItems": {
+          "n": 0,
+          "undated": 0,
+          "tMs": [],
+          "dates": []
+        },
+        "undatedKept": 0,
+        "orderBasis": "date"
       }
     },
     "series": [
