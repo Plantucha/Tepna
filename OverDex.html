@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="10699583b67f" data-compute-hash="99ef41a040f8"><head>
+<html lang="en" data-manifest-hash="66cb68b57d43" data-compute-hash="707d40691e1c"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JDa02iZtqoiCB1hBPrIPTX3NcaTmTVw3KWQBmG1JovU=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-Kq9JoDCJG2ucIGWMaMZXWFGaS4Yncc2QC4XXRHUW4c8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZrQ2UAqXqjzIUpH39554ojfrEV58tcL1YficqyOnPa4=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-n1Ve7hTTcZx/7zcFYrtlzPPEESAe5CRuyXbm5PCkBKE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-saVl4SACZEwrOeGiDMrnczh6nP3T/gFCKx5qLJxJeAw=' 'sha256-swPvgwHPDVDoXZIHagK0+vK6GhNUAVD77xFSnLRvi0U=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gw11lcv8blJcNbiMvb4s3sd7DfVjt6uoUruXL/aYluA=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JDa02iZtqoiCB1hBPrIPTX3NcaTmTVw3KWQBmG1JovU=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-Kq9JoDCJG2ucIGWMaMZXWFGaS4Yncc2QC4XXRHUW4c8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZrQ2UAqXqjzIUpH39554ojfrEV58tcL1YficqyOnPa4=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-n1Ve7hTTcZx/7zcFYrtlzPPEESAe5CRuyXbm5PCkBKE=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-swPvgwHPDVDoXZIHagK0+vK6GhNUAVD77xFSnLRvi0U=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -1100,7 +1100,17 @@
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
-      'rowsDropped'
+      'rowsDropped',
+      /* `coverage` on the per-element block, the twin of the `recording.coverage` key declared
+         above and the same content per night: `{ kind, spanSec, segments[], recordedSec, n,
+         source }`, which `dex-export.js coverageFromSegments` builds. Measured 2026-12-06 on a
+         two-segment OxyDex night — the scrub reported `scrubDropped: ["nights[].coverage"]`, so a
+         multi-night export left the app with no coverage on any night, and a ring dropout counted
+         as recorded time in the consumer. The envelope twin survived the same scrub, which is why
+         a single-night export kept its claim and every multi-night one lost it. It names no
+         device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
+         and `recording.startEpochMs` already state. */
+      'coverage'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -29455,6 +29465,16 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       // What the parser could not read ships with the night, clean case included (∅): a reader cannot
       // tell "counted, nothing dropped" from "no counter on this path" unless the clean case says so.
       rowsDropped: n.rowsDropped || null,
+      /* ∅ SPARSE COVERAGE TRAVELS WITH EVERY NIGHT, not with single-night exports alone (residue
+         `2026-12-05-a-multi-night-oxydex-export-states-no-per-night-coverage`). The night object has
+         carried `coverage` since INTEGRATOR-GAP-AWARE-OVERLAP part 2 (`:4235`), and the single-night
+         writer puts it on `recording.coverage` (`:10781`). This element wrote no `coverage` key, so
+         `adaptOxyDex` read null for every night of a multi-night export, `recSegments` fell back to
+         the envelope, and a ring dropout inside such a night counted as recorded time in the overlap
+         hours. The key rides the night it describes, where a coverage claim is a claim about ONE
+         recording. Written only when the night declares one, so a contiguous night's export bytes do
+         not move, and `null` is never spelled as a full-coverage number. */
+      ...(n.coverage ? { coverage: n.coverage } : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
       ...(n.startSource ? { startSource: n.startSource } : {}),
       ...(Array.isArray(n.clockSeams) && n.clockSeams.length ? { clockSeams: n.clockSeams } : {}),
@@ -34787,11 +34807,38 @@ __exports.OxyDex = window.OxyDex;
     return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds());
   }
 
+  /* EVC-1 (Shrike 288 F3) · THE ROWS THIS WRITER CANNOT PLACE ARE COUNTED.
+     `hrvEventsFromRows` returns early on a row whose `_tMs` is not finite, and the caller filters
+     the same rows out before it calls. Such a row can still carry a measured rMSSD or a Stress
+     score, so the export's `measurements` list keeps the number while `ganglior_events` drops the
+     impulse it would have raised. The counter below runs the SAME two tests on the undated rows, so
+     the count is the impulses lost and not the rows skipped. */
+  function hrvWithheldFromRows(rows) {
+    var wh = { 'no-row-stamp': 0 };
+    (rows || []).forEach(function (r) {
+      if (!r || _hrvStamped(r)) return;
+      if (Number.isFinite(r._rmssd) && r._rmssd > 0 && r._rmssd < 20) wh['no-row-stamp']++;
+      if (Number.isFinite(r._stress) && r._stress >= 70) wh['no-row-stamp']++;
+    });
+    return { n: wh['no-row-stamp'], byReason: wh };
+  }
+
+  /* EVC-1 · ONE PREDICATE FOR "THIS ROW CARRIES A STAMP", read by the event road and by the
+     withheld census beside it. `Number.isFinite`, never the global: this file's sentinel for an
+     unparsed stamp is NaN (`_rowFromSeed`), which both spellings reject, but a row handed in by an
+     outside caller of the published `HRVDex.eventsFromRows` carries `tMs: null`, and
+     `isFinite(null)` is TRUE. Such a row used to raise its impulses at `tMs: null`, which
+     `_hrvClockS` renders as 00:00:00 — a fabricated wall clock, against Clock Contract §2.6. The
+     two readers must agree, or an impulse is counted twice or not at all. */
+  function _hrvStamped(r) {
+    return Number.isFinite(r._tMs);
+  }
+
   // Shared event set — used by BOTH the app's exportGanglior AND HRVDex.compute.
   function hrvEventsFromRows(rows) {
     var ev = [];
     (rows || []).forEach(function (r) {
-      if (!r || !isFinite(r._tMs)) return;
+      if (!r || !_hrvStamped(r)) return;
       var tMs = r._tMs;
       if (isFinite(r._rmssd) && r._rmssd > 0 && r._rmssd < 20)
         // parasympathetic-low measurement (measured)
@@ -34913,6 +34960,9 @@ __exports.OxyDex = window.OxyDex;
     var t0 = dated.length ? dated[0]._tMs : null;
     var last = dated.length ? dated[dated.length - 1] : null;
     var ev = hrvEventsFromRows(dated);
+    /* EVC-1 · the census reads the WHOLE row list, never the dated subset, because the undated rows
+       are exactly the loss it reports. Both fields are unconditional. */
+    var evWh = hrvWithheldFromRows(rows);
     var BUS = 'ganglior';
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : typeof DexKernel !== 'undefined' && DexKernel ? { version: DexKernel.VERSION, hash: DexKernel.HASH } : null;
     var schema = {
@@ -35085,6 +35135,8 @@ __exports.OxyDex = window.OxyDex;
          the DSP loads the module, and tests/dex-tests.js holds that against the filesystem. */
       crossNight: dated.length && root && root.HRVCross && root.CrossNightEnvelope ? root.HRVCross.crossNightBlock(dated) : null,
       ganglior_events: ev,
+      nEventsWithheld: evWh.n,
+      eventsWithheldByReason: evWh.byReason,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
   }
@@ -35175,6 +35227,7 @@ __exports.OxyDex = window.OxyDex;
     return s ? _rowFromSeed(s) : null;
   };
   HRVDex.eventsFromRows = hrvEventsFromRows;
+  HRVDex.withheldFromRows = hrvWithheldFromRows;
   HRVDex.buildNodeExport = hrvBuildNodeExport;
   HRVDex.loadOwnExport = hrvLoadOwnExport; // SELF-INGEST reload (review-mode clinical view)
   // scrub-for-sharing → the SHARED dexScrubExport (D1); lazy delegate, co-load order irrelevant.
@@ -35238,6 +35291,7 @@ __exports.OxyDex = window.OxyDex;
     camqParaCount,
     _hrvClockS,
     hrvEventsFromRows,
+    hrvWithheldFromRows,
     hrvBuildNodeExport,
     _hrvRowsFromInput,
     _hrvUpdateExportHint,
@@ -38336,11 +38390,31 @@ __exports.HRVDex = window.HRVDex;
   // Lifted verbatim from pulsedex-app.js exportGanglior so the app, the unifier and
   // OverDex emit a byte-identical event set (relative+absolute hrv_drop floor,
   // stress_peak windows, and the short-reading single-event branch — §2 parity).
-  function pdEventsFromResult(r) {
+  /* EVC-1 (Shrike 288 F3) · AN EVENT NOBODY COULD PLACE IS COUNTED, NEVER DROPPED IN SILENCE.
+     The whole body sat under `if (t0 != null)`, so a recording with `t0Source: 'none'` returned `[]`
+     before it read the window list, and the export published that empty array with no count. An
+     empty list reads as a quiet night. The impulse tests now run on their own, and a test that
+     fires with no stamp raises a WITHHELD count under its own named reason instead of a push.
+     `census` is an OPTIONAL out-parameter, last in the signature, so the published
+     `PulseDex.eventsFromResult(r)` keeps its array return and its one-argument shape. */
+  function pdEventsFromResult(r, census) {
     const t0 = r.t0Ms,
       ev = [];
-    if (t0 != null) {
-      const wins = (r.windows || []).filter((w) => isFinite(w.rmssd) && isFinite(w.tMin));
+    const _wh = { 'no-date-anchor': 0, 'no-window-stamp': 0 };
+    {
+      /* A window with a measured rMSSD and no `tMin` is a measurement this road cannot place.
+         A window with no rMSSD measured nothing, so it is absent and not withheld.
+         ⚠️ `Number.isFinite`, NEVER the global `isFinite`: `isFinite(null)` is TRUE, because the
+         global coerces and `+null` is 0. `pdWindows` writes `{ rmssd: null, hr: null, reason }` for
+         every REFUSED window, so the global guard admitted those windows to `wins`. Two things
+         followed: the `rms` median ran over a list holding nulls, which the `(a, b) => a - b`
+         comparator sorts as zeros; and `w.rmssd < 0.7 * med` read `null` as 0, so a refused window
+         pushed an `hrv_drop` of its own at conf 0.92, with `meta.rmssd: null` beside it. That is
+         board #6802's defect on the window road — the comment below states the median's discipline
+         and the guard above it could not keep it. */
+      const measured = (r.windows || []).filter((w) => Number.isFinite(w.rmssd));
+      const wins = measured.filter((w) => Number.isFinite(w.tMin));
+      _wh['no-window-stamp'] = measured.length - wins.length;
       if (wins.length) {
         const rms = wins.map((w) => w.rmssd).sort((a, b) => a - b),
           /* ∅ A ZERO WINDOW-MEDIAN IS NO LEVEL TO DROP FROM (board #6802). The old `|| 1` put a
@@ -38353,43 +38427,58 @@ __exports.HRVDex = window.HRVDex;
              then Infinity. */
           med = rms[Math.floor(rms.length / 2)];
         wins.forEach((w) => {
-          const tMs = t0 + w.tMin * 60000,
+          const tMs = t0 == null ? null : t0 + w.tMin * 60000,
             st = stressEst(w.sdnn, w.rmssd);
-          if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25)
-            ev.push({
-              tMs,
-              t: _pdClockS(tMs),
-              impulse: 'hrv_drop',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (0.7 * med - w.rmssd) / (0.7 * med))).toFixed(2),
-              meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
-            });
+          if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25) {
+            if (tMs == null) _wh['no-date-anchor']++;
+            else
+              ev.push({
+                tMs,
+                t: _pdClockS(tMs),
+                impulse: 'hrv_drop',
+                node: 'PulseDex',
+                conf: +Math.max(0.4, Math.min(0.92, (0.7 * med - w.rmssd) / (0.7 * med))).toFixed(2),
+                meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
+              });
+          }
           /* ∅ N1-34's sibling on the EVENT road. `w.sdnn` is nullable, and `stressEst(null, rmssd)`
              used to answer 107.68 − 1.2295·rmssd — 76.9 at an rMSSD of 25 — so a window whose SDNN
              refused published a `stress_peak` impulse onto the bus from one measured number and one
              absent one. The estimator answers null now, and this road emits nothing. */
-          if (st != null && st >= 70)
-            ev.push({
-              tMs,
-              t: _pdClockS(tMs),
-              impulse: 'stress_peak',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
-              meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
-            });
+          if (st != null && st >= 70) {
+            if (tMs == null) _wh['no-date-anchor']++;
+            else
+              ev.push({
+                tMs,
+                t: _pdClockS(tMs),
+                impulse: 'stress_peak',
+                node: 'PulseDex',
+                conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
+                meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
+              });
+          }
         });
       } else if (r.rmssd != null) {
-        if (r.stress >= 70)
-          ev.push({
-            tMs: t0,
-            t: _pdClockS(t0),
-            impulse: 'stress_peak',
-            node: 'PulseDex',
-            conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
-            meta: { stress: r.stress, rmssd: r.rmssd, position: null }
-          });
-        else if (r.rmssd < 20) ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
+        if (r.stress >= 70) {
+          if (t0 == null) _wh['no-date-anchor']++;
+          else
+            ev.push({
+              tMs: t0,
+              t: _pdClockS(t0),
+              impulse: 'stress_peak',
+              node: 'PulseDex',
+              conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
+              meta: { stress: r.stress, rmssd: r.rmssd, position: null }
+            });
+        } else if (r.rmssd < 20) {
+          if (t0 == null) _wh['no-date-anchor']++;
+          else ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
+        }
       }
+    }
+    if (census && typeof census === 'object') {
+      census.n = _wh['no-date-anchor'] + _wh['no-window-stamp'];
+      census.byReason = _wh;
     }
     ev.sort((a, b) => a.tMs - b.tMs);
     return ev;
@@ -38404,7 +38493,11 @@ __exports.HRVDex = window.HRVDex;
   //   opts.generated  — ISO string (defaults to now at call time)
   function pdBuildNodeExport(r, opts) {
     opts = opts || {};
-    const ev = pdEventsFromResult(r);
+    /* EVC-1 · the export states how many impulses the writer withheld, and why. The two fields are
+       UNCONDITIONAL: a block that appears only when something was lost lets a reader count an
+       absent block as a night that lost nothing. */
+    const _evWh = {};
+    const ev = pdEventsFromResult(r, _evWh);
     const schema = {
       name: 'ganglior.node-export',
       version: '2.0',
@@ -38609,6 +38702,8 @@ __exports.HRVDex = window.HRVDex;
       // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
       summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal, artifactPct: r.artifactPct ?? null },
       ganglior_events: ev,
+      nEventsWithheld: _evWh.n,
+      eventsWithheldByReason: _evWh.byReason,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
   }

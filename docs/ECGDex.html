@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5b0885b04047" data-compute-hash="775a1db3b3a1">
+<html lang="en" data-manifest-hash="10dd00309556" data-compute-hash="bb1be10286cb">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-WS4p6Qkz0ImrVCK1Wc31s7B+tZr03bCBrWVkLipBZE0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-ZrQ2UAqXqjzIUpH39554ojfrEV58tcL1YficqyOnPa4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-iVhZWfCVdmasfjJu77loDk3Kx1qw5MikfGsCVK/Z+I0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-WS4p6Qkz0ImrVCK1Wc31s7B+tZr03bCBrWVkLipBZE0=' 'sha256-X8zUs0XMvO8neK98Wb8LRLo/f80DisUg4i8wa3yNOFc=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-Zhju4RhTMURA1jVuVQ3LcZZlwV+KGNu498sMpHoe69g=' 'sha256-ZrQ2UAqXqjzIUpH39554ojfrEV58tcL1YficqyOnPa4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-w+K4SClv2KqkqS1q3YkYrs1abMotyr4n5k3ifd3W5es=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.7.0</title>
@@ -4848,7 +4848,17 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
-      'rowsDropped'
+      'rowsDropped',
+      /* `coverage` on the per-element block, the twin of the `recording.coverage` key declared
+         above and the same content per night: `{ kind, spanSec, segments[], recordedSec, n,
+         source }`, which `dex-export.js coverageFromSegments` builds. Measured 2026-12-06 on a
+         two-segment OxyDex night — the scrub reported `scrubDropped: ["nights[].coverage"]`, so a
+         multi-night export left the app with no coverage on any night, and a ring dropout counted
+         as recorded time in the consumer. The envelope twin survived the same scrub, which is why
+         a single-night export kept its claim and every multi-night one lost it. It names no
+         device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
+         and `recording.startEpochMs` already state. */
+      'coverage'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -13892,6 +13902,13 @@ __exports.erf = erf; __exports.loadWeights = loadWeights; __exports.loadMembers 
  * and the fitted formula (30 s, behind its switch) stay as they are. This module maps no class onto
  * the rule stager's vocabulary: `light` is not N1 or N2.
  *
+ * EACH EPOCH RECORD NAMES ITS OWN POPULATION (Shrike report 342). `nMeasured` and `nInputs` count
+ * the ruled block's measured columns in that epoch against the whole ruled block, and the answer
+ * carries `ruledPrefix`, `ruledInputs`, `spanSec` and `presenceScope`. The presence flags the network
+ * reads are night-global, so `presenceScope` says so rather than leaving a reader to assume an epoch
+ * scope. A policy prefix the layout does not produce refuses the night by name: the rule weighs no
+ * column, and a rule that cannot run publishes no stage.
+ *
  * THE REFUSAL POLICY IS THE NODE'S AND IT IS HANDED IN. `ECGDSP.ECG_STAGE_POLICY` is the ruling the
  * formula path already obeys (board #10180). The caller passes that object, so the two engines
  * cannot refuse under two rules, and this file holds no second copy of a threshold. §∅: a refused
@@ -14036,12 +14053,32 @@ function netOpen(parsed, beats, spanSec, policy, F) {
     return { answer: { err: 'the feature block refused the night: ' + ((e && e.message) || String(e)) } };
   }
   const T = tensor.T;
+  /* THE RULED COLUMN FAMILY, READ BEFORE ANY ANSWER (Shrike report 342). Two modules hold this pair:
+     the node writes the prefix into the policy, and the feature block names the columns. The old
+     epoch loop guarded the division with `cols.length &&`, so a prefix the layout never produces
+     refused NO epoch and every epoch reached the strip with `reason: null`. A rule that cannot run
+     refuses the night here instead (CLAUDE.md §∅), and `tests/ecgdex-stager-tests.mjs` holds the pair. */
+  const cols = [];
+  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(policy.epoch.prefix)) cols.push(j);
+  if (!cols.length)
+    return {
+      answer: {
+        err: 'the refusal policy weighs the column family "' + policy.epoch.prefix + '", which this layout does not produce'
+      }
+    };
   const base = {
     engine: 'net',
     id: parsed.id,
     classes: parsed.classes,
     nEpochs: T,
     epochSec: ECG_NET_EPOCH_S,
+    spanSec: spanSec,
+    /* THE POPULATION OF THE EPOCH RULE, beside the answers it rules. `presenceScope` names the reach
+       of the presence flags the network reads: one flag per block for the WHOLE night, so an epoch
+       inside a wholly absent stretch still carries its block's night-global flag. */
+    ruledPrefix: policy.epoch.prefix,
+    ruledInputs: cols.length,
+    presenceScope: 'night-global',
     limits: ECG_NET_LIMITS,
     members: parsed.members.length,
     release: parsed.source ? `${parsed.source.project || ''} ${parsed.source.release || ''}`.trim() : null,
@@ -14051,20 +14088,29 @@ function netOpen(parsed, beats, spanSec, policy, F) {
   /* THE NIGHT RULES, IN THE RULED ORDER, and the first that fires names every epoch. */
   for (const rule of policy.night) {
     if (!blockMeasured(feat, rule.prefix)) {
-      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason }));
+      /* A NIGHT RULE FIRES BEFORE THE EPOCH RULE RUNS, so no epoch of this answer holds a measured
+         count. `nMeasured` travels as `null` rather than as a 0 that reads as a measurement. */
+      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason, nMeasured: null, nInputs: cols.length }));
       return { answer: { ...base, epochs, scored: 0, refused: T } };
     }
   }
-  /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch. */
-  const cols = [];
-  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(policy.epoch.prefix)) cols.push(j);
+  /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch.
+     `measuredAt` holds the other half of that fraction, and the fitted formula of this node already
+     publishes it (`nMeasured` and `nInputs`, `stage-formula.js`). The tensor wrote `miss / kk` into
+     the network's own miss channel and then dropped it, so a stage over an epoch at 49 % absent
+     reached the strip with `reason: null`, which reads as measured. The network reads the same
+     tensor it was fitted on, and neither count enters it. */
   const refusedAt = new Uint8Array(T);
+  const measuredAt = new Int32Array(T);
   for (let t = 0; t < T; t++) {
     let miss = 0;
     for (const j of cols) if (!Number.isFinite(feat.X[t * feat.k + j])) miss++;
-    if (cols.length && miss / cols.length >= policy.epoch.threshold) refusedAt[t] = 1;
+    measuredAt[t] = cols.length - miss;
+    if (miss / cols.length >= policy.epoch.threshold) refusedAt[t] = 1;
   }
-  return { job: { parsed, base, X: tensor.X, T, K: parsed.classes.length, refusedAt, reason: policy.epoch.reason, sum: new Float64Array(T * parsed.classes.length), next: 0 } };
+  return {
+    job: { parsed, base, X: tensor.X, T, K: parsed.classes.length, refusedAt, measuredAt, nInputs: cols.length, reason: policy.epoch.reason, sum: new Float64Array(T * parsed.classes.length), next: 0 }
+  };
 }
 function netStep(job) {
   const m = job.parsed.members[job.next];
@@ -14074,13 +14120,17 @@ function netStep(job) {
   return job.next < job.parsed.members.length;
 }
 function netFinish(job) {
-  const { T, K, sum, refusedAt, parsed } = job;
+  const { T, K, sum, refusedAt, measuredAt, nInputs, parsed } = job;
   const n = parsed.members.length;
   const epochs = new Array(T);
   let scored = 0;
   for (let t = 0; t < T; t++) {
+    /* EVERY RECORD CARRIES ITS OWN POPULATION, refused or scored (Shrike report 342). `nMeasured`
+       counts the ruled block's measured columns in THIS epoch, and `nInputs` is the whole ruled
+       block. A reader needs no threshold to see how much of the epoch the answer rests on. */
+    const pop = { nMeasured: measuredAt[t], nInputs: nInputs };
     if (refusedAt[t]) {
-      epochs[t] = { stage: null, posterior: null, reason: job.reason };
+      epochs[t] = { stage: null, posterior: null, reason: job.reason, ...pop };
       continue;
     }
     const post = new Array(K);
@@ -14089,7 +14139,7 @@ function netFinish(job) {
       post[c] = sum[t * K + c] / n;
       if (post[c] > post[arg]) arg = c;
     }
-    epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null };
+    epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null, ...pop };
     scored++;
   }
   return { ...job.base, epochs, scored, refused: T - scored };

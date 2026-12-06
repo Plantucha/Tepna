@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="48a0a69887ad" data-compute-hash="357b5d5a49f6"><head>
+<html lang="en" data-manifest-hash="a45109af9c3f" data-compute-hash="6ff07aa3a986"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UV6gmFxrNBdoVaSBT4MS9bZ+k6lelRcR24bEoucY824=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-thXrtVoQ7UVthtRPk2QdEfCqmjAjEC3KeqrY0rfUqBs=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UV6gmFxrNBdoVaSBT4MS9bZ+k6lelRcR24bEoucY824=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-thXrtVoQ7UVthtRPk2QdEfCqmjAjEC3KeqrY0rfUqBs=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.7.0</title>
@@ -11317,11 +11317,31 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   // Lifted verbatim from pulsedex-app.js exportGanglior so the app, the unifier and
   // OverDex emit a byte-identical event set (relative+absolute hrv_drop floor,
   // stress_peak windows, and the short-reading single-event branch — §2 parity).
-  function pdEventsFromResult(r) {
+  /* EVC-1 (Shrike 288 F3) · AN EVENT NOBODY COULD PLACE IS COUNTED, NEVER DROPPED IN SILENCE.
+     The whole body sat under `if (t0 != null)`, so a recording with `t0Source: 'none'` returned `[]`
+     before it read the window list, and the export published that empty array with no count. An
+     empty list reads as a quiet night. The impulse tests now run on their own, and a test that
+     fires with no stamp raises a WITHHELD count under its own named reason instead of a push.
+     `census` is an OPTIONAL out-parameter, last in the signature, so the published
+     `PulseDex.eventsFromResult(r)` keeps its array return and its one-argument shape. */
+  function pdEventsFromResult(r, census) {
     const t0 = r.t0Ms,
       ev = [];
-    if (t0 != null) {
-      const wins = (r.windows || []).filter((w) => isFinite(w.rmssd) && isFinite(w.tMin));
+    const _wh = { 'no-date-anchor': 0, 'no-window-stamp': 0 };
+    {
+      /* A window with a measured rMSSD and no `tMin` is a measurement this road cannot place.
+         A window with no rMSSD measured nothing, so it is absent and not withheld.
+         ⚠️ `Number.isFinite`, NEVER the global `isFinite`: `isFinite(null)` is TRUE, because the
+         global coerces and `+null` is 0. `pdWindows` writes `{ rmssd: null, hr: null, reason }` for
+         every REFUSED window, so the global guard admitted those windows to `wins`. Two things
+         followed: the `rms` median ran over a list holding nulls, which the `(a, b) => a - b`
+         comparator sorts as zeros; and `w.rmssd < 0.7 * med` read `null` as 0, so a refused window
+         pushed an `hrv_drop` of its own at conf 0.92, with `meta.rmssd: null` beside it. That is
+         board #6802's defect on the window road — the comment below states the median's discipline
+         and the guard above it could not keep it. */
+      const measured = (r.windows || []).filter((w) => Number.isFinite(w.rmssd));
+      const wins = measured.filter((w) => Number.isFinite(w.tMin));
+      _wh['no-window-stamp'] = measured.length - wins.length;
       if (wins.length) {
         const rms = wins.map((w) => w.rmssd).sort((a, b) => a - b),
           /* ∅ A ZERO WINDOW-MEDIAN IS NO LEVEL TO DROP FROM (board #6802). The old `|| 1` put a
@@ -11334,43 +11354,58 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
              then Infinity. */
           med = rms[Math.floor(rms.length / 2)];
         wins.forEach((w) => {
-          const tMs = t0 + w.tMin * 60000,
+          const tMs = t0 == null ? null : t0 + w.tMin * 60000,
             st = stressEst(w.sdnn, w.rmssd);
-          if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25)
-            ev.push({
-              tMs,
-              t: _pdClockS(tMs),
-              impulse: 'hrv_drop',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (0.7 * med - w.rmssd) / (0.7 * med))).toFixed(2),
-              meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
-            });
+          if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25) {
+            if (tMs == null) _wh['no-date-anchor']++;
+            else
+              ev.push({
+                tMs,
+                t: _pdClockS(tMs),
+                impulse: 'hrv_drop',
+                node: 'PulseDex',
+                conf: +Math.max(0.4, Math.min(0.92, (0.7 * med - w.rmssd) / (0.7 * med))).toFixed(2),
+                meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
+              });
+          }
           /* ∅ N1-34's sibling on the EVENT road. `w.sdnn` is nullable, and `stressEst(null, rmssd)`
              used to answer 107.68 − 1.2295·rmssd — 76.9 at an rMSSD of 25 — so a window whose SDNN
              refused published a `stress_peak` impulse onto the bus from one measured number and one
              absent one. The estimator answers null now, and this road emits nothing. */
-          if (st != null && st >= 70)
-            ev.push({
-              tMs,
-              t: _pdClockS(tMs),
-              impulse: 'stress_peak',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
-              meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
-            });
+          if (st != null && st >= 70) {
+            if (tMs == null) _wh['no-date-anchor']++;
+            else
+              ev.push({
+                tMs,
+                t: _pdClockS(tMs),
+                impulse: 'stress_peak',
+                node: 'PulseDex',
+                conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
+                meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
+              });
+          }
         });
       } else if (r.rmssd != null) {
-        if (r.stress >= 70)
-          ev.push({
-            tMs: t0,
-            t: _pdClockS(t0),
-            impulse: 'stress_peak',
-            node: 'PulseDex',
-            conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
-            meta: { stress: r.stress, rmssd: r.rmssd, position: null }
-          });
-        else if (r.rmssd < 20) ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
+        if (r.stress >= 70) {
+          if (t0 == null) _wh['no-date-anchor']++;
+          else
+            ev.push({
+              tMs: t0,
+              t: _pdClockS(t0),
+              impulse: 'stress_peak',
+              node: 'PulseDex',
+              conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
+              meta: { stress: r.stress, rmssd: r.rmssd, position: null }
+            });
+        } else if (r.rmssd < 20) {
+          if (t0 == null) _wh['no-date-anchor']++;
+          else ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
+        }
       }
+    }
+    if (census && typeof census === 'object') {
+      census.n = _wh['no-date-anchor'] + _wh['no-window-stamp'];
+      census.byReason = _wh;
     }
     ev.sort((a, b) => a.tMs - b.tMs);
     return ev;
@@ -11385,7 +11420,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   //   opts.generated  — ISO string (defaults to now at call time)
   function pdBuildNodeExport(r, opts) {
     opts = opts || {};
-    const ev = pdEventsFromResult(r);
+    /* EVC-1 · the export states how many impulses the writer withheld, and why. The two fields are
+       UNCONDITIONAL: a block that appears only when something was lost lets a reader count an
+       absent block as a night that lost nothing. */
+    const _evWh = {};
+    const ev = pdEventsFromResult(r, _evWh);
     const schema = {
       name: 'ganglior.node-export',
       version: '2.0',
@@ -11590,6 +11629,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
       summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal, artifactPct: r.artifactPct ?? null },
       ganglior_events: ev,
+      nEventsWithheld: _evWh.n,
+      eventsWithheldByReason: _evWh.byReason,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
   }
@@ -16361,7 +16402,17 @@ Object.assign(window, {
       /* `rowsDropped` on the night element, declared with the `recording` twin above and on the
          same measurement. OxyDex publishes the count per night, HRVDex and GlucoDex publish it per
          recording, so one key needs declaring in both sets. */
-      'rowsDropped'
+      'rowsDropped',
+      /* `coverage` on the per-element block, the twin of the `recording.coverage` key declared
+         above and the same content per night: `{ kind, spanSec, segments[], recordedSec, n,
+         source }`, which `dex-export.js coverageFromSegments` builds. Measured 2026-12-06 on a
+         two-segment OxyDex night — the scrub reported `scrubDropped: ["nights[].coverage"]`, so a
+         multi-night export left the app with no coverage on any night, and a ring dropout counted
+         as recorded time in the consumer. The envelope twin survived the same scrub, which is why
+         a single-night export kept its claim and every multi-night one lost it. It names no
+         device: `segments[].startMs` is the floating wall-clock instant that the declared `t0Ms`
+         and `recording.startEpochMs` already state. */
+      'coverage'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
