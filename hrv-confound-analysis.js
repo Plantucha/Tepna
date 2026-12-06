@@ -387,17 +387,29 @@
     return p == null ? '' : p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : 'n.s.';
   }
   var RESULT = null;
+  /* PRF-1 (Shrike 339) · a patient with no profile age has no place on an age axis. JavaScript reads a
+     null age as 0 in a mean, a design column and a reference line, so every age term runs over the
+     patients WITH an age, and the page and the result name how many it left out. */
+  function agedOf(pts) {
+    var aged = pts.filter(function (p) {
+      return p.age != null && isFinite(p.age);
+    });
+    return { aged: aged, ageAbsentN: pts.length - aged.length };
+  }
   function analyze() {
     var n = PTS.length;
-    $('hN').textContent = n;
+    var AG = agedOf(PTS),
+      AGED = AG.aged,
+      ageAbsentN = AG.ageAbsentN;
+    $('hN').textContent = n + (ageAbsentN ? ' (' + ageAbsentN + ' without an age)' : '');
     if (!n) return;
-    var ages = PTS.map(function (p) {
+    var ages = AGED.map(function (p) {
         return p.age;
       }),
-      ahis = PTS.map(function (p) {
+      ahis = AGED.map(function (p) {
         return p.ahi;
       }),
-      ys = PTS.map(function (p) {
+      ys = AGED.map(function (p) {
         return p.rmssd;
       });
     var mAge = mean(ages),
@@ -407,7 +419,7 @@
     // Predictors mean-centred so the interaction is low-collinearity and the main
     // effects read at the cohort mean. This keeps all N — the effect-modification
     // question is answered by ONE coefficient (b3), not fragile age-stratified subgroups.
-    var X = PTS.map(function (p) {
+    var X = AGED.map(function (p) {
       var a = p.age - mAge,
         b = p.ahi - mAhi;
       return [1, a, b, a * b];
@@ -462,7 +474,9 @@
         '<div class="muted" style="margin-top:10px;font-size:11.5px;line-height:1.65">' +
         'Full cohort, n = ' +
         fit.n +
-        ' nights · R² = ' +
+        ' nights' +
+        (ageAbsentN ? ' (' + ageAbsentN + ' without an age left out)' : '') +
+        ' · R² = ' +
         fit.r2.toFixed(3) +
         ' (adj ' +
         fit.adjR2.toFixed(3) +
@@ -491,7 +505,7 @@
     } else $('regOut').textContent = 'insufficient data';
 
     // healthy (AHI<5) age reference for the age-adjusted screen
-    var healthy = PTS.filter(function (p) {
+    var healthy = AGED.filter(function (p) {
       return p.ahi < 5;
     });
     var ref = ols(
@@ -518,12 +532,16 @@
       return -p.rmssd;
     });
     var adjRefused = !ref;
-    var adjScore = PTS.map(function (p) {
+    // the adjusted arm scores only the patients with an age; the raw arm never read age and keeps all n
+    var adjPos = AGED.map(function (p) {
+      return p.ahi >= 15;
+    });
+    var adjScore = AGED.map(function (p) {
       var e = expectedFor(p.age);
       return e == null ? null : -(p.rmssd - e);
     });
     var rRaw = roc(rawScore, pos),
-      rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, pos);
+      rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, adjPos);
     $('hAuc').textContent = (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + ' → ' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
     $('rocTag').textContent = 'AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + '→' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
 
@@ -539,6 +557,8 @@
 
     RESULT = {
       n: n,
+      nAged: AGED.length,
+      ageAbsentN: ageAbsentN,
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       model: fit
@@ -574,6 +594,7 @@
   // ── figures ──
   var SEV_COLOR = { none: '#39D98A', mild: '#3DE0D0', mod: '#FFB84D', severe: '#FF6B7A' };
   function ageColor(a) {
+    if (a == null || !isFinite(a)) return '#8a94a3'; // no age: grey, never the colour of age 20
     var t = Math.max(0, Math.min(1, (a - 20) / 65));
     return 'hsl(' + Math.round(200 - t * 200) + ',70%,60%)';
   }
@@ -656,6 +677,7 @@
     var st = ptStyle();
     ctx.globalAlpha = st.a;
     PTS.forEach(function (p) {
+      if (p.age == null || !isFinite(p.age)) return; // no age: no place on the age axis
       ctx.fillStyle = SEV_COLOR[p.sev];
       dot(ctx, X(p.age), Y(p.rmssd), st);
     });

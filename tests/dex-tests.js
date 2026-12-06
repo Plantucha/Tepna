@@ -140054,9 +140054,45 @@
         /* ── HF-1 · no healthy-arm reference ⇒ the adjusted ROC refuses, it does not score ───── */
         T.eq('§∅ · the expected-rMSSD line is null when there is NO reference to draw it from', hf.split('return ref ? ref.slope * age + ref.intercept : null;').length - 1, 1);
         T.eq('…and the refusal is named once, where the ROC reads it', hf.split('var adjRefused = !ref;').length - 1, 1);
-        T.eq('…so the adjusted arm carries a null AUC rather than a score over fabricated expectations', hf.split('rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, pos)').length - 1, 1);
+        T.eq('…so the adjusted arm carries a null AUC rather than a score over fabricated expectations', hf.split('rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, adjPos)').length - 1, 1);
         T.eq('control · the RAW arm never depended on the reference and still scores', hf.split('rRaw = roc(rawScore, pos),').length - 1, 1);
         T.eq('control · no `|| 0` slips into the expected-value read', hf.split('ref.slope * age + ref.intercept || 0').length - 1, 0);
+
+        /* ── PRF-1 (Shrike 339) · an absent age is left out of every age term, and counted ────── */
+        var agedOf = fnFrom(hf, '  function agedOf(pts) {', 'agedOf', [], []);
+        T.ok('PRF-1 · the agedOf anchor is extractable', !!agedOf);
+        if (agedOf) {
+          var AG = agedOf([{ age: 40 }, { age: null }, { age: 61 }, { age: undefined }, { age: NaN }]);
+          T.eq(
+            'PRF-1 · a null, undefined or NaN age is left out of the aged set',
+            AG.aged.map(function (p) {
+              return p.age;
+            }),
+            [40, 61]
+          );
+          T.eq('PRF-1 · …and the left-out patients are counted', AG.ageAbsentN, 3);
+          T.eq('PRF-1 · control · a measured age of 0 stays (only absence is left out)', agedOf([{ age: 0 }]).ageAbsentN, 0);
+        }
+        T.eq('PRF-1 · the design matrix reads the aged set, never PTS', hf.split('var X = AGED.map(function (p) {').length - 1, 1);
+        T.eq('PRF-1 · the healthy reference reads the aged set', hf.split('var healthy = AGED.filter(function (p) {').length - 1, 1);
+        T.eq('PRF-1 · the adjusted ROC scores the aged set against its own labels', hf.split('roc(adjScore, adjPos)').length - 1, 1);
+        T.eq('PRF-1 · the result names the left-out count', hf.split('ageAbsentN: ageAbsentN,').length - 1, 1);
+      }
+
+      /* ── PRF-1 (Shrike 324) · dex-profile `_yn` reads an unknown token as null, never as "no" ─── */
+      var dp = read('dex-profile.js');
+      T.ok('dex-profile.js is readable', !!dp, dp ? dp.length + ' bytes' : 'absent');
+      if (dp) {
+        var yn = fnFrom(dp, '  function _yn(v) {', '_yn', [], []);
+        T.ok('PRF-1 · the _yn anchor is extractable', !!yn);
+        if (yn) {
+          T.eq('PRF-1 · an unknown token is unread (null), not a stated no', yn('maybe'), null);
+          T.eq('PRF-1 · …a number is unread too', yn(1), null);
+          T.eq('PRF-1 · …and an empty string', yn(''), null);
+          T.eq('PRF-1 · control · the three yes spellings still read yes', [yn(true), yn('yes'), yn('true')], ['yes', 'yes', 'yes']);
+          T.eq('PRF-1 · control · the three no spellings read no', [yn(false), yn('no'), yn('false')], ['no', 'no', 'no']);
+          T.eq('PRF-1 · control · null stays null', yn(null), null);
+        }
       }
 
       /* ── CH-1 · a within-patient card may print only the within-patient r ──────────────────── */
