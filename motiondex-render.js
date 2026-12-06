@@ -71,8 +71,14 @@
   // fallback !== false matches every sibling render helper (oxy/pulse/ppg/ecg/gluco/hrv). MotionDex
   // was the fleet's sole hardcoded `false`, which fails OPEN: an unresolved label returned '' and the
   // number rendered UNBADGED — the bug CLAUDE.md's coverage mandate rates as severe as a wrong unit.
+  /* ∅ AN ABSENT ENGINE DREW AN UNGRADED NUMBER IN SILENCE (BD-1, board finding 314). The two
+     engine halves both answered '' here, and every caller reads '' as "no disc belongs on this
+     one" — the shape the registry uses for a separator. The absence says so now, in the form
+     `integrator-render.js:1511` uses for a slot that carries no disc. A '' the registry itself
+     returns keeps its meaning. */
   function evBadge(label, fallback) {
-    return global.MotionRegistry ? global.MotionRegistry.badgeForLabel(label, fallback !== false) : '';
+    if (global.MotionRegistry && global.MetricRegistry) return global.MotionRegistry.badgeForLabel(label, fallback !== false);
+    return '<span class="ev-none" title="The evidence engine did not load, so this number carries no tier.">tier not stated</span>';
   }
   // fleet .kpi tile — badge LEADS the label inside .kpi-label > .kpi-ev (the cohesion-gated pattern)
   function kpi(label, val, sub) {

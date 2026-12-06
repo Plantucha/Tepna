@@ -145,18 +145,50 @@
     console.warn('[HrvChartBadges] canvas "' + id + '" on the card "' + title + '" has no CHART_EV tier and no UNGRADED entry \u2014 it renders with no evidence disc');
   }
 
+  /* ∅ A CARD WHOSE TITLE IS NOT A DIRECT CHILD took the same exit as a card already badged (BD-1,
+     board finding 323). One guard answered two questions, and the second case is a real miss that
+     `reportUnmapped` could not state, because that line needs the `h4` it did not find. */
+  function reportNoTitle(id) {
+    var key = 'no-title:' + id;
+    if (reported[key]) return;
+    reported[key] = 1;
+    if (typeof console === 'undefined' || !console || typeof console.warn !== 'function') return;
+    console.warn('[HrvChartBadges] the card holding canvas "' + id + '" carries no direct-child h4, so no disc could be placed on it \u2014 it renders with no evidence disc');
+  }
+
+  /* ∅ AN ABSENT ENGINE DREW EVERY CARD BARE, IN SILENCE. `decorate` is the only surface that puts a
+     disc on a chart card, so one early return left a full page of series with no tier and no line
+     to read. The words go on the card itself, in the form `integrator-render.js:1511` uses for a
+     slot that carries no disc, and the console states the count once. */
+  var NO_ENGINE = '<span class="ev-none" title="The evidence engine did not load, so the series on this card carry no tier.">tier not stated</span> ';
+  function reportNoEngine(n) {
+    if (reported['no-engine']) return;
+    reported['no-engine'] = 1;
+    if (typeof console === 'undefined' || !console || typeof console.warn !== 'function') return;
+    console.warn('[HrvChartBadges] metric-registry.js did not load, so ' + n + ' chart card(s) carry no evidence disc');
+  }
+
   function decorate() {
     var MR = global.MetricRegistry,
       doc = global.document;
-    if (!MR || !doc) return;
-    injectCss();
+    if (!doc) return;
+    if (MR) injectCss();
     var cards = doc.querySelectorAll('.chart-card');
+    if (!MR) reportNoEngine(cards.length);
     for (var i = 0; i < cards.length; i++) {
       var card = cards[i];
       var h4 = card.querySelector(':scope > h4');
-      if (!h4 || h4.querySelector('.ev')) continue; // none or already badged
       var cv = card.querySelector('canvas');
       var id = cv && cv.id ? cv.id : '';
+      if (h4 && (h4.querySelector('.ev') || h4.querySelector('.ev-none'))) continue; // already stated
+      if (!h4) {
+        if (id && !UNGRADED[id]) reportNoTitle(id);
+        continue;
+      }
+      if (!MR) {
+        h4.insertAdjacentHTML('afterbegin', NO_ENGINE);
+        continue;
+      }
       var tier = CHART_EV[id];
       if (!tier) {
         if (id && !UNGRADED[id]) reportUnmapped(id, h4);

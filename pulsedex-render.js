@@ -17,11 +17,20 @@ const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
 // registry is unloaded. Global so overview/app can call it too.
+/* ∅ A SILENT NO-OP DRAWS AN UNGRADED NUMBER (BD-1, board finding 314). An absent engine and a
+   throwing one both answered '', which every caller reads as "no disc belongs on this one" — the
+   answer the registry gives a separator. Each of those two states names itself now, in the form
+   `integrator-render.js:1511` uses for a slot that carries no disc. A '' that the registry itself
+   returns still means what it always meant. */
+function _pdEvWords(why) {
+  return '<span class="ev-none" title="' + why + '">tier not stated</span>';
+}
 function evBadge(label, fallback) {
+  if (!window.PulseRegistry || !window.MetricRegistry) return _pdEvWords('The evidence engine did not load, so this number carries no tier.');
   try {
-    return (window.PulseRegistry && window.PulseRegistry.badgeForLabel(label, fallback !== false)) || '';
+    return window.PulseRegistry.badgeForLabel(label, fallback !== false) || '';
   } catch {
-    return '';
+    return _pdEvWords('The evidence engine could not resolve this label, so the number carries no tier.');
   }
 }
 
@@ -32,10 +41,11 @@ function evBadge(label, fallback) {
    cite, and the engine draws the disc, so no surface hardcodes disc CSS. */
 function tierBadge(tier, cite) {
   try {
-    return window.MetricRegistry ? window.MetricRegistry.badge(tier, cite || '') : '';
+    if (window.MetricRegistry) return window.MetricRegistry.badge(tier, cite || '');
   } catch {
-    return '';
+    /* fall through to the words below — a throwing engine is an absent one */
   }
+  return _pdEvWords('The evidence engine did not load, so this number carries no tier.');
 }
 
 /* SNS/PSNS are NULL when HF = 0 (DEEP-AUDIT-III-FOLLOWUPS §1.3, decided 2026-07-28 — the DSP no longer
