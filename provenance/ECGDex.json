@@ -28,7 +28,7 @@
       "inputHashes": {
         "Polar_H10_AAAAAAAA_20260617_010615_ECG_clip.txt": "b7b3f88e84ff3821"
       },
-      "verifiedUnder": "5548f0f7ec98"
+      "verifiedUnder": "fc4d0f87a52f"
     },
     "synthetic_ecgdex_golden.node-export.json": {
       "bundle": "ECGDex.html",
