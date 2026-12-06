@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c675ba2f827b" data-compute-hash="50571096018b">
+<html lang="en" data-manifest-hash="7b9852aaee95" data-compute-hash="56acb216af1b">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3lcNRt4NgywobNDFAREQ8KxW1fG0MJ06S+pMZCYYNX4=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-bQFj2+kgcOMLe9tsqofRJ+u8x/sIMnNCpNbwOWu/zgE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3lcNRt4NgywobNDFAREQ8KxW1fG0MJ06S+pMZCYYNX4=' 'sha256-4rOXXYmfueRpm+DSqkM1MkPmHwlHxnPuzyw4YCsdHnQ=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.7.0</title>
@@ -24179,9 +24179,48 @@ __exports.PpgDex = window.PpgDex;
     const pct = s == null ? null : s.analyzablePct;
     return typeof pct === 'number' && isFinite(pct) ? Math.max(0.05, pct / 100) : null;
   }
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-session fold with 6
+     absent values read `n: 14` and no key said which 6 went. `weightAbsentCount` beside it counts
+     an absent WEIGHT, which is a different fact and names no session. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A session missing from one metric reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     session sorts last in both arms above and the engine trends over the index, which is a real axis
+     and not a chronological one. */
+  function _ppgDroppedCensus(block, items) {
+    var rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (var id in PPG_DEFS) {
+      var row = rows[id];
+      if (!row || typeof row !== 'object') continue;
+      var dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      var undatedKept = 0;
+      var get = PPG_DEFS[id].get;
+      for (var i = 0; i < items.length; i++) {
+        var v = get(items[i]);
+        var raw = ppgSessionT0(items[i]);
+        var t = typeof raw === 'number' && isFinite(raw) ? raw : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_fmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'PpgDex',
         nodeVersion: '1.0',
         unit: 'session',
@@ -24196,6 +24235,7 @@ __exports.PpgDex = window.PpgDex;
           return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
         })
       });
+      return _ppgDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope flat shape) — only when the shared builder is ABSENT ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -24220,7 +24260,7 @@ __exports.PpgDex = window.PpgDex;
       }
       return row;
     });
-    return out;
+    return _ppgDroppedCensus(out, sorted);
   }
 
   global.PPGCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS };

@@ -18995,7 +18995,10 @@ const OxyDex = window.OxyDex;
       var h = _patSolve(A, C, D);
       for (var k = 0; k < 3; k++) acc[PAT_CORNERS[k]].push(h[PAT_CORNERS[k]]);
     }
-    var out = { B: B, block: bl };
+    /* PAT-1 (Shrike 325 F2) — THE INTERVAL NAMES THE POPULATION IT RESAMPLED. The return gave the
+       replicate count and the block length, and no field said how many windows the blocks came from.
+       A 1000-replicate interval over 13 windows and one over 300 read alike. */
+    var out = { B: B, block: bl, nWindows: n };
     for (var m = 0; m < 3; m++) {
       var v = acc[PAT_CORNERS[m]].sort(function (x, y) {
         return x - y;
@@ -19086,13 +19089,38 @@ const OxyDex = window.OxyDex;
       dac = [],
       dbc = [],
       r2 = Math.SQRT1_2;
+    /* PAT-1 (Shrike 325 F1) — A NaN LEG WAS A PAIR. The loop guarded the timestamp step alone and
+       then built each difference with plain arithmetic. A window whose leg reads null or NaN made a
+       difference of NaN, the array length published it as a counted pair, and `patHatBootstrapCI`
+       drew it in every replicate. So the whole hat answered NaN over a population that said it held
+       13 pairs. §∅ asks the output to report the absence: a pair needs SIX finite legs, and the
+       excluded pairs travel beside `n` with the reason that excluded them. This is reduced coverage
+       and it annotates, because each surviving pair still spans one window step (owner ruling
+       2026-09-17). */
+    var excluded = { stepMismatch: 0, nonFiniteLeg: 0 };
+    /* ∅ `isFinite(null)` is TRUE, because null coerces to 0, so a null leg would pass a bare
+       `isFinite` guard and read as a measured 0 ms difference. The type test comes first. */
+    var fin = function (x) {
+      return typeof x === 'number' && Number.isFinite(x);
+    };
+    var finPair = function (w0, w1) {
+      return fin(w0.ab) && fin(w0.ac) && fin(w0.bc) && fin(w1.ab) && fin(w1.ac) && fin(w1.bc);
+    };
     for (var i = 0; i + 1 < win.length; i++) {
-      if (Math.abs(win[i + 1].t - win[i].t - stepMs) > 1e-6 * stepMs) continue;
+      if (Math.abs(win[i + 1].t - win[i].t - stepMs) > 1e-6 * stepMs) {
+        excluded.stepMismatch++;
+        continue;
+      }
+      if (!finPair(win[i], win[i + 1])) {
+        excluded.nonFiniteLeg++;
+        continue;
+      }
       dab.push((win[i + 1].ab - win[i].ab) * r2);
       dac.push((win[i + 1].ac - win[i].ac) * r2);
       dbc.push((win[i + 1].bc - win[i].bc) * r2);
     }
-    if (dab.length < minPairs) return { ok: false, reason: dab.length + ' adjacent window pairs (< ' + minPairs + ')', n: dab.length };
+    excluded.n = excluded.stepMismatch + excluded.nonFiniteLeg;
+    if (dab.length < minPairs) return { ok: false, reason: dab.length + ' adjacent window pairs (< ' + minPairs + ')', n: dab.length, excludedPairs: excluded };
     var v = _patSolve(dab, dac, dbc),
       ci = patHatBootstrapCI(dab, dac, dbc, opts),
       sigma = {};
@@ -19100,6 +19128,8 @@ const OxyDex = window.OxyDex;
     return {
       ok: true,
       n: dab.length,
+      // PAT-1 (325 F1) — the adjacent pairs this hat did NOT solve, by the reason that excluded them.
+      excludedPairs: excluded,
       tauMin: stepMs / 60000,
       variance: v,
       sigma: sigma,

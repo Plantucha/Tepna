@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7729d58ddc3f" data-compute-hash="0e7b95df7366"><head>
+<html lang="en" data-manifest-hash="efd41748616e" data-compute-hash="ad64c775ad83"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1x9G+sxJBwZFPxqIKjhPYobXhpCdsFHncGbQAH4fYv4=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-6cPFYciA/pXjbcscJWai2uhF6GeTCnx2PKm1cCHjj/w=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-QP9scghHq4gRZJKleuLDDS7+W54i+tHfyY7wkmV+bqY=' 'sha256-Toq1+p6mHOtqJoesbyKl72PfRqwKFzb9PQgJTRtmLDM=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-X+dkfqrFNynx7FEtMgObX8x6x6oHqkzSrWdTVEQQY+E=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cwOYaBPj1HkaUsm6aPs3m1xRFqco7F2IVKtSHlf61dM=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-saVl4SACZEwrOeGiDMrnczh6nP3T/gFCKx5qLJxJeAw=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/fWn7tTn6OO82uCXzMS1Qyr1u6EgeGaNFIqzmSacux8=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-1x9G+sxJBwZFPxqIKjhPYobXhpCdsFHncGbQAH4fYv4=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-29CYnWs8RpyRhORUmNQ5GDc40lZz0rSIc1nnq/kHe0s=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-3ou5t+wJjrVptgoMT7CbC1q6tbyV++H5lwvJjPrEr9A=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Uu1G2X2RwK3SaTqihuovRNfhpKyHDOls4ici0t+Cm6c=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-l8E0SV2xaB69t6im4xpisyAk4L+xGD7avKit5/nJZeI=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-oXOZxcfWv1xhRON/tt2KbHVgl4I9sIfMjGXLWU4JwDw=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-saVl4SACZEwrOeGiDMrnczh6nP3T/gFCKx5qLJxJeAw=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-ulLiF5yGhRokYp88WwtKoiYytcg9gnvMlBmkWKxXdeM=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -9281,21 +9281,40 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
     if (p0) directional = clamp(0.5 + clamp(p0.slope, -0.5, 0.5), 0, 1);
   }
   var value = r != null ? r : directional != null ? +directional.toFixed(2) : null;
-  var anyGlucose = pairs.some(function (p) {
-    return p.glucoseCV != null;
+  var nGlucose = 0,
+    nSlope = 0;
+  pairs.forEach(function (p) {
+    if (p.glucoseCV != null) nGlucose++;
+    if (p.slope != null) nSlope++;
   });
+  var anyGlucose = nGlucose > 0;
+  /* IC-1b F1 (Tern batch 206, report 258) — THE CARD PRINTED A DASH AND THE WORD "directional", and
+     nothing told a reader WHICH of the three absences it had met or over what population. The prose
+     `note` carried the distinction, and prose is not machine-readable: a consumer of the export, and
+     the KPI strip beside the card, both read the dash as one state. The token below names the state,
+     and the three counts name the populations the arms ran over. `n` stays the count of pairs that
+     carried BOTH values, because that is the Pearson denominator. */
+  var reason = r != null ? 'pearson' : directional != null ? 'single-pair-directional' : !anyGlucose ? 'no-glucose-cv' : nSlope === 0 ? 'no-autonomic-slope' : 'no-paired-slope-and-cv';
   return {
     pairs: pairs,
     r: r,
     directional: directional != null ? +directional.toFixed(2) : null,
     glucoseAutonomicCorrelation: value,
     n: xs.length,
+    nPairs: pairs.length,
+    nSlope: nSlope,
+    nGlucose: nGlucose,
+    reason: reason,
     note:
       r != null
         ? 'Pearson r over ' + xs.length + ' overlapping nights between ECG autonomic-instability slope and CGM glucose variability. Directional, small n.'
-        : !anyGlucose
-          ? 'No glucose variability reached the fusion (the CGM export carried no CV on the overlapping window), so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
-          : 'Single overlapping night — directional estimate only (need ≥3 nights for a correlation). Rising autonomic instability co-travels with glycemic variability.'
+        : reason === 'single-pair-directional'
+          ? 'Single overlapping night — directional estimate only (need ≥3 nights for a correlation). Rising autonomic instability co-travels with glycemic variability.'
+          : reason === 'no-glucose-cv'
+            ? 'No glucose variability reached the fusion (the CGM export carried no CV on the overlapping window), so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
+            : reason === 'no-autonomic-slope'
+              ? 'No overlapping night carried an autonomic-instability slope, so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
+              : 'No single overlapping night carried BOTH an autonomic slope and a glucose CV, so neither arm could run on a pair. Reported as unknown, not zero.'
   };
 }
 
@@ -31754,9 +31773,51 @@ __exports.OxyDex = window.OxyDex;
      fallback the other four cross modules carry.
      `unit:'recording'` — an HRVDex item is one Welltory measurement, as a PulseDex item is one
      reading; neither is a whole night. */
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-measurement window
+     with 6 absent values read `n: 14` and no key said which 6 went. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A gap between measurements reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     measurement sorts last and the engine trends over the index, which is a real axis and not a
+     chronological one. The stamp reader guards `_tMs` the way both arms above do. */
+  function _hrvFmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function _hrvDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const r of items) {
+        const v = m.get(r);
+        const t = r && typeof r._tMs === 'number' && isFinite(r._tMs) ? r._tMs : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_hrvFmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'HRVDex',
         nodeVersion: '1.0',
         unit: 'recording',
@@ -31772,6 +31833,7 @@ __exports.OxyDex = window.OxyDex;
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _hrvDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     /* ∅ §6 — the former `(a._tMs || 0)` key read an undated entry as 1970-01-01, so it sorted
@@ -31790,7 +31852,7 @@ __exports.OxyDex = window.OxyDex;
       const ser = sorted.map((r, i) => ({ x: i, t: r._tMs, v: m.get(r), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return out;
+    return _hrvDroppedCensus(out, sorted);
   }
 
   global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
@@ -32275,9 +32337,51 @@ __exports.OxyDex = window.OxyDex;
   function crossNightBlock(list) {
     return _withGmiDays(_crossNightBlock(list), list);
   }
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-day window with 6
+     absent values read `n: 14` and no key said which 6 went. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A gap between days reduces COVERAGE and
+     breaks no continuous stretch of signal, so this annotates and refuses nothing (owner ruling
+     2026-09-17). `orderBasis` names the axis that ordered the series: an undated day sorts last and
+     the engine trends over the index, which is a real axis and not a chronological one.
+     The stamp reader is the clone's own `_sortKey`, so a NaN `startMs` travels as absent here too. */
+  function _gluFmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function _gluDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const r of items) {
+        const v = m.get(r);
+        const t = r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_gluFmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function _crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'GlucoDex',
         nodeVersion: '1.0',
         unit: 'day',
@@ -32288,6 +32392,7 @@ __exports.OxyDex = window.OxyDex;
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _gluDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     /* ∅ §6 — the former `(a.startMs || 0)` key read an undated entry as 1970-01-01, so it sorted
@@ -32307,7 +32412,7 @@ __exports.OxyDex = window.OxyDex;
       const ser = sorted.map((r, i) => ({ x: i, t: _sortKey(r), v: m.get(r), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return out;
+    return _gluDroppedCensus(out, sorted);
   }
 
   global.GluCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, GLU_DEFS };
@@ -32818,13 +32923,55 @@ __exports.OxyDex = window.OxyDex;
     return o;
   }, {});
 
+  /* XCF-1 (board #13490) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT. `crossNight` filters a
+     non-finite value out and publishes `n` over the survivors alone, so a 20-session fold with 6
+     absent values read `n: 14` and no key said which 6 went. PXC-1 (#7257) fixed this for
+     `pulsedex-cross.js`, and this is that shape. The census stays OUTSIDE the engine region, which
+     test group "Cross-Dex constant drift (P12)" holds byte-identical across six `*-cross.js` files,
+     so it sits in the node block layer and no number moves. A session missing from a metric reduces
+     COVERAGE and breaks no continuous stretch of signal, so this annotates and refuses nothing
+     (owner ruling 2026-09-17). `orderBasis` names the axis that ordered the series: an undated
+     session sorts last per `_byStamp` above and the engine trends over the index, which is a real
+     axis and not a chronological one. The stamp reader is `_t0`, the same one both arms use. */
+  function _mxFmtDateUTC(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms)) return null;
+    const d = new Date(ms),
+      p2 = (x) => (x < 10 ? '0' : '') + x;
+    return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
+  }
+  function _mxDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const e of items) {
+        const v = m.get(e);
+        const t = _t0(e);
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_mxFmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   /* Build the cross-session EXPORT block from MotionDex's per-session node-export envelopes.
      Standardized `ganglior.crossnight` v1.0 via the shared CrossNightEnvelope.build (SHAPE only) —
      the MATH is the local crossNight() above. A realm without the shared builder gets the legacy
      shape, the same fallback the other six cross modules carry. */
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
-      return global.CrossNightEnvelope.build({
+      const block = global.CrossNightEnvelope.build({
         node: 'MotionDex',
         nodeVersion: '1.0',
         unit: 'session',
@@ -32838,6 +32985,7 @@ __exports.OxyDex = window.OxyDex;
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _mxDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     const sorted = [...list].sort((a, b) => _byStamp(_t0(a), _t0(b)));
@@ -32846,7 +32994,7 @@ __exports.OxyDex = window.OxyDex;
       const ser = sorted.map((e, i) => ({ x: i, t: _t0(e), v: m.get(e), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return out;
+    return _mxDroppedCensus(out, sorted);
   }
 
   global.MotionCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, MOTION_DEFS };
@@ -39043,10 +39191,21 @@ __exports.PulseDex = window.PulseDex;
     // Contract §3 file-level DMY/MDY lock: pre-scan the timestamp column ONCE so a single day>12 row
     // fixes the order for the WHOLE file (a European DMY Libre export can no longer let ambiguous rows
     // silently flip to the MDY default mid-file). preferDMY:false = the CGM tiebreaker (Libre/Dexcom MDY).
-    const tsStamps = nonEmpty.map((line) => {
+    /* GZ-1 F1 · ONLY A LINE THE ROW LOOP KEEPS MAY PROVE THE ORDER (Tern batch 247). This scan read
+       the stamp cell of every non-empty line. On an MDY file no reading can prove DMY, because a
+       month never exceeds 12, so the one line that could was a line the loop below never reads as
+       a sample: a note, a metadata cell, a text row. One such line with a first field above 12
+       locked the file to DMY, moved every ambiguous reading by up to 11 months, and left all four
+       `rowsDropped` counters at 0. The vote now belongs to the two row types the loop places: a
+       reading (a number or Low/High) and a declared sensor change. */
+    const tsStamps = [];
+    for (const line of nonEmpty) {
       const cells = line.split(delim);
-      return tsCol < cells.length ? (cells[tsCol] || '').trim() : '';
-    });
+      if (gCol >= cells.length || tsCol >= cells.length) continue;
+      const gRaw0 = (cells[gCol] || '').trim().replace(/^["']|["']$/g, '');
+      const isReading = isFinite(_gNumCell(gRaw0)) || !!_gCensorSide(gRaw0);
+      if (isReading || (!gRaw0 && _SENSOR_CHANGE_RE.test(line))) tsStamps.push((cells[tsCol] || '').trim());
+    }
     const dmyOrder = _ckResolveDMY(tsStamps, false);
     // GQ-1 F1 · a file that proves both orders has no order: its slash stamps refuse, and `rowsDropped.dayOrder` counts them.
     const dmyContradictory = dmyOrder.contradictory === true;
@@ -39067,6 +39226,14 @@ __exports.PulseDex = window.PulseDex;
     /* GS-1 · a sensor-change row has an empty glucose cell, like a meal row, so it used to vanish with them.
        The file DECLARES that wear boundary, so the parser keeps its stamp and `detectSessions` splits there. */
     const declaredChanges = [];
+    /* GZ-1 F2 · THE STATED ZONE OF EACH PLACED ROW (Tern batch 247, Kestrel #13323). `_ckParse` keeps
+       the zone a stamp states in `offsetMin`, and this loop read `tMs` only. Across a daylight
+       saving change the civil clock repeats or skips an hour, so two readings an hour apart share
+       one `tMs`, or two readings 5 minutes apart sit 65 minutes apart. A change of stated offset
+       inside one file is a CLOCK SEAM (owner ruling 2026-09-17: a discontinuity refuses). The rows
+       keep their values and their floating stamps. The parser records the seam and counts the
+       stamps that two readings share, and `perDay` refuses the day the seam sits in. */
+    const stated = /** @type {{ tMs: number, offsetMin: number }[]} */ ([]);
     let started = false;
     for (const line of nonEmpty) {
       const cells = line.split(delim);
@@ -39092,6 +39259,7 @@ __exports.PulseDex = window.PulseDex;
         continue; // need a timestamp to place the sample
       }
       started = true;
+      if (tParsed && tParsed.offsetMin != null && isFinite(tParsed.offsetMin)) stated.push({ tMs: ms, offsetMin: tParsed.offsetMin });
       if (side) {
         censored.push({ tMs: ms, side });
         continue;
@@ -39125,6 +39293,34 @@ __exports.PulseDex = window.PulseDex;
     const Ts = idx.map((i) => T[i]),
       Vs = idx.map((i) => V[i]);
 
+    /* GZ-1 F2 · the seams, read in the order of the real instants. The instant is used HERE ONLY, to
+       find where the stated offset changes: the output stays on floating `tMs` (Clock Contract §1).
+       `tMs` on a seam is the civil stamp of the first row under the new offset. `stepMin` is the
+       jump of the civil clock: negative when an hour repeats, positive when the clock skips one. */
+    const byInstant = stated.slice().sort((a, b) => a.tMs - a.offsetMin * 60000 - (b.tMs - b.offsetMin * 60000));
+    const clockSeams = [];
+    for (let q = 1; q < byInstant.length; q++) {
+      const p0 = byInstant[q - 1],
+        p1 = byInstant[q];
+      if (p1.offsetMin !== p0.offsetMin) clockSeams.push({ tMs: p1.tMs, fromOffsetMin: p0.offsetMin, toOffsetMin: p1.offsetMin, stepMin: p1.offsetMin - p0.offsetMin, reason: 'clock-seam' });
+    }
+    /* The stamps two readings share. `total` counts each reading that repeats the stamp of an
+       earlier one. `atSeam` counts those of them that sit inside the hour a seam repeats, and the
+       rest carry no cause this parser can name. 0 says the parser looked and found none. */
+    let dupTotal = 0,
+      dupAtSeam = 0;
+    for (let q = 1; q < Ts.length; q++) {
+      if (Ts[q] !== Ts[q - 1]) continue;
+      dupTotal++;
+      for (const sm of clockSeams) {
+        if (sm.stepMin < 0 && Ts[q] >= sm.tMs && Ts[q] < sm.tMs - sm.stepMin * 60000) {
+          dupAtSeam++;
+          break;
+        }
+      }
+    }
+    const duplicateStamps = { total: dupTotal, atSeam: dupAtSeam, unexplained: dupTotal - dupAtSeam };
+
     // unit auto-detect: physiologic mmol/L sit ~3–22; mg/dL ~50–400. Median<30 ⇒ mmol/L.
     const med = median(Vs);
     let unit = 'mg/dL',
@@ -39143,7 +39339,11 @@ __exports.PulseDex = window.PulseDex;
       rowsDropped,
       // GQ-1 F1 · null unless the file proved both day orders; then the reason `rowsDropped.dayOrder` was refused under.
       dayOrderReason: dmyContradictory ? DAY_ORDER_CONTRADICTORY : null,
-      declaredChanges: declaredChanges.sort((a, b) => a - b)
+      declaredChanges: declaredChanges.sort((a, b) => a - b),
+      // GZ-1 F2 · [] when no stated offset changed; a file that states no offset can prove no seam.
+      clockSeams,
+      nStatedOffsets: stated.length,
+      duplicateStamps
     };
   }
 
@@ -39605,6 +39805,8 @@ __exports.PulseDex = window.PulseDex;
       t0Ms,
       // GS-1 · wear boundaries the file declared, as floating wall-clock ms; [] when it declared none.
       declaredChanges: Array.isArray(parsed.declaredChanges) ? parsed.declaredChanges : [],
+      // GZ-1 F2 · the clock seams the parser recorded; [] when it recorded none or never looked.
+      clockSeams: Array.isArray(parsed.clockSeams) ? parsed.clockSeams : [],
       cadence,
       // null unless the cadence was unmeasurable; then the step the grid used, named as an assumption.
       cadenceAssumed,
@@ -40626,6 +40828,12 @@ __exports.PulseDex = window.PulseDex;
   function perDay(c, refused) {
     const days = byDay(c);
     const out = [];
+    /* GZ-1 F2 · A DAY THAT HOLDS A CLOCK SEAM REFUSES (owner ruling 2026-09-17). On that day the
+       civil clock repeated or skipped an hour, so its cells are not one continuous stretch: a
+       repeated hour holds two passes in one set of cells, and a skipped hour reads as a gap no
+       sensor made. The day takes no row and is named with the reason `clock-seam`. Every other
+       day keeps its row and its values. */
+    const seamDays = new Set((c.clockSeams || []).map((sm) => dayKey(sm.tMs)));
     for (const [k, cells] of days) {
       const vals = [];
       let nMeasured = 0;
@@ -40637,6 +40845,10 @@ __exports.PulseDex = window.PulseDex;
              cells take no row. `nMeasured` is published beside `n`. */
           if (c.gF[i] !== c.FLAG.GAP) nMeasured++;
         }
+      }
+      if (seamDays.has(k)) {
+        if (refused) refused.push({ day: k, n: nMeasured, reason: 'clock-seam' });
+        continue;
       }
       if (nMeasured < 6) {
         if (refused) refused.push({ day: k, n: nMeasured, reason: 'under-6-readings' });
@@ -41009,6 +41221,10 @@ __exports.PulseDex = window.PulseDex;
       nNonPositiveIn: _ab.nNonPositiveIn,
       // null when the frame came from a producer that does not count rows (only `parseCSV` does)
       rowsDropped: frame.rowsDropped || null,
+      /* GZ-1 F2 · the clock seams and the shared stamps `parseCSV` recorded. `null` when the frame
+         came from a producer that does not look; `[]` and a 0 count say the parser looked. */
+      clockSeams: Array.isArray(frame.clockSeams) ? frame.clockSeams : null,
+      duplicateStamps: frame.duplicateStamps || null,
       outOfRange:
         c.belowCells == null || c.aboveCells == null
           ? null
@@ -41578,6 +41794,9 @@ __exports.PulseDex = window.PulseDex;
         // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         rowsDropped: r.rowsDropped || null,
+        // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
+        clockSeams: r.clockSeams || null,
+        duplicateStamps: r.duplicateStamps || null,
         outOfRangeNote:
           'Low / High cells, where the sensor reported a glucose outside its measuring range. They count as active time and as time below 54 / above 250 mg/dL, and they carry no value: min is null under a Low and max is null under a High, and mean, SD, CV and GMI are over the numeric readings alone. LBGI, HBGI, ADRR and the dawn rise are floors when a Low or a High sits in their window. A cell inside a suppressed warm-up hour is counted in warmedOver instead of here: it is out of the time-below share on purpose, and the file still held it. A Low or High row that owns no grid cell (a numeric reading sits on it) rides beside its nearest cell as one censored cell of time and is named in outOfRange.offGrid.',
         dataQualityConfidence: r.dataQualityConf,
@@ -41963,6 +42182,9 @@ __exports.PulseDex = window.PulseDex;
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
         // rows the CSV parser read and could not use; null when this frame did not come from it
         rowsDropped: r.rowsDropped || null,
+        // GZ-1 F2 · null = the producer never looked; [] = the parser found no change of stated offset
+        clockSeams: r.clockSeams || null,
+        duplicateStamps: r.duplicateStamps || null,
         // Low / High cells: below / above the sensor range, with no value. null = the producer never looked.
         outOfRange: r.outOfRange || null,
         // the censored cells a warm-up suppression overwrote (A2); null = the producer never looked
@@ -42188,6 +42410,8 @@ __exports.PulseDex = window.PulseDex;
         // §∅ — the Low/High readings and the drop counts travel beside the samples (libre-cgm adapter)
         censored: Array.isArray(input.censored) ? input.censored : undefined,
         rowsDropped: input.rowsDropped || undefined,
+        clockSeams: Array.isArray(input.clockSeams) ? input.clockSeams : undefined,
+        duplicateStamps: input.duplicateStamps || undefined,
         // B3 — the device's declared warm-up length, when the producer knows it
         warmupMin: input.warmupMin != null ? input.warmupMin : undefined
       };
