@@ -591,27 +591,44 @@
         y = function (v) {
           return T + (H - T - B) * (1 - (v - lo) / (hi - lo));
         };
-      var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': lg[1] + ': 5-min window medians, classic and fused' });
+      var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': lg[1] + ': 5-min window medians, classic and fused, with a break at every bin that has no median' });
       svg.appendChild(sv('text', { x: L, y: 12, class: 'axis' }, lg[1]));
       [lo + pad, hi - pad].forEach(function (gv) {
         svg.appendChild(sv('line', { x1: L, x2: W - R, y1: y(gv), y2: y(gv), class: 'grid' }));
         svg.appendChild(sv('text', { x: L - 6, y: y(gv) + 4, 'text-anchor': 'end', class: 'tick' }, gv.toFixed(0)));
       });
       for (var hr = 0; hr * 3600000 <= span; hr++) svg.appendChild(sv('text', { x: x(t0 + hr * 3600000), y: H - 6, 'text-anchor': 'middle', class: 'tick' }, '+' + hr + ' h'));
+      /* PAT-1 (Shrike 321 F2) — A DROPPED BIN DREW AS A STRAIGHT LINE. The path filtered the absent
+         bins out and then joined every survivor with one `M … L …` run, so a 30-minute hole read as
+         a clean interpolated segment, and nothing on the figure counted the bins it skipped. ∅ asks
+         the surface to report the absence: the path now BREAKS at an absent bin, and the count of
+         skipped bins sits under the axis. The legend badges every series it draws (§🎫: badge the
+         series, not the caption), and the census follows the sub-line practice of
+         `pat-feasibility.js:1213`. */
+      var skipped = [];
       [
-        [wc, C.blue],
-        [wf, C.green]
+        [wc, C.blue, 'classic'],
+        [wf, C.green, 'fused']
       ].forEach(function (sr) {
-        var d = sr[0]
-          .filter(function (w) {
-            return fin(w[lg[0]]);
-          })
-          .map(function (w, i) {
-            return (i ? 'L' : 'M') + x(w.t).toFixed(1) + ' ' + y(w[lg[0]]).toFixed(1);
-          })
-          .join(' ');
+        var d = '',
+          gap = true,
+          miss = 0;
+        for (var wi = 0; wi < sr[0].length; wi++) {
+          var w = sr[0][wi];
+          if (!fin(w[lg[0]])) {
+            miss++;
+            gap = true;
+            continue;
+          }
+          d += (d ? ' ' : '') + (gap ? 'M' : 'L') + x(w.t).toFixed(1) + ' ' + y(w[lg[0]]).toFixed(1);
+          gap = false;
+        }
+        if (miss) skipped.push(miss + ' ' + sr[2]);
         if (d) svg.appendChild(sv('path', { d: d, fill: 'none', stroke: sr[1], 'stroke-width': 1.6, 'stroke-linejoin': 'round' }));
       });
+      if (skipped.length) {
+        svg.appendChild(sv('text', { x: W - R, y: 12, 'text-anchor': 'end', class: 'tick' }, 'bins with no median, drawn as a break: ' + skipped.join(' · ')));
+      }
       box.appendChild(svg);
     });
   }

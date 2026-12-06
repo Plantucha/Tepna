@@ -509,6 +509,7 @@
     var MAXGAP = opts.maxGapMs != null ? opts.maxGapMs : DIP_DEFAULTS.maxGapMs;
     var MINP = opts.minPairs != null ? opts.minPairs : DIP_DEFAULTS.minPairs;
     var segs = opts.segments || null; // [[t0,t1],…] BLE-connection spans; runs never cross them
+    // PAT-1 (321 F1) — `opts.seamsMs` is the host clock seams, in the same axis as the beat times.
 
     /* SURROGATE MODE — `shiftFeetMs` circularly rotates the foot train within its own span before
        anything else runs. This is the estimand's honest null (the event-coupling.js philosophy):
@@ -569,6 +570,34 @@
       for (var s = 0; s < segs.length; s++) if (t >= segs[s][0] && t <= segs[s][1]) return s;
       return -1; // outside every declared connection → excluded
     };
+
+    /* PAT-1 (Shrike 321 F1) — THE DIP INDEX SPANNED A HOST CLOCK SEAM. A run broke on a gap, on a
+       segment edge, on an artifact and on a suspect foot, and the covered-time denominator excluded
+       a gap and a cross-segment span. Neither read a CLOCK SEAM. This module owns the seam doctrine
+       itself (`seamRefusals` below): a seam makes a window undefined, because the window no longer
+       describes one continuous stretch of signal (owner ruling 2026-09-17). The one caller wired
+       seams to the hat windows alone, so a night with a resync published a dip index over beats
+       whose spacing the seam had moved.
+       A seam is a DISCONTINUITY, so the span that holds it refuses: it breaks the run, and it leaves
+       the denominator. The night keeps its index over the stretches that stay continuous, and the
+       census below names what the seams cost. The reason is `clock-seam`, the module's own name for
+       it, never a borrowed one.
+       ∅ An ABSENT seam list is not an empty one. `seamsApplied` reads false when the caller passed
+       none, so a reader can tell a seam-free night from a seam-blind denominator. */
+    var seams = (opts.seamsMs || [])
+      .filter(function (t) {
+        return typeof t === 'number' && Number.isFinite(t);
+      })
+      .sort(function (x, y) {
+        return x - y;
+      });
+    var seamsApplied = opts.seamsMs != null;
+    var seamIn = function (t0, t1) {
+      if (!seams.length || !(t1 > t0)) return false;
+      for (var q = 0; q < seams.length; q++) if (seams[q] > t0 && seams[q] <= t1) return true;
+      return false;
+    };
+    var seamCensus = { applied: seamsApplied, n: seams.length, runBreaks: 0, spansExcluded: 0, excludedMs: 0, reason: seams.length ? 'clock-seam' : null };
 
     /* Pass 1 — centered rolling median per beat, LEAVE-SELF-OUT. The beat's own lag is excluded
        from its baseline window, and the exclusion is load-bearing: over any locally MONOTONE stretch
@@ -634,7 +663,9 @@
     for (var m = 0; m < n; m++) {
       var b = { t: L[m].tMs, d: dev[m] };
       var sg = segOf(b.t);
-      var broke = (lastT != null && b.t - lastT > MAXGAP) || (lastSeg != null && sg !== lastSeg) || sg === -1;
+      var seamBroke = lastT != null && seamIn(lastT, b.t);
+      if (seamBroke) seamCensus.runBreaks++;
+      var broke = (lastT != null && b.t - lastT > MAXGAP) || (lastSeg != null && sg !== lastSeg) || sg === -1 || seamBroke;
       if (broke) flush();
       lastT = b.t;
       lastSeg = sg;
@@ -654,9 +685,16 @@
     var coveredMs = 0;
     for (var c = 1; c < n; c++) {
       var dt = L[c].tMs - L[c - 1].tMs;
-      if (dt <= MAXGAP && segOf(L[c].tMs) !== -1 && segOf(L[c].tMs) === segOf(L[c - 1].tMs)) coveredMs += dt;
+      if (!(dt <= MAXGAP && segOf(L[c].tMs) !== -1 && segOf(L[c].tMs) === segOf(L[c - 1].tMs))) continue;
+      // PAT-1 (321 F1) — a span holding a seam never hosted a run that this index may read.
+      if (seamIn(L[c - 1].tMs, L[c].tMs)) {
+        seamCensus.spansExcluded++;
+        seamCensus.excludedMs += dt;
+        continue;
+      }
+      coveredMs += dt;
     }
-    if (!(coveredMs > 0)) return { ok: false, reason: 'no covered span after gap/segment exclusion', nPairs: n };
+    if (!(coveredMs > 0)) return { ok: false, reason: 'no covered span after gap/segment/seam exclusion', nPairs: n, seams: seamCensus };
 
     var absDev = dev
       .map(function (d) {
@@ -683,7 +721,8 @@
         coveredHr: coveredMs / 3600000,
         artifactShare: artifacts / n,
         medianAbsDevMs: floor,
-        thetaMs: THETA
+        thetaMs: THETA,
+        seams: seamCensus
       };
     }
     /* …and the OPPOSITE degeneracy: a floor of ~0 with a dominant exactly-zero share means the
@@ -705,7 +744,8 @@
         artifactShare: artifacts / n,
         medianAbsDevMs: floor,
         zeroShare: zeroShare,
-        thetaMs: THETA
+        thetaMs: THETA,
+        seams: seamCensus
       };
     }
     /* CHANCE LINE — an index without a null beside it is a number wearing a costume. Under a
@@ -735,7 +775,9 @@
       coveredHr: coveredMs / 3600000,
       artifactShare: artifacts / n,
       medianAbsDevMs: floor, // the noise floor the Θ threshold competes with
-      thetaMs: THETA
+      thetaMs: THETA,
+      // PAT-1 (321 F1) — what the clock seams cost this index, and whether a seam list reached it.
+      seams: seamCensus
     };
   }
 

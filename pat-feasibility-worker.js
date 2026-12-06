@@ -863,8 +863,21 @@ function coupledPAT(rTimes, fTimes, band, names) {
       covHi = fTimes[nf - 1] - PLO;
     for (var ci = 0; ci < rTimes.length; ci++) if (rTimes[ci] >= covLo && rTimes[ci] <= covHi) nCoverable++;
   }
+  /* PAT-1 (Shrike 336 A1) — A PAIRED ARRIVAL WAS DISCARDED WITH NO COUNT. The local-median filter
+     above admits a pair inside `[PHYS_LO, PHYS_HI]` and then drops it when it sits more than
+     `LAG_TOL_MS` from the 30 s local median. Nothing counted that drop, and `matchRate` divides the
+     survivors by `nCoverable`, so the published coupling share charged an EXISTING arrival as an
+     absent one. ∅ asks the output to report the absence, and this is reduced coverage, so it
+     annotates: the count travels beside the rate with the tolerance that produced it.
+     `matchRate` itself does NOT move. `COUPLING_MIN` and the verdict's `goodMatch` leg are
+     calibrated against this definition, so changing the numerator here would move a published
+     verdict silently. `matchRateAdmitted` is the honest sibling: the share of coverable beats where
+     an arrival EXISTED inside the physiological window, before the local-median filter. A reader
+     who wants coupling reads `matchRate`; a reader who wants arrival presence reads the sibling. */
+  var nLocalOutliers = lagAtR.length - pat.length;
   var matchRate = pat.length / Math.max(nCoverable, 1);
   var matchRateRaw = pat.length / Math.max(rTimes.length, 1);
+  var matchRateAdmitted = lagAtR.length / Math.max(nCoverable, 1);
   var residIQR = resid.length ? quantile(resid, 0.75) - quantile(resid, 0.25) : NaN;
   /* §∅ — THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. Every one of these three quantities used to
      leave here as a bare NaN, which `JSON.stringify` turns into `null` in the download and the page
@@ -969,6 +982,13 @@ function coupledPAT(rTimes, fTimes, band, names) {
     p75: quantile(pat, 0.75),
     matchRate: matchRate,
     matchRateRaw: matchRateRaw, // pre-2026-08-04 value (denominator = every ECG beat)
+    /* PAT-1 (336 A1) — the arrivals the local-median filter discarded, and the share that counts
+       them. `matchRateAdmitted` ≥ `matchRate` by construction; the difference is exactly
+       `nLocalOutliers / nCoverable`. */
+    matchRateAdmitted: matchRateAdmitted,
+    nLocalOutliers: nLocalOutliers,
+    localTolMs: LAG_TOL_MS,
+    nAdmitted: lagAtR.length,
     nCoverable: nCoverable,
     nCoupled: pat.length,
     residIQR: residIQR,
