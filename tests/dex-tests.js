@@ -96373,6 +96373,367 @@
         T.ok(row[0] + ': the `crossNight` engine body names no census key', eng >= 0 && body.indexOf('droppedItems') < 0 && body.indexOf('orderBasis') < 0);
       });
     });
+    /* PPX-1 (Shrike reports 311 and 319) · four surfaces of PpgDex and MotionDex that published a
+       figure and named neither its population nor its instrument. The two reports asked for more than
+       this unit ships, and the PR body carries the two refutations with their line numbers. These
+       groups hold what the unit DID change.
+       311 F2 · the per-day slope rides a host stamp and no key said so. 311 F1 · a segment ppm was
+       published as a bare `rate: 'measured'` with no estimator named. 319 F2 · the kept interval
+       population was computed and reached no surface. 319 F1 · the device contact bit filtered the
+       device arm alone and the self arm looked filtered too. */
+    group('PPX-1 ∅ 311 F2 — the two cross clones name the clock the per-day slope rides, on both arms', 'ppgdex-cross · motiondex-cross · crossnight · clock-contract · absence · ∅', function (T) {
+      var D0 = Date.UTC(2026, 5, 10),
+        DAY = 86400000;
+      var OK2 = { ok: true, timingSource: 'device+host' };
+      /* A REFUSED axis whose device column is real: `dex-export.js` writes `'device'` there. */
+      var REF = { ok: false, timingSource: 'device', reason: 'post-resync segment carries 2 anchor(s)' };
+      /* ∅ THE OTHER FACT: the axis RAN, and the recording still holds no second timebase. A
+         drawn device column with a dependent host column reads `'none'` with `ok: true` beside it,
+         which is the shape a committed MotionDex fixture carries. */
+      var NOTB = { ok: true, timingSource: 'none' };
+      var ENV_SRC = (env.sources || {})['crossnight-envelope.js'];
+      T.ok('the envelope source is co-loaded, so the builder arm can run here', !!ENV_SRC);
+      var CLONES = [
+        [
+          'ppgdex-cross.js',
+          'PPGCross',
+          /* The SESSION shape: PpgDex folds its own analyze results, which carry `hostAxis` at the top. */
+          function (i, v, ax) {
+            var it = { t0Ms: D0 + i * DAY, analyzablePct: 90, dispRm: v, rmssd: v };
+            if (ax !== undefined) it.hostAxis = ax;
+            return it;
+          }
+        ],
+        [
+          'motiondex-cross.js',
+          'MotionCross',
+          /* The EXPORT shape: MotionDex folds parsed node-exports, whose verdict sits in `recording.timing`. */
+          function (i, v, ax) {
+            var it = { recording: { startEpochMs: D0 + i * DAY }, motion: { movementIndex: v, coveredFrac: 0.9 } };
+            if (ax !== undefined) it.recording.timing = ax;
+            return it;
+          }
+        ]
+      ];
+      CLONES.forEach(function (row) {
+        var file = row[0],
+          name = row[1],
+          mk = row[2];
+        var src = (env.sources || {})[file];
+        if (!src) {
+          T.skip(file + ' timing census', file + ' source not available in this runner');
+          return;
+        }
+        ['legacy arm', 'envelope arm'].forEach(function (arm) {
+          if (arm === 'envelope arm' && !ENV_SRC) return;
+          var box = {};
+          if (arm === 'envelope arm') new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', ENV_SRC)(box, box, box, undefined, env.DexKernel, env.DexClock);
+          new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', src)(box, box, box, undefined, env.DexKernel, env.DexClock);
+          var M = box[name];
+          var tag = file + ' (' + arm + ')';
+          T.ok(tag + ': crossNightBlock is reachable', !!(M && typeof M.crossNightBlock === 'function'));
+          if (!(M && typeof M.crossNightBlock === 'function')) return;
+
+          // 1 · every contributor carries a verdict, and the census counts it by source
+          var qual = M.crossNightBlock([mk(0, 40, OK2), mk(1, 42, OK2), mk(2, 44, OK2)]);
+          T.ok(tag + ': the block publishes the slope-timing census', !!qual.slopeTiming);
+          if (!qual.slopeTiming) return;
+          T.eq(tag + ': over the population the fold was handed', qual.slopeTiming.items, 3);
+          T.eq(tag + ': counted by the source each item named', qual.slopeTiming.bySource['device+host'], 3);
+          T.eq(tag + ': no contributor refused, so the slope is qualified', qual.slopeTiming.basis, 'host-stamps-axis-qualified');
+          T.eq(tag + ': and nothing went unread', qual.slopeTiming.unknownSource, 0);
+          T.eq(tag + ': and every contributor holds a timebase', qual.slopeTiming.noTimebase, 0);
+
+          // 2 · a refused axis leaves the slope UNQUALIFIED, and the refusal names its date
+          var unq = M.crossNightBlock([mk(0, 40, OK2), mk(1, 42, REF), mk(2, 44, OK2)]);
+          T.eq(tag + ': a contributor whose axis refused is counted', unq.slopeTiming.axisRefused, 1);
+          T.eq(tag + ': and its own date names it, read through getUTC', unq.slopeTiming.refusedDates[0], '2026-06-11');
+          T.eq(tag + ': with the reason the axis gave', unq.slopeTiming.refusedReasons[0], REF.reason);
+          T.eq(tag + ': so the fit reads unqualified', unq.slopeTiming.basis, 'host-stamps-axis-unqualified');
+          T.eq(tag + ': the refused item still counts under its own source', unq.slopeTiming.bySource.device, 1);
+          T.eq(tag + ': ∅ and a refusal is not a missing timebase', unq.slopeTiming.noTimebase, 0);
+
+          // 2b · ∅ a recording with NO second timebase leaves the slope unqualified too
+          var notb = M.crossNightBlock([mk(0, 40, OK2), mk(1, 42, NOTB), mk(2, 44, NOTB)]);
+          T.eq(tag + ': the recordings with no timebase are counted', notb.slopeTiming.noTimebase, 2);
+          T.eq(tag + ': ∅ and their own dates name them', notb.slopeTiming.noTimebaseDates.join(','), '2026-06-11,2026-06-12');
+          T.eq(tag + ': ∅ their axis did not refuse, so that count stays 0', notb.slopeTiming.axisRefused, 0);
+          T.eq(tag + ': …and the fit is unqualified all the same', notb.slopeTiming.basis, 'host-stamps-axis-unqualified');
+          T.eq(tag + ': a measured `none` counts under its own source', notb.slopeTiming.bySource.none, 2);
+
+          // 3 · ∅ an UNREAD verdict is not a measured absence of timing
+          var unread = M.crossNightBlock([mk(0, 40, OK2), mk(1, 42), mk(2, 44, OK2)]);
+          T.eq(tag + ': an item carrying no verdict counts as unread', unread.slopeTiming.unknownSource, 1);
+          T.eq(tag + ': ∅ and it is NOT counted as a measured `none`', unread.slopeTiming.bySource.none, undefined);
+          T.eq(tag + ': so the fit says the verdict is partly unread', unread.slopeTiming.basis, 'host-stamps-verdict-partly-unread');
+          T.eq(tag + ': an unread verdict is no refusal', unread.slopeTiming.axisRefused, 0);
+
+          // 4 · ANTI-VACUITY · the three readings are three measurements, not one token three times
+          T.ok(
+            tag + ': ANTI-VACUITY · the three bases differ',
+            qual.slopeTiming.basis !== unq.slopeTiming.basis && unq.slopeTiming.basis !== unread.slopeTiming.basis,
+            [qual.slopeTiming.basis, unq.slopeTiming.basis, unread.slopeTiming.basis].join(' / ')
+          );
+
+          // 5 · the census is callable on its own, which is what the card needs
+          T.ok(tag + ': timingCensus is exported', typeof M.timingCensus === 'function');
+          if (typeof M.timingCensus === 'function') {
+            var direct = M.timingCensus([mk(0, 40, OK2), mk(1, 42, REF)]);
+            T.eq(tag + ': and it answers the same census over the same list', direct.axisRefused, 1);
+            T.eq(tag + ': ∅ over anything that is not a list it answers null', M.timingCensus(null), null);
+          }
+        });
+        // 6 · the engine region stayed out of it
+        var eng = src.indexOf('function crossNight(');
+        var body = eng < 0 ? '' : src.slice(eng, eng + 9000);
+        T.ok(file + ': the `crossNight` engine body names no timing-census key', eng >= 0 && body.indexOf('slopeTiming') < 0 && body.indexOf('timingCensus') < 0);
+      });
+      // 7 · the card that prints the slope reads the census
+      var APP = (env.sources || {})['ppgdex-app.js'];
+      if (!APP) T.skip('the PpgDex card surface', 'ppgdex-app.js source not available in this runner');
+      else {
+        T.ok('the trend card calls the census for its own list', /PPGCross\.timingCensus\(list\)/.test(APP));
+        T.ok('…and the note names the basis it got back', /crossNightNote[\s\S]{0,4000}\$\{_tcNote\}/.test(APP));
+        T.ok('…and names the refused sessions by date', /_tc\.refusedDates\.filter\(Boolean\)\.join/.test(APP));
+        T.ok('…and the sessions that hold no timebase by date too', /_tc\.noTimebaseDates\.filter\(Boolean\)\.join/.test(APP));
+      }
+    });
+    group('PPX-1 ∅ 311 F1 — a segment ppm names its estimator, and the shared axis stands beside it', 'ppgdex-dsp · clock-contract · host-axis · ∅ · provenance', function (T) {
+      var P = env.PPGDSP,
+        src = (env.sources || {})['ppgdex-dsp.js'];
+      if (!(P && typeof P.ppgOffsetSegments === 'function' && typeof P.parsePPG === 'function')) {
+        T.skip('PPGDSP is co-loaded', 'not loaded in this runner');
+        return;
+      }
+      /* §🔒.7 reads `ppmEstimator` FIRST. The segment number is the difference of the segment's two
+         END offsets over its span, which is two anchors whatever the other thousands say. */
+      function anchors(n, spanS, ppm) {
+        var a = [],
+          step = (spanS * 1000) / (n - 1);
+        for (var i = 0; i < n; i++) {
+          var dev = i * step;
+          /* THE FLATNESS TEST IS WHAT A RATE HAS TO CLEAR, so the plant has to carry jitter: a
+             noiseless ramp has a residual many times its own step size and `notFlat` refuses it.
+             The jitter is zero at the two END anchors, which is where the endpoint-pair estimator
+             reads, so the planted ppm survives the noise exactly. */
+          var j = i === 0 || i === n - 1 ? 0 : i % 2 ? 40 : -40;
+          a.push({ devMs: dev, hostMs: dev + 500 + (dev * ppm) / 1e6 + j });
+        }
+        return a;
+      }
+      var rated = P.ppgOffsetSegments(anchors(400, 3000, 40), 10000);
+      T.ok('anti-vacuity · a long flat anchor train makes exactly one segment', rated.ok === true && rated.segments.length === 1, 'segments ' + (rated.segments || []).length);
+      var rs = rated.segments[0];
+      T.eq('a segment that can support a rate names the instrument that made it', rs.ppmEstimator, 'endpoint-pair');
+      T.eq('…and the rate it published is still measured', rs.rate, 'measured');
+      T.ok('…over a ppm that reads the planted drift', rs.ppm != null && Math.abs(rs.ppm - 40) < 2, 'ppm ' + rs.ppm);
+      T.ok('§7 · the anchor count and the span travel in the same object', rs.anchors === 400 && rs.spanS === 3000, rs.anchors + ' anchors over ' + rs.spanS + ' s');
+
+      var short = P.ppgOffsetSegments(anchors(400, 600, 40), 10000);
+      var ss = short.segments[0];
+      T.eq('∅ a segment too short for a rate publishes no ppm', ss.ppm, null);
+      T.eq('∅ …and names no estimator either, because nothing estimated it', ss.ppmEstimator, null);
+      T.eq('…and the rate says unknown', ss.rate, 'unknown');
+      T.ok('…over a reason that names the test that refused', /under the 2400 s a rate needs/.test(ss.rateReason || ''), ss.rateReason);
+      T.ok('ANTI-VACUITY · the two segments are two readings of the same drift', rs.ppm !== ss.ppm, rs.ppm + ' against ' + ss.ppm);
+
+      /* THE REFUTATION, MEASURED. Report 311 F1 says PpgDex never calls `DexClock.hostAxis`. It does,
+         per segment and for the whole file, and the axis is what governs `fs`. What held is that a
+         reader met the endpoint-pair number with no name on it. */
+      if (!src) T.skip('the ppgdex-dsp source legs', 'source not available in this runner');
+      else {
+        T.ok('REFUTED · the node builds a per-segment axis from the shared instrument', /DexClock\.hostAxis\(axisAnchors\.slice\(s\.lo, s\.hi\), \{\}\)/.test(src));
+        T.ok('REFUTED · …and the sample rate takes that axis ppm', /fs = fs \/ \(1 \+ hostAx\.ppm \/ 1e6\)/.test(src));
+        T.ok('the node-export carries the estimator beside the number', /ppmEstimator: s\.ppmEstimator == null \? null : s\.ppmEstimator/.test(src));
+        T.ok('…and the shared instrument answer beside both', /axisPpm: s\.axisPpm == null \? null : s\.axisPpm/.test(src));
+        T.ok('…with its own anchor count', /axisAnchors: s\.axisAnchors == null \? null : s\.axisAnchors/.test(src));
+        T.ok('∅ …and a named reason wherever the axis answered none', /axisPpmReason: s\.axisPpmReason == null \? null : s\.axisPpmReason/.test(src));
+      }
+
+      /* The projection, through a real parse. Two segments are the condition the export publishes
+         under, so the plant steps the host stamp by 20 s at the half-way row. */
+      function ppgText(stepAtRow) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        var dev = 0;
+        for (var i = 0; i < 6000; i++) {
+          dev += 1000 / 135;
+          var pl = Math.round(20000 + 3000 * Math.sin((2 * Math.PI * i) / 135 / 0.9));
+          var jump = stepAtRow != null && i >= stepAtRow ? 20000 : 0;
+          rows.push(
+            new Date(Date.UTC(2026, 9, 30) + jump + Math.round(dev * (1 + 300e-6) + ((i * 37) % 40))).toISOString().replace('T', ' ').replace('Z', '') +
+              ';' +
+              Math.round(dev * 1e6) +
+              ';' +
+              pl +
+              ';' +
+              (pl + 50) +
+              ';' +
+              (pl - 50) +
+              ';7'
+          );
+        }
+        return rows.join('\n');
+      }
+      var one = P.parsePPG(ppgText(null), {}),
+        two = P.parsePPG(ppgText(3000), {});
+      T.ok('anti-vacuity · the unstepped parse holds one segment, so it publishes none', !one.offsetSegments || one.offsetSegments.length <= 1, 'segments ' + ((one.offsetSegments || []).length || 0));
+      T.ok('the stepped parse publishes its segments', Array.isArray(two.offsetSegments) && two.offsetSegments.length === 2, 'segments ' + ((two.offsetSegments || []).length || 0));
+      if (Array.isArray(two.offsetSegments) && two.offsetSegments.length === 2) {
+        two.offsetSegments.forEach(function (s, i) {
+          var tg = 'segment ' + i;
+          T.ok(tg + ': the estimator key is present, whatever its value', Object.prototype.hasOwnProperty.call(s, 'ppmEstimator'));
+          T.ok(tg + ': the shared instrument answer is present too', Object.prototype.hasOwnProperty.call(s, 'axisPpm'));
+          T.ok(
+            tg + ': ∅ an absent axis ppm carries a named reason',
+            s.axisPpm != null || (typeof s.axisPpmReason === 'string' && s.axisPpmReason.length > 0),
+            'axisPpm ' + s.axisPpm + ' reason ' + s.axisPpmReason
+          );
+          T.ok(tg + ': ∅ a present axis ppm carries no reason', s.axisPpm == null || s.axisPpmReason === null, 'axisPpm ' + s.axisPpm + ' reason ' + s.axisPpmReason);
+          T.ok(tg + ': the endpoint number and the axis number are two keys, never one', Object.prototype.hasOwnProperty.call(s, 'ppm') && Object.prototype.hasOwnProperty.call(s, 'axisPpm'));
+        });
+      }
+      T.ok(
+        'REFUTED, at runtime · the whole-file axis of the same parse is a real one',
+        one.hostAxis && one.hostAxis.ok === true && one.hostAxis.anchors > 2,
+        'ok ' + (one.hostAxis || {}).ok + ' anchors ' + (one.hostAxis || {}).anchors
+      );
+    });
+    group('PPX-1 ∅ 319 F2 — the kept interval population reaches the epoch, and the record field stands beside it', 'ppgdex-dsp · epochs · absence · ∅ · population', function (T) {
+      var src = (env.sources || {})['ppgdex-dsp.js'];
+      if (!src) {
+        T.skip('the ppgdex-dsp source', 'not available in this runner');
+        return;
+      }
+      /* REALM: `timeDomain` + `buildEpochs` sliced out of the file and run over a hand-built interval
+         series, which is how PG-1 reaches the same two functions. A 300 s epoch needs 300 beats, and
+         a full analyze run would need a synthetic overnight recording to reach one. */
+      var t0 = src.indexOf('  function timeDomain(nn, cleanMask, omit, adj) {'),
+        t1 = src.indexOf("  /* Half of `r1`'s last published decimal place"),
+        b0 = src.indexOf('  function buildEpochs(nn, tt, motion, perfWindow, cleanMask, agreeI, adj, omit) {'),
+        b1 = src.indexOf('  //  fmt helpers (Clock Contract'),
+        s0 = src.indexOf('  const PPG_BEAT_GAP_SEC = 5;'),
+        s1 = src.indexOf('  function lombScargle(tt, nn) {');
+      T.ok('anti-vacuity · every slice anchor still resolves', t0 > 0 && t1 > t0 && b0 > 0 && b1 > b0 && s0 > 0 && s1 > s0, [t0, t1, b0, b1, s0, s1].join('/'));
+      if (!(t0 > 0 && t1 > t0 && b0 > 0 && b1 > b0 && s0 > 0 && s1 > s0)) return;
+      var stubs = [
+        'function mean(a){var s=0;for(var i=0;i<a.length;i++)s+=a[i];return a.length?s/a.length:null;}',
+        'function std(a){if(a.length<2)return null;var m=mean(a),s=0;for(var i=0;i<a.length;i++)s+=(a[i]-m)*(a[i]-m);return Math.sqrt(s/(a.length-1));}',
+        'function r1(v){return v==null?null:Math.round(v*10)/10;}',
+        'function r2(v){return v==null?null:Math.round(v*100)/100;}',
+        'function r1n(v){return v==null||!isFinite(v)?null:Math.round(v*10)/10;}',
+        'function r2n(v){return v==null||!isFinite(v)?null:Math.round(v*100)/100;}',
+        'function lombScargle(){return null;}',
+        'var _PPG_EPOCH_SEC = 300;'
+      ].join('\n');
+      stubs = stubs + '\n' + src.slice(s0, s1);
+      var runEp = new Function('nn', 'tt', 'omit', stubs + '\n' + src.slice(t0, t1) + '\n' + src.slice(b0, b1) + '\nreturn buildEpochs(nn, tt, null, null, null, null, null, omit);');
+      var runTd = new Function('nn', 'omit', stubs + '\n' + src.slice(t0, t1) + '\nreturn timeDomain(nn, null, omit, null);');
+
+      /* 600 beats, one per second: two 300 s epochs. Ten intervals of the first epoch are declared
+         non-measurements, which is the only difference between the two epochs. */
+      var nn = [],
+        tt = [],
+        om = [],
+        t = 0,
+        i;
+      for (i = 0; i < 600; i++) {
+        var blanked = i >= 100 && i < 110;
+        nn.push(blanked ? 2000 : 1000);
+        om.push(blanked);
+        tt.push(t);
+        t += 1;
+      }
+      var withOmit = runEp(nn, tt, om),
+        noOmit = runEp(nn, tt, null);
+      T.ok('anti-vacuity · the walk builds two epochs on both calls', withOmit.length === 2 && noOmit.length === 2, withOmit.length + '/' + noOmit.length);
+
+      // 1 · the kept population is published, and it is the set the dispersion was measured over
+      T.eq('the epoch publishes the interval count its dispersion rests on', withOmit[0].keptIntervals, 290);
+      T.eq('…which is exactly what `timeDomain` kept over the same window', runTd(nn.slice(0, 300), om.slice(0, 300)).nDispersionIntervals, 290);
+
+      // 2 · §🧾 the population arithmetic closes on the epoch
+      T.eq('§🧾 kept + omitted = eligible, on the epoch that omitted something', withOmit[0].keptIntervals + withOmit[0].omittedIntervals, withOmit[0].omittedOf);
+      T.eq('…and on the epoch that omitted nothing', withOmit[1].keptIntervals + withOmit[1].omittedIntervals, withOmit[1].omittedOf);
+
+      // 3 · the figure beside it was the ELIGIBLE total all along, which is the defect
+      T.eq('`beats` counts every interval the window held, kept or not', withOmit[0].beats, 300);
+      T.eq('…and so does `omittedOf`', withOmit[0].omittedOf, 300);
+      T.ok('ANTI-VACUITY · so the kept count is a DIFFERENT number from both', withOmit[0].keptIntervals !== withOmit[0].beats, withOmit[0].keptIntervals + ' against ' + withOmit[0].beats);
+
+      // 4 · ∅ an absent omit channel still measured the kept set, so the field is a number
+      T.eq('∅ with no omit channel the eligible total is unmeasured', noOmit[0].omittedOf, null);
+      T.eq('∅ …and the kept population is still a measurement, because `timeDomain` made it', noOmit[0].keptIntervals, 300);
+      T.ok(
+        'ANTI-VACUITY · the two calls disagree on the kept count by exactly the plant',
+        noOmit[0].keptIntervals - withOmit[0].keptIntervals === 10,
+        noOmit[0].keptIntervals + ' against ' + withOmit[0].keptIntervals
+      );
+
+      // 5 · the refused twin carries no kept count, and says why
+      var refused = runTd([], null);
+      T.ok('∅ a refused time-domain block publishes no kept population', !refused || refused.nDispersionIntervals == null, JSON.stringify(refused && refused.nDispersionIntervals));
+
+      // 6 · the record arm and the two export whitelists
+      T.ok('the record publishes the same population under its own name', /hrvKeptIntervals: hrvOmittedOf == null \? null : td\.nDispersionIntervals/.test(src));
+      T.ok('…beside the eligible total it already published', /hrvOmittedOf,/.test(src));
+      T.ok('the record block of the node-export passes it through', /keptIntervals: nz\(r\.hrvKeptIntervals\)/.test(src));
+      T.ok('…and the epoch block of the node-export does too', /keptIntervals: nz\(e\.keptIntervals\)/.test(src));
+    });
+    group('PPX-1 ∅ 319 F1 — the contact filter names the arm it reached, and the arm it never touched', 'ppgdex-dsp · ppgdex-app · absence · ∅ · scope', function (T) {
+      var P = env.PPGDSP,
+        src = (env.sources || {})['ppgdex-dsp.js'],
+        app = (env.sources || {})['ppgdex-app.js'];
+      if (!(P && typeof P.validatePPI === 'function')) {
+        T.skip('PPGDSP.validatePPI is co-loaded', 'not loaded in this runner');
+        return;
+      }
+      var REASON = 'device-stamps-are-host-arrivals-off-the-beat-axis';
+      function devRows(n, nZero) {
+        var r = [];
+        for (var i = 0; i < n; i++) r.push({ ppi: 1000 + (i % 7) * 10, blocker: 0, contact: i < nZero ? 0 : 1 });
+        return r;
+      }
+      var selfNN = [];
+      for (var i = 0; i < 40; i++) selfNN.push(1000 + (i % 5) * 12);
+
+      // 1 · the usable arm: the filter took device rows, and says which arm it reached
+      var worn = P.validatePPI(selfNN, devRows(30, 0), { source: 'device-ppi' });
+      var mixed = P.validatePPI(selfNN, devRows(30, 8), { source: 'device-ppi' });
+      T.ok('anti-vacuity · both comparisons are usable', worn.usable === true && mixed.usable === true, worn.usable + '/' + mixed.usable);
+      T.eq('the contact filter counts the device rows it removed', mixed.nDeviceContactZero, 8);
+      T.eq('and names the arm it reached', mixed.contactFilterScope, 'device-arm');
+      T.eq('…and why the other arm takes none', mixed.selfContactFilterReason, REASON);
+      T.eq('ANTI-VACUITY · the device population really moved by the plant', worn.nDevice - mixed.nDevice, 8);
+      T.eq('…while the self population did not move at all', mixed.nSelf, worn.nSelf);
+      T.eq('…nor did the self dispersion, which is what the scope field says', mixed.selfRMSSD, worn.selfRMSSD);
+
+      // 2 · ∅ a worn night keeps its bytes: the two fields ride the filter, not the file
+      T.eq('∅ a night the device never reported off-skin carries no scope key', worn.contactFilterScope, undefined);
+      T.eq('∅ …and no reason key either', worn.selfContactFilterReason, undefined);
+      T.eq('∅ …and no count', worn.nDeviceContactZero, undefined);
+
+      // 3 · the unusable arm the app explains
+      var off = P.validatePPI(selfNN, devRows(10, 9), { source: 'device-ppi' });
+      T.eq('a device that reports no skin contact refuses under its own name', off.reason, 'device-reports-no-skin-contact');
+      T.eq('…over the rows the filter removed', off.nDeviceContactZero, 9);
+      T.eq('…and the refusal names its scope too', off.contactFilterScope, 'device-arm');
+      T.eq('…and the self arm it never reached', off.selfContactFilterReason, REASON);
+      T.eq('ANTI-VACUITY · the device arm really was emptied', off.nDevice, 1);
+
+      // 4 · one reason, one spelling, in both files
+      if (!src) T.skip('the ppgdex-dsp source legs', 'source not available in this runner');
+      else {
+        T.ok('the reason is a named constant, not a literal at three return sites', /const PPG_SELF_CONTACT_REASON = '/.test(src));
+        var hits = src.split('selfContactFilterReason: PPG_SELF_CONTACT_REASON').length - 1;
+        T.eq('…and all three return sites of validatePPI use it', hits + (src.split('_out.selfContactFilterReason = PPG_SELF_CONTACT_REASON').length - 1), 3);
+      }
+      if (!app) T.skip('the ppgdex-app surface legs', 'ppgdex-app.js source not available in this runner');
+      else {
+        T.ok('the refusal note tells the reader the filter reached the device arm only', /contactFilterScope \|\| 'device-arm'/.test(app));
+        T.ok('…and the usable comparison carries the same sentence', /v\.selfContactFilterReason/.test(app));
+        T.ok('…under the count the filter measured', /v\.nDeviceContactZero/.test(app));
+      }
+    });
     group('XC-2 (Tern batch 78 A4-A6) — the fallback rows carry every metric, and one item keeps every key', 'crossnight · fallback · absence · §∅ · xc-2', function (T) {
       var FILES = {
         ECGDex: ['ecgdex-cross.js', 'ECGCross'],
