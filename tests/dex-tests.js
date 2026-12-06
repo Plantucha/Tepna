@@ -166602,6 +166602,157 @@
         T.ok('F7 · CONTROL · a night with no measured span prints the share alone, never a made-up span', /time below 90%/.test(noSec) && !/below 90%[^<]*measured/.test(noSec));
       }
     });
+    /* ── CGA-1A · four analysis surfaces state the population behind a pooled number (Shrike 343, 374).
+       Each leg reaches the SHIPPED function or the shipped source, never a copy. */
+    group('CGA-1A · the cohort truth floor carries the events that stated a depth', 'cohort-regression · known-answer · §∅', function (T) {
+      var CR = env.CohortRegression;
+      if (!CR || typeof CR.truthFloorOf !== 'function') {
+        T.ok('CohortRegression.truthFloorOf is reachable', false, 'env.CohortRegression.truthFloorOf absent — the DOM path kept the floor private');
+        return;
+      }
+      /* §∅ — the retired idiom read `e.desatPct || 0` and an event that stated NO depth became a 0 %
+         dip. `Math.max` then fell back to the 4 % default and the floor read 96, which GRADES the
+         `min SpO₂ ≈ truth floor` check. The floor now travels with the population it came from. */
+      T.eq('three stated depths give the deepest one', JSON.stringify(CR.truthFloorOf([{ desatPct: 4 }, { desatPct: 12 }, { desatPct: 7 }])), JSON.stringify({ floor: 88, nDepth: 3, nEvents: 3 }));
+      T.eq(
+        'three events that state no depth give nDepth 0, and the floor is the DEFAULT',
+        JSON.stringify(CR.truthFloorOf([{ start: 1 }, { start: 2 }, { start: 3 }])),
+        JSON.stringify({ floor: 96, nDepth: 0, nEvents: 3 })
+      );
+      T.eq('a null depth and an absent depth both leave the pool', JSON.stringify(CR.truthFloorOf([{ desatPct: null }, { desatPct: 9 }, {}])), JSON.stringify({ floor: 91, nDepth: 1, nEvents: 3 }));
+      T.eq('no event at all states the empty population', JSON.stringify(CR.truthFloorOf([])), JSON.stringify({ floor: 96, nDepth: 0, nEvents: 0 }));
+      T.eq('a non-array argument is the empty population too', JSON.stringify(CR.truthFloorOf(null)), JSON.stringify({ floor: 96, nDepth: 0, nEvents: 0 }));
+      T.ok('a 0 % depth is still a measurement and still reaches the floor', CR.truthFloorOf([{ desatPct: 0 }]).nDepth === 1, 'nDepth=' + CR.truthFloorOf([{ desatPct: 0 }]).nDepth);
+    });
+
+    group('CGA-1A · the cohort calibration caption names the nights in its pool', 'cohort-regression · source-parity', function (T) {
+      var src = (env.sources || {})['cohort-regression.js'] || '';
+      if (!src) {
+        T.skip('cohort-regression.js readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      /* §∅ — `olsR2` dropped every night whose ODI or truth AHI was absent, and the caption read
+         `across NIGHTS.length nights`. A pool of 3 therefore published an R² labelled 17 nights. */
+      T.ok('the DOM path passes the pool size to the caption', /renderCalib\(r2, calibPass, nPool, NIGHTS\.length\)/.test(src), 'pattern: the renderCalib call site');
+      /* The formatter splits a concatenation onto one operand per line, so these read the source
+         with its whitespace collapsed rather than pinning the line breaks. */
+      var flat = src.replace(/\s+/g, ' ');
+      T.ok('the caption states the pool and the population', /R² across ' \+ nPool \+ ' of ' \+ nNights \+ ' nights/.test(flat), 'pattern: the caption operands');
+      T.ok('the truth-floor check states how many events gave a depth', /depth on ' \+ nTruthDepth \+ '\/'/.test(flat), 'pattern: the check detail');
+      T.ok('a truth file with no depth refuses the floor check by name', /the 4% default is not a floor/.test(flat), 'pattern: the no-depth branch');
+      T.ok('the or-zero idiom left the truth-floor path', flat.indexOf('e.desatPct || 0') === -1, 'pattern: e.desatPct || 0');
+    });
+
+    group('CGA-1A · a firmware reference that carried no window refuses by name', 'trio-reference · known-answer · §∅', function (T) {
+      var TR = env.TrioReference;
+      if (!TR || typeof TR.buildReference !== 'function') {
+        T.ok('TrioReference.buildReference is reachable', false, 'env.TrioReference absent in this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 20, 22, 0, 0);
+      function devOf(n, rr) {
+        var o = [],
+          c = 0;
+        for (var i = 0; i < n; i++) {
+          c += rr;
+          o.push({ rr: rr, tsMs: T0 + c });
+        }
+        return o;
+      }
+      function selfOf(n, rrAt) {
+        var nn = [],
+          tt = [],
+          c = 0;
+        for (var i = 0; i < n; i++) {
+          var rr = rrAt(i);
+          c += rr;
+          nn.push(rr);
+          tt.push(c / 1000);
+        }
+        return { nn: nn, tt: tt, t0Ms: T0 };
+      }
+      var rec = { t0Ms: T0 };
+      /* §∅ — a night whose every window skipped left `buildReference` as `ok: true` with an EMPTY
+         map and `reason: null`. The next layer then refused it for too few shared seconds, so a
+         firmware leg that produced NO pair at all read as a leg that found no agreement. */
+      var noDev = TR.buildReference(
+        rec,
+        selfOf(60, function () {
+          return 800;
+        }),
+        [],
+        'device'
+      );
+      T.eq(
+        'no device beat carries no window, and the census says so',
+        JSON.stringify({ ok: noDev.ok, w: noDev.windows }),
+        JSON.stringify({ ok: false, w: { n: 0, carried: 0, thinSkip: 0, lagSkip: 0 } })
+      );
+      T.ok('…and the refusal names the absent window', /carries no 600-beat firmware window/.test(noDev.reason || ''), 'reason=' + noDev.reason);
+
+      var thin = TR.buildReference(
+        rec,
+        selfOf(10, function () {
+          return 800;
+        }),
+        devOf(10, 800),
+        'device'
+      );
+      T.eq('one window over 10 nearby beats skips as thin', JSON.stringify({ ok: thin.ok, w: thin.windows }), JSON.stringify({ ok: false, w: { n: 1, carried: 0, thinSkip: 1, lagSkip: 0 } }));
+      T.eq('…and the refusal names the 50-beat floor and the window count', thin.reason, 'all 1 firmware window(s) hold under 50 nearby ECG beats, so none carried onto the beat axis');
+
+      var lag = TR.buildReference(
+        rec,
+        selfOf(120, function () {
+          return 300;
+        }),
+        devOf(60, 300),
+        'device'
+      );
+      T.eq('a train with no coincidence peak skips on the lag', JSON.stringify({ ok: lag.ok, w: lag.windows }), JSON.stringify({ ok: false, w: { n: 1, carried: 0, thinSkip: 0, lagSkip: 1 } }));
+      T.eq('…and the refusal names the lag rather than the beat count', lag.reason, 'all 1 firmware window(s) refused a coincidence lag, so none carried onto the beat axis');
+
+      var mixed = TR.buildReference(
+        rec,
+        selfOf(400, function (i) {
+          return 300 + (i % 7) * 3;
+        }),
+        devOf(1200, 300),
+        'device'
+      );
+      T.eq('two windows skipping for two causes count both', JSON.stringify({ ok: mixed.ok, w: mixed.windows }), JSON.stringify({ ok: false, w: { n: 2, carried: 0, thinSkip: 1, lagSkip: 1 } }));
+      T.eq('…and the refusal states each cause with its own count', mixed.reason, '1 of 2 firmware window(s) hold too few nearby beats and 1 refused a lag, so none carried onto the beat axis');
+      T.ok('every refusal leaves the map null rather than empty', noDev.REF === null && thin.REF === null && lag.REF === null && mixed.REF === null);
+    });
+
+    group('CGA-1A · a trio power median states how many windows it took', 'sensor-trio · source-parity · §∅', function (T) {
+      var src = env.sources || {};
+      /* §∅ — `median(per[k])` over an EMPTY array returns null, and the cell pushed that null into
+         the block as a trial result. A trial that measured nothing then weighed the same as a trial
+         over 24 windows. The GPU cell and its CPU twin run in realms the headless suite cannot
+         enter (WebGPU, a blob worker), so these legs read the shipped sources. */
+      ['sensor-trio-gpu.js', 'sensor-trio-worker.js', 'sensor-trio-power-analysis.js'].forEach(function (f) {
+        var s = src[f] || '';
+        if (!s) {
+          T.skip(f + ' readable', 'env.sources entry absent in this lane');
+          return;
+        }
+        T.ok(f + ' counts the trials that produced a median', /medN/.test(s), 'pattern: medN');
+        T.ok(f + ' sums the windows each median took', /medFrom/.test(s), 'pattern: medFrom');
+        T.ok(f + ' counts the thin medians', /medThin/.test(s), 'pattern: medThin');
+        T.ok(f + ' counts the trials that produced none', /medNone/.test(s), 'pattern: medNone');
+      });
+      var pa = src['sensor-trio-power-analysis.js'] || '';
+      if (!pa) {
+        T.skip('sensor-trio-power-analysis.js readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      T.ok('the cell publishes the windows behind each median', /windowsPerMedian: a\.medN\[k\] \? a\.medFrom\[k\] \/ a\.medN\[k\] : null/.test(pa), 'pattern: windowsPerMedian');
+      ['median_trials', 'windows_per_median', 'thin_median_trials', 'absent_median_trials'].forEach(function (c) {
+        T.ok('the CSV header carries ' + c, pa.indexOf("'" + c + "'") >= 0, 'pattern: ' + c);
+      });
+    });
+
     group('Shrike MUT render survivors — ppgdex Poincaré draws nothing from fewer than three intervals', 'ppgdex-render · render-harness · known-answer · §∅', function (T) {
       var PU = env.PPGUI;
       if (!(PU && PU.poincare)) {

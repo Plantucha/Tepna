@@ -3584,7 +3584,13 @@ async function main() {
        the one place a ppm becomes a sentence was the one place no assertion could reach. The formatters
        are pure and live here now; load failure → env.DriftReport undefined → that group's assert reds. */
     'tools/drift-report.js',
-    'tools/tch-corpus.js'
+    'tools/tch-corpus.js',
+    /* CGA-1A · `buildReference` is the one place a firmware reference refuses, and nothing could
+       reach it: the file was in `env.sources` as TEXT alone, so a refusal reason was readable and
+       never callable. The module is DOM-free and side-effect-free at load (it attaches
+       `TrioReference` on `globalThis`). Load failure → env.TrioReference undefined → that group's
+       reachability assert reds rather than the group quietly vanishing. */
+    'trio-reference.js'
   ].forEach((f) => {
     try {
       loadInto(ctx, f);
@@ -3937,6 +3943,8 @@ async function main() {
     NSRR: ctx.NSRR,
     OverDexWalk: ctx.OverDexWalk,
     CohortRegression: ctx.CohortRegression,
+    /* CGA-1A · the firmware-reference builder, so a named refusal is an assertion rather than a comment. */
+    TrioReference: ctx.TrioReference,
     QrsEquiv: ctx.QrsEquiv,
     HrvCalcVo2Cat: ctx.calcVo2Cat,
     HrvGetAgeBand: ctx.getAgeBand,
