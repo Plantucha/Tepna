@@ -3034,11 +3034,31 @@
   // Lifted verbatim from pulsedex-app.js exportGanglior so the app, the unifier and
   // OverDex emit a byte-identical event set (relative+absolute hrv_drop floor,
   // stress_peak windows, and the short-reading single-event branch — §2 parity).
-  function pdEventsFromResult(r) {
+  /* EVC-1 (Shrike 288 F3) · AN EVENT NOBODY COULD PLACE IS COUNTED, NEVER DROPPED IN SILENCE.
+     The whole body sat under `if (t0 != null)`, so a recording with `t0Source: 'none'` returned `[]`
+     before it read the window list, and the export published that empty array with no count. An
+     empty list reads as a quiet night. The impulse tests now run on their own, and a test that
+     fires with no stamp raises a WITHHELD count under its own named reason instead of a push.
+     `census` is an OPTIONAL out-parameter, last in the signature, so the published
+     `PulseDex.eventsFromResult(r)` keeps its array return and its one-argument shape. */
+  function pdEventsFromResult(r, census) {
     const t0 = r.t0Ms,
       ev = [];
-    if (t0 != null) {
-      const wins = (r.windows || []).filter((w) => isFinite(w.rmssd) && isFinite(w.tMin));
+    const _wh = { 'no-date-anchor': 0, 'no-window-stamp': 0 };
+    {
+      /* A window with a measured rMSSD and no `tMin` is a measurement this road cannot place.
+         A window with no rMSSD measured nothing, so it is absent and not withheld.
+         ⚠️ `Number.isFinite`, NEVER the global `isFinite`: `isFinite(null)` is TRUE, because the
+         global coerces and `+null` is 0. `pdWindows` writes `{ rmssd: null, hr: null, reason }` for
+         every REFUSED window, so the global guard admitted those windows to `wins`. Two things
+         followed: the `rms` median ran over a list holding nulls, which the `(a, b) => a - b`
+         comparator sorts as zeros; and `w.rmssd < 0.7 * med` read `null` as 0, so a refused window
+         pushed an `hrv_drop` of its own at conf 0.92, with `meta.rmssd: null` beside it. That is
+         board #6802's defect on the window road — the comment below states the median's discipline
+         and the guard above it could not keep it. */
+      const measured = (r.windows || []).filter((w) => Number.isFinite(w.rmssd));
+      const wins = measured.filter((w) => Number.isFinite(w.tMin));
+      _wh['no-window-stamp'] = measured.length - wins.length;
       if (wins.length) {
         const rms = wins.map((w) => w.rmssd).sort((a, b) => a - b),
           /* ∅ A ZERO WINDOW-MEDIAN IS NO LEVEL TO DROP FROM (board #6802). The old `|| 1` put a
@@ -3051,43 +3071,58 @@
              then Infinity. */
           med = rms[Math.floor(rms.length / 2)];
         wins.forEach((w) => {
-          const tMs = t0 + w.tMin * 60000,
+          const tMs = t0 == null ? null : t0 + w.tMin * 60000,
             st = stressEst(w.sdnn, w.rmssd);
-          if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25)
-            ev.push({
-              tMs,
-              t: _pdClockS(tMs),
-              impulse: 'hrv_drop',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (0.7 * med - w.rmssd) / (0.7 * med))).toFixed(2),
-              meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
-            });
+          if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25) {
+            if (tMs == null) _wh['no-date-anchor']++;
+            else
+              ev.push({
+                tMs,
+                t: _pdClockS(tMs),
+                impulse: 'hrv_drop',
+                node: 'PulseDex',
+                conf: +Math.max(0.4, Math.min(0.92, (0.7 * med - w.rmssd) / (0.7 * med))).toFixed(2),
+                meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
+              });
+          }
           /* ∅ N1-34's sibling on the EVENT road. `w.sdnn` is nullable, and `stressEst(null, rmssd)`
              used to answer 107.68 − 1.2295·rmssd — 76.9 at an rMSSD of 25 — so a window whose SDNN
              refused published a `stress_peak` impulse onto the bus from one measured number and one
              absent one. The estimator answers null now, and this road emits nothing. */
-          if (st != null && st >= 70)
-            ev.push({
-              tMs,
-              t: _pdClockS(tMs),
-              impulse: 'stress_peak',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
-              meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
-            });
+          if (st != null && st >= 70) {
+            if (tMs == null) _wh['no-date-anchor']++;
+            else
+              ev.push({
+                tMs,
+                t: _pdClockS(tMs),
+                impulse: 'stress_peak',
+                node: 'PulseDex',
+                conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
+                meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
+              });
+          }
         });
       } else if (r.rmssd != null) {
-        if (r.stress >= 70)
-          ev.push({
-            tMs: t0,
-            t: _pdClockS(t0),
-            impulse: 'stress_peak',
-            node: 'PulseDex',
-            conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
-            meta: { stress: r.stress, rmssd: r.rmssd, position: null }
-          });
-        else if (r.rmssd < 20) ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
+        if (r.stress >= 70) {
+          if (t0 == null) _wh['no-date-anchor']++;
+          else
+            ev.push({
+              tMs: t0,
+              t: _pdClockS(t0),
+              impulse: 'stress_peak',
+              node: 'PulseDex',
+              conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
+              meta: { stress: r.stress, rmssd: r.rmssd, position: null }
+            });
+        } else if (r.rmssd < 20) {
+          if (t0 == null) _wh['no-date-anchor']++;
+          else ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
+        }
       }
+    }
+    if (census && typeof census === 'object') {
+      census.n = _wh['no-date-anchor'] + _wh['no-window-stamp'];
+      census.byReason = _wh;
     }
     ev.sort((a, b) => a.tMs - b.tMs);
     return ev;
@@ -3102,7 +3137,11 @@
   //   opts.generated  — ISO string (defaults to now at call time)
   function pdBuildNodeExport(r, opts) {
     opts = opts || {};
-    const ev = pdEventsFromResult(r);
+    /* EVC-1 · the export states how many impulses the writer withheld, and why. The two fields are
+       UNCONDITIONAL: a block that appears only when something was lost lets a reader count an
+       absent block as a night that lost nothing. */
+    const _evWh = {};
+    const ev = pdEventsFromResult(r, _evWh);
     const schema = {
       name: 'ganglior.node-export',
       version: '2.0',
@@ -3307,6 +3346,8 @@
       // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
       summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal, artifactPct: r.artifactPct ?? null },
       ganglior_events: ev,
+      nEventsWithheld: _evWh.n,
+      eventsWithheldByReason: _evWh.byReason,
       reserved: { doc: 'Awaiting other fleet nodes; null until available.', glucoseCorrelation: null, glucoseSource: 'GlucoDex' }
     };
   }
