@@ -59214,6 +59214,203 @@
       b.H.decorate();
       T.eq('∅ · a second pass does not repeat the warning', b.warns.length, 1);
     });
+
+    /* ════ BDP-1 (Shrike 353) — A CHART CARD'S DISC DISAGREED WITH THE REGISTRY TIER OF THE METRIC
+       IT DRAWS. `hrvdex-chartbadges.js` kept `CHART_EV`, a hand-written canvas-id → tier map, while
+       CLAUDE.md §🎫 holds that a tier is a node fact and `hrvdex-registry.js` states it. Measured
+       2026-12-06 over the 61 chart calls in `hrvdex-render.js`: 25 draw at least one series the
+       registry grades, 19 agreed with the card disc and 6 did not. `ch_efc`, `ch_crs`, `ch_otr` and
+       `ch_welfare` each drew ONE heuristic metric under an experimental disc, so the card claimed
+       more trust than the metric earns; `ch_vlf_pct` drew a validated metric under an emerging one.
+       `ch_hrv_sdnn` drew experimental `hrvScore` beside validated `sdnn` under one disc.
+       The fix reads the tier from the registry, so this group holds the PROJECTION equal to it:
+       `CHART_METRIC` must name the metrics each card really draws, and `CHART_EV` must equal the
+       weakest tier of them. Both halves are recomputed HERE from the render source and the
+       registry, never read back from the module's own words. */
+    group('HRVDex chart badges · tier parity — a card states the registry tier of the series it draws', 'hrvdex · chartbadges · hrvdex-registry · badges · plant', function (T) {
+      var src = (env.sources || {})['hrvdex-chartbadges.js'] || '';
+      var rsrc = (env.sources || {})['hrvdex-render.js'] || '';
+      var R = env.HrvRegistry;
+      T.ok(
+        'both sources and HrvRegistry reach this lane',
+        !!src && !!rsrc && !!(R && R.REGISTRY && typeof R.idForLabel === 'function'),
+        'badges=' + src.length + ' render=' + rsrc.length + ' registry=' + !!R
+      );
+      if (!src || !rsrc || !R || !R.REGISTRY) return;
+      var box = { console: { warn: function () {} }, document: null };
+      new Function('window', 'console', src)(box, box.console);
+      var H = box.HrvChartBadges;
+      T.ok('the module exports CHART_METRIC and the ladder ranks', !!(H && H.METRIC && H.RANK), H ? Object.keys(H).join(',') : 'no module');
+      if (!H || !H.METRIC) return;
+      var RANK = H.RANK;
+
+      /* ── THE EXTRACTOR · every chart call with ITS OWN argument text ───────────────────────
+         Paren matching, never a span to the next call: a regex that read to the following
+         `mkChart(` attributed 19 labels to `ch_rmssd_reactivity`, which draws 2, and that faulty
+         association is what first named the wrong card (board #13601). */
+      function chartCalls(text) {
+        var out = [],
+          re = /\b(?:mkChart|barChart)\(\s*'([^']+)'/g,
+          m;
+        while ((m = re.exec(text))) {
+          var i = text.indexOf('(', m.index),
+            depth = 0,
+            j = i;
+          for (; j < text.length; j++) {
+            var c = text.charAt(j);
+            if (c === '(') depth++;
+            else if (c === ')') {
+              depth--;
+              if (!depth) break;
+            }
+          }
+          var body = text.slice(i, j),
+            lre = /label:\s*'([^']*)'/g,
+            lm,
+            labels = [];
+          while ((lm = lre.exec(body))) labels.push(lm[1]);
+          out.push({ id: m[1], labels: labels });
+        }
+        return out;
+      }
+      var calls = chartCalls(rsrc);
+      /* ANTI-VACUITY · an extractor that found nothing would pass every leg below in silence. */
+      T.ok('ANTI-VACUITY · the render source yields the chart calls this group measures', calls.length >= 55, 'calls=' + calls.length);
+
+      function gradedOf(call) {
+        var ids = [];
+        for (var i = 0; i < call.labels.length; i++) {
+          var id = R.idForLabel(call.labels[i]);
+          var reg = id ? R.REGISTRY[id] : null;
+          if (reg && RANK[reg.evidence] != null) ids.push(id);
+        }
+        return ids;
+      }
+      function weakestOf(ids) {
+        var t = R.REGISTRY[ids[0]].evidence;
+        for (var i = 1; i < ids.length; i++) if (RANK[R.REGISTRY[ids[i]].evidence] > RANK[t]) t = R.REGISTRY[ids[i]].evidence;
+        return t;
+      }
+
+      var gradedCards = 0,
+        evDrift = [],
+        metricDrift = [],
+        unmapped = [],
+        spanning = [];
+      for (var k = 0; k < calls.length; k++) {
+        var call = calls[k],
+          ids = gradedOf(call),
+          declared = H.METRIC[call.id] || null;
+        if (ids.length) {
+          gradedCards++;
+          if (!declared || declared.join(',') !== ids.join(',')) metricDrift.push(call.id + ': draws [' + ids.join(',') + '] declared [' + (declared || []).join(',') + ']');
+          var want = weakestOf(ids);
+          if (H.MAP[call.id] !== want) evDrift.push(call.id + ': CHART_EV ' + H.MAP[call.id] + ' ≠ registry ' + want);
+          var tiers = {};
+          for (var q = 0; q < ids.length; q++) tiers[R.REGISTRY[ids[q]].evidence] = 1;
+          if (Object.keys(tiers).length > 1) spanning.push(call.id);
+        } else if (!H.MAP[call.id] && !(H.UNGRADED || {})[call.id]) unmapped.push(call.id);
+      }
+      T.ok('ANTI-VACUITY · …and 20 or more of them draw a series the registry grades', gradedCards >= 20, 'graded cards=' + gradedCards);
+      T.eq('§🎫 · every graded card states the weakest registry tier of its own series', evDrift.join(' | '), '');
+      T.eq('§🎫 · …and CHART_METRIC names exactly the metrics that card draws', metricDrift.join(' | '), '');
+      T.eq('∅ · a card drawing no graded series is graded by CHART_EV or declared UNGRADED', unmapped.join(' | '), '');
+      /* THE CARD THE DEFECT WAS FOUND ON, by name, so a future rename cannot quietly drop it. */
+      T.eq('ch_hrv_sdnn is the one card whose series do NOT share a tier', spanning.join(','), 'ch_hrv_sdnn');
+      T.eq('…and the four over-claiming cards now read heuristic', [H.MAP.ch_efc, H.MAP.ch_crs, H.MAP.ch_otr, H.MAP.ch_welfare].join(','), 'heuristic,heuristic,heuristic,heuristic');
+      T.eq('…and the under-claiming one reads validated', H.MAP.ch_vlf_pct, 'validated');
+      T.eq('CONTROL · a card with no registry metric keeps its declared tier', H.MAP.ch_cv + ':' + !H.METRIC.ch_cv, 'validated:true');
+    });
+
+    /* BDP-1 · THE BEHAVIOUR, not the maps: decorate() must put the REGISTRY's tier and the
+       registry's own citation on the card, and a card whose series span tiers must carry a disc
+       per series. A map leg alone would pass while the decorator read `CHART_EV` as before. */
+    group('HRVDex chart badges · decorate reads the registry, and a mixed card badges each series', 'hrvdex · chartbadges · badges · plant', function (T) {
+      var src = (env.sources || {})['hrvdex-chartbadges.js'] || '';
+      var R = env.HrvRegistry;
+      T.ok('source and registry reach this lane', !!src && !!(R && R.REGISTRY));
+      if (!src || !R || !R.REGISTRY) return;
+      function realm(ids, registry) {
+        var warns = [],
+          cards = ids.map(function (id) {
+            var h4 = {
+              textContent: id,
+              html: '',
+              querySelector: function () {
+                return null;
+              },
+              insertAdjacentHTML: function (pos, html) {
+                h4.html += '[' + pos + ']' + html;
+              }
+            };
+            return {
+              h4: h4,
+              id: id,
+              querySelector: function (sel) {
+                if (sel === 'canvas') return { id: id };
+                if (/:scope > h4/.test(sel)) return h4;
+                return null;
+              }
+            };
+          });
+        var box = {
+          HrvRegistry: registry,
+          console: {
+            warn: function (m) {
+              warns.push(String(m));
+            }
+          },
+          MetricRegistry: {
+            badge: function (tier, cite) {
+              return '<span class="ev ev-' + tier + '" title="' + cite + '"></span>';
+            }
+          },
+          document: {
+            readyState: 'complete',
+            getElementById: function () {
+              return null;
+            },
+            createElement: function () {
+              return { appendChild: function () {} };
+            },
+            head: { appendChild: function () {} },
+            querySelectorAll: function () {
+              return cards;
+            }
+          }
+        };
+        new Function('window', 'console', src)(box, box.console);
+        return { cards: cards, warns: warns, css: box.__css };
+      }
+      var r = realm(['ch_efc', 'ch_hrv_sdnn', 'ch_cv'], R);
+      var efc = r.cards[0].h4.html,
+        mix = r.cards[1].h4.html,
+        cv = r.cards[2].h4.html;
+      /* ── THE DEFECT · the card drew `ev-experimental` over a heuristic metric ── */
+      T.ok('ch_efc carries the heuristic disc of REGISTRY.efc', /class="ev ev-heuristic"/.test(efc), efc);
+      T.eq('…and NOT the experimental disc the hand map used to state', /ev-experimental/.test(efc), false);
+      T.ok("…with the registry's own citation, not the tier's words", efc.indexOf(R.REGISTRY.efc.cite) >= 0, efc);
+      /* ── §🎫 · the mixed card: weakest tier on the title, one disc per series below ── */
+      T.ok('ch_hrv_sdnn states the weakest tier on the title', /\[afterbegin\]<span class="ev ev-experimental"/.test(mix), mix);
+      T.ok('…and draws a per-series row', /class="chart-series-ev"/.test(mix), mix);
+      T.ok('…with the validated disc of sdnn beside its registry label', /ev-validated[^>]*><\/span>SDNN/.test(mix), mix);
+      T.ok('…and the experimental disc of hrvScore', /ev-experimental[^>]*><\/span>HRV Score/.test(mix), mix);
+      T.eq('…two series, so two discs in the row', (mix.match(/chart-series-ev">([\s\S]*)$/) || ['', ''])[1].split('<span><span class="ev').length - 1, 2);
+      /* ── CONTROL · a card with no declared metric keeps the CHART_EV road ── */
+      T.ok('a card outside CHART_METRIC still gets its declared disc', /class="ev ev-validated"/.test(cv), cv);
+      T.eq('…and no series row, because nothing says its series span tiers', /chart-series-ev/.test(cv), false);
+      T.eq('no warning on the happy path', r.warns.length, 0, r.warns.join(' | '));
+      /* ── ∅ · THE REGISTRY CANNOT ANSWER · the fallback is declared and NAMED ── */
+      var stripped = { REGISTRY: {}, idForLabel: R.idForLabel };
+      var r2 = realm(['ch_efc'], stripped);
+      T.ok('∅ · a card whose metric the registry does not hold still carries a disc', /class="ev ev-/.test(r2.cards[0].h4.html), r2.cards[0].h4.html);
+      T.eq('∅ · …the declared CHART_EV tier', /ev-heuristic/.test(r2.cards[0].h4.html), true);
+      T.eq('∅ · …and the console names the card once', r2.warns.length, 1, r2.warns.join(' | '));
+      T.ok('∅ · …naming the canvas and the metric it could not read', /ch_efc[\s\S]*efc/.test(r2.warns[0] || ''), r2.warns[0] || '');
+      var r3 = realm(['ch_efc'], null);
+      T.eq('∅ · an ABSENT registry global takes the same road, named once', r3.warns.length, 1, r3.warns.join(' | '));
+    });
+
     /* ════ BD-1 (Shrike 309/312/314/317/323) — A BADGE HOOK THAT ANSWERS NOTHING, AND A BADGE THAT
        GRADES A COUNT IT INVENTED. Nine verified rows over seven surfaces. Two shapes repeat:
        a hook whose engine-absent arm returns '', which every caller reads as "no disc belongs
