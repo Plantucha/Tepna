@@ -112,10 +112,15 @@
   function tzOffset(instantMs) {
     return new Date(instantMs).getTimezoneOffset() * 60000;
   }
+  /* The plausible floating-epoch window, 1973-03-03 to 2096-10-02. `_ckNumEpoch` carried the two
+     numbers as bare literals, and CKE-1 gave them a name, because `_gluEvSortKey` now reads the same
+     window. `clock.js` and `dex-export.js` hold their own copies of the pair (CLAUDE.md §✅). */
+  var _GLU_EPOCH_MIN_MS = 1e11,
+    _GLU_EPOCH_MAX_MS = 4e12;
   function _ckNumEpoch(n) {
     if (!isFinite(n)) return null;
-    if (n < 1e11) n = n * 1000;
-    if (n < 1e11 || n > 4e12) return null;
+    if (n < _GLU_EPOCH_MIN_MS) n = n * 1000; // 10-digit (or smaller) → seconds → ms
+    if (n < _GLU_EPOCH_MIN_MS || n > _GLU_EPOCH_MAX_MS) return null;
     var off = tzOffset(n);
     /* §1: a numeric epoch states no zone, so it is granted no `offsetMin`. The node-local copy carried
        the same host-offset defect as `clock.js`, and the two sites move together. */
@@ -3703,9 +3708,18 @@
      it answers null for an event it cannot place: an absent stamp is never a position.
      The rebuild sits here and not in `_ckParse`, which holds no time-only shape by design — for a CGM
      READING a stamp with no date is a defect, and for a bus EVENT it is the contract's own shape. */
+  /* CKE-1 (Tern batch 255, report 305 F1) · AN ABSOLUTE STAMP IS A PLAUSIBLE INSTANT, or it is no
+     stamp. The first arm took ANY finite `tMs`, so a `0`, an epoch written in seconds, or a row id
+     read as an absolute stamp and led the review timeline at 1970. The window is the one
+     `dex-export.js` uses to decide `undated`, and this node names it `_GLU_EPOCH_MIN_MS` to
+     `_GLU_EPOCH_MAX_MS`. Outside it the key falls through to the `t` rebuild, and it answers `null`
+     when no `t` places it. `clock.js` carries its own copy of the pair, and this one cannot delegate
+     to it: the GlucoDex bundle inlines no `clock.js` by design, so `DexClock` is undefined here
+     (CLAUDE.md §✅). The suite holds the two copies in step. */
   var _GLU_EV_HHMM = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?$/;
   function _gluEvSortKey(ev, t0Ms) {
-    if (ev && typeof ev.tMs === 'number' && isFinite(ev.tMs)) return ev.tMs; // §6: an absolute stamp wins
+    // §6: an absolute stamp wins, and only inside the window (a NaN fails both tests and falls through)
+    if (ev && typeof ev.tMs === 'number' && ev.tMs >= _GLU_EPOCH_MIN_MS && ev.tMs <= _GLU_EPOCH_MAX_MS) return ev.tMs;
     if (!ev || ev.t == null || typeof t0Ms !== 'number' || !isFinite(t0Ms)) return null;
     var m = String(ev.t).trim().match(_GLU_EV_HHMM);
     if (!m) return null;
