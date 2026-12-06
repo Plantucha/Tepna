@@ -28,13 +28,18 @@
    arithmetic, `crossnight-envelope.js` names `parseTimestamp` only in a comment, and the
    item stamp is the day row's own `startMs`.
 
-   WHY EVERY ITEM WEIGHS THE SAME. The envelope down-weights an item by its coverage
-   fraction. A day row states its sample count in `n` and `perDay` already drops a day
-   under 6 analysable samples, so the rows that reach here are comparable by
-   construction. Turning `n` into a coverage fraction needs a per-day DENOMINATOR, and
-   the sensor's own cadence varies within a wear, so that denominator would be a guess.
-   Every item weighs 1 and `window.coverageWeighted` reads false. The flag says which it
-   is.
+   WHY EVERY ITEM WEIGHED THE SAME, AND WHY IT NO LONGER DOES (GXC-1 F1, Shrike 308).
+   The envelope down-weights an item by its coverage fraction. This file weighed every day
+   row 1, because a per-day DENOMINATOR was absent: `perDay` stated the sample count in `n`
+   and dropped a day under 6 analysable samples, and nothing said what share of the day the
+   readings covered. GC-1 shipped that denominator. `perDay` now writes `coveragePct` over
+   the full calendar day at the MEASURED cadence (`glucodex-dsp.js`), with the reason
+   `cadence-unmeasured` when the cadence is an assumption. `weightOf` reads it, so three
+   30-minute days no longer outvote one full day, and `window.coverageWeighted` reads true.
+
+   §∅ — a day whose cadence nobody measured answers `null`, never 1 and never 0. The
+   envelope's absent arm holds such a row at full weight, flags `weightAbsent`, and reads
+   `lowQuality` as `null`, because an unknown coverage is not a low one.
 
    `unit:'day'` extends the three values `crossnight-envelope.js` records in a comment
    (session, recording, night). Nothing reads that field as a vocabulary — no gate
@@ -527,8 +532,13 @@
         unit: 'day',
         items: list,
         t0Of: (r) => (r && isFinite(r.startMs) ? r.startMs : null),
-        weightOf: () => 1,
-        coverageWeighted: false,
+        /* GXC-1 F1 · the day's share of the full calendar day, 0..1. `null` when `perDay`
+           could not measure the cadence, which the envelope reads as UNMEASURED. */
+        weightOf: (r) => {
+          const pct = _v(r && r.coveragePct);
+          return pct == null ? null : pct / 100;
+        },
+        coverageWeighted: true,
         crossNight: crossNight,
         metrics: METRICS
       });

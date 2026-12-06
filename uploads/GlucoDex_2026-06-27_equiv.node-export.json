@@ -41036,9 +41036,9 @@
       "lastT0Ms": 1777766520000,
       "spanDays": 27.49,
       "undatedCount": 0,
-      "coverageWeighted": false,
+      "coverageWeighted": true,
       "qualityFloorPct": 50,
-      "lowQualityCount": 0,
+      "lowQualityCount": 1,
       "weightAbsentCount": 0
     },
     "metrics": {
@@ -41050,21 +41050,21 @@
         "cite": null,
         "n": 29,
         "central": {
-          "mean": 78.97,
-          "sd": 5.7,
+          "mean": 78.7,
+          "sd": 5.5,
           "median": 79,
           "iqr": 6,
           "min": 69,
           "max": 91,
-          "cv": 7.2
+          "cv": 7
         },
         "trend": {
-          "slopePerIndex": -0.22,
-          "slopePerDay": -0.22,
+          "slopePerIndex": -0.233,
+          "slopePerDay": -0.23,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0.11,
-          "r2date": 0.11,
+          "r2": 0.12,
+          "r2date": 0.12,
           "mannKendall": {
             "tau": -0.22,
             "p": 0.099
@@ -41073,18 +41073,18 @@
           "dirDisagree": false
         },
         "change": {
-          "deltaFirstHalfToSecond": -6.79,
+          "deltaFirstHalfToSecond": -6.93,
           "ci95": [
-            -9.79,
-            -3.43
+            -9.61,
+            -3.96
           ],
           "significant": true
         },
         "baseline": {
           "window": "prior-28",
-          "mean": 78.54,
-          "sd": 5.3,
-          "zLatest": 2.37,
+          "mean": 78.37,
+          "sd": 5.2,
+          "zLatest": 2.43,
           "zItem": 28,
           "zT0Ms": 1777766520000,
           "zSaturated": false,
@@ -41107,21 +41107,21 @@
         "cite": null,
         "n": 29,
         "central": {
-          "mean": 5.2,
+          "mean": 5.19,
           "sd": 0.1,
           "median": 5.2,
           "iqr": 0.2,
           "min": 5,
           "max": 5.5,
-          "cv": 2.7
+          "cv": 2.6
         },
         "trend": {
-          "slopePerIndex": -0.006,
+          "slopePerIndex": -0.007,
           "slopePerDay": -0.01,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0.15,
-          "r2date": 0.15,
+          "r2": 0.17,
+          "r2date": 0.16,
           "mannKendall": {
             "tau": -0.27,
             "p": 0.045
@@ -41133,15 +41133,15 @@
           "deltaFirstHalfToSecond": -0.17,
           "ci95": [
             -0.24,
-            -0.08
+            -0.09
           ],
           "significant": true
         },
         "baseline": {
           "window": "prior-28",
-          "mean": 5.19,
+          "mean": 5.18,
           "sd": 0.1,
-          "zLatest": 2.42,
+          "zLatest": 2.5,
           "zItem": 28,
           "zT0Ms": 1777766520000,
           "zSaturated": false,
@@ -41156,35 +41156,35 @@
         "undatedKept": 0,
         "orderBasis": "date",
         "gmiDays": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12,
+          28.12
         ],
         "gmiShortRecords": 0,
         "gmiLabel": "GMI"
@@ -41197,21 +41197,21 @@
         "cite": null,
         "n": 29,
         "central": {
-          "mean": 11.89,
-          "sd": 4.1,
+          "mean": 11.74,
+          "sd": 3.8,
           "median": 11,
           "iqr": 3.4,
           "min": 7.5,
           "max": 28.3,
-          "cv": 34.2
+          "cv": 32.5
         },
         "trend": {
-          "slopePerIndex": 0.185,
-          "slopePerDay": 0.19,
+          "slopePerIndex": 0.171,
+          "slopePerDay": 0.17,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0.15,
-          "r2date": 0.15,
+          "r2": 0.14,
+          "r2date": 0.14,
           "mannKendall": {
             "tau": 0.21,
             "p": 0.119
@@ -41220,18 +41220,18 @@
           "dirDisagree": false
         },
         "change": {
-          "deltaFirstHalfToSecond": 3.03,
+          "deltaFirstHalfToSecond": 2.83,
           "ci95": [
-            0.46,
-            5.91
+            0.52,
+            5.35
           ],
           "significant": true
         },
         "baseline": {
           "window": "prior-28",
-          "mean": 11.3,
+          "mean": 11.29,
           "sd": 2.6,
-          "zLatest": 6.49,
+          "zLatest": 6.43,
           "zItem": 28,
           "zT0Ms": 1777766520000,
           "zSaturated": false,
@@ -41254,21 +41254,21 @@
         "cite": null,
         "n": 29,
         "central": {
-          "mean": 82.12,
-          "sd": 16.2,
+          "mean": 81.81,
+          "sd": 16.3,
           "median": 83.7,
           "iqr": 21.9,
           "min": 45.5,
           "max": 100,
-          "cv": 19.7
+          "cv": 19.9
         },
         "trend": {
-          "slopePerIndex": -0.897,
-          "slopePerDay": -0.9,
+          "slopePerIndex": -0.955,
+          "slopePerDay": -0.96,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0.22,
-          "r2date": 0.22,
+          "r2": 0.24,
+          "r2date": 0.24,
           "mannKendall": {
             "tau": -0.29,
             "p": 0.03
@@ -41277,18 +41277,18 @@
           "dirDisagree": false
         },
         "change": {
-          "deltaFirstHalfToSecond": -23.89,
+          "deltaFirstHalfToSecond": -24.42,
           "ci95": [
-            -31.74,
-            -15.62
+            -32.02,
+            -16.1
           ],
           "significant": true
         },
         "baseline": {
           "window": "prior-28",
-          "mean": 81.75,
-          "sd": 16.3,
-          "zLatest": 0.66,
+          "mean": 81.52,
+          "sd": 16.4,
+          "zLatest": 0.67,
           "zItem": 28,
           "zT0Ms": 1777766520000,
           "zSaturated": false,
@@ -41311,21 +41311,21 @@
         "cite": null,
         "n": 29,
         "central": {
-          "mean": 17.88,
-          "sd": 16.2,
+          "mean": 18.19,
+          "sd": 16.3,
           "median": 16.3,
           "iqr": 21.9,
           "min": 0,
           "max": 54.5,
-          "cv": 90.4
+          "cv": 89.7
         },
         "trend": {
-          "slopePerIndex": 0.897,
-          "slopePerDay": 0.9,
+          "slopePerIndex": 0.955,
+          "slopePerDay": 0.96,
           "slopePerRecording": null,
           "slopeBasis": "day",
-          "r2": 0.22,
-          "r2date": 0.22,
+          "r2": 0.24,
+          "r2date": 0.24,
           "mannKendall": {
             "tau": 0.29,
             "p": 0.03
@@ -41334,18 +41334,18 @@
           "dirDisagree": false
         },
         "change": {
-          "deltaFirstHalfToSecond": 23.89,
+          "deltaFirstHalfToSecond": 24.42,
           "ci95": [
-            15.62,
-            31.74
+            16.1,
+            32.02
           ],
           "significant": true
         },
         "baseline": {
           "window": "prior-28",
-          "mean": 18.25,
-          "sd": 16.3,
-          "zLatest": -0.66,
+          "mean": 18.48,
+          "sd": 16.4,
+          "zLatest": -0.67,
           "zItem": 28,
           "zT0Ms": 1777766520000,
           "zSaturated": false,
@@ -41423,8 +41423,8 @@
         "i": 0,
         "t0Ms": 1775391720000,
         "date": "2026-04-05",
-        "weight": 1,
-        "lowQuality": false,
+        "weight": 0.486,
+        "lowQuality": true,
         "values": {
           "mean": 86,
           "gmi": 5.4,
@@ -41633,7 +41633,7 @@
         "i": 14,
         "t0Ms": 1776556920000,
         "date": "2026-04-19",
-        "weight": 1,
+        "weight": 0.885,
         "lowQuality": false,
         "values": {
           "mean": 85,
@@ -41843,7 +41843,7 @@
         "i": 28,
         "t0Ms": 1777766520000,
         "date": "2026-05-03",
-        "weight": 1,
+        "weight": 0.747,
         "lowQuality": false,
         "values": {
           "mean": 91,
@@ -41856,9 +41856,9 @@
       }
     ],
     "headline": [
-      "CV +6.49σ vs your 28-night baseline",
-      "Time in Range shifted -23.89% (95% CI excludes 0)",
-      "Time Below shifted +23.89% (95% CI excludes 0)"
+      "CV +6.43σ vs your 28-night baseline",
+      "Time in Range shifted -24.42% (95% CI excludes 0)",
+      "Time Below shifted +24.42% (95% CI excludes 0)"
     ]
   },
   "crossNightRefused": {
