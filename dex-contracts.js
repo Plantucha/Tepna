@@ -60,6 +60,13 @@
  */
 
 /**
+ * SPN-1B · report 356 A1 — THE DECLARATION NOW CARRIES THE KEYS THE SCRUB ALLOWS. The authority on
+ * this block is the allow-set at `export-schema.js:154`, which names 14 keys. This typedef declared
+ * 8, so `tsc` reded the moment `dex-export.js` named the type over the envelope it scrubs: the code
+ * writes `scrubbed` and `scrubDropped`, and the contract knew neither. The seven added below come
+ * from that allow-set, and their types come from the committed node-exports: `multiNight` is a
+ * boolean, `units` an object, and `provenance` an object or null over 14 files in `uploads/`.
+ * `ingest` reaches no allow-set entry, so the scrub drops it and names it in `scrubDropped`.
  * @typedef {Object} GangliorExportSchema
  * @property {"ganglior.node-export"} name   FROZEN schema name (CLAUDE.md)
  * @property {string}  version                schema version (e.g. "2.0")
@@ -69,6 +76,39 @@
  * @property {string} [generated]             ISO timestamp of export
  * @property {Object} [ingest]                adapter/vendor/device provenance, when ingested via an adapter
  * @property {string} [doc]
+ * @property {Object} [units]                 per-metric unit names (metric is canonical; CLAUDE.md §📏)
+ * @property {boolean} [multiNight]           the envelope carries a `nights[]` array
+ * @property {boolean} [multiRecording]       the envelope carries a `recordings[]` array
+ * @property {boolean} [multiSession]         the envelope carries a `sessions[]` array
+ * @property {Object|null} [provenance]       build stamp the scrub keeps (integrity, never identity)
+ * @property {boolean} [scrubbed]             `DexExport.scrubExport` projected this envelope
+ * @property {string[]} [scrubDropped]        dotted block paths the allow-list removed (§∅)
+ */
+
+/**
+ * SPN-1B · report 356 A1 — THE SHARED TIMING BLOCK NOW HAS A DECLARATION. `DexExport.timingBlock`
+ * builds `recording.timing` on every node-export, and `GangliorRecording` declared no such property,
+ * so the one block eleven bundles publish reached no contract at all. The keys and the two closed
+ * vocabularies below come from the builder itself (`dex-export.js`), and the suite group `one shared
+ * timing block` already holds the order. The builder's own prose said FOURTEEN keys while it emitted
+ * fifteen: `fsSource` landed later and no count moved with it. Every key is always present, refused
+ * or measured, so none is optional here.
+ * @typedef {Object} GangliorTiming
+ * @property {"device+host"|"host"|"device"|"device-only"|"none"} timingSource  the clock provenance
+ * @property {boolean|null} independent      Clock Contract §7: was the host column a SECOND clock?
+ * @property {number|null}  anchors          host-device anchor pairs the axis was built from
+ * @property {number|null}  spanMs           the span the `ppm` was measured over
+ * @property {number|null}  ppm              the smoothed divergence rate
+ * @property {number|null}  spanPpm          the same ratio BEFORE the running median
+ * @property {"end-to-end-median"|"single-window"|null} ppmEstimator  which arm produced the `ppm`
+ * @property {number|null}  ppmUncertainty   sigma-y at this span in ppm, the conservative bound
+ * @property {number|null}  resyncs          device-clock resync steps detected
+ * @property {number|null}  seams            discontinuities in the PUBLISHED axis
+ * @property {number|null}  rate             the sample rate the node SPENDS, after any correction
+ * @property {number|null}  rateRaw          the rate it parsed, before the correction
+ * @property {boolean|null} rateApplied      did the correction reach the published `rate`?
+ * @property {string|null}  fsSource         the label the node gives its rate source, never a measurement
+ * @property {string|null}  reason           why a key above is null, or why the source is negative
  */
 
 /**
@@ -82,6 +122,7 @@
  * @property {number}      [beats]
  * @property {string}      [source]
  * @property {number|null} [coveragePct]   null = UNMEASURABLE (no envelope), never a defaulted 100
+ * @property {GangliorTiming|null} [timing]  the shared timing block `DexExport.timingBlock` builds
  */
 
 /**

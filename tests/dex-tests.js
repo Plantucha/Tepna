@@ -62638,6 +62638,181 @@
       T.eq('a samples frame carries counts null', smp.counts, null);
     });
 
+    /* ════ SPN-1B · A FRAME IS HELD AGAINST THE FIELD SET ITS SPEC DECLARES ═══════════════════════
+       Shrike report 377, verified against origin/main. `SignalSpec[type].frameFields` names the
+       fields a frame of that type carries, and no reader held a frame against the list, so a frame
+       that lacked one passed as conformant and this suite pinned the ARRAY alone. `_spec` answered
+       null over two different facts as well: a type the registry does not hold, and a realm that
+       carries no registry at all. Nine of the eleven bundles that inline `signal-frame.js` carry no
+       `signal-spec.js`, so the message names which fact it found. */
+    group('SPN-1B — validateFrame reads SignalSpec.frameFields, and an absent registry says so', 'signal-frame · validate · signal-spec · §∅', function (T) {
+      var SF = env.SignalFrame;
+      var SP = env.SignalSpec;
+      var srcs = env.sources || {};
+      if (!SF || typeof SF.validateFrame !== 'function' || !SP || !SP.rr) {
+        T.ok('env.SignalFrame.validateFrame + env.SignalSpec available', false, 'not wired');
+        return;
+      }
+      var CTX = { adapter: 'spn1b-test' };
+      var T0 = Date.UTC(2026, 11, 6, 22, 0, 0);
+      function verdict(fr) {
+        var v = SF.validateFrame(fr);
+        return (v.ok ? 'ok' : 'refused') + '|' + v.errors.join('; ');
+      }
+      function drop(fr, key) {
+        var copy = {};
+        for (var k in fr) {
+          if (k !== key) copy[k] = fr[k];
+        }
+        return copy;
+      }
+
+      // ── 1 · the control: a full frame carries every field its spec names ──
+      var full = SF.toSignalFrame('rr', { intervals: [800, 810, 795], tsMs: [T0, T0 + 800, T0 + 1610], t0Ms: T0, offsetMin: null, usable: true }, CTX);
+      T.eq('a full rr frame passes, and its spec names four fields', verdict(full) + '|' + SP.rr.frameFields.length, 'ok||4');
+
+      // ── 2 · a field the spec names, absent as a KEY → refused BY NAME ──
+      T.ok(
+        'an rr frame with no offsetMin key is refused, and the message names the field',
+        /frame lacks the field SignalSpec\.rr\.frameFields names: offsetMin/.test(verdict(drop(full, 'offsetMin'))),
+        verdict(drop(full, 'offsetMin'))
+      );
+      var ecg = SF.toSignalFrame('ecg', { samples: [0.1, -0.2, 0.05], fs: 130, t0Ms: T0, offsetMin: null, usable: true }, CTX);
+      T.eq('the ecg control passes before the drop', verdict(ecg), 'ok|');
+      T.ok('an ecg frame with no fs key is refused by name', /frame lacks the field SignalSpec\.ecg\.frameFields names: fs/.test(verdict(drop(ecg, 'fs'))), verdict(drop(ecg, 'fs')));
+
+      // ── 3 · a DECLARED field holding null is a measured absence, and the value rules judge it ──
+      var nullFs = SF.toSignalFrame('ecg', { samples: [0.1, -0.2, 0.05], fs: null, tsMs: [T0, T0 + 8, T0 + 16], t0Ms: T0, offsetMin: null, usable: true }, CTX);
+      T.eq('a declared field holding null is not an absent field (§∅)', verdict(nullFs), 'ok|');
+
+      // ── 4 · a realm with no registry names the registry, rather than the frame ──
+      var box = {};
+      try {
+        new Function('globalThis', srcs['signal-frame.js'] || '')(box);
+      } catch (_e) {
+        box = {};
+      }
+      var BF = box.SignalFrame;
+      if (!BF || typeof BF.validateFrame !== 'function') {
+        T.ok('an isolated signal-frame realm builds with no signal-spec.js', false, 'realm not built');
+      } else {
+        T.eq('the isolated realm carries no registry', typeof box.SignalSpec, 'undefined');
+        var bare = { signalType: 'rr', kind: 'intervals', intervals: [800, 810, 795], tsMs: [T0, T0 + 800, T0 + 1610], t0Ms: T0, offsetMin: null };
+        var bv = BF.validateFrame(bare);
+        T.ok('a realm with no SignalSpec names the absent registry', /SignalSpec is absent in this realm, so signalType rr reached no declaration/.test(bv.errors.join('; ')), bv.errors.join('; '));
+      }
+
+      // ── 5 · control: with the registry present, an unregistered type still reads unknown ──
+      var junk = { signalType: 'not-a-signal', kind: 'samples', samples: [1, 2, 3], fs: 1, t0Ms: T0, offsetMin: null };
+      T.ok('an unregistered type in a realm WITH the registry still reads unknown', /unknown signalType: not-a-signal/.test(verdict(junk)), verdict(junk));
+    });
+
+    /* ════ SPN-1B · THE DECLARED CONTRACT EQUALS THE SHAPE THE CODE EMITS ════════════════════════
+       Shrike report 356 A1, verified against origin/main. `dex-contracts.js` holds the frozen seam as
+       JSDoc typedefs, and the type gate compared them against nothing, because no annotated site
+       named them. `dex-export.js` names `GangliorNodeExport` over the envelope it scrubs and
+       `GangliorTiming` over the block it builds, so `tsc --checkJs` reads the declaration against the
+       code that touches it. This group is the runtime half: the declaration, the builder's own prose
+       and the emitted object are ONE list. The prose said fourteen keys and the builder emitted
+       fifteen, because `fsSource` landed later and no count moved with it. */
+    group('SPN-1B — the declared timing contract equals the keys the builder emits', 'dex-contracts · dex-export · export-schema · type-gate', function (T) {
+      var srcs = env.sources || {};
+      var cs = srcs['dex-contracts.js'] || '';
+      var es = srcs['dex-export.js'] || '';
+      if (!cs || !es) {
+        T.ok('dex-contracts.js + dex-export.js are in env.sources', false, 'not wired');
+        return;
+      }
+      function block(text, name) {
+        var i = text.indexOf('@typedef {Object} ' + name);
+        if (i < 0) return '';
+        var j = text.indexOf('*/', i);
+        return j < 0 ? '' : text.slice(i, j);
+      }
+      function props(text, name) {
+        var out = [];
+        var lines = block(text, name).split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          var m = /@property\s+\{[^}]*\}\s+\[?([A-Za-z0-9_]+)\]?/.exec(lines[i]);
+          if (m) out.push(m[1]);
+        }
+        return out;
+      }
+      function lits(text, name, prop) {
+        var lines = block(text, name).split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          if (new RegExp('\\}\\s+' + prop + '\\b').test(lines[i])) {
+            var ty = /\{([^}]*)\}/.exec(lines[i]);
+            var found = ty ? ty[1].match(/"[^"]+"/g) : null;
+            return (found || []).map(function (s) {
+              return s.slice(1, -1);
+            });
+          }
+        }
+        return [];
+      }
+      var DE = null;
+      try {
+        var mod = { exports: {} };
+        new Function('module', 'globalThis', es)(mod, {});
+        DE = mod.exports;
+      } catch (_e) {
+        DE = null;
+      }
+      if (!DE || typeof DE.timingBlock !== 'function') {
+        T.ok('dex-export.js evaluates in an isolated realm', false, 'no timingBlock');
+        return;
+      }
+      var emitted = Object.keys(DE.timingBlock({ hostAxis: null, resyncs: [], seams: [] }));
+
+      // ── 1 · the declaration and the emitted object are one list, in one order ──
+      T.eq('the GangliorTiming typedef declares the emitted keys, in the emitted order', props(cs, 'GangliorTiming').join(','), emitted.join(','));
+
+      // ── 2 · and so is the builder's own prose, which drifted by one key ──
+      var lines = es.split('\n');
+      var at = -1;
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].indexOf('This is the ONE builder.') >= 0) {
+          at = i;
+          break;
+        }
+      }
+      var prose = [];
+      for (var k = at + 1; at >= 0 && k < lines.length; k++) {
+        /* The list opens one blank line below the marker, so a blank line ENDS the list only once a
+           key stands in it. A break on the first blank read the prose as empty and passed. */
+        if (!/\S/.test(lines[k])) {
+          if (prose.length) break;
+          continue;
+        }
+        var pm = /^\s{5,}([a-z][A-Za-z]*)\s+\S/.exec(lines[k]);
+        if (pm) prose.push(pm[1]);
+      }
+      T.eq('the builder prose names the same keys, in the same order', prose.join(','), emitted.join(','));
+
+      // ── 3 · the two closed vocabularies are declared where the gate can read them ──
+      T.eq('the declared timingSource vocabulary equals TIMING_SOURCES', lits(cs, 'GangliorTiming', 'timingSource').join(','), (DE.TIMING_SOURCES || []).join(','));
+      T.eq('the declared ppmEstimator vocabulary equals PPM_ESTIMATORS', lits(cs, 'GangliorTiming', 'ppmEstimator').join(','), (DE.PPM_ESTIMATORS || []).join(','));
+
+      // ── 4 · the schema typedef is held against the allow-set that governs the scrub ──
+      var ES = env.ExportSchema;
+      var allow = ES && ES.ALLOW && ES.ALLOW.schema ? ES.ALLOW.schema : [];
+      var declared = props(cs, 'GangliorExportSchema');
+      T.ok('the allow-set is readable, so this leg examines something', allow.length > 0, String(allow.length));
+      var undeclared = allow.filter(function (key) {
+        return declared.indexOf(key) < 0;
+      });
+      T.eq('every key the scrub allows in the schema block is declared', undeclared.join(','), '');
+      var extra = declared.filter(function (key) {
+        return allow.indexOf(key) < 0;
+      });
+      T.eq('and the declared key the allow-set omits is named, rather than silent', extra.join(','), 'ingest');
+
+      // ── 5 · the annotated sites the gate reads ──
+      T.ok('the recording typedef declares the timing block the builder writes', props(cs, 'GangliorRecording').indexOf('timing') >= 0, props(cs, 'GangliorRecording').join(','));
+      T.ok('and dex-export.js names the typedef over the function that builds it', /@returns \{GangliorTiming\}/.test(es), 'no annotated site');
+      T.ok('the scrub names the envelope typedef too', /@param \{GangliorNodeExport\}|\{GangliorNodeExport\} envelope/.test(es), 'no annotated site');
+    });
     group('PulseDex finding D — parseRRInput resolves file-level DMY/MDY (Coospo/Wahoo MDY)', 'pulsedex-dsp · clock · regression', function (T) {
       var P = env.PulseDex;
       var PR = P && P.parseRRInput;
