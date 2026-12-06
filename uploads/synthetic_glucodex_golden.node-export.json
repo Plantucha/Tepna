@@ -4499,7 +4499,7 @@
       "lastT0Ms": 1777939200000,
       "spanDays": 2,
       "undatedCount": 0,
-      "coverageWeighted": false,
+      "coverageWeighted": true,
       "qualityFloorPct": 50,
       "lowQualityCount": 0,
       "weightAbsentCount": 0
@@ -4605,12 +4605,12 @@
         "undatedKept": 0,
         "orderBasis": "date",
         "gmiDays": [
-          null,
-          null,
-          null
+          3,
+          3,
+          3
         ],
-        "gmiShortRecords": 0,
-        "gmiLabel": "GMI"
+        "gmiShortRecords": 3,
+        "gmiLabel": "GMI (under 14 d)"
       },
       "cv": {
         "label": "CV",
