@@ -140063,7 +140063,8 @@
           T.eq('F2 · control · an across-window interval names no single window', [three.dev.o2.ciWindow, three.dev.o2.ciN, three.ciWindow], [null, null, null]);
           T.eq('F1 · the pooled pairs carry their n (the seconds of every window)', two.pooledPair.HV.n, 1300);
         }
-        T.eq('F1 · the pooled pair row prints its n', sg.split('<span class="muted">· n = ${p.n == null ? \'—\' : p.n.toLocaleString()} s</span>').length - 1, 1);
+        T.eq('F1 · the pooled pair row prints its n', sg.split("nSpan.textContent = ' · n = ' + (p.n == null ? '—' : p.n.toLocaleString()) + ' s';").length - 1, 1);
+        T.eq('F1 · …appended to the label cell, never through a new HTML sink', sg.split('tr.firstChild.appendChild(nSpan);').length - 1, 1);
         T.eq('F2 · the CSV aggregate writes the interval window and n', sg.split("'ci_window', 'ci_n_s'").length - 1, 1);
       }
 

@@ -313,8 +313,13 @@
     ]) {
       const p = H.pooledPair[k];
       const tr = document.createElement('tr');
-      // SGA-1 (Shrike 326 F1) · each pooled row names its own population: the seconds it pooled
-      tr.innerHTML = `<td>${lbl} <span class="muted">· n = ${p.n == null ? '—' : p.n.toLocaleString()} s</span></td><td class="num">${sgn(p.bias)}</td><td class="num">${f2(p.sd)}</td><td class="num">±${f1(p.loa)}</td><td class="num">${f2(p.arms)}</td>`;
+      tr.innerHTML = `<td>${lbl}</td><td class="num">${sgn(p.bias)}</td><td class="num">${f2(p.sd)}</td><td class="num">±${f1(p.loa)}</td><td class="num">${f2(p.arms)}</td>`;
+      // SGA-1 (Shrike 326 F1) · each pooled row names its own population: the seconds it pooled.
+      // A text node carries it, so this adds no HTML sink.
+      const nSpan = document.createElement('span');
+      nSpan.className = 'muted';
+      nSpan.textContent = ' · n = ' + (p.n == null ? '—' : p.n.toLocaleString()) + ' s';
+      tr.firstChild.appendChild(nSpan);
       pb.appendChild(tr);
     }
 
