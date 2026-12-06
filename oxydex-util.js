@@ -142,6 +142,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   var cnt = 0,
     nul = 0,
     underfilled = 0,
+    refused = 0,
     i,
     b;
   /* B2 (Tern batch 56) — A STATED FILL AFTER A GAP. A FULL-LENGTH window that holds an absent sample
@@ -152,24 +153,40 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      column (`ODI_MIN_MEASURED`). A window shorter than WIN is a night's start, not a gap's aftermath,
      and a dropout that leaves 60 or more samples keeps its ceiling, so neither changes. */
   var MIN_FILL = 60;
-  function bin(v) {
-    v = Math.round(v);
-    return v < 0 ? 0 : v > 100 ? 100 : v;
+  /* §∅ SPN-1 — A SAMPLE THE HISTOGRAM CANNOT HOLD IS ABSENT, NEVER A BIN. `Math.round` of a
+     non-finite sample is NaN, so `hist[NaN]++` wrote nothing while `cnt++` still counted the sample as
+     support: the percentile rank then came from a denominator the window never held. A sample below 0
+     or above 100 was CLAMPED onto a legal bin, so this path manufactured support at 0 % or 100 % out of
+     a reading the sensor cannot produce. The node holds the clinical range (`OX_SPO2_MIN` and
+     `OX_SPO2_MAX` are module-local in oxydex-dsp.js, and the rows path nulls such a sample before any
+     consumer); this module holds its own histogram domain. A refused sample counts as absent, and
+     `refused` travels so the span is a number rather than a silence. */
+  function binOf(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return -1;
+    var b0 = Math.round(v);
+    return b0 < 0 || b0 > 100 ? -1 : b0;
   }
   for (i = 0; i < n; i++) {
     if (i > 0) {
       // §∅: absences (null) are NOT measured 0 — they stay out of the histogram,
       // otherwise a dropout drags the p90 ceiling toward 0 and manufactures events.
       var prev = spo2[i - 1];
-      if (prev != null) {
-        hist[bin(prev)]++;
+      var pb = prev == null ? -1 : binOf(prev);
+      if (pb >= 0) {
+        hist[pb]++;
         cnt++;
-      } else nul++;
+      } else {
+        nul++;
+        if (prev != null) refused++;
+      }
     }
+    /* The DROP arm mirrors the ADD arm sample for sample. A guard on one arm alone makes `cnt` drift
+       by one per refused sample, and the rank then walks off the data. */
     if (i > WIN) {
       var old = spo2[i - WIN - 1];
-      if (old != null) {
-        hist[bin(old)]--;
+      var ob = old == null ? -1 : binOf(old);
+      if (ob >= 0) {
+        hist[ob]--;
         cnt--;
       } else nul--;
     }
@@ -204,5 +221,6 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     }
   }
   /** @type {any} */ (bl).underfilled = underfilled;
+  /** @type {any} */ (bl).refused = refused;
   return bl;
 }

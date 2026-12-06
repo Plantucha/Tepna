@@ -143966,6 +143966,151 @@
       T.ok('refusal without the why param is still bare null (backwards-compatible)', Q.baevskySI(0.4, 0.8, 0.3) === null);
     });
 
+    /* SPN-1 (Shrike reports 376 and 378, verified against origin/main). Two boundaries admitted a value
+       they cannot hold, and each published a number over it.
+       376 · `toMetric` guarded with `isFinite`, which COERCES its argument: `isFinite('')` is true and
+       `'' * 0.45359237` is 0, so an empty vendor cell stored 0 kg at the one place §📏 permits a
+       conversion. A boolean stored 0.45 kg the same way, and an array reached the already-metric arm
+       and fell out as an array. The Quantity carried `reason: null` beside that 0, and a null sum named
+       nothing at all.
+       378 · the ceiling histogram rounded every sample into a bin. `Math.round` of a non-finite sample
+       is NaN, so `hist[NaN]++` wrote nothing while `cnt++` counted the sample as support: the p90 rank
+       then walked past the whole histogram and fell out at its initial 100 — the reference every
+       desaturation is scored against, measured 4 points high below. A sample under 0 or over 100 was
+       CLAMPED onto a legal bin, which manufactures support out of a reading the sensor cannot produce.
+       Each count travels: `refused` on the baseline array, `ceilingRefusedSec` on the ODI answer. */
+    group('SPN-1 · the units boundary and the ceiling histogram refuse what they cannot hold', 'quantity · oxydex-util · hrvdex-dsp · absence-null', function (T) {
+      var Q = env.DexUnits;
+      if (!(Q && Q.Quantity)) {
+        T.skip('DexUnits available', 'quantity.js not co-loaded in this runner');
+      } else {
+        // ── 376 · a value that is not a number is absent ──
+        T.eq('SPN-1 · an empty cell is absent, never 0 kg', Q.toMetric('', 'lb'), null);
+        T.eq('SPN-1 · a blank cell is absent too', Q.toMetric('   ', 'cm'), null);
+        T.eq('SPN-1 · a numeric STRING is no number at this boundary', Q.toMetric('176', 'lb'), null);
+        T.eq('SPN-1 · a boolean stored 0.45 kg before', Q.toMetric(true, 'lb'), null);
+        T.eq('SPN-1 · an array fell through the already-metric arm as an array', Q.toMetric([], 'kg'), null);
+        T.eq('SPN-1 · a one-item list of a number is no number', Q.toMetric([5], 'kg'), null);
+        T.eq('SPN-1 · toDisplay holds the same guard', Q.toDisplay('', 'lb'), null);
+        T.approx('CONTROL · a real number still converts (176.37 lb → 80 kg)', Q.toMetric(176.37, 'lb'), 80, 0.001);
+        T.eq('CONTROL · a dimensionless number passes', Q.toMetric(5), 5);
+        // ── 376 · and every refusal carries its own name ──
+        T.eq('SPN-1 · an absent value says so', Q.Quantity(null, 'kg').reason, 'absent-value');
+        T.eq('SPN-1 · a non-numeric value says so', Q.Quantity('', 'kg').reason, 'non-numeric-value');
+        T.eq('SPN-1 · a NaN says so', Q.Quantity(NaN, 'kg').reason, 'non-finite-value');
+        T.eq('SPN-1 · an Infinity is non-finite, not an unknown unit', Q.Quantity(Infinity, 'kg').reason, 'non-finite-value');
+        T.eq('SPN-1 · an unknown unit keeps its own name (QU-1 wins)', Q.Quantity(70, 'lbs').reason, 'unknown-unit');
+        T.eq('CONTROL · a measured quantity carries no reason', Q.Quantity(70, 'kg').reason, null);
+        var sumAbsent = Q.Quantity(5, 'kg').add(Q.Quantity(null, 'kg'));
+        T.eq('SPN-1 · a null sum names the OPERAND, not its own argument', sumAbsent.reason, 'absent-operand');
+        T.eq('…and the sum is still null', sumAbsent.value, null);
+        T.eq('CONTROL · a measured sum carries no reason', Q.Quantity(5, 'kg').add(Q.Quantity(3, 'kg')).reason, null);
+        T.eq('SPN-1 · valueRefused is exported, so every boundary shares one rule', typeof Q.valueRefused, 'function');
+        /* ── 376 · WHICH operand the Baevsky guard rescaled. `assumedMs` is an OR over two independent
+           guards, so a file that sends Mode in ms and MxDMn in seconds moved one operand. ── */
+        var gMode = Q.guardBaevsky(950, 0.32),
+          gBoth = Q.guardBaevsky(950, 320),
+          gSec = Q.guardBaevsky(0.95, 0.32);
+        T.eq('SPN-1 · Mode alone arrived in ms, and the guard says which', String([gMode.assumedMs, gMode.modeAssumedMs, gMode.mxdmnAssumedMs]), 'true,true,false');
+        T.eq('SPN-1 · both operands in ms', String([gBoth.assumedMs, gBoth.modeAssumedMs, gBoth.mxdmnAssumedMs]), 'true,true,true');
+        T.eq('CONTROL · a seconds pair converts neither', String([gSec.assumedMs, gSec.modeAssumedMs, gSec.mxdmnAssumedMs]), 'false,false,false');
+        T.ok('CONTROL · the guard still normalises Mode to seconds', Math.abs(gMode.modeS - 0.95) < 1e-9, 'modeS=' + gMode.modeS);
+      }
+
+      // ── 376 · the HRVDex night carries the operand verdict, and only when one fired ──
+      var H = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!H || typeof H.computeDerived !== 'function') {
+        T.skip('HRVDex._bare.computeDerived available', 'HRVDex not co-loaded in this runner');
+      } else {
+        var mkRow = function (extra) {
+          var r = { _tMs: Date.UTC(2026, 5, 10, 3, 0, 0), _rmssd: 40, _sdnn: 50, _hr: 62, _meanRR: 960, _pnn50: 18, _amo50: 31, _spanMin: null };
+          for (var k in extra) r[k] = extra[k];
+          H.computeDerived([r]);
+          return r;
+        };
+        var triple = function (r) {
+          return String(r.d_si_ms) + ',' + String(r._siMsMode) + ',' + String(r._siMsMxdmn);
+        };
+        T.eq('SPN-1 · a night whose Mode alone came in ms says so', triple(mkRow({ _mode: 950, _mxdmn: 0.32 })), 'true,true,undefined');
+        T.eq(
+          'SPN-1 · the two flags stay OUT of the published d_ namespace, so the column count holds at 73',
+          String(
+            Object.keys(mkRow({ _mode: 950, _mxdmn: 320 })).filter(function (k) {
+              return k.indexOf('d_si_ms_') === 0;
+            }).length
+          ),
+          '0'
+        );
+        T.eq('SPN-1 · a night whose MxDMn alone came in ms says so', triple(mkRow({ _mode: 0.95, _mxdmn: 320 })), 'true,undefined,true');
+        T.eq('CONTROL · a seconds night writes no operand flag, so its export bytes hold still', triple(mkRow({ _mode: 0.95, _mxdmn: 0.32 })), 'false,undefined,undefined');
+      }
+
+      // ── 376 · the surface names the operand rather than restating the OR ──
+      var rsrc = (env.sources || {})['hrvdex-render.js'];
+      if (!rsrc) {
+        T.skip('hrvdex-render.js source available', 'the render source is not wired into this runner');
+      } else {
+        T.ok('SPN-1 · the alert reads both operand flags', /_siMsMode/.test(rsrc) && /_siMsMxdmn/.test(rsrc));
+        T.ok('SPN-1 · and no longer states a conversion of two over one OR-ed flag', !/Mode\/MxDMn arrived in milliseconds/.test(rsrc));
+      }
+
+      // ── 378 · the ceiling histogram ──
+      var CB = env.computeCeilingBaselineArr;
+      if (typeof CB !== 'function') {
+        T.skip('env.computeCeilingBaselineArr available', 'Node lane only — oxydex-util.js is not wired into the browser lane');
+        return;
+      }
+      var mkSeries = function (f) {
+        var a = [],
+          i;
+        for (i = 0; i < 400; i++) a.push(f(i));
+        return a;
+      };
+      /* 400 samples, every other one unreadable; every measured one reads 96 %, so 96 is the only
+         honest ceiling. Before the guard this series reported 100 — measured on main's copy of this
+         file, at bl[350] and bl[399] alike. */
+      var blNaN = CB(
+        mkSeries(function (i) {
+          return i % 2 ? 96 : NaN;
+        }),
+        300,
+        90
+      );
+      T.eq('SPN-1 · a non-finite sample is absent, and the ceiling stays at the measured 96', blNaN[399], 96);
+      T.eq('…and the 200 refused samples travel as a count', blNaN.refused, 200);
+      var blOod = CB(
+        mkSeries(function (i) {
+          return i % 2 ? 96 : 120;
+        }),
+        300,
+        90
+      );
+      T.eq('SPN-1 · a 120 % sample is absent, not support clamped onto bin 100', blOod[399], 96);
+      T.eq('…and it is counted too', blOod.refused, 200);
+      var blClean = CB(
+        mkSeries(function () {
+          return 96;
+        }),
+        300,
+        90
+      );
+      T.eq('CONTROL · a clean series reads the same ceiling', blClean[399], 96);
+      T.eq('CONTROL · and refuses nothing', blClean.refused, 0);
+      /* The NEGATIVE arm moves no p90 in a two-value series: a clamp onto bin 0 sits below the rank.
+         It moves the SUPPORT COUNT, which is the gate on publishing a ceiling at all. After a 600 s
+         gap, 50 measured samples beside 20 clamped ones read as 70 and published a ceiling of 97 (main,
+         measured). The 50 alone are under this file's floor of 60, so the index has no ceiling. */
+      var gap = [],
+        gi;
+      for (gi = 0; gi < 400; gi++) gap.push(97);
+      for (gi = 0; gi < 600; gi++) gap.push(null);
+      for (gi = 0; gi < 70; gi++) gap.push(gi < 20 ? -5 : 97);
+      var blGap = CB(gap, 300, 90);
+      T.eq('SPN-1 · 50 measured samples beside 20 impossible ones publish no ceiling', blGap[1069], null);
+      T.eq('…and the 20 are counted', blGap.refused, 20);
+      T.ok('…and the index counts as underfilled', blGap.underfilled > 0, 'underfilled=' + blGap.underfilled);
+    });
+
     /* ════ 26 · DIFFERENTIAL TESTING — redundant RR/HRV nodes agree (brief Phase 5) ════
      Turn the suite's independent RR/HRV paths from a drift RISK into a cross-check
      ORACLE: feed the SAME synthetic NN-interval truth through TWO nodes' own

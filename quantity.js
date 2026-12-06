@@ -61,9 +61,21 @@
     return unit != null && !knownUnit(unit);
   }
 
+  /* SPN-1 §∅ — A VALUE THAT IS NOT A NUMBER IS ABSENT, AND THE REFUSAL CARRIES ITS OWN NAME.
+     `isFinite` COERCES its argument: `isFinite('')` is true and `'' * 0.45359237` is 0, so an empty
+     vendor cell stored 0 kg — a measured weight the file never held, at the one boundary §📏 permits a
+     conversion. A boolean stored 0.45 kg the same way, and an array reached the already-metric arm and
+     fell out as an array. The guard reads the TYPE first, so only a real number converts. */
+  function valueRefused(value) {
+    if (value == null) return 'absent-value';
+    if (typeof value !== 'number') return 'non-numeric-value';
+    if (!isFinite(value)) return 'non-finite-value';
+    return null;
+  }
+
   // → metric. Pure boundary conversion; never call mid-computation.
   function toMetric(value, unit) {
-    if (value == null || !isFinite(value)) return null;
+    if (valueRefused(value)) return null;
     if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
@@ -93,7 +105,7 @@
   // metric → an imperial/display unit, for the display switch ONLY (read field,
   // convert to metric immediately for math, convert back only to render).
   function toDisplay(metricValue, unit) {
-    if (metricValue == null || !isFinite(metricValue)) return null;
+    if (valueRefused(metricValue)) return null;
     if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
@@ -123,7 +135,7 @@
     this.dim = dim;
     this.unit = canon; // stored canonical
     this.value = toMetric(value, unit); // stored metric value
-    this.reason = unitRefused(unit) ? 'unknown-unit' : null; // QU-1 — why `value` is null
+    this.reason = unitRefused(unit) ? 'unknown-unit' : valueRefused(value); // QU-1, SPN-1 — why `value` is null
   }
   Quantity.prototype.as = function (unit) {
     if ((knownUnit(unit) ? DIM[unit] : 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
@@ -134,7 +146,13 @@
     if (other.dim !== this.dim) throw new Error('dimension mismatch: cannot add ' + this.dim + ' + ' + other.dim);
     // §∅: absence propagates — a null operand yields a null sum, never the surviving operand
     // (JS `null + 5 === 5` would silently fabricate a measured value from an unmeasured one).
-    if (this.value == null || other.value == null) return new Quantity(null, this.unit);
+    if (this.value == null || other.value == null) {
+      var sum = new Quantity(null, this.unit);
+      /* SPN-1 — the sum is absent BECAUSE an operand was. The constructor reads its own argument, so
+         it would name the sum `absent-value` and lose why the sum holds nothing. */
+      sum.reason = 'absent-operand';
+      return sum;
+    }
     return new Quantity(this.value + other.value, this.unit);
   };
 
@@ -144,7 +162,8 @@
      2000). The two bands are cleanly separable (an RR-derived seconds value is
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
-       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, flagged }
+       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
+                                     mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged }
      `flagged` = the post-conversion value is outside a plausible RR range
      ([0.05, 3.0] s) → surface (never silently use), per the epistemic creed. */
   var RR_MS_THRESHOLD = 10; // a seconds RR-quantity is < ~3; ms is > ~50 — 10 is a safe split
@@ -197,7 +216,15 @@
       modeS: m.valueS,
       mxdmnS: x.valueS,
       assumedMs: m.assumedMs || x.assumedMs,
+      /* SPN-1 — WHICH OPERAND THE GUARD RESCALED. `assumedMs` is an OR over two independent guards,
+         and HRVDex read it as a statement about both operands. A vendor file that sends Mode in
+         milliseconds and MxDMn in seconds moves one operand, and the surface named two. Each guard's
+         own verdict travels, so a surface can name the operand. */
+      modeAssumedMs: m.assumedMs,
+      mxdmnAssumedMs: x.assumedMs,
       flagged: m.flagged || x.flagged,
+      modeFlagged: m.flagged,
+      mxdmnFlagged: x.flagged,
       reason: m.flagged || x.flagged ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled' : null
     };
   }
@@ -228,6 +255,7 @@
     toMetric: toMetric,
     toDisplay: toDisplay,
     knownUnit: knownUnit,
+    valueRefused: valueRefused,
     DIM: DIM,
     CANON: CANON,
     asSecondsRR: asSecondsRR,

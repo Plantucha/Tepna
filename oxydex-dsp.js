@@ -4944,6 +4944,10 @@
       count: events.length,
       rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
       ceilingUnjudgedSec: unjudged,
+      /* SPN-1 — the samples the ceiling histogram turned away: a number outside its 0..100 domain, or
+         a non-finite one. Written only when something was refused, so a clean night's export bytes
+         hold still (`undefined` keeps the key out of the serialized object). */
+      ceilingRefusedSec: (blArr && blArr.refused) || undefined,
       ceilingUnjudgedReason: blArr && blArr.underfilled ? 'ceiling-window-underfilled-after-gap' : unjudged ? 'ceiling-window-empty' : null
     };
   }

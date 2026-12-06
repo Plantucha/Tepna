@@ -952,12 +952,18 @@ function renderAlerts(rows) {
       icon: '📐',
       msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
     });
-  else if (r.d_si_ms)
+  else if (r.d_si_ms) {
+    /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
+       both operands, so a file that sent Mode in milliseconds and MxDMn in seconds reported a
+       conversion of two. A record written before the two flags shipped carries neither, and the
+       `Mode or MxDMn` arm states that much rather than naming an operand it cannot know. */
+    var _msWhich = r._siMsMode && r._siMsMxdmn ? 'Mode and MxDMn' : r._siMsMode ? 'Mode' : r._siMsMxdmn ? 'MxDMn' : 'Mode or MxDMn';
     alerts.push({
       type: 'blue',
       icon: '📐',
-      msg: `<strong>Baevsky inputs normalized</strong> — Mode/MxDMn arrived in milliseconds and were converted to seconds before the Stress Index (unit-safe; SI/CSI agree with a seconds-unit file).`
+      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; SI/CSI agree with a seconds-unit file).`
     });
+  }
   if (r.d_vlf_pct > 50)
     alerts.push({
       type: 'yellow',
