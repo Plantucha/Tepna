@@ -62,8 +62,8 @@ shiftMs        = (hostZoneMin − deviceZoneMin)·60 000 − offsetSec·1000
   23:43:41 host civil. The two agree within 21 s.
 - A night that crosses a zone change of the box is a clock seam (owner ruling 2026-09-17). Since
   CC-ZONE the companion writes `hostZoneMin` `null` with `hostZoneReason` `clock-seam`, and the
-  consumer refuses the companion. Today CPAPDex names the borrowed reason
-  `no-companion-covers-session`. The named seam reason in CPAPDex is a follow-up that needs a rebuild.
+  consumer refuses the companion. Since CZJ-1, CPAPDex keeps that companion and puts the session on
+  rung `none` with the reason `clock-seam` (or `edf-span-unread`), never a borrowed one.
 
 ## 3 · The ladder (board #9603)
 

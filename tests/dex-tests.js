@@ -2488,6 +2488,30 @@
       T.eq('a non-numeric offset is malformed, never read as absent', comp({ offsetSec: '1300' }), null);
       T.eq('a companion without its zones cannot be placed', comp({ deviceZoneMin: null }), null);
       T.ok('…but a null offset is legal and stays null', comp({ offsetSec: null, reason: 'analyze-refused' }).offsetSec === null);
+
+      /* 8 · CZJ-1 · a companion that crosses a box zone change (CC-ZONE, #7240) is a clock seam. It is
+         kept, and the session refuses under the seam's own name, never no-companion-covers-session. */
+      var seamC = comp({ hostZoneMin: null, hostZoneStartMin: -240, hostZoneEndMin: -300, crossesZoneChange: true, hostZoneReason: 'clock-seam' });
+      T.ok('CZJ-1 · an explicit null host zone is kept with its reason', !!seamC && seamC.hostZoneMin === null && seamC.hostZoneReason === 'clock-seam', JSON.stringify(seamC));
+      T.ok('CZJ-1 · …and it carries both ends of the therapy', !!seamC && seamC.hostZoneStartMin === -240 && seamC.hostZoneEndMin === -300 && seamC.crossesZoneChange === true);
+      var a8 = D.clockAlignment([seamC], start);
+      T.ok(
+        'CZJ-1 · a seam night refuses as clock-seam, every number null',
+        a8.rung === 'none' && a8.reason === 'clock-seam' && a8.shiftMs === null && a8.offsetSec === null && a8.zoneShiftMin === null,
+        JSON.stringify(a8)
+      );
+      T.eq('CZJ-1 · …and it names the companion it refused', a8.source + '/' + a8.night, 'Tepna_CPAPCLOCK.json/20261122');
+      var a8b = D.clockAlignment([comp({ hostZoneMin: null, hostZoneReason: 'edf-span-unread' })], start);
+      T.eq('CZJ-1 · an unread therapy end refuses under its own name', a8b.reason, 'edf-span-unread');
+      T.eq('CZJ-1 · the parser names a reasonless null zone itself, so the companion states its own absence', (comp({ hostZoneMin: null }) || {}).hostZoneReason, 'host-zone-absent');
+      var a8c = D.clockAlignment([comp({ hostZoneMin: null })], start);
+      T.eq('CZJ-1 · a null zone with no reason still refuses, named host-zone-absent', a8c.reason, 'host-zone-absent');
+      T.eq('CZJ-1 · a MISSING host zone is still malformed', comp({ hostZoneMin: undefined }), null);
+      T.eq('CZJ-1 · a non-numeric host zone is still malformed', comp({ hostZoneMin: '-300' }), null);
+      var a8d = D.clockAlignment([comp({ offsetSec: null, reason: 'no-anchors-in-window', hostZoneMin: null, hostZoneReason: 'clock-seam' })], start);
+      T.eq('CZJ-1 · an absent offset answers first: one reason per absence', a8d.reason, 'no-anchors-in-window');
+      var ok8 = comp({ hostZoneStartMin: -240, hostZoneEndMin: -240, crossesZoneChange: false, hostZoneReason: null });
+      T.ok('CZJ-1 CONTROL · a night that crosses nothing still aligns', D.clockAlignment([ok8], start).rungLevel === 1 && ok8.hostZoneReason === null && ok8.crossesZoneChange === false);
       T.eq('two measured companions over one session refuse, never pick one', D.clockAlignment([comp(), comp({ offsetSec: 1400 })], start).reason, 'companions-overlap');
 
       /* 8 · DECLARE, NEVER SHIFT (board #9704; INV3/INV4 of CPAPDEX-STR-SUMMARY-INGEST). The module has
