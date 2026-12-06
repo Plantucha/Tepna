@@ -9,6 +9,8 @@ depended on the host's journal. `install` replaces every reader default with a n
 passes by name still wins.
 """
 
+import inspect
+
 import loss_audit
 
 READER_NAMES = ("journal", "clock_events", "job_spans", "journal_shape_of", "probe_armed", "stall_attr")
@@ -30,9 +32,21 @@ def null_readers() -> dict:
     return {**{name: _null for name in READER_NAMES}, "stall_attr": _null_stall}
 
 
+def targets(fn) -> list:
+    """Every function object that carries the code of `fn`, so its keyword defaults are the ones a call uses.
+
+    Outside mutmut that is `fn` alone. mutmut 3.9 wraps `fn` in a `(*args, **kwargs)` trampoline made with
+    `functools.wraps`, whose `__kwdefaults__` is None. A call then runs the module copy `x_<name>__mutmut_orig`,
+    or a mutant `x_<name>__mutmut_<n>`, each with its own defaults. `inspect.unwrap` reaches the original."""
+    prefix = f"x_{fn.__name__}__mutmut_"
+    copies = [getattr(loss_audit, n) for n in sorted(vars(loss_audit)) if n.startswith(prefix)]
+    return [inspect.unwrap(fn), *(c for c in copies if callable(c))]
+
+
 def install(monkeypatch) -> None:
     """Make every call of `audit_night` and `write_night` read no journal unless the call says so."""
     for fn in (loss_audit.audit_night, loss_audit.write_night):
-        defaults = dict(fn.__kwdefaults__ or {})
-        defaults.update({k: v for k, v in null_readers().items() if k in defaults})
-        monkeypatch.setattr(fn, "__kwdefaults__", defaults)
+        for target in targets(fn):
+            defaults = dict(target.__kwdefaults__ or {})
+            defaults.update({k: v for k, v in null_readers().items() if k in defaults})
+            monkeypatch.setattr(target, "__kwdefaults__", defaults)

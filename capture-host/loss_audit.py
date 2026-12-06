@@ -2207,7 +2207,14 @@ def daemon_wear_in_file(
     decision: the decision before it still holds. Each decision holds until the next one, and the last
     one holds until `end`. None when the span holds no decision. Otherwise `wear` says whether a wear
     started, and `ended_at` / `ended_by` name the stamp and the cause (`charger` or `not-worn`) when the
-    last wear ended in the span."""
+    last wear ended in the span.
+
+    `not-worn-at-end`: a not-worn run after the last wear that holds to `end`, shorter than `sustain_s`.
+    A Verity stops its stream about 10 s after it leaves the skin, so a removal at the file end can never
+    hold 300 s of not-worn decisions. CENSUS 2026-12-06 (vigil, 60 nights): a lone not-worn decision
+    between worn ones came 143 times in 567,697 worn-state Verity decisions (about 1 in 4,000). The last
+    decision of each of the 6 link-loss ends read worn. Night 2026-12-02 (a removal, owner-confirmed)
+    ended on one not-worn decision 1 s before the file end."""
     span = [r for r in rows if start <= r[0] <= end and (r[1] is not None or r[3] is True)]
     if not span:
         return None
@@ -2236,6 +2243,8 @@ def daemon_wear_in_file(
             off_i = i
         if (until - span[off_i][0]).total_seconds() >= sustain_s:
             return dict(out, ended_at=span[off_i][0].isoformat(timespec="seconds"), ended_by="not-worn")
+    if off_i is not None:  # the file ended inside a not-worn run
+        return dict(out, ended_at=span[off_i][0].isoformat(timespec="seconds"), ended_by="not-worn-at-end")
     return out
 
 
@@ -2244,7 +2253,9 @@ def apply_daemon_wear(ends: list[dict], rows: list[tuple[_dt.datetime, bool | No
 
     A file whose decisions hold no wear becomes unusable, with the key `daemon_no_wear`. A file whose
     last wear ended inside it gets that stamp as its worn end, when it is earlier, and a `doff` with the
-    witness `daemon-charger` or `daemon-not-worn`. A file with no decision keeps its end as it was."""
+    witness `daemon-charger` or `daemon-not-worn`. A file with no decision keeps its end as it was.
+    A `not-worn-at-end` result changes only an end that is not a `doff` already: it is the weaker
+    witness, and it never moves the worn end of a doff that a stronger witness found."""
     for e in ends:
         if not e["usable"]:
             continue
@@ -2262,6 +2273,8 @@ def apply_daemon_wear(ends: list[dict], rows: list[tuple[_dt.datetime, bool | No
                 reason=f"not worn: no {WEAR_SUSTAIN_S:.0f} s worn run in the daemon's {w['decisions']} decisions",
                 daemon_no_wear=True,
             )
+            continue
+        if w["ended_by"] == "not-worn-at-end" and e["reason"] == "doff":
             continue
         if w["ended_at"] is not None and w["ended_at"] < e["worn_end_at"]:
             e["worn_end_at"] = w["ended_at"]
