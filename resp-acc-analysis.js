@@ -315,6 +315,93 @@
     }
     return o;
   }
+
+  /* §∅ · A SAMPLE SITS WHERE ITS OWN CLOCK PUTS IT, NEVER WHERE THE ARRAY PUTS IT.
+     `toGrid` above reads `index / fsIn` for a sample's time, which holds only while every sample
+     is present. A BLE dropout REMOVES rows, so the gap closes up: every later sample moves earlier
+     by the whole absent span, and the interpolation runs straight across the join. Nothing counted
+     the absence, and `nativeHz` cannot see it either — a median inter-sample interval survives one
+     dropout untouched (the note above says so of a count-over-duration rate, and the median shares
+     the blindness). The displacement is the SUM of every gap before the chunk, and this file
+     measured what a drift of that size does: ~18 s of skew over a 22-minute chunk flattens the
+     correlation peak and moves the recovered offset by tens of minutes.
+
+     `toGridAt` places each grid point by the row axis instead, and it names what it could not
+     place. A grid point whose bracketing samples sit more than `GRID_GAP_PERIODS` native periods
+     apart is INSIDE a dropout: the interpolation still writes a finite number there, because the
+     zero-phase filters below cannot carry a NaN, and the mask states that no consumer may read it.
+     Owner ruling 2026-09-17: a dropout annotates with its coverage, and only a discontinuity
+     refuses. */
+  var GRID_GAP_PERIODS = 3; // native sample periods one interpolation may bridge
+  var GRID_SMEAR_SEC = 8; // a filled grid point reaches this far through the 0.13 Hz band-pass
+
+  /* The row axis, in seconds from the first row. The Polar sensor nanosecond counter is the
+     axis when the stream carries one; the phone millisecond stamp is the fallback, quantised but
+     real. An axis that is not finite and non-decreasing over every row places nothing, and this
+     function answers `null` rather than guessing which rows moved. */
+  function rowTimeSec(rows) {
+    var cand = [
+      { key: 'relNs', per: 1e9 },
+      { key: 'tMs', per: 1e3 }
+    ];
+    var n = rows ? rows.length : 0;
+    if (n < 2) return null;
+    for (var c = 0; c < cand.length; c++) {
+      var k = cand[c].key,
+        base = rows[0] ? rows[0][k] : null;
+      if (base == null || !isFinite(Number(base))) continue;
+      var t = new Float64Array(n),
+        ok = true;
+      for (var i = 0; i < n; i++) {
+        var v = rows[i] ? rows[i][k] : null;
+        t[i] = v == null ? NaN : Number(v - base) / cand[c].per;
+        if (!isFinite(t[i]) || (i && t[i] < t[i - 1])) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return { t: t, source: k };
+    }
+    return null;
+  }
+
+  function toGridAt(x, tSec, fsIn) {
+    var f = filtfilt(x, butterSOS(6, 0.8 * (FSC / 2), fsIn, 'low'));
+    var m = Math.min(f.length, tSec.length);
+    var dur = tSec[m - 1] - tSec[0];
+    var n = Math.max(1, Math.floor(dur * FSC) + 1);
+    var o = new Float64Array(n),
+      absent = new Uint8Array(n);
+    var maxGap = GRID_GAP_PERIODS / fsIn;
+    var j = 0;
+    for (var i = 0; i < n; i++) {
+      var tt = tSec[0] + i / FSC;
+      while (j < m - 2 && tSec[j + 1] <= tt) j++;
+      var a = tSec[j],
+        b = tSec[j + 1],
+        span = b - a;
+      var u = span > 0 ? (tt - a) / span : 0;
+      if (u < 0) u = 0;
+      if (u > 1) u = 1;
+      o[i] = f[j] * (1 - u) + f[j + 1] * u;
+      if (span > maxGap) absent[i] = 1;
+    }
+    return { grid: o, absent: absent };
+  }
+
+  /* A filled grid point smears through a zero-phase band-pass, so the mask grows by the reach of
+     the widest filter the channel passes through. */
+  function dilateMask(mask, w) {
+    var n = mask.length,
+      o = new Uint8Array(n);
+    for (var i = 0; i < n; i++) {
+      if (!mask[i]) continue;
+      var lo = Math.max(0, i - w),
+        hi = Math.min(n - 1, i + w);
+      for (var j = lo; j <= hi; j++) o[j] = 1;
+    }
+    return o;
+  }
   /* Native sample rate — from the Polar SENSOR NANOSECOND counter (`relNs`) when present,
      falling back to the phone millisecond stamp only if it is not.
 
@@ -387,53 +474,100 @@
   function respChannel(rows) {
     var hz = nativeHz(rows);
     if (!isFinite(hz) || hz <= 0) return null;
+    /* The axis, not the index. `rowTimeSec` answers `null` when no row axis places these samples,
+       and this function refuses with it: an index grid over a stream with dropouts is the defect
+       above, so there is nothing to fall back to. `RespAccAnalysis.rowTimeSec` is exported so a
+       caller can name which of the two refusals it hit. */
+    var ax = rowTimeSec(rows);
+    if (!ax) return null;
     var lo = butterSOS(4, 0.5, FSC, 'low'),
       hi = butterSOS(4, 0.13, FSC, 'high');
     var keys = ['x', 'y', 'z'],
-      ch = [];
+      ch = [],
+      raw = null;
     for (var a = 0; a < 3; a++) {
       var v = new Float64Array(rows.length);
       for (var i = 0; i < rows.length; i++) v[i] = rows[i][keys[a]];
-      ch.push(filtfilt(filtfilt(toGrid(v, hz), lo), hi));
+      var g = toGridAt(v, ax.t, hz);
+      raw = g.absent;
+      ch.push(filtfilt(filtfilt(g.grid, lo), hi));
     }
-    return { channel: dominantProjection(ch), hz: hz };
+    var mask = dilateMask(raw, Math.round(GRID_SMEAR_SEC * FSC));
+    var nAbs = 0;
+    for (var q = 0; q < mask.length; q++) if (mask[q]) nAbs++;
+    /* `dominantProjection` reads the covariance over the whole grid, filled points included. The
+       direction is a shape over hours, and a night whose cover sits under the caller's floor is
+       refused by the caller before it reads the channel at all. */
+    return {
+      channel: dominantProjection(ch),
+      hz: hz,
+      placedBy: ax.source,
+      absent: mask,
+      absentSec: nAbs / FSC,
+      coveredFrac: mask.length ? (mask.length - nAbs) / mask.length : 0
+    };
   }
   function flowChannel(flow, fsIn) {
     return filtfilt(filtfilt(toGrid(flow, fsIn), butterSOS(4, 0.5, FSC, 'low')), butterSOS(4, 0.13, FSC, 'high'));
   }
 
-  function zscore(x, i0, n) {
+  /* `absent` is optional and marks the grid points no sample placed (see `toGridAt`). The mean and
+     the deviation read the measured points only, and a masked point leaves as 0 — the value a
+     z-scored series contributes nothing at. Called without a mask the arithmetic is unchanged. */
+  function zscore(x, i0, n, absent) {
     var mu = 0,
-      i;
-    for (i = 0; i < n; i++) mu += x[i0 + i];
-    mu /= n;
+      i,
+      m = 0;
+    for (i = 0; i < n; i++) {
+      if (absent && absent[i0 + i]) continue;
+      mu += x[i0 + i];
+      m++;
+    }
+    if (m < 2) return null;
+    mu /= m;
     var sd = 0;
     for (i = 0; i < n; i++) {
+      if (absent && absent[i0 + i]) continue;
       var v = x[i0 + i] - mu;
       sd += v * v;
     }
-    sd = Math.sqrt(sd / n);
+    sd = Math.sqrt(sd / m);
     if (sd < 1e-12) return null;
     var o = new Float64Array(n);
-    for (i = 0; i < n; i++) o[i] = (x[i0 + i] - mu) / sd;
+    for (i = 0; i < n; i++) o[i] = absent && absent[i0 + i] ? 0 : (x[i0 + i] - mu) / sd;
     return o;
   }
 
   /* Cross-correlate a band-passed ACC channel against band-passed flow. Returns the lag (s)
      to ADD to ACC-relative time to reach CPAP-session time, plus the peak |r| and a sharpness
      ratio (peak / p95) — a true lock is a narrow spike, a spurious one a broad ridge. */
-  function recoverOffset(accCh, accT0Sec, flowGrid, searchMin, chunkMin) {
+  function recoverOffset(accCh, accT0Sec, flowGrid, searchMin, chunkMin, opts) {
     // INPUT CONTRACT: accCh and flowGrid are ALREADY band-passed onto the FSC grid (use
     // respChannel / flowChannel). Filtering here as well silently double-filters the ACC to
     // an effective 16th order and degrades the lock — measured while porting this tool.
+    /* §∅ — `opts.absent` is `respChannel`'s mask over the ACC grid: the points a dropout left
+       unplaced. Each correlation reads the measured points only, and a chunk that leans on the
+       mask past `maxAbsentShare` leaves the vote rather than correlating a filled curve. The
+       count of chunks that left rides out on the winning vote, so a lock over a holed night
+       states how much of its own evidence it never had. */
     var acc = accCh;
+    var absent = (opts && opts.absent) || null;
+    var maxAbsentShare = opts && opts.maxAbsentShare != null ? opts.maxAbsentShare : 0.1;
     var nCh = Math.round(chunkMin * 60 * FSC);
     var votes = [];
+    var nChunksAbsent = 0;
     var fracs = [0.25, 0.45, 0.65];
     for (var fi = 0; fi < fracs.length; fi++) {
       var st = Math.floor(acc.length * fracs[fi]);
       if (st + nCh > acc.length) continue;
-      var a = zscore(acc, st, nCh);
+      var nAbs = 0,
+        q;
+      if (absent) for (q = 0; q < nCh; q++) if (absent[st + q]) nAbs++;
+      if (nAbs > maxAbsentShare * nCh) {
+        nChunksAbsent++;
+        continue;
+      }
+      var a = zscore(acc, st, nCh, absent);
       if (!a) continue;
       var base = accT0Sec + st / FSC;
       var best = { r: 0, off: null },
@@ -443,9 +577,15 @@
         if (i0 < 0 || i0 + nCh > flowGrid.length) continue;
         var b = zscore(flowGrid, i0, nCh);
         if (!b) continue;
-        var dot = 0;
-        for (var k = 0; k < nCh; k++) dot += a[k] * b[k];
-        var r = Math.abs(dot / nCh);
+        var dot = 0,
+          nv = 0;
+        for (var k = 0; k < nCh; k++) {
+          if (absent && absent[st + k]) continue;
+          dot += a[k] * b[k];
+          nv++;
+        }
+        if (nv < 2) continue;
+        var r = Math.abs(dot / nv);
         all.push(r);
         if (r > best.r) {
           best.r = r;
@@ -457,14 +597,17 @@
           return x - y;
         });
         var p95 = all[Math.floor(0.95 * all.length)] || 1e-9;
-        votes.push({ off: best.off, r: best.r, sharp: best.r / p95 });
+        votes.push({ off: best.off, r: best.r, sharp: best.r / p95, absentShare: nCh ? nAbs / nCh : 0 });
       }
     }
     if (!votes.length) return null;
     votes.sort(function (x, y) {
       return y.r - x.r;
     });
-    return votes[0];
+    var top = votes[0];
+    top.chunks = votes.length;
+    top.chunksLeftForAbsence = nChunksAbsent;
+    return top;
   }
 
   /* Weighted least-squares drift fit across nights. Validity is |recovered - predicted| < tol,
@@ -641,22 +784,36 @@
     return out;
   }
 
+  /* §∅ · THE SELECTOR VALIDATES THE FIELD IT RANKS ON. An epoch whose node published no
+     confidence gave `c === undefined`, `b.c - a.c` read NaN, and the comparator answered 0 for
+     every pair — so the sort left the array in INSERTION order. The row then published
+     `confMin: undefined` beside an "error at the top N % of coverage" that was the first N % of
+     the file. An epoch with no confidence cannot be ranked: it leaves the population, and the
+     count of what left rides on every row. */
   function coverageCurve(perNight, fracs) {
-    var all = [];
+    var all = [],
+      nUnranked = 0;
     for (var i = 0; i < perNight.length; i++) {
+      var cf = perNight[i].conf || [];
       for (var k = 0; k < perNight[i].pred.length; k++) {
         var p = perNight[i].pred[k],
           r = perNight[i].ref[k],
-          c = perNight[i].conf[k];
-        if (isFinite(p) && isFinite(r)) all.push({ d: p - r, c: c, p: p, r: r });
+          c = cf[k];
+        if (!isFinite(p) || !isFinite(r)) continue;
+        if (!isFinite(c)) {
+          nUnranked++;
+          continue;
+        }
+        all.push({ d: p - r, c: c, p: p, r: r });
       }
     }
     all.sort(function (a, b) {
       return b.c - a.c;
     });
     var rows = [];
+    rows.unrankedEpochs = nUnranked;
     for (var f = 0; f < fracs.length; f++) {
-      var keep = Math.max(10, Math.floor(fracs[f] * all.length));
+      var keep = Math.min(all.length, Math.max(10, Math.floor(fracs[f] * all.length)));
       var sub = all.slice(0, keep);
       var pred = sub.map(function (x) {
           return x.p;
@@ -665,7 +822,17 @@
           return x.r;
         });
       var ag = agreement(pred, ref);
-      if (ag) rows.push({ coverage: keep / all.length, confMin: sub[keep - 1].c, mae: ag.mae, rmse: ag.rmse, loa: ag.loa, within2: ag.within2, r: pearson(pred, ref) });
+      if (ag)
+        rows.push({
+          coverage: keep / all.length,
+          confMin: sub[keep - 1].c,
+          mae: ag.mae,
+          rmse: ag.rmse,
+          loa: ag.loa,
+          within2: ag.within2,
+          r: pearson(pred, ref),
+          unrankedEpochs: nUnranked
+        });
     }
     return rows;
   }
@@ -1068,6 +1235,8 @@
     recoverOffset: recoverOffset,
     fitDrift: fitDrift,
     toGrid: toGrid,
+    toGridAt: toGridAt,
+    rowTimeSec: rowTimeSec,
     nativeHz: nativeHz,
     respChannel: respChannel,
     flowChannel: flowChannel,
@@ -1080,6 +1249,6 @@
     median: median,
     butterSOS: butterSOS,
     filtfilt: filtfilt,
-    _const: { FS_REF: FS_REF, EPOCH: EPOCH, WIN: WIN, FSC: FSC }
+    _const: { FS_REF: FS_REF, EPOCH: EPOCH, WIN: WIN, FSC: FSC, GRID_GAP_PERIODS: GRID_GAP_PERIODS, GRID_SMEAR_SEC: GRID_SMEAR_SEC }
   };
 })(typeof window !== 'undefined' ? window : this);

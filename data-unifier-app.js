@@ -93,6 +93,13 @@
   // ── rendering ───────────────────────────────────────────────────────────────
   var resultsEl, dropEl, emptyEl;
   var _lastExports = [];
+  /* §∅ · THE REASON A HOST DID NOT BOOT IS THE ONLY REASON THE READER CAN BE GIVEN. `bootHosts`
+     answers one entry per emittable type, and the drop loop used to read the rr entry alone: a
+     failed `spo2`, `hrv`, `ecg`, `ppg`, `cgm` or `cpap` host left its error in a local map that
+     nothing opened, and the card for that drop showed either a dead button or a foot naming the
+     signal type as the cause — which the page itself contradicts, since it holds a compute path
+     for the type. The map now lives beside the cards that must name it. */
+  var _hostFail = {};
 
   function pillClass(res) {
     if (!res.frame) return 'unknown';
@@ -190,6 +197,10 @@
        never appears. The reader cannot tell that card from a page that failed to draw its button.
        The foot now names the one thing that is missing, and the type it is missing for. */
     var noComputePath = !!(f && f.usable && res.valid && res.valid.ok && !canEmit);
+    /* The foot used to read "no compute path for signalType X" for a host that failed to LOAD.
+       The page has a compute path for that type, and `_hostFail` holds the reason it has no host
+       for it, so the two causes now read apart. */
+    var hostWhy = f && noComputePath ? _hostFail[f.signalType] : null;
     card.innerHTML =
       '<div class="reshead"><span class="dot"></span><span class="fname">' +
       esc(res.file.name) +
@@ -203,7 +214,9 @@
       (canEmit
         ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">emit ganglior.node-export →</button><span class="emitnote"></span></div>'
         : noComputePath
-          ? '<div class="resfoot"><span class="emitnote">no compute path for signalType ' + esc(f.signalType) + '</span></div>'
+          ? '<div class="resfoot"><span class="emitnote">' +
+            (hostWhy ? 'the ' + esc(f.signalType) + ' parser host did not boot: ' + esc(String(hostWhy)) : 'no compute path for signalType ' + esc(f.signalType)) +
+            '</span></div>'
           : '');
     return card;
   }
@@ -247,7 +260,19 @@
       if (b.ok) wins[b.type] = b.win;
       else hostFail[b.type] = b.error;
     });
-    if (!wins.rr) setStatus('RR parser host failed: ' + (hostFail.rr || 'unavailable'), 'bad');
+    _hostFail = hostFail;
+    var failedHosts = Object.keys(hostFail);
+    if (failedHosts.length)
+      setStatus(
+        failedHosts.length +
+          ' parser host(s) failed to boot: ' +
+          failedHosts
+            .map(function (t) {
+              return t + ' (' + (hostFail[t] || 'unavailable') + ')';
+            })
+            .join(' · '),
+        'bad'
+      );
     // read EVERY file's text up front so ECG/PPG companion sidecars can be paired by stamp (§2(b))
     var entries = [];
     for (var ri = 0; ri < files.length; ri++) {
@@ -282,7 +307,12 @@
     var ok = results.filter(function (r) {
       return r.frame && r.frame.usable && r.valid.ok;
     }).length;
-    setStatus(ok + '/' + results.length + ' → valid SignalFrame', ok ? 'done' : 'bad');
+    /* The count is over FRAMES. A host that never booted removes a route from the drop, so it
+       belongs beside the count rather than behind it. */
+    setStatus(
+      ok + '/' + results.length + ' → valid SignalFrame' + (failedHosts.length ? ' · host(s) that did not boot: ' + failedHosts.join(', ') : ''),
+      failedHosts.length ? 'bad' : ok ? 'done' : 'bad'
+    );
   }
 
   function download(name, obj) {
@@ -330,9 +360,16 @@
       var res = _lastExports[+btn.getAttribute('data-idx')];
       if (!res || !res.frame) return;
       var exp = emitNodeExport(res.frame); // signalType-dispatched (rr/spo2/hrv) — §-II 4
-      if (!exp) return;
-      download((res.frame.provenance.adapter || 'frame') + '_unified_ganglior.json', exp);
       var note = btn.parentElement.querySelector('.emitnote');
+      /* A click that produced nothing used to return in silence, so the reader saw a button that
+         did nothing at all. The export is null for one reason the page can state: the host for
+         this signal type is not there. */
+      if (!exp) {
+        var why = _hostFail[res.frame.signalType];
+        if (note) note.textContent = why ? 'no export: the ' + res.frame.signalType + ' parser host did not boot: ' + why : 'no export: this signalType has no emitter on this page';
+        return;
+      }
+      download((res.frame.provenance.adapter || 'frame') + '_unified_ganglior.json', exp);
       if (note) note.textContent = _emitNote(exp) + ' · drop into Integrator';
     });
 
