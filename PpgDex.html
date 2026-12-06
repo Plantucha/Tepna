@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7b9852aaee95" data-compute-hash="56acb216af1b">
+<html lang="en" data-manifest-hash="43abed3484be" data-compute-hash="589faa483833">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-3lcNRt4NgywobNDFAREQ8KxW1fG0MJ06S+pMZCYYNX4=' 'sha256-4rOXXYmfueRpm+DSqkM1MkPmHwlHxnPuzyw4YCsdHnQ=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-DIJB4jNPeTYdHbq9cD1oh7cvqHGx0LdxcYHDAPq8Udc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-ZlfrB4MLx29GMSwWL3yHJBrage2deRLE+MfRMPo+a3k=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CqQ9lez7k6XrdSfOOxAGdu0qcaGfzTKeLIe4y4c+Lls=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Kq9JoDCJG2ucIGWMaMZXWFGaS4Yncc2QC4XXRHUW4c8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-WLSf6RDbro32fr9V499zIXx05PeWHrSytiNLDT0boh4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-o/yiLUlOXTuW7dL3td9EJRtmsikfkXjkLcEOjIEWjEE=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-rAy3OLkT2VrScW5I6uVUekfDxTSIXXmvlIgYxZd96Q0=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.7.0</title>
@@ -10357,7 +10357,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        in a browser, because line 27 publishes it — but a realm that loads this module without that
        publication reaching it would draw a table with no disc in it, and the badge rule calls an
        unbadged number a bug of wrong-unit severity. The lexical name cannot be absent. */
-      return evBadge(label);
+      var b = evBadge(label);
+      /* ∅ A HOOK THAT ANSWERS '' DRAWS AN UNGRADED NUMBER (BD-1, board finding 323). The factory
+       can test that the hook EXISTS, and that is the whole of what it can test at wiring time: a
+       stub answering '' passes it, and every tile below then prints a number with no disc and no
+       line to read. The empty answer is the one condition this file CAN test, so it tests it at the
+       single place every tile and panel header passes through. */
+      if (b) return b;
+      return '<span class="ev-none" title="The evidence engine named no tier for ' + String(label).replace(/[^\w .:-]/g, '') + ', so this number carries no tier.">tier not stated</span> ';
     }
 
     /* A number for a reader. `null` stays null here — the CALLER decides what an absence prints,
@@ -12190,7 +12197,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            unmeasured test is never `false`. A segment of fewer than 2 anchors is the only such case,
            and `tooFew` has already refused it. */
         flat: jitter == null ? null : !notFlat,
-        /* §7 — a ppm never travels without its anchor count and span, which are in this same object. */
+        /* §7 — a ppm never travels without its anchor count and span, which are in this same object.
+           🔴 F1 (item 311) · AND IT NEVER TRAVELS WITHOUT ITS ESTIMATOR EITHER. Clock Contract §🔒.7
+           reads `ppmEstimator` first, and this number is the difference of the segment's two END
+           offsets over its span — two anchors, whatever the other 5000 say. The axis correction does
+           NOT come from here: the per-segment block below calls `DexClock.hostAxis` over the same
+           anchors and `fs` takes its ppm, so the report's wider claim is refuted. What held is that
+           a reader met this number as a bare `rate: 'measured'` and could not tell which instrument
+           produced it. `endpoint-pair` names it, and `axisPpm` beside it carries the shared
+           instrument's answer wherever the per-segment axis resolved one. */
+        ppmEstimator: rated ? 'endpoint-pair' : null,
         ppm: rated ? slopePpm : null,
         rate: rated ? 'measured' : 'unknown',
         rateReason: rated
@@ -13640,9 +13656,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          object beside it. */
       offsetSegments:
         offSegs.ok && offSegs.segments.length > 1
-          ? offSegs.segments.map(function (s) {
+          ? offSegs.segments.map(function (s, i) {
               /* `lo`/`hi` are indices into the anchor series and are plumbing, not a finding — the
                  export carries what a reader needs, not what the implementation happens to hold. */
+              /* 🔴 F1 (item 311) · TWO INSTRUMENTS, TWO NAMES, ONE OBJECT. `ppm` above is this file's
+                 endpoint-pair difference, and `segAxes[i]` is `DexClock.hostAxis` over the SAME
+                 anchors — a running median of width 21 per §🔒.7. The axis already governs `fs`, so
+                 nothing here changes a correction; what changes is that a reader can tell the two
+                 apart and compare them. `axisPpm` is `null` with a named reason wherever the shared
+                 instrument answered none: a realm without `clock.js`, or a segment the axis refused
+                 after the split. An absent spine and a refused segment are different facts. */
+              var _ax = segAxes ? segAxes[i] : null;
               return {
                 fromDevMs: s.fromDevMs,
                 toDevMs: s.toDevMs,
@@ -13651,7 +13675,16 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                 flatOffsetMs: s.flatOffsetMs,
                 residualRmsMs: s.residualRmsMs,
                 jitterMs: s.jitterMs,
+                ppmEstimator: s.ppmEstimator,
                 ppm: s.ppm,
+                axisPpm: _ax && _ax.ok === true && isFinite(_ax.ppm) ? Math.round(_ax.ppm * 100) / 100 : null,
+                axisPpmEstimator: _ax && _ax.ok === true ? _ax.ppmEstimator || null : null,
+                axisAnchors: _ax && _ax.n != null ? _ax.n : null,
+                axisPpmReason: !segAxes
+                  ? 'no clock.js in this realm, so the shared instrument was not callable'
+                  : _ax && _ax.ok === true
+                    ? null
+                    : (_ax && _ax.reason) || 'the per-segment axis refused',
                 rate: s.rate,
                 rateReason: s.rateReason
               };
@@ -18244,6 +18277,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        writer leaves the column empty where it measured nothing (`buildSelfPPIText` above), so an
        absent bit is no accusation. `nDeviceContactZero` publishes the count whenever it fires, and
        stays off the object otherwise, which keeps every clean fixture's bytes. */
+    /* 🔴 F1 (item 319) · THE BIT GOVERNS THE DEVICE'S OWN INTERVALS AND NOTHING ELSE, and the shape
+       below says so rather than leaving one count to answer for two arms. Report 319 asks for the
+       contact-0 stamps as a mask over the beat axis, applied to `nn`. Decision 2026-12-06 (board
+       #13539, CLAUDE.md §7) declines that mask on two measurements already in hand:
+         · the bit is a VOTE, never a verdict — memory `verity-contact-bit-lies` measured it asserting
+           skin contact in the charging dock, and for ten hours on a desk. It outranks the optics in
+           one direction only, which is "contact says worn, optics say not". A beat the waveform
+           found inside a contact-0 span is the INVERSE case, where the bit carries no authority.
+         · the two stamps sit on different clocks — the stability leg below states it: a `_PPI.txt`
+           carries the host's ARRIVAL stamps, so a difference against our `relSec` feet measures BLE
+           transport jitter. A mask built from those stamps places the span by the wrong clock.
+       So the remedy is a NAMED SCOPE, not an invented placement. `contactFilterScope` says which arm
+       the filter reached, and `selfContactFilterReason` says why the other one takes none. Both ride
+       the `_contactZero > 0` condition, so a night with a worn sensor throughout keeps its bytes. */
+    const PPG_SELF_CONTACT_REASON = 'device-stamps-are-host-arrivals-off-the-beat-axis';
     const _devKept = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0));
     const _contactZero = _devKept.reduce((n, d) => n + (d.contact === 0 ? 1 : 0), 0);
     const dev = _devKept.filter((d) => d.contact !== 0).map((d) => d.ppi);
@@ -18254,6 +18302,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       const _out = { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length };
       if (_contactZero > 0) {
         _out.nDeviceContactZero = _contactZero;
+        _out.contactFilterScope = 'device-arm';
+        _out.selfContactFilterReason = PPG_SELF_CONTACT_REASON;
         if (dev.length < 3) _out.reason = 'device-reports-no-skin-contact';
       }
       return _out;
@@ -18271,7 +18321,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       dC = _ppiCorrect(dev);
     const self = sC.out,
       devc = dC.out;
-    if (self.length < 3 || devc.length < 3) return { hasData: true, filePresent: true, usable: false, source, nDevice: dev.length, ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {}) };
+    if (self.length < 3 || devc.length < 3)
+      return {
+        hasData: true,
+        filePresent: true,
+        usable: false,
+        source,
+        nDevice: dev.length,
+        ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {})
+      };
     const sM = mean(self),
       dM = mean(devc);
     const sR = rmssdOf(self),
@@ -18304,8 +18362,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       devRawRMSSD: r1(devRaw),
       deviceAgreementPct: r1(agree),
       /* The denominator a reader needs beside `nDevice`: how many device rows the contact bit took
-         out. Conditional, so a night with a worn sensor the whole time keeps its export bytes. */
-      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero } : {})
+         out. Conditional, so a night with a worn sensor the whole time keeps its export bytes.
+         🔴 F1 (item 319) · `nSelf`, `selfRMSSD` and `selfSDNN` beside this count read the waveform's
+         own beats, which no contact filter reached. The two fields below name that, so the count
+         stops reading as the record's answer. */
+      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {})
     };
   }
   function rmssdOf(rr) {
@@ -18437,12 +18498,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            `bandReason` above, so a fully measured epoch keeps a byte-stable shape. */
         ...(td.dispersionReason ? { dispersionReason: td.dispersionReason } : {}),
         /* ∅ The excluded share of THIS window, with its own population beside it. `omittedOf` is
-           this epoch's kept-interval count, which is what `beats` above counts, stated again here so
-           the share never has to borrow a denominator from another field. */
+           this window's ELIGIBLE interval count, which is what `beats` above counts, stated again
+           here so the share never has to borrow a denominator from another field.
+           🔴 F2 (item 319) · this comment used to call `omittedOf` the KEPT count, and it never was:
+           `idx` holds every interval in the window, and `omit` declares some of them
+           non-measurements. `beats` publishes the same total under a beat label, beside an `hr` that
+           `timeDomain` measured over the kept set alone (`:4660`). So no field named the population
+           behind the rate. `keptIntervals` below is that set — `timeDomain` had computed it as
+           `nDispersionIntervals` since 2026-11-15 and no surface published it — and
+           `keptIntervals + omittedIntervals = omittedOf` closes the §🧾 arithmetic on the epoch. */
         omittedIntervals: nOmitHere,
         omittedOf: nOmitHere == null ? null : idx.length,
         omittedPct: nOmitHere == null ? null : r1((100 * nOmitHere) / idx.length),
         ...(nOmitHere == null ? { omittedPctReason: 'no-omit-mask' } : {}),
+        keptIntervals: td.nDispersionIntervals,
         // §1.6 link 2 — was a hardcoded `null` sitting among computed siblings, which is why the
         // modulation showed up as hf power on every epoch and never as a rate.
         respRate: ls ? ls.respRate : null,
@@ -20069,6 +20138,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          exclude from" (null) without reading another field. */
       hrvOmittedIntervals,
       hrvOmittedOf,
+      /* 🔴 F2 (item 319) · the record's twin of the epoch field. `hrvOmittedOf` is the eligible
+         series and `hrvOmittedIntervals` the excluded part, so the checked part was the one number
+         no key carried. `timeDomain` measured it as `nDispersionIntervals`, and `TD_ABSENT` answers
+         `null` where no interval series exists at all. */
+      hrvKeptIntervals: hrvOmittedOf == null ? null : td.nDispersionIntervals,
       hrvOmittedPct,
       // §2 — WHY the confidence dropped, as a field rather than a substring of the reason. Coverage
       // and shape call for different consumer responses: a sparse night can still be down-weighted
@@ -21399,7 +21473,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           flatOffsetMs: s.flatOffsetMs,
           residualRmsMs: s.residualRmsMs,
           jitterMs: s.jitterMs,
+          /* 🔴 F1 (item 311) · the whitelist drops what it does not name, so the estimator names and
+             the shared instrument's own answer leave the node only because they sit here. A `ppm`
+             with no estimator beside it is the shape §🔒.7 forbids. */
+          ppmEstimator: s.ppmEstimator == null ? null : s.ppmEstimator,
           ppm: s.ppm == null ? null : s.ppm,
+          axisPpm: s.axisPpm == null ? null : s.axisPpm,
+          axisPpmEstimator: s.axisPpmEstimator == null ? null : s.axisPpmEstimator,
+          axisAnchors: s.axisAnchors == null ? null : s.axisAnchors,
+          axisPpmReason: s.axisPpmReason == null ? null : s.axisPpmReason,
           rate: s.rate,
           rateReason: s.rateReason == null ? null : s.rateReason
         };
@@ -21962,6 +22044,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
              base, and a saturated run moved `sdnnRobust` with nothing beside it. */
           omittedIntervals: nz(r.hrvOmittedIntervals),
           omittedOf: nz(r.hrvOmittedOf),
+          keptIntervals: nz(r.hrvKeptIntervals),
           omittedPct: nz(r.hrvOmittedPct),
           // \u00a72 \u2014 additive: absent on every clean night, so no existing export moves.
           ...(r.hrvShapeViolation ? { shapeViolation: true } : {}),
@@ -22094,6 +22177,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
             omittedOf: nz(e.omittedOf),
             omittedPct: nz(e.omittedPct),
             ...(e.omittedPctReason ? { omittedPctReason: e.omittedPctReason } : {}),
+            /* 🔴 F2 (item 319) · the whitelist drops what it does not name, so the checked set
+               leaves the node only because it sits here. `beats` beside it counts the eligible
+               intervals, and the rate rests on this one. */
+            keptIntervals: nz(e.keptIntervals),
             motionIndex: nz(e.motionIndex),
             ledAgreementPct: nz(e.ledAgreementPct),
             position: e.position || 'unknown',
@@ -24218,6 +24305,88 @@ __exports.PpgDex = window.PpgDex;
     }
     return block;
   }
+  /* 🔴 F2 (item 311) · THE PER-DAY SLOPE RIDES A CLOCK, AND NO KEY NAMED IT. `crossNight` fits
+     `slopePerDay` on `p.t`, which is each session's `t0Ms`, and the engine region is held
+     byte-identical across six `*-cross.js` files by test group "Cross-Dex constant drift (P12)". So
+     this census sits OUTSIDE that region, in `_ppgDroppedCensus`'s shape, and no number moves.
+     The stamps are HOST stamps, so a refused axis does not make the slope wrong — it leaves it
+     UNQUALIFIED. Reduced coverage annotates and only a discontinuity refuses (owner ruling
+     2026-09-17), so this names the population and refuses nothing.
+     Three shapes carry the verdict, because three realms build the list: a node session holds
+     `hostAxis`, a parsed node-export holds `recording.timing`, and a flattened row holds
+     `timingSource` on itself. An item with none of them counts as UNKNOWN rather than as `'none'`:
+     an unread verdict and a measured absence of timing are different facts (§∅). */
+  function _ppgItemTiming(it) {
+    if (!it || typeof it !== 'object') return { source: null, refused: null, reason: null };
+    var ha = it.hostAxis || (it.recording && it.recording.hostAxis) || null;
+    var tm = (it.recording && it.recording.timing) || null;
+    var src = (ha && ha.timingSource) || (tm && tm.timingSource) || it.timingSource || null;
+    if (src == null) return { source: null, refused: null, reason: null };
+    var okFlag = ha && ha.ok != null ? ha.ok === true : tm && tm.ok != null ? tm.ok === true : null;
+    return {
+      source: src,
+      refused: okFlag == null ? null : okFlag !== true,
+      reason: okFlag === false ? (ha && ha.reason) || (tm && tm.reason) || 'the host axis refused and named no reason' : null
+    };
+  }
+  /* The item's own date, through `getUTC*` per the Clock Contract §5. One reader for both
+     censuses below, because two copies of the same null rule drift apart. */
+  function _ppgDateOf(it) {
+    var raw = ppgSessionT0(it);
+    return _fmtDateUTC(typeof raw === 'number' && isFinite(raw) ? raw : null);
+  }
+  function _ppgTimingCensus(block, items) {
+    if (!block || typeof block !== 'object' || !Array.isArray(items)) return block;
+    var bySource = {},
+      unknownSource = 0,
+      axisRefused = 0,
+      noTimebase = 0,
+      noTimebaseDates = [],
+      refusedDates = [],
+      refusedReasons = [];
+    for (var i = 0; i < items.length; i++) {
+      var t = _ppgItemTiming(items[i]);
+      if (t.source == null) {
+        unknownSource++;
+        continue;
+      }
+      /* A COUNTER STARTS AT A LEGAL ZERO, and `|| 0` over an absent key reads as the §∅ bug to
+         every reader and to `verify:absence-regression`. The first sighting of a source token
+         seeds its own count, so no absent value becomes a measured one here. */
+      if (bySource[t.source] == null) bySource[t.source] = 0;
+      bySource[t.source] += 1;
+      /* A SOURCE TOKEN OF `'none'` IS A MEASUREMENT, AND IT IS NOT A REFUSAL. `dex-export.js`
+         writes `'none'` where the device column is drawn and the host column is not independent of
+         it, so the recording carries no second timebase at all. The axis itself can still read
+         `ok: true` there, which is how a fold over two such recordings first read
+         `host-stamps-axis-qualified` with `bySource {none: 2}` beside it. The two facts stay apart
+         under their own names, and either one leaves the slope UNQUALIFIED. */
+      if (t.source === 'none') {
+        noTimebase++;
+        noTimebaseDates.push(_ppgDateOf(items[i]));
+      }
+      if (t.refused === true) {
+        axisRefused++;
+        refusedDates.push(_ppgDateOf(items[i]));
+        if (t.reason && refusedReasons.indexOf(t.reason) < 0) refusedReasons.push(t.reason);
+      }
+    }
+    block.slopeTiming = {
+      items: items.length,
+      bySource: bySource,
+      unknownSource: unknownSource,
+      axisRefused: axisRefused,
+      noTimebase: noTimebase,
+      noTimebaseDates: noTimebaseDates,
+      refusedDates: refusedDates,
+      refusedReasons: refusedReasons,
+      /* The fit's own qualification, in one token a card can print. `unqualified` says a
+         contributor's axis refused OR carried no timebase, `partly-unread` says an item carried no
+         verdict to read at all. */
+      basis: axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
+    };
+    return block;
+  }
   function crossNightBlock(list) {
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
@@ -24235,7 +24404,7 @@ __exports.PpgDex = window.PpgDex;
           return { id: id, label: d.label, unit: d.unit, goodDirection: d.good, evidence: d.evidence, cite: d.cite, get: d.get };
         })
       });
-      return _ppgDroppedCensus(block, list);
+      return _ppgTimingCensus(_ppgDroppedCensus(block, list), list);
     }
     // ── legacy fallback (pre-envelope flat shape) — only when the shared builder is ABSENT ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -24260,10 +24429,17 @@ __exports.PpgDex = window.PpgDex;
       }
       return row;
     });
-    return _ppgDroppedCensus(out, sorted);
+    return _ppgTimingCensus(_ppgDroppedCensus(out, sorted), sorted);
   }
 
-  global.PPGCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS };
+  /* THE CENSUS, CALLABLE BY A CARD. The visible trend card fits its own series rather than reading
+     the export envelope, so it needs the same verdict without the whole block. Answers `null` over
+     anything that is not an array, because a census over an unread population is not a measurement. */
+  function timingCensus(items) {
+    var b = _ppgTimingCensus({}, items);
+    return b && b.slopeTiming ? b.slopeTiming : null;
+  }
+  global.PPGCross = { crossNight, timingCensus, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS };
 })(window);
 </script>
 <script data-inline-src="ppgdex-render.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("ppgdex-render.js",function(__require,__exports){
@@ -28546,7 +28722,7 @@ const { PPGUI } = __require('ppgdex-render.js');
          branch is the surface that explains them (PG-2, Tern batch 53 C6). */
       body =
         v.reason === 'device-reports-no-skin-contact'
-          ? `<div class="q-note" style="padding:20px 8px">Firmware intervals present, and the device reported <b>no skin contact</b> on ${v.nDeviceContactZero} of them. Those rows measured nothing, so they are out of the comparison and ${v.nDevice} remain — too few to validate against. Showing self-PPI only.</div>`
+          ? `<div class="q-note" style="padding:20px 8px">Firmware intervals present, and the device reported <b>no skin contact</b> on ${v.nDeviceContactZero} of them. Those rows measured nothing, so they are out of the comparison and ${v.nDevice} remain — too few to validate against. Showing self-PPI only. <span class="dim">The contact bit reached the <b>device arm only</b> (<code>${v.contactFilterScope || 'device-arm'}</code>): the self-PPI below keeps every beat the waveform found, because the device rows carry the host's arrival stamps and not this recording's beat axis.</span></div>`
           : `<div class="q-note" style="padding:20px 8px">Firmware intervals present (${v.nDevice}) but too sparse / blocker-flagged to validate against${v.nDeviceContactZero ? `, after ${v.nDeviceContactZero} row(s) the device reported off-skin` : ''}. Showing self-PPI only.</div>`;
     } else {
       /* The ECGDex `valCard` shape (Metric · Self · Firmware · Δ · Verdict), because a per-metric Δ is
@@ -28566,7 +28742,14 @@ const { PPGUI } = __require('ppgdex-render.js');
       <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
     </table>
     <div class="q-note">Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
-    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it. This is a validation lane only: self-PPI is never replaced by firmware PPI.</span></div>${stabilityBlock(v)}`;
+    <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it. This is a validation lane only: self-PPI is never replaced by firmware PPI.</span></div>${
+      /* ∅ F1 (item 319) · the count said rows left, and no surface said WHICH ARM lost them. The
+         self column of this table reads the waveform's own beats, which no contact filter reached,
+         so the note names the scope rather than leaving the reader to assume a record-wide filter. */
+      v.nDeviceContactZero
+        ? `<div class="q-note"><b>Contact bit — device arm only.</b> The device reported no skin contact on ${v.nDeviceContactZero} row${v.nDeviceContactZero === 1 ? '' : 's'}, and those left the firmware column. The self column keeps every beat the waveform found: <span class="dim">the device rows carry the host's arrival stamps, so they place no span on this recording's beat axis (<code>${v.selfContactFilterReason || 'device-stamps-are-host-arrivals-off-the-beat-axis'}</code>).</span></div>`
+        : ''
+    }${stabilityBlock(v)}`;
     }
     /* APPENDED OUTSIDE the branches above, deliberately. The device's beat markers are in the PPG file
        itself, so the referee exists whether or not a `*_PPI.txt` comparison does — gating it on
@@ -28574,6 +28757,20 @@ const { PPGUI } = __require('ppgdex-render.js');
        O2Ring nights. `deviceBeatBlock` renders its own refusal when there is nothing to measure. */
     $('validationCard').innerHTML = body + deviceBeatBlock(r.deviceBeats);
     $('validationSection').style.display = 'block';
+  }
+
+  /* ∅ ONE DISC PER COLUMN, NEVER ONE PER CELL (BD-1, board finding 317). The event table, the
+     summary chips and the review timeline each printed a number with no tier beside it. Every
+     PpgDex event is detected off the measured signal and each `conf` is SQI × the motion gate, so
+     the tier is a fact of the COLUMN, and the cite is the one `#gangliorSection` already states.
+     The chips are a count of what the session emitted. An absent engine says so in words, in the
+     form `integrator-render.js:1511` uses for a slot that carries no disc. */
+  var _PG_CONF_CITE = 'Events detected directly off the measured signal \u00b7 conf = SQI \u00d7 motion gate';
+  var _PG_COUNT_CITE = 'A count of the events this session emitted, by impulse \u2014 counted, not modelled.';
+  function _pgColDisc(cite) {
+    var R = window.MetricRegistry;
+    if (R && typeof R.badge === 'function') return R.badge('measured', cite);
+    return '<span class="ev-none" title="The evidence engine did not load, so this column carries no tier.">tier not stated</span> ';
   }
 
   function renderGanglior(r) {
@@ -28584,7 +28781,8 @@ const { PPGUI } = __require('ppgdex-render.js');
     });
     const chip = (k, col) => (counts[k] ? `<span class="g-chip ${col}">${counts[k]} ${k}</span>` : '');
     $('gangliorSummary').innerHTML = ev.length
-      ? chip('hrv_drop', 'bad') +
+      ? _pgColDisc(_PG_COUNT_CITE) +
+        chip('hrv_drop', 'bad') +
         chip('autonomic_surge', 'warn') +
         chip('cvhr_cluster', 'bad') +
         chip('perfusion_drop', 'warn') +
@@ -28606,7 +28804,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       )
       .join('');
     $('gangliorBody').innerHTML = ev.length
-      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}`
+      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>${_pgColDisc(_PG_CONF_CITE)}conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}`
       : `<div class="q-note" style="padding:16px 8px;text-align:center">No events emitted — no HRV collapse, perfusion drop, or sustained motion this session.</div>`;
     $('gangliorSection').style.display = 'block';
   }
@@ -28878,8 +29076,26 @@ const { PPGUI } = __require('ppgdex-render.js');
           .map((h) => `<div class="cn-head-item">${h}</div>`)
           .join('')
       : `<div class="cn-head-label">Newest session vs baseline</div><div class="cn-head-item dim">No metric is beyond ±1σ of its personal baseline — a consistent stretch.</div>`;
+    /* 🔴 F2 (item 311) · THE SLOPE'S CLOCK, NAMED ON THE CARD THAT PRINTS IT. The column above
+       states a per-day slope, and the day it divides by is each session's `t0Ms`, which is a HOST
+       stamp. A host axis that refused does not make the slope wrong — it leaves the slope
+       unqualified — so this annotates and refuses nothing (owner ruling 2026-09-17). The card fits
+       its own series rather than reading the export envelope, so it calls the cross module's census
+       over the same list. An absent census prints nothing: a claim about the clock needs a
+       measurement of the clock. */
+    const _tc = window.PPGCross && window.PPGCross.timingCensus ? window.PPGCross.timingCensus(list) : null;
+    const _tcRefused =
+      _tc && _tc.axisRefused
+        ? ` · <b>${_tc.axisRefused} of ${_tc.items}</b> sessions carry a host axis that refused, so the slope is unqualified for them (${_tc.refusedDates.filter(Boolean).join(', ') || 'no date was readable'})`
+        : '';
+    const _tcNoTb =
+      _tc && _tc.noTimebase
+        ? ` · <b>${_tc.noTimebase} of ${_tc.items}</b> sessions carry no second timebase at all, so the slope is unqualified for them (${_tc.noTimebaseDates.filter(Boolean).join(', ') || 'no date was readable'})`
+        : '';
+    const _tcUnread = _tc && _tc.unknownSource ? ` · ${_tc.unknownSource} of ${_tc.items} sessions carry no timing verdict to read` : '';
+    const _tcNote = _tc ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
     $('crossNightNote').innerHTML =
-      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
+      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
   }
   function trendColor(label, good) {
     if (label === 'improving') return UI.COLORS.green;
@@ -29010,6 +29226,9 @@ const { PPGUI } = __require('ppgdex-render.js');
     };
     var h =
       '<div class="pgrv-tl">' +
+      '<div class="pgrv-tlrow"><span class="tl-t">time</span><span>event</span><span class="tl-t">' +
+      _pgColDisc(_PG_CONF_CITE) +
+      'conf</span></div>' +
       evs
         .slice(0, 40)
         .map(function (e) {
