@@ -172,6 +172,7 @@
     "riseTimeMs": 244.4,
     "crestTimeMs": 244.4,
     "dicroticNotchPresent": false,
+    "dicroticNotchReason": null,
     "augmentationIndexPct": null,
     "reflectionIndex": null,
     "pulseWidthMs": 303.7,
@@ -179,10 +180,17 @@
     "sdppgBA": -1.32,
     "sdppgAGI": -1.34,
     "perfusionIndexPct": 1.23,
+    "perfusionIndexSpan": 5400,
+    "perfusionIndexCoveredAc": 5400,
+    "perfusionIndexCoveredDc": 5400,
+    "perfusionIndexReason": null,
     "medianBeat": {
       "fs": 135,
       "pre": 68,
       "nUsed": 41,
+      "nEligible": 41,
+      "nAbsentSkipped": 0,
+      "nFlatSkipped": 0,
       "samples": [
         0.1608,
         0.1577,
@@ -336,7 +344,8 @@
         "ai": null,
         "ri": null,
         "pi": 1.23,
-        "notch": false
+        "notch": false,
+        "notchReason": null
       }
     ]
   },

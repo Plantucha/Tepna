@@ -651,11 +651,16 @@ import { PPGUI } from './ppgdex-render.js';
     ];
     if (r.morph) {
       items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + 'ms', sub: 'foot→systolic', s: 'neutral' });
+      /* §∅ — THREE STATES, NOT TWO. `dicroticNotchPresent` reads true for a measured notch, false
+         for a template that resolved and holds none, and null when `delineate` refused to look. The
+         old `? 'Present' : '—'` drew the second and the third the same way, so a finding and a
+         refusal shared one tile. The refusal names its reason in the sub-line. */
+      const _notch = r.morph.dicroticNotchPresent;
       items.push({
         l: 'Dicrotic notch',
-        v: r.morph.dicroticNotchPresent ? 'Present' : '—',
-        sub: r.morph.augmentationIndexPct != null ? 'AI ' + r.morph.augmentationIndexPct + '%' : 'reflection',
-        s: r.morph.dicroticNotchPresent ? 'ok' : 'neutral'
+        v: _notch === true ? 'Present' : _notch === false ? 'Absent' : '—',
+        sub: _notch == null ? 'not resolved — ' + (r.morph.dicroticNotchReason || 'no reason given') : r.morph.augmentationIndexPct != null ? 'AI ' + r.morph.augmentationIndexPct + '%' : 'reflection',
+        s: _notch === true ? 'ok' : 'neutral'
       });
     }
     items.push(
@@ -820,7 +825,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (d && d.valid && m.medianBeat) {
       $('medianBeatBody').innerHTML = UI.medianPulseChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${evBadge('Rise time')}rise <b>${d.riseTimeMs}</b> ms · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>not resolved</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
+        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${evBadge('Rise time')}rise <b>${d.riseTimeMs}</b> ms · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
     } else {
       $('medianBeatBody').innerHTML = `<div class="q-note" style="padding:24px 8px;text-align:center">Too few clean pulses for a stable median-beat template.</div>`;
       $('medianBeatStats').innerHTML = '';
@@ -828,7 +833,12 @@ import { PPGUI } from './ppgdex-render.js';
     const rows = [
       ['Rise time', m.riseTimeMs, 'ms', 'foot → systolic peak (intersecting-tangent)'],
       ['Pulse width', m.pulseWidthMs, 'ms', 'at half systolic amplitude'],
-      ['Dicrotic notch', m.dicroticNotchPresent ? 'present' : '—', '', '2nd-derivative inflection on the downslope'],
+      [
+        'Dicrotic notch',
+        m.dicroticNotchPresent === true ? 'present' : m.dicroticNotchPresent === false ? 'absent' : '—',
+        '',
+        m.dicroticNotchPresent == null ? 'not resolved — ' + (m.dicroticNotchReason || 'no reason given') : '2nd-derivative inflection on the downslope'
+      ],
       ['Notch time', m.notchTimeMs, 'ms', 'foot → dicrotic notch — wave-reflection timing'],
       ['Augmentation index', m.augmentationIndexPct, '%', '(reflected − systolic) ÷ systolic — arterial stiffness/tone'],
       ['Reflection index', m.reflectionIndex, '', 'diastolic ÷ systolic peak amplitude — wave reflection'],
@@ -1198,7 +1208,13 @@ import { PPGUI } from './ppgdex-render.js';
       html += sec('Pulse-wave morphology', [
         ['Rise time', r.morph.riseTimeMs, 'ms', 'foot→systolic'],
         ['Pulse width', r.morph.pulseWidthMs, 'ms', 'half-amplitude'],
-        ['Dicrotic notch', r.morph.dicroticNotchPresent ? 'present' : '—', '', '', r.morph.dicroticNotchPresent ? 'ok' : ''],
+        [
+          'Dicrotic notch',
+          r.morph.dicroticNotchPresent === true ? 'present' : r.morph.dicroticNotchPresent === false ? 'absent' : '—',
+          '',
+          r.morph.dicroticNotchPresent == null ? 'not resolved — ' + (r.morph.dicroticNotchReason || 'no reason given') : '',
+          r.morph.dicroticNotchPresent === true ? 'ok' : ''
+        ],
         ['Notch time', r.morph.notchTimeMs, 'ms', 'foot→notch'],
         ['Augmentation index', r.morph.augmentationIndexPct, '%', 'stiffness/tone'],
         ['Reflection index', r.morph.reflectionIndex, '', 'wave reflection'],

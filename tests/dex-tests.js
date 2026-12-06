@@ -14914,18 +14914,190 @@
         );
       } else T.ok('the trough train still delineates', false, dB && dB.reason ? dB.reason : 'no template');
 
-      // ── 3 · ∅ no detected foot is NOT a foot at sample 0: the refusal is named and every
-      //      morphology number the consumer reads is null, never a plausible number.
+      /* ── 3 · ∅ no detected foot is NOT a foot at sample 0: the refusal is named and every
+            morphology number the consumer reads is null, never a plausible number.
+            THIS LEG WAS RESTATED with Shrike 373 A1, deliberately. It read the refusal off
+            `delineate`, which the retired path reached only by building a template of NaN and
+            discovering the NaN afterwards. `medianPulse` refuses the beats first now, so no template
+            exists to delineate — and the ground travels in the builder's own optional population
+            rather than as a fiducial reader's complaint. The CONSUMER-level answer is unchanged:
+            every morphology number is null, and a reason sits beside it. */
       var C = train(10, null, 0, false);
-      var mpC = PM.medianPulse(C.bp, C.det, FS, null);
-      var dC = mpC ? PM.delineate(mpC) : { valid: false };
-      T.eq('feet that are all non-finite refuse with a named reason', JSON.stringify({ v: dC.valid, r: dC.reason || null }), '{"v":false,"r":"foot-offset-absent"}');
+      var popC = {};
+      var mpC = PM.medianPulse(C.bp, C.det, FS, null, popC);
+      T.eq('feet that are all non-finite build no template at all', mpC, null);
+      T.eq(
+        '…and the builder names its own ground, over the population it examined',
+        JSON.stringify({ r: popC.reason, e: popC.nEligible, a: popC.nAbsentSkipped, u: popC.nUsed }),
+        JSON.stringify({ r: 'every-eligible-beat-holds-an-absent-sample', e: popC.nEligible, a: popC.nEligible, u: 0 })
+      );
+      var dC = PM.delineate(mpC);
+      T.eq('delineate over no template refuses by that name', JSON.stringify({ v: dC.valid, r: dC.reason || null }), '{"v":false,"r":"no-median-template"}');
       var anC = PM.analyze(C.bp, C.bp, C.det, FS, null);
       T.eq(
         '…and the morphology block the UI reads is null throughout, with no fabricated rise',
         JSON.stringify({ r: anC.riseTimeMs, c: anC.crestTimeMs, w: anC.pulseWidthMs, a: anC.augmentationIndexPct }),
         '{"r":null,"c":null,"w":null,"a":null}'
       );
+      T.eq('…and the block names why no template exists', anC.medianBeatReason, 'every-eligible-beat-holds-an-absent-sample');
+    });
+
+    /* §∅ · A BEAT OVER ABSENT SAMPLES IS NOT A CLEAN PULSE (Shrike 373 A1). `medianPulse` normalised
+       each beat by `pkV - footV || 1`, and `NaN || 1` is 1 — so a beat whose foot, peak or template
+       window held an absent sample normalised against a fabricated amplitude of one, pushed a column
+       of NaN into the template, and still counted toward `nUsed`. `median` then answered NaN for
+       every cell and `delineate` read fiducials off it. Nothing in the suite could see it, because
+       the one foot-offset arm two blocks down was the only part of the function that held the rule.
+       These legs hold the arithmetic the answer now publishes: used + absent + flat = eligible. */
+    group('a pulse over absent samples leaves the median-beat template, and the template counts what left', 'ppgdex-morph · absence · known-answer', function (T) {
+      var PM = env.PPGMorph;
+      if (!PM || typeof PM.medianPulse !== 'function') {
+        T.skip('PPGMorph.medianPulse reachable', 'not loaded');
+        return;
+      }
+      var FS = 135,
+        RR = 122, // ~66 bpm, the committed corpus regime
+        RISE = 34;
+      function train(nBeats) {
+        var start = 2 * RR,
+          len = start + (nBeats + 2) * RR,
+          bp = new Float64Array(len),
+          peaks = [],
+          feet = [];
+        for (var b = 0; b < nBeats; b++) {
+          var pk = start + b * RR,
+            ft = pk - RISE;
+          for (var i = ft; i <= pk; i++) bp[i] = Math.sin((Math.PI / 2) * ((i - ft) / RISE));
+          var decay = RR - RISE;
+          for (var j = 1; j <= decay; j++) bp[pk + j] = 0.5 * (1 + Math.cos((Math.PI * j) / decay));
+          peaks.push(pk);
+          feet.push(ft);
+        }
+        return { bp: bp, det: { peaks: peaks, feet: feet } };
+      }
+      var A = train(12);
+      var mpA = PM.medianPulse(A.bp, A.det, FS, null);
+      T.ok('the clean train builds a template', !!mpA, 'no template');
+      if (!mpA) return;
+      T.eq(
+        'a clean train skips nothing, and the population adds up',
+        JSON.stringify({ u: mpA.nUsed, e: mpA.nEligible, a: mpA.nAbsentSkipped, f: mpA.nFlatSkipped }),
+        JSON.stringify({ u: mpA.nEligible, e: mpA.nEligible, a: 0, f: 0 })
+      );
+
+      /* ONE absent sample inside ONE beat's window. The windows are 142 samples and the beats sit
+         122 apart, so a sample 3 before a peak falls inside that beat's window and inside no other —
+         which is what makes the expected count exactly one. */
+      var B = train(12);
+      B.bp[B.det.peaks[5] - 3] = Number.NaN;
+      var mpB = PM.medianPulse(B.bp, B.det, FS, null);
+      T.ok('the train with one absent sample still builds a template', !!mpB, 'no template');
+      if (mpB) {
+        T.eq(
+          'the beat that holds it counts as absent and never as used',
+          JSON.stringify({ u: mpB.nUsed, a: mpB.nAbsentSkipped, s: mpB.nUsed + mpB.nAbsentSkipped + mpB.nFlatSkipped === mpB.nEligible }),
+          JSON.stringify({ u: mpA.nUsed - 1, a: 1, s: true })
+        );
+        var finite = 0;
+        for (var q = 0; q < mpB.beat.length; q++) if (Number.isFinite(mpB.beat[q])) finite++;
+        T.eq('…and every cell of the template is a number, where the fabricated amplitude left NaN', finite, mpB.beat.length);
+      }
+
+      /* A ZERO foot-to-peak amplitude is a SECOND refusal on its own ground: there is no scale to
+         divide by, and the retired `|| 1` printed such a beat at full template scale. */
+      var C = train(12);
+      C.bp[C.det.feet[7]] = C.bp[C.det.peaks[7]];
+      var mpC = PM.medianPulse(C.bp, C.det, FS, null);
+      T.ok('the flat-amplitude train still builds a template', !!mpC, 'no template');
+      if (mpC) {
+        T.eq('a beat with no foot-to-peak scale counts as flat, and never normalises by one', JSON.stringify({ u: mpC.nUsed, f: mpC.nFlatSkipped }), JSON.stringify({ u: mpA.nUsed - 1, f: 1 }));
+      }
+    });
+
+    /* §∅ · A REFUSED DELINEATION IS NOT A MEASURED ABSENCE OF A NOTCH (Shrike 373 A2). Two return
+       sites read `d.valid ? d.dicroticNotchPresent : false`, so a template `delineate` refused to
+       look at reached the card as "no dicrotic notch" — a finding. `ppgdex-app.js` then drew `—` for
+       it, the same glyph a resolved template with no notch draws, and the export coerced the pair
+       together with `!!`. Three states travel now, and the refusal carries its own reason. */
+    group('a refused pulse delineation reports no notch finding, and names the refusal', 'ppgdex-morph · absence', function (T) {
+      var PM = env.PPGMorph;
+      if (!PM || typeof PM.analyze !== 'function') {
+        T.skip('PPGMorph.analyze reachable', 'not loaded');
+        return;
+      }
+      var FS = 135,
+        RR = 122,
+        RISE = 34;
+      var start = 2 * RR,
+        nBeats = 400,
+        len = start + (nBeats + 2) * RR,
+        bp = new Float64Array(len),
+        peaks = [],
+        feet = [];
+      for (var b = 0; b < nBeats; b++) {
+        var pk = start + b * RR,
+          ft = pk - RISE;
+        for (var i = ft; i <= pk; i++) bp[i] = Math.sin((Math.PI / 2) * ((i - ft) / RISE));
+        var decay = RR - RISE;
+        for (var j = 1; j <= decay; j++) bp[pk + j] = 0.5 * (1 + Math.cos((Math.PI * j) / decay));
+        peaks.push(pk);
+        feet.push(Number.NaN); // the detector found no foot, so no template foot exists
+      }
+      var det = { peaks: peaks, feet: feet };
+      var an = PM.analyze(bp, bp, det, FS, null);
+      T.eq(
+        'a refused template publishes a null notch and the reason behind it',
+        JSON.stringify({ n: an.dicroticNotchPresent, r: an.dicroticNotchReason }),
+        JSON.stringify({ n: null, r: 'every-eligible-beat-holds-an-absent-sample' })
+      );
+      var pw = an.perWindow || [];
+      T.ok('the per-window morphology series carries windows to read', pw.length > 0, 'the series holds ' + pw.length + ' window(s)');
+      if (pw.length) {
+        var badNotch = 0,
+          noReason = 0;
+        for (var w = 0; w < pw.length; w++) {
+          if (pw[w].notch !== null) badNotch++;
+          if (!pw[w].notchReason) noReason++;
+        }
+        T.eq('every refused window reads null, and every one names why', JSON.stringify({ b: badNotch, n: noReason }), JSON.stringify({ b: 0, n: 0 }));
+      }
+    });
+
+    /* §∅ · THE DIVISOR IS THE SECOND HALF OF THE DEFECT (Shrike 373 A3). The whole-record
+       `perfusionIndex` guarded its DC leg and refused an empty count, and then summed the
+       band-passed trace across the WHOLE span and divided by `bp.length`. One absent sample made the
+       mean NaN, the deviation NaN and the answer `r2(NaN)` — a number-shaped absence on a card whose
+       neighbours print `—`. The per-window leg in the same file already counted its covered span. */
+    group('the whole-record perfusion index divides by the span it covered', 'ppgdex-morph · absence · known-answer', function (T) {
+      var PM = env.PPGMorph;
+      if (!PM || typeof PM.perfusionIndex !== 'function') {
+        T.skip('PPGMorph.perfusionIndex reachable', 'not loaded');
+        return;
+      }
+      var N = 2000,
+        bp = new Float64Array(N),
+        raw = new Float64Array(N),
+        amb = new Float64Array(N);
+      for (var i = 0; i < N; i++) {
+        bp[i] = i % 2 ? 1500 : -1500;
+        raw[i] = -500000;
+        amb[i] = -650000;
+      }
+      T.eq('the clean known answer is the one that shipped — 100 × 1500 ÷ 150000', PM.perfusionIndex(bp, raw, amb), 1);
+      var bp2 = Float64Array.from(bp);
+      bp2[1234] = Number.NaN;
+      var pop = {};
+      var pi2 = PM.perfusionIndex(bp2, raw, amb, pop);
+      T.ok('one absent sample no longer turns the index into NaN', Number.isFinite(pi2), 'the index read ' + pi2);
+      T.eq('…and the index over the covered span still rounds to the shipped answer', pi2, 1);
+      T.eq(
+        'the optional population names the span and both covered counts',
+        JSON.stringify({ s: pop.nSpan, a: pop.nCoveredAc, d: pop.nCoveredDc, r: pop.reason }),
+        JSON.stringify({ s: N, a: N - 1, d: N, r: null })
+      );
+      var pop3 = {};
+      T.eq('§∅ · a band-passed trace with nothing finite reports null, never a 0 perfusion', PM.perfusionIndex(new Float64Array(N).fill(Number.NaN), raw, amb, pop3), null);
+      T.eq('…and it names the refusal rather than leaving the reader to guess', pop3.reason, 'ac-span-under-two-finite-samples');
     });
 
     /* PPGDEX-ALGORITHM-DEEP-DIVE §4 item 6 — the reference channel is chosen for the WHOLE night, so
@@ -48772,6 +48944,57 @@
        THE ABSENCE, because the deep score is a PROBABILITY and 0 is a legal value of it. Every leg
        below that asserts a null asserts that it is not a 0, and the engine that refused names
        itself rather than borrowing the other engine's reason (brief §8). */
+    /* §∅ · THE WHOLE-NIGHT FLOOR READS THE WEIGHTS, NOT THE FILE'S WORD (Shrike 375, the medium).
+       `netStages` applied the floor only when the model file stated `needs_whole_night`, and `_check`
+       never read the field. A `tepna.stage-net/1` file that omits it therefore passed the gate and
+       staged a 40-minute import with four finite probabilities per epoch, against a fit whose
+       population was whole nights, with no line saying the window was cut. The file's header states
+       that a better net is a new file and no new code, which is what made the omission reachable.
+       A reverse gate tensor IS the look-ahead, and `runPrepared` reads all four on every net it
+       runs — so the requirement is structural, and the field may only ADD to it. */
+    group('the EEGDex net reads its whole-night requirement off its own weights', 'eegdex · stage-net · absence', function (T) {
+      var E = env.EEGNET;
+      var N = env.stageNet;
+      if (!E || typeof E.readsWholeNight !== 'function' || !N || !N.schema) {
+        T.skip('EEGNET.readsWholeNight + the shipped net file reachable', 'not loaded');
+        return;
+      }
+      function clone(mut) {
+        var c = {};
+        for (var k in N) if (Object.prototype.hasOwnProperty.call(N, k)) c[k] = N[k];
+        c.nets = (N.nets || []).map(function (net) {
+          var d = {};
+          for (var q in net) if (Object.prototype.hasOwnProperty.call(net, q)) d[q] = net[q];
+          return d;
+        });
+        if (mut) mut(c);
+        return c;
+      }
+      T.ok('the shipped file reads the night in both directions', E.readsWholeNight(N) === true, 'readsWholeNight ' + E.readsWholeNight(N));
+      var silent = clone(function (c) {
+        delete c.needs_whole_night;
+      });
+      T.ok('a file that states nothing no longer drops the floor', E.readsWholeNight(silent) === true, 'a silent file read ' + E.readsWholeNight(silent));
+      var oneWay = clone(function (c) {
+        delete c.nets[0]['g.weight_hh_l0_reverse'];
+      });
+      T.ok('a net short of a reverse gate weight reads false', E.readsWholeNight(oneWay) === false, 'the one-way file read ' + E.readsWholeNight(oneWay));
+      T.ok('a model with no net at all reads false', E.readsWholeNight({ nets: [] }) === false, 'an empty net list read true');
+
+      /* A FILE MAY NOT CONTRADICT ITS OWN WEIGHTS, and the refusal is an assertion about its
+         MESSAGE: "it threw" is true of a typo as well as of the guard. */
+      var denies = clone(function (c) {
+        c.needs_whole_night = false;
+      });
+      var threw = '';
+      try {
+        E.evaluate(denies, { rows: 0 });
+      } catch (e) {
+        threw = (e && e.message) || '';
+      }
+      T.ok('a file that denies the floor while carrying the weights is refused by name', threw.indexOf('disagrees with itself') >= 0, 'the message read "' + threw + '"');
+    });
+
     group('EEGDex stage net — the switch, the dispatch and the deep score', 'eegdex · stage-net · switch · deep-score · absence', function (T) {
       var D = env.EEGDSP,
         U = env.EEGUI;
