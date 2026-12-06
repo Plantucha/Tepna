@@ -32,10 +32,12 @@ contract; this table is a projection of it.
 | `offsetSec` | DEVICE − HOST in seconds. Positive when the AS11 reads later than the host. `null` when the night had no usable anchors. |
 | `reason` | `null` when `offsetSec` has a value. Otherwise a name: `no-anchors-in-window`, `analyze-refused`. |
 | `deviceZoneMin` | The fixed zone of the SD stamps, minutes east of UTC. −240 on this device (board #9613: 37 of 39 nights). |
-| `hostZoneMin` | The box zone at `measuredAtMs`, minutes east of UTC. −240 before 2026-11-01, −300 after. |
+| `hostZoneMin` | The one box zone of the therapy, minutes east of UTC. −240 before 2026-11-01, −300 after. `null` when the therapy crosses a zone change or its end is unread (CC-ZONE). |
+| `hostZoneStartMin`, `hostZoneEndMin` | The box zone at the host instant of the first EDF start and of the last EDF end (start + the header span). The end is `null` when an EDF header gives no span. |
+| `crossesZoneChange`, `hostZoneReason` | `true` when the two ends differ, `null` when the end is unread. The reason is `clock-seam` or `edf-span-unread` when `hostZoneMin` is `null`. |
 | `windowDeviceEpochS` | `[lo, hi]`, the anchor window on the device axis: the first EDF start − 6 h to the last EDF start + 6 h. |
 | `anchors`, `spanS`, `measuredAtMs` | The evidence: anchor count, host span of the anchors, host time of the last anchor (floating ms). |
-| `hostSync` | `{rows, absoluteOkRows, held, references, stratumMax, rootDispersionMsMax}` from the box's own clock log over the anchor span, or `null`. |
+| `hostSync` | `{rows, absoluteOkRows, held, references, stratumMax, rootDispersionMsMax, absorbedUnknownRows}` from the box's own clock log over the anchor span in real host seconds, or `null`. `absorbedUnknownRows` counts the rows with no `capture_absorbed_sec` value. |
 | `hostSyncReason` | `no-host-clock-rows` when `hostSync` is `null`. |
 
 ## 2 · The correction
@@ -58,8 +60,10 @@ shiftMs        = (hostZoneMin − deviceZoneMin)·60 000 − offsetSec·1000
   `offsetSec` +1305.9, `deviceZoneMin` −240 and `hostZoneMin` −300, the host civil start is
   2026-11-27 23:43:20. The box detected therapy start at 04:43:41Z (`SESSIONDETECT.csv`), which is
   23:43:41 host civil. The two agree within 21 s.
-- A night that crosses a zone change of the box has one `hostZoneMin` only. The consumer applies it to
-  the whole night and names the case. It does not split the night.
+- A night that crosses a zone change of the box is a clock seam (owner ruling 2026-09-17). Since
+  CC-ZONE the companion writes `hostZoneMin` `null` with `hostZoneReason` `clock-seam`, and the
+  consumer refuses the companion. Today CPAPDex names the borrowed reason
+  `no-companion-covers-session`. The named seam reason in CPAPDex is a follow-up that needs a rebuild.
 
 ## 3 · The ladder (board #9603)
 
