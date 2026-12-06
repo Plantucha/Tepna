@@ -332,6 +332,15 @@
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
+  /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
+     declares the frozen seam, and `tsc --checkJs` compared it against nothing, because no annotated
+     site named the typedefs. This function HANDLES a real node-export, so naming the type here makes
+     the gate read the declaration against the code that touches it. */
+  /**
+   * @param {*} S the shared allow-list from `export-schema.js`, taken as an argument so a test reaches the refusal
+   * @param {GangliorNodeExport} envelope a node-export on the frozen cross-node seam
+   * @returns {GangliorNodeExport} the projected copy, marked scrubbed
+   */
   function _scrubWith(S, envelope) {
     if (!envelope || typeof envelope !== 'object') return envelope;
     /* AN ARRAY IS THE ONE SHAPE THAT SURVIVES THE GUARD ABOVE AND CARRIES NO MARK OUT.
@@ -357,8 +366,10 @@
     var dropped = [];
     /* Deep clone first: `project` copies a declared metric bag by reference, and the output must not
        alias the caller's data any more than it must not mutate it. */
+    /** @type {GangliorNodeExport} */
     var out = S.project('envelope', JSON.parse(JSON.stringify(envelope)), '', dropped);
-    if (!out.schema || typeof out.schema !== 'object') out.schema = {};
+    if (!out.schema || typeof out.schema !== 'object') out.schema = /** @type {GangliorExportSchema} */ ({});
+    /** @type {GangliorExportSchema} */
     var sc = out.schema;
     sc.scrubbed = true;
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
@@ -377,6 +388,10 @@
     }
     return out;
   }
+  /**
+   * @param {GangliorNodeExport} envelope
+   * @returns {GangliorNodeExport}
+   */
   function scrubExport(envelope) {
     return _scrubWith(root.ExportSchema, envelope);
   }
@@ -392,7 +407,7 @@
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
+     This is the ONE builder. Fifteen keys, always all fifteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -407,6 +422,7 @@
        rate          number | null        — the sample rate the node SPENDS, after any correction
        rateRaw       number | null        — the rate it parsed, before the correction
        rateApplied   true | false | null  — did the correction reach the published `rate`?
+       fsSource      string | null        — the label the node gives its rate source, never a measurement
        reason        string | null        — why a key above is null, or why the source is negative
 
      WHY IT LIVES HERE AND NOT IN `clock.js`. The unit was written against `clock.js`, which sits in 5
@@ -438,6 +454,7 @@
      declares no seams of its own gets the resync count here. The key is still its own, because a seam
      is a fact about the PUBLISHED axis — a node can refuse over a data gap that no counter step marks
      — and a consumer must not have to know which node is which to read it. */
+  /** @type {Array<"device+host"|"host"|"device"|"device-only"|"none">} */
   var TIMING_SOURCES = ['device+host', 'host', 'device', 'device-only', 'none'];
   /* THE TWO ARMS `clock.js` CAN PRODUCE A `ppm` WITH, closed exactly as the vocabulary above is.
      `'end-to-end-median'` reads `(sm[n-1] - sm[0]) / span` and divides the running median's end clamp
@@ -445,6 +462,7 @@
      whole series and still under-reads by `1 - 5/(n-1)` (CLAUDE.md §7, `docs/CLAUDE-MD-RATIONALE.md`).
      The two do not carry the same bias, so a reader who cannot tell which arm answered cannot apply
      either statement. An unknown string is therefore an absence here, never a value passed through. */
+  /** @type {Array<"end-to-end-median"|"single-window">} */
   var PPM_ESTIMATORS = ['end-to-end-median', 'single-window'];
 
   function _tbNum(v) {
@@ -469,10 +487,21 @@
 
   // AN ESTIMATOR ARM, or `null`. Membership, never a truthy string: an arm this build does not know
   // is an unmeasured arm, and §∅ forbids one standing in for a measured one.
+  /* SPN-1B · report 356 A1 — THE CAST CARRIES THE MEMBERSHIP TEST, rather than widening the contract.
+     The two vocabularies above are typed arrays now, so a third arm must be declared there and in
+     `GangliorTiming` before this line can return it. The test on the next line is the proof the cast
+     rests on: a string outside the array leaves as `null`, which is what §∅ asks of an unmeasured arm. */
+  /** @returns {"end-to-end-median"|"single-window"|null} */
   function _tbArm(v) {
-    return typeof v === 'string' && PPM_ESTIMATORS.indexOf(v) >= 0 ? v : null;
+    var known =
+      typeof v === 'string' &&
+      PPM_ESTIMATORS.some(function (k) {
+        return k === v;
+      });
+    return known ? /** @type {"end-to-end-median"|"single-window"} */ (v) : null;
   }
 
+  /** @returns {GangliorTiming} the fifteen-key block, every key present, refused or measured */
   function timingBlock(opts) {
     opts = opts || {};
     var ax = opts.hostAxis || null;
@@ -601,7 +630,7 @@
        caller nulls the figures upstream, so this block never holds the numbers one would carry: a
        `drawnColumn` of two nulls is an empty container standing in for an absence, the shape §∅
        forbids. The figures survive where they were measured, under `recording.hostAxis.drawnColumn`,
-       and the fourteen-key parity this block exists to keep gains no conditional key. */
+       and the fifteen-key parity this block exists to keep gains no conditional key. */
     var quotable = ok && drawn === false;
 
     /* ── A RATE WITH NOTHING THAT SIZES IT (residue rows

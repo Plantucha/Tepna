@@ -6614,7 +6614,7 @@
      Field ORDER matches the app's historical payload byte-for-byte. */
   /* ONE TIMING BLOCK. `ecgBuildNodeExport` built this inline, so the SUMMARY payload — which
      declares the same `schema.name: 'ganglior.node-export'` — carried no `recording.timing` at all.
-     A consumer reading the app's JSON download as a node-export found the shared fourteen-key block
+     A consumer reading the app's JSON download as a node-export found the shared fifteen-key block
      absent. The committed fixture is what made that visible: the gate that enumerates every equiv
      fixture reded on `absent — a builder stopped reaching the shared block` the first time this
      payload had a fixture to enumerate.
