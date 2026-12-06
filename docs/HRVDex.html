@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4560634bb5f3" data-compute-hash="5db6bf003998">
+<html lang="en" data-manifest-hash="57ac4fdf710d" data-compute-hash="22e4251ae3c0">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-eqMBDQNUEAGWeFKgygzid0bpPM/m1/v7FKmxfH2fs5I=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tclHkNwg+2dKpRyJIzSZ7fW91m+OM+yo33xZjagY4Yc=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-03KOFcZIxEy/Hw2Sq2z+NNpWBRsfNte3uR+863y1mbg=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-6zxKHdD0yRIV5Fk7SsYUtc9vpinhnq/ngeHDQqjPYP8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZlYaM9cclv5zE90AGKOfKXgbReHQI+VGbGKDwI7D+XI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-plPPWvt4BDprSLe2UwtRM0xoWDMQ/x5bgMBmqwsqNxg=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wTjDv0YcGdXZbBcn2ItrLZ6vjtoUAUAPk397gj2LOFA=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.7.0</title>
@@ -7973,9 +7973,13 @@ body.light .topbar::after{ opacity:.25; }
     var c = String(v).toLowerCase().charAt(0);
     return c === 'f' ? 'F' : c === 'm' ? 'M' : null;
   }
+  /* PRF-1 (Shrike 324) · a token that spells neither yes nor no is unread, so it is null. A legacy
+     answer nobody can read must not become a stated "no" in the manual tier, which outranks detection. */
   function _yn(v) {
     if (v == null) return null;
-    return v === true || v === 'yes' || v === 'true' ? 'yes' : 'no';
+    if (v === true || v === 'yes' || v === 'true') return 'yes';
+    if (v === false || v === 'no' || v === 'false') return 'no';
+    return null;
   }
   function _readJSON(k) {
     try {
@@ -16523,11 +16527,17 @@ function inferFromData() {
   window._projVO2 = vo2Est;
 
   // Date range info
-  const dates = allRows
-    .map((r) => r._date)
-    .filter((d) => !isNaN(d))
-    .sort((a, b) => a - b);
-  const daySpan = dates.length > 1 ? Math.round((dates[dates.length - 1] - dates[0]) / 86400000) : 0;
+  /* PFN-1 (Shrike 346 A3) · A SPAN NOBODY COULD MEASURE IS NULL, AND THE BANNER NAMES WHAT IT READ.
+     Two defects sat on these three lines. `.filter((d) => !isNaN(d))` kept an UNDATED row, because
+     `_rowFromSeed` writes `_date: null` and `isNaN(null)` is FALSE — the global coerces, and
+     `+null` is 0. The `(a, b) => a - b` sort then read that null as the epoch, so one undated row
+     among dated ones did not answer 0: it answered a span near 20000 days. Under two dated rows the
+     span answered a measured `0`, which is the one thing it was not, and the banner paired it with
+     `allRows.length` described as measurements — twelve undated rows read `12 measurements over
+     0 days`. The vocabulary below is `oxydex-profile.js`'s (`:410`-`:418`), not a second one:
+     null is unmeasurable, 0 is measured-and-zero, and reduced coverage ANNOTATES (owner ruling
+     2026-09-17) by naming the dated count beside the span. */
+  const _span = hrvDaySpan(allRows);
   const morningPct = allRows.length ? Math.round((morningRows.length / allRows.length) * 100) : 0;
 
   // ── Populate fields (only if not already user-modified) ────────────
@@ -16560,7 +16570,7 @@ function inferFromData() {
   if (banner) {
     banner.innerHTML = [
       '🔍 <strong>Auto-detected from your data</strong> &nbsp;·&nbsp;',
-      allRows.length + ' measurements over ' + daySpan + ' days',
+      hrvSpanPhrase(allRows.length, _span),
       ' &nbsp;·&nbsp; ' + morningPct + '% morning',
       ' &nbsp;·&nbsp; Resting HR: <strong>' + (restingHR != null ? restingHR + ' bpm' : 'not detected') + '</strong>',
       ' &nbsp;·&nbsp; HR range: <strong>' + (hrs.length ? Math.min(...hrs) + '–' + Math.max(...hrs) : '?–?') + ' bpm</strong>',
@@ -17112,8 +17122,15 @@ function updateProfile() {
      targets. The table is skipped rather than drawn empty. */
   if (pz && hrRest != null) {
     const zr = (label, lo, hi, cls) => `<div class="prof-zone-row ${cls}"><span class="prof-zone-label">${label}</span><span class="prof-zone-val">${lo}–${hi} bpm</span></div>`;
+    /* PFN-1 (Shrike 346 B1) · FIVE BANDS REST ON ONE NUMBER, SO THE CAPTION NAMES IT AND ITS n.
+       `hrRest` is the MEAN of the rows that carry a heart rate, and this file holds a SECOND
+       resting-HR definition (the morning median at `:48`). The caption said neither, so a reader
+       could not tell which statistic moved the bands, nor over how many rows. */
+    const zCap = 'Karvonen HR Zones · HRrest ' + hrRest + ' bpm (mean of ' + _hrRestVals.length + ' row' + (_hrRestVals.length === 1 ? '' : 's') + ' carrying one)';
     document.getElementById('profileZones').innerHTML =
-      '<div class="prof-zone-label-sm">Karvonen HR Zones</div>' +
+      '<div class="prof-zone-label-sm">' +
+      zCap +
+      '</div>' +
       zr('Z1 Recovery', z1_lo, z1_hi, 'zone-1') +
       zr('Z2 Aerobic', z2_lo, z2_hi, 'zone-2') +
       zr('Z3 Threshold', z3_lo, z3_hi, 'zone-3') +
@@ -17206,8 +17223,32 @@ function toggleProfilePanel() {
 // ESM-MIGRATION deep-3: profile is now an ES module — publish the cross-file surface
 // (hrvdex-dsp's inferFromData/getProfile/calcVo2Cat reach-ins, hrvdex-app's loadProfile/
 // toggleProfilePanel calls, and the updateProfile data-act wrapper).
+/* PFN-1 (Shrike 346 A3) · THE SPAN AND ITS SENTENCE, BOTH PURE AND BOTH TESTABLE.
+   `hrvDaySpan` answers `{ days, dated }`: `days` is null when fewer than two rows carry a date, so
+   an unmeasurable span can never read as a measured 0, and `dated` is the population the span was
+   taken over. The date predicate asks for a finite `getTime()`, never the global `isNaN`, which
+   accepts a null (see the call site), and never `instanceof Date`, which answers false for a Date
+   built in another realm — the headless suite builds one. `hrvSpanPhrase` is the only place the
+   two numbers become words. One measurement names no span, because a span needs two. */
+function hrvDaySpan(rows) {
+  const ms = (rows || [])
+    .map((r) => (r && r._date && typeof r._date.getTime === 'function' ? r._date.getTime() : NaN))
+    .filter((t) => Number.isFinite(t))
+    .sort((a, b) => a - b);
+  return { days: ms.length > 1 ? Math.round((ms[ms.length - 1] - ms[0]) / 86400000) : null, dated: ms.length };
+}
+function hrvSpanPhrase(nRows, span) {
+  const s = span || { days: null, dated: 0 };
+  if (nRows === 1) return '1 measurement';
+  const phrase = s.days == null ? ' over an unrecorded span' : s.days === 0 ? ' within one day' : ' over ' + s.days + ' days';
+  const cover = s.days != null && s.dated < nRows ? ' (span over ' + s.dated + ' dated)' : '';
+  return nRows + ' measurements' + phrase + cover;
+}
+
 Object.assign(window, {
   inferFromData,
+  hrvDaySpan,
+  hrvSpanPhrase,
   loadProfile,
   getProfile,
   updateProfile,
