@@ -16,6 +16,7 @@ import {
   confusion,
   fitGBDT,
   harmonizeSpo2,
+  harmonizeSpo2Covered,
   kappa,
   nightFeatures,
   predictProba,
@@ -82,6 +83,49 @@ const sig = (v, n) => ({ fs: 1, data: new Float64Array(EPOCH_S * n).fill(v) });
   ok(h[0] === 96 && h[9] === 92, 'flat runs are unchanged');
   ok(Number.isInteger(h[3]) && h[3] < 96 && h[3] > 92, `the edge second is the rounded local mean (${h[3]})`);
   ok(harmonizeSpo2(new Float64Array(5).fill(NaN)).every(Number.isNaN), 'all-missing stays all-missing');
+}
+
+/* ∅ — THE COVERED COUNT LEAVES THE FUNCTION (row 2026-12-06-harmonizespo2-publishes-an-8s-mean-with-no-count).
+   `q` used to die at `Math.round(s / q)`, so a second whose centred window held ONE measured neighbour
+   published a number that reads as an 8 s mean. The value stays, because reduced coverage annotates;
+   the count travels beside it. These legs pin the arithmetic, and the back-compatible 2-argument call. */
+{
+  // One measured second with three missing on each side: the window can hold 8, and 1 second backs it.
+  const lone = Float64Array.from([NaN, NaN, NaN, NaN, 93, NaN, NaN, NaN, NaN, NaN]);
+  const hc = harmonizeSpo2Covered(lone);
+  ok(hc.data[4] === 93 && hc.covered[4] === 1, `a lone measured second keeps its value and reads covered=1 (value=${hc.data[4]}, covered=${hc.covered[4]})`);
+  ok(hc.window[4] === 8 && hc.avgS === 8, `the window it could hold is 8 (window=${hc.window[4]}, avgS=${hc.avgS})`);
+  ok(
+    [0, 1, 2, 3, 5, 6, 7, 8, 9].every((i) => hc.covered[i] === 0 && Number.isNaN(hc.data[i])),
+    'covered is 0 exactly where the value is absent'
+  );
+
+  // A fully measured night: every interior second is backed by the whole window.
+  const full = Float64Array.from({ length: 20 }, () => 95);
+  const hf = harmonizeSpo2Covered(full);
+  ok(hf.covered[10] === 8 && hf.window[10] === 8, `an interior second of a measured night reads covered=8 (covered=${hf.covered[10]})`);
+  ok(hf.covered[0] === hf.window[0] && hf.window[0] === 4, `the first second's window is the half-window only, and it is fully covered (window=${hf.window[0]}, covered=${hf.covered[0]})`);
+  ok(
+    Array.from(hf.covered).every((q, i) => q === hf.window[i]),
+    'a night with no absence reads covered === window at every second'
+  );
+
+  // The partial window is the defect's own shape: 3 measured seconds behind an "8 s" mean.
+  const part = Float64Array.from([96, 96, 96, NaN, NaN, NaN, NaN, NaN, NaN, NaN]);
+  const hp = harmonizeSpo2Covered(part);
+  ok(hp.covered[1] === 3 && hp.data[1] === 96, `a 3-of-8 window publishes its count (covered=${hp.covered[1]})`);
+  ok(hp.covered[1] < hp.window[1], `…and the count is below the window it could hold (${hp.covered[1]} of ${hp.window[1]})`);
+
+  // Back-compatible: the old 2-argument call still returns the plain series, byte for byte.
+  const d2 = Float64Array.from([96, 96, 96, 96, NaN, 92, 92, 92, 92, 92]);
+  ok(
+    Array.from(harmonizeSpo2(d2)).every((v, i) => (Number.isNaN(v) ? Number.isNaN(harmonizeSpo2Covered(d2).data[i]) : v === harmonizeSpo2Covered(d2).data[i])),
+    'harmonizeSpo2 returns exactly harmonizeSpo2Covered().data'
+  );
+  const hz = harmonizeSpo2Covered(new Float64Array(0));
+  ok(hz.data.length === 0 && hz.covered.length === 0, 'an empty series gives empty arrays, not a fabricated second');
+  const h4 = harmonizeSpo2Covered(Float64Array.from([95, 95, 95, 95, 95, 95]), 4);
+  ok(h4.avgS === 4 && h4.covered[3] === 4 && h4.window[3] === 4, `a 4 s averaging time reports its own window (avgS=${h4.avgS}, covered=${h4.covered[3]})`);
 }
 
 // ── context windows: mean over ±w epochs, and the layout names say so ─────────────────────────────

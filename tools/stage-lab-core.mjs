@@ -1166,21 +1166,40 @@ function softmaxProba(F, Z, n, m) {
    every night to the same device: per-second SpO2 → centred 8 s moving mean over the measured seconds
    (so every source ends at least that smooth) → rounded to whole percent. Missing stays missing (§∅). */
 function harmonizeSpo2(d, avgS = 8) {
+  return harmonizeSpo2Covered(d, avgS).data;
+}
+
+/* ∅ — THE COVERED COUNT LEAVES THE FUNCTION (row 2026-12-06-harmonizespo2-publishes-an-8s-mean-with-no-count).
+   `q` is the measured-second count of each centred window, and it used to die at `Math.round(s / q)`.
+   A second whose window holds ONE measured neighbour then published a number that reads as an 8 s mean.
+   The owner ruling for this shape is reduced COVERAGE ANNOTATES, so the value stays and the count
+   travels beside it: `covered[i]` is the number of measured seconds behind `data[i]`, and it is 0
+   exactly where `data[i]` is NaN. `window[i]` is how many seconds the window could hold at all, which
+   is below `avgS` at the two ends of the night; a caller that wants a FRACTION divides by it and never
+   by `avgS`. The count stays out of the feature layout on purpose: a new feature column moves the
+   fitted inputs of the stage formula and owes a re-fit, which this row does not ask for. */
+function harmonizeSpo2Covered(d, avgS = 8) {
   const n = d.length,
     out = new Float64Array(n).fill(NaN),
+    covered = new Int32Array(n),
+    window = new Int32Array(n),
     h = avgS >> 1;
   for (let i = 0; i < n; i++) {
+    const lo = Math.max(0, i - h),
+      hi = Math.min(n, i + avgS - h);
+    window[i] = hi - lo;
     if (!Number.isFinite(d[i])) continue;
     let s = 0,
       q = 0;
-    for (let j = Math.max(0, i - h); j < Math.min(n, i + avgS - h); j++)
+    for (let j = lo; j < hi; j++)
       if (Number.isFinite(d[j])) {
         s += d[j];
         q++;
       }
     out[i] = Math.round(s / q);
+    covered[i] = q;
   }
-  return out;
+  return { data: out, covered, window, avgS };
 }
 
 /* One export list, no `export function` and no `export const`: the owned bundler (tools/build-core.js, ESM
@@ -1208,6 +1227,7 @@ export {
   fitSoftmax,
   softmaxProba,
   harmonizeSpo2,
+  harmonizeSpo2Covered,
   EPOCH_S,
   STAGES,
   STAGE_INDEX,
