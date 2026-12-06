@@ -325,7 +325,23 @@
         }
       }
     ],
-    "headline": []
+    "headline": [],
+    "slopeTiming": {
+      "items": 2,
+      "bySource": {
+        "none": 2
+      },
+      "unknownSource": 0,
+      "axisRefused": 0,
+      "noTimebase": 2,
+      "noTimebaseDates": [
+        "2026-06-10",
+        "2026-06-11"
+      ],
+      "refusedDates": [],
+      "refusedReasons": [],
+      "basis": "host-stamps-axis-unqualified"
+    }
   },
   "recordings": [
     {
