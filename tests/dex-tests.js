@@ -45255,6 +45255,192 @@
       });
     });
 
+    /* ════ 8c2 · SECURITY — a requested database delete is not a deletion (GRD-1) ════
+       `IDBFactory.deleteDatabase` is asynchronous, and it is BLOCKED while one connection to that
+       database stays open. Two openers in this tree hold one: `integrator-longitudinal.js` opens
+       `ganglior_integrator` and `night-seal.js` opens `tepna-night-seal`, so a second tab is the
+       ordinary trigger, not a corner case. Before this group `eraseAll` pushed each name in the
+       same tick as the call and attached no `success`, `error` or `blocked` handler, so its `idb`
+       list named the REQUESTS and read as deletions; the control discarded the return, printed
+       "Erased — reloading…" and reloaded, so a blocked erase looked exactly like a complete one.
+       CLAUDE.md §∅: a delete that has not reported is `null`, never `deleted`. Measured 2026-12-06
+       over `_idbs()` — 8 databases requested, 0 observable outcomes before the fix. */
+    group('A requested database delete is not a deletion — eraseAll reports what it can prove', 'security · storage · dex-forget · absence · indexeddb', function (T) {
+      var src = env.sources || {};
+      var DexForget = null;
+      if (src['dex-forget.js']) {
+        try {
+          var mf = { exports: {} };
+          new Function('module', src['dex-forget.js'])(mf);
+          DexForget = mf.exports;
+        } catch (_e) {
+          /* stays null → the first leg reds */
+        }
+      }
+      T.ok(
+        'dex-forget.js builds from source and exposes eraseAll',
+        !!(DexForget && typeof DexForget.eraseAll === 'function'),
+        DexForget ? 'eraseAll is a ' + typeof DexForget.eraseAll : 'MODULE DID NOT BUILD'
+      );
+      if (!DexForget || typeof DexForget.eraseAll !== 'function') return;
+
+      // ── the control: the button may not claim an erase it cannot prove ──
+      var fsrc = src['dex-forget.js'] || '';
+      var click = (fsrc.match(/btn\.addEventListener\('click',[\s\S]*?\n {4}\}\)/) || [''])[0];
+      T.ok('ANTI-VACUITY · the click handler was found in the source', click.length > 200, 'handler text length=' + click.length);
+      T.ok(
+        'the click handler waits for the outcome before it decides (whenSettled)',
+        /whenSettled\(/.test(click),
+        (click.match(/res\.whenSettled\([^;]*/) || ['NO whenSettled CALL IN THE HANDLER'])[0]
+      );
+      var guarded = /left\.length === 0[\s\S]*?location\.reload/.test(click) && !/'Erased[\s\S]{0,200}location\.reload/.test(click.replace(/left\.length === 0[\s\S]*/, ''));
+      T.ok('the handler reloads only where nothing is left over', guarded, guarded ? 'every reload sits inside the `left.length === 0` branch' : 'A RELOAD SITS OUTSIDE THE ALL-CLEAR BRANCH');
+      var speaks = /left\.join\(/.test(click) && /press the button again/.test(click);
+      T.ok(
+        'the handler names the databases that stayed, so a blocked erase is visible',
+        speaks,
+        speaks ? 'the message joins `left` and asks for a second press' : 'NO MESSAGE NAMES THE REMAINING DATABASES'
+      );
+
+      // A fake IDBFactory that hands back a real-shaped request object the test can fire by hand.
+      function rig() {
+        var reqs = {};
+        var ls = (function () {
+          var store = { tepna_profile: 'x' };
+          return {
+            store: store,
+            getItem: function (k) {
+              return k in store ? store[k] : null;
+            },
+            removeItem: function (k) {
+              delete store[k];
+            }
+          };
+        })();
+        var res = DexForget.eraseAll({
+          localStorage: ls,
+          indexedDB: {
+            deleteDatabase: function (n) {
+              reqs[n] = { onsuccess: null, onerror: null, onblocked: null };
+              return reqs[n];
+            }
+          }
+        });
+        return { reqs: reqs, res: res, ls: ls };
+      }
+
+      var r = rig();
+      T.ok(
+        'ANTI-VACUITY · the rig really requested every database and returned a report',
+        r.res.idb.length >= 8 && typeof r.res.idbReport === 'function' && typeof r.res.whenSettled === 'function',
+        'requested=' + r.res.idb.length + ' report=' + typeof r.res.idbReport + ' whenSettled=' + typeof r.res.whenSettled
+      );
+
+      // ── THE DEFECT · a request that has not reported is not a deletion ──
+      var before = r.res.idbReport();
+      T.ok(
+        'a request with no event yet reports 0 deleted — the names are UNMEASURED, not erased',
+        before.deleted.length === 0 && before.unmeasured.length === r.res.idb.length && before.settled === false,
+        'deleted=' + before.deleted.length + ' unmeasured=' + before.unmeasured.length + ' settled=' + before.settled
+      );
+      var names = r.res.idb.slice();
+      T.ok('…and `idb` still names every REQUEST, for the callers that read it', names.length === before.requested.length, names.length + ' vs ' + before.requested.length);
+
+      // ── a BLOCKED delete is named, and it stays pending, because the holder can still close ──
+      r.reqs[names[0]].onblocked();
+      var blk = r.res.idbReport();
+      T.ok(
+        'a blocked delete is reported as blocked, and never as deleted',
+        blk.blocked.length === 1 && blk.blocked[0] === names[0] && blk.deleted.length === 0 && blk.settled === false,
+        'blocked=' + blk.blocked.join(',') + ' deleted=' + blk.deleted.length
+      );
+      var settledEarly = null;
+      r.res.whenSettled(function (rep) {
+        settledEarly = rep;
+      });
+      T.ok('…whenSettled does NOT call back while one delete is outstanding', settledEarly === null, settledEarly ? 'called back with ' + settledEarly.deleted.length + ' deleted' : 'not called');
+
+      // ── every success is observed, and the blocked one completes when the holder closes ──
+      names.slice(1).forEach(function (n) {
+        r.reqs[n].onsuccess();
+      });
+      var mid = r.res.idbReport();
+      T.ok(
+        'the other deletes report success, and the blocked one keeps the report unsettled',
+        mid.deleted.length === names.length - 1 && mid.blocked.length === 1 && mid.settled === false,
+        'deleted=' + mid.deleted.length + '/' + names.length + ' settled=' + mid.settled
+      );
+      r.reqs[names[0]].onsuccess();
+      var fin = r.res.idbReport();
+      T.ok(
+        'the formerly blocked delete completes, and only then is everything deleted',
+        fin.deleted.length === names.length && fin.blocked.length === 0 && fin.unmeasured.length === 0 && fin.settled === true,
+        'deleted=' + fin.deleted.length + ' blocked=' + fin.blocked.length + ' unmeasured=' + fin.unmeasured.length
+      );
+      T.ok(
+        '…and the settle callback ran with the complete report',
+        !!settledEarly && settledEarly.deleted.length === names.length,
+        settledEarly ? 'deleted=' + settledEarly.deleted.length : 'CALLBACK NEVER RAN'
+      );
+
+      // ── an ERROR is its own state, never a deletion ──
+      var r2 = rig();
+      var n2 = r2.res.idb.slice();
+      r2.reqs[n2[0]].onerror();
+      n2.slice(1).forEach(function (n) {
+        r2.reqs[n].onsuccess();
+      });
+      var er = r2.res.idbReport();
+      T.ok(
+        'a delete that errors is reported as errored, and the run still settles',
+        er.errored.length === 1 && er.errored[0] === n2[0] && er.deleted.length === n2.length - 1 && er.settled === true,
+        'errored=' + er.errored.join(',') + ' deleted=' + er.deleted.length
+      );
+
+      // ── a seam with no request object to listen on is a NAMED absence, not a success ──
+      var rec = [];
+      var res3 = DexForget.eraseAll({
+        localStorage: {
+          getItem: function () {
+            return null;
+          },
+          removeItem: function () {}
+        },
+        indexedDB: {
+          deleteDatabase: function (n) {
+            rec.push(n);
+          }
+        }
+      });
+      var r3 = res3.idbReport();
+      T.ok(
+        'a deleteDatabase that returns no request reports UNMEASURED for every name, not deleted',
+        rec.length === res3.idb.length && r3.deleted.length === 0 && r3.unmeasured.length === res3.idb.length,
+        'requested=' + rec.length + ' deleted=' + r3.deleted.length + ' unmeasured=' + r3.unmeasured.length
+      );
+      T.ok(
+        '…and each such name carries the reason `unobservable`, not a borrowed one',
+        res3.idb.every(function (n) {
+          return res3.idbOutcome[n] === 'unobservable';
+        }),
+        JSON.stringify(res3.idbOutcome)
+      );
+
+      // ── a localStorage key whose removal throws is not reported as removed ──
+      var hard = DexForget.eraseAll({
+        localStorage: {
+          getItem: function () {
+            return 'x';
+          },
+          removeItem: function () {
+            throw new Error('denied');
+          }
+        },
+        indexedDB: null
+      });
+      T.ok('a key whose removeItem throws is NOT reported as removed', hard.removed.length === 0, 'removed=' + hard.removed.length);
+    });
+
     /* ════ 8d · SECURITY — CSP present + no-network enforced in every bundle (SECURITY-REMEDIATION B · F7) ════ */
     group('CSP present + no-network enforced in every bundle (F7)', 'security · csp · *.src.html', function (T) {
       var SRC = env.srcHtml || {};
