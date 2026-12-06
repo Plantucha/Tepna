@@ -366,6 +366,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (d && typeof d.total === 'number' && isFinite(d.total) && d.total > 0) {
       out += ' <span class="chip-warn">· ' + d.total + ' unstamped' + (d.perFile ? ' in this file' : '') + '</span>';
     }
+    // IZ-1 — a `t`-only row beside an undeclared start: a clock time on no day, so it reads "undated".
+    var nd = r && r.nEventsUndated;
+    if (nd && typeof nd.total === 'number' && isFinite(nd.total) && nd.total > 0) {
+      out += ' <span class="chip-warn">· ' + nd.total + ' undated' + (nd.perFile ? ' in this file' : '') + '</span>';
+    }
     var u = r && r.summary && r.summary.undatedEvents;
     if (typeof u === 'number' && isFinite(u) && u > 0) {
       out += ' <span class="chip-warn">· ' + u + ' undated</span>';

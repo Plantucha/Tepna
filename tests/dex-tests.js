@@ -11640,6 +11640,109 @@
       );
     });
 
+    group('IZ-1 · one zone rule for the three overlap readers, and a derived anchor dates no clock-only row', 'integrator-dsp · iz1-overlap-zone · iz1-derived-anchor', function (T) {
+      var I = env.IntegratorDSP;
+      if (!I || typeof I.segmentsOverlap !== 'function' || typeof I.overlapIntervals !== 'function' || typeof I.normalizeFile !== 'function') {
+        T.ok('IZ-1 · the Integrator DSP exposes segmentsOverlap, overlapIntervals and normalizeFile', false, 'missing export');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 12, 22, 0, 0),
+        H = 3600000;
+      function sparse(node, startMs, hours, offsetMin) {
+        return {
+          node: node,
+          t0Ms: startMs,
+          endMs: startMs + hours * H,
+          offsetMin: offsetMin,
+          events: [],
+          coverage: { kind: 'sparse', segments: [{ startMs: startMs, durSec: hours * 3600 }] }
+        };
+      }
+      function sumMin(iv) {
+        var ms = 0;
+        for (var k = 0; k < iv.length; k++) ms += iv[k][1] - iv[k][0];
+        return +(ms / 60000).toFixed(1);
+      }
+      /* SHAPE 3 — two 2 h records with ONE wall-clock window and zones one hour apart. On real
+         instants they sit one hour apart, so they share 60 minutes, not 120. */
+      var a = sparse('HRVDex', t0, 2, 60),
+        b = sparse('PulseDex', t0, 2, 0);
+      var seg = I.segmentsOverlap(a, b);
+      T.eq('shape 3 · two records one real hour apart publish 60 shared minutes', seg && seg.overlapMin, 60);
+      T.eq('shape 3 · …and the interval reader publishes the same 60', sumMin(I.overlapIntervals(a, b)), 60);
+      T.eq('shape 3 · the answer does not depend on which record comes first', I.segmentsOverlap(b, a).overlapMin, 60);
+      // The decisive pair: the wall clocks share 30 min, and the real instants share none.
+      var c = sparse('HRVDex', t0, 1, 60),
+        d = sparse('PulseDex', t0 + 0.5 * H, 1, 0);
+      T.eq('shape 3 · a wall-clock overlap that no real instant shares is NOT an overlap', I.segmentsOverlap(c, d).any, false);
+      T.eq('shape 3 · …and the interval reader finds no interval for that pair', I.overlapIntervals(c, d).length, 0);
+      // …and the mirror: the wall clocks share nothing, and the real instants share 30 min.
+      var e2 = sparse('HRVDex', t0 + 1.5 * H, 1, 60),
+        f2 = sparse('PulseDex', t0, 1, 0);
+      T.eq('shape 3 · two records that only real instants join DO overlap', I.segmentsOverlap(e2, f2).overlapMin, 30);
+      // CONTROLS — the rule engages only when BOTH offsets exist AND differ.
+      T.eq('shape 3 · control: two equal offsets keep the wall-clock answer', I.segmentsOverlap(sparse('HRVDex', t0, 2, 60), sparse('PulseDex', t0, 2, 60)).overlapMin, 120);
+      T.eq('shape 3 · control: no declared offset keeps the wall-clock answer', I.segmentsOverlap(sparse('HRVDex', t0, 2, null), sparse('PulseDex', t0, 2, null)).overlapMin, 120);
+      T.eq('shape 3 · control: one declared offset is not a pair, so no shift', I.segmentsOverlap(sparse('HRVDex', t0, 2, 60), sparse('PulseDex', t0, 2, null)).overlapMin, 120);
+
+      /* SHAPE 1 — an envelope that declares NO start. One row carries an absolute stamp, and the
+         other rows carry a clock time only. The absolute row is not a date for its siblings. */
+      var absMs = Date.UTC(2026, 5, 12, 23, 0, 0);
+      function envOf(start, rows) {
+        var env1 = { schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: {}, ganglior_events: rows };
+        if (start != null) env1.recording.startEpochMs = start;
+        return env1;
+      }
+      function rows() {
+        return [
+          { t: '22:30:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.9 },
+          { tMs: absMs, t: '23:00:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.9 },
+          { t: '23:30:00', impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.9 }
+        ];
+      }
+      function linesWith(out, word) {
+        return (out.warnings || []).filter(function (w) {
+          return w.indexOf(word) >= 0;
+        }).length;
+      }
+      var und = I.normalizeFile(envOf(null, rows()), 'ecgdex_no_start.json');
+      var uRec = und.recs[0];
+      T.eq('shape 1 · only the absolute row becomes an event', uRec && uRec.nEvents, 1);
+      T.eq('shape 1 · …and it keeps its own stamp', uRec && uRec.events[0] && uRec.events[0].tMs, absMs);
+      T.ok(
+        'shape 1 · no row lands a day late: every event sits on the absolute row',
+        !!uRec &&
+          uRec.events.every(function (ev) {
+            return ev.tMs === absMs;
+          }),
+        JSON.stringify(
+          uRec &&
+            uRec.events.map(function (ev) {
+              return ev.tMs - absMs;
+            })
+        )
+      );
+      T.eq('shape 1 · the two clock-only rows are COUNTED', uRec && uRec.nEventsUndated && uRec.nEventsUndated.total, 2);
+      T.eq('shape 1 · …under their own named reason', uRec && uRec.nEventsUndated && uRec.nEventsUndated.reason, 'no-date-anchor');
+      T.eq('shape 1 · …and they are not counted as unstamped rows', uRec && uRec.nEventsDropped && uRec.nEventsDropped.total, 0);
+      T.eq('shape 1 · the file raises exactly one warning with that reason', linesWith(und, 'no-date-anchor'), 1);
+      T.eq('shape 1 · …and no warning with the other reason', linesWith(und, 'no-stamp'), 0);
+      // CONTROL — a declared start dates every row, exactly as before.
+      var dated = I.normalizeFile(envOf(t0, rows()), 'ecgdex_with_start.json');
+      var dRec = dated.recs[0];
+      T.eq('shape 1 · control: a declared start places all three rows', dRec && dRec.nEvents, 3);
+      T.eq('shape 1 · control: …the clock-only row before the absolute row stays on its own night', dRec && dRec.events[0] && dRec.events[0].tMs, t0 + 0.5 * H);
+      T.eq('shape 1 · control: …and no row takes the refusal', dRec && dRec.nEventsUndated && dRec.nEventsUndated.total, 0);
+      T.eq('shape 1 · control: …so no warning carries the reason', linesWith(dated, 'no-date-anchor'), 0);
+      // An absent channel holds no row to refuse, so the count refuses under the channel's own cause.
+      var noCh = I.normalizeFile({ schema: { name: 'ganglior.node-export', node: 'ECGDex' }, recording: { startEpochMs: t0, durationSec: 3600 } }, 'ecgdex_no_channel.json').recs[0];
+      T.ok(
+        'shape 1 · an absent event channel publishes a null count, never a zero',
+        !!noCh && !!noCh.nEventsUndated && noCh.nEventsUndated.total === null && noCh.nEventsUndated.reason === 'no-event-channel',
+        JSON.stringify(noCh && noCh.nEventsUndated)
+      );
+    });
+
     group('IR-2 · the fusion window counts the events it examined', 'integrator-dsp · ir2-window-count', function (T) {
       var I = env.IntegratorDSP;
       var RF = env.runFusion || (I && I.runFusion);
