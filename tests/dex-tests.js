@@ -131266,6 +131266,92 @@
       }
     });
 
+    group(
+      '∅ Integrator IL-3 — the staleness chip counts the view axis, the coupling states its span, and an empty mean is null (Tern batch 254)',
+      'integrator-longitudinal · absence · staleness',
+      function (T) {
+        var L = env.IntegratorLong;
+        var ils = (env.sources || {})['integrator-longitudinal.js'] || '';
+        if (!(L && typeof L._staleSince === 'function' && typeof L._dateSpanDays === 'function')) {
+          T.ok('IntegratorLong._staleSince + _dateSpanDays exposed', false, 'export _staleSince and _dateSpanDays from integrator-longitudinal.js');
+          return;
+        }
+
+        /* F1 — the defect. The node STOPPED WRITING, so its own rows hold nothing after the last
+         reading. The old count read 0 and the chip stayed away, while the axis ran 5 nights on. */
+        var axis = ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04', '2026-06-05', '2026-06-06'];
+        var stopped = [{ date: '2026-06-01' }];
+        var sStop = L._staleSince(stopped, { date: '2026-06-01' }, axis);
+        T.eq('IL-3 F1 · a node that stopped writing is 5 axis nights stale, not 0', sStop.nights, 5);
+        T.eq('IL-3 F1 · …and the count says it never came back', sStop.nodeReturned, false);
+        T.eq('IL-3 F1 · …over the axis population, named', sStop.basis, 'axis');
+        T.eq('CONTROL · the old node-rows count is what read 0 here', L._nightsSince(stopped, { date: '2026-06-01' }), 0);
+
+        /* F1 — the node DID come back, and its newer row holds no value for this metric. */
+        var returned = [{ date: '2026-06-01' }, { date: '2026-06-04' }, { date: '2026-06-04' }, { date: 'never' }];
+        var sRet = L._staleSince(returned, { date: '2026-06-01' }, axis);
+        T.eq('IL-3 F1 · a node that came back is still 5 axis nights stale', sRet.nights, 5);
+        T.eq('IL-3 F1 · …and it is named as returned, which is the other absence', sRet.nodeReturned, true);
+        T.eq('CONTROL · a repeat date counts once and an unplaceable one never (IL-2 F2 kept)', L._nightsSince(returned, { date: '2026-06-01' }), 1);
+
+        /* F1 — the boundaries. */
+        T.eq('CONTROL · the newest axis date leaves nothing after it', L._staleSince(returned, { date: '2026-06-06' }, axis).nights, 0);
+        T.eq('CONTROL · no axis handed in falls back to the node rows, and says so', L._staleSince(returned, { date: '2026-06-01' }).basis, 'node-rows');
+        T.eq('CONTROL · …with the node-rows count beside it', L._staleSince(returned, { date: '2026-06-01' }).nights, 1);
+        T.eq('∅ IL-3 F1 · an unplaceable last reading answers null, never a 0 that reads as current', L._staleSince(returned, { date: '2026-13-45' }, axis), null);
+        T.eq('∅ IL-3 F1 · a row with no date at all is the same absence', L._staleSince(returned, {}, axis), null);
+        T.eq('CONTROL · an unplaceable axis date is not counted', L._staleSince(stopped, { date: '2026-06-01' }, ['2026-06-02', '2026-13-45']).nights, 1);
+
+        /* F1 — the render reads the new helper and names both absences. */
+        T.ok(
+          'IL-3 F1 · the trend cell reads _staleSince with the axis',
+          /_staleSince\(\s*\n?\s*_allRows\(inc\)/.test(ils) || ils.indexOf('stale = _staleSince(') >= 0,
+          'expected the trend cell to call _staleSince'
+        );
+        T.ok('IL-3 F1 · …and prints the absent-node wording', ils.indexOf("'node absent for '") >= 0, "expected the chip text 'node absent for '");
+        T.ok('IL-3 F1 · …beside the returned-node wording', ils.indexOf("'no reading in '") >= 0, "expected the chip text 'no reading in '");
+
+        /* F2 — the coupling span. */
+        T.eq('IL-3 F2 · four dates over 12 weeks state their span', L._dateSpanDays(['2026-06-01', '2026-06-20', '2026-07-15', '2026-08-24']), 84);
+        T.eq('IL-3 F2 · four nights in a row state a different one', L._dateSpanDays(['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04']), 3);
+        T.eq('∅ IL-3 F2 · one unplaceable date leaves the whole span unstated', L._dateSpanDays(['2026-06-01', '2026-13-45']), null);
+        T.eq('∅ IL-3 F2 · one date alone spans nothing knowable', L._dateSpanDays(['2026-06-01']), null);
+        T.eq('∅ IL-3 F2 · no dates at all is null, never 0 days', L._dateSpanDays([]), null);
+
+        /* F2 — end to end: two nodes, four shared days spread over 84 days. */
+        function envOf(node, mid, rows) {
+          var m = {};
+          m[mid] = { label: mid, unit: '' };
+          return { schema: { name: 'ganglior.crossnight', node: node }, metrics: m, series: rows };
+        }
+        var dts = ['2026-06-01', '2026-06-20', '2026-07-15', '2026-08-24'];
+        function rowsOf(mid, vs) {
+          return dts.map(function (d, i) {
+            var v = {};
+            v[mid] = vs[i];
+            return { date: d, values: v, weight: 1 };
+          });
+        }
+        L.clear();
+        L.ingest(envOf('OxyDex', 'odi', rowsOf('odi', [1, 2, 3, 4])), 'a.json');
+        L.ingest(envOf('HRVDex', 'rmssd', rowsOf('rmssd', [10, 21, 29, 41])), 'b.json');
+        var c = L.crossCorrelations(4, true)[0];
+        T.ok('IL-3 F2 · a coupling is found over the four shared days', !!c && c.n === 4);
+        T.eq('IL-3 F2 · …and the record carries the span those days cover', c.spanDays, 84);
+        var card = L._corCard(c);
+        T.ok('IL-3 F2 · the card prints the span beside the count', card.indexOf('4 shared days over 84d') >= 0, 'expected `4 shared days over 84d` in the card');
+        T.ok(
+          'IL-3 F2 · …and a span it cannot state says so instead',
+          L._corCard({ aNode: 'A', bNode: 'B', aLabel: 'a', bLabel: 'b', r: 0.9, n: 4, spanDays: null, dates: dts }).indexOf('span not stated') >= 0
+        );
+        L.clear();
+
+        /* O2 — an empty mean. */
+        T.ok('∅ IL-3 O2 · _mean over an empty list answers null in the source, never 0', /if \(!a \|\| !a\.length\) return null;/.test(ils), 'expected the empty-input null guard in _mean');
+        T.ok('CONTROL · _pearson still refuses under 3 pairs before it means anything', /if \(n < 3\) return null;/.test(ils));
+      }
+    );
+
     /* Tern batch 4 (2026-12-01, MUT-integrator-tch): five survivors in the TCH solver's defaults and
        loop bounds. Each assertion names the line it pins, by text. */
     group('Integrator TCH — option defaults and loop bounds (mutation kills)', 'integrator-tch · mutation-kill', function (T) {
