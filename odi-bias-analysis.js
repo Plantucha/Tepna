@@ -62,6 +62,15 @@
     if (cov < floor) return { admit: false, reason: 'coverage-below-floor' };
     return { admit: true, reason: null };
   } // end pairCoverageVerdict
+  /* SGA-1 (Shrike 327) · the row share cannot see a file that stops early: an absent hour holds no
+     row, so it cannot be a blank row. The SubjectA ground truth states the span its AHI covers
+     (`durSec`). This share compares the recorded span with that span. Null when either side is
+     absent; then only the row share decides, as before. Pure, so the suite evaluates it. */
+  function spanShareOf(durMin, refSec) {
+    if (durMin == null || typeof durMin !== 'number' || !isFinite(durMin) || durMin < 0) return null;
+    if (refSec == null || typeof refSec !== 'number' || !isFinite(refSec) || refSec <= 0) return null;
+    return Math.min(1, (durMin * 60) / refSec);
+  } // end spanShareOf
   var NSRR_FILES = {}; // base name → {edf?, xml?}
   var AHI_CSV = { byKey: {} }; // NSRR.parseAhiCsv table: key → scoredAHI, plus the chosen variable
 
@@ -300,6 +309,12 @@
         var durMin = night.stats ? night.stats.durationMin : null;
         // `stats.n` is the row count and `stats.nSpo2` the measured count (oxydex-dsp.js stats block).
         var cov = night.stats && night.stats.n > 0 && typeof night.stats.nSpo2 === 'number' ? night.stats.nSpo2 / night.stats.n : null;
+        // a recording shorter than the span the reference AHI covers is refused by name, before the row share
+        var span = spanShareOf(durMin, gt.durSec);
+        if (span != null && span < COVERAGE_FLOOR) {
+          REFUSED.push({ src: 'subjectA', id: 'night ' + cfg.n, reason: 'recording-shorter-than-reference', cov: span });
+          continue;
+        }
         if (addPoint('subjectA', 'night ' + cfg.n, odi4, gt.ahiTarget, minSpo2, durMin, 'planted', cov)) added++;
       } catch (e) {
         console.warn('SubjectA night', cfg.n, e);

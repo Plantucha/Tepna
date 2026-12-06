@@ -1697,7 +1697,11 @@
       /* the retired fused-weight hat rides in the label's tooltip: visible to a reader who asks, never
          beside the published σ as if it were an alternative answer (D7 option A, 2026-10-12) */
       const fd = wn.fusedDiag;
-      const fdTxt = fd ? `retired fused diagnostic — O2 ${f2(fd.o2)} · H10 ${f2(fd.h10)} · Verity ${f2(fd.verity)}` : 'no DSP confidence in this window — no fused diagnostic';
+      const fdTxt = fd
+        ? `retired fused diagnostic — O2 ${f2(fd.o2)} · H10 ${f2(fd.h10)} · Verity ${f2(fd.verity)}`
+        : fd === null
+          ? 'no DSP confidence in this window — no fused diagnostic'
+          : 'this row carries no fused diagnostic';
       tr.innerHTML =
         `<td title="${fdTxt}">${wn.label}</td><td class="num">${wn.n.toLocaleString()}</td>` +
         `<td class="num" style="color:#FFB84D">${f2(wn.sigma.o2)}</td>` +
@@ -1734,6 +1738,32 @@
     else if (srcId === 'durCanvas') drawDuration(proxy, RESULT.duration.dynamic);
     cc.toBlob((b) => dl(fname, b));
   }
+  /* SGA-1 (Shrike 335) · the page keeps what the worker computed about its selection. `corners` names the
+     corners that solved, so `n` reads as the shared overlap of THOSE corners. `coverage` states each
+     corner's own seconds; `absent` and `dropped` say why a corner is not there. `fusedDiag` keeps the
+     tooltip true: null means the worker had no confidence, a missing key means the row never carried
+     one. Pure, so the suite evaluates it. */
+  function realRowOf(r) {
+    if (r.skip) return { skip: true, label: r.label, reason: r.reason };
+    return {
+      label: r.label,
+      n: r.n,
+      sigma: r.sigma,
+      ci: r.ci,
+      neg: r.neg,
+      h10Unreliable: !!r.h10Unreliable,
+      h10Fault: r.h10Fault || null,
+      rHV: r.rHV,
+      rHO: r.rHO,
+      rVO: r.rVO,
+      source: r.source,
+      corners: r.corners || null,
+      coverage: r.coverage || null,
+      absent: r.absent || null,
+      dropped: r.dropped || null,
+      fusedDiag: r.fusedDiag || null
+    };
+  } // end realRowOf
   function exportStats() {
     const out = JSON.parse(JSON.stringify(RESULT, (k, v) => (k === 'true' ? undefined : v)));
     dl('sensor-trio-power-stats.json', new Blob([JSON.stringify(out, null, 2)], { type: 'application/json;charset=utf-8;' }));
@@ -1784,9 +1814,25 @@
     for (const k of DKEYS)
       rows.push([k, DEV[k].sigmaRest, DEV[k].sigmaDyn.toFixed(2), RESULT.minN.dynamic[k][0.5], RESULT.minN.dynamic[k][1.0], RESULT.minN.resting[k][0.5], RESULT.minN.resting[k][1.0]]);
     rows.push([]);
-    rows.push(['real_window', 'n_s', 'sigma_o2', 'sigma_h10', 'sigma_verity', 'r_HV', 'r_HO', 'r_VO']);
+    rows.push(['real_window', 'n_s', 'sigma_o2', 'sigma_h10', 'sigma_verity', 'r_HV', 'r_HO', 'r_VO', 'corners', 'corner_coverage_s']);
     RESULT.real.forEach((wn) => {
-      if (!wn.skip) rows.push([wn.label, wn.n, wn.sigma.o2, wn.sigma.h10, wn.sigma.verity, wn.rHV, wn.rHO, wn.rVO]);
+      if (!wn.skip)
+        rows.push([
+          wn.label,
+          wn.n,
+          wn.sigma.o2,
+          wn.sigma.h10,
+          wn.sigma.verity,
+          wn.rHV,
+          wn.rHO,
+          wn.rVO,
+          wn.corners ? wn.corners.join('+') : '',
+          wn.coverage
+            ? Object.keys(wn.coverage)
+                .map((k) => k + ':' + wn.coverage[k])
+                .join(';')
+            : ''
+        ]);
     });
     dl('sensor-trio-power-results.csv', new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv' }));
   }
@@ -2153,11 +2199,7 @@
     }
     await Promise.all(rdy.map(lane));
     results.sort((a, b) => (a.label < b.label ? -1 : 1));
-    RESULT.real = results.map((r) =>
-      r.skip
-        ? { skip: true, label: r.label, reason: r.reason }
-        : { label: r.label, n: r.n, sigma: r.sigma, ci: r.ci, neg: r.neg, h10Unreliable: !!r.h10Unreliable, h10Fault: r.h10Fault || null, rHV: r.rHV, rHO: r.rHO, rVO: r.rVO, source: r.source }
-    );
+    RESULT.real = results.map(realRowOf);
     const band = RESULT.dynamic || { dev: { o2: {}, h10: {}, verity: {} } };
     try {
       drawReal($('realCanvas'), band, RESULT.real);
