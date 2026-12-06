@@ -444,9 +444,51 @@
       p2 = (x) => (x < 10 ? '0' : '') + x;
     return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
   }
+  /* PXC-1 (Shrike 318 F1, F2) — THE POPULATION WAS PUBLISHED, THE LOSS WAS NOT.
+     `crossNight` filters a non-finite value out and publishes `n` over the survivors alone, so a
+     20-recording window with 6 absent values read `n: 14` and no key said which 6 went. The engine
+     region is byte-identical across six `*-cross.js` files (test group "Cross-Dex constant drift
+     (P12)"), so this census stays OUTSIDE it, in the node block layer, which is where the sibling
+     `cpapdex-cross.js` already names `weighedNights` and `unweighedNights` per metric. §∅ asks an
+     output over absent input to report the absence; a gap between recordings reduces COVERAGE and
+     never breaks one continuous stretch of signal, so this annotates and refuses nothing (owner
+     ruling 2026-09-17).
+     The population is the node's own item list, which is the list each metric drew from.
+     F2 — AN UNDATED RECORDING EARNS ITS PLACE BY ARRIVING. `_byStamp` sorts an undated recording
+     last and keeps arrival order among the undated ones, and the engine then trends over the index
+     axis: it nulls `slopePerDay` and keeps `slope`, `r2` and `tau`. The index axis is a real axis,
+     it is just not a chronological one here, and one undated recording must not discard a trend
+     measured over twenty dated ones. So the fix is a NAME: `orderBasis` tells a consumer what
+     ordered the series it is reading. */
+  function _pxDroppedCensus(block, items) {
+    const rows = block && block.metrics;
+    if (!rows || !Array.isArray(items)) return block;
+    for (const m of METRICS) {
+      const row = rows[m.id];
+      if (!row || typeof row !== 'object') continue;
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      let undatedKept = 0;
+      for (const s of items) {
+        const v = m.get(s);
+        const t = s && typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
+        if (typeof v === 'number' && isFinite(v)) {
+          if (t == null) undatedKept++;
+          continue;
+        }
+        dropped.n++;
+        if (t == null) dropped.undated++;
+        dropped.tMs.push(t);
+        dropped.dates.push(_fmtDateUTC(t));
+      }
+      row.droppedItems = dropped;
+      row.undatedKept = undatedKept;
+      row.orderBasis = undatedKept ? 'arrival' : 'date';
+    }
+    return block;
+  }
   function crossNightBlock(list) {
     if (window.CrossNightEnvelope) {
-      return window.CrossNightEnvelope.build({
+      const block = window.CrossNightEnvelope.build({
         node: 'PulseDex',
         nodeVersion: '1.0',
         unit: 'recording',
@@ -463,6 +505,7 @@
         crossNight: crossNight,
         metrics: METRICS
       });
+      return _pxDroppedCensus(block, list);
     }
     // ── legacy fallback (pre-envelope shape) ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -488,7 +531,7 @@
       }
       return row;
     });
-    return out;
+    return _pxDroppedCensus(out, sorted);
   }
 
   /* 166 F3 — THE CARD AND THE EXPORT READ ONE BLOCK. `renderCrossNightPx` held its own list of

@@ -95211,6 +95211,52 @@
        A6 — the `n < 2` return of `crossNight` carried 12 keys and the `n >= 2` return 24, so the
             JSON of a one-item metric lost 12 keys.
        A bare box is the only way into the fallback arm, as in the cpapdex-cross group above. */
+    /* PXC-1 (Shrike 318 F1, F2) — the census lives in PulseDex's BLOCK layer, never in the
+       `crossNight` engine region, which group "Cross-Dex constant drift (P12)" holds byte-identical
+       across six files. A bare box carries no `CrossNightEnvelope`, so these legs read the legacy
+       arm, and the annotation runs on both arms by construction (one helper, two call sites). */
+    group('PXC-1 (Shrike 318) — the PulseDex block names the recordings a metric dropped, and what ordered the series', 'crossnight · absence · ∅ · pxc-1', function (T) {
+      var src = (env.sources || {})['pulsedex-cross.js'];
+      if (!src) {
+        T.skip('PulseDex block census', 'pulsedex-cross.js source not available in this runner');
+        return;
+      }
+      var box = {};
+      new Function('window', 'module', 'DexKernel', 'DexClock', src)(box, undefined, env.DexKernel, env.DexClock);
+      var M = box.PulseCross;
+      T.ok('PulseCross.crossNightBlock reachable in a bare box (no envelope, so the legacy arm runs)', !!(M && typeof M.crossNightBlock === 'function'));
+      if (!(M && typeof M.crossNightBlock === 'function')) return;
+      var D0 = Date.UTC(2026, 5, 10),
+        DAY = 86400000;
+      var rec = function (i, rm) {
+        return { t0Ms: D0 + i * DAY, coverage: 90, dispRm: rm, dispSd: 50, lnrmssd: 3.6, dispHr: 58, stress: 20, hrv: 70, dfa1: 1.0, si: 90 };
+      };
+      var b = M.crossNightBlock([rec(0, 40), rec(1, null), rec(2, 44)]);
+      var r = b.metrics.rmssd;
+      T.eq('F1 · the metric publishes n over the SURVIVORS', r.n, 2);
+      T.eq('F1 · and the census names how many recordings it dropped', r.droppedItems.n, 1);
+      T.eq('F1 · with the dropped recording own stamp', r.droppedItems.tMs[0], D0 + DAY);
+      T.eq('F1 · and its date, read through getUTC', r.droppedItems.dates[0], '2026-06-11');
+      T.eq('F1 · a dropped recording that carries a stamp is not undated', r.droppedItems.undated, 0);
+      T.eq('F1 · a metric that lost nothing publishes an empty census, never an absent key', b.metrics.sdnn.droppedItems.n, 0);
+      T.eq('F1 · and that census carries empty arrays', b.metrics.sdnn.droppedItems.tMs.length + b.metrics.sdnn.droppedItems.dates.length, 0);
+      T.eq('F2 · every survivor stamped, so the series read a DATE order', r.orderBasis, 'date');
+      T.eq('F2 · and it counts no undated survivor', r.undatedKept, 0);
+      var un = rec(3, 47);
+      delete un.t0Ms;
+      var b2 = M.crossNightBlock([rec(0, 40), rec(2, 44), un]);
+      T.eq('F2 · an undated survivor moves the order basis to arrival', b2.metrics.rmssd.orderBasis, 'arrival');
+      T.eq('F2 · and the block counts it, because the engine kept it', b2.metrics.rmssd.undatedKept, 1);
+      T.eq('F2 · while the trend keeps publishing over the index axis', b2.metrics.rmssd.slopeBasis, 'recording');
+      T.eq('F2 · and the per-day slope stays null, because that recording has no day', b2.metrics.rmssd.slopePerDay, null);
+      var un0 = rec(3, null);
+      delete un0.t0Ms;
+      var b3 = M.crossNightBlock([rec(0, 40), rec(2, 44), un0]);
+      T.eq('∅ · a dropped recording with no stamp counts as undated', b3.metrics.rmssd.droppedItems.undated, 1);
+      T.eq('∅ · and its stamp reads null, never 0', b3.metrics.rmssd.droppedItems.tMs[0], null);
+      T.eq('∅ · and its date reads null too', b3.metrics.rmssd.droppedItems.dates[0], null);
+      T.eq('∅ · and the survivor-side undated count stays 0', b3.metrics.rmssd.undatedKept, 0);
+    });
     group('XC-2 (Tern batch 78 A4-A6) — the fallback rows carry every metric, and one item keeps every key', 'crossnight · fallback · absence · §∅ · xc-2', function (T) {
       var FILES = {
         ECGDex: ['ecgdex-cross.js', 'ECGCross'],
@@ -95379,8 +95425,14 @@
         T.eq(n + ' · A5 an infinite stamp has a null date', inf.nights[0].date, null);
         var late = M.crossNightBlock([Object.assign({}, items[n][0], { t0Ms: Date.UTC(2026, 10, 9, 23, 59, 59) })]);
         T.eq(n + ' · A5 the date reads the floating stamp through getUTC, with zero padding', late.nights[0].date, '2026-11-09');
-        /* A one-item metric in the fallback block keeps the 24 keys (A6 through the block). */
-        T.eq(n + ' · A6 a one-item metric in the fallback block keeps 24 keys', Object.keys(JSON.parse(JSON.stringify(nan.metrics.rmssd))).length, 24);
+        /* A one-item metric in the fallback block keeps the 24 engine keys (A6 through the block).
+           PXC-1 (Shrike 318 F1/F2) — PulseDex's BLOCK layer annotates three more: `droppedItems`,
+           `undatedKept` and `orderBasis`. The count is per node on purpose. The `crossNight` engine
+           region is byte-identical across the six SHARED_ENGINE files (group "Cross-Dex constant
+           drift (P12)"), so the census had to live outside it, and the other nodes keep 24 until
+           each one adds its own. */
+        var a6Keys = n === 'PulseDex' ? 27 : 24;
+        T.eq(n + ' · A6 a one-item metric in the fallback block keeps ' + a6Keys + ' keys', Object.keys(JSON.parse(JSON.stringify(nan.metrics.rmssd))).length, a6Keys);
       });
       /* ECGDex exports its date helpers, and they share the guard. */
       if (srcs['ecgdex-cross.js']) {
