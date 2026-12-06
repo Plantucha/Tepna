@@ -217,7 +217,9 @@ function main() {
     /* A PER-FIELD TALLY, because a sweep over hundreds of files is unreadable file by file, and the
        question a reader asks first is which FIELD the corpus is missing. */
     const byField = {};
-    for (const r of reports) for (const f of r.absent) byField[f] = (byField[f] || 0) + 1;
+    /* §∅ A COUNTER STARTS AT ONE, and `(byField[f] || 0) + 1` reads as an absent count fabricated as
+       zero. The first sighting of a field writes 1, and every later one adds to a count that exists. */
+    for (const r of reports) for (const f of r.absent) byField[f] = Object.hasOwn(byField, f) ? byField[f] + 1 : 1;
     for (const f of ALL_FIELDS) if (byField[f]) console.log(`   ${String(byField[f]).padStart(5)}  absent  ${f}`);
     for (const r of reports) {
       if (!r.absent.length && !r.loose.length) continue;
