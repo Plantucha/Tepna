@@ -48229,6 +48229,29 @@
       var mismatch = D.formulaStages(frame, renamed);
       T.ok('a model that renames one input refuses, naming both names', /eeg\.not\.a\.name/.test(mismatch.err || ''), String(mismatch.err));
 
+      /* S1 · THE CLASS LIST IS THE OTHER JOINT. A file that names `N3` in place of `deep` carries four
+         classes, evaluates, and stages every such epoch into a vocabulary the node cannot tally:
+         `sleepArchitecture` nulls all eleven keys, and the legend and the strip still read those epochs as
+         unscored. The net road refuses such a file, so this road refuses it in the same words. */
+      var withClasses = function (list) {
+        var m = {},
+          k;
+        for (k in M) if (Object.prototype.hasOwnProperty.call(M, k)) m[k] = M[k];
+        if (list) m.classes = list;
+        else delete m.classes;
+        return m;
+      };
+      T.eq('the shipped file names the four classes this node stages into', (M.classes || []).slice().sort().join(','), 'REM,deep,light,wake');
+      var fiveStage = D.formulaStages(frame, withClasses(['wake', 'light', 'N3', 'REM']));
+      T.ok('a file that names `N3` in place of `deep` refuses', /names classes/.test(fiveStage.err || ''), String(fiveStage.err));
+      T.ok('…and the refusal lists the names the file carried', /N3/.test(fiveStage.err || ''), String(fiveStage.err));
+      T.ok('…and it names the four the stager reads', /exactly wake, light, deep and REM/.test(fiveStage.err || ''), String(fiveStage.err));
+      T.eq('…and it stages no epoch at all', fiveStage.epochs, undefined);
+      var threeClass = D.formulaStages(frame, withClasses(['wake', 'light', 'deep']));
+      T.ok('a file of three classes refuses, and counts both sides', /names 3 classes, 4 expected/.test(threeClass.err || ''), String(threeClass.err));
+      var noClasses = D.formulaStages(frame, withClasses(null));
+      T.ok('a file with no class list refuses rather than reading an empty one', /names 0 classes, 4 expected/.test(noClasses.err || ''), String(noClasses.err));
+
       /* THE HAPPY PATH. The formula scores the simulator's night, and the series it hands back is
          the evaluator's own: four classes, one entry per epoch, and no stage invented for an epoch
          the evaluator refused. */
@@ -49619,7 +49642,10 @@
           eegRecord(index, low, i),
           hostMs + (o.jitterHost ? Math.round((rnd() - 0.5) * 12) : 0),
           tick * 100,
-          o.base0 ? o.base0 + Math.floor((tick * 100) / M.WRAP_NS) + baseShift + (ev.neg ? 1 : 0) : 0
+          /* `zeroBase` writes a header time of 0 for ONE packet, which is the shape a reconnect takes
+             when its first packet arrives before the device clock is set. The stream keeps its real
+             ticks, so the physical time of every record stays where it was. */
+          ev.zeroBase ? 0 : o.base0 ? o.base0 + Math.floor((tick * 100) / M.WRAP_NS) + baseShift + (ev.neg ? 1 : 0) : 0
         );
         for (b = 0; b < (ev.times || 1); b++) lines.push(line);
         index = (index + 1) & 0xff;
@@ -50081,6 +50107,13 @@
       T.eq('so does any loss past one index cycle', mid.frames.lostRecords, 1920);
       var back = ingest(at(700, { lose: 1792, hostMs: -5000 }));
       T.eq('a host gap that runs backwards is no negative loss', JSON.stringify([back.frames.lostRecords, back.frames.gapCount]), '[0,0]');
+      /* 🔴 MSG-1 F1b · THE CLAMP READ `Math.max(0, ...)`, so a negative span published `missed: 0` and
+         nothing marked the seam at all. A backward step is a DISCONTINUITY (owner ruling 2026-09-17):
+         the frame lists the offset, it says it is not whole, and it still counts NO loss, because
+         nothing was lost. `analyze` spends the list, and the group below measures that half. */
+      T.eq('∅ a backward host step is listed as a clock seam, never as a loss of zero', JSON.stringify(back.frames.clockSeams), JSON.stringify([{ firstSample: 1400, reason: 'clock-seam' }]));
+      T.eq('…and the frame stops calling itself whole', back.truncated, true);
+      T.eq('CONTROL · a whole stream lists no seam', JSON.stringify(clean.frames.clockSeams), '[]');
       var near = ingest(at(700, { lose: 924, hostMs: 0 }));
       T.eq('a host stamp that arrived late does not deny a 7.2 s loss', near.frames.lostRecords, 924);
 
@@ -50126,8 +50159,69 @@
         JSON.stringify([tally(ingest(at(900, { baseShift: -3 }))), tally(ingest(at(900, { baseShift: -149 })))]),
         JSON.stringify([tally(clean), tally(clean)])
       );
+      /* 🔴 MSG-1 F1 · A RECONNECT WHOSE FIRST PACKET CARRIES NO DEVICE TIME. `museGap` needed BOTH
+         header bases to reach its restart arm, so this seam kept the modulo index count, which reads
+         0 across a contiguous reconnect. The frame wrote no hole and published `restarts 0`,
+         `gapCount 0` and `truncated false`, and every later epoch then sat 108.8 s early. The host
+         column is a second clock (§🔒.7), and it measures this silence with no device time at all. */
+      var zero = ingest(at(700, { restart: 108829, hostMs: 108837, zeroBase: true }));
+      T.eq('∅ a reconnect with a header time of 0 measures its silence from the host column', JSON.stringify([zero.frames.restarts, zero.frames.lostRecords]), JSON.stringify([1, rtcLost]));
+      T.eq('…so the hole sits where the stream stopped', JSON.stringify(zero.frames.gaps), JSON.stringify([{ firstSample: 1400, records: rtcLost, samples: 2 * rtcLost }]));
+      T.eq('…and the frame stops calling itself whole', zero.truncated, true);
+      var zeroBlind = ingest(Object.assign({ blankHost: true }, at(700, { restart: 108829, hostMs: 108837, zeroBase: true })));
+      T.eq('CONTROL · with no host stamp either, the index count is the only reading left', JSON.stringify([zeroBlind.frames.restarts, zeroBlind.frames.lostRecords]), JSON.stringify([0, 68]));
+      /* A BROKEN SEQUENCE IN A STREAM THAT NEVER CARRIED A DEVICE TIME takes the same road. The index
+         counted 44 of the 300 lost packets, because 300 passes one 256-record cycle, and the host
+         column counts all 300 records between the two it kept. */
       var noTime = ingest(Object.assign({ base0: 0 }, at(700, { lose: 300 })));
-      T.eq('a header with no device time leaves the index count', noTime.frames.lostRecords, 44);
+      T.eq('a counted loss with no device time anywhere now reads the host span', JSON.stringify([noTime.frames.restarts, noTime.frames.lostRecords]), JSON.stringify([1, 300]));
+    });
+
+    group('An EEGDex epoch holding a clock seam refuses with that reason', 'eegdex · epoch · clock-seam', function (T) {
+      var D = env.EEGDSP;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      /* 🔴 MSG-1 F1b, THE CONSUMER HALF. Four epochs of a mixed rhythm, and every sample is finite: a
+         backward host step leaves both sides real signal and breaks only the axis between them. So
+         `epochDiscontinuity` reads nothing here, and the mark the frame reader left is the only
+         evidence the epoch is not one continuous stretch. */
+      var fs = 100,
+        step = D.EPOCH_SEC * fs,
+        nE = 4,
+        x = new Float64Array(nE * step),
+        seed = 11,
+        j;
+      for (j = 0; j < x.length; j++) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        x[j] = 40 * Math.sin((2 * Math.PI * 10 * j) / fs) + 25 * Math.sin((2 * Math.PI * 2.3 * j) / fs) + (seed / 2147483648 - 0.5);
+      }
+      var seamAt = 2 * step + 10 * fs; // 10 s into epoch 2
+      var withSeam = D.compute({ samples: x, fs: fs, frames: { clockSeams: [{ firstSample: seamAt, reason: 'clock-seam' }] } }),
+        noSeam = D.compute({ samples: x, fs: fs });
+      T.ok('both runs return a night', !!withSeam && !withSeam.err && !!noSeam && !noSeam.err, JSON.stringify([withSeam && withSeam.err, noSeam && noSeam.err]));
+      var hs = withSeam.hypnogram;
+      T.eq(
+        '∅ the epoch holding the seam refuses, and it names the seam',
+        JSON.stringify([hs[2].stage, hs[2].absentReason, hs[2].conf, hs[2].deepScore]),
+        JSON.stringify([null, 'clock-seam', null, null])
+      );
+      T.eq('the epochs on either side keep the reading they earned', JSON.stringify([hs[1].stage, hs[3].stage]), JSON.stringify([noSeam.hypnogram[1].stage, noSeam.hypnogram[3].stage]));
+      T.eq('the tally counts the refusal under its own name', withSeam.absentReasons['clock-seam'], 1);
+      T.eq('CONTROL · the same signal with no seam refuses no epoch for this reason', noSeam.hypnogram[2].absentReason === 'clock-seam', false);
+      T.eq(
+        'a seam offset past the last epoch refuses nothing',
+        D.compute({ samples: x, fs: fs, frames: { clockSeams: [{ firstSample: 99 * step, reason: 'clock-seam' }] } }).absentReasons['clock-seam'],
+        undefined
+      );
+      /* The measured shares stay measured. Both sides of the seam are real signal, so a refused epoch
+         still reports what the samples hold rather than hiding it behind the refusal. */
+      T.eq(
+        'a refused epoch still carries its flat and rail shares',
+        JSON.stringify([hs[2].flatShare, hs[2].railShare]),
+        JSON.stringify([noSeam.hypnogram[2].flatShare, noSeam.hypnogram[2].railShare])
+      );
     });
 
     group('Every raw-frame ingest refusal is named', 'eegdex · ingest · muse-refusals', function (T) {
