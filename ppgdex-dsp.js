@@ -11437,7 +11437,11 @@
         ? {
             riseTimeMs: m.riseTimeMs,
             crestTimeMs: m.crestTimeMs,
-            dicroticNotchPresent: !!m.dicroticNotchPresent,
+            /* §∅ — AND THE SAME RULE ONE STATE DEEPER. The `!!` read a REFUSED template as a
+               measured "no notch", which is the shape the block comment above names for an absent
+               builder. Three states travel now: true, false, and null with the refusal's reason. */
+            dicroticNotchPresent: m.dicroticNotchPresent == null ? null : !!m.dicroticNotchPresent,
+            dicroticNotchReason: m.dicroticNotchReason != null ? m.dicroticNotchReason : null,
             augmentationIndexPct: m.augmentationIndexPct,
             reflectionIndex: m.reflectionIndex,
             pulseWidthMs: m.pulseWidthMs,
@@ -11445,7 +11449,23 @@
             sdppgBA: m.sdppgBA,
             sdppgAGI: m.sdppgAGI,
             perfusionIndexPct: m.perfusionIndexPct,
-            medianBeat: m.medianBeat ? { fs: m.medianBeat.fs, pre: m.medianBeat.pre, nUsed: m.medianBeat.nUsed, samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4)) } : null,
+            /* THE POPULATION BEHIND THE INDEX, and behind the template. A reader cannot weigh either
+               number without the span it covered and the beats it dropped. */
+            perfusionIndexSpan: m.perfusionIndexSpan != null ? m.perfusionIndexSpan : null,
+            perfusionIndexCoveredAc: m.perfusionIndexCoveredAc != null ? m.perfusionIndexCoveredAc : null,
+            perfusionIndexCoveredDc: m.perfusionIndexCoveredDc != null ? m.perfusionIndexCoveredDc : null,
+            perfusionIndexReason: m.perfusionIndexReason != null ? m.perfusionIndexReason : null,
+            medianBeat: m.medianBeat
+              ? {
+                  fs: m.medianBeat.fs,
+                  pre: m.medianBeat.pre,
+                  nUsed: m.medianBeat.nUsed,
+                  nEligible: m.medianBeat.nEligible != null ? m.medianBeat.nEligible : null,
+                  nAbsentSkipped: m.medianBeat.nAbsentSkipped != null ? m.medianBeat.nAbsentSkipped : null,
+                  nFlatSkipped: m.medianBeat.nFlatSkipped != null ? m.medianBeat.nFlatSkipped : null,
+                  samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))
+                }
+              : null,
             perWindow: m.perWindow || []
           }
         : null,

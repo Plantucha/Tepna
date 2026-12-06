@@ -27,7 +27,7 @@
   const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 
   // ── build a foot-aligned median pulse from high-SQI beats ──────────────────
-  function medianPulse(bp, det, fs, sqi) {
+  function medianPulse(bp, det, fs, sqi, out) {
     const { peaks, feet } = det;
     const n = peaks.length;
     if (n < 4) return null;
@@ -50,16 +50,49 @@
     const cols = [];
     for (let j = 0; j < L; j++) cols.push([]);
     let used = 0;
+    /* §∅ — THE COUNT OF WHAT WAS SKIPPED, AND WHY. A beat that leaves the template leaves a hole in
+       the population `nUsed` describes, so each ground carries its own counter and the answer
+       publishes all three. */
+    let nAbsent = 0,
+      nFlat = 0,
+      nEligible = 0;
     const footOffs = [];
     for (let k = 1; k < n - 1; k++) {
       if (sqi && sqi[k] < 0.5) continue;
       const p = peaks[k];
       if (p - pre < 0 || p + post >= bp.length) continue;
+      nEligible++;
       // normalise this beat foot→peak so amplitude differences don't smear the template
       const fi = Math.round(feet[k]);
       const footV = bp[Math.max(0, fi)];
       const pkV = bp[p];
-      const amp = pkV - footV || 1;
+      /* §∅ — A BEAT OVER ABSENT SAMPLES IS NOT A CLEAN PULSE. The amplitude read `pkV - footV || 1`,
+         and `NaN || 1` is 1, so a beat whose foot or peak sample never arrived normalised against a
+         fabricated amplitude of one and still counted toward `nUsed`. Its column entered the
+         template, `median` answered NaN, and `delineate` read fiducials off that NaN. The foot-offset
+         arm below already refuses a non-finite offset, and this arm takes the same discipline.
+         A ZERO amplitude is a second refusal, on its own ground: a flat foot-to-peak gives no scale,
+         and the old `|| 1` printed such a beat at full template scale. */
+      if (!Number.isFinite(footV) || !Number.isFinite(pkV)) {
+        nAbsent++;
+        continue;
+      }
+      const amp = pkV - footV;
+      if (amp === 0) {
+        nFlat++;
+        continue;
+      }
+      let whole = true;
+      for (let j = 0; j < L; j++) {
+        if (!Number.isFinite(bp[p - pre + j])) {
+          whole = false;
+          break;
+        }
+      }
+      if (!whole) {
+        nAbsent++;
+        continue;
+      }
       for (let j = 0; j < L; j++) cols[j].push((bp[p - pre + j] - footV) / amp);
       /* This beat's own foot, in samples before its peak. A foot that is non-finite, at or after the
          peak, or outside the template window contributes NOTHING — never a clamp and never a default
@@ -69,19 +102,42 @@
       used++;
       if (used >= 600) break;
     }
-    if (used < 4) return null;
+    /* §∅ · A REFUSAL NAMES ITS OWN GROUND. The function answered a bare null here, so a caller
+       learnt that no template exists and never why. The retired path reached a REASON by accident:
+       it built a template of NaN, and `delineate` then refused with `foot-offset-absent` after
+       reading fiducials off those NaN cells. Refusing earlier is the honest order, and the cause
+       travels in `out` — a new trailing optional parameter, so no older caller changes. */
+    if (out) {
+      out.nEligible = nEligible;
+      out.nUsed = used;
+      out.nAbsentSkipped = nAbsent;
+      out.nFlatSkipped = nFlat;
+      out.reason = null;
+    }
+    if (used < 4) {
+      if (out) {
+        out.reason = !nEligible
+          ? 'no-beat-fits-the-template-window'
+          : nAbsent >= nEligible
+            ? 'every-eligible-beat-holds-an-absent-sample'
+            : nFlat >= nEligible
+              ? 'every-eligible-beat-is-flat'
+              : 'under-four-clean-pulses';
+      }
+      return null;
+    }
     /* The template's foot sits at the MEDIAN of those offsets, over the same beats the template is
        built from. Under four surviving offsets there is no foot to carry, so it travels as null and
        `delineate` refuses with a named reason rather than inventing one. */
     const footOff = footOffs.length >= 4 ? Math.round(median(footOffs)) : null;
     const beat = new Float64Array(L);
     for (let j = 0; j < L; j++) beat[j] = median(cols[j]);
-    return { beat, pre, post, L, fs, nUsed: used, footOff };
+    return { beat, pre, post, L, fs, nUsed: used, footOff, nEligible, nAbsentSkipped: nAbsent, nFlatSkipped: nFlat };
   }
 
   // ── delineate the median pulse → fiducials + indices ───────────────────────
   function delineate(mp) {
-    if (!mp || !mp.beat) return { valid: false };
+    if (!mp || !mp.beat) return { valid: false, reason: 'no-median-template' };
     const { beat, pre, fs, L } = mp;
     // systolic peak = global max (alignment put it near `pre`)
     let sysI = pre,
@@ -321,7 +377,11 @@
         ai: d && d.valid ? d.augmentationIndexPct : null,
         ri: d && d.valid ? d.reflectionIndex : null,
         pi,
-        notch: d && d.valid ? d.dicroticNotchPresent : false
+        /* §∅ — A REFUSED TEMPLATE DID NOT MEASURE THE NOTCH. `false` here reads "this window has no
+           dicrotic notch", which is a finding, and `delineate` had refused to look. The tri-state
+           carries the refusal as null, and the reason travels beside it. */
+        notch: d && d.valid ? d.dicroticNotchPresent : null,
+        notchReason: d && d.valid ? null : (d && d.reason) || 'no-median-template'
       });
     }
     return out;
@@ -335,7 +395,16 @@
      `amb` is a NEW TRAILING OPTIONAL param: without it this keeps the pedestal denominator, which is
      the right answer for the one layout that carries no ambient column (the O2Ring finger site, whose
      ring already applies the subtraction on-device). */
-  function perfusionIndex(bp, raw, amb) {
+  /* §∅ — THE DIVISOR IS THE SECOND HALF OF THE DEFECT, and this whole-record leg carried only the
+     first half. The DC leg counted the finite samples it summed and refused an empty count. The AC
+     leg summed `bp` across the WHOLE span and divided by `bp.length`, so a single absent sample made
+     the mean NaN, the deviation NaN, and the answer `r2(NaN)` — a number-shaped absence on a card
+     whose neighbours print `—`. The per-window leg above already counts its covered span, and this
+     leg takes the same arithmetic rather than a second rule.
+     `out` is a NEW TRAILING OPTIONAL param and never a changed return shape: a caller that wants the
+     population passes an object, and every older caller reads the number it read before. */
+  function perfusionIndex(bp, raw, amb, out) {
+    const nSpan = Math.min(raw.length, bp.length);
     let acc = 0,
       c = 0;
     for (let i = 0; i < raw.length; i++) {
@@ -344,34 +413,80 @@
       acc += d < 0 ? -d : d;
       c++;
     }
-    if (!c) return null; // §∅ — nothing finite to divide by reports nothing, not a 0
+    let acSum = 0,
+      acN = 0;
+    for (let i = 0; i < nSpan; i++) {
+      if (!Number.isFinite(bp[i])) continue;
+      acSum += bp[i];
+      acN++;
+    }
+    if (out) {
+      out.nSpan = nSpan;
+      out.nCoveredDc = c;
+      out.nCoveredAc = acN;
+      out.reason = null;
+    }
+    if (!c) {
+      if (out) out.reason = 'dc-span-holds-no-finite-sample';
+      return null; // §∅ — nothing finite to divide by reports nothing, not a 0
+    }
+    /* TWO finite samples is the AC floor. A deviation over one sample is 0 by construction, so a
+       one-sample span would print a perfectly flat pulse rather than an unmeasured one. */
+    if (acN < 2) {
+      if (out) out.reason = 'ac-span-under-two-finite-samples';
+      return null;
+    }
     const dc = acc / c;
-    let m = 0;
-    for (let i = 0; i < bp.length; i++) m += bp[i];
-    m /= bp.length;
+    const m = acSum / acN;
     let v = 0;
-    for (let i = 0; i < bp.length; i++) {
+    for (let i = 0; i < nSpan; i++) {
+      if (!Number.isFinite(bp[i])) continue;
       const d = bp[i] - m;
       v += d * d;
     }
-    const ac = Math.sqrt(v / bp.length);
-    return dc > 0 ? r2((100 * ac) / dc) : null;
+    const ac = Math.sqrt(v / acN);
+    if (!(dc > 0)) {
+      if (out) out.reason = 'non-positive-dc';
+      return null;
+    }
+    return r2((100 * ac) / dc);
   }
 
   // ════════════════════════════════════════════════════════════════════════
   //  ORCHESTRATOR
   // ════════════════════════════════════════════════════════════════════════
   function analyze(bp, raw, det, fs, sqi, amb) {
-    const mp = medianPulse(bp, det, fs, sqi);
-    const del = mp ? delineate(mp) : { valid: false };
+    const mpPop = {};
+    const mp = medianPulse(bp, det, fs, sqi, mpPop);
+    const del = mp ? delineate(mp) : { valid: false, reason: mpPop.reason || 'no-median-template' };
     const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb);
-    const pi = perfusionIndex(bp, raw, amb);
+    const piPop = {};
+    const pi = perfusionIndex(bp, raw, amb, piPop);
     return {
-      medianBeat: mp ? { beat: Array.from(mp.beat), pre: mp.pre, fs: mp.fs, L: mp.L, nUsed: mp.nUsed, footOff: mp.footOff } : null,
+      medianBeat: mp
+        ? {
+            beat: Array.from(mp.beat),
+            pre: mp.pre,
+            fs: mp.fs,
+            L: mp.L,
+            nUsed: mp.nUsed,
+            footOff: mp.footOff,
+            nEligible: mp.nEligible,
+            nAbsentSkipped: mp.nAbsentSkipped,
+            nFlatSkipped: mp.nFlatSkipped
+          }
+        : null,
+      /* THE POPULATION SURVIVES THE REFUSAL. A null template carried nothing at all, so a reader
+         could not tell four dirty beats from four absent ones. */
+      medianBeatReason: mp ? null : mpPop.reason || 'no-median-template',
+      medianBeatEligible: mpPop.nEligible != null ? mpPop.nEligible : null,
+      medianBeatAbsentSkipped: mpPop.nAbsentSkipped != null ? mpPop.nAbsentSkipped : null,
+      medianBeatFlatSkipped: mpPop.nFlatSkipped != null ? mpPop.nFlatSkipped : null,
       delin: del,
       riseTimeMs: del.valid ? del.riseTimeMs : null,
       crestTimeMs: del.valid ? del.crestTimeMs : null,
-      dicroticNotchPresent: del.valid ? del.dicroticNotchPresent : false,
+      dicroticNotchPresent: del.valid ? del.dicroticNotchPresent : null, // §∅ — a refusal is not "no notch"
+      dicroticNotchReason: del.valid ? null : del.reason || 'no-median-template',
       augmentationIndexPct: del.valid ? del.augmentationIndexPct : null,
       reflectionIndex: del.valid ? del.reflectionIndex : null,
       notchTimeMs: del.valid ? del.notchTimeMs : null,
@@ -379,6 +494,10 @@
       sdppgAGI: del.valid ? del.sdppgAGI : null,
       pulseWidthMs: del.valid ? del.pulseWidthMs : null,
       perfusionIndexPct: pi,
+      perfusionIndexSpan: piPop.nSpan,
+      perfusionIndexCoveredAc: piPop.nCoveredAc,
+      perfusionIndexCoveredDc: piPop.nCoveredDc,
+      perfusionIndexReason: piPop.reason,
       perWindow
     };
   }

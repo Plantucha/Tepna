@@ -68,6 +68,33 @@
     return S;
   }
 
+  /* EVERY GATE TENSOR OF A BIDIRECTIONAL LAYER, by the name `runPrepared` reads it under. A net that
+     lacks one of the four cannot run at all — `_t` throws on the read — so this list is the same
+     population the evaluator demands, written once. */
+  var REV_KEYS = ['g.weight_ih_l0_reverse', 'g.weight_hh_l0_reverse', 'g.bias_ih_l0_reverse', 'g.bias_hh_l0_reverse'];
+
+  /* §∅ · THE WHOLE-NIGHT REQUIREMENT IS STRUCTURAL, AND NEVER THE FILE'S WORD FOR IT. `netStages`
+     read `model.needs_whole_night` alone, so a `tepna.stage-net/1` file that omits the field dropped
+     the floor in silence and staged a 40-minute import against a fit whose population was whole
+     nights. The file's header states that a better net is a new file and no new code, which is what
+     made the omission reachable.
+     A reverse gate tensor IS the look-ahead: every net this evaluator can run carries all four, and
+     `runPrepared` folds both directions into one answer. So the requirement reads off the weights
+     the net actually holds, and `needs_whole_night` only ADDS to it — a file may raise the bar and
+     may never lower it. A model with no net, or one net short of its reverse weights, reads false
+     here and fails its own read later with a named error rather than staging a cut window. */
+  function readsWholeNight(model) {
+    if (!model || !Array.isArray(model.nets) || !model.nets.length) return false;
+    for (var i = 0; i < model.nets.length; i++) {
+      var net = model.nets[i];
+      if (!net) return false;
+      for (var j = 0; j < REV_KEYS.length; j++) {
+        if (net[REV_KEYS[j]] == null) return false;
+      }
+    }
+    return true;
+  }
+
   function _check(model) {
     if (!model || model.schema !== SCHEMA) {
       throw new Error('the model file reads schema ' + (model && model.schema) + ', not ' + SCHEMA);
@@ -89,6 +116,12 @@
       if (model.classes.indexOf(w) < 0) {
         throw new Error('the model file names classes ' + JSON.stringify(model.classes) + ', and the stager reads exactly wake, light, deep and REM');
       }
+    }
+    /* A FILE MAY NOT CONTRADICT ITS OWN WEIGHTS. `needs_whole_night: false` beside a full set of
+       reverse tensors asks the stager to read a cut window with a look-ahead, which no reader could
+       reconcile with the answer. The stager refuses the FILE rather than picking one of the two. */
+    if (model.needs_whole_night === false && readsWholeNight(model)) {
+      throw new Error('the model file states needs_whole_night false and every net carries reverse weights, so the file disagrees with itself');
     }
     return H;
   }
@@ -261,6 +294,7 @@
     prepare: prepare,
     runPrepared: runPrepared,
     evaluate: evaluate,
-    stages: stages
+    stages: stages,
+    readsWholeNight: readsWholeNight
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

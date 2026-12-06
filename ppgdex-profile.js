@@ -93,6 +93,16 @@
       const n = e ? parseFloat(e.value) : NaN;
       return isFinite(n) ? n : d;
     };
+    /* §∅ — 0 m IS A LEGAL ELEVATION, so the or-zero idiom made an unset box read as the sea. Row
+       `2026-09-15-profile-elevation-defaults-to-sea-level` closed against the SHARED record path
+       above, and this legacy branch kept the coercion: the fix reached one of the two roads. The
+       sibling fields here carry population defaults and declare them through `_origins: null`, and
+       elevation has no population norm to declare — sea level is a guess, never a norm. */
+    const elevOrNull = () => {
+      const e = $('ppgElev');
+      const n = e ? parseFloat(e.value) : Number.NaN;
+      return isFinite(n) ? clamp(n, 0, 6000) : null;
+    };
     const sx = $('ppgSex');
     const cpapEl = $('ppgCPAP');
     const cpapVal = cpapEl ? cpapEl.value : '';
@@ -105,7 +115,7 @@
       hrmax: v('ppgHRmax', 0),
       rhr: v('ppgRHR', 0),
       vo2gt: v('ppgVO2', 0),
-      elev: clamp(v('ppgElev', 0), 0, 6000),
+      elev: elevOrNull(), // §∅ — absent ≠ sea level, the same rule the shared path above holds
       cpap: cpapVal === 'yes' ? true : cpapVal === 'no' ? false : null,
       _origins: null
     };

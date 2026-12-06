@@ -3184,7 +3184,8 @@
      number of its own.
 
      §∅ · THE WHOLE-NIGHT FLOOR IS THE FORMULA'S, AND THE REASON IS ITS OWN. The net reads the
-     night in BOTH directions, which its file states as `needs_whole_night`, so every epoch of a
+     night in BOTH directions, which `EEGNET.readsWholeNight` reads off the net's own reverse gate
+     weights rather than off the file's `needs_whole_night` word, so every epoch of a
      short import carries a look-ahead that is cut at an end which is not the end of the night —
      the same discontinuity the formula's second pass refuses. A bidirectional reach is the whole
      series rather than a stated number of epochs, so this port defends the floor this node already
@@ -3203,7 +3204,10 @@
       return { err: 'the model file reads schema ' + model.schema + ', not tepna.stage-net/1' };
     }
     var pre = stagePreflight(rec, model, function (nEp) {
-      if (!(nEp < SECOND_PASS_REACH && model.needs_whole_night)) return null;
+      /* The structure decides, and the field may only ADD to it (`eegdex-stage-net.js`). A file that
+         omits `needs_whole_night` no longer drops the floor, and `_check` refuses a file that denies
+         it while carrying the weights. */
+      if (!(nEp < SECOND_PASS_REACH && (N.readsWholeNight(model) || model.needs_whole_night === true))) return null;
       return (
         'the net ' +
         (model.id || 'unnamed') +
