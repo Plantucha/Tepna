@@ -2826,11 +2826,28 @@
         els = {},
         had = Object.prototype.hasOwnProperty.call(g, 'document'),
         prev = g.document;
-      g.document = {
+      var stub = {
         getElementById: function (id) {
           return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
         }
       };
+      /* MRB-1 · THIS LEG PLANTS AN ELEMENT MAP, AND ONE REALM FORBIDS IT. A browser window exposes
+         `document` through a getter with no setter, so the assignment below throws
+         `Cannot set property document` and takes the whole group with it. The throw arrived the day
+         this lane began EXECUTING motiondex-render.js, not the day the leg was written. So probe by
+         RESULT, never by realm name: plant the stub, then ask whether it took. A `typeof window`
+         test would read the vm context as a browser and a headless browser as neither. */
+      var planted = false;
+      try {
+        g.document = stub;
+        planted = g.document === stub;
+      } catch (_e) {
+        planted = false;
+      }
+      if (!planted) {
+        T.skip('this realm permits a document stub', 'browser lane cannot plant a document stub — the realm exposes document through a getter with no setter, so the leg cannot plant its element map');
+        return;
+      }
       try {
         MU.renderSummary({
           streams: { acc: 0, gyro: 120, mag: 0, chestAcc: 0 },
@@ -140215,6 +140232,131 @@
        uncounted, a refused percentage still wore a `%`, a window with no apnea truth painted itself
        the best colour, a subject measured on no arm moved `nSubjects`, and the latent ICC ran over a
        different population than the measured one. Each leg below reds without its fix. */
+    group('SGA-1 · an analysis page states the population and the selection behind each number (§∅)', 'absence-as-value · §∅ · analysis-page · population', function (T) {
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+      function fnFrom(src, head, name, extraNames, extraVals) {
+        var a = src.indexOf(head);
+        if (a < 0) return null;
+        var pad = /^\s*/.exec(head)[0];
+        var close = '\n' + pad + '}';
+        var b = src.indexOf(close, a);
+        if (b < a) return null;
+        var body = src.slice(a, b + close.length);
+        return Function.apply(null, (extraNames || []).concat([body + '\nreturn ' + name + ';'])).apply(null, extraVals || []);
+      }
+
+      /* ── Shrike 326 · sigma-no-reference-analysis ─────────────────────────────────────────── */
+      var sg = read('sigma-no-reference-analysis.js');
+      if (!sg) T.skip('sigma-no-reference-analysis.js readable', 'no source in this realm');
+      else {
+        var med = function (a) {
+          var b = a.slice().sort(function (x, y) {
+            return x - y;
+          });
+          return b[Math.floor(b.length / 2)];
+        };
+        var agg = fnFrom(
+          sg,
+          '  function aggregate(windows) {',
+          'aggregate',
+          ['N_FOR_ACROSS', 'blockBootstrapCI', 'acrossWindowCI', 'median', 'ba'],
+          [
+            3,
+            function () {
+              return { h10: { lo: 1, hi: 2 }, verity: { lo: 3, hi: 4 }, o2: { lo: 5, hi: 6 } };
+            },
+            function () {
+              return { lo: 0, hi: 9 };
+            },
+            med,
+            function (d) {
+              return { n: d.length, bias: 0, sd: 0, loa: 0, arms: 0 };
+            }
+          ]
+        );
+        T.ok('SGA-1 · the aggregate anchor is extractable', !!agg);
+        if (agg) {
+          var win = function (label, n) {
+            var hh = [],
+              vv = [],
+              oo = [];
+            for (var i = 0; i < n; i++) {
+              hh.push(60);
+              vv.push(61);
+              oo.push(62);
+            }
+            return { label: label, n: n, hh: hh, vv: vv, oo: oo, sigma: { h10: 1, verity: 2, o2: 3 } };
+          };
+          var two = agg([win('night A', 400), win('night B', 900)]);
+          T.eq('F2 · a within-window interval names the window it bootstrapped', two.dev.h10.ciWindow, 'night B');
+          T.eq("F2 · …and that window's own n, not the total", two.dev.h10.ciN, 900);
+          T.eq('F2 · the aggregate names the same window for the tile', [two.ciWindow, two.ciN], ['night B', 900]);
+          var three = agg([win('a', 300), win('b', 300), win('c', 300)]);
+          T.eq('F2 · control · an across-window interval names no single window', [three.dev.o2.ciWindow, three.dev.o2.ciN, three.ciWindow], [null, null, null]);
+          T.eq('F1 · the pooled pairs carry their n (the seconds of every window)', two.pooledPair.HV.n, 1300);
+        }
+        T.eq('F1 · the pooled pair row prints its n', sg.split("nSpan.textContent = ' · n = ' + (p.n == null ? '—' : p.n.toLocaleString()) + ' s';").length - 1, 1);
+        T.eq('F1 · …appended to the label cell, never through a new HTML sink', sg.split('tr.firstChild.appendChild(nSpan);').length - 1, 1);
+        T.eq('F2 · the CSV aggregate writes the interval window and n', sg.split("'ci_window', 'ci_n_s'").length - 1, 1);
+      }
+
+      /* ── Shrike 327 · odi-bias-analysis ───────────────────────────────────────────────────── */
+      var ob = read('odi-bias-analysis.js');
+      if (!ob) T.skip('odi-bias-analysis.js readable', 'no source in this realm');
+      else {
+        var span = fnFrom(ob, '  function spanShareOf(durMin, refSec) {', 'spanShareOf', [], []);
+        T.ok('SGA-1 · the spanShareOf anchor is extractable', !!span);
+        if (span) {
+          T.eq('327 · a file that stops at half the reference span reads 0.5', span(230, 27600), 0.5);
+          T.eq('327 · …a full file reads 1', span(460, 27600), 1);
+          T.eq('327 · …a file longer than the span caps at 1', span(500, 27600), 1);
+          T.eq('327 · an absent reference span is unmeasured (null), not a pass', span(460, undefined), null);
+          T.eq('327 · …and an absent duration is unmeasured too', span(null, 27600), null);
+          T.eq('327 · control · a zero span cannot divide', span(460, 0), null);
+        }
+        T.eq('327 · a short recording is refused by its own name', ob.split("reason: 'recording-shorter-than-reference'").length - 1, 1);
+        T.eq('327 · the SubjectA arm reads the reference span from the ground truth', ob.split('spanShareOf(durMin, gt.durSec)').length - 1, 1);
+        T.eq('327 · the span refuses below the same floor as the row share', ob.split('if (span != null && span < COVERAGE_FLOOR) {').length - 1, 1);
+      }
+
+      /* ── Shrike 335 · sensor-trio-power-analysis ──────────────────────────────────────────── */
+      var tp = read('sensor-trio-power-analysis.js');
+      if (!tp) T.skip('sensor-trio-power-analysis.js readable', 'no source in this realm');
+      else {
+        var rowOf = fnFrom(tp, '  function realRowOf(r) {', 'realRowOf', [], []);
+        T.ok('SGA-1 · the realRowOf anchor is extractable', !!rowOf);
+        if (rowOf) {
+          var two2 = rowOf({
+            label: 'n1',
+            n: 5000,
+            sigma: { o2: 1, h10: 2 },
+            corners: ['o2', 'h10'],
+            coverage: { o2: 9000, h10: 5000 },
+            absent: [{ corner: 'verity', reason: 'no-stream' }],
+            dropped: [],
+            fusedDiag: { o2: 0.4, h10: 0.6, verity: null }
+          });
+          T.eq('A1 · the row keeps the corners that solved', two2.corners, ['o2', 'h10']);
+          T.eq("A1 · …each corner's own seconds", two2.coverage, { o2: 9000, h10: 5000 });
+          T.eq('A1 · …and why a corner is absent', [two2.absent.length, two2.dropped.length], [1, 0]);
+          T.eq('A2 · the row keeps the fused diagnostic the worker computed', two2.fusedDiag.h10, 0.6);
+          var bare = rowOf({ label: 'n2', n: 10, sigma: {} });
+          T.eq('A2 · a worker row with no diagnostic carries null, the tooltip\'s "no confidence" case', bare.fusedDiag, null);
+          T.eq('control · a skipped row stays a skip with its reason', rowOf({ skip: true, label: 'n3', reason: 'r' }), { skip: true, label: 'n3', reason: 'r' });
+        }
+        T.eq("A1 · the CSV writes the corners and each corner's seconds", tp.split("'corners', 'corner_coverage_s'").length - 1, 1);
+        T.eq('A2 · a row with no diagnostic key does not claim a reason', tp.split("'this row carries no fused diagnostic'").length - 1, 1);
+      }
+    });
+
     group('Tern batch 11 · a refused number is not a measured one (§∅)', 'absence-as-value · §∅ · analysis-page · statistics · coverage', function (T) {
       function read(name) {
         var s = (env.sources && env.sources[name]) || '';
