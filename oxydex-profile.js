@@ -309,9 +309,20 @@ function profileDerivedUpdate() {
       ' &nbsp;·&nbsp; Updates when age or sex changes';
 }
 
-function profileAutoDetectUpdate(allNights) {
-  // Called after renderAll with the nights array — auto-fills from data
-  if (!allNights || !allNights.length) return;
+/* PFN-1 (Shrike 348 A3) · ONE VOCABULARY FOR A POOL. Every pooled pill names the nights it read
+   against the nights it was handed, so a reader never reads a median of six as a median of ten.
+   `Number.isFinite`, never the global: `isFinite(null)` is TRUE, so a null count would print. */
+function oxyPoolPhrase(nPool, nTotal) {
+  if (!Number.isFinite(nPool) || !Number.isFinite(nTotal)) return null;
+  return nPool + ' of ' + nTotal + ' night' + (nTotal === 1 ? '' : 's');
+}
+
+/* PFN-1 (Shrike 348) · THE POOLS AND THEIR SENTENCES ARE PURE, SO THE SUITE CAN READ THEM. This
+   half used to sit inside `profileAutoDetectUpdate`, which writes a DOM node and a realm global,
+   so headless the pills existed only as a string nobody could ask for. `oxyAutoDetect` answers the
+   pills and every pooled number beside its population; `profileAutoDetectUpdate` renders them. */
+function oxyAutoDetect(allNights) {
+  if (!allNights || !allNights.length) return null;
 
   var hrFloors = [],
     dayMs = [];
@@ -338,9 +349,13 @@ function profileAutoDetectUpdate(allNights) {
     // Nocturnal p5 HR floor — more robust than absolute minHr
     // p5 is pre-computed in n.hrv.hrFloor during CSV parsing
     if (n.hrv && n.hrv.hrFloor > 30 && n.hrv.hrFloor < 80) hrFloors.push(n.hrv.hrFloor);
+    /* PFN-1 (Shrike 348 B1) · ONE ABSENT STAT ERASED THE WHOLE PILL. These pushed `n.stats.minHr`
+       unfiltered, so one night with no minimum put `undefined` in the array, `Math.min` answered
+       NaN, and the falsy guard at the pill dropped the range for every night. A night that measured
+       no extreme is absent from the pool, and the pill names how many nights it read. */
     if (n.stats) {
-      hrMins.push(n.stats.minHr);
-      hrMaxes.push(n.stats.maxHr);
+      if (typeof n.stats.minHr === 'number' && Number.isFinite(n.stats.minHr)) hrMins.push(n.stats.minHr);
+      if (typeof n.stats.maxHr === 'number' && Number.isFinite(n.stats.maxHr)) hrMaxes.push(n.stats.maxHr);
     }
     // morning-% counter REMOVED (DSP-NITS-2026-07-03 §2): n.date is date-only ('YYYY-MM-DD', no 'T'),
     // so the old split('T')[1] guard was always false and morningPct was permanently 0 — and OxyDex
@@ -396,14 +411,24 @@ function profileAutoDetectUpdate(allNights) {
   var hrMax = hrMaxes.length ? Math.max.apply(null, hrMaxes) : null;
   // ANS age (ansAge / _ansBreakdown median) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
 
-  // Store detected floor for Karvonen fallback
-  if (hrFloorMed) window._upHRrest = hrRestEst;
-
-  // ANS-age exposure (window._ansAgeAvg / _ansAgeLast) REMOVED 2026-06-23
-  // (DEX-METRIC-REMOVAL-AUDIT 🔴): projections now use chronological age only. Kept as
-  // explicit null so any stray reader sees "no ANS age".
-  window._ansAgeAvg = null;
-  window._ansAgeLast = null;
+  /* PFN-1 (Shrike 348 A3) · THE VO2 MEDIAN NOW SURFACES ITS POPULATION. The median reached the
+     profile panel through `prefillFrom`, which carries a value and no count, so the panel named
+     neither how many nights estimated a VO2 nor how many did not. The pool moved up here to sit
+     beside the other pills, and the prefill below reads the same number it always did. */
+  var vo2Nights = allNights.filter(function (nt) {
+    return nt && nt.vo2est && Number.isFinite(nt.vo2est.vo2est) && nt.vo2est.vo2est > 0;
+  });
+  var vo2Med = null;
+  if (vo2Nights.length) {
+    var vo2s = vo2Nights
+      .map(function (nt) {
+        return nt.vo2est.vo2est;
+      })
+      .sort(function (a, b) {
+        return a - b;
+      });
+    vo2Med = +vo2s[Math.floor(vo2s.length / 2)].toFixed(1);
+  }
 
   // Build auto-detect text
   var parts = [];
@@ -415,9 +440,47 @@ function profileAutoDetectUpdate(allNights) {
   var spanPhrase = span == null ? ' over an unrecorded span' : span === 0 ? ' within one day' : ' over ' + span + ' days';
   if (span != null && spanDated < n) spanPhrase += ' (span over ' + spanDated + ' dated)';
   parts.push(n === 1 ? '1 measurement' : n + ' measurements' + spanPhrase);
-  if (hrFloorMed) parts.push('Resting HR: ' + hrFloorMed + ' bpm (nocturnal p5)');
+  /* PFN-1 (Shrike 348 A3, B2) · A POOLED FIGURE NAMES ITS POPULATION. The pill printed the median
+     of the admitted nights with no count, inside a sentence whose only number was the night total —
+     so six measured nights read as ten. The pool is the nights whose HR floor sits in 30-80. */
+  if (hrFloorMed) parts.push('Resting HR: ' + hrFloorMed + ' bpm (nocturnal p5, median of ' + oxyPoolPhrase(hrFloors.length, n) + ')');
   // ANS-age auto-detect pill REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
-  if (hrMin && hrMax) parts.push('HR range: ' + hrMin + '–' + hrMax + ' bpm');
+  if (vo2Med != null) parts.push('VO₂max: ' + vo2Med + ' mL/kg/min (median of ' + oxyPoolPhrase(vo2Nights.length, n) + ')');
+  if (hrMin && hrMax) parts.push('HR range: ' + hrMin + '–' + hrMax + ' bpm (over ' + oxyPoolPhrase(Math.min(hrMins.length, hrMaxes.length), n) + ')');
+
+  return {
+    parts: parts,
+    n: n,
+    span: span,
+    spanDated: spanDated,
+    hrFloorMed: hrFloorMed,
+    hrFloorNights: hrFloors.length,
+    hrRestEst: hrRestEst,
+    hrMin: hrMin,
+    hrMax: hrMax,
+    hrExtremeNights: Math.min(hrMins.length, hrMaxes.length),
+    vo2Med: vo2Med,
+    vo2Nights: vo2Nights.length
+  };
+}
+
+function profileAutoDetectUpdate(allNights) {
+  // Called after renderAll with the nights array — auto-fills from data
+  var d = oxyAutoDetect(allNights);
+  if (!d) return;
+  var parts = d.parts;
+  var hrFloorMed = d.hrFloorMed;
+  var hrRestEst = d.hrRestEst;
+  var vo2Med = d.vo2Med;
+
+  // Store detected floor for Karvonen fallback
+  if (hrFloorMed) window._upHRrest = hrRestEst;
+
+  /* ANS-age exposure (window._ansAgeAvg / _ansAgeLast) REMOVED 2026-06-23
+     (DEX-METRIC-REMOVAL-AUDIT 🔴): projections now use chronological age only. Kept as
+     explicit null so any stray reader sees "no ANS age". */
+  window._ansAgeAvg = null;
+  window._ansAgeLast = null;
 
   var el = document.getElementById('profileAutoText');
   if (el)
@@ -445,23 +508,10 @@ function profileAutoDetectUpdate(allNights) {
 
   // Auto-fill VO2 from the median night estimate into the shared DETECTED tier. The panel shows the
   // origin itself; the `profileVo2Sub` sublabel this block used to write resolved to no element.
-  var vo2Nights = allNights.filter(function (n) {
-    return n && n.vo2est && n.vo2est.vo2est;
-  });
-  if (vo2Nights.length) {
-    var vo2s = vo2Nights
-      .map(function (n) {
-        return n.vo2est.vo2est;
-      })
-      .sort(function (a, b) {
-        return a - b;
-      });
-    var vo2Med = +vo2s[Math.floor(vo2s.length / 2)].toFixed(1);
-    if (window.DexProfile) {
-      try {
-        window.DexProfile.prefillFrom({ vo2: vo2Med });
-      } catch {}
-    }
+  if (vo2Med != null && window.DexProfile) {
+    try {
+      window.DexProfile.prefillFrom({ vo2: vo2Med });
+    } catch {}
   }
 
   profileDerivedUpdate();
@@ -562,6 +612,8 @@ function openProfile() {
 // ESM-MIGRATION deep-3: publish the cross-file surface (dsp's upVO2category reach-in,
 // render's upSpo2Adj/profileAutoDetectUpdate calls, the app/data-act profile controls).
 Object.assign(window, {
+  oxyPoolPhrase,
+  oxyAutoDetect,
   upSpo2Adj,
   spo2ElevNote,
   upVO2category,

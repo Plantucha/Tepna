@@ -28,6 +28,30 @@
     return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
   };
 
+  /* PFN-1 (Shrike 345 A3) · THE WITHIN-NIGHT TREND, AND THE TWO COUNTS BEHIND IT.
+     The chip mapped `x.rmssd` straight into `median` with no finite filter. The engine writes NULL
+     for an epoch whose rMSSD it refused (`ecgdex-dsp.js:2194`), the `(x, y) => x - y` comparator
+     sorts a null as 0, and the even-length branch AVERAGES two middle values — so one refused epoch
+     could halve the late median and publish `↘ HRV declining` in the `bad` colour out of an epoch
+     that measured nothing. The counts never reached the surface either.
+     §∅ · REDUCED COVERAGE ANNOTATES, A DISCONTINUITY REFUSES (owner ruling 2026-09-17). Refused
+     epochs are coverage, so the ratio stands and the chip names both n. Below two measured epochs in
+     either third there is no median to compare, and the answer is null with a named reason. */
+  const EC_TREND_MIN_EPOCHS = 2;
+  function hrvTrend(epochs) {
+    const w = epochs || [];
+    const fin = (xs) => xs.map((x) => (x ? x.rmssd : null)).filter((v) => typeof v === 'number' && Number.isFinite(v));
+    if (w.length < 6) return { ratio: null, reason: 'too-few-epochs', nEarly: 0, nLate: 0 };
+    const t = Math.floor(w.length / 3);
+    const early = fin(w.slice(0, t)),
+      late = fin(w.slice(-t));
+    if (early.length < EC_TREND_MIN_EPOCHS || late.length < EC_TREND_MIN_EPOCHS) return { ratio: null, reason: 'too-few-measured-epochs', nEarly: early.length, nLate: late.length };
+    const eMed = median(early),
+      lMed = median(late);
+    if (!(eMed > 0)) return { ratio: null, reason: 'early-median-not-positive', nEarly: early.length, nLate: late.length };
+    return { ratio: lMed / eMed, reason: null, nEarly: early.length, nLate: late.length };
+  }
+
   // ─── profile read / persistence — thin wrapper over the shared DexProfile engine ──
   // Storage, identity and the shared formulas live in dex-profile.js (window.DexProfile,
   // key `tepna_profile`). ECGDex keeps its own DOM panel + node-specific rendering, but
@@ -258,15 +282,36 @@
     const p = getProfile();
     const tanaka = Math.round(208 - 0.7 * p.age);
     // resting HR: overnight = nocturnal floor (p5 of epoch HR) + 8 (awake est); short = measured
+    /* PFN-1 (Shrike 345 B2) · THE FLOOR NAMES THE EPOCHS IT STANDS ON.
+       Two things sat here. The p5 mapped `e.hr` with no finite filter, and an epoch whose HR the
+       engine refused sorts as 0 under `(a, b) => a - b` — at a 5 % index one refused epoch IS the
+       answer, so the floor could read 0 and the awake estimate 8. And the count never reached a
+       surface: the floor feeds the shared DETECTED tier and the Rest HR tile, and both published it
+       with no population. The `>= 3` floor now applies to the MEASURED epochs, not to the list. */
     let hrFloor = null,
+      hrFloorN = 0,
       autoRHR = Number.isFinite(r.hr) ? Math.round(r.hr) : null;
-    if (r.longRec && r.epochs && r.epochs.length >= 3) {
-      const hrs = r.epochs.map((e) => e.hr).sort((a, b) => a - b);
-      hrFloor = Math.round(hrs[Math.floor(hrs.length * 0.05)]);
-      autoRHR = hrFloor + 8;
+    if (r.longRec && r.epochs) {
+      const hrs = r.epochs
+        .map((e) => (e ? e.hr : null))
+        .filter((v) => typeof v === 'number' && Number.isFinite(v))
+        .sort((a, b) => a - b);
+      hrFloorN = hrs.length;
+      if (hrs.length >= 3) {
+        hrFloor = Math.round(hrs[Math.floor(hrs.length * 0.05)]);
+        autoRHR = hrFloor + 8;
+      }
     }
     const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
-    const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && p.hrmax > rhrEff + 45;
+    /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
+       The guard read `p.hrmax > rhrEff + 45`, and `null + 45` is 45 — so with no resting HR at all
+       the margin leg tested an entry against a number nobody measured, and it waved through
+       anything over 45. The entry still stands on the `>= 140` floor, which is the only leg a
+       missing resting HR leaves testable; what changes is that the margin no longer runs against a
+       fabricated 45, and `hrmaxMarginChecked` states whether it ran. The sibling
+       `hrvdex-profile.js:83` carries the same `!= null` leg. */
+    const hrmaxMarginChecked = rhrEff != null;
+    const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && (!hrmaxMarginChecked || p.hrmax > rhrEff + 45);
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
     const altF = altVO2Factor(p.elev);
     // The math applies a neutral 1 when nobody entered an elevation. `altFactor` below publishes
@@ -296,10 +341,14 @@
       profile: p,
       tanaka,
       hrFloor,
+      /* PFN-1 · the measured epoch HRs the p5 floor was taken over, 0 when none were. */
+      hrFloorEpochs: hrFloorN,
       autoRHR,
       rhrEff,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
+      /* PFN-1 · false means no resting HR existed, so the 45 bpm margin leg never ran. */
+      hrmaxMarginChecked,
       altFactor: altF,
       vo2base: vo2b,
       vo2adj: vo2a,
@@ -321,7 +370,12 @@
     // estimate ever masquerading as a user-entered value.
     if (DP()) {
       try {
-        var _det = { vo2: vo2a, hrRest: autoRHR, _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 + 8)' : 'ECGDex strip · resting HR measured awake' };
+        var _det = {
+          vo2: vo2a,
+          hrRest: autoRHR,
+          /* PFN-1 (Shrike 345 B2) · the note names the population of the p5. */
+          _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)' : 'ECGDex strip · resting HR measured awake'
+        };
         if (hrFloor != null) _det._floor = hrFloor;
         DP().setDetected(_det);
         DP().prefillFrom(_det);
@@ -379,7 +433,14 @@
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: r.ageEntered ? (v) => (v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') : () => 'neutral' },
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
-      { v: r.rhrEff, fmt: (v) => v.toFixed(0), label: 'Rest HR', cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral' },
+      /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
+         the epochs behind it; an entered or awake-measured value needs no such count. */
+      {
+        v: r.rhrEff,
+        fmt: (v) => v.toFixed(0),
+        label: r.hrFloor != null && !(r.profile && r.profile.rhr > 0) ? 'Rest HR · p5 of ' + r.hrFloorEpochs : 'Rest HR',
+        cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral'
+      },
       /* Label was 'Apnea/h' with a severity colour from `apneaRisk` — both asserted these events ARE
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
          colouring it would need a validated cut-point, which is exactly what §9 could not find. */
@@ -395,16 +456,14 @@
 
     // trend chip from epoch rMSSD (within-night)
     let chips = '';
-    if (r.epochs && r.epochs.length >= 6) {
-      const w = r.epochs,
-        t = Math.floor(w.length / 3);
-      const early = median(w.slice(0, t).map((x) => x.rmssd)),
-        late = median(w.slice(-t).map((x) => x.rmssd));
-      if (early > 0) {
-        const mom = late / early;
+    {
+      /* PFN-1 (Shrike 345 A3) · the chip states the two populations it compared. */
+      const tr = hrvTrend(r.epochs);
+      if (tr.ratio != null) {
+        const mom = tr.ratio;
         const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
         const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
-        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight</div>`;
+        chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'} overnight <span class="rs-label">(n ${tr.nEarly}→${tr.nLate} epochs)</span></div>`;
       }
     }
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity
@@ -631,6 +690,6 @@
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, applyNorms, hrvScore };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, applyNorms, hrvScore, hrvTrend };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle, ecgApplyNorms: applyNorms });
 })(window);

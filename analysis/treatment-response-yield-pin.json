@@ -23,7 +23,7 @@
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "312c7e81689a",
-      "oxydex-profile.js": "75945b3093b7",
+      "oxydex-profile.js": "f5eb30997e7c",
       "oxydex-dsp.js": "15df30d8f8f9"
     },
     "pulse": {
@@ -752,12 +752,19 @@
       "file": "oxydex-dsp.js",
       "old": "199e6a98a579",
       "new": "15df30d8f8f9",
-      "reason": "OXC-1: oxyBuildNightElement copies a night's own coverage block onto the night element it publishes, and export-schema.js declares `coverage` on the per-element allow-list so the scrub lets it out. Both halves sit on the EXPORT road, which treatment-response-analysis.js never calls \u2014 it reads computeNight and the cross-night readers. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, with 667 and 661 skipped, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
+      "reason": "OXC-1: oxyBuildNightElement copies a night's own coverage block onto the night element it publishes, and export-schema.js declares `coverage` on the per-element allow-list so the scrub lets it out. Both halves sit on the EXPORT road, which treatment-response-analysis.js never calls — it reads computeNight and the cross-night readers. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, with 667 and 661 skipped, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
+    },
+    {
+      "date": "2026-12-06",
+      "file": "oxydex-profile.js",
+      "old": "75945b3093b7",
+      "new": "f5eb30997e7c",
+      "reason": "PFN-1 (Shrike 348): oxyPoolPhrase names the nights a pooled pill read against the nights it was handed, the per-night loop drops a night that measured no extreme instead of putting an undefined in the pool, the VO2 pool moved above the pill build, and the computation half became the pure oxyAutoDetect. Every change sits on the PROFILE road, which treatment-response-analysis.js never calls — it reads computeNight and the cross-night readers. THE COUNTS DID NOT CHANGE. I re-cut rather than claim the edit inert: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, with 667 and 661 skipped, which is the yield this pin already held. Only the digest, measuredAt and commit moved."
     }
   ],
-  "measuredAt": "2026-12-06T12:12:32.364Z",
+  "measuredAt": "2026-12-06T14:18:13.507Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "2cfff9172"
+    "commit": "507962c4d"
   }
 }

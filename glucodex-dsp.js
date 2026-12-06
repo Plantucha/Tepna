@@ -3248,7 +3248,12 @@
             sex: ent('sex', p.sex),
             diabetesStatus: ent('diabetes', p.diab),
             therapy: ent('dxTherapy', p.therapy),
-            targetRangeMgdl: [r.tgtLo, r.tgtHi],
+            /* PFN-1 (Shrike 347 A3) · THE TARGET BAND IS NOT ALWAYS A STATEMENT BY THIS USER. It
+               sat here raw, inside an object whose note says "null = default/auto", so the
+               consensus 70-180 default read as a band the user chose. Each bound carries its own
+               origin (`glucoseTargetLo` / `glucoseTargetHi`), so each bound answers for itself and
+               the unentered one appears under `assumedDefaults` below (CLAUDE.md §∅). */
+            targetRangeMgdl: [ent('glucoseTargetLo', r.tgtLo), ent('glucoseTargetHi', r.tgtHi)],
             labA1cGroundTruth: p.a1c && p.a1c > 0 ? p.a1c : null,
             note: 'fields the user set in the profile panel; null = default/auto'
           };
@@ -3263,6 +3268,7 @@
             sex: asm('sex', p.sex),
             diabetesStatus: asm('diabetes', p.diab),
             therapy: asm('dxTherapy', p.therapy),
+            targetRangeMgdl: [asm('glucoseTargetLo', r.tgtLo), asm('glucoseTargetHi', r.tgtHi)],
             source: 'population norm / code default — the value the analysis ran on',
             note: 'NOT a statement by this user. A null diabetesStatus here means they did tell us.'
           };

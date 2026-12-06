@@ -32,6 +32,8 @@
       "render not wired"
     ],
     "pins": [
+      "PFN-1 — four profile surfaces state their population, and no null enters a pool :: hrvDaySpan + hrvSpanPhrase wired",
+      "PFN-1 — four profile surfaces state their population, and no null enters a pool :: oxyPoolPhrase + oxyAutoDetect wired",
       "SEO-1 · a canonical names the served URL, never the .html redirect :: env.nodeFs provided to the runner",
       "SM-1 · each app and paper carries a roster description, JSON-LD and one h1 :: env.nodeFs provided to the runner",
       "Tern batch 19 · B · js-lex and argv-reads keep their mask in sync after a regex :: the lexer sync probes",

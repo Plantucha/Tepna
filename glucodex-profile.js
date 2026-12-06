@@ -287,7 +287,10 @@
     // status/therapy-relative note — the personalization payoff
     const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
     let note;
-    const tirGoal = p.diab === 'none' ? 70 : 70;
+    /* PFN-1 (Shrike 347 B1) · ONE THRESHOLD, NOT A BRANCH THAT CANNOT BRANCH. This read
+       `p.diab === 'none' ? 70 : 70`, which looks like a therapy-aware goal and is one number. The
+       consensus >70% target does not depend on diabetes status here, so the code says so. */
+    const tirGoal = 70;
     if (r.tir.tir >= tirGoal) note = `Time-in-range <b>${r.tir.tir}%</b> meets the consensus &gt;70% target`;
     else note = `Time-in-range <b>${r.tir.tir}%</b> is below the &gt;70% consensus target`;
     note += `; CV <b>${r.cv}%</b> is ${r.cv < 36 ? 'within' : 'above'} the &lt;36% stability threshold`;

@@ -147,7 +147,8 @@ export const EXCLUSIONS = [
   { file: 'dex-profile.js', name: 'setDetected', why: 'a profile setter — it stores a flag another module decided' },
   { file: 'dex-profile.js', name: 'getDetected', why: 'a profile getter — it reads that same stored flag' },
   { file: 'integrator-dsp.js', name: 'readDetectorStability', why: 'it reads an already-computed stability field off a node export' },
-  { file: 'oxydex-profile.js', name: 'profileAutoDetectUpdate', why: 'profile plumbing — it updates a form from values already parsed' }
+  { file: 'oxydex-profile.js', name: 'profileAutoDetectUpdate', why: 'profile plumbing — it updates a form from values already parsed' },
+  { file: 'oxydex-profile.js', name: 'oxyAutoDetect', why: 'the pure half of that same plumbing — it pools values another module already parsed' }
 ];
 
 /* ── THE SCAN SET ──────────────────────────────────────────────────────────────────────────────────

@@ -314,6 +314,10 @@
       "note": "fields the user set in the profile panel; null = default/auto"
     },
     "assumedDefaults": {
+      "targetRangeMgdl": [
+        null,
+        null
+      ],
       "source": "population norm / code default — the value the analysis ran on",
       "note": "NOT a statement by this user. A null diabetesStatus here means they did tell us."
     },
