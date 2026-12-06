@@ -71149,6 +71149,97 @@
       var slow = G.analyze({ tMs: st, vMgdl: sv, unit: 'mg/dL', t0Ms: Date.UTC(2026, 4, 10, 2, 0, 0) }, null, {});
       T.eq('∅ · CONTROL · an unmeasured rate writes a null wear length on the record', JSON.stringify(slow.gmiDays), 'null');
     });
+    /* ∅ — THE PAGE NAMES THE DAYS THE DAY TABLE REFUSED (row
+       `2026-12-05-glucodex-page-prints-no-refused-day`). `perDay` refuses a day for a clock seam,
+       for fewer readings than the floor, or for a day with no time-in-range share, and writes each
+       one into `dailyRefused`. The summary and the export carried that record; the page showed the
+       kept days alone, so a 4-row table over a 6-day record read as a 6-day record of 4 good days.
+       Both halves are legs here: the WIRING, because a record the app drops on the floor is the
+       same defect one layer up, and the SENTENCES, because one shared sentence over three reasons
+       states the wrong fault for two of them (the PulseDex PU-1 measurement). */
+    group('The GlucoDex day table names the days it refused, each with its own reason', 'glucodex-render · glucodex-app · absence · coverage', function (T) {
+      var U = env.GLUUI;
+      var src = env.sources || {};
+      // ── the WIRING reads in both lanes, because a source text needs no module load ──
+      var app = src['glucodex-app.js'] || '';
+      T.ok('ANTI-VACUITY · the app source is in this lane', app.length > 2000, 'glucodex-app.js source length=' + app.length);
+      var call = (app.match(/UI\.refusedDays\([^)]*\)/) || [''])[0];
+      T.ok('the daily card asks the render layer for the refused days', /r\.dailyRefused/.test(call) && /r\.daily\.length/.test(call), call || 'NO UI.refusedDays CALL IN THE APP');
+      var body = (app.match(/\$\('dailyBody'\)\.innerHTML = `[\s\S]*?`;/) || [''])[0];
+      var printed = (body.match(/\$\{refusedBlock\}/) || [''])[0];
+      T.ok(
+        '…and the daily card prints what it got back',
+        printed.length > 0,
+        printed ? 'the dailyBody template interpolates ' + printed : body ? 'the dailyBody template ENDS with no refusedBlock: ' + body.slice(-120) : 'NO dailyBody TEMPLATE FOUND'
+      );
+      if (!U || typeof U.refusedDays !== 'function') {
+        T.ok('GLUUI.refusedDays is available', false, 'GLUUI not loaded in this lane');
+        return;
+      }
+      // ── §∅ · an ABSENT record is absent, never 0 refused ──
+      var none = U.refusedDays(null, 4);
+      T.ok('an absent refused-day record says so', /no refused-day record/.test(none), none.slice(0, 120));
+      T.ok('…and it never reads as 0 refused', /0 refused/.test(none) === false, none);
+      // ── a record that refused nothing says 0, because that IS a measured zero ──
+      var zero = U.refusedDays({ count: 0, days: [] }, 6);
+      T.ok('a record with no refusal states the measured zero', /0 refused/.test(zero) && /<b>6<\/b> of <b>6<\/b>/.test(zero), zero.slice(0, 160));
+      // ── three refusals, three reasons, three DIFFERENT sentences ──
+      var three = U.refusedDays(
+        {
+          count: 3,
+          days: [
+            { day: '2026-6-10', n: 288, reason: 'clock-seam' },
+            { day: '2026-6-11', n: 3, reason: 'under-6-readings' },
+            { day: '2026-6-12', n: 40, reason: 'no-tir' }
+          ]
+        },
+        4
+      );
+      T.ok('the count beside the table states the kept days and the population', /<b>4<\/b> of <b>7<\/b> days/.test(three) && /<b>3<\/b> days? took no row/.test(three), three.slice(0, 220));
+      T.ok('each refused day carries its own key', /<code>clock-seam<\/code>/.test(three) && /<code>under-6-readings<\/code>/.test(three) && /<code>no-tir<\/code>/.test(three));
+      T.ok('the clock-seam sentence names the broken stretch', /not one continuous stretch/.test(three), U.refusedWhy('clock-seam'));
+      T.ok(
+        'the reading-floor sentence names the floor, and never the clock',
+        /fewer measured readings than the 6/.test(U.refusedWhy('under-6-readings')) && /continuous stretch/.test(U.refusedWhy('under-6-readings')) === false,
+        U.refusedWhy('under-6-readings')
+      );
+      T.ok(
+        'the no-tir sentence says the readings are there and the share is not',
+        /holds readings/.test(U.refusedWhy('no-tir')) && /fewer measured readings/.test(U.refusedWhy('no-tir')) === false,
+        U.refusedWhy('no-tir')
+      );
+      var whys = [U.refusedWhy('clock-seam'), U.refusedWhy('under-6-readings'), U.refusedWhy('no-tir')];
+      T.eq('the three reasons hold three distinct sentences', new Set(whys).size, 3);
+      T.ok('the readings column prints the count the node measured', /<td class="mono">288<\/td>/.test(three) && /<td class="mono">3<\/td>/.test(three));
+      // ── a reason the vocabulary does not hold prints the KEY, never the nearest sentence ──
+      var novel = U.refusedDays({ count: 1, days: [{ day: '2026-6-13', n: 10, reason: 'sensor-change' }] }, 2);
+      T.ok('an unknown reason prints its own key', /<code>sensor-change<\/code>/.test(novel), novel.slice(novel.indexOf('<tbody>'), novel.indexOf('<tbody>') + 240));
+      var borrowed = whys.filter(function (w) {
+        return novel.indexOf(w) >= 0;
+      });
+      T.ok(
+        '…and borrows none of the three known sentences',
+        borrowed.length === 0,
+        borrowed.length ? 'BORROWED: ' + borrowed.join(' | ') : 'the novel row holds its own sentence: ' + (novel.match(/named the reason [^<]*/) || [''])[0]
+      );
+      // ── §∅ · a count the node did not write is a dash, never a 0 ──
+      var noN = U.refusedDays({ count: 1, days: [{ day: '2026-6-14', n: null, reason: 'no-tir' }] }, 1);
+      T.ok(
+        'an absent reading count reads as a dash, never 0',
+        /<td class="mono">—<\/td>/.test(noN) && /<td class="mono">0<\/td>/.test(noN) === false,
+        (noN.match(/<td class="mono">[^<]*<\/td>/) || ['NO READINGS CELL'])[0]
+      );
+      // ── a day key the formatter cannot read prints VERBATIM, because a fabricated date is worse ──
+      var oddKey = U.refusedDays({ count: 1, days: [{ day: 'not-a-day', n: 5, reason: 'no-tir' }] }, 1);
+      T.ok('an unreadable day key prints verbatim', /not-a-day/.test(oddKey), (oddKey.match(/<tbody>.{0,130}/) || ['NO ROW'])[0]);
+      // ── every dynamic string goes through the canonical escaper ──
+      var hostile = U.refusedDays({ count: 1, days: [{ day: '<img src=x onerror=alert(1)>', n: 5, reason: '<svg onload=alert(1)>' }] }, 1);
+      T.ok(
+        'a hostile day key and reason are escaped',
+        /<img/.test(hostile) === false && /<svg/.test(hostile) === false && /&lt;img/.test(hostile),
+        (hostile.match(/&lt;img[^<]*/) || ['NOT ESCAPED: ' + hostile.slice(hostile.indexOf('<tbody>'), hostile.indexOf('<tbody>') + 160)])[0]
+      );
+    });
     group('GlucoDex GH-1 — a record with no night reading withholds the night lows, and the cross GMI carries its days of wear', 'glucodex-dsp · cross · absence', function (T) {
       var G = env.GLUDSP;
       var X = env.GluCross;
