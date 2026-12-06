@@ -99,3 +99,46 @@ rebuilt (`manifestHash 4bc827c17423`); the ledger `provenance/MotionDex.json` ca
 so it reports SHORTFALL. The same 194 reads at `origin/main` in a throwaway worktree, so the fall
 predates this branch. A ratchet number moves in a pull request of its own, so
 `audits/FULL-TREE-BACKLOG.json` is untouched here.
+
+## State at the wind-down (2026-12-05, 19:50Z)
+
+Head `901cb4bf5` on branch `claude/rl1-osp`, worktree `/srv/data/wt/wt-rl1-osp`.
+The branch has diverged from its remote (13 local vs 3 remote) because of the
+rebase, so the next push needs `--force-with-lease`.
+
+### Gate state
+
+| gate | verdict | log |
+|---|---|---|
+| `npm run check` | all 77 steps passed, on `0465d8f72` | `rl1-check2.log` |
+| `verify-fixtures.mjs` | exit 0, on `0465d8f72` | `rl1-fixtures3.log` |
+| `gates:browser:local` | FAIL on `0465d8f72`, the fix is commit `901cb4bf5` | `rl1-browser3.log` |
+
+The logs are durable, under `/srv/data/wt/osprey-logs/`.
+
+### What the last commit did
+
+`motiondex-render.js` now executes in the browser lane of
+`Dex-Test-Suite.html`, beside `motiondex-dsp.js`, and the env literal publishes
+`MOTIONUI`. That removed the unpinned skip the gate refused. Two consequences
+the gate then named, both handled in the same commit:
+
+1. Three pins in `browserLane.pins` matched no skip. Two legs read pure string
+   helpers (`positionPop`, `actigraphyPop`), so they RUN now and their pins are
+   deleted. The third leg stubs its realm's `document`, which a browser window
+   does not permit, so it probes the property descriptor and skips with the
+   EEGDex wording; its pin moves to that new key.
+2. The empty-state leg threw `Cannot set property document` before that probe.
+
+### Next steps, in order
+
+1. Re-run `npm run -s gates:browser:local` on `901cb4bf5`. It is the only gate
+   that has not seen this commit.
+2. Restore every build output to main's bytes by explicit path. The tree still
+   holds ~85 rebuilt outputs from the earlier full build, and a dirty tree makes
+   `rebase-safe.mjs` refuse.
+3. Re-run `npm run -s check` and `verify-fixtures.mjs` on the restored tree.
+4. Push with `--force-with-lease`, then open the DRAFT PR from
+   `/srv/data/wt/osprey-logs/rl1-pr-body.md`. No `Residue-fixed:` line: the row
+   covers both nodes, so only the EEGDex PR closes it.
+5. The EEGDex half lands as a SECOND PR, after the first one merges.
