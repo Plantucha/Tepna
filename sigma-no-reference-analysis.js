@@ -157,9 +157,14 @@
         ci = within[k];
         ciKind = 'within-window';
       }
+      /* SGA-1 (Shrike 326 F2) · a within-window interval bootstraps the seconds of ONE window, while the
+         point is the median over all of them. The interval names its own window and its own n, so a
+         reader can re-derive it from what the page prints. */
+      const ciWindow = ciKind === 'within-window' ? biggest.label : null,
+        ciN = ciKind === 'within-window' ? biggest.n : null;
       /* §∅ — a range needs TWO points. Below that the spread is null, the shape the CI and the point
          already take here; `exportCsv` then writes an empty cell instead of a dispersion of 0. */
-      dev[k] = { point, ci, ciKind, nWin: vals.length, spread: vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null };
+      dev[k] = { point, ci, ciKind, ciWindow, ciN, nWin: vals.length, spread: vals.length > 1 ? Math.max(...vals) - Math.min(...vals) : null };
     }
     // pooled pairwise BA across all windows (for the pair table)
     const pHV = [],
@@ -177,6 +182,8 @@
       N,
       totalS,
       ciKind: N >= N_FOR_ACROSS ? 'across-window' : 'within-window',
+      ciWindow: N >= N_FOR_ACROSS ? null : biggest.label,
+      ciN: N >= N_FOR_ACROSS ? null : biggest.n,
       dev,
       pooledPair,
       negWindows: windows.filter((w) => w.neg).length,
@@ -261,7 +268,7 @@
     $('tchV').textContent = populated ? ciStr(H.dev.verity) : '—';
     $('tchN').textContent = populated ? H.N : '0';
     $('tchSecs').textContent = populated ? H.totalS.toLocaleString() : '0';
-    $('tchCiKind').textContent = populated ? H.ciKind : '—';
+    $('tchCiKind').textContent = populated ? H.ciKind + (H.ciWindow != null ? ' · ' + H.ciWindow + ', ' + H.ciN.toLocaleString() + ' s' : '') : '—';
 
     if (!populated) {
       $('verityNote').innerHTML = '<b>Three-cornered hat: unpopulated.</b> ' + H.reason;
@@ -306,7 +313,8 @@
     ]) {
       const p = H.pooledPair[k];
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${lbl}</td><td class="num">${sgn(p.bias)}</td><td class="num">${f2(p.sd)}</td><td class="num">±${f1(p.loa)}</td><td class="num">${f2(p.arms)}</td>`;
+      // SGA-1 (Shrike 326 F1) · each pooled row names its own population: the seconds it pooled
+      tr.innerHTML = `<td>${lbl} <span class="muted">· n = ${p.n == null ? '—' : p.n.toLocaleString()} s</span></td><td class="num">${sgn(p.bias)}</td><td class="num">${f2(p.sd)}</td><td class="num">±${f1(p.loa)}</td><td class="num">${f2(p.arms)}</td>`;
       pb.appendChild(tr);
     }
 
@@ -753,10 +761,10 @@
     rows.push([]);
     const H = R.hat;
     if (H.status === 'populated') {
-      rows.push(['TCH_aggregate', 'device', 'sigma', 'ci_lo', 'ci_hi', 'ci_kind', 'n_windows', 'sigma_spread']);
+      rows.push(['TCH_aggregate', 'device', 'sigma', 'ci_lo', 'ci_hi', 'ci_kind', 'n_windows', 'sigma_spread', 'ci_window', 'ci_n_s']);
       ['o2', 'h10', 'verity'].forEach((k) => {
         const d = H.dev[k];
-        rows.push(['', k, d.point, d.ci ? d.ci.lo : '', d.ci ? d.ci.hi : '', d.ciKind || '', d.nWin, d.spread]);
+        rows.push(['', k, d.point, d.ci ? d.ci.lo : '', d.ci ? d.ci.hi : '', d.ciKind || '', d.nWin, d.spread, d.ciWindow == null ? '' : d.ciWindow, d.ciN == null ? '' : d.ciN]);
       });
       rows.push(['TCH_n_windows', H.N, 'total_simultaneous_s', H.totalS, 'neg_var_windows', H.negWindows, 'control_drift_windows', H.driftWindows]);
       rows.push([]);
