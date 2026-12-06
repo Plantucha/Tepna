@@ -112785,8 +112785,11 @@
       T.ok('decoder advances clock by 1000ms per record (1Hz)', /tMs\s*\+=\s*1000/.test(src));
       // extension-agnostic: every upload is read as an ArrayBuffer, then header-detected
       T.ok('readFile reads ArrayBuffer (header-detect, not extension)', /reader\.readAsArrayBuffer\(file\)/.test(src) && /if\s*\(\s*isO2RingBin\(_bytes\)\s*\)/.test(src));
-      // date anchor honors the Clock Contract: 14-digit filename YYYYMMDDHHMMSS
-      T.ok('bin start-time anchored to 14-digit filename (Clock Contract §4)', /_o2BinStartMs[\s\S]*?\\d\{14\}/.test(src));
+      /* date anchor honors the Clock Contract: 14-digit filename YYYYMMDDHHMMSS. OXS-1 moved the anchoring
+         into `_o2BinAnchor`, which returns `{ tMs, source }`, and left `_o2BinStartMs` a delegate of it. So
+         this probe names the function that reads the stamp, and the leg below holds the delegate's answer. */
+      T.ok('bin start-time anchored to 14-digit filename (Clock Contract §4)', /_o2BinAnchor[\s\S]*?\\d\{14\}/.test(src));
+      T.ok('…and `_o2BinStartMs` still answers that instant', /function _o2BinStartMs\([\s\S]*?_o2BinAnchor\(/.test(src));
 
       // ── behavioral (AUDIT-2026-07-16 F5): an undated .bin must NOT be stamped "today" ──
       var OD = env.OxyDex;
