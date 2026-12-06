@@ -166644,11 +166644,23 @@
     });
 
     group('CGA-1A · a firmware reference that carried no window refuses by name', 'trio-reference · known-answer · §∅', function (T) {
-      var TR = env.TrioReference;
-      if (!TR || typeof TR.buildReference !== 'function') {
-        T.ok('TrioReference.buildReference is reachable', false, 'env.TrioReference absent in this lane');
+      /* BOTH LANES OR NEITHER. `env.TrioReference` holds the evaluated module in the headless lane
+         alone, and the browser suite lists the file as TEXT only (`Dex-Test-Suite.html` readSources),
+         so a guard on the evaluated module reds the browser gate. This group evaluates the text with
+         the real stats spine, as the sibling trio-reference group does. */
+      var tr = (env.sources || {})['trio-reference.js'] || '';
+      T.ok('trio-reference.js is readable in this lane', tr.length > 2000, 'list it in BOTH lanes');
+      if (!tr) return;
+      var box = { AnalysisStats: dexAnalysisStats(env).S };
+      try {
+        new Function('globalThis', 'module', 'require', tr)(box, undefined, undefined);
+      } catch (e) {
+        T.ok('trio-reference.js evaluates', false, (e && e.message) || String(e));
         return;
       }
+      var TR = box.TrioReference;
+      T.ok('TrioReference.buildReference is reachable', !!TR && typeof TR.buildReference === 'function');
+      if (!TR || typeof TR.buildReference !== 'function') return;
       var T0 = Date.UTC(2026, 5, 20, 22, 0, 0);
       function devOf(n, rr) {
         var o = [],
