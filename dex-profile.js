@@ -320,9 +320,13 @@
     var c = String(v).toLowerCase().charAt(0);
     return c === 'f' ? 'F' : c === 'm' ? 'M' : null;
   }
+  /* PRF-1 (Shrike 324) · a token that spells neither yes nor no is unread, so it is null. A legacy
+     answer nobody can read must not become a stated "no" in the manual tier, which outranks detection. */
   function _yn(v) {
     if (v == null) return null;
-    return v === true || v === 'yes' || v === 'true' ? 'yes' : 'no';
+    if (v === true || v === 'yes' || v === 'true') return 'yes';
+    if (v === false || v === 'no' || v === 'false') return 'no';
+    return null;
   }
   function _readJSON(k) {
     try {
