@@ -15720,6 +15720,14 @@ const OxyDex = window.OxyDex;
 (function (global) {
   'use strict';
 
+  /* The synthetic device tick. §∅ — A DEVICE COUNTER CARRIES NO WALL-CLOCK ANCHOR, and the host
+     column of the SAME row is the anchor a consumer pairs it with (`DexClock.hostAxis`). Both values
+     below are arbitrary by design: they stand for heads that booted long before the night, and the
+     optical head and the motion head boot at their own moments. Nothing here derives a date from a
+     tick, and no consumer may. */
+  const DEV_NS0_OPTICAL = 834363814065321088n;
+  const DEV_NS0_MOTION = 834363823499951360n;
+
   // ─── deterministic RNG ─────────────────────────────────────────────────────
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -15981,7 +15989,12 @@ const OxyDex = window.OxyDex;
       // injected finger-off dropout spans (sensor realism) — leave a clean span intact
       const inDrop = dropoutAt(cfg, s, 'oxy');
       if (inDrop) {
-        lines.push(fmtOxy(ms) + ',--,--,0');
+        /* §∅ — AN ABSENT OPTICAL READING LEAVES THE ACCELEROMETER MEASURING. The ring keeps its
+           motion head running through a finger-off span: 60 of the 1544 absent rows across 40 of
+           the corpus's 49 ring exports carry a NON-ZERO motion byte. This writer answered a hard 0
+           for every such row, which reads as "no optical reading, and no movement either". The
+           motion of this second rides the row now, and both optical columns stay absent. */
+        lines.push(fmtOxy(ms) + ',--,--,' + motion);
         continue;
       }
       lines.push(fmtOxy(ms) + ',' + spo2 + ',' + pr + ',' + motion);
@@ -16332,6 +16345,14 @@ const OxyDex = window.OxyDex;
     return { startRel: Math.round(start), lenSec: WIN_MIN * 60 };
   }
 
+  /* §∅ — ONE CONTACT-LOSS SPAN, TWO WRITERS. `renderPPG` flatlines the three LEDs over this span,
+     and the companion PPI writer has to name the SAME seconds. Two inline copies of the arithmetic
+     drift, and the drifted corpus states skin contact over seconds where its own optical channel
+     measured nothing. Both writers read this helper. */
+  function ppgContactLossAt(win, relSec) {
+    return relSec > win.startRel + win.lenSec * 0.62 && relSec < win.startRel + win.lenSec * 0.66;
+  }
+
   function renderPPG(tl, win) {
     const r = mulberry32(tl.seed + 303);
     const fs = 176,
@@ -16366,7 +16387,7 @@ const OxyDex = window.OxyDex;
       amb0 = -650000;
     const header = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient';
     const lines = [header];
-    let ns = 834363814065321088n,
+    let ns = DEV_NS0_OPTICAL,
       dtNsB = BigInt(dtNs); // exact 18-digit monotonic ns (BigInt)
     const N = Math.round(win.lenSec * fs);
     let bi = 0;
@@ -16392,7 +16413,7 @@ const OxyDex = window.OxyDex;
       const slow = 1800 * Math.sin((2 * Math.PI * rel) / 12); // baseline wander
       // motion-artifact span + a contact-loss dropout to exercise the QC gate
       const motion = motionBurstAt(tl, rel) ? 950 * gaussFrom(r) : 0;
-      const drop = rel > win.startRel + win.lenSec * 0.62 && rel < win.startRel + win.lenSec * 0.66;
+      const drop = ppgContactLossAt(win, rel);
       let c0, c1, c2;
       if (drop) {
         // contact loss → the pulsatile AC vanishes (flatline), but the channel HOLDS its
@@ -16444,7 +16465,7 @@ const OxyDex = window.OxyDex;
     const t0Ms = tl.t0Ms + win.startRel * 1000;
     const header = kind === 'ACC' ? 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]' : 'Phone timestamp;sensor timestamp [ns];X [dps];Y [dps];Z [dps]';
     const lines = [header];
-    let ns = 834363823499951360n,
+    let ns = DEV_NS0_MOTION,
       dtNsB = BigInt(dtNs);
     const N = Math.round(win.lenSec * fs);
     // resting posture: gravity mostly on Y (~ -960 mg) like the real sample
@@ -16482,11 +16503,27 @@ const OxyDex = window.OxyDex;
       const rel = (b.tMs - tl.t0Ms) / 1000;
       const st = apneaStateAt(tl, rel);
       const motion = motionBurstAt(tl, rel);
+      /* §∅ — THE COMPANION FILE NAMES THE SPAN THIS DEVICE'S OWN OPTICAL CHANNEL LOST. This writer
+         answered `contact 1` on every row, so a generated night asserted skin contact over the
+         seconds `renderPPG` flatlines. `validatePPI` reads this column, filters the device arm and
+         publishes `nDeviceContactZero` beside `contactFilterScope`, so no generated night reached
+         that branch either. A lost beat carries `contact 0` now, and its blocker stays as the
+         device writes it. */
+      const lost = ppgContactLossAt(win, rel);
       const blocker = motion ? 1 : 0; // device flags motion-blocked beats
-      const contact = 1; // skin contact good
+      /* MEASURED on the corpus: across 315 real PPI exports the device wrote `contact 0` with
+         `blocker 0` on 160355 rows, and `contact 0` with `blocker 1` on 87. So a contact loss rides
+         the contact column alone, and raising the blocker here would both contradict the device and
+         hide the loss: `validatePPI` drops a blocked row before it counts the contact zeros. */
+      const contact = lost ? 0 : 1; // this beat's skin contact
+      /* The two trailing columns are DIFFERENT quantities, and `parseDevicePPI` reads them that way
+         (`ppgdex-dsp.js` C6): the first is the beat's contact, the second is the capability flag a
+         device states once. A capability of 0 says the device cannot report contact at all, which
+         is not what this device does. */
+      const contactSupported = 1;
       const err = +(2 + r() * 6 + (st.inApnea ? 4 : 0)).toFixed(3);
       const hr = Math.round(60000 / b.rr);
-      lines.push(fmtISO(b.tMs, true) + ';' + b.rr + ';' + err + ';' + blocker + ';' + contact + ';' + contact + ';' + hr);
+      lines.push(fmtISO(b.tMs, true) + ';' + b.rr + ';' + err + ';' + blocker + ';' + contact + ';' + contactSupported + ';' + hr);
     }
     return lines.join('\n') + '\n';
   }
@@ -16624,7 +16661,7 @@ const OxyDex = window.OxyDex;
       dtNs = Math.round(1e9 / fs);
     const header = 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]';
     const lines = [header];
-    let ns = 834363823499951360n;
+    let ns = DEV_NS0_MOTION;
     const dtNsB = BigInt(dtNs);
     const N = Math.round(durSec * fs);
     for (let i = 0; i < N; i++) {
@@ -17490,7 +17527,7 @@ const OxyDex = window.OxyDex;
 
    Reuses window.CpapEdf.readEDF (the suite's existing EDF reader) and OxyDex's
    real DSP — no second copy of either. Clock Contract honored: EDF clock → floating
-   t0Ms; rows are t0Ms + i·1000.
+   t0Ms; rows are t0Ms + i·1000. An EDF with no clock is refused, never anchored on an invented date.
 
    Exposes window.NSRR.
    ════════════════════════════════════════════════════════════════════════════ */
@@ -17661,7 +17698,15 @@ const OxyDex = window.OxyDex;
       edfToOxyRows.lastReason = 'hr-fs-absent';
       return null;
     }
-    var t0Ms = edf.clock && edf.clock.t0Ms != null ? edf.clock.t0Ms : Date.UTC(2020, 0, 1, 22, 0, 0);
+    /* NSR-1 (Shrike 333 A1) · an absent EDF clock is absent. No start instant exists to anchor a row,
+       a scored event or a stage block on, so the adapter refuses by name, as it refuses a channel with
+       no rate. It never invents 2020-01-01 22:00, a plausible bedtime that reads as measured
+       (Clock Contract §4: else null, never fabricated). */
+    if (!edf.clock || edf.clock.t0Ms == null || !isFinite(edf.clock.t0Ms)) {
+      edfToOxyRows.lastReason = 'edf-clock-absent';
+      return null;
+    }
+    var t0Ms = edf.clock.t0Ms;
     var rows = [];
     for (var i = 0; i < spo2.length; i++) {
       var tMs = t0Ms + i * 1000;
@@ -17690,11 +17735,11 @@ const OxyDex = window.OxyDex;
         tMs: tMs,
         t: new Date(tMs),
         spo2: sv == null ? null : Math.round(sv),
-        /* When the EDF carries NO HR channel at all, this stays 0 — unchanged from before, and it is
-           why such a record yields no usable rows (0 fails `hr < 20`). That is a separate defect and
-           is deliberately not altered here; what changes is that a DROPOUT within a present channel is
-           now null instead of the previous beat. */
-        hr: hr ? (hv == null ? null : Math.round(hv)) : 0,
+        /* NSR-1 (Shrike 333 A2) · an EDF with NO HR channel has no rate on any row, so `hr` is null,
+           the same shape as a dropout inside a present channel. The old `0` claimed asystole for every
+           second and contradicted `hadHR: false`. Measured on a synthetic SpO2-only EDF with 12
+           engineered desaturations: the `0` published ODI-4 0 (a clean night); null publishes 12. */
+        hr: hr ? (hv == null ? null : Math.round(hv)) : null,
         /* §∅ — this adapter has NO motion source: a PSG EDF carries no accelerometer channel.
            `null` is therefore the only honest value, and a literal 0 read as "still" at every
            consumer that tests `motion === 0`. `computeMotionSleep` counted every row quiet, so
@@ -17837,7 +17882,9 @@ const OxyDex = window.OxyDex;
          stages:[{stage,sec,durSec,tMs?}], epochs:[stage…], epochSec, stageCounts, remFrac, hasStageLabels }.
      Robust to the two common shapes: <ScoredEvents><ScoredEvent><EventConcept>…</EventConcept>
      <Start>…</Start><Duration>…</Duration></ScoredEvent>…  AHI = (apnea+hypopnea)/TST_hours.
-     TST from staged sleep epochs (each 30 s, non-Wake). Falls back to recording duration if no staging. */
+     TST from staged sleep epochs (each 30 s, non-Wake). With no staging, TST and scoredAHI stay null
+     (NSR-1, Shrike 333 A3): the recording duration is not a sleep time. analyzeRecord labels that
+     source `xml(no-staging)`. */
   function parseNsrrXml(xmlText, t0Ms) {
     var doc;
     try {
@@ -17935,7 +17982,9 @@ const OxyDex = window.OxyDex;
           ? 'SpO₂ channel carries no sample rate (EDF record duration 0) — refused, never assumed 1 Hz'
           : edfToOxyRows.lastReason === 'hr-fs-absent'
             ? 'HR channel carries no sample rate (EDF record duration 0) — refused, never assumed 1 Hz'
-            : 'no SpO₂ channel in EDF (labels: ' + Object.keys(edf.signals).join(',') + ')';
+            : edfToOxyRows.lastReason === 'edf-clock-absent'
+              ? 'EDF header carries no start date and time — refused, never anchored on an invented date'
+              : 'no SpO₂ channel in EDF (labels: ' + Object.keys(edf.signals).join(',') + ')';
       return out;
     }
     out.spo2Label = conv.spo2Label;
