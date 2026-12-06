@@ -377,6 +377,50 @@ for (const phrase of [
   ok(again === 1 && pending.length === 0, 'a cached night scores nothing twice');
 }
 
+/* ── EGS-1 · THE POPULATION BESIDE EACH ANSWER (Shrike report 342) ──────────────────────────────
+   `tensoriseByNames` wrote the epoch's miss share into the network's own channel and dropped it, so
+   a stage over an epoch at 49 % absent reached the strip with `reason: null`, which reads as
+   measured. Each record now counts the ruled family's measured columns, and the ruled prefix is held
+   against the layout's own names: two modules hold that pair, and no leg held them together. */
+{
+  const table = F.nightFeatures({ nEpochs: N, signals: { ecg: beats } }, ECG_NET_BLOCKS);
+  const ruled = [];
+  for (let j = 0; j < table.k; j++) if (table.names[j].startsWith(POLICY.epoch.prefix)) ruled.push(j);
+  ok(
+    ruled.length > 0 && ans.ruledInputs === ruled.length && ans.ruledPrefix === POLICY.epoch.prefix,
+    `the answer names the family it weighs: ${ans.ruledPrefix} over ${ans.ruledInputs} columns, ${ruled.length} counted on the table`
+  );
+  ok(ans.presenceScope === 'night-global' && ans.spanSec === span, `the answer names the presence flags' reach and its own span: ${ans.presenceScope}, ${ans.spanSec} s`);
+  const wantM = [];
+  for (let t = 0; t < N; t++) {
+    let m = 0;
+    for (const j of ruled) if (Number.isFinite(table.X[t * table.k + j])) m++;
+    wantM.push(m);
+  }
+  ok(
+    ans.epochs.every((e, t) => e.nMeasured === wantM[t] && e.nInputs === ruled.length),
+    `every record counts its own measured columns, cell for cell over ${N} epochs`
+  );
+  ok(
+    ans.epochs.every((e, t) => (e.stage == null) === (ruled.length - wantM[t]) / ruled.length >= POLICY.epoch.threshold),
+    'a published stage and the counts agree on the ruling, epoch for epoch'
+  );
+  const partial = ans.epochs.filter((e) => e.stage != null && e.nMeasured < e.nInputs);
+  ok(partial.length > 0, `a scored epoch can rest on fewer than every ruled column, and the record says so: ${partial.length} of ${ans.scored} scored`);
+  /* THE RULED PREFIX AGAINST THE LAYOUT. The old guard read `cols.length &&`, so a family the
+     layout never produces refused NO epoch and every epoch reached the strip unruled. */
+  const odd = { epoch: { prefix: 'zzz.', threshold: POLICY.epoch.threshold, reason: POLICY.epoch.reason }, night: POLICY.night };
+  const oddAns = ecgNetStages(net, beats, span, odd);
+  ok(/does not produce/.test(oddAns.err || ''), `a ruled family the layout never produces refuses by name: ${oddAns.err || 'NO REFUSAL, ' + oddAns.scored + ' scored'}`);
+  /* A NIGHT RULE FIRES BEFORE THE EPOCH RULE RUNS, so `nMeasured` is absent, never a 0. */
+  const absent = { nightFeatures: () => ({ names: table.names, k: table.k, X: new Float32Array(N * table.k).fill(NaN) }) };
+  const nb = ecgNetStages(net, beats, span, POLICY, absent);
+  ok(
+    nb.refused === N && nb.epochs.every((e) => e.nMeasured === null && e.nInputs === ruled.length),
+    `§∅ a night refused before the epoch rule ran carries nMeasured null on every record: ${nb.epochs[0].nMeasured}`
+  );
+}
+
 if (fails.length) {
   console.error(`ecgdex-stager: ${fails.length} failed, ${pass} ok`);
   for (const f of fails) console.error('  ✗ ' + f);

@@ -23,6 +23,13 @@
  * and the fitted formula (30 s, behind its switch) stay as they are. This module maps no class onto
  * the rule stager's vocabulary: `light` is not N1 or N2.
  *
+ * EACH EPOCH RECORD NAMES ITS OWN POPULATION (Shrike report 342). `nMeasured` and `nInputs` count
+ * the ruled block's measured columns in that epoch against the whole ruled block, and the answer
+ * carries `ruledPrefix`, `ruledInputs`, `spanSec` and `presenceScope`. The presence flags the network
+ * reads are night-global, so `presenceScope` says so rather than leaving a reader to assume an epoch
+ * scope. A policy prefix the layout does not produce refuses the night by name: the rule weighs no
+ * column, and a rule that cannot run publishes no stage.
+ *
  * THE REFUSAL POLICY IS THE NODE'S AND IT IS HANDED IN. `ECGDSP.ECG_STAGE_POLICY` is the ruling the
  * formula path already obeys (board #10180). The caller passes that object, so the two engines
  * cannot refuse under two rules, and this file holds no second copy of a threshold. §∅: a refused
@@ -167,12 +174,32 @@ function netOpen(parsed, beats, spanSec, policy, F) {
     return { answer: { err: 'the feature block refused the night: ' + ((e && e.message) || String(e)) } };
   }
   const T = tensor.T;
+  /* THE RULED COLUMN FAMILY, READ BEFORE ANY ANSWER (Shrike report 342). Two modules hold this pair:
+     the node writes the prefix into the policy, and the feature block names the columns. The old
+     epoch loop guarded the division with `cols.length &&`, so a prefix the layout never produces
+     refused NO epoch and every epoch reached the strip with `reason: null`. A rule that cannot run
+     refuses the night here instead (CLAUDE.md §∅), and `tests/ecgdex-stager-tests.mjs` holds the pair. */
+  const cols = [];
+  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(policy.epoch.prefix)) cols.push(j);
+  if (!cols.length)
+    return {
+      answer: {
+        err: 'the refusal policy weighs the column family "' + policy.epoch.prefix + '", which this layout does not produce'
+      }
+    };
   const base = {
     engine: 'net',
     id: parsed.id,
     classes: parsed.classes,
     nEpochs: T,
     epochSec: ECG_NET_EPOCH_S,
+    spanSec: spanSec,
+    /* THE POPULATION OF THE EPOCH RULE, beside the answers it rules. `presenceScope` names the reach
+       of the presence flags the network reads: one flag per block for the WHOLE night, so an epoch
+       inside a wholly absent stretch still carries its block's night-global flag. */
+    ruledPrefix: policy.epoch.prefix,
+    ruledInputs: cols.length,
+    presenceScope: 'night-global',
     limits: ECG_NET_LIMITS,
     members: parsed.members.length,
     release: parsed.source ? `${parsed.source.project || ''} ${parsed.source.release || ''}`.trim() : null,
@@ -182,20 +209,29 @@ function netOpen(parsed, beats, spanSec, policy, F) {
   /* THE NIGHT RULES, IN THE RULED ORDER, and the first that fires names every epoch. */
   for (const rule of policy.night) {
     if (!blockMeasured(feat, rule.prefix)) {
-      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason }));
+      /* A NIGHT RULE FIRES BEFORE THE EPOCH RULE RUNS, so no epoch of this answer holds a measured
+         count. `nMeasured` travels as `null` rather than as a 0 that reads as a measurement. */
+      const epochs = Array.from({ length: T }, () => ({ stage: null, posterior: null, reason: rule.reason, nMeasured: null, nInputs: cols.length }));
       return { answer: { ...base, epochs, scored: 0, refused: T } };
     }
   }
-  /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch. */
-  const cols = [];
-  for (let j = 0; j < feat.k; j++) if (feat.names[j].startsWith(policy.epoch.prefix)) cols.push(j);
+  /* THE EPOCH RULE: the share of the ruled block's columns that are not measured in the epoch.
+     `measuredAt` holds the other half of that fraction, and the fitted formula of this node already
+     publishes it (`nMeasured` and `nInputs`, `stage-formula.js`). The tensor wrote `miss / kk` into
+     the network's own miss channel and then dropped it, so a stage over an epoch at 49 % absent
+     reached the strip with `reason: null`, which reads as measured. The network reads the same
+     tensor it was fitted on, and neither count enters it. */
   const refusedAt = new Uint8Array(T);
+  const measuredAt = new Int32Array(T);
   for (let t = 0; t < T; t++) {
     let miss = 0;
     for (const j of cols) if (!Number.isFinite(feat.X[t * feat.k + j])) miss++;
-    if (cols.length && miss / cols.length >= policy.epoch.threshold) refusedAt[t] = 1;
+    measuredAt[t] = cols.length - miss;
+    if (miss / cols.length >= policy.epoch.threshold) refusedAt[t] = 1;
   }
-  return { job: { parsed, base, X: tensor.X, T, K: parsed.classes.length, refusedAt, reason: policy.epoch.reason, sum: new Float64Array(T * parsed.classes.length), next: 0 } };
+  return {
+    job: { parsed, base, X: tensor.X, T, K: parsed.classes.length, refusedAt, measuredAt, nInputs: cols.length, reason: policy.epoch.reason, sum: new Float64Array(T * parsed.classes.length), next: 0 }
+  };
 }
 function netStep(job) {
   const m = job.parsed.members[job.next];
@@ -205,13 +241,17 @@ function netStep(job) {
   return job.next < job.parsed.members.length;
 }
 function netFinish(job) {
-  const { T, K, sum, refusedAt, parsed } = job;
+  const { T, K, sum, refusedAt, measuredAt, nInputs, parsed } = job;
   const n = parsed.members.length;
   const epochs = new Array(T);
   let scored = 0;
   for (let t = 0; t < T; t++) {
+    /* EVERY RECORD CARRIES ITS OWN POPULATION, refused or scored (Shrike report 342). `nMeasured`
+       counts the ruled block's measured columns in THIS epoch, and `nInputs` is the whole ruled
+       block. A reader needs no threshold to see how much of the epoch the answer rests on. */
+    const pop = { nMeasured: measuredAt[t], nInputs: nInputs };
     if (refusedAt[t]) {
-      epochs[t] = { stage: null, posterior: null, reason: job.reason };
+      epochs[t] = { stage: null, posterior: null, reason: job.reason, ...pop };
       continue;
     }
     const post = new Array(K);
@@ -220,7 +260,7 @@ function netFinish(job) {
       post[c] = sum[t * K + c] / n;
       if (post[c] > post[arg]) arg = c;
     }
-    epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null };
+    epochs[t] = { stage: parsed.classes[arg], posterior: post, reason: null, ...pop };
     scored++;
   }
   return { ...job.base, epochs, scored, refused: T - scored };

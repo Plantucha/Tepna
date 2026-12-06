@@ -11,8 +11,9 @@ import { readFileSync } from 'node:fs';
    import, evaluated before the stager module below, because the stager resolves the name at CALL
    time and this file calls it. */
 import '../stage-formula.js';
-import { EPOCH_S, STAGES } from '../tools/stage-lab-core.mjs';
+import { EPOCH_S, nightFeatures, STAGES } from '../tools/stage-lab-core.mjs';
 import {
+  BLOCKS_USED,
   formulaForNight,
   formulaSvg,
   hypnogramSvg,
@@ -141,8 +142,28 @@ function randomWeights(names, ch = 8, K = 4) {
   const total = Object.values(r.minutes).reduce((a, b) => a + b, 0);
   ok(Math.abs(total - (n * EPOCH_S) / 60) < 1e-9, `stage minutes sum to the night: ${total}`);
   ok(r.model.tag === 'test' && r.model.fold === 0 && r.model.innerValKappa === 0.5 && r.model.cohorts === 2 && r.model.random === true, 'the model provenance travels with the result');
+  /* ── EGS-1 · THE CONTROL PATH OBEYS THE NODE'S ONE RULE (Shrike report 365) ────────────────────
+     `stageNight` read no policy, so a night with a wholly absent ruled block reached the card as
+     four stage minutes. The net path refuses such a night by name, and this path now refuses it
+     under the SAME object. The leg below asserted the old answer, and it states the new one. */
   const r2 = stageFromSeries(parsed, spo2, null);
-  ok(r2.presence.pulse === 0 && r2.nEpochs === n, 'no pulse series → pulse absent, the night still stages from SpO₂ alone');
+  ok(
+    r2.stages === null && r2.minutes === null && r2.refusedReason === 'no-pulse-block' && r2.presence.pulse === 0 && r2.presence.spo2 === 1 && r2.nEpochs === n,
+    `no pulse series → the night refuses by name, and the flags are measured: ${r2.refusedReason}, spo2 ${r2.presence.spo2}`
+  );
+  const r3 = stageFromSeries(parsed, null, hr);
+  ok(
+    r3.stages === null && r3.minutes === null && r3.refusedReason === 'no-spo2-block' && r3.refused === r3.nEpochs && r3.scored === 0,
+    `no SpO₂ series → no stage minute, and the card is told why: ${r3.refusedReason}`
+  );
+  ok(
+    r.minutesBasis === 'every-decoded-epoch' && r.scored + r.refused === r.nEpochs && r.scored === n && r.refused === 0,
+    `a scored night names the basis of its minutes and counts the epochs behind them: ${r.minutesBasis}, ${r.scored} of ${r.nEpochs}`
+  );
+  ok(
+    OXY_STAGE_POLICY.night.map((x) => x.prefix).join() === 'spo2.,pulse.',
+    `the two refusals above are the node's own night rules, in its order: ${OXY_STAGE_POLICY.night.map((x) => x.prefix).join()}`
+  );
   // tensorise by name: the missing-fraction column and the clip
   const feat = { k: 2, names: ['a', 'b'], X: Float32Array.from([NaN, 9, 1, -9]) };
   const t = tensoriseByNames(feat, ['b', 'a'], ['a', 'b']);
@@ -526,6 +547,52 @@ function randomWeights(names, ch = 8, K = 4) {
   const got = (ans.epochs || []).map((e) => (e.stage == null ? '.' : NAME_LET[e.stage] || '?')).join('');
   ok(got === pin.parity.cases.synthetic_full.stages, `from the SERIES, every epoch takes the reference's stage\n      want ${pin.parity.cases.synthetic_full.stages}\n      got  ${got}`);
   ok(ans.nEpochs === 160 && ans.scored === 160 && ans.refused === 0, `a clean night scores every epoch: ${ans.scored}/${ans.nEpochs}`);
+  /* ── EGS-1 · THE POPULATION BESIDE EACH EPOCH (Shrike report 365) ──────────────────────────────
+     The epoch rule weighs `spo2.` alone, so an epoch whose pulse columns are all absent cleared it
+     and reached the strip with `reason: null`. Each record now counts the measured columns of every
+     family a night rule names, and the counts are held against the feature table itself. */
+  {
+    const table = nightFeatures(nightFromSeries(synth.spo2, synth.pulse), BLOCKS_USED);
+    const famCols = {};
+    for (const b of BLOCKS_USED) {
+      const c = [];
+      for (let j = 0; j < table.k; j++) if (table.names[j].startsWith(b + '.')) c.push(j);
+      famCols[b] = c;
+    }
+    const bi = ans.blockInputs || {};
+    ok(
+      ans.ruledPrefix === OXY_STAGE_POLICY.epoch.prefix && ans.ruledInputs === famCols.spo2.length && ans.presenceScope === 'night-global',
+      `the answer names the family it weighs and the reach of the presence flags: ${ans.ruledPrefix} over ${ans.ruledInputs} columns, ${famCols.spo2.length} counted`
+    );
+    ok(bi.spo2 === famCols.spo2.length && bi.pulse === famCols.pulse.length && bi.motion === undefined, `the answer sizes each ruled family: spo2 ${bi.spo2}, pulse ${bi.pulse}`);
+    const want = { spo2: [], pulse: [] };
+    for (const b of ['spo2', 'pulse'])
+      for (let t = 0; t < ans.nEpochs; t++) {
+        let m = 0;
+        for (const j of famCols[b]) if (Number.isFinite(table.X[t * table.k + j])) m++;
+        want[b].push(m);
+      }
+    ok(
+      ans.epochs.every(
+        (e, t) => e.nMeasured === want.spo2[t] && e.nInputs === famCols.spo2.length && (e.measuredByBlock || {}).spo2 === want.spo2[t] && (e.measuredByBlock || {}).pulse === want.pulse[t]
+      ),
+      `every record counts its own measured columns, family by family over ${ans.nEpochs} epochs`
+    );
+    /* THE SHAPE THE REPORT NAMES: a ten-minute island of pulse passes the night rule, and the
+       epochs away from it then score on SpO2 alone. The stage does not move, and the record says how much pulse
+       the epoch held. */
+    const thin = oxyNetStages(
+      net,
+      synth.spo2,
+      synth.pulse.map((v, i) => (i >= 1800 && i < 2400 ? v : null))
+    );
+    const blind = (thin.epochs || []).filter((e) => e.stage != null && (e.measuredByBlock || {}).pulse === 0);
+    ok(!thin.err && blind.length > 0, `a scored epoch with no measured pulse column says so: ${thin.err || blind.length + ' of ' + thin.scored + ' scored'}`);
+    ok(
+      !thin.err && thin.epochs.every((e, t) => e.stage == null || e.stage === ans.epochs[t].stage || (e.measuredByBlock || {}).pulse !== want.pulse[t]),
+      'the counts travel beside the answer and no count enters the network'
+    );
+  }
   ok(
     ans.epochs.every((e) => (e.stage == null) !== (e.reason == null)) && ans.epochs.every((e) => e.posterior.length === 4 && Math.abs(e.posterior.reduce((a, b) => a + b, 0) - 1) < 1e-5),
     '§∅ · every epoch carries a stage OR a named reason, and a scored epoch carries a posterior that sums to 1'
