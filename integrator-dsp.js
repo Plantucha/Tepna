@@ -294,6 +294,15 @@ function _eventsFromEnvelope(json, node) {
   var rawCh = Array.isArray(json.ganglior_events) ? json.ganglior_events : Array.isArray(json.fascia_events) ? json.fascia_events : Array.isArray(json.events) ? json.events : null;
   var channel = rawCh == null ? 'absent' : rawCh.length ? 'present' : 'empty';
   var raw = rawCh || [];
+  /* ── IZ-1 · A DERIVED ANCHOR DATES NO `t`-ONLY ROW (Tern batch 244, shape 1) ─────────────────────
+     With no declared start, the earliest ABSOLUTE row becomes `t0Ms` below. That value is good as a
+     window start. It is not a date anchor for a sibling row that carries only a wall-clock `t`:
+     the roll in `reconstructEventTMs` reads `t0Ms` as the first instant of the recording, so a
+     `t`-only row from BEFORE the earliest absolute row landed one day late, with no mark on it.
+     The file never said which day that row belongs to. Such a row now refuses under its own reason,
+     `no-date-anchor`, with its own count, and no sibling stamp dates it. A declared start keeps the
+     old path byte for byte. */
+  var anchorDerived = false;
   // If no t0Ms but events carry absolute tMs, derive t0Ms from earliest.
   if (t0Ms == null) {
     var abs = raw
@@ -303,16 +312,24 @@ function _eventsFromEnvelope(json, node) {
       .filter(function (v) {
         return v != null;
       });
-    if (abs.length) t0Ms = Math.min.apply(null, abs);
+    if (abs.length) {
+      t0Ms = Math.min.apply(null, abs);
+      anchorDerived = true;
+    }
   }
   var events = [];
   /* ∅ A3 (Tern batch 73) — a stampless event left this loop with no record of the drop, so a file
      carrying three desats read as a node with 0 events and no surface said why. Count the drops here
      and carry the count onto the record. The count is a MEASUREMENT: 0 says this path read every
      event in the envelope, and an ABSENT count says no adapter counted, which is not the same claim. */
-  var nDropped = 0;
+  var nDropped = 0,
+    nNoAnchor = 0;
   for (var i = 0; i < raw.length; i++) {
     var e = raw[i] || {};
+    if (anchorDerived && !(typeof e.tMs === 'number' && isFinite(e.tMs)) && e.t != null) {
+      nNoAnchor++;
+      continue;
+    }
     var tMs = reconstructEventTMs(e, t0Ms);
     if (tMs == null) {
       nDropped++;
@@ -331,7 +348,7 @@ function _eventsFromEnvelope(json, node) {
   events.sort(function (a, b) {
     return a.tMs - b.tMs;
   });
-  return { t0Ms: t0Ms, events: events, nDropped: nDropped, channel: channel };
+  return { t0Ms: t0Ms, events: events, nDropped: nDropped, nNoAnchor: nNoAnchor, anchorDerived: anchorDerived, channel: channel };
 }
 
 /* ── THE NODE'S RECORDED-SEAM CHANNEL, READ AT THE FUSION BOUNDARY (board finding #3933, brief
@@ -935,6 +952,10 @@ function adaptEnvelopeNode(json, node, filename) {
          channel holds no events to drop, so the count refuses under its own cause and never says
          that this path read every event of a channel that never existed. */
       nEventsDropped: r.channel === 'absent' ? { total: null, reason: 'no-event-channel' } : { total: r.nDropped, reason: 'no-stamp' },
+      /* IZ-1 — the `t`-only rows this adapter REFUSED to date, in a field of their own. The row has
+         a readable clock time, so `no-stamp` is not its cause: the file declared no start, and a
+         sibling row's stamp is not a date for it. `total: 0` says no row took that refusal. */
+      nEventsUndated: r.channel === 'absent' ? { total: null, reason: 'no-event-channel' } : { total: r.nNoAnchor, reason: 'no-date-anchor' },
       // P8/kernel: carry the source build's physiology-kernel stamp so the fusion can
       // detect a node built against a DIFFERENT rulebook (cross-deployment drift).
       kernelHash: _kernelHash(json.kernel),
@@ -1274,6 +1295,7 @@ function adaptOxyDex(json, filename) {
       : null;
   var _topEvents = _topEnv ? _topEnv.events : null;
   var _topDropped = _topEnv ? _topEnv.nDropped : null;
+  var _topNoAnchor = _topEnv ? _topEnv.nNoAnchor : null; // IZ-1: the file-level `no-date-anchor` refusals
   var _eventBuckets = null;
   if (_topEvents) {
     var _wins = nights.map(function (nn) {
@@ -1340,6 +1362,7 @@ function adaptOxyDex(json, filename) {
        already-parsed list, so this night cannot own that file's drops, and the honest answer there
        stays unknown. */
     var _nDropped = null;
+    var _nNoAnchor = null; // IZ-1: counted beside the drops, on the same two paths
     // 0) v2.0 envelope: this night's slice of the authoritative top-level ganglior_events[]
     if (_topEvents) {
       events = (_eventBuckets[ni] || []).slice();
@@ -1348,6 +1371,7 @@ function adaptOxyDex(json, filename) {
       var rr = _eventsFromEnvelope({ ganglior_events: n.ganglior_events, startEpochMs: t0Ms }, 'OxyDex');
       events = rr.events;
       _nDropped = rr.nDropped;
+      _nNoAnchor = rr.nNoAnchor;
     } else {
       // 2) synthesize desaturation events from the desat profile
       var dp = n.desatProfile || n.desat || null;
@@ -1527,6 +1551,8 @@ function adaptOxyDex(json, filename) {
          builder count it once. `null` says no path here counted, and branch 2 publishes its own
          `summary.undatedEvents` instead. */
       nEventsDropped: _nDropped != null ? { total: _nDropped, reason: 'no-stamp' } : _topDropped != null ? { total: _topDropped, reason: 'no-stamp', perFile: true } : null,
+      // IZ-1 — the same two paths, the other refusal: a `t`-only row beside a start no one declared.
+      nEventsUndated: _nNoAnchor != null ? { total: _nNoAnchor, reason: 'no-date-anchor' } : _topNoAnchor != null ? { total: _topNoAnchor, reason: 'no-date-anchor', perFile: true } : null,
       raw: n,
       _src: filename
     });
@@ -1555,19 +1581,40 @@ var MULTI_CARRIERS = [
 /* ∅ A3 — ONE WARNING PER FILE, from the counts the adapters measured. A reader who sees a node with
    0 events must also see that the file HELD events this path could not place. A `null` count is an
    adapter that never counted, and it raises no warning: an unknown count is not a zero. */
-function _dropWarnings(recs, filename) {
+function _dropTotal(recs, key) {
   var tot = 0,
     perFile = 0;
   for (var i = 0; i < (recs || []).length; i++) {
-    var d = recs[i] && recs[i].nEventsDropped;
+    var d = recs[i] && recs[i][key];
     if (!d || typeof d.total !== 'number' || !isFinite(d.total)) continue;
     // a perFile count describes the whole file and rides on every record of it, so take it once
     if (d.perFile) perFile = Math.max(perFile, d.total);
     else tot += d.total;
   }
-  tot += perFile;
-  if (!tot) return [];
-  return ['"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'];
+  return tot + perFile;
+}
+function _dropWarnings(recs, filename) {
+  var tot = _dropTotal(recs, 'nEventsDropped');
+  /* IZ-1 — the second refusal gets its own line, because its cause and its remedy differ: the row
+     has a clock time, and what the file lacks is a declared start. */
+  var und = _dropTotal(recs, 'nEventsUndated');
+  var undLine = und
+    ? [
+        '"' +
+          (filename || 'file') +
+          '" — ' +
+          und +
+          ' event' +
+          (und === 1 ? '' : 's') +
+          ' carried a clock time and no date, and the file declares no start, so the fusion placed ' +
+          (und === 1 ? 'it' : 'them') +
+          ' on no day (no-date-anchor)'
+      ]
+    : [];
+  if (!tot) return undLine;
+  return undLine.concat([
+    '"' + (filename || 'file') + '" — ' + tot + ' event' + (tot === 1 ? '' : 's') + ' carried no usable stamp, so the fusion never saw ' + (tot === 1 ? 'it' : 'them') + ' (no-stamp)'
+  ]);
 }
 
 /* ── Top-level normalize: returns { recs:[NodeRec], warnings:[] } ──────────── */
@@ -1860,11 +1907,24 @@ function segmentsOverlap(a, b) {
   if (!sa) sa = wa ? [[wa.startMs, wa.endMs]] : null;
   if (!sb) sb = wb ? [[wb.startMs, wb.endMs]] : null;
   if (!sa || !sb) return null;
+  /* ── IZ-1 · THE SAME ZONE RULE AS THE TWO SIBLINGS BELOW (Tern batch 244, shape 3) ────────────────
+     This intersected the wall-clock segments as written. `overlapInterval` and `overlapIntervals`
+     shift both records onto real instants when BOTH declare an `offsetMin` and the two differ. So
+     for one pair of sparse records in two zones, `_mayOverlap` answered from one frame and the
+     published intervals came from the other: two records one real hour apart could read as a full
+     overlap here and as 60 fewer minutes there. The rule is now the one rule. With no declared
+     offset on either side, or two equal ones, both shifts are 0 and the answer is the old answer. */
+  var shA = 0,
+    shB = 0;
+  if (a.offsetMin != null && b.offsetMin != null && a.offsetMin !== b.offsetMin) {
+    shA = a.offsetMin * 60000;
+    shB = b.offsetMin * 60000;
+  }
   var totalMs = 0;
   for (var i = 0; i < sa.length; i++) {
     for (var j = 0; j < sb.length; j++) {
-      var s = Math.max(sa[i][0], sb[j][0]),
-        e = Math.min(sa[i][1], sb[j][1]);
+      var s = Math.max(sa[i][0] - shA, sb[j][0] - shB),
+        e = Math.min(sa[i][1] - shA, sb[j][1] - shB);
       if (e > s) totalMs += e - s;
     }
   }
