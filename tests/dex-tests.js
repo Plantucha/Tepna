@@ -24036,7 +24036,12 @@
            GlucoDex a *_DEFS table, and both ids are keys in it with a get: accessor naming the
            real per-day key (`tar`, `tbr`) — route 2. The set ratchets DOWN only. */
         glucodex: 'dataConf duration gmiVsLab hypoQtc lnrmssdSlope nocHypo sensorBias sessionDrift sessionSpread stability',
-        hrvdex: 'camq ortho',
+        /* `ortho` LEFT this baseline on 2026-12-06 (BDP-1). The note below refused the guess
+           `ortho`→`d_sai`, because the two labels name different quantities, so the id had no
+           demonstrated surface. `hrvdex-chartbadges.js` now declares that the `ch_ortho` card
+           draws the `ortho` metric, and that file is one of the `hrvdex-*.js` bodies this gate
+           reads, so the binding is a declaration a reader can check against the chart. */
+        hrvdex: 'camq',
         /* `respRate` LEFT this baseline on 2026-11-11: motiondex-cross.js gave MotionDex a
            *_DEFS table, and the id is a key in it with a get: accessor naming the real export
            key (`respRateBrpm`) — route 2. The set ratchets DOWN only. */
