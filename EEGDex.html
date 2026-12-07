@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="65d725945b7f" data-compute-hash="efea5adee338">
+<html lang="en" data-manifest-hash="80cd62a6103d" data-compute-hash="bb30d0b6af18">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3JX3BPoonWqyggsE1BQw7kBujWC4S6030gHiDkOPymo=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-Z6usTyBc2vmm67RGP2CVMzynSCyTsNgljqXK/qIS2Z0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-h9iFuPBKS0JYXX6TirwFc89COofUKO0jYz3ISuuwbfE=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-3JX3BPoonWqyggsE1BQw7kBujWC4S6030gHiDkOPymo=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.7.0</title>
@@ -10061,25 +10061,42 @@ global.EegRegistry = {
 
     const eb = o.epoch ? byPrefix[o.epoch.prefix] : null;
     if (o.epoch && !eb) throw new Error('the model file holds no input block with prefix ' + o.epoch.prefix);
+    /* THE WHOLE ROW IS THE SUBSTITUTION POPULATION (residue
+       `2026-12-06-stage-formula-prepare-writes-zero-for-an-absent-input`). `prepare` writes 0 in the
+       place of every absent input before the network, and it hands the SHARE to the network in the
+       `miss` column. The network therefore sees the substitution and, until now, no reader of the
+       posterior did. `nSubstituted` is that count per epoch over all `nAll` inputs the model names,
+       so a reader of one stage can ask how much of the epoch the answer rests on, whatever the
+       node's own epoch rule covers. An infinity is MEASURED here, exactly as `prepare` has it
+       (`np.isnan`, never `isfinite`), so the two counts cannot disagree. */
+    const nAll = model.inputs.names.length;
     const epochs = [];
     let scored = 0;
     for (let i = 0; i < n; i++) {
-      let nMeasured = 0;
-      const nInputs = eb ? eb.count : 0;
+      /* §∅ — A RULE THAT COVERS NOTHING COUNTS NOTHING. With no epoch rule handed in, there is no
+         ruled block, so `nMeasured` and `nInputs` were a pair of zeros that read as "0 of 0
+         measured" — a population nothing took. EEGDex's formula path calls this function with no
+         policy (`eegdex-dsp.js`), so that pair shipped on every epoch of every EEGDex night. Both
+         are `null` now, and `nSubstituted` beside them is the count that always exists. */
+      let nMeasured = eb ? 0 : null;
+      const nInputs = eb ? eb.count : null;
       if (eb) {
         for (let j = eb.first; j < eb.first + eb.count; j++) if (_measured(rows[i][j])) nMeasured++;
       }
+      let nSubstituted = 0;
+      for (let j = 0; j < nAll; j++) if (!_measured(rows[i][j])) nSubstituted++;
+      const pop = { nMeasured: nMeasured, nInputs: nInputs, nSubstituted: nSubstituted, nAll: nAll };
       let reason = nightReason;
       if (!reason && eb && nMeasured <= nInputs * (1 - o.epoch.threshold)) reason = o.epoch.reason;
       if (reason) {
-        epochs.push({ stage: null, reason: reason, nMeasured: nMeasured, nInputs: nInputs, posterior: null });
+        epochs.push({ stage: null, reason: reason, ...pop, posterior: null });
         continue;
       }
       const row = p.posterior[i];
       let k = 0;
       for (let j = 1; j < row.length; j++) if (row[j] > row[k]) k = j;
       scored++;
-      epochs.push({ stage: p.classes[k], reason: null, nMeasured: nMeasured, nInputs: nInputs, posterior: row });
+      epochs.push({ stage: p.classes[k], reason: null, ...pop, posterior: row });
     }
     return { id: p.id, classes: p.classes.slice(), epochs: epochs, scored: scored, refused: n - scored };
   }
@@ -10608,6 +10625,12 @@ global.EegRegistry = {
 
   const SCHEMA = 'tepna.stage-net/1';
   const NIN = 38; // the 35 columns of block `eeg`, time_of_night, miss, present
+  /* THE DESIGN WIDTH the `miss` share divides by: the 36 columns `prepare` received, which are the
+     35 of block `eeg` plus `time_of_night`. The two columns `prepare` ADDS (`miss`, `present`) are
+     its own record and were never inputs of the night, so a coverage count that divided by NIN
+     would report 36 measured of 38 for a fully measured epoch. */
+  const NDESIGN = 36;
+  const IMISS = NDESIGN; // the column `prepare` writes the absent SHARE of the epoch into
   const NCLASS = 4;
   const GATES = 3; // reset, update, new — in that row order, which the layout states
 
@@ -10776,12 +10799,39 @@ global.EegRegistry = {
     if (R.m !== NIN) throw new Error('the prepared inputs hold ' + R.m + ' columns, ' + NIN + ' expected');
     const mu = model.mu;
     const sd = model.sd;
+    /* §∅ THE COVERAGE OF EACH POSTERIOR, READ FROM THE DESIGN'S OWN RECORD OF ABSENCE (residue
+       `2026-12-06-eegdex-net-posterior-carries-no-coverage-count`, Shrike 375 A1). This file CANNOT
+       count absence from the values it was handed: `prepare` clips an absent input to 0, and 0 is a
+       legal standardised value, so a value-keyed count here would read every measured zero as
+       absent. The `miss` column IS the record — `prepare` writes `nan / NDESIGN` into it from the
+       raw row, before the clip erased the evidence — so the count below inverts that share and
+       invents nothing.
+       The share is stored through `Float32Array`, so it is read back with a round rather than a
+       truncation; over 0 to 36 absent of 36 the round recovers the integer exactly.
+       An unreadable share reports `null` and never 0: a caller may hand `runPrepared` a matrix this
+       file did not prepare, and a NaN there is an unknown coverage rather than full coverage. The
+       posterior of that epoch is NaN too, and this field says so instead of claiming 36 measured.
+       THE DENOMINATOR IS THE SAME 36 the epoch record counts (`eegdex-stage-model.js`:
+       `nInputs = rows[0].length` after `rows` widens the night with `time_of_night`), so the two
+       numbers are comparable. ONE DIVERGENCE IS REAL AND IT IS THE FIT'S: the epoch record counts
+       FINITENESS, so an infinite input reads absent there, while `prepare` counts NaN alone and an
+       infinite input reads measured here, because the posterior must reproduce the fit's own
+       numbers. On a night of finite values and nulls — every real night — the two counts agree. A
+       reader who finds them one apart is holding an infinity, not a defect. */
+    const cov = [];
     const X = new Float64Array(n * NIN);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < NIN; j++) {
         if (!(sd[j] > 0)) throw new Error('the model file gives sd ' + sd[j] + ' for input ' + j);
         X[i * NIN + j] = (R.d[i * R.m + j] - mu[j]) / sd[j];
       }
+      const share = R.d[i * R.m + IMISS];
+      const sub = Number.isFinite(share) ? Math.round(share * NDESIGN) : null;
+      cov.push({
+        nAll: NDESIGN,
+        nSubstituted: sub,
+        nMeasured: sub === null ? null : NDESIGN - sub
+      });
     }
     const m = 2 * H;
     const cat = new Float64Array(n * m);
@@ -10819,7 +10869,7 @@ global.EegRegistry = {
       for (let k = 0; k < NCLASS; k++) r.push(acc[i * NCLASS + k] / nNets);
       out.push(r);
     }
-    return { classes: model.classes.slice(), id: model.id, posterior: out, nets: nNets };
+    return { classes: model.classes.slice(), id: model.id, posterior: out, nets: nNets, coverage: cov };
   }
 
   /* THE POSTERIOR from the 36 RAW columns, in the order `model.inputs.names` gives followed by

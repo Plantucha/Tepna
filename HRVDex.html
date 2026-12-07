@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e3efec74acc1" data-compute-hash="d4c825075a0c">
+<html lang="en" data-manifest-hash="ae8b9c0cfecb" data-compute-hash="600bdfdd43be">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-2FCsOd240qCxrRMOh/FdYcQWOgTTqKihRgLVXHGtpxI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wTjDv0YcGdXZbBcn2ItrLZ6vjtoUAUAPk397gj2LOFA=' 'sha256-yKptLd9ODwBeTcyxg6gpr/et6HeAwsa5sEJaIfCLsqc=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-RWzY3mz/WEFS7KOuoUIKNSPup0JMNNBdd/3n0rT48yc=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vjz0T8i1CaL07gwCr4GqqJewLJeQBcQDyHNG3rjdulc=' 'sha256-wTjDv0YcGdXZbBcn2ItrLZ6vjtoUAUAPk397gj2LOFA=' 'sha256-yKptLd9ODwBeTcyxg6gpr/et6HeAwsa5sEJaIfCLsqc=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.7.0</title>
@@ -9642,9 +9642,21 @@ body.light .topbar::after{ opacity:.25; }
     return unit != null && !knownUnit(unit);
   }
 
+  /* SPN-1 §∅ — A VALUE THAT IS NOT A NUMBER IS ABSENT, AND THE REFUSAL CARRIES ITS OWN NAME.
+     `isFinite` COERCES its argument: `isFinite('')` is true and `'' * 0.45359237` is 0, so an empty
+     vendor cell stored 0 kg — a measured weight the file never held, at the one boundary §📏 permits a
+     conversion. A boolean stored 0.45 kg the same way, and an array reached the already-metric arm and
+     fell out as an array. The guard reads the TYPE first, so only a real number converts. */
+  function valueRefused(value) {
+    if (value == null) return 'absent-value';
+    if (typeof value !== 'number') return 'non-numeric-value';
+    if (!isFinite(value)) return 'non-finite-value';
+    return null;
+  }
+
   // → metric. Pure boundary conversion; never call mid-computation.
   function toMetric(value, unit) {
-    if (value == null || !isFinite(value)) return null;
+    if (valueRefused(value)) return null;
     if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
@@ -9674,7 +9686,7 @@ body.light .topbar::after{ opacity:.25; }
   // metric → an imperial/display unit, for the display switch ONLY (read field,
   // convert to metric immediately for math, convert back only to render).
   function toDisplay(metricValue, unit) {
-    if (metricValue == null || !isFinite(metricValue)) return null;
+    if (valueRefused(metricValue)) return null;
     if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
@@ -9704,7 +9716,7 @@ body.light .topbar::after{ opacity:.25; }
     this.dim = dim;
     this.unit = canon; // stored canonical
     this.value = toMetric(value, unit); // stored metric value
-    this.reason = unitRefused(unit) ? 'unknown-unit' : null; // QU-1 — why `value` is null
+    this.reason = unitRefused(unit) ? 'unknown-unit' : valueRefused(value); // QU-1, SPN-1 — why `value` is null
   }
   Quantity.prototype.as = function (unit) {
     if ((knownUnit(unit) ? DIM[unit] : 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
@@ -9715,7 +9727,13 @@ body.light .topbar::after{ opacity:.25; }
     if (other.dim !== this.dim) throw new Error('dimension mismatch: cannot add ' + this.dim + ' + ' + other.dim);
     // §∅: absence propagates — a null operand yields a null sum, never the surviving operand
     // (JS `null + 5 === 5` would silently fabricate a measured value from an unmeasured one).
-    if (this.value == null || other.value == null) return new Quantity(null, this.unit);
+    if (this.value == null || other.value == null) {
+      var sum = new Quantity(null, this.unit);
+      /* SPN-1 — the sum is absent BECAUSE an operand was. The constructor reads its own argument, so
+         it would name the sum `absent-value` and lose why the sum holds nothing. */
+      sum.reason = 'absent-operand';
+      return sum;
+    }
     return new Quantity(this.value + other.value, this.unit);
   };
 
@@ -9725,7 +9743,8 @@ body.light .topbar::after{ opacity:.25; }
      2000). The two bands are cleanly separable (an RR-derived seconds value is
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
-       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, flagged }
+       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
+                                     mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged }
      `flagged` = the post-conversion value is outside a plausible RR range
      ([0.05, 3.0] s) → surface (never silently use), per the epistemic creed. */
   var RR_MS_THRESHOLD = 10; // a seconds RR-quantity is < ~3; ms is > ~50 — 10 is a safe split
@@ -9778,7 +9797,15 @@ body.light .topbar::after{ opacity:.25; }
       modeS: m.valueS,
       mxdmnS: x.valueS,
       assumedMs: m.assumedMs || x.assumedMs,
+      /* SPN-1 — WHICH OPERAND THE GUARD RESCALED. `assumedMs` is an OR over two independent guards,
+         and HRVDex read it as a statement about both operands. A vendor file that sends Mode in
+         milliseconds and MxDMn in seconds moves one operand, and the surface named two. Each guard's
+         own verdict travels, so a surface can name the operand. */
+      modeAssumedMs: m.assumedMs,
+      mxdmnAssumedMs: x.assumedMs,
       flagged: m.flagged || x.flagged,
+      modeFlagged: m.flagged,
+      mxdmnFlagged: x.flagged,
       reason: m.flagged || x.flagged ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled' : null
     };
   }
@@ -9809,6 +9836,7 @@ body.light .topbar::after{ opacity:.25; }
     toMetric: toMetric,
     toDisplay: toDisplay,
     knownUnit: knownUnit,
+    valueRefused: valueRefused,
     DIM: DIM,
     CANON: CANON,
     asSecondsRR: asSecondsRR,
@@ -13082,6 +13110,14 @@ body.light .topbar::after{ opacity:.25; }
         var _si = r._amo50 && _baev.modeS && _baev.mxdmnS ? DexUnits.baevskySI(r._amo50, _baev.modeS, _baev.mxdmnS) : null;
         r.d_si = _si == null ? NaN : _si;
         r.d_si_ms = _baev.assumedMs; // ms-scale Mode/MxDMn detected → normalized to s
+        /* SPN-1 — WHICH operand carried the ms scale. `d_si_ms` is an OR over two independent guards,
+           so a file that sends Mode in ms and MxDMn in seconds set one flag and the render named both.
+           The two flags carry a `_` prefix because they EXPLAIN `d_si_ms` rather than publishing a
+           column: the derived-column contract stays at 73, and it stays the same 73 on every night.
+           Each flag is written ONLY when its own guard converted, so a seconds-unit night keeps its
+           export bytes byte-identical. */
+        if (_baev.modeAssumedMs) r._siMsMode = true;
+        if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
@@ -15197,12 +15233,18 @@ function renderAlerts(rows) {
       icon: '📐',
       msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
     });
-  else if (r.d_si_ms)
+  else if (r.d_si_ms) {
+    /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
+       both operands, so a file that sent Mode in milliseconds and MxDMn in seconds reported a
+       conversion of two. A record written before the two flags shipped carries neither, and the
+       `Mode or MxDMn` arm states that much rather than naming an operand it cannot know. */
+    var _msWhich = r._siMsMode && r._siMsMxdmn ? 'Mode and MxDMn' : r._siMsMode ? 'Mode' : r._siMsMxdmn ? 'MxDMn' : 'Mode or MxDMn';
     alerts.push({
       type: 'blue',
       icon: '📐',
-      msg: `<strong>Baevsky inputs normalized</strong> — Mode/MxDMn arrived in milliseconds and were converted to seconds before the Stress Index (unit-safe; SI/CSI agree with a seconds-unit file).`
+      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; SI/CSI agree with a seconds-unit file).`
     });
+  }
   if (r.d_vlf_pct > 50)
     alerts.push({
       type: 'yellow',
