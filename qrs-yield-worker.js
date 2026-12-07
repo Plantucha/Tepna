@@ -248,7 +248,11 @@ function matchWindow(truth, det, winStartRel, tl) {
 function ecgWindow(tl) {
   var win = SYNTH.pickWindow(tl);
   var rec = CohortFull.renderECGInt16(tl, win, SYNTH);
-  if (!rec) return null;
+  /* ∅ A null from the renderer is a REFUSAL, not an absence: it names its reason so `doJob` can
+     report the window it did not measure. A bare `return null` here left the record as
+     `ecg: null, errors: {}`, and the collector read that as a window that simply produced no
+     sample — the population shrank and the page said nothing. */
+  if (!rec) return { refused: CohortFull.ECG_WINDOW_REFUSED };
   var r = ECGDSP.analyze(rec);
   // truth: deviceRR beats inside the window (deviceRR carries +/-2 s guard → clamp)
   var lenSec = win.lenSec,
@@ -352,21 +356,35 @@ function doJob(seed) {
   });
   var ecg = null,
     ppg = null,
-    errs = {};
+    errs = {},
+    /* ∅ A REFUSAL IS NOT A THROW, and neither is an absence. `errors` carries what threw;
+       `refusals` carries each arm that this job could not measure, with the reason. The two arms
+       below could each leave no sample for three different causes — the patient carries no night
+       for the arm, the renderer refused the window, or the pipeline threw — and before this only
+       the throw reached the record. The collector counts each kind on its own. */
+    refs = {};
   if (ecgNight) {
     try {
       ecg = ecgWindow(ecgNight.tl);
     } catch (e) {
       errs.ECG = String((e && e.message) || e);
     }
-  }
+    if (ecg && ecg.refused) {
+      refs.ECG = ecg.refused;
+      ecg = null;
+    }
+  } else refs.ECG = 'no-ecg-night';
   if (ppgNight) {
     try {
       ppg = ppgWindow(ppgNight.tl);
     } catch (e) {
       errs.PPG = String((e && e.message) || e);
     }
-  }
+    if (ppg && ppg.refused) {
+      refs.PPG = ppg.refused;
+      ppg = null;
+    }
+  } else refs.PPG = 'no-ppg-night';
   return {
     seed: seed,
     age: pf.profile.age,
@@ -374,7 +392,8 @@ function doJob(seed) {
     baseAHI: pf.profile.baseAHI,
     ecg: ecg,
     ppg: ppg,
-    errors: errs
+    errors: errs,
+    refusals: refs
   };
 }
 

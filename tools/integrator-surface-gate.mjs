@@ -2397,6 +2397,23 @@ export const DEFAULT_REALM = 'integrator-render.js';
    non-default realm declares the holder its reads must anchor on, and a card key names the one
    realm that must read it (`readerFiles`, default the render file). An `export-only` key must be
    read in NO declared realm. */
+/* Whether the declaration states its realm set at all. A gate run REFUSES when it does not (see the
+   call site): `realmsFrom`'s one-realm fallback is the library answer for its three-argument path,
+   and an absent block in the declaration file is an unexamined contract, not a one-realm one. */
+export function realmsDeclared(decl) {
+  return !!(decl && decl.readerRealms && Object.keys(decl.readerRealms).length);
+}
+
+/* The gate run's refusal, as a function a selftest can CALL. A regex over this file's own text
+   proved the same line, and it also put the tool in the `flag-exit-scan` census: a module-scope
+   file read below a flag exit. A behavioural leg costs nothing and proves more. */
+export function declaredRealmsOrDie(decl, where) {
+  if (realmsDeclared(decl)) return decl.readerRealms;
+  throw new Error(
+    `${where} declares no \`readerRealms\` — the realm set is the contract, and an absent block is not the one-realm default: it would score every export-only key green against ${DEFAULT_REALM} alone`
+  );
+}
+
 export function realmsFrom(renderText, decl, load) {
   const declared = decl && decl.readerRealms;
   if (!declared) return [{ file: DEFAULT_REALM, raw: renderText, isDefault: true, holder: null }];
@@ -2528,6 +2545,14 @@ function main() {
      up front, so a key naming a file that does not exist died with ENOENT instead of reporting the
      declaration defect the gate is built to name. `realmsFrom` loads the declared realms, and a
      reader file outside that set is a `badRealm` finding. */
+  /* 🔴 A DECLARATION WITH NO `readerRealms` BLOCK REFUSES HERE. `realmsFrom` falls back to the
+     render realm alone, which is the right answer for its three-argument library path and the wrong
+     one for a gate run: the header publishes that a realm set dropping the render file REFUSES, and
+     the refusal nine lines into `realmsFrom` reads only the set it just built, so a declaration that
+     LOST its block dropped every realm and passed. The cost is measured in the header — a one-realm
+     read scored `clockSkew` and `kernelAudit` green while `integrator-app.js` binds both and draws a
+     reader-facing line from each. An absent block is UNEXAMINED, never the one-realm contract. */
+  declaredRealmsOrDie(decl, declPath());
   const realms = realmsFrom(render, decl, loadRealm);
   const r = evaluate(keys, decl.surfaces || {}, render, { realms, readerFiles: decl.readerFiles || {} });
 
@@ -2709,11 +2734,18 @@ function main() {
     gate: 'integrator-surface',
     scope: 'internal',
     status: r.ok && !nestedBad.length && !ptInlineRed.length ? 'PASS' : 'FAIL',
-    population: {
-      checked: keys.length + nestedKeys + nestedInnerKeys + nestedElementKeys,
-      eligible: keys.length + nestedKeys + nestedInnerKeys + nestedElementKeys,
-      excluded: 0
-    },
+    /* THE POPULATION IS DERIVED, never written twice. `eligible` is every key this run judged at
+       the three depths, `excluded` is what it skipped at those depths, and the contract's
+       `checked + excluded === eligible` then holds by construction rather than by a matching pair of
+       literals. Nothing is excluded today: every top-level key is judged for the criterion, the
+       declared subtrees are judged one level down, and the keys whose VALUE shape is unjudged are
+       reported under `passThroughKeys` — a depth-2 fact about a key whose depth-1 judgment happened,
+       which is why it belongs in the result and not in an exclusion. */
+    population: (() => {
+      const eligible = keys.length + nestedKeys + nestedInnerKeys + nestedElementKeys;
+      const excluded = 0;
+      return { checked: eligible - excluded, eligible, excluded };
+    })(),
     criterion: { name: 'undeclared_or_misdeclared_keys', threshold: 0, unit: 'keys', direction: 'lte' },
     result: {
       keys: keys.length,
@@ -2793,9 +2825,13 @@ function main() {
       cardByRealm: r.cardByRealm,
       staleDeclarations: r.stale.length,
       /* 🔴 THE 26 KEYS THE GATE NEVER NAMED. `passThroughKeys` counts the top-level keys with no
-         shape layer, and `passThroughForms` says what each of their export sites carries. None of
-         these keys joins `population.checked`, because the census names keys it does not judge.
-         The single red arm is `passThroughUndeclaredInline`. */
+         shape layer, and `passThroughForms` says what each of their export sites carries. Every one
+         of them DOES join `population.checked`, because every top-level key is judged for the
+         criterion this verdict carries — the sentence that used to stand here said the opposite and
+         made `excluded: 0` read as an oversight. What the census does not judge is one level down:
+         the SHAPE of each key's value. That is a depth-2 fact, it is reported here rather than
+         counted as an exclusion, and `passThroughUnresolved` names the members whose value the
+         reader could not follow at all. The single red arm is `passThroughUndeclaredInline`. */
       passThroughKeys: ptRows.length,
       passThroughForms: ptForms,
       passThroughUndeclaredInline: ptInlineRed.length,
@@ -3226,10 +3262,29 @@ if (DIRECT && process.argv.includes('--selftest')) {
     true
   );
   ck(
-    'a declaration with no realms at all is the render realm alone',
+    'a declaration with no realms at all is the render realm alone — the LIBRARY answer, for the three-argument path below',
     realmsFrom(R, {}, () => AR).map((x) => x.file),
     ['integrator-render.js']
   );
+  /* 🔴 …AND A GATE RUN REFUSES THAT SAME DECLARATION. The fallback above scored two export-only
+     cells green when the block went missing, because the refusal inside `realmsFrom` reads only the
+     set it built. The run site guards on this predicate instead. */
+  ck('a declaration with no readerRealms block is not a declared realm set', realmsDeclared({ surfaces: {} }), false);
+  ck('…nor is an empty block', realmsDeclared({ readerRealms: {} }), false);
+  ck('control · a block naming the render realm is declared', realmsDeclared({ readerRealms: { 'integrator-render.js': {} } }), true);
+  ck(
+    'the gate run refuses an undeclared realm set before it judges a key, and the refusal names the file',
+    (() => {
+      try {
+        declaredRealmsOrDie({ surfaces: {} }, 'tools/integrator-surface.json');
+        return 'no refusal';
+      } catch (e) {
+        return /tools\/integrator-surface\.json declares no `readerRealms`/.test(e.message) && /score every export-only key green/.test(e.message) ? 'refused by name' : `wrong message: ${e.message}`;
+      }
+    })(),
+    'refused by name'
+  );
+  ck('control · a declared block returns the realm set and never throws', Object.keys(declaredRealmsOrDie({ readerRealms: { 'integrator-render.js': {} } }, 'x')), ['integrator-render.js']);
   ck('…which is what a three-argument evaluate still judges against', evaluate(['alpha'], { alpha: 'card' }, R).realms, ['integrator-render.js']);
 
   /* --- a one-line return object, and whose shape it is ------------------------------- */
