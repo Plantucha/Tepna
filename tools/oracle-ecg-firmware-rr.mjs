@@ -132,6 +132,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { coverageIdentity, digestNights, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { printVerdict } from './verdict-emit.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOTS = ['/srv/data/tepna-corpus/smoketest-captures', join(HERE, '..', 'uploads', 'captures')];
@@ -1121,6 +1122,19 @@ function selftest() {
        carries an empty night list. The four above it each red under a named mutation (PR body). */
     ok(notANight(dead, []).length === 0, 'population: no enumeration names no removal');
   }
+
+  /* THE EXIT MAP, held against the five statuses the ladder publishes (Shrike report 405). Main's
+     scored path returned a literal 0, so the FAIL leg below was 0 there. */
+  ok(oracleExit({ status: 'FAIL' }, false) === 1, 'exit: an INVESTIGATE-band FAIL reaches the caller as 1');
+  ok(oracleExit({ status: 'NOT_RUN' }, true) === 2, 'exit: a NOT_RUN that could not read the corpus exits 2');
+  ok(oracleExit({ status: 'NOT_RUN' }, false) === 0, 'exit: the SAME NOT_RUN over a corpus it did read names an empty set and exits 0');
+  ok(oracleExit({ status: 'SHORTFALL' }, false) === 0, 'exit: a middle-band SHORTFALL is a reading, not a violation, and exits 0');
+  ok(oracleExit({ status: 'UNDERPOWERED' }, false) === 0, 'exit: an UNDERPOWERED thin corpus exits 0');
+  ok(oracleExit({ status: 'PASS' }, false) === 0, 'exit: a PASS exits 0');
+  ok(
+    ['FAIL', 'NOT_RUN', 'SHORTFALL', 'UNDERPOWERED', 'PASS'].every((st) => typeof oracleExit({ status: st }, false) === 'number'),
+    'CONTROL · all five statuses this ladder publishes return a number, so no leg above passed on undefined'
+  );
   console.log(fails.length ? `${fails.length} failed of ${ran}` : `all ${ran} selftests passed`);
   return fails.length ? 1 : 0;
 }
@@ -1199,8 +1213,10 @@ async function main(argv) {
        caller reads. Row 2026-09-04-respacc-empty-run-exits-zero records the same shape in a reporter
        whose empty run wrote no figures and still exited 0, and #2269 closed it the same way. 2 keeps
        FAIL's 1 distinct: 1 means the oracle scored nights and the criterion missed, 2 means it scored
-       none. The sibling `oracle-ppg-device-beats.mjs` already exits 2 on an absent root. */
-    return 2;
+       none. The sibling `oracle-ppg-device-beats.mjs` already exits 2 on an absent root. One map now
+       carries that rule for every tool: `couldNotLook` is what makes this NOT_RUN a 2, where an
+       empty but readable set earns 0. */
+    return oracleExit(v, true);
   }
   // one pair per night: the largest ECG file (the overnight session, not a fragment)
   const byNight = new Map();
@@ -1246,7 +1262,22 @@ async function main(argv) {
     printVerdict(verdict);
     printPopulation(population, popBefore, pairs);
   }
-  return 0;
+  /* 🔴 THE VERDICT NOW REACHES THE CALLER (Shrike report 405). This stood at `return 0`, so a FAIL
+     the criterion found was printed and then reported as a successful run, and an unattended caller
+     reads the code alone. The scored path read every night it could, so `couldNotLook` is false and
+     a NOT_RUN here names an empty set rather than a refusal. */
+  return oracleExit(verdict, false);
+}
+
+/* ONE NAMED MAP FOR BOTH EXITS, so the split above is a declaration a selftest can hold. The only
+   per-site choice is `couldNotLook`: the refusal path could not read the corpus at all, and the
+   scored path read every night it could, where a NOT_RUN names an empty set.
+
+   SHORTFALL NEEDS NO ENTRY, and the ladder above says why: this oracle FAILs on the INVESTIGATE
+   band, and its SHORTFALL is the middle band or an off-band secondary — a reading about the signal
+   rather than a criterion violation. UNDERPOWERED is the thin-corpus state and earns 0 as well. */
+function oracleExit(v, couldNotLook) {
+  return exitFor(v.status, { couldNotLook });
 }
 
 if (isCliEntry(import.meta.url)) main(process.argv.slice(2)).then((c) => process.exit(c));

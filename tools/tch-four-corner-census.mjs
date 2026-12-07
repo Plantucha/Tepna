@@ -59,6 +59,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { intersectSnapshots, populationVerdict, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const TOOL = 'tools/tch-four-corner-census.mjs';
@@ -1085,6 +1086,18 @@ function selftest() {
   ok('a night with every corner solved names none', nullCorners({ sigma: { h10: 1, verity: 2 } }).length === 0);
   ok('the prose holds no file name', !lines.includes('Polar_H10_AAA'));
 
+  /* THE EXIT MAP, held against the five statuses `censusVerdict` publishes (Shrike report 409). The
+     entry awaited `main` and set no code at all, so every one of these was 0 on main. */
+  ok('a night carrying an unnamed refusal exits 1', censusExit({ status: 'FAIL' }) === 1);
+  ok('a census that read NONE of its eligible nights could not look, and exits 2', censusExit({ status: 'UNKNOWN' }) === 2);
+  ok('a walked tree holding no four-corner night looked, found none, and exits 0', censusExit({ status: 'NOT_RUN' }) === 0);
+  ok('an UNDERPOWERED thin corpus is the expected state and exits 0', censusExit({ status: 'UNDERPOWERED' }) === 0);
+  ok('a PASS exits 0', censusExit({ status: 'PASS' }) === 0);
+  /* CONTROL over a NAMED SET: the five statuses this census can publish, each mapped to a number. */
+  ok(
+    'CONTROL · all five statuses this census publishes return a number, so no leg passed on undefined',
+    ['FAIL', 'UNKNOWN', 'NOT_RUN', 'UNDERPOWERED', 'PASS'].every((st) => typeof censusExit({ status: st }) === 'number')
+  );
   if (fail === 0) console.log(`\n✓ all ${pass} selftests passed`);
   else console.log(`\n✗ selftest — ${pass} passed, ${fail} failed`);
   process.exit(fail === 0 ? 0 : 1);
@@ -1104,7 +1117,7 @@ async function main() {
   if (argv.includes('--selftest')) return selftest();
   if (argv.includes('--verdict-sample')) {
     console.log(JSON.stringify(censusVerdict({ rows: [], excluded: [], eligible: 0, walked: 0 }), null, 1));
-    return;
+    return 0;
   }
   const captures = arg('--captures');
   const host = arg('--host');
@@ -1187,6 +1200,24 @@ async function main() {
   console.error('\n' + reportLines(scored, excluded, verdict).join('\n') + '\n');
   if (argv.includes('--json')) console.log(JSON.stringify({ verdict, rows: scored, populationStability: popStability, droppedForPopulationMove: dropped }, null, 1));
   else console.log(JSON.stringify(verdict));
+  /* 🔴 THE VERDICT NOW REACHES THE CALLER (Shrike report 409). The entry awaited `main` and set
+     no exit code, so a published FAIL — a night carrying an unnamed refusal — printed and then
+     reported a clean run.
+
+     NEITHER OF THE TWO ABSENCE STATUSES NEEDS AN OPTION HERE, and the criterion above says why.
+     NOT_RUN means no walked night holds all four corner roles, so the census read the tree and
+     found an empty eligible set: it looked, and 0 is right. UNKNOWN means it could read none of the
+     eligible nights, which is a failure to look, and the shared map exits 2 on it. UNDERPOWERED is
+     the expected state of a thin corpus and earns 0. */
+  return censusExit(verdict);
 }
 
-if (isCliEntry(import.meta.url)) await main();
+/* THE MAP IS NAMED, so the choice stated above is one a selftest can hold against the four statuses
+   this census publishes. */
+function censusExit(verdict) {
+  return exitFor(verdict.status);
+}
+
+/* `process.exitCode` RATHER THAN `process.exit`, because the verdict prints one line above. A write
+   to a piped stdout is asynchronous, and an immediate exit can cut it out of the pipe. */
+if (isCliEntry(import.meta.url)) process.exitCode = await main();

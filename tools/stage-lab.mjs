@@ -48,6 +48,7 @@ import * as Core from './stage-lab-core.mjs';
 import { makeRealm } from './nsrr-stage-validate.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { coverageIdentity, notCovered, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { makeRealm as makeEcgRealm } from './ecg-physionet-differential.mjs'; // v16: the suite's own Pan–Tompkins for ECG-derived pulse
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -921,14 +922,18 @@ async function cmdFormula(a) {
   labels.forEach((l, j) => console.log(l.padEnd(44) + F.coef.map((c) => c.w[j].toFixed(3).padStart(8)).join('')));
   console.log('intercept'.padEnd(44) + F.coef.map((c) => c.b.toFixed(3).padStart(8)).join(''));
   const main = results['challenge:formula+HMM'];
-  if (main)
-    emitVerdict(
-      { ...a, blocks: 'spo2-formula', cv: 'challenge(test)', extra: a.train },
-      [{ extra: train.length, kappa: main.kappa, ci: main.ci, shiftKappa: 0, plantFires: main.plantFires, recall: [] }],
-      main.n,
-      train.length
-    );
+  const v = main
+    ? emitVerdict(
+        { ...a, blocks: 'spo2-formula', cv: 'challenge(test)', extra: a.train },
+        [{ extra: train.length, kappa: main.kappa, ci: main.ci, shiftKappa: 0, plantFires: main.plantFires, recall: [] }],
+        main.n,
+        train.length
+      )
+    : null;
   if (a.out) writeFileSync(a.out, JSON.stringify({ formula: F, logT, logPrior, trainedOn: a.train.split(',').map((c) => c) }));
+  /* THE VERDICT TRAVELS BACK, so the entry can read it. A null here says this run published none,
+     and a run that judged nothing has nothing to report but a clean exit. */
+  return v;
 }
 
 /* ── megalab: every cohort pooled, SpO2 harmonised to one virtual oximeter (brief §6, v9) ──────────
@@ -1030,13 +1035,15 @@ function megalabSummary(a, dir) {
   report('  CV, all nights', cv);
   for (const j of jobs.filter((j) => j.job.startsWith('loco-'))) report(`cross-lab: train others -> ${j.job.slice(5)}`, j.out);
   const main = res.challenge;
-  if (main)
-    emitVerdict(
-      { ...a, blocks: 'spo2h-megalab', cv: 'megalab(challenge nights)', extra: 'all cohorts' },
-      [{ extra: 0, kappa: main.k, ci: main.ci, shiftKappa: 0, plantFires: main.fires, recall: [] }],
-      main.n,
-      cv.length
-    );
+  /* THE VERDICT TRAVELS BACK HERE TOO (Shrike report 402). */
+  return main
+    ? emitVerdict(
+        { ...a, blocks: 'spo2h-megalab', cv: 'megalab(challenge nights)', extra: 'all cohorts' },
+        [{ extra: 0, kappa: main.k, ci: main.ci, shiftKappa: 0, plantFires: main.fires, recall: [] }],
+        main.n,
+        cv.length
+      )
+    : null;
 }
 
 /* ── bench: several model families on IDENTICAL folds of the pooled cohorts (brief §8, v11) ──────────
@@ -1349,6 +1356,31 @@ async function cmdBench(a) {
    measured on ISRUC is 0.829, so half is 0.415. Judged on ALL pooled nights and reported per cohort. */
 export const BENCH_CRITERION = { name: 'pooled grouped-CV Cohen kappa >= half the human inter-scorer kappa (0.829 on ISRUC)', threshold: 0.415, unit: 'kappa', direction: 'gte' };
 
+/* 🔴 AN INVALID VERDICT IS NOT A VERDICT (Shrike report 402). Both emitters below printed the
+   contract errors to stderr and the run still exited 0, so an unattended caller read success over an
+   object the contract rejects. The object still prints, because a reader needs to see what was
+   wrong, and the refusal then travels as a throw the entry maps to 2 — the code the shared map gives
+   any status it cannot read. */
+class VerdictInvalid extends Error {}
+
+function outcomeExit(out) {
+  return out && out.schema === 'tepna.verdict/1' ? exitFor(out.status) : 0;
+}
+
+function publish(V, v) {
+  const ck = V.validate(v);
+  if (!ck.ok) {
+    /* THE REJECTED OBJECT GOES TO STDERR, never to stdout. A reader still needs to see what was
+       wrong, and stdout is the machine-read stream: an object the contract rejects, printed there
+       under the contract's own prefix, is the next tool's bad input. */
+    const msg = 'verdict does not validate: ' + ck.errors.join('; ');
+    console.error(msg + '\n  the object it rejected: ' + JSON.stringify(v));
+    throw new VerdictInvalid(msg);
+  }
+  console.log('VERDICT (tepna.verdict/1): ' + JSON.stringify(v));
+  return v;
+}
+
 function benchSummary(dir, tag = 'spo2h') {
   const jobs = readdirSync(dir)
     .filter((f) => f.endsWith('.json'))
@@ -1414,9 +1446,7 @@ function benchSummary(dir, tag = 'spo2h') {
     evidence: ['tools/stage-lab.mjs', 'briefs/STAGE-LAB-2026-09-27-BRIEF.md'],
     producedBy: { tool: 'tools/stage-lab.mjs', commit, commitReason: commit ? undefined : 'git unavailable' }
   });
-  const ck = V.validate(v);
-  if (!ck.ok) console.error('verdict does not validate: ' + ck.errors.join('; '));
-  console.log('VERDICT (tepna.verdict/1): ' + JSON.stringify(v));
+  return publish(V, v);
 }
 /* ── verdict (tepna.verdict/1). Criterion PRE-STATED in the brief: kappa >= 0.390 (the proprietary oximeter-only comparator,
    published offline decode, Challenge-2018 holdout — a CROSS-STUDY comparison), P1 plant must fire. ── */
@@ -1456,10 +1486,7 @@ function emitVerdict(a, results, nCv, nExtra, sample = false, skippedCaches = []
     evidence: ['tools/stage-lab.mjs', 'briefs/STAGE-LAB-2026-09-27-BRIEF.md'],
     producedBy: { tool: 'tools/stage-lab.mjs', commit, commitReason: commit ? undefined : sample ? '--verdict-sample: synthetic result, no code identity claimed' : 'git unavailable' }
   });
-  const ck = V.validate(v);
-  if (!ck.ok) console.error('verdict does not validate: ' + ck.errors.join('; '));
-  console.log('VERDICT (tepna.verdict/1): ' + JSON.stringify(v));
-  return v;
+  return publish(V, v);
 }
 
 /* ── selftest: the PIPELINE on synthetic nights (never evidence about staging accuracy — REM-STAGING
@@ -1546,6 +1573,33 @@ async function selftest() {
       rmSync(d, { recursive: true, force: true });
     }
   }
+
+  /* THE EXIT MAP AND THE REFUSAL (Shrike report 402). Every subcommand of main's copy exited 0 on
+     success, and an invalid verdict only warned, so each leg below was 0 there. */
+  ok(outcomeExit({ schema: 'tepna.verdict/1', status: 'FAIL' }) === 1, 'exit: a published FAIL reaches the caller as 1');
+  ok(outcomeExit({ schema: 'tepna.verdict/1', status: 'UNKNOWN' }) === 2, 'exit: the UNKNOWN of a shift plant that never fired exits 2');
+  ok(outcomeExit({ schema: 'tepna.verdict/1', status: 'PASS' }) === 0, 'exit: a PASS exits 0');
+  ok(outcomeExit(undefined) === 0 && outcomeExit({ k: 1 }) === 0, 'exit: a subcommand that judged nothing exits 0, and so does a non-verdict return');
+  ok(
+    ['PASS', 'FAIL', 'SHORTFALL', 'UNDERPOWERED', 'NOT_RUN', 'NOT_APPLICABLE', 'UNKNOWN'].every((st) => typeof outcomeExit({ schema: 'tepna.verdict/1', status: st }) === 'number'),
+    'CONTROL · all seven contract statuses return a number, so no leg above passed on undefined'
+  );
+  {
+    const V2 = require_(join(ROOT, 'verdict.js'));
+    const bad = { schema: 'tepna.verdict/1', gate: 'selftest-malformed', status: 'PASS' };
+    let threw = null;
+    try {
+      publish(V2, bad);
+    } catch (e) {
+      threw = e;
+    }
+    ok(threw instanceof VerdictInvalid, 'a verdict the contract rejects throws, so the entry can exit 2 rather than 0');
+    ok(V2.validate(bad).ok === false, 'CONTROL · the contract really rejects that object, so the throw above was earned');
+    ok(
+      emitVerdict({ blocks: 'spo2', cv: 'c', folds: 5 }, [{ kappa: 0.41, ci: [0.4, 0.42], plantFires: true, extra: 0 }], 5, 0, true).status === 'PASS',
+      'CONTROL · a valid verdict travels through the same publisher and is returned untouched'
+    );
+  }
   if (process.exitCode) console.error('\u2717 ' + n + ' assertion(s) ran, at least one failed');
   else console.log('\u2713 all ' + n + ' selftests passed');
 }
@@ -1584,8 +1638,26 @@ if (IS_CLI) {
     console.error('usage: stage-lab.mjs --selftest | features … | eval …  (see header)');
     process.exit(2);
   }
-  run().catch((e) => {
-    console.error(e.stack || e);
-    process.exit(1);
-  });
+  run()
+    .then((out) => {
+      /* 🔴 THE VERDICT NOW REACHES THE CALLER (Shrike report 402). Every subcommand exited 0 on
+         success, so a published FAIL printed and then reported a clean run.
+
+         ONLY FOUR SUBCOMMANDS PUBLISH A VERDICT. The feature and cache builders decide nothing, and
+         a run that judged nothing has nothing to report but a clean exit, so a non-verdict outcome
+         keeps 0. The UNKNOWN that `emitVerdict` publishes when the shift plant did not fire earns
+         the shared map's 2: a plant that stayed silent proved nothing either way. */
+      /* 🔴 A CODE ALREADY SET WINS. `selftest` reports its own failures by setting
+         `process.exitCode`, so an assignment here would turn a failing selftest into a clean run —
+         the very shape this fix exists to remove. A verdict's code is written only when it is
+         non-zero, and no subcommand that publishes one also sets a code of its own. */
+      const code = outcomeExit(out);
+      if (code) process.exitCode = code;
+    })
+    .catch((e) => {
+      console.error(e.stack || e);
+      /* An unreadable verdict is not a FAIL the criterion found. The tool could not publish a
+         judgement at all, so it exits 2, and any other throw stays 1. */
+      process.exit(e instanceof VerdictInvalid ? 2 : 1);
+    });
 }
