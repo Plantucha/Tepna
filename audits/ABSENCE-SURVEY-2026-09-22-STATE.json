@@ -25,7 +25,9 @@
  ],
  "counts": {
   "findings": 290,
-  "open": 80,
+  "rows": 292,
+  "halves": 2,
+  "open": 82,
   "fixed": 201,
   "accepted-with-reason": 9
  },
@@ -160,7 +162,7 @@
    "occurrence": 0,
    "surveyLine": 587,
    "state": "fixed",
-   "note": "fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: the recorded snippet collapses a multi-statement line, and `or b\"\"` is still present, 6 occurrences in the file (re-read 2026-12-06). That half is NOT covered by #3042 and the capture-host lane owns it."
+   "note": "fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered, and `_status_or_unanswered` returns that answered flag beside the parsed status. Re-read 2026-10-05 (Wren), re-read 2026-12-07 (Magpie). The second half of this position carries its own row, tagged `settings-send-unanswered`."
   },
   {
    "key": "176fd0f4a762",
@@ -996,7 +998,7 @@
    "occurrence": 0,
    "surveyLine": 187,
    "state": "fixed",
-   "note": "fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: `or b\"\"` is still present at this very line, `parse_settings_response(await cp.send(...) or b\"\")` (re-read 2026-12-06, 1 occurrence in the file). That half is NOT covered by #3042 and the capture-host lane owns it."
+   "note": "fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read — the status read now goes through `reply is not None` and publishes None. Re-read 2026-10-05 (Wren), re-read 2026-12-07 (Magpie). The second half of this position carries its own row, tagged `settings-send-unanswered`."
   },
   {
    "key": "dc5852859e57",
@@ -2862,6 +2864,30 @@
    "occurrence": 0,
    "surveyLine": 234,
    "state": "open"
+  },
+  {
+   "key": "6fa2b2dbfb01#settings-send-unanswered",
+   "file": "capture-host/probe_verity_survey.py",
+   "kind": "default-reads-as-measured",
+   "severity": "high",
+   "occurrence": 0,
+   "surveyLine": 587,
+   "half": "settings-send-unanswered",
+   "splitsKey": "6fa2b2dbfb01",
+   "state": "open",
+   "note": "the second half of the collapsed snippet, and NOT covered by #3042: the status path answers through `_status_or_unanswered`, while the SETTINGS path still turns an unanswered send into empty bytes — `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b\"\")`, and the two menu reads do the same with `reply or b\"\"`. Measured 2026-12-07 (Magpie) on `ac1b7232c`: `or b\"\"` holds 6 occurrences in this file, of which the settings send is the live one (a prose hint, the line was 352). The capture-host lane owns the repair."
+  },
+  {
+   "key": "21adb6465762#settings-send-unanswered",
+   "file": "capture-host/probe_verity_offline.py",
+   "kind": "default-reads-as-measured",
+   "severity": "medium",
+   "occurrence": 0,
+   "surveyLine": 187,
+   "half": "settings-send-unanswered",
+   "splitsKey": "21adb6465762",
+   "state": "open",
+   "note": "the second half of this position, and NOT covered by #3042: the STATUS read it fixed is a different statement from the SETTINGS read in the same block, and `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b\"\")` still turns an unanswered send into empty bytes, so an unread settings menu parses as a measured empty one. Measured 2026-12-07 (Magpie) on `ac1b7232c`: 1 occurrence of `or b\"\"` in this file, on that settings send (a prose hint, the line was 185 — the surveyed line 187 named the status read). The capture-host lane owns the repair."
   }
  ]
 }
