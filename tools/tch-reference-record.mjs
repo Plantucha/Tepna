@@ -66,6 +66,7 @@ import { BAND_ABS, BAND_REL, MIN_NIGHTS, PASS_FRAC, median, withinBand } from '.
 import { isCliEntry } from './argv-guard.mjs';
 import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
 import { LEDGER_PATH, PINNED_OPEN, parseRows } from './residue-ids.mjs';
+import { exitForAll } from './verdict-exit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -1126,6 +1127,19 @@ function selftest() {
     nothingScored({ claims: { nightsScored: null } }) && nothingScored({ claims: { nightsScored: 0 } }) && !nothingScored({ claims: { nightsScored: 24 } }),
     'the refusal reads zero and null as nothing scored, and 24 as scored'
   );
+
+  /* THE EXIT MAP OVER THE PUBLISHED LIST, and the tolerance it declares (Shrike report 408). Main
+     returned a literal 0, so every leg below was 0 there. */
+  ok(recordExit([{ status: 'FAIL' }]) === 1, 'exit: a published FAIL reaches the caller as 1');
+  ok(recordExit([{ status: 'PASS' }, { status: 'FAIL' }, { status: 'UNKNOWN' }]) === 1, 'exit: the WORST code wins over a list of four verdicts');
+  ok(recordExit([{ status: 'UNKNOWN' }]) === 0, 'exit: the tolerated UNKNOWN of a straddling CI is a reading, and exits 0');
+  ok(recordExit([{ status: 'UNDERPOWERED' }, { status: 'PASS' }]) === 0, 'exit: an UNDERPOWERED stratum beside a PASS exits 0');
+  ok(recordExit([]) === 2, 'exit: a record publishing NO verdict examined nothing, and exits 2');
+  ok(recordExit([{ status: 'PASS' }, { status: 'bogus' }]) === 2, 'exit: a status the contract does not name exits 2, never 0');
+  ok(
+    ['PASS', 'FAIL', 'SHORTFALL', 'UNDERPOWERED', 'NOT_RUN', 'NOT_APPLICABLE', 'UNKNOWN'].every((st) => typeof recordExit([{ status: st }]) === 'number'),
+    'CONTROL · all seven contract statuses return a number, so no leg above passed on undefined'
+  );
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${ran})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${ran}/${ran})`);
   return fails.length ? 1 : 0;
 }
@@ -1196,7 +1210,20 @@ async function main(argv) {
     for (const v of rec.result.verdicts) console.error(`  ${v.gate.padEnd(38)} ${v.status}${v.reason ? ' — ' + v.reason : ''}`);
     console.error(`  wrote ${[out, js].filter(Boolean).join(' + ')}`);
   }
-  return 0;
+  /* 🔴 EVERY PUBLISHED VERDICT NOW REACHES THE CALLER (Shrike report 408). This stood at
+     `return 0`, so the four statuses printed above were the only trace of a FAIL, and a caller that
+     reads the code saw a clean run. The worst code wins.
+
+     UNKNOWN IS TOLERATED HERE, AND THE HEADER PRE-STATES WHY: `bias-stratum` publishes UNKNOWN
+     whenever a judged corner's all-nights CI straddles zero, which is a reading ABOUT the nights
+     rather than a failure to look. UNDERPOWERED needs no entry, because it earns 0 everywhere and §4
+     names it the expected state of the solid stratum. */
+  return recordExit(rec.result.verdicts);
+}
+
+/* THE TOLERANCE IS A DECLARATION, so it sits in one named place a selftest can hold. */
+function recordExit(verdicts) {
+  return exitForAll(verdicts, { tolerate: ['UNKNOWN'] });
 }
 
 if (isCliEntry(import.meta.url)) main(process.argv.slice(2)).then((c) => process.exit(c));

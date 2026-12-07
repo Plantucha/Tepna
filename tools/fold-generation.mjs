@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, producedByOf, snapshotNights } from './corpus-scope-core.mjs';
 import { corpusPath } from './regen-goldens-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -1510,6 +1511,25 @@ function selftest() {
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+
+  /* THE TWO EXIT DECLARATIONS, held against the statuses each verdict publishes (Shrike report 401).
+     Against main's copy these cannot run at all: it carried no named map, and both `--recover`
+     paths wrote the same ternary while `--all` returned nothing. */
+  ok('recover · a SHORTFALL is declared a failure, so a record with no tree identity exits 1', recoverExit({ status: 'SHORTFALL' }) === 1);
+  ok('recover · its NOT_RUN names an empty set of records and exits 0', recoverExit({ status: 'NOT_RUN' }) === 0);
+  ok('recover · a PASS exits 0', recoverExit({ status: 'PASS' }) === 0);
+  const okId = { ok: true };
+  const badId = { ok: false, reason: 'absent root' };
+  ok('all · a SHORTFALL over live records exits 1', allExit({ status: 'SHORTFALL' }, okId) === 1);
+  ok('all · a NOT_RUN over a READABLE corpus looked, and exits 0', allExit({ status: 'NOT_RUN' }, okId) === 0);
+  ok('all · the SAME NOT_RUN over an unreadable corpus could not look, and exits 2', allExit({ status: 'NOT_RUN' }, badId) === 2);
+  ok('all · an UNKNOWN this clone cannot decide exits 2', allExit({ status: 'UNKNOWN' }, okId) === 2);
+  ok('all · a FAIL exits 1 whatever the corpus read', allExit({ status: 'FAIL' }, badId) === 1);
+  /* CONTROL over a NAMED SET: the five statuses either map can meet, none of them undefined. */
+  ok(
+    'CONTROL · every status both maps can publish returns a number, so no leg above passed on undefined',
+    ['PASS', 'SHORTFALL', 'NOT_RUN', 'UNKNOWN', 'FAIL'].every((st) => typeof recoverExit({ status: st }) === 'number' && typeof allExit({ status: st }, okId) === 'number')
+  );
   console.log(fail ? `\n${fail} FAILURE(S)` : `\nall ${pass} selftests passed`);
   return fail ? 1 : 0;
 }
@@ -1575,7 +1595,7 @@ function recoverMain(argv, commit) {
         2
       )
     );
-    return v.status === 'PASS' || v.status === 'NOT_RUN' ? 0 : 1;
+    return recoverExit(v);
   }
   console.log(`cut-tree recovery · ${RECORD_DIR}\n`);
   for (const r of rows) {
@@ -1596,7 +1616,19 @@ function recoverMain(argv, commit) {
   );
   if (v.reason) console.log(`  ${v.reason}`);
   console.log(written.length ? `  wrote ${written.length} record(s): ${written.join(', ')}` : '  nothing written (pass --write to apply)');
-  return v.status === 'PASS' || v.status === 'NOT_RUN' ? 0 : 1;
+  return recoverExit(v);
+}
+
+/* ONE DECLARATION FOR BOTH EXITS OF `--recover`, and the shared map reads it (Shrike report 401).
+   Two hand-rolled ternaries said the same thing twice, and a third status would have needed both.
+
+   SHORTFALL IS A FAILURE HERE, and it has to be declared: `recoverVerdict` publishes it when a
+   record carries no tree identity, which is the defect the gate exists to catch. The shared map
+   exits 0 on SHORTFALL by default, because other tools publish it over a thin but clean population.
+   Its NOT_RUN names an empty set — no record under the directory names the corpus root — so the run
+   read everything it could and `couldNotLook` stays false. */
+function recoverExit(v) {
+  return exitFor(v.status, { failOn: ['SHORTFALL'] });
 }
 
 /* `--era` · the census as a report, a written artifact, or a currency check. The artifact is
@@ -1609,6 +1641,14 @@ function eraMain(argv, commit) {
   const census = run.value;
   const verdict = eraVerdict(census, { commit });
   const target = join(ROOT, ERA_ARTIFACT);
+  /* 🔴 THE REFUSAL COMES FIRST (Shrike report 401). This guard sat below `--check`, `--write` and
+     `--json`, so a run over a census that could not read the corpus wrote the artifact and exited 0.
+     A `--write` in that state rewrote a measured file with a null result, and `--check` then held
+     the live tree against it. Nothing below may read `census` before this. */
+  if (!census.ok) {
+    console.error(`✗ ${SELF} --era: ${census.reason}`);
+    return 2;
+  }
   if (argv.includes('--check')) {
     if (!existsSync(target)) {
       console.error(`✗ ${ERA_ARTIFACT} is absent — run: node ${SELF} --era --write`);
@@ -1633,11 +1673,7 @@ function eraMain(argv, commit) {
   }
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ verdict, population: run.population }, null, 2));
-    return verdict.status === 'PASS' ? 0 : 1;
-  }
-  if (!census.ok) {
-    console.error(`✗ ${SELF} --era: ${census.reason}`);
-    return 2;
+    return exitFor(verdict.status);
   }
   console.log(`export era · ${census.root}\n`);
   console.log(`  ${census.exports.recorded} of ${census.exports.total} tracked export(s) sit in a stamped night, so a code digest names the fold that wrote them.`);
@@ -1662,8 +1698,8 @@ function main() {
   refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--json', '--all', '--recover', '--write', '--era', '--check'], string: ['--record'], positional: false }, { tool: 'fold-generation' });
   if (argv.includes('--selftest')) process.exit(selftest());
   const commit = gitCommitShort();
-  if (argv.includes('--recover')) process.exit(recoverMain(argv, commit));
-  if (argv.includes('--era')) process.exit(eraMain(argv, commit));
+  if (argv.includes('--recover')) return recoverMain(argv, commit);
+  if (argv.includes('--era')) return eraMain(argv, commit);
   if (argv.includes('--all') || argv.includes('--record')) {
     const run = withPopulation(TRIO, () => auditRecords({ commit: null }));
     const { identity, rows } = run.value;
@@ -1672,24 +1708,26 @@ function main() {
     const v = allVerdict(picked, identity, { commit });
     if (argv.includes('--json')) {
       console.log(JSON.stringify({ verdict: v, population: run.population }, null, 2));
-      return;
+      return allExit(v, identity);
     }
     console.log(`published-number corpus identity · ${identity.root} at the working tree\n`);
     for (const r of picked) console.log(`  ${(r.judged ? r.state : 'not judged').padEnd(12)}  ${r.name}${r.judged ? (r.detail ? `   (${r.detail})` : '') : `   (${r.why})`}`);
     console.log(`\n  ${v.status} — ${v.result?.resolving ?? 0} of ${v.population.checked} live record(s) re-resolve; ${v.population.excluded} of ${v.population.eligible} are out of scope.`);
     if (v.reason) console.log(`  ${v.reason}`);
     console.log(`  corpus-population ${run.population.status} over ${run.population.population.checked} night(s)${run.population.reason ? ` — ${run.population.reason}` : ''}`);
-    return;
+    return allExit(v, identity);
   }
   const run = withPopulation(TRIO, () => corpusIdentity(TRIO, { commit: null }));
   const identity = run.value;
-  if (argv.includes('--json')) {
-    console.log(JSON.stringify({ corpus: corpusBlock(identity), population: run.population }, null, 2));
-    return;
-  }
+  /* THE REFUSAL COMES FIRST HERE TOO. The `--json` branch sat above it, so a clone that cannot read
+     the corpus printed a null identity block and exited 0. */
   if (!identity.ok) {
     console.error(`✗ ${SELF}: ${identity.reason}`);
-    process.exit(2);
+    return 2;
+  }
+  if (argv.includes('--json')) {
+    console.log(JSON.stringify({ corpus: corpusBlock(identity), population: run.population }, null, 2));
+    return 0;
   }
   console.log(`corpus identity · ${identity.root}\n`);
   console.log(`  dataDigest      ${identity.dataDigest}   over ${identity.dataFiles} export file(s)`);
@@ -1699,6 +1737,23 @@ function main() {
   );
   console.log(`\n  Unstamped nights carry no generation and are named, never counted as one: ${identity.unstamped ? `${identity.unstampedNights.slice(0, 3).join(', ')}…` : 'none'}`);
   console.log(`  corpus-population ${run.population.status} over ${run.population.population.checked} night(s)${run.population.reason ? ` — ${run.population.reason}` : ''}`);
+  return 0;
 }
 
-if (isCliEntry(import.meta.url)) main();
+/* 🔴 THE `--all` VERDICT NOW REACHES THE CALLER (Shrike report 401). Both of its paths returned
+   undefined, so `main` exited 0 over a published SHORTFALL, and an unattended caller read the code
+   alone.
+
+   `allVerdict` PUBLISHES NOT_RUN OVER TWO DIFFERENT FACTS, and only one of them is a refusal: an
+   unreadable corpus, where `identity.ok` is false, against a readable corpus holding no live record
+   that names it. The first could not look and earns 2; the second looked and found an empty set.
+   Its UNKNOWN needs no entry: records that this clone cannot decide are a failure to look, and the
+   shared map already exits 2 on UNKNOWN. */
+function allExit(v, identity) {
+  return exitFor(v.status, { couldNotLook: !identity.ok, failOn: ['SHORTFALL'] });
+}
+
+/* `process.exitCode` RATHER THAN `process.exit`, because every path above prints first. A write to
+   a piped stdout is asynchronous, and an immediate exit can cut the verdict out of the pipe it was
+   written to. Setting the code lets node drain the stream and leave with it. */
+if (isCliEntry(import.meta.url)) process.exitCode = main();
