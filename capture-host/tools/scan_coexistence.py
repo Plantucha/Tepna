@@ -267,9 +267,11 @@ def verdict_sample() -> dict:
 
 
 async def _run(adapter: str, cycles: int, window: float, out_path: str) -> int:
-    """Alternate passive-scan windows and record their boundaries. Needs a radio; not unit-tested."""
+    """Alternate passive-scan windows and record their boundaries. A real window needs a radio; the
+    ledger, the kwargs and the silent-radio refusal are unit-tested with the scanner stubbed."""
     import asyncio
 
+    import capture
     from bleak import BleakScanner
 
     rows: list[dict] = []
@@ -286,10 +288,20 @@ async def _run(adapter: str, cycles: int, window: float, out_path: str) -> int:
                 # BleakScanner's overloads (5 errors from one line); `capture._cpap_ble_connect`
                 # carries the same note for BleakClient and solves it the same way — choose the call.
                 cb = lambda d, a: seen.add(d.address)  # noqa: E731
+                #
+                # ⚠️ `or_patterns` IS NOT OPTIONAL (2026-12-07). bleak's BlueZ backend raises
+                # BleakError('passive scanning mode requires bluez or_patterns') in the SCANNER
+                # CONSTRUCTOR, before any radio work, so a window built without the filter throws on
+                # the FIRST ON cycle — and because the ledger below is written only after every cycle
+                # returns, that throw also loses the OFF window already measured. The filter comes
+                # from `capture._passive_scan_kw`, which is one source with the presence scanner: a
+                # matrix window and a harvest window must filter identically, or the matrix certifies
+                # a radio configuration the daemon never uses.
+                bluez = capture._passive_scan_kw({})["bluez"]
                 scanner = (
-                    BleakScanner(detection_callback=cb, scanning_mode="passive", adapter=adapter)
+                    BleakScanner(detection_callback=cb, scanning_mode="passive", adapter=adapter, bluez=bluez)
                     if adapter
-                    else BleakScanner(detection_callback=cb, scanning_mode="passive")
+                    else BleakScanner(detection_callback=cb, scanning_mode="passive", bluez=bluez)
                 )
                 await scanner.start()
                 await asyncio.sleep(window)

@@ -169,7 +169,7 @@ def test_the_scan_loop_alternates_windows_and_refuses_a_silent_radio(tmp_path, m
     """`run` with the radio stubbed: the window ledger must alternate off/on, and a run that saw ZERO
     advertisements must exit non-zero — a verdict from that file would certify a radio that never
     transmitted, which is the vacuous pass this whole tool exists to avoid."""
-    import asyncio, json, sys, types
+    import asyncio, json
     from tools import scan_coexistence as sc
 
     class _Scanner:
@@ -182,7 +182,11 @@ def test_the_scan_loop_alternates_windows_and_refuses_a_silent_radio(tmp_path, m
         async def stop(self):
             pass
 
-    monkeypatch.setitem(sys.modules, "bleak", types.SimpleNamespace(BleakScanner=_Scanner))
+    # Patch the ATTRIBUTE, never the module: `capture._passive_scan_kw` imports `bleak.args.bluez`,
+    # and a SimpleNamespace stub hides it — the shape that let a patternless passive window ship.
+    import bleak
+
+    monkeypatch.setattr(bleak, "BleakScanner", _Scanner)
     real_sleep = asyncio.sleep  # capture BEFORE patching, or the lambda recurses
     monkeypatch.setattr(asyncio, "sleep", lambda *_a, **_k: real_sleep(0))
     out = tmp_path / "w.jsonl"
@@ -205,7 +209,7 @@ def test_a_population_too_small_to_have_a_gap_yields_no_rate():
 def test_a_scan_that_SAW_something_exits_0_and_main_dispatches_run(tmp_path, monkeypatch):
     """The control for the silent-radio refusal: sightings present ⇒ rc 0. Also drives `main`'s `run`
     branch, so the CLI dispatch is exercised rather than assumed."""
-    import asyncio, json, sys, types
+    import asyncio, json
     from tools import scan_coexistence as sc
 
     class _Dev:
@@ -221,7 +225,11 @@ def test_a_scan_that_SAW_something_exits_0_and_main_dispatches_run(tmp_path, mon
         async def stop(self):
             pass
 
-    monkeypatch.setitem(sys.modules, "bleak", types.SimpleNamespace(BleakScanner=_Scanner))
+    # Patch the ATTRIBUTE, never the module: `capture._passive_scan_kw` imports `bleak.args.bluez`,
+    # and a SimpleNamespace stub hides it — the shape that let a patternless passive window ship.
+    import bleak
+
+    monkeypatch.setattr(bleak, "BleakScanner", _Scanner)
     real_sleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda *_a, **_k: real_sleep(0))
     out = tmp_path / "w2.jsonl"
@@ -229,3 +237,56 @@ def test_a_scan_that_SAW_something_exits_0_and_main_dispatches_run(tmp_path, mon
     rows = [json.loads(ln) for ln in out.read_text().splitlines()]
     assert [r["sightings"] for r in rows] == [0, 1], "only the ON window sees anything"
     assert rows[1]["adapter"] == "hci9"
+
+
+def test_an_ON_window_carries_the_or_patterns_filter_the_BlueZ_backend_demands(tmp_path, monkeypatch):
+    """⚠️ The filter is a PRECONDITION, not a refinement: bleak's BlueZ backend raises
+    BleakError('passive scanning mode requires bluez or_patterns') inside the scanner CONSTRUCTOR, so a
+    patternless window throws on the first ON cycle and `_run` — which writes its ledger only after
+    every cycle returns — loses the OFF window it already measured. The stub below REFUSES exactly the
+    way that backend does, so this test fails if the filter stops being sent. It also pins the filter to
+    `capture._passive_scan_kw`, one source with the presence scanner."""
+    import asyncio, json
+
+    import bleak
+    from bleak.args.bluez import OrPattern
+    from bleak.exc import BleakError
+
+    import capture
+    import oxy_presence as OP
+    from tools import scan_coexistence as sc
+
+    seen_kw: list[dict] = []
+
+    class _Dev:
+        address = "AA:BB:CC:DD:EE:FF"
+
+    class _Scanner:
+        def __init__(self, **kw):
+            # the real BlueZScanner check, verbatim in effect
+            if kw.get("scanning_mode") == "passive" and not (kw.get("bluez") or {}).get("or_patterns"):
+                raise BleakError("passive scanning mode requires bluez or_patterns")
+            seen_kw.append(kw)
+            self.cb = kw["detection_callback"]
+
+        async def start(self):
+            self.cb(_Dev(), None)
+
+        async def stop(self):
+            pass
+
+    monkeypatch.setattr(bleak, "BleakScanner", _Scanner)
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(asyncio, "sleep", lambda *_a, **_k: real_sleep(0))
+    out = tmp_path / "w3.jsonl"
+    assert asyncio.run(sc._run("hci3", 1, 0.0, str(out))) == 0
+
+    assert len(seen_kw) == 1, "one scanner per ON window, and the OFF window builds none"
+    kw = seen_kw[0]
+    assert kw["scanning_mode"] == "passive" and kw["adapter"] == "hci3"
+    pats = kw["bluez"]["or_patterns"]
+    assert pats == capture._passive_scan_kw({})["bluez"]["or_patterns"], "one source with the daemon"
+    assert len(pats) == len(OP.passive_or_pattern_spec()) and all(isinstance(p, OrPattern) for p in pats)
+    assert kw["bluez"].keys() == {"or_patterns"}, "no adapter pin here — the matrix pins with `adapter=`"
+    rows = [json.loads(ln) for ln in out.read_text().splitlines()]
+    assert [r["sightings"] for r in rows] == [0, 1]
