@@ -251,16 +251,26 @@ export function unnamedRefusals(row) {
   return out;
 }
 
+/* One reason for every night a population move cost, so the verdict and the console agree. */
+export const POP_MOVE_REASON = 'the capture root moved under the run, so this night reaches no figure (population SHORTFALL)';
+
 /* ── 3 · THE VERDICT, UNDER THE PRE-STATED STATUS RULE ────────────────────────────────────────
    `checked + excluded = eligible` holds by construction: a night the census read is checked, a
    night it could not read is excluded with a reason. A PASS over `checked: 0` is invalid by the
-   verdict contract, and the NOT_RUN branch below is what an empty population produces instead. */
+   verdict contract, and the NOT_RUN branch below is what an empty population produces instead.
+
+   THE THIRD CASE IS A NIGHT THE RUN DROPPED. `rows` arrives POST-drop and `eligible` counts the
+   population BEFORE it, so a run whose capture root moved breaks the arithmetic by exactly the
+   number of nights the move cost. A dropped night was eligible and the census read it, so it joins
+   `excluded` under its own reason rather than vanishing from all three counts (§∅). */
 /**
  * @param {{rows:Array,excluded:Array,eligible:number,walked:number,at?:string,commit?:string,popStability?:object|null,dropped?:Array<string>}} a
  */
 export function censusVerdict(a) {
   const rows = a.rows || [];
-  const excluded = a.excluded || [];
+  const unread = a.excluded || [];
+  const dropped = (a.dropped || []).filter((n) => !unread.some((e) => e.night === n));
+  const excluded = [...unread, ...dropped.map((night) => ({ night, reason: POP_MOVE_REASON }))];
   const eligible = a.eligible == null ? rows.length + excluded.length : a.eligible;
   const broken = rows.filter((r) => unnamedRefusals(r).length > 0);
   const solved = rows.filter((r) => r.four && r.four.ok);
@@ -1067,6 +1077,34 @@ function selftest() {
   const vPop = censusVerdict({ rows: rdRows, excluded: [], eligible: 2, popStability: popS, dropped: ['2026-11-16'] });
   ok('the verdict carries the population move and the nights it cost', vPop.result.populationStability.status === 'SHORTFALL' && vPop.result.nightsDroppedForPopulationMove[0] === '2026-11-16');
   ok('a run whose population held still carries a null move, never a fabricated PASS', censusVerdict({ rows: rdRows, excluded: [], eligible: 2 }).result.populationStability === null);
+  /* THE ARITHMETIC A DROP USED TO BREAK. `rows` arrives POST-drop and `eligible` counts the
+     population BEFORE it, so a dropped night has to reach `excluded` or the three counts disagree
+     by exactly the number of nights the move cost. */
+  const vDrop = censusVerdict({ rows: [rdRows[0]], excluded: [], eligible: 2, popStability: popS, dropped: ['b'] });
+  ok(
+    'a dropped night joins excluded, so checked plus excluded equals eligible',
+    vDrop.population.checked + vDrop.population.excluded === vDrop.population.eligible && vDrop.population.excluded === 1,
+    JSON.stringify(vDrop.population)
+  );
+  ok(
+    'the dropped night is NAMED in the result, under the population-move reason',
+    vDrop.result.excludedNights.some((e) => e.night === 'b' && e.reason === POP_MOVE_REASON),
+    JSON.stringify(vDrop.result.excludedNights)
+  );
+  ok(
+    'a night the census could not read and the run then dropped is counted ONCE, under the first reason',
+    (() => {
+      const v2 = censusVerdict({ rows: [rdRows[0]], excluded: [{ night: 'b', reason: 'unreadable export' }], eligible: 2, popStability: popS, dropped: ['b'] });
+      return v2.population.excluded === 1 && v2.result.excludedNights.length === 1 && v2.result.excludedNights[0].reason === 'unreadable export';
+    })()
+  );
+  ok(
+    'CONTROL: a run that dropped nothing keeps the identity it always held',
+    (() => {
+      const v3 = censusVerdict({ rows: rdRows, excluded: [], eligible: 2 });
+      return v3.population.checked + v3.population.excluded === v3.population.eligible && v3.population.excluded === 0;
+    })()
+  );
 
   const rowD = nightRow('2026-11-21', pd, { four });
   ok('the prose names a multi-session role', /more than one session for forehead/.test(reportLines([rowD], [], vp).join('\n')));
