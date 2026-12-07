@@ -428,3 +428,45 @@ def test_a_COLD_cache_encodes_EVERY_record_once(monkeypatch):
     monkeypatch.setattr(E, "_encode_record", _spy)
     E.write_edf(_cache_brp(180), record_cache={})
     assert calls == [0, 1, 2], "a cold cache must encode every record"
+
+
+# A re-scale is invisible in the bytes: a build that scales the whole series again ships the same file.
+# These three legs read the `_digital` call COUNT, which is the only place the saving shows.
+def test_the_digital_builder_pads_a_partial_tail_like_the_physical_path():
+    """The pad value crosses `_digital` too. A builder that pads with a raw 0 writes the right byte only
+    while both specs happen to map 0.0 onto digital 0, and nothing in the spec promises that."""
+    flow = [0.03 * i - 0.4 for i in range(30)]
+    press = [4.0 + 0.1 * i for i in range(30)]
+    start = (2026, 1, 1, 0, 0, 0)
+    physical = E.write_edf(E.build_brp(flow, press, start, "S1", record_seconds=1))
+    digital = E.write_edf(E.build_brp(*E.brp_to_digital(flow, press), start, "S1", record_seconds=1, digital=True))
+    assert physical == digital, "the two paths must write one byte sequence, tail pad included"
+
+
+def test_the_digital_builder_scales_NOTHING_it_was_handed(monkeypatch):
+    """`brp_to_digital` already scaled the samples, so a `digital=True` build may touch `_digital` for the
+    two pad values alone. A build that re-scales its input is the quadratic cost this split removes."""
+    calls = []
+    real = E._digital
+    monkeypatch.setattr(E, "_digital", lambda *a: (calls.append(a[0]), real(*a))[1])
+    E.build_brp([0] * 50, [0] * 50, (2026, 1, 1, 0, 0, 0), "S1", record_seconds=1, digital=True)
+    assert len(calls) == 2, "one pad value per channel, and no sample"
+
+
+def test_CONTROL_the_physical_builder_still_scales_every_sample(monkeypatch):
+    """CONTROL. The count above means nothing without the count the physical entry point reads."""
+    calls = []
+    real = E._digital
+    monkeypatch.setattr(E, "_digital", lambda *a: (calls.append(a[0]), real(*a))[1])
+    E.build_brp([0.1] * 50, [5.0] * 50, (2026, 1, 1, 0, 0, 0), "S1", record_seconds=1)
+    assert len(calls) == 102, "50 flow samples, 50 pressure samples and the two pad values"
+
+
+def test_the_digital_pad_is_DERIVED_from_the_spec_never_a_literal_zero(monkeypatch):
+    """Both BRP specs map physical 0.0 onto digital 0 today, so a literal 0 writes the same byte and no
+    file can see the difference. This leg reads the DERIVATION: under a shifted scale the pad follows it."""
+    real = E._digital
+    monkeypatch.setattr(E, "_digital", lambda v, *a: 7 if v == 0.0 else real(v, *a))
+    edf = E.build_brp([11] * 5, [12] * 5, (2026, 1, 1, 0, 0, 0), "S1", record_seconds=1, digital=True)
+    assert edf.signals[0].samples == [11] * 5 + [7] * 20, "the flow tail must pad with the spec's own 0.0"
+    assert edf.signals[1].samples == [12] * 5 + [7] * 20, "and the pressure tail with its own"

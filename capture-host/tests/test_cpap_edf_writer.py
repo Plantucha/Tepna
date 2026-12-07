@@ -438,3 +438,21 @@ def test_the_sink_writes_the_record_LENGTH_it_was_built_with(tmp_path):
     assert written[244:252] == b"30.00   ", "the header must name the record length the sink carries"
     cold = cpap_edf.write_edf(cpap_edf.build_brp(flow, press, (2026, 12, 7, 22, 15, 3), "SN01", record_seconds=30))
     assert written == cold, "and the whole file must match a cold encode at that record length"
+
+
+def test_the_sink_SCALES_each_sample_once_however_many_rewrites_follow(monkeypatch, tmp_path):
+    """The whole point of holding DIGITAL samples. Byte equality cannot see a re-scale, because a rewrite
+    that scales the series again ships the same file; the cost shows in the `_digital` call count alone.
+    This feeds ten records, then counts what one more rewrite scales."""
+    sink = W.EdfSink(str(tmp_path), "SN01", flow_scale_verified=True, record_seconds=1)
+    sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
+    for sec in range(10):
+        sink.on_batch(_batch("2026-12-07T22:15:03", [0.01 * sec] * 25, [4.0 + 0.01 * sec] * 25))
+    calls = []
+    real = cpap_edf._digital
+    monkeypatch.setattr(cpap_edf, "_digital", lambda *a: (calls.append(a[0]), real(*a))[1])
+    sink.on_batch(_batch("2026-12-07T22:15:03", [0.5] * 25, [9.0] * 25))
+    assert sink._flushed_records == 11, "the batch must have triggered a rewrite, or this test counts nothing"
+    # The arriving batch carries 25 flow and 25 pressure samples, and the rewrite derives one pad value
+    # per channel. The 250 samples already on disk must cost nothing.
+    assert len(calls) == 52, "a rewrite must scale the arriving batch alone, never the samples on disk"
