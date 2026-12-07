@@ -402,43 +402,16 @@ function applyAgeNorms(useIdeal) {
   updateProfile();
 }
 
-function updateProfile() {
-  // Persist to the shared DexProfile record (key `tepna_profile`) — identity unified
-  // across the suite. Override fields keep `0 = auto` (stored only when set).
-  // Skipped during load (`_hrvLoading`) so HTML defaults never contaminate the record.
-  if (DXP()) {
-    /* `prof_age` is absent from HRVDex.src.html (unified panel, 2026-08-19) so this branch does
-       not run on the current surface; the DexProfile record is written by the panel itself. Guard
-       kept for the restored-surface case — see applyAgeNorms above. */
-    if (!_hrvLoading && document.getElementById('prof_age'))
-      try {
-        const g = (id) => {
-          const e = document.getElementById(id);
-          return e ? e.value : '';
-        };
-        const num = (v) => {
-          const n = parseFloat(v);
-          return isFinite(n) ? n : null;
-        };
-        DXP().setManual('age', num(g('prof_age')));
-        DXP().setManual('sex', g('prof_sex'));
-        DXP().setManual('weight', num(g('prof_weight')));
-        DXP().setManual('height', num(g('prof_height')));
-        DXP().setManual('sbp', num(g('prof_sbp')));
-        DXP().setManual('dbp', num(g('prof_dbp')));
-        DXP().setManual('vo2', num(g('prof_vo2gt')) > 0 ? num(g('prof_vo2gt')) : null);
-        DXP().setManual('hrMax', num(g('prof_hrmax')) > 0 ? num(g('prof_hrmax')) : null);
-        DXP().setManual('hrRest', num(g('prof_hrrest')) > 0 ? num(g('prof_hrrest')) : null);
-        DXP().setManual('elevation', num(g('prof_elev')));
-      } catch {}
-  } else {
-    PROFILE_KEYS.forEach((k) => {
-      const el = document.getElementById(k);
-      if (el) localStorage.setItem(k, el.value);
-    });
-  }
-
-  const p = getProfile();
+/* HPD-1 — THE DERIVED PANEL IS NOW READABLE WITHOUT A DOM. Every figure below was computed
+   inside `updateProfile`, which returns at `getElementById('profileDerived')` before it reaches
+   any of them, so the headless lane could assert the §∅ gates only by regex over this file's own
+   source. BPD-1 measured what a source pin cannot see: main's copy passed every shape leg while
+   the producer published a population mean as the reader's own measurement. So the derivation and
+   the row set move here, pure over the profile record and the heart rates the loaded rows carry,
+   and `updateProfile` renders what this returns. The DOM lookup and its early return stay where
+   they were, so nothing after them runs in a case where it did not run before.
+   Board finding 13881 asked for one behavioural leg per derived figure; this is the seam it needs. */
+function hrvDerivedRows(p, hrVals) {
   /* ∅ — which of the typed measurements the wearer actually entered. Every refusal below reads this
      and never the substituted number. See `_profDerivable` above for the row and the finding. */
   const _dv = _profDerivable(p);
@@ -465,7 +438,7 @@ function updateProfile() {
      below, this value's only other consumer, writes `window._projVO2`, which has NO READER
      repo-wide (verified today; the comment at :89 measured the same on 2026-09-05). With `_hrRest0`
      null that branch simply does not run. */
-  const _hrRestVals = typeof allRows !== 'undefined' && allRows ? allRows.map((r) => r._hr).filter((v) => Number.isFinite(v)) : [];
+  const _hrRestVals = (hrVals || []).filter((v) => Number.isFinite(v));
   const _hrRest0 = _hrRestVals.length ? Math.round(_hrRestVals.reduce((s, v) => s + v, 0) / _hrRestVals.length) : null;
   const hrmaxValid = p.hrmax_manual > 0 && p.hrmax_manual >= 140 && (_hrRest0 == null || p.hrmax_manual > _hrRest0 + 45);
   const hrmaxRejected = p.hrmax_manual > 0 && !hrmaxValid;
@@ -625,63 +598,182 @@ function updateProfile() {
     return vo2 >= pts[pts.length - 1][0] ? 99 : 1;
   }
   const vo2Perc = vo2Percentile(p.vo2gt, p.age, p.sex);
-
-  // Render derived — O2Ring grouped structure
-  const d = document.getElementById('profileDerived');
-  if (!d) return;
   const bmiCat = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese';
   const _inch = (p.height / 2.54).toFixed(0);
-  const di = (label, val, f) => `<div class="prof-derived-item"><b>${label}</b> ${val}${f ? `<span class="pdi-formula">${f}</span>` : ''}</div>`;
   /* ∅ — the refusal text each card shows in place of a number nobody entered. It names the input,
      so the reader learns WHICH measurement the panel waits for. */
   const _ab = (what) => 'no ' + what + ' entered';
   const _bapOk = bap_full != null && _dv.age && _dv.bp && _dv.height && _dv.weight;
-  const grp = (label, items) => `<div class="pd-group"><span class="pd-group-label">${label}</span><div class="pd-group-grid">${items}</div></div>`;
-  d.innerHTML =
-    grp(
-      'Body composition',
-      di(
-        'BMI',
-        _dv.height && _dv.weight ? bmi.toFixed(1) + ' (' + bmiCat + ')' : '—',
-        _dv.height && _dv.weight ? 'kg ÷ m² = ' + p.weight + ' ÷ ' + (p.height / 100).toFixed(2) + '²' : _ab('height or weight')
-      ) +
-        di('IBW', _dv.height ? ibw.toFixed(1) + ' kg' : '—', _dv.height ? 'Devine: ' + (p.sex === 'M' ? '50' : '45.5') + ' + 2.3·(' + _inch + 'in−60)' : _ab('height')) +
-        di('BSA', _dv.height && _dv.weight ? bsa.toFixed(2) + ' m²' : '—', _dv.height && _dv.weight ? 'DuBois: √(' + p.height + '·' + p.weight + '/3600)' : _ab('height or weight')) +
-        di(
-          'BMR',
-          _dv.height && _dv.weight && _dv.age ? bmr + ' kcal' : '—',
-          _dv.height && _dv.weight && _dv.age ? 'Mifflin: 10·w+6.25·h−5·a' + (p.sex === 'M' ? '+5' : '−161') : _ab('height, weight or age')
-        )
-    ) +
-    grp(
-      'Cardiovascular',
-      di(
-        'HRmax',
-        hrmaxValid || _dv.age ? hrmax + ' bpm' : '—',
-        hrmaxRejected ? (_dv.age ? '⚠ entry low → Tanaka 208−0.7·' + p.age : '⚠ entry low, and ' + _ab('age')) : hrmaxValid ? 'your entry' : _dv.age ? 'Tanaka: 208−0.7·' + p.age : _ab('age')
-      ) +
-        di('MAP', _dv.bp ? map_ + ' mmHg' : '—', _dv.bp ? 'DBP + ⅓(SBP−DBP)' : _ab('blood pressure')) +
-        di('Pulse pressure', _dv.bp ? pp + ' mmHg' : '—', _dv.bp ? 'SBP − DBP = ' + p.sbp + '−' + p.dbp : _ab('blood pressure')) +
-        di('BAP (full)', _bapOk ? bap_full : '—', _bapOk ? 'Baevsky 1984 regression' : bap_full == null ? 'no resting HR measured' : _ab('age, blood pressure or a body measurement'))
-    ) +
-    grp(
-      'Respiratory / fitness',
-      di('VO₂ absolute', _dv.weight ? vo2_abs : '—', p.vo2gt > 0 ? (_dv.weight ? 'VO₂·weight/1000 = ' + p.vo2gt + '·' + p.weight + '/1000' : _ab('weight')) : 'enter VO₂max ground truth') +
-        di('VO₂ category', _dv.age ? vo2CatStr : '—', _dv.age ? 'ACSM age·sex norms' : _ab('age')) +
-        di(
-          'VO₂ percentile',
-          _dv.age && vo2Perc != null ? '~' + vo2Perc + 'th' : '—',
-          _dv.age ? 'Cooper bands (' + (p.age < 30 ? '20s' : p.age < 40 ? '30s' : p.age < 50 ? '40s' : p.age < 60 ? '50s' : '60+') + ' ' + (p.sex === 'M' ? 'M' : 'F') + ')' : _ab('age')
-        )
-    );
-
   // Altitude factor for the VO₂ projection below. The lbl_* field hints that used to
   // render here were removed 2026-08-19: HRVDex.src.html defines no lbl_ id at all, so
   // every write was a guarded no-op (DEAD-FIELD-HINTS-FLEET-2026-08-19-BRIEF.md).
   // §∅ — the same explicit absent-elevation guard as `_altF` above; an absent elevation answers 1.
   const altFactor = p.elev == null || !isFinite(p.elev) ? 1 : p.elev <= 1500 ? 1 : Math.max(0.55, 1 - ((p.elev - 1500) / 300) * 0.01);
+  const groups = [
+    {
+      label: 'Body composition',
+      items: [
+        {
+          label: 'BMI',
+          value: _dv.height && _dv.weight ? bmi.toFixed(1) + ' (' + bmiCat + ')' : '—',
+          formula: _dv.height && _dv.weight ? 'kg ÷ m² = ' + p.weight + ' ÷ ' + (p.height / 100).toFixed(2) + '²' : _ab('height or weight')
+        },
+        {
+          label: 'IBW',
+          value: _dv.height ? ibw.toFixed(1) + ' kg' : '—',
+          formula: _dv.height ? 'Devine: ' + (p.sex === 'M' ? '50' : '45.5') + ' + 2.3·(' + _inch + 'in−60)' : _ab('height')
+        },
+        {
+          label: 'BSA',
+          value: _dv.height && _dv.weight ? bsa.toFixed(2) + ' m²' : '—',
+          formula: _dv.height && _dv.weight ? 'DuBois: √(' + p.height + '·' + p.weight + '/3600)' : _ab('height or weight')
+        },
+        {
+          label: 'BMR',
+          value: _dv.height && _dv.weight && _dv.age ? bmr + ' kcal' : '—',
+          formula: _dv.height && _dv.weight && _dv.age ? 'Mifflin: 10·w+6.25·h−5·a' + (p.sex === 'M' ? '+5' : '−161') : _ab('height, weight or age')
+        }
+      ]
+    },
+    {
+      label: 'Cardiovascular',
+      items: [
+        {
+          label: 'HRmax',
+          value: hrmaxValid || _dv.age ? hrmax + ' bpm' : '—',
+          formula: hrmaxRejected
+            ? _dv.age
+              ? '⚠ entry low → Tanaka 208−0.7·' + p.age
+              : '⚠ entry low, and ' + _ab('age')
+            : hrmaxValid
+              ? 'your entry'
+              : _dv.age
+                ? 'Tanaka: 208−0.7·' + p.age
+                : _ab('age')
+        },
+        { label: 'MAP', value: _dv.bp ? map_ + ' mmHg' : '—', formula: _dv.bp ? 'DBP + ⅓(SBP−DBP)' : _ab('blood pressure') },
+        { label: 'Pulse pressure', value: _dv.bp ? pp + ' mmHg' : '—', formula: _dv.bp ? 'SBP − DBP = ' + p.sbp + '−' + p.dbp : _ab('blood pressure') },
+        {
+          label: 'BAP (full)',
+          value: _bapOk ? bap_full : '—',
+          formula: _bapOk ? 'Baevsky 1984 regression' : bap_full == null ? 'no resting HR measured' : _ab('age, blood pressure or a body measurement')
+        }
+      ]
+    },
+    {
+      label: 'Respiratory / fitness',
+      items: [
+        {
+          label: 'VO₂ absolute',
+          value: _dv.weight ? vo2_abs : '—',
+          formula: p.vo2gt > 0 ? (_dv.weight ? 'VO₂·weight/1000 = ' + p.vo2gt + '·' + p.weight + '/1000' : _ab('weight')) : 'enter VO₂max ground truth'
+        },
+        { label: 'VO₂ category', value: _dv.age ? vo2CatStr : '—', formula: _dv.age ? 'ACSM age·sex norms' : _ab('age') },
+        {
+          label: 'VO₂ percentile',
+          value: _dv.age && vo2Perc != null ? '~' + vo2Perc + 'th' : '—',
+          formula: _dv.age ? 'Cooper bands (' + (p.age < 30 ? '20s' : p.age < 40 ? '30s' : p.age < 50 ? '40s' : p.age < 60 ? '50s' : '60+') + ' ' + (p.sex === 'M' ? 'M' : 'F') + ')' : _ab('age')
+        }
+      ]
+    }
+  ];
+  /* The scalars travel beside the rows because the zone table and the VO₂ projection in
+     `updateProfile` read them, and because a leg that asserts a printed string learns nothing about
+     the number behind it. `hrRestN` is the count the Karvonen caption states (PFN-1). */
+  return {
+    groups,
+    _dv,
+    bmi,
+    bmiCat,
+    bsa,
+    ibw,
+    tanaka,
+    hrmax,
+    hrmaxValid,
+    hrmaxRejected,
+    map_,
+    pp,
+    bmr,
+    hrRest,
+    hrRestN: _hrRestVals.length,
+    hrr,
+    z1_lo,
+    z1_hi,
+    z2_lo,
+    z2_hi,
+    z3_lo,
+    z3_hi,
+    z4_lo,
+    z4_hi,
+    z5_lo,
+    vo2_abs,
+    vo2CatStr,
+    vo2Perc,
+    bapFull: bap_full,
+    bapOk: _bapOk,
+    altFactor
+  };
+}
+
+function updateProfile() {
+  // Persist to the shared DexProfile record (key `tepna_profile`) — identity unified
+  // across the suite. Override fields keep `0 = auto` (stored only when set).
+  // Skipped during load (`_hrvLoading`) so HTML defaults never contaminate the record.
+  if (DXP()) {
+    /* `prof_age` is absent from HRVDex.src.html (unified panel, 2026-08-19) so this branch does
+       not run on the current surface; the DexProfile record is written by the panel itself. Guard
+       kept for the restored-surface case — see applyAgeNorms above. */
+    if (!_hrvLoading && document.getElementById('prof_age'))
+      try {
+        const g = (id) => {
+          const e = document.getElementById(id);
+          return e ? e.value : '';
+        };
+        const num = (v) => {
+          const n = parseFloat(v);
+          return isFinite(n) ? n : null;
+        };
+        DXP().setManual('age', num(g('prof_age')));
+        DXP().setManual('sex', g('prof_sex'));
+        DXP().setManual('weight', num(g('prof_weight')));
+        DXP().setManual('height', num(g('prof_height')));
+        DXP().setManual('sbp', num(g('prof_sbp')));
+        DXP().setManual('dbp', num(g('prof_dbp')));
+        DXP().setManual('vo2', num(g('prof_vo2gt')) > 0 ? num(g('prof_vo2gt')) : null);
+        DXP().setManual('hrMax', num(g('prof_hrmax')) > 0 ? num(g('prof_hrmax')) : null);
+        DXP().setManual('hrRest', num(g('prof_hrrest')) > 0 ? num(g('prof_hrrest')) : null);
+        DXP().setManual('elevation', num(g('prof_elev')));
+      } catch {}
+  } else {
+    PROFILE_KEYS.forEach((k) => {
+      const el = document.getElementById(k);
+      if (el) localStorage.setItem(k, el.value);
+    });
+  }
+
+  const p = getProfile();
+  /* The resting heart rates the loaded rows carry. The mean, the plausibility guard it feeds and
+     every §∅ refusal live in `hrvDerivedRows` above; this arm only reads the realm global. */
+  const _hrVals = typeof allRows !== 'undefined' && allRows ? allRows.map((r) => r._hr) : [];
+  const D = hrvDerivedRows(p, _hrVals);
+  const _dv = D._dv;
+  const _hrRest0 = D.hrRest;
+  const hrRest = D.hrRest;
+  const hrmax = D.hrmax;
+  const altFactor = D.altFactor;
+  /* The Karvonen boundaries and the caption's own n, which the zone table below prints. */
+  const { hrRestN, z1_lo, z1_hi, z2_lo, z2_hi, z3_lo, z3_hi, z4_lo, z4_hi, z5_lo } = D;
+
+  // Render derived — O2Ring grouped structure
+  const d = document.getElementById('profileDerived');
+  if (!d) return;
+  const di = (label, val, f) => `<div class="prof-derived-item"><b>${label}</b> ${val}${f ? `<span class="pdi-formula">${f}</span>` : ''}</div>`;
+  const grp = (label, items) => `<div class="pd-group"><span class="pd-group-label">${label}</span><div class="pd-group-grid">${items}</div></div>`;
+  d.innerHTML = D.groups.map((g) => grp(g.label, g.items.map((it) => di(it.label, it.value, it.formula)).join(''))).join('');
+
   /* 🔴 THE COMMENT HERE WAS FALSE AND IS THE REASON THIS ROW EXISTS. It read "consumed by VO₂
-     projection". No VO₂ projection reads it: the projection six lines below uses the LOCAL `altFactor`,
+     projection". No VO₂ projection reads it: the projection below uses the LOCAL `altFactor`, which
+     `hrvDerivedRows` returns beside the rows,
      and `_hrvProfileAlt` occurs repo-wide at exactly three sites — this line plus its inlined copies in
      `HRVDex.html` and `docs/HRVDex.html`. A comment asserting a consumer is what stops the next reader
      from checking, which is the one failure a producing file cannot see about itself. */
@@ -709,7 +801,7 @@ function updateProfile() {
        `hrRest` is the MEAN of the rows that carry a heart rate, and this file holds a SECOND
        resting-HR definition (the morning median at `:48`). The caption said neither, so a reader
        could not tell which statistic moved the bands, nor over how many rows. */
-    const zCap = 'Karvonen HR Zones · HRrest ' + hrRest + ' bpm (mean of ' + _hrRestVals.length + ' row' + (_hrRestVals.length === 1 ? '' : 's') + ' carrying one)';
+    const zCap = 'Karvonen HR Zones · HRrest ' + hrRest + ' bpm (mean of ' + hrRestN + ' row' + (hrRestN === 1 ? '' : 's') + ' carrying one)';
     document.getElementById('profileZones').innerHTML =
       '<div class="prof-zone-label-sm">' +
       zCap +
@@ -829,6 +921,7 @@ function hrvSpanPhrase(nRows, span) {
 }
 
 Object.assign(window, {
+  hrvDerivedRows,
   inferFromData,
   hrvDaySpan,
   hrvSpanPhrase,

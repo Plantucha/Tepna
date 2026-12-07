@@ -3949,6 +3949,13 @@ async function main() {
     QrsEquiv: ctx.QrsEquiv,
     HrvCalcVo2Cat: ctx.calcVo2Cat,
     HrvGetAgeBand: ctx.getAgeBand,
+    /* HPD-1 · the derived PANEL, pure. Every figure it returns was unreachable here, because
+       `updateProfile` returns at `getElementById('profileDerived')` before it computes any of
+       them, so each §∅ gate on the panel could only be asserted by regex over the file's own
+       source. `getProfile` travels beside it: the row set must be read over the REAL cascade,
+       which is the one thing a source pin cannot see (BPD-1). */
+    HrvDerivedRows: ctx.hrvDerivedRows,
+    HrvGetProfile: ctx.getProfile,
     /* PFN-1 · the two pure halves of the HRVDex profile banner, and the OxyDex pool phrase. Each
        surfaced figure names the population behind it, and each of these is reachable with no DOM. */
     HrvDaySpan: ctx.hrvDaySpan,

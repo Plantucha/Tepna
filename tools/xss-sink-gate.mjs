@@ -379,6 +379,12 @@ export const ALLOW = [
     match: 'body.innerHTML = _stageNetInner(r)',
     reason:
       'the two writes of the built-in stage network card, read when the card was added: the first draw and the late draw from the queue. _stageNetInner assembles markup, so the sink cannot escape its argument. Inside it every string goes through escapeHTML: the refusal text, the model id, the release, the licence, the first refusal reason and each limits sentence. The counts and the epoch width are numbers. The badge is evBadge over a registry key. The strip is UI.hypnogram over stage names that _stageCase made from the four class names of the model block. The answer comes from the model block this page inlines and from the beat series of the night, so no filename and no other input string reaches the builder.'
+  },
+  {
+    file: 'hrvdex-profile.js',
+    match: 'd.innerHTML = D.groups.map(',
+    reason:
+      'the one sink for the derived profile panel, read when HPD-1 moved the eleven rows into the pure hrvDerivedRows and left the render here. The two builders, grp and di, assemble markup, so the sink cannot escape its argument. Every value the rows interpolate is a number or a literal of this file. The eleven labels and the three group labels are literals. Each value cell is Number.toFixed output, an integer, the toFixed string bap_full, or the em dash. Each formula cell is a literal sentence, the literal _ab text over a literal field name, a decade or sex label chosen from literals, or a profile number. getProfile builds age, weight, height, sbp, dbp and vo2gt through its own n() and parseFloat, so each one is a number. bmiCat is one of four literal band names and vo2CatStr is one of calcVo2Cat own band names or its literal prompt. p.sex is a comparison key and never reaches the markup, so no filename and no other input string reaches the call.'
   }
 ];
 
