@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**393 tools** · 392 with a purpose line · **1 without**
+**395 tools** · 394 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -385,6 +385,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`validate-exports.mjs`](../tools/validate-exports.mjs) | run the SHIPPED `validateNodeExport()` over every committed node export. |
 | [`verdict-adoption.mjs`](../tools/verdict-adoption.mjs) | THE VERDICT-CONTRACT ADOPTION GATE — every producer of a verdict word, enumerated and binned, as an EQUALITY (VERDICT-CONTRACT §3 / §3b step 2). |
 | [`verdict-emit.mjs`](../tools/verdict-emit.mjs) | ONE tepna.verdict/1 OBJECT, BUILT AND VALIDATED — the four lines every adopting tool would otherwise copy (VERDICT-CONTRACT §1/§2). |
+| [`verdict-exit.mjs`](../tools/verdict-exit.mjs) | THE EXIT CODE A `tepna.verdict/1` STATUS EARNS — one map, so a decision reaches a caller that reads nothing else. |
 | [`verdict-undeclared.mjs`](../tools/verdict-undeclared.mjs) | THE VERDICT OBJECT FOR A STATISTIC THAT HAS NO PRE-STATED BAND — tepna.verdict/1, status UNKNOWN. |
 | [`verified-by-core.mjs`](../tools/verified-by-core.mjs) | A DONE BRIEF NAMES THE TEST THAT PROVES IT (briefs/BRIEF-TEST-LINKS-2026-12-04-BRIEF.md). |
 | [`verify-draft-kills.mjs`](../tools/verify-draft-kills.mjs) | does a drafted assertion, AS WRITTEN, actually kill its mutant? |
@@ -405,5 +406,6 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`xerj-bench.mjs`](../tools/xerj-bench.mjs) | xerj-bench — score bge-alone vs hybrid vs xerj-BM25 on REAL past Rule-0 queries. |
 | [`xerj-load.mjs`](../tools/xerj-load.mjs) | xerj-load — write doc-search's EXISTING chunks and cached bge-m3 vectors into a xerj index carrying a `dense_vector` mapping, so one engine can serve BM25 + kNN + hybrid in one request. |
 | [`xerj-query.mjs`](../tools/xerj-query.mjs) | xerj-query — ask the hybrid index (BM25 + bge-m3 kNN, one request) and print the enclosing passage. |
+| [`xmt-ground-truth.mjs`](../tools/xmt-ground-truth.mjs) | THE EXPECTED VERDICTS FOR `xmt-fixture.js`, IN A FORM A RUN CAN BE COMPARED AGAINST. |
 | [`xss-sink-gate.mjs`](../tools/xss-sink-gate.mjs) | #3318/#3343 fixed XSS sinks by routing all untrusted strings through the canonical escaper (dex-escape.js: escapeHTML). |
 | [`zotero-fill.mjs`](../tools/zotero-fill.mjs) | ZOTERO FILL — the citation ledger, pushed into the owner's reference library as first-class records. |
