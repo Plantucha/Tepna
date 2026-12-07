@@ -714,7 +714,10 @@ export function evalPoint(ctx, recs, params, std, blFor, refDepth) {
      nothing read it. The CONSTANT family (`cov === 'none'`, or any point with `b === 0`) needs no
      standardiser, because `effectiveDrop` never reads one there, so it keeps the old path.
      Shrike report 404 A1. */
-  const needsStd = (params.cov || 'none') !== 'none' && (params.b || 0) !== 0;
+  /* An absent slope is the constant model here, exactly as `effectiveDrop` reads it — the two must
+     agree, or a point would refuse for a standardiser the drop never consults. */
+  const slope = Number.isFinite(params.b) ? params.b : 0;
+  const needsStd = (params.cov || 'none') !== 'none' && slope !== 0;
   if (needsStd && !(std && Number.isFinite(std.centre) && Number.isFinite(std.scale) && std.n > 0))
     return { ok: false, refusals: [`no standardiser for cov=${params.cov} — ${std ? 'fitted over ' + std.n + ' covariate value(s)' : 'absent'}`] };
   const stdv = std || { centre: 0, scale: 1 };
