@@ -81242,7 +81242,7 @@
       );
       T.ok(
         "the panel's own VO2 rows still refuse on the same fact, so one app gives one answer",
-        /di\('VO₂ category', _dv\.age \?/.test(pSrc),
+        /label: 'VO₂ category', value: _dv\.age \?/.test(pSrc),
         'hrvdex-profile.js no longer gates the VO₂ category row on _dv.age'
       );
       T.ok('and the inference road still withholds a prefill that rests on the default age', /_vo2OnDefaultAge \? null : vo2Est/.test(pSrc), 'hrvdex-profile.js no longer guards the VO₂ prefill');
@@ -135842,8 +135842,10 @@
      The five per-node profile engines carry ~2.85k lines of INDEPENDENT, cited physiology
      (Tanaka HRmax · Uth–Sørensen VO₂max · age-norm rMSSD/RHR · CVHR apnea bands · ADAG eAG bias)
      yet shipped with ZERO behavioral assertions — `ECGProfile`/`GLUProfile`/`PPGProfile` were
-     loaded but never surfaced into `env`, so no group could reach them (the DOM-only
-     `hrvdex-profile`/`oxydex-profile` still owe a testability seam — brief §1b). These pin the
+     loaded but never surfaced into `env`, so no group could reach them (both `hrvdex-profile` and
+     `oxydex-profile` load in this lane today; HPD-1 moved the HRVDex derived panel behind the pure
+     `hrvDerivedRows`, which the panel group reads, while the OxyDex panel is still judged by its
+     source text). These pin the
      cited formulas through the real `personalize(r)` path under a controlled DexProfile record
      (the §19 `_setStore(mk())` idiom). Expected values were observed from the real modules and
      match the closed-form hand-derivation; a change to any coefficient reds here. */
@@ -140607,6 +140609,203 @@
          26.0 (below the cut) anchors "Very Poor"; 27 (just above the real cut, below 30.9) MUST read "Poor". */
       T.eq('calcVo2Cat · M 50-54 · VO₂ 26.0 (below the 26.1 cut) ⇒ "Very Poor"', vo2Cat(26.0, 52, 'M'), 'Very Poor');
       T.eq('calcVo2Cat · M 50-54 · VO₂ 27 (above the 26.1 cut, below 30.9) ⇒ "Poor"', vo2Cat(27, 52, 'M'), 'Poor');
+    });
+
+    /* ════ HPD-1 · THE DERIVED PANEL, NOW READ WITHOUT A DOM ════
+     Every group above that judges this file reads its SOURCE TEXT, and each one says why: the figures
+     live inside `updateProfile`, which returns at `document.getElementById('profileDerived')` before it
+     computes any of them. BPD-1 measured what a source pin cannot see. `DexProfile.get()` walks the
+     three-tier cascade for every field and the population tier answers last, so main's copy passed
+     every shape leg while the producer published a population mean as the reader's own measurement.
+     The derivation now sits in the pure `hrvDerivedRows(p, hrVals)`, and `updateProfile` renders what
+     it returns. So each row below is the value and the formula the panel PRINTS, over a store that
+     holds nothing, taken from the real producer rather than from a regex over its text.
+     Board finding 13881 asked for one behavioural leg per derived figure. These are those legs. */
+    group('∅ HRVDex derived panel — all eleven rows, over a store that holds nothing', 'hrvdex-profile · panel · absence · §∅', function (T) {
+      var mkRows = env.HrvDerivedRows,
+        getProfile = env.HrvGetProfile,
+        P = env.DexProfile;
+      if (typeof mkRows !== 'function' || typeof getProfile !== 'function' || !P || typeof P._setStore !== 'function' || typeof P.setManual !== 'function') {
+        T.skip(
+          'hrvDerivedRows + getProfile + the isolatable DexProfile store are wired into env',
+          JSON.stringify({ hrvDerivedRows: typeof mkRows, getProfile: typeof getProfile, setStore: !!(P && typeof P._setStore === 'function'), setManual: !!(P && typeof P.setManual === 'function') })
+        );
+        return;
+      }
+      var mk = function () {
+        var m = {};
+        return {
+          getItem: function (q) {
+            return q in m ? m[q] : null;
+          },
+          setItem: function (q, v) {
+            m[q] = String(v);
+          },
+          removeItem: function (q) {
+            delete m[q];
+          }
+        };
+      };
+      /* One case = one empty store, the entries the case names, and the heart rates the loaded rows
+         carry. `row(label)` is the pair the panel prints: the value cell and the formula caption. */
+      var panel = function (entries, hrVals) {
+        P._setStore(mk());
+        Object.keys(entries).forEach(function (k) {
+          P.setManual(k, entries[k]);
+        });
+        var D = mkRows(getProfile(), hrVals);
+        var byLabel = {};
+        D.groups.forEach(function (g) {
+          g.items.forEach(function (it) {
+            byLabel[it.label] = it;
+          });
+        });
+        D.row = function (label) {
+          return byLabel[label] || { label: label, value: '«no such row»', formula: '«no such row»' };
+        };
+        D.labels = Object.keys(byLabel);
+        return D;
+      };
+      var LABELS = ['BMI', 'IBW', 'BSA', 'BMR', 'HRmax', 'MAP', 'Pulse pressure', 'BAP (full)', 'VO₂ absolute', 'VO₂ category', 'VO₂ percentile'];
+      var hrs = [62, 64, 60];
+
+      /* ── ANTI-VACUITY · the producer is real and the row set is the panel's own ──────────────── */
+      var bare = panel({}, hrs);
+      T.eq('ANTI-VACUITY · the panel publishes exactly these eleven rows, in this order', JSON.stringify(bare.labels), JSON.stringify(LABELS));
+      T.eq(
+        '…grouped as the card renders them',
+        JSON.stringify(
+          bare.groups.map(function (g) {
+            return g.label + ':' + g.items.length;
+          })
+        ),
+        JSON.stringify(['Body composition:4', 'Cardiovascular:4', 'Respiratory / fitness:3'])
+      );
+
+      /* ── THE EMPTY STORE · every row refuses, and names the input it wanted ──────────────────
+         The store holds nothing, so `DexProfile` answers every field from its population tier. The
+         resolved numbers are all finite — age 42, weight 89.8 kg, height 176.5 cm, 120/80 — which is
+         exactly why a leg that reads the number cannot see this class. Each row reads the ORIGIN. */
+      T.eq('an empty store resolves a finite age from the population tier…', bare._dv.age, false);
+      T.eq('…and a finite BMI is still computed from it', Math.round(bare.bmi * 100) / 100, 28.83);
+      var allRefuse = LABELS.filter(function (l) {
+        return bare.row(l).value !== '—';
+      });
+      T.eq('…yet NOT ONE of the eleven rows publishes a number', JSON.stringify(allRefuse), '[]');
+      T.eq('BMI · the caption names both absent inputs', bare.row('BMI').formula, 'no height or weight entered');
+      T.eq('IBW · Devine needs the height alone, so the caption names that one', bare.row('IBW').formula, 'no height entered');
+      T.eq('BSA · DuBois needs both', bare.row('BSA').formula, 'no height or weight entered');
+      T.eq('BMR · Mifflin reads a third term, and the caption names all three', bare.row('BMR').formula, 'no height, weight or age entered');
+      T.eq('HRmax · Tanaka is a function of the age alone', bare.row('HRmax').formula, 'no age entered');
+      T.eq('MAP · the blood pressure is one entry, named once', bare.row('MAP').formula, 'no blood pressure entered');
+      T.eq('Pulse pressure · the same single entry', bare.row('Pulse pressure').formula, 'no blood pressure entered');
+      T.eq('BAP · the Baevsky regression reads four terms', bare.row('BAP (full)').formula, 'no age, blood pressure or a body measurement entered');
+      T.eq('VO₂ absolute · a ground truth is an entry, never a default', bare.row('VO₂ absolute').formula, 'enter VO₂max ground truth');
+      T.eq('VO₂ category · the ACSM band is keyed on the age', bare.row('VO₂ category').formula, 'no age entered');
+      T.eq('VO₂ percentile · the Cooper band is too', bare.row('VO₂ percentile').formula, 'no age entered');
+      /* The regression VALUE is computed over the population terms and then withheld. That is the
+         shape to keep: the gate lives on the origin flag, not on whether the arithmetic ran. */
+      T.eq('…and BAP had a finite number to publish, which the flag withheld', bare.bapFull, '0.683');
+      T.eq('…because the gate reads the four origins, not the number', bare.bapOk, false);
+
+      /* ── EVERY TERM ENTERED · the known answers the panel prints ─────────────────────────────
+         49-year-old male, 80 kg, 180 cm, 118/76, VO₂ ground truth 44 mL/kg/min, resting 55/57/56. */
+      var full = panel({ age: 49, sex: 'M', weight: 80, height: 180, sbp: 118, dbp: 76, vo2: 44 }, [55, 57, 56]);
+      T.eq(
+        'with every term entered the panel publishes all eleven',
+        JSON.stringify(
+          LABELS.map(function (l) {
+            return full.row(l).value;
+          })
+        ),
+        JSON.stringify(['24.7 (Normal)', '75.0 kg', '2.00 m²', '1685 kcal', '174 bpm', '90 mmHg', '42 mmHg', '0.700', '3.52 L/min', 'Excellent', '~66th'])
+      );
+      T.eq('BMI · kg ÷ m² = 80 ÷ 1.80²', full.row('BMI').formula, 'kg ÷ m² = 80 ÷ 1.80²');
+      T.eq('IBW · Devine over the height in inches', full.row('IBW').formula, 'Devine: 50 + 2.3·(71in−60)');
+      T.eq('BSA · DuBois', full.row('BSA').formula, 'DuBois: √(180·80/3600)');
+      T.eq('BMR · Mifflin–St Jeor', full.row('BMR').formula, 'Mifflin: 10·w+6.25·h−5·a+5');
+      T.eq('HRmax · Tanaka names the age it used', full.row('HRmax').formula, 'Tanaka: 208−0.7·49');
+      T.eq('MAP · diastolic plus a third of the pulse pressure', full.row('MAP').formula, 'DBP + ⅓(SBP−DBP)');
+      T.eq('Pulse pressure · the subtraction, with its operands', full.row('Pulse pressure').formula, 'SBP − DBP = 118−76');
+      T.eq('BAP · the regression is named once it publishes', full.row('BAP (full)').formula, 'Baevsky 1984 regression');
+      T.eq('VO₂ absolute · 44 mL/kg/min over 80 kg = 3.52 L/min', full.vo2_abs, '3.52 L/min');
+      T.eq('…the altitude factor is 1 at the default elevation, so the litres are the raw product', full.altFactor, 1);
+      T.eq('VO₂ category · the ACSM band for a 49-year-old male at 44', full.vo2CatStr, 'Excellent');
+      T.eq('VO₂ percentile · the Cooper band, as an integer', full.vo2Perc, 66);
+
+      /* ── ONE TERM AT A TIME · a row publishes only when ITS OWN inputs were entered ──────────
+         The partial cases are the ones a whole-panel leg would hide. With the age alone, the single
+         age-keyed row publishes and the two that also need a VO₂ or a body measurement do not. */
+      var ageOnly = panel({ age: 49 }, hrs);
+      T.eq(
+        'age entered, nothing else · HRmax publishes, and the VO₂ band cell carries a prompt',
+        JSON.stringify(
+          LABELS.filter(function (l) {
+            return ageOnly.row(l).value !== '—';
+          })
+        ),
+        JSON.stringify(['HRmax', 'VO₂ category'])
+      );
+      T.eq('…HRmax reads the entered age', ageOnly.row('HRmax').value, '174 bpm');
+      T.eq('…and the VO₂ category cell is a PROMPT, not a band', ageOnly.row('VO₂ category').value, '(enter VO₂ GT)');
+      T.eq('…so no ACSM band was assigned over a ground truth nobody entered', ageOnly.vo2Perc, null);
+      T.eq('…and BAP still refuses, because an age alone is not four terms', ageOnly.bapOk, false);
+
+      var bpOnly = panel({ sbp: 118, dbp: 76 }, hrs);
+      T.eq(
+        'blood pressure entered, nothing else · exactly the two pressure rows publish',
+        JSON.stringify(
+          LABELS.filter(function (l) {
+            return bpOnly.row(l).value !== '—';
+          })
+        ),
+        JSON.stringify(['MAP', 'Pulse pressure'])
+      );
+      T.eq('…MAP over the entered pair', bpOnly.row('MAP').value, '90 mmHg');
+      T.eq('…and the pulse pressure names its own operands', bpOnly.row('Pulse pressure').formula, 'SBP − DBP = 118−76');
+      T.eq('…while HRmax refuses on the population age it could have used', bpOnly.row('HRmax').formula, 'no age entered');
+
+      /* ── THE ROWS, NOT THE PROFILE · BAP also needs a MEASURED resting heart rate ────────────
+         Every profile term is entered here. The absent input is the data: no loaded row carries a
+         heart rate. So the refusal names the measurement rather than an entry field, and it is the
+         only row of the eleven that changes. */
+      var noHr = panel({ age: 49, weight: 80, height: 180, sbp: 118, dbp: 76 }, []);
+      T.eq('no row carries a heart rate, so there is no mean to take', noHr.hrRest, null);
+      T.eq('…and the count the caption would print is 0, not the row count', noHr.hrRestN, 0);
+      T.eq('BAP · the caption names the MEASUREMENT, not a profile field', noHr.row('BAP (full)').formula, 'no resting HR measured');
+      T.eq('…and the regression value itself is null rather than a number over a substituted rest', noHr.bapFull, null);
+      T.eq(
+        '…while every other row that had its entries still publishes',
+        JSON.stringify(
+          LABELS.filter(function (l) {
+            return noHr.row(l).value !== '—';
+          })
+        ),
+        JSON.stringify(['BMI', 'IBW', 'BSA', 'BMR', 'HRmax', 'MAP', 'Pulse pressure', 'VO₂ category'])
+      );
+      /* `hrRest == null` is also the fact the zone table's own guard reads, so the five Karvonen
+         bands are skipped rather than drawn over a resting HR of zero. That surface is absent from
+         `HRVDex.src.html`, so this pins the guard's input, not a published number. */
+      T.eq('the HR-reserve over an absent rest is the max itself, which is why the table is guarded', noHr.hrr, 174);
+      T.eq('…and with a measured rest the reserve is the difference', full.hrr, 118);
+      T.eq('…so the Karvonen floor sits at half the reserve above rest', full.z1_lo, 115);
+      T.eq('…and the top band at nine tenths of it', full.z5_lo, 162);
+      T.eq('…over the three rows that carried a reading', full.hrRestN, 3);
+
+      /* ── A MANUAL HRmax IS AN ENTRY, AND IT IS STILL CHECKED ─────────────────────────────────
+         An entered maximum needs no age, so HRmax publishes where every other row refuses. The
+         plausibility guard is absolute below 140, so a 139 is rejected and the caption says both
+         why it was rejected and that no age was available to fall back on. */
+      var hiMax = panel({ hrMax: 180 }, hrs);
+      T.eq('an entered HRmax publishes without an age…', hiMax.row('HRmax').value, '180 bpm');
+      T.eq('…and the caption says whose number it is', hiMax.row('HRmax').formula, 'your entry');
+      var loMax = panel({ hrMax: 139 }, hrs);
+      T.eq('a 139 is below the absolute floor, so it is rejected', loMax.hrmaxRejected, true);
+      T.eq('…the row refuses rather than printing the entry', loMax.row('HRmax').value, '—');
+      T.eq('…and the caption carries BOTH facts', loMax.row('HRmax').formula, '⚠ entry low, and no age entered');
+      T.eq('…while the Tanaka value it fell back to is withheld, not shown', loMax.hrmax, 179);
+
+      P._setStore(null); // the shared store is read by later groups — put the module's own back
     });
 
     /* ════ ∅ HRVDex profile — an unobserved maximum and an absent ACSM band ════
