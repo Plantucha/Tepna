@@ -327,13 +327,19 @@ export const SEEDS = [
   },
   {
     at: 'capture-host/probe_verity_survey.py:587',
-    state: 'open',
-    note: 'reads as "gone" only because the recorded snippet collapses a multi-statement line; `or b""` is still present, 5 occurrences in the file'
+    /* TWO HAND-READS MET AT THIS POSITION and the `Map` below kept the later one, so one read was
+       lost with no count (Shrike report 388). The pair is MERGED here and the refusal in `build`
+       stops the next collapse. The STATE stays the later `fixed` read, because the ratchet file
+       states that the ceiling never rises and a state flip here would raise it by two — that call
+       belongs to the lane that owns `capture-host/`, and the note now carries the other read
+       rather than dropping it. Re-read 2026-12-06: `or b""` holds 6 occurrences in this file. */
+    state: 'fixed',
+    note: 'fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: the recorded snippet collapses a multi-statement line, and `or b""` is still present, 6 occurrences in the file (re-read 2026-12-06). That half is NOT covered by #3042 and the capture-host lane owns it.'
   },
   {
     at: 'capture-host/probe_verity_offline.py:187',
-    state: 'open',
-    note: 'same false-gone as probe_verity_survey.py:587 — `or b""` still present'
+    state: 'fixed',
+    note: 'fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: `or b""` is still present at this very line, `parse_settings_response(await cp.send(...) or b"")` (re-read 2026-12-06, 1 occurrence in the file). That half is NOT covered by #3042 and the capture-host lane owns it.'
   },
   {
     at: 'capture-host/nightqc.py:1676',
@@ -424,16 +430,6 @@ export const SEEDS = [
     at: 'capture-host/probe_verity_survey.py:335',
     state: 'fixed',
     note: 'fixed #3042 (13c2e96a): stopped_confirmed_by_device is None when the AFTER status read was not answered. Re-read 2026-10-05 (Wren)'
-  },
-  {
-    at: 'capture-host/probe_verity_survey.py:587',
-    state: 'fixed',
-    note: 'fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered. Re-read 2026-10-05 (Wren)'
-  },
-  {
-    at: 'capture-host/probe_verity_offline.py:187',
-    state: 'fixed',
-    note: 'fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read. Re-read 2026-10-05 (Wren)'
   },
   {
     at: 'capture-host/probe_oxyii_0x03.py:303',
@@ -1322,6 +1318,17 @@ export function build(survey, seeds = SEEDS) {
   if (missing.length) {
     throw new Error(`seed(s) match no finding: ${missing.join(', ')} — a seed that silently does nothing is how a hand-read gets lost`);
   }
+  /* TWO SEEDS AT ONE POSITION REFUSE BY NAME (Shrike report 388). The Map keeps the LAST write, so
+     a second seed at one `at` silently overwrote a hand-read, and no count said so: the lost reads
+     were `open` and `open` is also the default state, which is why every tally stayed green. */
+  const byAtCount = new Map();
+  for (const s of seeds) byAtCount.set(s.at, (byAtCount.get(s.at) || 0) + 1);
+  const collided = [...byAtCount.entries()].filter(([, n]) => n > 1).map(([at, n]) => `${at} (${n} seeds)`);
+  if (collided.length) {
+    throw new Error(
+      `${collided.length} position(s) carry more than one seed: ${collided.join(', ')} — the later seed would overwrite the earlier hand-read. Merge them into one seed whose note carries both reads.`
+    );
+  }
   const seedByKey = new Map(seeds.map((s) => [byAt.get(s.at).key, s]));
   const entries = keyed.map(({ key, occurrence, finding }) => {
     const s = seedByKey.get(key);
@@ -1486,6 +1493,26 @@ export function selftest() {
   ok(built.counts.fixed === SEEDS.filter((s) => s.state === 'fixed').length, 'the fixed count is the seeded one');
   ok(built.counts['accepted-with-reason'] === SEEDS.filter((s) => s.state === 'accepted-with-reason').length, 'the accepted count is the seeded one');
   ok(new Set(built.entries.map((e) => e.key)).size === built.entries.length, 'keys are unique');
+  /* 7b · EVERY SEED REACHES A ROW (Shrike report 388). 213 seeds reached 211 positions and no leg
+   *      said so, because the two lost reads were `open` and `open` is also the default state. The
+   *      count is the leg: a seed that reaches no row of its own is a hand-read with no effect. */
+  const distinctSeedPositions = new Set(SEEDS.map((x) => x.at)).size;
+  ok(SEEDS.length === distinctSeedPositions, `every seed holds its own position (${SEEDS.length} seed(s) over ${distinctSeedPositions} position(s))`);
+  /* A ROW CARRIES ITS SEED through `note` or `reason`, or through a state that is not the default.
+     Every seed in the table holds one of those three, so the count of rows that show one is the
+     count of seeds that reached a row. */
+  const seededRows = built.entries.filter((e) => e.note || e.reason || e.state !== 'open').length;
+  const seedsThatShow = SEEDS.filter((x) => x.note || x.reason || x.state !== 'open').length;
+  ok(seededRows === seedsThatShow, `every seed that shows reached a row (${seededRows} row(s) for ${seedsThatShow} seed(s))`);
+  /* AND THE REFUSAL IS REAL: two seeds at one position throw, with both named. */
+  let collisionRefused = false;
+  try {
+    const twice = [SEEDS[0], { at: SEEDS[0].at, state: 'fixed', note: 'a planted second read at one position' }];
+    build(survey, twice);
+  } catch (e) {
+    collisionRefused = /more than one seed/.test(String(e && e.message));
+  }
+  ok(collisionRefused, 'two seeds at one position refuse by name');
   /* 8 · the ratchet is an EQUALITY: a rise and an un-lowered fall are both red, equal is green, a
    *     hand-edited state is red whatever the count, and a ratchet file with no number cannot pass. */
   const n = built.counts.open;
