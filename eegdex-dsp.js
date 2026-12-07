@@ -1401,6 +1401,16 @@
       population: {
         eligibleEpochs: 0,
         eligibleMin: 0,
+        /* ∅ · THE PART OF THE ELIGIBLE SPAN THE BASELINE READ (residue
+           2026-12-07-eegdex-eligiblemin-counts-whole-epochs-over-a-dropped-baseline). `eligibleMin`
+           is the SPAN of the eligible epochs, and an epoch holding a 20 s counted flat run occupies
+           its whole 30 s while 10 s of it was read. A rate over the span therefore reads low by the
+           share the runs took. `coveredMin` sums the samples no counted run holds, and the two
+           travel together so a reader sees the share rather than inferring it. The rates below
+           divide by the COVERED minutes, because a density is a count over the signal that could
+           hold it. */
+        coveredMin: 0,
+        stageCoveredMin: { light: 0, deep: 0 },
         stageEpochs: { light: 0, deep: 0 },
         excludedByHole: 0,
         detections: 0,
@@ -1430,6 +1440,10 @@
       minN = Math.round(SPINDLE.minSec * fs),
       maxN = Math.round(SPINDLE.maxSec * fs),
       mergeN = Math.round(SPINDLE.mergeSec * fs),
+      /* THE COVERED SAMPLES, in samples rather than minutes: the sum stays exact and the two
+         published fields round once at the end. */
+      coveredN = 0,
+      stageCoveredN = { light: 0, deep: 0 },
       ep,
       i,
       j;
@@ -1469,6 +1483,12 @@
       out.population.eligibleEpochs++;
       if (dropped) out.population.runBaselineEpochs++;
       out.population.stageEpochs[st]++;
+      /* THE COVERED SAMPLES OF THIS EPOCH, at the full rate. `dropped` above counts the DECIMATED
+         samples the baseline left out, which is a quarter of them, so it cannot state a span. */
+      var maskedN = 0;
+      if (rm) for (i = 0; i < rm.length; i++) if (rm[i]) maskedN++;
+      coveredN += to - from - maskedN;
+      stageCoveredN[st] += to - from - maskedN;
       var hi = SPINDLE.hiMult * base,
         lo = SPINDLE.loMult * base;
       /* Runs above the LOW threshold, merged across a short dip, then kept only when one sample
@@ -1523,6 +1543,9 @@
     }
     out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
+    out.population.coveredMin = +(coveredN / fs / 60).toFixed(2);
+    out.population.stageCoveredMin.light = +(stageCoveredN.light / fs / 60).toFixed(2);
+    out.population.stageCoveredMin.deep = +(stageCoveredN.deep / fs / 60).toFixed(2);
     if (!out.population.eligibleEpochs) {
       /* ∅ · THE REASON NAMES THE FACT THAT HELD, and never a neighbouring one (EG-6). A night with
          staged NREM epochs did not fail to stage them, so `no-staged-nrem-epoch` is true of one
@@ -1535,11 +1558,16 @@
       else out.reason = 'no-eligible-staged-epoch';
       return out;
     }
-    out.density = +(out.spindles.length / out.population.eligibleMin).toFixed(3);
+    /* THE RATE DIVIDES BY THE COVERED MINUTES, never by the span, and it divides by the UNROUNDED
+       minutes: `coveredMin` is published to two decimals, so an epoch that kept a handful of
+       samples would publish 0.00 and a rate over the published field would read Infinity. An
+       eligible epoch holds at least one unmasked sample, because an all-masked epoch has no
+       baseline and left above, so the unrounded divisor is above zero whenever `eligibleEpochs` is. */
+    out.density = +(out.spindles.length / (coveredN / fs / 60)).toFixed(3);
     var perStage = { light: 0, deep: 0 };
     for (i = 0; i < out.spindles.length; i++) perStage[out.spindles[i].stage]++;
     for (var k in perStage) {
-      var mins = (out.population.stageEpochs[k] * EPOCH_SEC) / 60;
+      var mins = stageCoveredN[k] / fs / 60;
       out.byStage[k] = mins > 0 ? +(perStage[k] / mins).toFixed(3) : null;
     }
     return out;
