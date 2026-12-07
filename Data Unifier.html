@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f19f9092d9b6" data-compute-hash="13fb6444137c"><head>
+<html lang="en" data-manifest-hash="92da6f93494d" data-compute-hash="cfa93fac58b5"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-Gw11lcv8blJcNbiMvb4s3sd7DfVjt6uoUruXL/aYluA=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MSx+gWiaD2b8QNRhFAIpCf/83jQNbFEuC7JUS2m+ELs=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-SXe8++9knzkYW3MbTeOAtEj9WmI6wUGYnNANoWr67cM=' 'sha256-Sd+Zz8mMU0IaKdITnyiCt18FQ9M449cXBwMFyIkzvqI=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-u7t5/8gqYVw3Y5V/n1JD35X57oDHlH20Q9WpT63hwlE=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-yni3hYzFp3czltQ1QWchATUf4YzVRxa7eZwu6ww1JbU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4OR4myLvqBhq4oPMJQ7axL96c39slNRuDWFfc+diANo=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-8hj/R95VKNFiN8rACIjREQl3PqdVZ36uMz/CAjd0+E8=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-RWzY3mz/WEFS7KOuoUIKNSPup0JMNNBdd/3n0rT48yc=' 'sha256-SXe8++9knzkYW3MbTeOAtEj9WmI6wUGYnNANoWr67cM=' 'sha256-Sd+Zz8mMU0IaKdITnyiCt18FQ9M449cXBwMFyIkzvqI=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gs1uodfSfQ+VReGYcp2f5klKw5WCUIxHcEN+CgMYPcc=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -4128,9 +4128,21 @@
     return unit != null && !knownUnit(unit);
   }
 
+  /* SPN-1 §∅ — A VALUE THAT IS NOT A NUMBER IS ABSENT, AND THE REFUSAL CARRIES ITS OWN NAME.
+     `isFinite` COERCES its argument: `isFinite('')` is true and `'' * 0.45359237` is 0, so an empty
+     vendor cell stored 0 kg — a measured weight the file never held, at the one boundary §📏 permits a
+     conversion. A boolean stored 0.45 kg the same way, and an array reached the already-metric arm and
+     fell out as an array. The guard reads the TYPE first, so only a real number converts. */
+  function valueRefused(value) {
+    if (value == null) return 'absent-value';
+    if (typeof value !== 'number') return 'non-numeric-value';
+    if (!isFinite(value)) return 'non-finite-value';
+    return null;
+  }
+
   // → metric. Pure boundary conversion; never call mid-computation.
   function toMetric(value, unit) {
-    if (value == null || !isFinite(value)) return null;
+    if (valueRefused(value)) return null;
     if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
@@ -4160,7 +4172,7 @@
   // metric → an imperial/display unit, for the display switch ONLY (read field,
   // convert to metric immediately for math, convert back only to render).
   function toDisplay(metricValue, unit) {
-    if (metricValue == null || !isFinite(metricValue)) return null;
+    if (valueRefused(metricValue)) return null;
     if (unitRefused(unit)) return null;
     switch (unit) {
       case 'lb':
@@ -4190,7 +4202,7 @@
     this.dim = dim;
     this.unit = canon; // stored canonical
     this.value = toMetric(value, unit); // stored metric value
-    this.reason = unitRefused(unit) ? 'unknown-unit' : null; // QU-1 — why `value` is null
+    this.reason = unitRefused(unit) ? 'unknown-unit' : valueRefused(value); // QU-1, SPN-1 — why `value` is null
   }
   Quantity.prototype.as = function (unit) {
     if ((knownUnit(unit) ? DIM[unit] : 'dimensionless') !== this.dim) throw new Error('dimension mismatch: cannot express ' + this.dim + ' as ' + unit);
@@ -4201,7 +4213,13 @@
     if (other.dim !== this.dim) throw new Error('dimension mismatch: cannot add ' + this.dim + ' + ' + other.dim);
     // §∅: absence propagates — a null operand yields a null sum, never the surviving operand
     // (JS `null + 5 === 5` would silently fabricate a measured value from an unmeasured one).
-    if (this.value == null || other.value == null) return new Quantity(null, this.unit);
+    if (this.value == null || other.value == null) {
+      var sum = new Quantity(null, this.unit);
+      /* SPN-1 — the sum is absent BECAUSE an operand was. The constructor reads its own argument, so
+         it would name the sum `absent-value` and lose why the sum holds nothing. */
+      sum.reason = 'absent-operand';
+      return sum;
+    }
     return new Quantity(this.value + other.value, this.unit);
   };
 
@@ -4211,7 +4229,8 @@
      2000). The two bands are cleanly separable (an RR-derived seconds value is
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
-       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, flagged }
+       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
+                                     mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged }
      `flagged` = the post-conversion value is outside a plausible RR range
      ([0.05, 3.0] s) → surface (never silently use), per the epistemic creed. */
   var RR_MS_THRESHOLD = 10; // a seconds RR-quantity is < ~3; ms is > ~50 — 10 is a safe split
@@ -4264,7 +4283,15 @@
       modeS: m.valueS,
       mxdmnS: x.valueS,
       assumedMs: m.assumedMs || x.assumedMs,
+      /* SPN-1 — WHICH OPERAND THE GUARD RESCALED. `assumedMs` is an OR over two independent guards,
+         and HRVDex read it as a statement about both operands. A vendor file that sends Mode in
+         milliseconds and MxDMn in seconds moves one operand, and the surface named two. Each guard's
+         own verdict travels, so a surface can name the operand. */
+      modeAssumedMs: m.assumedMs,
+      mxdmnAssumedMs: x.assumedMs,
       flagged: m.flagged || x.flagged,
+      modeFlagged: m.flagged,
+      mxdmnFlagged: x.flagged,
       reason: m.flagged || x.flagged ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled' : null
     };
   }
@@ -4295,6 +4322,7 @@
     toMetric: toMetric,
     toDisplay: toDisplay,
     knownUnit: knownUnit,
+    valueRefused: valueRefused,
     DIM: DIM,
     CANON: CANON,
     asSecondsRR: asSecondsRR,
@@ -4455,6 +4483,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   var cnt = 0,
     nul = 0,
     underfilled = 0,
+    refused = 0,
     i,
     b;
   /* B2 (Tern batch 56) — A STATED FILL AFTER A GAP. A FULL-LENGTH window that holds an absent sample
@@ -4465,24 +4494,40 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
      column (`ODI_MIN_MEASURED`). A window shorter than WIN is a night's start, not a gap's aftermath,
      and a dropout that leaves 60 or more samples keeps its ceiling, so neither changes. */
   var MIN_FILL = 60;
-  function bin(v) {
-    v = Math.round(v);
-    return v < 0 ? 0 : v > 100 ? 100 : v;
+  /* §∅ SPN-1 — A SAMPLE THE HISTOGRAM CANNOT HOLD IS ABSENT, NEVER A BIN. `Math.round` of a
+     non-finite sample is NaN, so `hist[NaN]++` wrote nothing while `cnt++` still counted the sample as
+     support: the percentile rank then came from a denominator the window never held. A sample below 0
+     or above 100 was CLAMPED onto a legal bin, so this path manufactured support at 0 % or 100 % out of
+     a reading the sensor cannot produce. The node holds the clinical range (`OX_SPO2_MIN` and
+     `OX_SPO2_MAX` are module-local in oxydex-dsp.js, and the rows path nulls such a sample before any
+     consumer); this module holds its own histogram domain. A refused sample counts as absent, and
+     `refused` travels so the span is a number rather than a silence. */
+  function binOf(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return -1;
+    var b0 = Math.round(v);
+    return b0 < 0 || b0 > 100 ? -1 : b0;
   }
   for (i = 0; i < n; i++) {
     if (i > 0) {
       // §∅: absences (null) are NOT measured 0 — they stay out of the histogram,
       // otherwise a dropout drags the p90 ceiling toward 0 and manufactures events.
       var prev = spo2[i - 1];
-      if (prev != null) {
-        hist[bin(prev)]++;
+      var pb = prev == null ? -1 : binOf(prev);
+      if (pb >= 0) {
+        hist[pb]++;
         cnt++;
-      } else nul++;
+      } else {
+        nul++;
+        if (prev != null) refused++;
+      }
     }
+    /* The DROP arm mirrors the ADD arm sample for sample. A guard on one arm alone makes `cnt` drift
+       by one per refused sample, and the rank then walks off the data. */
     if (i > WIN) {
       var old = spo2[i - WIN - 1];
-      if (old != null) {
-        hist[bin(old)]--;
+      var ob = old == null ? -1 : binOf(old);
+      if (ob >= 0) {
+        hist[ob]--;
         cnt--;
       } else nul--;
     }
@@ -4517,6 +4562,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     }
   }
   /** @type {any} */ (bl).underfilled = underfilled;
+  /** @type {any} */ (bl).refused = refused;
   return bl;
 }
 </script>
@@ -12276,6 +12322,10 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       count: events.length,
       rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
       ceilingUnjudgedSec: unjudged,
+      /* SPN-1 — the samples the ceiling histogram turned away: a number outside its 0..100 domain, or
+         a non-finite one. Written only when something was refused, so a clean night's export bytes
+         hold still (`undefined` keeps the key out of the serialized object). */
+      ceilingRefusedSec: (blArr && blArr.refused) || undefined,
       ceilingUnjudgedReason: blArr && blArr.underfilled ? 'ceiling-window-underfilled-after-gap' : unjudged ? 'ceiling-window-empty' : null
     };
   }
@@ -22278,6 +22328,14 @@ __exports.OxyDex = window.OxyDex;
         var _si = r._amo50 && _baev.modeS && _baev.mxdmnS ? DexUnits.baevskySI(r._amo50, _baev.modeS, _baev.mxdmnS) : null;
         r.d_si = _si == null ? NaN : _si;
         r.d_si_ms = _baev.assumedMs; // ms-scale Mode/MxDMn detected → normalized to s
+        /* SPN-1 — WHICH operand carried the ms scale. `d_si_ms` is an OR over two independent guards,
+           so a file that sends Mode in ms and MxDMn in seconds set one flag and the render named both.
+           The two flags carry a `_` prefix because they EXPLAIN `d_si_ms` rather than publishing a
+           column: the derived-column contract stays at 73, and it stays the same 73 on every night.
+           Each flag is written ONLY when its own guard converted, so a seconds-unit night keeps its
+           export bytes byte-identical. */
+        if (_baev.modeAssumedMs) r._siMsMode = true;
+        if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
