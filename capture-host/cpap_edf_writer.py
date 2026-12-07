@@ -84,6 +84,11 @@ class EdfSink:
         self._part = None  # the .part path once the start is known
         self._final = None  # the final path
         self._flushed_records = 0  # whole records already written to .part
+        # The encoded bytes of every record a later record follows, reused across flushes. Without it
+        # each rewrite re-encoded the whole file, and the CRC alone walked 572 MB over a 436-record
+        # night on the shared event loop (residue 2026-12-07-edf-part-rewrite-recrcs-every-record-on-
+        # the-loop). The cost is one copy of the record bytes in memory, 2.6 MB for such a night.
+        self._record_cache: dict[int, bytes] = {}
         self.unpaired_batches = 0  # batches carrying one channel only, skipped to keep flow/pressure aligned
         self._interval_checked = False  # §2 — observed-interval validated once, on the first batch
         self._closed = False
@@ -177,7 +182,7 @@ class EdfSink:
         edf = cpap_edf.build_brp(
             self._flow, self._press, self._start, self._serial, record_seconds=self._record_seconds
         )
-        blob = cpap_edf.write_edf(edf)
+        blob = cpap_edf.write_edf(edf, record_cache=self._record_cache)
         tmp = path + ".tmp"
         # CLEAR-TEXT EDF ON DISK IS BY DESIGN — and why CodeQL's py/clear-text-storage-sensitive-data on
         # the write below is a false positive. (1) An EDF is a plain-file format by necessity: OSCAR and

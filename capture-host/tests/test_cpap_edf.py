@@ -349,3 +349,50 @@ def test_signal_reserved_field_is_read_from_the_correct_offset():
     edf = E.Edf("0", "p", "r", "01.01.26", "00.00.00", "EDF", 1, "1.00", [sig])
     back = E.read_edf(E.write_edf(edf))
     assert back.signals[0].reserved.strip() == "RESV-MARKER", "reserved read from the wrong column"
+
+
+# ── the record cache ─────────────────────────────────────────────────────────────
+# Residue 2026-12-07-edf-part-rewrite-recrcs-every-record-on-the-loop. `EdfSink` rewrites the whole
+# `.part` once per record, so each flush re-encoded every record already in the file. `write_edf` now
+# takes an optional cache of encoded record bytes. These legs hold the only property that makes it
+# sound: the output is byte-identical with the cache and without it, however the caller reuses it.
+def _cache_brp(n_seconds):
+    """A BRP over `n_seconds` of 25 Hz samples, every sample DIFFERENT so a stale record shows."""
+    flow = [0.01 * i for i in range(25 * n_seconds)]
+    press = [4.0 + 0.001 * i for i in range(25 * n_seconds)]
+    return E.build_brp(flow, press, (2026, 12, 7, 22, 15, 3), "SN01")
+
+
+def test_a_record_cache_changes_no_byte_of_the_output():
+    edf = _cache_brp(180)  # three whole records
+    cold = E.write_edf(edf)
+    cache: dict[int, bytes] = {}
+    assert E.write_edf(edf, record_cache=cache) == cold, "a cold cache must encode what the plain call does"
+    assert E.write_edf(edf, record_cache=cache) == cold, "and a warm cache must serve the same bytes"
+
+
+def test_the_cache_holds_every_record_but_the_last():
+    edf = _cache_brp(180)
+    cache: dict[int, bytes] = {}
+    E.write_edf(edf, record_cache=cache)
+    assert sorted(cache) == [0, 1], "the final record is padded and changes at the next flush"
+
+
+def test_a_PARTIAL_final_record_that_later_fills_is_re_encoded_not_served_stale():
+    """THE TRAP this guard exists for. `_pad_records` zero-pads the tail into the final record, so that
+    record's bytes change when real samples replace the padding. A cache that kept it would ship the
+    padded version for the rest of the night, and the file would end with a record the device never
+    saw."""
+    cache: dict[int, bytes] = {}
+    E.write_edf(_cache_brp(150), record_cache=cache)  # 2.5 records, so the third is padded
+    full = _cache_brp(180)
+    assert E.write_edf(full, record_cache=cache) == E.write_edf(full)
+
+
+def test_a_cache_entry_from_a_SHORTER_run_still_matches_a_cold_encode():
+    """CONTROL. Records 0 and 1 are the same bytes in both runs, so serving them from the cache is
+    correct — this leg says the trap above is about the FINAL record alone, not about reuse."""
+    cache: dict[int, bytes] = {}
+    E.write_edf(_cache_brp(150), record_cache=cache)
+    assert sorted(cache) == [0, 1]
+    assert cache[0] == E._encode_record(_cache_brp(180), 0, 2)
