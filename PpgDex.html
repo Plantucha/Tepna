@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e9b3a21b6b42" data-compute-hash="083bf74d19d2">
+<html lang="en" data-manifest-hash="2540062470c5" data-compute-hash="083bf74d19d2">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TCpZ6CAwSPsGO7aHn+2PmaxwNIXsVAMk71g6d6kDvt4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rFqqE0RywWc0X6cSyqlHot/3xgCWYrfXEJOQHCVwyU4=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TCpZ6CAwSPsGO7aHn+2PmaxwNIXsVAMk71g6d6kDvt4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.8.0</title>
@@ -25867,9 +25867,6 @@ __exports.PPGUI = window.PPGUI;
     } catch {}
   }
 
-  function popNorms(sex) {
-    return sex === 'F' ? { h: 163, w: 71 } : { h: 177, w: 86 };
-  }
   function altVO2Factor(elev) {
     return elev <= 1500 ? 1 : +(1 - (0.0033 * (elev - 1500)) / 100).toFixed(3);
   }
@@ -26198,19 +26195,6 @@ __exports.PPGUI = window.PPGUI;
     b.style.display = open ? 'none' : 'block';
     if (btn) btn.textContent = open ? '▼ expand' : '▲ collapse';
   }
-  function applyNorms(ideal) {
-    // Element-existence guard (PROFILE-DOM-READ-AUDIT §2/§5): under the unified panel the
-    // legacy ppgHeight/ppgWeight inputs are gone — a bare `.value=` write would throw.
-    const hEl = $('ppgHeight'),
-      wEl = $('ppgWeight');
-    if (!hEl || !wEl) return;
-    const p = getProfile();
-    const n = popNorms(p.sex);
-    hEl.value = n.h;
-    wEl.value = ideal ? +(22.5 * (n.h / 100) ** 2).toFixed(1) : n.w;
-    saveProfile();
-    if (reRenderFn) reRenderFn();
-  }
   function init(reRender) {
     reRenderFn = reRender;
     loadProfile();
@@ -26228,7 +26212,7 @@ __exports.PPGUI = window.PPGUI;
   }
 
   global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero };
-  Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle, ppgApplyNorms: applyNorms });
+  Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
 </script>
 <script data-inline-src="synth-gen.js">/* ════════════════════════════════════════════════════════════════════════════

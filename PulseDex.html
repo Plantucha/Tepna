@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="309961b864e1" data-compute-hash="d23142cb71cf"><head>
+<html lang="en" data-manifest-hash="8e3001dc9568" data-compute-hash="d23142cb71cf"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UV6gmFxrNBdoVaSBT4MS9bZ+k6lelRcR24bEoucY824=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-etgVcgwHAOSnFa1JDqmEFkenzN90WYlFAweAEsyk1NE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-thXrtVoQ7UVthtRPk2QdEfCqmjAjEC3KeqrY0rfUqBs=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-6b8XnE/nDFEv+9TcqpDsQ+sIlaL6u6069GuwIHlvd3g=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UV6gmFxrNBdoVaSBT4MS9bZ+k6lelRcR24bEoucY824=' 'sha256-Ymmx9POu5Vqs9rJRdt078yzmb3ZuYoZHfZD9Jx02kFk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-thXrtVoQ7UVthtRPk2QdEfCqmjAjEC3KeqrY0rfUqBs=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM=' 'sha256-zTPajwXO+kP3E9zGEY7Mxw7KhRcBP1AUniyWOJnIXkA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.8.0</title>
@@ -13056,6 +13056,26 @@ function pxProfile() {
       const x = parseFloat(val);
       return isFinite(x) ? x : d;
     };
+    /* §∅ — THE `null` DEFAULT ABOVE IS DEAD ON THIS ARM, SO THE GATE READS THE ORIGIN.
+       `DP.get()` resolves EVERY field through the three-tier cascade, and the population tier
+       answers last. Measured on an empty record: age 42, weight 89.8 kg, height 176.5 cm,
+       sbp 120 and dbp 80, each with `_origins` 'pop'. So `n(p.age, null)` never saw an absent
+       value to default — it got the NHANES mean, and the reader read a BMI, a BSA, an IBW, a BMR,
+       a Tanaka HRmax, a Cooper percentile, a MAP and a pulse pressure as their own measurement.
+       The Resting BP row captioned 120/80 'your entry'. The consumers below already refuse on
+       null; this predicate is the half that was missing. `elevation` needed none, because its
+       population tier is itself null. The same shape HRVDex measured in `hrvdex-profile.js`:
+       'you' and 'detected' are the reader's own, 'pop' and 'none' are ours, and the positive
+       test stays because `n()` keeps a typed 0 and a 0 height renders `75 / 0` as Infinity. */
+    const _entered = (field) => {
+      let r;
+      try {
+        r = DP.resolve(field);
+      } catch {
+        return false;
+      }
+      return (r.origin === 'you' || r.origin === 'detected') && n(r.v, 0) > 0;
+    };
     // Detected handoff into COMPUTE (PROFILE-HANDOFF-BRIEF §1): manual wins; else a value
     // DETECTED from a loaded recording (origin==='detected'); else 0 ⇒ node auto.
     const detOr0 = (field) => {
@@ -13069,12 +13089,12 @@ function pxProfile() {
          40-year-old's Tanaka HRmax, and 78 kg / 176 cm published a BMI, a BSA and a BMR, for a
          reader who entered nothing. Each figure then read as that reader's own measurement, and
          no surface said which term was assumed. The consumers refuse instead. */
-      age: n(p.age, null),
+      age: _entered('age') ? n(p.age, null) : null,
       sex: p.sex === 'F' ? 'F' : 'M',
-      weight: n(p.weight, null),
-      height: n(p.height, null),
-      sbp: n(p.sbp, 120),
-      dbp: n(p.dbp, 78),
+      weight: _entered('weight') ? n(p.weight, null) : null,
+      height: _entered('height') ? n(p.height, null) : null,
+      sbp: _entered('sbp') ? n(p.sbp, null) : null,
+      dbp: _entered('dbp') ? n(p.dbp, null) : null,
       vo2gt: detOr0('vo2'),
       hrmax: n(man.hrMax, 0) > 0 ? n(man.hrMax, 0) : 0,
       rhr: detOr0('hrRest'),
@@ -13094,8 +13114,8 @@ function pxProfile() {
     sex: sx ? sx.value : 'M',
     weight: v('profWeight', null),
     height: v('profHeight', null),
-    sbp: v('profSBP', 120),
-    dbp: v('profDBP', 78),
+    sbp: v('profSBP', null), // §∅ — absent ≠ a population mean, the same rule as the path above
+    dbp: v('profDBP', null), // §∅ — absent ≠ a population mean, the same rule as the path above
     vo2gt: v('profVO2', 0),
     hrmax: v('profHRmax', 0),
     rhr: v('profRHR', 0),
@@ -13412,8 +13432,10 @@ function renderProfileDerivedPx() {
   const ibw = p.height == null ? null : ibwRaw;
   // entered HRmax, else Tanaka (matches VO₂ calc); with no age entered there is no Tanaka to give
   const hrmax = p.hrmax > 0 ? Math.round(p.hrmax) : p.age == null ? null : Math.round(208 - 0.7 * p.age);
-  const map_ = Math.round(p.dbp + (p.sbp - p.dbp) / 3);
-  const pp = p.sbp - p.dbp;
+  // §∅ — no entered pair, no MAP and no pulse pressure; a default pair would publish both
+  const hasBP = p.sbp != null && p.dbp != null;
+  const map_ = hasBP ? Math.round(p.dbp + (p.sbp - p.dbp) / 3) : null;
+  const pp = hasBP ? p.sbp - p.dbp : null;
   const bmrRaw = p.sex === 'M' ? Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age + 5) : Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age - 161);
   const bmr = hasWH && p.age != null ? bmrRaw : null;
   const vo2abs = p.vo2gt > 0 && p.weight != null ? ((p.vo2gt * p.weight) / 1000).toFixed(2) : '—';
@@ -13531,6 +13553,11 @@ function renderProfileDerivedPx() {
   const bmrTxt = bmr == null ? '—' : bmr + ' kcal';
   const bmrFml = bmr == null ? 'enter age, weight and height' : 'Mifflin: 10·w+6.25·h−5·a' + (p.sex === 'M' ? '+5' : '−161');
   const hrmaxTxt = hrmax == null ? '—' : hrmax + ' bpm';
+  // §∅ — one absent-reason line serves all three BP rows, so no row captions a figure nobody entered
+  const bpFml = hasBP ? null : 'enter your resting blood pressure';
+  const mapTxt = map_ == null ? '—' : map_ + ' mmHg';
+  const ppTxt = pp == null ? '—' : pp + ' mmHg';
+  const bpTxt = hasBP ? p.sbp + '/' + p.dbp : '—';
   const hrmaxFml = p.hrmax > 0 ? 'your entry' : p.age == null ? 'enter age, or your own HRmax' : 'Tanaka: 208−0.7·' + p.age;
   const vo2absFml = p.vo2gt > 0 ? (p.weight == null ? 'enter weight' : 'VO₂·weight/1000 = ' + p.vo2gt + '·' + p.weight + '/1000') : 'enter VO₂max ground truth';
   const bandFml =
@@ -13543,9 +13570,9 @@ function renderProfileDerivedPx() {
     grp(
       'Cardiovascular',
       di('HRmax', hrmaxTxt, hrmaxFml) +
-        di('MAP', map_ + ' mmHg', 'DBP + ⅓(SBP−DBP)') +
-        di('Pulse pressure', pp + ' mmHg', 'SBP − DBP = ' + p.sbp + '−' + p.dbp) +
-        di('Resting BP', p.sbp + '/' + p.dbp, 'your entry')
+        di('MAP', mapTxt, bpFml || 'DBP + ⅓(SBP−DBP)') +
+        di('Pulse pressure', ppTxt, bpFml || 'SBP − DBP = ' + p.sbp + '−' + p.dbp) +
+        di('Resting BP', bpTxt, bpFml || 'your entry')
     ) +
     grp(
       'Respiratory / fitness',
@@ -13784,33 +13811,12 @@ function toggleProfilePanel() {
   if (btn) btn.textContent = open ? '▼ expand' : '▲ collapse';
 }
 
-// population average weight/height by sex (rough adult means), and ideal (BMI 22.5)
-function popNorms(sex, age) {
-  const h = sex === 'F' ? 163 : 177; // cm
-  const w = sex === 'F' ? 71 : 86; // kg (US adult mean)
-  return { h, w };
-}
-function applyAgeNorms(ideal) {
-  if (!document.getElementById('profSex')) return; // unified panel active — legacy norm buttons removed
-  const sex = document.getElementById('profSex').value;
-  const age = parseFloat(document.getElementById('profAge').value);
-  if (!isFinite(age)) return; // §∅ — no age entered, so there is no population band to apply
-  const n = popNorms(sex, age);
-  const h = n.h;
-  const w = ideal ? +(22.5 * (h / 100) ** 2).toFixed(1) : n.w;
-  document.getElementById('profHeight').value = h;
-  document.getElementById('profWeight').value = w;
-  saveProfile();
-  reRender();
-}
-
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
   PXKPI: { _kc, _kd, _kn, pxMomentum },
   onProfileInput,
   toggleProfilePanel,
-  applyAgeNorms,
   loadProfile,
   saveProfile,
   renderOverviewPx,
