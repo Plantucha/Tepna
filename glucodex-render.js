@@ -29,6 +29,11 @@ window.evBadge = evBadge;
 (function (global) {
   'use strict';
 
+  /* The canonical escaper (dex-escape.js), reached through the one alias this module uses. It
+     THROWS when the escaper is absent rather than passing a string through unescaped: a silent
+     pass-through is the sink this gate exists to stop. */
+  const _esc = (v) => global.escapeHTML(String(v));
+
   const C = { teal: '#3DE0D0', blue: '#58A6FF', green: '#39D98A', amber: '#FFB84D', red: '#FF6B7A', purple: '#a78bfa', grid: 'rgba(255,255,255,.07)', axis: 'rgba(255,255,255,.14)', dim: '#6F8096' };
   // TIR band fills (consensus AGP colours, mapped into the ANS palette)
   const BAND = { vlow: '#B0454E', low: '#FF6B7A', tir: '#39D98A', high: '#FFB84D', vhigh: '#E08A3C' };
@@ -169,6 +174,71 @@ window.evBadge = evBadge;
     const nAnn = l.filter((e) => e.annotated).length;
     const word = 'excursion' + (l.length === 1 ? '' : 's');
     return '<b>' + l.length + '</b> ' + (nAnn ? word + ' \u00b7 <b style="color:var(--green)">' + nAnn + ' meal-annotated</b>' : 'unannotated ' + word);
+  }
+  /* ∅ — THE PAGE NAMES THE DAYS THE DAY TABLE LEFT OUT (row
+     `2026-12-05-glucodex-page-prints-no-refused-day`). `perDay` writes every refused day into
+     `dailyRefused` with its own reason, and the summary and the export carried it while the page
+     showed the kept days alone. A table of 4 rows over a 6-day record reads as a 4-day record, and
+     the reader has no count and no reason.
+
+     EACH REASON GETS ITS OWN SENTENCE. A refusal vocabulary with one shared sentence is the defect
+     the PulseDex PU-1 unit measured: the token is right everywhere and the EXPLANATION states the
+     wrong fault. A clock seam is not one continuous stretch of civil time; a day under the reading
+     floor is one continuous stretch with too little in it; a day with no time-in-range share holds
+     its readings and still cannot divide them into bands.
+
+     §∅ — an UNKNOWN key prints the KEY, never the nearest sentence, and an ABSENT record says it is
+     absent instead of reading as 0 refused. */
+  const REFUSED_WHY = {
+    'clock-seam': 'the civil clock repeated or skipped an hour inside this day, so the day is not one continuous stretch',
+    'under-6-readings': 'the day holds fewer measured readings than the 6 a day row needs',
+    'no-tir': 'the day holds readings, and no time-in-range share could be taken over them'
+  };
+  function refusedWhy(reason) {
+    return REFUSED_WHY[reason] || 'the node refused the day and named the reason ' + _esc(String(reason));
+  }
+  /* 'YYYY-M-D' as `perDay` writes it (`dayKey`) → the same display the kept rows use. A key this
+     cannot read prints verbatim, because a fabricated date is worse than an unformatted one. */
+  function refusedDayLabel(key) {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(key || ''));
+    if (!m) return _esc(String(key == null ? '(no day key)' : key));
+    const ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    return _esc(new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));
+  }
+  function refusedDays(refused, nKept) {
+    const kept = typeof nKept === 'number' ? nKept : null;
+    if (refused == null) return '<div class="q-note">This record carries no refused-day record, so the page cannot state how many days the table below leaves out.</div>';
+    const list = refused.days || [];
+    const n = typeof refused.count === 'number' ? refused.count : list.length;
+    if (!n) return '<div class="q-note">Every day of this record took a row' + (kept == null ? '' : ': <b>' + kept + '</b> of <b>' + kept + '</b>') + ' \u00b7 0 refused.</div>';
+    const rows = list
+      .map(
+        (d) =>
+          '<tr><td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">' +
+          refusedDayLabel(d && d.day) +
+          '</td><td class="mono">' +
+          (d && typeof d.n === 'number' ? d.n : '\u2014') +
+          '</td><td><code>' +
+          _esc(String((d && d.reason) || 'unnamed')) +
+          '</code> \u2014 ' +
+          refusedWhy(d && d.reason) +
+          '</td></tr>'
+      )
+      .join('');
+    return (
+      '<div class="q-note">The day table holds ' +
+      (kept == null ? 'the days that took a row' : '<b>' + kept + '</b> of <b>' + (kept + n) + '</b> days') +
+      '. <b>' +
+      n +
+      '</b> day' +
+      (n === 1 ? '' : 's') +
+      ' took no row, named below with the reason. Every figure on this page that reads over days reads over the ' +
+      (kept == null ? 'kept' : String(kept) + ' kept') +
+      ' days alone.</div>' +
+      '<div class="tbl-wrap show" style="margin-top:8px"><table><thead><tr><th>Day refused</th><th>Readings</th><th>Reason</th></tr></thead><tbody>' +
+      rows +
+      '</tbody></table></div>'
+    );
   }
   /* The card-leading note. It names the token AND the step the grid actually used, because that
      step is what every cell position, every AGP bin and the scope viewport are built on — a reader
@@ -916,6 +986,9 @@ window.evBadge = evBadge;
     pctText,
     gradeOf,
     excursionCountHtml,
+    refusedDays,
+    refusedWhy,
+    REFUSED_WHY,
     cadState,
     cadText,
     durText,
