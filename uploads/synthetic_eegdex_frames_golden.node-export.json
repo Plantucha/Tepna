@@ -102,7 +102,11 @@
         "deep": 0
       },
       "excludedByHole": 0,
-      "detections": 0
+      "detections": 0,
+      "stagedEpochs": 0,
+      "shortEpochs": 0,
+      "noBaselineEpochs": 0,
+      "runBaselineEpochs": 0
     },
     "swaDecayPctPerPeriod": null,
     "swaReason": "no-sleep-onset",

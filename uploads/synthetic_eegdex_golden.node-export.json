@@ -500,7 +500,11 @@
         "deep": 0
       },
       "excludedByHole": 0,
-      "detections": 0
+      "detections": 0,
+      "stagedEpochs": 2,
+      "shortEpochs": 0,
+      "noBaselineEpochs": 0,
+      "runBaselineEpochs": 0
     },
     "swaDecayPctPerPeriod": null,
     "swaReason": "under-two-nrem-stretches",
