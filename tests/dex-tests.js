@@ -52471,6 +52471,61 @@
       T.eq('a night without REM names REM, never onset, as the absent thing', [norem.absence.latencyRemMin, norem.absence.remPeriods].join(','), 'no-rem-epoch,no-rem-epoch');
     });
 
+    group('EEGDex ESF-1 — a share over the scored epochs refuses when they are the minority of the record', 'eegdex · architecture · scored-floor', function (T) {
+      var D = env.EEGDSP;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      /* A series of `n` epochs of which `scoredLight` read light and the rest read null. The record
+         length is what the floor measures against, so every case states both numbers. */
+      function series(n, scoredLight) {
+        var a = [],
+          i;
+        for (i = 0; i < n; i++) a.push(i < scoredLight ? 'light' : null);
+        return a;
+      }
+      /* A1 — the row's own case: one scored epoch of 960 used to publish SE 100.0 over a population
+         of one. */
+      var one = D.sleepArchitecture(series(960, 1));
+      T.eq('A1 · one scored epoch of 960 refuses SE', one.arch.SE, null);
+      T.eq('A1 · …and names the population, never a borrowed reason', one.absence.SE, 'scored-minority-of-record');
+      T.eq('A1 · …and refuses the wake share on the same denominator', [one.arch.wakePct, one.absence.wakePct].join(','), ',scored-minority-of-record');
+      T.eq('A1 · …while TST keeps the sum over the epochs the stager named', one.arch.TST, +((1 * 30) / 3600).toFixed(3));
+      T.eq('A1 · …and the floor publishes its own population', [one.scored, one.recordEpochs].join('/'), '1/960');
+
+      /* A2 — THE EDGE, both sides. The floor fires exactly when the unscored epochs outnumber the
+         scored ones, so 480 of 960 stands and 479 refuses. A test that only read a far case would
+         pass against any threshold at all. */
+      var half = D.sleepArchitecture(series(960, 480)),
+        under = D.sleepArchitecture(series(960, 479));
+      T.eq('A2 · an even split keeps the share', [half.arch.SE, half.absence.SE].join(','), '100,');
+      T.eq('A2 · one epoch below the even split refuses it', [under.arch.SE, under.absence.SE].join(','), ',scored-minority-of-record');
+
+      /* A3 — CONTROL. A fully scored night is untouched, which is the case every other architecture
+         group reads. */
+      var whole = D.sleepArchitecture(series(960, 960));
+      T.eq('A3 · CONTROL · a fully scored night keeps SE and the wake share', [whole.arch.SE, whole.arch.wakePct, whole.absence.SE || ''].join(','), '100,0,');
+
+      /* A4 — the earlier refusals still own their cases. A record with no scored epoch at all reads
+         `no-scored-epoch`, which is a different fact from a minority, and the empty series carries
+         no record to be a minority of. */
+      T.eq('A4 · an all-null record keeps its own reason', D.sleepArchitecture(series(400, 0)).absence.SE, 'no-scored-epoch');
+      T.eq('A4 · an empty series keeps its own reason', D.sleepArchitecture([]).absence.SE, 'no-scored-epoch');
+
+      /* A5 — THE READER'S SURFACE. An untranslated reason prints raw, so the render map is part of
+         the contract and not a nicety. `archHtml` takes a summary and returns a string, so this leg
+         reads the real row the reader sees. */
+      var U = env.EEGUI;
+      if (!U || !U.archHtml) {
+        T.skip("A5 · the SE row explains the refusal in the reader's words", 'env.EEGUI.archHtml is not wired in this lane');
+      } else {
+        var html = U.archHtml({ architecture: one.arch, architectureAbsence: one.absence });
+        T.ok("A5 · the SE row explains the refusal in the reader's words", /outnumber the scored ones/.test(html), html.slice(0, 400));
+        T.ok('A5 · …and no row prints the raw key', !/scored-minority-of-record/.test(html), html.slice(0, 400));
+      }
+    });
+
     group('EEGDex spindle detection meets its pre-stated criterion on the planted overnight', 'eegdex · spindles · pre-stated', function (T) {
       var D = env.EEGDSP;
       if (!D) {
