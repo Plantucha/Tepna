@@ -4631,6 +4631,48 @@
         T.eq('staged = eligible + short + no-baseline, case ' + iP, pp.eligibleEpochs + pp.shortEpochs + pp.noBaselineEpochs, pp.stagedEpochs);
       });
 
+      /* 12c · detectSpindles — ∅ A RATE DIVIDES BY THE SIGNAL THAT COULD HOLD IT, never by the span
+         of the epochs it came from (COV-1, residue
+         `2026-12-07-eegdex-eligiblemin-counts-whole-epochs-over-a-dropped-baseline`). `eligibleMin`
+         counts a whole 30 s epoch, and 12b above made the baseline skip the counted flat runs inside
+         it, so an epoch holding a 20 s run contributed 0.5 min of denominator over 0.17 min of read
+         signal and every rate over it read low by that share. `coveredMin` is the new fact and
+         `eligibleMin` keeps its old meaning, so a reader sees the span and the covered part side by
+         side. Measured below on the same planted 13.5 Hz burst 12b uses. */
+      T.eq('a clean epoch covers its whole span', rClean.population.coveredMin, rClean.population.eligibleMin);
+      T.eq('…and that span is the epoch', rClean.population.eligibleMin, 0.5);
+      T.eq('a 15 s counted run leaves the span alone', rFlat15.population.eligibleMin, 0.5);
+      T.eq('…and names the half of it the baseline read', rFlat15.population.coveredMin, 0.25);
+      T.eq('a 20 s counted run keeps the same span', rFlat20.population.eligibleMin, 0.5);
+      T.eq('…over 0.17 min of read signal', rFlat20.population.coveredMin, 0.17);
+      /* THE RATE ITSELF: one detection over the covered minutes, and the number the span would have
+         published is pinned beside it so a reversion is visible. */
+      T.eq('the density divides by the covered minutes', rFlat20.density, 6);
+      T.eq('…which the span would have reported as 2', +(rFlat20.spindles.length / rFlat20.population.eligibleMin).toFixed(3), 2);
+      T.eq('a 15 s run reports its own covered rate', rFlat15.density, 4);
+      T.eq('CONTROL · a clean epoch reads the same either way', rClean.density, +(rClean.spindles.length / rClean.population.eligibleMin).toFixed(3));
+      /* THE PER-STAGE RATES PARTITION THE SAME WAY. One clean light epoch and one deep epoch holding
+         a 20 s run: the two stages carry different covered spans, so a single night proves each rate
+         reads its OWN stage's covered minutes and not the night's. */
+      var sigTwo = new Float64Array(60 * FS);
+      sigTwo.set(flatPrefix(FS, 0), 0);
+      sigTwo.set(flatPrefix(FS, 20), 30 * FS);
+      var rTwo = M.detectSpindles(sigTwo, FS, hyp(['light', 'deep']));
+      T.eq('the clean light epoch covers its span', rTwo.population.stageCoveredMin.light, 0.5);
+      T.eq('…and the deep epoch with a 20 s run covers 0.17 min', rTwo.population.stageCoveredMin.deep, 0.17);
+      T.eq('the two stages sum to the night it covered', +(rTwo.population.stageCoveredMin.light + rTwo.population.stageCoveredMin.deep).toFixed(2), rTwo.population.coveredMin);
+      T.eq('…while the span of both epochs is a whole minute', rTwo.population.eligibleMin, 1);
+      T.eq('the light rate reads the light covered minutes', rTwo.byStage.light, 4);
+      T.eq('…and the deep rate reads the deep ones', rTwo.byStage.deep, 6);
+      T.eq('the night rate reads the night covered minutes', rTwo.density, 4.5);
+      /* No case may publish more covered signal than span, in either direction of this arithmetic. */
+      [rClean, rFlat15, rFlat20, rTwo].forEach(function (rC, iC) {
+        T.ok('covered never exceeds the span, case ' + iC, rC.population.coveredMin <= rC.population.eligibleMin, rC.population.coveredMin + ' vs ' + rC.population.eligibleMin);
+        T.ok('…and is above zero while an epoch is eligible, case ' + iC, rC.population.coveredMin > 0, String(rC.population.coveredMin));
+      });
+      T.eq('a night with no eligible epoch covers nothing', rAllFlat.population.coveredMin, 0);
+      T.eq('…and its per-stage covered minutes are zero too', rAllFlat.population.stageCoveredMin.light, 0);
+
       /* 13 · analyze — one 30 s epoch is under the two a stager needs, and it says so. */
       T.eq('one epoch is refused by name', M.analyze({ eeg: sine(30, 10), fs: FS }).err, 'under two epochs of EEG');
       T.eq('CONTROL · two epochs are analyzed', M.analyze({ eeg: sine(60, 10), fs: FS }).err, undefined);
