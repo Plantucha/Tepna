@@ -17,6 +17,7 @@ import pytest
 import as11_clock
 import capture
 import cpap_clock_companion as C
+import writers
 
 HDR = "host_wall;host_epoch_s;device_iso;device_epoch_s;offset_s"
 AHEAD_S = 1300.0  # the AS11 reads ~21.7 min FAST — measured on this box (#9613: +1292 → +1306 s)
@@ -122,40 +123,124 @@ def test_only_anchors_INSIDE_the_window_move_the_value():
 
 def test_measured_at_is_the_NEWEST_scoped_anchor_in_floating_ms_and_span_is_published():
     a = _around()
-    doc = C.night_companion(NIGHT, EDFS, a, [], onset_readings=ON)
+    doc = C.night_companion(NIGHT, EDFS, a, [], onset_readings=ON, host_zone=UTC)
     lo, hi = doc["windowDeviceEpochS"]
     hs = [h for h, d in a if lo <= d <= hi]
-    assert doc["measuredAtMs"] == as11_clock._host_epoch_to_floating_ms(max(hs))
+    assert doc["measuredAtMs"] == max(hs) * 1000.0
     assert doc["spanS"] == max(hs) - min(hs)
     assert doc["edfFiles"] == 2
 
 
-def test_host_zone_is_the_box_zone_over_the_therapy(monkeypatch):
-    monkeypatch.setenv("TZ", "America/New_York")
-    time.tzset()
-    try:
-        doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS)
-        assert doc["hostZoneMin"] == -300 and doc["hostZoneStartMin"] == doc["hostZoneEndMin"] == -300
-        assert doc["crossesZoneChange"] is False and doc["hostZoneReason"] is None
-    finally:
-        monkeypatch.setenv("TZ", "UTC")
+def test_the_stamp_is_FLOATING_in_the_zone_the_NIGHT_states_not_the_readers(monkeypatch):
+    """TZ-4: `measuredAtMs` is a civil time, so a reader in another zone must publish the same number.
+    The old read went through `_time.localtime`, which answered for the machine."""
+    a = _around()
+    hs = [h for h, d in a if DEV0 - C.PAD_S <= d <= DEV1 + C.PAD_S]
+    exp = dt.datetime.fromtimestamp(max(hs), tz=NY).replace(tzinfo=dt.timezone.utc).timestamp() * 1000.0
+    for tz in ("Asia/Tokyo", "UTC"):
+        monkeypatch.setenv("TZ", tz)
         time.tzset()
-    assert C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS)["hostZoneMin"] == 0
+        doc = C.night_companion(NIGHT, EDFS, a, [], onset_readings=ON, host_zone=NY)
+        assert doc["measuredAtMs"] == exp, tz
+        assert doc["hostZoneStartMin"] == -300, tz
 
 
-class _Zone:
-    def __init__(self, gmtoff):
-        self.tm_gmtoff = gmtoff
+def test_host_zone_is_the_zone_the_NIGHT_states_over_the_therapy():
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS, host_zone=NY)
+    assert doc["hostZoneMin"] == -300 and doc["hostZoneStartMin"] == doc["hostZoneEndMin"] == -300
+    assert doc["crossesZoneChange"] is False and doc["hostZoneReason"] is None
+    utc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS, host_zone=UTC)
+    assert utc["hostZoneMin"] == 0
 
 
-def _zone_change_at(monkeypatch, at_s, seen):
-    """The box leaves UTC−4 for UTC−5 at host second `at_s`. Every zone read is logged in `seen`."""
+def test_a_night_that_states_NO_zone_publishes_the_absence_under_its_own_name():
+    """TZ-4, row 2026-12-04-the-stated-capture-zone-reaches-no-deployed-unit. The zone is a fact about
+    the night. With none stated every zone-bearing field is null, and the offset still stands: it is a
+    difference of two clocks and needs no zone."""
+    doc = C.night_companion(
+        NIGHT, EDFS, _around(), [CLK], onset_readings=ON, edf_spans=SPANS, host_zone_reason="no-sidecar"
+    )
+    assert doc["hostZoneStated"] is False and doc["hostZoneSource"] == "no-sidecar"
+    assert doc["hostZoneMin"] is None and doc["hostZoneStartMin"] is None and doc["hostZoneEndMin"] is None
+    assert doc["crossesZoneChange"] is None and doc["hostZoneReason"] == "host-zone-unstated"
+    assert doc["measuredAtMs"] is None
+    # A sync read folds civil stamps, so it does not run at all without a stated zone.
+    assert doc["hostSync"] is None and doc["hostSyncReason"] == "host-zone-unstated"
+    assert doc["offsetSec"] == AHEAD_S and doc["reason"] is None
 
-    def localtime(t=None):
-        seen.append(t)
-        return _Zone(-14400 if t < at_s else -18000)
 
-    monkeypatch.setattr(C._time, "localtime", localtime)
+def test_the_zone_helpers_ANSWER_NULL_with_no_stated_zone():
+    assert C._zone_min_at(_fl("2026-11-28T01:00:00")) is None
+    assert C._floating_ms_in(_fl("2026-11-28T01:00:00")) is None
+    assert C._zone_min_at(_fl("2026-11-28T01:00:00"), UTC) == 0
+    assert C._zone_min_at(_fl("2026-11-28T01:00:00"), NY) == -300
+    assert C._floating_ms_in(_fl("2026-11-28T01:00:00"), UTC) == _fl("2026-11-28T01:00:00") * 1000.0
+    assert C._floating_ms_in(_fl("2026-11-28T01:00:00"), NY) == _fl("2026-11-27T20:00:00") * 1000.0
+
+
+LO_H = DEV0 - AHEAD_S - 60.0
+HI_H = DEV1 + 3600.0 - AHEAD_S + 60.0
+
+
+def test_the_floating_stamp_keeps_the_SUB_SECOND_part_of_the_host_instant():
+    """A sub-second read is a measurement, and a stamp that drops it moves the night by up to a second.
+    The helper folds the whole instant, microseconds included, in each zone."""
+    t = _fl("2026-11-28T01:00:00")
+    assert C._floating_ms_in(t + 0.25, UTC) == (t + 0.25) * 1000.0
+    assert C._floating_ms_in(t + 0.25, NY) == (_fl("2026-11-27T20:00:00") + 0.25) * 1000.0
+    assert C._zone_min_at(t + 0.25, NY) == -300
+
+
+def test_an_unstated_zone_leaves_the_SYNC_unread_even_when_the_fallback_would_resolve_it(monkeypatch):
+    """TZ-4. `host_sync` with no zone asks `localstamp.capture_zone()`, which is this box's own
+    configuration and not a fact about the night. Here the fallback names the very zone that wrote
+    these rows, so a reader that still called it would publish a summary. This one reads nothing."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "UTC")
+    log = "\n".join([CLK, _clk("2026-11-28T05:00:00")])
+    doc = C.night_companion(
+        NIGHT, EDFS, _around(), [log], onset_readings=ON, edf_spans=SPANS, host_zone_reason="no-sidecar"
+    )
+    assert _hs([log], LO_H, HI_H)["rows"] == 1  # the fallback zone WOULD have resolved the row
+    assert doc["hostSync"] is None and doc["hostSyncReason"] == "host-zone-unstated"
+
+
+def test_the_sync_read_folds_its_rows_in_the_STATED_zone_not_the_boxs_fallback(monkeypatch):
+    """TZ-4. The row falls inside the therapy only when a reader folds it in the zone the night states.
+    A reader that passed no zone would fold it in this box's configured zone, nine hours away, and
+    would report no host clock row at all."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "Asia/Tokyo")
+    log = "\n".join([CLK, _clk("2026-11-28T05:00:00")])
+    doc = C.night_companion(
+        NIGHT,
+        EDFS,
+        _around(),
+        [log],
+        onset_readings=ON,
+        edf_spans=SPANS,
+        host_zone=UTC,
+        host_zone_reason="stated",
+    )
+    assert doc["hostSync"]["rows"] == 1 and doc["hostSyncReason"] is None
+    # CONTROL · the same rows, read in the fallback zone, fall outside the span entirely.
+    assert C.host_sync([log], LO_H, HI_H) is None
+
+
+class _StepZone(dt.tzinfo):
+    """A stated zone that leaves UTC−4 for UTC−5 at host second `at_s`, logging each read in `seen`.
+
+    The builder now takes the night's zone as an argument, so a test states a zone object where it
+    once patched the clock library of the process (TZ-4)."""
+
+    def __init__(self, at_s, seen):
+        self.at_s, self.seen = at_s, seen
+
+    def utcoffset(self, when):
+        t = when.replace(tzinfo=dt.timezone.utc).timestamp()
+        self.seen.append(t)
+        return dt.timedelta(seconds=-14400 if t < self.at_s else -18000)
+
+    def dst(self, when):
+        return dt.timedelta(0)
 
 
 def test_a_zone_change_INSIDE_the_therapy_is_a_clock_seam_and_refuses(monkeypatch):
@@ -163,9 +248,11 @@ def test_a_zone_change_INSIDE_the_therapy_is_a_clock_seam_and_refuses(monkeypatc
     puts half the night 60 min off, so the file carries both ends and no single zone."""
     seen = []
     start_h, end_h = DEV0 - AHEAD_S, DEV1 + 3600.0 - AHEAD_S
-    _zone_change_at(monkeypatch, start_h + 1800.0, seen)
-    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS)
-    assert seen == [start_h, end_h]
+    zone = _StepZone(start_h + 1800.0, seen)
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS, host_zone=zone)
+    hs = [h for h, d in _around() if DEV0 - C.PAD_S <= d <= DEV1 + C.PAD_S]
+    # Both ends of the therapy, then the stamp: every host instant folds in the STATED zone.
+    assert seen == [start_h, end_h, max(hs)]
     assert (doc["hostZoneStartMin"], doc["hostZoneEndMin"]) == (-240, -300)
     assert doc["crossesZoneChange"] is True and doc["hostZoneMin"] is None
     assert doc["hostZoneReason"] == "clock-seam"
@@ -174,16 +261,15 @@ def test_a_zone_change_INSIDE_the_therapy_is_a_clock_seam_and_refuses(monkeypatc
 def test_a_zone_change_AFTER_the_last_EDF_end_does_not_reach_the_night(monkeypatch):
     """The newest anchor sits up to PAD_S past the last EDF. A change there is not the night's zone."""
     seen = []
-    _zone_change_at(monkeypatch, DEV1 + 3600.0 - AHEAD_S + 1.0, seen)
-    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS)
+    zone = _StepZone(DEV1 + 3600.0 - AHEAD_S + 1.0, seen)
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS, host_zone=zone)
     assert doc["hostZoneMin"] == -240 and doc["crossesZoneChange"] is False and doc["hostZoneReason"] is None
 
 
-def test_the_end_is_the_LATEST_start_plus_its_span_not_the_longest_span(monkeypatch):
+def test_the_end_is_the_LATEST_start_plus_its_span_not_the_longest_span():
     seen = []
-    _zone_change_at(monkeypatch, 0.0, seen)
     spans = {EDFS[0]: 7200.0, EDFS[1]: 60.0}
-    C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=spans)
+    C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=spans, host_zone=_StepZone(0.0, seen))
     assert seen[1] == DEV0 + 7200.0 - AHEAD_S
 
 
@@ -191,10 +277,8 @@ def test_the_end_is_the_LATEST_start_plus_its_span_not_the_longest_span(monkeypa
     "spans",
     [None, {}, {EDFS[0]: 3600.0}, {EDFS[0]: 3600.0, EDFS[1]: -1.0}, {EDFS[0]: 3600.0, EDFS[1]: True}],
 )
-def test_an_unread_span_leaves_the_end_UNREAD_never_the_start_zone_borrowed(monkeypatch, spans):
-    monkeypatch.setenv("TZ", "UTC")
-    time.tzset()
-    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=spans)
+def test_an_unread_span_leaves_the_end_UNREAD_never_the_start_zone_borrowed(spans):
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=spans, host_zone=UTC)
     assert doc["hostZoneStartMin"] == 0 and doc["hostZoneEndMin"] is None
     assert doc["crossesZoneChange"] is None and doc["hostZoneMin"] is None
     assert doc["hostZoneReason"] == "edf-span-unread" and doc["offsetSec"] == AHEAD_S
@@ -378,7 +462,7 @@ def test_host_sync_with_blank_numbers_reports_none_not_zero():
 
 def test_no_host_clock_row_in_the_span_is_NULL_with_a_reason():
     assert _hs([CLK], 0.0, 1e15) is None
-    doc = C.night_companion(NIGHT, EDFS, _around(), [CLK], onset_readings=ON)
+    doc = C.night_companion(NIGHT, EDFS, _around(), [CLK], onset_readings=ON, host_zone=UTC)
     assert doc["hostSync"] is None and doc["hostSyncReason"] == "no-host-clock-rows"
 
 
@@ -386,10 +470,11 @@ def test_the_companion_reads_the_host_rows_over_the_anchor_span():
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
     hs = [h for h, d in a if lo <= d <= hi]
-    inside = dt.datetime.fromtimestamp(min(hs) + 60).strftime("%Y-%m-%dT%H:%M:%S")
-    outside = dt.datetime.fromtimestamp(max(hs) + 3600).strftime("%Y-%m-%dT%H:%M:%S")
+    # The stamps are civil in the night's stated zone, and the companion resolves them there.
+    inside = dt.datetime.fromtimestamp(min(hs) + 60, tz=UTC).strftime("%Y-%m-%dT%H:%M:%S")
+    outside = dt.datetime.fromtimestamp(max(hs) + 3600, tz=UTC).strftime("%Y-%m-%dT%H:%M:%S")
     log = "\n".join([CLK, _clk(inside), _clk(outside, ok="0")])
-    doc = C.night_companion(NIGHT, EDFS, a, [log], onset_readings=ON)
+    doc = C.night_companion(NIGHT, EDFS, a, [log], onset_readings=ON, host_zone=UTC)
     assert doc["hostSync"]["rows"] == 1 and doc["hostSync"]["held"] is True
     assert doc["hostSyncReason"] is None
 
@@ -421,6 +506,8 @@ def test_the_NO_ANCHORS_document_carries_EVERY_KEY_a_consumer_reads():
         "hostZoneEndMin",
         "crossesZoneChange",
         "hostZoneReason",
+        "hostZoneStated",
+        "hostZoneSource",
         "hostSync",
         "hostSyncReason",
         "reason",
@@ -444,7 +531,7 @@ def test_the_NO_ANCHORS_document_carries_EVERY_KEY_a_consumer_reads():
 # ── the writer ─────────────────────────────────────────────────────────────────────────────────
 
 
-def _box(tmp_path, nights=(NIGHT,), anchors=None, journal=None):
+def _box(tmp_path, nights=(NIGHT,), anchors=None, journal=None, zone="UTC"):
     dest = tmp_path / "cpap"
     for n in nights:
         (dest / "DATALOG" / n).mkdir(parents=True)
@@ -455,6 +542,13 @@ def _box(tmp_path, nights=(NIGHT,), anchors=None, journal=None):
     clock.write_text("\n".join([HDR] + [f"w;{h};iso;{d};{h - d}" for h, d in a]) + "\n")
     caps = tmp_path / "captures"
     caps.mkdir()
+    for n in nights if zone is not None else ():
+        # The night's own `STARTS.csv`, as `writers._RunSidecar` leaves it: the zone travels with the
+        # night, so the reader never answers from its own (TZ-4).
+        d = caps / f"{n[:4]}-{n[4:6]}-{n[6:]}"
+        d.mkdir(exist_ok=True)
+        row = f"2026-11-27 21:00:00.000;1;abc123;no;hci0;0;{zone}\n"
+        (d / writers.STARTS_NAME).write_text(writers._STARTS_HEADER + row, encoding="utf-8")
     jrnl = tmp_path / "SESSIONDETECT.csv"
     jrnl.write_text(_journal() if journal is None else journal)
     return str(dest), str(clock), str(caps), str(jrnl)
@@ -472,8 +566,6 @@ def test_the_writer_puts_one_file_in_the_night_folder_and_a_rerun_writes_nothing
 
 
 def test_the_writer_reads_each_EDF_header_span_for_the_end_zone(tmp_path, monkeypatch):
-    monkeypatch.setenv("TZ", "UTC")
-    time.tzset()
     dest, clock, caps, jrnl = _box(tmp_path)
     night = tmp_path / "cpap" / "DATALOG" / NIGHT
     path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
@@ -486,6 +578,38 @@ def test_the_writer_reads_each_EDF_header_span_for_the_end_zone(tmp_path, monkey
     assert seen == [SPANS]
     doc = json.loads(open(path).read())
     assert doc["hostZoneMin"] == 0 and doc["crossesZoneChange"] is False and doc["hostZoneEndMin"] == 0
+
+
+def test_host_zone_of_reads_the_nights_OWN_capture_folder(tmp_path, monkeypatch):
+    """TZ-4: the capture folder rolls on the recording's local start date (`writers.night_dir`), which
+    is the night key's own date. A name that is not a night names no folder to read."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    caps = tmp_path / "captures"
+    day = caps / "2026-11-27"
+    day.mkdir(parents=True)
+    row = "2026-11-27 21:00:00.000;1;abc123;no;hci0;32400;Asia/Tokyo\n"
+    (day / writers.STARTS_NAME).write_text(writers._STARTS_HEADER + row, encoding="utf-8")
+    zone, why = C.host_zone_of(str(caps), NIGHT)
+    assert why == "stated" and C._zone_min_at(_fl("2026-11-28T01:00:00"), zone) == 540
+    assert C.host_zone_of(str(caps), "20261129") == (None, "no-sidecar")
+    assert C.host_zone_of(str(caps), "STR") == (None, "no-night-folder")
+
+
+def test_the_writer_states_the_zone_THE_NIGHT_recorded_and_says_so_when_none_does(tmp_path, monkeypatch):
+    """The acceptance of the row: a box that travels writes each night's zone beside the night, and an
+    off-box reader folds that night by the stated value or by nothing at all."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    dest, clock, caps, jrnl = _box(tmp_path, zone="Asia/Tokyo")
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)).read())
+    assert doc["hostZoneStated"] is True and doc["hostZoneSource"] == "stated"
+    assert doc["hostZoneStartMin"] == 540 and doc["measuredAtMs"] is not None
+    dest2, clock2, caps2, jrnl2 = _box(tmp_path / "b", zone=None)
+    assert C.write_companions(dest2, clock2, caps2, jrnl2) == 1
+    doc2 = json.loads(open(os.path.join(dest2, "DATALOG", NIGHT, C.FILENAME)).read())
+    assert doc2["hostZoneStated"] is False and doc2["hostZoneSource"] == "no-sidecar"
+    assert doc2["hostZoneReason"] == "host-zone-unstated" and doc2["hostSyncReason"] == "host-zone-unstated"
+    assert doc2["measuredAtMs"] is None and doc2["hostZoneStartMin"] is None
 
 
 def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path):
@@ -503,10 +627,10 @@ def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path
     dest, clock, caps, jrnl = _box(tmp_path / "a")
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
-    inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60).strftime("%Y-%m-%dT%H:%M:%S")
+    inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60, tz=UTC).strftime("%Y-%m-%dT%H:%M:%S")
     day = dt.datetime.strptime(NIGHT, "%Y%m%d").date().isoformat()
     log_dir = os.path.join(caps, day)
-    os.mkdir(log_dir)
+    os.makedirs(log_dir, exist_ok=True)  # `_box` already made it, to state the night's zone
     # Non-ASCII in BOTH files: the NTP reference, and the AS11 log's own host_wall label.
     with open(os.path.join(log_dir, "Tepna_1_CLOCK.csv"), "w", encoding="utf-8") as fh:
         fh.write("\n".join([CLK, _clk(inside, ref="PPS-é")]) + "\n")
@@ -524,7 +648,7 @@ def test_BOTH_readers_declare_UTF_8_and_do_not_inherit_the_boxes_locale(tmp_path
     dest2, clock2, caps2, jrnl2 = _box(tmp_path / "b")
     for src, dst in ((os.path.join(caps, day), os.path.join(caps2, day)), (clock, clock2)):
         if os.path.isdir(src):
-            os.mkdir(dst)
+            os.makedirs(dst, exist_ok=True)
             name = "Tepna_1_CLOCK.csv"
             with open(os.path.join(src, name), "rb") as r, open(os.path.join(dst, name), "wb") as w:
                 w.write(r.read())
@@ -559,9 +683,9 @@ def test_BOTH_clock_readers_PASS_encoding_utf_8_TO_OPEN(tmp_path, monkeypatch):
     dest, clock, caps, jrnl = _box(tmp_path)
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
-    inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60).strftime("%Y-%m-%dT%H:%M:%S")
+    inside = dt.datetime.fromtimestamp(min(h for h, d in a if lo <= d <= hi) + 60, tz=UTC).strftime("%Y-%m-%dT%H:%M:%S")
     day = dt.datetime.strptime(NIGHT, "%Y%m%d").date().isoformat()
-    os.mkdir(os.path.join(caps, day))
+    os.makedirs(os.path.join(caps, day), exist_ok=True)
     with open(os.path.join(caps, day, "Tepna_1_CLOCK.csv"), "w", encoding="utf-8") as fh:
         fh.write("\n".join([CLK, _clk(inside)]) + "\n")
 
@@ -577,7 +701,13 @@ def test_BOTH_clock_readers_PASS_encoding_utf_8_TO_OPEN(tmp_path, monkeypatch):
     wrote = C.write_companions(dest, clock, caps, jrnl)
     monkeypatch.undo()
     assert wrote == 1
-    assert seen == {"AS11CLOCK.csv": "utf-8", "Tepna_1_CLOCK.csv": "utf-8", "SESSIONDETECT.csv": "utf-8"}
+    # `STARTS.csv` joined the set with TZ-4: the night's own zone is read through `nightqc.night_zone`.
+    assert seen == {
+        "AS11CLOCK.csv": "utf-8",
+        "Tepna_1_CLOCK.csv": "utf-8",
+        "SESSIONDETECT.csv": "utf-8",
+        "STARTS.csv": "utf-8",
+    }
 
 
 def test_the_writer_skips_an_open_window_and_writes_it_later(tmp_path):
@@ -620,9 +750,9 @@ def test_the_writer_reads_the_host_logs_of_the_days_around_the_night(tmp_path):
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
     hs = [h for h, d in a if lo <= d <= hi]
-    t = dt.datetime.fromtimestamp(min(hs) + 60)
+    t = dt.datetime.fromtimestamp(min(hs) + 60, tz=UTC)
     day = os.path.join(caps, t.date().isoformat())
-    os.makedirs(day)
+    os.makedirs(day, exist_ok=True)
     with open(os.path.join(day, "Tepna_20261127000143_CLOCK.csv"), "w") as fh:
         fh.write("\n".join([CLK, _clk(t.strftime("%Y-%m-%dT%H:%M:%S"))]) + "\n")
     assert C.write_companions(dest, clock, caps, jrnl) == 1
@@ -736,18 +866,17 @@ def test_TWO_scoped_anchors_are_enough_to_measure():
     assert doc["reason"] is None and doc["offsetSec"] == AHEAD_S
 
 
-def test_host_zone_is_an_INTEGER_minute_count_read_at_the_therapy(monkeypatch):
-    monkeypatch.setenv("TZ", "UTC")
-    time.tzset()
-    zone = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS)["hostZoneMin"]
+def test_host_zone_is_an_INTEGER_minute_count_read_at_the_therapy():
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS, host_zone=UTC)
+    zone = doc["hostZoneMin"]
     assert zone == 0 and isinstance(zone, int)
-    real = C._time.localtime
-    # The zone at the therapy (+120 s here) differs from the zone now (+60 s): the file must carry the first.
-    monkeypatch.setattr(C._time, "localtime", lambda t=None: _Zone(60) if t is None else _Zone(120))
-    try:
-        assert C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS)["hostZoneMin"] == 2
-    finally:
-        monkeypatch.setattr(C._time, "localtime", real)
+    # The zone AT the therapy, never at another instant. A stated zone that steps 30 h later still
+    # answers UTC−4 for this night, and TZ-4 leaves no read of "now" to get wrong.
+    seen = []
+    later = _StepZone(DEV1 + 30 * 3600, seen)
+    both = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON, edf_spans=SPANS, host_zone=later)
+    assert both["hostZoneMin"] == -240 and isinstance(both["hostZoneMin"], int)
+    assert seen and max(seen) < later.at_s
 
 
 def test_clock_logs_replaces_a_bad_byte_and_reads_past_an_unreadable_path(tmp_path):
@@ -818,9 +947,9 @@ def test_the_writer_reads_a_geo_clock_log(tmp_path):
     a = _around()
     lo, hi = DEV0 - C.PAD_S, DEV1 + C.PAD_S
     hs = [h for h, d in a if lo <= d <= hi]
-    t = dt.datetime.fromtimestamp(min(hs) + 60)
+    t = dt.datetime.fromtimestamp(min(hs) + 60, tz=UTC)
     day = os.path.join(caps, t.date().isoformat())
-    os.makedirs(day)
+    os.makedirs(day, exist_ok=True)
     with open(os.path.join(day, "Tepna_20261127000143_CLOCK.csv"), "w") as fh:
         fh.write("\n".join([GEO, CLK, _clk(t.strftime("%Y-%m-%dT%H:%M:%S"))]) + "\n")
     assert C.write_companions(dest, clock, caps, jrnl) == 1

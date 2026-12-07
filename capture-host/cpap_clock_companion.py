@@ -40,6 +40,17 @@
 # with `hostZoneReason` `clock-seam` for a night that crosses one. An EDF whose header gives no span
 # leaves the end unread: `hostZoneReason` `edf-span-unread`, never the start zone borrowed for it.
 #
+# 🔴 THE NIGHT STATES THE HOST ZONE, AND THIS READER NEVER BORROWS ITS OWN (TZ-4; owner, 2026-12-04;
+# brief VIGIL-ZONE-TRAVELS; row 2026-12-04-the-stated-capture-zone-reaches-no-deployed-unit). The box
+# records in the local zone of wherever it stands, so the zone is a fact about the NIGHT, never about
+# the machine that reads the night. `write_companions` resolves it from the night's own `STARTS.csv`
+# through `nightqc.night_zone`, and `night_companion` takes it as `host_zone`. A night that states no
+# zone publishes `hostZoneMin`, both its ends and `measuredAtMs` as null under `hostZoneReason`
+# `host-zone-unstated`, and leaves `hostSync` unread under the same word: a sync read folds civil
+# stamps, so an unstated zone would fold them in the reader's own. `hostZoneStated` carries the arm
+# that answered, and `hostZoneSource` carries the word `night_zone` gave. A reader in `UTC` and the
+# box itself now read one night the same way.
+#
 # 🔴 THE HOST CLOCK ROWS ARE FILTERED ON REAL HOST SECONDS (C-2, C-3). A floating span fails twice on
 # a fall-back night: the span's ends can invert, and a row stamped in the session's pre-change frame
 # (`capture_absorbed_sec`) sits an hour away from the zone the span follows. Each row now becomes a
@@ -58,12 +69,13 @@ import glob
 import json
 import os
 import re
-import time as _time
+from zoneinfo import ZoneInfo
 
 import as11_clock
 import cpap_edf
 import cpap_live
 import localstamp
+import nightqc
 
 SCHEMA = "tepna.cpap-clock/1"
 FILENAME = "Tepna_CPAPCLOCK.json"
@@ -305,9 +317,34 @@ def host_sync(clock_logs, lo_s: float, hi_s: float, *, zone=None) -> dict | None
     }
 
 
-def _zone_min_at(epoch_s: float) -> int:
-    """The box zone at a real host instant, in minutes east of UTC."""
-    return _time.localtime(epoch_s).tm_gmtoff // 60
+def _civil_in(epoch_s: float, zone) -> float:
+    """`epoch_s` read in `zone`, as Clock-Contract FLOATING seconds (§1: civil time encoded as UTC)."""
+    t = _dt.datetime.fromtimestamp(epoch_s, tz=zone)
+    return _dt.datetime(
+        t.year, t.month, t.day, t.hour, t.minute, t.second, t.microsecond, tzinfo=_dt.timezone.utc
+    ).timestamp()
+
+
+def _zone_min_at(epoch_s: float, zone=None) -> int | None:
+    """The STATED zone's offset at a real host instant, in minutes east of UTC, or None (§∅). PURE.
+
+    `zone` is the night's own zone, from `nightqc.night_zone`. With no zone stated the answer is an
+    absence: a reader that answered from its own `localtime` would publish the offset of the machine
+    it runs on as a fact about this night (TZ-4)."""
+    if zone is None:
+        return None
+    return int(round((_civil_in(epoch_s, zone) - epoch_s) / 60.0))
+
+
+def _floating_ms_in(epoch_s: float, zone=None) -> float | None:
+    """A real host epoch → floating wall-clock ms in the STATED zone, or None (§∅). PURE.
+
+    The zone-stating twin of `as11_clock._host_epoch_to_floating_ms`, which reads the zone of the
+    process it runs in. A companion is written beside the night and read off the box, so the night's
+    own zone decides this stamp."""
+    if zone is None:
+        return None
+    return _civil_in(epoch_s, zone) * 1000.0
 
 
 def night_companion(
@@ -320,9 +357,15 @@ def night_companion(
     pad_s: float = PAD_S,
     analyze_fn=None,
     edf_spans=None,
+    host_zone=None,
+    host_zone_reason=None,
 ):
-    """The companion document for one night, or None when there is nothing to write yet. PURE
-    except for the box's local zone (`hostZoneMin` and its two ends, `measuredAtMs`).
+    """The companion document for one night, or None when there is nothing to write yet. PURE.
+
+    `host_zone` is the zone the NIGHT states, and `host_zone_reason` the word that resolved it
+    (`nightqc.night_zone`). Both arrive from the caller, which reads the night's own `STARTS.csv`.
+    With no stated zone every zone-bearing field is null under `host-zone-unstated` (TZ-4), because a
+    reader's own zone is a fact about the reader.
 
     `edf_spans` maps each EDF name to its header span in seconds (`edf_span_s`). Without a span for
     every stamped EDF the end of the therapy is unread, so `hostZoneMin` is null (`edf-span-unread`).
@@ -361,6 +404,10 @@ def night_companion(
         "hostZoneEndMin": None,
         "crossesZoneChange": None,
         "hostZoneReason": None,
+        # The zone arm, beside every doc this builder returns: a night that states none says so even
+        # when it stops short of a measurement, and never reads as a night nobody asked about.
+        "hostZoneStated": host_zone is not None,
+        "hostZoneSource": host_zone_reason,
         "hostSync": None,
         "hostSyncReason": None,
         "reason": zone["reason"],
@@ -384,30 +431,53 @@ def night_companion(
         return doc
     first_h = min(h for h, _ in scoped)
     last_h = max(h for h, _ in scoped)
-    sync = host_sync(clock_logs, first_h, last_h)
+    # TZ-4: a sync read resolves civil stamps, so an unstated zone leaves it unread. A reader that
+    # called it with no zone would fold the box's stamps in its own.
+    sync = None if host_zone is None else host_sync(clock_logs, first_h, last_h, zone=host_zone)
     # NEGATED, as in `offset_for_envelope`: analyze gives host − device, the file device − host.
     off = -float(res["offset_s"])
     # C-1: the box zone at the host instants of the first EDF start and the last EDF end.
     end = edf_device_end(edf_names, zone_min, edf_spans)
-    z0 = _zone_min_at(starts[0] - off)
-    z1 = None if end is None else _zone_min_at(end - off)
+    z0 = _zone_min_at(starts[0] - off, host_zone)
+    z1 = None if end is None else _zone_min_at(end - off, host_zone)
     crosses = None if z1 is None else z0 != z1
     doc.update(
         {
             "offsetSec": off,
             "spanS": last_h - first_h,
-            "measuredAtMs": as11_clock._host_epoch_to_floating_ms(last_h),
+            "measuredAtMs": _floating_ms_in(last_h, host_zone),
             "hostZoneMin": z0 if crosses is False else None,
             "hostZoneStartMin": z0,
             "hostZoneEndMin": z1,
             "crossesZoneChange": crosses,
-            "hostZoneReason": "edf-span-unread" if z1 is None else "clock-seam" if crosses else None,
+            # An unstated zone comes FIRST: it is why both ends read null, so no later word owns it.
+            "hostZoneReason": (
+                "host-zone-unstated"
+                if host_zone is None
+                else "edf-span-unread"
+                if z1 is None
+                else "clock-seam"
+                if crosses
+                else None
+            ),
             "hostSync": sync,
-            "hostSyncReason": None if sync else "no-host-clock-rows",
+            "hostSyncReason": ("host-zone-unstated" if host_zone is None else None if sync else "no-host-clock-rows"),
             "reason": None,
         }
     )
     return doc
+
+
+def host_zone_of(captures_dir: str, night: str) -> tuple[ZoneInfo | None, str]:
+    """`(zone, reason)` for one night, from its own capture folder's `STARTS.csv`. PURE but for the read.
+
+    The capture folder rolls on the recording's LOCAL start date (`writers.night_dir`), which is the
+    night key's own date. A name that is not a night names no folder, so the answer is an absence
+    (§∅) under `no-night-folder`, never the zone of a neighbouring night."""
+    m = _NIGHT.match(night)
+    if m is None:
+        return None, "no-night-folder"
+    return nightqc.night_zone(os.path.join(captures_dir, "-".join(m.groups())))
 
 
 def _clock_logs(captures_dir: str, night: str) -> list[str]:
@@ -491,7 +561,17 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
     for n, names in todo:
         nd = os.path.join(datalog, n)
         spans = {name: edf_span_s(os.path.join(nd, name)) for name in names if _EDF.match(name)}
-        doc = night_companion(n, names, anchors, _clock_logs(captures_dir, n), onset_readings=readings, edf_spans=spans)
+        hz, hz_why = host_zone_of(captures_dir, n)
+        doc = night_companion(
+            n,
+            names,
+            anchors,
+            _clock_logs(captures_dir, n),
+            onset_readings=readings,
+            edf_spans=spans,
+            host_zone=hz,
+            host_zone_reason=hz_why,
+        )
         if doc is None:
             continue
         tmp = os.path.join(nd, FILENAME + ".tmp")
