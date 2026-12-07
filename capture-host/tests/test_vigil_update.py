@@ -6,6 +6,7 @@ The thing under test is mostly a set of REFUSALS, so that is what these assert. 
 when it should not is worse than no updater at all: the box was already surviving stale code, and the
 failure this could newly introduce is a destroyed night."""
 
+import contextlib
 import json
 import os
 import subprocess
@@ -1768,3 +1769,120 @@ def test_an_UNREADABLE_sysfs_defers_rather_than_reading_as_no_links(box):
     assert "restarting the daemon" not in (r.stdout + r.stderr), r.stdout
     assert "cannot read" in (r.stdout + r.stderr), r.stdout
     assert not box["called"].exists()
+
+
+# ── THE FOLD INTERLOCK ───────────────────────────────────────────────────────────────────────────
+# A pull moves the fold's compute closure, and `trio-batch.mjs` re-reads its `CODE_DIGEST` per night.
+# So a tick that lands new code under a running fold voids every night that run already stamped. On
+# 2026-12-02 that cost 54 of 58 planned nights. `deploy/tepna-fold.sh` publishes the run as a PID
+# marker, and these cases pin the hold, its end, and every shape that must still deploy.
+@contextlib.contextmanager
+def _folding(box, *, alive=True, named=True, age=0.0):
+    """Hold a run marker the way the wrapper writes it: one PID, and no trap to remove it.
+
+    `named` decides whether the live process's own `/proc` cmdline names `trio-batch`, which is what
+    separates the real fold from a reused PID."""
+    root = box["repo"].parent
+    mark = root / "fold-running"
+    stem = "trio-batch.mjs" if named else "other-work.sh"
+    script = root / stem
+    script.write_text("sleep 60\n")
+    proc = subprocess.Popen(["bash", str(script)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pid = proc.pid
+    if not alive:
+        proc.terminate()
+        proc.wait(timeout=10)
+    mark.write_text(f"{pid}\n")
+    if age:
+        t = time.time() - age
+        os.utime(mark, (t, t))
+    try:
+        yield mark
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def test_a_pull_is_HELD_while_a_fold_runs(box):
+    _advance(box)
+    was = _head(box)
+    with _folding(box) as mark:
+        r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert r.returncode == 0, r.stderr
+    assert "held" in r.stdout and "voids every night" in r.stdout, r.stdout
+    assert _head(box) == was, "moved the checkout under a running fold"
+    assert not box["called"].exists(), "restarted the daemon on a tick that deployed nothing"
+
+
+def test_the_hold_ENDS_once_the_fold_s_process_is_gone(box):
+    """Nothing removes the marker, because the wrapper `exec`s the fold. So a dead PID is the normal
+    end of a hold, not an error."""
+    _advance(box)
+    was = _head(box)
+    with _folding(box, alive=False) as mark:
+        r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert r.returncode == 0, r.stderr
+    assert "updated" in r.stdout and "held" not in r.stdout, r.stdout
+    assert _head(box) != was, "held the pull behind a marker whose process had exited"
+
+
+def test_a_marker_older_than_the_bound_holds_nothing(box):
+    """A PID can be reused, and the marker outlives its run. The fold's cap is 9900 s, so a marker
+    this old names no live fold whatever is running under that number now."""
+    _advance(box)
+    was = _head(box)
+    with _folding(box, age=4 * 3600) as mark:
+        r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert "updated" in r.stdout and "held" not in r.stdout, r.stdout
+    assert _head(box) != was
+
+
+def test_a_live_PID_running_something_else_holds_nothing(box):
+    """The second half of the reuse guard: the process must still name the fold's own tool."""
+    _advance(box)
+    was = _head(box)
+    with _folding(box, named=False) as mark:
+        r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert "updated" in r.stdout and "held" not in r.stdout, r.stdout
+    assert _head(box) != was
+
+
+@pytest.mark.parametrize(
+    "body, why",
+    [("", "an empty marker"), ("not-a-pid\n", "a marker that carries no number"), ("-1\n", "a negative PID")],
+)
+def test_a_marker_that_names_no_PID_holds_nothing(box, tmp_path, body, why):
+    _advance(box)
+    mark = tmp_path / "fold-running"
+    mark.write_text(body)
+    r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert "updated" in r.stdout, f"{why} held the pull: {r.stdout}"
+
+
+def test_an_ABSENT_marker_deploys(box):
+    """A box that never folds must still deploy. No marker is no fold."""
+    _advance(box)
+    r = _run(box, TEPNA_FOLD_RUN_MARK=str(box["repo"].parent / "no-such-marker"))
+    assert r.returncode == 0 and "updated" in r.stdout, r.stdout
+
+
+def test_a_tick_with_nothing_to_pull_says_nothing_about_the_fold(box):
+    """The question is whether this tick WOULD move the checkout. A quiet box moves nothing, so the
+    fold never enters its verdict."""
+    with _folding(box) as mark:
+        r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert r.returncode == 0 and "nothing to do" in r.stdout
+    assert "held" not in r.stdout, r.stdout
+
+
+def test_a_held_pull_records_no_deferral_streak(box):
+    """The deferral streak counts code that sits on disk unloaded. A held pull puts none there, so it
+    must not raise that debt or its warning."""
+    _advance(box)
+    with _folding(box) as mark:
+        r = _run(box, TEPNA_FOLD_RUN_MARK=str(mark))
+    assert r.returncode == 0, r.stderr
+    assert not box["defers"].exists(), "counted a held pull as a restart debt"

@@ -95,5 +95,19 @@ else
 fi
 # NO `--jobs`. The planner probes, and since VIGIL-SELF-SUSTAINED-FOLDING it also reads this unit's own
 # `memory.max`, so the cgroup fence lowers the probe instead of killing the children it started.
+# ── PUBLISH THE RUN, SO A DEPLOY DOES NOT LAND UNDER IT ──────────────────────────────────────────
+# `trio-batch.mjs` re-reads its `CODE_DIGEST` per night, so a checkout that moves mid-run gives the
+# nights after the seam different numbers. The fold then refuses the next night and ends UNDERPOWERED:
+# on 2026-12-02 the 10:09 run reached 4 of 58 planned nights and exited 3, split by this box's own
+# hourly updater. `tepna-update.sh` now reads this marker and holds the pull while a fold runs.
+#
+# The `exec` below keeps this PID, so the marker names the node process itself. Nothing removes it at
+# the end, which is why the reader requires a live PID and a young marker rather than the file alone.
+# An unwritable marker warns and folds anyway: the fold's own code-split guard is the backstop, and a
+# box that cannot write here must still fold.
+RUN_MARK="${TEPNA_FOLD_RUN_MARK:-/srv/tepna/.tepna-fold-running}"
+printf '%s\n' "$$" > "$RUN_MARK" 2>/dev/null \
+  || say "could not publish the run marker at $RUN_MARK — a deploy may split this fold"
+
 say "folding $SRC -> $OUT"
 exec "$NODE" "$ROOT/tools/trio-batch.mjs" --src "$SRC" --out "$OUT" --skip-existing "${deadline[@]}"
