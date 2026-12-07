@@ -1397,12 +1397,28 @@ self.onmessage = async (e) => {
     /* NO BREATHING SERIES IS SAID, NOT INFERRED. The formula was fitted with nights that carried no
        effort block, so this is a device without the signal and never a failure — but a reader
        comparing two nights owes the difference. */
+    /* §∅ — HOW MUCH OF EACH WINDOW WAS REAL SIGNAL IS SAID HERE TOO. The effort block accepts a
+       window that is half absent samples and fills each one with a 0, so a column may be part fill.
+       An unrecorded share reads `unrecorded`, and a window that measured no epoch says so. */
+    var effCov = (out.effort && out.effort.windowCoverage) || null;
+    var effCovTxt = effCov
+      ? effCov
+          .map(function (r) {
+            return r.epochsMeasured
+              ? r.windowS + ' s: ' + r.epochsMeasured + ' epochs, ' + r.epochsWithFill + ' part fill, median ' + Math.round(100 * r.medianFinFrac) + '% real'
+              : r.windowS + ' s: no epoch measured';
+          })
+          .join(' · ')
+      : 'unrecorded';
     var effort = out.effort
       ? '<div class="q-note" style="margin:6px 0">breathing series from the strap accelerometer, axis <code>' +
         escapeHTML(String(out.effort.axis)) +
         '</code> at ' +
         out.effort.fs +
-        ' samples a second</div>'
+        ' samples a second. Each window takes up to half absent samples and fills them with zeros, ' +
+        'so the share that was real signal rides here — ' +
+        escapeHTML(effCovTxt) +
+        '.</div>'
       : '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">No breathing series</span> ' +
         'this recording carries no chest accelerometer, so the effort columns are absent and the formula scored the beat columns alone.</div>';
     var limits = '<div class="q-note" style="margin:8px 0 0">' + EC_STAGE_LIMITS.map(escapeHTML).join(' ') + '</div>';
