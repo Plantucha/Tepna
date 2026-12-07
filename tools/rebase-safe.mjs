@@ -944,12 +944,29 @@ async function earnStamps() {
   console.log(paint('  earn: verify-fixtures green — the stamps now name the rebuilt compute closures', C.grn));
 }
 
+/**
+ * Pure. The line a backstop prints when it could not look. Both backstops below used to return in
+ * silence when their git read failed, so a rebase that skipped them read the same as one they passed.
+ * ∅ A check that did not run is UNEXAMINED, never a silent pass. It stays non-blocking: the rebase
+ * result stands, and the line tells the reader which check did not look and why.
+ * @param {string} what the backstop that did not run
+ * @param {unknown} err the caught error, or null
+ * @returns {string}
+ */
+export function unexaminedBackstop(what, err) {
+  const e = /** @type {{code?: unknown, message?: unknown} | null} */ (err && typeof err === 'object' ? err : null);
+  const raw = e && (e.code || e.message) ? String(e.code || e.message) : '';
+  const why = raw.split('\n')[0].trim() || 'no reason given';
+  return `⏱ UNEXAMINED ${what} — ${why}. The rebase result stands; this backstop did not look.`;
+}
+
 async function reportStampDamage(before) {
   if (!before || !Object.keys(before).length) return;
   let after;
   try {
     after = await stampStates(stampSnapshot());
-  } catch {
+  } catch (err) {
+    console.log(paint('  ' + unexaminedBackstop('stamp-damage report (the read after the rebase failed)', err), C.yel));
     return;
   }
   const { staled, pre, restored } = classifyStamps(before, after);
@@ -1093,8 +1110,10 @@ function checkUnionPaths(onto) {
   let attrs = '';
   try {
     attrs = git('check-attr', 'merge', '--', ...touched);
-  } catch {
-    return; // check-attr unavailable/errored — this is a backstop, never a blocker
+  } catch (err) {
+    // check-attr unavailable/errored — this is a backstop, never a blocker, but it says it did not look
+    console.log(paint('  ' + unexaminedBackstop('union-merge duplicate check (git check-attr failed)', err), C.yel));
+    return;
   }
   const union = attrs
     .split('\n')

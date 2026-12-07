@@ -526,13 +526,23 @@ export function corpusProblem(files) {
   return null;
 }
 export function listDocs(root, dirs = DIRS) {
+  return listDocsEx(root, dirs).files;
+}
+
+/* ∅ A DIRECTORY THE CRAWL COULD NOT READ IS NOT AN ABSENT ONE (Shrike 399 A1). An absent directory
+   (ENOENT) is normal: not every checkout carries every surface in DIRS. Any other failure — a
+   permission, a file where a directory should be — loses a surface the corpus anchors may not
+   cover, so it rides out by name in `lost` and the caller prints it. */
+export function listDocsEx(root, dirs = DIRS, readdir = readdirSync) {
   const out = [];
+  const lost = [];
   for (const d of dirs) {
     const p = d === '.' ? root : join(root, d);
     let names = [];
     try {
-      names = readdirSync(p);
-    } catch {
+      names = readdir(p);
+    } catch (e) {
+      if (e?.code !== 'ENOENT') lost.push({ dir: d, code: e?.code || String(e?.message || e) });
       continue;
     }
     /* `papers/` carries prose as .html as well as .md — a reference guide is a document even when it
@@ -552,7 +562,14 @@ export function listDocs(root, dirs = DIRS) {
        costs ~200 s and announces itself, an absent corpus is indistinguishable from a real negative. */
     for (const f of names) if (REPO_EXTS.some((x) => f.endsWith(x))) out.push(d === '.' ? f : `${d}/${f}`);
   }
-  return out.sort();
+  return { files: out.sort(), lost };
+}
+
+/** Pure: the build line. A document whose read threw is in `files` and not in the index, so the
+    line says how many (Shrike 399 A3) — `N docs` alone counted documents `rank` can never place. */
+export function indexCountLine({ files, repo, ext, chunks, embedded, live, embedFailure, unread = [] }) {
+  const lost = unread.length ? ` · ${unread.length} UNREADABLE, not indexed (${unread.slice(0, 3).join(', ')}${unread.length > 3 ? ', …' : ''})` : '';
+  return `  ${files} docs (${repo} repo · ${ext} external)${lost} · ${chunks} chunks · ${embedded} newly embedded${live ? '' : ` · EMBEDDER DOWN (${embedFailure}), token fallback`}`;
 }
 
 /* The external-roots config, validated to the shape the header documents. A malformed file is
@@ -1010,11 +1027,13 @@ async function buildIndex(quiet, scope = 'all', embedPending = true) {
   let cache = loadCache();
   const entries = [];
   const pending = [];
+  const unread = [];
   for (const { key: f, abs } of files) {
     let body;
     try {
       body = readDoc(f, readFileSync(abs, 'utf8'));
     } catch {
+      unread.push(f);
       continue;
     }
     const h = createHash('sha256').update(body).digest('hex').slice(0, 16);
@@ -1054,10 +1073,8 @@ async function buildIndex(quiet, scope = 'all', embedPending = true) {
        thing worse than that cost is not knowing it is being paid. */
     if (err) process.stderr.write(`  ⚠ index cache NOT written (${err}) — every query will re-embed until this is fixed\n`);
   }
-  if (!quiet)
-    process.stderr.write(
-      `  ${files.length} docs (${repo.length} repo · ${ext.length} external) · ${entries.length} chunks · ${embedded} newly embedded${live ? '' : ` · EMBEDDER DOWN (${embedFailure}), token fallback`}\n`
-    );
+  if (!quiet) process.stderr.write(`${indexCountLine({ files: files.length, repo: repo.length, ext: ext.length, chunks: entries.length, embedded, live, embedFailure, unread })}\n`);
+  else if (unread.length) process.stderr.write(`  ⚠ ${unread.length} document(s) UNREADABLE, not indexed: ${unread.slice(0, 3).join(', ')}\n`);
   return { entries, live, embedFailure, waiting };
 }
 
@@ -1157,6 +1174,21 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
     /source comments/.test(String(corpusProblem(['CLAUDE.md', 'ORIENTATION.md'].concat(Array.from({ length: 60 }, (_, i) => `briefs/b${i}.md`)))))
   );
   ok('a real corpus passes', corpusProblem(listDocs(ROOT)) === null, String(corpusProblem(listDocs(ROOT))));
+  // ── Shrike 399: a surface the crawl lost, and a document it could not read, are named ──
+  {
+    const err = (code) => Object.assign(new Error(code), { code });
+    const fake = (p) => {
+      if (p.endsWith('/gone')) throw err('ENOENT');
+      if (p.endsWith('/locked')) throw err('EACCES');
+      return ['a.md'];
+    };
+    const r = listDocsEx('/r', ['ok', 'gone', 'locked'], fake);
+    ok('an unreadable directory is LOST by name; an absent one is not', r.files.join() === 'ok/a.md' && r.lost.length === 1 && r.lost[0].dir === 'locked' && r.lost[0].code === 'EACCES');
+    ok('CONTROL · an absent directory is no loss', listDocsEx('/r', ['ok', 'gone'], fake).lost.length === 0);
+    const base = { files: 5, repo: 5, ext: 0, chunks: 9, embedded: 0, live: true, embedFailure: null };
+    ok('the build line counts the documents it could not read, by name', /· 2 UNREADABLE, not indexed \(x\.md, y\.md\)/.test(indexCountLine({ ...base, unread: ['x.md', 'y.md'] })));
+    ok('CONTROL · a clean build line names none', !/UNREADABLE/.test(indexCountLine(base)));
+  }
   /* End-to-end against the real tree: the fix is that these are in the corpus at all. */
   ok('the doc list now includes source', listDocs(ROOT).includes('clock.js'));
   ok(
@@ -1780,7 +1812,9 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
   if (pullExt && scope !== 'repo') {
     for (const r of pullExternalRoots(readExternalConfig())) console.error(`  ${r.ok ? '↻' : '⚠'} ext:${r.name} — ${r.note}`);
   }
-  const problem = corpusProblem(listDocs(ROOT));
+  const listed = listDocsEx(ROOT);
+  for (const l of listed.lost) console.error(`  ⚠ ${l.dir}/ could not be read (${l.code}) — its documents are not in this search`);
+  const problem = corpusProblem(listed.files);
   if (problem) {
     console.error('✗ REFUSING TO SEARCH: ' + problem + '.');
     console.error('  An empty result here is indistinguishable from "nothing was decided", which is the');

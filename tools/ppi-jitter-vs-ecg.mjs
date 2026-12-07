@@ -927,6 +927,19 @@ const USAGE =
   'usage: node tools/ppi-jitter-vs-ecg.mjs --dir <captures> [--device o2ring|verity] ' +
   '[--min-epochs N] [--max-nights N] [--sleep-only] [--no-merge] [--epoch-dump <path outside the repo>] [--fiducial] [--sqi] [--pooling] [--retention]  |  --selftest  |  --verdict-sample';
 
+/* ∅ A JITTER FIGURE CARRIES ITS POPULATION. Each epoch's sd stands on `n` matched intervals (floor 8,
+   ppi-match.mjs) inside one 5-min epoch. The PRIMARY line used to print the median alone, so an sd over
+   8 pairs read the same as one over 300. This names the pair range and the window beside the figure.
+   Input: the per-night `jitterPairs` arrays. No epoch ⇒ the population is absent, never "0 pairs". */
+export function jitterPopulation(perNight, epochMin = EPOCH_MS / 60000) {
+  const all = perNight.flat().filter((n) => Number.isFinite(n));
+  if (!all.length) return { epochs: 0, lo: null, median: null, hi: null, text: 'pair n: no epoch measured' };
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const med = median(all);
+  return { epochs: all.length, lo, median: med, hi, text: `pair n ${lo}–${hi} (median ${med}) over ${all.length} × ${epochMin} min epochs` };
+}
+
 function selftest() {
   let fail = 0;
   let total = 0;
@@ -1047,6 +1060,16 @@ function selftest() {
   }
   ok('a window with NO finger beat has no rate agreement (null), not a ratio of 0', rateAgreement([], [1000, 2000], 0, 300000) === null);
   ok('…and a window with no ECG beat has none either', rateAgreement([1000, 2000], [], 0, 300000) === null);
+  {
+    const p = jitterPopulation([[12, 40], [300]]);
+    ok(
+      'the jitter population names the pair range, median and window',
+      p.lo === 12 && p.hi === 300 && p.median === 40 && p.epochs === 3 && p.text === 'pair n 12–300 (median 40) over 3 × 5 min epochs',
+      JSON.stringify(p)
+    );
+    const z = jitterPopulation([[], []]);
+    ok('no measured epoch reads absent, never a 0-pair population', z.epochs === 0 && z.lo === null && z.median === null && /no epoch measured/.test(z.text), JSON.stringify(z));
+  }
   const ra = rateAgreement([1000, 2000, 3000], [1000, 2000], 0, 60000);
   ok('a window with beats on both sides reports ratio and both rates', ra && ra.ratio === 1.5 && ra.fingerBpm === 3 && ra.ecgBpm === 2, JSON.stringify(ra));
   {
@@ -2948,6 +2971,7 @@ for (const unit of buildUnits(fingerFiles)) {
   const eBeatsRaw = best.u.beatsRaw;
 
   const jit = [],
+    jitN = [],
     rawJit = [],
     lags = [],
     rates = [],
@@ -3005,6 +3029,7 @@ for (const unit of buildUnits(fingerFiles)) {
       continue;
     }
     jit.push(j.sd);
+    jitN.push(j.n);
     /* The SAME epoch scored against the UNREFINED reference, so §3.2's refinement is measured rather
        than assumed. Measured on this corpus it removes ~0.08 ms at the finger's ~26 ms jitter (they add
        in quadrature, so 3.14 ms against 26 ms is invisible) — but it would be ~13 % at the Verity's
@@ -3115,6 +3140,7 @@ for (const unit of buildUnits(fingerFiles)) {
     name: f.p.split('/').pop(),
     eps: jit.length,
     jitter: median(jit),
+    jitterPairs: jitN.slice(),
     rate: median(rates),
     rateRatio: ratios.length ? median(ratios) : null,
     ratioWorst: ratios.length ? ratios.reduce((a, b) => (Math.abs(b - 1) > Math.abs(a - 1) ? b : a)) : null,
@@ -3247,7 +3273,7 @@ console.log(`\n${nights.length} ${UNIT_WORD} with ≥${MIN_EPOCHS} comparable ep
    5.92 when the Verity leg on the same nights read 4.98, i.e. BETTER than the reference. A label must
    travel with the number it labels, not sit at the top of the page. */
 console.log(
-  `  PPI-jitter sd (PRIMARY)   ${fmt(J)} ms      [${DEVICE === 'verity' ? 'Verity WRIST reference: 5.92 ms — like-for-like' : 'no published reference for the O2Ring FINGER; 5.92 ms is the VERITY WRIST figure and is NOT comparable'}]`
+  `  PPI-jitter sd (PRIMARY)   ${fmt(J)} ms  · ${jitterPopulation(nights.map((n) => n.jitterPairs)).text}      [${DEVICE === 'verity' ? 'Verity WRIST reference: 5.92 ms — like-for-like' : 'no published reference for the O2Ring FINGER; 5.92 ms is the VERITY WRIST figure and is NOT comparable'}]`
 );
 console.log(`  beat match rate           ${fmt(R)} %`);
 /* THREE FIGURES THE MATCH RATE CANNOT CARRY, and the row `2026-10-19-the-ppi-jitter-endpoint-cannot-see-a-2x-harmonic`
