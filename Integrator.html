@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="26707c24e13b" data-compute-hash="7b2af50d7b20"><head>
+<html lang="en" data-manifest-hash="f181e49167a8" data-compute-hash="caab200b85e2"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-/lPOk+s2QoSg4i0C35KgxSY1+/L0Dmv/E7Vcntix5gA=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-swPvgwHPDVDoXZIHagK0+vK6GhNUAVD77xFSnLRvi0U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wNFVM0XuYGXmdqObUaLZi+b5j7i4u70M4buOJpotP84=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5XBcqznNauInVvVhAm8jmOHkd5Q5bgDxONszax//7Oo=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wNFVM0XuYGXmdqObUaLZi+b5j7i4u70M4buOJpotP84=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.7.0</title>
@@ -4475,6 +4475,15 @@ body.light .cov-grid td.cg-node{ background:#fff; }
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
+  /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
+     declares the frozen seam, and `tsc --checkJs` compared it against nothing, because no annotated
+     site named the typedefs. This function HANDLES a real node-export, so naming the type here makes
+     the gate read the declaration against the code that touches it. */
+  /**
+   * @param {*} S the shared allow-list from `export-schema.js`, taken as an argument so a test reaches the refusal
+   * @param {GangliorNodeExport} envelope a node-export on the frozen cross-node seam
+   * @returns {GangliorNodeExport} the projected copy, marked scrubbed
+   */
   function _scrubWith(S, envelope) {
     if (!envelope || typeof envelope !== 'object') return envelope;
     /* AN ARRAY IS THE ONE SHAPE THAT SURVIVES THE GUARD ABOVE AND CARRIES NO MARK OUT.
@@ -4500,8 +4509,10 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     var dropped = [];
     /* Deep clone first: `project` copies a declared metric bag by reference, and the output must not
        alias the caller's data any more than it must not mutate it. */
+    /** @type {GangliorNodeExport} */
     var out = S.project('envelope', JSON.parse(JSON.stringify(envelope)), '', dropped);
-    if (!out.schema || typeof out.schema !== 'object') out.schema = {};
+    if (!out.schema || typeof out.schema !== 'object') out.schema = /** @type {GangliorExportSchema} */ ({});
+    /** @type {GangliorExportSchema} */
     var sc = out.schema;
     sc.scrubbed = true;
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
@@ -4520,6 +4531,10 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     }
     return out;
   }
+  /**
+   * @param {GangliorNodeExport} envelope
+   * @returns {GangliorNodeExport}
+   */
   function scrubExport(envelope) {
     return _scrubWith(root.ExportSchema, envelope);
   }
@@ -4535,7 +4550,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
+     This is the ONE builder. Fifteen keys, always all fifteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -4550,6 +4565,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
        rate          number | null        — the sample rate the node SPENDS, after any correction
        rateRaw       number | null        — the rate it parsed, before the correction
        rateApplied   true | false | null  — did the correction reach the published `rate`?
+       fsSource      string | null        — the label the node gives its rate source, never a measurement
        reason        string | null        — why a key above is null, or why the source is negative
 
      WHY IT LIVES HERE AND NOT IN `clock.js`. The unit was written against `clock.js`, which sits in 5
@@ -4581,6 +4597,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
      declares no seams of its own gets the resync count here. The key is still its own, because a seam
      is a fact about the PUBLISHED axis — a node can refuse over a data gap that no counter step marks
      — and a consumer must not have to know which node is which to read it. */
+  /** @type {Array<"device+host"|"host"|"device"|"device-only"|"none">} */
   var TIMING_SOURCES = ['device+host', 'host', 'device', 'device-only', 'none'];
   /* THE TWO ARMS `clock.js` CAN PRODUCE A `ppm` WITH, closed exactly as the vocabulary above is.
      `'end-to-end-median'` reads `(sm[n-1] - sm[0]) / span` and divides the running median's end clamp
@@ -4588,6 +4605,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
      whole series and still under-reads by `1 - 5/(n-1)` (CLAUDE.md §7, `docs/CLAUDE-MD-RATIONALE.md`).
      The two do not carry the same bias, so a reader who cannot tell which arm answered cannot apply
      either statement. An unknown string is therefore an absence here, never a value passed through. */
+  /** @type {Array<"end-to-end-median"|"single-window">} */
   var PPM_ESTIMATORS = ['end-to-end-median', 'single-window'];
 
   function _tbNum(v) {
@@ -4612,10 +4630,21 @@ body.light .cov-grid td.cg-node{ background:#fff; }
 
   // AN ESTIMATOR ARM, or `null`. Membership, never a truthy string: an arm this build does not know
   // is an unmeasured arm, and §∅ forbids one standing in for a measured one.
+  /* SPN-1B · report 356 A1 — THE CAST CARRIES THE MEMBERSHIP TEST, rather than widening the contract.
+     The two vocabularies above are typed arrays now, so a third arm must be declared there and in
+     `GangliorTiming` before this line can return it. The test on the next line is the proof the cast
+     rests on: a string outside the array leaves as `null`, which is what §∅ asks of an unmeasured arm. */
+  /** @returns {"end-to-end-median"|"single-window"|null} */
   function _tbArm(v) {
-    return typeof v === 'string' && PPM_ESTIMATORS.indexOf(v) >= 0 ? v : null;
+    var known =
+      typeof v === 'string' &&
+      PPM_ESTIMATORS.some(function (k) {
+        return k === v;
+      });
+    return known ? /** @type {"end-to-end-median"|"single-window"} */ (v) : null;
   }
 
+  /** @returns {GangliorTiming} the fifteen-key block, every key present, refused or measured */
   function timingBlock(opts) {
     opts = opts || {};
     var ax = opts.hostAxis || null;
@@ -4744,7 +4773,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
        caller nulls the figures upstream, so this block never holds the numbers one would carry: a
        `drawnColumn` of two nulls is an empty container standing in for an absence, the shape §∅
        forbids. The figures survive where they were measured, under `recording.hostAxis.drawnColumn`,
-       and the fourteen-key parity this block exists to keep gains no conditional key. */
+       and the fifteen-key parity this block exists to keep gains no conditional key. */
     var quotable = ok && drawn === false;
 
     /* ── A RATE WITH NOTHING THAT SIZES IT (residue rows
@@ -7234,6 +7263,9 @@ body.light .cov-grid td.cg-node{ background:#fff; }
  *                                       (e.g. durSec) ride along and are used by stratifyBy.
  *   opts.window       : [loMs, hiMs]  — a "hit" = some B lands in [tA+lo, tA+hi]. Default [0, 60s].
  *   opts.nullShifts   : [ms, …]       — surrogate displacements. Default ±5–15 min, incommensurate.
+ *   opts.seams        : [tMs, …] — clock seams inside the coverage (EVX-1, Shrike 341 A2). Each one splits
+ *                                      the span it falls in, so no hit window spans a seam. Omit it and
+ *                                      `seams` reads null (unknown), never 0.
  *   opts.coverage     : [[t0,t1], …] — ⚠️ THE SPANS IN WHICH **B WAS OBSERVING**. Pass this whenever
  *                                      you know it. See the coverage caveat below — omitting it is
  *                                      what made the primitive report ANTI-coupling on real data.
@@ -7382,6 +7414,35 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       else out.push(s[i]);
     }
     return out;
+  }
+
+  /* EVX-1 (Shrike 341 A2) · A CLOCK SEAM SPLITS THE SPAN IT FALLS IN. Eligibility tests containment, so
+     a window inside one span reads as one continuous stretch of signal. A seam inside the span breaks
+     that: the two sides sit on two clocks, and a hit across the jump is arithmetic, not a coupling
+     (owner ruling 2026-09-17: a discontinuity refuses). Splitting AFTER the merge matters, because the
+     merge fuses two spans that touch and would join the halves again. `n` counts the seams that fell
+     strictly inside a span, so a reader sees how many cuts the coverage took. */
+  function _splitAtSeams(spans, seams) {
+    var out = [],
+      n = 0;
+    for (var i = 0; i < spans.length; i++) {
+      var a = spans[i][0],
+        b = spans[i][1];
+      var cuts = seams
+        .filter(function (x) {
+          return x > a && x < b;
+        })
+        .sort(function (x, y) {
+          return x - y;
+        });
+      n += cuts.length;
+      for (var k = 0; k < cuts.length; k++) {
+        out.push([a, cuts[k]]);
+        a = cuts[k];
+      }
+      out.push([a, b]);
+    }
+    return { spans: out, n: n };
   }
 
   /* An A-event is ELIGIBLE for a given window only if its ENTIRE window [t+lo, t+hi] lies inside a
@@ -7552,6 +7613,18 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       });
       spans = all.length ? _mergeSpans([[Math.min.apply(null, all), Math.max.apply(null, all)]]) : [];
     }
+    /* EVX-1 · the seam list is optional; a non-finite entry is no seam at all, never a cut at 0. */
+    var seamsIn = null;
+    if (Array.isArray(opts.seams)) {
+      var _cut = _splitAtSeams(
+        spans,
+        opts.seams.filter(function (x) {
+          return typeof x === 'number' && isFinite(x);
+        })
+      );
+      spans = _cut.spans;
+      seamsIn = _cut.n;
+    }
     var coverageMs = spans.reduce(function (s, x) {
       return s + (x[1] - x[0]);
     }, 0);
@@ -7566,6 +7639,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     // unobserved, and counting them as misses is what manufactured anti-coupling.
     out.excluded = A.length - E.length;
     out.nSupplied = A.length;
+    // EVX-1 · the seams that cut the coverage; null when the caller supplied no seam list (unknown).
+    out.seams = seamsIn;
 
     // ── window sweep: is the lift stable across windows, or an artifact of one? ──
     // Eligibility is re-computed PER WINDOW: a wider window needs more observed room after the
@@ -10607,7 +10682,23 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // underpowered, and the block honestly says so instead of over-claiming. */
   var _EC = (typeof EventCoupling !== 'undefined' && EventCoupling) || (typeof window !== 'undefined' && window.EventCoupling) || null;
   var coupling = null;
-  if (_EC && typeof _EC.coupling === 'function' && desats.length && surges.length && merged.length) {
+  /* EVX-1 (Shrike 341 A2) · ONE NIGHT, ONE SEAM RULE. The event-pair estimator refuses a rec with a
+     recorded seam (`_recHasRecordedSeam`, D17), and this block measured a lift over the same span. The
+     node publishes a seam COUNT and no instant (`seamsPlaced` is not consulted), so no span can be cut
+     at the seam here. The block refuses by name; `EventCoupling` takes `opts.seams` for a caller that
+     holds the instants. */
+  var _ecSeamRecs = oxy.concat(cardiac).filter(_recHasRecordedSeam);
+  if (_ecSeamRecs.length) {
+    coupling = {
+      lift: null,
+      usable: false,
+      real: false,
+      refused: 'clock-seam',
+      seamNodes: _ecSeamRecs.map(function (r) {
+        return r.node;
+      })
+    };
+  } else if (_EC && typeof _EC.coupling === 'function' && desats.length && surges.length && merged.length) {
     // §3.2: buy enough surrogates that a p < ALPHA verdict is REACHABLE. The primitive's default
     // 10 shifts floor p at 1/11 = 0.091, so "significant at 0.05" would be arithmetically
     // impossible off them — the power has to be bought before the claim can be made.
