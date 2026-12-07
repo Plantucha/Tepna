@@ -97,6 +97,11 @@
     "spindlePopulation": {
       "eligibleEpochs": 0,
       "eligibleMin": 0,
+      "coveredMin": 0,
+      "stageCoveredMin": {
+        "light": 0,
+        "deep": 0
+      },
       "stageEpochs": {
         "light": 0,
         "deep": 0
