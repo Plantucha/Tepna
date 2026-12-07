@@ -5929,6 +5929,12 @@
          calculateSomething  called, ignored   -> every extreme mutant survives -> PSEUDO-TESTED
          recordInto      side effect asserted  -> killed (not a return-value tool)
          getConstant     bare accessor         -> excluded by a Descartes stop-matcher
+         summarise       whole return asserted -> tested, with a pseudo-tested STATEMENT inside it
+
+       ⚠️ THESE ASSERTIONS ARE NOT THE EXPECTED VERDICTS. They are the observation regime that makes
+       each verdict true. The verdicts themselves are data, in `tools/xmt-ground-truth.mjs`, and the
+       two producers compare their own answers to that table on this fixture and exit 4 on a
+       disagreement — eight expectations, five here at level A and three at level B.
 
        Run the experiment with:
          node tools/extreme-mutate.mjs --file xmt-fixture.js --group xmt-fixture

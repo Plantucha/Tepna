@@ -18,7 +18,10 @@
  * ⚠️ THIS FILE IS A MEASURING INSTRUMENT, NOT A LIBRARY. Nothing ships against it. Its four functions
  * are deliberately trivial, and their VALUE is that their correct verdict is decided by how
  * `tests/dex-tests.js` observes them, not by what they compute. Editing either half without the
- * other invalidates the experiment — the expected verdicts are asserted in the gate group itself.
+ * other invalidates the experiment. The expected verdict of each subject is DATA, in
+ * `tools/xmt-ground-truth.mjs`, and both producers compare their own answer to it on this file and
+ * exit 4 on a disagreement. The gate group below establishes the observation regime that makes each
+ * expectation true; it asserts VALUES, and a value assertion is not a verdict comparison.
  *
  * Each function is annotated with the verdict the LITERATURE requires, so a disagreement between
  * this file and the tool is a finding about the tool.
