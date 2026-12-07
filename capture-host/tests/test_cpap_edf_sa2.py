@@ -539,3 +539,15 @@ def test_an_edf_with_NO_signals_is_returned_unstamped_rather_than_crashing():
         "a zero-signal file must keep the bare patient field — there is nothing to checksum"
     )
     assert len(raw) == 256, "header only, no signal block"
+
+
+def test_the_sa2_header_carries_every_constant_the_card_writes():
+    """One leg pins the whole constructed header: the version literal, the de-identified patient field,
+    the recording id with its own MID and VID, and both date fields. The serial test above reads the
+    SRN alone, so a None or an off-by-one in any other position reached no assertion (#7413)."""
+    edf = cpap_edf.build_sa2([(0, 95, 60)], (2026, 6, 13, 23, 14, 33), "SER9")
+    assert edf.version == "0", "the EDF version field is the literal 0"
+    assert edf.patient_id == "X X X X", "the SA2 patient field stays de-identified"
+    assert edf.recording_id == "Startdate 13-JUN-2026 X X X SRN=SER9 MID=46 VID=3"
+    assert edf.startdate == "13.06.26", "the startdate is DD.MM.YY"
+    assert edf.starttime == "23.14.33", "the starttime is HH.MM.SS"

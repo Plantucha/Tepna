@@ -135,6 +135,14 @@
   ],
   "cpap_edf_writer.py": [
     {
+      "brief": "CPAP sink scales each sample once (QDS-1, PR 7413)",
+      "class": "no-distinguishing-input",
+      "function": "EdfSink.close",
+      "key": "- if self._start is None or not (self._flow_dig or self._press_dig): | + if self._start is None or not (self._flow_dig and self._press_dig):",
+      "probe": "Planted the mutant by hand and ran tests/test_cpap_edf.py, tests/test_cpap_edf_sa2.py and tests/test_cpap_edf_writer.py: 142 passed, 1 skipped, the same verdict as the unplanted tree. The sibling plants in the same run each reded their own leg, so the run can fail. Run 2026-12-07 on the rig.",
+      "why": "A PROOF over the reachable states of the two buffers. `on_batch` is the only writer of `_flow_dig` and `_press_dig`, and it returns early when `bool(flow) != bool(press)` (the ABSENCE-SURVEY pairing guard), after which it extends BOTH or neither. So after any sequence of public calls the two lists are both empty or both non-empty, and `(a or b)` equals `(a and b)` over every state `close` can observe. A test that told them apart would have to assign the private lists directly, which asserts a state the sink cannot reach. The top-level `or` on the same line IS killable and is killed: a lone-channel batch dates the sink while both buffers stay empty (test_a_session_of_ONLY_unpaired_batches_writes_NO_file)."
+    },
+    {
       "brief": "CPAP controller-fix mutation-harden (#1701 follow-up)",
       "class": "no-distinguishing-input",
       "key": "- self._closed = False | + self._closed = None",

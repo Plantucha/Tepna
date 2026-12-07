@@ -462,11 +462,24 @@ def test_CONTROL_the_physical_builder_still_scales_every_sample(monkeypatch):
     assert len(calls) == 102, "50 flow samples, 50 pressure samples and the two pad values"
 
 
-def test_the_digital_pad_is_DERIVED_from_the_spec_never_a_literal_zero(monkeypatch):
+def test_the_digital_pad_is_DERIVED_from_the_SPEC_OF_ITS_OWN_CHANNEL(monkeypatch):
     """Both BRP specs map physical 0.0 onto digital 0 today, so a literal 0 writes the same byte and no
-    file can see the difference. This leg reads the DERIVATION: under a shifted scale the pad follows it."""
+    file can see the difference. Nor can one see WHICH spec a pad came from. The stand-in returns each
+    spec's own `dmax`, which differs between the channels: flow 1500, pressure 2000."""
     real = E._digital
-    monkeypatch.setattr(E, "_digital", lambda v, *a: 7 if v == 0.0 else real(v, *a))
+    monkeypatch.setattr(E, "_digital", lambda v, *a: int(a[3]) if v == 0.0 else real(v, *a))
     edf = E.build_brp([11] * 5, [12] * 5, (2026, 1, 1, 0, 0, 0), "S1", record_seconds=1, digital=True)
-    assert edf.signals[0].samples == [11] * 5 + [7] * 20, "the flow tail must pad with the spec's own 0.0"
-    assert edf.signals[1].samples == [12] * 5 + [7] * 20, "and the pressure tail with its own"
+    assert edf.signals[0].samples == [11] * 5 + [1500] * 20, "the flow tail must pad from the FLOW spec"
+    assert edf.signals[1].samples == [12] * 5 + [2000] * 20, "and the pressure tail from the PRESSURE spec"
+
+
+def test_the_brp_header_carries_every_constant_the_card_writes():
+    """One leg pins the whole constructed header: the version literal, the de-identified patient field,
+    the recording id with its own MID and VID, and both date fields. A None in any of those positions
+    writes a file the card's own reader rejects, and no test read them."""
+    edf = E.build_brp([0.0] * 5, [4.0] * 5, (2026, 6, 13, 23, 14, 33), "SER9", record_seconds=1)
+    assert edf.version == "0", "the EDF version field is the literal 0"
+    assert edf.patient_id == "X X X X", "the BRP patient field stays de-identified"
+    assert edf.recording_id == "Startdate 13-JUN-2026 X X X SRN=SER9 MID=46 VID=3"
+    assert edf.startdate == "13.06.26", "the startdate is DD.MM.YY"
+    assert edf.starttime == "23.14.33", "the starttime is HH.MM.SS"

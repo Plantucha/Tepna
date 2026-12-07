@@ -560,7 +560,9 @@ def build_sa2(samples, device_start, serial, *, record_seconds=60, mid=46, vid=3
         seen[offset] = (spo2, pulse)
 
     n_seconds = max(seen) + 1 if seen else 0
-    n = -(-n_seconds // spr) if n_seconds else 0
+    # ⚠️ NO TERNARY HERE. `n_seconds` is 0 or at least 1, and the ceil of 0 is 0, so a guard on it
+    # decided nothing: a mutant that made the condition always true survived every test (#7413).
+    n = -(-n_seconds // spr)
     total = n * spr
     pulse_d, spo2_d = [], []
     for i in range(total):

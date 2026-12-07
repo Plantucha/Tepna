@@ -236,6 +236,9 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # lines that changed; twelve are killed by eight new cases in tests/test_jitterfloor.py and only this
 # sentinel is argued. `_lattice_fit` returns a share in [0, 1], so no candidate can lose to a
 # negative seed, whichever negative it is.
+# 2026-12-07 (QDS-1, PR 7413): cpap_edf_writer.py 6 -> 7. `EdfSink.close` guards on
+# `_start is None or not (flow or press)`. The inner `or` has no distinguishing input, because
+# `on_batch` fills both buffers or neither. The top-level `or` IS killed by a new test.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -250,7 +253,7 @@ RATCHET = {
     "cpap_clock_companion.py": 6,
     "cpap_continuity.py": 1,
     "cpap_edf.py": 0,
-    "cpap_edf_writer.py": 6,
+    "cpap_edf_writer.py": 7,
     # cpap_ingest.py is NEW at 1 on 2026-11-09 (residue
     # 2026-11-08-cpap-transport-overflow-has-no-live-writer): nulling `GapCounters.overflow` put
     # `BoundedIngestQueue.offer` in the gate's scope, which surfaced `> self.max_depth` ->
