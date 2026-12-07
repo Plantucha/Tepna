@@ -601,24 +601,67 @@ export function readingPaths(reading) {
 }
 
 /**
- * Does this scan contradict the hand-written reading of an adopted tool? `null` when it agrees or
- * abstains.
+ * How this scan reads an adopted tool against its hand-written reading. PURE.
  *
- * An adopted tool holds a GUARDED write, so three things must hold: at least one site reads guarded,
- * no site still reads own-root, and a path this scan resolved appears in the row's prose. A scan that
- * reads an adopted file otherwise read the wrong thing, which is a defect in the scan rather than in
- * the row. A row whose prose names no path in backticks excludes itself. PURE.
+ * TWO ARMS DECIDE, and each reports `agrees`, `contradicts` or `abstains`. The STRUCTURE arm reads
+ * the classes: an adopted tool holds a guarded write, so no site may read own-root and one site must
+ * read guarded. The PATH arm then compares a path this scan resolved against the paths the reading
+ * names in backticks.
+ *
+ * `undecidable` is an ABSTENTION, never a disagreement. The scan reads no scope there, so a file
+ * whose every site reads undecidable tells this control nothing, and such a row leaves the population
+ * under its own named reason. An arm that compared nothing never reports agreement (§∅).
+ *
+ * THE WEAK ARM NEVER GATES THE STRONG ONE. A reading that quotes no path still owes a guarded site,
+ * so the path arm abstains alone and the structure arm still decides.
  */
-export function contradiction(res, reading) {
+export function control(res, reading) {
   const unguarded = res.sites.filter((x) => x.cls === 'own-root');
-  if (unguarded.length) return `the row declares an adoption and line ${unguarded[0].line} still builds its path from the tool's own root`;
+  if (unguarded.length)
+    return {
+      structure: 'contradicts',
+      path: 'abstains',
+      why: `the row declares an adoption and line ${unguarded[0].line} still builds its path from the tool's own root`
+    };
   const guarded = res.sites.filter((x) => x.cls === 'guarded');
-  if (!guarded.length) return `the row declares an adoption and this scan found no guarded site (class \`${res.cls}\`)`;
+  if (!guarded.length) {
+    const resolved = res.sites.filter((x) => x.cls !== 'undecidable');
+    if (resolved.length)
+      return {
+        structure: 'contradicts',
+        path: 'abstains',
+        why: `the row declares an adoption and this scan read line ${resolved[0].line} as \`${resolved[0].cls}\`, with no guarded site in the file`
+      };
+    return {
+      structure: 'abstains',
+      path: 'abstains',
+      why: res.sites.length
+        ? `this scan resolved none of its ${res.sites.length} write site(s), so neither arm reads its guard (class \`${res.cls}\`)`
+        : `this scan found no write site in the file (class \`${res.cls}\`)`
+    };
+  }
   const paths = readingPaths(reading);
+  if (!paths.length) return { structure: 'agrees', path: 'abstains', why: 'its reading quotes no path, so the path arm compared nothing' };
   const lits = guarded.filter((x) => x.literal).map((x) => x.literal);
-  if (!paths.length || !lits.length) return null;
+  if (!lits.length)
+    return {
+      structure: 'agrees',
+      path: 'abstains',
+      why: `this scan resolved no literal path at its ${guarded.length} guarded site(s), so the path arm compared nothing`
+    };
   const agree = lits.some((l) => paths.some((q) => q === l || q.endsWith(l) || l.endsWith(q)));
-  return agree ? null : `the reading names ${paths.map((q) => `\`${q}\``).join(', ')} and this scan resolved ${lits.map((l) => `\`${l}\``).join(', ')}`;
+  if (agree) return { structure: 'agrees', path: 'agrees', why: null };
+  return {
+    structure: 'agrees',
+    path: 'contradicts',
+    why: `the reading names ${paths.map((q) => `\`${q}\``).join(', ')} and this scan resolved ${lits.map((l) => `\`${l}\``).join(', ')}`
+  };
+}
+
+/** Does either arm contradict the hand-written reading? `null` when they agree or abstain. PURE. */
+export function contradiction(res, reading) {
+  const c = control(res, reading);
+  return c.structure === 'contradicts' || c.path === 'contradicts' ? c.why : null;
 }
 
 function isTracked(root, rel) {
@@ -656,7 +699,9 @@ export function verdict(rows, pop, { commit } = {}) {
   const controls = pop.adopted;
   const bad = [];
   let checked = 0;
+  let compared = 0;
   const excluded = [];
+  const abstained = [];
   for (const name of controls) {
     const res = rows.find((r) => r.name === name);
     const reading = pop.readings[name].reading || '';
@@ -666,29 +711,37 @@ export function verdict(rows, pop, { commit } = {}) {
       excluded.push(`${name}: the manifest names it and this scan holds no row for it`);
       continue;
     }
-    if (!readingPaths(reading).length) {
-      excluded.push(`${name}: its reading names no path in backticks, so the scan has nothing to disagree with`);
+    const c = control(res, reading);
+    /* THE STRUCTURE ARM DECIDES THE POPULATION. Only a scan that resolved no site at all leaves the
+       row unexaminable, so a reading that quotes no path cannot carry one past the class arm. */
+    if (c.structure === 'abstains') {
+      excluded.push(`${name}: ${c.why}`);
       continue;
     }
     checked++;
-    const c = contradiction(res, reading);
-    if (c) bad.push(`${name}: ${c}`);
+    if (c.structure === 'contradicts' || c.path === 'contradicts') bad.push(`${name}: ${c.why}`);
+    else if (c.path === 'agrees') compared++;
+    else abstained.push(`${name}: ${c.why}`);
   }
-  const status = checked === 0 ? 'NOT_RUN' : bad.length ? 'FAIL' : 'PASS';
+  /* THE PATH ARM PUBLISHES ITS OWN REACH. A pass whose path arm compared nothing is a SHORTFALL,
+     because the class arm alone never reads where a tool writes. */
+  const status = checked === 0 ? 'NOT_RUN' : bad.length ? 'FAIL' : compared === 0 ? 'SHORTFALL' : 'PASS';
   return makeVerdict({
     gate: GATE,
     status,
     population: { checked, eligible: controls.length, excluded: excluded.length },
     criterion: CRITERION,
     /* NOTHING EXAMINED CARRIES NO NUMBER (§∅, and `verdict.js` refuses it). */
-    result: status === 'NOT_RUN' ? null : { contradictions: bad.length, contradicting: bad, unexaminable: excluded },
+    result: status === 'NOT_RUN' ? null : { contradictions: bad.length, contradicting: bad, unexaminable: excluded, pathsCompared: compared, pathArmAbstained: abstained },
     evidence: [SELF, MANIFEST],
     reason:
       status === 'PASS'
         ? null
         : status === 'NOT_RUN'
-          ? `no adopted row names a path in backticks, so this scan was cross-checked against nothing: ${excluded.join('; ')}`
-          : `${bad.length} adopted row(s) disagree with this scan`,
+          ? `this scan resolved no write site in any adopted tool, so it was cross-checked against nothing: ${excluded.join('; ')}`
+          : status === 'SHORTFALL'
+            ? `the class arm read ${checked} adopted row(s) and the path arm compared none: ${abstained.join('; ')}`
+            : `${bad.length} adopted row(s) disagree with this scan`,
     tool: SELF,
     commit
   });
@@ -853,7 +906,17 @@ function selftest() {
   ok(contradiction(classifyTool(PLANT['guarded-inline.mjs']), 'it rewrites `OTHER.md`') !== null, 'a resolved path no reading names is a contradiction');
   ok(contradiction(classifyTool(PLANT['own-root.mjs']), 'it writes `audits/X.json`') !== null, 'an adopted row whose site still reads own-root is a contradiction');
   ok(contradiction(classifyTool(PLANT['caller-argv.mjs']), 'it writes `audits/X.json`') !== null, 'an adopted row with no guarded site is a contradiction');
-  ok(contradiction(classifyTool(PLANT['guarded-inline.mjs']), 'it rewrites the served index') === null, 'a reading naming no path excludes itself rather than agreeing');
+  ok(contradiction(classifyTool(PLANT['guarded-inline.mjs']), 'it rewrites the served index') === null, 'a reading quoting no path contradicts nothing by itself');
+
+  /* THE TWO ARMS REPORT SEPARATELY, so the weak one cannot answer for the strong one. */
+  const cNoPath = control(classifyTool(PLANT['guarded-inline.mjs']), 'it rewrites the served index');
+  ok(cNoPath.structure === 'agrees' && cNoPath.path === 'abstains', 'a quoted path absent, the class arm still agrees and the path arm abstains');
+  const cNoLit = control(classifyTool("writeFileSync(join(writeRootOrDie(import.meta.url), 'audits', name), body);\n"), 'it writes `audits/X.json`');
+  ok(cNoLit.structure === 'agrees' && cNoLit.path === 'abstains' && /resolved no literal path/.test(cNoLit.why), 'a runtime segment leaves the path arm nothing to compare');
+  const cArgv = control(classifyTool(PLANT['caller-argv.mjs']), 'it writes where the caller says');
+  ok(cArgv.structure === 'contradicts' && /no guarded site/.test(cArgv.why), 'a resolved non-guarded class contradicts the adoption, path or no path');
+  const cUnd = control(classifyTool(PLANT['undecidable.mjs']), 'it writes `audits/X.json`');
+  ok(cUnd.structure === 'abstains' && /resolved none of its/.test(cUnd.why), 'a file this scan could not resolve abstains rather than contradicting');
   ok(readingPaths('it writes `audits/X.json` and `DOCS-INDEX.md`, with `--pin`').join(' ') === 'audits/X.json DOCS-INDEX.md', 'a flag in backticks is not a path');
 
   /* THE VERDICT ARITHMETIC. */
@@ -868,14 +931,23 @@ function selftest() {
   const v2 = verdict(rows, popBad, { commit: 'deadbeef' });
   ok(v2.status === 'FAIL' && v2.result.contradictions === 1 && v2.reason !== null, 'one contradicting control fails and says so');
   ok(v2.population.checked + v2.population.excluded === v2.population.eligible, 'the population balances');
+  /* THE DEFECT THIS SET PINS: `b.mjs` holds no guarded site, and its reading quotes no path. The
+     path-less exclusion once dropped the row before the class arm read it, so the gate passed. */
   const popEx = { adopted: ['a.mjs', 'b.mjs'], readings: { 'a.mjs': { reading: 'it rewrites `DOCS-INDEX.md`' }, 'b.mjs': { reading: 'it writes where the caller says' } } };
   const vEx = verdict(rows, popEx, { commit: 'deadbeef' });
-  ok(vEx.status === 'PASS' && vEx.population.excluded === 1, 'a reading naming no path is excluded, not counted as agreement');
-  ok(/^b\.mjs: its reading names no path/.test(vEx.result.unexaminable[0]), 'and the excluded row is named with its reason');
+  ok(vEx.status === 'FAIL' && vEx.population.checked === 2 && vEx.population.excluded === 0, 'a reading quoting no path still owes a guarded site');
+  ok(/^b\.mjs: the row declares an adoption/.test(vEx.result?.contradicting[0] || ''), 'and that row is named as a contradiction, never as an exclusion');
+  ok(vEx.result?.pathsCompared === 1 && vEx.result?.pathArmAbstained.length === 0, 'the path arm publishes the rows it compared');
+  const rowsUnd = [{ name: 'u.mjs', set: 'adopted', ...classifyTool(PLANT['undecidable.mjs']) }];
+  const vUnd = verdict(rowsUnd, { adopted: ['u.mjs'], readings: { 'u.mjs': { reading: 'it writes `audits/X.json`' } } }, { commit: 'deadbeef' });
+  ok(vUnd.status === 'NOT_RUN' && vUnd.population.excluded === 1, 'a row no arm could resolve leaves the population');
+  ok(/u\.mjs: this scan resolved none of its/.test(vUnd.reason), 'and the reason names the scan abstaining, not the row disagreeing');
   const vMiss = verdict([], { adopted: ['a.mjs'], readings: { 'a.mjs': { reading: 'it rewrites `DOCS-INDEX.md`' } } }, { commit: 'deadbeef' });
   ok(vMiss.status === 'NOT_RUN' && /a\.mjs: the manifest names it/.test(vMiss.reason), 'an adopted row this scan never read is named in the reason');
   const v3 = verdict(rows, { adopted: ['a.mjs'], readings: { 'a.mjs': { reading: 'it rewrites the served index' } } }, { commit: 'deadbeef' });
-  ok(v3.status === 'NOT_RUN' && v3.population.checked === 0 && v3.reason !== null && v3.result === null, 'a control set that names no path examined nothing, and carries no number');
+  ok(v3.status === 'SHORTFALL' && v3.population.checked === 1, 'a control set whose path arm compared nothing is a shortfall, not a pass');
+  ok(v3.result?.pathsCompared === 0 && v3.result?.pathArmAbstained.length === 1 && /compared nothing/.test(v3.reason), 'and the shortfall names every abstention');
+  ok(v1.result?.pathsCompared === 1, 'an agreeing control counts one compared path');
 
   console.log(fails.length ? `✗ write-targets selftest: ${fails.length} of ${pass + fails.length} failed` : `✓ write-targets selftest — all ${pass} assertions passed`);
   for (const f of fails) console.log(`  ✗ ${f}`);
@@ -909,7 +981,7 @@ if (isCliEntry(import.meta.url)) {
     console.log(`▸ write arm: ${rows.length} named tool(s) — ${pop.pending.length} pending, ${pop.adopted.length} adopted, ${pop.exempt.length} exempt\n`);
     table(rows);
     console.log(
-      `\n  tepna.verdict/1: ${v.status}  ·  ${v.population.checked} checked / ${v.population.eligible} eligible / ${v.population.excluded} excluded  ·  ${v.result ? `${v.result.contradictions} contradiction(s)` : 'nothing examined'}`
+      `\n  tepna.verdict/1: ${v.status}  ·  ${v.population.checked} checked / ${v.population.eligible} eligible / ${v.population.excluded} excluded  ·  ${v.result ? `${v.result.contradictions} contradiction(s), ${v.result.pathsCompared} path(s) compared and ${v.result.pathArmAbstained.length} abstained` : 'nothing examined'}`
     );
     for (const c of v.result?.contradicting || []) console.log(`    ✗ ${c}`);
     for (const u of v.result?.unexaminable || []) console.log(`    ⊘ ${u}`);
