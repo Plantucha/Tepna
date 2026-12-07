@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ae7ac0917edd" data-compute-hash="0ea9c11b8893">
+<html lang="en" data-manifest-hash="924762b41598" data-compute-hash="122b11b63cf7">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,10 +12,10 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-3JX3BPoonWqyggsE1BQw7kBujWC4S6030gHiDkOPymo=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-7SjPm5SNKRLvHcBKxpL26u+C/ZcS+951ZBNtIgI6HNU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-Ex6PKdmNcCNHMLjjJk7zt8mWXnurer7ru9fNDESSFFk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-etmMkfA4qfsOmGAghAQusS12QGi1H82gTzWlsPtZhus=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>EEGDex — Sleep EEG Analyzer · v3.7.0</title>
+<title>EEGDex — Sleep EEG Analyzer · v3.8.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%2050%20C22%2026%2030%2074%2038%2050%20C44%2034%2050%2066%2056%2050%20C64%2030%2072%2070%2086%2050%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -12289,7 +12289,14 @@ global.EegRegistry = {
     if (_countCache) _countCache.set(sig, q);
     return q;
   }
-  function runCensus(sig, from, to, fs, lo, hi) {
+  /* `ranges`, when given, collects every COUNTED FLAT run as `{ from, to, kind }` clamped to the
+     window, so a caller that must know WHERE a run sits reads it from the one counter rather than
+     deriving a second definition of a run (EG-6). The parameter is last and optional: a caller that
+     only needs the tallies is unchanged, and a run counted at its full length across the window edge
+     contributes only the samples inside the window, exactly as the tallies do. A RAIL RUN IS NOT
+     COLLECTED, because the one caller is not given the declared bounds a rail run is read against,
+     and a branch no caller reaches is a branch no test can kill. */
+  function runCensus(sig, from, to, fs, lo, hi, ranges) {
     var flatLimit = Math.max(2, Math.round(EEG_FLAT_RUN_SEC * fs)),
       railLimit = Math.max(1, Math.round(EEG_RAIL_RUN_SEC * fs)),
       railable = lo != null && hi != null && hi > lo;
@@ -12332,6 +12339,7 @@ global.EegRegistry = {
         if (run + (i - run === from ? lead : 0) >= flatLimit) {
           flatSamples += run;
           flatRuns++;
+          if (ranges) ranges.push({ from: Math.max(from, i - run), to: i, kind: 'flat' });
         }
         run = 1;
         if (i > from) rMin = rMax = ok ? v : NaN; // at `from` the span keeps the look-behind
@@ -12355,6 +12363,7 @@ global.EegRegistry = {
     if (run + (to - run === from ? lead : 0) + trail >= flatLimit) {
       flatSamples += run;
       flatRuns++;
+      if (ranges) ranges.push({ from: Math.max(from, to - run), to: to, kind: 'flat' });
     }
     if (railRun >= railLimit) {
       railSamples += railRun;
@@ -12373,6 +12382,28 @@ global.EegRegistry = {
     // EN-1 · over the finite samples the census examined, null when it examined none
     if (!(rc.finite > 0)) return { flatShare: null, railShare: null };
     return { flatShare: +(rc.flatSamples / rc.finite).toFixed(4), railShare: rc.railable ? +(rc.railSamples / rc.finite).toFixed(4) : null };
+  }
+
+  /* ∅ · WHICH SAMPLES A COUNTED RUN HOLDS, so a statistic can be taken over the signal and not over
+     the run (EG-6, residue `2026-12-02-eegdex-a-zero-spindle-baseline-drops-the-epoch-uncounted`).
+     A counted run is not signal: it is a flat or railed stretch at or over the limits stated with
+     `EEG_FLAT_RUN_SEC` above. A rank statistic that averages one in is pulled toward the run's own
+     value, and the run does not have to cover the window to move it — a 15 s flat span in a 30 s
+     epoch lifted one unchanged burst's `peakRatio` 72.58 → 100.78, and a 20 s span removed the
+     baseline altogether and lost the burst. The mask is indexed from `from`, and `null` means the
+     window holds no counted run at all, so a clean window costs its caller one allocation and no
+     scan. The run definition is `runCensus`'s and never a second one, and this reads FLAT runs only
+     for the reason stated there. */
+  function countedRunMask(sig, from, to, fs) {
+    if (!sig || !(fs > 0) || !(to > from)) return null;
+    var ranges = [];
+    runCensus(sig, from, to, fs, null, null, ranges);
+    if (!ranges.length) return null;
+    var m = new Uint8Array(to - from),
+      i,
+      j;
+    for (i = 0; i < ranges.length; i++) for (j = ranges[i].from; j < ranges[i].to; j++) m[j - from] = 1;
+    return m;
   }
 
   /* MAINS TONE SHARE (residue row 2026-12-04-eegdex-an-open-input-with-line-noise-stages-as-sleep).
@@ -12770,6 +12801,7 @@ global.EegRegistry = {
 
   function sleepArchitecture(stages) {
     stages = stages || [];
+    var recordEpochs = stages.length;
     var arch = {},
       absence = {},
       i,
@@ -12803,6 +12835,8 @@ global.EegRegistry = {
       absence: absence,
       tally: tally,
       scored: scored,
+      /* THE FLOOR'S OWN POPULATION. `scored` alone cannot say whether it is most of the record. */
+      recordEpochs: recordEpochs,
       sleepEpochs: asleep,
       onsetEpoch: first < 0 ? null : first,
       unkeyedEpochs: unkeyed
@@ -12820,8 +12854,29 @@ global.EegRegistry = {
     }
     var minPerEp = EPOCH_SEC / 60;
     arch.TST = +((asleep * EPOCH_SEC) / 3600).toFixed(3);
-    arch.SE = +((100 * asleep) / scored).toFixed(1);
-    arch.wakePct = +((100 * tally.wake) / scored).toFixed(1);
+    /* ESF-1 (residue 2026-12-06-eegdex-sleep-architecture-has-no-scored-count-floor) · THE RATIO KEYS
+       NEED A POPULATION THAT DESCRIBES THE RECORD. `SE` and `wakePct` divide by `scored`, so one
+       scored epoch of 960 published `SE 100.0` over a population of one and the surface said the
+       night was perfect. The floor is STRUCTURAL rather than fitted: it fires exactly when the
+       unscored epochs OUTNUMBER the scored ones, the point past which a share over the scored
+       epochs describes the minority of the record and not the night. No magnitude is minted here,
+       and `SECOND_PASS_REACH` stays where it was measured — a reach of posterior columns answers a
+       different question than a ratio's population (brief §8, a borrowed number is a borrowed
+       reason).
+
+       TST KEEPS ITS VALUE, because it is a SUM over the epochs the stager named and not a ratio:
+       the 2026-09-17 ruling annotates reduced coverage and refuses a discontinuity. `quality`
+       already publishes `scoredEpochs`, `nUnscorable` and `analyzablePct` beside it.
+
+       · REJECTED: an absolute epoch count, which would be a policy number this node never
+         measured, and every reader would then have to be told where it came from. */
+    if (scored * 2 < recordEpochs) {
+      absence.SE = 'scored-minority-of-record';
+      absence.wakePct = 'scored-minority-of-record';
+    } else {
+      arch.SE = +((100 * asleep) / scored).toFixed(1);
+      arch.wakePct = +((100 * tally.wake) / scored).toFixed(1);
+    }
     if (asleep) {
       arch.lightPct = +((100 * tally.light) / asleep).toFixed(1);
       arch.deepPct = +((100 * tally.deep) / asleep).toFixed(1);
@@ -13414,7 +13469,24 @@ global.EegRegistry = {
       density: null,
       byStage: { light: null, deep: null },
       reason: null,
-      population: { eligibleEpochs: 0, eligibleMin: 0, stageEpochs: { light: 0, deep: 0 }, excludedByHole: 0, detections: 0 }
+      /* ∅ · EVERY STAGED EPOCH LEAVES A COUNT BEHIND (EG-6). `stagedEpochs` is the population the
+         other three partition with `eligibleEpochs`: a staged epoch is eligible, too short to
+         hold the shortest spindle, or without a baseline. Before this the zero-baseline skip was
+         silent and a night of flat NREM epochs answered `no-staged-nrem-epoch`, a reason about a
+         staging that had happened. `runBaselineEpochs` is not a partition member — it counts the
+         eligible epochs whose baseline left a counted run out, which is reduced coverage and not
+         a refusal. */
+      population: {
+        eligibleEpochs: 0,
+        eligibleMin: 0,
+        stageEpochs: { light: 0, deep: 0 },
+        excludedByHole: 0,
+        detections: 0,
+        stagedEpochs: 0,
+        shortEpochs: 0,
+        noBaselineEpochs: 0,
+        runBaselineEpochs: 0
+      }
     };
     if (!sig || !sig.length) {
       out.reason = 'no-samples';
@@ -13442,16 +13514,38 @@ global.EegRegistry = {
     for (ep = 0; ep < hypnogram.length; ep++) {
       var st = hypnogram[ep] ? hypnogram[ep].stage : null;
       if (!st || !SPINDLE.stages[st]) continue;
+      out.population.stagedEpochs++;
       var from = ep * spe,
         to = Math.min(sig.length, from + spe);
-      if (to - from < minN) continue;
+      if (to - from < minN) {
+        out.population.shortEpochs++;
+        continue;
+      }
       /* The epoch's OWN median envelope is the baseline, over a 4-sample decimation: a median is a
-         rank statistic, so a regular quarter of the epoch moves it by less than its own rounding. */
+         rank statistic, so a regular quarter of the epoch moves it by less than its own rounding.
+         ∅ · THE BASELINE IS TAKEN OVER THE SIGNAL AND NOT OVER A COUNTED RUN (EG-6). The decimated
+         samples a flat run holds are left out, because a run is a dead electrode and not a quiet
+         background: averaging one in pulls the baseline toward the run's own value and inflates
+         every `peakRatio` the epoch publishes. A rail run needs the road's declared bounds, which
+         this detector is not given, so only flat runs are read here. An epoch with nothing left is
+         an epoch with NO BASELINE — it is counted and skipped, never scored against a run. */
+      var rm = countedRunMask(sig, from, to, fs),
+        dropped = 0;
       var samp = [];
-      for (i = from; i < to; i += 4) samp.push(env[i]);
+      for (i = from; i < to; i += 4) {
+        if (rm && rm[i - from]) {
+          dropped++;
+          continue;
+        }
+        samp.push(env[i]);
+      }
       var base = median(samp);
-      if (!(base > 0)) continue;
+      if (!(base > 0)) {
+        out.population.noBaselineEpochs++;
+        continue;
+      }
       out.population.eligibleEpochs++;
+      if (dropped) out.population.runBaselineEpochs++;
       out.population.stageEpochs[st]++;
       var hi = SPINDLE.hiMult * base,
         lo = SPINDLE.loMult * base;
@@ -13508,7 +13602,15 @@ global.EegRegistry = {
     out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
     if (!out.population.eligibleEpochs) {
-      out.reason = 'no-staged-nrem-epoch';
+      /* ∅ · THE REASON NAMES THE FACT THAT HELD, and never a neighbouring one (EG-6). A night with
+         staged NREM epochs did not fail to stage them, so `no-staged-nrem-epoch` is true of one
+         case only. A single cause is named when it accounts for EVERY staged epoch; a mixture
+         names neither of them, and `population` carries the split in both cases. */
+      var pop = out.population;
+      if (!pop.stagedEpochs) out.reason = 'no-staged-nrem-epoch';
+      else if (pop.noBaselineEpochs === pop.stagedEpochs) out.reason = 'no-baseline-in-any-staged-epoch';
+      else if (pop.shortEpochs === pop.stagedEpochs) out.reason = 'every-staged-epoch-too-short';
+      else out.reason = 'no-eligible-staged-epoch';
       return out;
     }
     out.density = +(out.spindles.length / out.population.eligibleMin).toFixed(3);
@@ -15465,7 +15567,8 @@ __exports.EEGDSP = window.EEGDSP;
     'no-sleep-epoch': 'no epoch was scored as sleep',
     'no-sleep-onset': 'sleep never began in this recording',
     'no-rem-epoch': 'no epoch was scored REM',
-    'under-two-scored-epochs': 'under two scored epochs, so no transition exists'
+    'under-two-scored-epochs': 'under two scored epochs, so no transition exists',
+    'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
   /* The eleven architecture rows, in the order a reader walks a night: how much, how well, of what,
@@ -17572,6 +17675,6 @@ const { EEGUI } = __require('eegdex-render.js');
 
 });__M.require("eegdex-app.js");})();</script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.7.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.8.0</div>
 </body>
 </html>

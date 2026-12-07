@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5e95ce53435e" data-compute-hash="ce40f3257253">
+<html lang="en" data-manifest-hash="d11fff1fd96f" data-compute-hash="55708fee9ed2">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+CyBnm6XLNFfdX7gS/FmpOu2h4V+nTzNRoWDUe3a/Uk=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-3RYDWxN3iMlEP5MtqD3QHSmiOcaaOWZGuM8zOoCIT+Q=' 'sha256-3uGyh9DcAu36sN2nbnwXoN6ln0PwBXwsauCpdayGR0o=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8hj/R95VKNFiN8rACIjREQl3PqdVZ36uMz/CAjd0+E8=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cg01tZEFNtjy8ryAsD2ZBZNhWODJs4ZVE7HsBi9ThdI=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MTrAiM9OBVca5cchowC1RN97koxPXya2ai7nVQ2PgdE=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-m4zB7U8JqXEYi2nJtWHWd2BDXSbIW4dZbQegep1iYMU=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s20vUScW1hxpF2YZ4vxJag2Z6+OYawvDrtI2X0BZOS8=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wqh1HfSkSEvFpOPSeNFCcFKj2E7ME+4NKxRjB1QfRJQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+CyBnm6XLNFfdX7gS/FmpOu2h4V+nTzNRoWDUe3a/Uk=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1nTdCVMRHlMFVSPnzn09p9famVlON9V5JsEBw6Rc9JE=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-3RYDWxN3iMlEP5MtqD3QHSmiOcaaOWZGuM8zOoCIT+Q=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8hj/R95VKNFiN8rACIjREQl3PqdVZ36uMz/CAjd0+E8=' 'sha256-9QRboSUSYzrbn51k+5VZpEvlzF9oodHxE9XXdVBdo94=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cg01tZEFNtjy8ryAsD2ZBZNhWODJs4ZVE7HsBi9ThdI=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MTrAiM9OBVca5cchowC1RN97koxPXya2ai7nVQ2PgdE=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-m4zB7U8JqXEYi2nJtWHWd2BDXSbIW4dZbQegep1iYMU=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oJlpakinbJan0bHEThHurVnusMT56r8e2UIBGQAbSu0=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s20vUScW1hxpF2YZ4vxJag2Z6+OYawvDrtI2X0BZOS8=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wqh1HfSkSEvFpOPSeNFCcFKj2E7ME+4NKxRjB1QfRJQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>OxyDex — Nocturnal Oximetry Analyzer · v3.7.0</title>
+<title>OxyDex — Nocturnal Oximetry Analyzer · v3.8.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -6328,7 +6328,7 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
     <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
     <div>
       <div class="logo-title">OxyDex</div>
-      <div class="logo-sub">v3.7.0 · Tepna</div>
+      <div class="logo-sub">v3.8.0 · Tepna</div>
     </div>
   </div>
   <hr class="sidebar-logo-rule">
@@ -6368,7 +6368,7 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 
 <div class="topbar">
   <div>
-    <div class="topbar-title">OxyDex <span class="version-badge">v3.7.0</span></div>
+    <div class="topbar-title">OxyDex <span class="version-badge">v3.8.0</span></div>
     <div class="topbar-sub" id="topbarSub">Nocturnal oximetry · SpO₂ · HR · HRV · 75+ metrics · Tepna</div>
   </div>
   <div class="topbar-actions">
@@ -35287,12 +35287,52 @@ const EPOCH_S = 30;
 const STAGES = ['Wake', 'Light', 'Deep', 'REM']; // AASM collapse: N1+N2 = Light, N3(+N4) = Deep
 const STAGE_INDEX = { W: 0, Wake: 0, N1: 1, N2: 1, N3: 2, N4: 2, R: 3, REM: 3 };
 
+/* ── labels ──────────────────────────────────────────────────────────────────────────────────────
+   A LABEL is an integer class index in 0..K-1. A NEGATIVE integer is a declared absence: an epoch
+   nobody scored, and every kernel below skips it by design. Anything else is a caller defect — a
+   fraction, a NaN, an index past the last class, or an `undefined` cell past the end of a short
+   array. The five kernels below read `v >= 0` alone, which admitted such a value straight into a
+   write. Two of those writes land in a `Float64Array`, which drops an out-of-range index in
+   SILENCE, and two index an `Array` of rows and throw a `TypeError` that names neither the value
+   nor the site. One predicate decides, and one refusal names the value, the index and K. */
+function isLabel(v, K) {
+  return Number.isInteger(v) && v >= 0 && v < K;
+}
+function ckLabel(v, K, where, i) {
+  if (isLabel(v, K) || (Number.isInteger(v) && v < 0)) return v;
+  throw new RangeError(where + ': label ' + String(v) + ' at index ' + i + ' is neither a class in 0..' + (K - 1) + ' nor a negative absence mark');
+}
+
 /* ── small numeric helpers (NaN-aware: a NaN is a missing value, never a number) ─────────────────── */
 const finite = (a) => a.filter(Number.isFinite);
 function mean(a) {
   let s = 0;
   for (const v of a) s += v;
   return a.length ? s / a.length : NaN;
+}
+/* A mean WITH the sample behind it (Shrike 407 A3). A reader that holds only the number cannot tell
+   a mean of 9 values from a mean of 200. `mean` keeps its signature and its allocation, so no
+   existing caller and no published value moves; a PUBLISHER calls this one. */
+function meanN(a) {
+  return { mean: mean(a), n: a.length };
+}
+/* The sample behind a published window statistic, at a fixed size (Shrike 407 A3). Neither count may
+   enter the feature matrix — the column layout indexes a trained model's weights — so both travel out
+   of band. An epoch the window never measured contributes nothing, and a family that measured none
+   reads null with a named reason. */
+function countSummary(family, epochs, nnN, dnN) {
+  const srt = (v) => v.filter((q) => q != null).sort((p, q) => p - q);
+  const nz = srt(nnN),
+    dz = srt(dnN);
+  const stat = (v) => (v.length ? { min: v[0], median: v[v.length >> 1], max: v[v.length - 1] } : null);
+  return {
+    family,
+    epochs,
+    measured: nz.length,
+    unmeasuredReason: nz.length === epochs ? null : 'the window held under half its span measured, or under 8 intervals',
+    intervals: stat(nz),
+    successiveDiffs: stat(dz)
+  };
 }
 function std(a) {
   if (a.length < 2) return NaN;
@@ -35641,7 +35681,8 @@ const BLOCKS = {
       if (!s) return null;
       const n = night.nEpochs,
         names = [],
-        cols = [];
+        cols = [],
+        counts = [];
       const add = (nm) => {
         names.push('ecg.' + nm);
         const c = new Float64Array(n).fill(NaN);
@@ -35674,6 +35715,8 @@ const BLOCKS = {
             : {}),
           ...(h === 150 ? { vlf: add(`lnVLF@${w}s`), dfa: add(`dfa.a1@${w}s`) } : {})
         };
+        const nnN = new Array(n).fill(null),
+          dnN = new Array(n).fill(null);
         let lo = 0;
         for (let i = 0; i < n; i++) {
           const ctr = i * EPOCH_S + EPOCH_S / 2,
@@ -35693,7 +35736,9 @@ const BLOCKS = {
           }
           c.cov[i] = Math.min(1, covered / w);
           if (covered < h || bn.length < 8) continue; // under half the window measured: not a value
-          c.mnn[i] = mean(bn);
+          const mn = meanN(bn);
+          c.mnn[i] = mn.mean;
+          nnN[i] = mn.n;
           c.sdnn[i] = std(bn);
           let ss = 0,
             m = 0,
@@ -35705,6 +35750,7 @@ const BLOCKS = {
             m++;
             if (Math.abs(d) > 50) p50++;
           }
+          dnN[i] = m; // a MEASURED zero: the window held intervals and no successive neighbour
           if (m) {
             c.rmssd[i] = Math.log(Math.sqrt(ss / m) + 1e-3);
             c.pnn[i] = p50 / m;
@@ -35728,8 +35774,9 @@ const BLOCKS = {
             c.dfa[i] = dfaAlpha1(bn);
           }
         }
+        counts.push(countSummary(`ecg@${w}s`, n, nnN, dnN));
       }
-      return { names, cols };
+      return { names, cols, counts };
     }
   },
   motion: {
@@ -35802,7 +35849,8 @@ function withContext(block, n) {
       }
     }
   }
-  return { names, cols };
+  /* The counts ride ALONGSIDE the columns. A context pass normalises values, never a sample size. */
+  return { names, cols, counts: block.counts ?? null };
 }
 
 /* The column names a block produces, derived from an all-missing one-epoch night — so a night that
@@ -35822,7 +35870,8 @@ function blockLayout(b) {
 function nightFeatures(night, blockNames) {
   const n = night.nEpochs,
     names = [],
-    cols = [];
+    cols = [],
+    counts = [];
   for (const b of blockNames) {
     const B = BLOCKS[b];
     if (!B) throw new Error(`unknown feature block "${b}"`);
@@ -35832,18 +35881,23 @@ function nightFeatures(night, blockNames) {
       const ctx = withContext(raw, n);
       names.push(...ctx.names);
       cols.push(...ctx.cols);
-    } else
+      if (ctx.counts) counts.push(...ctx.counts);
+    } else {
+      /* The night lacks the signal, so the block measured nothing. The layout still stands, and the
+         record says which block went unmeasured rather than leaving a reader to infer it. */
+      counts.push({ family: b, epochs: n, measured: 0, unmeasuredReason: `the night carries no ${B.input} signal, so every column of this block is NaN`, intervals: null, successiveDiffs: null });
       for (const nm of blockLayout(b)) {
         names.push(nm);
         cols.push(new Float64Array(n).fill(NaN));
       }
+    }
   }
   names.push('time_of_night');
   cols.push(Float64Array.from({ length: n }, (_, i) => i / n));
   const k = cols.length,
     X = new Float32Array(n * k);
   for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) X[i * k + j] = cols[j][i];
-  return { names, X, k };
+  return { names, X, k, counts };
 }
 
 /* ── HISTOGRAM GBDT (multiclass softmax) ──────────────────────────────────────────────────────────
@@ -36002,7 +36056,7 @@ function growTree(B, k, rows, g, h, o) {
 function fitGBDT(X, y, nRows, k, opts = {}, onIter = null) {
   const o = { iters: 300, lr: 0.1, maxLeaves: 31, minLeaf: 100, lambda: 1, minGain: 1e-6, K: 4, binSample: 1, ...opts };
   const rows = [];
-  for (let i = 0; i < nRows; i++) if (y[i] >= 0) rows.push(i);
+  for (let i = 0; i < nRows; i++) if (isLabel(ckLabel(y[i], o.K, 'fitGBDT', i), o.K)) rows.push(i);
   const edges = makeBins(X, nRows, k, 254, o.binSample),
     B = binMatrix(X, nRows, k, edges);
   const prior = new Float64Array(o.K);
@@ -36080,7 +36134,12 @@ function predictProba(model, X, nRows, k) {
 /* ── HMM smoothing ───────────────────────────────────────────────────────────────────────────── */
 function transitions(labelSeqs, K = 4) {
   const T = Array.from({ length: K }, () => new Float64Array(K).fill(1));
-  for (const y of labelSeqs) for (let i = 1; i < y.length; i++) if (y[i - 1] >= 0 && y[i] >= 0) T[y[i - 1]][y[i]]++;
+  for (const y of labelSeqs)
+    for (let i = 1; i < y.length; i++) {
+      const a = ckLabel(y[i - 1], K, 'transitions', i - 1),
+        b = ckLabel(y[i], K, 'transitions', i);
+      if (isLabel(a, K) && isLabel(b, K)) T[a][b]++;
+    }
   return T.map((row) => {
     const s = row.reduce((a, b) => a + b, 0);
     return Array.from(row, (v) => Math.log(v / s));
@@ -36133,8 +36192,8 @@ function hsmmFit(labelSeqs, K = 4, dMax = 120, binEpochs = 20, nBins = 60) {
       len = 0,
       firstSeen = false;
     for (let t = 0; t <= y.length; t++) {
-      const s = t < y.length ? y[t] : -2;
-      if (t < y.length && s >= 0) {
+      const s = t < y.length ? ckLabel(y[t], K, 'hsmmFit', t) : -2;
+      if (t < y.length && isLabel(s, K)) {
         tb[Math.min(nBins - 1, (t / binEpochs) | 0)][s]++;
         marg[s]++;
         if (!firstSeen) {
@@ -36250,7 +36309,16 @@ function hsmmViterbi(P, n, K, M, logPrior, timeW = 1) {
 /* ── agreement ───────────────────────────────────────────────────────────────────────────────── */
 function confusion(y, p, K = 4) {
   const M = Array.from({ length: K }, () => new Float64Array(K));
-  for (let i = 0; i < y.length; i++) if (y[i] >= 0) M[y[i]][p[i]]++;
+  for (let i = 0; i < y.length; i++) {
+    const a = ckLabel(y[i], K, 'confusion reference', i);
+    if (!isLabel(a, K)) continue;
+    const b = p[i];
+    if (!isLabel(b, K))
+      throw new RangeError(
+        'confusion: prediction ' + String(b) + ' at index ' + i + ' is not a class in 0..' + (K - 1) + '; a decoded path scores every epoch it covers, so an absence here means p is shorter than y'
+      );
+    M[a][b]++;
+  }
   return M;
 }
 function kappa(M) {
@@ -36269,6 +36337,17 @@ function kappa(M) {
   let pe = 0;
   for (let a = 0; a < K; a++) pe += (r[a] * c[a]) / (n * n);
   return (d / n - pe) / (1 - pe);
+}
+/* The EPOCH count a kappa rests on (Shrike 407 A3). Every surface that publishes a kappa used to
+   publish `n` of NIGHTS beside it, which sizes the cohort and not the agreement. A caller that keeps
+   the matrix can recover the total; a caller that keeps only the kappa cannot. */
+function matrixTotal(M) {
+  let n = 0;
+  for (const row of M) for (const v of row) n += v;
+  return n;
+}
+function kappaN(M) {
+  return { kappa: kappa(M), n: matrixTotal(M) };
 }
 function sumMatrices(Ms) {
   const K = Ms[0].length,
@@ -36348,7 +36427,7 @@ function fitSoftmax(Z, y, n, m, o = {}) {
     iters = o.iters ?? 400,
     lr = o.lr ?? 0.05;
   const rows = [];
-  for (let i = 0; i < n; i++) if (y[i] >= 0) rows.push(i);
+  for (let i = 0; i < n; i++) if (isLabel(ckLabel(y[i], K, 'fitSoftmax', i), K)) rows.push(i);
   const mu = new Float64Array(m),
     sd = new Float64Array(m);
   for (const r of rows) for (let j = 0; j < m; j++) mu[j] += Z[r * m + j];
@@ -36469,7 +36548,7 @@ function harmonizeSpo2Covered(d, avgS = 8) {
    phase 1) leaves `export function` in place (a syntax error inside the module wrapper) and rewrites
    `export const X =` into `__exports.X =`, which removes the local binding every later reference needs. Plain declarations + this list keep node, tests and the
    bundle on one file. */
-__exports.bandPower = bandPower; __exports.withContext = withContext; __exports.blockLayout = blockLayout; __exports.nightFeatures = nightFeatures; __exports.makeBins = makeBins; __exports.binMatrix = binMatrix; __exports.fitGBDT = fitGBDT; __exports.predictProba = predictProba; __exports.transitions = transitions; __exports.viterbi = viterbi; __exports.hsmmFit = hsmmFit; __exports.hsmmViterbi = hsmmViterbi; __exports.confusion = confusion; __exports.kappa = kappa; __exports.sumMatrices = sumMatrices; __exports.bootstrapKappa = bootstrapKappa; __exports.formulaBasis = formulaBasis; __exports.fitSoftmax = fitSoftmax; __exports.softmaxProba = softmaxProba; __exports.harmonizeSpo2 = harmonizeSpo2; __exports.harmonizeSpo2Covered = harmonizeSpo2Covered; __exports.EPOCH_S = EPOCH_S; __exports.STAGES = STAGES; __exports.STAGE_INDEX = STAGE_INDEX; __exports.MOTION_BIT_G = MOTION_BIT_G; __exports.BLOCKS = BLOCKS; __exports.CONTEXT_EPOCHS = CONTEXT_EPOCHS; __exports.FORMULA_TERMS = FORMULA_TERMS; __exports.ECG_SCALES = ECG_SCALES; __exports.resample2Hz = resample2Hz; __exports.peakHz = peakHz; __exports.coherence = coherence; __exports.dfaAlpha1 = dfaAlpha1;
+__exports.isLabel = isLabel; __exports.bandPower = bandPower; __exports.withContext = withContext; __exports.blockLayout = blockLayout; __exports.nightFeatures = nightFeatures; __exports.makeBins = makeBins; __exports.binMatrix = binMatrix; __exports.fitGBDT = fitGBDT; __exports.predictProba = predictProba; __exports.transitions = transitions; __exports.viterbi = viterbi; __exports.hsmmFit = hsmmFit; __exports.hsmmViterbi = hsmmViterbi; __exports.confusion = confusion; __exports.kappa = kappa; __exports.kappaN = kappaN; __exports.matrixTotal = matrixTotal; __exports.meanN = meanN; __exports.sumMatrices = sumMatrices; __exports.bootstrapKappa = bootstrapKappa; __exports.formulaBasis = formulaBasis; __exports.fitSoftmax = fitSoftmax; __exports.softmaxProba = softmaxProba; __exports.harmonizeSpo2 = harmonizeSpo2; __exports.harmonizeSpo2Covered = harmonizeSpo2Covered; __exports.EPOCH_S = EPOCH_S; __exports.STAGES = STAGES; __exports.STAGE_INDEX = STAGE_INDEX; __exports.MOTION_BIT_G = MOTION_BIT_G; __exports.BLOCKS = BLOCKS; __exports.CONTEXT_EPOCHS = CONTEXT_EPOCHS; __exports.FORMULA_TERMS = FORMULA_TERMS; __exports.ECG_SCALES = ECG_SCALES; __exports.resample2Hz = resample2Hz; __exports.peakHz = peakHz; __exports.coherence = coherence; __exports.dfaAlpha1 = dfaAlpha1;
 
 });})();</script>
 <script data-inline-src="tools/seqnet-infer.mjs">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("tools/seqnet-infer.mjs",function(__require,__exports){
@@ -39947,6 +40026,6 @@ function toggleResearchAccordion(el) {
      sink that only survived because it ran on DOMContentLoaded, already fired in
      the bundle). Dropping raw-at-rest removes both the storage and the payload. -->
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.7.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.8.0</div>
 </body>
 </html>

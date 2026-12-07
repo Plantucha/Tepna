@@ -30,6 +30,92 @@ changesets.)
 
 ---
 
+## [3.8.0] — 2026-12-07
+
+### Added
+- Show a dropped MotionDex export as a review of the stored session, and refuse an export of another node by name.
+- PulseDex counts the intervals a dropped beat made long. It also counts the pairs that read a value the cleaner wrote. The artifact cleaner compares each interval to the median of its 11-beat neighbourhood. A run of 11 or more bridged intervals therefore sets its own median, and only the two edges of a strap loss get a flag. One record with 40 bridged intervals published `coverage 100`, rMSSD +32.9 %, SDNN +134.5 % and no reason at all. (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+- # PulseDex names the recordings a cross-recording metric dropped, and what ordered the series (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+- `tools/handoff-lint.mjs` names every field a handoff holds in no form.
+- The PAT surfaces count what they drop. The hat statistic reports how many adjacent window pairs it (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+
+### Changed
+- Every CPAPDex leak surface states the span the large-leak share divided over. The leak card, the
+- # EEGDex loads with the fitted net (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Nine badge surfaces name an absent tier instead of drawing an ungraded number, and two grades come from the measurement rather than a literal.
+- The CPAPDex ODI pool names the basis it meaned on and counts no exclusion where it examined nothing. A night states which quantity its therapy hours sum.
+- EEGDex publishes the alpha-share population and the untested arousal fact beside the two fitted stage-formula columns.
+- The ECGDex epoch engine records a 300 s window in which it detected no beat. The night median states the window population it ran over. The beat strip shades the spans in which the amplifier reported no movement, and it names them.
+- PulseDex and HRVDex count every impulse they cannot place, and each node-export states that count (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+- A GlucoDex cross-day metric weighs each day by the share of the day its readings cover. Three days of (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+- Name which absence the glycemic coupling met, and the population each arm ran over.
+- The Integrator trend cell counts the staleness of a metric on the view's axis. A node that stopped
+- Cite the Klimbat release and its three papers by DOI in THIRD-PARTY.md. The citation ledger records each DOI.
+- Each stager epoch record names its measured population, and the OxyDex control path obeys the node's refusal rule.
+- Seven cross blocks now name the recordings a metric dropped.
+
+### Fixed
+- # PpgDex finds a pulse-less reference run in the raw channel and drops the beats its edge ringing moved
+- Convert a night's civil stamps with the offset its writer recorded, never with the reader's own zone.
+- capture-host: the CPAP clock companion reads the box zone at the first EDF start and at the last EDF end. (`CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md`)
+- CPAPDex: an event of a session with no parsed start leaves the export with `tMs: null` and a `tMsReason`, in place of a 1970 stamp (CEX-1). Each session row of the export carries `nEventsUnplaced`, the count of its events that took no stamp.
+- CPAPDex: the night header and the summary CSV label the sum of the session spans as recorded hours, not as therapy (CTH-1). Mask-on hours get their own figure and their own CSV column, with a named reason when they are not measured.
+- A CPAPDex surface says which mask-on fact is absent, and every number it grades carries a badge.
+- The eight cross-night engines label a series of two or three points insufficient, and they weight the half-mean delta (XW-1).
+- Measure a Muse reconnect's silence from the host column when its packet header carries no device time. Refuse the epoch across a backward host step with the reason `clock-seam`.
+- GlucoDex: only a reading or a declared sensor change can prove the day order of a CGM file, so a
+- Report `null` for the two fold counts on the `DexClock.hostAxis` refusal that returns before the fold scan.
+- The Integrator longitudinal view states the start gap of a paired night. It drops a pair that starts over 12 hours apart. It names a night that the store replaced and breaks a trend line over a gap of more than one night. It says when the grid shows only 8 pairs. It counts a generated day in a pair. A metric with no stated tier prints "tier not stated".
+- Integrator: `segmentsOverlap` now applies the zone rule of `overlapInterval` and `overlapIntervals`,
+- The OxyDex review card reads the multi-night trend from the crossnight envelope. It prints the
+- Split a file that holds two sessions into two nights, each naming why its session starts. Name the anchor a decoded night started from, and keep only a ring-stamped night RTC-auditable.
+- The abstract of the effort-typing preprint states the census that reproduces: 340 apneas over 28 nights. The first census stays as history. (`PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md`)
+- Four analysis surfaces now name an absent value, rather than report a number over it. The resp-acc grid places each sample on the row's own clock.
+- HRVDex chart cards read their evidence tier from `hrvdex-registry.js` instead of a hand-written
+- Read an event's absolute `tMs` only inside the plausible epoch window, so a count never sorts to 1970.
+- Four analysis surfaces state the population behind a pooled number, and a firmware reference names why it refused.
+- CPAPDex: a night that crosses a box zone change refuses as `clock-seam`, not `no-companion-covers-session` (CZJ-1). (`CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md`)
+- ECGDex drops the copied first slot and each seam-crossing interval from its interval statistics, and names the refusal.
+- Every EEGDex net posterior now carries the coverage of its epoch. A reader can tell a fully measured epoch from one the design substituted.
+- - The coupling primitive takes a seam list (Shrike 341 A2). A seam splits the coverage span, so no window straddles it. The result counts the seams, or reads null when the caller gave no list.
+- The provenance gate states the absence when it audits zero fixtures, instead of a pass.
+- The erase-all control reports the database deletions it can prove, and it does not reload while one database stays.
+- The GlucoDex day table states how many days it refused, and names each one with its own reason.
+- A generated night carries its own synthetic marker, and the HRVDex table states the nights it generated.
+- The virtual oximeter states how many measured seconds back each harmonised value.
+- The browser lane of the test suite now executes MotionDex's render layer, so
+- Four mutation tools told the shell that a run had finished when it had not. A sweep that threw and a lane whose canary failed both ended on the word `finished`. So did a file with no tagged tests, and an unreachable local model. Each of the four left with status 0. Each now names what it did not examine. The exit code agrees with the words.
+- - The NSRR adapter refuses an EDF with no start date and time (Shrike 333 A1). It no longer uses 2020-01-01 22:00 as the start.
+- An OxyDex night element now carries the coverage claim of its own night.
+- The OxyDex ECG export divides each stage depth mean by the events with a depth. A stage with no depth exports null and keeps the block.
+- Four profile surfaces now state the population behind the number.
+- Name the population behind each PpgDex morphology number, plus the whole-night floor the EEGDex net weights state.
+- Name the clock each per-day slope rides, the estimator behind each segment ppm, each epoch's kept interval count, and the contact filter's arm.
+- The profile migration reads a CPAP answer that spells neither yes nor no as unread, never as a stated no.
+- - The sigma page prints the n of each pooled pair row (Shrike 326).
+- A stage summary over an empty pool refuses instead of reading four zeros, and every formula epoch names the inputs the design substituted.
+- Refuse a value the units boundary cannot convert, and a sample the SpO2 ceiling histogram cannot hold.
+- Hold every signal frame against the field set `SignalSpec` declares, and state which fact an absent
+- - A generated PPI file names the span its optical channel lost, and an absent ring row keeps its motion.
+- - The wear-end audit reads a removal at the file end as a doff. A Verity stops its stream about 10 s after it leaves the skin. Thus a removal never held the 300 s of not-worn decisions that the daemon-vote witness needed.
+- `detectSpindles` takes the epoch's median envelope as its baseline. A flat run inside the epoch is a
+- `sleepArchitecture` refused only at zero scored epochs, so one scored epoch of 960 published
+- Refuse a label outside its class set, and count the nights and records a run left out.
+- The HRVDex status bar renders a capture filename as text, two seeds at one position in the absence
+- A refused QRS-yield window names its reason and the recall names its population, the integrator
+- A seed in the absence ledger may carry a half tag, so a position whose recorded line holds two (`ABSENCE-SURVEY-2026-09-22-BRIEF.md`)
+- Two mutation tools published a population they had not examined. The AI probe counted a two-second deadline as a killed mutant. It also reported its whole selection as probed, after a resume skipped most of it. The null fuzzer compared only the keys its fuzzed night held, and it read a thrown P1 leg as a clean one. Each count now names what the run examined. A deadline reads as undecided.
+- Three fleet tools reported a rate over a population they had not examined. The criterion sweep dropped a cross-validation fold that scored nothing, with no count, and still called the run five-fold. It also scored a covariate model against a standardiser fitted over no value. Each per-fold row now names the records behind each of its scores. The survivor ledger read an unstated mutant population as a run that generated none. The mutation crawl gave a killable count the whole file's survivors as its denominator, when a battery had reached only some of them.
+- The PAT window oracle counts the beats its lag walk never paired. A beat with no pulse foot after it, and one whose foot sits beyond the search bound, are different facts. Each one now has a count. A beat whose own foot is absent takes the next beat's foot, and that borrowed pairing has a count too. The overlap split names the pulse feet inside the window beside the heartbeats it clips. Every committed lag and mode is unchanged.
+- Carry the epoch count beside every published kappa, and record the intervals behind each HRV mean.
+- # Three fold readers take the night's stated zone, and refuse a night whose zone no reader can decide
+- Count the ledger entries a failed enumeration drops, and stamp the group span a probe ran.
+- Give five tools one shared map from a verdict status to an exit code, so a FAIL reaches the caller.
+- Seven fleet tools name an input they did not read, where each one printed a zero, an empty list or an ok before.
+- `tools/xmt-ground-truth.mjs` holds the expected verdicts of the known-answer mutation fixture as
+
+---
+
 ## [3.7.0] — 2026-12-05
 
 ### Added
@@ -5482,7 +5568,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.7.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/Plantucha/Tepna/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/Plantucha/Tepna/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/Plantucha/Tepna/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/Plantucha/Tepna/compare/v3.4.0...v3.5.0
