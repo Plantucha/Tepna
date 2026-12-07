@@ -82,6 +82,21 @@ export function releaseBanner({ dueDays, dueCommits, ageDays, commitsSince, stuc
   return { red: false, why: null };
 }
 
+/** The amber banner for a main-CI list that was not read, or read empty. Pure, so --selftest plants both. */
+export function ciUnreadBanner(ci) {
+  return { level: 'amber', key: 'ci-unread', why: ci && ci.ok ? 'main CI: no run on a required workflow was read' : `main CI unread — ${(ci && ci.reason) || 'no reason given'}` };
+}
+
+/* ∅ AN UNREAD CI LIST IS NOT A GREEN ONE (Shrike 397 A1). `ciBanner` already answered `unknown`, and
+   nothing read it, so the summary printed "no red banner" over a run list it never saw. Pure: the
+   banners the main-CI section adds, from the section itself. */
+export function ciBanners(ci) {
+  const cib = ciBanner(ci && ci.ok ? ci.runs : null);
+  if (cib.red) return [{ level: 'red', why: cib.why }];
+  if (cib.unknown) return [ciUnreadBanner(ci)];
+  return [];
+}
+
 /** Main-CI banner: red when main's latest run on a required workflow concluded failure. */
 export function ciBanner(runs) {
   if (!Array.isArray(runs) || !runs.length) return { red: false, why: null, unknown: true };
@@ -220,11 +235,14 @@ export function unreadReason(name, u) {
   const read = ['this machine', ...remotes.filter((r) => r.ok).map((r) => r.host)];
   return `no transcript in the window on ${read.join(', ')}`;
 }
+/* ∅ A FAILED READ IS NOT AN EMPTY ROSTER (Shrike 397 A3). `[]` read as "no bird to list", so every
+   unread bird dropped off the token table with nothing to say the roster itself went unread. `null`
+   is the failed read, and the table names it. */
 function rosterNames() {
   try {
     return parseRoster(atRef('CLAUDE.md'));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -245,6 +263,8 @@ export function parseWalkerQueue(txt) {
 function walkerQueue() {
   const f = process.env.TEPNA_WALKER_QUEUE || path.join(homedir(), '.local', 'state', 'tepna', 'walker', 'undraft-queue.txt');
   if (!existsSync(f)) return [];
+  /* ∅ A FILE THAT EXISTS AND CANNOT BE READ IS NOT AN ABSENT FILE (Shrike 397 A3). `[]` is the absent
+     file, and `null` is the failed read, so the walker-order caption can say which one it fell back from. */
   try {
     return parseWalkerQueue(
       readFileSync(f, 'utf-8')
@@ -253,7 +273,7 @@ function walkerQueue() {
         .join(' ')
     );
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -277,7 +297,8 @@ function prs() {
        oldest non-draft first. The board printed "walker order: #3473" on 2026-10-12 while nine PRs
        sat in the queue, because it read only the undrafted ones. */
     const open = new Map(list.map((p) => [p.number, p]));
-    const queued = walkerQueue().filter((n) => open.has(n));
+    const wq = walkerQueue();
+    const queued = (wq || []).filter((n) => open.has(n));
     const nonDraft = list
       .filter((p) => !p.draft)
       .sort((a, b) => (a.updatedAt < b.updatedAt ? -1 : 1))
@@ -288,7 +309,7 @@ function prs() {
       list,
       capped: list.length >= PR_FETCH_CAP,
       walkerOrder: order,
-      walkerSource: queued.length ? 'walker queue file' : 'Kodiak order of the non-drafts (no walker queue file)',
+      walkerSource: queued.length ? 'walker queue file' : wq === null ? 'Kodiak order of the non-drafts (walker queue file UNREADABLE)' : 'Kodiak order of the non-drafts (no walker queue file)',
       openNonDraft: nonDraft.length
     };
   } catch (e) {
@@ -1093,6 +1114,14 @@ function openBriefs() {
   }
 }
 
+/** Pure: the board section from the newest joined row and the two counts. `latest` empty with entries
+    counted is a JOIN that found no thread row, never an empty board. */
+export function boardSection(latest, total, threads) {
+  if (!latest.length) return { ok: true, total, threads, latest: null };
+  const [id, title, author, kind, at, body] = latest[0];
+  return { ok: true, total, threads, latest: { id, title, author, kind, at, body } };
+}
+
 function agentBoard() {
   try {
     const db = path.join(homedir(), '.agent-board', 'board.db');
@@ -1101,9 +1130,9 @@ function agentBoard() {
     const latest = JSON.parse(q('SELECT e.id, t.title, e.author, e.kind, e.created_at, substr(e.body,1,200) ' + 'FROM entries e JOIN threads t ON e.thread_id=t.id ORDER BY e.id DESC LIMIT 1'));
     const total = JSON.parse(q('SELECT COUNT(*) FROM entries'))[0][0];
     const threads = JSON.parse(q('SELECT COUNT(*) FROM threads'))[0][0];
-    if (!latest.length) return { ok: true, total: 0, threads, latest: null };
-    const [id, title, author, kind, at, body] = latest[0];
-    return { ok: true, total, threads, latest: { id, title, author, kind, at, body } };
+    /* ∅ THE JOIN'S EMPTINESS IS NOT THE COUNT (Shrike 397 A2): an entry whose thread row is absent
+       leaves `latest` empty while COUNT(*) still holds every entry. The count is the measured one. */
+    return boardSection(latest, total, threads);
   } catch (e) {
     return fail('agent-board DB unreadable: ' + e.message);
   }
@@ -1430,8 +1459,7 @@ export function collect() {
     landing: fileSection('landing', 'landing.md', 'tools/pr-walker.mjs writes it every pass; absent until the timer is installed')
   };
   const banners = [];
-  const cib = ciBanner(ci.ok ? ci.runs : null);
-  if (cib.red) banners.push({ level: 'red', why: cib.why });
+  banners.push(...ciBanners(ci));
   if (rel.ok) {
     const rb = releaseBanner({ dueDays: 7, dueCommits: 100, ageDays: rel.ageDays, commitsSince: rel.commitsSince, stuckHours: rel.landStuckHours, lastVerdict: rel.lastVerdict });
     if (rb.red) banners.push({ level: 'red', why: rb.why });
@@ -1458,7 +1486,9 @@ export function summarize(b) {
           .map((r) => r.why)
           .join(' | ')
           .slice(0, 150)}`
-      : `no red banner`,
+      : b.banners.some((x) => x.key === 'ci-unread')
+        ? `no red banner · main CI UNREAD`
+        : `no red banner`,
     `full board: ${path.join(OUT_DIR, 'index.html')}  (generated ${b.generatedAt})`
   ];
 }
@@ -1528,6 +1558,10 @@ function renderUsage(u, label) {
         `<tr><td>${esc(n)}</td><td class="n dim">—</td><td class="n dim">—</td><td class="n dim">—</td><td class="n dim">—</td><td class="n dim">—</td><td class="dim">not read: ${esc(unreadReason(n, u))}</td></tr>`
     )
     .join('');
+  const rosterUnread =
+    u.roster === null
+      ? `<tr><td class="dim">roster</td><td class="n dim">—</td><td class="n dim">—</td><td class="n dim">—</td><td class="n dim">—</td><td class="n dim">—</td><td class="dim">not read: the CLAUDE.md roster could not be read, so an unread bird has no row</td></tr>`
+      : '';
   const maRows = (u.managedAgents?.rows || [])
     .map(
       (a) =>
@@ -1540,7 +1574,7 @@ function renderUsage(u, label) {
     : '';
   return `<div class="table-wrap"><table><thead><tr><th>${esc(label)}</th><th>fresh</th><th>cache←</th><th>out</th><th>msgs</th><th>last ctx</th><th>model</th></tr></thead><tbody>${rows}
     ${unnamed.length ? `<tr><td class="dim">+${unnamed.length} unnamed</td><td class="n dim">${m(unnamed.reduce((a, s) => a + (s.tokens || 0), 0))}</td><td class="n dim">${m(unnamed.reduce((a, s) => a + (s.cacheRead || 0), 0))}</td><td class="n dim">${m(unnamed.reduce((a, s) => a + (s.output || 0), 0))}</td><td class="n dim">${num(unnamed.reduce((a, s) => a + (s.messages || 0), 0))}</td><td colspan="2" class="dim">sessions with no bird name, summed</td></tr>` : ''}
-    ${missing}
+    ${missing}${rosterUnread}
     <tr class="tot"><td>fleet</td><td class="n">${m(u.fleetTokens)}</td><td class="n dim">${m(u.fleetCacheRead)}</td><td colspan="4" class="dim">cache reads are shown beside, never summed into fresh</td></tr>
     ${maRows}${maNote}
     <tr><td colspan="7" class="dim">API rows: the provider's usage per run, list cost in the last-ctx column; billed as API credits, not summed into the fleet line</td></tr></tbody></table></div>`;
@@ -1708,7 +1742,7 @@ ${sec('Rule 0 compliance', b.rule0.ok ? (b.rule0.stamps && b.rule0.stamps.length
 ${sec('Vigil health', b.vigilHealth.ok ? `<p>Capture daemon: <b class="${b.vigilHealth.active === 'active' ? '' : 'red'}">${esc(b.vigilHealth.active)}</b></p><p class="dim">Disk /srv/tepna: ${esc(b.vigilHealth.disk)}</p>${b.vigilHealth.vig ? `<p><b>Vigil</b> <span class="dim">disk ${esc(b.vigilHealth.vig.disk)} · mem ${esc(b.vigilHealth.vig.mem)} · ${esc(b.vigilHealth.vig.load)}</span><br><span class="dim">${esc(b.vigilHealth.vig.up)}</span></p>` : ''}<pre>${esc(b.vigilHealth.journal)}</pre>${b.vigilHealth.rig ? `<p style="margin-top:12px"><b>Rig</b> <span class="dim">disk ${esc(b.vigilHealth.rig.disk)} · mem ${esc(b.vigilHealth.rig.mem)} · ${esc(b.vigilHealth.rig.load)}</span><br><span class="dim">${esc(b.vigilHealth.rig.up)}</span></p>` : ''}` : unread(b.vigilHealth))}
 ${sec('API wrappers', b.wrapperHealth.ok ? `<div class="table-wrap"><table><thead><tr><th>wrapper</th><th>executable</th><th>key</th><th>quota</th></tr></thead><tbody>${b.wrapperHealth.rows.map((r) => `<tr><td>${esc(r.wrapper)}</td><td class="${r.exe ? '' : 'red'}">${r.exe ? 'yes' : 'NO'}</td><td class="${/MISSING|unreadable/.test(r.key) ? 'red' : 'dim'}">${esc(r.key)}</td><td class="${/OUT|zero/.test(r.quota) ? 'red' : 'dim'}">${esc(r.quota)}</td></tr>`).join('')}</tbody></table></div>` : unread(b.wrapperHealth))}
 ${sec('Board activity <span class="sub">last 7 days</span>', b.boardActivity.ok ? (b.boardActivity.days.length ? `<div class="table-wrap"><table><thead><tr><th>day</th><th class="n">posts</th></tr></thead><tbody>${b.boardActivity.days.map((d) => `<tr><td>${esc(d[0])}</td><td class="n">${d[1]}</td></tr>`).join('')}</tbody></table></div><p class="dim">by author: ${b.boardActivity.byAuthor.map((a) => `${esc(a[0])} (${a[1]})`).join(', ')}</p>` : '<p class="dim">no posts in the last 7 days</p>') : unread(b.boardActivity))}
-${sec('Message board <span class="sub">latest post</span>', b.agentBoard.ok ? (b.agentBoard.latest ? `<div class="post-meta"><b>#${b.agentBoard.latest.id}</b><span>${esc(b.agentBoard.latest.author)}</span><span class="post-time">${esc(b.agentBoard.latest.kind)} &middot; ${fmtTime(b.agentBoard.latest.at)} (${ago(b.agentBoard.latest.at)})</span></div><div class="dim">${esc(b.agentBoard.latest.title)}</div><div class="post-body">${esc(b.agentBoard.latest.body)}</div><p class="dim">${b.agentBoard.total} entries &middot; ${b.agentBoard.threads} threads</p><p class="dim">CLI: <code>~/.local/bin/agent-board</code> &middot; DB: <code>~/.agent-board/board.db</code> &middot; web: <code>http://${esc(BOARD_HOST)}:8765</code></p>` : '<p class="dim">The board is empty &mdash; no posts yet.</p>') : unread(b.agentBoard), !b.agentBoard.ok)}
+${sec('Message board <span class="sub">latest post</span>', b.agentBoard.ok ? (b.agentBoard.latest ? `<div class="post-meta"><b>#${b.agentBoard.latest.id}</b><span>${esc(b.agentBoard.latest.author)}</span><span class="post-time">${esc(b.agentBoard.latest.kind)} &middot; ${fmtTime(b.agentBoard.latest.at)} (${ago(b.agentBoard.latest.at)})</span></div><div class="dim">${esc(b.agentBoard.latest.title)}</div><div class="post-body">${esc(b.agentBoard.latest.body)}</div><p class="dim">${b.agentBoard.total} entries &middot; ${b.agentBoard.threads} threads</p><p class="dim">CLI: <code>~/.local/bin/agent-board</code> &middot; DB: <code>~/.agent-board/board.db</code> &middot; web: <code>http://${esc(BOARD_HOST)}:8765</code></p>` : b.agentBoard.total > 0 ? `<p class="dim">${b.agentBoard.total} entries &middot; ${b.agentBoard.threads} threads, and no entry joins a thread row, so the latest post cannot be shown.</p>` : '<p class="dim">The board is empty &mdash; no posts yet.</p>') : unread(b.agentBoard), !b.agentBoard.ok)}
 ${sec('owner decisions', od.ok ? `<p><b>${od.count}</b> open <span class="dim">(${esc(od.source || '')})</span></p><pre>${esc(od.rows.join('\n'))}</pre>` : unread(od))}
 ${sec('Solid-night streak', b.solidNights.ok ? `<p>Current streak: <b>${b.solidNights.streak}</b> consecutive PASS night(s) <span class="dim">(${b.solidNights.nights} nights with verdicts)</span></p><pre>${esc(b.solidNights.text)}</pre>` : unread(b.solidNights))}
 ${sec('Daily evaluation', b.evaluation.ok ? `<pre>${esc(b.evaluation.text)}</pre>` : unread(b.evaluation))}
@@ -1756,6 +1790,21 @@ function runSelftest() {
   ok(!ciBanner([{ name: 'test', conclusion: 'success' }]).red, 'CONTROL · a green main is not red');
   ok(ciBanner([]).unknown && !ciBanner([]).red, 'NO RUNS is UNKNOWN, never green — an empty list is not evidence of health');
   ok(ciBanner(null).unknown, 'an unread run list is UNKNOWN, never green');
+  // ── Shrike 397: an unread input is never reported as a measured empty one ──
+  {
+    const ub = ciUnreadBanner({ ok: false, reason: 'gh run list failed: x' });
+    ok(ciBanners({ ok: false, reason: 'r' }).length === 1 && ciBanners({ ok: false, reason: 'r' })[0].key === 'ci-unread', 'a failed CI read ADDS the unread banner to the board');
+    ok(ciBanners({ ok: true, runs: [{ name: 't', conclusion: 'failure' }] })[0].level === 'red', 'CONTROL · a failed run still adds the red one');
+    ok(ciBanners({ ok: true, runs: [{ name: 't', conclusion: 'success' }] }).length === 0, 'CONTROL · a green read adds none');
+    ok(ub.level === 'amber' && ub.key === 'ci-unread' && /unread — gh run list failed/.test(ub.why), 'an unread CI list is an AMBER banner that carries its reason');
+    ok(/no run on a required workflow/.test(ciUnreadBanner({ ok: true, runs: [] }).why), '…and an EMPTY list read says so, apart from a failed read');
+    const base = { usage24h: { ok: false }, budget: { ok: false }, prs: { ok: false }, release: { ok: false }, generatedAt: 'T' };
+    ok(summarize({ ...base, banners: [ub] })[1] === 'no red banner · main CI UNREAD', 'the summary names an unread CI list on its banner line');
+    ok(summarize({ ...base, banners: [] })[1] === 'no red banner', 'CONTROL · with CI read and green the line stays "no red banner"');
+    const b0 = boardSection([], 42, 7);
+    ok(b0.total === 42 && b0.latest === null, 'a JOIN that finds no row keeps the measured COUNT(*), never 0');
+    ok(boardSection([[1, 't', 'a', 'note', 'T', 'b']], 3, 1).latest.id === 1, 'CONTROL · a joined row is the latest post');
+  }
   // ── fmtTime: an instant prints in UTC with its token, whatever zone renders the page ──
   ok(fmtTime('2026-10-17T08:50:31Z') === 'Oct 17, 08:50 UTC', 'fmtTime prints the UTC wall clock and names the zone');
   ok(fmtTime('2026-12-31T23:30:00-02:00') === 'Jan 1, 01:30 UTC', 'fmtTime rolls an offset stamp onto the UTC day');

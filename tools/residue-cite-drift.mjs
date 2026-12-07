@@ -216,6 +216,23 @@ export function parseRows(ledgerText) {
   return out;
 }
 
+/* ∅ A ROW THIS PARSER SKIPS IS NOT A ROW WITH NO DRIFT. `parseRows` keys on the exact prefix `| 20`
+   and on ` | ` between cells, so a row written `|2026-…` or with a cell glued to its pipe left the
+   sweep in silence, and the census printed its totals over the rows it did read. This names every
+   line that opens like a row and did not parse, so the caller refuses instead of counting around it.
+   Pure. Returns 1-indexed line numbers with the first 40 characters of each line. */
+export function skippedRows(ledgerText) {
+  const out = [];
+  for (const [i, line] of String(ledgerText ?? '')
+    .split('\n')
+    .entries()) {
+    if (!/^\|\s*20\d\d-/.test(line)) continue;
+    if (parseRows(line).length === 1) continue;
+    out.push({ line: i + 1, text: line.slice(0, 40) });
+  }
+  return out;
+}
+
 export function citations(rowText, isTracked = null) {
   const out = [];
   for (const m of rowText.matchAll(CITE_RE)) {
@@ -831,6 +848,11 @@ function selftest() {
   ].join('\n');
   const rows = parseRows(ledger);
   check('parseRows keeps the four rows and drops the non-row', rows.length === 4 && rows[2].state === 'fixed #1');
+  check('skippedRows finds nothing in a ledger whose every row parses', skippedRows(ledger).length === 0);
+  {
+    const sk = skippedRows([ledger, '|2026-09-20-d | 2026-09-20 | `x.py` | glued pipe | ok | OPEN |', '| 2026-09-20-d | short |'].join('\n'));
+    check('skippedRows names a glued-pipe row and a short row by line, never a silent drop', sk.length === 2 && sk[0].line === 6 && sk[1].line === 7 && sk[0].text.startsWith('|2026-09-20-d'));
+  }
   const r = sweep(rows, (p) => (p === 'mod.py' ? file : null));
   check(
     'sweep: 5 citations → 1 each of anchored, moved, missing, unanchored and beyond-eof',
@@ -1297,6 +1319,18 @@ function main() {
      checkout; the census keeps judging the ref, which is what its four refinement rows measured. */
   const ref = arg('--ref', base ? 'HEAD' : 'origin/main');
   const ledger = fs.readFileSync(path.join(REPO, 'briefs', 'RESIDUE.md'), 'utf8');
+  const skipped = skippedRows(ledger);
+  if (skipped.length) {
+    const v = verdictFor(null, commitSha(), {
+      base,
+      ref,
+      notRun: `${skipped.length} ledger line(s) open like a row and do not parse, so their citations were never read (first: line ${skipped[0].line})`
+    });
+    console.log(`residue-cite-drift: ⏱ UNEXAMINED — ${v.reason}`);
+    for (const k of skipped) console.log(`  line ${k.line}: ${k.text}…`);
+    console.log(`\nVERDICT (tepna.verdict/1): ${JSON.stringify(v)}`);
+    process.exit(2);
+  }
   let rows = parseRows(ledger);
   if (base) {
     const baseText = readLedgerAt(base);

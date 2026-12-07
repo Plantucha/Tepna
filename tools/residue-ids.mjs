@@ -185,6 +185,21 @@ const KEY_PARSES = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
  * @param {string} text
  * @returns {Array<{line: number, cell: string, text: string}>} 1-indexed line numbers, file order
  */
+/**
+ * Pure. Every row the ledger holds that this tool cannot read, as one human line each: a row
+ * `rowShape` refuses (cell count, state vocabulary) and a row whose key cell does not parse.
+ *
+ * ∅ A ROW THE PARSER SKIPS IS NOT A ROW THAT AGREES. `--full-tree` and the pickup mode read
+ * `parseRows`, which drops such a row silently, so both printed "ok" over a ledger with a broken
+ * row. CI caught it only because the diff mode runs first in the same job. Both modes now refuse
+ * on a non-empty list, so a standalone run cannot vouch for rows it never read.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function ledgerShape(text) {
+  return [...rowShape(text).malformed.map((m) => `malformed row: ${m}`), ...unparsedRows(text).map((u) => `line ${u.line}: key cell \`${u.cell}\` does not parse`)];
+}
+
 export function unparsedRows(text) {
   const out = [];
   for (const [i, line] of String(text ?? '')
@@ -1480,6 +1495,12 @@ function main() {
       }
       refuse(`\`${LEDGER_PATH}\` is not readable at \`${base}\`.`, ['The pickup list must come from the ref. Fetch it (`git fetch origin main`) or pass --base <ref>.']);
     }
+    const refShape = ledgerShape(refText);
+    if (refShape.length && !sample)
+      refuse(`\`${LEDGER_PATH}\` at \`${base}\` holds ${refShape.length} row(s) this tool cannot read.`, [
+        ...refShape,
+        'A pickup list that skips a row cannot offer it or say it agrees. Fix the row first.'
+      ]);
     let diskText = '';
     let top = '';
     try {
@@ -1745,6 +1766,9 @@ function main() {
   if (argv.includes('--full-tree')) {
     const ledger = readAt('HEAD');
     if (ledger === null) refuse(`\`${LEDGER_PATH}\` does not exist at HEAD.`, ['A claim cannot be checked against a ledger that is not there.']);
+    const headShape = ledgerShape(ledger);
+    if (headShape.length)
+      refuse(`\`${LEDGER_PATH}\` at HEAD holds ${headShape.length} row(s) this tool cannot read.`, [...headShape, 'A close claim on a skipped row reads as unclosed or vanishes. Fix the row first.']);
     const claims = closeClaims(git(['log', '--format=%x1e%H%x1f%B']));
     const problems = unclosedClaims(claims, parseRows(ledger));
     if (asJson) process.stdout.write(`${JSON.stringify({ claims: claims.length, problems }, null, 2)}\n`);
@@ -2011,6 +2035,13 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     assert(unparsedRows('see 2026-11-02-a_key for the trap').length === 0, 'a key inside prose is not a table row');
     assert(unparsedRows('| 2026-11-02 | logged |').length === 0, 'a bare date with no slug is not a key attempt');
     assert(unparsedRows('').length === 0 && unparsedRows(null).length === 0, 'no text reads as no finding');
+    assert(ledgerShape(BASE).length === 0, 'a well-formed ledger has no unreadable row');
+    const fiveC = `| ${C} | 2026-09-02 | \`X-BRIEF.md\` | d | OPEN |`;
+    const ls = ledgerShape([row(A), fiveC, '| 2026-11-02-A-key | 2026-11-02 | x | d | e | OPEN |'].join('\n'));
+    assert(
+      ls.length === 2 && /^malformed row: .*5 cells, want 6/.test(ls[0]) && /^line 3: key cell `2026-11-02-A-key`/.test(ls[1]),
+      `a 5-cell row and an unparsed key each read as one unreadable row: ${JSON.stringify(ls)}`
+    );
     /* THE WHOLE POINT (§4b): the diff verdict reported a PASS over exactly this commit, because a
        row the parser cannot see is absent from `added`. */
     const vb = verdict('', bad, '');
