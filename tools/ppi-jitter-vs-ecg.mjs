@@ -68,6 +68,17 @@ const opt = (f, d) => {
 };
 const SELFTEST = has('--selftest');
 const DIR = opt('--dir', null);
+/* 🔴 EVERY VERDICT NAMES THE TREE IT WALKED (row 2026-11-30-two-produced-paper-sections-do-not-name-the-capture-tree-they-read).
+   §3.5 and §3.6 of the pooling paper print their invocation as `--dir <captures>`, a placeholder, and no
+   tree on the analysis host reproduces their 1,199-epoch grid (§3.7, Table 7). A number whose input is a
+   placeholder states no population, so the record below rides inside every verdict `result` this tool
+   prints, and a reader re-measures from the verdict alone. It stays `null` until the walk answers: a
+   count written before the walk would be a number over a tree nothing read (§∅). */
+let INPUT_TREE = null;
+function attachInputTree(v) {
+  if (v && v.result) v.result.inputTree = INPUT_TREE;
+  return v;
+}
 const MIN_EPOCHS = +opt('--min-epochs', 3);
 const MAX_NIGHTS = +opt('--max-nights', 20);
 /* 🔴 AN OPTIONAL PER-EPOCH DUMP, OFF BY DEFAULT AND NEVER INSIDE THE REPOSITORY. A per-epoch row is a
@@ -958,6 +969,26 @@ function selftest() {
     const undocumented = [...new Set(flags)].filter((f) => USAGE.indexOf(f) < 0);
     ok('every flag the tool reads is named in USAGE', undocumented.length === 0, undocumented.join(', ') || '');
     ok('…and the flag scan actually found flags (anti-vacuity)', flags.length >= 3, flags.length + ' flag(s) scanned');
+  }
+  /* THE TREE RECORD, AND THE COVERAGE OF IT. A verdict that forgets its tree is the defect §3.5 carries,
+     so the leg counts the arms rather than one record's shape. */
+  {
+    const src = readFileSync(new URL(import.meta.url).pathname, 'utf8');
+    const arms = (src.match(/Verdict\.make\(\{/g) || []).length;
+    const attached = (src.match(/attachInputTree\(v\);/g) || []).length;
+    ok('every deciding arm attaches the input tree to its result', arms > 0 && attached === arms, attached + ' of ' + arms + ' arm(s)');
+    INPUT_TREE = { dir: '/srv/data/tepna-corpus/uploads/captures', filesWalked: 7038, matchedPpg: 1248, pairedEcg: 69, device: 'verity' };
+    const withResult = { result: { epochs: 956 } };
+    attachInputTree(withResult);
+    ok(
+      '…and the record names the tree and the walk that tree answered',
+      withResult.result.inputTree?.filesWalked === 7038 && (withResult.result.inputTree?.dir || '').endsWith('captures'),
+      JSON.stringify(withResult.result.inputTree)
+    );
+    const noResult = { result: null };
+    attachInputTree(noResult);
+    ok('…and a null result stays null, because a NOT_RUN verdict carries none', noResult.result === null);
+    INPUT_TREE = null;
   }
   // A synthetic beat train with an APERIODIC HR wander, a known PTT lag, and known jitter.
   const mk = (lagMs, jitterSd, seed) => {
@@ -2048,6 +2079,7 @@ function emitSqiVerdict(R) {
     reason,
     producedBy: { tool: 'tools/ppi-jitter-vs-ecg.mjs', commit: commitOf.commit, commitReason: commitOf.commit ? null : commitOf.reason }
   });
+  attachInputTree(v);
   const bad = Verdict.validate(v);
   if (bad && bad.ok === false) {
     console.error('the SQI verdict does not validate: ' + JSON.stringify(bad.errors || bad));
@@ -2260,6 +2292,7 @@ function emitPoolingVerdict(R) {
     reason,
     producedBy: { tool: 'tools/ppi-jitter-vs-ecg.mjs', commit: commitOf.commit, commitReason: commitOf.commit ? null : commitOf.reason }
   });
+  attachInputTree(v);
   const bad = Verdict.validate(v);
   if (bad && bad.ok === false) {
     console.error('the pooling verdict does not validate: ' + JSON.stringify(bad.errors || bad));
@@ -2431,6 +2464,7 @@ function emitRetentionVerdict(R) {
     reason,
     producedBy: { tool: 'tools/ppi-jitter-vs-ecg.mjs', commit: commitOf.commit, commitReason: commitOf.commit ? null : commitOf.reason }
   });
+  attachInputTree(v);
   const bad = Verdict.validate(v);
   if (bad && bad.ok === false) {
     console.error('the retention verdict does not validate: ' + JSON.stringify(bad.errors || bad));
@@ -2474,6 +2508,7 @@ const fingerFiles = _cap.kept;
 const _ecgMatched = all.filter((f) => /H10.*_ECG\.txt$/i.test(f.p));
 const _ecgOffer = dedupeByIdentity(_ecgMatched);
 console.log(`corpus: ${all.length} file(s) walked · ${_ppgOffer.kept.length} matched ${DEVICE} PPG · ${_ecgOffer.kept.length} paired H10 ECG`);
+INPUT_TREE = { dir: DIR, filesWalked: all.length, matchedPpg: _ppgOffer.kept.length, pairedEcg: _ecgOffer.kept.length, device: DEVICE };
 if (_ppgOffer.dropped.length || _ecgOffer.dropped.length)
   console.log(
     `  identity rule (basename, byte size): dropped ${_ppgOffer.dropped.length} duplicate PPG path(s) and ${_ecgOffer.dropped.length} duplicate ECG path(s); the lexicographically first path wins`
@@ -2904,6 +2939,7 @@ if (FIDUCIAL) {
     reason,
     producedBy: { tool: 'tools/ppi-jitter-vs-ecg.mjs', commit: commitOf.commit, commitReason: commitOf.commit ? null : commitOf.reason }
   });
+  attachInputTree(v);
   const bad = Verdict.validate(v);
   if (bad && bad.ok === false) {
     console.error('the fiducial verdict does not validate: ' + JSON.stringify(bad.errors || bad));
