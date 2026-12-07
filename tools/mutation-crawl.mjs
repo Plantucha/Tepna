@@ -971,6 +971,25 @@ export function callSiteContext(fnName, corpus) {
   }
   return { areas, files: files.slice(0, 6), total: files.length };
 }
+/* ∅ THE POPULATION A KILLABLE COUNT IS A RATE OVER. A finding for a function no battery can call
+   (UNREACHABLE, UNRESOLVABLE, BATTERY-UNUSABLE) carries a survivor count and NO per-mutant row, so
+   its survivors were never examined for a distinguishing input. Summing every finding's `survivors`
+   gave the file's whole total as the denominator of a number measured over the PROBED groups alone.
+   `null` is impossible here and no field is defaulted to 0 on absence: a findings list that is not an
+   array is `null` throughout, because an unread record is not a file with nothing in it.
+   Shrike report 398 A2. */
+export function probedPopulation(findings) {
+  if (!Array.isArray(findings)) return { survivors: null, probedSurvivors: null, killable: null, unprobedGroups: null };
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  const probed = findings.filter((x) => x && x.status === 'PROBED');
+  return {
+    survivors: findings.reduce((a, x) => a + num(x && x.survivors), 0),
+    probedSurvivors: probed.reduce((a, x) => a + num(x.survivors), 0),
+    killable: findings.reduce((a, x) => a + num(x && x.killable), 0),
+    unprobedGroups: findings.length - probed.length
+  };
+}
+
 /** Read the JS corpus once: every tracked .js/.mjs outside node_modules, keyed by repo-relative path. */
 function readCorpus() {
   const out = [];
@@ -1175,6 +1194,7 @@ function statusReport() {
   const files = readdirSync(OUT).filter((f) => f.endsWith('.crawl.json'));
   if (!files.length) return console.log('no completed files in ' + OUT);
   let tot = 0,
+    probedTot = 0,
     kill = 0,
     counted = 0;
   console.log('MUTATION CRAWL — results in ' + OUT + '\n');
@@ -1218,9 +1238,11 @@ function statusReport() {
       console.log('  ' + j.file.padEnd(22) + ' ⚠ INCOMPLETE — sweep did not finish: ' + String(j.error || 'no error recorded').slice(0, 60) + '  (re-run to resume; NOT counted below)');
       continue;
     }
-    const k = (j.findings || []).reduce((a, x) => a + (x.killable || 0), 0);
-    const s = (j.findings || []).reduce((a, x) => a + (x.survivors || 0), 0);
+    const pp = probedPopulation(j.findings);
+    const k = pp.killable;
+    const s = pp.survivors;
     tot += s;
+    probedTot += pp.probedSurvivors;
     kill += k;
     counted++;
     console.log(
@@ -1232,6 +1254,13 @@ function statusReport() {
         String(j.tested - j.invalid).padEnd(5) +
         ' survivors ' +
         String(s).padStart(4) +
+        /* ∅ THE KILLABLE COUNT IS A RATE OVER THE PROBED GROUPS, AND THE ROW GAVE IT THE WHOLE
+           FILE'S SURVIVORS AS A DENOMINATOR. A function no battery can call produces a finding with
+           a survivor count and no per-mutant row, so "KILLABLE 40" beside "survivors 800" read as 5 %
+           of 800 when the probe had only looked at 120. Shrike report 398 A2. */
+        ' (' +
+        String(pp.probedSurvivors).padStart(4) +
+        ' probed)' +
         '  KILLABLE ' +
         String(k).padStart(4) +
         (j.canary && j.canary !== 'PASSED' ? '   ⚠ canary ' + j.canary : '')
@@ -1245,8 +1274,10 @@ function statusReport() {
     '\n  ' +
       kill +
       ' killable of ' +
+      probedTot +
+      ' survivors in the PROBED groups, of ' +
       tot +
-      ' survivors across ' +
+      ' survivor(s) across ' +
       counted +
       ' file(s)' +
       (files.length - counted > 0 ? '   (' + (files.length - counted) + ' excluded above — void, unmeasured or incomplete)' : '')
@@ -1411,6 +1442,22 @@ function selftest() {
 
   /* The two mistakes this planner sits between are OPPOSITE in cost: re-sweeping a valid cache spends
      193 minutes, reusing an invalid one fabricates verdicts. So both directions are asserted. */
+  console.log('\nprobedPopulation — a killable count is a rate over the groups a battery could call (398 A2)');
+  {
+    const F = [
+      { fn: 'a', status: 'PROBED', survivors: 100, killable: 40 },
+      { fn: 'b', status: 'UNREACHABLE', survivors: 680 },
+      { fn: 'c', status: 'UNRESOLVABLE', survivors: 20 }
+    ];
+    const pp = probedPopulation(F);
+    ck('the file total still counts every survivor', pp.survivors, 800);
+    ck('the PROBED denominator counts only the groups a battery reached', pp.probedSurvivors, 100);
+    ck('the killable count is unchanged', pp.killable, 40);
+    ck('the groups nobody probed are counted, not dropped', pp.unprobedGroups, 2);
+    ck('an absent findings list is null, never a file of nothing', probedPopulation(undefined).probedSurvivors, null);
+    ck('a file with no finding at all sums to zero, and says so', probedPopulation([]).survivors, 0);
+  }
+
   console.log('\nsweepRefusal — a file that measured nothing must never be recorded as 0 survivors');
   {
     /* THE REAL RECORD, byte-shape as `mutate.mjs` wrote it under tepna-nightly-triage on 2026-11-29.

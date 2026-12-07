@@ -129,9 +129,16 @@ export function entriesFromVerdict(doc, opts = {}) {
   }
 
   const result = v.result || {};
-  const generated = Number(result.generated ?? 0);
-  const decided = Number(result.decided ?? 0);
-  const lowerBound = generated > 0 && decided < generated;
+  /* ∅ `?? 0` READ AN ABSENT POPULATION AS A RUN THAT GENERATED NO MUTANT, and the tell below then
+     could not fire: `generated > 0` is false, so a verdict carrying no population at all ingested as
+     a fully decided run and its survivor list read as everything. An unstated population is null.
+     `populationUnknown` is the third state the old pair of fields could not hold — neither complete
+     nor a measured shortfall. Shrike report 406 A3. */
+  const num = (x) => (Number.isFinite(Number(x)) && x != null ? Number(x) : null);
+  const generated = num(result.generated);
+  const decided = num(result.decided);
+  const populationUnknown = generated == null || decided == null;
+  const lowerBound = !populationUnknown && generated > 0 && decided < generated;
 
   const entries = [];
   for (const s of doc.survivors || []) {
@@ -155,7 +162,7 @@ export function entriesFromVerdict(doc, opts = {}) {
   // by id FIRST, then number what is left — the other order would give a re-listed mutant an ordinal.
   const { kept, dropped } = dedupeByMutant(entries);
   // Numbered against THIS run's own survivors: twins are only twins within one report.
-  return { entries: withOccurrences(kept), lowerBound, generated, decided, status, duplicates: dropped };
+  return { entries: withOccurrences(kept), lowerBound, populationUnknown, generated, decided, status, duplicates: dropped };
 }
 
 /**
@@ -561,7 +568,14 @@ function cmdIngest(argv) {
   const ledger = readLedger();
   const m = mergeEntries(ledger, r.entries, { verdictCommit: vc.commit, mergeShaOfPr, isAncestor });
   writeLedger({ ...ledger, entries: m.entries });
-  console.log(`ingested ${r.entries.length} survivor(s): ${m.added.length} new, ${m.unchanged.length} already open`);
+  /* ∅ THE INGEST LINE NAMED SURVIVORS WITH NO RUN POPULATION BESIDE THEM. "ingested 3 survivor(s)"
+     reads as three findings out of a run of unknown size, and the population only appeared when the
+     LOWER BOUND warning fired — so a complete run and a run that stated no population printed the
+     same line. Shrike report 406 A3. */
+  console.log(
+    `ingested ${r.entries.length} survivor(s): ${m.added.length} new, ${m.unchanged.length} already open` +
+      (r.populationUnknown ? ' — from a run that stated NO mutant population, so the depth of this list is unknown' : ` — from a run that decided ${r.decided} of ${r.generated} mutant(s)`)
+  );
   if (r.duplicates) {
     console.log(`  ⚠ ${r.duplicates} survivor(s) were the same mutant listed more than once — counted once, not as twins`);
   }
@@ -861,6 +875,29 @@ function selftest() {
   console.log('\na FAIL list is a LOWER BOUND while mutants went undecided');
   ck('decided < generated flags the shortfall', entriesFromVerdict({ verdict: { status: 'FAIL', result: { generated: 30, decided: 27 } }, survivors: [] }, { lane: 'py', pr: 1 }).lowerBound, true);
   ck('a fully decided run does not', entriesFromVerdict(FAILDOC, { lane: 'py', pr: 1 }).lowerBound, false);
+  ck('…and a fully decided run does not claim an unknown population', entriesFromVerdict(FAILDOC, { lane: 'py', pr: 1 }).populationUnknown, false);
+
+  console.log('\nan UNSTATED population is unknown, never a run that generated nothing (406 A3)');
+  const NOPOP = { verdict: { status: 'FAIL', result: {} }, survivors: [{ mutant: 'm.x_f__mutmut_1', module: 'm.py', key: '- a | + b' }] };
+  ck('an absent `generated` is null, not 0', entriesFromVerdict(NOPOP, { lane: 'py', pr: 1 }).generated, null);
+  ck('an absent `decided` is null, not 0', entriesFromVerdict(NOPOP, { lane: 'py', pr: 1 }).decided, null);
+  ck('…and the run is flagged as stating no population', entriesFromVerdict(NOPOP, { lane: 'py', pr: 1 }).populationUnknown, true);
+  ck('an unknown population is NOT reported as a measured lower bound', entriesFromVerdict(NOPOP, { lane: 'py', pr: 1 }).lowerBound, false);
+  ck(
+    'a run that really generated nothing keeps its measured zero',
+    entriesFromVerdict({ verdict: { status: 'FAIL', result: { generated: 0, decided: 0 } }, survivors: [] }, { lane: 'py', pr: 1 }).generated,
+    0
+  );
+  ck(
+    '…and that zero is not an unknown population',
+    entriesFromVerdict({ verdict: { status: 'FAIL', result: { generated: 0, decided: 0 } }, survivors: [] }, { lane: 'py', pr: 1 }).populationUnknown,
+    false
+  );
+  ck(
+    'a non-numeric population is unknown too',
+    entriesFromVerdict({ verdict: { status: 'FAIL', result: { generated: 'many', decided: 4 } }, survivors: [] }, { lane: 'py', pr: 1 }).populationUnknown,
+    true
+  );
 
   console.log('\nmerge is idempotent, and a closed entry that survives again is a REGRESSION');
   const e1 = entriesFromVerdict(FAILDOC, { lane: 'py', pr: 7 }).entries;
