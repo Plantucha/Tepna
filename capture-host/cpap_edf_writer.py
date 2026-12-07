@@ -77,8 +77,12 @@ class EdfSink:
         self._verified = bool(flow_scale_verified)
         self._flow_to_lps = flow_to_lps
         self._record_seconds = record_seconds
-        self._flow: list[float] = []
-        self._press: list[float] = []
+        # DIGITAL samples, scaled once on arrival by `cpap_edf.brp_to_digital`. A `.part` rewrite then
+        # reads them as they stand. Holding the PHYSICAL samples instead cost one full re-scale per
+        # rewrite: 164 ms at 480 records on the shared event loop, against 5 ms here (measured on the
+        # rig 2026-12-07; residue 2026-12-07-the-part-rewrite-rescaled-every-physical-sample-on-the-loop).
+        self._flow_dig: list[int] = []
+        self._press_dig: list[int] = []
         self._start = None  # (y, mo, d, hh, mm, ss) from the device start_time, set on batch 1
         self._start_iso = None  # the verbatim device stamp, kept for provenance
         self._part = None  # the .part path once the start is known
@@ -133,8 +137,9 @@ class EdfSink:
                 self.unpaired_batches,
             )
             return
-        self._flow.extend(self._flow_to_lps(v) for v in flow)
-        self._press.extend(press)
+        flow_dig, press_dig = cpap_edf.brp_to_digital((self._flow_to_lps(v) for v in flow), press)
+        self._flow_dig.extend(flow_dig)
+        self._press_dig.extend(press_dig)
         self._flush()
 
     def close(self):
@@ -143,7 +148,7 @@ class EdfSink:
         if self._closed:
             return
         self._closed = True
-        if self._start is None or not (self._flow or self._press):
+        if self._start is None or not (self._flow_dig or self._press_dig):
             return  # nothing ever streamed — no file
         self._write(self._part)
         os.replace(self._part, self._final)
@@ -180,7 +185,12 @@ class EdfSink:
 
     def _write(self, path):
         edf = cpap_edf.build_brp(
-            self._flow, self._press, self._start, self._serial, record_seconds=self._record_seconds
+            self._flow_dig,
+            self._press_dig,
+            self._start,
+            self._serial,
+            record_seconds=self._record_seconds,
+            digital=True,
         )
         blob = cpap_edf.write_edf(edf, record_cache=self._record_cache)
         tmp = path + ".tmp"
@@ -191,7 +201,7 @@ class EdfSink:
         # captures the same data over BLE. (3) There is NO credential in this data path: the pairing key
         # and session key live in the pump (as11_pull/cpap_stream); an EdfSink only ever sees batch dicts
         # (channels + start_time). The two sources CodeQL classifies "private" are the EDF's patient_id —
-        # the DE-IDENTIFIED constant "X X X X" that build_brp writes, never a real identity — and the
+        # the DE-IDENTIFIED constant "X X X X" that the BRP builder writes, never a real identity — and the
         # device serial (SRN), a device not a person, on a private single-user box. Flagged by field name,
         # not by carrying any personal data.
         with open(tmp, "wb") as f:
@@ -206,7 +216,7 @@ class EdfSink:
         BLE cadence (one rewrite per record, i.e. per `record_seconds`). Only ever called from on_batch
         after the start is set, so no None-start guard is needed here."""
         spr = self._record_seconds * 25
-        whole = min(len(self._flow), len(self._press)) // spr
+        whole = min(len(self._flow_dig), len(self._press_dig)) // spr
         if whole >= self._flushed_records + 1:
             self._flushed_records = whole
             self._write(self._part)

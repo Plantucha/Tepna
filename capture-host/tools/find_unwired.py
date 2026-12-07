@@ -185,13 +185,14 @@ ALLOW_MODULES = {
 # read both sites and judged the divergence legitimate. Keyed by consumer name; the value is the reason.
 # ⚠️ An entry here silences a partial-adoption finding, which is the class that reads as FINISHED rather
 # than broken — so the reason must say which caller is right and why the other is not a gap.
-ALLOW_PROVENANCE: dict[str, str] = {
-    # `channels.get(spec[0], [])` (cpap_edf.py:339) is a DATA mapping, not a configuration: the PLD
-    # writer pads every channel to the longest one (aligned records) where the BRP writer pads each
-    # through `_pad_records` to a record multiple — different padding by design, and `.get` cannot
-    # tell a config mapping from a data one. The ONE false positive of 692 slots on 2026-09-20.
-    "_num_signal": "channels.get() is a data-mapping read; BRP/PLD pad differently by design",
-}
+# ⚠️ EMPTY SINCE 2026-12-07, and the entry it held is worth reading. `_num_signal` was excused here
+# because `build_brp` and `build_pld` handed it differently-padded sample lists — the ONE false
+# positive of 692 slots on 2026-09-20. The BRP builder now scales its own samples and calls
+# `_dig_signal` directly, so `_num_signal` keeps one caller and scan 7 sees no divergence. The entry
+# therefore excused nothing, and an entry that excuses nothing pre-silences the next finding that
+# reuses the name. A private consumer never reaches this dict's staleness population, so no gate
+# would have said so.
+ALLOW_PROVENANCE: dict[str, str] = {}
 
 ALLOW_FUNCS = {
     "precedence_table_md": "telemetry — CAPTURE-LOSS-PRECEDENCE-AUDIT R3's doc gate is its consumer: the "

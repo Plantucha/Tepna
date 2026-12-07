@@ -1254,3 +1254,27 @@ def test_verdict_out_without_a_path_is_a_usage_error_not_a_guess(capsys):
         assert find_unwired.main(argv) == 2
         assert "--verdict-out needs a path" in capsys.readouterr().out
     assert find_unwired._verdict_out(["--check"]) is None
+
+
+def test_an_ALLOWED_divergent_row_PRINTS_its_reason(monkeypatch, capsys):
+    """Scan 7 gates nothing, so its `reason:` line is the only place a reader learns WHY a divergence
+    counts as legitimate. One live row carried that branch until 2026-12-07, which left a report line's
+    coverage resting on an accident of the tree. This leg holds it instead."""
+    row = {"consumer": "cpap_edf.py:eg", "slot": 1, "provenances": [{"kind": "CONFIG", "file": "a.py", "line": 7}]}
+    res = {
+        "orphan_status_keys": [],
+        "orphan_functions": [],
+        "orphan_rendered": [],
+        "orphan_js": [],
+        "orphan_modules": [],
+        "stale_allowlist": [],
+        "examined_status_shapes": {"_set(name, key=…)": 1},
+        "divergent_provenance": [dict(row, allowed="a human read both sites")],
+        "examined_provenance": {"files": 1, "consumers_with_2plus_callers": 1, "slots": 1},
+    }
+    monkeypatch.setattr(find_unwired, "scan", lambda *_a, **_k: res)
+    rc = find_unwired.main([])
+    out = capsys.readouterr().out
+    assert "reason: a human read both sites" in out, "an excused divergence must print its reason"
+    assert "1 flagged" not in out and "0 flagged, 1 allowed" in out, "and it counts as allowed, never flagged"
+    assert rc == 0, "scan 7 is advisory — a bare run exits 0"
