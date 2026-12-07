@@ -367,7 +367,23 @@ export function verdictFor(origStr, mutStr) {
      about the finding: the assertion is "this input must not throw", and its expected value is the
      crash, not the 100 KB. */
   if (/^THREW/.test(mutStr)) return { kill: true, why: 'the mutant throws where the real code returns — decisive, and needs no recorded value' };
-  if (/^TIMEOUT/.test(mutStr)) return { kill: true, why: 'the mutant does not terminate where the real code returns' };
+  /* ∅ A WALL-CLOCK DEADLINE IS NOT PROOF OF NON-TERMINATION, AND THIS ARM CALLED IT ONE. The bound
+     is PROBE_TIMEOUT_MS, 2000 ms by default, measured on a shared box: this repo's own gates die at
+     114 s and 600 s under contention, so a mutant that answers in 2.1 s and one that never answers
+     write the identical string here. A kill is positive evidence that a test can SEE the edit, and a
+     deadline cannot supply it. So the arm answers UNDECIDED: never a kill, because nothing was
+     measured, and never a miss either, because the probe did not look (§4c). Both consumers count
+     it, the canary names it instead of guessing that the source moved, and the draft search records
+     it rather than writing an assertion whose expected value is a timeout string. Shrike report
+     403 A2.
+     REJECTED: keep the kill and raise the bound. A larger deadline makes the wrong answer rarer and
+     still reports a deadline as a measurement. */
+  if (/^TIMEOUT/.test(mutStr))
+    return {
+      kill: false,
+      undecided: true,
+      why: 'the mutant did not answer inside ' + PROBE_TIMEOUT_MS + ' ms, which does not separate a non-terminating mutant from a slow one — undecided, never killed'
+    };
 
   /* Two large outputs that genuinely DIFFER still stop here, deliberately and unchanged: a draft
      assertion has to record an expected value, and a 100 KB expectation is not reviewable. That is a
@@ -617,6 +633,7 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
   let checked = 0,
     detected = 0;
   const misses = [];
+  const undecided = [];
   for (const k of known) {
     let args;
     try {
@@ -640,14 +657,51 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
     checked++;
     /* The realms double as vm contexts so the calls carry the hard timeout — a canary that can be
        wedged by the very hang-mutants it exists to detect would be worse than no canary. */
-    if (verdictFor(resultString(a, args, realm), resultString(b, args, mut)).kill) detected++;
+    const v = verdictFor(resultString(a, args, realm), resultString(b, args, mut));
+    if (v.kill) detected++;
+    /* ∅ UNDECIDED IS NEITHER A DETECTION NOR A MISS. Counting a deadline as a miss would feed the
+       caller's "the source moved" diagnosis a cause this run never measured. */ else if (v.undecided) undecided.push(target);
     else misses.push(target);
   }
   /* checked > 0 is load-bearing: a canary that examined NOTHING must never read as green.
      `candidates` is how the caller tells the two empty populations apart: 0 candidates means the
      crawl recorded no proven-killable case for this file, while candidates > 0 with checked === 0
      means every recorded case was unusable here — the signature of a source that moved. */
-  return { candidates: known.length, checked, detected, misses, ok: checked > 0 && detected > 0 };
+  /* checked = detected + misses + undecided, so the caller can close the population. */
+  return { candidates: known.length, checked, detected, misses, undecided, ok: checked > 0 && detected > 0 };
+}
+/**
+ * The canary's own verdict over its population, PURE so the selftest can prove every arm. The
+ * driver below reads this and never re-derives it: an arm that only exists inside a `main` is an
+ * arm no leg can reach, and the two "it could not look" states are exactly the ones that used to
+ * be reported as "the source moved". Shrike report 403 A2.
+ *
+ * NO_CASE  the crawl recorded nothing — examined nothing.
+ * MOVED    cases existed and none was usable — examined nothing.
+ * DEADLINE every checked case hit the probe deadline — examined nothing.
+ * DID_NOT_FIRE  cases were measured and none was detected — a real harness fault.
+ * OK       at least one detection.
+ */
+/**
+ * The probe artefact's own population, PURE so a leg can read it. `probed` must name what this run
+ * EXAMINED, never the selection it started from: a resumed run skips every target the journal
+ * already answered. selected = probed + skippedByResume. An absent count refuses with nulls rather
+ * than publishing a 0 nobody measured (∅). Shrike report 403 A1.
+ */
+export function probePopulation(o) {
+  const sel = o && o.selected;
+  const sk = o && o.skipped;
+  if (!Number.isFinite(sel) || !Number.isFinite(sk)) return { selected: null, probed: null, skippedByResume: null };
+  const skipped = Math.min(Math.max(0, sk), Math.max(0, sel));
+  return { selected: Math.max(0, sel), probed: Math.max(0, sel) - skipped, skippedByResume: skipped };
+}
+export function canaryClass(can) {
+  if (!can || !Number.isFinite(can.checked) || !Number.isFinite(can.detected)) return 'REFUSED';
+  if (can.checked === 0) return can.candidates === 0 ? 'NO_CASE' : 'MOVED';
+  const und = (can.undecided || []).length;
+  if (can.detected === 0 && und > 0 && und === can.checked) return 'DEADLINE';
+  if (can.detected === 0) return 'DID_NOT_FIRE';
+  return 'OK';
 }
 
 /**
@@ -719,7 +773,13 @@ function selftest() {
   const BIG = 'x'.repeat(150000);
   ck('a mutant that THROWS beats the size guard', verdictFor(BIG, 'THREW:t0 is not defined').kill, true);
   ck('…and says so in terms of the crash, not the size', /throws where the real code returns/.test(verdictFor(BIG, 'THREW:x').why), true);
-  ck('a mutant that HANGS beats it too', verdictFor(BIG, 'TIMEOUT').kill, true);
+  /* UPDATED DELIBERATELY with report 403 A2: this line asserted that a deadline is a kill, which is
+     the defect itself. The contract is now three-valued, so the leg reads both fields. */
+  ck('a mutant that HANGS is UNDECIDED, never a kill', [verdictFor(BIG, 'TIMEOUT').kill, verdictFor(BIG, 'TIMEOUT').undecided], [false, true]);
+  ck('…and its reason names the deadline, not non-termination', /does not separate/.test(verdictFor(BIG, 'TIMEOUT').why), true);
+  ck('a mutant that THROWS is still a kill, so the arm above did not swallow the crash case', verdictFor(BIG, 'THREW:boom').kill, true);
+  ck('the REAL code hanging is still a non-kill and NOT undecided — an unassertable contract, measured', [verdictFor('TIMEOUT', 'x').kill, !!verdictFor('TIMEOUT', 'x').undecided], [false, false]);
+  ck('a measured difference carries no undecided flag', !!verdictFor('{"a":1}', '{"a":2}').undecided, false);
   /* Negative twins — the fix must not switch the size guard off. */
   ck('two large DIFFERENT outputs still refuse (no reviewable expectation)', verdictFor(BIG, BIG + 'y').kill, false);
   ck('…for the size reason, explicitly', /too large/.test(verdictFor(BIG, BIG + 'y').why), true);
@@ -901,6 +961,34 @@ function selftest() {
   ck('an unusable case counts as a candidate but is never checked', canaryFor(absent, cSrc, mkRealm(cSrc), mkRealm, getf).candidates, absent.length);
   ck('…and the source that moved is what the caller then names', canaryFor(absent, cSrc, mkRealm(cSrc), mkRealm, getf).checked, 0);
   ck('a proven case IS checked, so a zero there is a real detection failure', canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf).checked > 0, true);
+  /* ∅ Report 403 A2: the canary's five states, each read off the pure classifier. Before this the
+     deadline state fell through to DID_NOT_FIRE, whose message offers "the source moved" — a cause
+     the run never measured. The population closes: checked = detected + misses + undecided. */
+  ck('an empty canary classifies as NO_CASE, never as a detection failure', canaryClass(canaryFor([], cSrc, mkRealm(cSrc), mkRealm, getf)), 'NO_CASE');
+  ck('unusable recorded cases classify as MOVED', canaryClass(canaryFor(absent, cSrc, mkRealm(cSrc), mkRealm, getf)), 'MOVED');
+  ck('a detecting canary classifies as OK', canaryClass(canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf)), 'OK');
+  ck('an all-deadline canary is DEADLINE — it examined nothing', canaryClass({ candidates: 3, checked: 3, detected: 0, misses: [], undecided: ['a', 'b', 'c'] }), 'DEADLINE');
+  ck('…and one real miss beside two deadlines is DID_NOT_FIRE, a measured fault', canaryClass({ candidates: 3, checked: 3, detected: 0, misses: ['a'], undecided: ['b', 'c'] }), 'DID_NOT_FIRE');
+  ck('…and one detection beside two deadlines is OK', canaryClass({ candidates: 3, checked: 3, detected: 1, misses: [], undecided: ['b', 'c'] }), 'OK');
+  ck('a canary with no counts REFUSES rather than reading as green', canaryClass({ candidates: 3 }), 'REFUSED');
+  /* ∅ Report 403 A1: `probed` read the whole selection while the loop skipped every answered
+     target, so a resumed run published a population nobody examined. */
+  ck('probed names what the run EXAMINED, not the selection', probePopulation({ selected: 400, skipped: 380 }).probed, 20);
+  ck('…and the selection is published beside it', probePopulation({ selected: 400, skipped: 380 }).selected, 400);
+  ck('…and the resume skips are named', probePopulation({ selected: 400, skipped: 380 }).skippedByResume, 380);
+  {
+    const pp = probePopulation({ selected: 400, skipped: 380 });
+    ck('…so selected = probed + skippedByResume', pp.probed + pp.skippedByResume, pp.selected);
+  }
+  ck('a run that skipped nothing probes its whole selection', probePopulation({ selected: 7, skipped: 0 }).probed, 7);
+  ck('a fully resumed run probed NOTHING, and says so', probePopulation({ selected: 7, skipped: 7 }).probed, 0);
+  ck('an absent count refuses with null, never a measured 0', probePopulation({ selected: 7 }).probed, null);
+  ck('…and a non-numeric selection too', probePopulation(null).selected, null);
+  ck('the canary reports an undecided bucket, so the population can close', Array.isArray(canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf).undecided), true);
+  {
+    const c = canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf);
+    ck('…and checked = detected + misses + undecided', c.detected + c.misses.length + c.undecided.length, c.checked);
+  }
   ck('the UNEXAMINED exit is its own code, never the detection-failure 2', EXIT_UNEXAMINED !== 2, true);
 
   console.log('\nmutateAtLine — the bug the positive control caught');
@@ -1054,11 +1142,12 @@ async function main() {
     }
   }
   const can = canaryFor(proven.slice(0, 12), src, realm, loadRealm, path0);
-  if (can.checked === 0) {
+  const canCls = canaryClass(can);
+  if (canCls === 'NO_CASE' || canCls === 'MOVED') {
     /* §4c — it could not look. Say so in the words the fleet already greps for, and name the cause
        this run actually measured instead of the one that is usually true. */
     log('⏱ UNEXAMINED — the canary ran 0 proven-killable inputs, so it proved nothing either way.');
-    if (can.candidates === 0) {
+    if (canCls === 'NO_CASE') {
       log('   Cause: the crawl recorded no KILLABLE mutant carrying an input for this file.');
       log('   Re-crawl it to give the canary a case. Nothing here says the harness is broken.');
     } else {
@@ -1068,14 +1157,33 @@ async function main() {
     log('   The run produces no probe, because an unproven harness cannot separate anything.');
     process.exit(EXIT_UNEXAMINED);
   }
-  if (!can.ok) {
+  /* §4c — EVERY CASE TIMED OUT, SO THE CANARY COULD NOT LOOK. Falling through to "DID NOT FIRE"
+     below would offer "the source moved" as the cause, a diagnosis this run never measured, and
+     that exact fabrication is what the comment at the size guard records being fixed once already.
+     An undecided canary refuses as UNEXAMINED, which is the honest state. Shrike report 403 A2. */
+  if (canCls === 'DEADLINE') {
+    log('⏱ UNEXAMINED — all ' + can.checked + ' proven-killable input(s) hit the ' + PROBE_TIMEOUT_MS + ' ms deadline, so the canary proved nothing either way.');
+    log('   undecided: ' + can.undecided.slice(0, 6).join(', '));
+    log('   A deadline is not a detection and not a miss. Nothing here says the source moved.');
+    log('   Re-run on an idle box, or raise --probe-timeout-ms, before reading this as a harness fault.');
+    process.exit(EXIT_UNEXAMINED);
+  }
+  if (canCls !== 'OK') {
     log('⛔ CANARY DID NOT FIRE — ' + can.detected + ' of ' + can.checked + ' proven-killable inputs detected.');
     log('   Every "none separated" this run would produce is meaningless, so it produces none.');
     log('   Usual cause: the source moved since the crawl, so recorded lines no longer address this code.');
     if (can.misses.length) log('   missed: ' + can.misses.slice(0, 6).join(', '));
+    if (can.undecided.length) log('   undecided (hit the ' + PROBE_TIMEOUT_MS + ' ms deadline, so they say nothing either way): ' + can.undecided.slice(0, 6).join(', '));
     process.exit(2);
   }
-  log('  canary ✓ ' + can.detected + '/' + can.checked + ' proven-killable inputs detected — the harness can see a kill');
+  log(
+    '  canary ✓ ' +
+      can.detected +
+      '/' +
+      can.checked +
+      ' proven-killable inputs detected — the harness can see a kill' +
+      (can.undecided.length ? '  (' + can.undecided.length + ' undecided on the deadline, examined nothing)' : '')
+  );
 
   /* ── RESUME: append-only journal, flushed per mutant, so a kill costs at most one probe. ── */
   const jOut = join(outDirFor(), basename(file) + '.ai-probe.jsonl');
@@ -1151,7 +1259,8 @@ async function main() {
   let tried = 0,
     noProposal = 0,
     skipped = 0,
-    artefactSkips = 0;
+    artefactSkips = 0,
+    undecidedSkips = 0;
 
   for (let i = 0; i < pick.length; i++) {
     const t = pick[i];
@@ -1243,7 +1352,15 @@ async function main() {
            mutant-manufactured infinite loop is the EXPECTED collision here, not an edge case. */
         const a = resultString(fnA, args, realm);
         const b = resultString(fnB, args, mutRealm);
-        if (!verdictFor(a, b).kill) continue;
+        const vf = verdictFor(a, b);
+        /* ∅ An undecided input is not a distinguishing input, and it is not a tried-and-failed one
+           either: its expected value would be a timeout string, which asserts a deadline rather
+           than a contract. Counted here so the artefact can name it. Shrike report 403 A2. */
+        if (vf.undecided) {
+          undecidedSkips++;
+          continue;
+        }
+        if (!vf.kill) continue;
         // FIXED 2026-08-27 (design review G1): this line was INERT since birth — isRealmArtefact
         // returns the missing IDENTIFIER or null, never boolean true, and the `() => true`
         // predicate forced null on every call. Every mutant-side `X is not defined` for a module
@@ -1370,10 +1487,16 @@ async function main() {
         file,
         generatedAt: new Date().toISOString(),
         model: MODEL,
-        probed: pick.length,
+        /* ∅ `probed` READ `pick.length`, THE WHOLE SELECTION, while the loop above skips every
+           target the journal already answered. A resumed run therefore published the selection as
+           if it had examined it: the signature defect of this repo, a count that names a population
+           nobody looked at. The three fields close the arithmetic — selected = probed +
+           skippedByResume — and `probed` now means what its name says. Shrike report 403 A1. */
+        ...probePopulation({ selected: pick.length, skipped }),
         inputsRun: tried,
         noProposal,
         artefactSkips,
+        undecidedSkips,
         newlyKillable: found.length,
         findings: [{ fn: 'ai-probe', callPath: file, status: 'PROBED', battery: 'ai', mutants: found }]
       },
@@ -1441,8 +1564,11 @@ function cmdStatus() {
         ' answered  ' +
         String(k).padStart(4) +
         ' kills  ' +
-        (done.size ? ((100 * k) / done.size).toFixed(1) : '0').padStart(5) +
-        '%  last write ' +
+        /* ∅ A RATE OVER NO ROWS IS NOT 0 %, IT IS NO RATE. The old form printed '0' for an empty
+           journal, which reads as "nothing is killable here" when the truth is that nothing was
+           answered. Shrike report 403 A3. */
+        (done.size ? ((100 * k) / done.size).toFixed(1) + '%' : '—').padStart(6) +
+        '  last write ' +
         (age < 90 ? age + 's ago  ← ACTIVE' : age < 3600 ? Math.round(age / 60) + 'm ago' : Math.round(age / 3600) + 'h ago')
     );
     log(
@@ -1454,7 +1580,9 @@ function cmdStatus() {
     );
   }
   log('  ' + '─'.repeat(60));
-  log('  TOTAL ' + tot + ' answered, ' + kills + ' newly killable (' + (tot ? ((100 * kills) / tot).toFixed(1) : '0') + '%)');
+  /* ∅ Same rule on the aggregate, and the denominator is named: the rate is over ANSWERED journal
+     rows, never over the mutants a run selected. Shrike report 403 A3. */
+  log('  TOTAL ' + tot + ' answered, ' + kills + ' newly killable' + (tot ? ' (' + ((100 * kills) / tot).toFixed(1) + '% of answered)' : ' — no answered rows, so no rate'));
   log('  A journal that is not being written is a run that is not going — check for a process before assuming it finished.');
 }
 
