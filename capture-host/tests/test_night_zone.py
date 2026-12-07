@@ -558,3 +558,238 @@ def test_ARRIVAL_QUALITY_resolves_every_stamp_in_the_NIGHTS_zone_and_never_the_R
     # night with the statement removed, so the pair measures what the argument is worth: 200 ms
     # against four hours.
     assert abs(by_zone["offset_ms"] - _ARRIVAL_DELAY_MS) < 50.0, by_zone
+
+
+# ── TZR-1: the three readers that still resolved in the READER's zone ─────────
+#
+# Row `2026-12-05-three-fold-readers-still-resolve-in-the-readers-zone`. TZ-1 bound
+# `file_host_span_sec` and `scan_night`; these three kept the old road. Each one now takes the
+# night's stated zone, and each one REFUSES under the night's own reason rather than walking a
+# fall-back seam in whatever zone the reader happens to run in.
+
+
+def _two_zone_night(root: str, when: dt.datetime) -> str:
+    """A night whose STARTS names TWO zones, which `night_zone` refuses as `zone-changed`."""
+    return _starts(
+        root,
+        when,
+        [
+            "2026-10-31T23:00:00.000;1;abc;no;hci0;-14400;" + NY,
+            "2026-11-01T02:00:00.000;2;abc;no;hci0;-18000;" + TOKYO,
+        ],
+    )
+
+
+def test_NIGHT_FLOOR_refuses_a_night_whose_own_zone_no_reader_can_decide(tmp_path, monkeypatch):
+    """🔴 The jitter estimators read DELTAS, so an unresolved fall-back seam reaches every one of
+    them: the seam is a one-hour step inside the series, not an offset that cancels.
+
+    Asserted on the CALL LIST as well as the answer. A refusal that still parsed every sidecar would
+    return the same shape while resolving 120 host stamps in the reader's own zone, and the floor is
+    a MINIMUM, so nothing downstream reds when it reads one hour too low."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    import jitterfloor
+
+    when = dt.datetime(2026, 10, 31, 23, 0, 0)
+    ndir = _two_zone_night(str(tmp_path / "changed"), when)
+    _arrival_csv(ndir, _arrival_rows())
+    seen: list = []
+    real = jitterfloor.parse_pmdarrival
+
+    def spy(path, *, offset_sec=None, zone=None):
+        seen.append(zone)
+        return real(path, offset_sec=offset_sec, zone=zone)
+
+    monkeypatch.setattr(jitterfloor, "parse_pmdarrival", spy)
+    got = jitterfloor.night_floor(pathlib.Path(ndir))
+    assert got == {"streams": {}, "floor": None, "zone_reason": "zone-changed"}
+    assert seen == [], "a refused night must parse no sidecar at all"
+    # ANTI-VACUITY: the same rows under a STATED zone answer, and the zone reaches every sidecar.
+    stated = _starts(str(tmp_path / "stated"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;;" + NY])
+    _arrival_csv(stated, _arrival_rows())
+    seen.clear()
+    ok = jitterfloor.night_floor(pathlib.Path(stated))
+    assert seen == [ZoneInfo(NY)], seen
+    assert ok["zone_reason"] == "stated" and ok["streams"], ok
+
+
+def test_ARRIVAL_QUALITY_publishes_no_HOST_AXIS_number_over_a_refused_zone(tmp_path, monkeypatch):
+    """🔴 §∅ — an output over absent input reports the absence. Every field this nulls reads
+    `arrival − device`, and the device counter is the only half that needs no zone.
+
+    The refusal is NAMED for whose zone refused (`night-zone-changed`), never the borrowed
+    `zone-changed`: a consumer reading `offset.reason` must learn that the NIGHT was undecidable and
+    not guess that this reader's own clock was."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    when = dt.datetime(2026, 10, 31, 23, 0, 0)
+    ndir = _two_zone_night(str(tmp_path / "changed"), when)
+    _arrival_csv(ndir, _arrival_rows())
+    calls: list = []
+    monkeypatch.setattr(nightqc, "transport_share", lambda *a, **k: calls.append(a) or None)
+    rec = nightqc.arrival_quality(ndir)[0]
+    assert rec["offset"] == {"ok": False, "reason": "night-zone-changed", "n": rec["rows"]}
+    for field in nightqc._ZONE_REFUSED_HOST_FIELDS:
+        assert rec[field] is None, f"{field} reads the host axis, so a refused zone has none of it"
+    assert calls == [], "the transport pass writes over the nulls, so a refused night skips it"
+    # THE DEVICE COUNTER NEEDS NO ZONE, so these three survive the refusal and still describe it.
+    assert rec["rows"] == 120 and rec["device"] == "H10" and rec["meas"] == "ecg"
+    assert rec["quantised"] is not None and rec["device_epoch"] is not None
+
+
+def test_RTC_SPAN_refuses_under_the_NIGHTS_own_reason_and_the_SUMMARY_carries_it(tmp_path, monkeypatch):
+    """🔴 A WIRED refusal is the point. `_rtc_span_h` refusing while `rtc_drift_summary` answered
+    would hide the refusal one layer down, exactly as row
+    `2026-12-05-three-fold-readers-still-resolve-in-the-readers-zone` describes.
+
+    `reads`, both offsets and `drift_s` are untouched: a difference of two offsets needs no fold."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    assert nightqc._rtc_span_h(["2026-10-31T23:00:00.000"], zone_reason="zone-unloadable") == (
+        None,
+        "night-zone-unloadable",
+    )
+    when = dt.datetime(2026, 10, 31, 23, 0, 0)
+    ndir = _two_zone_night(str(tmp_path / "changed"), when)
+    rtc = os.path.join(ndir, "Polar_test_20261031_230000_RTCLOG.csv")
+    with open(rtc, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("Phone timestamp;event;rtc_offset_s;a;b;c;d\n")
+        fh.write("2026-10-31T23:00:00.000;read;1.0;;;;\n")
+        fh.write("2026-11-01T05:20:00.000;read;3.4;;;;\n")
+    got = nightqc.rtc_drift_summary(rtc)
+    assert got["span_h"] is None and got["span_h_reason"] == "night-zone-changed"
+    assert got["reads"] == 2 and got["drift_s"] == 2.4 and got["drift_s_reason"] is None
+
+
+# ── THE SAME THREE READERS, ON THE ROAD THAT ANSWERS ──────────────────────────
+# Row `2026-12-05-three-fold-readers-still-resolve-in-the-readers-zone`, second half. The tests above
+# assert each reader REFUSES an undecidable night, and a reader that simply DROPPED the zone would
+# refuse that night too. So the refusal tests leave the stated road unmeasured. These three bind it:
+# the zone the night states is the zone the fold is read in, and the deployment's own zone answers a
+# different number for the same text.
+
+_SEAM_MINUTES = (0, 31, 71, 151)
+
+
+def _seam_series() -> tuple[list[str], list[int]]:
+    """Four stamps across the 2026-11-01 fall-back hour of `America/New_York`, with device counters.
+
+    The instants are 0, 31, 71 and 151 minutes after 04:59 UTC, so the third lands in the REPEATED
+    hour and wears an `01:xx` label an earlier instant already wore. A reader in a zone without that
+    seam takes the labels as written and puts the third stamp BEFORE the second.
+
+    The counters are derived from the true instants, so `host − device` is `_ARRIVAL_DELAY_MS` on
+    every row and the resolver's device rule can decide the fold — between the two candidates the
+    night's own zone offers, and nothing else offers.
+    """
+    z = ZoneInfo(NY)
+    t0 = dt.datetime(2026, 11, 1, 4, 59, 0, tzinfo=dt.timezone.utc)
+    stamps: list[str] = []
+    counters: list[int] = []
+    for m in _SEAM_MINUTES:
+        inst = t0 + dt.timedelta(minutes=m)
+        stamps.append(inst.astimezone(z).replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3])
+        dev_ms = inst.timestamp() * 1000.0 - _ARRIVAL_DELAY_MS - nightqc._POLAR_EPOCH_MS
+        counters.append(int(dev_ms * 1e6))
+    return stamps, counters
+
+
+def _clock_plus_noise(n: int = 900, noise: float = 0.5, seed: int = 1):
+    """One shared random-walk clock seen by two streams, each with independent arrival noise."""
+    import random
+
+    r = random.Random(seed)
+    clk: list[float] = []
+    v = 0.0
+    for _ in range(n):
+        v += r.gauss(0, 1.0)
+        clk.append(v)
+    return ([c + r.gauss(0, noise) for c in clk], [c + r.gauss(0, noise) for c in clk])
+
+
+def _two_arrival_streams(ndir: str, phases_a, phases_b, meas_a="ecg", meas_b="acc", dev="H10") -> str:
+    """A `*_PMDARRIVAL.csv` carrying TWO streams of one device on a 1 s cadence, well clear of any
+    seam: this fixture asks whether the transport pass RAN, never how it folded."""
+    os.makedirs(ndir, exist_ok=True)
+    path = os.path.join(ndir, "Polar_test_20261031_230000_PMDARRIVAL.csv")
+    z = ZoneInfo(NY)
+    t0 = dt.datetime(2026, 11, 1, 3, 0, 0, tzinfo=dt.timezone.utc)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples\n")
+        for meas, phases in ((meas_a, phases_a), (meas_b, phases_b)):
+            for i, ph in enumerate(phases):
+                tick = t0 + dt.timedelta(seconds=i)
+                arrival = tick + dt.timedelta(milliseconds=ph)
+                dev_ns = int((tick.timestamp() * 1000.0 - nightqc._POLAR_EPOCH_MS) * 1e6)
+                stamp = arrival.astimezone(z).replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
+                fh.write("%s;%s;%s;%d;%d;73\n" % (stamp, dev, meas, dev_ns, dev_ns))
+    return path
+
+
+def test_the_RTC_SPAN_walks_the_NIGHTS_fold_and_never_the_DEPLOYMENTS(tmp_path, monkeypatch):
+    """🔴 The night states `America/New_York`, the deployment names `Asia/Tokyo`, and only the
+    night's own zone holds the 2026-11-01 fall-back hour.
+
+    A span read without that seam is one whole hour of a night short, and it reds nothing: 1.5 h is
+    an ordinary number for a readback series. The control below is the mutant's own answer, so this
+    test states what it distinguishes rather than hoping."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", TOKYO)
+    stamps, _ = _seam_series()
+    assert stamps[1][11:16] == "01:30" and stamps[2][11:16] == "01:10", stamps
+    assert nightqc._rtc_span_h(stamps, zone=ZoneInfo(NY), zone_reason="stated") == (2.5, None)
+    # CONTROL: the number FOLLOWS the zone, so a reader that borrows the deployment's answers 1.5.
+    assert nightqc._rtc_span_h(stamps, zone=ZoneInfo(TOKYO), zone_reason="stated") == (1.5, None)
+    assert nightqc._rtc_span_h(stamps, zone_reason="stated") == (1.5, None)
+    # WIRED: the summary reads the zone off the night and hands it down to the walk.
+    when = dt.datetime(2026, 10, 31, 23, 0, 0)
+    ndir = _starts(str(tmp_path / "stated"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;;" + NY])
+    rtc = os.path.join(ndir, "Polar_test_20261031_230000_RTCLOG.csv")
+    with open(rtc, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("Phone timestamp;event;rtc_offset_s;a;b;c;d\n")
+        for i, s in enumerate(stamps):
+            fh.write("%s;read;%0.1f;;;;\n" % (s, 1.0 + i))
+    got = nightqc.rtc_drift_summary(rtc)
+    assert got["span_h"] == 2.5 and got["span_h_reason"] is None, got
+    assert got["reads"] == 4 and got["drift_s"] == 3.0, got
+
+
+def test_the_ARRIVAL_SIDECAR_READER_resolves_the_seam_in_the_NIGHTS_zone(tmp_path, monkeypatch):
+    """🔴 `parse_pmdarrival` is the jitter floor's only reader of host stamps, and the floor is a
+    MINIMUM over deltas. A seam read in the wrong zone shortens one delta by an hour and lengthens
+    none, so nothing downstream reds — the floor simply reads lower than the link really is.
+
+    The device counter decides this fold, which is the resolver's strongest rule. It decides between
+    TWO CANDIDATES, and only the night's stated zone offers two."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", TOKYO)
+    import jitterfloor
+
+    stamps, counters = _seam_series()
+    path = _arrival_csv(str(tmp_path / "night"), list(zip(stamps, counters)))
+    host = [h for h, _ in jitterfloor.parse_pmdarrival(pathlib.Path(path), zone=ZoneInfo(NY))["H10|ecg"]]
+    assert host[2] - host[0] == 71 * 60_000.0, host
+    assert host[3] - host[0] == 151 * 60_000.0, host
+    # CONTROL: the same text with no zone stated reads the deployment's, which has no seam at all.
+    bare = [h for h, _ in jitterfloor.parse_pmdarrival(pathlib.Path(path))["H10|ecg"]]
+    assert bare[2] - bare[0] == 11 * 60_000.0, bare
+    assert bare[3] - bare[0] == 91 * 60_000.0, bare
+
+
+def test_the_TRANSPORT_PASS_skips_a_REFUSED_night_even_with_TWO_dense_streams(tmp_path, monkeypatch):
+    """🔴 The transport pass writes OVER the nulls a refused zone left, so its skip needs a night
+    that would otherwise publish a number. One stream never pairs, and the refusal test above has
+    one — so this fixture carries two dense streams of one device.
+
+    Every transport field reads `arrival − device`, and the arrival half needs the fold."""
+    monkeypatch.delenv("TEPNA_CAPTURE_TZ", raising=False)
+    when = dt.datetime(2026, 10, 31, 23, 0, 0)
+    a, b = _clock_plus_noise()
+    ndir = _two_zone_night(str(tmp_path / "changed"), when)
+    _two_arrival_streams(ndir, a, b)
+    rows = nightqc.arrival_quality(ndir)
+    assert len(rows) == 2, rows
+    assert all(r["transport"] is None for r in rows), [r["transport"] for r in rows]
+    assert all(r["offset"]["reason"] == "night-zone-changed" for r in rows), rows
+    # CONTROL: the same two streams under a STATED zone DO publish the shared clock.
+    stated = _starts(str(tmp_path / "stated"), when, ["2026-10-31T23:00:00.000;1;abc;no;hci0;;" + NY])
+    _two_arrival_streams(stated, a, b)
+    ok = nightqc.arrival_quality(stated)
+    assert len(ok) == 2, ok
+    assert all(r["transport"] is not None for r in ok), [r["transport"] for r in ok]
