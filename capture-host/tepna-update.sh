@@ -35,6 +35,14 @@ REPO_DIR="${TEPNA_REPO_DIR:-/opt/tepna}"
 STATUS_JSON="${TEPNA_STATUS_JSON:-/srv/tepna/captures/status.json}"
 RESTART_SH="${TEPNA_RESTART_SH:-/usr/local/lib/tepna/tepna-restart.sh}"
 SYSFILES_SH="${TEPNA_SYSFILES_SH:-/usr/local/lib/tepna/tepna-sysfiles.sh}"
+# THE FOLD'S RUN MARKER. `deploy/tepna-fold.sh` writes its own PID here before it execs the fold, so
+# the marker names the folding process itself. Step 2 reads it, because a pull moves the fold's
+# compute closure. This stays a FILE and a /proc read: the updater reaches no privileged command, and
+# the ban in test_vigil_update holds.
+FOLD_RUN_MARK="${TEPNA_FOLD_RUN_MARK:-/srv/tepna/.tepna-fold-running}"
+# The longest a marker may excuse a hold. The fold unit's own TimeoutStartSec is 9900 s, so a marker
+# older than this names no live fold, whatever PID it carries.
+FOLD_HOLD_MAX_S="${TEPNA_FOLD_HOLD_MAX_S:-10800}"
 # WHAT THE RUNNING DAEMON IS ACTUALLY ON.
 #
 # 🔴 NOT /run — THIS SERVICE RUNS AS `vigil`, AND /run IS root-OWNED 0755.
@@ -360,6 +368,50 @@ if command -v flock >/dev/null 2>&1 && ( : > "$LOCK_FILE" ) 2>/dev/null && exec 
   fi
 fi
 
+# --- the fold interlock ------------------------------------------------------------------------
+# 🔴 A PULL UNDER A RUNNING FOLD VOIDS THE NIGHTS IT ALREADY STAMPED (measured 2026-12-02).
+#
+# `tools/trio-batch.mjs` stamps each night with `CODE_DIGEST`, an sha16 over its 13 compute modules.
+# It re-reads that digest per night, so a checkout that moves mid-run gives the nights after the seam
+# different numbers. The fold detects that and refuses to start a further night, which is right under
+# §∅ and expensive: on 2026-12-02 the 10:09 run reached 4 of 58 planned nights, printed
+# `⊘ STOPPED : code-split` on 2026-11-28 and exited 3, with 54 nights never examined. The deploy that
+# split it was this updater's own hourly pull.
+#
+# So the pull waits. `TimeoutStartSec` on the fold unit bounds the wait at 2 h 45 min, and the hourly
+# timer pulls at the next tick. A deferral costs deploy latency inside the daytime dead zone; a split
+# costs a whole fold pass.
+#
+# ⚠️ THE GUARD HOLDS THE PULL ONLY. The restart interlock below keeps its own counter for code that
+# sits on disk unloaded, and this branch adds nothing to that debt, because it puts no new code on
+# disk. No marker reads as NO FOLD: a box that never folds must still deploy, and the fold's own
+# code-split guard remains the backstop.
+#
+# THREE THINGS MUST AGREE before a hold, because a hold stops a deploy:
+#   1 · the marker exists and carries a PID,
+#   2 · that PID is alive, and its `/proc` cmdline still names `trio-batch` when the kernel shows one,
+#   3 · the marker is younger than FOLD_HOLD_MAX_S.
+# The wrapper `exec`s the fold, so the PID survives into the node process and no trap removes the
+# marker at the end. A stale marker therefore outlives its run by design, and conditions 2 and 3 are
+# what stop it from holding deploys for ever — a reused PID needs the age bound, and a dead PID needs
+# neither.
+fold_running() {
+  local pid age mtime now cmd
+  [ -r "$FOLD_RUN_MARK" ] || return 1
+  read -r pid < "$FOLD_RUN_MARK" 2>/dev/null || return 1
+  case "$pid" in '' | *[!0-9]*) return 1 ;; esac
+  [ -d "/proc/$pid" ] || return 1
+  if cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"; then
+    case "$cmd" in *trio-batch*) ;; *) return 1 ;; esac
+  fi
+  mtime="$(stat -c %Y "$FOLD_RUN_MARK" 2>/dev/null || echo 0)"
+  case "$mtime" in '' | *[!0-9]*) return 1 ;; esac
+  now="$(date +%s)"
+  age=$((now - mtime))
+  [ "$age" -le "$FOLD_HOLD_MAX_S" ] || return 1
+  return 0
+}
+
 # --- the recording interlock -------------------------------------------------------------------
 # Prints one of: recording | harvesting | pulling | idle | unknown:<why>
 #
@@ -564,12 +616,22 @@ on="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null)"
 # --- 2 · fast-forward only ---------------------------------------------------------------------
 before="$(git -C "$REPO_DIR" rev-parse HEAD)"
 git -C "$REPO_DIR" fetch -q origin "$BRANCH" || die "fetch failed"
-# --ff-only, never merge or reset: this must be incapable of inventing a tree that exists nowhere else.
-git -C "$REPO_DIR" merge -q --ff-only "origin/$BRANCH" || die "not a fast-forward — $REPO_DIR has diverged from origin/$BRANCH"
+target="$(git -C "$REPO_DIR" rev-parse "origin/$BRANCH" 2>/dev/null)" || die "cannot read origin/$BRANCH at $REPO_DIR"
+# The fold interlock reads the fetched target, never the merge's outcome: the question is whether this
+# tick WOULD move the checkout, and only a real delta is worth a deferral.
+held_for_fold=0
+if [ "$before" != "$target" ] && fold_running; then
+  held_for_fold=1
+else
+  # --ff-only, never merge or reset: this must be incapable of inventing a tree that exists nowhere else.
+  git -C "$REPO_DIR" merge -q --ff-only "origin/$BRANCH" || die "not a fast-forward — $REPO_DIR has diverged from origin/$BRANCH"
+fi
 after="$(git -C "$REPO_DIR" rev-parse HEAD)"
 
 drifted=0
-if [ "$before" = "$after" ]; then
+if [ "$held_for_fold" = 1 ]; then
+  say "held ${target:0:12} off disk — a fold is running, and a pull voids every night it stamped; the next tick pulls"
+elif [ "$before" = "$after" ]; then
   say "up to date at ${after:0:12} — nothing to do"
 else
   say "updated ${before:0:12} → ${after:0:12}"
