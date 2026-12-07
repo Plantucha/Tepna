@@ -918,6 +918,13 @@ import './glucodex-profile.js';
       if (r.series.gF[i] !== r.series.FLAG.WARMUP && r.series.gF[i] !== r.series.FLAG.COMPRESSION && r.series.gF[i] !== r.series.FLAG.GAP_LONG && isFinite(r.series.gV[i])) dvals.push(r.series.gV[i]);
     }
 
+    /* ∅ — THE TABLE NAMES THE DAYS IT REFUSED (row
+       `2026-12-05-glucodex-page-prints-no-refused-day`). `perDay` refuses a day for a clock seam,
+       for fewer readings than the floor, or for a day with no time-in-range share, and writes each
+       one into `dailyRefused`. The export carried that record and the page did not, so a 4-row
+       table over a 6-day record read as a 6-day record with 4 good days. `UI.refusedDays` holds the
+       sentence for each reason and states an ABSENT record as absent, never as 0 refused. */
+    const refusedBlock = UI.refusedDays(r.dailyRefused, r.daily.length);
     const rows = r.daily
       .map((d) => {
         const s = sevTIR(d.tir);
@@ -933,7 +940,8 @@ import './glucodex-profile.js';
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
       <table><thead><tr><th>Day</th><th>Mean</th><th>TIR</th><th>TBR</th><th>TAR</th><th>CV</th><th>GMI</th></tr></thead><tbody>${rows}</tbody></table>
-    </div>`;
+    </div>
+    ${refusedBlock}`;
     $('dailySection').style.display = 'block';
   }
 
