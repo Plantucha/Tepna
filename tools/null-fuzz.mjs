@@ -647,13 +647,14 @@ const countAbsent = (k) => {
 const countOneSided = (k, side) => {
   bundle.stats.oneSided = bundle.stats.oneSided || {};
   const id = `${k} (${side} only)`;
-  bundle.stats.oneSided[id] = (bundle.stats.oneSided[id] || 0) + 1;
+  /* `??`, not `||`: this zero is a tally's first increment, never an absent measurement. */
+  bundle.stats.oneSided[id] = (bundle.stats.oneSided[id] ?? 0) + 1;
 };
 /** ∅ Count a P1 leg that ended in a throw, with its message, so an empty finding set never reads as a clean leg. */
 const countP1Threw = (target, e) => {
   bundle.stats.p1Threw = bundle.stats.p1Threw || {};
   const id = `${target} — ${String((e && e.message) || e).slice(0, 80)}`;
-  bundle.stats.p1Threw[id] = (bundle.stats.p1Threw[id] || 0) + 1;
+  bundle.stats.p1Threw[id] = (bundle.stats.p1Threw[id] ?? 0) + 1;
 };
 const same = (a, b) => {
   if (a === null && b === null) return true;
