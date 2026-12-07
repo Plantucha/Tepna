@@ -194,9 +194,27 @@ def _is_crc(label: str) -> bool:
     return "crc" in label.strip().lower()
 
 
-def write_edf(edf: Edf) -> bytes:
+def _encode_record(edf: Edf, r: int, crc_idx: int | None) -> bytes:
+    """One data record's bytes. Depends ONLY on record `r`'s own samples — see `write_edf`'s cache."""
+    rec = bytearray()
+    for i, s in enumerate(edf.signals):
+        if i == crc_idx:
+            # the checksum over every data byte of the record SO FAR (ResMed places Crc16 last, so
+            # this is the whole non-CRC payload); computed, never copied from the source.
+            rec += struct.pack("<H", crc16_ccitt(bytes(rec)))
+        else:
+            base = r * s.spr
+            rec += struct.pack(f"<{s.spr}h", *s.samples[base : base + s.spr])
+    return bytes(rec)
+
+
+def write_edf(edf: Edf, *, record_cache: dict[int, bytes] | None = None) -> bytes:
     """Encode an Edf to bytes, byte-exact against a device file. The Crc16 lane (if present) is
-    RECOMPUTED from the other signals' bytes per record — copying it would not prove the algorithm."""
+    RECOMPUTED from the other signals' bytes per record — copying it would not prove the algorithm.
+
+    `record_cache` is an OPTIONAL dict the caller owns across calls, for a writer that re-encodes a
+    growing file. The output is byte-identical with it and without it; see the loop below for the one
+    record it refuses to cache."""
     ns = len(edf.signals)
     hdr_bytes = _MAIN + ns * _SIGHDR
     crc_idx = next((i for i, s in enumerate(edf.signals) if _is_crc(s.label)), None)
@@ -235,15 +253,23 @@ def write_edf(edf: Edf) -> bytes:
     assert len(out) == hdr_bytes
 
     for r in range(edf.n_records):
-        rec = bytearray()
-        for i, s in enumerate(edf.signals):
-            if i == crc_idx:
-                # the checksum over every data byte of the record SO FAR (ResMed places Crc16 last, so
-                # this is the whole non-CRC payload); computed, never copied from the source.
-                rec += struct.pack("<H", crc16_ccitt(bytes(rec)))
-            else:
-                base = r * s.spr
-                rec += struct.pack(f"<{s.spr}h", *s.samples[base : base + s.spr])
+        # ⚠️ A RECORD IS CACHEABLE ONLY WHILE A LATER RECORD EXISTS. `EdfSink` rewrites the whole
+        # `.part` once per record, so every flush re-encoded every record already in the file. At 436
+        # records of 6002 bytes the CRC alone walked 572 MB across one night, ON THE SHARED EVENT
+        # LOOP: vigil's stall sampler named `crc16_ccitt` in 595 of 831 stalls at or over 500 ms over
+        # 2026-12-02 to 2026-12-07, and the median lag climbed 528 to 784 ms from hour 00 to 04. A
+        # record's bytes depend only on its OWN samples, because the `_BRP_SPECS` ranges are fixed and
+        # `_digital` never rescales an earlier record when a later sample arrives. The final record is
+        # the one exception: `_pad_records` zero-pads a partial tail into it, so it changes at the next
+        # flush. Skipping it here keeps the invariant in the encoder, so a caller cannot hold a stale
+        # entry by forgetting to drop one.
+        if record_cache is not None and r != edf.n_records - 1:
+            rec = record_cache.get(r)
+            if rec is None:
+                rec = _encode_record(edf, r, crc_idx)
+                record_cache[r] = rec
+        else:
+            rec = _encode_record(edf, r, crc_idx)
         out += rec
     return bytes(_stamp_header_crcs(out, hdr_bytes))
 
