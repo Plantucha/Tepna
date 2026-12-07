@@ -1577,13 +1577,13 @@ if (isCliEntry(import.meta.url)) {
   const all = scanDir(HERE);
   const rows = only ? all.filter((r) => r.cls === only) : all;
   const by = {};
-  for (const r of all) by[r.cls] = (by[r.cls] || 0) + 1;
+  for (const r of all) by[r.cls] = (by[r.cls] || 0) + 1; // absence-ok: a tally seeded at zero for a class not yet counted, never a measured value
   const census = censusDir(HERE);
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ dir: 'tools', classes: by, census, selected: rows.length, rows }, null, 2));
   } else {
     for (const r of rows) console.log(`${r.cls.padEnd(15)} ${r.tool}${r.why ? `  — ${r.why}` : ''}`);
-    console.log(`\n${TOOL_CLASSES.map((c) => `${c} ${by[c] || 0}`).join(' · ')} · ${all.length} classified${only ? ` · ${rows.length} shown for --class ${only}` : ''}`);
+    console.log(`\n${TOOL_CLASSES.map((c) => `${c} ${by[c] || 0}`).join(' · ')} · ${all.length} classified${only ? ` · ${rows.length} shown for --class ${only}` : ''}`); // absence-ok: a class the one walk counted zero times IS a measured zero, and every class name sits in the population above
     console.log(censusLine('tools', census));
   }
 }

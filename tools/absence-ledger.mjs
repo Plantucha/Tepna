@@ -1322,7 +1322,7 @@ export function build(survey, seeds = SEEDS) {
      a second seed at one `at` silently overwrote a hand-read, and no count said so: the lost reads
      were `open` and `open` is also the default state, which is why every tally stayed green. */
   const byAtCount = new Map();
-  for (const s of seeds) byAtCount.set(s.at, (byAtCount.get(s.at) || 0) + 1);
+  for (const s of seeds) byAtCount.set(s.at, (byAtCount.get(s.at) || 0) + 1); // absence-ok: a tally seeded at zero for a key not yet counted, never a measured value
   const collided = [...byAtCount.entries()].filter(([, n]) => n > 1).map(([at, n]) => `${at} (${n} seeds)`);
   if (collided.length) {
     throw new Error(
