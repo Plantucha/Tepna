@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-04 · **Created:** 2026-12-04
+**Status:** IN-PROGRESS — 2026-12-07 · **Created:** 2026-12-04
 
 # The capture box records in the local zone of wherever it is
 
@@ -90,6 +90,7 @@ value and a tripwire, not the answer.
 | TZ-1 | 2 | Heron | no — the next merged auto-update carries it |
 | TZ-2 | 3 | the next free capture-host coder | no |
 | TZ-3 | 1 | Wren builds, the owner deploys | yes |
+| TZ-4 | 2 | Heron | no — the next merged auto-update carries it |
 
 ## Acceptance
 
@@ -105,6 +106,14 @@ value and a tripwire, not the answer.
       file is open. A test plants a fix in Japan and one in Europe. Built and tested by Wren on
       2026-12-04: `capture-host/gps_zone.py`, `capture-host/tests/test_gps_zone.py`. The owner deploy
       is still owed (`capture-host/systemd/tepna-gps-zone.service` lists the steps).
+- [x] TZ-4: the CPAP clock companion folds each night in the zone that NIGHT states. The caller
+      reads it from the night's own `STARTS.csv` through `nightqc.night_zone`. Built and tested by
+      Heron on 2026-12-07: `capture-host/cpap_clock_companion.py`,
+      `capture-host/tests/test_cpap_clock_companion.py`. A night that states no zone publishes
+      `hostZoneMin`, both its ends and `measuredAtMs` as null under `host-zone-unstated`, and the
+      sync read does not run at all. The file also carries `hostZoneStated` and `hostZoneSource`, so
+      a consumer reads which arm answered. This closes row
+      `2026-12-04-the-stated-capture-zone-reaches-no-deployed-unit`.
 - [ ] `capture-host/check.sh` passes for each unit.
 
 Fleet-Session: Kestrel

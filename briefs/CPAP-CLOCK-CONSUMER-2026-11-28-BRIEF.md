@@ -32,11 +32,12 @@ contract; this table is a projection of it.
 | `offsetSec` | DEVICE − HOST in seconds. Positive when the AS11 reads later than the host. `null` when the night had no usable anchors. |
 | `reason` | `null` when `offsetSec` has a value. Otherwise a name: `no-anchors-in-window`, `analyze-refused`. |
 | `deviceZoneMin` | The fixed zone of the SD stamps, minutes east of UTC. −240 on this device (board #9613: 37 of 39 nights). |
-| `hostZoneMin` | The one box zone of the therapy, minutes east of UTC. −240 before 2026-11-01, −300 after. `null` when the therapy crosses a zone change or its end is unread (CC-ZONE). |
+| `hostZoneMin` | The one zone of the therapy, minutes east of UTC. −240 before 2026-11-01, −300 after. `null` when the therapy crosses a zone change, when its end is unread (CC-ZONE), or when the night states no zone (TZ-4). |
 | `hostZoneStartMin`, `hostZoneEndMin` | The box zone at the host instant of the first EDF start and of the last EDF end (start + the header span). The end is `null` when an EDF header gives no span. |
-| `crossesZoneChange`, `hostZoneReason` | `true` when the two ends differ, `null` when the end is unread. The reason is `clock-seam` or `edf-span-unread` when `hostZoneMin` is `null`. |
+| `crossesZoneChange`, `hostZoneReason` | `true` when the two ends differ, `null` when the end is unread. The reason is `clock-seam`, `edf-span-unread` or `host-zone-unstated` when `hostZoneMin` is `null`. |
+| `hostZoneStated`, `hostZoneSource` | TZ-4. The first is `true` when the night itself stated a zone. The second names the arm that resolved it: `stated`, `configured`, `absent`, `no-sidecar`, `zone-changed`, `zone-unloadable` or `no-night-folder`. |
 | `windowDeviceEpochS` | `[lo, hi]`, the anchor window on the device axis: the first EDF start − 6 h to the last EDF start + 6 h. |
-| `anchors`, `spanS`, `measuredAtMs` | The evidence: anchor count, host span of the anchors, host time of the last anchor (floating ms). |
+| `anchors`, `spanS`, `measuredAtMs` | The evidence: anchor count, host span of the anchors, host time of the last anchor (floating ms). The stamp is floating in the zone the night states, and `null` when none does (TZ-4). |
 | `hostSync` | `{rows, absoluteOkRows, held, references, stratumMax, rootDispersionMsMax, absorbedUnknownRows}` from the box's own clock log over the anchor span in real host seconds, or `null`. `absorbedUnknownRows` counts the rows with no `capture_absorbed_sec` value. |
 | `hostSyncReason` | `no-host-clock-rows` when `hostSync` is `null`. |
 
@@ -64,6 +65,11 @@ shiftMs        = (hostZoneMin − deviceZoneMin)·60 000 − offsetSec·1000
   CC-ZONE the companion writes `hostZoneMin` `null` with `hostZoneReason` `clock-seam`, and the
   consumer refuses the companion. Since CZJ-1, CPAPDex keeps that companion and puts the session on
   rung `none` with the reason `clock-seam` (or `edf-span-unread`), never a borrowed one.
+- A night that states no zone is the third such refusal (TZ-4). The box records in the local zone of
+  wherever it stands, so an off-box reader cannot fold that night in its own zone. The companion
+  publishes every zone-bearing field as `null` under `host-zone-unstated`, and it leaves `hostSync`
+  unread for the same reason: a sync read resolves civil stamps. The CPAPDex comment at
+  `cpapdex-dsp.js` still names two of the three reasons, and the code passes any reason through.
 
 ## 3 · The ladder (board #9603)
 
