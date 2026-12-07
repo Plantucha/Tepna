@@ -3165,6 +3165,30 @@ export function diffVerdict(results, meta) {
             .join(', ')
       })
     };
+  /* ∅ THE SAME RULE, FOR EVERY OTHER WAY A FILE GOES UNMEASURED. The arm above reads
+     `baselineRefused` alone, and `ok` drops a row for ANY `error` — a file whose test groups are
+     not tagged (`NO GROUPS tagged … Use --full`), an unreadable sweep record, a child that failed
+     to spawn. Each left the population as `skipped` and nothing read that count back, so a changed
+     DSP that generated no mutant at all rode a PASS whose prose says `all N mutant(s) … were
+     killed`. Shrike report 395 (A3). The reason names the paths, because a status word with no path
+     is not actionable. The ORDER argument of the arm above holds here too: a real finding in a file
+     this run DID measure keeps its FAIL. */
+  const unmeasuredFiles = results.filter((r) => r.error && !r.baselineRefused);
+  if (unmeasuredFiles.length)
+    return {
+      code: 3,
+      verdict: mk('UNKNOWN', {
+        ...pop,
+        reason:
+          unmeasuredFiles.length +
+          ' file(s) were NOT measured, so every mutant each one alone would have decided is ' +
+          'unmeasured, not killed: ' +
+          unmeasuredFiles
+            .map((r) => r.file + ' (' + String(r.error).trim().slice(0, 120) + ')')
+            .sort()
+            .join('; ')
+      })
+    };
   return { code: 0, verdict: mk('PASS', { ...pop, reason: null }) };
 }
 /* What the adoption gate runs: a synthetic result set through the real decision. Fixed `at`, no git. */
@@ -3303,7 +3327,15 @@ function headCommit() {
 
 function selftest() {
   let fail = 0;
+  /* ∅ THE SWEEP NEEDS A COUNT, NOT A WORD. `tools/selftest-all.mjs` parses the closing line for an
+     assertion COUNT, and this selftest ended on `all green`. A countless green is UNKNOWN to the
+     sweep, not a pass: it cannot tell a silent drop from 300 assertions to 3. Measured 2026-12-06
+     under a loaded box: the same tree read `✓ green` alone and `✗ prints NO PARSEABLE ASSERTION
+     COUNT` inside `npm run check`, so the word was not even stable. Memory note
+     `a-selftest-that-prints-no-count-fails-the-sweep`. Both helpers below increment `ran`. */
+  let ran = 0;
   const ok = (n, c, d) => {
+    ran++;
     console.log((c ? '  ok   ' : '  FAIL ') + n + (d != null && !c ? '  — ' + d : ''));
     if (!c) fail++;
   };
@@ -3432,6 +3464,7 @@ function selftest() {
   /* The classifier and the canary matcher — both added after a real miscount, both pure, both
      asserted here so the next regression is a red selftest rather than a flattering rate. */
   const ck = (name, got, want) => {
+    ran++;
     const ok = got === want;
     console.log((ok ? '  ✓ ' : '  ✕ ') + name + (ok ? '' : '  got ' + got + ' want ' + want));
     if (!ok) fail = (fail || 0) + 1;
@@ -3551,6 +3584,28 @@ function selftest() {
   ck('control · …and that run counts no refusal', diffVerdict([BR_OK], {}).verdict.result.baselineRefusedFiles, 0);
   ck('🔴 every file refused ⇒ NOT_RUN, never PASS', diffVerdict([BR_REF], {}).verdict.status, 'NOT_RUN');
   ck('…and the calibration exit code is read at all', /cal\.status !== 0/.test(ENVSRC), true);
+
+  /* 🔴 AND A RED BASELINE IS NOT THE ONLY WAY A FILE GOES UNMEASURED. `ok` drops a row for ANY
+     `error`, and the arm above reads `baselineRefused` alone — so an untagged file left the
+     population as `skipped`, nothing read that count back, and the run printed `all N mutant(s)
+     … were killed` over a file that generated none (Shrike 395 A3). */
+  const UNTAGGED = { file: 'ecgdex-dsp.js', error: 'NO GROUPS tagged "ecgdex-dsp" — every mutant would survive trivially. Use --full' };
+  const UNM = diffVerdict([BR_OK, UNTAGGED], {});
+  ck('🔴 an untagged file makes the run UNKNOWN, never PASS', UNM.verdict.status, 'UNKNOWN');
+  ck('…and the exit code agrees with the status', UNM.code, 3);
+  ck('…and the reason counts the files nobody measured', /1 file\(s\) were NOT measured/.test(UNM.verdict.reason || ''), true);
+  ck('…and names the path, because a status word carries none', (UNM.verdict.reason || '').includes('ecgdex-dsp.js'), true);
+  ck("…and carries the tool's own reason, so the reader can act on it", /NO GROUPS tagged/.test(UNM.verdict.reason || ''), true);
+  ck('…and says unmeasured rather than killed', /unmeasured, not killed/.test(UNM.verdict.reason || ''), true);
+  ck('…and the file rides the population as skipped', UNM.verdict.result.skipped, 1);
+  ck('a red baseline keeps its OWN reason, which is the more specific one', /clean baseline was red/.test(diffVerdict([BR_OK, BR_REF], {}).verdict.reason || ''), true);
+  ck('control · with every file measured the status is still PASS', diffVerdict([BR_OK], {}).verdict.status, 'PASS');
+  ck('control · the adoption sample measures every file, so it stays PASS', verdictSample().status, 'PASS');
+  ck('WIRING · the prose names the unmeasured paths on stderr beside the object', /selected file\(s\) measured NOTHING/.test(ENVSRC), true);
+  /* A SURVIVOR IS STILL NOT A FAILURE OF THIS KIND: a measured file with a survivor keeps its FAIL,
+     never the unmeasured UNKNOWN, or one file's absent tags would mask another's real finding. */
+  const SURV = { file: 'clock.js', tested: 4, invalid: 0, killed: 3, survivors: [{ line: 1, op: 'x', before: 'a' }], voided: false, touchedLines: 2 };
+  ck('🔴 a real survivor outranks an untagged sibling', diffVerdict([SURV, UNTAGGED], {}).verdict.status, 'FAIL');
 
   /* 🔴 THE SWEEP'S INPUT MUST HOLD STILL, AND IF IT DOES NOT THE RUN SAYS SO. A worker is `cp -al`,
      so a root write reaches it with no worker write at all — measured 2026-10-27, both shapes. The
@@ -4444,7 +4499,7 @@ function selftest() {
     );
   }
 
-  console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
+  console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all ' + ran + ' selftests passed');
   return fail;
 }
 
@@ -4869,6 +4924,11 @@ if (IS_MAIN) {
        · survivors exit 1, listed with file:line and the exact edit that went unnoticed. */
   if (DIFF) {
     const ok = results.filter((r) => !r.error);
+    /* ∅ THE SELECTED FILES THIS RUN MEASURED NOTHING ABOUT. `diffVerdict` decides the STATUS over
+       these (see its unmeasured arm); this list is the prose half, and it names the paths on stderr
+       in the shape the out-of-scope warning below already uses. A reader who sees only the status
+       word cannot act on it, because the word carries no path. */
+    const unmeasured = results.filter((r) => r.error);
     const surv = ok.flatMap((r) => survivorsToBlock(r).map((s) => ({ file: r.file, ...s })));
     const excusedN = ok.reduce((a, r) => a + r.survivors.length, 0) - surv.length;
     const refutedAll = ok.flatMap((r) => ((r.equivalence && r.equivalence.refuted) || []).map((e) => ({ file: r.file, ...e })));
@@ -4921,6 +4981,14 @@ if (IS_MAIN) {
           ') and were not mutated: ' +
           DIFF_OUT_OF_SCOPE.slice().sort().join(', ')
       );
+    /* THE SAME BOUNDARY, ONE STEP IN: a file this gate SELECTED and then could not measure. The one
+       above names files the gate never claimed; this one names files it did claim and did not
+       examine, which is the reading the ✓ line invites. */
+    if (unmeasured.length) {
+      console.error('  ⚠ ' + unmeasured.length + ' selected file(s) measured NOTHING — this run says nothing about them, pass or fail:');
+      for (const r of unmeasured.slice(0, 20)) console.error('    ' + r.file + ': ' + String(r.error).trim().slice(0, 160));
+      if (unmeasured.length > 20) console.error('    … and ' + (unmeasured.length - 20) + ' more');
+    }
     emitVerdict(verdict);
     if (code) process.exit(code);
   }

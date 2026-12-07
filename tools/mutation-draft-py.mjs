@@ -1341,8 +1341,16 @@ async function main() {
         try {
           reply = await askLocal(promptFor(row, parts.before, ctxLines, feedbackBlock(lastBody, lastWhy), fieldLine), a);
         } catch (e) {
+          /* ∅ THE PROSE BELOW CALLS THIS A REFUSAL, AND THE EXIT CODE DISAGREED WITH IT. The catch
+             returned with no `process.exitCode`, so node left with 0. A caller that reads the status
+             could not tell an unreachable model from a finished drain, and the shell agreed with the
+             finished reading. The `--dry-run` arm ten lines above already states its refusal as 2.
+             The doctrine and the prior art are `capture-host/mutation_sweep.py`'s
+             `sweep_exit_verdict`: a survivor is not a failure, and a run that decided nothing must
+             not exit 0 (§4b). */
           log('✗ the local model is unreachable at ' + LOCAL_HOST + ' — stopping. No drafts are produced (a refusal, not an empty result).');
           log('  ' + String(e.message).slice(0, 140));
+          process.exitCode = 2;
           return;
         }
         const p = parseFixture(reply);
