@@ -180,6 +180,52 @@ export function fitStandardiser(recs, covName) {
   return { centre: +mean.toFixed(4), scale: +sd.toFixed(4), n: xs.length };
 }
 
+/* ∅ THE FOLD DENOMINATOR. `folds.map(runFold).filter(Boolean)` dropped a fold that scored nothing
+   with no count anywhere, and the report then said `${K}-fold` over medians taken across fewer. Worse,
+   the unanimity warning read `topCov[1] < K`, so two refused folds printed as two folds VOTING
+   DIFFERENTLY. This returns the whole population: planned, scored, refused by name, and `unaccounted`
+   for a row shape neither arm produced. Reduced COVERAGE annotates and a discontinuity refuses (owner
+   ruling 2026-09-17) — a fold that could not score is coverage, so the run still reports, and it
+   reports over the folds it actually scored. Shrike report 404 A3. */
+export function foldPopulation(rows, planned) {
+  if (!Array.isArray(rows) || !Number.isFinite(planned)) return { planned: null, scored: null, refused: null, unaccounted: null, refusedFolds: [] };
+  const scored = rows.filter((r) => r && !r.refused);
+  const refusedFolds = rows.filter((r) => r && r.refused).map((r) => ({ fold: r.fold, reason: r.refused }));
+  return {
+    planned,
+    scored: scored.length,
+    refused: refusedFolds.length,
+    unaccounted: planned - scored.length - refusedFolds.length,
+    refusedFolds
+  };
+}
+
+/* ∅ ONE PER-FOLD ROW. Exported and pure, because the projection is where the counts were LOST: the
+   row carried four scores and not one of the populations they were taken over, while `searchFamily`
+   had carried `n` on every candidate since it was written. A count that is absent reads `null` here,
+   never 0 — a fold that scored no record and a fold nobody counted are different facts.
+   Shrike report 404 A2. */
+export function perFoldRow(r) {
+  const num = (v) => (Number.isFinite(v) ? v : null);
+  const b2 = (r && r.best) || {};
+  return {
+    fold: num(r && r.fold),
+    n: num(r && r.n),
+    heldFunctionN: num(r && r.heldFunctionN),
+    heldConstantN: num(r && r.heldConstantN),
+    heldShippedN: num(r && r.heldShippedN),
+    covRefused: Array.isArray(r && r.covRefused) ? r.covRefused : null,
+    cov: b2.cov == null ? null : b2.cov,
+    a: num(b2.a),
+    b: num(b2.b),
+    minSec: num(b2.minSec),
+    WIN: num(b2.WIN),
+    pct: num(b2.pct),
+    heldFunction: num(r && r.heldFunction),
+    heldConstant: num(r && r.heldConstant)
+  };
+}
+
 /* The function itself. Clamped, because an extrapolated threshold outside the clinical range is not a
    criterion — and clamped rather than refused HERE, deliberately: the refusal belongs on what the
    search may REQUEST, while a per-night value landing at the edge is the model saying "no further". */
@@ -660,6 +706,17 @@ export function evalPoint(ctx, recs, params, std, blFor, refDepth) {
   const ref = refDepth == null ? REFERENCE_DEPTH : refDepth;
   const c = clampCheck({ minSec: params.minSec, WIN: params.WIN, pct: params.pct, dropPct: params.a });
   if (!c.ok) return { ok: false, refusals: c.refusals };
+  /* ∅ A COVARIATE MODEL WITH NO STANDARDISER WAS SCORED AGAINST A CENTRE OF ZERO.
+     `std || { centre: 0, scale: 1 }` is the identity transform, so the slope multiplied the RAW
+     covariate: an SpO2 median near 96 against a fitted centre near 96 is a different model, and the
+     point still returned `ok: true` with a score the search could win on. `fitStandardiser` already
+     reports `n: 0` when no record carried the covariate — that is absence, not a centre of zero, and
+     nothing read it. The CONSTANT family (`cov === 'none'`, or any point with `b === 0`) needs no
+     standardiser, because `effectiveDrop` never reads one there, so it keeps the old path.
+     Shrike report 404 A1. */
+  const needsStd = (params.cov || 'none') !== 'none' && (params.b || 0) !== 0;
+  if (needsStd && !(std && Number.isFinite(std.centre) && Number.isFinite(std.scale) && std.n > 0))
+    return { ok: false, refusals: [`no standardiser for cov=${params.cov} — ${std ? 'fitted over ' + std.n + ' covariate value(s)' : 'absent'}`] };
   const stdv = std || { centre: 0, scale: 1 };
   const pairs = [];
   const drops = [];
@@ -811,6 +868,69 @@ function selftest() {
     A('degeneracy regression runs', false, String((e && e.message) || e));
   }
   A('reference: pinned at the clinical ODI-4 depth', REFERENCE_DEPTH === 4);
+
+  /* ∅ 404 A1 — a covariate model with no standardiser refuses, and the constant keeps scoring. */
+  (function () {
+    const ctxS = makeRealm();
+    const flatS = new Array(1200).fill(96);
+    for (let i2 = 300; i2 < 330; i2++) flatS[i2] = 90;
+    const recS = { id: 's', spo2: flatS, tstHours: 1, depths: [6, 6] };
+    const base = { minSec: 10, WIN: 300, pct: 90, a: 4 };
+    const noStd = evalPoint(ctxS, [recS], { ...base, b: 0.5, cov: 'medianSpo2' }, null, null);
+    A('404 A1: a slope with NO standardiser refuses, it does not take a centre of zero', noStd.ok === false, JSON.stringify(noStd.refusals || noStd.ok));
+    A('404 A1: the refusal NAMES the covariate', /cov=medianSpo2/.test(String((noStd.refusals || [])[0])), String((noStd.refusals || [])[0]));
+    const emptyFit = fitStandardiser([], 'medianSpo2');
+    A('404 A1: a standardiser over no covariate value reports n === 0', emptyFit.n === 0, String(emptyFit.n));
+    const overEmpty = evalPoint(ctxS, [recS], { ...base, b: 0.5, cov: 'medianSpo2' }, emptyFit, null);
+    A('404 A1: an n === 0 standardiser is absence, not a centre', overEmpty.ok === false, JSON.stringify(overEmpty.refusals || overEmpty.ok));
+    A('404 A1: the refusal names the 0 it was fitted over', /0 covariate value/.test(String((overEmpty.refusals || [])[0])), String((overEmpty.refusals || [])[0]));
+    const constNoStd = evalPoint(ctxS, [recS], { ...base, b: 0, cov: 'none' }, null, null);
+    A('404 A1: the CONSTANT family needs no standardiser and still scores', constNoStd.ok === true && constNoStd.n === 1, JSON.stringify([constNoStd.ok, constNoStd.n]));
+    const fitted = fitStandardiser([{ spo2: [96, 96] }, { spo2: [90, 90] }], 'medianSpo2');
+    A('404 A1: a FITTED standardiser is accepted for a slope', evalPoint(ctxS, [recS], { ...base, b: 0.5, cov: 'medianSpo2' }, fitted, null).ok === true);
+  })();
+
+  /* ∅ 404 A2 — the per-fold row carries the population of every score it prints. */
+  (function () {
+    const row = perFoldRow({
+      fold: 3,
+      n: 72,
+      heldFunctionN: 18,
+      heldConstantN: 18,
+      heldShippedN: 17,
+      covRefused: ['dipArea (standardiser over 0 value(s))'],
+      best: { cov: 'medianSpo2', a: 4, b: 0.5, minSec: 10, WIN: 300, pct: 90, score: 0.9, n: 72 },
+      heldFunction: 0.8,
+      heldConstant: 1.1
+    });
+    A('404 A2: the row carries the TRAINING population its winner was chosen on', row.n === 72, String(row.n));
+    A('404 A2: each held score carries its own count', row.heldFunctionN === 18 && row.heldConstantN === 18 && row.heldShippedN === 17);
+    A('404 A2: a skipped covariate family is named on the row', /dipArea/.test(String(row.covRefused)));
+    const bare = perFoldRow({ fold: 0, best: { cov: 'none', a: 4, b: 0 } });
+    A('404 A2: an uncounted population is null, never 0', bare.n === null && bare.heldFunctionN === null, JSON.stringify([bare.n, bare.heldFunctionN]));
+    A('404 A2: a legal zero survives the projection', perFoldRow({ fold: 0, n: 0, best: {} }).n === 0);
+    A('404 A2: an absent row is null throughout, and does not throw', perFoldRow(null).fold === null);
+  })();
+
+  /* ∅ 404 A3 — the fold population, over rows the real `runFold` shapes. */
+  (function () {
+    const rows = [
+      { fold: 0, best: {} },
+      { fold: 1, refused: 'no candidate scored on the training part' },
+      { fold: 2, best: {} }
+    ];
+    const fp = foldPopulation(rows, 5);
+    A('404 A3: the planned count is kept, never replaced by the scored one', fp.planned === 5, String(fp.planned));
+    A('404 A3: the scored count is the folds that produced a score', fp.scored === 2, String(fp.scored));
+    A('404 A3: a refused fold is COUNTED, not filtered away', fp.refused === 1, String(fp.refused));
+    const rf0 = (fp.refusedFolds || [])[0] || {};
+    A('404 A3: the refusal names the fold and its reason', rf0.fold === 1 && /no candidate scored/.test(String(rf0.reason)), JSON.stringify(rf0));
+    A('404 A3: a fold neither arm produced reads as unaccounted', fp.unaccounted === 2, String(fp.unaccounted));
+    A('404 A3: every fold scored leaves nothing unaccounted', foldPopulation([{ fold: 0, best: {} }], 1).unaccounted === 0);
+    const bad = foldPopulation(null, 5);
+    A('404 A3: an absent row set is null throughout, never a zero', bad.planned === null && bad.scored === null && bad.refused === null);
+    A('404 A3: a non-finite plan refuses too', foldPopulation([], Number.NaN).planned === null);
+  })();
 
   /* ── TRUNCATION DETECTION — the corpus arrives over ~40 h, so the builder runs while files are
      being written, and a short EDF parses FINE into a night silently missing its last hours. */
@@ -1140,9 +1260,16 @@ function main(argv) {
     const tr = pick(f.fit),
       te = pick(f.held);
     const stds = {};
+    const covRefused = [];
     let best = null;
     for (const cov of Object.keys(COVARIATES)) {
       stds[cov] = fitStandardiser(tr, cov);
+      /* ∅ A family whose standardiser saw no covariate value is not searched, and it is NAMED —
+         searching it scored every point against a fabricated centre (see `evalPoint`). */
+      if (cov !== 'none' && !(stds[cov].n > 0)) {
+        covRefused.push(cov + ' (standardiser over 0 value(s))');
+        continue;
+      }
       const grid = cov === 'none' ? { ...GRID, b: [0] } : GRID;
       const c1 = searchFamily(tr, grid, cov, stds[cov]);
       if (!c1) continue;
@@ -1150,7 +1277,12 @@ function main(argv) {
       if (!best || c2.score < best.score) best = c2;
     }
     const constBest = searchFamily(tr, { ...GRID, b: [0] }, 'none', stds.none);
-    if (!best || !constBest) return null;
+    if (!best || !constBest)
+      return {
+        fold: fi,
+        refused: best ? 'no nested constant null scored on the training part' : 'no candidate scored on the training part',
+        covRefused
+      };
     const hw = evalPoint(ctx, te, best, stds[best.cov], blFor);
     const hc = evalPoint(ctx, te, constBest, stds.none, blFor);
     const hd = evalPoint(ctx, te, { ...DEFAULT, a: DEFAULT.dropPct, b: 0, cov: 'none' }, stds.none, blFor);
@@ -1166,6 +1298,15 @@ function main(argv) {
       best,
       std: stds[best.cov],
       constBest,
+      covRefused,
+      /* ∅ THE WINNER'S OWN POPULATION. `searchFamily` has carried `n` on every candidate since it
+         was written, and no surface read it, so a fold whose winner scored 3 records read beside one
+         that scored 90. These four are the counts the four scores above were taken over.
+         Shrike report 404 A2. */
+      n: best.n,
+      heldFunctionN: hw.n,
+      heldConstantN: hc.n,
+      heldShippedN: hd.n,
       heldFunction: hw.score,
       heldConstant: hc.score,
       heldShipped: hd.score,
@@ -1174,8 +1315,12 @@ function main(argv) {
     };
   };
 
-  const results = folds.map(runFold).filter(Boolean);
+  const foldRows = folds.map(runFold);
+  const foldPop = foldPopulation(foldRows, K);
+  const results = foldRows.filter((r) => r && !r.refused);
   if (process.stderr.isTTY) process.stderr.write('\r' + ' '.repeat(24) + '\r');
+  if (foldPop.refused)
+    console.log(`  ${foldPop.refused} of ${K} fold(s) scored NOTHING and are in no median below, by name: ` + foldPop.refusedFolds.map((r) => `fold ${r.fold} (${r.reason})`).join(' · '));
   if (!results.length) {
     console.log('⊘ no fold produced a score — refusing to report a winner');
     return 0;
@@ -1184,6 +1329,9 @@ function main(argv) {
     const v = a.filter((x) => x != null).sort((x, y) => x - y);
     return v.length ? +v[Math.floor(v.length / 2)].toFixed(3) : null;
   };
+  /* Every median below names the folds it was taken over: `med` drops a null silently, so a median
+     over 2 of 5 folds printed the same way as one over 5. */
+  const medN = (a) => a.filter((x) => x != null).length;
   const spread = (a) => {
     const v = a.filter((x) => x != null).sort((x, y) => x - y);
     return v.length ? +(v[v.length - 1] - v[0]).toFixed(3) : null;
@@ -1198,7 +1346,9 @@ function main(argv) {
 
   const out = {
     records: all.length,
-    folds: K,
+    /* ∅ `folds: K` named the PLAN, and every median beside it was taken over the folds that scored.
+       The object names both, and the refused folds by number and reason. */
+    folds: foldPop,
     grid: gridName,
     objective: 'median |computed − expert| events/h, expert filtered to the SAME per-night depth',
     materialGainEventsPerHour: MATERIAL_GAIN,
@@ -1206,20 +1356,13 @@ function main(argv) {
     heldDetectorAtShippedParams: med(results.map((r) => r.heldShipped)),
     heldConstant: med(results.map((r) => r.heldConstant)),
     heldFunction: med(results.map((r) => r.heldFunction)),
-    gainOverConstant: { median: medGain, spreadAcrossFolds: gainSpread, perFold: gains },
+    heldDetectorAtShippedParamsOverFolds: medN(results.map((r) => r.heldShipped)),
+    heldConstantOverFolds: medN(results.map((r) => r.heldConstant)),
+    heldFunctionOverFolds: medN(results.map((r) => r.heldFunction)),
+    gainOverConstant: { median: medGain, spreadAcrossFolds: gainSpread, overFolds: medN(gains), perFold: gains },
     covariateVotes: covVotes,
     material: medGain != null && medGain >= MATERIAL_GAIN && gainSpread != null && gainSpread < medGain,
-    perFold: results.map((r) => ({
-      fold: r.fold,
-      cov: r.best.cov,
-      a: r.best.a,
-      b: r.best.b,
-      minSec: r.best.minSec,
-      WIN: r.best.WIN,
-      pct: r.best.pct,
-      heldFunction: r.heldFunction,
-      heldConstant: r.heldConstant
-    })),
+    perFold: results.map(perFoldRow),
     clamps: CLAMPS
   };
   if (json) {
@@ -1228,7 +1371,7 @@ function main(argv) {
   }
 
   console.log('\n' + paint('DESATURATION CRITERION — fitted as a FUNCTION, k-fold cross-validated', C.B) + '\n');
-  console.log(paint(`  ${all.length} records · ${K}-fold · grid: ${gridName}`, C.d));
+  console.log(paint(`  ${all.length} records · ${K}-fold planned, ${foldPop.scored} scored` + (foldPop.refused ? `, ${foldPop.refused} refused` : '') + ` · grid: ${gridName}`, C.d));
   console.log(paint('  objective: median |computed − expert| events/h · reference PINNED at ODI-4', C.d));
   console.log(paint('  ⚠️ this optimises detectDesatEvents, NOT the shipped ODI-4 (3.4x lower via processNight)', C.y));
   console.log(paint('  the expert side moves WITH each night’s threshold; the standardiser is fitted per fold', C.d) + '\n');
@@ -1244,7 +1387,7 @@ function main(argv) {
   );
   console.log(
     '  ' +
-      paint('covariate chosen per fold:', C.d) +
+      paint(`covariate chosen per scored fold (${foldPop.scored} of ${K}):`, C.d) +
       ' ' +
       Object.entries(covVotes)
         .map(([k2, v]) => `${k2}×${v}`)
@@ -1268,8 +1411,11 @@ function main(argv) {
     );
   else {
     console.log(paint(`  Function beats the constant by ${medGain.toFixed(3)} events/h (median across folds), spread ${gainSpread.toFixed(3)}`, C.g));
-    console.log('  ' + paint('model (fold 0):', C.d) + ' ' + paint(describeModel(results[0].best, results[0].std), C.B));
-    if (topCov && topCov[1] < K) console.log(paint(`  ⚠️ the covariate was not unanimous (${topCov[0]} in ${topCov[1]} of ${K} folds) — treat the FORM as tentative`, C.y));
+    console.log('  ' + paint(`model (fold ${results[0].fold}, ${results[0].n} record(s)):`, C.d) + ' ' + paint(describeModel(results[0].best, results[0].std), C.B));
+    /* The denominator is the SCORED folds, never the planned ones: a refused fold did not vote for
+       another family, it did not vote, and reading it as dissent understates the agreement. */
+    if (topCov && topCov[1] < foldPop.scored)
+      console.log(paint(`  ⚠️ the covariate was not unanimous (${topCov[0]} in ${topCov[1]} of ${foldPop.scored} scored folds) — treat the FORM as tentative`, C.y));
   }
   console.log(paint('\n  ⚠️ §P5 gates PUBLICATION of these numbers, not their measurement.', C.d));
   return 0;
