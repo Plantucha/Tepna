@@ -186,9 +186,6 @@
     } catch {}
   }
 
-  function popNorms(sex) {
-    return sex === 'F' ? { h: 163, w: 71 } : { h: 177, w: 86 };
-  }
   function altVO2Factor(elev) {
     return elev <= 1500 ? 1 : +(1 - (0.0033 * (elev - 1500)) / 100).toFixed(3);
   }
@@ -517,19 +514,6 @@
     b.style.display = open ? 'none' : 'block';
     if (btn) btn.textContent = open ? '▼ expand' : '▲ collapse';
   }
-  function applyNorms(ideal) {
-    // Element-existence guard (PROFILE-DOM-READ-AUDIT §2/§5): under the unified panel the
-    // legacy ppgHeight/ppgWeight inputs are gone — a bare `.value=` write would throw.
-    const hEl = $('ppgHeight'),
-      wEl = $('ppgWeight');
-    if (!hEl || !wEl) return;
-    const p = getProfile();
-    const n = popNorms(p.sex);
-    hEl.value = n.h;
-    wEl.value = ideal ? +(22.5 * (n.h / 100) ** 2).toFixed(1) : n.w;
-    saveProfile();
-    if (reRenderFn) reRenderFn();
-  }
   function init(reRender) {
     reRenderFn = reRender;
     loadProfile();
@@ -547,5 +531,5 @@
   }
 
   global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero };
-  Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle, ppgApplyNorms: applyNorms });
+  Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
