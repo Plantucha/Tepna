@@ -980,6 +980,17 @@
        same rule `dex-profile.js` `basisOf` applies to every derived body number. The names travel
        in the reason, so a reader learns WHICH term is absent and not merely that something is. */
     const _bapPop = ['age', 'sbp', 'dbp', 'weight', 'height'].filter((f) => _p[f + 'Known'] !== true);
+    /* ∅ — THE SAME SUBSTITUTED AGE REACHES THE VO2 FAMILY, and the Baevsky census could not see
+       it. `d_bap` refuses an unentered age above, while `d_vo2_base` read the same `_p.age` through
+       Tanaka and published 15.3 x 178.6/62 = 44.07 ml/kg/min for a wearer who entered no age at
+       all — then `d_vo2_hrv`, the 7-day mean, the GT delta, the fitness category and three charts
+       carried that number on. `hrvdex-profile.js` already refuses the panel's own VO2 rows on
+       `_dv.age`, and its inference road already withholds a VO2 prefill that rests on the default
+       age (`_vo2RestsOnDefaultAge`). The per-night column had no such test, so one app answered the
+       same question two ways. The refusal is the node's own established answer for a SUBSTITUTED
+       input, and 2026-09-17 agrees: a substituted term is not reduced coverage, it is a different
+       quantity. The reason names the term, as the Baevsky one does. */
+    const _vo2AgeSub = _p.ageKnown !== true;
     const _rows = rowsArg || allRows;
     _rows.forEach((r, i, arr) => {
       // SIGNAL-ADAPTER-FOLLOWUPS-V §1: ONE predicate for "the Welltory black-box subjective
@@ -1200,7 +1211,13 @@
          but the two are now different states in the code rather than one coerced zero. */
       const _altFR = p_prof.elev == null || !isFinite(p_prof.elev) ? 1 : p_prof.elev <= 1500 ? 1 : Math.max(0.55, 1 - ((p_prof.elev - 1500) / 300) * 0.01);
       // Method 1: Uth-Sørensen (2004) — resting HR ratio, altitude-corrected
-      r.d_vo2_base = r._hr > 0 ? 15.3 * (hrmax_tanaka / r._hr) * _altFR : NaN;
+      /* ∅ WHY d_vo2_base IS ABSENT, when it is: no resting heart rate, or a Tanaka HRmax over a
+         profile age we substituted. An ACCEPTED manual HRmax replaces Tanaka, and age then enters
+         this estimate nowhere — so the test is on the HRmax that was USED and never on the profile
+         alone. That is the same distinction `_vo2RestsOnDefaultAge` draws in `hrvdex-profile.js`,
+         read per row here because the plausibility gate reads this row's own heart rate. */
+      r._vo2Reason = !(r._hr > 0) ? 'no-hr' : _vo2AgeSub && hrmax_tanaka === _tanakaR ? 'profile-population-default:age' : null;
+      r.d_vo2_base = r._vo2Reason ? NaN : 15.3 * (hrmax_tanaka / r._hr) * _altFR;
       // Method 2: HRV-adjusted — rMSSD modulation ±8% band
       const ln_rmssd_ref = 3.7;
       /* §∅ — AN ABSENT rMSSD CANNOT CARRY AN HRV MODULATION, AND 1 IS NOT "NO MODULATION" HERE.
@@ -1226,7 +1243,11 @@
       r.d_vo2_roll7_n = vo2_win.length ? vo2_win.length : null;
       // VO2max fitness category for age 49 male
       // <35 Poor, 35-40 Fair, 41-44 Good, 45-49 Excellent, ≥50 Superior
-      r.d_vo2_cat = isNaN(r.d_vo2_hrv) ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
+      /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
+         road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
+         reason field of its own: the column is a string whose absent form is already '—', and the
+         VO2 reason beside it names the term. */
+      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
       // Delta from user-entered VO2max ground truth
       r.d_vo2_delta = !isNaN(r.d_vo2_hrv) && _p.vo2gt > 0 ? r.d_vo2_hrv - _p.vo2gt : NaN; // NaN when no GT entered
 
