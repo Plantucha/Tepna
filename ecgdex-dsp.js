@@ -3448,7 +3448,19 @@
       epochSec: ECG_STAGE_EPOCH_S,
       /* Whether the effort block carried anything, so a surface can say "no breathing series" rather
          than leave a reader to infer it from a slightly worse hypnogram. */
-      effort: resp ? { axis: resp.axis, fs: resp.fs, bins: resp.bins, binsMeasured: resp.binsMeasured } : null,
+      /* §∅ — AND HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL. The block accepts a window that is
+         half absent samples and fills each one with a 0, because the fit read the series that way. So a
+         column is a number over a window that may be part fill, and `windowCoverage` is the share that
+         was real. An absent block answers null, and so does a window that measured no epoch. */
+      effort: resp
+        ? {
+            axis: resp.axis,
+            fs: resp.fs,
+            bins: resp.bins,
+            binsMeasured: resp.binsMeasured,
+            windowCoverage: F.respCoverageSummary(X.coverage ? X.coverage.resp : null)
+          }
+        : null,
       modelSha16: (model.source && model.source.sha256_16) || null
     };
   }

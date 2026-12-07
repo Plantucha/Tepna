@@ -57,6 +57,15 @@
  * A measured 0 is a legal value in every one of these columns, so the tests read
  * finiteness and never truthiness. The conversion of NaN to the suite's `null`
  * happens one layer out, where the contract is JSON.
+ *
+ * ── THE EFFORT WINDOW CARRIES ITS OWN COVERAGE ────────────────────────────
+ * An effort window of at least half real samples is accepted, and every absent
+ * sample inside it becomes a 0 before the periodogram. The fit read the series
+ * that way, so the arithmetic stays and the column keeps its value. The SHARE of
+ * real samples now rides out beside the columns, in the `coverage` field of
+ * `respExtract`, `nightFeatures` and `ecgLineInputs`. A reader of one of those
+ * columns reads how much of its window was fill. A skipped epoch keeps NaN
+ * there, because it measured no share at all.
  */
 
 (function (root) {
@@ -480,6 +489,9 @@
 
   const cv = (a) => (a.length >= 4 && mean(a) > 0 ? std(a) / mean(a) : NaN);
 
+  /* The two effort window half-widths, in seconds: 150 s and 300 s of signal per epoch. */
+  const RESP_WINS = [75, 150];
+
   function respExtract(night) {
     const s = night.signals.resp;
     if (!s || !s.data) return null;
@@ -493,7 +505,7 @@
         return c;
       },
       H = {};
-    for (const h of [75, 150]) {
+    for (const h of RESP_WINS) {
       const w = 2 * h;
       H[h] = {
         rate: add(`rate@${w}s`),
@@ -509,25 +521,32 @@
     }
     const ev = add('drops@10m'),
       frac = add('drop.frac@10m');
-    if (s.data.length < s.fs * 600) return { names, cols }; // present but too short: NaN columns, never zeros
+    /* Built before the two refusals below, so a present but unusable series answers an all-NaN share
+       rather than no record at all. A share of 0 would read as a window of pure fill (§∅). */
+    const coverage = { winS: RESP_WINS.map((h) => 2 * h), finFrac: {} };
+    for (const h of RESP_WINS) coverage.finFrac[2 * h] = new Float64Array(n).fill(NaN);
+    if (s.data.length < s.fs * 600) return { names, cols, coverage }; // present but too short: NaN columns, never zeros
     const x2 = to2Hz(s.data, s.fs),
       base = runningMean(x2, 20), // 10 s: removes posture drift and belt wander
       hp = Float64Array.from(x2, (v, i) => v - base[i]),
       f = finite(Array.from(hp)).sort((a, b) => a - b);
-    if (f.length < 1200) return { names, cols };
+    if (f.length < 1200) return { names, cols, coverage };
     const med = quantile(f, 0.5),
       iqr = quantile(f, 0.75) - quantile(f, 0.25) || 1,
       z = Float64Array.from(hp, (v) => (Number.isFinite(v) ? (v - med) / iqr : NaN)),
       sm = runningMean(z, 2); // 1 s smoothing before breath detection
     const beats = night.signals.ecg; // { t, nn, ok, amp } when an ECG block was requested
-    for (const h of [75, 150]) {
+    for (const h of RESP_WINS) {
       const { rate, bp, pkr, sent, ticv, acv, tirate, lag1, coh } = H[h];
+      const covF = coverage.finFrac[2 * h];
       for (let i = 0; i < n; i++) {
         const c = i * EPOCH_S + EPOCH_S / 2,
           a = Math.max(0, (c - h) * 2),
           b = Math.min(z.length, (c + h) * 2),
           seg = z.subarray(a, b);
-        if (b - a < 4 * h || finFrac(seg) < 0.5) continue;
+        const fin = finFrac(seg);
+        if (b - a < 4 * h || fin < 0.5) continue;
+        covF[i] = fin; // the share of this window that was real signal, before the fill below
         const segF = Float64Array.from(seg, (v) => (Number.isFinite(v) ? v : 0));
         bp[i] = bandPowerT(segF, 0.1 / 2, 0.5 / 2);
         const pk = peakHz(segF, 0.1, 0.5);
@@ -589,7 +608,29 @@
       ev[i] = cnt;
       frac[i] = low / seg.length;
     }
-    return { names, cols };
+    return { names, cols, coverage };
+  }
+
+  /* One row per effort window: how many epochs it measured, and how much real signal those windows held.
+   An absent record answers null, and a window that measured nothing answers null for each share. A block
+   that never ran measured no share, so neither case may read as a 0 (§∅). */
+  function respCoverageSummary(cov) {
+    if (!cov || !cov.finFrac || !cov.winS) return null;
+    const out = [];
+    for (const w of cov.winS) {
+      const a = cov.finFrac[w],
+        v = a ? finite(Array.from(a)).sort((p, q) => p - q) : [];
+      let filled = 0;
+      for (const x of v) if (x < 1) filled++;
+      out.push({
+        windowS: w,
+        epochsMeasured: v.length,
+        epochsWithFill: v.length ? filled : null,
+        minFinFrac: v.length ? v[0] : null,
+        medianFinFrac: v.length ? quantile(v, 0.5) : null
+      });
+    }
+    return out;
   }
 
   function periodogram2(a) {
@@ -774,17 +815,20 @@
   }
 
   /* A night's feature matrix: the requested blocks (each with context) + time of night. Refuses an
-   unimplemented block by name. Returns { names, X: Float32Array(n*k), k }. */
+   unimplemented block by name. Returns { names, X: Float32Array(n*k), k, coverage } — `coverage` holds
+   one record per block that reported the share its windows measured, keyed by the block name. */
   function nightFeatures(night, blockNames) {
     const n = night.nEpochs,
       names = [],
-      cols = [];
+      cols = [],
+      coverage = {};
     for (const b of blockNames) {
       const B = BLOCKS[b];
       if (!B) throw new Error(`unknown feature block "${b}"`);
       if (!B.implemented) throw new Error(`feature block "${b}" is declared but NOT IMPLEMENTED`);
       const raw = B.extract(night);
       if (raw) {
+        if (raw.coverage) coverage[b] = raw.coverage; // the share each window held travels beside the columns
         const ctx = B.raw ? raw : withContext(raw, n); // v37F: a raw block's columns enter as they are
         names.push(...ctx.names);
         cols.push(...ctx.cols);
@@ -799,15 +843,16 @@
     const k = cols.length,
       X = new Float32Array(n * k);
     for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) X[i * k + j] = cols[j][i];
-    return { names, X, k };
+    return { names, X, k, coverage };
   }
 
   /* The inputs of the ECG line, as the fit read them: two caches side by side.
    (1) blocks ecg-hrv and ecg-delta with context, then time_of_night: 261 columns.
    (2) block resp with context, then time_of_night again: 96 columns. In the fit this cache was built WITHOUT the beat series, so the
        five columns of resp.coh.nn@300s are never measured; the port must leave them absent in the same way.
-   night = { nEpochs, signals: { ecg: { t, nn, ok, amp } or absent, resp: { fs, data } or absent } }. Returns { names, X, k } with X a
-   Float32Array of nEpochs * 357, NaN = not measured. */
+   night = { nEpochs, signals: { ecg: { t, nn, ok, amp } or absent, resp: { fs, data } or absent } }. Returns { names, X, k, coverage }
+   with X a Float32Array of nEpochs * 357, NaN = not measured. `coverage.resp` holds the share of real samples each effort
+   window carried, and `respCoverageSummary` reduces it to one row per window. */
   function ecgLineInputs(night) {
     const a = nightFeatures({ nEpochs: night.nEpochs, signals: { ecg: night.signals.ecg } }, ['ecg-hrv', 'ecg-delta']);
     const b = nightFeatures({ nEpochs: night.nEpochs, signals: { resp: night.signals.resp } }, ['resp']);
@@ -818,7 +863,7 @@
       X.set(a.X.subarray(i * a.k, (i + 1) * a.k), i * k);
       X.set(b.X.subarray(i * b.k, (i + 1) * b.k), i * k + a.k);
     }
-    return { names: a.names.concat(b.names), X, k };
+    return { names: a.names.concat(b.names), X, k, coverage: Object.assign({}, a.coverage, b.coverage) };
   }
 
   root.ECGFEAT = {
@@ -834,6 +879,8 @@
     withContext: withContext,
     blockLayout: blockLayout,
     nightFeatures: nightFeatures,
-    ecgLineInputs: ecgLineInputs
+    ecgLineInputs: ecgLineInputs,
+    RESP_WINS: RESP_WINS,
+    respCoverageSummary: respCoverageSummary
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

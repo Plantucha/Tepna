@@ -159731,6 +159731,24 @@
       T.ok('6 · with no accelerometer the answer names the absent effort block', run.err ? false : run.effort === null, JSON.stringify(run.effort));
       var withEffort = E.ecgFormulaStages(stub, beats160, E.strapEffort(synthAcc(1)), 160 * 30);
       T.ok('6 · with one, the answer names the axis it read', !withEffort.err && withEffort.effort && withEffort.effort.axis === 'y', JSON.stringify(withEffort.effort));
+      /* ECR-A3 · AND HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL. The block fills an absent
+         sample with a 0 inside an accepted window, so a column may be part fill. The share rides on
+         the answer. This strap series is 400 s of a 4800 s night, which windows no epoch at all, so
+         every share here is an absence and the group above holds the measured case. */
+      T.ok(
+        'ECR-A3 6 · …and one coverage row per effort window',
+        !withEffort.err && withEffort.effort && Array.isArray(withEffort.effort.windowCoverage) && withEffort.effort.windowCoverage.length === 2,
+        JSON.stringify(withEffort.effort && withEffort.effort.windowCoverage)
+      );
+      T.ok(
+        '§∅ 6 · a 400 s strap series windows no epoch of this night, so each share reads null and never 0',
+        !withEffort.err &&
+          withEffort.effort &&
+          withEffort.effort.windowCoverage.every(function (r) {
+            return r.epochsMeasured === 0 && r.epochsWithFill === null && r.minFinFrac === null && r.medianFinFrac === null;
+          }),
+        JSON.stringify(withEffort.effort && withEffort.effort.windowCoverage)
+      );
       T.ok('6 · CONTROL · and the absent-effort night still scored, so the block is additive and not required', run.err ? false : run.scored > 0, String(run.scored));
 
       /* ── 7 · §∅ · A NIGHT WITH NO USABLE BEAT NAMES THE NIGHT ────────────────────────────────
@@ -159932,6 +159950,142 @@
       T.ok('11 · the page states that this project modified no data set', /modified none of them/.test(pageFlat), 'the notice makes no statement of modification, which CC BY 4.0 §3(a)(1) asks for');
       T.ok('11 · …and it gives the ODC-By sentence verbatim', /this page contains information from/.test(pageFlat), 'ODC-By 1.0 §4.3 asks for its own sentence');
       T.ok('11 · …and it points at the table that holds the versions and the identifiers', pageFlat.indexOf('THIRD-PARTY.md') >= 0, 'the notice names no authority for its own rows');
+    });
+    /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
+       Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
+       accepts a window of at least half real samples, and it replaces every absent sample inside
+       that window with a 0 before the periodogram. The fit read the series that way, so the
+       arithmetic stays: the coefficients a model file holds describe THAT quantity. What was absent
+       is the SHARE, so a reader of a column could not tell a full window from a half-filled one.
+       The block now reports the share beside the columns, the DSP publishes it on its `effort`
+       object, and the 357 columns stay bit-identical (the parity group above holds every cell). */
+    group('ECGDex effort coverage — the share of real signal rides out beside the window the block filled (ECR-A3)', 'ecgdex-stage-features · ecgdex-dsp · absence · §∅', function (T) {
+      var F = env.ECGFEAT;
+      T.ok('the feature block reached this lane', !!F && !!F.BLOCKS && typeof F.respCoverageSummary === 'function', 'ECGFEAT=' + !!F);
+      if (!F || !F.BLOCKS || typeof F.respCoverageSummary !== 'function') return;
+
+      /* A 0.25 Hz chest series at 25 samples a second, with the absent spans given in seconds. The
+         absence is NaN at the sample, which is the one absent value this layer speaks. */
+      function respSig(secs, holes) {
+        var fs = 25,
+          n = secs * fs,
+          out = new Float64Array(n),
+          i,
+          h;
+        for (i = 0; i < n; i++) {
+          var t = i / fs,
+            hole = false;
+          for (h = 0; h < holes.length; h++) if (t >= holes[h][0] && t < holes[h][1]) hole = true;
+          out[i] = hole ? NaN : Math.sin(2 * Math.PI * 0.25 * t);
+        }
+        return { fs: fs, data: out };
+      }
+      var N = 60; // 30 minutes, so both windows reach whole epochs away from the edges
+      function block(sig) {
+        return F.BLOCKS.resp.extract({ nEpochs: N, signals: { resp: sig } });
+      }
+      /* Epoch 30 is centred at 915 s, so its 150 s window is 840 s to 990 s and the first absent
+         span takes 30 s of it: a share of exactly 0.8. Epoch 51 is centred at 1545 s, so the second
+         span takes 120 s of its 150 s window: a share of 0.2, under the block's half-covered floor. */
+      var holed = block(
+          respSig(1800, [
+            [900, 930],
+            [1500, 1620]
+          ])
+        ),
+        clean = block(respSig(1800, []));
+      var idxRate = holed ? holed.names.indexOf('resp.rate@150s') : -1;
+
+      /* ── 1 · THE RECORD IS THERE, AND IT IS SHAPED LIKE THE WINDOWS ─────────────────────────── */
+      T.ok('1 · the block answers a coverage record beside its columns', !!holed && !!holed.coverage && !!holed.coverage.finFrac, holed ? JSON.stringify(!!holed.coverage) : 'no block');
+      T.eq('1 · …one entry per window, in seconds of signal', JSON.stringify(holed.coverage.winS), '[150,300]');
+      T.ok(
+        '1 · …and each entry is as long as the night is epochs',
+        holed.coverage.finFrac[150].length === N && holed.coverage.finFrac[300].length === N,
+        holed.coverage.finFrac[150].length + ' and ' + holed.coverage.finFrac[300].length + ' of ' + N
+      );
+      T.ok('1 · the column name this group reads is in the block', idxRate >= 0, 'resp.rate@150s index ' + idxRate);
+
+      /* ── 2 · A PART-FILLED WINDOW KEEPS ITS NUMBER AND NAMES ITS SHARE ──────────────────────── */
+      T.ok('2 · a window a 30 s absence cut reports the share that was real', Math.abs(holed.coverage.finFrac[150][30] - 0.8) < 1e-9, String(holed.coverage.finFrac[150][30]));
+      T.ok('2 · …and the column over that window still carries a number, because the fill ran', Number.isFinite(holed.cols[idxRate][30]), String(holed.cols[idxRate][30]));
+      T.ok('2 · CONTROL · the same epoch of the same night with no absence reads a full share', clean.coverage.finFrac[150][30] === 1, String(clean.coverage.finFrac[150][30]));
+
+      /* ── 3 · §∅ · A SKIPPED EPOCH MEASURED NO SHARE, SO IT IS NaN AND NEVER 0 ───────────────── */
+      T.ok('§∅ 3 · an epoch under the half-covered floor carries no column', Number.isNaN(holed.cols[idxRate][51]), String(holed.cols[idxRate][51]));
+      T.ok('§∅ 3 · …and no share either: it is NaN, not the 0 a reader would read as pure fill', Number.isNaN(holed.coverage.finFrac[150][51]), String(holed.coverage.finFrac[150][51]));
+      T.ok(
+        '§∅ 3 · CONTROL · that epoch of the absence-free night IS measured, so the leg above is not vacuous',
+        clean.coverage.finFrac[150][51] === 1 && Number.isFinite(clean.cols[idxRate][51]),
+        String(clean.coverage.finFrac[150][51])
+      );
+
+      /* ── 4 · §∅ · A SERIES TOO SHORT TO WINDOW ANSWERS A RECORD OF ABSENCES ─────────────────── */
+      var shortRun = block(respSig(300, []));
+      T.ok(
+        '4 · a present but too-short series still answers a record, never nothing',
+        !!shortRun && !!shortRun.coverage && !!shortRun.coverage.finFrac,
+        shortRun ? JSON.stringify(!!shortRun.coverage) : 'no block'
+      );
+      T.ok(
+        '§∅ 4 · …and every share in it is NaN, because the block windowed no epoch',
+        Array.from(shortRun.coverage.finFrac[150]).every(Number.isNaN) && Array.from(shortRun.coverage.finFrac[300]).every(Number.isNaN),
+        'a finite share appears in a night the block refused'
+      );
+
+      /* ── 5 · §∅ · AN ABSENT SERIES REPORTS NO SHARE AT ALL ─────────────────────────────────── */
+      T.eq('§∅ 5 · a night with no effort series answers no block, so there is no record to read', F.BLOCKS.resp.extract({ nEpochs: N, signals: {} }), null);
+      T.eq('§∅ 5 · …and the summary of an absent record is null, never an empty row of zeros', F.respCoverageSummary(null), null);
+      T.eq('§∅ 5 · …and so is the summary of a record with no shares in it', F.respCoverageSummary({ winS: [150] }), null);
+
+      /* ── 6 · THE SUMMARY COUNTS WHAT THE ARRAY HOLDS ────────────────────────────────────────── */
+      var sum = F.respCoverageSummary(holed.coverage),
+        cleanSum = F.respCoverageSummary(clean.coverage);
+      T.eq('6 · one row per window', sum.length, 2);
+      T.eq('6 · …and each row names its window in seconds', sum[0].windowS + ' ' + sum[1].windowS, '150 300');
+      var hand = { measured: 0, filled: 0, min: 1 };
+      Array.from(holed.coverage.finFrac[150]).forEach(function (v) {
+        if (Number.isFinite(v)) {
+          hand.measured++;
+          if (v < 1) hand.filled++;
+          if (v < hand.min) hand.min = v;
+        }
+      });
+      T.eq('6 · the epochs it counts are the epochs the array holds', sum[0].epochsMeasured, hand.measured);
+      T.eq('6 · …and the part-filled ones are the shares under one', sum[0].epochsWithFill, hand.filled);
+      T.ok('6 · …and the smallest share is the smallest the array holds', Math.abs(sum[0].minFinFrac - hand.min) < 1e-12, sum[0].minFinFrac + ' vs ' + hand.min);
+      T.ok('6 · the median share sits between the smallest and a full window', sum[0].medianFinFrac >= sum[0].minFinFrac && sum[0].medianFinFrac <= 1, String(sum[0].medianFinFrac));
+      T.ok(
+        '6 · CONTROL · the absence-free night reports no part-filled window at all',
+        cleanSum[0].epochsMeasured > 0 && cleanSum[0].epochsWithFill === 0 && cleanSum[0].minFinFrac === 1,
+        JSON.stringify(cleanSum[0])
+      );
+      T.ok(
+        '§∅ 6 · a window that measured no epoch answers null for each share, never 0',
+        F.respCoverageSummary(shortRun.coverage).every(function (r) {
+          return r.epochsMeasured === 0 && r.epochsWithFill === null && r.minFinFrac === null && r.medianFinFrac === null;
+        }),
+        JSON.stringify(F.respCoverageSummary(shortRun.coverage))
+      );
+
+      /* ── 7 · THE RECORD TRAVELS OUT, AND IT ADDS NO COLUMN ──────────────────────────────────── */
+      var li = F.ecgLineInputs({
+        nEpochs: N,
+        signals: {
+          ecg: null,
+          resp: respSig(1800, [
+            [900, 930],
+            [1500, 1620]
+          ])
+        }
+      });
+      T.eq('7 · the line still reads 357 columns, so the record moved no contract', li.names.length, 357);
+      T.eq('7 · …and the column count agrees with the names', li.k, 357);
+      T.ok('7 · the record reaches the line keyed by its block', !!li.coverage && !!li.coverage.resp, JSON.stringify(li.coverage ? Object.keys(li.coverage) : null));
+      T.ok('7 · …carrying the same share the block measured', Math.abs(li.coverage.resp.finFrac[150][30] - 0.8) < 1e-9, String(li.coverage.resp.finFrac[150][30]));
+      var liNoResp = F.ecgLineInputs({ nEpochs: N, signals: { ecg: null, resp: null } });
+      T.eq('§∅ 7 · a line over no effort series carries no effort record', liNoResp.coverage.resp, undefined);
+      T.eq('§∅ 7 · …and it is still 357 columns wide', liNoResp.names.length, 357);
     });
 
     /* ════ OxyDex — THE OXIMETRY STAGE FORMULA (PR 1 of OXYDEX-STAGE-FORMULA-2026-11-29) ══════════
