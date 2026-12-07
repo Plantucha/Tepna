@@ -160,7 +160,7 @@
    "occurrence": 0,
    "surveyLine": 587,
    "state": "fixed",
-   "note": "fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered. Re-read 2026-10-05 (Wren)"
+   "note": "fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: the recorded snippet collapses a multi-statement line, and `or b\"\"` is still present, 6 occurrences in the file (re-read 2026-12-06). That half is NOT covered by #3042 and the capture-host lane owns it."
   },
   {
    "key": "176fd0f4a762",
@@ -996,7 +996,7 @@
    "occurrence": 0,
    "surveyLine": 187,
    "state": "fixed",
-   "note": "fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read. Re-read 2026-10-05 (Wren)"
+   "note": "fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: `or b\"\"` is still present at this very line, `parse_settings_response(await cp.send(...) or b\"\")` (re-read 2026-12-06, 1 occurrence in the file). That half is NOT covered by #3042 and the capture-host lane owns it."
   },
   {
    "key": "dc5852859e57",

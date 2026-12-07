@@ -32,7 +32,8 @@
 // Every class carries a `why`, because an abstention with an empty reason reads as a clearance.
 //
 // Usage:
-//   node tools/corpus-reads.mjs                 # classify every tool under tools/
+//   node tools/corpus-reads.mjs                 # classify every top-level .mjs/.js under tools/,
+//                                               # and state the remainder the walk passed over
 //   node tools/corpus-reads.mjs --json
 //   node tools/corpus-reads.mjs --class enumerates
 //   node tools/corpus-reads.mjs --selftest
@@ -1219,6 +1220,37 @@ export function scanDir(dir) {
   return rows;
 }
 
+/* ── THE REMAINDER OF ONE WALK (Shrike report 391, medium) ─────────────────────────────────────
+   `scanDir` walks ONE level and TWO extensions, and the usage line above says "every tool under
+   `tools/`". The difference was unstated: 85 of 481 tracked paths, the Python tools among them.
+   A population a reader cannot see is the shape this module exists to refuse, so the scan now
+   publishes what it passed over, by shape. The lister is injectable, so the selftest reads a
+   synthetic directory and no disk. */
+export function censusDir(dir, lister = (d) => readdirSync(d, { withFileTypes: true }).map((e) => ({ name: e.name, dir: e.isDirectory() }))) {
+  const entries = lister(dir);
+  const classified = entries.filter((e) => !e.dir && /\.(mjs|js)$/.test(e.name));
+  const otherExtension = entries.filter((e) => !e.dir && !/\.(mjs|js)$/.test(e.name)).map((e) => e.name);
+  const subdirs = entries
+    .filter((e) => e.dir)
+    .map((e) => ({ name: e.name, files: lister(join(dir, e.name)).filter((x) => !x.dir).length }))
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
+  const inSubdirs = subdirs.reduce((n, d) => n + d.files, 0);
+  return {
+    classified: classified.length,
+    entries: entries.length,
+    otherExtension,
+    subdirs,
+    passedOver: otherExtension.length + inSubdirs,
+    inSubdirs
+  };
+}
+
+/** One sentence for the census above. Every number carries its population. */
+export function censusLine(dir, c) {
+  const subs = c.subdirs.length ? c.subdirs.map((d) => `${d.name} ${d.files}`).join(', ') : 'none';
+  return `${dir}/ · ${c.classified} of ${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} one level deep classified · passed over ${c.passedOver}: ${c.otherExtension.length} of another extension · ${c.inSubdirs} file(s) in ${c.subdirs.length} subdirector${c.subdirs.length === 1 ? 'y' : 'ies'} (${subs})`;
+}
+
 const ARGV_SPEC = { valued: ['--class'], boolean: ['--json', '--selftest'] };
 
 function selftest() {
@@ -1483,9 +1515,47 @@ function selftest() {
   }
   if (!refused) bad++;
   console.log(`  ${refused ? '✓' : '✗'} a masked/raw pair of different lengths is refused, not blanked`);
+  /* ── THE CENSUS OF A WALK (report 391) ───────────────────────────────────────────────────────
+     A synthetic directory, so the legs read the arithmetic and no disk. The listing holds two
+     classified files, two of another extension, and one subdirectory of three files. */
+  const fakeTree = {
+    '/t': [
+      { name: 'a.mjs', dir: false },
+      { name: 'b.js', dir: false },
+      { name: 'c.py', dir: false },
+      { name: 'README.md', dir: false },
+      { name: 'sub', dir: true }
+    ],
+    '/t/sub': [
+      { name: 'x.mjs', dir: false },
+      { name: 'y.py', dir: false },
+      { name: 'z.txt', dir: false }
+    ]
+  };
+  const fakeLister = (d) => fakeTree[d] || [];
+  const c = censusDir('/t', fakeLister);
+  const counted = c.classified === 2 && c.entries === 5 && c.passedOver === 5 && c.inSubdirs === 3 && c.otherExtension.length === 2;
+  if (!counted) bad++;
+  console.log(`  ${counted ? '✓' : '✗'} the census counts the classified files and the remainder (${c.classified} classified, ${c.passedOver} passed over of ${c.entries} entries)`);
+  /* THE SENTENCE NAMES THE SUBDIRECTORIES, because a remainder a reader cannot locate is a number
+     with no population behind it. */
+  const line = censusLine('t', c);
+  const named = /sub 3/.test(line) && /passed over 5/.test(line) && /2 of 5 entries/.test(line);
+  if (!named) bad++;
+  console.log(`  ${named ? '✓' : '✗'} the census line names the subdirectory and both populations — ${line}`);
+  /* A MEASURED ZERO IS NOT AN ABSENCE: an empty directory passed over nothing, and the line says so. */
+  const empty = censusDir('/none', fakeLister);
+  const zeroed = empty.entries === 0 && empty.classified === 0 && empty.passedOver === 0 && /passed over 0:/.test(censusLine('none', empty));
+  if (!zeroed) bad++;
+  console.log(`  ${zeroed ? '✓' : '✗'} an empty directory reports a measured zero, never an absence`);
+  /* THE SIX CLASS NAMES ARE THE GUARD'S SET. The CLI refuses a value outside it with exit 2, and
+     this leg holds the set the refusal reads. */
+  const classes = TOOL_CLASSES.length === 6 && TOOL_CLASSES.every((n) => typeof n === 'string' && n.length > 0) && new Set(TOOL_CLASSES).size === 6;
+  if (!classes) bad++;
+  console.log(`  ${classes ? '✓' : '✗'} the six class names the --class guard reads are distinct — ${TOOL_CLASSES.join(', ')}`);
   /* The count is the point: `tools/selftest-all.mjs` reads PASS either way, and a suite quietly
      shrinking from nine legs to three is visible only in this number. */
-  const total = cases.length + 8;
+  const total = cases.length + 12;
   console.log(bad === 0 ? `all ${total} selftests passed` : `corpus-reads selftest: FAIL (${bad} of ${total})`);
   return bad === 0 ? 0 : 1;
 }
@@ -1495,13 +1565,25 @@ if (isCliEntry(import.meta.url)) {
   refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'tools/corpus-reads.mjs' });
   if (argv.includes('--selftest')) process.exit(selftest());
   const only = argv.includes('--class') ? argv[argv.indexOf('--class') + 1] : null;
-  const rows = scanDir(HERE).filter((r) => (only ? r.cls === only : true));
+  /* AN UNKNOWN CLASS NAME PRINTED NO ROW AND EXITED 0 — an empty answer that examined every tool
+     and matched none of them reads exactly like a clean population (report 391). */
+  if (only !== null && !TOOL_CLASSES.includes(only)) {
+    console.error(`✗ unknown --class ${JSON.stringify(only)} — the six classes are: ${TOOL_CLASSES.join(', ')}`);
+    process.exit(2);
+  }
+  /* ONE WALK FEEDS THE ROWS AND THE COUNTS. Two walks of one directory can offer two sets, and a
+     scored file must be one the published offer names — the rule this module holds other walkers
+     to (report 391). */
+  const all = scanDir(HERE);
+  const rows = only ? all.filter((r) => r.cls === only) : all;
+  const by = {};
+  for (const r of all) by[r.cls] = (by[r.cls] || 0) + 1; // absence-ok: a tally seeded at zero for a class not yet counted, never a measured value
+  const census = censusDir(HERE);
   if (argv.includes('--json')) {
-    console.log(JSON.stringify({ rows }, null, 2));
+    console.log(JSON.stringify({ dir: 'tools', classes: by, census, selected: rows.length, rows }, null, 2));
   } else {
-    const by = {};
-    for (const r of scanDir(HERE)) by[r.cls] = (by[r.cls] || 0) + 1;
     for (const r of rows) console.log(`${r.cls.padEnd(15)} ${r.tool}${r.why ? `  — ${r.why}` : ''}`);
-    console.log(`\n${TOOL_CLASSES.map((c) => `${c} ${by[c] || 0}`).join(' · ')}`);
+    console.log(`\n${TOOL_CLASSES.map((c) => `${c} ${by[c] || 0}`).join(' · ')} · ${all.length} classified${only ? ` · ${rows.length} shown for --class ${only}` : ''}`); // absence-ok: a class the one walk counted zero times IS a measured zero, and every class name sits in the population above
+    console.log(censusLine('tools', census));
   }
 }

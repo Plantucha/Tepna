@@ -1163,6 +1163,93 @@
       );
     });
 
+    /* ── HV-S1 · THE STATUS BAR IS TEXT, NOT MARKUP (Shrike report 381, medium) ───────────────────
+       `setStatus` concatenated its message into `innerHTML`, and `hrvdex-app.js` puts a capture
+       FILENAME in that message over a failed read. A file named `<img src=x onerror=…>.csv` then
+       rendered as a live element in the origin that holds the profile and the cached recording —
+       the threat `dex-escape.js` names in its own header. The function is SLICED OUT OF THE RENDER
+       FILE AND RUN over a recording element, so the leg reads the real statements. */
+    group('The HRVDex status bar renders a capture filename as text, never as markup', 'hrvdex-render · security · dex-escape', function (T) {
+      var src = (env.sources || {})['hrvdex-render.js'] || '';
+      var app = (env.sources || {})['hrvdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('hrvdex-render.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      /* THE SINK IS REACHABLE: the app still puts `file.name` in a status message. A leg that only
+         read the render file would stay green after the call site stopped passing a filename. */
+      var site = (app.match(/setStatus\('\\u26a0 Could not read[^\n]*/) || [''])[0];
+      T.ok('the app still puts a capture filename in a status message', /file\.name/.test(site), site ? site.slice(0, 120) : 'NO READ-REFUSAL setStatus CALL IN hrvdex-app.js');
+
+      var head = '\nfunction setStatus(';
+      var i = src.indexOf(head);
+      var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+      T.ok('ANTI-VACUITY · the setStatus slice is present', i >= 0 && j > i, i < 0 ? 'moved: ' + head : 'slice ends at ' + j);
+      if (i < 0 || j < 0) return;
+      var slice = src.slice(i + 1, j + 3);
+      T.ok('…and the slice writes no innerHTML', /innerHTML/.test(slice) === false, slice.replace(/\s+/g, ' ').slice(0, 150));
+
+      var bar = {
+        wroteHtml: null,
+        textContent: '',
+        kids: [],
+        classList: {
+          add: function () {}
+        },
+        appendChild: function (n) {
+          this.kids.push(n);
+          return n;
+        }
+      };
+      Object.defineProperty(bar, 'innerHTML', {
+        set: function (v) {
+          this.wroteHtml = v;
+        },
+        get: function () {
+          return this.wroteHtml;
+        }
+      });
+      var doc = {
+        getElementById: function () {
+          return bar;
+        },
+        createElement: function (t) {
+          return { tagName: t, className: '' };
+        },
+        createTextNode: function (t) {
+          return { nodeType: 3, data: String(t) };
+        }
+      };
+      var fn = new Function('document', slice + '\nreturn setStatus;')(doc);
+      var hostile = '⚠ Could not read <img src=x onerror=alert(1)>.csv — the browser refused the read.';
+      fn(hostile);
+
+      T.ok('the bar takes no HTML at all', bar.wroteHtml === null, 'innerHTML write=' + JSON.stringify(bar.wroteHtml));
+      var dots = bar.kids.filter(function (k) {
+        return k.className === 'status-dot';
+      });
+      T.ok(
+        'the dot is its own element',
+        dots.length === 1,
+        'children=' +
+          JSON.stringify(
+            bar.kids.map(function (k) {
+              return k.className || k.nodeType;
+            })
+          )
+      );
+      var texts = bar.kids.filter(function (k) {
+        return k.nodeType === 3;
+      });
+      T.ok('the message is one text node', texts.length === 1, 'text node(s)=' + texts.length);
+      T.ok('…and it holds the hostile filename VERBATIM, unexecuted', texts.length === 1 && texts[0].data === hostile, texts.length ? texts[0].data : 'NO TEXT NODE');
+      /* A message that is absent is not markup either, and it must not read as the word null. */
+      bar.kids = [];
+      bar.wroteHtml = null;
+      fn('');
+      T.ok('an empty message still draws the dot and no HTML', bar.wroteHtml === null && bar.kids.length === 2, 'children=' + bar.kids.length + ' html=' + JSON.stringify(bar.wroteHtml));
+    });
+
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
       if (src.length < 1000) {
