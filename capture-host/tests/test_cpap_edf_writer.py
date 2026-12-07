@@ -438,3 +438,63 @@ def test_the_sink_writes_the_record_LENGTH_it_was_built_with(tmp_path):
     assert written[244:252] == b"30.00   ", "the header must name the record length the sink carries"
     cold = cpap_edf.write_edf(cpap_edf.build_brp(flow, press, (2026, 12, 7, 22, 15, 3), "SN01", record_seconds=30))
     assert written == cold, "and the whole file must match a cold encode at that record length"
+
+
+def test_the_sink_SCALES_each_sample_once_however_many_rewrites_follow(monkeypatch, tmp_path):
+    """The whole point of holding DIGITAL samples. Byte equality cannot see a re-scale, because a rewrite
+    that scales the series again ships the same file; the cost shows in the `_digital` call count alone.
+    This feeds ten records, then counts what one more rewrite scales."""
+    sink = W.EdfSink(str(tmp_path), "SN01", flow_scale_verified=True, record_seconds=1)
+    sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
+    for sec in range(10):
+        sink.on_batch(_batch("2026-12-07T22:15:03", [0.01 * sec] * 25, [4.0 + 0.01 * sec] * 25))
+    calls = []
+    real = cpap_edf._digital
+    monkeypatch.setattr(cpap_edf, "_digital", lambda *a: (calls.append(a[0]), real(*a))[1])
+    sink.on_batch(_batch("2026-12-07T22:15:03", [0.5] * 25, [9.0] * 25))
+    assert sink._flushed_records == 11, "the batch must have triggered a rewrite, or this test counts nothing"
+    # The arriving batch carries 25 flow and 25 pressure samples, and the rewrite derives one pad value
+    # per channel. The 250 samples already on disk must cost nothing.
+    assert len(calls) == 52, "a rewrite must scale the arriving batch alone, never the samples on disk"
+
+
+def test_the_flush_counter_counts_WHOLE_records_never_a_fraction(tmp_path):
+    """`_flushed_records` gates the NEXT rewrite, so a fractional count raises the bar for the record
+    after it: 1.6 records flushed would hold the second rewrite until 2.6 records arrived. A true
+    quotient reads 1.6 where the floor reads 1, and the file then misses a whole record."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
+    sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
+    sink.on_batch(_batch("2026-08-23T22:15:03.000Z", [0.1] * 40, [5.0] * 40))
+    assert sink._flushed_records == 1, "40 samples at 25 per record is ONE whole record, never 1.6"
+    sink.on_batch(_batch("2026-08-23T22:15:04.000Z", [0.1] * 10, [5.0] * 10))
+    assert sink._flushed_records == 2, "the 50th sample completes the second record"
+
+
+def test_a_batch_that_completes_NO_new_record_triggers_NO_rewrite(tmp_path, monkeypatch):
+    """The rewrite fires once per whole record. A looser gate rewrites the whole `.part` on every batch,
+    which is 25 rewrites a second of work that writes the same bytes."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
+    sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
+    writes = []
+    real = cpap_edf.write_edf
+    monkeypatch.setattr(cpap_edf, "write_edf", lambda *a, **k: (writes.append(1), real(*a, **k))[1])
+    sink.on_batch(_batch("2026-08-23T22:15:03.000Z", [0.1] * 25, [5.0] * 25))
+    assert len(writes) == 1, "the first whole record is written once"
+    sink.on_batch(_batch("2026-08-23T22:15:04.000Z", [0.1] * 5, [5.0] * 5))
+    assert len(writes) == 1, "five more samples complete no record, so the .part stands"
+
+
+def test_a_session_of_ONLY_unpaired_batches_writes_NO_file(tmp_path):
+    """A lone-channel batch dates the sink and then accumulates nothing, so the start is set while both
+    buffers stay empty. That state must write no file: an empty EDF reads as a night that recorded
+    nothing, which is a different claim from a night that never paired a batch."""
+    sink = W.EdfSink(str(tmp_path / "x"), SERIAL, flow_scale_verified=True, record_seconds=1)
+    sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
+    sink.on_batch(
+        {"start_time": "2026-08-23T22:15:03.000Z", "interval_ms": 40, "channels": {"PatientFlow": [0.1] * 25}}
+    )
+    sink.close()
+    assert sink.unpaired_batches == 1, "the lone-channel batch was skipped, so nothing accumulated"
+    assert sink.path is not None, "the stamp parsed, so the sink knows the path it would write"
+    assert not os.path.exists(sink.path), "a dated session with no paired sample writes NO file"
+    assert not os.path.exists(sink._part), "and it leaves no .part behind"

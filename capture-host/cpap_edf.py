@@ -343,13 +343,34 @@ def _digital(value: float, pmin: float, pmax: float, dmin: int, dmax: int) -> in
     return max(dmin, min(dmax, d))
 
 
+def _spec_scale(spec):
+    """The four scaling numbers a spec carries, parsed once rather than once per sample."""
+    _label, _dim, pmin_s, pmax_s, dmin_s, dmax_s = spec
+    return float(pmin_s), float(pmax_s), int(dmin_s), int(dmax_s)
+
+
+def _dig_signal(spec, digital_values, spr):
+    """A Signal from DIGITAL values, bypassing `_digital`'s clamp.
+
+    🔴 `_num_signal` cannot be used for a channel that carries the AS11's -1 sentinel. It routes
+    every value through `_digital`, which clamps to [dmin, dmax]; SpO2.1s declares dmin 0, so -1
+    would clamp to 0 and every "no reading" would become a genuine 0 % — a fabricated desaturation,
+    written into a file that looks entirely normal. The card writes a sentinel outside its own
+    declared range on purpose, and reproducing the card means reproducing that.
+
+    `build_brp(..., digital=True)` passes already-scaled samples here for a second reason: a caller
+    that streams scales each sample ONCE, so a `.part` rewrite never re-scales what is already on disk.
+    """
+    label, dim, pmin_s, pmax_s, dmin_s, dmax_s = spec
+    return Signal(label, _EMPTY80, dim, pmin_s, pmax_s, dmin_s, dmax_s, _EMPTY80, spr, _RES32, list(digital_values))
+
+
 def _num_signal(spec, physical, spr):
     """One numeric Signal from physical values, scaled to int16 by its spec. `physical` length must be a
     whole number of records of `spr` samples (pad upstream)."""
-    label, dim, pmin_s, pmax_s, dmin_s, dmax_s = spec
-    pmin, pmax, dmin, dmax = float(pmin_s), float(pmax_s), int(dmin_s), int(dmax_s)
+    pmin, pmax, dmin, dmax = _spec_scale(spec)
     samples = [_digital(v, pmin, pmax, dmin, dmax) for v in physical]
-    return Signal(label, _EMPTY80, dim, pmin_s, pmax_s, dmin_s, dmax_s, _EMPTY80, spr, _RES32, samples)
+    return _dig_signal(spec, samples, spr)
 
 
 def _crc_signal(n_records):
@@ -376,7 +397,8 @@ def _recording_id(rid_date, serial, mid, vid):
 
 
 def _pad_records(values, spr, fill=0.0):
-    """Pad a physical-sample list up to a whole number of `spr`-sample records."""
+    """Pad a sample list up to a whole number of `spr`-sample records. `fill` carries the pad value in
+    the list's OWN units, so a digital caller passes the digital form of its physical fill."""
     values = list(values)
     rem = len(values) % spr
     if rem:
@@ -384,17 +406,38 @@ def _pad_records(values, spr, fill=0.0):
     return values
 
 
-def build_brp(flow_lps, press_cmh2o, start, serial, *, record_seconds=60, mid=46, vid=3):
+def brp_to_digital(flow_lps, press_cmh2o):
+    """The two BRP channels, physical → digital, so a streaming caller scales each sample ONCE.
+
+    ⚠️ A SCALE IS NOT FREE AT THIS RATE. `EdfSink` rewrites the whole `.part` once per record, and
+    scaling inside `build_brp` re-ran `_digital` over every sample already written. Measured on the
+    rig 2026-12-07 at 25 Hz over two channels: one build cost 164 ms at 480 records against 5 ms over
+    digital samples, so a 480-record night spent about 40 s of the shared event loop on work it had
+    already done. A sample's digital value reads only its own channel's `_BRP_SPECS` range, which is
+    fixed, so a later sample never re-scales an earlier one.
+    """
+    flow_scale = _spec_scale(_BRP_SPECS[0])
+    press_scale = _spec_scale(_BRP_SPECS[1])
+    return [_digital(v, *flow_scale) for v in flow_lps], [_digital(v, *press_scale) for v in press_cmh2o]
+
+
+def build_brp(flow_lps, press_cmh2o, start, serial, *, record_seconds=60, mid=46, vid=3, digital=False):
     """A bit-accurate BRP.edf from 25 Hz flow (L/s) + mask pressure (cmH2O). `start` is (y,mo,d,hh,mm,ss).
-    The two channels must be the same length; they are zero-padded to a whole number of records."""
+    The two channels must be the same length; they are zero-padded to a whole number of records.
+
+    `digital=True` declares that the caller already scaled both channels with `brp_to_digital`, which a
+    STREAMING caller must do — see that function for the cost of a scale here instead. The pad value
+    crosses `_digital` under either call, so a partial tail holds one byte in both."""
     spr = record_seconds * 25
-    flow = _pad_records(flow_lps, spr)
-    press = _pad_records(press_cmh2o, spr)
+    if not digital:
+        flow_lps, press_cmh2o = brp_to_digital(flow_lps, press_cmh2o)
+    flow = _pad_records(flow_lps, spr, fill=_digital(0.0, *_spec_scale(_BRP_SPECS[0])))
+    press = _pad_records(press_cmh2o, spr, fill=_digital(0.0, *_spec_scale(_BRP_SPECS[1])))
     if len(flow) != len(press):
         raise ValueError("flow and pressure must have the same sample count")
     n = len(flow) // spr
     sd, st, rd = _dates(*start)
-    signals = [_num_signal(_BRP_SPECS[0], flow, spr), _num_signal(_BRP_SPECS[1], press, spr), _crc_signal(n)]
+    signals = [_dig_signal(_BRP_SPECS[0], flow, spr), _dig_signal(_BRP_SPECS[1], press, spr), _crc_signal(n)]
     return Edf("0", "X X X X", _recording_id(rd, serial, mid, vid), sd, st, "EDF", n, f"{record_seconds}.00", signals)
 
 
@@ -439,19 +482,6 @@ def build_pld(channels, start, serial, *, record_seconds=60, mid=46, vid=3):
 _SA2_SPECS = [("Pulse.1s", "bpm", "0.00", "300.00", "0", "300"), ("SpO2.1s", "%", "0.00", "100.00", "0", "100")]
 
 SA2_ABSENT = -1  # [HW]; deliberately BELOW dig_min — see build_sa2
-
-
-def _sentinel_signal(spec, digital_values, spr):
-    """A Signal from DIGITAL values, bypassing `_digital`'s clamp.
-
-    🔴 `_num_signal` cannot be used for a channel that carries the AS11's -1 sentinel. It routes
-    every value through `_digital`, which clamps to [dmin, dmax]; SpO2.1s declares dmin 0, so -1
-    would clamp to 0 and every "no reading" would become a genuine 0 % — a fabricated desaturation,
-    written into a file that looks entirely normal. The card writes a sentinel outside its own
-    declared range on purpose, and reproducing the card means reproducing that.
-    """
-    label, dim, pmin_s, pmax_s, dmin_s, dmax_s = spec
-    return Signal(label, _EMPTY80, dim, pmin_s, pmax_s, dmin_s, dmax_s, _EMPTY80, spr, _RES32, list(digital_values))
 
 
 def device_start_from_host(host_start, clock_offset):
@@ -530,7 +560,9 @@ def build_sa2(samples, device_start, serial, *, record_seconds=60, mid=46, vid=3
         seen[offset] = (spo2, pulse)
 
     n_seconds = max(seen) + 1 if seen else 0
-    n = -(-n_seconds // spr) if n_seconds else 0
+    # ⚠️ NO TERNARY HERE. `n_seconds` is 0 or at least 1, and the ceil of 0 is 0, so a guard on it
+    # decided nothing: a mutant that made the condition always true survived every test (#7413).
+    n = -(-n_seconds // spr)
     total = n * spr
     pulse_d, spo2_d = [], []
     for i in range(total):
@@ -540,8 +572,8 @@ def build_sa2(samples, device_start, serial, *, record_seconds=60, mid=46, vid=3
 
     sd, st, rd = _dates(*device_start)
     signals = [
-        _sentinel_signal(_SA2_SPECS[0], pulse_d, spr),
-        _sentinel_signal(_SA2_SPECS[1], spo2_d, spr),
+        _dig_signal(_SA2_SPECS[0], pulse_d, spr),
+        _dig_signal(_SA2_SPECS[1], spo2_d, spr),
         _crc_signal(n),
     ]
     return Edf("0", "X X X X", _recording_id(rd, serial, mid, vid), sd, st, "EDF", n, f"{record_seconds}.00", signals)
