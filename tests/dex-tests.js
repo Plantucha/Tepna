@@ -23428,7 +23428,7 @@
       var p2 = function (x) {
         return String(x).padStart(2, '0');
       };
-      var file = function (flatCol, flatFrom, flatSec) {
+      var file = function (flatCol, flatFrom, flatSec, dimTo) {
         var fs = 55,
           n = Math.round(300 * fs),
           step = 1000 / fs;
@@ -23455,7 +23455,8 @@
           var sec = i / fs,
             cols = [];
           var flat = flatCol != null && sec >= flatFrom && sec < flatFrom + flatSec;
-          for (var k = 0; k < 3; k++) cols.push(Math.round(flat && k === flatCol ? 100 : lvl[k]));
+          var base0 = [20000, 19030, 20575];
+          for (var k = 0; k < 3; k++) cols.push(Math.round(flat && k === flatCol ? (dimTo != null ? base0[k] + dimTo * (lvl[k] - base0[k]) : 100) : lvl[k]));
           out.push(ts + ';' + Math.round(i * step * 1e6) + ';' + cols.join(';') + ';400');
         }
         return out.join('\n');
@@ -23477,18 +23478,15 @@
       T.eq('P7 · a 6 s flat run on the REFERENCE LED keeps that LED as the reference', hit.footChannel, base.footChannel);
       T.ok('…and the record counts the beats whose reference pulse went flat', hit.refFlatBeats >= 3, 'refFlat=' + hit.refFlatBeats + ' pct=' + hit.refFlatPct);
       T.ok('…and the cause carries the count a reader needs', String(hit.refFlatReason).indexOf(String(hit.refFlatBeats)) >= 0, String(hit.refFlatReason));
-      T.eq('🔴 …those beats LEAVE the fiducial list, so nBeats excludes them', hit.nBeats, base.nBeats - hit.refFlatBeats);
+      T.eq('🔴 …those beats LEAVE the fiducial list, so nBeats excludes them', hit.nBeats, base.nBeats - hit.refFlatBeats - hit.refSettleBeats);
       T.ok(
         '🔴 …and the interval that bridges them never reaches the kept series',
         hit.nn.length <= base.nn.length - hit.refFlatBeats,
         'nn=' + hit.nn.length + ' base=' + base.nn.length + ' removed=' + hit.refFlatBeats
       );
-      /* THE NUMBER THIS DOES NOT REPAIR, measured and deliberate. rMSSD reads 6.3 ms here either
-         side of the exclusion, because `correctRR` already rejected the wild intervals the displaced
-         feet produced. What survives into rMSSD is a SECOND mechanism — the band-pass recovery past
-         the end of a pulse-less stretch displaces the next feet by ~40 ms while their amplitude
-         already reads normal, and a 2 s margin from the 0.5 Hz corner stopped 0.03 s short of it.
-         That is logged as residue rather than fixed by a constant fitted to this plant. */
+      /* A2 alone left rMSSD at 6.3 ms here, because `correctRR` already rejected the wild intervals.
+         The rest came from a SECOND mechanism: the band-pass ringing past the run moved the next feet
+         by ~40 ms at normal amplitude. PF-1 answers it below, with no constant fitted to this plant. */
       T.ok('…and the record still publishes a measured rMSSD over what survived', hit.rmssd != null && hit.rmssd > 0, 'rmssd=' + hit.rmssd + ' base=' + base.rmssd);
       T.ok('…over a real interval population, so the exclusion is not a refusal', hit.sdnn != null && hit.hr != null, 'sdnn=' + hit.sdnn + ' hr=' + hit.hr);
       var miss = run(file((base.footChannel + 1) % 3, 120, 36));
@@ -23496,6 +23494,32 @@
       T.eq('…states no cause', miss.refFlatReason, null);
       T.eq('…keeps every beat', miss.nBeats, base.nBeats);
       T.eq('…and leaves the foot spine standing', miss.ppiSpine, 'foot');
+      /* PF-1 (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`). The step at each edge of a
+         pulse-less run rings the band-pass. A2's floor reads the ringing as a loud beat, so it saw
+         only 3 beats of P7 and none of a 3 s run. The span is now found in the RAW channel, and the
+         ringing it injects is computed through the same filter. Measured before PF-1 on this fixture:
+         P7 published rMSSD 6.3 ms, the 3 s run 6.3 ms with 0 beats flagged, the 6 s run from 120.5 s
+         2.0 ms with 0 beats flagged. The clean record reads 0.1 ms. */
+      T.ok('PF-1 · P7 names the beats the edge ringing moved', hit.refSettleBeats >= 1, 'refSettle=' + hit.refSettleBeats);
+      T.ok('…and its cause names that count', String(hit.refFlatReason).indexOf('ringing') >= 0 && String(hit.refFlatReason).indexOf(String(hit.refSettleBeats)) >= 0, String(hit.refFlatReason));
+      T.ok('🔴 …so rMSSD stays under 1 ms, where 6.3 ms published before', hit.rmssd != null && hit.rmssd < 1, 'rmssd=' + hit.rmssd + ' base=' + base.rmssd);
+      var short3 = run(file(base.footChannel, 120, 3));
+      T.ok('🔴 PF-1 · a 3 s run on the reference LED is found in the raw channel', short3.refFlatBeats >= 1, 'refFlat=' + short3.refFlatBeats + ' settle=' + short3.refSettleBeats);
+      T.eq('…and every beat it touched leaves the list', short3.nBeats, base.nBeats - short3.refFlatBeats - short3.refSettleBeats);
+      T.ok('🔴 …so rMSSD stays under 1 ms, where 6.3 ms published before', short3.rmssd != null && short3.rmssd < 1, 'rmssd=' + short3.rmssd);
+      var late = run(file(base.footChannel, 120.5, 6));
+      T.ok('🔴 PF-1 · a 6 s run off the beat grid is found too', late.refFlatBeats >= 1, 'refFlat=' + late.refFlatBeats + ' settle=' + late.refSettleBeats);
+      T.ok('…and rMSSD stays under 1 ms, where 2.0 ms published before', late.rmssd != null && late.rmssd < 1, 'rmssd=' + late.rmssd);
+      var dim = run(file(base.footChannel, 120, 12, 0.3));
+      T.eq('PF-1 · CONTROL · a pulse dimmed to 30 % for 12 s is a pulse, so no beat is flat', dim.refFlatBeats, 0);
+      T.eq('…and no beat is moved', dim.refSettleBeats, 0);
+      T.eq('…and every beat stays', dim.nBeats, base.nBeats);
+      T.eq('PF-1 · CONTROL · the run on a NON-reference LED moves no beat either', miss.refSettleBeats, 0);
+      T.eq('…and the clean record moves none', base.refSettleBeats, 0);
+      var exHit = JSON.stringify(P.buildNodeExport(hit, { rich: true }));
+      var exBase = JSON.stringify(P.buildNodeExport(base, { rich: true }));
+      T.ok('PF-1 · the export carries the moved-beat count', exHit.indexOf('"refSettleBeats":' + hit.refSettleBeats) >= 0, exHit.length + ' chars');
+      T.eq('…and a clean export carries no such key, so its bytes hold', exBase.indexOf('refSettleBeats'), -1);
     });
     group('PpgDex grades a saturation refusal as a refusal, and publishes an absent metric as null', 'ppgdex-dsp a4 a6 saturation low-confidence absence', function (T) {
       var P = env.PPGDSP;
@@ -65438,14 +65462,21 @@
       T.eq('control · …and the same dispersion, so the twin differs in epoch 0 alone', epsR[1] && epsR[1].sdnn, epsC[1] && epsC[1].sdnn);
 
       /* ── THE EPOCH CARRIES ITS OWN SHARE, with the population it came from ─────────────────── */
-      T.eq('epoch 0 over the rail reports its flagged count', epsR[0] && epsR[0].omittedIntervals, 2);
-      T.eq('…the population that count came from', epsR[0] && epsR[0].omittedOf, 58);
-      T.eq('…and the share, rounded as every other epoch share is', epsR[0] && epsR[0].omittedPct, 3.4);
+      T.eq('epoch 0 over the rail reports its flagged count', epsR[0] && epsR[0].omittedIntervals, 1);
+      T.eq('…the population that count came from', epsR[0] && epsR[0].omittedOf, 60);
+      T.eq('…and the share, rounded as every other epoch share is', epsR[0] && epsR[0].omittedPct, 1.7);
       T.eq('the clean twin reports a MEASURED small share, not an absence', epsC[0] && epsC[0].omittedPct, 1.3);
       T.eq('…over its own, far larger population', epsC[0] && epsC[0].omittedOf, 160);
 
-      /* 🔴 THE REGRESSION: a share-only reader cannot see this rail. */
-      T.eq('the flagged COUNT is identical across the twin — the share alone cannot separate them', epsR[0] && epsR[0].omittedIntervals, epsC[0] && epsC[0].omittedIntervals);
+      /* 🔴 THE REGRESSION: a share-only reader cannot see this rail, and a count-only reader cannot
+         either. PF-1 moved the rail row of this twin: it drops the beats the rail's edge ringing
+         displaced, so the rail epoch keeps 60 intervals with 1 flagged, where it kept 58 with 2
+         before. The exact counts above hold the floor; this leg holds the finding. */
+      T.ok(
+        'the flagged COUNT barely moves across the twin — a count alone cannot separate them either',
+        epsR[0] && epsC[0] && Math.abs(epsR[0].omittedIntervals - epsC[0].omittedIntervals) <= 1,
+        'rail ' + (epsR[0] && epsR[0].omittedIntervals) + ' vs clean ' + (epsC[0] && epsC[0].omittedIntervals)
+      );
       T.ok(
         'the POPULATION is where the rail lands — it falls by more than half',
         epsR[0] && epsC[0] && epsR[0].omittedOf < epsC[0].omittedOf / 2,
@@ -65473,8 +65504,8 @@
       T.ok('every epoch share travels with a population, and no share rests on an empty one', pairedOK, pairedWhy);
 
       /* ── THE WHOLE-RECORD BLOCK TELLS THE SAME STORY, and the seam whitelist lets it out ───── */
-      T.eq('the whole-record block reports its flagged count', tR.omittedIntervals, 4);
-      T.eq('…and its population', tR.omittedOf, 234);
+      T.eq('the whole-record block reports its flagged count', tR.omittedIntervals, 3);
+      T.eq('…and its population', tR.omittedOf, 236);
       T.eq('the clean twin counts the SAME flagged intervals record-wide', tC.omittedIntervals, 4);
       T.ok('…over a population a third larger, which is the whole finding at record scale', tC.omittedOf > tR.omittedOf * 1.3, 'clean ' + tC.omittedOf + ' vs rail ' + tR.omittedOf);
       T.ok('the record share stays a measured number, never null, when a mask exists', tR.omittedPct != null && tC.omittedPct != null, 'rail ' + tR.omittedPct + ' / clean ' + tC.omittedPct);
@@ -140389,7 +140420,16 @@
          so this is interval TIMING on a cleaner channel and not detection. ⚠️ Still the only
          committed witness: on the real-night equiv fixture the whole-night p25 picks the same
          channel the mid window did, so every PpgDex fixture moved hash-only. */
-      T.eq('PpgDex rMSSD known-answer (seed 12345) — fill removed, see #2; mask kept-frame; reference now whole-night p25', res.ppgRmssd, 41.2);
+      /* ↻ 41.2 → 39.7, PF-1 (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`, 2026-12-04).
+         The seed renders a contact-loss dropout over 0.62–0.66 of its window (`synth-gen.js renderPPG`,
+         `drop`): all three LEDs hold their DC level and lose the pulse for 21.6 s. The vote still
+         certified 6 beats inside it, at 334.9, 336.9, 343.4, 349.9, 352.9 and 354.8 s. Those gaps of
+         2 to 6.5 s are no heart rhythm. The band-pass ringing at the dropout edges made the reference
+         read loud there, so the A2 amplitude floor passed all 6. PF-1 finds the span in the RAW
+         reference channel (334.8–356.4 s) and drops the 6 beats as pulse-less (558 → 552 voted
+         beats). No beat outside the span moved, because `refSettleBeats` reads 0 here. Measured, not
+         predicted: rMSSD fell. Every committed golden moved hash-only. */
+      T.eq('PpgDex rMSSD known-answer (seed 12345) — fill removed, see #2; mask kept-frame; reference now whole-night p25; a pulse-less dropout leaves the list', res.ppgRmssd, 39.7);
       T.ok('the worker reported no per-detector errors', res.errors && Object.keys(res.errors).length === 0, JSON.stringify(res.errors));
 
       // a worker changes WHEN the work runs, never WHAT — a second reconstruction is byte-identical
