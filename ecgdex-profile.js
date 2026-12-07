@@ -201,10 +201,6 @@
     } catch {}
   }
 
-  // population means + altitude VO₂ factor
-  function popNorms(sex) {
-    return sex === 'F' ? { h: 163, w: 71 } : { h: 177, w: 86 };
-  }
   /* §∅ — AN UNKNOWN ELEVATION IS NOT SEA LEVEL. `null <= 1500` coerces the null to 0 and answers
      1, the very factor a MEASURED coastal night earns. So the record published `altitudeFactor: 1`
      over an elevation nobody entered, and the full-metrics row appended nothing, because it
@@ -660,20 +656,6 @@
     b.style.display = open ? 'none' : 'block';
     if (btn) btn.textContent = open ? '▼ expand' : '▲ collapse';
   }
-  function applyNorms(ideal) {
-    // Element-existence guard (PROFILE-DOM-READ-AUDIT §2/§5): under the unified panel the
-    // legacy ecgHeight/ecgWeight inputs are gone — a bare `.value=` write would throw.
-    const hEl = $('ecgHeight'),
-      wEl = $('ecgWeight');
-    if (!hEl || !wEl) return;
-    const p = getProfile();
-    const n = popNorms(p.sex);
-    hEl.value = n.h;
-    wEl.value = ideal ? +(22.5 * (n.h / 100) ** 2).toFixed(1) : n.w;
-    saveProfile();
-    if (reRenderFn) reRenderFn();
-  }
-
   function init(reRender) {
     reRenderFn = reRender;
     loadProfile();
@@ -690,6 +672,6 @@
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, applyNorms, hrvScore, hrvTrend };
-  Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle, ecgApplyNorms: applyNorms });
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, hrvScore, hrvTrend };
+  Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle });
 })(window);
