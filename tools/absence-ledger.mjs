@@ -63,6 +63,27 @@
  * this tool can state. The ratchet keeps deciding the PRODUCER drain; the census rides in its verdict so
  * that an `open: 0` can never be read as the class being drained.
  *
+ * ── ONE POSITION CAN HOLD TWO FINDINGS, SO A SEED MAY CARRY A HALF TAG ─────────────────────────
+ * The survey recorded one line per finding, and several of those lines collapse two statements. A
+ * fix can therefore close one half of a position and leave the other standing, and the ledger used
+ * to key a seed by `file:line` alone: the `Map` kept the later write, so the earlier hand-read went
+ * out with no count (Shrike report 388). A merged note stated both reads but published one state,
+ * which under-reports the open work by exactly the number of unresolved halves.
+ *
+ * A seed may now carry `half: '<slug>'`. That seed adds a SECOND row at the same position, keyed
+ * `<base key>#<slug>`, carrying its own state and its own note, and naming the base row in
+ * `splitsKey`. The base row keeps the survey finding's own state. Two seeds that share a position
+ * AND a half tag still refuse, because that is the collapse the refusal exists to stop.
+ *
+ * `counts.findings` stays the survey's own number — one per recorded finding, so the artifact's
+ * population never moves. `counts.rows` is what the states are tallied over, and `counts.halves`
+ * says how many rows are halves. The ratchet reads `rows`, because every row is examined.
+ *
+ * 🔴 THE CEILING ROSE ONCE, BY DECISION. Two positions each held two hand-reads, and the open count
+ * went from 80 to 82 when their halves got rows (fleet decision 2026-12-07, board #13759). A
+ * measured defect that the ledger could not hold is not a regression. The ceiling never rises for
+ * any other reason.
+ *
  *   node tools/absence-ledger.mjs             # verify: re-key and compare against the committed file
  *   node tools/absence-ledger.mjs --write     # (re)write the sidecar
  *   node tools/absence-ledger.mjs --selftest  # the properties below
@@ -97,6 +118,12 @@ export const RATCHET = join(ROOT, 'audits', 'ABSENCE-SURVEY-2026-09-22-RATCHET.j
 
 export const STATES = ['open', 'fixed', 'accepted-with-reason'];
 
+/** A half tag names the SECOND reading at one position. Lower-case slug, so a key stays greppable. */
+export const HALF_TAG = /^[a-z][a-z0-9-]{2,47}$/;
+
+/** The key of a half row: the base row's key, then the tag. One position, two rows, two states. */
+export const halfKey = (baseKey, half) => `${baseKey}#${half}`;
+
 /** Whitespace-collapsed, so a reformat does not re-key a finding. Nothing else is normalised: the
  *  snippet's TEXT is the identity, and lowering or stripping punctuation would merge distinct ones. */
 export const normalise = (s) =>
@@ -130,6 +157,13 @@ export function rowProblem(row) {
   }
   if (row.state === 'accepted-with-reason' && !normalise(row.reason)) {
     return 'accepted-with-reason carries no reason — an acceptance whose argument is not written down is a finding somebody gave up on';
+  }
+  /* A HALF ROW STATES THE SECOND READING, so it carries one. A half with no note is a count with no
+     finding behind it, which is the opposite of what the halves exist for. */
+  if (row.half !== undefined) {
+    if (!HALF_TAG.test(String(row.half))) return `half ${JSON.stringify(row.half)} is not a lower-case slug`;
+    if (!normalise(row.splitsKey)) return 'a half row names no base row in `splitsKey`';
+    if (!normalise(row.note) && !normalise(row.reason)) return 'a half row carries neither a note nor a reason — a second row that states no second reading is a bare count';
   }
   return null;
 }
@@ -326,20 +360,29 @@ export const SEEDS = [
       'calibrated_for treats an unknown rate (None) as in-domain, deliberately: every caller that cannot report a rate predates the parameter, and refusing there would silently disable worn detection for all of them. The concession and its cost are stated in the function docstring.'
   },
   {
+    /* TWO HAND-READS MET AT THIS POSITION (Shrike report 388). The recorded snippet collapses two
+       statements, `#3042` closed the first, and the second now holds the row below instead of
+       riding in this note. */
     at: 'capture-host/probe_verity_survey.py:587',
-    /* TWO HAND-READS MET AT THIS POSITION and the `Map` below kept the later one, so one read was
-       lost with no count (Shrike report 388). The pair is MERGED here and the refusal in `build`
-       stops the next collapse. The STATE stays the later `fixed` read, because the ratchet file
-       states that the ceiling never rises and a state flip here would raise it by two — that call
-       belongs to the lane that owns `capture-host/`, and the note now carries the other read
-       rather than dropping it. Re-read 2026-12-06: `or b""` holds 6 occurrences in this file. */
     state: 'fixed',
-    note: 'fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: the recorded snippet collapses a multi-statement line, and `or b""` is still present, 6 occurrences in the file (re-read 2026-12-06). That half is NOT covered by #3042 and the capture-host lane owns it.'
+    note: 'fixed #3042 (13c2e96a): was_active / still_active are None when the BEFORE status read was not answered, and `_status_or_unanswered` returns that answered flag beside the parsed status. Re-read 2026-10-05 (Wren), re-read 2026-12-07 (Magpie). The second half of this position carries its own row, tagged `settings-send-unanswered`.'
+  },
+  {
+    at: 'capture-host/probe_verity_survey.py:587',
+    half: 'settings-send-unanswered',
+    state: 'open',
+    note: 'the second half of the collapsed snippet, and NOT covered by #3042: the status path answers through `_status_or_unanswered`, while the SETTINGS path still turns an unanswered send into empty bytes — `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b"")`, and the two menu reads do the same with `reply or b""`. Measured 2026-12-07 (Magpie) on `ac1b7232c`: `or b""` holds 6 occurrences in this file, of which the settings send is the live one (a prose hint, the line was 352). The capture-host lane owns the repair.'
   },
   {
     at: 'capture-host/probe_verity_offline.py:187',
     state: 'fixed',
-    note: 'fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read. Re-read 2026-10-05 (Wren). A SECOND hand-read of this position is unresolved: `or b""` is still present at this very line, `parse_settings_response(await cp.send(...) or b"")` (re-read 2026-12-06, 1 occurrence in the file). That half is NOT covered by #3042 and the capture-host lane owns it.'
+    note: 'fixed #3042 (13c2e96a): recording_confirmed_by_device is not published False from an unanswered read — the status read now goes through `reply is not None` and publishes None. Re-read 2026-10-05 (Wren), re-read 2026-12-07 (Magpie). The second half of this position carries its own row, tagged `settings-send-unanswered`.'
+  },
+  {
+    at: 'capture-host/probe_verity_offline.py:187',
+    half: 'settings-send-unanswered',
+    state: 'open',
+    note: 'the second half of this position, and NOT covered by #3042: the STATUS read it fixed is a different statement from the SETTINGS read in the same block, and `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b"")` still turns an unanswered send into empty bytes, so an unread settings menu parses as a measured empty one. Measured 2026-12-07 (Magpie) on `ac1b7232c`: 1 occurrence of `or b""` in this file, on that settings send (a prose hint, the line was 185 — the surveyed line 187 named the status read). The capture-host lane owns the repair.'
   },
   {
     at: 'capture-host/nightqc.py:1676',
@@ -1322,14 +1365,17 @@ export function build(survey, seeds = SEEDS) {
      a second seed at one `at` silently overwrote a hand-read, and no count said so: the lost reads
      were `open` and `open` is also the default state, which is why every tally stayed green. */
   const byAtCount = new Map();
-  for (const s of seeds) byAtCount.set(s.at, (byAtCount.get(s.at) || 0) + 1); // absence-ok: a tally seeded at zero for a key not yet counted, never a measured value
+  for (const s of seeds) {
+    const slot = s.half === undefined ? s.at : `${s.at}#${s.half}`;
+    byAtCount.set(slot, (byAtCount.get(slot) || 0) + 1); // absence-ok: a tally seeded at zero for a key not yet counted, never a measured value
+  }
   const collided = [...byAtCount.entries()].filter(([, n]) => n > 1).map(([at, n]) => `${at} (${n} seeds)`);
   if (collided.length) {
     throw new Error(
-      `${collided.length} position(s) carry more than one seed: ${collided.join(', ')} — the later seed would overwrite the earlier hand-read. Merge them into one seed whose note carries both reads.`
+      `${collided.length} slot(s) carry more than one seed: ${collided.join(', ')} — the later seed would overwrite the earlier hand-read. Give the second reading its own \`half\` tag, or merge the two into one seed whose note carries both reads.`
     );
   }
-  const seedByKey = new Map(seeds.map((s) => [byAt.get(s.at).key, s]));
+  const seedByKey = new Map(seeds.filter((s) => s.half === undefined).map((s) => [byAt.get(s.at).key, s]));
   const entries = keyed.map(({ key, occurrence, finding }) => {
     const s = seedByKey.get(key);
     const row = {
@@ -1346,6 +1392,25 @@ export function build(survey, seeds = SEEDS) {
     if (s?.note) row.note = s.note;
     return row;
   });
+  /* THE HALVES, each a second row at a position whose recorded line holds two statements. A half
+     carries its own state, so a fix that closed one statement cannot publish the other as closed. */
+  for (const s of seeds.filter((x) => x.half !== undefined)) {
+    const base = byAt.get(s.at);
+    const row = {
+      key: halfKey(base.key, s.half),
+      file: base.finding.file,
+      kind: base.finding.kind,
+      severity: base.finding.severity ?? null,
+      occurrence: base.occurrence,
+      surveyLine: base.finding.line,
+      half: s.half,
+      splitsKey: base.key,
+      state: s.state ?? 'open'
+    };
+    if (s.reason) row.reason = s.reason;
+    if (s.note) row.note = s.note;
+    entries.push(row);
+  }
   const bad = entries.map((e) => [e.key, rowProblem(e)]).filter(([, p]) => p);
   if (bad.length) throw new Error(`built a malformed row: ${bad[0][0]} — ${bad[0][1]}`);
   const tally = Object.fromEntries(STATES.map((s) => [s, entries.filter((e) => e.state === s).length]));
@@ -1370,7 +1435,9 @@ export function build(survey, seeds = SEEDS) {
     ],
     source: 'audits/ABSENCE-SURVEY-2026-09-22.json',
     states: STATES,
-    counts: { findings: entries.length, ...tally },
+    /* `findings` is the SURVEY's own number and never moves with a half. `rows` is what the states
+       are tallied over, and `halves` says how many of the rows are second readings. */
+    counts: { findings: keyed.length, rows: entries.length, halves: entries.filter((e) => e.half !== undefined).length, ...tally },
     /* The consumer side, which the states above do not cover. Derived from the survey only, so this
        stays pure and the byte-identity gate keeps covering it. */
     consumerCensus: consumerCensus(survey.confirmed),
@@ -1390,7 +1457,9 @@ const render = (o) => `${JSON.stringify(o, null, 1)}\n`;
  *  that a reader of `open: 0` cannot take the producer drain for the class being drained. */
 export function ratchetVerdictObject({ ceiling, built, identical }) {
   const open = built.counts.open;
-  const findings = built.counts.findings;
+  /* THE POPULATION IS ROWS, not survey findings: a half row is examined and carries a state, so a
+     population of findings alone would leave the halves outside the number that decides. */
+  const rows = built.counts.rows ?? built.counts.findings;
   let status = 'PASS';
   let reason = null;
   if (!identical) {
@@ -1411,7 +1480,7 @@ export function ratchetVerdictObject({ ceiling, built, identical }) {
     tool: 'tools/absence-ledger.mjs',
     status,
     scope: 'internal',
-    population: { checked: findings, eligible: findings, excluded: 0 },
+    population: { checked: rows, eligible: rows, excluded: 0 },
     criterion: { name: 'open_absence_findings', threshold: Number.isInteger(ceiling) ? ceiling : 0, unit: 'findings', direction: 'eq' },
     result:
       status === 'UNKNOWN'
@@ -1419,6 +1488,9 @@ export function ratchetVerdictObject({ ceiling, built, identical }) {
         : {
             open,
             ceiling,
+            rows,
+            findings: built.counts.findings,
+            halves: built.counts.halves ?? 0,
             fixed: built.counts.fixed,
             accepted: built.counts['accepted-with-reason'],
             /* OUTSIDE the population above, and reported for exactly that reason. */
@@ -1489,15 +1561,16 @@ export function selftest() {
 
   /* 7 · every seed landed, and the tally adds up. */
   ok(built.counts.findings === survey.confirmed.length, 'every finding has a row');
-  ok(STATES.reduce((a, s) => a + built.counts[s], 0) === built.counts.findings, 'the tally covers every row');
+  ok(STATES.reduce((a, s) => a + built.counts[s], 0) === built.counts.rows, 'the tally covers every row, halves included');
+  ok(built.counts.rows === built.counts.findings + built.counts.halves, `rows close over findings and halves (${built.counts.rows} = ${built.counts.findings} + ${built.counts.halves})`);
   ok(built.counts.fixed === SEEDS.filter((s) => s.state === 'fixed').length, 'the fixed count is the seeded one');
   ok(built.counts['accepted-with-reason'] === SEEDS.filter((s) => s.state === 'accepted-with-reason').length, 'the accepted count is the seeded one');
   ok(new Set(built.entries.map((e) => e.key)).size === built.entries.length, 'keys are unique');
   /* 7b · EVERY SEED REACHES A ROW (Shrike report 388). 213 seeds reached 211 positions and no leg
    *      said so, because the two lost reads were `open` and `open` is also the default state. The
    *      count is the leg: a seed that reaches no row of its own is a hand-read with no effect. */
-  const distinctSeedPositions = new Set(SEEDS.map((x) => x.at)).size;
-  ok(SEEDS.length === distinctSeedPositions, `every seed holds its own position (${SEEDS.length} seed(s) over ${distinctSeedPositions} position(s))`);
+  const distinctSeedSlots = new Set(SEEDS.map((x) => (x.half === undefined ? x.at : `${x.at}#${x.half}`))).size;
+  ok(SEEDS.length === distinctSeedSlots, `every seed holds its own slot (${SEEDS.length} seed(s) over ${distinctSeedSlots} slot(s))`);
   /* A ROW CARRIES ITS SEED through `note` or `reason`, or through a state that is not the default.
      Every seed in the table holds one of those three, so the count of rows that show one is the
      count of seeds that reached a row. */
@@ -1513,6 +1586,47 @@ export function selftest() {
     collisionRefused = /more than one seed/.test(String(e && e.message));
   }
   ok(collisionRefused, 'two seeds at one position refuse by name');
+  /* 7c · A HALF TAG IS THE SANCTIONED SECOND ROW (fleet decision 2026-12-07, board #13759). The two
+   *      positions whose recorded line collapses two statements each carry one, and the open count
+   *      rose from 80 to 82 when they got rows. These legs state the shape, never the number. */
+  {
+    const base = SEEDS.find((x) => x.half === undefined);
+    const withHalf = [base, { at: base.at, half: 'second-reading', state: 'open', note: 'a planted second reading at one position' }];
+    const two = build(survey, withHalf);
+    const baseRow = two.entries.find((e) => e.key === keyAll(survey.confirmed).find((k) => `${k.finding.file}:${k.finding.line}` === base.at).key);
+    const halfRow = two.entries.find((e) => e.half === 'second-reading');
+    /* Null-safe on purpose (the house rule two sections down): a dropped half must FAIL these legs,
+       not throw inside them, because a crash reads as a broken selftest and not as a lost row. */
+    ok(halfRow?.key === halfKey(baseRow.key, 'second-reading'), 'a half seed adds a SECOND row, keyed from the base row and its tag');
+    ok(halfRow?.splitsKey === baseRow.key && halfRow?.file === baseRow.file && halfRow?.surveyLine === baseRow.surveyLine, "…naming the base row it splits, and carrying that row's position");
+    ok(halfRow?.state === 'open' && baseRow.state === base.state, "…with its own state, while the base row keeps the survey finding's own");
+    ok(two.counts.rows === two.counts.findings + 1 && two.counts.halves === 1, '…and the rows count rises by one while the findings count holds');
+    let sameHalfRefused = false;
+    try {
+      build(survey, [base, { at: base.at, half: 'second-reading', state: 'open', note: 'one' }, { at: base.at, half: 'second-reading', state: 'fixed', note: 'two' }]);
+    } catch (e) {
+      sameHalfRefused = /more than one seed/.test(String(e && e.message)) && /#second-reading/.test(String(e && e.message));
+    }
+    ok(sameHalfRefused, 'two seeds sharing a position AND a tag still refuse, and the message names the slot');
+    let noteless = false;
+    try {
+      build(survey, [base, { at: base.at, half: 'second-reading', state: 'open' }]);
+    } catch (e) {
+      noteless = /states no second reading/.test(String(e && e.message));
+    }
+    ok(noteless, 'a half row with no note refuses — a second row that states nothing is a bare count');
+    let badTag = false;
+    try {
+      build(survey, [base, { at: base.at, half: 'Second Reading', state: 'open', note: 'x' }]);
+    } catch (e) {
+      badTag = /is not a lower-case slug/.test(String(e && e.message));
+    }
+    ok(badTag, 'a half tag that is not a slug refuses, so a key stays greppable');
+    ok(
+      SEEDS.filter((x) => x.half !== undefined).length === built.counts.halves && built.counts.halves === 2,
+      `the shipped table carries ${built.counts.halves} half row(s), one for each position whose recorded line holds two statements`
+    );
+  }
   /* 8 · the ratchet is an EQUALITY: a rise and an un-lowered fall are both red, equal is green, a
    *     hand-edited state is red whatever the count, and a ratchet file with no number cannot pass. */
   const n = built.counts.open;
@@ -1522,7 +1636,14 @@ export function selftest() {
   ok(rv(n + 1) === 'FAIL', 'a fall without lowering the ceiling fails');
   ok(rv(n, false) === 'FAIL', 'a state file that is not the rebuild fails at any count');
   ok(rv(undefined) === 'UNKNOWN', 'no ceiling is UNKNOWN, never a pass');
-  ok(ratchetVerdictObject({ ceiling: n, built, identical: true }).population.checked === built.counts.findings, 'the population is every finding');
+  ok(ratchetVerdictObject({ ceiling: n, built, identical: true }).population.checked === built.counts.rows, 'the population is every row, so a half is inside the number that decides');
+  {
+    const rvHalves = ratchetVerdictObject({ ceiling: n, built, identical: true });
+    ok(
+      rvHalves.result.rows === built.counts.rows && rvHalves.result.findings === built.counts.findings && rvHalves.result.halves === built.counts.halves,
+      'the verdict names the rows, the findings and the halves apart, so a reader can close the arithmetic'
+    );
+  }
   const committed = readCeiling();
   ok(committed === undefined || rv(committed) === 'PASS', 'the committed ceiling equals the open count');
 
@@ -1563,7 +1684,7 @@ export function selftest() {
   const cenExact = consumerCensus([{ file: 'tools/a.js', line: 1, consumer: 'read at tools/a.js:1' }]);
   ok(cenExact.sitesWithRow === 1 && cenExact.sitesMatchingARowByBasenameOnly === 0, 'control · an exact repo-relative match is coverage');
   const real = built.consumerCensus;
-  ok(real.findings === built.counts.findings, 'the census population is every finding');
+  ok(real.findings === built.counts.findings, 'the census population is every survey finding, and a half row adds none');
   ok(real.findingsNamingASite + real.findingsNamingNoSite === real.findings, 'every finding is either naming a site or counted apart');
   ok(real.sitesWithRow + real.sitesWithoutRow === real.sites, 'every named site is told to carry a row or not');
   ok(
@@ -1575,14 +1696,17 @@ export function selftest() {
   const rvFull = ratchetVerdictObject({ ceiling: n, built, identical: true });
   /* Null-safe on purpose: a census dropped out of the verdict must FAIL this leg, not crash it. */
   ok(rvFull.result.consumer?.sites === real.sites, 'the verdict publishes the census beside its producer population');
-  ok(rvFull.population.checked === real.findings, 'the verdict population counts producers, not the census sites');
+  ok(rvFull.population.checked === built.counts.rows, 'the verdict population counts producer ROWS, not the census sites, and not the findings alone');
 
   if (fail.length) {
     console.error(`✗ absence-ledger selftest: ${fail.length} failed`);
     for (const f of fail) console.error(`    ${f}`);
     return 1;
   }
-  console.log(`  absence-ledger: ${built.counts.findings} findings — ${built.counts.fixed} fixed · ` + `${built.counts['accepted-with-reason']} accepted · ${built.counts.open} open`);
+  console.log(
+    `  absence-ledger: ${built.counts.findings} findings over ${built.counts.rows} row(s) (${built.counts.halves} half row(s)) — ${built.counts.fixed} fixed · ` +
+      `${built.counts['accepted-with-reason']} accepted · ${built.counts.open} open`
+  );
   console.log(`  consumer census: ${built.consumerCensus.sites} sites named, ${built.consumerCensus.sitesWithoutRow} of them with no row`);
   console.log(`  all ${ran} selftests passed`);
   return 0;
@@ -1599,7 +1723,7 @@ function main(argv) {
       console.log(JSON.stringify(v));
     } else {
       const mark = v.status === 'PASS' ? '✓' : '✗';
-      console.log(`  ${mark} absence-survey ratchet ${v.status}: ${b.counts.open} open of ${b.counts.findings}` + (v.reason ? ` — ${v.reason}` : ''));
+      console.log(`  ${mark} absence-survey ratchet ${v.status}: ${b.counts.open} open of ${b.counts.rows} row(s) over ${b.counts.findings} finding(s)` + (v.reason ? ` — ${v.reason}` : ''));
       const cc = b.consumerCensus;
       console.log(
         `    consumer sites named by the survey and held by nothing: ${cc.sitesWithoutRow} of ${cc.sites} sites` +
