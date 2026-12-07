@@ -18,6 +18,9 @@ import {
   harmonizeSpo2,
   harmonizeSpo2Covered,
   kappa,
+  kappaN,
+  matrixTotal,
+  meanN,
   nightFeatures,
   predictProba,
   viterbi,
@@ -211,6 +214,59 @@ ok(MOTION_BIT_G === 0.02, `MOTION_BIT_G is 0.02 g (got ${MOTION_BIT_G})`);
   }
   const ms = fitGBDT(X, ys, n, k, { iters: 25, minLeaf: 20 });
   ok(acc(ms, y) < 0.45, `non-vacuity: a model fitted to shuffled labels scores near chance on the true ones: acc ${acc(ms, y).toFixed(3)}`);
+}
+
+// ── Shrike 407 A3: a published statistic carries the sample behind it ───────────────────────────────
+{
+  const m3 = meanN([2, 4, 6]);
+  ok(m3.mean === 4 && m3.n === 3, `meanN reports the mean and its count (${m3.mean}, n=${m3.n})`);
+  const m0 = meanN([]);
+  ok(Number.isNaN(m0.mean) && m0.n === 0, 'a mean over nothing is NaN, and the count says why');
+  const M = [Float64Array.from([8, 2]), Float64Array.from([2, 8])];
+  ok(matrixTotal(M) === 20, `matrixTotal counts every cell (${matrixTotal(M)})`);
+  const kn = kappaN(M);
+  ok(kn.kappa === kappa(M) && kn.n === 20, `kappaN agrees with kappa and adds the epoch count (n=${kn.n})`);
+  const zero = [Float64Array.from([0, 0]), Float64Array.from([0, 0])];
+  ok(Number.isNaN(kappaN(zero).kappa) && kappaN(zero).n === 0, 'an empty matrix reads NaN with a count of 0');
+  /* THE PLANT THIS GUARDS: a published `n` of NIGHTS cannot size the agreement. These two matrices
+     hold the identical kappa over 20 epochs and over 200, and only the count separates them. */
+  const big = M.map((r) => Float64Array.from(r, (v) => v * 10));
+  ok(Math.abs(kappa(big) - kappa(M)) < 1e-12, 'a tenfold matrix holds the identical kappa');
+  ok(kappaN(big).n === 200 && kappaN(M).n === 20, `only the count separates them (${kappaN(big).n} vs ${kappaN(M).n})`);
+}
+
+// ── the sample counts ride beside the columns, never inside them ────────────────────────────────────
+{
+  const n = 10,
+    span = n * EPOCH_S,
+    beats = span;
+  const ecg = {
+    t: Float64Array.from({ length: beats }, (_, i) => i),
+    nn: Float64Array.from({ length: beats }, () => 1000),
+    ok: new Uint8Array(beats).fill(1),
+    amp: Float64Array.from({ length: beats }, () => 1)
+  };
+  const f = nightFeatures({ nEpochs: n, signals: { ecg } }, ['ecg-hrv']);
+  ok(blockLayout('ecg-hrv').length === 155 && f.k === 156, `the counts add no column: layout 155, k ${f.k}`);
+  const fam = f.counts.find((q) => q.family === 'ecg@60s');
+  ok(fam && fam.epochs === n, `the 60 s family records its epoch span (${fam && fam.epochs})`);
+  ok(fam && fam.measured > 0 && fam.intervals && fam.intervals.min >= 8, `the intervals behind the mean are counted (min ${fam && fam.intervals && fam.intervals.min})`);
+  ok(fam && fam.successiveDiffs && fam.successiveDiffs.min >= 0, 'the successive differences behind lnrmssd are counted too');
+  /* A signal too sparse for any window: the family record EXISTS and reports a null stat, because a
+     statistic over nothing is not a statistic of 0. */
+  const sparse = {
+    t: Float64Array.from([0, 1, 2]),
+    nn: Float64Array.from([1000, 1000, 1000]),
+    ok: new Uint8Array(3).fill(1),
+    amp: Float64Array.from([1, 1, 1])
+  };
+  const thin = nightFeatures({ nEpochs: n, signals: { ecg: sparse } }, ['ecg-hrv']).counts.find((q) => q.family === 'ecg@60s');
+  ok(thin && thin.measured === 0 && thin.intervals === null && thin.successiveDiffs === null, `a family that measured nothing reports null, never a zero stat (measured ${thin && thin.measured})`);
+  ok(thin && /under half its span/.test(thin.unmeasuredReason), 'and it names the window rule that left every epoch out');
+  const absent = nightFeatures({ nEpochs: n, signals: {} }, ['ecg-hrv']);
+  const none = absent.counts.find((q) => q.family === 'ecg-hrv');
+  ok(none && none.measured === 0 && /no ecg signal/.test(none.unmeasuredReason), 'a night without the signal names the block it could not measure');
+  ok(none && none.intervals === null, 'an unmeasured family reports null intervals, never a zero stat');
 }
 
 if (fails.length) {
