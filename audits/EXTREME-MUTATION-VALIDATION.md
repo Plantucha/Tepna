@@ -78,9 +78,19 @@ The functions are deliberately trivial; **what decides each verdict is how the g
 | B `calculateSomething(readings)` | called, result never observed | pseudo-tested | **pseudo-tested**, all 8 mutants survived ✓ |
 | C `recordInto(sink,v)` | side effect asserted, return unused | tested | **tested** ✓ |
 | D `getConstant()` | bare accessor | excluded | **excluded**, stop-matcher `constant` ✓ |
+| H `summarise(readings,stats)` | whole return asserted at three points | tested | **tested** ✓ |
 
 Fixture C is the one that matters for soundness: it proves the tool does **not** confuse *"return
-value unused"* with *"untested"*.
+value unused"* with *"untested"*. Fixture H is the Level-A half of the Level-A/Level-B gap:
+`summarise` must read TESTED as a whole, or the pseudo-tested STATEMENT inside it says nothing.
+
+**This table is no longer the comparison.** It records one hand run, on one tree, and a reader cannot
+tell from it whether the tool still answers this way. The eight expectations are data in
+`tools/xmt-ground-truth.mjs`, and both producers compare their own answer to it whenever they run
+against `xmt-fixture.js`: `extreme-mutate.mjs` for the five level-A rows, `stmt-delete.mjs` for the
+three level-B rows, each exiting 4 on a disagreement. Measured 2026-12-07 at `f3e3c7f25`: level A
+PASS over 5 of 5, level B PASS over 3 of 3. A weakened `add` assertion in the gate group reds it —
+`A add: the table expects tested and this run says pseudo-tested`, exit 4.
 
 ### 2a · 🔴 A REAL BLIND SPOT, found only because the fixture had a known answer
 

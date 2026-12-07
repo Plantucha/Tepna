@@ -81,6 +81,7 @@ import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine } from
 import { createRequire } from 'node:module';
 import { gitShort } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { FIXTURE as XMT_FIXTURE, groundTruthVerdict } from './xmt-ground-truth.mjs';
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 
 /* Files Level B may run against. An allowlist, not a glob: SDL is experimental here and its cost is
@@ -1025,4 +1026,28 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
   }
   /* ONE object, on both output forms — the count it reports is UNKNOWN until a baseline is committed. */
   console.log('VERDICT (tepna.verdict/1) ' + JSON.stringify(gateVerdict({ file, subjects: out.subjects, pseudoTested: ps.length, inconclusive: inc.length, baselineRed: false, commit: gitShort() })));
+
+  /* ── THE KNOWN-ANSWER CHECK — three statements whose verdict is decided before the run ───────
+     `xmt-fixture.js` plants E (observed, must be KILLED), F (executed and observed by nothing, must
+     be PSEUDO_TESTED_STATEMENT) and G (truly equivalent, which this tool reports pseudo-tested and
+     is WRONG to). All three expectations lived in the fixture's own comments, so a run could
+     disagree with each of them and still exit 0.
+
+     G alone is satisfied by a tool that answers PSEUDO_TESTED_STATEMENT for everything, which is why
+     the comparison reads the SET: E demands the opposite answer in the same function, so a constant
+     answer in either direction breaks a row. `refuteConstantAnswer` in tools/xmt-ground-truth.mjs
+     measures that, and its selftest runs it over the whole vocabulary. */
+  if (file === XMT_FIXTURE) {
+    const gt = groundTruthVerdict({ observed: out.results, level: 'B', commit: gitShort() });
+    console.log('GROUND TRUTH (tepna.verdict/1) ' + JSON.stringify(gt));
+    if (gt.status !== 'PASS') {
+      console.error('\n\u2717 ' + file + ' is the KNOWN-ANSWER fixture, and this run disagrees with its table.');
+      for (const d of gt.result?.disagreed || []) console.error('    ' + d.id + '  ' + d.subject + ': the table expects ' + d.expect + ' and this run says ' + d.got);
+      for (const u of gt.result?.unobserved || []) console.error('    ' + u.id + '  ' + u.subject + ': the table expects ' + u.expect + ' and this run reported nothing');
+      for (const r of gt.result?.shapeRefused || []) console.error('    ' + r.id + '  ' + r.subject + ': this run answered ' + JSON.stringify(r.got) + ', outside the level-B vocabulary');
+      console.error('  The fixture and its gate group in tests/dex-tests.js decide each verdict TOGETHER.');
+      console.error('  Read tools/xmt-ground-truth.mjs before you change either half.');
+      process.exit(4);
+    }
+  }
 }

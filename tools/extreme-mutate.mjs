@@ -56,6 +56,7 @@ import { resolveStatePath, stateDirs } from './mutation-map.mjs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { stripNonCode } from './probe-equivalence.mjs';
+import { FIXTURE as XMT_FIXTURE, groundTruthVerdict } from './xmt-ground-truth.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -693,7 +694,10 @@ if (IS_MAIN && !has('--selftest')) {
       if (triv) {
         trivial.push({ ...b, matcher: triv });
         if (!has('--json')) process.stderr.write('  · excluded      ' + b.fn.padEnd(28) + ' L' + String(b.line).padEnd(6) + ' Descartes stop-matcher: ' + triv + '\n');
-        ledgerA.record(keyOf(b), { fn: b.fn, line: b.line, verdict: 'excluded' });
+        /* THE MATCHER IS PART OF THE ANSWER. `excluded` alone does not say which stop-matcher
+           refused the function, and the known-answer fixture's expectation names one — so a resumed
+           ledger that dropped it would turn a real comparison into an unobserved row. */
+        ledgerA.record(keyOf(b), { fn: b.fn, line: b.line, verdict: 'excluded', matcher: triv });
         continue;
       }
       /* An UNCOVERED function needs no mutants at all: every one of them would survive trivially, so
@@ -782,6 +786,41 @@ if (IS_MAIN && !has('--selftest')) {
   }
 
   pseudo.sort((a, b) => a.line - b.line);
+
+  /* ── THE KNOWN-ANSWER CHECK — the fixture's expected verdicts, compared to this run ──────────
+     `xmt-fixture.js` exists to give this tool one file whose correct answer is decided before the
+     run. Its expected verdicts lived in its own comments and in audits/EXTREME-MUTATION-VALIDATION
+     §2, where no run reads them, so a run could disagree with every one of them and still exit 0 —
+     the same shape this whole programme hunts, inside the instrument built to validate it. The
+     table is data now (`tools/xmt-ground-truth.mjs`) and the comparison runs here, BEFORE the
+     ratchet branch that returns early on a file the baseline does not carry. A disagreement is a
+     finding about THIS TOOL, so it exits non-zero in every mode.
+
+     The observation comes from the resume ledger, not from the buckets: a resumed run contributes
+     verdicts it did not compute this time, and reading the buckets would report those rows as
+     unobserved and fail a run that measured everything. */
+  if (file === XMT_FIXTURE) {
+    const head = (() => {
+      try {
+        return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+      } catch (_) {
+        return null;
+      }
+    })();
+    const gt = groundTruthVerdict({ observed: ledgerA.values(), level: 'A', commit: head });
+    if (has('--json')) console.log(JSON.stringify(gt));
+    else process.stderr.write('  ground truth (tepna.verdict/1): ' + gt.status + (gt.reason ? ' — ' + gt.reason : '') + '\n');
+    if (gt.status !== 'PASS') {
+      console.error(`\n\u2717 ${file} is the KNOWN-ANSWER fixture, and this run disagrees with its table.`);
+      for (const d of gt.result?.disagreed || []) console.error(`    ${d.id}  ${d.subject}: the table expects ${d.expect} and this run says ${d.got}`);
+      for (const u of gt.result?.unobserved || []) console.error(`    ${u.id}  ${u.subject}: the table expects ${u.expect} and this run reported nothing`);
+      for (const r of gt.result?.shapeRefused || []) console.error(`    ${r.id}  ${r.subject}: this run answered ${JSON.stringify(r.got)}, which is outside the level-A vocabulary`);
+      console.error('  The fixture and its gate group in tests/dex-tests.js decide each verdict TOGETHER.');
+      console.error('  Read tools/xmt-ground-truth.mjs before you change either half: editing one alone');
+      console.error('  invalidates the experiment, and the table is where the expectation is written down.');
+      process.exit(4);
+    }
+  }
 
   /* ── THE RATCHET ─────────────────────────────────────────────────────────────────────────────
      A full fleet run is ~8-10 min, which would roughly DOUBLE the merge critical path CLAUDE.md §👥.5
