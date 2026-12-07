@@ -77,6 +77,8 @@ export const ISRUC_APNEA = ['OA', 'CA', 'MA'];
 export const ISRUC_HYPOPNEA = ['OH', 'CH', 'MH'];
 export const ISRUC_RESP = [...ISRUC_APNEA, ...ISRUC_HYPOPNEA];
 export const ISRUC_SLEEP = new Set(['N1', 'N2', 'N3', 'N', 'R']);
+/* The stage an ISRUC scorer writes for an epoch left unscored. Not sleep, not wake: reduced coverage. */
+export const ISRUC_UNSCORED = 'U';
 /* RESPIRATORY CONTEXT the numerator declines BY NAME. Measured over all 126 scorer-1 workbooks on
    2026-10-20: `CSBr` (Cheyne-Stokes breathing) 9 cells in 4 records, `Desat` 169 cells in 25, `SN`
    (snore) 132 cells in 10. An AHI counts apneas and hypopneas, so a breathing PATTERN, a
@@ -419,10 +421,26 @@ export function deriveIsrucWorkbook(wb, recordId) {
   let hrGlueTokens = 0;
   let hrGlueDuplicates = 0;
   let hrGlueShiftRows = 0;
-  for (const r of rows) {
+  /* ∅ AN UNSCORED EPOCH INSIDE THE NIGHT IS REDUCED COVERAGE, AND THE COUNT RIDES BESIDE THE INDEX
+     (Shrike 383 D1; the owner's 2026-09-17 ruling annotates coverage). Its events leave the numerator
+     with the epoch, as a wake epoch's do, and until 2026-12-07 no field said how many epochs that was.
+     Two shapes read as unscored: stage `U`, and an EMPTY stage with a scored row after it. Measured
+     over the 126 scorer-1 workbooks on 2026-12-06: 258 `U` rows, every one mid-night, in 22 workbooks,
+     carrying 4 respiratory tokens; and 446 empty-stage rows, every one AFTER the last scored row (the
+     sheet's padding, not the night), carrying none. So the trailing blanks stay out of this count. */
+  let lastStaged = -1;
+  rows.forEach((r, i) => {
+    const st = String(r.B ?? '').trim();
+    if (st && !isIsrucHeaderStage(st)) lastStaged = i;
+  });
+  let unscoredEpochs = 0;
+  let respUnscored = 0;
+  for (const [ri, r] of rows.entries()) {
     const stage = String(r.B ?? '').trim();
     if (isIsrucHeaderStage(stage)) continue;
     const inSleep = ISRUC_SLEEP.has(stage);
+    const unscored = stage === ISRUC_UNSCORED || (!stage && ri < lastStaged);
+    if (unscored) unscoredEpochs++;
     if (stage) epochsWithStage++;
     if (inSleep) sleepEpochs++;
     const eventToks = splitEventCell(r.E);
@@ -460,6 +478,7 @@ export function deriveIsrucWorkbook(wb, recordId) {
     for (const tok of shifted ? glued : [...eventToks, ...glued]) {
       if (tok in counts) {
         respAnywhere++;
+        if (unscored) respUnscored++;
         if (inSleep) {
           counts[tok]++;
           respInSleep++;
@@ -490,6 +509,8 @@ export function deriveIsrucWorkbook(wb, recordId) {
     hypopneas: ISRUC_HYPOPNEA.reduce((a, t) => a + counts[t], 0),
     rera: null,
     respAnywhere,
+    unscoredEpochs,
+    respUnscored,
     context,
     contextCells,
     nonRespCells,
@@ -692,14 +713,18 @@ export function deriveRecord(rec) {
       recordId: rec.recordId,
       scorer: null,
       epochSec: EPOCH_SEC,
-      epochsWithStage: 0,
-      sleepEpochs: 0,
-      tstHours: 0,
-      counts: {},
-      apneas: 0,
-      hypopneas: 0,
+      /* ∅ NOTHING HERE WAS READ, so nothing here is 0 (Shrike 383 D2). A zero read as a scored night
+         with no event; the iSleeps leg already writes `null` for a class its set does not carry. */
+      epochsWithStage: null,
+      sleepEpochs: null,
+      tstHours: null,
+      counts: null,
+      apneas: null,
+      hypopneas: null,
       rera: null,
-      respAnywhere: 0,
+      respAnywhere: null,
+      unscoredEpochs: null,
+      respUnscored: null,
       ahi: null,
       nullReason: 'no-scorer-1-workbook'
     };
@@ -735,6 +760,11 @@ export function markDuplicates(rows) {
    all-files population and the distinct-subject population read through ONE code path and cannot
    drift apart. */
 export function pooled(derived) {
+  return pooledOf(derived);
+}
+function pooledOf(derived) {
+  /* A null AHI sorts as 0 and would move the minimum. Both callers filter first; a third must too. */
+  if (derived.some((r) => typeof r.ahi !== 'number')) throw new Error('pooled: a row with no AHI is not a derived row — filter on `ahi !== null` first');
   const vals = derived.map((r) => r.ahi).sort((a, b) => a - b);
   const q = (p) => (vals.length ? vals[Math.min(vals.length - 1, Math.floor(p * (vals.length - 1) + 0.5))] : null);
   return {
@@ -868,6 +898,20 @@ export function vocabularyOf(rows) {
   };
 }
 
+/* The unscored span beside the pooled index (Shrike 383 D1). Summed over the DERIVED rows, the ones
+   the index reads. `measured: false` with nulls when no row carries the field (the iSleeps leg has
+   no unscored stage), so a set that cannot ask the question never reads as 0. */
+export function coverageOf(derived) {
+  const carry = derived.filter((r) => typeof r.unscoredEpochs === 'number');
+  if (!carry.length) return { measured: false, unscoredEpochs: null, respUnscored: null, records: null };
+  return {
+    measured: true,
+    unscoredEpochs: carry.reduce((a, r) => a + r.unscoredEpochs, 0),
+    respUnscored: carry.reduce((a, r) => a + r.respUnscored, 0),
+    records: carry.filter((r) => r.unscoredEpochs > 0).length
+  };
+}
+
 export function summarize(rows) {
   const derived = rows.filter((r) => r.ahi !== null);
   const byReason = {};
@@ -886,6 +930,7 @@ export function summarize(rows) {
     nulls: rows.length - derived.length,
     duplicates: dupes.length,
     distinctDerived: distinctRows.length,
+    coverage: coverageOf(derived),
     byReason,
     distribution: all.distribution,
     bands: all.bands,
@@ -1516,6 +1561,29 @@ function selftest() {
   ok('an unsuffixed workbook names no scorer', u.scorer, null);
   ok('…and refuses with its own reason', u.nullReason, 'no-scorer-1-workbook');
   ok('…and its id carries no basename', /#unsuffixed$/.test(u.recordId), true);
+  ok(
+    '…and every channel it never opened is null, never 0',
+    [u.epochsWithStage, u.sleepEpochs, u.tstHours, u.counts, u.apneas, u.hypopneas, u.respAnywhere, u.unscoredEpochs],
+    [null, null, null, null, null, null, null, null]
+  );
+  throws('pooled refuses a row with no AHI', () => pooledOf([{ ahi: 3 }, { ahi: null }]), /no AHI/);
+  ok('CONTROL · pooled reads derived rows', pooledOf([{ ahi: 3 }, { ahi: 1 }]).distribution.min, 1);
+  /* Shrike 383 D1: an unscored epoch mid-night is counted, with the events it took out of the index */
+  {
+    const night = sleepEpochs(4, 'OH');
+    night[60] = { A: '61', B: 'U', E: 'OA' };
+    night[61] = { A: '62', B: '', E: 'OH' };
+    const tail = [
+      { A: '121', B: '', E: '' },
+      { A: '122', B: '', E: '' }
+    ];
+    const ru = deriveIsrucWorkbook(openWorkbook(isrucSheet([...night, ...tail])), 'sub/u');
+    ok('a U epoch and a blank epoch inside the night count as unscored; the trailing blanks do not', ru.unscoredEpochs, 2);
+    ok('…and the respiratory events they hold are counted beside the index', ru.respUnscored, 2);
+    ok('…while the index itself stays over the scored sleep epochs', [ru.sleepEpochs, ru.counts.OH, ru.counts.OA], [118, 4, 0]);
+    const rc = deriveIsrucWorkbook(openWorkbook(isrucSheet(sleepEpochs(4, 'OH'))), 'sub/uc');
+    ok('CONTROL · a fully scored night carries 0 unscored epochs', [rc.unscoredEpochs, rc.respUnscored], [0, 0]);
+  }
 
   /* the lock file and the duplicate pair */
   ok('an Excel owner file is not a recording', isLockFile('~$SN1.xlsx'), true);
@@ -1531,6 +1599,15 @@ function selftest() {
   const dupSum = summarize(pair);
   ok('a duplicate still derives its index', dupSum.derived, 3);
   ok('…and the distinct population is reported beside it', [dupSum.duplicates, dupSum.distinctDerived], [1, 2]);
+  ok(
+    'coverage sums the unscored span over derived rows',
+    coverageOf([
+      { ahi: 1, unscoredEpochs: 3, respUnscored: 1 },
+      { ahi: 2, unscoredEpochs: 0, respUnscored: 0 }
+    ]),
+    { measured: true, unscoredEpochs: 3, respUnscored: 1, records: 1 }
+  );
+  ok('…and a set whose rows cannot carry it is unmeasured, never 0', coverageOf([{ ahi: 1 }]), { measured: false, unscoredEpochs: null, respUnscored: null, records: null });
   ok('…and the distinct figures count the subjects, not the files', dupSum.distinct.derived, 2);
   ok('…so a band loses the repeated copy', dupSum.distinct.bands.over30, 1);
   ok('…while the all-files band still carries both', dupSum.bands.over30, 2);
@@ -1664,6 +1741,10 @@ if (DIRECT) {
         if (s.distribution)
           console.log(
             `  AHI min ${s.distribution.min} · p25 ${s.distribution.p25} · median ${s.distribution.median} · p75 ${s.distribution.p75} · max ${s.distribution.max} · mean ${s.distribution.mean}`
+          );
+        if (s.coverage.measured)
+          console.log(
+            `  unscored epochs inside the night: ${s.coverage.unscoredEpochs} over ${s.coverage.records} derived record(s), holding ${s.coverage.respUnscored} respiratory event(s) the index does not count`
           );
         if (s.duplicates) console.log(`  duplicates: ${s.duplicates} record(s) repeat an earlier workbook byte for byte — ${s.distinctDerived} distinct derived`);
         console.log(`  bands: ${s.bands.under5} under 5 · ${s.bands.from5to15} from 5 to 15 · ${s.bands.from15to30} from 15 to 30 · ${s.bands.over30} at 30 or above`);

@@ -106762,6 +106762,24 @@
       T.ok('the earn step runs verify-fixtures, the only writer of verifiedUnder', /function earnStamps[\s\S]{0,1200}?verify-fixtures\.mjs/.test(src));
     });
 
+    group('Rebase-safe backstops — a union or stamp check that could not look says UNEXAMINED, never a silent pass (Shrike 392 A2)', 'tools · rebase-safe', function (T) {
+      var line = env.rebaseUnexaminedBackstop;
+      var TS = env.toolSources;
+      if (typeof line !== 'function' || !TS || !TS['rebase-safe.mjs']) {
+        T.skip('the backstop line is wired into this lane', 'Node-lane only (an ESM import of tools/rebase-safe.mjs) — the browser lane SKIPs');
+        return;
+      }
+      var a = line('union-merge duplicate check', { code: 'ENOENT', message: 'spawn git ENOENT' });
+      T.ok('the line names UNEXAMINED and the check that did not look', /^⏱ UNEXAMINED union-merge duplicate check — /.test(a), a);
+      T.ok('…and the error code, before the message', / — ENOENT\. /.test(a), a);
+      var multi = line('x', new Error('fatal: a\n  b'));
+      T.ok('…and it keeps only the first line of a multi-line message', / — fatal: a\. /.test(multi), multi);
+      var none = line('x', null);
+      T.ok('an error with no reason reads "no reason given", never an empty dash', / — no reason given\. /.test(none), none);
+      var body = TS['rebase-safe.mjs'];
+      T.eq('both silent catch sites now print the line (check-attr and the stamp read after the rebase)', (body.match(/console\.log\(paint\('  ' \+ unexaminedBackstop\(/g) || []).length, 2);
+    });
+
     group('Rebase-safe — a provenance ledger auto-resolved to the base keeps every record the BRANCH added for a fixture it holds (Wren #11126, #6546)', 'tools · rebase-safe', function (T) {
       var carry = env.rebaseCarryBranchRecords;
       if (typeof carry !== 'function') {
