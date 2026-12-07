@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="924762b41598" data-compute-hash="122b11b63cf7">
+<html lang="en" data-manifest-hash="a434abd3ab41" data-compute-hash="e311c3d5a402">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-Ex6PKdmNcCNHMLjjJk7zt8mWXnurer7ru9fNDESSFFk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-etmMkfA4qfsOmGAghAQusS12QGi1H82gTzWlsPtZhus=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-2Lue4YEOn+cNifzjPOFDr9PBYP6IU16ZxhEOanFxepk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4Dk/VnCnqvLqRFAsefvxYVrWZYTPkiqgX37Rj4+R8BY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.8.0</title>
@@ -13444,6 +13444,16 @@ global.EegRegistry = {
       population: {
         eligibleEpochs: 0,
         eligibleMin: 0,
+        /* ∅ · THE PART OF THE ELIGIBLE SPAN THE BASELINE READ (residue
+           2026-12-07-eegdex-eligiblemin-counts-whole-epochs-over-a-dropped-baseline). `eligibleMin`
+           is the SPAN of the eligible epochs, and an epoch holding a 20 s counted flat run occupies
+           its whole 30 s while 10 s of it was read. A rate over the span therefore reads low by the
+           share the runs took. `coveredMin` sums the samples no counted run holds, and the two
+           travel together so a reader sees the share rather than inferring it. The rates below
+           divide by the COVERED minutes, because a density is a count over the signal that could
+           hold it. */
+        coveredMin: 0,
+        stageCoveredMin: { light: 0, deep: 0 },
         stageEpochs: { light: 0, deep: 0 },
         excludedByHole: 0,
         detections: 0,
@@ -13473,6 +13483,10 @@ global.EegRegistry = {
       minN = Math.round(SPINDLE.minSec * fs),
       maxN = Math.round(SPINDLE.maxSec * fs),
       mergeN = Math.round(SPINDLE.mergeSec * fs),
+      /* THE COVERED SAMPLES, in samples rather than minutes: the sum stays exact and the two
+         published fields round once at the end. */
+      coveredN = 0,
+      stageCoveredN = { light: 0, deep: 0 },
       ep,
       i,
       j;
@@ -13512,6 +13526,12 @@ global.EegRegistry = {
       out.population.eligibleEpochs++;
       if (dropped) out.population.runBaselineEpochs++;
       out.population.stageEpochs[st]++;
+      /* THE COVERED SAMPLES OF THIS EPOCH, at the full rate. `dropped` above counts the DECIMATED
+         samples the baseline left out, which is a quarter of them, so it cannot state a span. */
+      var maskedN = 0;
+      if (rm) for (i = 0; i < rm.length; i++) if (rm[i]) maskedN++;
+      coveredN += to - from - maskedN;
+      stageCoveredN[st] += to - from - maskedN;
       var hi = SPINDLE.hiMult * base,
         lo = SPINDLE.loMult * base;
       /* Runs above the LOW threshold, merged across a short dip, then kept only when one sample
@@ -13566,6 +13586,9 @@ global.EegRegistry = {
     }
     out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
+    out.population.coveredMin = +(coveredN / fs / 60).toFixed(2);
+    out.population.stageCoveredMin.light = +(stageCoveredN.light / fs / 60).toFixed(2);
+    out.population.stageCoveredMin.deep = +(stageCoveredN.deep / fs / 60).toFixed(2);
     if (!out.population.eligibleEpochs) {
       /* ∅ · THE REASON NAMES THE FACT THAT HELD, and never a neighbouring one (EG-6). A night with
          staged NREM epochs did not fail to stage them, so `no-staged-nrem-epoch` is true of one
@@ -13578,11 +13601,16 @@ global.EegRegistry = {
       else out.reason = 'no-eligible-staged-epoch';
       return out;
     }
-    out.density = +(out.spindles.length / out.population.eligibleMin).toFixed(3);
+    /* THE RATE DIVIDES BY THE COVERED MINUTES, never by the span, and it divides by the UNROUNDED
+       minutes: `coveredMin` is published to two decimals, so an epoch that kept a handful of
+       samples would publish 0.00 and a rate over the published field would read Infinity. An
+       eligible epoch holds at least one unmasked sample, because an all-masked epoch has no
+       baseline and left above, so the unrounded divisor is above zero whenever `eligibleEpochs` is. */
+    out.density = +(out.spindles.length / (coveredN / fs / 60)).toFixed(3);
     var perStage = { light: 0, deep: 0 };
     for (i = 0; i < out.spindles.length; i++) perStage[out.spindles[i].stage]++;
     for (var k in perStage) {
-      var mins = (out.population.stageEpochs[k] * EPOCH_SEC) / 60;
+      var mins = stageCoveredN[k] / fs / 60;
       out.byStage[k] = mins > 0 ? +(perStage[k] / mins).toFixed(3) : null;
     }
     return out;
@@ -15642,6 +15670,26 @@ __exports.EEGDSP = window.EEGDSP;
   /* `absent` is the reason of an unmeasured value. A tile whose value is the dash prints that reason in
      place of its unit sentence, so a refused tile names why instead of describing a number it lacks
      (Tern batch 65, A3). */
+  /* ── ESA-1 · THE SCORED COUNT TRAVELS WITH THE ANSWER, AND NOW THE SURFACE PRINTS IT ───────────
+     Kestrel ruling #13662 rests on two legs: the count rides the answer, and the surface says it.
+     `sleepArchitecture` already returns `scored` and divides TST and SE by it, so one scored epoch
+     of 960 published a share over a population of one while the tile said only "of scored epochs".
+     ESF-1 (#7368) refuses that share once the unscored epochs outnumber the scored ones. This is
+     the ANNOTATE half of the owner ruling of 2026-09-17: the tile names the epochs it scored.
+     ∅ An uncounted population prints `—`, never `0`: a night that scored nothing has a count of 0,
+     and the two must not read alike. One builder, because `renderSummary` and `renderReview` draw
+     the same strip from different objects and a second copy drifts. */
+  function scoredSubs(v, epochSec) {
+    var q = (v && v.quality) || {},
+      sc = q.scoredEpochs == null ? '\u2014' : q.scoredEpochs,
+      tot = !v || v.nEpochs == null ? '\u2014' : v.nEpochs;
+    return {
+      analyzable: sc + ' of ' + tot + ' epochs scored',
+      TST: 'sleep epochs \u00d7 ' + (epochSec || '\u2014') + ' s, of ' + sc + ' scored',
+      SE: 'of ' + sc + ' scored epochs, not of the span'
+    };
+  }
+
   function kpi(label, val, sub, absent) {
     var b = evBadge(label);
     if (val === '—' && absent) sub = absent;
@@ -16801,9 +16849,10 @@ __exports.EEGDSP = window.EEGDSP;
       archWhy = function (key) {
         return ab[key] ? ARCH_WHY[ab[key]] || ab[key] : 'absent, with no reason given';
       };
-    k += kpi('% Analyzable', pct(summary.quality ? summary.quality.analyzablePct : null), (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs');
-    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (summary.epochSec || '—') + ' s', archWhy('TST'));
-    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span', archWhy('SE'));
+    var subs = scoredSubs(summary, summary.epochSec);
+    k += kpi('% Analyzable', pct(summary.quality ? summary.quality.analyzablePct : null), subs.analyzable);
+    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', subs.TST, archWhy('TST'));
+    k += kpi('SE', pct(arch.SE), subs.SE, archWhy('SE'));
     k += kpi('Light %', pct(arch.lightPct), 'of total sleep time', archWhy('lightPct'));
     k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time', archWhy('deepPct'));
     k += kpi('REM %', pct(arch.remPct), 'of total sleep time', archWhy('remPct'));
@@ -16953,9 +17002,10 @@ __exports.EEGDSP = window.EEGDSP;
       },
       spk = v.spindles || null,
       k = '';
-    k += kpi('% Analyzable', pct(v.quality ? v.quality.analyzablePct : null), (v.nEpochs == null ? '—' : v.nEpochs) + ' epochs');
-    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (v.epochSec || '—') + ' s', archWhy('TST'));
-    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span', archWhy('SE'));
+    var rsubs = scoredSubs(v, v.epochSec);
+    k += kpi('% Analyzable', pct(v.quality ? v.quality.analyzablePct : null), rsubs.analyzable);
+    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', rsubs.TST, archWhy('TST'));
+    k += kpi('SE', pct(arch.SE), rsubs.SE, archWhy('SE'));
     k += kpi('Light %', pct(arch.lightPct), 'of total sleep time', archWhy('lightPct'));
     k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time', archWhy('deepPct'));
     k += kpi('REM %', pct(arch.remPct), 'of total sleep time', archWhy('remPct'));
@@ -17018,6 +17068,7 @@ __exports.EEGDSP = window.EEGDSP;
   global.EEGUI = {
     synthNote: synthNote,
     renderSummary: renderSummary,
+    scoredSubs: scoredSubs,
     clearSummary: clearSummary,
     /* SELF-INGEST: the review of this node's own export, and its three pure builders. */
     renderReview: renderReview,
