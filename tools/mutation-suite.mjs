@@ -1341,6 +1341,45 @@ function cmdInventory() {
   log('✓ wrote ' + dest + ' — ' + files.length + ' file(s), ' + files.reduce((a, f) => a + f.survivors.length, 0) + ' survivor(s) listed');
 }
 
+/* ── THE SUITE'S CLOSING LINE AND EXIT CODE ────────────────────────────────────────────
+   🔴 THE DEFECT THIS CLOSES. `runFile` learns three facts about a file that the closing table never
+   read: `publishable` is false when the canary did not hold and the file measured NOTHING, `exit`
+   carries the child's status, and a non-zero one means the sweep DIED mid-run (the done marker
+   above says so in prose). The table branched on `r.incomplete` alone, and `main` then ended with
+   no status, so a crashed sweep and a voided lane both reported as a finished row at exit 0.
+   Shrike report 396 (A2, A3) names both halves.
+
+   ⚠️ A SURVIVOR IS NOT A FAILURE. Surviving mutants are this tool's normal output and they exit 0.
+   What exits non-zero is a file that DECIDED NOTHING (§4b). `--inventory` already refuses to call
+   an unmarked journal complete, and this is the same refusal at the end of a run. The prior art in
+   the Python lane is `capture-host/mutation_sweep.py`'s `sweep_exit_verdict`.
+
+   A MISSING FILE ANNOTATES. It is named in the tail and it reds nothing, because a `--file`
+   selection that points at a path the tree does not carry is the caller's typo, not a measurement.
+   An empty result set is the examined-nothing case, and it refuses with 2. */
+export function suiteRowNote(r) {
+  const n = [];
+  if (r && r.publishable === false) n.push('VOID — it measured nothing');
+  if (r && r.exit) n.push('the sweep DIED with exit ' + r.exit);
+  return n.length ? '   ⚠ ' + n.join('; ') : '';
+}
+export function suiteExitVerdict(results, o) {
+  const rows = Array.isArray(results) ? results : [];
+  const targets = +(o && o.targets) || 0;
+  const missing = +(o && o.missing) || 0;
+  const incomplete = rows.filter((r) => r && r.incomplete).length;
+  const voided = rows.filter((r) => r && !r.incomplete && r.publishable === false).length;
+  const died = rows.filter((r) => r && !r.incomplete && r.publishable !== false && r.exit).length;
+  const measured = rows.length - incomplete - voided - died;
+  const tail = 'suite done over ' + targets + ' target(s): ' + measured + ' measured · ' + incomplete + ' INCOMPLETE · ' + voided + ' VOID · ' + died + ' DIED · ' + missing + ' not found.';
+  if (!rows.length) return { code: 2, tail: tail + ' This run examined no file, so it says nothing about any target.' };
+  if (incomplete || voided || died)
+    return {
+      code: 1,
+      tail: tail + ' ' + (incomplete + voided + died) + ' of ' + rows.length + ' file(s) measured nothing — do not quote this run as a sweep of them.'
+    };
+  return { code: 0, tail };
+}
 // ── selftest ───────────────────────────────────────────────────────────────────────────────────
 function selftest() {
   let fail = 0;
@@ -1825,6 +1864,25 @@ function selftest() {
   ck('existingDraftAids: extracts the rendered triple', existingDraftAids(_dtext).has(textAid('F(1)', 'out.q', '"7"')), true);
   ck('existingDraftAids: different expected is a different draft', existingDraftAids(_dtext).has(textAid('F(1)', 'out.q', '"8"')), false);
   ck('existingDraftAids: non-draft text contributes nothing', existingDraftAids('/* just a header */').size, 0);
+
+  /* ── THE CLOSING LINE AND THE EXIT CODE ────────────────────────────────────────────────────
+     Known answers over `suiteExitVerdict`. The control is the all-measured case: it must stay 0, or
+     a nightly sweep of surviving mutants reds its own unit over its normal output. */
+  console.log('\nsuiteExitVerdict — a file that measured nothing never rides a finished row');
+  const _ok = { file: 'a-dsp.js', exit: 0, publishable: true };
+  ck('every file measured — survivors are the normal output, so the code is 0', suiteExitVerdict([_ok, _ok], { targets: 2, missing: 0 }).code, 0);
+  ck('…and the closing line counts them', suiteExitVerdict([_ok, _ok], { targets: 2, missing: 0 }).tail.indexOf('2 measured') >= 0, true);
+  ck('a VOID file measured nothing, so the code is 1', suiteExitVerdict([_ok, { ..._ok, publishable: false }], { targets: 2, missing: 0 }).code, 1);
+  ck('…and the closing line counts the VOID', suiteExitVerdict([{ ..._ok, publishable: false }], { targets: 1, missing: 0 }).tail.indexOf('1 VOID') >= 0, true);
+  ck('a non-zero child exit is a sweep that DIED, so the code is 1', suiteExitVerdict([{ ..._ok, exit: 3 }], { targets: 1, missing: 0 }).code, 1);
+  ck('an INCOMPLETE row is a file the watchdog gave up on, so the code is 1', suiteExitVerdict([{ file: 'a', incomplete: true, reason: 'gave up' }], { targets: 1, missing: 0 }).code, 1);
+  ck('a VOID file is counted once, never also as DIED', suiteExitVerdict([{ ..._ok, publishable: false, exit: 3 }], { targets: 1, missing: 0 }).tail.indexOf('0 DIED') >= 0, true);
+  ck('no row at all — the run examined nothing, so the code is 2', suiteExitVerdict([], { targets: 1, missing: 1 }).code, 2);
+  ck('a missing file annotates and reds nothing beside a measured one', suiteExitVerdict([_ok], { targets: 2, missing: 1 }).code, 0);
+  ck('…and the closing line names it', suiteExitVerdict([_ok], { targets: 2, missing: 1 }).tail.indexOf('1 not found') >= 0, true);
+  ck('suiteRowNote stays empty for a clean row, so the table does not grow a note per file', suiteRowNote(_ok), '');
+  ck('suiteRowNote names the VOID', /VOID/.test(suiteRowNote({ ..._ok, publishable: false })), true);
+  ck('suiteRowNote names the exit status', /exit 3/.test(suiteRowNote({ ..._ok, exit: 3 })), true);
 
   /* `all N selftests passed` is the form tools/selftest-all.mjs parses for a COUNT; a bare
      'all green' is recognised but countless, and a count is what makes a silent drop from 30
@@ -2645,9 +2703,11 @@ if (INVOKED_DIRECTLY) {
     log('map: ' + (loaded.path || 'none — run --build-map for the 10–100× selection path'));
     log('kill it with: node tools/mutation-suite.mjs --kill   (by PID — never pkill, see CLAUDE.md §👥.4)\n');
     const results = [];
+    let missing = 0;
     for (const f of targets) {
       if (!existsSync(join(ROOT, f))) {
         log('skip ' + f + ' (not found)');
+        missing++;
         continue;
       }
       results.push(await runFileUntilDone(f, ident, loaded, LANE));
@@ -2662,7 +2722,11 @@ if (INVOKED_DIRECTLY) {
             : /* Only the parsed lane has counts this driver can stand behind; for the others the lane
                  printed its own summary and repeating a zero here would contradict it. */
               (LANES[LANE].parsed ? r.killed + ' killed of ' + r.done : 'ran — see the lane\u2019s own summary above') +
-              (r.stalls && r.stalls.length ? '   (' + r.stalls.length + ' stall(s) auto-resumed)' : ''))
+              (r.stalls && r.stalls.length ? '   (' + r.stalls.length + ' stall(s) auto-resumed)' : '')) +
+          suiteRowNote(r)
       );
+    const v = suiteExitVerdict(results, { targets: targets.length, missing });
+    log(v.tail);
+    if (v.code) process.exitCode = v.code;
   }
 }

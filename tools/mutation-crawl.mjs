@@ -840,6 +840,40 @@ export function sweepRefusal(rec) {
     baselineRed: (rec && rec.baselineRed) || []
   };
 }
+/* ── THE CRAWL'S TAIL LINE AND EXIT CODE ─────────────────────────────────────────────
+   🔴 THE DEFECT THIS CLOSES. `main` ended with one unconditional line — `crawl finished` — and no exit
+   code at all. Two budget breaks leave the target loop early, a thrown sweep is recorded and skipped,
+   and a refused sweep is recorded as UNMEASURED. Every one of those ended on the same word and left
+   node with status 0, so the shell and the unit read a finished crawl over files nobody examined.
+   Shrike report 398 (A1, A3) names both halves.
+
+   ⚠️ A SURVIVOR IS NOT A FAILURE. This is a measurement tool: surviving mutants are its normal
+   output and they exit 0. What exits non-zero is a run that decided nothing (§4b, success reported
+   about something never examined). The prior art is `capture-host/mutation_sweep.py`'s
+   `sweep_exit_verdict`, which closed this exact shape in the Python lane on 2026-10-18.
+
+   ∅ A BUDGET STOP ANNOTATES, IT DOES NOT REFUSE. The nightly unit stops on its budget by design, so
+   a stop that NAMES the targets it never reached is reduced coverage, and the owner's 2026-09-17
+   ruling keeps the value and the count beside it. A thrown sweep is the other case: the tool itself
+   broke, nothing re-reads that record this run, and the status says so (code 1).
+
+   `o` counts the per-target outcomes — every arm of the loop increments exactly one of them, so
+   `measured + skipped + missing + unmeasured + voided + failed + unreached` equals `targets`.
+   Returns `{ code, tail }`, and `tail` is the whole line the run prints. */
+export function crawlExitVerdict(o) {
+  const n = (k) => +(o && o[k]) || 0;
+  const targets = n('targets');
+  const examined = n('measured') + n('unmeasured') + n('voided') + n('failed');
+  const unreached = Math.max(0, targets - examined - n('skipped') - n('missing'));
+  const parts = [n('measured') + ' measured', n('skipped') + ' already complete', n('unmeasured') + ' unmeasured', n('voided') + ' voided', n('failed') + ' FAILED', n('missing') + ' not found'];
+  const head =
+    o && o.stoppedReason ? 'crawl STOPPED EARLY (' + o.stoppedReason + ') — ' + unreached + ' of ' + targets + ' target(s) were never examined' : 'crawl finished over ' + targets + ' target(s)';
+  const tail = head + ': ' + parts.join(' · ') + '. `node tools/mutation-crawl.mjs --status` for the summary.';
+  if (!targets) return { code: 2, tail: 'crawl examined NO file — name a target with --file, or let the default fleet stand. ' + tail };
+  if (!examined && !n('skipped')) return { code: 2, tail: tail + ' This run examined nothing and read no complete result, so it says nothing about any target.' };
+  if (n('failed')) return { code: 1, tail: tail + ' A sweep THREW, so this crawl is not a measurement of every target it names.' };
+  return { code: 0, tail };
+}
 async function sweep(file) {
   const outFile = join(OUT, basename(file) + '.sweep.json');
   const stateFile = join(OUT, basename(file) + '.sweep-state.json');
@@ -1657,6 +1691,31 @@ function selftest() {
     ck('…and no plant process outlives the bounded call', survivors, []);
     rmSync(scratch, { recursive: true, force: true });
 
+    /* ── THE TAIL LINE AND THE EXIT CODE ─────────────────────────────────────────────
+       Known answers over `crawlExitVerdict`. Each leg reads the CODE and the WORD the tail carries,
+       because the defect was a tail that said `finished` over files nobody examined. The control is
+       the full-coverage case: it must stay 0, or a nightly crawl of survivors reds its own unit. */
+    console.log('\ncrawl exit verdict — the tail says what the run did, and the code agrees with it');
+    {
+      const base = { targets: 3, measured: 3, skipped: 0, missing: 0, unmeasured: 0, voided: 0, failed: 0, stoppedReason: null };
+      const V = (o) => crawlExitVerdict({ ...base, ...o });
+      ck('every target measured — a survivor is not a failure, so the code is 0', V({}).code, 0);
+      ck('…and the tail names the count it measured', V({}).tail.indexOf('3 measured') >= 0, true);
+      ck('a budget stop annotates: the code stays 0', V({ measured: 1, stoppedReason: 'the budget ran out before b.js' }).code, 0);
+      ck('…and the tail refuses the word that was the defect', V({ measured: 1, stoppedReason: 'the budget ran out before b.js' }).tail.indexOf('crawl finished') >= 0, false);
+      ck('…and it names how many targets it never examined', V({ measured: 1, stoppedReason: 'the budget ran out before b.js' }).tail.indexOf('2 of 3 target(s) were never examined') >= 0, true);
+      ck('a thrown sweep is the tool breaking, so the code is 1', V({ measured: 2, failed: 1 }).code, 1);
+      ck('…and the tail says a sweep THREW', V({ measured: 2, failed: 1 }).tail.indexOf('A sweep THREW') >= 0, true);
+      ck('a refused sweep annotates at 0, because the planner re-sweeps it', V({ measured: 2, unmeasured: 1 }).code, 0);
+      ck('…and the tail counts the unmeasured file', V({ measured: 2, unmeasured: 1 }).tail.indexOf('1 unmeasured') >= 0, true);
+      ck('a voided canary annotates at 0 and is counted', V({ measured: 2, voided: 1 }).tail.indexOf('1 voided') >= 0, true);
+      ck('no target at all — the run examined nothing, so the code is 2', V({ targets: 0, measured: 0 }).code, 2);
+      ck('every target missing — nothing examined and nothing complete, so the code is 2', V({ measured: 0, missing: 3 }).code, 2);
+      ck('…but three targets already complete is a resumed crawl, not an empty one', V({ measured: 0, skipped: 3 }).code, 0);
+      /* THE ARITHMETIC `crawlExitVerdict` DECLARES: unreached is the remainder, never a negative. */
+      ck('unreached never goes below zero when the counters overrun the target list', V({ targets: 1, measured: 3 }).code, 0);
+    }
+
     console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
     return fail ? 1 : 0;
   })();
@@ -1774,6 +1833,10 @@ async function main() {
   for (let i = 0; i < argv.length; i++) if (argv[i] === '--file' && argv[i + 1]) files.push(argv[i + 1]);
   const TARGETS = files.length ? files : DEFAULT_FLEET;
 
+  /* ∅ ONE COUNTER PER ARM OF THE LOOP BELOW, so the tail line and the exit code are read from what
+     the run DID rather than from the fact that it reached the end. `crawlExitVerdict` states the
+     arithmetic it expects: every target increments exactly one of these, or goes unreached. */
+  const OUTCOME = { targets: TARGETS.length, measured: 0, skipped: 0, missing: 0, unmeasured: 0, voided: 0, failed: 0, stoppedReason: null };
   log('MUTATION CRAWL — measurement only. It never edits source, tests, or git.');
   log(
     'targets: ' + TARGETS.length + ' file(s) · jobs ' + (JOBS == null ? 'auto (mutate.mjs sizes from cores + free memory)' : JOBS) + ' · budget ' + (MAX_MS / 3600000).toFixed(1) + ' h · out ' + OUT
@@ -1824,6 +1887,7 @@ async function main() {
     });
     if (plan.action === 'skip' || plan.action === 'skip-void') {
       log('skip ' + file + ' (' + plan.reason + ')');
+      OUTCOME.skipped++;
       continue;
     }
     if (plan.action === 're-sweep') {
@@ -1839,14 +1903,17 @@ async function main() {
     }
     if (Date.now() - T0 > MAX_MS) {
       log('budget spent — stopping before ' + file);
+      OUTCOME.stoppedReason = 'the budget ran out before ' + file;
       break;
     }
     if (!existsSync(join(ROOT, file))) {
       log('skip ' + file + ' (not found)');
+      OUTCOME.missing++;
       continue;
     }
     if (!(await waitForQuiet())) {
       log('budget spent while waiting for a quiet box — stopping');
+      OUTCOME.stoppedReason = 'the budget ran out while waiting for a quiet box, before ' + file;
       break;
     }
 
@@ -1858,6 +1925,7 @@ async function main() {
     } catch (e) {
       writeFileSync(dest, JSON.stringify({ file, complete: false, error: String(e.message).slice(0, 400) }, null, 2) + '\n');
       log('   sweep FAILED: ' + String(e.message).slice(0, 120));
+      OUTCOME.failed++;
       continue;
     }
     /* ∅ A SWEEP THAT REFUSED IS NOT A SWEEP WITH NO SURVIVORS, AND IT IS NOT A THROW EITHER.
@@ -1910,6 +1978,7 @@ async function main() {
       log('   ⚠ UNMEASURED — the sweep reported no survivor list, so this file measured nothing:');
       log('     ' + why.slice(0, 300));
       log('     recorded as INCOMPLETE, NOT as 0 survivors; the crawl continues with the next file\n');
+      OUTCOME.unmeasured++;
       continue;
     }
     log(
@@ -1935,6 +2004,7 @@ async function main() {
         JSON.stringify({ file, complete: true, voided: true, canary: rec.canary, note: 'canary survived — the harness was not detecting kills; this file measured nothing' }, null, 2) + '\n'
       );
       log('   ⚠ CANARY FAILED — recorded as VOID, not as a low score');
+      OUTCOME.voided++;
       continue;
     }
     log('   probing ' + rec.survivors.length + ' survivors for distinguishing inputs…');
@@ -1984,6 +2054,9 @@ async function main() {
         ? '   → UNMEASURED — no killable count reported for a probe that did not run\n'
         : '   → ' + killable + ' KILLABLE of ' + rec.survivors.length + ' survivors (' + unreachable + ' unreachable, not exported)\n'
     );
+    OUTCOME.measured++;
   }
-  log('crawl finished. `node tools/mutation-crawl.mjs --status` for the summary.');
+  const v = crawlExitVerdict(OUTCOME);
+  log(v.tail);
+  if (v.code) process.exitCode = v.code;
 }
