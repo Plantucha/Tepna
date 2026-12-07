@@ -1239,6 +1239,21 @@ ZONE_REASONS = ("stated", "configured", "absent", "no-sidecar", "zone-changed", 
 #: four reasons hand back a usable zone, or an absence the caller already reports (§∅).
 ZONE_REFUSALS = ("zone-changed", "zone-unloadable")
 
+#: Every `arrival_quality` field below reads the HOST axis, so a night whose zone refuses has
+#: none of them. `offset` is absent from the list because it carries its own refusal shape
+#: (`{"ok": False, "reason", "n"}`), and the device-only fields (`quantised`, `device_epoch`,
+#: `device_stamp_constant`) stay: the device counter needs no zone to read.
+_ZONE_REFUSED_HOST_FIELDS = (
+    "jitter",
+    "lattice",
+    "u_time",
+    "stability",
+    "tau0_uniformity",
+    "transport",
+    "floor_spread_ms",
+    "floor_ok",
+)
+
 
 def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
     """`(zone, reason)` — the zone that WROTE this night's stamps, from the night's own `STARTS.csv`.
@@ -2635,11 +2650,12 @@ def arrival_quality(night_dir: str) -> list[dict]:
     #
     # EITHER MAY BE ABSENT, and the fallback chain is offset, then zone, then ASK. `_off` is `None`
     # when the writer recorded nothing (a night from before 2026-10-05) or its runs disagreed, and
-    # the resolver then takes the zone and its three continuity rules. `_night_zone` is `None` when
-    # the night states nothing or the read REFUSED, and `None` still means ASK to
-    # `LocalStampResolver`, so that road stands exactly where it stood — on `capture_zone()`, and on
-    # the reader's own zone when nothing configures one. That gap is logged, not fixed here.
-    _night_zone, _ = night_zone(night_dir)
+    # the resolver then takes the zone and its three continuity rules. `_night_zone` is `None` both
+    # when the night states nothing and when the read REFUSED, and those are different facts, so this
+    # reader keeps the REASON beside the zone. A refusal yields no host-axis number at all; a night
+    # that merely states nothing still answers, with `absent` travelling beside it.
+    _night_zone, _zone_why = night_zone(night_dir)
+    _zone_refused = _zone_why in ZONE_REFUSALS
     _rec = recorded_writer_offset(night_dir)
     _off = None if _rec is None else _rec["offset_sec"]
     for name in names:
@@ -2812,12 +2828,21 @@ def arrival_quality(night_dir: str) -> list[dict]:
                     "floor_ok": None if spread is None else bool(spread < 5.0),
                 }
             )
+            if _zone_refused:
+                # NO NUMBER OFF AN UNDECIDABLE HOST AXIS (§∅). Every field named here reads
+                # `arrival - device`, and an unresolved fall-back seam is a one-hour STEP inside that
+                # series, so it reaches each one. The nulling runs over the record just appended
+                # rather than a second literal, because a parallel shape drifts from this one.
+                out[-1].update(dict.fromkeys(_ZONE_REFUSED_HOST_FIELDS))
+                out[-1]["offset"] = {"ok": False, "reason": f"night-{_zone_why}", "n": len(diffs)}
         # SECOND PASS, per device: how much of each stream's ADEV is its own packet-arrival noise.
         # Needs two streams of one device, so it cannot be computed inside the per-stream loop above.
         # `_DURATION_S` is excluded because the ring's axis is 1 s quantised — pairing against it would
         # measure the quantum rather than the link.
+        # A REFUSED ZONE SKIPS THIS PASS ENTIRELY, because `transport` sits in the nulled set above and
+        # this loop would write a number back over the null.
         by_device: dict[str, list[tuple[str, list]]] = {}
-        for (device, meas), pairs in per.items():
+        for (device, meas), pairs in ({} if _zone_refused else per).items():
             if not meas.endswith("_DURATION_S"):
                 by_device.setdefault(device, []).append((meas, pairs))
         for device, streams in by_device.items():
@@ -3583,8 +3608,17 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
         drift_s = round(offsets[-1] - offsets[0], 1)
         # The sidecars sit IN the night directory, so the writer's recorded offset is reachable
         # from the first path. `paths` is non-empty here: `files` counted a readable one.
-        _rtc_rec = recorded_writer_offset(os.path.dirname(paths[0]))
-        span_h, span_h_reason = _rtc_span_h(times, offset_sec=None if _rtc_rec is None else _rtc_rec["offset_sec"])
+        _rtc_dir = os.path.dirname(paths[0])
+        _rtc_rec = recorded_writer_offset(_rtc_dir)
+        # The night states the zone its stamps were written in, and this reader takes it (brief
+        # VIGIL-ZONE-TRAVELS). One read for the series, beside the one that reads the offset.
+        _rtc_zone, _rtc_zone_reason = night_zone(_rtc_dir)
+        span_h, span_h_reason = _rtc_span_h(
+            times,
+            offset_sec=None if _rtc_rec is None else _rtc_rec["offset_sec"],
+            zone=_rtc_zone,
+            zone_reason=_rtc_zone_reason,
+        )
     return {
         "reads": len(offsets),
         "first_offset_s": offsets[0],
@@ -3603,13 +3637,28 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
     }
 
 
-def _rtc_span_h(times: Sequence[str], *, offset_sec: float | None = None) -> tuple[float | None, str | None]:
+def _rtc_span_h(
+    times: Sequence[str],
+    *,
+    offset_sec: float | None = None,
+    zone: ZoneInfo | None = None,
+    zone_reason: str | None = None,
+) -> tuple[float | None, str | None]:
     """The first→last hours of a readback series, or `(None, reason)` naming what refused it. Split out
-    of `rtc_drift_summary` so the single-read guard reads as one branch; PURE."""
+    of `rtc_drift_summary` so the single-read guard reads as one branch; PURE.
+
+    `zone` is the zone that WROTE the stamps, and `rtc_drift_summary` reads it from the night the
+    sidecars sit in. A zone the night refuses leaves the fall-back hour undecidable, so the span
+    refuses under the night's own reason rather than walking the series in the READER's zone."""
+    if zone_reason in ZONE_REFUSALS:
+        # NAMED FOR WHOSE ZONE REFUSED, never the borrowed `zone-changed` (§∅). The walk below would
+        # otherwise read the fold in the reader's process zone, so the same night answered differently
+        # on the box and on a rig. `reads`, the offsets and `drift_s` are untouched: they need no fold.
+        return None, f"night-{zone_reason}"
     try:
         # The endpoints alone cannot resolve a fall-back seam; walking the series with the
         # monotonicity rule can, so the span is the last resolved stamp minus the first.
-        r = LocalStampResolver(offset_sec=offset_sec)
+        r = LocalStampResolver(zone, offset_sec=offset_sec)
         walked = [r.resolve_ms(datetime.fromisoformat(t)) for t in times]
         t0, t1 = walked[0] / 1000.0, walked[-1] / 1000.0
         span_h = round((t1 - t0) / 3600, 1)

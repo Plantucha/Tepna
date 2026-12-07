@@ -36,8 +36,9 @@ import sys
 from datetime import datetime
 
 from localstamp import LocalStampResolver
-from nightqc import recorded_writer_offset
+from nightqc import ZONE_REFUSALS, night_zone, recorded_writer_offset
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 MIN_FRAMES = 100  # a floor claimed from fewer frames is an anecdote, not a floor
 DRAWN_CONCENTRATION = 0.99  # lattice share at or above this ⇒ the device axis is drawn, not a clock
@@ -56,8 +57,13 @@ def _parse_stamp(s: str) -> datetime | None:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%f")
 
 
-def parse_pmdarrival(path: Path, *, offset_sec: float | None = None) -> dict[str, list[tuple[float, int]]]:
-    """CSV → {"device|meas": [(host_ms, first_sensor_ns), ...]} keeping only well-formed rows."""
+def parse_pmdarrival(
+    path: Path, *, offset_sec: float | None = None, zone: ZoneInfo | None = None
+) -> dict[str, list[tuple[float, int]]]:
+    """CSV → {"device|meas": [(host_ms, first_sensor_ns), ...]} keeping only well-formed rows.
+
+    `zone` names the zone that WROTE these stamps, and `night_floor` reads it from the night
+    itself. `None` still means ASK, which is what a caller with no night folder can offer."""
     streams: dict[str, list[tuple[float, int]]] = {}
     # One resolver PER STREAM: the fall-back hour is decided by host−device continuity, and another
     # stream's offset must not decide this one's fold.
@@ -80,7 +86,9 @@ def parse_pmdarrival(path: Path, *, offset_sec: float | None = None) -> dict[str
             continue  # the floor is a MINIMUM over parsed rows, so a dropped row can only make
             # the estimate more conservative, never smaller than the truth
         key = parts[1] + "|" + parts[2]
-        host = folds.setdefault(key, LocalStampResolver(offset_sec=offset_sec)).resolve_ms(dt, dev_ms=first_ns / 1e6)
+        host = folds.setdefault(key, LocalStampResolver(zone, offset_sec=offset_sec)).resolve_ms(
+            dt, dev_ms=first_ns / 1e6
+        )
         streams.setdefault(key, []).append((host, first_ns))
     return streams
 
@@ -330,12 +338,25 @@ def night_floor(night_dir: Path) -> dict:
     hour is resolved against the READER's process zone, so the same archive night answered differently
     on the capture box and on a rig in another zone (residue
     2026-12-02-localstamp-reads-the-fold-through-the-readers-zone). The jitter estimators consume
-    DELTAS, and the seam is a step inside the series rather than an offset, so it reaches them."""
+    DELTAS, and the seam is a step inside the series rather than an offset, so it reaches them.
+
+    THE NIGHT ALSO STATES ITS ZONE, and this reader takes it rather than its own. A zone the night
+    REFUSES (`zone-changed`, `zone-unloadable`) leaves the fall-back hour undecidable, so the floor
+    refuses with that reason instead of resolving the seam against the reader's own zone. A night
+    that states nothing reports `absent`, and the floor still answers: the reason travels beside it,
+    so a consumer reads which road the number came from."""
     per_stream: dict[str, dict] = {}
+    _zone, _zone_reason = night_zone(str(night_dir))
+    if _zone_reason in ZONE_REFUSALS:
+        # NO NUMBER OVER AN UNDECIDABLE FRAME (§∅). The jitter estimators read deltas, and an
+        # unresolved fall-back seam is a one-hour STEP inside the series rather than an offset, so it
+        # reaches every one of them. Refusing here names the night's own reason; resolving against
+        # the reader's zone would answer differently on the box and on a rig in another zone.
+        return {"streams": {}, "floor": None, "zone_reason": _zone_reason}
     _rec = recorded_writer_offset(str(night_dir))
     _off = None if _rec is None else _rec["offset_sec"]
     for csv in sorted(night_dir.glob("*_PMDARRIVAL.csv")):
-        for key, rows in parse_pmdarrival(csv, offset_sec=_off).items():
+        for key, rows in parse_pmdarrival(csv, offset_sec=_off, zone=_zone).items():
             r = stream_jitter(rows)
             if r is not None:
                 # a device+meas may span several session files; keep the best-sampled record
@@ -346,7 +367,7 @@ def night_floor(night_dir: Path) -> dict:
     for key, r in per_stream.items():
         if floor is None or r["jitter_ms"] < floor["jitter_ms"]:
             floor = {"stream": key, **r}
-    return {"streams": per_stream, "floor": floor}
+    return {"streams": per_stream, "floor": floor, "zone_reason": _zone_reason}
 
 
 def main(argv: list[str]) -> int:

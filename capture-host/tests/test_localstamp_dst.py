@@ -1338,15 +1338,17 @@ def test_jitterfloor_night_floor_HANDS_the_recorded_offset_to_every_sidecar(new_
     seen = []
     real = jitterfloor.parse_pmdarrival
 
-    def spy(path, *, offset_sec=None):
-        seen.append(offset_sec)
-        return real(path, offset_sec=offset_sec)
+    def spy(path, *, offset_sec=None, zone=None):
+        # THE ZONE RIDES BESIDE THE OFFSET, so this records the pair. The night here states no zone
+        # name, so `zone` is None and the offset carries the seam on its own.
+        seen.append((offset_sec, zone))
+        return real(path, offset_sec=offset_sec, zone=zone)
 
     monkeypatch.setattr(jitterfloor, "parse_pmdarrival", spy)
     jitterfloor.night_floor(Path(tmp_path))
-    assert seen == [14400.0, 14400.0], seen
+    assert seen == [(14400.0, None), (14400.0, None)], seen
     # ANTI-VACUITY: with no record the same walk passes None, so the list above is the read working.
     (tmp_path / writers.STARTS_NAME).unlink()
     seen.clear()
     jitterfloor.night_floor(Path(tmp_path))
-    assert seen == [None, None], seen
+    assert seen == [(None, None), (None, None)], seen
