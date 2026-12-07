@@ -79,6 +79,7 @@
       "Demo-inputs — every shipped demo path is git-tracked (CPAP-REAL-CORPUS-FOLLOWUPS-II §3) :: env.sources + env.trackedFiles provided to the runner",
       "Docs-ledger — brief lifecycle machine-checked (DOCS-LEDGER-GATE) :: env.docsLedger provided to the runner",
       "ECGScope canvas axis — minute-tick label known-answer (§RN wave 3) :: env.ECGScope + ECGDSP.genSynthetic wired",
+      "EEGDex ESA-1 — the summary names the epochs it scored beside TST and SE :: the render reads a stubbed document",
       "EEGDex render — a refused summary clears every slot of the previous one :: the render reads a stubbed document",
       "EEGDex render — the absent tile names its reason, the raster hatches, the label is never invented :: the render reads a stubbed document",
       "EXPORT-HYGIENE §2.3 — the exportName kind vocabulary is closed over its call sites :: env.exportKindScan provided to the runner",
