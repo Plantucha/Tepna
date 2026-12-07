@@ -590,6 +590,17 @@ export function eraCoverage(identity) {
   };
 }
 
+/* §∅ · A COUNT THE RUN NEVER COMPUTED IS ABSENT, NEVER 0. A refusal publishes a null `result`, so
+   the two summary lines below read `0 of N` and claimed a measurement over a population nobody
+   examined. The clause says UNMEASURED instead, and the verdict's own reason prints under it.
+   PURE. */
+export function countedClause(v, field, noun, verb) {
+  const n = v == null ? undefined : v.result == null ? undefined : v.result[field];
+  const scope = v && v.population ? v.population.checked : null;
+  if (Number.isFinite(n)) return `${n} of ${scope} ${noun} ${verb}`;
+  return `UNMEASURED — the run computed no ${field} count over the ${scope == null ? 'unknown number of' : scope} ${noun} in scope`;
+}
+
 /* How many unrecorded nights the line names before it counts the rest. A line that names all 57
    stops being read, and a line that names none cannot be acted on. */
 export const ERA_LINE_NAMES = 6;
@@ -1483,6 +1494,27 @@ function selftest() {
     ok('era · a fully stamped population reads as a statement, not a warning', eraCoverageLine(covFull) === 'fold era: all 3 night(s) carry a recorded era · era abc123abc123');
     ok('era · a partial population names its unrecorded nights', eraCoverageLine(covPart).includes('12 of 20 night(s)') && eraCoverageLine(covPart).includes('8 UNRECORDED'));
     ok(`era · it names at most ${ERA_LINE_NAMES} nights and counts the rest`, eraCoverageLine(covPart).includes('2026-06-15 +2 more') && !eraCoverageLine(covPart).includes('2026-06-16'));
+    /* §∅ · A COUNT THE RUN NEVER COMPUTED. A refusal publishes a null `result`, and the two
+       summary lines read `0 of N`, which claims a measurement over a population nobody examined. */
+    ok(
+      'absence · a null result prints UNMEASURED, never 0 of N',
+      countedClause({ status: 'NOT_RUN', result: null, population: { checked: 57 } }, 'covered', 'record(s)', 'carry a tree identity') ===
+        'UNMEASURED — the run computed no covered count over the 57 record(s) in scope',
+      countedClause({ status: 'NOT_RUN', result: null, population: { checked: 57 } }, 'covered', 'record(s)', 'carry a tree identity')
+    );
+    ok(
+      'absence · a result that carries no such field is UNMEASURED too',
+      countedClause({ result: { renamedCut: 2 }, population: { checked: 4 } }, 'covered', 'record(s)', 'carry a tree identity').startsWith('UNMEASURED')
+    );
+    ok(
+      'absence · a measured count keeps the sentence it always printed',
+      countedClause({ result: { covered: 3 }, population: { checked: 4 } }, 'covered', 'record(s)', 'carry a tree identity') === '3 of 4 record(s) carry a tree identity'
+    );
+    /* CONTROL: a MEASURED zero is a number, because the run looked. Only absence reads UNMEASURED. */
+    ok(
+      'CONTROL · a measured zero still prints 0 of N',
+      countedClause({ result: { resolving: 0 }, population: { checked: 4 } }, 'resolving', 'live record(s)', 're-resolve') === '0 of 4 live record(s) re-resolve'
+    );
     ok(
       'era · ∅ an unmeasured corpus says UNMEASURED and never a count',
       eraCoverageLine(eraCoverage(null)).startsWith('fold era: UNMEASURED') && !eraCoverageLine(eraCoverage(null)).includes('0 night')
@@ -1612,7 +1644,7 @@ function recoverMain(argv, commit) {
     console.log(`  recovered   ${r.name}   data ${r.block.dataDigest} over ${r.block.dataFiles} file(s) · fold-at-cut ${r.block.foldGenerationAtCut} · ${tag}`);
   }
   console.log(
-    `\n  ${v.status} — ${v.result?.covered ?? 0} of ${v.population.checked} record(s) carry a tree identity${v.result?.renamedCut ? `; ${v.result.renamedCut} record(s) prove themselves at a commit they do not name` : ''}.`
+    `\n  ${v.status} — ${countedClause(v, 'covered', 'record(s)', 'carry a tree identity')}${v.result?.renamedCut ? `; ${v.result.renamedCut} record(s) prove themselves at a commit they do not name` : ''}.`
   );
   if (v.reason) console.log(`  ${v.reason}`);
   console.log(written.length ? `  wrote ${written.length} record(s): ${written.join(', ')}` : '  nothing written (pass --write to apply)');
@@ -1712,7 +1744,7 @@ function main() {
     }
     console.log(`published-number corpus identity · ${identity.root} at the working tree\n`);
     for (const r of picked) console.log(`  ${(r.judged ? r.state : 'not judged').padEnd(12)}  ${r.name}${r.judged ? (r.detail ? `   (${r.detail})` : '') : `   (${r.why})`}`);
-    console.log(`\n  ${v.status} — ${v.result?.resolving ?? 0} of ${v.population.checked} live record(s) re-resolve; ${v.population.excluded} of ${v.population.eligible} are out of scope.`);
+    console.log(`\n  ${v.status} — ${countedClause(v, 'resolving', 'live record(s)', 're-resolve')}; ${v.population.excluded} of ${v.population.eligible} are out of scope.`);
     if (v.reason) console.log(`  ${v.reason}`);
     console.log(`  corpus-population ${run.population.status} over ${run.population.population.checked} night(s)${run.population.reason ? ` — ${run.population.reason}` : ''}`);
     return allExit(v, identity);

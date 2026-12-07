@@ -1381,6 +1381,20 @@ function publish(V, v) {
   return v;
 }
 
+/* ── the bench population ────────────────────────────────────────────────────────────────────────
+   A night whose confusion matrix holds NO epoch scored nothing: the decode covered no epoch, or the
+   reference labelled none. The bench used to write a literal `excluded: 0` and count that night
+   inside `checked`, which claims a measurement over a night it never read. The three counts have to
+   describe the set the job files held (§🧾 `checked + excluded = eligible`), so the empty night is
+   EXCLUDED under the reason below. PURE. */
+export const UNSCORED_NIGHT_REASON = 'the confusion matrix holds no epoch: the decode covered none, or the reference scored none';
+
+export function benchPopulation(nights) {
+  const epochs = (n) => (n.conf || []).reduce((t, row) => t + Array.from(row).reduce((x, c) => x + c, 0), 0);
+  const checked = nights.filter((n) => epochs(n) > 0).length;
+  return { checked, eligible: nights.length, excluded: nights.length - checked };
+}
+
 function benchSummary(dir, tag = 'spo2h') {
   const jobs = readdirSync(dir)
     .filter((f) => f.endsWith('.json'))
@@ -1418,7 +1432,8 @@ function benchSummary(dir, tag = 'spo2h') {
         med(nights).toFixed(3).padStart(11) +
         `   P1 ${fires ? 'fires' : 'DOES NOT FIRE'} (${ks.toFixed(3)})`
     );
-    if (js.length === 5 && fires && !BENCH_DIAGNOSTIC.has(m) && (!best || kall > best.k)) best = { m, k: kall, n: nights.length, ci: Core.bootstrapKappa(nights.map((n) => toM(n.conf))) };
+    if (js.length === 5 && fires && !BENCH_DIAGNOSTIC.has(m) && (!best || kall > best.k))
+      best = { m, k: kall, n: nights.length, pop: benchPopulation(nights), ci: Core.bootstrapKappa(nights.map((n) => toM(n.conf))) };
   }
   if (!best) {
     console.log('no model has all 5 folds with a firing plant yet: no verdict');
@@ -1436,12 +1451,13 @@ function benchSummary(dir, tag = 'spo2h') {
     status: best.k >= BENCH_CRITERION.threshold ? 'PASS' : 'FAIL',
     reason: best.k >= BENCH_CRITERION.threshold ? null : `best model ${best.m} kappa ${best.k.toFixed(3)} < ${BENCH_CRITERION.threshold}`,
     criterion: BENCH_CRITERION,
-    population: { checked: best.n, eligible: best.n, excluded: 0 },
+    population: best.pop,
     result: {
       value: +best.k.toFixed(4),
       ci95: best.ci.map((x) => +x.toFixed(4)),
-      n: best.n,
-      label: `best of ${BENCH_MODELS.length - BENCH_DIAGNOSTIC.size} models (diagnostics excluded): ${best.m}, pooled 5-fold CV`
+      n: best.pop.checked,
+      label: `best of ${BENCH_MODELS.length - BENCH_DIAGNOSTIC.size} models (diagnostics excluded): ${best.m}, pooled 5-fold CV`,
+      ...(best.pop.excluded > 0 ? { unscoredNights: { n: best.pop.excluded, reason: UNSCORED_NIGHT_REASON } } : {})
     },
     evidence: ['tools/stage-lab.mjs', 'briefs/STAGE-LAB-2026-09-27-BRIEF.md'],
     producedBy: { tool: 'tools/stage-lab.mjs', commit, commitReason: commit ? undefined : 'git unavailable' }
@@ -1599,6 +1615,74 @@ async function selftest() {
       emitVerdict({ blocks: 'spo2', cv: 'c', folds: 5 }, [{ kappa: 0.41, ci: [0.4, 0.42], plantFires: true, extra: 0 }], 5, 0, true).status === 'PASS',
       'CONTROL · a valid verdict travels through the same publisher and is returned untouched'
     );
+  }
+  {
+    /* ── THE LABEL PREDICATE (one rule, five kernels) ──────────────────────────────────────────
+       A label is an integer class in 0..K-1, and a negative integer marks an epoch nobody scored.
+       Every kernel read `v >= 0` alone, so a value past the last class reached a write: two of them
+       dropped it into a `Float64Array` in SILENCE, and two threw a `TypeError` naming neither the
+       value nor the site. Each leg below plants such a value and reads the refusal. */
+    const threw = (f) => {
+      try {
+        f();
+        return 'NOTHING THREW';
+      } catch (e) {
+        return e instanceof RangeError ? e.message : 'WRONG ERROR: ' + e;
+      }
+    };
+    const legal = Int8Array.from([0, 1, 2, 3, -1, 1]);
+    const past = Int16Array.from([0, 1, 9, 3, -1, 1]);
+    ok(Core.isLabel(0, 4) && Core.isLabel(3, 4), 'a class index inside 0..K-1 is a label');
+    ok(
+      !Core.isLabel(4, 4) && !Core.isLabel(1.5, 4) && !Core.isLabel(Number.NaN, 4) && !Core.isLabel(undefined, 4) && !Core.isLabel(-1, 4),
+      'K itself, a fraction, a NaN, an absent cell and the absence mark are all not labels'
+    );
+    ok(/transitions: label 9 at index 2/.test(threw(() => Core.transitions([past]))), 'transitions refuses a class past the last one, and names the value and the index');
+    ok(/hsmmFit: label 9 at index 2/.test(threw(() => Core.hsmmFit([past]))), 'hsmmFit refuses it, where the write used to vanish into a Float64Array');
+    ok(/fitGBDT: label 9 at index 2/.test(threw(() => Core.fitGBDT(new Float64Array(6), past, 6, 1, { iters: 1 }))), 'fitGBDT refuses it before it builds a bin');
+    ok(/fitSoftmax: label 9 at index 2/.test(threw(() => Core.fitSoftmax(new Float64Array(6), past, 6, 1, {}))), 'fitSoftmax refuses it before it standardises a column');
+    ok(/confusion reference: label 9 at index 2/.test(threw(() => Core.confusion(past, Int32Array.from([0, 0, 0, 0, 0, 0])))), 'confusion refuses a reference label past the last class');
+    ok(
+      /confusion: prediction -1 at index 0/.test(threw(() => Core.confusion(Int8Array.from([0]), Int32Array.from([-1])))),
+      'confusion refuses an UNSCORED prediction, because a decoded path scores every epoch it covers'
+    );
+    ok(
+      /confusion: prediction undefined at index 1/.test(threw(() => Core.confusion(Int8Array.from([0, 1]), Int32Array.from([0])))),
+      'a prediction shorter than the reference is a refusal, never a pair dropped in silence'
+    );
+    /* CONTROL over a NAMED SET: the five kernels keep the meaning of the absence mark. */
+    const T = Core.transitions([legal]);
+    ok(T.length === 4 && T.every((r) => r.length === 4 && r.every(Number.isFinite)), 'CONTROL: a legal sequence carrying an absence mark still gives a finite 4 by 4 transition matrix');
+    const M = Core.confusion(legal, Int32Array.from([0, 1, 2, 3, 0, 1]));
+    ok(M.reduce((t, r) => t + r.reduce((x, c) => x + c, 0), 0) === 5, 'CONTROL: the absence mark is still skipped, so 5 of the 6 epochs reach the confusion matrix');
+  }
+  {
+    /* THE BENCH POPULATION. A night whose confusion matrix holds no epoch was EXCLUDED, never
+       checked. The bench wrote a literal `excluded: 0` over both. */
+    const night = (c) => ({ cohort: 'x', conf: c });
+    const pop = benchPopulation([
+      night([
+        [2, 0],
+        [0, 3]
+      ]),
+      night([
+        [0, 0],
+        [0, 0]
+      ])
+    ]);
+    ok(pop.checked === 1 && pop.excluded === 1 && pop.eligible === 2, 'an empty confusion matrix counts as excluded, and the three counts add up');
+    const all = benchPopulation([
+      night([
+        [1, 0],
+        [0, 1]
+      ]),
+      night([
+        [0, 1],
+        [1, 0]
+      ])
+    ]);
+    ok(all.checked === 2 && all.excluded === 0 && all.eligible === 2, 'CONTROL: two scored nights give excluded 0, which this run MEASURED');
+    ok(benchPopulation([]).checked === 0 && benchPopulation([]).eligible === 0, 'an empty job set is a population of nothing, which the no-verdict branch reports');
   }
   if (process.exitCode) console.error('\u2717 ' + n + ' assertion(s) ran, at least one failed');
   else console.log('\u2713 all ' + n + ' selftests passed');
