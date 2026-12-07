@@ -211,7 +211,14 @@
     if (_countCache) _countCache.set(sig, q);
     return q;
   }
-  function runCensus(sig, from, to, fs, lo, hi) {
+  /* `ranges`, when given, collects every COUNTED FLAT run as `{ from, to, kind }` clamped to the
+     window, so a caller that must know WHERE a run sits reads it from the one counter rather than
+     deriving a second definition of a run (EG-6). The parameter is last and optional: a caller that
+     only needs the tallies is unchanged, and a run counted at its full length across the window edge
+     contributes only the samples inside the window, exactly as the tallies do. A RAIL RUN IS NOT
+     COLLECTED, because the one caller is not given the declared bounds a rail run is read against,
+     and a branch no caller reaches is a branch no test can kill. */
+  function runCensus(sig, from, to, fs, lo, hi, ranges) {
     var flatLimit = Math.max(2, Math.round(EEG_FLAT_RUN_SEC * fs)),
       railLimit = Math.max(1, Math.round(EEG_RAIL_RUN_SEC * fs)),
       railable = lo != null && hi != null && hi > lo;
@@ -254,6 +261,7 @@
         if (run + (i - run === from ? lead : 0) >= flatLimit) {
           flatSamples += run;
           flatRuns++;
+          if (ranges) ranges.push({ from: Math.max(from, i - run), to: i, kind: 'flat' });
         }
         run = 1;
         if (i > from) rMin = rMax = ok ? v : NaN; // at `from` the span keeps the look-behind
@@ -277,6 +285,7 @@
     if (run + (to - run === from ? lead : 0) + trail >= flatLimit) {
       flatSamples += run;
       flatRuns++;
+      if (ranges) ranges.push({ from: Math.max(from, to - run), to: to, kind: 'flat' });
     }
     if (railRun >= railLimit) {
       railSamples += railRun;
@@ -295,6 +304,28 @@
     // EN-1 · over the finite samples the census examined, null when it examined none
     if (!(rc.finite > 0)) return { flatShare: null, railShare: null };
     return { flatShare: +(rc.flatSamples / rc.finite).toFixed(4), railShare: rc.railable ? +(rc.railSamples / rc.finite).toFixed(4) : null };
+  }
+
+  /* ∅ · WHICH SAMPLES A COUNTED RUN HOLDS, so a statistic can be taken over the signal and not over
+     the run (EG-6, residue `2026-12-02-eegdex-a-zero-spindle-baseline-drops-the-epoch-uncounted`).
+     A counted run is not signal: it is a flat or railed stretch at or over the limits stated with
+     `EEG_FLAT_RUN_SEC` above. A rank statistic that averages one in is pulled toward the run's own
+     value, and the run does not have to cover the window to move it — a 15 s flat span in a 30 s
+     epoch lifted one unchanged burst's `peakRatio` 72.58 → 100.78, and a 20 s span removed the
+     baseline altogether and lost the burst. The mask is indexed from `from`, and `null` means the
+     window holds no counted run at all, so a clean window costs its caller one allocation and no
+     scan. The run definition is `runCensus`'s and never a second one, and this reads FLAT runs only
+     for the reason stated there. */
+  function countedRunMask(sig, from, to, fs) {
+    if (!sig || !(fs > 0) || !(to > from)) return null;
+    var ranges = [];
+    runCensus(sig, from, to, fs, null, null, ranges);
+    if (!ranges.length) return null;
+    var m = new Uint8Array(to - from),
+      i,
+      j;
+    for (i = 0; i < ranges.length; i++) for (j = ranges[i].from; j < ranges[i].to; j++) m[j - from] = 1;
+    return m;
   }
 
   /* MAINS TONE SHARE (residue row 2026-12-04-eegdex-an-open-input-with-line-noise-stages-as-sleep).
@@ -1336,7 +1367,24 @@
       density: null,
       byStage: { light: null, deep: null },
       reason: null,
-      population: { eligibleEpochs: 0, eligibleMin: 0, stageEpochs: { light: 0, deep: 0 }, excludedByHole: 0, detections: 0 }
+      /* ∅ · EVERY STAGED EPOCH LEAVES A COUNT BEHIND (EG-6). `stagedEpochs` is the population the
+         other three partition with `eligibleEpochs`: a staged epoch is eligible, too short to
+         hold the shortest spindle, or without a baseline. Before this the zero-baseline skip was
+         silent and a night of flat NREM epochs answered `no-staged-nrem-epoch`, a reason about a
+         staging that had happened. `runBaselineEpochs` is not a partition member — it counts the
+         eligible epochs whose baseline left a counted run out, which is reduced coverage and not
+         a refusal. */
+      population: {
+        eligibleEpochs: 0,
+        eligibleMin: 0,
+        stageEpochs: { light: 0, deep: 0 },
+        excludedByHole: 0,
+        detections: 0,
+        stagedEpochs: 0,
+        shortEpochs: 0,
+        noBaselineEpochs: 0,
+        runBaselineEpochs: 0
+      }
     };
     if (!sig || !sig.length) {
       out.reason = 'no-samples';
@@ -1364,16 +1412,38 @@
     for (ep = 0; ep < hypnogram.length; ep++) {
       var st = hypnogram[ep] ? hypnogram[ep].stage : null;
       if (!st || !SPINDLE.stages[st]) continue;
+      out.population.stagedEpochs++;
       var from = ep * spe,
         to = Math.min(sig.length, from + spe);
-      if (to - from < minN) continue;
+      if (to - from < minN) {
+        out.population.shortEpochs++;
+        continue;
+      }
       /* The epoch's OWN median envelope is the baseline, over a 4-sample decimation: a median is a
-         rank statistic, so a regular quarter of the epoch moves it by less than its own rounding. */
+         rank statistic, so a regular quarter of the epoch moves it by less than its own rounding.
+         ∅ · THE BASELINE IS TAKEN OVER THE SIGNAL AND NOT OVER A COUNTED RUN (EG-6). The decimated
+         samples a flat run holds are left out, because a run is a dead electrode and not a quiet
+         background: averaging one in pulls the baseline toward the run's own value and inflates
+         every `peakRatio` the epoch publishes. A rail run needs the road's declared bounds, which
+         this detector is not given, so only flat runs are read here. An epoch with nothing left is
+         an epoch with NO BASELINE — it is counted and skipped, never scored against a run. */
+      var rm = countedRunMask(sig, from, to, fs),
+        dropped = 0;
       var samp = [];
-      for (i = from; i < to; i += 4) samp.push(env[i]);
+      for (i = from; i < to; i += 4) {
+        if (rm && rm[i - from]) {
+          dropped++;
+          continue;
+        }
+        samp.push(env[i]);
+      }
       var base = median(samp);
-      if (!(base > 0)) continue;
+      if (!(base > 0)) {
+        out.population.noBaselineEpochs++;
+        continue;
+      }
       out.population.eligibleEpochs++;
+      if (dropped) out.population.runBaselineEpochs++;
       out.population.stageEpochs[st]++;
       var hi = SPINDLE.hiMult * base,
         lo = SPINDLE.loMult * base;
@@ -1430,7 +1500,15 @@
     out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
     if (!out.population.eligibleEpochs) {
-      out.reason = 'no-staged-nrem-epoch';
+      /* ∅ · THE REASON NAMES THE FACT THAT HELD, and never a neighbouring one (EG-6). A night with
+         staged NREM epochs did not fail to stage them, so `no-staged-nrem-epoch` is true of one
+         case only. A single cause is named when it accounts for EVERY staged epoch; a mixture
+         names neither of them, and `population` carries the split in both cases. */
+      var pop = out.population;
+      if (!pop.stagedEpochs) out.reason = 'no-staged-nrem-epoch';
+      else if (pop.noBaselineEpochs === pop.stagedEpochs) out.reason = 'no-baseline-in-any-staged-epoch';
+      else if (pop.shortEpochs === pop.stagedEpochs) out.reason = 'every-staged-epoch-too-short';
+      else out.reason = 'no-eligible-staged-epoch';
       return out;
     }
     out.density = +(out.spindles.length / out.population.eligibleMin).toFixed(3);

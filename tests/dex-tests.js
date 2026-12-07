@@ -4587,6 +4587,50 @@
       for (i10 = 200; i10 < 204; i10++) flatShort[i10] = 7;
       T.eq('CONTROL · a 0.4 s run is not', M.compute({ samples: flatShort, fs: 10 }).sqCensus.flatRuns, 0);
 
+      /* 12b · detectSpindles — ∅ THE BASELINE IS TAKEN OVER THE SIGNAL, NEVER OVER A COUNTED RUN,
+         and every staged epoch leaves a count behind (EG-6, residue
+         `2026-12-02-eegdex-a-zero-spindle-baseline-drops-the-epoch-uncounted`).
+         Measured on main at 49c511466 with one planted 13.5 Hz burst at 25 s of a 30 s epoch: a 15 s
+         flat prefix collapsed the median baseline 0.0791 → 0.0302 and LOST the burst, because every
+         noise sample then passed the low threshold and merged into one run wider than the duration
+         window; a 20 s prefix drove the median to 0 and the epoch was skipped with no count, so the
+         night answered `no-staged-nrem-epoch` over an epoch the caller staged `light`. The baseline
+         over the non-run samples is 0.0851 and 0.0875 for the same two signals, within 11 % of the
+         clean epoch's own. */
+      function flatPrefix(fsHz, flatSec) {
+        var a = withBurst(fsHz, 30, 2, 25, 1, 0.4, 4242, 13.5),
+          iF;
+        for (iF = 0; iF < flatSec * fsHz; iF++) a[iF] = 0;
+        return a;
+      }
+      var rClean = M.detectSpindles(flatPrefix(100, 0), 100, hyp(['light'])),
+        rFlat15 = M.detectSpindles(flatPrefix(100, 15), 100, hyp(['light'])),
+        rFlat20 = M.detectSpindles(flatPrefix(100, 20), 100, hyp(['light']));
+      T.eq('a 20 s flat prefix keeps the epoch eligible', rFlat20.population.eligibleEpochs, 1);
+      T.eq('…and the planted burst is still found', rFlat20.spindles.length, 1);
+      T.eq('…so the night names no reason at all', rFlat20.reason, null);
+      T.eq('a 15 s flat prefix finds it too', rFlat15.spindles.length, 1);
+      T.ok(
+        'and the ratio the two flat epochs publish agrees within 5 %',
+        Math.abs(rFlat15.spindles[0].peakRatio - rFlat20.spindles[0].peakRatio) / rFlat20.spindles[0].peakRatio < 0.05,
+        rFlat15.spindles[0].peakRatio + ' vs ' + rFlat20.spindles[0].peakRatio
+      );
+      T.eq('the epochs whose baseline left a run out are counted', rFlat20.population.runBaselineEpochs, 1);
+      T.eq('CONTROL · a clean epoch leaves none out', rClean.population.runBaselineEpochs, 0);
+      T.eq('…and is eligible on the same signal without the prefix', rClean.population.eligibleEpochs, 1);
+
+      /* An epoch with no signal left has NO BASELINE, which is its own fact and not a staging fact. */
+      var rAllFlat = M.detectSpindles(new Float64Array(30 * 100), 100, hyp(['light']));
+      T.eq('a wholly flat staged epoch is counted, never dropped in silence', rAllFlat.population.noBaselineEpochs, 1);
+      T.eq('…and the refusal names the baseline and not the staging', rAllFlat.reason, 'no-baseline-in-any-staged-epoch');
+      T.eq('…over a staged population of one', rAllFlat.population.stagedEpochs, 1);
+      T.eq('CONTROL · a night with no staged NREM epoch keeps the staging reason', M.detectSpindles(flatPrefix(100, 0), 100, hyp(['wake'])).reason, 'no-staged-nrem-epoch');
+      /* The four counts partition the staged population, so no staged epoch can vanish again. */
+      [rClean, rFlat15, rFlat20, rAllFlat].forEach(function (rP, iP) {
+        var pp = rP.population;
+        T.eq('staged = eligible + short + no-baseline, case ' + iP, pp.eligibleEpochs + pp.shortEpochs + pp.noBaselineEpochs, pp.stagedEpochs);
+      });
+
       /* 13 · analyze — one 30 s epoch is under the two a stager needs, and it says so. */
       T.eq('one epoch is refused by name', M.analyze({ eeg: sine(30, 10), fs: FS }).err, 'under two epochs of EEG');
       T.eq('CONTROL · two epochs are analyzed', M.analyze({ eeg: sine(60, 10), fs: FS }).err, undefined);
