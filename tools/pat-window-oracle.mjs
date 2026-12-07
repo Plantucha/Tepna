@@ -104,16 +104,43 @@ export function sd(a) {
   return Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / (a.length - 1));
 }
 
-/* All R→foot lags in [0, MODE_SEARCH_MAX], nearest-forward foot only (no window applied). */
-export function rawLags(rTimes, fTimes, maxMs = MODE_SEARCH_MAX) {
+/* All R→foot lags in [0, MODE_SEARCH_MAX], nearest-forward foot only (no window applied).
+   ∅ THE BEATS THIS WALK NEVER PAIRED WERE IN NO COUNT. Two shapes leave a beat out of `out`, and
+   both are absence of the quantity rather than a measurement of it:
+     · no foot at all after the beat, or the first one further away than `maxMs`;
+     · the foot pointer `j` does not advance past a used foot, so a beat whose OWN foot is missing
+       pairs with the NEXT beat's foot — one foot serving two beats. That lag is a neighbour's
+       measurement standing in for an absent one, and the mode histogram took it as real.
+   The lag array is UNCHANGED, deliberately: every committed number reproduces byte-for-byte, and
+   `acceptWithin` keeps its population. The counts ride an OPTIONAL tally the caller owns, which is
+   the pattern `readRunsSidecar(…, { tally })` already uses in this file — reduced coverage
+   annotates, a discontinuity refuses (owner ruling 2026-09-17), and a shared foot is coverage.
+   Shrike report 390 A1. */
+export function rawLags(rTimes, fTimes, maxMs = MODE_SEARCH_MAX, opts = {}) {
   const out = [];
+  const t = opts && opts.tally ? opts.tally : null;
+  if (t) {
+    t.beats = rTimes.length;
+    t.paired = 0;
+    t.noFootAfter = 0;
+    t.beyondMax = 0;
+    t.sharedFoot = 0;
+  }
   let j = 0;
+  let lastJ = -1;
   for (const r of rTimes) {
     while (j < fTimes.length && fTimes[j] < r) j++;
     if (j < fTimes.length) {
       const lag = fTimes[j] - r;
-      if (lag >= 0 && lag <= maxMs) out.push(lag);
-    }
+      if (lag >= 0 && lag <= maxMs) {
+        out.push(lag);
+        if (t) {
+          t.paired++;
+          if (j === lastJ) t.sharedFoot++;
+        }
+        lastJ = j;
+      } else if (t) t.beyondMax++;
+    } else if (t) t.noFootAfter++;
   }
   return out;
 }
@@ -347,12 +374,18 @@ export function overlapSplit(rTimes, fTimes) {
     };
   }
   const rIn = rTimes.filter((t) => t >= lo && t <= hi);
-  if (rIn.length < 200) return { refusal: `too few R beats in the overlap (${rIn.length}; need 200)` };
+  /* ∅ THE SPLIT CLIPPED THE R TRAIN ALONE, and the foot train's population inside the same overlap
+     went unnamed. A reader held `rIn` against the whole night and could not see that the feet thinned
+     out over the same window — which is the one condition under which `rawLags` starts handing a beat
+     its neighbour's foot. Reported, never used to clip: clipping the feet would move every committed
+     mode. Shrike report 390 A1. */
+  const fIn = fTimes.filter((t) => t >= lo && t <= hi).length;
+  if (rIn.length < 200) return { refusal: `too few R beats in the overlap (${rIn.length}; need 200)`, rIn: rIn.length, fIn };
   const mid = rIn[Math.floor(rIn.length / 2)];
   const rA = rIn.filter((t) => t < mid);
   const rB = rIn.filter((t) => t >= mid);
-  if (rA.length < 100 || rB.length < 100) return { refusal: `too few beats per half (A=${rA.length}, B=${rB.length}; need 100 each)` };
-  return { lo, mid, hi, rIn, rA, rB };
+  if (rA.length < 100 || rB.length < 100) return { refusal: `too few beats per half (A=${rA.length}, B=${rB.length}; need 100 each)`, rIn: rIn.length, fIn };
+  return { lo, mid, hi, rIn, rA, rB, fIn };
 }
 
 /* `searchMax` exists to ASK A QUESTION, not to tune anything: does the returned mode depend on the
@@ -376,12 +409,21 @@ export function oracleNight(rTimes, fTimes, halfWidth, searchMax = MODE_SEARCH_M
      outside. */
   const _split = overlapSplit(rTimes, fTimes);
   if (_split.refusal) return { refusal: _split.refusal };
-  const { lo, hi, mid, rA, rB } = _split;
+  const { lo, hi, mid, rA, rB, fIn } = _split;
 
-  const mode = lagMode(rawLags(rA, fTimes, searchMax), searchMax); // FIRST half only — out of sample
-  if (mode == null) return { refusal: 'no mode — fewer than 30 first-half lags in the search range' };
+  /* ∅ ONE TALLY PER REAL ARM. The null arm runs on a rotated foot train and its coverage says
+     nothing about the night, so it carries none. */
+  const tA = {};
+  const tB = {};
+  const mode = lagMode(rawLags(rA, fTimes, searchMax, { tally: tA }), searchMax); // FIRST half only — out of sample
+  if (mode == null)
+    return {
+      refusal: `no mode — fewer than 30 first-half lags in the search range (${tA.paired} of ${tA.beats} first-half beats paired)`,
+      nA: tA.beats ?? null,
+      nLagsA: tA.paired ?? null
+    };
 
-  const lagsB = rawLags(rB, fTimes, searchMax);
+  const lagsB = rawLags(rB, fTimes, searchMax, { tally: tB });
   const narrow = acceptWithin(lagsB, mode - halfWidth, mode + halfWidth);
   const full = acceptWithin(lagsB, PHYS_LO, PHYS_HI);
 
@@ -410,6 +452,18 @@ export function oracleNight(rTimes, fTimes, halfWidth, searchMax = MODE_SEARCH_M
     mode,
     modeB,
     nB: rB.length,
+    /* ∅ WHAT THE SCORED HALF ACTUALLY OFFERED. `narrowN` and `fullN` are counts of ACCEPTED lags,
+       and the only denominator beside them was `nB` — the beats in the half, not the beats that
+       produced a lag at all. These four name the gap: paired, unpaired for want of any foot, a foot
+       further away than the search bound, and a beat that took the next beat's foot.
+       Shrike report 390 A1. */
+    nLagsB: tB.paired ?? null,
+    nBNoFootAfter: tB.noFootAfter ?? null,
+    nBBeyondMax: tB.beyondMax ?? null,
+    nBSharedFoot: tB.sharedFoot ?? null,
+    nA: tA.beats ?? null,
+    nLagsA: tA.paired ?? null,
+    fIn: fIn ?? null,
     narrowN: narrow.length,
     narrowSd: sd(narrow),
     fullN: full.length,
@@ -551,6 +605,48 @@ function selftest() {
   ok(Math.abs(res.mode - 300) <= 15, `mode found near 300, got ${res?.mode}`);
   ok(res.narrowSd < 20, `planted 8 ms jitter must recover under 20 ms, got ${res?.narrowSd?.toFixed(2)}`);
   ok(band(res.narrowSd, res.nullSd) === 'SIGNAL RECOVERED', `planted signal must read RECOVERED, got ${band(res.narrowSd, res.nullSd)}`);
+
+  /* ∅ 390 A1 — the beats the lag walk never paired are COUNTED, and the lag array is unchanged. */
+  {
+    const t = {};
+    const lagsNoTally = rawLags([1000, 2000, 3000], [1300, 2300, 3300], 2000);
+    const lags = rawLags([1000, 2000, 3000], [1300, 2300, 3300], 2000, { tally: t });
+    ok(JSON.stringify(lags) === JSON.stringify(lagsNoTally), 'a tally does not change the lags');
+    ok(JSON.stringify(lags) === '[300,300,300]', `clean pairing is unchanged, got ${JSON.stringify(lags)}`);
+    ok(t.beats === 3 && t.paired === 3, `every beat paired: ${t.paired} of ${t.beats}`);
+    ok(t.sharedFoot === 0 && t.noFootAfter === 0 && t.beyondMax === 0, 'a clean train leaves no shortfall');
+
+    /* A beat whose own foot is missing takes the NEXT beat's foot — the shape the mode read as real. */
+    const t2 = {};
+    const shared = rawLags([1000, 2000], [2300], 2000, { tally: t2 });
+    ok(JSON.stringify(shared) === '[1300,300]', `the walk still pairs both beats to one foot, got ${JSON.stringify(shared)}`);
+    ok(t2.sharedFoot === 1, `the second beat on the same foot is counted, got ${t2.sharedFoot}`);
+
+    /* No foot at all after the beat, and a foot beyond the search bound, are different facts. */
+    const t3 = {};
+    rawLags([1000, 9000], [1300], 2000, { tally: t3 });
+    ok(t3.noFootAfter === 1 && t3.paired === 1, `a beat past the last foot is counted: ${JSON.stringify(t3)}`);
+    const t4 = {};
+    rawLags([1000], [9000], 2000, { tally: t4 });
+    ok(t4.beyondMax === 1 && t4.paired === 0, `a foot beyond the bound is counted apart: ${JSON.stringify(t4)}`);
+    const t5 = {};
+    rawLags([], [1000], 2000, { tally: t5 });
+    ok(t5.beats === 0 && t5.paired === 0, 'an empty beat train tallies zero, and does not throw');
+
+    /* The split names the FOOT population inside the overlap, and still clips the R train alone. */
+    const sp = overlapSplit(R, F);
+    ok(sp.fIn > 0, `the overlap names its foot count, got ${sp.fIn}`);
+    ok(sp.fIn === F.filter((x) => x >= sp.lo && x <= sp.hi).length, 'the foot count is the feet inside the overlap');
+    ok(sp.rIn.length === R.filter((x) => x >= sp.lo && x <= sp.hi).length, 'the R train is still clipped to the overlap');
+    const spShort = overlapSplit([0, 1, 2], [0, 1, 2]);
+    ok(spShort.refusal != null && spShort.fIn === 3, `a refused split still names both populations, got ${JSON.stringify(spShort)}`);
+
+    /* The scored half's own counts reach the result, so `narrowN` has a denominator. */
+    ok(res.nLagsB != null && res.nLagsB <= res.nB, `the paired count rides the result: ${res.nLagsB} of ${res.nB}`);
+    ok(res.nBSharedFoot != null, 'the shared-foot count rides the result');
+    ok(res.fIn != null && res.fIn > 0, 'the overlap foot count rides the result');
+    ok(res.nLagsA != null && res.nA != null, 'the mode arm reports its own population too');
+  }
 
   /* THE CONTROL THAT MATTERS: feet with NO relation to R must NOT be recovered. */
   const Fnoise = R.map((r, i) => r + ((i * 6151) % 1900)).sort((a, b) => a - b);
@@ -1350,6 +1446,14 @@ export function jsonRow(label, isSession, res, v, run, coh) {
     /* THE POPULATION BESIDE EVERY SPREAD. `narrowN` is what `narrowSd` describes, `fullN` what
        `fullSd` describes, `nullN` what `nullSd` describes — §∅, a spread with no count states
        nothing a later reader can hold a bar against. */
+    /* The beats the two spreads above were measured over, and the ones that produced no lag at all:
+       a rate with no denominator is the defect this row already names for `narrowSd`. */
+    nB: res.nB ?? null,
+    nLagsB: res.nLagsB ?? null,
+    nBNoFootAfter: res.nBNoFootAfter ?? null,
+    nBBeyondMax: res.nBBeyondMax ?? null,
+    nBSharedFoot: res.nBSharedFoot ?? null,
+    fIn: res.fIn ?? null,
     narrowN: res.narrowN ?? null,
     narrowSd: res.narrowSd ?? null,
     fullN: res.fullN ?? null,
@@ -1453,7 +1557,10 @@ async function main() {
      `night`. See rootLayoutVerdict's census for why no date-derived night key exists here. */
   const SESSIONS = layout.mode === 'sessions';
   if (SESSIONS) console.log(`\u26a0 SESSIONS MODE \u2014 ${layout.note}`);
-  console.log(`${SESSIONS ? 'session' : 'night  '}      mode    n     narrowSD    fullSD     nullSD   verdict`);
+  /* `n` is the ACCEPTED lag count, and `paired` is the beats of the scored half that produced a lag
+     at all — the denominator the column lacked (Shrike report 390 A1). `shared` counts the beats
+     that took the next beat's foot, which is a neighbour's measurement, not this beat's. */
+  console.log(`${SESSIONS ? 'session' : 'night  '}      mode    n   paired  shared   narrowSD    fullSD     nullSD   verdict`);
   const tally = {};
   /* EVERY skip path is NAMED and TALLIED. The bare `continue`s this replaces are the silent-swallow
      class in this tool's own report: a refusal eaten by a catch (2026-08-18's 8.6 s mid-file step
@@ -1536,7 +1643,7 @@ async function main() {
        anchor gap under piecewise and can itself move a half-mode — discovered here, not post-hoc. */
     const axisNote = AXIS === 'piecewise' ? `  [maxStep ${E.maxStepMs == null ? 'n/a' : E.maxStepMs.toFixed(0) + ' ms'}]` : '';
     console.log(
-      `${n}  ${res.mode.toFixed(0).padStart(5)}  ${String(res.narrowN).padStart(5)}  ${res.narrowSd.toFixed(1).padStart(8)}  ${res.fullSd.toFixed(1).padStart(8)}  ${res.nullSd.toFixed(1).padStart(8)}   ${v.label}${axisNote}`
+      `${n}  ${res.mode.toFixed(0).padStart(5)}  ${String(res.narrowN).padStart(5)}  ${String(res.nLagsB ?? '—').padStart(6)}  ${String(res.nBSharedFoot ?? '—').padStart(6)}  ${res.narrowSd.toFixed(1).padStart(8)}  ${res.fullSd.toFixed(1).padStart(8)}  ${res.nullSd.toFixed(1).padStart(8)}   ${v.label}${axisNote}`
     );
     console.log('    ' + cohLine(coh));
   }
