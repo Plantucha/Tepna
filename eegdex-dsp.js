@@ -723,6 +723,7 @@
 
   function sleepArchitecture(stages) {
     stages = stages || [];
+    var recordEpochs = stages.length;
     var arch = {},
       absence = {},
       i,
@@ -756,6 +757,8 @@
       absence: absence,
       tally: tally,
       scored: scored,
+      /* THE FLOOR'S OWN POPULATION. `scored` alone cannot say whether it is most of the record. */
+      recordEpochs: recordEpochs,
       sleepEpochs: asleep,
       onsetEpoch: first < 0 ? null : first,
       unkeyedEpochs: unkeyed
@@ -773,8 +776,29 @@
     }
     var minPerEp = EPOCH_SEC / 60;
     arch.TST = +((asleep * EPOCH_SEC) / 3600).toFixed(3);
-    arch.SE = +((100 * asleep) / scored).toFixed(1);
-    arch.wakePct = +((100 * tally.wake) / scored).toFixed(1);
+    /* ESF-1 (residue 2026-12-06-eegdex-sleep-architecture-has-no-scored-count-floor) · THE RATIO KEYS
+       NEED A POPULATION THAT DESCRIBES THE RECORD. `SE` and `wakePct` divide by `scored`, so one
+       scored epoch of 960 published `SE 100.0` over a population of one and the surface said the
+       night was perfect. The floor is STRUCTURAL rather than fitted: it fires exactly when the
+       unscored epochs OUTNUMBER the scored ones, the point past which a share over the scored
+       epochs describes the minority of the record and not the night. No magnitude is minted here,
+       and `SECOND_PASS_REACH` stays where it was measured — a reach of posterior columns answers a
+       different question than a ratio's population (brief §8, a borrowed number is a borrowed
+       reason).
+
+       TST KEEPS ITS VALUE, because it is a SUM over the epochs the stager named and not a ratio:
+       the 2026-09-17 ruling annotates reduced coverage and refuses a discontinuity. `quality`
+       already publishes `scoredEpochs`, `nUnscorable` and `analyzablePct` beside it.
+
+       · REJECTED: an absolute epoch count, which would be a policy number this node never
+         measured, and every reader would then have to be told where it came from. */
+    if (scored * 2 < recordEpochs) {
+      absence.SE = 'scored-minority-of-record';
+      absence.wakePct = 'scored-minority-of-record';
+    } else {
+      arch.SE = +((100 * asleep) / scored).toFixed(1);
+      arch.wakePct = +((100 * tally.wake) / scored).toFixed(1);
+    }
     if (asleep) {
       arch.lightPct = +((100 * tally.light) / asleep).toFixed(1);
       arch.deepPct = +((100 * tally.deep) / asleep).toFixed(1);

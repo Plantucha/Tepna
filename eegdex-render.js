@@ -64,7 +64,8 @@
     'no-sleep-epoch': 'no epoch was scored as sleep',
     'no-sleep-onset': 'sleep never began in this recording',
     'no-rem-epoch': 'no epoch was scored REM',
-    'under-two-scored-epochs': 'under two scored epochs, so no transition exists'
+    'under-two-scored-epochs': 'under two scored epochs, so no transition exists',
+    'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
   /* The eleven architecture rows, in the order a reader walks a night: how much, how well, of what,
