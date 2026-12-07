@@ -37,8 +37,17 @@
   /* Errors from worker jobs that reported `{type:'done', error}`. Module-level so the count
      survives past the per-seed handlers and can be annotated onto the finished run. */
   var JOB_ERRORS = [];
-  /* Per-ARM refusals the worker names inside a successful job — see `collect` (row QY-1). */
+  /* Per-ARM THROWS the worker reports inside a job that otherwise finished — see `collect` (row QY-1). */
   var ARM_ERRORS = { ECG: 0, PPG: 0 };
+  /* ∅ Per-ARM REFUSALS: a window the worker could not measure, with the reason it named. A throw
+     and a refusal are different facts, so they are counted apart, and `ARM_REASONS` keeps the
+     reason tally the status line and the export both print. `JOBS` is the ATTEMPTED population:
+     every job attempts both arms, so for each arm `samples + refusals + throws === JOBS`. Without
+     it the page published a recall over `nWindows`, which counts only the windows that produced a
+     sample, and the attempted count appeared nowhere. */
+  var ARM_REFUSED = { ECG: 0, PPG: 0 };
+  var ARM_REASONS = {};
+  var JOBS = 0;
 
   function setStatus(t, c) {
     var e = $('status');
@@ -140,13 +149,44 @@
   function collect(res) {
     if (res.ecg) WIN.ECG.push(res.ecg);
     if (res.ppg) WIN.PPG.push(res.ppg);
-    /* ∅ The worker names a per-ARM refusal inside a job that SUCCEEDED (`res.errors.ECG` /
+    /* ∅ The worker names a per-ARM throw inside a job that SUCCEEDED (`res.errors.ECG` /
        `.PPG`, qrs-yield-worker.js). Reading `res.ecg`/`res.ppg` alone dropped those windows with no
        error and no count, so one arm could run over a smaller population than the other, and the
-       page said nothing. The window stays absent — it has no sample — and the refusal is COUNTED. */
+       page said nothing. The window stays absent — it has no sample — and the throw is COUNTED.
+
+       ∅ A REFUSED arm carries the same cost and arrives in `res.refusals` with its reason: the
+       patient holds no night for that arm, or the renderer refused the window. Counted here, per
+       arm and per reason, so the attempted population is recoverable from the page and the export. */
     var errs = res.errors || {};
     if (errs.ECG) ARM_ERRORS.ECG++;
     if (errs.PPG) ARM_ERRORS.PPG++;
+    var refs = res.refusals || {};
+    JOBS++;
+    ['ECG', 'PPG'].forEach(function (a) {
+      var why = refs[a];
+      if (!why) return;
+      ARM_REFUSED[a]++;
+      var k = a + ':' + why;
+      ARM_REASONS[k] = (ARM_REASONS[k] || 0) + 1; // absence-ok: a tally seeded at zero for a reason not yet counted, never a measured value
+    });
+  }
+  /* The attempted population per arm, and the remainder that produced no sample. `null` when no job
+     reached the collector, because an arithmetic over zero jobs describes nothing. */
+  function armPopulation(a) {
+    if (!JOBS) return null;
+    return { attempted: JOBS, sampled: WIN[a].length, refused: ARM_REFUSED[a], threw: ARM_ERRORS[a] };
+  }
+  function reasonNote() {
+    var keys = Object.keys(ARM_REASONS).sort();
+    return keys.length
+      ? ' (' +
+          keys
+            .map(function (k) {
+              return k + ' ' + ARM_REASONS[k];
+            })
+            .join(', ') +
+          ')'
+      : '';
   }
 
   // ── aggregation ──
@@ -211,6 +251,9 @@
        first run's failures as its own. */
     JOB_ERRORS = [];
     ARM_ERRORS = { ECG: 0, PPG: 0 };
+    ARM_REFUSED = { ECG: 0, PPG: 0 };
+    ARM_REASONS = {};
+    JOBS = 0;
     if ($('cancel')) {
       $('cancel').style.display = '';
       $('cancel').disabled = false;
@@ -249,8 +292,13 @@
     if ($('cancel')) $('cancel').style.display = 'none';
     var nWin = WIN.ECG.length + WIN.PPG.length;
     var jobNote = JOB_ERRORS.length ? ' · ' + JOB_ERRORS.length + ' job(s) FAILED and contributed no sample — first: ' + JOB_ERRORS[0] : '';
-    var armNote = ARM_ERRORS.ECG || ARM_ERRORS.PPG ? ' · arm refusals: ECG ' + ARM_ERRORS.ECG + ', PPG ' + ARM_ERRORS.PPG : '';
-    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + nWin + ' windows' + jobNote + armNote, CANCEL || JOB_ERRORS.length || ARM_ERRORS.ECG || ARM_ERRORS.PPG ? 'idle' : 'done');
+    var armNote = ARM_ERRORS.ECG || ARM_ERRORS.PPG ? ' · arm errors: ECG ' + ARM_ERRORS.ECG + ', PPG ' + ARM_ERRORS.PPG : '';
+    /* ∅ Reduced COVERAGE annotates, so a refused arm rides the terminal status with its reason and
+       leaves the pill colour alone: a cohort where some patients carry no night for an arm is a
+       normal run, and colouring it amber would say the measurement failed. A THROW and a cancel
+       still take the pill off the done colour. */
+    var refNote = ARM_REFUSED.ECG || ARM_REFUSED.PPG ? ' · arm refusals: ECG ' + ARM_REFUSED.ECG + ', PPG ' + ARM_REFUSED.PPG + ' of ' + JOBS + ' attempted' + reasonNote() : '';
+    setStatus((CANCEL ? 'cancelled — partial · ' : 'analyzing ') + nWin + ' windows' + jobNote + armNote + refNote, CANCEL || JOB_ERRORS.length || ARM_ERRORS.ECG || ARM_ERRORS.PPG ? 'idle' : 'done');
     if (nWin) analyze();
     $('run').disabled = false;
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
@@ -274,8 +322,16 @@
     function pctT(v) {
       return v == null ? '—' : (100 * v).toFixed(1) + '%';
     }
-    cards += hcard(META.ECG.color, pctU(agg.ECG.recallApnea), 'ECG QRS recall in apnea', 'vs ' + pctT(agg.ECG.recallClean) + ' clean — yield-robust');
-    cards += hcard(META.PPG.color, pctU(agg.PPG.recallApnea), 'PPG pulse recall in apnea', 'vs ' + pctT(agg.PPG.recallClean) + ' clean — the perfusion gap');
+    /* ∅ A recall with no population beside it reads as a property of the cohort, and it is a
+       property of the windows that produced a sample. `nWindows` counts only those, so the hero
+       sub-line names both numbers. A run that reached no job prints the sampled count alone,
+       because an attempted count of zero describes nothing. */
+    function popT(a) {
+      var pop = armPopulation(a);
+      return pop ? ' · ' + pop.sampled + ' of ' + pop.attempted + ' windows' : ' · ' + agg[a].nWindows + ' windows (attempted count absent)';
+    }
+    cards += hcard(META.ECG.color, pctU(agg.ECG.recallApnea), 'ECG QRS recall in apnea', 'vs ' + pctT(agg.ECG.recallClean) + ' clean — yield-robust' + popT('ECG'));
+    cards += hcard(META.PPG.color, pctU(agg.PPG.recallApnea), 'PPG pulse recall in apnea', 'vs ' + pctT(agg.PPG.recallClean) + ' clean — the perfusion gap' + popT('PPG'));
     cards += hcard('#39D98A', agg.PPG.sqiApnea != null ? agg.PPG.sqiApnea.toFixed(2) : '—', 'PPG SQI in apnea', 'quality stays green while yield falls');
     var bias = agg.PPG.biasMedPct;
     cards += hcard('#FF6B7A', bias != null ? (bias >= 0 ? '+' : '') + bias.toFixed(1) + '<span class="hu">%</span>' : '—', 'PPG rMSSD bias', 'median detected−true (missed-beat inflation)');
@@ -332,6 +388,11 @@
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       armErrors: { ECG: ARM_ERRORS.ECG, PPG: ARM_ERRORS.PPG },
+      /* ∅ The population every recall below runs over. `windows` counts the windows that produced a
+         sample, so the attempted count and the remainder belong beside it, per arm and per reason. */
+      armRefusals: { ECG: ARM_REFUSED.ECG, PPG: ARM_REFUSED.PPG },
+      armRefusalReasons: Object.keys(ARM_REASONS).length ? Object.assign({}, ARM_REASONS) : null,
+      armPopulation: { ECG: armPopulation('ECG'), PPG: armPopulation('PPG') },
       framing:
         "FULL-lane beat-yield. One ~9-min apnea-cluster window per patient per arm. ECG: CohortFull.renderECGInt16 → ECGDSP.analyze (real Pan-Tompkins); truth = deviceRR. PPG: SYNTH.renderPPG → PPGDSP.analyze (real optical pulse pipeline); truth = SYNTH.buildRR in-window. Recall = PAT-corrected beat match (±120 ms) of true beats, stratified by the master timeline apnea/hypopnea windows. SQI = the detector's own per-beat signal-quality in those segments. rMSSD bias = detected − local-median-cleaned true. SYNTHETIC GROUND TRUTH — certifies ECG yield-robustness and isolates the modest PPG apnea yield dip + over-detection and the resulting HRV bias; not a real-patient miss rate.",
       arms: {}

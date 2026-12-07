@@ -237,7 +237,7 @@ export function enumerate(root) {
 }
 
 /* The same population as a Map path → the reason it was admitted. The reader is the filesystem. */
-export function treePublications(root) {
+export function treePublications(root, readFile = fs.readFileSync) {
   let out;
   try {
     out = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'tools/*.mjs', 'capture-host/*.py', 'tests/*.mjs'], {
@@ -246,7 +246,10 @@ export function treePublications(root) {
       stdio: ['ignore', 'pipe', 'ignore']
     });
   } catch (e) {
-    if (e.status === 1) return [];
+    /* An empty enumeration is a MAP, like every other return here. The array this used to return
+       answered `.keys()` with an index iterator, so `enumerate` read an empty population from it by
+       accident rather than by meaning. */
+    if (e.status === 1) return new Map();
     throw e;
   }
   const files = out
@@ -254,14 +257,30 @@ export function treePublications(root) {
     .filter(Boolean)
     .filter((p) => !p.startsWith('tools/') || !p.slice(6).includes('/')) // tools/*.mjs non-recursive, like the two tool gates
     .filter((p) => !p.startsWith('tests/') || !p.slice(6).includes('/')); // tests/*.mjs non-recursive too
+  /* ∅ A PATH THE GATE COULD NOT READ IS UNEXAMINED, NEVER "PUBLISHES NOTHING". `catch (_) → null`
+     treated every failure as an absent file, and `publicationsOf` admits a path only when its source
+     publishes a verdict, so an unreadable producer left the population in silence: a producer the
+     manifest names reds as a STALE row, and one the manifest does not name stayed invisible. That is
+     the fail-open half, and it is the shape `find_unwired.py` names — one exit for a finding and for
+     a crash. ENOENT keeps its DECLARED meaning from the scope note above: a tracked file deleted in
+     the worktree publishes nothing, exactly as the grep had it. Every other failure refuses with the
+     path and the code. */
+  const unread = [];
   const read = (p) => {
     try {
-      return fs.readFileSync(path.join(root, p), 'utf8');
-    } catch (_) {
+      return readFile(path.join(root, p), 'utf8');
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return null;
+      unread.push(`${p} (${(e && e.code) || (e && e.message) || 'unknown'})`);
       return null;
     }
   };
-  return publicationsOf([...new Set(files)], read);
+  const pubs = publicationsOf([...new Set(files)], read);
+  if (unread.length)
+    throw new Error(
+      `verdict-adoption: ${unread.length} of ${files.length} enumerated path(s) could not be read, so the population is UNEXAMINED and no adoption count over it means anything — ${unread.join(', ')}`
+    );
+  return pubs;
 }
 
 /* ONE LANE'S SLICE OF THE POPULATION (residue 2026-11-05-the-capture-host-gate-does-not-run-the-
@@ -303,7 +322,29 @@ export function check(enumerated, manifest, validator, runner) {
   for (const p of named)
     if (!enumSet.has(p))
       errors.push(`STALE row: ${p} is in the manifest and publishes no verdict (no word, no object, no builder call outside its comments; or the file is gone) — remove or re-bin it`);
-  const counts = { enumerated: enumerated.length, named: named.length, decides: 0, 'already-json': 0, 'word-only': 0, test: 0, adopted: 0, pending: 0, validated: 0, unexamined: 0 };
+  /* ∅ THE ADOPTED COUNT CLOSES. `adopted` rises before the gate has read anything, and `validated`
+     rises for an object that then fails validation, so the printed triple `adopted N (validated M,
+     unexamined K)` carried a remainder it never named: a row with no `emits`, a row whose declared
+     cap is malformed, and a row whose emits could not be read all left the arithmetic silently.
+     Each now has its own counter, and `adopted === validated + unexamined + unreadEmits +
+     shapeRefused + unrun` holds on every path. `invalid` is the subset of `validated` the validator
+     rejected — read, judged, and wrong, which is a different fact from never read at all. */
+  const counts = {
+    enumerated: enumerated.length,
+    named: named.length,
+    decides: 0,
+    'already-json': 0,
+    'word-only': 0,
+    test: 0,
+    adopted: 0,
+    pending: 0,
+    validated: 0,
+    invalid: 0,
+    unexamined: 0,
+    unreadEmits: 0,
+    shapeRefused: 0,
+    unrun: 0
+  };
   for (const p of named) {
     const r = rows[p] || {};
     if (!BINS.includes(r.bin)) {
@@ -324,14 +365,19 @@ export function check(enumerated, manifest, validator, runner) {
     if (r.status === 'adopted') {
       if (!r.emits || (!Array.isArray(r.emits.cmd) && typeof r.emits.file !== 'string')) {
         errors.push(`${p}: adopted without \`emits\` ({cmd:[…]} printing the object, or {file}) — an adoption the gate cannot read is a claim`);
+        counts.shapeRefused++;
         continue;
       }
       const te = timeoutMsError(p, r.emits);
       if (te) {
         errors.push(te);
+        counts.shapeRefused++;
         continue;
       }
-      if (!validator || !runner) continue; // the pure core; the CLI passes both
+      if (!validator || !runner) {
+        counts.unrun++;
+        continue; // the pure core; the CLI passes both
+      }
       let obj;
       try {
         obj = runner(r.emits);
@@ -342,11 +388,15 @@ export function check(enumerated, manifest, validator, runner) {
           continue;
         }
         errors.push(`${p}: emits could not be read — ${String(e.message || e).slice(0, 120)}`);
+        counts.unreadEmits++;
         continue;
       }
       const v = validator(obj);
       counts.validated++;
-      if (!v.ok) errors.push(`${p}: the emitted object is NOT a valid tepna.verdict/1 — ${v.errors.slice(0, 3).join(' | ')}`);
+      if (!v.ok) {
+        counts.invalid++;
+        errors.push(`${p}: the emitted object is NOT a valid tepna.verdict/1 — ${v.errors.slice(0, 3).join(' | ')}`);
+      }
     }
   }
   return { ok: errors.length === 0, errors, unexamined, counts };
@@ -1372,10 +1422,16 @@ export function pickEmitted(payload, emits) {
 export const DEFAULT_EMITS_TIMEOUT_MS = 120_000;
 export const MAX_EMITS_TIMEOUT_MS = 900_000;
 
-/* The cap this entry runs under. Pure, so the shape leg and the runner read one rule. An absent or
-   malformed value falls back to the default HERE and reds in the shape leg below — a cap is not the
-   place to refuse, because refusing on it would turn a typo into the unexamined state it exists to
-   report. */
+/* The cap this entry runs under. Pure, so the shape leg and the runner read one rule. A MALFORMED
+   value falls back to the default HERE and reds in `timeoutMsError` below — a cap is not the place to
+   refuse, because refusing on it would turn a typo into the unexamined state it exists to report.
+
+   An ABSENT value is different, and the shape leg stays SILENT about it: declaring no cap is the
+   legal majority case, and the default then applies with no word anywhere. The sentence that used to
+   read "an absent or malformed value … reds in the shape leg below" announced a red that
+   `timeoutMsError` never raises — it returns null for `undefined` on its first line. A producer that
+   wants a cap other than the default declares one; a producer that declares none takes
+   DEFAULT_EMITS_TIMEOUT_MS, and that is a fact about the default, not an unexamined state. */
 export function emitsTimeoutMs(emits) {
   const t = emits && emits.timeoutMs;
   return Number.isInteger(t) && t > 0 && t <= MAX_EMITS_TIMEOUT_MS ? t : DEFAULT_EMITS_TIMEOUT_MS;
@@ -1508,6 +1564,37 @@ function selftest() {
     ok(r.counts.validated === 0, '…and it is NEVER counted as validated: checked and excluded stay separate (§🧾)');
     r = check(['tools/a.mjs'], M({ 'tools/a.mjs': { bin: 'decides', status: 'adopted', emits: { file: 'missing.json' } } }), V.validate, runner);
     ok(!r.ok && r.unexamined.length === 0, 'CONTROL — an ordinary read failure still reds and never hides in `unexamined`');
+  }
+  /* ∅ THE ADOPTED COUNT CLOSES — every adopted row lands in exactly one sub-count, so the printed
+     triple can never lose a row to an early `continue`. */
+  {
+    const timedOut = () => {
+      throw unexaminedTimeout({ capMs: 1000, elapsedMs: 1004, load1: 9, cmd: 'node tools/slow.mjs --json' });
+    };
+    const rowsFour = {
+      'tools/a.mjs': { bin: 'decides', status: 'adopted', emits: { file: 'good.json' } },
+      'tools/b.mjs': { bin: 'decides', status: 'adopted', emits: { file: 'bad.json' } },
+      'tools/c.mjs': { bin: 'decides', status: 'adopted' },
+      'tools/d.mjs': { bin: 'decides', status: 'adopted', emits: { file: 'good.json', timeoutMs: 'soon' } }
+    };
+    const names = Object.keys(rowsFour);
+    r = check(names, M(rowsFour), V.validate, runner);
+    const k = r.counts;
+    ok(
+      k.adopted === 4 && k.validated + k.unexamined + k.unreadEmits + k.shapeRefused + k.unrun === k.adopted,
+      `the five sub-counts close over the adopted rows (adopted ${k.adopted}, validated ${k.validated}, unexamined ${k.unexamined}, emits unread ${k.unreadEmits}, declaration refused ${k.shapeRefused}, not run ${k.unrun})`
+    );
+    ok(k.validated === 2 && k.invalid === 1 && k.shapeRefused === 2, '…a read object counts as validated, an INVALID one also counts as invalid, and two refused declarations stay out of both');
+    r = check(['tools/a.mjs'], M({ 'tools/a.mjs': rowsFour['tools/a.mjs'] }), V.validate, null);
+    ok(r.counts.adopted === 1 && r.counts.unrun === 1 && r.counts.validated === 0, 'the pure core with no runner counts the row as NOT RUN, never as validated');
+    r = check(['tools/a.mjs'], M({ 'tools/a.mjs': { bin: 'decides', status: 'adopted', emits: { cmd: ['node', 'tools/slow.mjs', '--json'] } } }), V.validate, timedOut);
+    ok(r.counts.unexamined === 1 && r.counts.validated + r.counts.unreadEmits + r.counts.shapeRefused + r.counts.unrun === 0, 'a cap hit is the unexamined sub-count alone');
+    ok(
+      /adopted \$\{c\.adopted\} \(validated \$\{c\.validated\} of which \$\{c\.invalid\} invalid, unexamined \$\{c\.unexamined\}, emits unread \$\{c\.unreadEmits\}, declaration refused \$\{c\.shapeRefused\}, not run \$\{c\.unrun\}\)/.test(
+        fs.readFileSync(new URL(import.meta.url), 'utf8')
+      ),
+      '…and the printed line names all five, so the reader can close the arithmetic too'
+    );
   }
   // the declared cap: read where it is legal, red where it is not, and the producer is not run on a red
   {
@@ -1780,6 +1867,29 @@ function selftest() {
     );
     ok(importedNames('from pysrc import (\n    a,\n    b as c,\n)\n', true).has('c'), "python's parenthesised multi-line import is read (capture-host/tools/mutate.py imports its builders that way)");
     ok(enumerateFrom(['tools/gone.mjs'], () => null).length === 0, 'a file the reader cannot open publishes nothing, exactly as the grep had it');
+    /* ∅ AN UNREADABLE PATH IS UNEXAMINED, AND THE TREE READER REFUSES ON IT. The injected reader
+       above decides for the pure path; `treePublications` owns the filesystem one, where a swallowed
+       failure used to drop the path out of the population in silence. ENOENT keeps its declared
+       meaning: a tracked file deleted in the worktree publishes nothing. */
+    const refuseOn = (code) => {
+      try {
+        treePublications(ROOT, () => {
+          const e = new Error('planted');
+          e.code = code;
+          throw e;
+        });
+        return 'no refusal';
+      } catch (e) {
+        return e.message;
+      }
+    };
+    ok(
+      /could not be read, so the population is UNEXAMINED/.test(refuseOn('EACCES')),
+      'a path the reader cannot open for any reason but absence refuses, and the message says the population is unexamined'
+    );
+    ok(/\(EACCES\)/.test(refuseOn('EACCES')), '…and the refusal names the code, so the next session knows what to fix');
+    ok(refuseOn('ENOENT') === 'no refusal', 'control · ENOENT is the declared absence and refuses nothing');
+    ok(treePublications(ROOT, () => '').size === 0, 'control · a reader that returns an empty source publishes nothing, and that is not a refusal');
   }
   // the real tree: the enumeration runs and is non-empty
   const en = enumerate(ROOT);
@@ -2482,7 +2592,7 @@ function main() {
   const r = check(view.enumerated, view.manifest, V.validate, (e) => runEmits(e, ROOT));
   const c = r.counts;
   console.log(
-    `verdict-adoption: ${c.enumerated} producer(s) enumerated · ${c.named} binned — decides ${c.decides} · already-json ${c['already-json']} · word-only ${c['word-only']} · test ${c.test} · adopted ${c.adopted} (validated ${c.validated}, unexamined ${c.unexamined}) · pending ${c.pending}`
+    `verdict-adoption: ${c.enumerated} producer(s) enumerated · ${c.named} binned — decides ${c.decides} · already-json ${c['already-json']} · word-only ${c['word-only']} · test ${c.test} · adopted ${c.adopted} (validated ${c.validated} of which ${c.invalid} invalid, unexamined ${c.unexamined}, emits unread ${c.unreadEmits}, declaration refused ${c.shapeRefused}, not run ${c.unrun}) · pending ${c.pending}`
   );
   const { readSource, testRefs } = treeReaders(ROOT);
   const g = checkGated(view.manifest, readSource, testRefs, view.sets.ungated, view.sets.nameOnly);
