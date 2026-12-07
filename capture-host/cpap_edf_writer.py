@@ -80,7 +80,7 @@ class EdfSink:
         # DIGITAL samples, scaled once on arrival by `cpap_edf.brp_to_digital`. A `.part` rewrite then
         # reads them as they stand. Holding the PHYSICAL samples instead cost one full re-scale per
         # rewrite: 164 ms at 480 records on the shared event loop, against 5 ms here (measured on the
-        # rig 2026-12-07; residue 2026-12-07-the-part-rewrite-rescales-every-sample-on-the-loop).
+        # rig 2026-12-07; residue 2026-12-07-the-part-rewrite-rescaled-every-physical-sample-on-the-loop).
         self._flow_dig: list[int] = []
         self._press_dig: list[int] = []
         self._start = None  # (y, mo, d, hh, mm, ss) from the device start_time, set on batch 1
