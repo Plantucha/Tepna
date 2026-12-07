@@ -30,7 +30,17 @@ function evBadge(label, fallback) {
 function setStatus(msg) {
   const sb = document.getElementById('statusBar');
   sb.classList.add('show');
-  sb.innerHTML = '<div class="status-dot"></div>' + msg;
+  /* THE MESSAGE CARRIES A CAPTURE FILENAME, so it is TEXT and never markup. `hrvdex-app.js` puts
+     `file.name` in the refusal sentence, and a file named `<img src=x onerror=…>.csv` rendered as a
+     live element in the origin that holds the profile and the cached recording — the threat the
+     `dex-escape.js` header names. Every one of this page's `setStatus` call sites passes text, so
+     the dot stays its own element and the message becomes a TEXT NODE: no sink, so no escaper to
+     forget (report 381). */
+  sb.textContent = '';
+  const dot = document.createElement('div');
+  dot.className = 'status-dot';
+  sb.appendChild(dot);
+  sb.appendChild(document.createTextNode(String(msg)));
 }
 
 /* ===== WINDOW CONTROL ===== */
