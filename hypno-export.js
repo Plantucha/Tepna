@@ -112,9 +112,20 @@ function summarize(h) {
   }
   // An awakening is a Wake bout that starts after sleep onset and is followed by more sleep: the
   // wake after the last sleep epoch is getting up, not waking in the night.
+  // EVX-1 (Shrike 350 B1) · the bout test reads the last SCORED epoch, never a null one. A refused window
+  // inside a wake bout is unobserved, so Wake, null, Wake is one bout and not two. The count states how
+  // many unscored epochs it spans (`awakeningsUnscoredEpochs`), so a reader sees the gap it bridged.
   let awakenings = 0;
+  let unscoredInSpan = 0;
+  let prevScored = onset >= 0 ? h.stages[onset] : null;
   for (let t = Math.max(onset, 0) + 1; onset >= 0 && t <= lastSleep; t++) {
-    if (h.stages[t] === 'Wake' && h.stages[t - 1] !== 'Wake') awakenings++;
+    const st = h.stages[t];
+    if (!st) {
+      unscoredInSpan++;
+      continue;
+    }
+    if (st === 'Wake' && prevScored !== 'Wake') awakenings++;
+    prevScored = st;
   }
   let meanConfidence = null;
   let lowConfidencePct = null;
@@ -155,6 +166,7 @@ function summarize(h) {
     sleepMin: min.Light + min.Deep + min.REM,
     sleepOnsetMin: onset >= 0 ? (onset * h.epochSec) / 60 : null,
     awakenings,
+    awakeningsUnscoredEpochs: onset >= 0 ? unscoredInSpan : null,
     meanConfidence,
     lowConfidencePct,
     reason: null

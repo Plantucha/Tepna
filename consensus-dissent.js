@@ -38,7 +38,7 @@
      detector could not orient carrying `null`; `maj` is `PPGDSP.consensusSign(signs)` over the same
      set. A caller that cannot supply `maj` must not guess one — pass the pass's own value. */
   /* ── @port-from tools/consensus-dissent-core.mjs#dissentOf
-     @port-sha 5178d33ba489
+     @port-sha d6929ea63f4e
      The core takes the signs and derives the majority itself; this takes `maj` from the caller,
      who got it from `PPGDSP.consensusSign` — the same rule, read from the pass that applies it. */
   function shapeOf(signs, maj) {
@@ -51,6 +51,8 @@
       else if (signs[i] === 1) pos++;
     }
     if (neg === 0 && pos === 0) return 'unsigned';
+    // EVX-1 (Shrike 355 A1) · ONE SIGNED channel has nobody to agree with, whatever the set's length.
+    if (neg + pos < 2) return 'alone';
     if (neg === pos) return 'tie';
     return 'unanimous';
   }
@@ -77,7 +79,7 @@
      ∅ A `corrected` that is not a finite number is `null`, never 0 — an absent return is not a
      measured abstention. */
   /* ── @port-from tools/consensus-dissent-core.mjs#dissentStampOf
-     @port-sha 5cc2efde15ca
+     @port-sha ab2c6bc85b09
      Same four fields in the same order. `corrected` is `null` when the pass reported no number,
      which is not the same fact as a reported 0 (§∅). */
   function stampOf(signs, maj, corrected) {
@@ -90,7 +92,14 @@
       shape: shape,
       corrected: typeof corrected === 'number' && isFinite(corrected) ? corrected : null,
       dissenters: dissenters,
-      channels: signs ? signs.length : 0
+      channels: signs ? signs.length : 0,
+      /* EVX-1 (Shrike 355 A1) · the channels that CARRIED a sign. `unanimous` holds for these; a reader
+         who sees `signed < channels` knows that some channels never oriented and took no part. */
+      signed: signs
+        ? signs.filter(function (x) {
+            return x === 1 || x === -1;
+          }).length
+        : 0
     };
   }
 
