@@ -178,6 +178,53 @@ def test_the_zone_helpers_ANSWER_NULL_with_no_stated_zone():
     assert C._floating_ms_in(_fl("2026-11-28T01:00:00"), NY) == _fl("2026-11-27T20:00:00") * 1000.0
 
 
+LO_H = DEV0 - AHEAD_S - 60.0
+HI_H = DEV1 + 3600.0 - AHEAD_S + 60.0
+
+
+def test_the_floating_stamp_keeps_the_SUB_SECOND_part_of_the_host_instant():
+    """A sub-second read is a measurement, and a stamp that drops it moves the night by up to a second.
+    The helper folds the whole instant, microseconds included, in each zone."""
+    t = _fl("2026-11-28T01:00:00")
+    assert C._floating_ms_in(t + 0.25, UTC) == (t + 0.25) * 1000.0
+    assert C._floating_ms_in(t + 0.25, NY) == (_fl("2026-11-27T20:00:00") + 0.25) * 1000.0
+    assert C._zone_min_at(t + 0.25, NY) == -300
+
+
+def test_an_unstated_zone_leaves_the_SYNC_unread_even_when_the_fallback_would_resolve_it(monkeypatch):
+    """TZ-4. `host_sync` with no zone asks `localstamp.capture_zone()`, which is this box's own
+    configuration and not a fact about the night. Here the fallback names the very zone that wrote
+    these rows, so a reader that still called it would publish a summary. This one reads nothing."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "UTC")
+    log = "\n".join([CLK, _clk("2026-11-28T05:00:00")])
+    doc = C.night_companion(
+        NIGHT, EDFS, _around(), [log], onset_readings=ON, edf_spans=SPANS, host_zone_reason="no-sidecar"
+    )
+    assert _hs([log], LO_H, HI_H)["rows"] == 1  # the fallback zone WOULD have resolved the row
+    assert doc["hostSync"] is None and doc["hostSyncReason"] == "host-zone-unstated"
+
+
+def test_the_sync_read_folds_its_rows_in_the_STATED_zone_not_the_boxs_fallback(monkeypatch):
+    """TZ-4. The row falls inside the therapy only when a reader folds it in the zone the night states.
+    A reader that passed no zone would fold it in this box's configured zone, nine hours away, and
+    would report no host clock row at all."""
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "Asia/Tokyo")
+    log = "\n".join([CLK, _clk("2026-11-28T05:00:00")])
+    doc = C.night_companion(
+        NIGHT,
+        EDFS,
+        _around(),
+        [log],
+        onset_readings=ON,
+        edf_spans=SPANS,
+        host_zone=UTC,
+        host_zone_reason="stated",
+    )
+    assert doc["hostSync"]["rows"] == 1 and doc["hostSyncReason"] is None
+    # CONTROL · the same rows, read in the fallback zone, fall outside the span entirely.
+    assert C.host_sync([log], LO_H, HI_H) is None
+
+
 class _StepZone(dt.tzinfo):
     """A stated zone that leaves UTC−4 for UTC−5 at host second `at_s`, logging each read in `seen`.
 
