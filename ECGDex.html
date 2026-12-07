@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4dbda138705f" data-compute-hash="00386e9ee954">
+<html lang="en" data-manifest-hash="e4ac099afb1c" data-compute-hash="ddc7d4e99bde">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-RAavrmKwKOtz49oH8SbgHczYyASrlU1UKpRuB8eYgig=' 'sha256-Sd+Zz8mMU0IaKdITnyiCt18FQ9M449cXBwMFyIkzvqI=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-WS4p6Qkz0ImrVCK1Wc31s7B+tZr03bCBrWVkLipBZE0=' 'sha256-Zhju4RhTMURA1jVuVQ3LcZZlwV+KGNu498sMpHoe69g=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s8Ip44jawETSphVJuced0R4kACwmeSEAANa6noqwSvM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-3d0QdsyMkunrno/GK+H1JarA9uopTY5clkmt7rNSyLU=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cg01tZEFNtjy8ryAsD2ZBZNhWODJs4ZVE7HsBi9ThdI=' 'sha256-Ed/ckpNQaGQJcuC9WXLzgpPD+EKC4JoP3j9vQ64FzuY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-Tm/2IgfxZbWk6w+yIGtxAEq3vB+fiS+Z3tWezuN7fT0=' 'sha256-WS4p6Qkz0ImrVCK1Wc31s7B+tZr03bCBrWVkLipBZE0=' 'sha256-Zhju4RhTMURA1jVuVQ3LcZZlwV+KGNu498sMpHoe69g=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-g6tp7fxCd0NbF14ZM2WUkj7dbpfStP2YduvKYlXzkfU=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-hDh25JJLZ/o1UfYMouoArDAKbNKqemZJo8rwmVUYrYo=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s8Ip44jawETSphVJuced0R4kACwmeSEAANa6noqwSvM=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.7.0</title>
@@ -4342,9 +4342,28 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'], warnings: warnings };
 
     var spec = _spec(frame.signalType);
-    if (!frame.signalType || !spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
+    /* SPN-1B · report 377 — NAME THE ABSENT DECLARATION, RATHER THAN A BAD TYPE. `_spec` answers null
+       over two different facts: a type the registry does not hold, and a realm that carries no
+       registry at all. Nine of the eleven bundles that inline this file carry no `signal-spec.js`, so
+       every spec-dependent rule below is inert there, and the one message named the frame. Both apps
+       that call `validateFrame` carry the registry, so this closes a hole rather than a path. */
+    if (!frame.signalType) push('unknown signalType: ' + frame.signalType);
+    else if (!root.SignalSpec || typeof root.SignalSpec !== 'object') push('SignalSpec is absent in this realm, so signalType ' + frame.signalType + ' reached no declaration');
+    else if (!spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
     if (frame.kind !== 'intervals' && frame.kind !== 'samples') push('kind must be intervals|samples, got ' + frame.kind);
     if (spec && typeof spec === 'object' && frame.kind && spec.kind !== frame.kind) push('kind ' + frame.kind + ' != SignalSpec.' + frame.signalType + '.kind ' + spec.kind);
+    /* SPN-1B · report 377 — THE DECLARED FIELD SET IS A CHECK, NOT A COMMENT. `SignalSpec[type]
+       .frameFields` names the fields a frame of that type carries, and no reader held a frame against
+       the list, so a frame that lacked one passed as conformant and the suite pinned the ARRAY alone.
+       The loop reads the PRESENCE of each key, never its value: a declared field holding `null` is a
+       measured absence, which the per-field rules below judge, and a key that is absent altogether is
+       a frame the spec does not describe. */
+    if (spec && typeof spec === 'object' && Array.isArray(spec.frameFields)) {
+      for (var _ff = 0; _ff < spec.frameFields.length; _ff++) {
+        var _fname = spec.frameFields[_ff];
+        if (!(_fname in frame)) push('frame lacks the field SignalSpec.' + frame.signalType + '.frameFields names: ' + _fname);
+      }
+    }
     if (typeof frame.usable !== 'boolean') push('usable must be boolean');
 
     // t0Ms: explicit null OR a finite number — never undefined/NaN (no fabrication, no silent gap).
@@ -5386,6 +5405,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
+  /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
+     declares the frozen seam, and `tsc --checkJs` compared it against nothing, because no annotated
+     site named the typedefs. This function HANDLES a real node-export, so naming the type here makes
+     the gate read the declaration against the code that touches it. */
+  /**
+   * @param {*} S the shared allow-list from `export-schema.js`, taken as an argument so a test reaches the refusal
+   * @param {GangliorNodeExport} envelope a node-export on the frozen cross-node seam
+   * @returns {GangliorNodeExport} the projected copy, marked scrubbed
+   */
   function _scrubWith(S, envelope) {
     if (!envelope || typeof envelope !== 'object') return envelope;
     /* AN ARRAY IS THE ONE SHAPE THAT SURVIVES THE GUARD ABOVE AND CARRIES NO MARK OUT.
@@ -5411,8 +5439,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var dropped = [];
     /* Deep clone first: `project` copies a declared metric bag by reference, and the output must not
        alias the caller's data any more than it must not mutate it. */
+    /** @type {GangliorNodeExport} */
     var out = S.project('envelope', JSON.parse(JSON.stringify(envelope)), '', dropped);
-    if (!out.schema || typeof out.schema !== 'object') out.schema = {};
+    if (!out.schema || typeof out.schema !== 'object') out.schema = /** @type {GangliorExportSchema} */ ({});
+    /** @type {GangliorExportSchema} */
     var sc = out.schema;
     sc.scrubbed = true;
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
@@ -5431,6 +5461,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     return out;
   }
+  /**
+   * @param {GangliorNodeExport} envelope
+   * @returns {GangliorNodeExport}
+   */
   function scrubExport(envelope) {
     return _scrubWith(root.ExportSchema, envelope);
   }
@@ -5446,7 +5480,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
+     This is the ONE builder. Fifteen keys, always all fifteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -5461,6 +5495,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        rate          number | null        — the sample rate the node SPENDS, after any correction
        rateRaw       number | null        — the rate it parsed, before the correction
        rateApplied   true | false | null  — did the correction reach the published `rate`?
+       fsSource      string | null        — the label the node gives its rate source, never a measurement
        reason        string | null        — why a key above is null, or why the source is negative
 
      WHY IT LIVES HERE AND NOT IN `clock.js`. The unit was written against `clock.js`, which sits in 5
@@ -5492,6 +5527,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      declares no seams of its own gets the resync count here. The key is still its own, because a seam
      is a fact about the PUBLISHED axis — a node can refuse over a data gap that no counter step marks
      — and a consumer must not have to know which node is which to read it. */
+  /** @type {Array<"device+host"|"host"|"device"|"device-only"|"none">} */
   var TIMING_SOURCES = ['device+host', 'host', 'device', 'device-only', 'none'];
   /* THE TWO ARMS `clock.js` CAN PRODUCE A `ppm` WITH, closed exactly as the vocabulary above is.
      `'end-to-end-median'` reads `(sm[n-1] - sm[0]) / span` and divides the running median's end clamp
@@ -5499,6 +5535,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      whole series and still under-reads by `1 - 5/(n-1)` (CLAUDE.md §7, `docs/CLAUDE-MD-RATIONALE.md`).
      The two do not carry the same bias, so a reader who cannot tell which arm answered cannot apply
      either statement. An unknown string is therefore an absence here, never a value passed through. */
+  /** @type {Array<"end-to-end-median"|"single-window">} */
   var PPM_ESTIMATORS = ['end-to-end-median', 'single-window'];
 
   function _tbNum(v) {
@@ -5523,10 +5560,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
   // AN ESTIMATOR ARM, or `null`. Membership, never a truthy string: an arm this build does not know
   // is an unmeasured arm, and §∅ forbids one standing in for a measured one.
+  /* SPN-1B · report 356 A1 — THE CAST CARRIES THE MEMBERSHIP TEST, rather than widening the contract.
+     The two vocabularies above are typed arrays now, so a third arm must be declared there and in
+     `GangliorTiming` before this line can return it. The test on the next line is the proof the cast
+     rests on: a string outside the array leaves as `null`, which is what §∅ asks of an unmeasured arm. */
+  /** @returns {"end-to-end-median"|"single-window"|null} */
   function _tbArm(v) {
-    return typeof v === 'string' && PPM_ESTIMATORS.indexOf(v) >= 0 ? v : null;
+    var known =
+      typeof v === 'string' &&
+      PPM_ESTIMATORS.some(function (k) {
+        return k === v;
+      });
+    return known ? /** @type {"end-to-end-median"|"single-window"} */ (v) : null;
   }
 
+  /** @returns {GangliorTiming} the fifteen-key block, every key present, refused or measured */
   function timingBlock(opts) {
     opts = opts || {};
     var ax = opts.hostAxis || null;
@@ -5655,7 +5703,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        caller nulls the figures upstream, so this block never holds the numbers one would carry: a
        `drawnColumn` of two nulls is an empty container standing in for an absence, the shape §∅
        forbids. The figures survive where they were measured, under `recording.hostAxis.drawnColumn`,
-       and the fourteen-key parity this block exists to keep gains no conditional key. */
+       and the fifteen-key parity this block exists to keep gains no conditional key. */
     var quotable = ok && drawn === false;
 
     /* ── A RATE WITH NOTHING THAT SIZES IT (residue rows
@@ -21053,7 +21101,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      Field ORDER matches the app's historical payload byte-for-byte. */
   /* ONE TIMING BLOCK. `ecgBuildNodeExport` built this inline, so the SUMMARY payload — which
      declares the same `schema.name: 'ganglior.node-export'` — carried no `recording.timing` at all.
-     A consumer reading the app's JSON download as a node-export found the shared fourteen-key block
+     A consumer reading the app's JSON download as a node-export found the shared fifteen-key block
      absent. The committed fixture is what made that visible: the gate that enumerates every equiv
      fixture reded on `absent — a builder stopped reaching the shared block` the first time this
      payload had a fixture to enumerate.
@@ -27018,9 +27066,20 @@ function summarize(h) {
   }
   // An awakening is a Wake bout that starts after sleep onset and is followed by more sleep: the
   // wake after the last sleep epoch is getting up, not waking in the night.
+  // EVX-1 (Shrike 350 B1) · the bout test reads the last SCORED epoch, never a null one. A refused window
+  // inside a wake bout is unobserved, so Wake, null, Wake is one bout and not two. The count states how
+  // many unscored epochs it spans (`awakeningsUnscoredEpochs`), so a reader sees the gap it bridged.
   let awakenings = 0;
+  let unscoredInSpan = 0;
+  let prevScored = onset >= 0 ? h.stages[onset] : null;
   for (let t = Math.max(onset, 0) + 1; onset >= 0 && t <= lastSleep; t++) {
-    if (h.stages[t] === 'Wake' && h.stages[t - 1] !== 'Wake') awakenings++;
+    const st = h.stages[t];
+    if (!st) {
+      unscoredInSpan++;
+      continue;
+    }
+    if (st === 'Wake' && prevScored !== 'Wake') awakenings++;
+    prevScored = st;
   }
   let meanConfidence = null;
   let lowConfidencePct = null;
@@ -27061,6 +27120,7 @@ function summarize(h) {
     sleepMin: min.Light + min.Deep + min.REM,
     sleepOnsetMin: onset >= 0 ? (onset * h.epochSec) / 60 : null,
     awakenings,
+    awakeningsUnscoredEpochs: onset >= 0 ? unscoredInSpan : null,
     meanConfidence,
     lowConfidencePct,
     reason: null

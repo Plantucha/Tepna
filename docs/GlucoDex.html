@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="400c35d7fecb" data-compute-hash="b920e4c56a0e">
+<html lang="en" data-manifest-hash="e35c372a7b61" data-compute-hash="8c0e73268b0d">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qi8KL3uvhYBLG8K86ulU67uBnF6bKk0XoyltLfEfUUY=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sBMQzkFTv+hDxLtBS+EVdNc5tZKYdDR8b0RSsqYdHTY=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-DBE2IUiBmQq9gTPBQdRP1hrH+tTr1r/RdscsDegaNiI=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.7.0</title>
@@ -4134,9 +4134,28 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'], warnings: warnings };
 
     var spec = _spec(frame.signalType);
-    if (!frame.signalType || !spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
+    /* SPN-1B · report 377 — NAME THE ABSENT DECLARATION, RATHER THAN A BAD TYPE. `_spec` answers null
+       over two different facts: a type the registry does not hold, and a realm that carries no
+       registry at all. Nine of the eleven bundles that inline this file carry no `signal-spec.js`, so
+       every spec-dependent rule below is inert there, and the one message named the frame. Both apps
+       that call `validateFrame` carry the registry, so this closes a hole rather than a path. */
+    if (!frame.signalType) push('unknown signalType: ' + frame.signalType);
+    else if (!root.SignalSpec || typeof root.SignalSpec !== 'object') push('SignalSpec is absent in this realm, so signalType ' + frame.signalType + ' reached no declaration');
+    else if (!spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
     if (frame.kind !== 'intervals' && frame.kind !== 'samples') push('kind must be intervals|samples, got ' + frame.kind);
     if (spec && typeof spec === 'object' && frame.kind && spec.kind !== frame.kind) push('kind ' + frame.kind + ' != SignalSpec.' + frame.signalType + '.kind ' + spec.kind);
+    /* SPN-1B · report 377 — THE DECLARED FIELD SET IS A CHECK, NOT A COMMENT. `SignalSpec[type]
+       .frameFields` names the fields a frame of that type carries, and no reader held a frame against
+       the list, so a frame that lacked one passed as conformant and the suite pinned the ARRAY alone.
+       The loop reads the PRESENCE of each key, never its value: a declared field holding `null` is a
+       measured absence, which the per-field rules below judge, and a key that is absent altogether is
+       a frame the spec does not describe. */
+    if (spec && typeof spec === 'object' && Array.isArray(spec.frameFields)) {
+      for (var _ff = 0; _ff < spec.frameFields.length; _ff++) {
+        var _fname = spec.frameFields[_ff];
+        if (!(_fname in frame)) push('frame lacks the field SignalSpec.' + frame.signalType + '.frameFields names: ' + _fname);
+      }
+    }
     if (typeof frame.usable !== 'boolean') push('usable must be boolean');
 
     // t0Ms: explicit null OR a finite number — never undefined/NaN (no fabrication, no silent gap).
@@ -5178,6 +5197,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
+  /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
+     declares the frozen seam, and `tsc --checkJs` compared it against nothing, because no annotated
+     site named the typedefs. This function HANDLES a real node-export, so naming the type here makes
+     the gate read the declaration against the code that touches it. */
+  /**
+   * @param {*} S the shared allow-list from `export-schema.js`, taken as an argument so a test reaches the refusal
+   * @param {GangliorNodeExport} envelope a node-export on the frozen cross-node seam
+   * @returns {GangliorNodeExport} the projected copy, marked scrubbed
+   */
   function _scrubWith(S, envelope) {
     if (!envelope || typeof envelope !== 'object') return envelope;
     /* AN ARRAY IS THE ONE SHAPE THAT SURVIVES THE GUARD ABOVE AND CARRIES NO MARK OUT.
@@ -5203,8 +5231,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var dropped = [];
     /* Deep clone first: `project` copies a declared metric bag by reference, and the output must not
        alias the caller's data any more than it must not mutate it. */
+    /** @type {GangliorNodeExport} */
     var out = S.project('envelope', JSON.parse(JSON.stringify(envelope)), '', dropped);
-    if (!out.schema || typeof out.schema !== 'object') out.schema = {};
+    if (!out.schema || typeof out.schema !== 'object') out.schema = /** @type {GangliorExportSchema} */ ({});
+    /** @type {GangliorExportSchema} */
     var sc = out.schema;
     sc.scrubbed = true;
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
@@ -5223,6 +5253,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     }
     return out;
   }
+  /**
+   * @param {GangliorNodeExport} envelope
+   * @returns {GangliorNodeExport}
+   */
   function scrubExport(envelope) {
     return _scrubWith(root.ExportSchema, envelope);
   }
@@ -5238,7 +5272,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
+     This is the ONE builder. Fifteen keys, always all fifteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -5253,6 +5287,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        rate          number | null        — the sample rate the node SPENDS, after any correction
        rateRaw       number | null        — the rate it parsed, before the correction
        rateApplied   true | false | null  — did the correction reach the published `rate`?
+       fsSource      string | null        — the label the node gives its rate source, never a measurement
        reason        string | null        — why a key above is null, or why the source is negative
 
      WHY IT LIVES HERE AND NOT IN `clock.js`. The unit was written against `clock.js`, which sits in 5
@@ -5284,6 +5319,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      declares no seams of its own gets the resync count here. The key is still its own, because a seam
      is a fact about the PUBLISHED axis — a node can refuse over a data gap that no counter step marks
      — and a consumer must not have to know which node is which to read it. */
+  /** @type {Array<"device+host"|"host"|"device"|"device-only"|"none">} */
   var TIMING_SOURCES = ['device+host', 'host', 'device', 'device-only', 'none'];
   /* THE TWO ARMS `clock.js` CAN PRODUCE A `ppm` WITH, closed exactly as the vocabulary above is.
      `'end-to-end-median'` reads `(sm[n-1] - sm[0]) / span` and divides the running median's end clamp
@@ -5291,6 +5327,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      whole series and still under-reads by `1 - 5/(n-1)` (CLAUDE.md §7, `docs/CLAUDE-MD-RATIONALE.md`).
      The two do not carry the same bias, so a reader who cannot tell which arm answered cannot apply
      either statement. An unknown string is therefore an absence here, never a value passed through. */
+  /** @type {Array<"end-to-end-median"|"single-window">} */
   var PPM_ESTIMATORS = ['end-to-end-median', 'single-window'];
 
   function _tbNum(v) {
@@ -5315,10 +5352,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
   // AN ESTIMATOR ARM, or `null`. Membership, never a truthy string: an arm this build does not know
   // is an unmeasured arm, and §∅ forbids one standing in for a measured one.
+  /* SPN-1B · report 356 A1 — THE CAST CARRIES THE MEMBERSHIP TEST, rather than widening the contract.
+     The two vocabularies above are typed arrays now, so a third arm must be declared there and in
+     `GangliorTiming` before this line can return it. The test on the next line is the proof the cast
+     rests on: a string outside the array leaves as `null`, which is what §∅ asks of an unmeasured arm. */
+  /** @returns {"end-to-end-median"|"single-window"|null} */
   function _tbArm(v) {
-    return typeof v === 'string' && PPM_ESTIMATORS.indexOf(v) >= 0 ? v : null;
+    var known =
+      typeof v === 'string' &&
+      PPM_ESTIMATORS.some(function (k) {
+        return k === v;
+      });
+    return known ? /** @type {"end-to-end-median"|"single-window"} */ (v) : null;
   }
 
+  /** @returns {GangliorTiming} the fifteen-key block, every key present, refused or measured */
   function timingBlock(opts) {
     opts = opts || {};
     var ax = opts.hostAxis || null;
@@ -5447,7 +5495,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        caller nulls the figures upstream, so this block never holds the numbers one would carry: a
        `drawnColumn` of two nulls is an empty container standing in for an absence, the shape §∅
        forbids. The figures survive where they were measured, under `recording.hostAxis.drawnColumn`,
-       and the fourteen-key parity this block exists to keep gains no conditional key. */
+       and the fifteen-key parity this block exists to keep gains no conditional key. */
     var quotable = ok && drawn === false;
 
     /* ── A RATE WITH NOTHING THAT SIZES IT (residue rows
@@ -12980,6 +13028,11 @@ window.evBadge = evBadge;
 (function (global) {
   'use strict';
 
+  /* The canonical escaper (dex-escape.js), reached through the one alias this module uses. It
+     THROWS when the escaper is absent rather than passing a string through unescaped: a silent
+     pass-through is the sink this gate exists to stop. */
+  const _esc = (v) => global.escapeHTML(String(v));
+
   const C = { teal: '#3DE0D0', blue: '#58A6FF', green: '#39D98A', amber: '#FFB84D', red: '#FF6B7A', purple: '#a78bfa', grid: 'rgba(255,255,255,.07)', axis: 'rgba(255,255,255,.14)', dim: '#6F8096' };
   // TIR band fills (consensus AGP colours, mapped into the ANS palette)
   const BAND = { vlow: '#B0454E', low: '#FF6B7A', tir: '#39D98A', high: '#FFB84D', vhigh: '#E08A3C' };
@@ -13120,6 +13173,71 @@ window.evBadge = evBadge;
     const nAnn = l.filter((e) => e.annotated).length;
     const word = 'excursion' + (l.length === 1 ? '' : 's');
     return '<b>' + l.length + '</b> ' + (nAnn ? word + ' \u00b7 <b style="color:var(--green)">' + nAnn + ' meal-annotated</b>' : 'unannotated ' + word);
+  }
+  /* ∅ — THE PAGE NAMES THE DAYS THE DAY TABLE LEFT OUT (row
+     `2026-12-05-glucodex-page-prints-no-refused-day`). `perDay` writes every refused day into
+     `dailyRefused` with its own reason, and the summary and the export carried it while the page
+     showed the kept days alone. A table of 4 rows over a 6-day record reads as a 4-day record, and
+     the reader has no count and no reason.
+
+     EACH REASON GETS ITS OWN SENTENCE. A refusal vocabulary with one shared sentence is the defect
+     the PulseDex PU-1 unit measured: the token is right everywhere and the EXPLANATION states the
+     wrong fault. A clock seam is not one continuous stretch of civil time; a day under the reading
+     floor is one continuous stretch with too little in it; a day with no time-in-range share holds
+     its readings and still cannot divide them into bands.
+
+     §∅ — an UNKNOWN key prints the KEY, never the nearest sentence, and an ABSENT record says it is
+     absent instead of reading as 0 refused. */
+  const REFUSED_WHY = {
+    'clock-seam': 'the civil clock repeated or skipped an hour inside this day, so the day is not one continuous stretch',
+    'under-6-readings': 'the day holds fewer measured readings than the 6 a day row needs',
+    'no-tir': 'the day holds readings, and no time-in-range share could be taken over them'
+  };
+  function refusedWhy(reason) {
+    return REFUSED_WHY[reason] || 'the node refused the day and named the reason ' + _esc(String(reason));
+  }
+  /* 'YYYY-M-D' as `perDay` writes it (`dayKey`) → the same display the kept rows use. A key this
+     cannot read prints verbatim, because a fabricated date is worse than an unformatted one. */
+  function refusedDayLabel(key) {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(key || ''));
+    if (!m) return _esc(String(key == null ? '(no day key)' : key));
+    const ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    return _esc(new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));
+  }
+  function refusedDays(refused, nKept) {
+    const kept = typeof nKept === 'number' ? nKept : null;
+    if (refused == null) return '<div class="q-note">This record carries no refused-day record, so the page cannot state how many days the table below leaves out.</div>';
+    const list = refused.days || [];
+    const n = typeof refused.count === 'number' ? refused.count : list.length;
+    if (!n) return '<div class="q-note">Every day of this record took a row' + (kept == null ? '' : ': <b>' + kept + '</b> of <b>' + kept + '</b>') + ' \u00b7 0 refused.</div>';
+    const rows = list
+      .map(
+        (d) =>
+          '<tr><td style="font-family:Inter,sans-serif;color:var(--text2);font-weight:600">' +
+          refusedDayLabel(d && d.day) +
+          '</td><td class="mono">' +
+          (d && typeof d.n === 'number' ? d.n : '\u2014') +
+          '</td><td><code>' +
+          _esc(String((d && d.reason) || 'unnamed')) +
+          '</code> \u2014 ' +
+          refusedWhy(d && d.reason) +
+          '</td></tr>'
+      )
+      .join('');
+    return (
+      '<div class="q-note">The day table holds ' +
+      (kept == null ? 'the days that took a row' : '<b>' + kept + '</b> of <b>' + (kept + n) + '</b> days') +
+      '. <b>' +
+      n +
+      '</b> day' +
+      (n === 1 ? '' : 's') +
+      ' took no row, named below with the reason. Every figure on this page that reads over days reads over the ' +
+      (kept == null ? 'kept' : String(kept) + ' kept') +
+      ' days alone.</div>' +
+      '<div class="tbl-wrap show" style="margin-top:8px"><table><thead><tr><th>Day refused</th><th>Readings</th><th>Reason</th></tr></thead><tbody>' +
+      rows +
+      '</tbody></table></div>'
+    );
   }
   /* The card-leading note. It names the token AND the step the grid actually used, because that
      step is what every cell position, every AGP bin and the scope viewport are built on — a reader
@@ -13867,6 +13985,9 @@ window.evBadge = evBadge;
     pctText,
     gradeOf,
     excursionCountHtml,
+    refusedDays,
+    refusedWhy,
+    REFUSED_WHY,
     cadState,
     cadText,
     durText,
@@ -16576,6 +16697,13 @@ __require('glucodex-profile.js');
       if (r.series.gF[i] !== r.series.FLAG.WARMUP && r.series.gF[i] !== r.series.FLAG.COMPRESSION && r.series.gF[i] !== r.series.FLAG.GAP_LONG && isFinite(r.series.gV[i])) dvals.push(r.series.gV[i]);
     }
 
+    /* ∅ — THE TABLE NAMES THE DAYS IT REFUSED (row
+       `2026-12-05-glucodex-page-prints-no-refused-day`). `perDay` refuses a day for a clock seam,
+       for fewer readings than the floor, or for a day with no time-in-range share, and writes each
+       one into `dailyRefused`. The export carried that record and the page did not, so a 4-row
+       table over a 6-day record read as a 6-day record with 4 good days. `UI.refusedDays` holds the
+       sentence for each reason and states an ABSENT record as absent, never as 0 refused. */
+    const refusedBlock = UI.refusedDays(r.dailyRefused, r.daily.length);
     const rows = r.daily
       .map((d) => {
         const s = sevTIR(d.tir);
@@ -16591,7 +16719,8 @@ __require('glucodex-profile.js');
     </div>
     <div class="tbl-wrap show" style="margin-top:12px">
       <table><thead><tr><th>Day</th><th>Mean</th><th>TIR</th><th>TBR</th><th>TAR</th><th>CV</th><th>GMI</th></tr></thead><tbody>${rows}</tbody></table>
-    </div>`;
+    </div>
+    ${refusedBlock}`;
     $('dailySection').style.display = 'block';
   }
 

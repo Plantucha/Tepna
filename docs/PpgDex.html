@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="654794427eb6" data-compute-hash="1a3c0cc8d177">
+<html lang="en" data-manifest-hash="e9b3a21b6b42" data-compute-hash="083bf74d19d2">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1+x2K9hFHrA0ndjba9SUyt4rccyuI3Ff3ZgfPTFHg1I=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-SXe8++9knzkYW3MbTeOAtEj9WmI6wUGYnNANoWr67cM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-f1cwA60qo/AVm0ZeSSRDQkSyq6UYzzJcjCuhQlk4k+0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lAz0CzaE3IBm8AXYim1mDtt53GHGbOz9oLmx3h3r5H0=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rFqqE0RywWc0X6cSyqlHot/3xgCWYrfXEJOQHCVwyU4=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wYDQbx7BnjeWBpxiSXeMr45U444dBQ1yup2hvhEudhU=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TCpZ6CAwSPsGO7aHn+2PmaxwNIXsVAMk71g6d6kDvt4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rFqqE0RywWc0X6cSyqlHot/3xgCWYrfXEJOQHCVwyU4=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.7.0</title>
@@ -5323,9 +5323,28 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     if (!frame || typeof frame !== 'object') return { ok: false, errors: ['frame is not an object'], warnings: warnings };
 
     var spec = _spec(frame.signalType);
-    if (!frame.signalType || !spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
+    /* SPN-1B · report 377 — NAME THE ABSENT DECLARATION, RATHER THAN A BAD TYPE. `_spec` answers null
+       over two different facts: a type the registry does not hold, and a realm that carries no
+       registry at all. Nine of the eleven bundles that inline this file carry no `signal-spec.js`, so
+       every spec-dependent rule below is inert there, and the one message named the frame. Both apps
+       that call `validateFrame` carry the registry, so this closes a hole rather than a path. */
+    if (!frame.signalType) push('unknown signalType: ' + frame.signalType);
+    else if (!root.SignalSpec || typeof root.SignalSpec !== 'object') push('SignalSpec is absent in this realm, so signalType ' + frame.signalType + ' reached no declaration');
+    else if (!spec || typeof spec !== 'object') push('unknown signalType: ' + frame.signalType);
     if (frame.kind !== 'intervals' && frame.kind !== 'samples') push('kind must be intervals|samples, got ' + frame.kind);
     if (spec && typeof spec === 'object' && frame.kind && spec.kind !== frame.kind) push('kind ' + frame.kind + ' != SignalSpec.' + frame.signalType + '.kind ' + spec.kind);
+    /* SPN-1B · report 377 — THE DECLARED FIELD SET IS A CHECK, NOT A COMMENT. `SignalSpec[type]
+       .frameFields` names the fields a frame of that type carries, and no reader held a frame against
+       the list, so a frame that lacked one passed as conformant and the suite pinned the ARRAY alone.
+       The loop reads the PRESENCE of each key, never its value: a declared field holding `null` is a
+       measured absence, which the per-field rules below judge, and a key that is absent altogether is
+       a frame the spec does not describe. */
+    if (spec && typeof spec === 'object' && Array.isArray(spec.frameFields)) {
+      for (var _ff = 0; _ff < spec.frameFields.length; _ff++) {
+        var _fname = spec.frameFields[_ff];
+        if (!(_fname in frame)) push('frame lacks the field SignalSpec.' + frame.signalType + '.frameFields names: ' + _fname);
+      }
+    }
     if (typeof frame.usable !== 'boolean') push('usable must be boolean');
 
     // t0Ms: explicit null OR a finite number — never undefined/NaN (no fabrication, no silent gap).
@@ -6367,6 +6386,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
+  /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
+     declares the frozen seam, and `tsc --checkJs` compared it against nothing, because no annotated
+     site named the typedefs. This function HANDLES a real node-export, so naming the type here makes
+     the gate read the declaration against the code that touches it. */
+  /**
+   * @param {*} S the shared allow-list from `export-schema.js`, taken as an argument so a test reaches the refusal
+   * @param {GangliorNodeExport} envelope a node-export on the frozen cross-node seam
+   * @returns {GangliorNodeExport} the projected copy, marked scrubbed
+   */
   function _scrubWith(S, envelope) {
     if (!envelope || typeof envelope !== 'object') return envelope;
     /* AN ARRAY IS THE ONE SHAPE THAT SURVIVES THE GUARD ABOVE AND CARRIES NO MARK OUT.
@@ -6392,8 +6420,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var dropped = [];
     /* Deep clone first: `project` copies a declared metric bag by reference, and the output must not
        alias the caller's data any more than it must not mutate it. */
+    /** @type {GangliorNodeExport} */
     var out = S.project('envelope', JSON.parse(JSON.stringify(envelope)), '', dropped);
-    if (!out.schema || typeof out.schema !== 'object') out.schema = {};
+    if (!out.schema || typeof out.schema !== 'object') out.schema = /** @type {GangliorExportSchema} */ ({});
+    /** @type {GangliorExportSchema} */
     var sc = out.schema;
     sc.scrubbed = true;
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
@@ -6412,6 +6442,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     return out;
   }
+  /**
+   * @param {GangliorNodeExport} envelope
+   * @returns {GangliorNodeExport}
+   */
   function scrubExport(envelope) {
     return _scrubWith(root.ExportSchema, envelope);
   }
@@ -6427,7 +6461,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      and CPAPDex publish no timing provenance, so a consumer cannot tell "one clock" from "nobody
      looked", and those are different facts.
 
-     This is the ONE builder. Fourteen keys, always all fourteen, in this order, whatever the node:
+     This is the ONE builder. Fifteen keys, always all fifteen, in this order, whatever the node:
 
        timingSource  'device+host' | 'host' | 'device' | 'device-only' | 'none'
        independent   true | false | null  — Clock Contract §7: was the host column a SECOND clock?
@@ -6442,6 +6476,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        rate          number | null        — the sample rate the node SPENDS, after any correction
        rateRaw       number | null        — the rate it parsed, before the correction
        rateApplied   true | false | null  — did the correction reach the published `rate`?
+       fsSource      string | null        — the label the node gives its rate source, never a measurement
        reason        string | null        — why a key above is null, or why the source is negative
 
      WHY IT LIVES HERE AND NOT IN `clock.js`. The unit was written against `clock.js`, which sits in 5
@@ -6473,6 +6508,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      declares no seams of its own gets the resync count here. The key is still its own, because a seam
      is a fact about the PUBLISHED axis — a node can refuse over a data gap that no counter step marks
      — and a consumer must not have to know which node is which to read it. */
+  /** @type {Array<"device+host"|"host"|"device"|"device-only"|"none">} */
   var TIMING_SOURCES = ['device+host', 'host', 'device', 'device-only', 'none'];
   /* THE TWO ARMS `clock.js` CAN PRODUCE A `ppm` WITH, closed exactly as the vocabulary above is.
      `'end-to-end-median'` reads `(sm[n-1] - sm[0]) / span` and divides the running median's end clamp
@@ -6480,6 +6516,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      whole series and still under-reads by `1 - 5/(n-1)` (CLAUDE.md §7, `docs/CLAUDE-MD-RATIONALE.md`).
      The two do not carry the same bias, so a reader who cannot tell which arm answered cannot apply
      either statement. An unknown string is therefore an absence here, never a value passed through. */
+  /** @type {Array<"end-to-end-median"|"single-window">} */
   var PPM_ESTIMATORS = ['end-to-end-median', 'single-window'];
 
   function _tbNum(v) {
@@ -6504,10 +6541,21 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
   // AN ESTIMATOR ARM, or `null`. Membership, never a truthy string: an arm this build does not know
   // is an unmeasured arm, and §∅ forbids one standing in for a measured one.
+  /* SPN-1B · report 356 A1 — THE CAST CARRIES THE MEMBERSHIP TEST, rather than widening the contract.
+     The two vocabularies above are typed arrays now, so a third arm must be declared there and in
+     `GangliorTiming` before this line can return it. The test on the next line is the proof the cast
+     rests on: a string outside the array leaves as `null`, which is what §∅ asks of an unmeasured arm. */
+  /** @returns {"end-to-end-median"|"single-window"|null} */
   function _tbArm(v) {
-    return typeof v === 'string' && PPM_ESTIMATORS.indexOf(v) >= 0 ? v : null;
+    var known =
+      typeof v === 'string' &&
+      PPM_ESTIMATORS.some(function (k) {
+        return k === v;
+      });
+    return known ? /** @type {"end-to-end-median"|"single-window"} */ (v) : null;
   }
 
+  /** @returns {GangliorTiming} the fifteen-key block, every key present, refused or measured */
   function timingBlock(opts) {
     opts = opts || {};
     var ax = opts.hostAxis || null;
@@ -6636,7 +6684,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        caller nulls the figures upstream, so this block never holds the numbers one would carry: a
        `drawnColumn` of two nulls is an empty container standing in for an absence, the shape §∅
        forbids. The figures survive where they were measured, under `recording.hostAxis.drawnColumn`,
-       and the fourteen-key parity this block exists to keep gains no conditional key. */
+       and the fifteen-key parity this block exists to keep gains no conditional key. */
     var quotable = ok && drawn === false;
 
     /* ── A RATE WITH NOTHING THAT SIZES IT (residue rows
@@ -9948,7 +9996,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   /* Packets (or records of one tag) lost between two consecutive 8-bit counters. The
      counter is modulo 256, so A LOSS OF EXACTLY 256 READS AS 0 and a repeated counter
      reads as 255. That is the Python's caveat verbatim and it is NOT improved here: the
-     caller pairs this with the device tick when the stream has one. `null` for `prev` is
+     caller pairs this with the device tick when the stream has one. A step with no host stamp
+     cannot check this count, so `OpticsPpg` states those steps as `unverifiedSteps` (EVX-1,
+     Shrike 351 A2). `null` for `prev` is
      the start of a chain, which is 0 lost, never an unknown count. */
   function lostBetween(prev, cur) {
     if (prev == null) return 0;
@@ -10142,6 +10192,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     this.rows = 0;
     this.records = 0;
     this.lostRecords = 0;
+    this.unverifiedSteps = 0;
     this.reanchors = 0;
     this.repeats = 0;
     this.refusedRows = {};
@@ -10165,6 +10216,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         gapNs = host !== null && this.host !== null ? (host - this.host) * 1e6 : null,
         elapsed = (missed + 1) * REC34_NS,
         off;
+      // EVX-1 · no host gap to check the count against: a loss of exactly 256 records reads as 0 here.
+      if (gapNs === null) this.unverifiedSteps++;
       if (gapNs !== null && gapNs > elapsed) elapsed += Math.round((gapNs - elapsed) / CYCLE34_NS) * CYCLE34_NS;
       off = foldDiff(tickNs - this.tickNs, elapsed);
       if (2 * Math.abs(off) <= REC34_NS) {
@@ -10232,6 +10285,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       rows: this.rows,
       records: this.records,
       lostRecords: this.lostRecords,
+      unverifiedSteps: this.unverifiedSteps,
       reanchors: this.reanchors,
       repeats: this.repeats,
       refusedRows: this.refusedRows,
@@ -14868,6 +14922,76 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     const feet = refineFeet(bp, peaks, T);
     return { peaks, feet, T };
   }
+  /* PF-1 — A PULSE-LESS SPAN IS FOUND IN THE RAW CHANNEL, WHERE NO FILTER HAS TOUCHED IT
+     (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`). A sample is quiet when the raw range
+     over the one-beat window centred on it stays below `floor`. A held gap sample is never quiet: the
+     gap path drops those beats and counts them itself. Each quiet run widens by the half window that
+     the centring cost it, and a span shorter than `minLen` samples is no span. Monotone deques keep
+     the window range O(n). */
+  function pulseLessSpans(x, h, floor, gap, minLen) {
+    const n = x.length;
+    const spans = [];
+    if (!(h > 0) || n < 2 * h + 1) return spans;
+    const qMax = new Int32Array(n);
+    const qMin = new Int32Array(n);
+    let aH = 0,
+      aT = 0,
+      bH = 0,
+      bT = 0,
+      s0 = -1;
+    const close = (end) => {
+      if (s0 < 0) return;
+      const a = Math.max(0, s0 - h),
+        b = Math.min(n - 1, end + h);
+      if (b - a + 1 >= minLen) spans.push([a, b]);
+      s0 = -1;
+    };
+    for (let j = 0; j < n; j++) {
+      while (aT > aH && x[qMax[aT - 1]] <= x[j]) aT--;
+      qMax[aT++] = j;
+      while (bT > bH && x[qMin[bT - 1]] >= x[j]) bT--;
+      qMin[bT++] = j;
+      const i = j - h;
+      if (i < h) continue;
+      while (qMax[aH] < i - h) aH++;
+      while (qMin[bH] < i - h) bH++;
+      const quiet = x[qMax[aH]] - x[qMin[bH]] < floor && !(gap && gap[i]);
+      if (quiet) {
+        if (s0 < 0) s0 = i;
+      } else close(i - 1);
+    }
+    close(n - 1 - h);
+    return spans;
+  }
+  /* PF-1 — THE TRANSIENT A SPAN INJECTS, BY LINEARITY. `bandpass` is linear, so the band-passed
+     record equals the band-passed clean record plus the band-passed difference. Inside the span the
+     difference is the raw value minus the level the record held either side of it (the mean over
+     `lead` samples, joined by a straight line). Outside it the difference is zero. The pulse the span
+     lost is left out: the beats inside the span already leave the list as pulse-less. Returns the
+     transient over the span plus the filter's own pad each side, or null when no level is readable. */
+  function stepTransient(x, s0, s1, lead, fs, lo, hi) {
+    const mean = (a, b) => {
+      let t = 0,
+        c = 0;
+      for (let i = Math.max(0, a); i < Math.min(x.length, b); i++) {
+        t += x[i];
+        c++;
+      }
+      return c > 0 ? t / c : null;
+    };
+    const before = mean(s0 - lead, s0),
+      after = mean(s1 + 1, s1 + 1 + lead);
+    const lb = before != null ? before : after,
+      la = after != null ? after : before;
+    if (lb == null || la == null) return null;
+    const pad = Math.round((3 * fs) / lo);
+    const g0 = Math.max(0, s0 - pad),
+      g1 = Math.min(x.length - 1, s1 + pad);
+    const d = new Float32Array(g1 - g0 + 1);
+    const span = Math.max(1, s1 - s0);
+    for (let i = s0; i <= s1; i++) d[i - g0] = x[i] - (lb + ((la - lb) * (i - s0)) / span);
+    return { g0, y: bandpass(d, fs, lo, hi) };
+  }
   // intersecting-tangent systolic foot per peak (PPI timing point). Extracted so BOTH
   // the single-channel detectBeats and the 3-LED consensus (feet re-derived on the
   // reference channel) share ONE implementation.
@@ -18838,18 +18962,19 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        fiducial list by the SAME path §3's gap beat takes, so §4's `bridged` marks the interval that
        spans it and the clean-interval mask excludes it. The record then carries `refFlatBeats`,
        `refFlatPct` and `refFlatReason`, so a shorter beat train states its own cause.
-       WHAT THIS DOES NOT REPAIR, and it is measured: rMSSD reads 6.3 ms on plant P7 either side of
-       the exclusion, because `correctRR` already rejected the wild intervals those feet produced.
-       The residual belongs to a SECOND mechanism — the band-pass recovery past the end of a
-       pulse-less stretch displaces the next feet by ~40 ms with normal amplitude — and it is logged
-       as residue rather than answered by a constant fitted to this plant. A foot rebuilt from the
-       voted peak and a median foot-to-peak offset was measured too: it also published 6.3 ms, and it
-       invents an offset the record never carried.
+       WHAT A2 ALONE DOES NOT REPAIR, and it is measured: rMSSD read 6.3 ms on plant P7 either side
+       of this exclusion, because `correctRR` already rejected the wild intervals those feet produced.
+       The residual belongs to a SECOND mechanism — the band-pass ringing at each edge of a
+       pulse-less stretch displaces the next feet by ~40 ms with normal amplitude. PF-1 below answers
+       it from the raw channel, under the floor this block already carries, and plant P7 now publishes
+       0.6 ms. A foot rebuilt from the voted peak and a median foot-to-peak offset was measured too:
+       it also published 6.3 ms, and it invents an offset the record never carried.
        A RUN DECIDES, NEVER A VALUE: the floor is a fraction of the record's own median beat
        amplitude, so a dim LED is not a flat one, and one low beat is not a dropout. */
     const REF_FLAT_FRAC = 0.15; // of the record's own median beat amplitude
     const REF_FLAT_MIN_RUN = 3; // consecutive beats — one low beat is a beat
     const refFlatSet = new Set();
+    const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
     {
       const nB = cons.peaks.length;
@@ -18873,13 +18998,75 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         if (j - k >= REF_FLAT_MIN_RUN) for (let m = k; m < j; m++) refFlatSet.add(m);
         k = j;
       }
+      /* PF-1 — THE STEP AT EACH EDGE OF A PULSE-LESS RUN RINGS THE BAND-PASS, AND THE RINGING READS AS
+         A LOUD BEAT (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`, Heron #12075).
+         Measured on plant P7 (a 6 s run on the reference LED): the beats beside the run read 4 to 21
+         times the median amplitude, so the floor above flagged only 3 of them. Beat 128 sits 2 s past
+         the run, reads 1.2 times the median, and its foot moved 42.8 ms. A 3 s run flagged no beat at
+         all and published rMSSD 6.3 ms against 0.1 ms clean. Two steps answer it, and neither adds a
+         constant:
+         1. The pulse-less span is found in the RAW reference channel by `pulseLessSpans`, with the same
+            fraction and the same run length as the floor above. Each beat whose peak sits in a span is
+            pulse-less.
+         2. `stepTransient` computes the ringing that span injects. A beat whose foot search window
+            (`refineFeet` searches from the previous peak to this one) carries ringing above the same
+            floor joins `refSettleSet`. It leaves the list by the same path, with its own count. */
+      const raw = chIn[keepIdx[refIdxUsed]];
+      const gapMask = rec.gap || null;
+      const dPk = [];
+      for (let k = 1; k < nB; k++) dPk.push(Math.round(cons.peaks[k]) - Math.round(cons.peaks[k - 1]));
+      const Tb = dPk.length ? Math.round(median(dPk)) : 0;
+      const rr = [];
+      for (let k = 1; k < nB; k++) {
+        let lo = Infinity,
+          hi = -Infinity;
+        for (let i = Math.max(0, Math.round(cons.peaks[k - 1])); i < Math.min(raw.length, Math.round(cons.peaks[k])); i++) {
+          if (gapMask && gapMask[i]) continue;
+          if (raw[i] < lo) lo = raw[i];
+          if (raw[i] > hi) hi = raw[i];
+        }
+        if (hi > lo) rr.push(hi - lo);
+      }
+      const rawFloor = rr.length ? REF_FLAT_FRAC * median(rr) : null;
+      if (Tb > 1 && rawFloor != null && rawFloor > 0 && aFloor != null) {
+        const hiHz = rec.footHiHz > 0 ? rec.footHiHz : 8.0;
+        for (const [s0, s1] of pulseLessSpans(raw, Tb >> 1, rawFloor, gapMask, REF_FLAT_MIN_RUN * Tb)) {
+          for (let k = 0; k < nB; k++) {
+            const p = Math.round(cons.peaks[k]);
+            if (p >= s0 && p <= s1) refFlatSet.add(k);
+          }
+          const tr = stepTransient(raw, s0, s1, Tb, rec.fs, 0.5, hiHz);
+          if (!tr) continue;
+          const g1 = tr.g0 + tr.y.length - 1;
+          for (let k = 0; k < nB; k++) {
+            const b = Math.round(cons.peaks[k]);
+            const a = k > 0 ? Math.round(cons.peaks[k - 1]) + 1 : Math.max(0, b - Tb);
+            if (b < tr.g0 || a > g1) continue;
+            let m = 0;
+            for (let i = Math.max(a, tr.g0); i <= Math.min(b, g1); i++) {
+              const v = Math.abs(tr.y[i - tr.g0]);
+              if (v > m) m = v;
+            }
+            if (m > aFloor) refSettleSet.add(k);
+          }
+        }
+        for (const k of refFlatSet) refSettleSet.delete(k);
+      }
     }
     const refFlatBeats = refFlatSet.size;
+    const refSettleBeats = refSettleSet.size;
 
     const refFlatPct = cons.peaks.length > 0 ? (100 * refFlatBeats) / cons.peaks.length : null;
     if (refFlatBeats > 0)
       refFlatReason =
         'the reference channel lost its pulse over ' + refFlatBeats + ' beat(s), so those beats left the fiducial list, and every interval that bridges them is excluded from the clean mask';
+    // PF-1: the clause is present only when the edge ringing moved a beat, so an A2-only record keeps its reason byte for byte.
+    if (refSettleBeats > 0)
+      refFlatReason =
+        (refFlatReason || 'the reference channel lost its pulse') +
+        '; the band-pass ringing at the edges of that run reached the foot search window of ' +
+        refSettleBeats +
+        ' more beat(s), so they left the list the same way';
     // A beat whose foot→peak span touches a rejected sentinel is a GAP, not a measurement — its
     // timing would rest on held values. Drop it. This is the same discipline the 3-LED path applies
     // to a 1-of-3 beat: dropped, never median-filled, never interpolated.
@@ -18887,10 +19074,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
-    if (rec.gap || refFlatBeats > 0) {
+    if (rec.gap || refFlatBeats > 0 || refSettleBeats > 0) {
       const bad = rec.gap ? gapBeats(cons.peaks, cons.feet, rec.gap) : new Set();
       nGapBeats = bad.size; // GAP beats only — A2's pulse-less beats carry their own count
       for (const k of refFlatSet) bad.add(k);
+      for (const k of refSettleSet) bad.add(k);
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
            TIME — the interval between them silently spans the removed beat and reads ~2x true. That
@@ -19795,12 +19983,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        denominator is the load-bearing half, measured on a true twin (one carrier, one seed, the rail
        the only difference; a 180 s ceiling run inside epoch 0 of a 600 s record):
 
-         epoch 0, rail   omittedIntervals 2 of  58  (3.4 %)   sdnn 163.0
+         epoch 0, rail   omittedIntervals 1 of  60  (1.7 %)   sdnn 165.5
          epoch 0, clean  omittedIntervals 2 of 160  (1.3 %)   sdnn 163.7
          epoch 1, both   omittedIntervals 2 of 176  (1.1 %)   sdnn 188.7   ← untouched control
 
+       PF-1 moved the rail row: it drops the beats the rail's edge ringing displaced, so the rail
+       epoch keeps 60 intervals with 1 flagged, where it kept 58 with 2 before.
        A saturated span REMOVES BEATS, so there are no intervals inside it to flag: the flagged
-       share barely moves while the population falls 64 %. That is why NO GATE ARM READS THIS SHARE.
+       share barely moves while the population falls 62 %. That is why NO GATE ARM READS THIS SHARE.
        A floor on `omittedPct` — at `correctionRate`'s 20 %, or anywhere else — would have been an
        arm that cannot fire on the one case it was written for, which is worse than no arm, and the
        threshold would have looked principled while measuring the wrong population. The disclosure
@@ -20183,6 +20373,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       refFlatBeats,
       refFlatPct: refFlatPct == null ? null : Math.round(refFlatPct * 10) / 10,
       refFlatReason,
+      refSettleBeats,
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
       ppiCorrFootPct: r1n(_rateFoot),
       ppiCorrPeakPct: r1n(_ratePeak),
@@ -22077,6 +22268,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         refFlatReason: r.refFlatReason || null,
         refFlatBeats: nz(r.refFlatBeats),
         refFlatPct: nz(r.refFlatPct),
+        // PF-1: present only when the edge ringing excluded a beat, so a clean export keeps its bytes.
+        refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
@@ -28174,6 +28367,22 @@ const { PPGUI } = __require('ppgdex-render.js');
   // Measured on the 7 recordings of 2026-11-15 to 2026-11-22 that overlap a chest ECG, same beats both
   // sides, 5-min epochs: rMSSD +5 to +72 percent at 8 Hz, +1 to +18 percent at 3 Hz, against 27 to 39 ms.
   const MUSE_FOOT_HI_HZ = 3;
+  /* EVX-1 (Shrike 351 A2) · THE DECODER'S LOSS TALLY REACHES THE RESULT LINE. The loader read the text
+     and dropped `info`, so a recording that lost three hundred records read as a clean file. Each count
+     appears only when it is above 0. `unverifiedSteps` are record steps with no host stamp, where the
+     8-bit counter cannot see a loss of exactly 256 records. PURE, so the suite reads it with no DOM. */
+  function museLossNote(name, info) {
+    if (!info) return null;
+    const bits = [];
+    const n = (k, word) => {
+      if (typeof info[k] === 'number' && info[k] > 0) bits.push(info[k] + ' ' + word + (info[k] === 1 ? '' : 's'));
+    };
+    n('lostRecords', 'lost record');
+    n('refusedRows', 'refused row');
+    n('unparsable', 'unparsable row');
+    n('unverifiedSteps', 'record step with no host stamp to check a loss of 256');
+    return bits.length ? name + ': ' + bits.join(', ') : null;
+  }
   async function readMuseOptics(f) {
     const reader = f.stream().pipeThrough(new TextDecoderStream()).getReader();
     const ppg = new window.MuseFrame.OpticsPpg({
@@ -28206,6 +28415,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     if (!files.length) return;
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
+    const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
     const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
     Promise.all(files.filter((f) => !MUSE_RAW_RE.test(f.name)).map(readPlain))
@@ -28215,6 +28425,8 @@ const { PPGUI } = __require('ppgdex-render.js');
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
           const got = await readMuseOptics(f);
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
+          const lossNote = museLossNote(f.name, got.info);
+          if (got.text && lossNote) museLoss.push(lossNote);
           if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
@@ -28401,6 +28613,7 @@ const { PPGUI } = __require('ppgdex-render.js');
             msg += ' Ignored ' + bits.join(' + ') + '.';
           }
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
+          if (museLoss.length) msg += ' Muse link loss: ' + museLoss.join('; ') + '.';
           showOK(msg);
         }
         setTimeout(() => {
