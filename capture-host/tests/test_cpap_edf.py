@@ -396,3 +396,35 @@ def test_a_cache_entry_from_a_SHORTER_run_still_matches_a_cold_encode():
     E.write_edf(_cache_brp(150), record_cache=cache)
     assert sorted(cache) == [0, 1]
     assert cache[0] == E._encode_record(_cache_brp(180), 0, 2)
+
+
+# Byte equality cannot see whether the cache was USED. A lookup that always misses ships the same file
+# and re-CRCs the whole night, which is the defect the row named. These two legs count the encode calls.
+def test_a_WARM_cache_re_encodes_the_final_record_ALONE(monkeypatch):
+    edf = _cache_brp(180)  # three whole records
+    cache: dict[int, bytes] = {}
+    E.write_edf(edf, record_cache=cache)
+    calls: list[int] = []
+    real = E._encode_record
+
+    def _spy(e, r, crc_idx):
+        calls.append(r)
+        return real(e, r, crc_idx)
+
+    monkeypatch.setattr(E, "_encode_record", _spy)
+    E.write_edf(edf, record_cache=cache)
+    assert calls == [2], "records 0 and 1 must come from the cache, so only the padded tail re-encodes"
+
+
+def test_a_COLD_cache_encodes_EVERY_record_once(monkeypatch):
+    """CONTROL. The count above means nothing without the count a cold run reads."""
+    calls: list[int] = []
+    real = E._encode_record
+
+    def _spy(e, r, crc_idx):
+        calls.append(r)
+        return real(e, r, crc_idx)
+
+    monkeypatch.setattr(E, "_encode_record", _spy)
+    E.write_edf(_cache_brp(180), record_cache={})
+    assert calls == [0, 1, 2], "a cold cache must encode every record"

@@ -418,3 +418,23 @@ def test_the_sink_cache_grows_by_one_entry_per_whole_record(tmp_path):
     sink = W.EdfSink(str(tmp_path), "SN01", flow_scale_verified=True)
     _run(sink, 150, start="2026-12-07T22:15:03")
     assert sorted(sink._record_cache) == [0, 1]
+
+
+def test_the_sink_writes_the_record_LENGTH_it_was_built_with(tmp_path):
+    """`_write` hands `record_seconds` to the builder. A call that drops it writes 60 s records whatever
+    the sink was built with, so the header would describe a file no caller asked for."""
+    sink = W.EdfSink(str(tmp_path), "SN01", flow_scale_verified=True, record_seconds=30)
+    sink.open({"PatientFlow": None, "MaskPressure": None}, 25.0)
+    flow, press = [], []
+    for sec in range(90):
+        f = [0.01 * sec + 0.0001 * i for i in range(25)]
+        p = [4.0 + 0.01 * sec for _ in range(25)]
+        flow += f
+        press += p
+        sink.on_batch(_batch("2026-12-07T22:15:03", f, p))
+    sink.close()
+    written = open(sink.path, "rb").read()
+    # EDF main header: 236 bytes, then n_records (8), then the record duration (8).
+    assert written[244:252] == b"30.00   ", "the header must name the record length the sink carries"
+    cold = cpap_edf.write_edf(cpap_edf.build_brp(flow, press, (2026, 12, 7, 22, 15, 3), "SN01", record_seconds=30))
+    assert written == cold, "and the whole file must match a cold encode at that record length"
