@@ -47,6 +47,30 @@ function mean(a) {
   for (const v of a) s += v;
   return a.length ? s / a.length : NaN;
 }
+/* A mean WITH the sample behind it (Shrike 407 A3). A reader that holds only the number cannot tell
+   a mean of 9 values from a mean of 200. `mean` keeps its signature and its allocation, so no
+   existing caller and no published value moves; a PUBLISHER calls this one. */
+function meanN(a) {
+  return { mean: mean(a), n: a.length };
+}
+/* The sample behind a published window statistic, at a fixed size (Shrike 407 A3). Neither count may
+   enter the feature matrix — the column layout indexes a trained model's weights — so both travel out
+   of band. An epoch the window never measured contributes nothing, and a family that measured none
+   reads null with a named reason. */
+function countSummary(family, epochs, nnN, dnN) {
+  const srt = (v) => v.filter((q) => q != null).sort((p, q) => p - q);
+  const nz = srt(nnN),
+    dz = srt(dnN);
+  const stat = (v) => (v.length ? { min: v[0], median: v[v.length >> 1], max: v[v.length - 1] } : null);
+  return {
+    family,
+    epochs,
+    measured: nz.length,
+    unmeasuredReason: nz.length === epochs ? null : 'the window held under half its span measured, or under 8 intervals',
+    intervals: stat(nz),
+    successiveDiffs: stat(dz)
+  };
+}
 function std(a) {
   if (a.length < 2) return NaN;
   const m = mean(a);
@@ -394,7 +418,8 @@ const BLOCKS = {
       if (!s) return null;
       const n = night.nEpochs,
         names = [],
-        cols = [];
+        cols = [],
+        counts = [];
       const add = (nm) => {
         names.push('ecg.' + nm);
         const c = new Float64Array(n).fill(NaN);
@@ -427,6 +452,8 @@ const BLOCKS = {
             : {}),
           ...(h === 150 ? { vlf: add(`lnVLF@${w}s`), dfa: add(`dfa.a1@${w}s`) } : {})
         };
+        const nnN = new Array(n).fill(null),
+          dnN = new Array(n).fill(null);
         let lo = 0;
         for (let i = 0; i < n; i++) {
           const ctr = i * EPOCH_S + EPOCH_S / 2,
@@ -446,7 +473,9 @@ const BLOCKS = {
           }
           c.cov[i] = Math.min(1, covered / w);
           if (covered < h || bn.length < 8) continue; // under half the window measured: not a value
-          c.mnn[i] = mean(bn);
+          const mn = meanN(bn);
+          c.mnn[i] = mn.mean;
+          nnN[i] = mn.n;
           c.sdnn[i] = std(bn);
           let ss = 0,
             m = 0,
@@ -458,6 +487,7 @@ const BLOCKS = {
             m++;
             if (Math.abs(d) > 50) p50++;
           }
+          dnN[i] = m; // a MEASURED zero: the window held intervals and no successive neighbour
           if (m) {
             c.rmssd[i] = Math.log(Math.sqrt(ss / m) + 1e-3);
             c.pnn[i] = p50 / m;
@@ -481,8 +511,9 @@ const BLOCKS = {
             c.dfa[i] = dfaAlpha1(bn);
           }
         }
+        counts.push(countSummary(`ecg@${w}s`, n, nnN, dnN));
       }
-      return { names, cols };
+      return { names, cols, counts };
     }
   },
   motion: {
@@ -555,7 +586,8 @@ function withContext(block, n) {
       }
     }
   }
-  return { names, cols };
+  /* The counts ride ALONGSIDE the columns. A context pass normalises values, never a sample size. */
+  return { names, cols, counts: block.counts ?? null };
 }
 
 /* The column names a block produces, derived from an all-missing one-epoch night — so a night that
@@ -575,7 +607,8 @@ function blockLayout(b) {
 function nightFeatures(night, blockNames) {
   const n = night.nEpochs,
     names = [],
-    cols = [];
+    cols = [],
+    counts = [];
   for (const b of blockNames) {
     const B = BLOCKS[b];
     if (!B) throw new Error(`unknown feature block "${b}"`);
@@ -585,18 +618,23 @@ function nightFeatures(night, blockNames) {
       const ctx = withContext(raw, n);
       names.push(...ctx.names);
       cols.push(...ctx.cols);
-    } else
+      if (ctx.counts) counts.push(...ctx.counts);
+    } else {
+      /* The night lacks the signal, so the block measured nothing. The layout still stands, and the
+         record says which block went unmeasured rather than leaving a reader to infer it. */
+      counts.push({ family: b, epochs: n, measured: 0, unmeasuredReason: `the night carries no ${B.input} signal, so every column of this block is NaN`, intervals: null, successiveDiffs: null });
       for (const nm of blockLayout(b)) {
         names.push(nm);
         cols.push(new Float64Array(n).fill(NaN));
       }
+    }
   }
   names.push('time_of_night');
   cols.push(Float64Array.from({ length: n }, (_, i) => i / n));
   const k = cols.length,
     X = new Float32Array(n * k);
   for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) X[i * k + j] = cols[j][i];
-  return { names, X, k };
+  return { names, X, k, counts };
 }
 
 /* ── HISTOGRAM GBDT (multiclass softmax) ──────────────────────────────────────────────────────────
@@ -1037,6 +1075,17 @@ function kappa(M) {
   for (let a = 0; a < K; a++) pe += (r[a] * c[a]) / (n * n);
   return (d / n - pe) / (1 - pe);
 }
+/* The EPOCH count a kappa rests on (Shrike 407 A3). Every surface that publishes a kappa used to
+   publish `n` of NIGHTS beside it, which sizes the cohort and not the agreement. A caller that keeps
+   the matrix can recover the total; a caller that keeps only the kappa cannot. */
+function matrixTotal(M) {
+  let n = 0;
+  for (const row of M) for (const v of row) n += v;
+  return n;
+}
+function kappaN(M) {
+  return { kappa: kappa(M), n: matrixTotal(M) };
+}
 function sumMatrices(Ms) {
   const K = Ms[0].length,
     S = Array.from({ length: K }, () => new Float64Array(K));
@@ -1252,6 +1301,9 @@ export {
   hsmmViterbi,
   confusion,
   kappa,
+  kappaN,
+  matrixTotal,
+  meanN,
   sumMatrices,
   bootstrapKappa,
   formulaBasis,
