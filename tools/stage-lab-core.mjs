@@ -24,6 +24,22 @@ const EPOCH_S = 30;
 const STAGES = ['Wake', 'Light', 'Deep', 'REM']; // AASM collapse: N1+N2 = Light, N3(+N4) = Deep
 const STAGE_INDEX = { W: 0, Wake: 0, N1: 1, N2: 1, N3: 2, N4: 2, R: 3, REM: 3 };
 
+/* ── labels ──────────────────────────────────────────────────────────────────────────────────────
+   A LABEL is an integer class index in 0..K-1. A NEGATIVE integer is a declared absence: an epoch
+   nobody scored, and every kernel below skips it by design. Anything else is a caller defect — a
+   fraction, a NaN, an index past the last class, or an `undefined` cell past the end of a short
+   array. The five kernels below read `v >= 0` alone, which admitted such a value straight into a
+   write. Two of those writes land in a `Float64Array`, which drops an out-of-range index in
+   SILENCE, and two index an `Array` of rows and throw a `TypeError` that names neither the value
+   nor the site. One predicate decides, and one refusal names the value, the index and K. */
+function isLabel(v, K) {
+  return Number.isInteger(v) && v >= 0 && v < K;
+}
+function ckLabel(v, K, where, i) {
+  if (isLabel(v, K) || (Number.isInteger(v) && v < 0)) return v;
+  throw new RangeError(where + ': label ' + String(v) + ' at index ' + i + ' is neither a class in 0..' + (K - 1) + ' nor a negative absence mark');
+}
+
 /* ── small numeric helpers (NaN-aware: a NaN is a missing value, never a number) ─────────────────── */
 const finite = (a) => a.filter(Number.isFinite);
 function mean(a) {
@@ -739,7 +755,7 @@ function growTree(B, k, rows, g, h, o) {
 function fitGBDT(X, y, nRows, k, opts = {}, onIter = null) {
   const o = { iters: 300, lr: 0.1, maxLeaves: 31, minLeaf: 100, lambda: 1, minGain: 1e-6, K: 4, binSample: 1, ...opts };
   const rows = [];
-  for (let i = 0; i < nRows; i++) if (y[i] >= 0) rows.push(i);
+  for (let i = 0; i < nRows; i++) if (isLabel(ckLabel(y[i], o.K, 'fitGBDT', i), o.K)) rows.push(i);
   const edges = makeBins(X, nRows, k, 254, o.binSample),
     B = binMatrix(X, nRows, k, edges);
   const prior = new Float64Array(o.K);
@@ -817,7 +833,12 @@ function predictProba(model, X, nRows, k) {
 /* ── HMM smoothing ───────────────────────────────────────────────────────────────────────────── */
 function transitions(labelSeqs, K = 4) {
   const T = Array.from({ length: K }, () => new Float64Array(K).fill(1));
-  for (const y of labelSeqs) for (let i = 1; i < y.length; i++) if (y[i - 1] >= 0 && y[i] >= 0) T[y[i - 1]][y[i]]++;
+  for (const y of labelSeqs)
+    for (let i = 1; i < y.length; i++) {
+      const a = ckLabel(y[i - 1], K, 'transitions', i - 1),
+        b = ckLabel(y[i], K, 'transitions', i);
+      if (isLabel(a, K) && isLabel(b, K)) T[a][b]++;
+    }
   return T.map((row) => {
     const s = row.reduce((a, b) => a + b, 0);
     return Array.from(row, (v) => Math.log(v / s));
@@ -870,8 +891,8 @@ function hsmmFit(labelSeqs, K = 4, dMax = 120, binEpochs = 20, nBins = 60) {
       len = 0,
       firstSeen = false;
     for (let t = 0; t <= y.length; t++) {
-      const s = t < y.length ? y[t] : -2;
-      if (t < y.length && s >= 0) {
+      const s = t < y.length ? ckLabel(y[t], K, 'hsmmFit', t) : -2;
+      if (t < y.length && isLabel(s, K)) {
         tb[Math.min(nBins - 1, (t / binEpochs) | 0)][s]++;
         marg[s]++;
         if (!firstSeen) {
@@ -987,7 +1008,16 @@ function hsmmViterbi(P, n, K, M, logPrior, timeW = 1) {
 /* ── agreement ───────────────────────────────────────────────────────────────────────────────── */
 function confusion(y, p, K = 4) {
   const M = Array.from({ length: K }, () => new Float64Array(K));
-  for (let i = 0; i < y.length; i++) if (y[i] >= 0) M[y[i]][p[i]]++;
+  for (let i = 0; i < y.length; i++) {
+    const a = ckLabel(y[i], K, 'confusion reference', i);
+    if (!isLabel(a, K)) continue;
+    const b = p[i];
+    if (!isLabel(b, K))
+      throw new RangeError(
+        'confusion: prediction ' + String(b) + ' at index ' + i + ' is not a class in 0..' + (K - 1) + '; a decoded path scores every epoch it covers, so an absence here means p is shorter than y'
+      );
+    M[a][b]++;
+  }
   return M;
 }
 function kappa(M) {
@@ -1085,7 +1115,7 @@ function fitSoftmax(Z, y, n, m, o = {}) {
     iters = o.iters ?? 400,
     lr = o.lr ?? 0.05;
   const rows = [];
-  for (let i = 0; i < n; i++) if (y[i] >= 0) rows.push(i);
+  for (let i = 0; i < n; i++) if (isLabel(ckLabel(y[i], K, 'fitSoftmax', i), K)) rows.push(i);
   const mu = new Float64Array(m),
     sd = new Float64Array(m);
   for (const r of rows) for (let j = 0; j < m; j++) mu[j] += Z[r * m + j];
@@ -1207,6 +1237,7 @@ function harmonizeSpo2Covered(d, avgS = 8) {
    `export const X =` into `__exports.X =`, which removes the local binding every later reference needs. Plain declarations + this list keep node, tests and the
    bundle on one file. */
 export {
+  isLabel,
   bandPower,
   withContext,
   blockLayout,
