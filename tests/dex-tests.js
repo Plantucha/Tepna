@@ -78817,80 +78817,84 @@
       var realm = env.realmGlobal || (typeof globalThis !== 'undefined' ? globalThis : null);
       var px = realm && typeof realm.pxProfile === 'function' ? realm.pxProfile : null;
       var P = env.DexProfile;
-      if (!px || !P || typeof P._setStore !== 'function' || typeof P.setManual !== 'function') {
+      /* The browser lane does not co-load `pulsedex-overview.js` into the realm, so it reads the
+         file as TEXT alone. The source legs below therefore run in BOTH lanes, and the behavioural
+         half stands down where the producer is unreachable. Pinned in `tests/expected-skips.json`. */
+      var TERMS = ['age', 'weight', 'height', 'sbp', 'dbp'];
+      var behave = !!px && !!P && typeof P._setStore === 'function' && typeof P.setManual === 'function';
+      if (!behave) {
         T.skip(
           'pxProfile + the isolatable DexProfile store are wired into env',
-          JSON.stringify({ pxProfile: typeof (realm && realm.pxProfile), setStore: !!(P && typeof P._setStore === 'function') })
+          'not co-loaded in this runner — ' + JSON.stringify({ pxProfile: typeof (realm && realm.pxProfile), setStore: !!(P && typeof P._setStore === 'function') })
         );
-        return;
       }
-      var mk = function () {
-        var m = {};
-        return {
-          getItem: function (k) {
-            return k in m ? m[k] : null;
-          },
-          setItem: function (k, v) {
-            m[k] = String(v);
-          },
-          removeItem: function (k) {
-            delete m[k];
-          }
+      if (behave) {
+        var mk = function () {
+          var m = {};
+          return {
+            getItem: function (k) {
+              return k in m ? m[k] : null;
+            },
+            setItem: function (k, v) {
+              m[k] = String(v);
+            },
+            removeItem: function (k) {
+              delete m[k];
+            }
+          };
         };
-      };
-      var TERMS = ['age', 'weight', 'height', 'sbp', 'dbp'];
-      var shape = function (p) {
-        return TERMS.map(function (f) {
-          return f + '=' + JSON.stringify(p[f]);
-        }).join(' ');
-      };
+        var shape = function (p) {
+          return TERMS.map(function (f) {
+            return f + '=' + JSON.stringify(p[f]);
+          }).join(' ');
+        };
 
-      // ── CONTROL · the mechanism: get() resolves the population tier, so no default ever fires ──
-      P._setStore(mk());
-      var g0 = P.get();
-      T.eq(
-        'CONTROL · a pristine record resolves all five body terms to the population tier',
-        TERMS.map(function (f) {
-          return g0._origins[f];
-        }).join(','),
-        'pop,pop,pop,pop,pop'
-      );
-      T.ok(
-        'CONTROL · and each one carries an in-band number, so a `null` default could not fire',
-        TERMS.every(function (f) {
-          return typeof g0[f] === 'number' && isFinite(g0[f]) && g0[f] > 0;
-        }),
-        shape(g0)
-      );
+        // ── CONTROL · the mechanism: get() resolves the population tier, so no default ever fires ──
+        P._setStore(mk());
+        var g0 = P.get();
+        T.eq(
+          'CONTROL · a pristine record resolves all five body terms to the population tier',
+          TERMS.map(function (f) {
+            return g0._origins[f];
+          }).join(','),
+          'pop,pop,pop,pop,pop'
+        );
+        T.ok(
+          'CONTROL · and each one carries an in-band number, so a `null` default could not fire',
+          TERMS.every(function (f) {
+            return typeof g0[f] === 'number' && isFinite(g0[f]) && g0[f] > 0;
+          }),
+          shape(g0)
+        );
 
-      // ── 1 · NOTHING ENTERED · every term the reader did not give reads null ───────────────────
-      var p0 = px();
-      T.eq('a pristine record hands the consumers five nulls, not the NHANES means', shape(p0), 'age=null weight=null height=null sbp=null dbp=null');
+        // ── 1 · NOTHING ENTERED · every term the reader did not give reads null ───────────────────
+        var p0 = px();
+        T.eq('a pristine record hands the consumers five nulls, not the NHANES means', shape(p0), 'age=null weight=null height=null sbp=null dbp=null');
 
-      // ── 2 · ENTERED · the gate refuses nothing the reader measured ────────────────────────────
-      P._setStore(mk());
-      P.setManual('age', 30);
-      P.setManual('weight', 70);
-      P.setManual('height', 180);
-      P.setManual('sbp', 118);
-      P.setManual('dbp', 74);
-      T.eq('every entered term survives the gate at the value the reader typed', shape(px()), 'age=30 weight=70 height=180 sbp=118 dbp=74');
+        // ── 2 · ENTERED · the gate refuses nothing the reader measured ────────────────────────────
+        P._setStore(mk());
+        P.setManual('age', 30);
+        P.setManual('weight', 70);
+        P.setManual('height', 180);
+        P.setManual('sbp', 118);
+        P.setManual('dbp', 74);
+        T.eq('every entered term survives the gate at the value the reader typed', shape(px()), 'age=30 weight=70 height=180 sbp=118 dbp=74');
 
-      // ── 3 · ONE TERM ENTERED · the gate is per-field, not all-or-nothing ──────────────────────
-      P._setStore(mk());
-      P.setManual('sbp', 118);
-      T.eq('one entered term is kept and the other four stay absent', shape(px()), 'age=null weight=null height=null sbp=118 dbp=null');
+        // ── 3 · ONE TERM ENTERED · the gate is per-field, not all-or-nothing ──────────────────────
+        P._setStore(mk());
+        P.setManual('sbp', 118);
+        T.eq('one entered term is kept and the other four stay absent', shape(px()), 'age=null weight=null height=null sbp=118 dbp=null');
 
-      // ── 4 · A TYPED ZERO · `n()` keeps a finite 0, and 0 cm renders `w / 0` as Infinity ───────
-      P._setStore(mk());
-      P.setManual('height', 0);
-      T.eq('a typed 0 height is refused, where it published an Infinity BMI', JSON.stringify(px().height), 'null');
-      T.eq('CONTROL · the arithmetic the refusal keeps out', 70 / (0 / 100) ** 2, Infinity);
+        // ── 4 · A TYPED ZERO · `n()` keeps a finite 0, and 0 cm renders `w / 0` as Infinity ───────
+        P._setStore(mk());
+        P.setManual('height', 0);
+        T.eq('a typed 0 height is refused, where it published an Infinity BMI', JSON.stringify(px().height), 'null');
+        T.eq('CONTROL · the arithmetic the refusal keeps out', 70 / (0 / 100) ** 2, Infinity);
 
-      // ── 5 · the population tier is untouched · the engine still holds its norms ───────────────
-      var pd = typeof P.popDefaults === 'function' ? P.popDefaults({ age: 42, sex: 'M' }) : null;
-      T.eq('the POP tier itself still answers 120/80, because the gate moved no norm', pd && pd.sbp + '/' + pd.dbp, '120/80');
-
+        // ── 5 · the population tier is untouched · the engine still holds its norms ───────────────
+        var pd = typeof P.popDefaults === 'function' ? P.popDefaults({ age: 42, sex: 'M' }) : null;
+        T.eq('the POP tier itself still answers 120/80, because the gate moved no norm', pd && pd.sbp + '/' + pd.dbp, '120/80');
+      }
       // ── 6 · the source: the gate is on all five terms, and reads the origin ───────────────────
       var ovw = (env.sources || {})['pulsedex-overview.js'] || '';
       T.ok('ANTI-VACUITY · the DexProfile arm this group drives is in the source it reads', /const _entered = \(field\) => \{/.test(ovw), 'no _entered predicate in pulsedex-overview.js');
