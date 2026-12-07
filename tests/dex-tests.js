@@ -80023,17 +80023,17 @@
         return a != null && isFinite(a) && Math.abs(a - b) < 0.01;
       };
 
-      var base = withProfile({ age: 49, hrmax_manual: 0, hrrest_manual: 0, elev: 0 });
+      var base = withProfile({ age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: 0 });
       T.ok('no manual HRmax ⇒ Tanaka 173.7, so 15.3 × 173.7/62 = 42.86', near(base.d_vo2_base, 42.8647), 'got ' + base.d_vo2_base);
 
-      var manual = withProfile({ age: 49, hrmax_manual: 180, hrrest_manual: 0, elev: 0 });
+      var manual = withProfile({ age: 49, ageKnown: true, hrmax_manual: 180, hrrest_manual: 0, elev: 0 });
       T.ok('a plausible manual HRmax (180) REPLACES Tanaka ⇒ 15.3 × 180/62 = 44.42', near(manual.d_vo2_base, 44.4194), 'got ' + manual.d_vo2_base);
 
       /* The manual value is accepted only if it clears THREE gates: > 0, ≥ 140, and > HRrest + 45.
          Each is pinned by a value that fails exactly one of them and falls back to Tanaka. */
-      var low = withProfile({ age: 49, hrmax_manual: 139, hrrest_manual: 0, elev: 0 });
+      var low = withProfile({ age: 49, ageKnown: true, hrmax_manual: 139, hrrest_manual: 0, elev: 0 });
       T.ok('a manual HRmax of 139 fails the ≥140 gate and falls back to Tanaka', near(low.d_vo2_base, 42.8647), 'got ' + low.d_vo2_base);
-      var at140 = withProfile({ age: 49, hrmax_manual: 140, hrrest_manual: 0, elev: 0 });
+      var at140 = withProfile({ age: 49, ageKnown: true, hrmax_manual: 140, hrrest_manual: 0, elev: 0 });
       T.ok('…and 140 exactly is ACCEPTED — the gate is inclusive ⇒ 15.3 × 140/62 = 34.55', near(at140.d_vo2_base, 34.5484), 'got ' + at140.d_vo2_base);
       /* HRrest 100 ⇒ the manual 140 is no longer 45 above it (140 < 145), so it is refused even
          though it clears ≥140, and the result falls back to Tanaka. This is the gate the other two
@@ -80044,7 +80044,7 @@
          resting HR can change WHETHER their entered HRmax is believed, and nothing else. That may
          well be deliberate (the night's own HR is the better HRrest proxy) but it is not obvious
          from the field name, so it is pinned here rather than left to be rediscovered. */
-      var narrow = withProfile({ age: 49, hrmax_manual: 140, hrrest_manual: 100, elev: 0 });
+      var narrow = withProfile({ age: 49, ageKnown: true, hrmax_manual: 140, hrrest_manual: 100, elev: 0 });
       T.ok('a manual HRmax within 45 of HRrest is refused ⇒ back to Tanaka 42.86', near(narrow.d_vo2_base, 42.8647), 'got ' + narrow.d_vo2_base);
       T.ok('…and hrrest_manual never becomes the VO2 divisor — the night mean HR does', near(narrow.d_vo2_base, base.d_vo2_base), 'hrrest_manual leaked into the quotient');
 
@@ -80052,25 +80052,25 @@
          else-branch computes max(0.55, 1 − (0/300)×0.01) = 1, which is what the `<=` branch
          returns anyway. The two forms agree on every input, so no assertion can separate them.
          Kept as a boundary characterisation; do not add another chasing the operator. */
-      var sea = withProfile({ age: 49, hrmax_manual: 0, hrrest_manual: 0, elev: 1500 });
+      var sea = withProfile({ age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: 1500 });
       T.ok('1500 m is AT the altitude threshold — factor 1, unchanged', near(sea.d_vo2_base, 42.8647), 'got ' + sea.d_vo2_base);
-      var alt = withProfile({ age: 49, hrmax_manual: 0, hrrest_manual: 0, elev: 2100 });
+      var alt = withProfile({ age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: 2100 });
       T.ok('2100 m ⇒ factor 0.98, so 42.8647 × 0.98 = 42.01', near(alt.d_vo2_base, 42.0074), 'got ' + alt.d_vo2_base);
-      var everest = withProfile({ age: 49, hrmax_manual: 0, hrrest_manual: 0, elev: 40000 });
+      var everest = withProfile({ age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: 40000 });
       T.ok('an absurd elevation is FLOORED at 0.55, never driven negative ⇒ 23.58', near(everest.d_vo2_base, 23.5756), 'got ' + everest.d_vo2_base);
       /* §∅ (2026-09-22) — an UNMEASURED elevation is null, and null is not sea level. Numerically the
          factor is 1 either way, so no shipped number moves; what the plants pin is that the null
          SURVIVES to the consumer and is handled as "cannot adjust", not coerced to 0 m on the way.
          The pair below is the whole point: 0 m and null must agree in the number and differ in kind. */
-      var unmeasured = withProfile({ age: 49, hrmax_manual: 0, hrrest_manual: 0, elev: null });
+      var unmeasured = withProfile({ age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: null });
       T.ok('PLANT · a NULL elevation applies no altitude factor (1), never NaN', near(unmeasured.d_vo2_base, 42.8647), 'got ' + unmeasured.d_vo2_base);
-      var atSea = withProfile({ age: 49, hrmax_manual: 0, hrrest_manual: 0, elev: 0 });
+      var atSea = withProfile({ age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: 0 });
       T.ok(
         'PLANT · a MEASURED 0 m agrees numerically with null — the states differ in kind, not in the number',
         near(atSea.d_vo2_base, unmeasured.d_vo2_base),
         atSea.d_vo2_base + ' vs ' + unmeasured.d_vo2_base
       );
-      var undef = withProfile({ age: 49, hrmax_manual: 0, hrrest_manual: 0, elev: undefined });
+      var undef = withProfile({ age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: undefined });
       T.ok('PLANT · an ABSENT elevation key is the same state as null (no adjustment, no NaN)', near(undef.d_vo2_base, 42.8647), 'got ' + undef.d_vo2_base);
 
       /* ── ANTI-VACUITY, and the reason getHooks had to exist ───────────────────────────────────
@@ -80086,20 +80086,27 @@
          every later group. Only an exact save/restore is safe, which is precisely what §9.4 asked
          for and what `getHooks` provides.
 
-         This assertion pins the ambient profile's age at 42 via its VO2: 15.3 × (208 − 0.7·42)/62
-         = 44.07. If the ambient profile ever changes, this reds and says so, instead of the
-         injected numbers above quietly measuring nothing. */
+         This assertion pinned the ambient profile's age at 42 via its VO2: 15.3 × (208 − 0.7·42)/62
+         = 44.07. That number is exactly what the column now REFUSES, because nobody entered 42 —
+         so the anti-vacuity fact moves to the age itself plus the refusal that names it, and the
+         leg still reds if the ambient profile ever changes. */
+      var ambient = M.getHooks().getProfile();
+      T.eq('ANTI-VACUITY · the AMBIENT profile is real (age 42), not the empty headless default', String(ambient.age), '42');
+      T.ok("…and that 42 is OURS, never the wearer's — the flag says so", ambient.ageKnown !== true, 'ageKnown=' + JSON.stringify(ambient.ageKnown));
       var rowsD = [mkRow()];
       D.computeDerived(rowsD);
       T.ok(
-        'ANTI-VACUITY · the AMBIENT profile is real (age 42), not the empty headless default',
-        near(rowsD[0].d_vo2_base, 44.0739),
-        'ambient produced ' + rowsD[0].d_vo2_base + ' · getProfile()=' + JSON.stringify(M.getHooks().getProfile())
+        '…so the ambient profile refuses the VO2 estimate it used to publish as 44.07',
+        isNaN(rowsD[0].d_vo2_base),
+        'ambient produced ' + rowsD[0].d_vo2_base + ' · getProfile()=' + JSON.stringify(ambient)
       );
+      T.eq('…under a reason that names the substituted term', rowsD[0]._vo2Reason, 'profile-population-default:age');
       T.ok(
-        '…and every injected value above DIFFERS from it, so the injection did something',
-        !near(manual.d_vo2_base, rowsD[0].d_vo2_base) && !near(at140.d_vo2_base, rowsD[0].d_vo2_base),
-        'injected values match the ambient one — the hook may not be taking'
+        '…and every injected value above is a FINITE number, so the injection did something the ambient profile cannot',
+        [manual.d_vo2_base, at140.d_vo2_base, base.d_vo2_base].every(function (v) {
+          return v != null && isFinite(v);
+        }),
+        JSON.stringify([manual.d_vo2_base, at140.d_vo2_base, base.d_vo2_base])
       );
     });
 
@@ -80194,7 +80201,7 @@
         try {
           M.setHooks({
             getProfile: function () {
-              return prof || { age: 49, sex: 'M', hrmax_manual: 0, hrrest_manual: 0, elev: 0, vo2gt: 0 };
+              return prof || { age: 49, ageKnown: true, sex: 'M', hrmax_manual: 0, hrrest_manual: 0, elev: 0, vo2gt: 0 };
             }
           });
           D.computeDerived(rows);
@@ -80271,6 +80278,7 @@
          assertion chasing it. */
       var absurd = run([mk({ _tMs: D0 }), mk({ _tMs: D0 + DAY }), mk({ _tMs: D0 + 2 * DAY }), mk({ _tMs: D0 + 3 * DAY })], {
         age: 400,
+        ageKnown: true,
         sex: 'M',
         hrmax_manual: 0,
         hrrest_manual: 0,
@@ -80283,12 +80291,12 @@
       // ── the ground-truth delta: profile-gated, and §9.4 is what makes this reachable ──
       var noGt = run([mk({})]);
       T.ok('no VO2 ground truth entered ⇒ delta NaN, never a signed 0', isNaN(noGt[0].d_vo2_delta), 'got ' + noGt[0].d_vo2_delta);
-      var withGt = run([mk({})], { age: 49, sex: 'M', hrmax_manual: 0, hrrest_manual: 0, elev: 0, vo2gt: 40 });
+      var withGt = run([mk({})], { age: 49, ageKnown: true, sex: 'M', hrmax_manual: 0, hrrest_manual: 0, elev: 0, vo2gt: 40 });
       T.ok('with GT 40 ⇒ delta = 42.9113 − 40 = 2.91', near(withGt[0].d_vo2_delta, 2.9113), 'got ' + withGt[0].d_vo2_delta);
       /* The gate is `vo2gt > 0`, so a GT of exactly 0 means "not entered" rather than "measured
          zero" — pinned because `> 0` weakened to `>= 0` would turn an absent entry into a delta
          equal to the estimate itself. */
-      var zeroGt = run([mk({})], { age: 49, sex: 'M', hrmax_manual: 0, hrrest_manual: 0, elev: 0, vo2gt: 0 });
+      var zeroGt = run([mk({})], { age: 49, ageKnown: true, sex: 'M', hrmax_manual: 0, hrrest_manual: 0, elev: 0, vo2gt: 0 });
       T.ok('a GT of exactly 0 reads as NOT ENTERED, not as a measured zero', isNaN(zeroGt[0].d_vo2_delta), 'got ' + zeroGt[0].d_vo2_delta);
 
       // ── d_hile: high-stress + low-energy, both thresholds strict, both sides pinned ──
@@ -80889,13 +80897,37 @@
       );
       T.eq('a window with no pair has a null count, never 0', none[1].d_stress_ac_n, null);
 
-      /* ── L2 · the VO2 window keeps the row of a day that carries a VO2 ───────────────────────── */
-      var vo = derive(rows([{ d: 0 }, { d: 1 }, { d: 2 }, { d: 2, h: 1, blank: 'hr rmssd' }]));
+      /* ── L2 · the VO2 window keeps the row of a day that carries a VO2 ─────────────────────────
+         The subject here is WHICH ROW the date-keyed window keeps, so the age has to be entered:
+         over the ambient profile the VO2 family refuses every row and the window would have no
+         reading to choose between. The profile is restored immediately after. */
+      var withAge = function (fn) {
+        var saved = M.getHooks();
+        try {
+          M.setHooks({
+            getProfile: function () {
+              return { age: 49, ageKnown: true, sex: 'M', hrmax_manual: 0, hrrest_manual: 0, elev: 0, vo2gt: 0 };
+            }
+          });
+          return fn();
+        } finally {
+          M.setHooks(saved);
+        }
+      };
+      var vo = withAge(function () {
+        return derive(rows([{ d: 0 }, { d: 1 }, { d: 2 }, { d: 2, h: 1, blank: 'hr rmssd' }]));
+      });
       T.ok('CONTROL · the blank evening row has no VO2 of its own', !(vo[3].d_vo2_hrv > 0), 'got ' + vo[3].d_vo2_hrv);
       T.eq('L2: the 7-day VO2 mean keeps the morning reading under a blank evening session', vo[3].d_vo2_roll7_n, 3);
       T.ok('…so the mean publishes over three readings', isFinite(vo[3].d_vo2_roll7), 'got ' + vo[3].d_vo2_roll7);
-      var vo0 = derive(rows([{ d: 0, blank: 'hr rmssd' }]));
+      var vo0 = withAge(function () {
+        return derive(rows([{ d: 0, blank: 'hr rmssd' }]));
+      });
       T.eq('a VO2 window with no reading has a null count', vo0[0].d_vo2_roll7_n, null);
+      /* …and with no age entered the same four rows carry no reading at all, so the window's own
+         count reports null rather than a mean over refused nights. */
+      var voPop = derive(rows([{ d: 0 }, { d: 1 }, { d: 2 }, { d: 2, h: 1, blank: 'hr rmssd' }]));
+      T.eq('a substituted age leaves the VO2 window with nothing to average', voPop[3].d_vo2_roll7_n, null);
 
       /* ── L3 · the SDNN z and the pNN50 slope carry their counts ─────────────────────────────── */
       var c3 = derive(
@@ -81053,6 +81085,171 @@
       P._setStore(null); // the shared store is read by later groups — put the module's own back
     });
 
+    /* ════ THE VO2 FAMILY OVER A SUBSTITUTED AGE ══════════════════════════════════════════════
+       The sibling of the Baevsky group above, and the reason it had to be written separately: the
+       Baevsky census refuses on the PROFILE alone, while age reaches the VO2 estimate only through
+       the Tanaka fallback. An ACCEPTED manual HRmax replaces Tanaka, and the estimate is then the
+       wearer's own even with no age — while the fitness BAND is selected by age on every road and
+       must still refuse. Those are two different gates over one flag, and a source pin cannot see
+       the difference: it reads the same `_vo2AgeSub` in both. So every leg below drives the real
+       producer over an isolated store and reads the column the night publishes. */
+    group('∅ HRVDex VO₂ family — the age came from the population, and the per-night column refuses it', 'hrvdex-dsp · hrvdex-profile · absence · §∅', function (T) {
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      var M = env.HRVDex;
+      var P = env.DexProfile;
+      var hooks = M && typeof M.getHooks === 'function' ? M.getHooks() : {};
+      var getProfile = hooks.getProfile;
+      if (!D || typeof D.computeDerived !== 'function' || !P || typeof P._setStore !== 'function' || typeof P.setManual !== 'function' || typeof getProfile !== 'function') {
+        T.skip(
+          'HRVDex.computeDerived + the isolatable DexProfile store + the injected getProfile hook are wired into env',
+          JSON.stringify({
+            computeDerived: !!(D && typeof D.computeDerived === 'function'),
+            setStore: !!(P && typeof P._setStore === 'function'),
+            setManual: !!(P && typeof P.setManual === 'function'),
+            getProfile: typeof getProfile
+          })
+        );
+        return;
+      }
+      var mk = function () {
+        var m = {};
+        return {
+          getItem: function (q) {
+            return q in m ? m[q] : null;
+          },
+          setItem: function (q, v) {
+            m[q] = String(v);
+          },
+          removeItem: function (q) {
+            delete m[q];
+          }
+        };
+      };
+      /* 62 bpm is the seed every HRVDex VO2 leg uses, so each number below is comparable with the
+         characterisation group's. rMSSD 41 keeps the HRV modulation finite, so a refusal here can
+         only come from the age. */
+      var vo2Row = function (hr) {
+        var rs = [{ _hr: hr, _meanRR: 968, _sdnn: 54, _rmssd: 41 }];
+        D.computeDerived(rs);
+        return rs[0];
+      };
+      var near = function (a, b) {
+        return a != null && isFinite(a) && Math.abs(a - b) < 0.01;
+      };
+
+      /* ── NOTHING ENTERED ───────────────────────────────────────────────────────────────────── */
+      P._setStore(mk());
+      var p0 = getProfile();
+      T.eq('CONTROL · on a record the wearer never filled in, the age flag reports POPULATION', JSON.stringify(p0.ageKnown), 'false');
+      T.eq('CONTROL · …while the age itself still RESOLVES to 42, which is why only the flag can tell', String(p0.age), '42');
+      T.eq('CONTROL · and no manual HRmax stands, so Tanaka is the only road to an HRmax', String(p0.hrmax_manual), '0');
+
+      var r0 = vo2Row(62);
+      T.ok('the HR-only estimate refuses, where it used to publish 15.3 × 178.6/62 = 44.07', isNaN(r0.d_vo2_base), 'got ' + r0.d_vo2_base);
+      T.eq('…under a reason that names the substituted term, as the Baevsky one does', r0._vo2Reason, 'profile-population-default:age');
+      T.ok('the HRV-adjusted estimate travels on the refusal rather than re-deriving it', isNaN(r0.d_vo2_hrv), 'got ' + r0.d_vo2_hrv);
+      T.eq('the fitness band refuses too — an ACSM band is selected BY age', r0.d_vo2_cat, '—');
+      T.ok('and the ground-truth delta carries no number either', isNaN(r0.d_vo2_delta), 'got ' + r0.d_vo2_delta);
+
+      /* ── THE AGE ENTERED ───────────────────────────────────────────────────────────────────── */
+      P.setManual('age', 49);
+      var p1 = getProfile();
+      T.eq('CONTROL · an entered age flips the flag, and nothing else had to move', JSON.stringify([p1.ageKnown, p1.age]), '[true,49]');
+      var r1 = vo2Row(62);
+      T.ok('the estimate is computed again ⇒ Tanaka 173.7, so 15.3 × 173.7/62 = 42.86', near(r1.d_vo2_base, 42.8647), 'got ' + r1.d_vo2_base);
+      T.eq('…and it carries no reason', JSON.stringify(r1._vo2Reason), 'null');
+      T.ok('the band is graded again, over an age the wearer gave us', r1.d_vo2_cat !== '—' && typeof r1.d_vo2_cat === 'string', 'got ' + JSON.stringify(r1.d_vo2_cat));
+
+      /* ── THE LEG A SOURCE PIN CANNOT SEE ───────────────────────────────────────────────────────
+         An accepted manual HRmax REPLACES Tanaka, so the estimate rests on nothing we substituted
+         and ships — while the band, selected by age, still refuses. One flag, two answers, in one
+         row. A leg that read `_vo2AgeSub` out of the source text would pass over both. */
+      P._setStore(mk());
+      P.setManual('hrMax', 180);
+      var p2 = getProfile();
+      T.eq('CONTROL · the HRmax is the wearer’s and the age is still ours', JSON.stringify([p2.hrmax_manual, p2.ageKnown]), '[180,false]');
+      var r2 = vo2Row(62);
+      T.ok('the estimate SHIPS ⇒ 15.3 × 180/62 = 44.42, because age reaches it nowhere', near(r2.d_vo2_base, 44.4194), 'got ' + r2.d_vo2_base);
+      T.eq('…so it carries no reason, and the refusal is not blanket', JSON.stringify(r2._vo2Reason), 'null');
+      T.ok('…and the HRV-adjusted estimate ships with it', !isNaN(r2.d_vo2_hrv), 'got ' + r2.d_vo2_hrv);
+      T.eq('…while the fitness band still refuses, because its band is chosen by the age', r2.d_vo2_cat, '—');
+
+      /* A REJECTED manual HRmax falls back to Tanaka, so the age enters after all. 139 fails the
+         ≥ 140 gate — the same seed the characterisation group uses for that rejection. */
+      P._setStore(mk());
+      P.setManual('hrMax', 139);
+      var r3 = vo2Row(62);
+      T.ok('a manual HRmax under the plausibility gate falls back to Tanaka, so the estimate refuses', isNaN(r3.d_vo2_base), 'got ' + r3.d_vo2_base);
+      T.eq('…and the reason names the age, not the HRmax the wearer typed', r3._vo2Reason, 'profile-population-default:age');
+
+      /* ── THE ROW'S OWN ABSENCE KEEPS ITS OWN NAME ──────────────────────────────────────────── */
+      P._setStore(mk());
+      P.setManual('age', 49);
+      var r4 = vo2Row(null);
+      T.ok('no heart rate refuses the estimate over a profile entered in full', isNaN(r4.d_vo2_base), 'got ' + r4.d_vo2_base);
+      T.eq('…under its OWN reason, and never the profile one', r4._vo2Reason, 'no-hr');
+      var r5 = vo2Row(0);
+      T.eq('a ZERO heart rate reads the same, because 0 bpm is absence and not a rate', r5._vo2Reason, 'no-hr');
+
+      /* ── THE 7-DAY MEAN OVER REFUSED ROWS ──────────────────────────────────────────────────────
+         The window already skips a NaN, so the mean must report that it has no basis rather than
+         averaging the rows that survived — and with every row refused there are none. */
+      P._setStore(mk());
+      var week = [];
+      for (var d = 0; d < 5; d++) week.push({ _hr: 62, _meanRR: 968, _sdnn: 54, _rmssd: 41, _date: new Date(Date.UTC(2026, 5, 10 + d, 7, 0, 0)) });
+      D.computeDerived(week);
+      T.ok(
+        'with every night refused the 7-day mean refuses as well',
+        week.every(function (r) {
+          return isNaN(r.d_vo2_roll7);
+        }),
+        JSON.stringify(
+          week.map(function (r) {
+            return r.d_vo2_roll7;
+          })
+        )
+      );
+      T.ok(
+        '…and its coverage count is null, never 0 readings reported as a count',
+        week.every(function (r) {
+          return r.d_vo2_roll7_n === null;
+        }),
+        JSON.stringify(
+          week.map(function (r) {
+            return r.d_vo2_roll7_n;
+          })
+        )
+      );
+
+      /* ── THE SOURCE, so the two gates stay DIFFERENT gates ─────────────────────────────────── */
+      var dSrc = (env.sources || {})['hrvdex-dsp.js'] || '';
+      var pSrc = (env.sources || {})['hrvdex-profile.js'] || '';
+      T.ok('ANTI-VACUITY · the census above is reading the real DSP source', /_bapPop\s*=/.test(dSrc), 'hrvdex-dsp.js is not in env.sources');
+      T.ok(
+        'the VO2 census reads the ORIGIN flag, never the resolved number',
+        /_vo2AgeSub\s*=\s*_p\.ageKnown\s*!==\s*true/.test(dSrc),
+        'no _vo2AgeSub over ageKnown — re-read this group before you change it'
+      );
+      T.ok(
+        'the estimate gate also tests the HRmax that was USED, so an entered HRmax is not refused',
+        /_vo2AgeSub\s*&&\s*hrmax_tanaka\s*===\s*_tanakaR/.test(dSrc),
+        (dSrc.match(/_vo2Reason[^\n]*/) || ['no site'])[0]
+      );
+      T.ok(
+        'the band gate is the WIDER one, and tests the flag alone',
+        /d_vo2_cat\s*=\s*isNaN\(r\.d_vo2_hrv\)\s*\|\|\s*_vo2AgeSub\s*\?\s*'—'/.test(dSrc),
+        (dSrc.match(/d_vo2_cat =[^\n]*/) || ['no site'])[0]
+      );
+      T.ok(
+        "the panel's own VO2 rows still refuse on the same fact, so one app gives one answer",
+        /di\('VO₂ category', _dv\.age \?/.test(pSrc),
+        'hrvdex-profile.js no longer gates the VO₂ category row on _dv.age'
+      );
+      T.ok('and the inference road still withholds a prefill that rests on the default age', /_vo2OnDefaultAge \? null : vo2Est/.test(pSrc), 'hrvdex-profile.js no longer guards the VO₂ prefill');
+
+      P._setStore(null); // the shared store is read by later groups — put the module's own back
+    });
+
     group('HRVDex computeDerived — the 52 derived columns, pinned', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
       if (!D || typeof D.computeDerived !== 'function') {
@@ -81135,8 +81332,6 @@
         ['d_vei', 0.6612903225806451],
         ['d_vlf_hf', 1],
         ['d_vlf_pct', 28.125],
-        ['d_vo2_base', 44.07387096774193],
-        ['d_vo2_hrv', 44.121724849077225],
         ['d_welfare', 4.007142857142856]
       ];
       var EXPECT_EXACT = [
@@ -81146,7 +81341,14 @@
         ['d_cvi_flagged', false], // F5: ditto — under the dispersion band the flag carries signal
         ['d_si_flagged', false],
         ['d_si_ms', true],
-        ['d_vo2_cat', 'Superior'],
+        /* ∅ — THESE THREE MOVED, and the pin is why that is visible. This group runs on the
+           AMBIENT profile, whose age 42 is a population default nobody entered, so the VO2 family
+           refuses it: the estimate used to read 44.0739, the HRV-adjusted one 44.1217 and the band
+           'Superior'. The arithmetic itself is still characterised, over a profile that DECLARES an
+           entered age, in the VO2 characterisation group above. */
+        ['d_vo2_base', NaN],
+        ['d_vo2_hrv', NaN],
+        ['d_vo2_cat', '—'],
         /* ∅ d_bap is ABSENT here, and its 0.6833 pin is now in the group above. This harness enters
            no profile, so five of the seven Baevsky terms are population defaults and the column
            refuses them (row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults). */
@@ -81803,11 +82005,16 @@
          harness enters no profile, so five of its seven Baevsky terms are population defaults and the
          column refuses them (row 2026-11-28-hrvdex-baevsky-ap-from-population-defaults). */
       T.eq(
-        'a fully-populated row leaves every derived column finite but d_bap, d_vo2_delta and the unfillable window columns',
+        'a fully-populated row leaves every derived column finite but d_bap, the VO₂ family, d_vo2_delta and the unfillable window columns',
         nonFinite(null),
-        'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'
+        'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
 
+      /* ∅ AND THE VO2 TRIO JOINS EVERY ROW BELOW, for the same reason d_bap is in all of them: this
+         harness enters no profile, so Tanaka runs on a population age and `d_vo2_base`, `d_vo2_hrv`
+         and the 7-day mean over them refuse it. They are constant across the cases and carry no
+         per-field signal here — the signal they do carry is in the VO2 group above, which enters an
+         age. `d_vo2_cat` is a string and never entered this enumeration. */
       var CASES = [
         /* ∅ d_ortho JOINS THIS ROW (2026-11-29), and the row is why the defect was invisible: this
            matrix seeds absence as `0` (`r[seed] = 0` above), and `d_ortho`'s guard was
@@ -81817,28 +82024,34 @@
            The paired value-checksum row below moves 49 → 48 finite columns at an UNCHANGED
            1537.61639, which is the evidence that only this column moved. */
         ['_hr', 'd_bap d_hrv_momentum d_ortho d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_delta'],
+        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         /* d_sd2 joins this set (2026-11-25): SDNN 0 beside a non-zero rMSSD gives a negative SD2²,
            an impossible pair, and the clamp to 0 that published a measured SD2 of 0 is gone. */
-        ['_sdnn', 'd_bap d_cai d_cv_calc d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_rmssd', 'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_pnn50', 'd_bap d_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_totalPow', 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_delta'],
-        ['_hf', 'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'],
-        ['_lf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vo2_delta'],
-        ['_vlf', 'd_bap d_hrv_momentum d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vo2_delta'],
-        ['_stress', 'd_ans_load d_bap d_coh_energy d_crs d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_energy', 'd_ans_load d_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta d_welfare'],
-        ['_focus', 'd_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_sns', 'd_ans_load d_bap d_coh_energy d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_psns', 'd_ans_load d_bap d_coh_energy d_focus_eff d_hile d_hrv_momentum d_otr d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta'],
-        ['_coherence', 'd_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_incoherent_stress d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_delta d_welfare'],
-        ['_hrv', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_cv', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_spanMin', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_delta']
+        ['_sdnn', 'd_bap d_cai d_cv_calc d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        [
+          '_rmssd',
+          'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+        ],
+        ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_pnn50', 'd_bap d_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_totalPow', 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_hf', 'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_lf', 'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_vlf', 'd_bap d_hrv_momentum d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_stress', 'd_ans_load d_bap d_coh_energy d_crs d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_energy', 'd_ans_load d_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7 d_welfare'],
+        ['_focus', 'd_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_sns', 'd_ans_load d_bap d_coh_energy d_focus_eff d_hile d_hrv_momentum d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_psns', 'd_ans_load d_bap d_coh_energy d_focus_eff d_hile d_hrv_momentum d_otr d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        [
+          '_coherence',
+          'd_bap d_coh_energy d_efc d_focus_eff d_hile d_hrv_momentum d_incoherent_stress d_pti d_sdnn_z d_se_div d_sfd d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7 d_welfare'
+        ],
+        ['_hrv', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_cv', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_spanMin', 'd_bap d_hrv_momentum d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7']
       ];
       for (var i = 0; i < CASES.length; i++) {
         T.eq('absent ' + CASES[i][0] + ' → exactly these columns fall to NaN', nonFinite(CASES[i][0]), CASES[i][1]);
@@ -81879,28 +82092,32 @@
       /* HT-1 (Tern batch 119): every digest gained the new counts d_sdnn7_n, d_pnn50_7_n,
          d_stress_ac_n and d_vo2_roll7_n where they are finite, and nothing else. With those four
          columns excluded, all 21 digests reproduce their old literals. */
+      /* ∅ TWENTY OF THE TWENTY-ONE DIGESTS MOVED, and each lost exactly four columns and their sum:
+         `d_vo2_base`, `d_vo2_hrv`, `d_vo2_roll7` and the window count `d_vo2_roll7_n`. This harness
+         enters no profile, so Tanaka runs on a population age and the VO2 family refuses it. The
+         `_hr` digest is unchanged, because an absent heart rate already refused all four. */
       var DIGESTS = [
         ['_hr', '55/1557.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '55/667.082438'],
-        ['_sdnn', '52/1563.039731'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '46/1467.605837'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '60/1644.09515'],
-        ['_pnn50', '60/2130.436466'],
-        ['_amo50', '60/1644.756307'],
-        ['_mode', '60/1644.756307'],
-        ['_totalPow', '57/1566.899399'],
-        ['_hf', '51/689.657608'],
-        ['_lf', '53/1629.406149'],
-        ['_vlf', '58/1637.49236'],
-        ['_stress', '53/1593.956881'],
-        ['_energy', '52/1687.635281'],
-        ['_focus', '54/1691.970349'],
-        ['_sns', '54/1689.314502'],
-        ['_psns', '53/1687.363304'],
-        ['_coherence', '52/1590.211306'],
-        ['_hrv', '61/1695.743149'],
-        ['_cv', '61/1695.743149'],
-        ['_spanMin', '61/1695.743149']
+        ['_meanRR', '51/530.765117'],
+        ['_sdnn', '48/1426.72241'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_rmssd', '45/1423.531966'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        ['_mxdmn', '56/1507.777829'],
+        ['_pnn50', '56/1994.119145'],
+        ['_amo50', '56/1508.438986'],
+        ['_mode', '56/1508.438986'],
+        ['_totalPow', '53/1430.582078'],
+        ['_hf', '47/553.340287'],
+        ['_lf', '49/1493.088828'],
+        ['_vlf', '54/1501.175039'],
+        ['_stress', '49/1457.63956'],
+        ['_energy', '48/1551.31796'],
+        ['_focus', '50/1555.653028'],
+        ['_sns', '50/1552.997182'],
+        ['_psns', '49/1551.045984'],
+        ['_coherence', '48/1453.893985'],
+        ['_hrv', '57/1559.425828'],
+        ['_cv', '57/1559.425828'],
+        ['_spanMin', '57/1559.425828']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -82048,12 +82265,16 @@
         }
         return out.sort().join(' ');
       };
+      /* ∅ the VO2 trio is in every row here too, and for the same reason as the CASES above. */
       var FCASES = [
-        ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_delta'],
-        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_delta'],
-        ['_rmssd', 'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_delta d_vo2_hrv d_vo2_roll7']
+        ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        [
+          '_rmssd',
+          'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+        ]
       ];
       for (var i = 0; i < FCASES.length; i++) {
         T.eq('fallback realm · absent ' + FCASES[i][0] + ' → exactly these columns fall to NaN', nf(FCASES[i][0]), FCASES[i][1]);
@@ -82273,36 +82494,44 @@
       T.eq(
         '_hf and _lf both absent',
         shape(at(3, { _hf: 0, _lf: 0 })),
-        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
       T.eq(
         '_lf and _vlf both absent',
         shape(at(3, { _lf: 0, _vlf: 0 })),
-        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+        'd_bap d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
       T.eq(
         'all three bands absent',
         shape(at(3, { _hf: 0, _lf: 0, _vlf: 0 })),
-        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_delta'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf d_lfhf_totpow d_lfnu d_plaw d_rsa d_sai d_sdi d_sdnn_z d_spectral_ent d_stress_ac d_svi d_vlf_hf d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
       T.eq(
         '_totalPow and _vlf both absent',
         shape(at(3, { _totalPow: 0, _vlf: 0 })),
-        'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_delta'
+        'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
       /* `_totalPow > r._vlf` is an ORDERING operand, not a presence one — no amount of zeroing
          reaches it. A VLF larger than the total power is physically impossible and arithmetically
          reachable, which is exactly the input that separates `>` from `>=`. */
-      T.eq('_vlf EXCEEDS _totalPow — the ordering operand, unreachable by zeroing', shape(at(3, { _vlf: 5000 })), 'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_delta');
-      T.eq('_vlf EQUALS _totalPow — the boundary of that same comparison', shape(at(3, { _vlf: 3200 })), 'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_delta');
+      T.eq(
+        '_vlf EXCEEDS _totalPow — the ordering operand, unreachable by zeroing',
+        shape(at(3, { _vlf: 5000 })),
+        'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+      );
+      T.eq(
+        '_vlf EQUALS _totalPow — the boundary of that same comparison',
+        shape(at(3, { _vlf: 3200 })),
+        'd_bap d_hfnu d_hrv_momentum d_lfnu d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+      );
       /* `_vlf != null` cannot be moved by 0, because 0 is not null. This is the only value that
          flips that operand, and no earlier fixture supplied it. */
       T.eq(
         '_vlf is NULL, not zero — the != null operand',
         shape(at(3, { _vlf: null })),
-        'd_bap d_hfnu d_hrv_momentum d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_delta'
+        'd_bap d_hfnu d_hrv_momentum d_lfnu d_plaw d_sdnn_z d_spectral_ent d_stress_ac d_vlf_hf d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
       );
-      T.eq('_totalPow is NULL', shape(at(3, { _totalPow: null })), 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_delta');
+      T.eq('_totalPow is NULL', shape(at(3, { _totalPow: null })), 'd_bap d_hfnu d_hrv_momentum d_lfhf_totpow d_lfnu d_sdnn_z d_stress_ac d_vlf_pct d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7');
     });
 
     group('HRVDex storage failure survives the success line (DEEP-AUDIT-II §1.11)', 'hrvdex-dsp', function (T) {
