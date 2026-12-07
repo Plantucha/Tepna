@@ -174,6 +174,26 @@
   /* `absent` is the reason of an unmeasured value. A tile whose value is the dash prints that reason in
      place of its unit sentence, so a refused tile names why instead of describing a number it lacks
      (Tern batch 65, A3). */
+  /* ── ESA-1 · THE SCORED COUNT TRAVELS WITH THE ANSWER, AND NOW THE SURFACE PRINTS IT ───────────
+     Kestrel ruling #13662 rests on two legs: the count rides the answer, and the surface says it.
+     `sleepArchitecture` already returns `scored` and divides TST and SE by it, so one scored epoch
+     of 960 published a share over a population of one while the tile said only "of scored epochs".
+     ESF-1 (#7368) refuses that share once the unscored epochs outnumber the scored ones. This is
+     the ANNOTATE half of the owner ruling of 2026-09-17: the tile names the epochs it scored.
+     ∅ An uncounted population prints `—`, never `0`: a night that scored nothing has a count of 0,
+     and the two must not read alike. One builder, because `renderSummary` and `renderReview` draw
+     the same strip from different objects and a second copy drifts. */
+  function scoredSubs(v, epochSec) {
+    var q = (v && v.quality) || {},
+      sc = q.scoredEpochs == null ? '\u2014' : q.scoredEpochs,
+      tot = !v || v.nEpochs == null ? '\u2014' : v.nEpochs;
+    return {
+      analyzable: sc + ' of ' + tot + ' epochs scored',
+      TST: 'sleep epochs \u00d7 ' + (epochSec || '\u2014') + ' s, of ' + sc + ' scored',
+      SE: 'of ' + sc + ' scored epochs, not of the span'
+    };
+  }
+
   function kpi(label, val, sub, absent) {
     var b = evBadge(label);
     if (val === '—' && absent) sub = absent;
@@ -1333,9 +1353,10 @@
       archWhy = function (key) {
         return ab[key] ? ARCH_WHY[ab[key]] || ab[key] : 'absent, with no reason given';
       };
-    k += kpi('% Analyzable', pct(summary.quality ? summary.quality.analyzablePct : null), (summary.nEpochs == null ? '—' : summary.nEpochs) + ' epochs');
-    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (summary.epochSec || '—') + ' s', archWhy('TST'));
-    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span', archWhy('SE'));
+    var subs = scoredSubs(summary, summary.epochSec);
+    k += kpi('% Analyzable', pct(summary.quality ? summary.quality.analyzablePct : null), subs.analyzable);
+    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', subs.TST, archWhy('TST'));
+    k += kpi('SE', pct(arch.SE), subs.SE, archWhy('SE'));
     k += kpi('Light %', pct(arch.lightPct), 'of total sleep time', archWhy('lightPct'));
     k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time', archWhy('deepPct'));
     k += kpi('REM %', pct(arch.remPct), 'of total sleep time', archWhy('remPct'));
@@ -1485,9 +1506,10 @@
       },
       spk = v.spindles || null,
       k = '';
-    k += kpi('% Analyzable', pct(v.quality ? v.quality.analyzablePct : null), (v.nEpochs == null ? '—' : v.nEpochs) + ' epochs');
-    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', 'sleep epochs × ' + (v.epochSec || '—') + ' s', archWhy('TST'));
-    k += kpi('SE', pct(arch.SE), 'of scored epochs, not of the span', archWhy('SE'));
+    var rsubs = scoredSubs(v, v.epochSec);
+    k += kpi('% Analyzable', pct(v.quality ? v.quality.analyzablePct : null), rsubs.analyzable);
+    k += kpi('TST', arch.TST == null ? '—' : num(arch.TST, 2) + ' h', rsubs.TST, archWhy('TST'));
+    k += kpi('SE', pct(arch.SE), rsubs.SE, archWhy('SE'));
     k += kpi('Light %', pct(arch.lightPct), 'of total sleep time', archWhy('lightPct'));
     k += kpi('Deep %', pct(arch.deepPct), 'of total sleep time', archWhy('deepPct'));
     k += kpi('REM %', pct(arch.remPct), 'of total sleep time', archWhy('remPct'));
@@ -1550,6 +1572,7 @@
   global.EEGUI = {
     synthNote: synthNote,
     renderSummary: renderSummary,
+    scoredSubs: scoredSubs,
     clearSummary: clearSummary,
     /* SELF-INGEST: the review of this node's own export, and its three pure builders. */
     renderReview: renderReview,
