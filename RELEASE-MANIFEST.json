@@ -2258,6 +2258,31 @@
         "PPGDEX-PULSE-AMPLITUDE-VARIABILITY-2026-11-28-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.8.0",
+      "date": "2026-12-07",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "e4ac099afb1c",
+        "OxyDex": "d11fff1fd96f",
+        "PulseDex": "309961b864e1",
+        "GlucoDex": "e35c372a7b61",
+        "PpgDex": "e9b3a21b6b42",
+        "HRVDex": "1046326c3eb0",
+        "CPAPDex": "d9251a96a0a9",
+        "Integrator": "f181e49167a8",
+        "MotionDex": "24f469959833",
+        "EEGDex": "924762b41598"
+      },
+      "briefs": [
+        "CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md",
+        "KLIMBAT-STAGERS-2026-12-05-BRIEF.md",
+        "ABSENCE-SURVEY-2026-09-22-BRIEF.md",
+        "PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
