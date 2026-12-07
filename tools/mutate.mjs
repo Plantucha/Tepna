@@ -3327,7 +3327,15 @@ function headCommit() {
 
 function selftest() {
   let fail = 0;
+  /* ∅ THE SWEEP NEEDS A COUNT, NOT A WORD. `tools/selftest-all.mjs` parses the closing line for an
+     assertion COUNT, and this selftest ended on `all green`. A countless green is UNKNOWN to the
+     sweep, not a pass: it cannot tell a silent drop from 300 assertions to 3. Measured 2026-12-06
+     under a loaded box: the same tree read `✓ green` alone and `✗ prints NO PARSEABLE ASSERTION
+     COUNT` inside `npm run check`, so the word was not even stable. Memory note
+     `a-selftest-that-prints-no-count-fails-the-sweep`. Both helpers below increment `ran`. */
+  let ran = 0;
   const ok = (n, c, d) => {
+    ran++;
     console.log((c ? '  ok   ' : '  FAIL ') + n + (d != null && !c ? '  — ' + d : ''));
     if (!c) fail++;
   };
@@ -3456,6 +3464,7 @@ function selftest() {
   /* The classifier and the canary matcher — both added after a real miscount, both pure, both
      asserted here so the next regression is a red selftest rather than a flattering rate. */
   const ck = (name, got, want) => {
+    ran++;
     const ok = got === want;
     console.log((ok ? '  ✓ ' : '  ✕ ') + name + (ok ? '' : '  got ' + got + ' want ' + want));
     if (!ok) fail = (fail || 0) + 1;
@@ -4490,7 +4499,7 @@ function selftest() {
     );
   }
 
-  console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
+  console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all ' + ran + ' selftests passed');
   return fail;
 }
 

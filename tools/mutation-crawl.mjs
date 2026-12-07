@@ -860,8 +860,19 @@ export function sweepRefusal(rec) {
    `o` counts the per-target outcomes — every arm of the loop increments exactly one of them, so
    `measured + skipped + missing + unmeasured + voided + failed + unreached` equals `targets`.
    Returns `{ code, tail }`, and `tail` is the whole line the run prints. */
+export const CRAWL_COUNTERS = ['targets', 'measured', 'skipped', 'missing', 'unmeasured', 'voided', 'failed'];
 export function crawlExitVerdict(o) {
-  const n = (k) => +(o && o[k]) || 0;
+  /* ∅ A COUNTER THE CALLER NEVER KEPT IS NOT A ZERO. The first draft read each one as
+     `+(o && o[k]) || 0`, which publishes an absent count as a measured none — exactly the shape this
+     function exists to end. An absent counter means the loop grew an arm that keeps no count, so the
+     verdict REFUSES and names the field. */
+  const absent = CRAWL_COUNTERS.filter((k) => !Number.isFinite(o && o[k]));
+  if (absent.length)
+    return {
+      code: 2,
+      tail: 'crawl verdict REFUSED — this run kept no count of ' + absent.join(', ') + ', so nothing here states what it examined.'
+    };
+  const n = (k) => o[k];
   const targets = n('targets');
   const examined = n('measured') + n('unmeasured') + n('voided') + n('failed');
   const unreached = Math.max(0, targets - examined - n('skipped') - n('missing'));
@@ -1714,6 +1725,11 @@ function selftest() {
       ck('…but three targets already complete is a resumed crawl, not an empty one', V({ measured: 0, skipped: 3 }).code, 0);
       /* THE ARITHMETIC `crawlExitVerdict` DECLARES: unreached is the remainder, never a negative. */
       ck('unreached never goes below zero when the counters overrun the target list', V({ targets: 1, measured: 3 }).code, 0);
+      /* ∅ AND AN ABSENT COUNTER REFUSES RATHER THAN READING AS A ZERO. */
+      ck('a counter the run never kept refuses, it does not read as none', crawlExitVerdict({ targets: 3, measured: 1 }).code, 2);
+      ck('…and the refusal names the fields it could not read', crawlExitVerdict({ targets: 3, measured: 1 }).tail.indexOf('skipped') >= 0, true);
+      ck('…and an argument of no shape at all refuses too', crawlExitVerdict(undefined).code, 2);
+      ck('control · a complete counter set never refuses', V({}).code, 0);
     }
 
     console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');

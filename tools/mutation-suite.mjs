@@ -1364,9 +1364,14 @@ export function suiteRowNote(r) {
   return n.length ? '   ⚠ ' + n.join('; ') : '';
 }
 export function suiteExitVerdict(results, o) {
-  const rows = Array.isArray(results) ? results : [];
-  const targets = +(o && o.targets) || 0;
-  const missing = +(o && o.missing) || 0;
+  /* ∅ AN ABSENT ROW SET OR AN ABSENT COUNT IS NOT AN EMPTY ONE. A `|| 0` here would publish a
+     count nobody kept as a measured none, and `results` that is not an array is a caller error
+     rather than a run of no files. Both refuse and say which half is missing. */
+  if (!Array.isArray(results) || !Number.isFinite(o && o.targets) || !Number.isFinite(o && o.missing))
+    return { code: 2, tail: 'suite verdict REFUSED — this run kept no row set, no target count or no missing count, so it states nothing about any file.' };
+  const rows = results;
+  const targets = o.targets;
+  const missing = o.missing;
   const incomplete = rows.filter((r) => r && r.incomplete).length;
   const voided = rows.filter((r) => r && !r.incomplete && r.publishable === false).length;
   const died = rows.filter((r) => r && !r.incomplete && r.publishable !== false && r.exit).length;
@@ -1883,6 +1888,12 @@ function selftest() {
   ck('suiteRowNote stays empty for a clean row, so the table does not grow a note per file', suiteRowNote(_ok), '');
   ck('suiteRowNote names the VOID', /VOID/.test(suiteRowNote({ ..._ok, publishable: false })), true);
   ck('suiteRowNote names the exit status', /exit 3/.test(suiteRowNote({ ..._ok, exit: 3 })), true);
+  /* ∅ AN ABSENT ROW SET OR AN ABSENT COUNT REFUSES, rather than reading as a run of no files. */
+  ck('an absent row set refuses', suiteExitVerdict(null, { targets: 1, missing: 0 }).code, 2);
+  ck('an absent target count refuses', suiteExitVerdict([_ok], { missing: 0 }).code, 2);
+  ck('an absent missing count refuses', suiteExitVerdict([_ok], { targets: 1 }).code, 2);
+  ck('…and the refusal says so rather than naming a finished run', /REFUSED/.test(suiteExitVerdict([_ok], {}).tail), true);
+  ck('control · both counts present and the row set is read, so it decides', suiteExitVerdict([_ok], { targets: 1, missing: 0 }).code, 0);
 
   /* `all N selftests passed` is the form tools/selftest-all.mjs parses for a COUNT; a bare
      'all green' is recognised but countless, and a count is what makes a silent drop from 30
