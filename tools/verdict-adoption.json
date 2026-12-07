@@ -3815,6 +3815,18 @@
     ]
    },
    "note": "the pre-push pre-flight (board #11325): pr-compliance over the body, the writing rules over each added or changed changeset, commit-shape over the range. PASS = three steps clean; FAIL names the step and the finding; SHORTFALL when a step could not look; NOT_RUN with result null when none did."
+  },
+  "tools/xmt-ground-truth.mjs": {
+   "bin": "already-json",
+   "status": "adopted",
+   "note": "emits one tepna.verdict/1 for gate `xmt-ground-truth`: the expected verdicts of the known-answer fixture `xmt-fixture.js`, compared to what a run of extreme-mutate.mjs (level A) or stmt-delete.mjs (level B) answered. Eight expectations over two levels; one of them, fixture G, records the tool's KNOWN WRONG answer, so the comparison reads the SET \u2014 a tool that answers the same verdict for every subject breaks at least one row, and `refuteConstantAnswer` measures that over the whole vocabulary. A row the run never reported is FAIL, never green, and a run that reported nothing is NOT_RUN. The producers exit 4 on a disagreement. The sample is a FAIL over the real comparator, so the gate reads a decision rather than a shape (Magpie, 2026-12-07).",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/xmt-ground-truth.mjs",
+     "--verdict-sample"
+    ]
+   }
   }
  }
 }
