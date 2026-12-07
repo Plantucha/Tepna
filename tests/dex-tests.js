@@ -78761,10 +78761,17 @@
       );
       T.ok('absolute VO₂ refuses without a weight', /const vo2abs = p\.vo2gt > 0 && p\.weight != null \?/.test(ovw), (ovw.match(/const vo2abs = [^;]*;/) || ['no site'])[0]);
       T.eq('ANTI-VACUITY · the refused tiles name the term they need, so no dash reads as a zero', (ovw.match(/\? '—' : /g) || []).length >= 5, true);
+      /* THE LEGACY NORM BUTTON IS GONE, so there is no band left to refuse. This leg used to pin
+         `applyAgeNorms`'s own `if (!isFinite(age)) return;`. The handler, its global and its
+         `popNorms` table are deleted, because every id it wrote — `profSex`, `profAge`,
+         `profHeight`, `profWeight` — appears in no `.src.html`, so it returned at its first guard
+         on every shipped surface. The population road that remains is `dex-profile.js`, which
+         answers a mean with `origin: 'pop'` and never writes it into the manual tier. The group
+         `∅ the norm buttons` below censuses every source for the handler shape. */
       T.ok(
-        'the legacy norm buttons refuse rather than apply a 40-year-old band',
-        /if \(!isFinite\(age\)\) return;/.test(ovw),
-        (ovw.match(/const age = parseFloat\(document\.getElementById\('profAge'\)\.value\);/) || ['no site'])[0]
+        'no legacy norm button survives in the overview, so no band can be applied',
+        !/function applyAgeNorms\s*\(/.test(ovw) && !/function popNorms\s*\(/.test(ovw),
+        (ovw.match(/function (applyAgeNorms|popNorms)\s*\([^)]*\)/) || ['no site'])[0]
       );
       // ── BEHAVIOURAL legs on PulseDex.tanakaHRmax sit in the render-harness group
       //    'Render execution — hoisted classifiers known-answer (§RN wave 2)', which already pays
@@ -78788,6 +78795,96 @@
           return !(a == null || !isFinite(a));
         }).length,
         0
+      );
+    });
+
+    /* ── THE NORM BUTTONS — A POPULATION MEAN IS NOT A USER ENTRY (§∅) ──────────────────────────
+       Three nodes carried a legacy "apply norms" button handler: `applyNorms` in `ppgdex-profile.js`
+       and `ecgdex-profile.js`, and `applyAgeNorms` in `pulsedex-overview.js`. Each one wrote a
+       population mean height and weight INTO the profile inputs and then called `saveProfile()`,
+       which hands the value to `DexProfile.setManual`. The record then held the mean in the MANUAL
+       tier, so `resolve('height')` answered `origin: 'you'` over a number nobody entered, and
+       `setManual` deleted `_pristine` as well.
+
+       The engine already speaks this provenance: `dex-profile.js` resolves `manual ?? detected ??
+       population`, and the population tier answers `origin: 'pop'`. So the three handlers did not
+       need a new layer — they needed to stop writing into the wrong tier.
+
+       MEASURED on main at 0ec709a00: all four inputs the handlers wrote (`ppgHeight`, `ppgWeight`,
+       `ecgHeight`, `ecgWeight`) and the PulseDex guard element `profSex` appear in NO `.src.html`,
+       so each handler returned at its own element-existence guard and no shipped surface rendered
+       the button. The handlers were unreachable, and each one's `popNorms` table was its only
+       caller, so the three duplicated tables went with them.
+
+       These legs census the SOURCE TEXT of every file the lane loads, because the shape to keep out
+       is a definition and not a value. A leg that read one file alone would pass while a fourth file
+       reopened the hole. */
+    group('∅ the norm buttons — no node persists a population mean as a user entry', 'ppgdex-profile · ecgdex-profile · pulsedex-overview · dex-profile · absence · §∅', function (T) {
+      var src = env.sources || {};
+      var ppg = src['ppgdex-profile.js'] || '',
+        ecg = src['ecgdex-profile.js'] || '',
+        ovw = src['pulsedex-overview.js'] || '',
+        dp = src['dex-profile.js'] || '';
+      if (!ppg.trim() || !ecg.trim() || !ovw.trim() || !dp.trim()) {
+        T.skip('the three former norm writers and the engine', 'sources not provided in this runner');
+        return;
+      }
+      T.ok(
+        'ANTI-VACUITY · each of the three files is still the profile module this leg means to read, so a pin cannot pass on a deleted file',
+        /function saveProfile\(/.test(ppg) && /function saveProfile\(/.test(ecg) && /function saveProfile\(/.test(ovw),
+        'ppg ' + /function saveProfile\(/.test(ppg) + ' · ecg ' + /function saveProfile\(/.test(ecg) + ' · ovw ' + /function saveProfile\(/.test(ovw)
+      );
+
+      var all = Object.keys(src).filter(function (f) {
+        return /\.js$/.test(f);
+      });
+      T.ok(
+        'the census population holds the four files this group judges',
+        all.indexOf('ppgdex-profile.js') >= 0 && all.indexOf('ecgdex-profile.js') >= 0 && all.indexOf('pulsedex-overview.js') >= 0 && all.indexOf('dex-profile.js') >= 0,
+        all.length + ' source(s)'
+      );
+
+      /* THE POPULATION IS EXACT, AND HRVDex IS IN IT ON PURPOSE. `hrvdex-profile.js` keeps its own
+         `applyAgeNorms`, and that one is CALLED — the inference road at `hrvdex-profile.js:149`
+         invokes it. Its tail is guarded by `prof_weight` and `prof_height`, which `HRVDex.src.html`
+         has not defined since the unified panel replaced the per-field form, so it returns before
+         it writes anything and the record never gains the mean. The function's own comment records
+         that decision with its measurement date and asks a later reader not to delete it, because a
+         restored per-field surface would then crash instead of no-op. Reversing a recorded decision
+         of another session is not this change's business, so this leg names the one survivor rather
+         than claiming none. A FIFTH handler, or a change to the HRVDex one, reds this leg. */
+      var writers = all.filter(function (f) {
+        return /function apply(Age)?Norms\s*\(/.test(src[f] || '');
+      });
+      T.eq('the norm-button handlers are exactly the one documented survivor', JSON.stringify(writers), '["hrvdex-profile.js"]');
+
+      var tables = all.filter(function (f) {
+        return /function popNorms\s*\(/.test(src[f] || '');
+      });
+      T.eq('no source defines its own population height and weight table', JSON.stringify(tables), '[]');
+
+      var globals = all.filter(function (f) {
+        return /(ppgApplyNorms|ecgApplyNorms)\s*:/.test(src[f] || '') || /^\s*applyAgeNorms,\s*$/m.test(src[f] || '');
+      });
+      T.eq('no source exposes a norm-button handler as a global', JSON.stringify(globals), '[]');
+
+      var domWrites = all.filter(function (f) {
+        return /\$\('(ecg|ppg)(Height|Weight)'\)(\s*\.value)?\s*=/.test(src[f] || '') || /getElementById\('prof(Height|Weight)'\)\.value\s*=/.test(src[f] || '');
+      });
+      T.eq('no source assigns a population mean into a legacy height or weight input', JSON.stringify(domWrites), '[]');
+
+      /* THE CAPABILITY DID NOT GO AWAY, only the dishonest tier. The engine still answers a
+         population height and weight, and it still says that is where the number came from. */
+      T.ok('the engine keeps its one population table', /function popDefaults\(/.test(dp), 'popDefaults is gone from dex-profile.js');
+      T.ok(
+        'the engine answers a population value with its origin',
+        /if \(pd\[field\] != null\) return \{ v: pd\[field\], origin: 'pop' \};/.test(dp),
+        (dp.match(/origin: 'pop'[^;]*/) || ['no site'])[0]
+      );
+      T.ok(
+        'the manual tier stays the one that claims the user entered it',
+        /if \(rec\.manual\[field\] != null && rec\.manual\[field\] !== ''\) return \{ v: rec\.manual\[field\], origin: 'you' \};/.test(dp),
+        (dp.match(/origin: 'you'[^;]*/) || ['no site'])[0]
       );
     });
 

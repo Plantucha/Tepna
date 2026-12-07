@@ -9,7 +9,8 @@
      element-existence-guarded, HRVDex currentAge routed through the getProfile cascade; ECGDex/PpgDex/HRVDex
      re-bundled 2026-06-23 + BUILD-MANIFEST.json updated (§6 done-criteria met: no unguarded legacy-ID read
      remains). Residual: the §4 durable DELETION of the neutered legacy DOM paths is deferred (tracked by
-     PROFILE-HANDOFF §3). -->
+     PROFILE-HANDOFF §3) — EXCEPT the three norm-button handlers (`applyNorms` ×2, `applyAgeNorms`),
+     which are deleted with their three duplicated `popNorms` tables; every other §4 name stands. -->
 
 Handoff for the next AI coder. A **latent class of bugs** surfaced during the PROFILE-HANDOFF
 rollout: code that reads the *old* per-node profile inputs (`profX` / `prof_X` / `ecgX` / `ppgX` /
@@ -80,18 +81,18 @@ class reopens. Audit these and keep the guard; better, delete them per §4.
 | File · function | Legacy IDs read | What protects it today |
 |---|---|---|
 | `ecgdex-profile.js` · `computeHints(r)` | `$('ecgHeight'/'ecgHRmax'/'ecgElev'/'ecgRHR').value` | **`if (DP()) return;`** on line 1 — panel owns hints |
-| `ecgdex-profile.js` · `renderProfileDerived()` | (reads via `getProfile`, but `applyNorms` writes IDs) | top `const d=$('profileDerived'); if(!d) return;` **and** `render()` only calls it in the `else` of `if(_dexPanel) refresh()` |
-| `ecgdex-profile.js` · `applyNorms(ideal)` | `$('ecgHeight').value=…`, `$('ecgWeight').value=…` | wired only to `ecgApplyNorms` (legacy "apply norms" button) which the unified panel does not render → unreachable, **but unguarded** if ever called |
-| `ppgdex-profile.js` · `computeHints` / `renderProfileDerived` / `applyNorms` | `$('ppgHeight'/'ppgHRmax'/'ppgElev'/'ppgRHR').value` | identical pattern to ECGDex (clone) |
+| `ecgdex-profile.js` · `renderProfileDerived()` | (reads via `getProfile`) | top `const d=$('profileDerived'); if(!d) return;` **and** `render()` only calls it in the `else` of `if(_dexPanel) refresh()` |
+| `ecgdex-profile.js` · `applyNorms(ideal)` | `$('ecgHeight').value=…`, `$('ecgWeight').value=…` | **DELETED per §4** — the handler, its two globals and its own `popNorms` table are gone, and `ppgdex-profile.js` lost the same three. No reader of these IDs survives |
+| `ppgdex-profile.js` · `computeHints` / `renderProfileDerived` | `$('ppgHeight'/'ppgHRmax'/'ppgElev'/'ppgRHR').value` | identical pattern to ECGDex (clone); its `applyNorms` is deleted with the ECGDex one |
 | `pulsedex-overview.js` · `computeProfileHints(r)` | `getElementById('profHRmax'/'profElev'/'profRHR').value` | **`if(!document.getElementById('profSex')) return;`** on line 1 |
-| `pulsedex-overview.js` · `applyAgeNorms(ideal)` | `profSex`/`profAge`/`profHeight`/`profWeight` | same `if(!getElementById('profSex')) return;` guard |
+| `pulsedex-overview.js` · `applyAgeNorms(ideal)` | `profSex`/`profAge`/`profHeight`/`profWeight` | **DELETED per §4** — the handler, its global and its own `popNorms` table are gone |
 | `pulsedex-overview.js` · `renderProfileDerivedPx()` | `#profileDerived` | **`if (window._pxPanel) { …refresh(); return; }`** + `if(!d) return;` |
 | `glucodex-profile.js` · `getProfile()` | `$('gluCalib').checked` | **existence-checked** (`$('gluCalib') ? … : getCalib()`); `gluCalib` is a node-specific field the panel intentionally keeps (PROFILE-HANDOFF §3), so it legitimately still exists |
 | `oxydex-*` · `upFromDOM`/`upToDOM`/`profileAutoDetectUpdate` | `profXxx` | already routed through null-safe `gv(id)`/`sv(id,val)` (see `oxydex-dsp.js` L117–121) — silent-default risk, not a crash |
 
 **Two distinct hazards to keep straight:**
-1. **Crash (unguarded `.value` on null):** ECG/PPG `applyNorms` are the live trap if any code path
-   ever calls them with the panel active.
+1. **Crash (unguarded `.value` on null):** the three norm-button handlers held this trap, and §4
+   deleted them. No surviving function in the table writes one of these IDs.
 2. **Silent wrong value (null-safe wrapper returns a default):** OxyDex's `gv()` path — no error,
    but the number can silently disagree with the `DexProfile` cascade (e.g. miss a detected-tier
    value). Equally a bug, harder to notice.

@@ -762,33 +762,12 @@ function toggleProfilePanel() {
   if (btn) btn.textContent = open ? '▼ expand' : '▲ collapse';
 }
 
-// population average weight/height by sex (rough adult means), and ideal (BMI 22.5)
-function popNorms(sex, age) {
-  const h = sex === 'F' ? 163 : 177; // cm
-  const w = sex === 'F' ? 71 : 86; // kg (US adult mean)
-  return { h, w };
-}
-function applyAgeNorms(ideal) {
-  if (!document.getElementById('profSex')) return; // unified panel active — legacy norm buttons removed
-  const sex = document.getElementById('profSex').value;
-  const age = parseFloat(document.getElementById('profAge').value);
-  if (!isFinite(age)) return; // §∅ — no age entered, so there is no population band to apply
-  const n = popNorms(sex, age);
-  const h = n.h;
-  const w = ideal ? +(22.5 * (h / 100) ** 2).toFixed(1) : n.w;
-  document.getElementById('profHeight').value = h;
-  document.getElementById('profWeight').value = w;
-  saveProfile();
-  reRender();
-}
-
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
   PXKPI: { _kc, _kd, _kn, pxMomentum },
   onProfileInput,
   toggleProfilePanel,
-  applyAgeNorms,
   loadProfile,
   saveProfile,
   renderOverviewPx,
