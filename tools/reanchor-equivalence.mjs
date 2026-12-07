@@ -347,11 +347,44 @@ export function outcomesFromRecord(rec) {
   return { ok: true, killed, survived, reason: null };
 }
 
+/* §∅ · A FILE THE ENUMERATOR COULD NOT READ TAKES ITS ENTRIES OUT OF THE POPULATION. Every pass
+   below skips such a file and carries on, and all four verdicts then published `excluded: 0` over a
+   `checked` that had silently shrunk. A reader could not tell a whole ledger from half of one. The
+   four tallies now carry `unenumerated`, the number of entries those files hold, and one reason
+   names it. An absent field reads 0, because a pass that met no unreadable file dropped nothing —
+   the count is each pass's own, never a borrowed one. PURE. */
+export const UNENUMERATED_REASON = 'the mutant enumeration failed for their file, so this run could check no address inside it';
+
+export function droppedEntries(t) {
+  return t && Number.isFinite(t.unenumerated) ? t.unenumerated : 0;
+}
+
+/* §∅ · THE STAMP NAMES THE SPAN A PROBE RAN, NEVER THE SPAN IT WAS OFFERED. `mutate.mjs` records
+   two numbers for one probe: `groupCount`, the groups TAGGED for the file, and `groupsSelected`, the
+   groups it RAN. The stamp read the tagged number alone, so a probe over 3 of 12 groups left a later
+   reader the words `12 group(s)`. An absent `groupsSelected` is UNRECORDED, never the tagged count:
+   an older record carries no such field, and one number standing in for the other is the defect this
+   comment exists to stop. PURE. */
+export function probeSpan(probe) {
+  const tagged = probe && probe.groupCount != null ? probe.groupCount : null;
+  const run = probe && probe.groupsSelected != null ? probe.groupsSelected : null;
+  const label = probe && probe.groups != null ? String(probe.groups) : 'an unnamed group set';
+  if (tagged == null) return 'an UNRECORDED number of group(s) tagged ' + label;
+  if (run == null) return 'an UNRECORDED number of the ' + tagged + ' group(s) tagged ' + label;
+  if (run === tagged) return 'all ' + tagged + ' group(s) tagged ' + label;
+  return run + ' of the ' + tagged + ' group(s) tagged ' + label;
+}
+
+export function probeSpanNote(probe) {
+  return 'mutate.mjs --only over ' + probeSpan(probe);
+}
+
 /* PASS is the ledger surviving its own probe. The criterion is pre-stated and it can fail: a kill on
    an excusing entry is a false excuse, measured. */
 export function verdictFields(tally) {
   const checked = tally.survived + tally.refuted + tally.agreeing;
-  const excluded = tally.unprobed + tally.collided;
+  const dropped = droppedEntries(tally);
+  const excluded = tally.unprobed + tally.collided + dropped;
   let status = 'PASS';
   let reason = null;
   if (!checked) {
@@ -362,7 +395,17 @@ export function verdictFields(tally) {
        the gate ran and could not decide (UNKNOWN). The first two carry `result: null`, because
        the contract gives a result only to a criterion that was evaluated — a census is not a
        decision, and the counts stay in the printed output. */
-    if (!tally.movable) {
+    if (dropped) {
+      /* A pass that could not read a file cannot say its entries never drifted, so the NOT_APPLICABLE
+         arm below is closed to it. The population lost them, and that is a SHORTFALL. */
+      status = 'SHORTFALL';
+      reason =
+        'no entry was checked, and ' +
+        dropped +
+        ' entr(ies) are outside this run: ' +
+        UNENUMERATED_REASON +
+        (tally.unprobed + tally.collided ? '. A further ' + (tally.unprobed + tally.collided) + ' probed entr(ies) reached no verdict' : '');
+    } else if (!tally.movable) {
       status = 'NOT_APPLICABLE';
       reason = 'no entry has drifted, so no excuse is up for refutation and the criterion does not bind';
     } else if (!excluded) {
@@ -377,7 +420,15 @@ export function verdictFields(tally) {
     reason = tally.refuted + ' excusing entr(ies) name a mutant a group KILLS — a false excuse, and those addresses stay orphaned';
   } else if (excluded) {
     status = 'SHORTFALL';
-    reason = excluded + ' movable entr(ies) reached no verdict (' + tally.unprobed + ' unprobed, ' + tally.collided + ' colliding on one target), so their anchors stay put';
+    reason =
+      excluded +
+      ' entr(ies) reached no verdict (' +
+      tally.unprobed +
+      ' unprobed, ' +
+      tally.collided +
+      ' colliding on one target, ' +
+      dropped +
+      ' in a file that would not enumerate), so their anchors stay put';
   }
   return {
     status,
@@ -393,6 +444,8 @@ export function verdictFields(tally) {
             refuted: tally.refuted,
             unprobed: tally.unprobed,
             collided: tally.collided,
+            unenumerated: dropped,
+            unenumeratedFiles: tally.unenumeratedFiles || [],
             voidedFiles: tally.voidedFiles || []
           }
   };
@@ -713,15 +766,19 @@ export function makeSettleVerdict(ts) {
   const commit = headCommit();
   const checked = ts.entries;
   const unsettled = ts.escalated + ts.unprobed;
+  const dropped = droppedEntries(ts);
+  const dropClause = dropped ? `. A further ${dropped} entr(ies) are outside this run: ${UNENUMERATED_REASON}` : '';
   const reason = !checked
-    ? 'no multi-candidate drifted entry was examined, so nothing was decided'
+    ? 'no multi-candidate drifted entry was examined, so nothing was decided' + dropClause
     : unsettled === 0
-      ? null
-      : `${unsettled} probed entr(ies) are not settled: ${ts.escalated} escalated because a killed site makes the address matter, and ${ts.unprobed} were never probed`;
+      ? dropped
+        ? `${dropped} entr(ies) are outside this run: ${UNENUMERATED_REASON}`
+        : null
+      : `${unsettled} probed entr(ies) are not settled: ${ts.escalated} escalated because a killed site makes the address matter, and ${ts.unprobed} were never probed` + dropClause;
   return Verdict.make({
     gate: 'reanchor-equivalence-settle',
-    status: !checked ? 'NOT_RUN' : unsettled ? 'SHORTFALL' : 'PASS',
-    population: { checked, eligible: checked, excluded: 0 },
+    status: !checked ? 'NOT_RUN' : unsettled || dropped ? 'SHORTFALL' : 'PASS',
+    population: { checked, eligible: checked + dropped, excluded: dropped },
     criterion: { name: 'probed_entries_left_unsettled', threshold: 0, unit: 'entries', direction: 'lte' },
     result: !checked
       ? null
@@ -733,6 +790,8 @@ export function makeSettleVerdict(ts) {
           deleted: ts.deleted,
           escalated: ts.escalated,
           unprobed: ts.unprobed,
+          unenumerated: dropped,
+          unenumeratedFiles: ts.unenumeratedFiles || [],
           lineKeyed: ts.lineKeyed ?? 0,
           byRule: ts.byRule,
           written: ts.written
@@ -749,20 +808,25 @@ export function makePruneVerdict(tp) {
   const commit = headCommit();
   const checked = tp.entries;
   const remaining = tp.prune + tp.textStillThere - tp.pruned;
+  const dropped = droppedEntries(tp);
+  const dropClause = dropped ? `. A further ${dropped} entr(ies) are outside this run: ${UNENUMERATED_REASON}` : '';
   const reason = !checked
-    ? 'no ledger entry was examined, so nothing was decided'
+    ? 'no ledger entry was examined, so nothing was decided' + dropClause
     : remaining === 0
-      ? null
+      ? dropped
+        ? `${dropped} entr(ies) are outside this run: ${UNENUMERATED_REASON}`
+        : null
       : remaining +
         ' entr(ies) match no generated mutant: ' +
         (tp.prune - tp.pruned) +
         ' with their source text absent (prunable under the 2026-10-28 rule) and ' +
         tp.textStillThere +
-        ' whose text is still in the file, which the rule keeps';
+        ' whose text is still in the file, which the rule keeps' +
+        dropClause;
   return Verdict.make({
     gate: 'reanchor-equivalence-prune',
-    status: !checked ? 'NOT_RUN' : remaining ? 'SHORTFALL' : 'PASS',
-    population: { checked, eligible: checked, excluded: 0 },
+    status: !checked ? 'NOT_RUN' : remaining || dropped ? 'SHORTFALL' : 'PASS',
+    population: { checked, eligible: checked + dropped, excluded: dropped },
     criterion: { name: 'entries_matching_no_generated_mutant', threshold: 0, unit: 'entries', direction: 'lte' },
     result: !checked
       ? null
@@ -774,6 +838,8 @@ export function makePruneVerdict(tp) {
           prunableBothProofs: tp.prune,
           unreachableTextStillPresent: tp.textStillThere,
           pruned: tp.pruned,
+          unenumerated: dropped,
+          unenumeratedFiles: tp.unenumeratedFiles || [],
           remaining
         },
     evidence: ['tools/reanchor-equivalence.mjs', 'tools/mutate-equivalence.json'],
@@ -815,10 +881,12 @@ export function makeQualifyVerdict(tq) {
   const commit = headCommit();
   const checked = tq.entries;
   const noAddress = (tq.wouldNever || 0) + (tq.wouldGone || 0);
+  const dropped = droppedEntries(tq);
+  const dropClause = dropped ? `. A further ${dropped} entr(ies) are outside this run: ${UNENUMERATED_REASON}` : '';
   return Verdict.make({
     gate: 'reanchor-equivalence-qualify',
-    status: !checked ? 'NOT_RUN' : tq.ambiguousWritten ? 'FAIL' : noAddress ? 'SHORTFALL' : 'PASS',
-    population: { checked, eligible: checked, excluded: 0 },
+    status: !checked ? 'NOT_RUN' : tq.ambiguousWritten ? 'FAIL' : noAddress || dropped ? 'SHORTFALL' : 'PASS',
+    population: { checked, eligible: checked + dropped, excluded: dropped },
     criterion: { name: 'drifted_entries_with_no_reachable_address', threshold: 0, unit: 'entries', direction: 'lte' },
     /* Same rule as the re-anchor object above: NOT_RUN examined no entry, so it carries no result.
        Latent against today's 434-entry ledger and reachable the moment the ledger is empty. */
@@ -838,16 +906,21 @@ export function makeQualifyVerdict(tq) {
           driftPlacedForAnyFn: tq.wouldAnyFn,
           driftPlacedOnlyForSomeFn: tq.wouldSomeFn,
           driftNeverPlaceable: tq.wouldNever,
-          driftMutationGone: tq.wouldGone
+          driftMutationGone: tq.wouldGone,
+          unenumerated: dropped,
+          unenumeratedFiles: tq.unenumeratedFiles || []
         },
     evidence: ['tools/reanchor-equivalence.mjs', 'tools/mutate-equivalence.json'],
     reason: !checked
-      ? 'no ledger entry was examined, so nothing was decided'
+      ? 'no ledger entry was examined, so nothing was decided' + dropClause
       : tq.ambiguousWritten
-        ? `${tq.ambiguousWritten} written qualifier(s) resolve to more than one mutant, so the excuse they carry is wider than the mutant it was judged over`
+        ? `${tq.ambiguousWritten} written qualifier(s) resolve to more than one mutant, so the excuse they carry is wider than the mutant it was judged over` + dropClause
         : noAddress
-          ? `${noAddress} drifted entr(ies) have no address this tool can reach: ${tq.wouldNever} repeat one mutation inside one function and ${tq.wouldGone} name a mutation the generator no longer produces; a further ${tq.wouldSomeFn} place only for some of the names they could have carried`
-          : null,
+          ? `${noAddress} drifted entr(ies) have no address this tool can reach: ${tq.wouldNever} repeat one mutation inside one function and ${tq.wouldGone} name a mutation the generator no longer produces; a further ${tq.wouldSomeFn} place only for some of the names they could have carried` +
+            dropClause
+          : dropped
+            ? `${dropped} entr(ies) are outside this run: ${UNENUMERATED_REASON}`
+            : null,
     producedBy: commit
       ? { tool: 'tools/reanchor-equivalence.mjs', commit }
       : { tool: 'tools/reanchor-equivalence.mjs', commit: null, commitReason: 'git rev-parse failed here, so there is no commit to stamp' }
@@ -1472,6 +1545,55 @@ if (IS_MAIN && has('--selftest')) {
     vsNil.status === 'NOT_RUN' && vsNil.result === null && typeof vsNil.reason === 'string' && Verdict.validate(vsNil).ok,
     vsNil.status
   );
+  /* THE STAMP AND THE DROPPED POPULATION. Six legs hold the span a probe RAN against the span it
+     was offered, and eight hold the four verdicts over a file the enumerator could not read. The
+     two CONTROLS are a named set: a probe that ran every tagged group, and a run that met no
+     unreadable file and so drops nothing. */
+  const pSome = probeSpan({ groups: 'FULL SUITE', groupCount: 12, groupsSelected: 3 });
+  ok('a probe over 3 of 12 tagged groups says 3, never 12', pSome === '3 of the 12 group(s) tagged FULL SUITE', pSome);
+  const pAll = probeSpan({ groups: 'FULL SUITE', groupCount: 12, groupsSelected: 12 });
+  ok('CONTROL \u00b7 a probe that ran every tagged group says all 12', pAll === 'all 12 group(s) tagged FULL SUITE', pAll);
+  const pNoRun = probeSpan({ groups: 'FULL SUITE', groupCount: 12 });
+  ok('a record carrying no run count reads UNRECORDED, never the tagged count', /^an UNRECORDED number of the 12 group\(s\)/.test(pNoRun), pNoRun);
+  const pNoTag = probeSpan({ groups: 'FULL SUITE' });
+  ok('a record carrying neither count reads UNRECORDED too', /^an UNRECORDED number of group\(s\)/.test(pNoTag), pNoTag);
+  const pNote = probeSpanNote({ groups: 'FULL SUITE', groupCount: 12, groupsSelected: 3 });
+  ok('the stamp keeps the command and takes the span from one helper', pNote === 'mutate.mjs --only over 3 of the 12 group(s) tagged FULL SUITE', pNote);
+  ok('the old wording, which named the tagged span alone, reaches no surface', !/group\(s\)\)$/.test(pNote) && !/over the groups tagged/.test(pNote), pNote);
+  ok('an absent `unenumerated` reads 0, and a number reads through', droppedEntries({}) === 0 && droppedEntries({ unenumerated: 4 }) === 4 && droppedEntries({ unenumerated: null }) === 0);
+  const vfDrop = vf({ movable: 3, survived: 3, unenumerated: 4, unenumeratedFiles: ['tools/x.mjs'] });
+  ok(
+    'a re-anchor run that could not read a file counts its 4 entries out, and the arithmetic holds',
+    vfDrop.status === 'SHORTFALL' && vfDrop.population.checked === 3 && vfDrop.population.excluded === 4 && vfDrop.population.eligible === 7 && vfDrop.result.unenumerated === 4,
+    vfDrop.status + ' · ' + JSON.stringify(vfDrop.population)
+  );
+  ok('…and the reason names the enumeration, never a borrowed one', new RegExp('would not enumerate').test(String(vfDrop.reason)), String(vfDrop.reason));
+  const vfOnlyDrop = vf({ movable: 0, unenumerated: 2, unenumeratedFiles: ['tools/x.mjs'] });
+  ok(
+    'a run that checked nothing and dropped 2 is SHORTFALL, never NOT_APPLICABLE over nothing',
+    vfOnlyDrop.status === 'SHORTFALL' && vfOnlyDrop.population.eligible === 2 && new RegExp(UNENUMERATED_REASON).test(String(vfOnlyDrop.reason)),
+    vfOnlyDrop.status + ' · ' + String(vfOnlyDrop.reason)
+  );
+  const vfClean = vf({ movable: 3, survived: 3 });
+  ok('CONTROL \u00b7 a run that met no unreadable file still passes with 0 excluded', vfClean.status === 'PASS' && vfClean.population.excluded === 0, vfClean.status);
+  const vsDrop = makeSettleVerdict(TS({ entries: 19, cohorts: 12, files: 4, addressed: 19, unenumerated: 5, unenumeratedFiles: ['tools/x.mjs'] }));
+  ok(
+    'the settle verdict carries the same count, and the object validates whole',
+    vsDrop.status === 'SHORTFALL' && vsDrop.population.eligible === 24 && vsDrop.population.excluded === 5 && Verdict.validate(vsDrop).ok,
+    vsDrop.status + ' · ' + JSON.stringify(vsDrop.population)
+  );
+  const vqDrop = makeQualifyVerdict(TQ({ unenumerated: 3, unenumeratedFiles: ['tools/x.mjs'] }));
+  ok(
+    'the qualifier verdict stops claiming `excluded: 0` over a ledger it half read',
+    vqDrop.status === 'SHORTFALL' && vqDrop.population.eligible === 13 && vqDrop.population.excluded === 3 && Verdict.validate(vqDrop).ok,
+    vqDrop.status + ' · ' + JSON.stringify(vqDrop.population)
+  );
+  const vpDrop = makePruneVerdict(TP({ entries: 8, files: 1, live: 8, unenumerated: 1, unenumeratedFiles: ['tools/x.mjs'] }));
+  ok(
+    'the prune verdict carries it too, so all four passes count alike',
+    vpDrop.status === 'SHORTFALL' && vpDrop.population.eligible === 9 && vpDrop.population.excluded === 1 && Verdict.validate(vpDrop).ok,
+    vpDrop.status + ' · ' + JSON.stringify(vpDrop.population)
+  );
   /* THE QUALIFIER REFUSAL. A re-address and a qualifier are two decisions, and the second one is
      available far less often than the first: the generator's own identity histogram decides it. */
   const H = (pairs) => new Map(pairs.map(([fn, op, before, after, n]) => [idKey({ fn, op, before, after }), n]));
@@ -1592,11 +1714,16 @@ if (IS_MAIN && !has('--selftest')) {
        middle class: the operator stopped firing there, the code it judged did not move, and the
        mutation may return while the excuse would already be gone. That class is REPORTED and KEPT. */
     const PRUNE_LIST = opt('--prune-list', '');
-    const tp = { entries: 0, files: 0, live: 0, prune: 0, textStillThere: 0, pruned: 0 };
+    const tp = { entries: 0, files: 0, live: 0, prune: 0, textStillThere: 0, pruned: 0, unenumerated: 0, unenumeratedFiles: [] };
     const rows = [];
     for (const file of files) {
       const generated = enumerate(file);
-      if (!generated) continue;
+      if (!generated) {
+        /* §∅ · The entries of this file leave the pass, so the pass COUNTS them and names the reason. */
+        tp.unenumerated += doc[file].length;
+        tp.unenumeratedFiles.push(file);
+        continue;
+      }
       let src = '';
       try {
         src = readFileSync(join(ROOT, file), 'utf8');
@@ -1701,12 +1828,19 @@ if (IS_MAIN && !has('--selftest')) {
       wouldNever: 0,
       wouldGone: 0,
       ambiguousWritten: 0,
-      alreadyGone: 0
+      alreadyGone: 0,
+      unenumerated: 0,
+      unenumeratedFiles: []
     };
     const before = new Map();
     for (const file of files) {
       const generated = enumerate(file);
-      if (!generated) continue;
+      if (!generated) {
+        /* §∅ · The entries of this file leave the pass, so the pass COUNTS them and names the reason. */
+        tq.unenumerated += doc[file].length;
+        tq.unenumeratedFiles.push(file);
+        continue;
+      }
       tq.files++;
       for (const e of doc[file]) before.set(e, e.line);
       const q = qualifyPlan(doc[file], generated);
@@ -1821,7 +1955,7 @@ if (IS_MAIN && !has('--selftest')) {
     if (!rec) return { ok: false, reason: 'the run printed no JSON record for ' + file };
     const o = outcomesFromRecord(rec);
     if (!o.ok) return { ok: false, voided: true, reason: o.reason };
-    return { ok: true, killed: o.killed, survived: o.survived, groups: rec.groupsRun, groupCount: rec.groupCount };
+    return { ok: true, killed: o.killed, survived: o.survived, groups: rec.groupsRun, groupCount: rec.groupCount, groupsSelected: rec.groupsSelected == null ? null : rec.groupsSelected };
   };
 
   if (SETTLE) {
@@ -1829,13 +1963,18 @@ if (IS_MAIN && !has('--selftest')) {
        `settleDecide` per cohort. It writes only behind that probe, which is why it is exempt from
        the `--write` refusal above: the refusal exists to stop an address moving onto a mutant
        nobody re-tested, and here every address a write takes came back `survived` in this run. */
-    const ts = { entries: 0, cohorts: 0, files: 0, addressed: 0, deleted: 0, escalated: 0, unprobed: 0, lineKeyed: 0, written: false, byRule: {} };
+    const ts = { entries: 0, cohorts: 0, files: 0, addressed: 0, deleted: 0, escalated: 0, unprobed: 0, lineKeyed: 0, written: false, byRule: {}, unenumerated: 0, unenumeratedFiles: [] };
     const deletions = new Map();
     const settleList = opt('--settle-list', '');
     const rows = [];
     for (const file of files) {
       const generated = enumerate(file);
-      if (!generated) continue;
+      if (!generated) {
+        /* §∅ · The entries of this file leave the pass, so the pass COUNTS them and names the reason. */
+        ts.unenumerated += doc[file].length;
+        ts.unenumeratedFiles.push(file);
+        continue;
+      }
       const cohorts = settleCohorts(doc[file], generated);
       if (!cohorts.length) continue;
       /* Rule 5-bis reads function RANGES out of the live source. An unreadable file leaves `src`
@@ -1877,7 +2016,7 @@ if (IS_MAIN && !has('--selftest')) {
         const k = key4(m);
         return probe.killed.has(k) ? 'killed' : probe.survived.has(k) ? 'survived' : 'absent';
       };
-      const probeNote = `mutate.mjs --only over the groups tagged ${probe.groups} (${probe.groupCount} group(s))`;
+      const probeNote = probeSpanNote(probe);
       for (const c of cohorts) {
         let d = settleDecide(c, outcomeOf);
         if (d.rule === 5) {
@@ -1961,7 +2100,7 @@ if (IS_MAIN && !has('--selftest')) {
           }
         }
       }
-      console.log(`    ✓ probed ${targets.length} site(s) in ${Math.round((Date.now() - t0) / 1000)}s · ${probe.groupCount} group(s) tagged ${probe.groups}`);
+      console.log(`    ✓ probed ${targets.length} site(s) in ${Math.round((Date.now() - t0) / 1000)}s · ${probeSpan(probe)}`);
     }
     if (settleList) {
       writeFileSync(settleList, JSON.stringify({ at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), commit: COMMIT, rows }, null, 1) + '\n');
@@ -1990,12 +2129,17 @@ if (IS_MAIN && !has('--selftest')) {
   let moved = 0,
     stuck = 0,
     fine = 0;
-  const tally = { movable: 0, survived: 0, refuted: 0, agreeing: 0, unprobed: 0, collided: 0, voidedFiles: [] };
+  const tally = { movable: 0, survived: 0, refuted: 0, agreeing: 0, unprobed: 0, collided: 0, voidedFiles: [], unenumerated: 0, unenumeratedFiles: [] };
   for (const file of files) {
     /* Enumerate through a FILE, never a pipe: a big file's mutant list truncates at ~146 KB through
        a child's stdout, and a truncated enumeration would report live entries as `gone`. */
     const generated = enumerate(file);
-    if (!generated) continue;
+    if (!generated) {
+      /* §∅ · The entries of this file leave the pass, so the pass COUNTS them and names the reason. */
+      tally.unenumerated += doc[file].length;
+      tally.unenumeratedFiles.push(file);
+      continue;
+    }
 
     const plan = planFile(doc[file], generated);
     fine += plan.ok.length;
@@ -2038,7 +2182,7 @@ if (IS_MAIN && !has('--selftest')) {
         moved++;
         console.log(`    → L${t.entry.line} becomes L${t.mutant.line}  [${t.entry.op}] ${norm(t.entry.before).slice(0, 52)}`);
         if (WRITE) {
-          t.entry.reanchored = { at: TODAY, from: t.entry.line, commit: COMMIT, outcome, probe: `mutate.mjs --only over the groups tagged ${probe.groups} (${probe.groupCount} group(s))` };
+          t.entry.reanchored = { at: TODAY, from: t.entry.line, commit: COMMIT, outcome, probe: probeSpanNote(probe) };
           t.entry.line = t.mutant.line;
         }
       } else if (d.action === 'refuted') {
@@ -2049,7 +2193,7 @@ if (IS_MAIN && !has('--selftest')) {
         console.log(`    ⊘ UNPROBED L${t.entry.line} [${t.entry.op}] — ${d.why}`);
       }
     }
-    console.log(`    ✓ probed ${targets.length} in ${Math.round((Date.now() - t0) / 1000)}s · ${probe.groupCount} group(s) tagged ${probe.groups}`);
+    console.log(`    ✓ probed ${targets.length} in ${Math.round((Date.now() - t0) / 1000)}s · ${probeSpan(probe)}`);
   }
 
   if (WRITE && moved) {
