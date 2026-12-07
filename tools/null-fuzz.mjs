@@ -344,7 +344,9 @@ function makeTargetVerdict(b, s) {
             failures: s.failures,
             seeds_run: s.seeds_run,
             skipped: b.stats.skipped || {},
-            absentP1: b.stats.absentP1 || {}
+            absentP1: b.stats.absentP1 || {},
+            oneSided: b.stats.oneSided || {},
+            p1Threw: b.stats.p1Threw || {}
           },
     evidence: ['tools/null-fuzz.mjs', OUT_PATH.replace(/^.*\//, '')],
     reason,
@@ -398,6 +400,16 @@ function renderReport(b, s, v, narrative) {
         .join(', ')
     : '';
   if (ab) L.push(`Absent, NOT examined (the all-null night never wrote this key, so its P1 leg judged nothing): ${ab}`);
+  const pairs = (m) =>
+    m
+      ? Object.entries(m)
+          .map(([k, n]) => `${k} ×${n}`)
+          .join(', ')
+      : '';
+  const os = pairs(b.stats.oneSided);
+  if (os) L.push(`One-sided, NOT compared (only one of the fuzzed night and the clean twin held this key, so the pair was never formed): ${os}`);
+  const pt = pairs(b.stats.p1Threw);
+  if (pt) L.push(`P1 THREW, so that leg judged nothing (a refusal and a crash are indistinguishable from here): ${pt}`);
   L.push('');
   const table = (title, gs) => {
     L.push(`## ${title} (${gs.length})`);
@@ -631,6 +643,19 @@ const countAbsent = (k) => {
   bundle.stats.absentP1 = bundle.stats.absentP1 || {};
   bundle.stats.absentP1[k] = (bundle.stats.absentP1[k] || 0) + 1;
 };
+/** ∅ Count a metric key that only ONE of the two maps holds, so the report names the pair it never formed. */
+const countOneSided = (k, side) => {
+  bundle.stats.oneSided = bundle.stats.oneSided || {};
+  const id = `${k} (${side} only)`;
+  /* `??`, not `||`: this zero is a tally's first increment, never an absent measurement. */
+  bundle.stats.oneSided[id] = (bundle.stats.oneSided[id] ?? 0) + 1;
+};
+/** ∅ Count a P1 leg that ended in a throw, with its message, so an empty finding set never reads as a clean leg. */
+const countP1Threw = (target, e) => {
+  bundle.stats.p1Threw = bundle.stats.p1Threw || {};
+  const id = `${target} — ${String((e && e.message) || e).slice(0, 80)}`;
+  bundle.stats.p1Threw[id] = (bundle.stats.p1Threw[id] ?? 0) + 1;
+};
 const same = (a, b) => {
   if (a === null && b === null) return true;
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-6;
@@ -648,10 +673,22 @@ const INDEX_DEP_MAX_NULL_FRAC = 0.5;
 function compareMetrics(fz, cl, note, opts = {}) {
   const out = [];
   const idx = new Set(opts.indexDependent || []);
-  for (const k of Object.keys(fz)) {
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  /* ∅ THE LOOP WALKED THE FUZZED MAP ALONE, so a key only one side held took neither path: not
+     skipped, not compared, and in no counter. P2 asserts that the fuzzed night and its clean twin
+     agree, and a one-sided key is a pair that was never formed — reading the silence as agreement
+     is this repo's signature defect. Reduced COVERAGE annotates and a discontinuity refuses (owner
+     ruling 2026-09-17), and a key the clean twin never wrote is coverage, so this counts the key
+     and the report names it. The `skipped` and `absentP1` counters beside it carry that same
+     contract. Residue: Shrike report 394 A1. */
+  for (const k of new Set([...Object.keys(fz), ...Object.keys(cl)])) {
     if (opts.sparse && idx.has(k)) {
       bundle.stats.skipped = bundle.stats.skipped || {};
       bundle.stats.skipped[k] = (bundle.stats.skipped[k] || 0) + 1;
+      continue;
+    }
+    if (!has(fz, k) || !has(cl, k)) {
+      countOneSided(k, has(fz, k) ? 'fuzzed' : 'clean');
       continue;
     }
     if (!same(fz[k], cl[k])) out.push({ property: 'P2', metric: k, fuzzed: fz[k], clean: cl[k], note });
@@ -896,9 +933,10 @@ const TARGETS = {
       const tms = (n) => Array.from({ length: n }, (_, i) => T0 + i * 300000);
       return {
         /** ∅ Selftest plant for P1: the all-null CGM series answers 0 for every sample statistic, and the
-         *  leg must red. The leg accepts an explicit THROW as a refusal, so the plant returns a
-         *  fabricating result instead of throwing — a plant that threw would exercise the acceptable
-         *  path and read as VACUOUS. It fabricates only over an all-null series. */
+         *  leg must red. The leg accepts an explicit THROW as a refusal, so this plant returns a
+         *  fabricating result instead of throwing. The throw path has its own plant below, which is
+         *  only possible now that the throw is COUNTED (report 394 A2) — before that it returned the
+         *  empty finding set of a clean leg, so a throwing plant read as VACUOUS. */
         plantP1() {
           const orig = GD.compute;
           GD.compute = (...a) => {
@@ -910,12 +948,31 @@ const TARGETS = {
             GD.compute = orig;
           };
         },
+        /** ∅ Report 394 A2: a plant for the THROW arm itself. The leg owes no finding, because a
+         *  refusal over an all-null series is legal, and it owes a COUNT, because a crash and a
+         *  refusal are indistinguishable from outside. The harness demands both. */
+        plantP1Throw() {
+          const orig = GD.compute;
+          GD.compute = () => {
+            throw new TypeError('planted: the CGM DSP threw over an all-null series');
+          };
+          return () => {
+            GD.compute = orig;
+          };
+        },
         p1() {
           let r;
           try {
             r = GD.compute({ tMs: tms(LEN), vMgdl: new Array(LEN).fill(null) });
-          } catch {
-            return []; // an explicit refusal of an all-null series is acceptable
+          } catch (e) {
+            /* ∅ A THROW IS NOT AN EXAMINED PASS, AND THIS ARM READ AS ONE. An explicit refusal of
+               an all-null series is legal, and a TypeError in our own path is a defect; from here
+               the two are indistinguishable, so the leg counts the throw and carries its message
+               instead of returning the empty finding set of a clean leg. The PulseDex target above
+               raises its throw as a FINDING. The two targets disagree, and one owner owes that
+               call — it is named in the PR body, not guessed here. Shrike report 394 A2. */
+            countP1Threw('glucodex', e);
+            return [];
           }
           const m = metrics(r);
           return ['mean', 'sd', 'cv', 'gmi', 'ea1c']
@@ -1072,6 +1129,26 @@ if (has('selftest')) {
       bad++;
       plantMsg += ' · P1 UNPROVEN ✗ (no plantP1 and no noP1 declaration)';
     }
+    /* ∅ A THROWN P1 LEG MUST NOT READ AS A CLEAN ONE (report 394 A2). A target that owns a throw
+       plant runs `p1()` under it and owes two things: no finding, because a refusal over an all-null
+       series is legal, and a COUNT, because from outside a crash and a refusal look the same. A
+       target that declares no throw plant is unaffected by this arm. */
+    if (typeof r.plantP1Throw === 'function') {
+      ran += 1;
+      const before = Object.keys(bundle.stats.p1Threw || {}).length;
+      const restoreT = r.plantP1Throw();
+      reseed(1);
+      let threwOut = -1;
+      try {
+        threwOut = r.p1().length;
+      } finally {
+        restoreT();
+      }
+      const counted = Object.keys(bundle.stats.p1Threw || {}).length - before;
+      const okThrow = counted > 0 && threwOut === 0;
+      plantMsg += ` · P1 throw counted ${counted}${okThrow ? '' : ` \u2717 UNCOUNTED (leg returned ${threwOut})`}`;
+      if (!okThrow) bad++;
+    }
     ran += 1;
     if (ctl !== 0) bad++;
     console.log(`selftest ${name}: control (no nulls) ${ctl} failures${ctl === 0 ? ' ✓' : ' ✗ NOISY'}${plantMsg}`);
@@ -1128,6 +1205,46 @@ if (has('selftest')) {
     bOld.failure_count = 3;
     delete bOld.stats.failing_iters;
     vLegs.push(['a pre-count bundle with failures reads null, never 0', failingIters(bOld) === null, String(failingIters(bOld))]);
+    /* ∅ Report 394 A1 and A2: a one-sided metric key and a thrown P1 leg both read as a pass.
+       These legs break if the comparator goes back to walking one map, or if a counter stops
+       reaching the verdict and the report. `bundle` is module state, so each leg resets it. */
+    bundle = blankBundle();
+    const cmShared = compareMetrics({ a: 1, b: 2 }, { a: 1, b: 9 }, 'leg');
+    vLegs.push(['a shared key that DIFFERS is still a finding', cmShared.length === 1 && cmShared[0].metric === 'b', JSON.stringify(cmShared)]);
+    vLegs.push(['…and a shared key that agrees is not', cmShared.every((f) => f.metric !== 'a'), JSON.stringify(cmShared)]);
+    vLegs.push(['…and neither one is counted as one-sided', Object.keys(bundle.stats.oneSided || {}).length === 0, JSON.stringify(bundle.stats.oneSided)]);
+    bundle = blankBundle();
+    const cmClean = compareMetrics({ a: 1 }, { a: 1, gone: 5 }, 'leg');
+    vLegs.push(['a key the FUZZED map lacks is no finding', cmClean.length === 0, JSON.stringify(cmClean)]);
+    vLegs.push(['…and the counter names it as clean-only', (bundle.stats.oneSided || {})['gone (clean only)'] === 1, JSON.stringify(bundle.stats.oneSided)]);
+    bundle = blankBundle();
+    const cmFuzzed = compareMetrics({ a: 1, extra: 7 }, { a: 1 }, 'leg');
+    vLegs.push(['a key the CLEAN twin lacks is no finding either', cmFuzzed.length === 0, JSON.stringify(cmFuzzed)]);
+    vLegs.push(['…and the counter names it as fuzzed-only', (bundle.stats.oneSided || {})['extra (fuzzed only)'] === 1, JSON.stringify(bundle.stats.oneSided)]);
+    bundle = blankBundle();
+    const cmUndef = compareMetrics({ a: undefined }, { a: undefined }, 'leg');
+    vLegs.push(['an explicit undefined on BOTH sides forms a pair, so nothing is counted as one-sided', Object.keys(bundle.stats.oneSided || {}).length === 0, JSON.stringify(bundle.stats.oneSided)]);
+    /* THE BOUNDARY, ASSERTED SO IT CANNOT MOVE UNREAD: `same` holds two nulls equal and two
+       undefined values UNequal, so a key that is explicitly undefined on both sides reads as a
+       P2 disagreement. That predates this change and the loop above always walked such a key.
+       It is the comparator's question, not this counter's, and it is named in the PR body. */
+    vLegs.push(['…and `same` still reads two undefined values as a disagreement', cmUndef.length === 1, JSON.stringify(cmUndef)]);
+    bundle = blankBundle();
+    countP1Threw('glucodex', new TypeError('v.every is not a function'));
+    const ptKeys = Object.keys(bundle.stats.p1Threw || {});
+    vLegs.push(['a thrown P1 leg is counted, not silent', ptKeys.length === 1, JSON.stringify(ptKeys)]);
+    vLegs.push(['…and the counter carries the message', ptKeys[0] === 'glucodex — v.every is not a function', String(ptKeys[0])]);
+    const bCnt = blankBundle();
+    bCnt.stats.iters_run = 2;
+    bCnt.stats.oneSided = { 'gone (clean only)': 3 };
+    bCnt.stats.p1Threw = { 'glucodex — boom': 1 };
+    const vCnt = makeTargetVerdict(bCnt, buildSummary(bCnt));
+    vLegs.push(['the verdict result carries oneSided', ((vCnt.result || {}).oneSided || {})['gone (clean only)'] === 3, JSON.stringify((vCnt.result || {}).oneSided)]);
+    vLegs.push(['…and p1Threw', ((vCnt.result || {}).p1Threw || {})['glucodex — boom'] === 1, JSON.stringify((vCnt.result || {}).p1Threw)]);
+    const rep = renderReport(bCnt, buildSummary(bCnt), vCnt, '');
+    vLegs.push(['the prose report names the one-sided key', /One-sided, NOT compared/.test(rep) && rep.includes('gone (clean only) \u00d73'), 'absent from the report']);
+    vLegs.push(['…and the thrown P1 leg', /P1 THREW/.test(rep) && rep.includes('glucodex \u2014 boom'), 'absent from the report']);
+    bundle = blankBundle();
   }
   for (const [name, ok, got] of vLegs) {
     ran += 1;
