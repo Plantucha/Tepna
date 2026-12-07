@@ -140699,11 +140699,16 @@
       /* `armErrs` is the per-ARM refusal count the page added for row QY-1 — a refusal the worker
          names INSIDE a successful job. It is a free variable in the extracted tail, so it has to be
          named here; it defaults to the clean pair, which leaves every leg below unchanged. */
-      function driveTail(errors, cancel, nEcg, nPpg, armErrs) {
+      /* `armRefs` and `jobs` arrived with the refusal count (report 380): the tail now reads
+         `ARM_REFUSED`, `JOBS` and `reasonNote`, so every one of them is injected here. An absent
+         argument keeps the earlier legs' meaning — no refusal, and the attempted count equal to the
+         samples the fake WIN holds. */
+      function driveTail(errors, cancel, nEcg, nPpg, armErrs, armRefs, jobs, reasons) {
         var writes = [],
           analyzed = 0;
         var els = { run: {}, dlCsv: {}, dlStats: {}, dlFig: {}, cancel: { style: {}, disabled: false } };
-        var fn = new Function('setStatus', 'setProg', '$', 'WIN', 'CANCEL', 'JOB_ERRORS', 'ARM_ERRORS', 'analyze', tail + '\nreturn nWin;');
+        var tally = reasons || {};
+        var fn = new Function('setStatus', 'setProg', '$', 'WIN', 'CANCEL', 'JOB_ERRORS', 'ARM_ERRORS', 'ARM_REFUSED', 'JOBS', 'reasonNote', 'analyze', tail + '\nreturn nWin;');
         var nWin = fn(
           function (t, c) {
             writes.push({ t: t, c: c });
@@ -140716,6 +140721,20 @@
           cancel,
           errors.slice(),
           armErrs || { ECG: 0, PPG: 0 },
+          armRefs || { ECG: 0, PPG: 0 },
+          jobs == null ? nEcg + nPpg : jobs,
+          function () {
+            var keys = Object.keys(tally).sort();
+            return keys.length
+              ? ' (' +
+                  keys
+                    .map(function (k) {
+                      return k + ' ' + tally[k];
+                    })
+                    .join(', ') +
+                  ')'
+              : '';
+          },
           function () {
             analyzed++;
           }
@@ -140745,11 +140764,34 @@
       T.eq('control · three windows and no failure reads as a clean finish', clean.writes.length === 1 && clean.writes[0].t, 'analyzing 3 windows');
       T.eq('control · …in the done colour', clean.writes[0] && clean.writes[0].c, 'done');
 
-      /* QY-1 · an arm refusal inside a SUCCESSFUL job reaches the only status write the page paints. */
+      /* QY-1 · an arm THROW inside a SUCCESSFUL job reaches the only status write the page paints.
+         The word moved from `refusals` to `errors` with report 380: a throw and a named refusal are
+         different facts, and the page now prints each under its own word. */
       var arm = driveTail([], false, 3, 0, { ECG: 2, PPG: 0 });
-      T.ok('§∅ · an arm refusal is named beside N, with the count per arm', !!arm.writes[0] && /arm refusals: ECG 2, PPG 0/.test(arm.writes[0].t), arm.writes[0] && arm.writes[0].t);
+      T.ok('§∅ · an arm throw is named beside N, with the count per arm', !!arm.writes[0] && /arm errors: ECG 2, PPG 0/.test(arm.writes[0].t), arm.writes[0] && arm.writes[0].t);
       T.eq('…and the run does not finish in the green done colour', arm.writes[0] && arm.writes[0].c, 'idle');
-      T.ok('control · a clean pair of arms says nothing about refusals', !/arm refusals/.test(clean.writes[0].t), clean.writes[0].t);
+      T.ok('control · a clean pair of arms says nothing about errors', !/arm errors/.test(clean.writes[0].t), clean.writes[0].t);
+
+      /* ∅ 380 · A REFUSED ARM REACHES THE SAME TERMINAL WRITE, WITH ITS REASON AND ITS POPULATION.
+         `ecgWindow` returns null when fewer than three beats overlap the window, and a patient may
+         carry no night for an arm at all. Both left `errors: {}`, so the window dropped out of the
+         recall population and no surface held the attempted count. */
+      var ref = driveTail([], false, 4, 9, { ECG: 0, PPG: 0 }, { ECG: 5, PPG: 0 }, 9, { 'ECG:ecg-window-under-3-beats': 2, 'ECG:no-ecg-night': 3 });
+      T.ok(
+        '§∅ · a refused arm names its count, the attempted population and the reasons',
+        !!ref.writes[0] && /arm refusals: ECG 5, PPG 0 of 9 attempted \(ECG:ecg-window-under-3-beats 2, ECG:no-ecg-night 3\)/.test(ref.writes[0].t),
+        ref.writes[0] && ref.writes[0].t
+      );
+      T.eq('…and reduced coverage keeps the pill GREEN, because a refusal annotates and does not fail the run', ref.writes[0] && ref.writes[0].c, 'done');
+      T.ok('…and the refusal note never claims a throw', !/arm errors/.test(ref.writes[0].t), ref.writes[0] && ref.writes[0].t);
+      T.ok('control · a run with no refusal says nothing about refusals', !/arm refusals/.test(clean.writes[0].t), clean.writes[0].t);
+      var both = driveTail(['boom'], false, 1, 1, { ECG: 1, PPG: 0 }, { ECG: 2, PPG: 1 }, 4, { 'ECG:no-ecg-night': 2, 'PPG:no-ppg-night': 1 });
+      T.ok(
+        'control · a throw and a refusal in one run each keep their own word and count',
+        !!both.writes[0] && /arm errors: ECG 1, PPG 0/.test(both.writes[0].t) && /arm refusals: ECG 2, PPG 1 of 4 attempted/.test(both.writes[0].t),
+        both.writes[0] && both.writes[0].t
+      );
+      T.eq('…and the throw still takes the pill off the done colour', both.writes[0] && both.writes[0].c, 'idle');
 
       var canc = driveTail(['timeout'], true, 0, 0);
       T.ok(
@@ -140762,13 +140804,29 @@
       function driveResult(errors) {
         /* RESULT is the new Function's parameter, so the literal assigns a fresh object: return what the
            function returned, not the placeholder passed in. */
-        return new Function('RESULT', 'targetN', 'JOB_ERRORS', 'ARM_ERRORS', resultLit + '\nreturn RESULT;')({}, 60, errors.slice(), { ECG: 2, PPG: 1 });
+        return new Function('RESULT', 'targetN', 'JOB_ERRORS', 'ARM_ERRORS', 'ARM_REFUSED', 'ARM_REASONS', 'armPopulation', resultLit + '\nreturn RESULT;')(
+          {},
+          60,
+          errors.slice(),
+          { ECG: 2, PPG: 1 },
+          { ECG: 3, PPG: 0 },
+          { 'ECG:no-ecg-night': 3 },
+          function (a) {
+            return { attempted: 7, sampled: a === 'ECG' ? 4 : 7, refused: a === 'ECG' ? 3 : 0, threw: 0 };
+          }
+        );
       }
       var r2 = driveResult(['not ready', 'boom']);
       T.eq('the export carries the failed-job count', r2.jobErrors, 2);
       T.eq('…and the first failure text, so the cause is not only on a transient pill', r2.jobErrorFirst, 'not ready');
       T.eq('control · the requested subject count is still exported unchanged', r2.nPatients, 60);
-      T.eq('§∅ · the export carries the per-arm refusals too, so the CSV reader sees them', JSON.stringify(r2.armErrors), '{"ECG":2,"PPG":1}');
+      T.eq('§∅ · the export carries the per-arm throws too, so the CSV reader sees them', JSON.stringify(r2.armErrors), '{"ECG":2,"PPG":1}');
+      /* ∅ 380 · the export also carries the refusals, their reasons and the attempted population:
+         `windows` counts the windows that produced a sample, so a reader with that number alone
+         cannot tell a 4-window arm that attempted 4 from one that attempted 7. */
+      T.eq('§∅ · …and the per-arm refusals under their own key', JSON.stringify(r2.armRefusals), '{"ECG":3,"PPG":0}');
+      T.eq('§∅ · …and the reason tally', JSON.stringify(r2.armRefusalReasons), '{"ECG:no-ecg-night":3}');
+      T.eq('§∅ · …and the attempted population per arm', JSON.stringify(r2.armPopulation.ECG), '{"attempted":7,"sampled":4,"refused":3,"threw":0}');
       var r0 = driveResult([]);
       T.eq('control · a clean run exports a count of 0', r0.jobErrors, 0);
       T.eq('control · …and no first error — null, never an empty string', r0.jobErrorFirst, null);
@@ -140802,6 +140860,166 @@
       T.eq('control · the head still clears the previous windows', headRes.win, 0);
       T.eq('control · …the previous cancel flag', headRes.cancel, false);
       T.eq('control · …and still reads the requested subject count', headRes.target, 60);
+    });
+
+    /* ════ ∅ 380 · A REFUSED WINDOW CARRIES ITS REASON, AND EVERY RECALL CARRIES ITS POPULATION ════
+       `synth-gen.js` renderECGInt16 returns null when fewer than three beats overlap the window. Both
+       workers read that null as a plain absence (`if (!rec) return null`), the job record then read
+       `ecg: null, errors: {}`, and the collector kept the window out of the population while counting
+       no refusal. A patient that carries no night for an arm left the same silence. So one arm could
+       run over a smaller population than the other, and the published recall named neither number.
+
+       This group drives the real page and worker statements, sliced out of their own sources: the
+       renderer's single null path, `doJob`'s refusal record, the collector's arithmetic and the hero
+       sub-line. No code moved to make it testable. */
+    group('qrs-yield · a refused window names its reason, and the recall names its population', 'qrs-yield-worker · qrs-yield-analysis · cohort-full · synth-gen · absence · coverage', function (T) {
+      function read(f) {
+        var t = (env.sources && env.sources[f]) || '';
+        if (!t && typeof require === 'function') {
+          try {
+            t = require('fs').readFileSync(f, 'utf8');
+          } catch {}
+        }
+        return t;
+      }
+      var sg = read('synth-gen.js'),
+        cf = read('cohort-full.js'),
+        wk = read('qrs-yield-worker.js'),
+        an = read('qrs-yield-analysis.js');
+      T.ok('the four sources are readable', !!(sg && cf && wk && an), 'synth-gen ' + sg.length + ' · cohort-full ' + cf.length + ' · worker ' + wk.length + ' · analysis ' + an.length);
+      if (!(sg && cf && wk && an)) return;
+
+      function slice(label, src, startNeedle, endNeedle) {
+        var n = src.split(startNeedle).length - 1;
+        T.eq('the ' + label + ' anchor appears exactly once', n, 1, JSON.stringify(startNeedle.slice(0, 48)));
+        var a = src.indexOf(startNeedle);
+        var b = a < 0 ? -1 : src.indexOf(endNeedle, a);
+        T.ok('the ' + label + ' closes where the source expects', b >= 0, JSON.stringify(endNeedle.slice(0, 32)));
+        return a >= 0 && b >= 0 ? src.slice(a, b + endNeedle.length) : '';
+      }
+
+      /* ── 1 · the renderer keeps exactly ONE null path, so one named reason covers it ── */
+      var rend = slice('renderECGInt16 body', sg, '  function renderECGInt16(tl, win) {', '\n  }\n');
+      if (rend) {
+        T.eq('§∅ · the renderer holds exactly one refusal path', (rend.match(/return null/g) || []).length, 1, rend.length + ' bytes sliced');
+        T.ok('…and it refuses on a beat count under three', /if \(beats\.length < 3\) return null;/.test(rend), 'the condition the named reason describes');
+      }
+      T.ok('…and the reason cohort-full publishes names that condition', /ECG_WINDOW_REFUSED = 'ecg-window-under-3-beats'/.test(cf), 'cohort-full.js');
+      T.ok('control · cohort-full exports the reason to its callers', /ECG_WINDOW_REFUSED: ECG_WINDOW_REFUSED/.test(cf), 'the CohortFull literal');
+      T.ok('control · the worker reads the reason from the export, never a literal of its own', /return \{ refused: CohortFull\.ECG_WINDOW_REFUSED \}/.test(wk), 'qrs-yield-worker.js ecgWindow');
+      var ecgWin = slice('ecgWindow body', wk, 'function ecgWindow(tl) {', '\n}\n');
+      /* The statement, not the prose: the comment beside the refusal quotes the old form. */
+      if (ecgWin) T.eq('§∅ · …and ecgWindow holds no bare absence for the refusal to hide in', (ecgWin.match(/return null;/g) || []).length, 0, ecgWin.length + ' bytes sliced');
+
+      /* ── 2 · doJob records a refusal, a throw and an absent night as three different facts ── */
+      var job = slice('doJob', wk, 'function doJob(seed) {', '\n}\n');
+      function driveJob(nights, ecgFn, ppgFn) {
+        var fn = new Function('CohortGen', 'ecgWindow', 'ppgWindow', job + '\nreturn doJob(7);');
+        return fn(
+          {
+            patient: function () {
+              return { nights: nights, profile: { age: 50, osaSeverity: 'moderate', baseAHI: 20 } };
+            }
+          },
+          ecgFn,
+          ppgFn
+        );
+      }
+      var bothNights = [{ present: { ECGDex: true, PulseDex: true }, tl: {} }];
+      function ok(arm) {
+        return function () {
+          return { arm: arm, recall: {} };
+        };
+      }
+      if (job) {
+        var refd = driveJob(
+          bothNights,
+          function () {
+            return { refused: 'ecg-window-under-3-beats' };
+          },
+          ok('PPG')
+        );
+        T.eq('§∅ · a refused ECG window reaches the record as a named refusal', refd.refusals && refd.refusals.ECG, 'ecg-window-under-3-beats');
+        T.eq('…and the arm carries no sample', refd.ecg, null);
+        T.eq('…and the refusal is NOT reported as a throw', JSON.stringify(refd.errors), '{}');
+        T.ok('control · the other arm is untouched', !!refd.ppg && !refd.refusals.PPG, JSON.stringify(refd.refusals));
+
+        var noNight = driveJob([{ present: { ECGDex: false, PulseDex: false }, tl: {} }], ok('ECG'), ok('PPG'));
+        T.eq('§∅ · a patient with no ECG night is a named refusal, not a silent absence', noNight.refusals && noNight.refusals.ECG, 'no-ecg-night');
+        T.eq('§∅ · …and the same holds for the PPG arm', noNight.refusals && noNight.refusals.PPG, 'no-ppg-night');
+        T.eq('control · neither arm invents a sample', JSON.stringify([noNight.ecg, noNight.ppg]), '[null,null]');
+
+        var threw = driveJob(
+          bothNights,
+          function () {
+            throw new Error('detector blew up');
+          },
+          ok('PPG')
+        );
+        T.eq('control · a THROW still reaches errors, with its message', threw.errors && threw.errors.ECG, 'detector blew up');
+        T.ok('control · …and it is not counted twice as a refusal', !(threw.refusals && threw.refusals.ECG), JSON.stringify(threw.refusals));
+
+        var clean = driveJob(bothNights, ok('ECG'), ok('PPG'));
+        T.eq('control · a clean job refuses nothing and throws nothing', JSON.stringify([clean.refusals, clean.errors]), '[{},{}]');
+      }
+
+      /* ── 3 · the collector's arithmetic: samples + refusals + throws === attempted ── */
+      /* The collector slice stops BEFORE `reasonNote`'s header, which is spliced in whole below —
+         keeping the header in both halves made the driver unparseable. */
+      var collWithHead = slice('collect + armPopulation', an, '  function collect(res) {', '  function reasonNote() {');
+      var coll = collWithHead ? collWithHead.slice(0, collWithHead.lastIndexOf('  function reasonNote() {')) : '';
+      var reasonFn = slice('reasonNote', an, '  function reasonNote() {', '\n  }\n');
+      if (coll && reasonFn) {
+        var driver = new Function(
+          'records',
+          'var WIN = { ECG: [], PPG: [] };\n' +
+            'var ARM_ERRORS = { ECG: 0, PPG: 0 };\n' +
+            'var ARM_REFUSED = { ECG: 0, PPG: 0 };\n' +
+            'var ARM_REASONS = {};\n' +
+            'var JOBS = 0;\n' +
+            coll +
+            reasonFn +
+            '\nvar before = armPopulation("ECG");\n' +
+            'records.forEach(collect);\n' +
+            'return { emptyPop: before, ECG: armPopulation("ECG"), PPG: armPopulation("PPG"), reasons: ARM_REASONS, note: reasonNote(), win: WIN.ECG.length + WIN.PPG.length };'
+        );
+        var out = driver([
+          { ecg: { a: 1 }, ppg: { b: 1 }, errors: {}, refusals: {} },
+          { ecg: null, ppg: { b: 2 }, errors: {}, refusals: { ECG: 'ecg-window-under-3-beats' } },
+          { ecg: null, ppg: null, errors: {}, refusals: { ECG: 'no-ecg-night', PPG: 'no-ppg-night' } },
+          { ecg: null, ppg: { b: 3 }, errors: { ECG: 'boom' }, refusals: {} }
+        ]);
+        T.eq('§∅ · a run that reached no job has no population at all, not a zero', out.emptyPop, null);
+        T.eq('§∅ · the ECG arm publishes attempted, sampled, refused and threw', JSON.stringify(out.ECG), '{"attempted":4,"sampled":1,"refused":2,"threw":1}');
+        T.eq('§∅ · and the four numbers close: sampled + refused + threw === attempted', out.ECG.sampled + out.ECG.refused + out.ECG.threw, out.ECG.attempted);
+        T.eq('control · the PPG arm closes over the same attempted count', JSON.stringify(out.PPG), '{"attempted":4,"sampled":3,"refused":1,"threw":0}');
+        T.eq('§∅ · each refusal reason carries its own count', JSON.stringify(out.reasons), '{"ECG:ecg-window-under-3-beats":1,"ECG:no-ecg-night":1,"PPG:no-ppg-night":1}');
+        T.eq('…and the note the status line prints names every reason', out.note, ' (ECG:ecg-window-under-3-beats 1, ECG:no-ecg-night 1, PPG:no-ppg-night 1)');
+        T.eq('control · the samples still reach the window lists', out.win, 4);
+        var none = driver([{ ecg: { a: 1 }, ppg: { b: 1 }, errors: {}, refusals: {} }]);
+        T.eq('control · a clean run names no reason', none.note, '');
+        T.eq('control · …and its population holds no refusal', JSON.stringify(none.ECG), '{"attempted":1,"sampled":1,"refused":0,"threw":0}');
+      }
+
+      /* ── 4 · the hero sub-line carries the population the recall ran over ── */
+      var popT = slice('popT', an, '    function popT(a) {', '\n    }\n');
+      if (popT) {
+        var popFn = new Function('armPopulation', 'agg', popT + '\nreturn popT;');
+        var withPop = popFn(
+          function () {
+            return { attempted: 60, sampled: 41, refused: 19, threw: 0 };
+          },
+          { ECG: { nWindows: 41 } }
+        );
+        T.eq('§∅ · the hero names the sampled count and the attempted count', withPop('ECG'), ' · 41 of 60 windows');
+        var noPop = popFn(
+          function () {
+            return null;
+          },
+          { ECG: { nWindows: 41 } }
+        );
+        T.eq('§∅ · with no attempted count the sub-line says so, and claims no total', noPop('ECG'), ' · 41 windows (attempted count absent)');
+      }
     });
 
     /* ════ TERN BATCH 1 · A LOST DAY, NIGHT, LAG OR JOB IS COUNTED — NEVER SILENTLY ABSENT ══════════

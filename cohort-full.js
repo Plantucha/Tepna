@@ -40,6 +40,15 @@
   function renderECGInt16(tl, win, SYNTH) {
     return (SYNTH && SYNTH.renderECGInt16 ? SYNTH : SYNTHREF()).renderECGInt16(tl, win);
   }
+  /* ∅ THE RENDERER'S ONE NULL PATH, NAMED. `synth-gen.js` renderECGInt16 returns null when fewer
+     than three beats overlap the window (+2 s guard each side) and returns a record on every other
+     path, so a null is a REFUSAL whose reason is known. A caller that reads it as a plain absence
+     takes the window out of its own population and says nothing — measured in `cohort-worker.js`
+     and `qrs-yield-worker.js`, where a refused arm left `errors: {}` and the collector counted no
+     refusal. The reason lives HERE, beside the delegating call, because `synth-gen.js` inlines into
+     eight bundles and this file inlines into none. The suite holds the claim that the renderer keeps
+     exactly one null path, so this constant cannot go stale in silence. */
+  var ECG_WINDOW_REFUSED = 'ecg-window-under-3-beats';
   /* The engine is a global loaded by the worker's own importScripts list; resolve it at CALL time,
      never at module scope — cohort-full.js may be imported before synth-gen.js and capturing an
      undefined here would fail long after the real cause. */
@@ -49,5 +58,5 @@
     return S;
   }
 
-  global.CohortFull = { renderECGInt16: renderECGInt16, pqrst: pqrst };
+  global.CohortFull = { renderECGInt16: renderECGInt16, pqrst: pqrst, ECG_WINDOW_REFUSED: ECG_WINDOW_REFUSED };
 })(typeof window !== 'undefined' ? window : this);
