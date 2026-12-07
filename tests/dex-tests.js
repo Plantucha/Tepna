@@ -78679,12 +78679,15 @@
       // ── the producer: both paths of pxProfile() ──
       T.ok(
         'ANTI-VACUITY · both pxProfile() return objects are in the source this leg reads, so a pin cannot pass on a vanished path',
-        (ovw.match(/age:\s*n\(p\.age/g) || []).length === 1 && (ovw.match(/age:\s*v\('profAge'/g) || []).length === 1,
-        'DexProfile path: ' + (ovw.match(/age:\s*n\(p\.age[^)]*\)/g) || ['absent'])[0] + ' · DOM path: ' + (ovw.match(/age:\s*v\('profAge'[^)]*\)/g) || ['absent'])[0]
+        (ovw.match(/age: _entered\('age'\)/g) || []).length === 1 && (ovw.match(/age:\s*v\('profAge'/g) || []).length === 1,
+        'DexProfile path: ' + (ovw.match(/age: _entered[^\n]*/g) || ['absent'])[0] + ' · DOM path: ' + (ovw.match(/age:\s*v\('profAge'[^)]*\)/g) || ['absent'])[0]
       );
-      T.ok('the shared-record path keeps an unentered age NULL', /age:\s*n\(p\.age,\s*null\)/.test(ovw), (ovw.match(/age:\s*n\(p\.age[^)]*\)/) || ['no site'])[0]);
-      T.ok('the shared-record path keeps an unentered weight NULL', /weight:\s*n\(p\.weight,\s*null\)/.test(ovw), (ovw.match(/weight:\s*n\(p\.weight[^)]*\)/) || ['no site'])[0]);
-      T.ok('the shared-record path keeps an unentered height NULL', /height:\s*n\(p\.height,\s*null\)/.test(ovw), (ovw.match(/height:\s*n\(p\.height[^)]*\)/) || ['no site'])[0]);
+      /* The `null` DEFAULT these three legs used to pin was DEAD on the shared-record arm, because
+         `DexProfile.get()` resolves every field and the population tier answers last. They now pin
+         the ORIGIN GATE that replaced it; the group below measures that cascade and this gate. */
+      T.ok('the shared-record path keeps an unentered age NULL', /age: _entered\('age'\) \? n\(p\.age, null\) : null,/.test(ovw), (ovw.match(/age: _entered[^\n]*/) || ['no site'])[0]);
+      T.ok('the shared-record path keeps an unentered weight NULL', /weight: _entered\('weight'\) \? n\(p\.weight, null\) : null,/.test(ovw), (ovw.match(/weight: _entered[^\n]*/) || ['no site'])[0]);
+      T.ok('the shared-record path keeps an unentered height NULL', /height: _entered\('height'\) \? n\(p\.height, null\) : null,/.test(ovw), (ovw.match(/height: _entered[^\n]*/) || ['no site'])[0]);
       T.ok('the DOM fallback path keeps an unentered age NULL', /age:\s*v\('profAge',\s*null\)/.test(ovw), (ovw.match(/age:\s*v\('profAge'[^)]*\)/) || ['no site'])[0]);
       T.ok('the DOM fallback path keeps an unentered weight NULL', /weight:\s*v\('profWeight',\s*null\)/.test(ovw), (ovw.match(/weight:\s*v\('profWeight'[^)]*\)/) || ['no site'])[0]);
       T.ok('the DOM fallback path keeps an unentered height NULL', /height:\s*v\('profHeight',\s*null\)/.test(ovw), (ovw.match(/height:\s*v\('profHeight'[^)]*\)/) || ['no site'])[0]);
@@ -78796,6 +78799,151 @@
         }).length,
         0
       );
+    });
+
+    /* ── ∅ THE POPULATION TIER REACHED THE READER THROUGH `pxProfile()` ─────────────────────────
+       Shrike report 368 named the blood pressure, and the mechanism under it is wider. The group
+       above pinned `n(p.age, null)` on the DexProfile arm of `pxProfile()`, and that default is
+       DEAD on that arm: `DexProfile.get()` resolves every field through the three-tier cascade,
+       and the population tier answers last, so `p.age` is never absent to default. Measured on a
+       pristine record in the CONTROL leg below: age 42, weight 89.8 kg, height 176.5 cm, sbp 120
+       and dbp 80, each with `_origins` 'pop'. So a reader who entered nothing read a BMI, a BSA,
+       an IBW, a BMR, a Tanaka HRmax, a Cooper percentile, a MAP and a pulse pressure as their own
+       measurement, and the Resting BP row captioned 120/80 'your entry'. The consumers in that
+       file already refuse on null — the producer never handed them one. The gate reads the ORIGIN,
+       the same shape `hrvdex-profile.js` measured for the Baevsky AP, and it is strictly narrower:
+       'you' and 'detected' are the reader's own, 'pop' and 'none' are ours. */
+    group('∅ PulseDex pxProfile — the three-tier cascade answered pop, and the gate reads the origin', 'pulsedex-overview · dex-profile · absence · §∅', function (T) {
+      var realm = env.realmGlobal || (typeof globalThis !== 'undefined' ? globalThis : null);
+      var px = realm && typeof realm.pxProfile === 'function' ? realm.pxProfile : null;
+      var P = env.DexProfile;
+      /* The browser lane does not co-load `pulsedex-overview.js` into the realm, so it reads the
+         file as TEXT alone. The source legs below therefore run in BOTH lanes, and the behavioural
+         half stands down where the producer is unreachable. Pinned in `tests/expected-skips.json`. */
+      var TERMS = ['age', 'weight', 'height', 'sbp', 'dbp'];
+      var behave = !!px && !!P && typeof P._setStore === 'function' && typeof P.setManual === 'function';
+      if (!behave) {
+        T.skip(
+          'pxProfile + the isolatable DexProfile store are wired into env',
+          'not co-loaded in this runner — ' + JSON.stringify({ pxProfile: typeof (realm && realm.pxProfile), setStore: !!(P && typeof P._setStore === 'function') })
+        );
+      }
+      if (behave) {
+        var mk = function () {
+          var m = {};
+          return {
+            getItem: function (k) {
+              return k in m ? m[k] : null;
+            },
+            setItem: function (k, v) {
+              m[k] = String(v);
+            },
+            removeItem: function (k) {
+              delete m[k];
+            }
+          };
+        };
+        var shape = function (p) {
+          return TERMS.map(function (f) {
+            return f + '=' + JSON.stringify(p[f]);
+          }).join(' ');
+        };
+
+        // ── CONTROL · the mechanism: get() resolves the population tier, so no default ever fires ──
+        P._setStore(mk());
+        var g0 = P.get();
+        T.eq(
+          'CONTROL · a pristine record resolves all five body terms to the population tier',
+          TERMS.map(function (f) {
+            return g0._origins[f];
+          }).join(','),
+          'pop,pop,pop,pop,pop'
+        );
+        T.ok(
+          'CONTROL · and each one carries an in-band number, so a `null` default could not fire',
+          TERMS.every(function (f) {
+            return typeof g0[f] === 'number' && isFinite(g0[f]) && g0[f] > 0;
+          }),
+          shape(g0)
+        );
+
+        // ── 1 · NOTHING ENTERED · every term the reader did not give reads null ───────────────────
+        var p0 = px();
+        T.eq('a pristine record hands the consumers five nulls, not the NHANES means', shape(p0), 'age=null weight=null height=null sbp=null dbp=null');
+
+        // ── 2 · ENTERED · the gate refuses nothing the reader measured ────────────────────────────
+        P._setStore(mk());
+        P.setManual('age', 30);
+        P.setManual('weight', 70);
+        P.setManual('height', 180);
+        P.setManual('sbp', 118);
+        P.setManual('dbp', 74);
+        T.eq('every entered term survives the gate at the value the reader typed', shape(px()), 'age=30 weight=70 height=180 sbp=118 dbp=74');
+
+        // ── 3 · ONE TERM ENTERED · the gate is per-field, not all-or-nothing ──────────────────────
+        P._setStore(mk());
+        P.setManual('sbp', 118);
+        T.eq('one entered term is kept and the other four stay absent', shape(px()), 'age=null weight=null height=null sbp=118 dbp=null');
+
+        // ── 4 · A TYPED ZERO · `n()` keeps a finite 0, and 0 cm renders `w / 0` as Infinity ───────
+        P._setStore(mk());
+        P.setManual('height', 0);
+        T.eq('a typed 0 height is refused, where it published an Infinity BMI', JSON.stringify(px().height), 'null');
+        T.eq('CONTROL · the arithmetic the refusal keeps out', 70 / (0 / 100) ** 2, Infinity);
+
+        // ── 5 · the population tier is untouched · the engine still holds its norms ───────────────
+        var pd = typeof P.popDefaults === 'function' ? P.popDefaults({ age: 42, sex: 'M' }) : null;
+        T.eq('the POP tier itself still answers 120/80, because the gate moved no norm', pd && pd.sbp + '/' + pd.dbp, '120/80');
+      }
+      // ── 6 · the source: the gate is on all five terms, and reads the origin ───────────────────
+      var ovw = (env.sources || {})['pulsedex-overview.js'] || '';
+      T.ok('ANTI-VACUITY · the DexProfile arm this group drives is in the source it reads', /const _entered = \(field\) => \{/.test(ovw), 'no _entered predicate in pulsedex-overview.js');
+      T.eq(
+        'each of the five body terms gates on the origin predicate',
+        TERMS.filter(function (f) {
+          return new RegExp('\\b' + f + ": _entered\\('" + f + "'\\) \\?").test(ovw);
+        }).join(','),
+        'age,weight,height,sbp,dbp'
+      );
+      T.ok(
+        "the predicate admits 'you' and 'detected' alone, with the positive-value test beside it",
+        /return \(r\.origin === 'you' \|\| r\.origin === 'detected'\) && n\(r\.v, 0\) > 0;/.test(ovw),
+        (ovw.match(/return \(r\.origin[^;]*;/) || ['no site'])[0]
+      );
+      T.ok(
+        'no path restores a population blood pressure as a default',
+        !/n\(p\.sbp,\s*1\d\d\)|n\(p\.dbp,\s*\d\d\)|v\('profSBP',\s*1\d\d\)|v\('profDBP',\s*\d\d\)/.test(ovw),
+        'a 120 / 78 default is back in pxProfile()'
+      );
+      T.ok('the DOM fallback path keeps an unentered systolic NULL', /sbp:\s*v\('profSBP',\s*null\)/.test(ovw), (ovw.match(/sbp:\s*v\('profSBP'[^)]*\)/) || ['no site'])[0]);
+      T.ok('the DOM fallback path keeps an unentered diastolic NULL', /dbp:\s*v\('profDBP',\s*null\)/.test(ovw), (ovw.match(/dbp:\s*v\('profDBP'[^)]*\)/) || ['no site'])[0]);
+
+      // ── 7 · the consumers: the two derived figures and the three rows ─────────────────────────
+      T.ok(
+        'MAP and pulse pressure each refuse without an entered pair',
+        /const map_ = hasBP \? Math\.round\(p\.dbp \+ \(p\.sbp - p\.dbp\) \/ 3\) : null;/.test(ovw) && /const pp = hasBP \? p\.sbp - p\.dbp : null;/.test(ovw),
+        (ovw.match(/const map_ = [^;]*;/) || ['no site'])[0]
+      );
+      T.ok(
+        '…and the pair test is the presence of both terms, never a positive-value test',
+        /const hasBP = p\.sbp != null && p\.dbp != null;/.test(ovw),
+        (ovw.match(/const hasBP = [^;]*;/) || ['no site'])[0]
+      );
+      T.ok("no row captions an absent figure 'your entry'", /di\('Resting BP', bpTxt, bpFml \|\| 'your entry'\)/.test(ovw), (ovw.match(/di\('Resting BP'[^\n]*/) || ['no site'])[0]);
+      T.ok(
+        'the three blood-pressure rows take one absent-reason line, which names what to enter',
+        /const bpFml = hasBP \? null : 'enter your resting blood pressure';/.test(ovw),
+        (ovw.match(/const bpFml = [^;]*;/) || ['no site'])[0]
+      );
+      T.eq(
+        'each of the three rows reads a refusing text term, not bare arithmetic',
+        ["di('MAP', mapTxt,", "di('Pulse pressure', ppTxt,", "di('Resting BP', bpTxt,"].filter(function (f) {
+          return ovw.indexOf(f) >= 0;
+        }).length,
+        3
+      );
+      T.eq('CONTROL · the concatenation the refusal keeps out', null + '/' + null, 'null/null');
+      T.eq('CONTROL · and the MAP a default pair published', Math.round(80 + (120 - 80) / 3), 93);
     });
 
     /* ── THE NORM BUTTONS — A POPULATION MEAN IS NOT A USER ENTRY (§∅) ──────────────────────────

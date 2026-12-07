@@ -34,6 +34,26 @@ function pxProfile() {
       const x = parseFloat(val);
       return isFinite(x) ? x : d;
     };
+    /* §∅ — THE `null` DEFAULT ABOVE IS DEAD ON THIS ARM, SO THE GATE READS THE ORIGIN.
+       `DP.get()` resolves EVERY field through the three-tier cascade, and the population tier
+       answers last. Measured on an empty record: age 42, weight 89.8 kg, height 176.5 cm,
+       sbp 120 and dbp 80, each with `_origins` 'pop'. So `n(p.age, null)` never saw an absent
+       value to default — it got the NHANES mean, and the reader read a BMI, a BSA, an IBW, a BMR,
+       a Tanaka HRmax, a Cooper percentile, a MAP and a pulse pressure as their own measurement.
+       The Resting BP row captioned 120/80 'your entry'. The consumers below already refuse on
+       null; this predicate is the half that was missing. `elevation` needed none, because its
+       population tier is itself null. The same shape HRVDex measured in `hrvdex-profile.js`:
+       'you' and 'detected' are the reader's own, 'pop' and 'none' are ours, and the positive
+       test stays because `n()` keeps a typed 0 and a 0 height renders `75 / 0` as Infinity. */
+    const _entered = (field) => {
+      let r;
+      try {
+        r = DP.resolve(field);
+      } catch {
+        return false;
+      }
+      return (r.origin === 'you' || r.origin === 'detected') && n(r.v, 0) > 0;
+    };
     // Detected handoff into COMPUTE (PROFILE-HANDOFF-BRIEF §1): manual wins; else a value
     // DETECTED from a loaded recording (origin==='detected'); else 0 ⇒ node auto.
     const detOr0 = (field) => {
@@ -47,12 +67,12 @@ function pxProfile() {
          40-year-old's Tanaka HRmax, and 78 kg / 176 cm published a BMI, a BSA and a BMR, for a
          reader who entered nothing. Each figure then read as that reader's own measurement, and
          no surface said which term was assumed. The consumers refuse instead. */
-      age: n(p.age, null),
+      age: _entered('age') ? n(p.age, null) : null,
       sex: p.sex === 'F' ? 'F' : 'M',
-      weight: n(p.weight, null),
-      height: n(p.height, null),
-      sbp: n(p.sbp, 120),
-      dbp: n(p.dbp, 78),
+      weight: _entered('weight') ? n(p.weight, null) : null,
+      height: _entered('height') ? n(p.height, null) : null,
+      sbp: _entered('sbp') ? n(p.sbp, null) : null,
+      dbp: _entered('dbp') ? n(p.dbp, null) : null,
       vo2gt: detOr0('vo2'),
       hrmax: n(man.hrMax, 0) > 0 ? n(man.hrMax, 0) : 0,
       rhr: detOr0('hrRest'),
@@ -72,8 +92,8 @@ function pxProfile() {
     sex: sx ? sx.value : 'M',
     weight: v('profWeight', null),
     height: v('profHeight', null),
-    sbp: v('profSBP', 120),
-    dbp: v('profDBP', 78),
+    sbp: v('profSBP', null), // §∅ — absent ≠ a population mean, the same rule as the path above
+    dbp: v('profDBP', null), // §∅ — absent ≠ a population mean, the same rule as the path above
     vo2gt: v('profVO2', 0),
     hrmax: v('profHRmax', 0),
     rhr: v('profRHR', 0),
@@ -390,8 +410,10 @@ function renderProfileDerivedPx() {
   const ibw = p.height == null ? null : ibwRaw;
   // entered HRmax, else Tanaka (matches VO₂ calc); with no age entered there is no Tanaka to give
   const hrmax = p.hrmax > 0 ? Math.round(p.hrmax) : p.age == null ? null : Math.round(208 - 0.7 * p.age);
-  const map_ = Math.round(p.dbp + (p.sbp - p.dbp) / 3);
-  const pp = p.sbp - p.dbp;
+  // §∅ — no entered pair, no MAP and no pulse pressure; a default pair would publish both
+  const hasBP = p.sbp != null && p.dbp != null;
+  const map_ = hasBP ? Math.round(p.dbp + (p.sbp - p.dbp) / 3) : null;
+  const pp = hasBP ? p.sbp - p.dbp : null;
   const bmrRaw = p.sex === 'M' ? Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age + 5) : Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age - 161);
   const bmr = hasWH && p.age != null ? bmrRaw : null;
   const vo2abs = p.vo2gt > 0 && p.weight != null ? ((p.vo2gt * p.weight) / 1000).toFixed(2) : '—';
@@ -509,6 +531,11 @@ function renderProfileDerivedPx() {
   const bmrTxt = bmr == null ? '—' : bmr + ' kcal';
   const bmrFml = bmr == null ? 'enter age, weight and height' : 'Mifflin: 10·w+6.25·h−5·a' + (p.sex === 'M' ? '+5' : '−161');
   const hrmaxTxt = hrmax == null ? '—' : hrmax + ' bpm';
+  // §∅ — one absent-reason line serves all three BP rows, so no row captions a figure nobody entered
+  const bpFml = hasBP ? null : 'enter your resting blood pressure';
+  const mapTxt = map_ == null ? '—' : map_ + ' mmHg';
+  const ppTxt = pp == null ? '—' : pp + ' mmHg';
+  const bpTxt = hasBP ? p.sbp + '/' + p.dbp : '—';
   const hrmaxFml = p.hrmax > 0 ? 'your entry' : p.age == null ? 'enter age, or your own HRmax' : 'Tanaka: 208−0.7·' + p.age;
   const vo2absFml = p.vo2gt > 0 ? (p.weight == null ? 'enter weight' : 'VO₂·weight/1000 = ' + p.vo2gt + '·' + p.weight + '/1000') : 'enter VO₂max ground truth';
   const bandFml =
@@ -521,9 +548,9 @@ function renderProfileDerivedPx() {
     grp(
       'Cardiovascular',
       di('HRmax', hrmaxTxt, hrmaxFml) +
-        di('MAP', map_ + ' mmHg', 'DBP + ⅓(SBP−DBP)') +
-        di('Pulse pressure', pp + ' mmHg', 'SBP − DBP = ' + p.sbp + '−' + p.dbp) +
-        di('Resting BP', p.sbp + '/' + p.dbp, 'your entry')
+        di('MAP', mapTxt, bpFml || 'DBP + ⅓(SBP−DBP)') +
+        di('Pulse pressure', ppTxt, bpFml || 'SBP − DBP = ' + p.sbp + '−' + p.dbp) +
+        di('Resting BP', bpTxt, bpFml || 'your entry')
     ) +
     grp(
       'Respiratory / fitness',
