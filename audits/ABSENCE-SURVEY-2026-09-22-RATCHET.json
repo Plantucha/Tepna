@@ -1,4 +1,4 @@
 {
-  "_README": "The ABSENCE-SURVEY drain ceiling: the open count, held EQUAL to audits/ABSENCE-SURVEY-2026-09-22-STATE.json counts.open by `npm run verify:absence` (tools/absence-ledger.mjs --ratchet). Lower it in the PR that closes findings; it never rises.",
-  "open": 80
+  "_README": "The ABSENCE-SURVEY drain ceiling: the open count, held EQUAL to audits/ABSENCE-SURVEY-2026-09-22-STATE.json counts.open by `npm run verify:absence` (tools/absence-ledger.mjs --ratchet). Lower it in the PR that closes findings; it never rises. RAISED ONCE, 2026-12-07, from 80 to 82 by fleet decision (board #13759): two positions each held two hand-reads, and the ledger could key one state per position, so each unresolved half now carries its own row. A measured defect the ledger could not hold is not a regression.",
+  "open": 82
 }
