@@ -52316,6 +52316,67 @@
       T.ok('A10 control · a scored epoch carrying a stale reason is not drawn as unscored', !/x-reason/.test(tl2), tl2.slice(0, 200));
     });
 
+    /* ESA-1 (row 2026-12-06-eegdex-sleep-architecture-has-no-scored-count-floor, Kestrel ruling
+       #13662 leg two) — the EEGDex summary names the epochs it scored beside TST and SE. `% Analyzable`
+       printed the whole-night epoch count and the SE tile printed no count at all, so a share over one
+       scored epoch of 960 read like a share over the night. One builder draws the three sub-lines for
+       the summary and the self-ingest review, and an uncounted population reads `\u2014`, never `0`. */
+    group('EEGDex ESA-1 — the summary names the epochs it scored beside TST and SE', 'eegdex · ESA-1 · scored-count', function (T) {
+      var U = env.EEGUI;
+      if (!U || !U.scoredSubs || !U.renderSummary) {
+        T.ok('env.EEGUI publishes scoredSubs', false, 'eegdex-render.js is missing the builder');
+        return;
+      }
+      var full = U.scoredSubs({ nEpochs: 120, quality: { scoredEpochs: 110 } }, 30);
+      T.eq('A1 · the analyzable sub-line names the scored count over the night', full.analyzable, '110 of 120 epochs scored');
+      T.eq('A1 · the SE sub-line names the population it divides by', full.SE, 'of 110 scored epochs, not of the span');
+      T.eq('A1 · the TST sub-line names the epoch length and the scored count', full.TST, 'sleep epochs \u00d7 30 s, of 110 scored');
+      var one = U.scoredSubs({ nEpochs: 960, quality: { scoredEpochs: 1 } }, 30);
+      T.eq('A2 · one scored epoch of 960 reads as one', one.SE, 'of 1 scored epochs, not of the span');
+      var none = U.scoredSubs({ nEpochs: 960, quality: { scoredEpochs: 0 } }, 30);
+      T.eq('A3 · a night that scored nothing reads 0, which is a measured count', none.analyzable, '0 of 960 epochs scored');
+      var unk = U.scoredSubs({ nEpochs: 960, quality: {} }, 30);
+      T.eq('A3 · an UNCOUNTED population is a dash and never a zero', unk.analyzable, '\u2014 of 960 epochs scored');
+      T.eq('A3 · …and the SE sub-line carries the same dash', unk.SE, 'of \u2014 scored epochs, not of the span');
+      var bare = U.scoredSubs(null, null);
+      T.eq('A4 · no summary at all fabricates no count and no epoch length', bare.TST, 'sleep epochs \u00d7 \u2014 s, of \u2014 scored');
+      /* THE READER'S OWN SENTENCE. The tile strip is what the row complained about, so one leg reads
+         the rendered grid and not the builder. */
+      var g = U.renderSummary.constructor('return this')(),
+        dsc = Object.getOwnPropertyDescriptor(g, 'document');
+      if (dsc && !dsc.writable && !dsc.set) {
+        T.skip('the render reads a stubbed document', 'Node lane only — the browser runs the render in a window whose document accepts no stub');
+        return;
+      }
+      var els = { egKpiGrid: { innerHTML: '' }, egStatus: { textContent: '' } },
+        had = Object.prototype.hasOwnProperty.call(g, 'document'),
+        prev = g.document;
+      g.document = {
+        getElementById: function (id) {
+          return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
+        }
+      };
+      try {
+        U.renderSummary({
+          ok: true,
+          architecture: { TST: 0.5, SE: 50 },
+          architectureAbsence: {},
+          bands: {},
+          spindles: {},
+          hypnogram: [],
+          epochSec: 30,
+          nEpochs: 120,
+          quality: { analyzablePct: 91.7, scoredEpochs: 110 }
+        });
+      } finally {
+        if (had) g.document = prev;
+        else delete g.document;
+      }
+      var grid = els.egKpiGrid.innerHTML;
+      T.ok('A5 · the grid the reader sees carries the scored count', /110 of 120 epochs scored/.test(grid), grid.slice(0, 400));
+      T.ok('A5 · …and the SE tile names its population there too', /of 110 scored epochs, not of the span/.test(grid), grid.slice(0, 400));
+    });
+
     group('EEGDex EE-1 — the architecture counts scored epochs, a flat run crosses the epoch edge, the render states the refusal', 'eegdex · EE-1 · absence', function (T) {
       var D = env.EEGDSP,
         U = env.EEGUI;
