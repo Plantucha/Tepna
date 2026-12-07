@@ -83,6 +83,18 @@ const T0 = Date.UTC(2026, 10, 2, 23, 0, 0); // floating 2026-11-02 23:00:00
   throws(() => toViewerCsv({ stages: [null, null], epochSec: 30, startMs: T0 }), /no scored epoch/, 'the viewer CSV refuses the same night one line before it reads minutes.Wake');
 }
 
+// ── EVX-1 (Shrike 350 B1) · a null epoch inside a wake bout never starts a second awakening ──
+{
+  const h = { startMs: T0, epochSec: 30, stages: ['Light', 'Wake', 'Wake', null, 'Wake', 'Wake', 'Deep'], confidence: null };
+  const s = summarize(h);
+  ok(s.awakenings === 1, 'EVX-1 · Wake, Wake, null, Wake, Wake is one bout, not two — got ' + s.awakenings);
+  ok(s.awakeningsUnscoredEpochs === 1, 'EVX-1 · …and the count states the one unscored epoch it spans — got ' + s.awakeningsUnscoredEpochs);
+  ok(summarize({ ...h, stages: ['Light', null, 'Wake', 'Deep'] }).awakenings === 1, 'EVX-1 · control · sleep, null, Wake still counts one awakening');
+  ok(summarize({ ...h, stages: ['Light', 'Wake', 'Deep', 'Wake', 'Deep'] }).awakenings === 2, 'EVX-1 · control · two scored bouts stay two');
+  ok(summarize({ ...h, stages: ['Light', 'Wake', 'Deep', 'Wake', 'Deep'] }).awakeningsUnscoredEpochs === 0, 'EVX-1 · control · a fully scored span states 0 unscored epochs');
+  ok(summarize({ ...h, stages: ['Wake', null, 'Wake'] }).awakeningsUnscoredEpochs === null, 'EVX-1 · no sleep onset ⇒ the span is null, never 0');
+}
+
 // ── the viewer raster: 5-min epochs → ten 30 s slots each, null → 0 ──
 {
   const h = fromEpochList(

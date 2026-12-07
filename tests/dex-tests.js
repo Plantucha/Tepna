@@ -51227,6 +51227,14 @@
       T.eq('the host stamp passes through as text', lines[1].split(';')[0], '2026-11-18T22:00:00.000');
       T.eq('every step is one sample across 10 folds of the tick', even(clean), 0);
       T.eq('nothing lost, no re-anchor, no repeat', tally(clean), '[60,0,0,0]');
+      // EVX-1 (Shrike 351 A2) · a step with no host stamp cannot check the 8-bit loss count
+      T.eq('EVX-1 · every step had a host stamp, so no step is unverified', clean.info.unverifiedSteps, 0);
+      var blindNull = function () {
+        return null;
+      };
+      var blind = new M.OpticsPpg({ hostMs: blindNull });
+      blind.push(file(60));
+      T.eq('EVX-1 · with no host stamp, each of the 59 record steps is unverified', blind.finish().info.unverifiedSteps, 59);
       T.eq('an optical record of the other size answers no sample', M.optics4({ tag: M.TAG_OPTICS, data: new Uint8Array(40) }), null);
 
       /* The device writes a record that starts just before a fold as a NEGATIVE time. Read unsigned, the
@@ -168378,6 +168386,117 @@
           var halfBand = exportWith({ glucoseTargetLo: 'you', glucoseTargetHi: 'pop' }, 80, 180);
           T.eq('347 · each bound answers for itself', JSON.stringify(halfBand.profile.targetRangeMgdl), '[80,null]');
           T.eq('347 · …and the other bound is disclosed as the default', JSON.stringify(halfBand.assumedDefaults.targetRangeMgdl), '[null,180]');
+        }
+      }
+    );
+
+    /* EVX-1 · four absence findings (Shrike 341 A2, 350 B1, 351 A2, 355 A1). In each one an absent input
+       reached a value: a seam inside a coupling window, an unsigned LED counted as agreeing, and a Muse
+       loss tally that no surface read. 350 B1 is in tests/hypno-export-tests.mjs; the OpticsPpg count is
+       in the MuseFrame optics group, beside the file builder it needs. */
+    group(
+      'EVX-1 — a seam, an unsigned channel and a link loss each reach the reader as absent',
+      'event-coupling · integrator-dsp · consensus-dissent · muse-frame · ppgdex-app · absence · ∅ · evx1',
+      function (T) {
+        var read = function (name) {
+          var src = (env.sources && env.sources[name]) || '';
+          if (!src && typeof require === 'function') {
+            try {
+              src = require('fs').readFileSync(name, 'utf8');
+            } catch {}
+          }
+          return src;
+        };
+        // ── 341 A2 · a seam splits the coverage span it falls in ────────────────────────────────
+        var EC = env.EventCoupling;
+        if (!EC || typeof EC.coupling !== 'function') {
+          T.skip('EventCoupling wired', 'event-coupling.js not co-loaded in this lane');
+        } else {
+          var S0 = Date.UTC(2026, 5, 13, 23, 0, 0),
+            A = [],
+            B = [],
+            i;
+          for (i = 0; i < 40; i++) {
+            A.push({ tMs: S0 + i * 90000 + 30000 });
+            B.push({ tMs: S0 + i * 90000 + 35000 });
+          }
+          var cov = [[S0, S0 + 40 * 90000]];
+          var seamAt = S0 + 20 * 90000 + 32000; // inside A[20]'s window, between it and its B
+          var base = EC.coupling(A, B, { window: [0, 10000], coverage: cov });
+          var cut = EC.coupling(A, B, { window: [0, 10000], coverage: cov, seams: [seamAt] });
+          T.eq('341 · control · with no seam list, all 40 A-events are eligible', base.n, 40);
+          T.eq('341 · …and `seams` reads null (unknown), never 0', base.seams, null);
+          T.eq('341 · a seam inside a hit window takes that event out of the count', cut.n, 39);
+          T.eq('341 · …as excluded, never as a miss', cut.excluded, base.excluded + 1);
+          T.eq('341 · …and the result counts the one seam that cut the coverage', cut.seams, 1);
+          T.eq('341 · an empty seam list is a measured 0', EC.coupling(A, B, { window: [0, 10000], coverage: cov, seams: [] }).seams, 0);
+          T.eq('341 · a non-finite entry is no cut', EC.coupling(A, B, { window: [0, 10000], coverage: cov, seams: [NaN, null] }).n, 40);
+          T.eq('341 · a seam outside the coverage cuts nothing', EC.coupling(A, B, { window: [0, 10000], coverage: cov, seams: [S0 - 1000] }).seams, 0);
+        }
+        // ── 341 A2 · the Integrator's coupling block honours the recorded-seam channel ──────────
+        var FAg = env.fuseApneaEvents,
+          Ag = env.adaptEnvelopeNode,
+          tw = env.apneaNullTwins;
+        if (typeof FAg !== 'function' || typeof Ag !== 'function' || typeof tw !== 'function') {
+          T.skip('fuseApneaEvents + adaptEnvelopeNode + apneaNullTwins wired', 'not co-loaded in this lane');
+        } else {
+          var recsOf = function () {
+            return tw().coupled.map(function (x) {
+              return Ag(x.json, x.node, x.node)[0];
+            });
+          };
+          var clean = FAg(recsOf(), 120000, {});
+          T.ok(
+            '341 · control · a seam-free night measures a coupling',
+            !!(clean && clean.coupling && clean.coupling.refused === undefined && typeof clean.coupling.lift === 'number'),
+            clean && clean.coupling
+          );
+          var seamed = recsOf();
+          seamed[0].seams = 1;
+          var fs1 = FAg(seamed, 120000, {});
+          T.eq('341 · a rec with a recorded seam refuses the coupling by name', fs1.coupling && fs1.coupling.refused, 'clock-seam');
+          T.eq('341 · …with no lift and no verdict', [fs1.coupling.lift, fs1.coupling.usable, fs1.coupling.real], [null, false, false]);
+          T.eq('341 · …and it names the node that recorded the seam', fs1.coupling.seamNodes, [seamed[0].node]);
+          var zero = recsOf();
+          zero[0].seams = 0;
+          T.ok('341 · control · a measured 0 seams keeps the coupling', FAg(zero, 120000, {}).coupling.refused === undefined);
+        }
+        // ── 355 A1 · an unsigned channel takes no part in an agreement ─────────────────────────
+        var CD = env.ConsensusDissent;
+        if (!CD || typeof CD.shapeOf !== 'function') {
+          T.skip('ConsensusDissent wired', 'consensus-dissent.js not co-loaded in this lane');
+        } else {
+          T.eq('355 · one signed channel of three has nobody to agree with', CD.shapeOf([1, null, null], 0), 'alone');
+          T.eq('355 · two signed and one unsigned stay unanimous over the signed pair', CD.shapeOf([1, 1, null], 0), 'unanimous');
+          var st2 = CD.stampOf([1, 1, null], 0, 0);
+          T.eq('355 · …and the stamp counts 2 signed of 3 channels', [st2.signed, st2.channels], [2, 3]);
+          T.eq('355 · control · three signed channels are 3 signed of 3', CD.stampOf([1, 1, 1], 0, 0).signed, 3);
+          T.eq('355 · control · no signed channel stays unsigned', CD.shapeOf([null, null, null], 0), 'unsigned');
+        }
+        var stn = read('sensor-trio-night.js');
+        if (stn) {
+          T.eq('355 · the page counts the LEDs that signed, and names the rest', stn.split("' LEDs signed and agree, '").length - 1, 1);
+          T.eq("355 · …and an 'alone' with one signed LED of several says so", stn.split("' LEDs signed — nobody to agree with'").length - 1, 1);
+        }
+        // ── 351 A2 · the Muse loss tally reaches the result line ────────────────────────────────
+        var app = read('ppgdex-app.js');
+        if (app) {
+          var k0 = app.indexOf('  function museLossNote(name, info) {');
+          var k1 = k0 >= 0 ? app.indexOf('\n  }\n', k0) : -1;
+          T.ok('351 · ppgdex-app declares museLossNote', k0 >= 0 && k1 > k0);
+          if (k0 >= 0 && k1 > k0) {
+            var mln = new Function(app.slice(k0, k1 + 4) + '\nreturn museLossNote;')();
+            T.eq(
+              '351 · each loss count above 0 reaches the note',
+              mln('a_RAW.txt', { lostRecords: 3, refusedRows: 0, unparsable: 1, unverifiedSteps: 0 }),
+              'a_RAW.txt: 3 lost records, 1 unparsable row'
+            );
+            T.eq('351 · a step with no host stamp is named with what it cannot see', mln('b', { lostRecords: 0, unverifiedSteps: 1 }), 'b: 1 record step with no host stamp to check a loss of 256');
+            T.eq('351 · control · a clean tally writes no note', mln('c', { lostRecords: 0, refusedRows: 0, unparsable: 0, unverifiedSteps: 0 }), null);
+            T.eq('351 · an absent tally writes no note, never a clean claim', mln('d', undefined), null);
+          }
+          T.eq('351 · the loader reads the tally of each Muse file', app.split('museLossNote(f.name, got.info)').length - 1, 1);
+          T.eq('351 · …and the result line prints it', app.split("if (museLoss.length) msg += ' Muse link loss: '").length - 1, 1);
         }
       }
     );
