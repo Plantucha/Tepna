@@ -144,7 +144,10 @@ export function censusVerdict(pattern, rows, { commit = null, commitReason = nul
     population: { checked: counted.length, eligible: rows.length, excluded },
     /* The PASS test is `counted.length >= 1`; an uncounted root is EXCLUDED with its reason, so the bar says that and not `eq rows.length`. */
     criterion: { name: 'documented_roots_counted_at_least_one', threshold: 1, unit: 'roots', direction: 'gte' },
-    result: status === 'NOT_RUN' ? null : { pattern, files: total, summedRoots: summed.length, byRoot: rows },
+    /* MTX-2c · `partialRoots` counts the SUMMED roots whose walk printed a prefix and then failed.
+       A reader of the object alone could not tell a count from a lower bound, because the number
+       looked the same either way. Zero is a measured zero here: every summed root walked whole. */
+    result: status === 'NOT_RUN' ? null : { pattern, files: total, summedRoots: summed.length, partialRoots: summed.filter((r) => r.partial === true).length, byRoot: rows },
     evidence: ['tools/corpus-scope.mjs', DOC],
     reason,
     producedBy: producedByOf('tools/corpus-scope.mjs', commit, commitReason)
@@ -369,7 +372,18 @@ export function nightCensusVerdict(rows, { commit = null, commitReason = null, r
     result:
       status === 'NOT_RUN'
         ? null
-        : { directories, distinctNames: sorted.length, summedRoots: summed.length, depth, rule, earliest: sorted[0] ?? null, latest: sorted[sorted.length - 1] ?? null, byRoot: rows },
+        : {
+            directories,
+            distinctNames: sorted.length,
+            summedRoots: summed.length,
+            /* MTX-2c · see `censusVerdict`: a partial walk is a lower bound, and the object says so. */
+            partialRoots: summed.filter((r) => r.partial === true).length,
+            depth,
+            rule,
+            earliest: sorted[0] ?? null,
+            latest: sorted[sorted.length - 1] ?? null,
+            byRoot: rows
+          },
     evidence: [tool, DOC],
     reason,
     producedBy: producedByOf(tool, commit, commitReason)
