@@ -195,7 +195,11 @@ console.log(`\ncorpus: ${rows.length} nights · total simultaneous s = ${base.re
    by name, and this is its sibling — the root exists and carries nothing this tool can read. */
 if (!base.length) {
   const empty = populationVerdict(popBefore, snapshotNights(DIR), { tool: TOOL, evidence: [TOOL] });
-  console.log(`population: ${empty.status} — ${empty.population.checked} night(s) covered of ${empty.population.eligible}`);
+  /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+     `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+     counts the nights that STAYED in the root between the two snapshots, and never the nights this
+     run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+  console.log(`root stability: ${empty.status} — ${empty.population.checked} of ${empty.population.eligible} night(s) stayed in the root through the run`);
   /* §🧾 An EXIT PATH is where a machine reader needs the object most: this one refuses, and the
      sentence alone gave no consumer the reason in a form it could test. */
   console.log('POPULATION ' + JSON.stringify(empty));
@@ -329,7 +333,9 @@ for (const [lab, pred] of [
 /* The population closes where the work ends, never where it opened: a night that arrived or left
    while sections A through H ran is the difference between one corpus and two. */
 const population = populationVerdict(popBefore, snapshotNights(DIR), { tool: TOOL, evidence: [TOOL] });
-console.log(`\npopulation: ${population.status} — ${population.population.checked} night(s) covered of ${population.population.eligible}${population.reason ? ` · ${population.reason}` : ''}`);
+console.log(
+  `\nroot stability: ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s) stayed in the root through the run${population.reason ? ` · ${population.reason}` : ''}`
+);
 const rl = ruleLine(population);
 if (rl) console.log(rl);
 /* §🧾 THE OBJECT IS THE API, THE PROSE IS THE EXPLANATION. The window sweep above reports its

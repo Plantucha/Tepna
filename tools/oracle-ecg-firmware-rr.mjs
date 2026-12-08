@@ -1154,7 +1154,11 @@ function gitCommit() {
    the one that drifts unseen is the one nobody runs (row
    2026-10-21-the-reference-validation-population-path-runs-on-no-box-here). */
 function printPopulation(v, union, pairs) {
-  if (v) console.log(`\n  population: ${v.status} — ${v.population.checked} night(s) covered of ${v.population.eligible}${v.reason ? ` · ${v.reason}` : ''}`);
+  /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+     `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+     counts the nights that STAYED in the root between the two snapshots, and never the nights this
+     run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+  if (v) console.log(`\n  root stability: ${v.status} — ${v.population.checked} of ${v.population.eligible} night(s) stayed in the root through the run${v.reason ? ` · ${v.reason}` : ''}`);
   else console.log(`\n  population: ${dirs(union.n)} offered under ${union.root}${union.ok ? '' : ` · ${union.reason}`}`);
   const rl = ruleLine(v && v.result ? v : { result: { rule: union.rule, ruleRejectedNightShaped: union.rejectedNightShaped, ruleAdmittedNonNight: union.admittedNonNight } });
   if (rl) console.log(rl);

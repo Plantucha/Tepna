@@ -193,7 +193,14 @@ function main() {
     );
   }
   /* The text run says it too. A population that moved under a table nobody re-read is the defect. */
-  console.log(`\npopulation: ${population.status} — ${population.population.checked} night(s) covered of ${population.population.eligible}` + (population.reason ? `\n  ${population.reason}` : ''));
+  /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+     `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+     counts the nights that STAYED in the root between the two snapshots, and never the nights this
+     run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+  console.log(
+    `\nroot stability: ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s) stayed in the root through the run` +
+      (population.reason ? `\n  ${population.reason}` : '')
+  );
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
 }

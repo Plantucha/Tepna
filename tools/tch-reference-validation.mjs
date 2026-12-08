@@ -64,7 +64,11 @@ const EN = process.env.DEX_ECG_NIGHTLY || '/run/media/michal/647A504F7A50205A/Ec
    (RESIDUE 2026-10-21-the-reference-validation-population-path-runs-on-no-box-here). ONE printer,
    called from both paths, so the two cannot drift apart again. */
 function printPopulation(v, snap) {
-  console.log(`\n  population: ${v.status} — ${v.population.checked} night(s) covered of ${v.population.eligible}${v.reason ? ` · ${v.reason}` : ''}`);
+  /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+     `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+     counts the nights that STAYED in the root between the two snapshots, and never the nights this
+     run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+  console.log(`\n  root stability: ${v.status} — ${v.population.checked} of ${v.population.eligible} night(s) stayed in the root through the run${v.reason ? ` · ${v.reason}` : ''}`);
   /* `ruleLine` formats three fields. A refusal has no before/after comparison, so it hands over the
      snapshot's own copies rather than inventing a `result` the run never produced. */
   const rl = ruleLine(v.result ? v : { result: { rule: snap.rule, ruleRejectedNightShaped: snap.rejectedNightShaped, ruleAdmittedNonNight: snap.admittedNonNight } });

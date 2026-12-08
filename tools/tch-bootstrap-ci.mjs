@@ -303,7 +303,13 @@ for (const [i, j] of [
 /* The replicates above resample the nights this run loaded, so the population closes here rather
    than where it opened. */
 const population = populationVerdict(popBefore, snapshotNights(TRIO), { tool: TOOL, evidence: [TOOL] });
-console.log(`\n  population: ${population.status} — ${population.population.checked} night(s) covered of ${population.population.eligible}${population.reason ? ` · ${population.reason}` : ''}`);
+/* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+   `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+   counts the nights that STAYED in the root between the two snapshots, and never the nights this
+   run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+console.log(
+  `\n  root stability: ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s) stayed in the root through the run${population.reason ? ` · ${population.reason}` : ''}`
+);
 const rl = ruleLine(population);
 if (rl) console.log('  ' + rl);
 /* §🧾 THE OBJECT IS THE API, THE PROSE IS THE EXPLANATION. The interval above reports the scope it
