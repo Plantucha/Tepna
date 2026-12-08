@@ -16,7 +16,7 @@
  * THE AUDIT ALSO FOUND WHY. Every one of those tools hand-rolled its own ternary, and the tree holds
  * at least four maps that disagree:
  *
- *     tools/archive-manifest.mjs:917              PASS ? 0 : NOT_RUN ? 2 : 1
+ *     tools/archive-manifest.mjs:1099             PASS ? 0 : NOT_RUN ? 2 : 1
  *     tools/measurement-emitter-perf-oxydex.mjs:441   FAIL ? 1 : NOT_RUN ? 2 : 0
  *     tools/flag-exit-drive.mjs:577               PASS ? 0 : UNKNOWN ? 2 : 1
  *     tools/board-share.mjs:409                   FAIL ? 1 : 0
