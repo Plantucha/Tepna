@@ -35630,6 +35630,29 @@
       T.eq('an unreadable stream is not a verdict about a clock', DS.classifyStability({ ok: false }), 'unreadable');
       T.eq('a short but independent stream is only THEN too short', DS.classifyStability({ ok: true, drawn: false, independent: true, stability: { taus: 9 }, spanMin: 1 }), 'too-short');
 
+      /* 🔴 A FIELD MEASURED OVER NOTHING IS NULL, AND NULL IS NOT A PASS (§∅; report 459.3).
+         `drawn` read `false` whenever the walk counted no adjacent device delta at all, so the check
+         that exists to disqualify a drawn axis reported a pass over an empty population. Each leg
+         carries its control, or a repair that refuses every stream would read as green. */
+      T.eq('a modal share over ZERO advancing pairs is null, never false', DS.drawnFromPairs(0, 0), null);
+      T.eq('CONTROL · a counter whose deltas are all identical still reads DRAWN', DS.drawnFromPairs(100, 100), true);
+      T.eq('CONTROL · a jittering counter still reads not-drawn', DS.drawnFromPairs(1, 100), false);
+      T.eq('a drawn share measured over NO pair refuses by name', DS.classifyStability({ ok: true, drawn: null, independent: true, stability: { taus: 9 }, spanMin: 99 }), 'drawn-undetermined');
+      T.eq('…and so does a row that carries no `drawn` field at all', DS.classifyStability({ ok: true, independent: true, stability: { taus: 9 }, spanMin: 99 }), 'drawn-undetermined');
+      T.eq('CONTROL · a share measured over real pairs still reads stability', DS.classifyStability({ ok: true, drawn: false, independent: true, stability: { taus: 9 }, spanMin: 99 }), 'stability');
+      T.eq('an ABSENT `independent` is not a second clock either', DS.classifyStability({ ok: true, drawn: false, stability: { taus: 9 }, spanMin: 99 }), 'second-clock-undetermined');
+
+      /* THE LABEL NAMES THE τ THE READINGS WERE TAKEN AT (report 459.2). `sigmaAtRefTau` admits the
+         nearest octave point within a factor of REF_TAU_TOLERANCE, so a per-device median can pool a
+         128 s reading with a 512 s one — and `σ_y(256 s)` beside it asserts a τ nothing was read at. */
+      var tauMix = DS.refTauPopulation([{ refSigma: { tau: 128 } }, { refSigma: { tau: 512 } }, { refSigma: { tau: 512 } }]);
+      T.eq('three readings over two τ are counted as three', tauMix.n, 3);
+      T.eq('…and the count AT each τ rides with them', tauMix.bySec['512'], 2);
+      T.ok('a pooled median says POOLED and names every τ', /pooled/.test(DS.refTauLabel(tauMix)) && /128s×1/.test(DS.refTauLabel(tauMix)), DS.refTauLabel(tauMix));
+      T.eq('CONTROL · readings that DO share τ keep the plain label', DS.refTauLabel(DS.refTauPopulation([{ refSigma: { tau: 256 } }])), 'σ_y(256s)');
+      T.eq('one reading at 128 s is labelled 128 s, never the reference τ', DS.refTauLabel(DS.refTauPopulation([{ refSigma: { tau: 128 } }])), 'σ_y(128s)');
+      T.eq('no reading at all falls back to the reference τ it reached nothing at', DS.refTauLabel(DS.refTauPopulation([])), 'σ_y(256s)');
+
       /* THE COMMON-τ READ. A curve that does not reach the reference must drop OUT of the comparison,
          never contribute its own longest point — the assertion that must fail if someone "helpfully"
          falls back to the nearest available τ. */
@@ -35655,6 +35678,20 @@
       var cv = DS.crystalVerdict(h10);
       T.eq('a 132 ppm raw spread explained by its own error bars IS a crystal', cv.verdict, 'crystal');
       T.ok('…and the weighted rate is carried by the precise fragment, not the mean of six', Math.abs(cv.weightedPpm + 21.0) < 1.0, String(cv.weightedPpm));
+
+      /* A RATE-LESS FRAGMENT IS NAMED, NEVER READ AS 0 ppm (report 459.3, minor). The global
+         `isFinite` coerces its argument, so `isFinite(null)` is true and an absent rate joined the
+         spread as a perfect one. The controls pin the other half: a measured 0 ppm is a reading. */
+      var withNull = DS.crystalVerdict([
+        { ppm: -20.3, ppmUncertainty: 2 },
+        { ppm: -19.1, ppmUncertainty: 2 },
+        { ppm: null, ppmUncertainty: 2 }
+      ]);
+      T.eq('a null rate leaves the spread rather than entering it as 0 ppm', withNull.n, 2);
+      T.eq('…and the offer it arrived in is still named', withNull.offered, 3);
+      T.eq('…with the drop counted', withNull.dropped, 1);
+      T.eq('CONTROL · a measured 0 ppm stays a reading', DS.crystalVerdict([0, 0.4, -0.3]).n, 3);
+      T.eq('CONTROL · …and that offer drops nothing', DS.crystalVerdict([0, 0.4, -0.3]).dropped, 0);
 
       /* …and the mirror assertion, without which the fix above would merely have disabled the check:
          fragments disagreeing far BEYOND their error bars must still be refused. */
