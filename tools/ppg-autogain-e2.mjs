@@ -183,13 +183,21 @@ export function blockStats(x, width) {
 }
 
 /* Steps as block-median jumps at or beyond `sdBound` robust sd. `acQuiet` applies criterion 7. */
+/* ∅ CRITERION 7 MUST NOT READ THE STEP IT IS JUDGING. A step that lands mid-block puts its own
+   displacement D into that block's quartile spread, so `iqr[b]` reads ~0.74 D and every step at or
+   above the 5 sd detection floor was dropped as motion. The surviving `--ac-quiet` population was
+   then selected by where in a block the step fell, not by whether the AC was quiet (Shrike 466.1).
+   The flanking blocks are read instead: `b-2` and `b+1` lie outside the b-1/b transition, so neither
+   can carry the step. When neither flank is finite the criterion cannot be applied at all — the step
+   is counted under its own name and left out, rather than kept or dropped by default. */
 export function detectLevelSteps(st, tOfBlock, sdBound, acQuiet, acBound) {
   const at = [],
     disp = [];
   let dropped = 0,
+    acUnmeasurable = 0,
     absentSkipped = 0;
   /* No scale, no bound: the night keeps no step rather than measuring every jump against zero. */
-  if (!(st.scale > 0)) return { at, disp, dropped, absentSkipped, refused: true };
+  if (!(st.scale > 0)) return { at, disp, dropped, acUnmeasurable, absentSkipped, refused: true };
   for (let b = 1; b < st.nB; b++) {
     if (!Number.isFinite(st.med[b]) || !Number.isFinite(st.med[b - 1])) {
       absentSkipped++;
@@ -197,14 +205,21 @@ export function detectLevelSteps(st, tOfBlock, sdBound, acQuiet, acBound) {
     }
     const d = Math.abs(st.med[b] - st.med[b - 1]);
     if (!(d >= sdBound * st.scale)) continue;
-    if (acQuiet && Math.max(st.iqr[b - 1], st.iqr[b]) >= acBound * st.scale) {
-      dropped++;
-      continue;
+    if (acQuiet) {
+      const flanks = [st.iqr[b - 2], st.iqr[b + 1]].filter((v) => Number.isFinite(v));
+      if (!flanks.length) {
+        acUnmeasurable++;
+        continue;
+      }
+      if (Math.max(...flanks) >= acBound * st.scale) {
+        dropped++;
+        continue;
+      }
     }
     at.push(tOfBlock(b));
     disp.push(d);
   }
-  return { at, disp, dropped, absentSkipped, refused: false };
+  return { at, disp, dropped, acUnmeasurable, absentSkipped, refused: false };
 }
 
 /* A seeded LCG, so a run is reproducible and no draw reads Math.random. */
@@ -326,13 +341,49 @@ function selftest() {
   const sFlat = blockStats(flat, fs).scale;
   ok(Math.abs(st.scale - sFlat) < 0.02 * sFlat, `the step does not move the scale that judges it (${st.scale.toFixed(3)} vs ${sFlat.toFixed(3)})`);
 
-  /* AC-QUIET — criterion 7. The same step with the AC inflated around it must be dropped. */
+  /* AC-QUIET — criterion 7. The same step with the AC inflated AROUND it must be dropped. The noise
+     spans the flanking blocks as well as the transition pair: the discriminator reads `b-2` and
+     `b+1`, because the two blocks the step crosses carry the step's own displacement and their
+     spread says nothing about the AC (Shrike 466.1). This fixture used to inflate only the pair. */
   const noisy = Float64Array.from(x);
-  for (let i = fs * 99; i < fs * 101; i++) noisy[i] += 300 * Math.sin(i * 1.7);
+  for (let i = fs * 97; i < fs * 103; i++) noisy[i] += 300 * Math.sin(i * 1.7);
   const dq = detectLevelSteps(blockStats(noisy, fs), (b) => b * BLOCK_SEC, SD_BOUND, true, AC_BOUND);
   ok(dq.dropped >= 1 && dq.at.length === 0, `an AC-inflated step is dropped by the discriminator (${dq.dropped} dropped, ${dq.at.length} kept)`);
+
+  /* AND THE LIMIT OF THAT CHOICE, pinned so it is a stated property and not a surprise: noise
+     confined to the two blocks the step crosses is invisible to criterion 7. Reading those blocks
+     is what dropped every mid-block step, so this is the trade the fix makes, in one direction. */
+  const pairOnly = Float64Array.from(x);
+  for (let i = fs * 99; i < fs * 101; i++) pairOnly[i] += 300 * Math.sin(i * 1.7);
+  const dPair = detectLevelSteps(blockStats(pairOnly, fs), (b) => b * BLOCK_SEC, SD_BOUND, true, AC_BOUND);
+  ok(dPair.at.length === 1 && dPair.dropped === 0, `noise confined to the transition pair is NOT seen by criterion 7 (${dPair.at.length} kept, ${dPair.dropped} dropped)`);
   const dqClean = detectLevelSteps(st, (b) => b * BLOCK_SEC, SD_BOUND, true, AC_BOUND);
   ok(dqClean.at.length === 1, 'while the AC-quiet step survives it, so the filter is not simply empty');
+
+  /* A MID-BLOCK STEP IS THE CASE THE OLD DISCRIMINATOR COULD NOT SEE. The plant above lands on a
+     block boundary, so the block it ends sits wholly on one level and its quartile spread is zero.
+     Offset the same step by half a block and its own displacement enters that block's spread — which
+     is what criterion 7 used to read, dropping every step at or above the detection floor as motion
+     (Shrike 466.1). The flanking blocks carry no part of the step, so the step survives. */
+  const mid = new Float64Array(x.length);
+  const midAt = fs * 100 + Math.round((fs * BLOCK_SEC) / 2);
+  for (let i = 0; i < mid.length; i++) mid[i] = 1000 + 10 * Math.sin((2 * Math.PI * 1.1 * i) / fs) + (i >= midAt ? 400 : 0);
+  const stMid = blockStats(mid, fs);
+  const dMid = detectLevelSteps(stMid, (b) => b * BLOCK_SEC, SD_BOUND, true, AC_BOUND);
+  ok(dMid.at.length >= 1 && dMid.dropped === 0, `a mid-block step of the same size survives criterion 7 (${dMid.at.length} kept, ${dMid.dropped} dropped)`);
+  ok(
+    Math.max(stMid.iqr[100], stMid.iqr[101]) >= AC_BOUND * stMid.scale,
+    `ANTI-VACUITY · the transition block's own spread DOES exceed the bound, so the old reading had something to drop (${Math.max(stMid.iqr[100], stMid.iqr[101]).toFixed(1)} vs ${(AC_BOUND * stMid.scale).toFixed(1)})`
+  );
+  ok(dMid.acUnmeasurable === 0, 'and both flanking blocks were finite, so the criterion was applied rather than skipped');
+
+  /* THE STATUS A CALLER RECEIVES. Every decided status left with 0 before, so a lane keying on exit
+     status could not tell FAIL from PASS (Shrike 466.3). */
+  ok(exitFor('PASS') === 0 && exitFor('SHORTFALL') === 0, 'a measurement that met its criterion exits 0');
+  ok(
+    ['FAIL', 'UNKNOWN', 'UNDERPOWERED', 'NOT_RUN', 'NOT_APPLICABLE'].every((st2) => exitFor(st2) !== 0),
+    'and FAIL, UNKNOWN, UNDERPOWERED, NOT_RUN and NOT_APPLICABLE all leave non-zero'
+  );
 
   /* ABSENCE IS NOT A LEVEL (∅). A blanked run returned as non-finite samples must read as absent
      blocks, and the two edges of that run must not read as the two largest steps in the record. */
@@ -407,6 +458,14 @@ const commit = (() => {
     return null;
   }
 })();
+/* THE STATUS THE TOOL PUBLISHES IS THE STATUS THE CALLER RECEIVES. Before, every decided status left
+   with 0, so a lane keying on exit status could not tell FAIL from PASS, nor a decision from a run
+   that read nothing (Shrike 466.3). A measurement that DECIDED and met its criterion exits 0; one
+   that decided against it, could not decide, or never ran, does not. */
+export function exitFor(status) {
+  return status === 'PASS' || status === 'SHORTFALL' ? 0 : 1;
+}
+
 const emit = (status, population, result, reason) => {
   const v = Verdict.make({
     gate: 'experiment-e2-autogain-step-repair',
@@ -432,7 +491,9 @@ const emit = (status, population, result, reason) => {
 if (!DIR) {
   emit('NOT_RUN', { checked: 0, eligible: 0, excluded: 0 }, null, 'no --dir given, so no recording was read');
   if (!JSON_OUT) console.error('need --dir <captures>  (or --selftest)');
-  process.exit(0);
+  /* A RUN THAT READ NOTHING MUST NOT LOOK LIKE A PASS to a lane that keys on exit status. See
+     `exitFor` below — NOT_RUN is a non-zero exit there too, and the two paths must agree. */
+  process.exit(exitFor('NOT_RUN'));
 }
 
 const B = await import(join(ROOT, 'tools/build-core.js'));
@@ -600,7 +661,12 @@ for (const f of files) {
     if (d >= 10 * st.scale) s10++;
     if (d >= 20 * st.scale) s20++;
   }
-  const widens = steps.disp.map((d) => P.settlingWidenSec(d, st.scale, F_HP, true) || 0);
+  /* ∅ `|| 0` READ A REFUSED WIDEN AS "NO RINGING TO MASK". A zero widen masks nothing, so the step
+     then rides into the kept series un-repaired while the row reports it as repaired. A null widen
+     is counted and the step it belongs to is not masked at all (Shrike 466, the widen minor). */
+  const rawWidens = steps.disp.map((d) => P.settlingWidenSec(d, st.scale, F_HP, true));
+  const widenNulls = rawWidens.filter((w) => w == null).length;
+  const widens = rawWidens.map((w) => (w == null ? 0 : w));
   const durSec = r.durSec || rel[rel.length - 1] - rel[0];
   const nn = r.nn,
     tt = r.tt,
@@ -614,7 +680,11 @@ for (const f of files) {
   const shipped = P.timeDomain(nn, clean, null, adj) || {};
   const ctrlOK = base.rmssd != null && Math.abs(Math.round(base.rmssd * 10) / 10 - shipped.rmssd) < 1e-9 && Math.abs(shipped.rmssd - r.rmssd) < 1e-9;
   if (!ctrlOK) ctrlFails++;
-  const dR = base.rmssd != null && kept.rmssd != null ? Math.abs(kept.rmssd - base.rmssd) : null;
+  /* ∅ A NIGHT WITH NO DETECTED STEP MEASURED NOTHING. The mask is empty, so `kept` equals `base`
+     and `|kept - base|` is exactly 0 — which then entered the median as a 0.000 ms delta and could
+     carry the run under the 0.35 ms bar on nights that were never repaired (Shrike 466.2). The
+     refusal path at the scale-less night already treats "no step measured" this way. */
+  const dR = steps.at.length === 0 || base.rmssd == null || kept.rmssd == null ? null : Math.abs(kept.rmssd - base.rmssd);
   const nulls = steps.at.length ? nullDeltas(tt, nn, clean, adj, widens, durSec, base.rmssd, NULL_DRAWS, rand) : [];
   const nullP95 = nulls.length ? quantileSorted(nulls, 0.95) : null;
   const nullMed = nulls.length ? quantileSorted(nulls, 0.5) : null;
@@ -624,6 +694,8 @@ for (const f of files) {
   rows.push({
     steps: steps.at.length,
     dropped: steps.dropped,
+    acUnmeasurable: steps.acUnmeasurable,
+    widenNulls,
     dR,
     nullMed,
     nullP95,
@@ -702,6 +774,10 @@ emit(
         acQuiet: AC_QUIET,
         steps: rows.reduce((a, x) => a + x.steps, 0),
         droppedByDiscriminator: rows.reduce((a, x) => a + x.dropped, 0),
+        stepsWithAcUnmeasurable: rows.reduce((a, x) => a + x.acUnmeasurable, 0),
+        stepsWithWidenUnmeasurable: rows.reduce((a, x) => a + x.widenNulls, 0),
+        nightsWithNoStep: rows.filter((x) => x.steps === 0).length,
+        nightsWithADelta: dRs.length,
         medianDeltaRmssdMs: dRs.length ? +quantileSorted(dRs, 0.5).toFixed(3) : null,
         medianDeltaRmssdPhysiologicalMs: medPhys != null ? +medPhys.toFixed(3) : null,
         physiologicalNights: phys.length,
@@ -734,3 +810,5 @@ emit(
           ? 'the criterion is stated over AC-QUIET steps; this run does not apply the discriminator and so decides nothing about autogain'
           : null
 );
+/* The last statement of the corpus path, so the status leaves with the process. */
+process.exitCode = exitFor(status);

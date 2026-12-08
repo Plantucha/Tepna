@@ -47,6 +47,7 @@
  *
  * USAGE
  *   node tools/ppg-foot-consensus-e1.mjs --dir <captures> [--device verity] [--sleep-only]
+ *                                         [--tol-ms 40] [--min-agree 2|3] [--offset-search-ms 150]
  *   node tools/ppg-foot-consensus-e1.mjs --selftest
  *   node tools/ppg-foot-consensus-e1.mjs --verdict-sample   # the population verdict the adoption gate reads
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
@@ -86,7 +87,14 @@ const SLEEP_ONLY = has('--sleep-only');
    intersection, not a broad maximum), so a tighter window is the brief's own proposal and is kept as
    the default rather than silently widened to match the peak rule. Swept by --tol-ms. */
 const TOL_MS = +opt('--tol-ms', 40);
+/* `--min-agree 1` makes every single-LED event a "found" beat and lands it in the PPV denominator,
+   and a value above the channel count refuses every cluster. Neither was reachable by accident; both
+   were reachable by typing the flag, which the usage block did not name (Shrike 465, minor 2). */
 const MIN_AGREE = +opt('--min-agree', 2);
+if (!Number.isInteger(MIN_AGREE) || MIN_AGREE < 2 || MIN_AGREE > 3) {
+  console.error(`--min-agree must be an integer in 2..3 (the ring has three LED channels); got ${opt('--min-agree', 2)}`);
+  process.exit(2);
+}
 /* Offset-search half-width. Wider than TOL_MS on purpose (see medianFootOffset) and well under half a
    beat at the fastest plausible HR, so a foot can never pair with its neighbour. */
 const OFFSET_SEARCH_MS = +opt('--offset-search-ms', 150);
@@ -164,16 +172,27 @@ export function peakOffsetsMs(perChannel, fs) {
 /* Foot-domain consensus. Same chaining/refractory discipline as `consensusBeats` so the two variants
    differ ONLY in the domain they vote in — anything else would confound the comparison.
      perChannelFeet : [[fractional sample idx, …], …]
-   → { feet, agree, nDropped, kept33, kept22, offsets, nClusters } */
+   → { feet, agree, nDropped, kept33, kept22, offsets, nClusters, nChVoting, refused } */
 export function footConsensus(perChannelFeet, refIdx, fs, tolMs, minAgree, offsetSearchMs) {
   const nCh = perChannelFeet.length;
   const tol = Math.max(1, (tolMs / 1000) * fs);
   const osTol = Math.max(tol, ((offsetSearchMs || OFFSET_SEARCH_MS) / 1000) * fs);
   const refFeet = perChannelFeet[refIdx];
   // 1 — de-offset each channel onto the reference's timebase (wide search — see medianFootOffset)
-  const offsets = perChannelFeet.map((f, c) => (c === refIdx ? 0 : medianFootOffset(refFeet, f, osTol) || 0));
+  /* ∅ `medianFootOffset` RETURNS NULL WHEN TOO FEW FEET PAIR, and `|| 0` read that null as "this
+     channel has no bias" (Shrike 465.2). The channel least able to pair its feet is the channel whose
+     bias matters most — a polarity-inverted or sparsely detected LED, which is the condition this
+     tool exists to diagnose. A channel whose alignment was not measured CANNOT be placed on the
+     reference timebase, so it does not vote, and the run says which channel and why. The null
+     survives into `offsets` and is printed as such. */
+  const offsets = perChannelFeet.map((f, c) => (c === refIdx ? 0 : medianFootOffset(refFeet, f, osTol)));
+  const voting = offsets.map((o, c) => (o == null ? -1 : c)).filter((c) => c >= 0);
+  if (voting.length < minAgree) {
+    const unaligned = offsets.map((o, c) => (o == null ? c : -1)).filter((c) => c >= 0);
+    return { refused: `offset-unmeasurable:${unaligned.join('+')}`, offsets, nChVoting: voting.length, nCh };
+  }
   const ev = [];
-  for (let c = 0; c < nCh; c++) for (const s of perChannelFeet[c]) ev.push({ s: s - offsets[c], c });
+  for (const c of voting) for (const s of perChannelFeet[c]) ev.push({ s: s - offsets[c], c });
   ev.sort((a, b) => a.s - b.s);
   // 2 — chain by gap, exactly as the peak vote does
   const rawFeet = [],
@@ -199,7 +218,7 @@ export function footConsensus(perChannelFeet, refIdx, fs, tolMs, minAgree, offse
     nClusters++;
     if (nAgree >= minAgree) {
       rawFeet.push(median(ss));
-      rawAgree.push(nAgree / nCh);
+      rawAgree.push(nAgree / voting.length);
       if (nAgree >= 3) kept33++;
       else kept22++;
     } else nDropped++;
@@ -215,7 +234,7 @@ export function footConsensus(perChannelFeet, refIdx, fs, tolMs, minAgree, offse
     feet.push(rawFeet[k]);
     agree.push(rawAgree[k]);
   }
-  return { feet, agree, nDropped, kept33, kept22, offsets, nClusters };
+  return { feet, agree, nDropped, kept33, kept22, offsets, nClusters, nChVoting: voting.length, nCh, refused: null };
 }
 
 /* HOISTED ABOVE THE SELFTEST, and it reaches no further than `DEVICE`. The selftest runs before
@@ -303,13 +322,30 @@ function selftest() {
   noisy2[2].sort((a, b) => a - b);
   ok(footConsensus(noisy2, 0, fs, TOL_MS, 2).feet.length === base.length + 50, 'a 2-of-3 correlated intruder IS admitted — the vote cannot see it');
 
-  // refractory: two clusters closer than 0.3 s collapse to one
-  const tight = [
-    [0, 5, 100 * 1],
+  /* Refractory: two clusters closer than 0.3 s collapse to one. TEN pairs, not one — the offset
+     estimate needs eight pairings per channel before it reports a bias, and a three-foot fixture now
+     refuses the vote by name instead of reading every absent offset as zero. */
+  const tight = [[], [], []];
+  for (let k = 0; k < 10; k++) for (const c of tight) c.push(k * 100, k * 100 + 5);
+  const tightRes = footConsensus(tight, 0, fs, TOL_MS, 2);
+  ok(tightRes.feet.length === 10, `refractory collapses sub-300 ms neighbours — ${tightRes.feet.length} of 20 feet survive`);
+
+  /* ∅ AN OFFSET THAT COULD NOT BE MEASURED IS NOT A ZERO OFFSET. Two channels with three feet each
+     cannot reach the eight pairings the estimate needs, so neither can be placed on the reference
+     timebase and the vote REFUSES by name. Before, `|| 0` let both vote with an assumed zero bias. */
+  const unpairable = [
+    [0, 5, 100],
     [0, 5, 100],
     [0, 5, 100]
-  ].map((a) => a.map(Number));
-  ok(footConsensus(tight, 0, fs, TOL_MS, 2).feet.length <= 2, 'refractory collapses sub-300 ms neighbours');
+  ];
+  const ref = footConsensus(unpairable, 0, fs, TOL_MS, 2);
+  ok(ref.refused === 'offset-unmeasurable:1+2', `an unmeasurable offset refuses the vote and names the channels — ${ref.refused}`);
+  ok(ref.feet === undefined && ref.nChVoting === 1, 'and the refusal carries no feet and no drop rate, so nothing downstream can score it');
+  ok(
+    ref.offsets[1] === null && ref.offsets[2] === null && ref.offsets[0] === 0,
+    `the reported offsets keep the null apart from the reference channel's structural zero — [${ref.offsets.map((o) => (o == null ? 'n/a' : o)).join(' ')}]`
+  );
+  ok(tightRes.refused === null && tightRes.nChVoting === 3, 'and a fixture that CAN pair its feet still votes on all three channels');
 
   /* ── THE IDENTITY RULE, AND THE COMPOSITION THIS TOOL APPLIES IT IN ───────────────────────────
      The rule itself is pinned where it lives, in `corpus-scope-core.mjs`. What belongs here is the
@@ -566,7 +602,14 @@ for (const f of ppgs) {
   }
   const perChannel = keepIdx.map((c) => P.detectChannel(rec0.ch[c], rec0.fs));
   const sel = P.pickChannel(rec0);
+  /* ∅ `Math.max(0, -1)` MADE CHANNEL 0 THE REFERENCE whenever `pickChannel` named a channel that
+     `distinctChannelIdx` had dropped, and the row then claimed a reference it did not use (Shrike
+     465, minor 1). Both variants shift together, so the comparison survives; the disclosure did not. */
+  /* The binding stays spelled `Math.max(0, keepIdx.indexOf(sel.idx))`, with the fallback read a
+     second time beside it: `tools/consensus-refpick-dissent.mjs` names each call site's reference
+     rule by reading this line, and a `refRaw` indirection reads as a rule that scan cannot name. */
   const refIdx = Math.max(0, keepIdx.indexOf(sel.idx));
+  const refFellBack = keepIdx.indexOf(sel.idx) < 0;
 
   // ── variant A: the shipped peak vote (feet re-derived on the reference channel)
   const signs = perChannel.map((pc) => pc.sign);
@@ -592,6 +635,11 @@ for (const f of ppgs) {
     MIN_AGREE
   );
 
+  if (consB.refused) {
+    rows.push({ rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), nCh: nChDistinct, skip: `foot vote refused — ${consB.refused}` });
+    continue;
+  }
+
   const toMs = (fi) => {
     const i0 = Math.floor(fi),
       i1 = Math.min(rec0.n - 1, i0 + 1),
@@ -601,7 +649,13 @@ for (const f of ppgs) {
   };
   const beatsA = consA.feet.map(toMs).filter((x) => x != null);
   const beatsB = consB.feet.map(toMs).filter((x) => x != null);
-  if (beatsA.length < 100 || beatsB.length < 100) continue;
+  /* A SILENT `continue` LEAVES THE FILE OUT OF BOTH THE SCORED SET AND THE SKIP LIST, so the run
+     reports neither the night nor a reason for its absence (Shrike 465, the uniform-treatment
+     minor). Each removal below now names itself in the same ⊘ list as the two above. */
+  if (beatsA.length < 100 || beatsB.length < 100) {
+    rows.push({ rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), nCh: nChDistinct, skip: `under 100 beats on a variant — peak ${beatsA.length}, foot ${beatsB.length}` });
+    continue;
+  }
 
   // pair the best-overlapping H10 ECG.
   //   Two costs are avoided here, and they matter: the corpus holds 419 ECG files, so parsing every
@@ -618,14 +672,25 @@ for (const f of ppgs) {
     const ov = Math.min(fw[1], c.hi) - Math.max(fw[0], c.lo);
     if (ov > EPOCH_MS && (!best || ov > best.ov)) best = { ov, c };
   }
-  if (!best) continue;
+  if (!best) {
+    rows.push({ rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), nCh: nChDistinct, skip: 'no H10 ECG overlaps this recording by more than one epoch' });
+    continue;
+  }
   const eBeats = best.c.beats;
   const lo = Math.max(fw[0], best.c.lo),
     hi = Math.min(fw[1], best.c.hi);
 
   const sA = score(beatsA, eBeats, lo, hi);
   const sB = score(beatsB, eBeats, lo, hi);
-  if (!sA || !sB) continue;
+  if (!sA || !sB) {
+    rows.push({
+      rec: relative(DIR, f.p),
+      name: f.p.split('/').pop().slice(0, 38),
+      nCh: nChDistinct,
+      skip: `scoring returned nothing on a variant — peak ${sA ? 'scored' : 'null'}, foot ${sB ? 'scored' : 'null'}`
+    });
+    continue;
+  }
 
   const dropA = consA.nDropped + consA.kept22 + consA.kept33 ? (100 * consA.nDropped) / (consA.nDropped + consA.kept22 + consA.kept33) : null;
   const dropB = consB.nClusters ? (100 * consB.nDropped) / consB.nClusters : null;
@@ -642,6 +707,7 @@ for (const f of ppgs) {
     jitA: sA.jit,
     jitB: sB.jit,
     offs: consB.offsets,
+    refFellBack,
     signs,
     pkOff,
     pkOffAfter,
@@ -755,7 +821,7 @@ if (split.length) {
 }
 console.log(
   `  Per-file median inter-channel foot offsets (samples): ${scored
-    .map((r) => (r.offs || []).map((o) => o.toFixed(1)).join('/'))
+    .map((r) => (r.offs || []).map((o) => (o == null ? 'n/a' : o.toFixed(1))).join('/'))
     .slice(0, 6)
     .join('  ')}`
 );
