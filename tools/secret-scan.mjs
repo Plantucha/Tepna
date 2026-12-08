@@ -205,7 +205,9 @@ export function diffBlindSpots(numstat, merges) {
   const binary = String(numstat || '')
     .split('\n')
     .filter((l) => /^-\t-\t/.test(l)).length;
-  return { mergeCommits: Number(merges) || 0, binaryFilesUnread: binary };
+  /* An unreadable merge count is null, never 0: a 0 would claim no commit went unshown (§∅). */
+  const m = merges == null || String(merges).trim() === '' ? NaN : Number(merges);
+  return { mergeCommits: Number.isInteger(m) && m >= 0 ? m : null, binaryFilesUnread: binary };
 }
 
 /** The coverage the clean sentence must carry, or '' when the scan read everything it counted. */
@@ -236,7 +238,11 @@ export function verdictFor({ findings, commits, privateTerms, commit, reason = n
   const n = walk === 'tree' ? walked : commits;
   /* The excluded part is what the scanner never showed a rule: skipped files in the tree walk, merge
      commits in the diff walk. `checked` was `n` with `excluded: 0` hard-coded (Shrike 478.2). */
-  const excluded = walk === 'tree' ? skipped.length : (blindSpots && blindSpots.mergeCommits) || 0;
+  /* The diff walk states its merge count or refuses, the way the tree walk states its file count. A
+     defaulted 0 would claim that no commit went unshown (§∅). */
+  const merges = blindSpots ? blindSpots.mergeCommits : null;
+  if (!blind && walk === 'diff' && !Number.isInteger(merges)) throw new Error('the diff verdict needs its merge-commit count; an absent count would claim no commit went unshown');
+  const excluded = walk === 'tree' ? skipped.length : merges;
   return Verdict.make({
     gate: GATE,
     status: blind ? status : ok ? (litBlind ? 'SHORTFALL' : 'PASS') : 'FAIL',
@@ -252,8 +258,8 @@ export function verdictFor({ findings, commits, privateTerms, commit, reason = n
           walk,
           walked,
           skippedFiles: walk === 'tree' ? skipped : [],
-          mergeCommits: (blindSpots && blindSpots.mergeCommits) || 0,
-          binaryFilesUnread: (blindSpots && blindSpots.binaryFilesUnread) || 0,
+          mergeCommits: blindSpots ? blindSpots.mergeCommits : null,
+          binaryFilesUnread: blindSpots ? blindSpots.binaryFilesUnread : null,
           ...(walk === 'tree' ? { droppedFindings: dropped.length, droppedFiles: new Set(dropped.map((f) => f.file)).size } : {})
         },
     evidence: [SELF, '.gitleaks.toml'],
@@ -518,18 +524,21 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
     threw = true;
   }
   ck('a non-array report is refused, not read as clean', threw, true);
-  ck('zero findings over commits passes', verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).status, 'PASS');
-  const unlit = verdictFor({ findings: [], commits: 2, privateTerms: 'not-configured', commit: null });
+  /* A diff-walk fixture with no merge commit and no binary file, stated rather than defaulted. */
+  const NONE = { mergeCommits: 0, binaryFilesUnread: 0 };
+  const vf = (o) => verdictFor({ blindSpots: NONE, ...o });
+  ck('zero findings over commits passes', vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).status, 'PASS');
+  const unlit = vf({ findings: [], commits: 2, privateTerms: 'not-configured', commit: null });
   ck('a clean run with no term list is SHORTFALL, not PASS', unlit.status, 'SHORTFALL');
   ck('and it names the rule that examined nothing', unlit.result.skippedRules, [PRIVATE_RULE]);
   ck('and the reason states the term count it read', unlit.reason.includes('examined 0 term(s)'), true);
-  ck('a configured clean run skips no rule', verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).result.skippedRules, []);
+  ck('a configured clean run skips no rule', vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).result.skippedRules, []);
   ck('the exit decision reads the findings, never the status word', [blocksLanding([]), blocksLanding(rec)], [false, true]);
-  ck('a finding with no term list still FAILs', verdictFor({ findings: rec, commits: 2, privateTerms: 'not-configured', commit: null }).status, 'FAIL');
+  ck('a finding with no term list still FAILs', vf({ findings: rec, commits: 2, privateTerms: 'not-configured', commit: null }).status, 'FAIL');
   ck('the summary names the status and the skipped rule', [summaryFor(unlit).includes('SHORTFALL'), summaryFor(unlit).includes(PRIVATE_RULE)], [true, true]);
-  ck('the summary of a configured run names no skipped rule', summaryFor(verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null })).includes('nothing: none'), true);
+  ck('the summary of a configured run names no skipped rule', summaryFor(vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null })).includes('nothing: none'), true);
   ck('a verdict with no result still summarises', summaryFor(null).includes('no verdict object'), true);
-  ck('one finding fails', verdictFor({ findings: rec, commits: 2, privateTerms: 'configured', commit: null }).status, 'FAIL');
+  ck('one finding fails', vf({ findings: rec, commits: 2, privateTerms: 'configured', commit: null }).status, 'FAIL');
   const blind = verdictFor({ findings: [], commits: 0, privateTerms: null, commit: null, status: 'NOT_RUN', reason: 'r' });
   ck('a blind run is NOT_RUN with a null result', [blind.status, blind.result], ['NOT_RUN', null]);
   ck('the diff spec accepts --json', argvSpecFor('diff').boolean.includes('--json'), true);
@@ -623,7 +632,7 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
   ck(
     'a diff verdict counts commits and names its walk',
     (() => {
-      const d = verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null });
+      const d = vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null });
       return [d.population.checked, d.result.walk, d.result.walked];
     })(),
     [2, 'diff', null]
@@ -653,9 +662,17 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
   const tvSkip = verdictFor({ findings: [], commits: 0, privateTerms: 'configured', commit: 'abc1234', walk: 'tree', walked: 10, dropped: [], skipped: [{ path: 'a.zip', why: 'binary' }] });
   ck('478.2 · a skipped file is excluded, not checked', tvSkip.population, { checked: 9, eligible: 10, excluded: 1 });
   ck('478.2 · …and the clean sentence names it', coverageNote(tvSkip.result).includes('1 file(s) the scanner skipped (binary)'), true);
-  ck('478.2 CONTROL · a scan that skipped nothing adds no note', coverageNote(verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: 'abc1234' }).result), '');
+  ck('478.2 CONTROL · a scan that skipped nothing adds no note', coverageNote(vf({ findings: [], commits: 2, privateTerms: 'configured', commit: 'abc1234' }).result), '');
   const bs = diffBlindSpots('3\t1\ta.js\n-\t-\tb.zip\n\n-\t-\tc.png', '1');
   ck('478.1 · the diff walk counts merge commits and binary changes', bs, { mergeCommits: 1, binaryFilesUnread: 2 });
+  let noMerges = null;
+  try {
+    verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null });
+  } catch (e) {
+    noMerges = e.message;
+  }
+  ck('§∅ · a diff verdict with no merge count refuses, never reads 0', /merge-commit count/.test(String(noMerges)), true);
+  ck('§∅ · an unreadable merge count is null', diffBlindSpots('', 'x').mergeCommits, null);
   const dvMerge = verdictFor({ findings: [], commits: 3, privateTerms: 'configured', commit: 'abc1234', blindSpots: bs });
   ck(
     '478.1 · a merge commit is excluded from the commits checked',
@@ -664,7 +681,7 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
   );
   ck(
     '478 extra 3 · a null commit carries its reason, and verdict.js accepts the object',
-    [dvMerge.producedBy.commit, Verdict.validate(verdictFor({ findings: [], commits: 1, privateTerms: 'configured', commit: null })).ok],
+    [dvMerge.producedBy.commit, Verdict.validate(vf({ findings: [], commits: 1, privateTerms: 'configured', commit: null })).ok],
     ['abc1234', true]
   );
 
