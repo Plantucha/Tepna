@@ -47,6 +47,23 @@
    Every proven pair is then re-run on the ids ALONE at both commits. A test that fails only inside
    its file is order-dependent, and grading a solver on it would score the order rather than the fix.
 
+   ── A CACHED PROOF IS SOMEBODY ELSE'S RUN, AND THE STATUS SAYS SO ──────────────────────────────
+   `--prove` defaults to 0, so the DEFAULT build runs no pytest at all and every included task rests
+   on a proof an earlier invocation recorded. Main counted all of them as caught. Measured
+   2026-12-08 on `b54a8d785` with a cache covering every candidate: `PASS`, `population.checked` 97,
+   `producedBy.commit` today's HEAD, and 0 proof lines printed — no pytest process in that invocation
+   touched any of the 97. Every proof in the shipped set is dated 2026-10-13 and carries no commit.
+
+   So each proof now records the `provenCommit` and the `oracleId` it was derived under, and
+   `proofStanding` reads one of five answers per task. PASS needs every included task at
+   `this-commit`; a reused proof reads SHORTFALL — the set is valid as of another commit and this run
+   did not re-derive it. The cache stays, because the sweep costs ~13 min over 145 candidates and
+   nothing here re-pays it silently; what changes is the status over proofs this code never ran.
+
+   `oracleId` hashes the proving CLOSURE (`extract`, `runPytest`, `failingIds`, `failToPass`,
+   `proveTask`) through `Function.prototype.toString`, not the file: a comment in this header must
+   not discard 145 proofs, and a module-scope self-read would join the flag-exit census.
+
    ── ONE ORACLE LANE IS IMPLEMENTED, AND THE REST ARE NAMED EXCLUSIONS ───────────────────────────
    `capture-host/tests/test_*.py` runs as `python3 -m pytest -q <files>` inside the extract, in about
    a second for most files. The JS lanes are excluded BY NAME rather than silently: `tests/dex-tests.js`
@@ -82,6 +99,7 @@ import { createRequire } from 'node:module';
 import { splitRowCells } from './residue-ids.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { writeRootOrDie } from './write-root.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -269,6 +287,22 @@ export function failToPass(parentIds, fixIds) {
   return parentIds.filter((id) => !f.has(id));
 }
 
+/* ⚠ A GREEN PYTEST RUN CAN HAVE EXECUTED NO TEST BODY. `pytest -q` exits 0 when every selected test
+   SKIPS, and `failingIds` reads `FAILED`/`ERROR` lines only, so the id set is empty either way.
+   Measured 2026-12-08: `pytest -q 'test_s.py::test_a'` over one `@pytest.mark.skip` test prints
+   `1 skipped in 0.00s` and exits **0**. An oracle accepted on that run is the §4b family — success
+   reported about something never examined. The counts come from pytest's own summary line, which is
+   the one line of the tail that carries ` in <n>s`. */
+export function summaryCounts(stdout) {
+  const lines = String(stdout)
+    .split('\n')
+    .filter((l) => /\bin \d+(?:\.\d+)?s\b/.test(l));
+  const last = lines.length ? lines[lines.length - 1].trim() : '';
+  const c = { passed: 0, skipped: 0, failed: 0, error: 0, summary: last || null };
+  for (const m of last.matchAll(/(\d+) (passed|skipped|failed|errors?)\b/g)) c[m[2].startsWith('error') ? 'error' : m[2]] += Number(m[1]);
+  return c;
+}
+
 function runPytest(dir, targets) {
   const r = spawnSync('python3', ['-m', 'pytest', '-q', '-p', 'no:cacheprovider'].concat(targets.map((f) => f.replace(/^capture-host\//, ''))), {
     cwd: join(dir, 'capture-host'),
@@ -283,6 +317,7 @@ function runPytest(dir, targets) {
     code: r.status,
     timedOut: r.status === null,
     ids: r.status === null ? [] : failingIds(stdout),
+    counts: summaryCounts(stdout),
     tail: stdout.trim().split('\n').slice(-3).join(' | ')
   };
 }
@@ -309,6 +344,8 @@ export function proveTask(task, { keep } = {}) {
        making it importable, and the grade is the whole file green. */
     if (atParent.code === 2) {
       if (atFix.code !== 0) return fail('file-not-green-at-fix', atParent, atFix);
+      /* Green AND something ran. 0 passed with exit 0 is an all-skipped file. */
+      if (atFix.counts.passed === 0) return fail('file-not-executed-at-fix', atParent, atFix);
       return {
         ok: true,
         reason: null,
@@ -330,6 +367,11 @@ export function proveTask(task, { keep } = {}) {
     const isoFix = runPytest(fixDir, ids);
     if (isoFix.timedOut) return fail('oracle-timeout-at-fix', atParent, isoFix, { backgroundAtParent: background });
     if (isoFix.code !== 0) return fail('ids-not-green-at-fix', atParent, isoFix, { backgroundAtParent: background });
+    /* EVERY oracle id must have PASSED, not merely failed to fail. Each id names one concrete test,
+       so a green run over `ids` reads `ids.length` passed; anything less means an id skipped and no
+       assertion in it ran. Measured over the 97 shipped tasks: `passed` covers every oracle id in
+       97 of 97, and 0 of 97 record a skip, so this refuses no task the set already holds. */
+    if (isoFix.counts.passed < ids.length) return fail('ids-not-executed-at-fix', atParent, isoFix, { backgroundAtParent: background });
     const isoParent = runPytest(parentDir, ids);
     if (isoParent.timedOut) return fail('oracle-timeout-at-parent', isoParent, isoFix, { backgroundAtParent: background });
     if (isoParent.code === 0) return fail('ids-pass-alone-at-parent', isoParent, isoFix, { backgroundAtParent: background });
@@ -348,6 +390,29 @@ export function proveTask(task, { keep } = {}) {
   }
 }
 
+/* THE ORACLE'S OWN IDENTITY, read from the functions that decide a proof rather than from the file.
+   A comment elsewhere in this tool must not discard 145 cached proofs, and `Function.prototype
+   .toString` reads the closure itself, so no module-scope self-read joins the flag-exit census
+   (`tools/flag-exit-scan.mjs`). A change inside any of these five functions moves the id, which is
+   the case `--reprove` exists for. */
+export function oracleId() {
+  return createHash('sha256')
+    .update([extract, runPytest, failingIds, failToPass, proveTask].map((f) => String(f)).join('\n'))
+    .digest('hex')
+    .slice(0, 12);
+}
+
+/* WHAT THIS RUN CAN VOUCH FOR, per included task. A cached proof is a `true` another invocation
+   recorded, under a commit and an oracle that this run never compared against its own. Five
+   standings, and only `this-commit` is a proof this code would reproduce now. */
+export function proofStanding(proof, commit, oid) {
+  if (!proof || !proof.ok) return 'unproven';
+  if (!proof.provenCommit || !proof.oracleId) return 'unattributed';
+  if (proof.oracleId !== oid) return 'oracle-moved';
+  if (proof.provenCommit !== String(commit).slice(0, 12)) return 'earlier-commit';
+  return 'this-commit';
+}
+
 /* ── 4 · THE BUILD ───────────────────────────────────────────────────────────────────────────────── */
 function build() {
   const outPath = join(ROOT, opt('--out', OUT_DEFAULT));
@@ -362,6 +427,7 @@ function build() {
      re-pays the ~6 s per excluded candidate for an answer the tool already has, and the 2026-10-12
      sweep over 138 candidates cost 13 minutes of which 10 were exclusions. `--reprove` discards the
      cache when the oracle itself changes. */
+  const oid = oracleId();
   const prior = existsSync(outPath) ? JSON.parse(readFileSync(outPath, 'utf8')) : null;
   const priorProof = new Map(Object.entries((prior && prior.proofs) || {}));
   if (has('--reprove')) priorProof.clear();
@@ -431,6 +497,11 @@ function build() {
         backgroundAtParent: typeof p.backgroundAtParent === 'number' ? p.backgroundAtParent : null,
         atParent: p.atParent ? p.atParent.tail : null,
         atFix: p.atFix ? p.atFix.tail : null,
+        fixCounts: p.atFix ? p.atFix.counts : null,
+        /* The commit and the oracle this answer was derived under, so a later run states whether it
+           re-derived the proof or reused one. */
+        provenCommit: commit.slice(0, 12),
+        oracleId: oid,
         at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
       };
       console.log(`  ${p.ok ? '✓' : '✗'} ${c.key} — ${p.ok ? (p.failToPass || []).length + ' id(s) fail-then-pass, ' + p.backgroundAtParent + ' background' : p.reason}`);
@@ -441,7 +512,9 @@ function build() {
       const ids = pr.failToPass || c.testFiles.map((f) => f.replace(/^capture-host\//, ''));
       tasks.push({
         ...c,
-        oracle: { ...c.oracle, granularity: pr.granularity || 'file', ids, cmd: oracleCmd(ids) },
+        /* `idsIsolated` false says the ids-alone re-run never happened: the `file` branch returns
+           before it, so the grade is the whole file and no id was individually shown to fail. */
+        oracle: { ...c.oracle, granularity: pr.granularity || 'file', ids, cmd: oracleCmd(ids), idsIsolated: (pr.granularity || 'file') !== 'file' },
         failToPass: ids,
         backgroundAtParent: pr.backgroundAtParent,
         proof: pr
@@ -473,7 +546,7 @@ function build() {
   mkdirSync(dirname(writePath), { recursive: true });
   writeFileSync(writePath, JSON.stringify(set, null, 2) + '\n');
 
-  const v = verdictFor(set, commit);
+  const v = verdictFor(set, commit, oid);
   const ok = Verdict.validate(v);
   if (!ok.ok) throw new Error('verdict invalid: ' + ok.errors.join('; '));
   if (has('--json')) console.log(JSON.stringify(v, null, 2));
@@ -483,35 +556,61 @@ function build() {
     for (const e of excluded) byReason[e.reason] = (byReason[e.reason] || 0) + 1;
     for (const k of Object.keys(byReason).sort()) console.log(`  ${String(byReason[k]).padStart(4)}  ${k}`);
     console.log(`  split: ${tasks.filter((t) => t.half === 'dev').length} dev / ${tasks.filter((t) => t.half === 'heldout').length} heldout — ${SPLIT_RULE}`);
+    console.log(`  proofs: ${ran} re-derived here · ${v.result.provenHere} vouched at this commit · ${v.result.unvouched} this run cannot vouch for · oracle ${oid}`);
     console.log(`  → ${opt('--out', OUT_DEFAULT)}`);
     console.log(JSON.stringify(v));
   }
-  return v.status === 'PASS' || v.status === 'SHORTFALL' ? 0 : 1;
+  /* ONE MAP FOR THE CODE (`tools/verdict-exit.mjs`). UNDERPOWERED keeps main's 1: a benchmark with
+     no task grades nothing, which for THIS tool is a failure and not a documented pass. */
+  return exitFor(v.status, { failOn: ['UNDERPOWERED'] });
 }
 
 /* Every INCLUDED task carries a proven fail-then-pass pair. The criterion is that property and not a
    task count: a count target would be a threshold read off the data it judges (§🧾). SHORTFALL is the
    honest status while the proof sweep is incomplete — the set is valid and not yet whole. */
-export function verdictFor(set, commit) {
-  const unproven = set.tasks.filter((t) => !(t.proof && t.proof.ok)).length;
+export function verdictFor(set, commit, oid = oracleId()) {
+  const standing = set.tasks.map((t) => proofStanding(t.proof, commit, oid));
+  const n = (k) => standing.filter((x) => x === k).length;
+  const unproven = n('unproven');
   const pending = set.excluded.filter((e) => e.reason === 'unproven').length;
+  /* THE NUMERATOR THIS RUN CAN MOVE. `unproven` alone is structurally zero, because a task enters
+     `tasks` only on `pr.ok` (report 469.3), so the FAIL arm could never fire on a real build. Every
+     task whose proof this code would not reproduce now counts here instead. */
+  const unvouched = standing.length - n('this-commit');
+  const parts = [];
+  if (unproven) parts.push(unproven + ' with no proof');
+  if (n('unattributed')) parts.push(n('unattributed') + ' from a proof that names no commit');
+  if (n('oracle-moved')) parts.push(n('oracle-moved') + ' proven under another oracle');
+  if (n('earlier-commit')) parts.push(n('earlier-commit') + ' proven at an earlier commit');
   return Verdict.make({
     gate: 'defect-bench-build',
-    status: unproven > 0 ? 'FAIL' : pending > 0 ? 'SHORTFALL' : set.tasks.length ? 'PASS' : 'UNDERPOWERED',
+    status: unproven > 0 ? 'FAIL' : unvouched > 0 || pending > 0 ? 'SHORTFALL' : set.tasks.length ? 'PASS' : 'UNDERPOWERED',
     population: { checked: set.tasks.length, eligible: set.population.closedRows, excluded: set.excluded.length },
-    criterion: { name: 'included_tasks_without_a_proven_fail_then_pass_pair', threshold: 0, unit: 'tasks', direction: 'lte' },
+    criterion: { name: 'included_tasks_whose_proof_this_run_cannot_vouch_for', threshold: 0, unit: 'tasks', direction: 'lte' },
     result: {
       tasks: set.tasks.length,
       unproven,
+      unvouched,
+      provenHere: n('this-commit'),
+      fromEarlierCommit: n('earlier-commit'),
+      oracleMoved: n('oracle-moved'),
+      unattributed: n('unattributed'),
       pendingProof: pending,
+      oracleId: oid,
       candidates: set.population.candidates,
       dev: set.tasks.filter((t) => t.half === 'dev').length,
       heldout: set.tasks.filter((t) => t.half === 'heldout').length
     },
     evidence: ['tools/defect-bench.mjs', OUT_DEFAULT, 'briefs/DEFECT-BENCHMARK-2026-10-12-BRIEF.md'],
     reason:
-      unproven > 0 ? unproven + ' included task(s) carry no proof' : pending > 0 ? pending + ' candidate(s) await the proof sweep' : set.tasks.length ? null : 'no task proved a fail-then-pass pair',
-    producedBy: { tool: 'tools/defect-bench.mjs', commit: commit ? commit.slice(0, 12) : null }
+      unproven > 0
+        ? unproven + ' included task(s) carry no proof'
+        : unvouched > 0 || pending > 0
+          ? [parts.length ? 'of ' + set.tasks.length + ' included task(s), ' + parts.join(', ') : null, pending ? pending + ' candidate(s) await the proof sweep' : null].filter(Boolean).join('; ')
+          : set.tasks.length
+            ? null
+            : 'no task proved a fail-then-pass pair',
+    producedBy: { tool: 'tools/defect-bench.mjs', commit: commit ? String(commit).slice(0, 12) : null }
   });
 }
 
@@ -637,8 +736,72 @@ if (DIRECT && has('--selftest')) {
   ck('a mid-subject reference is not a fix commit', prIndex(log).get(12), undefined);
 
   /* THE VERDICT STATUSES — the three a build can honestly reach. */
-  const mk = (tasks, excluded, closed) => verdictFor({ tasks, excluded, population: { closedRows: closed, candidates: tasks.length + excluded.length } }, 'abcdef123456');
-  ck('a whole set PASSes', mk([{ half: 'dev', proof: { ok: true } }], [], 1).status, 'PASS');
+  const OID = 'abc123abc123';
+  const mk = (tasks, excluded, closed) => verdictFor({ tasks, excluded, population: { closedRows: closed, candidates: tasks.length + excluded.length } }, 'abcdef123456', OID);
+  const vouched = { ok: true, provenCommit: 'abcdef123456', oracleId: OID };
+  ck('a whole set PASSes', mk([{ half: 'dev', proof: vouched }], [], 1).status, 'PASS');
+
+  /* A PASS MUST SAY WHICH CODE PROVED WHAT. Each of the three reusable proofs below is a `true`
+     another invocation recorded, and main counted all three as caught (report 469.1). */
+  ck('a proof that names no commit is not a PASS', mk([{ half: 'dev', proof: { ok: true } }], [], 1).status, 'SHORTFALL');
+  ck('…and the count says so', mk([{ half: 'dev', proof: { ok: true } }], [], 1).result.unattributed, 1);
+  ck('a proof from an earlier commit is not a PASS', mk([{ half: 'dev', proof: { ...vouched, provenCommit: '0000deadbeef' } }], [], 1).status, 'SHORTFALL');
+  ck('…and the count says so', mk([{ half: 'dev', proof: { ...vouched, provenCommit: '0000deadbeef' } }], [], 1).result.fromEarlierCommit, 1);
+  ck('a proof under another oracle is not a PASS', mk([{ half: 'dev', proof: { ...vouched, oracleId: 'ffffffffffff' } }], [], 1).status, 'SHORTFALL');
+  ck('…and the count says so', mk([{ half: 'dev', proof: { ...vouched, oracleId: 'ffffffffffff' } }], [], 1).result.oracleMoved, 1);
+  ck('the reason names the reused proofs', /proven at an earlier commit/.test(mk([{ half: 'dev', proof: { ...vouched, provenCommit: '0000deadbeef' } }], [], 1).reason), true);
+  ck('a vouched proof is reported as vouched', mk([{ half: 'dev', proof: vouched }], [], 1).result.provenHere, 1);
+
+  /* THE CRITERION'S NUMERATOR MUST BE REACHABLE. `unproven` is structurally zero on a real build,
+     because a task enters `tasks` only on `pr.ok` (report 469.3). `unvouched` counts a shape a real
+     build does produce, and the 2026-10-13 set is the live instance: 97 tasks, every proof from
+     another commit. */
+  ck(
+    'the numerator counts a shape a real build produces',
+    mk(
+      [
+        { half: 'dev', proof: { ...vouched, provenCommit: '0000deadbeef' } },
+        { half: 'dev', proof: vouched }
+      ],
+      [],
+      2
+    ).result.unvouched,
+    1
+  );
+  ck('an unproven task also counts as unvouched', mk([{ half: 'dev', proof: null }], [], 1).result.unvouched, 1);
+
+  /* THE FIVE STANDINGS. */
+  ck('no proof is unproven', proofStanding(null, 'abcdef123456', OID), 'unproven');
+  ck('a failed proof is unproven', proofStanding({ ok: false }, 'abcdef123456', OID), 'unproven');
+  ck('a proof with no provenance is unattributed', proofStanding({ ok: true }, 'abcdef123456', OID), 'unattributed');
+  ck('a moved oracle outranks the commit', proofStanding({ ok: true, provenCommit: 'abcdef123456', oracleId: 'x' }, 'abcdef123456', OID), 'oracle-moved');
+  ck('another commit is earlier-commit', proofStanding({ ok: true, provenCommit: '0000deadbeef', oracleId: OID }, 'abcdef123456', OID), 'earlier-commit');
+  ck('the same commit and oracle vouch', proofStanding(vouched, 'abcdef123456', OID), 'this-commit');
+  ck('a long commit is compared on its first 12', proofStanding(vouched, 'abcdef123456ffffff', OID), 'this-commit');
+
+  /* THE ORACLE ID READS THE PROVING CLOSURE, so it is stable within one build of this file. */
+  const oid1 = oracleId();
+  const oid2 = oracleId();
+  ck('the oracle id is 12 hex and stable', [/^[0-9a-f]{12}$/.test(oid1), oid2 === oid1], [true, true]);
+
+  /* A GREEN PYTEST RUN THAT EXECUTED NOTHING. Measured 2026-12-08: an all-skipped selection exits 0
+     and prints `1 skipped in 0.00s`, and `failingIds` reads no id either way. `proveTask` refuses on
+     `counts.passed`, so the summary line is the examined-nothing detector. */
+  ck('an all-skipped run passed nothing', summaryCounts('s                      [100%]\n1 skipped in 0.00s').passed, 0);
+  ck('…and the skip is counted', summaryCounts('1 skipped in 0.00s').skipped, 1);
+  ck('a mixed run reads both counts', [summaryCounts('1 passed, 1 skipped in 0.00s').passed, summaryCounts('1 passed, 1 skipped in 0.00s').skipped], [1, 1]);
+  ck('a failing run reads its failures', summaryCounts('FAILED tests/test_a.py::test_b\n1 failed, 2 passed in 1.20s').failed, 1);
+  ck('an error count is read under either spelling', [summaryCounts('1 error in 0.1s').error, summaryCounts('2 errors in 0.1s').error], [1, 2]);
+  ck('a run with no tests passed nothing', [summaryCounts('no tests ran in 0.00s').passed, summaryCounts('no tests ran in 0.00s').summary], [0, 'no tests ran in 0.00s']);
+  ck('the LAST summary line wins', summaryCounts('3 passed in 1.0s\n1 passed in 2.0s').passed, 1);
+  ck('a run with no summary line reports none', summaryCounts('').summary, null);
+
+  /* THE EXIT CODE COMES FROM ONE MAP, and UNDERPOWERED keeps main's 1 for this tool by declaration. */
+  ck('a FAIL earns 1', exitFor('FAIL', { failOn: ['UNDERPOWERED'] }), 1);
+  ck('a set with no task earns 1', exitFor('UNDERPOWERED', { failOn: ['UNDERPOWERED'] }), 1);
+  ck('a PASS and a SHORTFALL earn 0', [exitFor('PASS', { failOn: ['UNDERPOWERED'] }), exitFor('SHORTFALL', { failOn: ['UNDERPOWERED'] })], [0, 0]);
+  ck('a status this contract does not name earns 2', exitFor('GREEN', { failOn: ['UNDERPOWERED'] }), 2);
+  ck('a progress line is not a summary', summaryCounts('s.                    [100%]').summary, null);
   ck('a set with candidates still to prove is a SHORTFALL', mk([{ half: 'dev', proof: { ok: true } }], [{ reason: 'unproven' }], 2).status, 'SHORTFALL');
   ck('an empty set is UNDERPOWERED, never a PASS over nothing', mk([], [{ reason: 'no-test-in-fix' }], 1).status, 'UNDERPOWERED');
   ck('an unproven INCLUSION is a FAIL', mk([{ half: 'dev', proof: null }], [], 1).status, 'FAIL');
