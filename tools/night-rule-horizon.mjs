@@ -32,7 +32,7 @@
  *   node tools/night-rule-horizon.mjs --verdict-sample # the shape, with no corpus
  *   node tools/night-rule-horizon.mjs --selftest       # plants
  */
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -48,10 +48,17 @@ const SELF = 'tools/night-rule-horizon.mjs';
 const Verdict = createRequire(import.meta.url)(join(REPO, 'verdict.js'));
 
 /* The probe window. It opens at the earliest year the corpus could hold and runs far enough past
-   today that a rule pinned to any plausible year is caught, and `15` is a day every month has. */
+   today that a rule pinned to any plausible year is caught, and `15` is a day every month has.
+
+   ── ONE PROBE A YEAR MEASURED ONE DAY A YEAR (report 448 A2) ───────────────────────────────
+   `probeName` was `${y}-06-15` alone. So a rule that stops admitting on July 1 read as admitting
+   the whole year, and `horizonLine` then printed `<year>-01-01` — a sentence about a day nothing
+   had probed. The set now opens and closes each year and samples every month, so a horizon resolves
+   to the month boundary it sits on, and every line prints the probed day itself. */
 export const PROBE_FIRST_YEAR = 2026;
 export const PROBE_LAST_YEAR = 2040;
-const probeName = (y) => `${y}-06-15`;
+export const probeDays = (y) => [`${y}-01-01`, ...Array.from({ length: 12 }, (_, m) => `${y}-${String(m + 1).padStart(2, '0')}-15`), `${y}-12-31`];
+export const PROBES_PER_YEAR = 14;
 
 /* A `snapshotNights` call that carries its own `re:`. The first expression finds every SITE and the
    second reads the rule at it, as a literal or as the bare name of a module-level one. The two
@@ -147,15 +154,25 @@ export function objectRule(text, name) {
  * and `admitsFirst` carries it so the two never read alike.
  */
 export function horizonOf(re) {
-  const admitsFirst = re.test(probeName(PROBE_FIRST_YEAR));
-  let horizon = null;
-  for (let y = PROBE_FIRST_YEAR; y <= PROBE_LAST_YEAR; y++) {
-    if (!re.test(probeName(y))) {
-      horizon = y;
-      break;
+  /* `admitsFirst` asks whether the rule scores ANY probed day of the first year, since a rule that
+     admits January and refuses July still scores today. The horizon is the first probed day the rule
+     refuses AFTER a day it admits, so a rule admitting a scattered set is named rather than read as
+     a clean pin: `admitsAfterHorizon` carries that case. */
+  const admitsFirst = probeDays(PROBE_FIRST_YEAR).some((d) => re.test(d));
+  let horizonProbe = null;
+  let sawAdmit = false;
+  let admitsAfterHorizon = false;
+  for (let y = PROBE_FIRST_YEAR; y <= PROBE_LAST_YEAR; y++)
+    for (const d of probeDays(y)) {
+      if (re.test(d)) {
+        sawAdmit = true;
+        if (horizonProbe) admitsAfterHorizon = true;
+        continue;
+      }
+      if (sawAdmit && !horizonProbe) horizonProbe = d;
     }
-  }
-  return { admitsFirst, horizon, probedThrough: PROBE_LAST_YEAR };
+  const horizon = horizonProbe ? Number(horizonProbe.slice(0, 4)) : null;
+  return { admitsFirst, horizon, horizonProbe, admitsAfterHorizon, probedThrough: PROBE_LAST_YEAR, probesPerYear: PROBES_PER_YEAR };
 }
 
 /** Every declared night rule in `tools/`, with its measured horizon. */
@@ -349,6 +366,46 @@ export function horizonVerdict({ rules, unparsed, nights, roots, excluded = null
   const horizons = pinned.map((r) => r.horizon);
   const earliest = horizons.length ? Math.min(...horizons) : null;
   const atEarliest = [...new Set(pinned.filter((r) => r.horizon === earliest).map((r) => r.tool))].sort();
+  /* THE DAY, NOT THE JANUARY THE YEAR IMPLIES (report 448 A2). ISO probe names sort as dates, so the
+     first entry is the earliest refused probe over every pinned rule. */
+  const probes = pinned.map((r) => r.horizonProbe).filter((x) => typeof x === 'string');
+  const earliestProbe = probes.length ? [...probes].sort()[0] : null;
+  const atEarliestProbe = [...new Set(pinned.filter((r) => r.horizonProbe === earliestProbe).map((r) => r.tool))].sort();
+  /* ── A ROOT NOBODY WALKED HOLDS AN UNKNOWN NUMBER OF NIGHTS (report 448 A1) ────────────────
+     `population` is NIGHTS, and `excluded: 0` was the only arithmetic it could state: a documented
+     root this machine cannot walk holds nights nobody counted, so no integer belongs in `excluded`
+     (§∅ — an unknown count is never a zero). Report 448 asks for those nights in `excluded`; that
+     number does not exist, so this repair publishes the unit that does. The root population below
+     states the exclusion where the count IS known, and a PASS over an incomplete walk becomes a
+     SHORTFALL that names the unread roots. A root aliasing or nesting inside another is NOT unread:
+     its nights arrived through the root it duplicates. */
+  const unread = roots.filter((r) => !r.ok && !/^(alias-of|nested-in)\b/.test(String(r.reason || '')));
+  /* THE TALLY NAMES THE UNREAD ROOTS ONLY. `alias` counts a root that duplicates another, whose
+     nights arrived through the root it duplicates, so printing it beside the unread count explained
+     one root twice and the three numbers no longer added up to the fourth. */
+  const byReason = Object.entries(excluded || {})
+    .filter(([k, n]) => n > 0 && k !== 'alias')
+    .map(([k, n]) => `${k} ${n}`)
+    .join(', ');
+  const rootsPopulation = Verdict.make({
+    gate: 'night-rule-horizon-roots',
+    status: unread.length ? 'SHORTFALL' : 'PASS',
+    scope: 'internal',
+    population: { checked: roots.length - unread.length, eligible: roots.length, excluded: unread.length },
+    criterion: { name: 'documented_roots_this_machine_could_not_walk', threshold: 0, unit: 'roots', direction: 'lte' },
+    result: {
+      unread: unread.map((r) => `${r.root} (${r.reason})`).sort(),
+      byReason: excluded || null,
+      /* `checked` holds the walked roots AND the duplicates, so the two counts ride beside it: a
+         reader cannot otherwise tell which of the checked roots offered nights of its own. */
+      walked: roots.filter((r) => r.ok).length,
+      duplicates: roots.filter((r) => !r.ok && /^(alias-of|nested-in)\b/.test(String(r.reason || ''))).length
+    },
+    evidence: [SELF, DOC],
+    reason: unread.length ? `${unread.length} of ${roots.length} documented root(s) went unwalked here: ${byReason || 'no reason tally was passed'}` : null,
+    producedBy: producedByOf(SELF, commit, commitReason),
+    at: stamp
+  });
   const refused = [];
   for (const r of judged) for (const n of nights) if (!r.re.test(n)) refused.push({ tool: r.tool, rule: r.rule, night: n });
   const result = {
@@ -373,6 +430,14 @@ export function horizonVerdict({ rules, unparsed, nights, roots, excluded = null
     rootsReadable: roots.filter((x) => x.ok).length,
     rootsOffered: roots.length,
     rootsExcluded: excluded,
+    /* ∅ — the nights inside an unwalked root were never enumerated, so the count is `null`. Zero is
+       the MEASURED answer only when every documented root walked. */
+    nightsUnread: unread.length ? null : 0,
+    nightsUnreadReason: unread.length ? `${unread.length} documented root(s) went unwalked, so the nights they hold were never enumerated` : null,
+    earliestHorizonProbe: earliestProbe,
+    toolsAtEarliestProbe: atEarliestProbe,
+    probesPerYear: PROBES_PER_YEAR,
+    rootsPopulation,
     refused: refused.length
   };
   if (unparsed.length)
@@ -417,6 +482,17 @@ export function horizonVerdict({ rules, unparsed, nights, roots, excluded = null
       reason: `${refused.length} night-and-rule pair(s) refuse a night the corpus holds today: ${first.join('; ')}${refused.length > 4 ? ` and ${refused.length - 4} more` : ''}`
     });
   }
+  /* A PASS STATES A COMPLETE ANSWER, so an incomplete walk cannot reach one (report 448 A1). Every
+     night this run read passes every declared rule, and the roots it never walked may hold a night
+     that does not. A FAIL above stays a FAIL: a refusal found is a refusal. */
+  if (unread.length)
+    return Verdict.make({
+      ...base,
+      status: 'SHORTFALL',
+      population: { checked: nights.length, eligible: nights.length, excluded: 0 },
+      result,
+      reason: `no declared rule refuses any of the ${nights.length} night(s) this machine read, and ${unread.length} of ${roots.length} documented root(s) went unwalked (${byReason || 'no reason tally was passed'}), so this run states no answer for the nights they hold`
+    });
   return Verdict.make({
     ...base,
     status: 'PASS',
@@ -430,7 +506,12 @@ export function horizonVerdict({ rules, unparsed, nights, roots, excluded = null
 export function horizonLine(v) {
   const r = v.result || {};
   if (r.earliestHorizonYear == null) return '  no declared night rule carries a horizon inside the probe window';
-  return `  the earliest horizon is ${r.earliestHorizonYear}-01-01, carried by ${r.toolsAtEarliestHorizon.length} tool(s): ${r.toolsAtEarliestHorizon.join(', ')}`;
+  /* THE SENTENCE NAMES THE PROBED DAY (report 448 A2). It read `<year>-01-01` while the probe was
+     June 15, so a rule expiring in July published a horizon half a year late. An older verdict file
+     carries no probe, and the line says so rather than printing a January nothing probed. */
+  const when = r.earliestHorizonProbe || `${r.earliestHorizonYear}, on a day this run did not record`;
+  const tools = r.toolsAtEarliestProbe && r.toolsAtEarliestProbe.length ? r.toolsAtEarliestProbe : r.toolsAtEarliestHorizon;
+  return `  the earliest horizon is the probed day ${when}, carried by ${tools.length} tool(s): ${tools.join(', ')}`;
 }
 
 function sampleRules() {
@@ -643,6 +724,103 @@ function selftest() {
     JSON.stringify(hzWithDepth.result.nightsDepth)
   );
 
+  console.log('\n### REPORT 448 A2 · THE PROBE MEASURES THE MONTH, AND THE LINE PRINTS THE DAY');
+  const midYear = horizonOf(compileLiteral('/^2026-0[1-6]/'));
+  ok(
+    'a rule that stops mid-year carries the July probe it refuses, not the next January',
+    midYear.horizonProbe === '2026-07-15' && midYear.horizon === 2026 && midYear.admitsFirst === true,
+    JSON.stringify(midYear)
+  );
+  /* CONTROL for the leg above: a finer probe must not move a clean pin. */
+  ok(
+    'CONTROL · the year-pinned rule still reads the first day of the next year',
+    horizonOf(compileLiteral('/^2026-/')).horizonProbe === '2027-01-01',
+    JSON.stringify(horizonOf(compileLiteral('/^2026-/')))
+  );
+  ok(
+    'a rule admitting a later year after its horizon names itself rather than reading as a clean pin',
+    horizonOf(compileLiteral('/^(2026|2028)-/')).admitsAfterHorizon === true && horizonOf(compileLiteral('/^2026-/')).admitsAfterHorizon === false,
+    JSON.stringify(horizonOf(compileLiteral('/^(2026|2028)-/')))
+  );
+  const days = probeDays(2026);
+  ok(
+    'the probe set opens and closes the year and samples every month',
+    days.length === PROBES_PER_YEAR && days[0] === '2026-01-01' && days[days.length - 1] === '2026-12-31' && days.includes('2026-07-15'),
+    JSON.stringify([days.length, days[0], days[days.length - 1]])
+  );
+  const midRules = [{ tool: 'tools/plant-mid-year.mjs', line: 1, rule: '/^2026-0[1-6]/', inSelftest: false, re: compileLiteral('/^2026-0[1-6]/'), ...midYear }];
+  const midV = horizonVerdict({ rules: midRules, unparsed: [], nights: ['2026-06-10'], roots, at: '2026-10-26T00:00:00Z' });
+  ok('the one sentence a reader gets names the probed day', / the probed day 2026-07-15,/.test(horizonLine(midV)) && midV.result.earliestHorizonProbe === '2026-07-15', horizonLine(midV));
+  /* An older verdict file carries no probe, so the line says the day is unrecorded rather than
+     printing a January nothing probed. */
+  ok(
+    '…and a verdict with no probe recorded says so instead of printing a January',
+    /on a day this run did not record/.test(horizonLine({ result: { earliestHorizonYear: 2027, toolsAtEarliestHorizon: ['tools/x.mjs'] } })),
+    horizonLine({ result: { earliestHorizonYear: 2027, toolsAtEarliestHorizon: ['tools/x.mjs'] } })
+  );
+
+  console.log('\n### REPORT 448 A1 · AN UNWALKED ROOT CANNOT LEAVE A PASS STANDING');
+  const mixedRoots = [
+    { root: '/planted/read', ok: true, n: 1, reason: null },
+    { root: '/planted/absent', ok: false, n: 0, reason: 'root not walkable from this machine' }
+  ];
+  const narrowed = horizonVerdict({ rules, unparsed: [], nights: ['2026-06-10'], roots: mixedRoots, excluded: { absent: 1, alias: 0 }, at: '2026-10-26T00:00:00Z' });
+  ok(
+    'a documented root nobody walked turns the clean answer into a SHORTFALL that counts it',
+    narrowed.status === 'SHORTFALL' && /1 of 2 documented root\(s\) went unwalked \(absent 1\)/.test(String(narrowed.reason)),
+    `${narrowed.status} · ${narrowed.reason}`
+  );
+  ok(
+    '…and the root population states the exclusion the night population cannot',
+    narrowed.result.rootsPopulation.population.checked + narrowed.result.rootsPopulation.population.excluded === narrowed.result.rootsPopulation.population.eligible &&
+      narrowed.result.rootsPopulation.population.excluded === 1 &&
+      narrowed.result.rootsPopulation.status === 'SHORTFALL',
+    JSON.stringify(narrowed.result.rootsPopulation.population)
+  );
+  ok(
+    '…and the nights inside it read null, because nobody enumerated them',
+    narrowed.result.nightsUnread === null && typeof narrowed.result.nightsUnreadReason === 'string',
+    JSON.stringify([narrowed.result.nightsUnread, narrowed.result.nightsUnreadReason])
+  );
+  const aliasTally = horizonVerdict({ rules, unparsed: [], nights: ['2026-06-10'], roots: mixedRoots, excluded: { absent: 1, alias: 1 }, at: '2026-10-26T00:00:00Z' });
+  ok(
+    '…and the tally beside that count names the unread roots only, never the duplicate',
+    /\(absent 1\)/.test(String(aliasTally.reason)) && !/alias/.test(String(aliasTally.reason)),
+    String(aliasTally.reason)
+  );
+  /* CONTROL · a complete walk reads a MEASURED zero and a PASS, so the SHORTFALL above is the
+     unwalked root and not the new field. */
+  ok(
+    'CONTROL · a complete walk passes and reads zero unread nights',
+    hzNoDepth.status === 'PASS' && hzNoDepth.result.nightsUnread === 0 && hzNoDepth.result.rootsPopulation.status === 'PASS',
+    `${hzNoDepth.status} · ${JSON.stringify(hzNoDepth.result.nightsUnread)}`
+  );
+  const aliasRoots = [
+    { root: '/planted/read', ok: true, n: 1, reason: null },
+    { root: '/planted/read/../read', ok: false, n: 0, reason: 'alias-of /planted/read' }
+  ];
+  const aliased = horizonVerdict({ rules, unparsed: [], nights: ['2026-06-10'], roots: aliasRoots, excluded: { alias: 1 }, at: '2026-10-26T00:00:00Z' });
+  ok(
+    'a root that duplicates another is not unread, because its nights arrived through the original',
+    aliased.status === 'PASS' && aliased.result.rootsPopulation.result.duplicates === 1 && aliased.result.rootsPopulation.result.walked === 1,
+    `${aliased.status} · ${JSON.stringify(aliased.result.rootsPopulation.result.duplicates)}`
+  );
+  const stillFail = horizonVerdict({ rules, unparsed: [], nights: ['2026-06-10', '2027-01-04'], roots: mixedRoots, excluded: { absent: 1 }, at: '2026-10-26T00:00:00Z' });
+  ok('a refusal found outranks the narrowing, so a FAIL stays a FAIL', stillFail.status === 'FAIL' && stillFail.result.rootsPopulation.status === 'SHORTFALL', stillFail.status);
+
+  console.log('\n### REPORT 448 A3 · A RUN THAT TESTED NOTHING DOES NOT EXIT 0');
+  const { spawnSync } = createRequire(import.meta.url)('node:child_process');
+  const bare = mkdtempSync(join(tmpdir(), 'night-horizon-bare-'));
+  const emptyDoc = join(bare, 'EMPTY-DOC.md');
+  writeFileSync(emptyDoc, 'This document names no corpus root.\n');
+  const child = spawnSync(process.argv[0], [fileURLToPath(import.meta.url), '--doc', emptyDoc, '--dir', bare], { encoding: 'utf8' });
+  ok('ANTI-VACUITY · the child ran and printed a verdict, so the exit code below judges a real run', /"schema": "tepna.verdict\/1"/.test(String(child.stdout)), `exit ${child.status}`);
+  ok(
+    'a run that tested no night exits 2, the word for a gate that could not look',
+    child.status === 2 && /"status": "NOT_RUN"/.test(String(child.stdout)),
+    `exit ${child.status} · ${String(child.stdout).slice(0, 120)}`
+  );
+
   const ran = PASSED.length + fail;
   console.log(`\n${fail ? `\u2717 ${fail} of ${ran} FAILED` : `\u2713 all ${ran} selftests passed \u00b7 the horizon is measured and the boundary reds`}`);
   return fail ? 1 : 0;
@@ -706,5 +884,8 @@ if (IS_CLI) {
   if (rl) console.log(rl);
   console.log(horizonLine(v));
   console.log(JSON.stringify(v, null, 2));
-  process.exit(v.status === 'FAIL' ? 1 : 0);
+  /* A RUN THAT TESTED NOTHING IS NOT A SUCCESS (report 448 A3). `NOT_RUN` examined no night, so it
+     exits 2 — the repo's word for "it could not look" — while a FAIL keeps 1. A SHORTFALL judged
+     every night it read and named the roots it could not, so it keeps 0. */
+  process.exit(v.status === 'FAIL' ? 1 : v.status === 'NOT_RUN' ? 2 : 0);
 }
