@@ -49,6 +49,8 @@ import { corpusSearch, ownedListing as regenOwnedListing } from '../tools/regen-
 import {
   classify as qdClassify,
   pick as qdPick,
+  classifyAll as qdClassifyAll,
+  reportExit as qdReportExit,
   attention as qdAttention,
   kodiakConfigSaysUnarmed as qdKodiakConfig,
   drainOwnerFrom as qdDrainOwner,
@@ -4308,6 +4310,8 @@ async function main() {
     landDecide: landDecide,
     qdClassify: qdClassify,
     qdPick: qdPick,
+    qdClassifyAll: qdClassifyAll,
+    qdReportExit: qdReportExit,
     qdAttention: qdAttention,
     qdKodiakConfig: qdKodiakConfig,
     qdDrainOwner: qdDrainOwner,

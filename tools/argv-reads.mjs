@@ -37,7 +37,8 @@
  * ════════════════════════════════════════════════════════════════════════ */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
@@ -541,20 +542,29 @@ export function classifyTool(text) {
  *  whole set, not the inert subset: this scan runs nothing, so the survey's safety bound does not
  *  bind it. */
 export function population(dir) {
-  const out = [];
+  return populationEx(dir).names;
+}
+
+/** `population` with the tools it could not read. Shrike 434: the old loop skipped an unreadable tool
+ *  with a bare `continue`, so the scanned count fell and no line said why. An unread tool is not a tool
+ *  with no argv read; it is a tool this scan did not examine, and the run names it. */
+export function populationEx(dir, read = (f) => readFileSync(f, 'utf8')) {
+  const names = [];
+  const unreadable = [];
   for (const name of readdirSync(dir)
     .filter((f) => /\.(mjs|js)$/.test(f))
     .sort()) {
     let text;
     try {
-      text = readFileSync(join(dir, name), 'utf8');
-    } catch {
+      text = read(join(dir, name));
+    } catch (e) {
+      unreadable.push({ tool: name, why: e && e.code ? String(e.code) : 'read failed' });
       continue;
     }
     if (!/process\.argv/.test(text)) continue;
-    out.push(name);
+    names.push(name);
   }
-  return out;
+  return { names, unreadable };
 }
 
 /* ── the cross-check ───────────────────────────────────────────────────────────────────────────── */
@@ -569,12 +579,18 @@ export function contradiction(probeVerdict, scanClass) {
   return null;
 }
 
-export function readsVerdict({ rows, controls, commit }) {
+/** FAIL exits 1; UNKNOWN exits 2, because the scan could not look at every tool (§4c). */
+export function exitOf(status) {
+  return status === 'FAIL' ? 1 : status === 'UNKNOWN' ? 2 : 0;
+}
+
+export function readsVerdict({ rows, controls, commit, unreadable = [] }) {
   const bad = controls.filter((c) => c.contradicts);
   const excluded = controls.filter((c) => c.excluded);
   const checked = controls.length - excluded.length;
   const tally = rows.reduce((m, r) => ({ ...m, [r.cls]: (m[r.cls] || 0) + 1 }), {});
-  const status = checked === 0 ? 'NOT_RUN' : bad.length ? 'FAIL' : 'PASS';
+  const status = checked === 0 ? 'NOT_RUN' : bad.length ? 'FAIL' : unreadable.length ? 'UNKNOWN' : 'PASS';
+  /* An unread tool turns a clean cross-check into UNKNOWN: the population was not all examined. */
   return makeVerdict({
     gate: 'argv-reads',
     status,
@@ -586,11 +602,18 @@ export function readsVerdict({ rows, controls, commit }) {
         : {
             contradictions: bad.map((c) => ({ tool: c.tool, probe: c.probe, scan: c.cls, why: c.contradicts })),
             scanned: rows.length,
+            unreadable,
             tally,
             excludedReasons: [...new Set(excluded.map((c) => c.excluded))]
           },
     evidence: ['tools/argv-reads.mjs', CONTROL_PATH],
-    reason: checked === 0 ? 'no control row was comparable, so nothing was tested' : bad.length ? `${bad.length} static class(es) contradict a recorded run` : null,
+    reason:
+      [
+        checked === 0 ? 'no control row was comparable, so nothing was tested' : bad.length ? `${bad.length} static class(es) contradict a recorded run` : null,
+        unreadable.length ? `${unreadable.length} tool(s) unreadable here, so the scan did not examine them: ${unreadable.map((u) => u.tool).join(', ')}` : null
+      ]
+        .filter(Boolean)
+        .join('; ') || null,
     tool: 'tools/argv-reads.mjs',
     commit
   });
@@ -659,10 +682,17 @@ export function crossCheck(controlJson, scanRows, { verifyBytes = true } = {}) {
 }
 
 export function scanDir(dir) {
-  return population(dir).map((name) => {
-    const { cls, sites, why } = classifyTool(readFileSync(join(dir, name), 'utf8'));
+  return scanDirEx(dir).rows;
+}
+
+/** `scanDir` with the tools it could not read, for the verdict and the report line. */
+export function scanDirEx(dir, read = (f) => readFileSync(f, 'utf8')) {
+  const { names, unreadable } = populationEx(dir, read);
+  const rows = names.map((name) => {
+    const { cls, sites, why } = classifyTool(read(join(dir, name)));
     return { tool: name, cls, why, sites: sites.length, inputSites: sites.filter((s) => s.cls !== 'alias-binding' && s.cls !== 'main-guard').length };
   });
+  return { rows, unreadable };
 }
 
 /* ── selftest: one planted tool per class, and the decoys that separate them ───────────────────── */
@@ -846,6 +876,28 @@ function selftest() {
   v = readsVerdict({ rows, controls: [{ tool: 'a.mjs', probe: 'IGNORES', excluded: 'changed' }], commit: 'abc1234' });
   ok(v.status === 'NOT_RUN' && v.result === null && v.population.checked === 0, 'every control excluded examines nothing, so NOT_RUN with a null result');
   ok(v.population.excluded === 1 && v.population.eligible === 1, 'an excluded control stays in the denominator');
+  /* Shrike 434: an unreadable tool is named, never dropped from the scan without a word. */
+  const pdir = mkdtempSync(join(tmpdir(), 'argv-reads-pop-'));
+  try {
+    writeFileSync(join(pdir, 'reads.mjs'), PLANT['ignores.mjs']);
+    writeFileSync(join(pdir, 'locked.mjs'), PLANT['consumes.mjs']);
+    const lockedRead = (f) => {
+      if (f.endsWith('locked.mjs')) throw Object.assign(new Error('denied'), { code: 'EACCES' });
+      return readFileSync(f, 'utf8');
+    };
+    const ex = scanDirEx(pdir, lockedRead);
+    ok(ex.rows.length === 1 && ex.rows[0].tool === 'reads.mjs', 'the readable tool is scanned');
+    ok(ex.unreadable.length === 1 && ex.unreadable[0].tool === 'locked.mjs' && ex.unreadable[0].why === 'EACCES', 'the unreadable tool is named with its error code');
+    ok(scanDirEx(pdir).unreadable.length === 0 && scanDir(pdir).length === 2, 'CONTROL: with both readable, nothing is unreadable and both are scanned');
+    const vu = readsVerdict({ rows: ex.rows, controls: [{ tool: 'a.mjs', probe: 'IGNORES', cls: 'ignores-by-construction', contradicts: null }], commit: 'abc1234', unreadable: ex.unreadable });
+    ok(/1 tool\(s\) unreadable here.*locked\.mjs/.test(vu.reason || '') && vu.result.unreadable.length === 1, 'the verdict names the unread tool in its reason and its result');
+    ok(vu.status === 'UNKNOWN' && exitOf(vu.status) === 2, 'a clean cross-check over an unread tool is UNKNOWN and exits 2');
+    ok(exitOf('PASS') === 0 && exitOf('FAIL') === 1 && exitOf('NOT_RUN') === 0, 'CONTROL: PASS 0, FAIL 1, NOT_RUN keeps 0');
+    const vc = readsVerdict({ rows: ex.rows, controls: [{ tool: 'a.mjs', probe: 'IGNORES', cls: 'ignores-by-construction', contradicts: null }], commit: 'abc1234' });
+    ok(vc.reason === null && vc.result.unreadable.length === 0, 'CONTROL: a clean scan carries no unread reason');
+  } finally {
+    rmSync(pdir, { recursive: true, force: true });
+  }
 
   /* a control row for a tool the scan no longer sees is an exclusion, never a silent pass */
   const cc = crossCheck({ treeCommit: null, rows: [{ tool: 'gone.mjs', verdict: 'IGNORES' }] }, [], { verifyBytes: false });
@@ -900,18 +952,18 @@ if (IS_MAIN) {
     process.exit(0);
   }
 
-  const rows = scanDir(dir);
+  const { rows, unreadable } = scanDirEx(dir);
   const controlJson = existsSync(join(ROOT, CONTROL_PATH)) ? JSON.parse(readFileSync(join(ROOT, CONTROL_PATH), 'utf8')) : null;
   if (!controlJson) {
     console.error(`argv-reads: the control artifact ${CONTROL_PATH} is absent — the cross-check cannot be made`);
     process.exit(2);
   }
   const controls = crossCheck(controlJson, rows);
-  const verdict = readsVerdict({ rows, controls });
+  const verdict = readsVerdict({ rows, controls, unreadable });
 
   if (flag('--json')) {
     console.log(JSON.stringify({ verdict, rows, controls }, null, 2));
-    process.exit(verdict.status === 'FAIL' ? 1 : 0);
+    process.exit(exitOf(verdict.status));
   }
 
   if (!flag('--control')) {
@@ -920,6 +972,7 @@ if (IS_MAIN) {
     console.log('');
     const tally = rows.reduce((m, r) => ({ ...m, [r.cls]: (m[r.cls] || 0) + 1 }), {});
     console.log(`argv-reads: ${rows.length} tool(s) read process.argv — ${TOOL_CLASSES.map((c) => `${c} ${tally[c] || 0}`).join(' · ')}`);
+    for (const u of unreadable) console.log(`argv-reads: ⚠ ${u.tool} is unreadable here (${u.why}), so the scan did not examine it`);
     console.log('argv-reads: `undecidable` is an abstention with a named reason, never a clearance — read it first');
   }
   const bad = controls.filter((c) => c.contradicts);
@@ -930,5 +983,5 @@ if (IS_MAIN) {
   for (const c of bad) console.log(`  ✗ ${c.tool}: probe ${c.probe} · scan ${c.cls} — ${c.contradicts}`);
   if (flag('--control')) for (const c of controls.filter((x) => !x.excluded)) console.log(`  ${c.contradicts ? '✗' : '✓'} ${c.tool.padEnd(38)} probe ${String(c.probe).padEnd(24)} scan ${c.cls}`);
   console.log(`--- ${verdict.status}${verdict.reason ? ` — ${verdict.reason}` : ''}`);
-  process.exit(verdict.status === 'FAIL' ? 1 : 0);
+  process.exit(exitOf(verdict.status));
 }
