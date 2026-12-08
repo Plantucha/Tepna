@@ -662,7 +662,7 @@ def test_a_STAT_LINE_with_NO_COMM_TERMINATOR_REFUSES_rather_than_reading_ANOTHER
     stat.write_text("1234 python3 S 0 0 0 0 0 0 3 0 7 0\n", encoding="ascii")
     out = ss.proc_faults(stat_path=str(stat))
     assert out["majflt"] is None
-    assert "majflt unread (ValueError)" in out["reason"]
+    assert out["reason"] == "majflt unread (the stat line carries no comm terminator)"
 
 
 def test_a_NON_ASCII_STAT_LINE_reads_as_UNREAD_and_never_through_the_LOCALE(tmp_path):

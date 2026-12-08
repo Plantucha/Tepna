@@ -124,10 +124,14 @@ def proc_faults(stat_path: str = _STAT_PATH, status_path: str = _STATUS_PATH) ->
         # The comm field is the process name in parentheses and may itself hold `") "`, so the parse
         # takes the LAST one. Over the whole line index 9 is `minflt`: a real counter, answering a
         # question nobody asked, and §∅ forbids that number standing in for the one asked for.
+        # The REFUSAL CARRIES ITS OWN WORDS, and never an exception class alone. A reader of the row
+        # sees why the counter is null, and the sentence itself reaches a test. An exception message
+        # here reached nothing: `type(e).__name__` drops it, so no assertion could observe it.
         _before_comm, comm_end, after_comm = raw.rpartition(") ")
-        if not comm_end:
-            raise ValueError("the stat line carries no comm terminator")
-        out["majflt"] = int(after_comm.split()[_MAJFLT_INDEX])
+        if comm_end:
+            out["majflt"] = int(after_comm.split()[_MAJFLT_INDEX])
+        else:
+            why.append("majflt unread (the stat line carries no comm terminator)")
     except Exception as e:  # noqa: BLE001 — an instrument never takes the watchdog down
         why.append(f"majflt unread ({type(e).__name__})")
     try:
