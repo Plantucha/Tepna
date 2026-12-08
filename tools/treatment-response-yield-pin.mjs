@@ -67,6 +67,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -322,11 +323,20 @@ export function resolveGapDigests(gaps, revisionsOf) {
   /* An absent digest is not an unresolved one: the chain records `null` when a note names no side,
      and borrowing a revision for it would invent the very move the gap asks about. */
   const at = (file, digest) => {
-    if (digest == null) return { digest: null, rev: null, index: -1, state: 'absent' };
+    if (digest == null) return { digest: null, rev: null, index: -1, state: 'absent', matches: 0 };
     const list = revs(file);
-    const index = list.findIndex((r) => r && r.digest === digest);
-    if (index < 0) return { digest, rev: null, index: -1, state: 'unresolved' };
-    return { digest, rev: list[index], index, state: 'resolved' };
+    /* ⚠️ A DIGEST CAN NAME MORE THAN ONE REVISION, because `sha12` hashes the file's BYTES: a revert,
+       or a later edit that restores an earlier form, gives two revisions the same digest. The walk is
+       NEWEST FIRST, so a `findIndex` answered the newest holder and the row then read as a resolved
+       fact. Measured (Shrike 446's sibling, report 453): a note dated 2026-10-28 resolved its `old`
+       side to a revision of 2026-11-20 — 23 days AFTER the note — and the printer called the pair
+       `reversed` and said the RECORD disagreed with the history. The anomaly was the tool's.
+       So a digest two revisions hold resolves to NEITHER. */
+    const hits = [];
+    for (let i = 0; i < list.length; i++) if (list[i] && list[i].digest === digest) hits.push(i);
+    if (hits.length === 0) return { digest, rev: null, index: -1, state: 'unresolved', matches: 0 };
+    if (hits.length > 1) return { digest, rev: null, index: -1, state: 'ambiguous', matches: hits.length, holders: hits.map((i) => list[i].short) };
+    return { digest, rev: list[hits[0]], index: hits[0], state: 'resolved', matches: 1 };
   };
   const rows = [];
   const add = (kind, file, oldDigest, newDigest, when) => {
@@ -355,10 +365,20 @@ export function formatBlame(rows) {
   const side = (s) => {
     if (s.state === 'absent') return '(no digest)';
     if (s.state === 'unresolved') return s.digest + ' UNRESOLVED — no revision of this file on the walked ref hashes to it';
+    if (s.state === 'ambiguous') return s.digest + ' AMBIGUOUS — ' + s.matches + ' revisions of this file hash to it (' + (s.holders || []).join(', ') + '), so this walk names none of them';
     return s.digest + '  ' + s.rev.short + ' ' + s.rev.date + ' ' + s.rev.subject;
   };
   const resolved = rows.filter((r) => r.old.state === 'resolved' && r.new.state === 'resolved').length;
-  L.push('  ⓘ ' + resolved + ' of ' + rows.length + ' gap(s) resolve to the revisions that moved the digest. A revision names the EDIT and never the counts:');
+  const ambiguous = rows.filter((r) => r.old.state === 'ambiguous' || r.new.state === 'ambiguous').length;
+  L.push(
+    '  ⓘ ' +
+      resolved +
+      ' of ' +
+      rows.length +
+      ' gap(s) resolve to the revisions that moved the digest' +
+      (ambiguous ? ', and ' + ambiguous + ' hold a digest more than one revision carries' : '') +
+      '. A revision names the EDIT and never the counts:'
+  );
   for (const r of rows) {
     L.push('    ' + r.file + ' · ' + r.kind.toUpperCase() + (r.when ? ' · ' + r.when : '') + '  (' + r.revisions + ' revision(s) walked)');
     L.push('      from  ' + side(r.old));
@@ -412,14 +432,48 @@ export function formatChain(gaps, out, today, opts) {
 }
 
 /* The `detector` of the pin this run is about to overwrite, read beside its `history`. */
-export function detectorOnDisk(path, read) {
+/**
+ * THE RECORD THIS RUN IS ABOUT TO OVERWRITE, read ONCE and discriminated into four states. PURE: the
+ * read is injected.
+ *
+ * ⚠️ AN ABSENT FILE AND AN UNREADABLE ONE ARE NOT THE SAME FACT, and the two readers this replaces
+ * returned `[]` and `null` for both. The comment above them argued that "either way there is nothing
+ * to preserve" — which is true of an absent file and FALSE of a truncated one, where the notes are
+ * still on disk and the run is about to write over them. Measured (report 453): a truncated pin
+ * printed `2 derived + 0 preserved` and exited 0. The residue row
+ * `2026-10-18-yield-pin-rerun-deletes-hand-appended-history` is `fixed #3722`, and this `catch` was
+ * the hole in that fix.
+ *
+ * `history` and `detector` are `null` — never `[]`, never `{}` — in the two states this could not
+ * read, so no caller can mistake "I read no notes" for "there are no notes".
+ */
+export function recordOnDisk(path, read) {
+  let raw;
   try {
-    const prev = JSON.parse(read(path));
-    const d = prev && prev.detector;
-    return d && typeof d === 'object' ? d : null;
-  } catch {
-    return null;
+    raw = read(path);
+  } catch (e) {
+    const code = e && e.code ? String(e.code) : 'unknown';
+    if (code === 'ENOENT') return { state: 'absent', reason: null, history: [], detector: null };
+    return { state: 'unreadable', reason: 'the read failed with ' + code, history: null, detector: null };
   }
+  let prev;
+  try {
+    prev = JSON.parse(raw);
+  } catch (e) {
+    return {
+      state: 'unparseable',
+      reason: 'the file holds ' + String(raw).length + ' byte(s) that are not JSON (' + (e && e.message ? e.message : 'parse failed') + ')',
+      history: null,
+      detector: null
+    };
+  }
+  const d = prev && prev.detector;
+  return {
+    state: 'present',
+    reason: null,
+    history: Array.isArray(prev && prev.history) ? prev.history : [],
+    detector: d && typeof d === 'object' ? d : null
+  };
 }
 
 /* The three yields this pin exists because of. Appended to, never rewritten: the point of the row is
@@ -428,6 +482,14 @@ export const HISTORY = [
   { measured: '2026-09-16', nIntervention: 269, nFlatControl: 317, source: 'residue 2026-09-17-treatment-response-gap-is-not-the-generator (identical under cohort-gen 1.9 and 2.0)' },
   { measured: '2026-09-22', nIntervention: 233, nFlatControl: 239, source: '#2825 analysis/published-numbers/treatment-response-2026-09-22.json' }
 ];
+
+/* ⚠️ DO NOT WIDEN THE TWO ENTRIES ABOVE TO CARRY A DENOMINATOR (report 453, A2). Their counts — 269 /
+   317 and 233 / 239 — have no cohort and no candidate count beside them, which is exactly what made
+   them incomparable, and the measurement that would supply one is gone. The shape is also frozen by
+   `mergeHistory`, which keeps an on-disk entry the constant cannot reproduce EXACTLY: measured
+   2026-12-08, adding `txCandidates: null` to both entries turns a merge over today's record from 2
+   entries into 4, so each measurement appears twice. The denominator is therefore reported, never
+   backfilled — see `historyPopulation` below. */
 
 /* ⚠️ THE PIN ON DISK IS THE RECORD; THIS CONSTANT IS ONLY THE PART THE TOOL CAN DERIVE. `history[]`
    also carries digest-move notes a session wrote by hand, and each states a REASON only a human knows:
@@ -441,6 +503,50 @@ export const HISTORY = [
    character is kept rather than dropped, so a hand-edited copy of a derived entry survives as a
    duplicate. That direction is the conservative one: this tool may add a line to the record and must
    never remove one. */
+/**
+ * WHAT POPULATION A `history[]` ENTRY STATES, with `null` for every figure it does not carry. PURE.
+ *
+ * An entry that states a yield and no candidate count is not a yield of 0 candidates and not a yield
+ * over the current 900: it is a yield whose denominator this record does not hold. `stated` is the
+ * fact a reader needs, and `null` is the figure.
+ */
+export function historyPopulation(entry) {
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const txCandidates = n(e.txCandidates);
+  const flatCandidates = n(e.flatCandidates);
+  return {
+    measured: typeof e.measured === 'string' ? e.measured : null,
+    nIntervention: n(e.nIntervention),
+    nFlatControl: n(e.nFlatControl),
+    txCandidates,
+    flatCandidates,
+    statesYield: n(e.nIntervention) !== null || n(e.nFlatControl) !== null,
+    statesDenominator: txCandidates !== null || flatCandidates !== null
+  };
+}
+
+/* The lines a reader needs beside the record: which entries state a yield, and which of those state
+   the population it came out of. Empty when no entry states a yield, because a census over nothing
+   is a finding about nothing. */
+export function formatHistoryPopulation(history) {
+  const rows = (Array.isArray(history) ? history : []).map(historyPopulation).filter((r) => r.statesYield);
+  if (!rows.length) return [];
+  const without = rows.filter((r) => !r.statesDenominator);
+  const L = ['  yields     ' + rows.length + ' note(s) state a yield, ' + (rows.length - without.length) + ' of them with the candidate population it came out of'];
+  for (const r of without)
+    L.push(
+      '      ⊘ ' +
+        (r.measured || '(undated)') +
+        '  ' +
+        (r.nIntervention ?? 'null') +
+        ' tx / ' +
+        (r.nFlatControl ?? 'null') +
+        ' flat  — denominator ABSENT from the record, so this yield compares to no other'
+    );
+  return L;
+}
+
 export function mergeHistory(onDisk, derived) {
   const base = Array.isArray(derived) ? derived : [];
   const key = (e) => JSON.stringify(e, Object.keys(e || {}).sort());
@@ -452,19 +558,6 @@ export function mergeHistory(onDisk, derived) {
     kept.push(e);
   }
   return base.concat(kept);
-}
-
-/* Read the `history[]` of the pin this run is about to overwrite. An absent or unparseable file is not
-   an empty record — it is no record — and either way there is nothing to preserve, so the caller gets
-   `[]` and the derived entries stand alone. */
-export function historyOnDisk(path, read) {
-  try {
-    const raw = read(path);
-    const prev = JSON.parse(raw);
-    return Array.isArray(prev && prev.history) ? prev.history : [];
-  } catch {
-    return [];
-  }
 }
 
 export function buildPin({ nIntervention, nFlatControl, minNights, selection, detector, commit, at, history }) {
@@ -698,18 +791,138 @@ function selftest() {
   const edited = { ...HISTORY[1], source: HISTORY[1].source + ' (corrected)' };
   ok('history DECOY · an entry one character from a derived one is KEPT, never silently dropped', mergeHistory([edited], HISTORY).length === 3, 'kept');
   ok('history DECOY · a non-object member is not carried into the record', mergeHistory([null, 7, 'x', note17], HISTORY).length === 3, 'guarded');
-  /* An absent file is NO record, not an empty one — and either way nothing is preserved, so the two
-     cases agree on the answer and the tool never invents a note. */
+  /* 453 A3 · FOUR STATES, and the two the tool could not read carry `null` rather than an empty
+     record. An absent file preserves nothing and that is a FACT; an unreadable one preserves nothing
+     only because nobody looked, and the notes are still on disk. */
+  const throwing = (code) => () => {
+    const e = new Error(code);
+    e.code = code;
+    throw e;
+  };
+  const absent = recordOnDisk('/nonexistent/pin.json', throwing('ENOENT'));
+  ok('record: an absent file is ABSENT, and an absent record preserves nothing', absent.state === 'absent' && absent.history.length === 0, JSON.stringify(absent.state));
+  const denied = recordOnDisk('x', throwing('EACCES'));
+  ok('record: a file the run could not open is UNREADABLE, and its history is null rather than empty', denied.state === 'unreadable' && denied.history === null, JSON.stringify(denied));
+  ok('record: …and the refusal names the errno it got', /EACCES/.test(String(denied.reason)), String(denied.reason));
+  const torn = recordOnDisk('x', () => '{"history":[{"measured":"2026-09-16"');
+  ok('record: a TRUNCATED pin is UNPARSEABLE, never an empty record', torn.state === 'unparseable' && torn.history === null && torn.detector === null, JSON.stringify(torn.state));
+  ok('record: …and the reason counts the bytes it could not parse', /36 byte\(s\)/.test(String(torn.reason)), String(torn.reason));
+  const fieldless = recordOnDisk('x', () => '{"schema":"tepna.yield-pin/1"}');
+  ok('record: a PARSED pin with no history field is present and preserves nothing', fieldless.state === 'present' && fieldless.history.length === 0, JSON.stringify(fieldless.state));
+  const real = recordOnDisk('x', () => JSON.stringify({ history: [note17], detector: { oxy: { 'oxydex-dsp.js': 'aaaaaaaaaaaa' } } }));
+  ok('record: a real pin body is read through its history field', JSON.stringify(real.history) === JSON.stringify([note17]), 'read');
+  ok('record: …and its pinned detector comes from the same single read', real.detector !== null && real.detector.oxy['oxydex-dsp.js'] === 'aaaaaaaaaaaa', JSON.stringify(real.detector));
+  ok('record: a history field that is not an array preserves nothing rather than carrying a non-array', JSON.stringify(recordOnDisk('x', () => '{"history":{"a":1}}').history) === '[]', 'non-array');
+  /* THE MERGE IS UNREACHABLE FROM A STATE THE RUN COULD NOT READ, because `null` is not an array:
+     `mergeHistory` would silently answer the derived entries alone, which is the whole defect. */
   ok(
-    'history: an absent file preserves nothing rather than throwing',
-    historyOnDisk('/nonexistent/pin.json', () => {
-      throw new Error('ENOENT');
-    }).length === 0,
-    'absent'
+    'record: the merge over an unread record reproduces the pre-repair loss, which is why the caller refuses first',
+    mergeHistory(torn.history, HISTORY).length === HISTORY.length,
+    'merge-is-not-the-guard'
   );
-  ok('history: a file with no history field preserves nothing', historyOnDisk('x', () => '{"schema":"tepna.yield-pin/1"}').length === 0, 'fieldless');
-  ok('history: an unparseable file preserves nothing rather than throwing', historyOnDisk('x', () => 'not json').length === 0, 'unparseable');
-  ok('history: a real pin body is read through its history field', JSON.stringify(historyOnDisk('x', () => JSON.stringify({ history: [note17] }))) === JSON.stringify([note17]), 'read');
+  /* 453 A1 · A DIGEST TWO REVISIONS HOLD NAMES NEITHER. The walk is injected, so this rests on no
+     repository: aaa3333 reverts to the bytes aaa1111 already had. */
+  const twice = [
+    { short: 'aaa3333', date: '2026-11-20', subject: 'revert the edit', digest: 'BBBBBBBBBBBB' },
+    { short: 'aaa2222', date: '2026-11-05', subject: 'the edit', digest: 'CCCCCCCCCCCC' },
+    { short: 'aaa1111', date: '2026-10-28', subject: 'the original', digest: 'BBBBBBBBBBBB' }
+  ];
+  const amb = resolveGapDigests({ head: [{ file: 'oxydex-dsp.js', lastNote: 'BBBBBBBBBBBB', pinned: 'CCCCCCCCCCCC', noteDate: '2026-10-28' }], internal: [] }, () => twice);
+  ok('453 A1 · a digest two revisions hold reads AMBIGUOUS and borrows neither', amb[0].old.state === 'ambiguous' && amb[0].old.rev === null, JSON.stringify(amb[0].old.state));
+  ok(
+    '453 A1 · …and it counts the holders rather than naming the newest',
+    amb[0].old.matches === 2 && JSON.stringify(amb[0].old.holders) === JSON.stringify(['aaa3333', 'aaa1111']),
+    JSON.stringify(amb[0].old.holders)
+  );
+  ok('453 A1 · an ambiguous side yields no order and no span, so no false anomaly is printed', amb[0].order === 'unknown' && amb[0].span === null, JSON.stringify([amb[0].order, amb[0].span]));
+  const ambLines = formatBlame(amb).join('\n');
+  ok('453 A1 · the text names the ambiguity and the revisions that caused it', /AMBIGUOUS — 2 revisions/.test(ambLines) && /aaa3333, aaa1111/.test(ambLines), 'text');
+  ok(
+    '453 A1 · …and the headline counts the ambiguous gaps apart from the resolved ones',
+    /0 of 1 gap\(s\) resolve.*and 1 hold a digest more than one revision carries/.test(ambLines),
+    ambLines.split('\n')[0]
+  );
+  ok('453 A1 · THE PRE-REPAIR TELL IS GONE: no reversed warning over an ambiguous pair', !/the record disagrees with the history/.test(ambLines), 'no-false-anomaly');
+  /* CONTROL: a digest exactly one revision holds still resolves, and a real reversal still warns. */
+  const once = [twice[1], twice[2]];
+  const res = resolveGapDigests({ head: [{ file: 'f.js', lastNote: 'BBBBBBBBBBBB', pinned: 'CCCCCCCCCCCC', noteDate: '2026-10-28' }], internal: [] }, () => once);
+  ok(
+    '453 A1 CONTROL · a digest one revision holds resolves to it, with matches 1',
+    res[0].old.state === 'resolved' && res[0].old.rev.short === 'aaa1111' && res[0].old.matches === 1,
+    JSON.stringify(res[0].old.state)
+  );
+  ok('453 A1 CONTROL · …and a forward pair still reports the revisions between the two', res[0].order === 'forward' && res[0].span === 0, JSON.stringify([res[0].order, res[0].span]));
+  /* A GENUINE REVERSAL: the note's OLD digest is the NEWER revision, and both are unique. */
+  const rev = resolveGapDigests({ head: [{ file: 'f.js', lastNote: 'CCCCCCCCCCCC', pinned: 'BBBBBBBBBBBB', noteDate: '2026-10-28' }], internal: [] }, () => once);
+  ok(
+    '453 A1 CONTROL · a genuine reversal still prints its warning',
+    rev[0].order === 'reversed' && /the record disagrees with the history/.test(formatBlame(rev).join('\n')),
+    JSON.stringify(rev[0].order)
+  );
+
+  /* 453 A2 · A YIELD WITH NO DENOMINATOR SAYS SO. The two frozen entries keep their bytes. */
+  const popFrozen = HISTORY.map(historyPopulation);
+  ok(
+    '453 A2 · both historical yields state a yield',
+    popFrozen.every((r) => r.statesYield),
+    JSON.stringify(popFrozen.map((r) => r.statesYield))
+  );
+  ok(
+    '453 A2 · …and neither states the population it came out of',
+    popFrozen.every((r) => !r.statesDenominator && r.txCandidates === null && r.flatCandidates === null),
+    JSON.stringify(popFrozen.map((r) => r.statesDenominator))
+  );
+  const popLines = formatHistoryPopulation(HISTORY).join('\n');
+  ok('453 A2 · the census states the denominator count over a named population', /2 note\(s\) state a yield, 0 of them with the candidate population/.test(popLines), popLines.split('\n')[0]);
+  ok(
+    '453 A2 · …and it names each yield that has none, by date and by count',
+    /2026-09-16  269 tx \/ 317 flat  — denominator ABSENT/.test(popLines) && /2026-09-22  233 tx \/ 239 flat/.test(popLines),
+    'named'
+  );
+  ok(
+    '453 A2 · a note that carries no yield is not in the census, so the line is never about nothing',
+    formatHistoryPopulation([{ measured: '2026-11-23', source: 'a digest-move note' }]).length === 0,
+    'no-yield'
+  );
+  ok('453 A2 · an entry that DOES state its population reads statesDenominator', historyPopulation({ measured: 'x', nIntervention: 1, txCandidates: 900 }).statesDenominator === true, 'control');
+  ok(
+    '453 A2 · a non-numeric count is null, never carried through',
+    historyPopulation({ nIntervention: '233', txCandidates: Number.NaN }).nIntervention === null && historyPopulation({ txCandidates: Number.NaN }).txCandidates === null,
+    'typed'
+  );
+  /* 453 A2 · THE LANDMINE, measured: widening the constant duplicates every entry already on disk. */
+  const widened = HISTORY.map((e) => ({ ...e, txCandidates: null }));
+  ok(
+    '453 A2 · widening the frozen entries would double the record, which is why they stay frozen',
+    mergeHistory(
+      HISTORY.map((e) => ({ ...e })),
+      HISTORY
+    ).length === 2 &&
+      mergeHistory(
+        HISTORY.map((e) => ({ ...e })),
+        widened
+      ).length === 4,
+    String(
+      mergeHistory(
+        HISTORY.map((e) => ({ ...e })),
+        widened
+      ).length
+    )
+  );
+
+  const pinSrc = readFileSync(join(ROOT, 'tools/treatment-response-yield-pin.mjs'), 'utf8');
+  ok(
+    '453 A3 · all three modes that read the pin refuse an unread record',
+    (pinSrc.match(/refuseUnreadRecord\(rec/g) || []).length + (pinSrc.match(/refuseUnreadRecord\(prev/g) || []).length === 3,
+    'call-sites'
+  );
+  ok(
+    '453 A3 · …and each names what it would not do',
+    ["'blame the chain'", "'read the chain'", "'overwrite the pin'"].every((v) => pinSrc.includes('refuseUnreadRecord(') && pinSrc.includes(v)),
+    'verbs'
+  );
+  ok('453 A3 · no caller reads the pin through a bare parse any more', !pinSrc.includes('history' + 'OnDisk') && !pinSrc.includes('detector' + 'OnDisk'), 'single-reader');
+  ok('453 A3 · and the refusal takes its exit code from the shared status map', pinSrc.includes("exitFor('NOT_RUN'," + ' { couldNotLook: true })'), 'exit-map');
   const PH = buildPin({
     nIntervention: 233,
     nFlatControl: 239,
@@ -901,6 +1114,17 @@ function main(argv) {
      `2026-11-22-eight-closure-moves-in-the-yield-pin-chain-carry-no-note`). It judges the PIN
      against its own notes, never the tree, and it reds on a digest pair its baseline does not
      name — so a re-cut that skips its note no longer lands quietly. */
+  /* ONE REFUSAL FOR EVERY MODE THAT READS THE PIN. A mode that could not read the record decides
+     nothing about it: a read mode must not call a chain clean over bytes it never parsed, and the
+     re-cut must not write over notes it could not read. Both answer `exitFor('NOT_RUN', …)`. */
+  const refuseUnreadRecord = (rec, path, verb) => {
+    if (rec.state !== 'unreadable' && rec.state !== 'unparseable') return null;
+    console.error('REFUSING to ' + verb + ': the pin on disk is ' + rec.state + ' — ' + rec.reason);
+    console.error('  ' + path);
+    console.error('  `history[]` carries digest-move notes that live ONLY in this file, and this run read none of them.');
+    console.error('  Restore the file (`git checkout -- ' + path + '`) or move it aside, then run again.');
+    return exitFor('NOT_RUN', { couldNotLook: true });
+  };
   /* `--blame` RESOLVES EACH GAP TO THE REVISION THAT MOVED IT, and writes nothing. It walks only the
      files the chain names, because a walk hashes every revision of a file. It decides nothing: a
      revision answers WHICH EDIT, while whether the cohort yield moved stays a question only a re-cut
@@ -913,8 +1137,11 @@ function main(argv) {
       return 2;
     }
     const ref = arg('--ref', 'origin/main');
-    const history = historyOnDisk(pinPath, (f) => readFileSync(f, 'utf8'));
-    const pinned = detectorOnDisk(pinPath, (f) => readFileSync(f, 'utf8'));
+    const rec = recordOnDisk(pinPath, (f) => readFileSync(f, 'utf8'));
+    const refused = refuseUnreadRecord(rec, pinPath, 'blame the chain');
+    if (refused !== null) return refused;
+    const history = rec.history;
+    const pinned = rec.detector;
     const workerSrc = readFileSync(join(ROOT, 'cohort-worker.js'), 'utf8');
     const live = realmDigests(workerSrc, ['oxy', 'pulse'], (f) => (existsSync(join(ROOT, f)) ? sha12(readFileSync(join(ROOT, f), 'utf8')) : null));
     const rows = resolveGapDigests(chainGaps(live, history, pinned), (f) => gitRevisions(ref, f));
@@ -931,12 +1158,16 @@ function main(argv) {
       console.error('  the chain read needs the record on disk, because it derives nothing and invents nothing');
       return 2;
     }
-    const history = historyOnDisk(pinPath, (f) => readFileSync(f, 'utf8'));
-    const pinned = detectorOnDisk(pinPath, (f) => readFileSync(f, 'utf8'));
+    const rec = recordOnDisk(pinPath, (f) => readFileSync(f, 'utf8'));
+    const refused = refuseUnreadRecord(rec, pinPath, 'read the chain');
+    if (refused !== null) return refused;
+    const history = rec.history;
+    const pinned = rec.detector;
     const workerSrc = readFileSync(join(ROOT, 'cohort-worker.js'), 'utf8');
     const live = realmDigests(workerSrc, ['oxy', 'pulse'], (f) => (existsSync(join(ROOT, f)) ? sha12(readFileSync(join(ROOT, f), 'utf8')) : null));
     console.log('read ' + pinPath);
     console.log('  record     ' + history.length + ' note(s), ' + (pinned ? 'pinned detector present' : 'NO pinned detector'));
+    for (const line of formatHistoryPopulation(history)) console.log(line);
     const lines = formatChain(chainGaps(live, history, pinned), pinPath, new Date().toISOString().slice(0, 10), { read: true });
     for (const line of lines) console.log(line);
     if (!lines.length) console.log('  the chain is clean: every closure digest the pin holds carries a note that closes at it');
@@ -991,9 +1222,11 @@ function main(argv) {
   const detector = realmDigests(workerSrc, ['oxy', 'pulse'], (f) => (existsSync(join(ROOT, f)) ? sha12(readFileSync(join(ROOT, f), 'utf8')) : null));
   const out = arg('--out', PIN);
   /* Read the record BEFORE overwriting it: the hand-written notes live only in the file. */
-  const prevHistory = historyOnDisk(out, (p) => readFileSync(p, 'utf8'));
-  const prevDetector = detectorOnDisk(out, (p) => readFileSync(p, 'utf8'));
-  const history = mergeHistory(prevHistory, HISTORY);
+  const prev = recordOnDisk(out, (p) => readFileSync(p, 'utf8'));
+  const refusedWrite = refuseUnreadRecord(prev, out, 'overwrite the pin');
+  if (refusedWrite !== null) return refusedWrite;
+  const prevDetector = prev.detector;
+  const history = mergeHistory(prev.history, HISTORY);
   const pin = buildPin({
     nIntervention: R.nIntervention,
     nFlatControl: R.nFlatControl,
@@ -1010,7 +1243,14 @@ function main(argv) {
     '  selection  ' + counts.txCandidates + ' tx / ' + counts.flatCandidates + ' flat candidates (' + counts.seedsScanned + ' seeds, target ' + (counts.filledTarget ? 'FILLED' : 'NOT filled') + ')'
   );
   console.log('  yield      ' + pin.yield.nIntervention + ' tx / ' + pin.yield.nFlatControl + ' flat  (skipped ' + pin.yield.txSkipped + ' / ' + pin.yield.flatSkipped + ' by the detectors)');
-  console.log('  history    ' + HISTORY.length + ' derived + ' + (history.length - HISTORY.length) + ' preserved from the file this run overwrote');
+  console.log(
+    '  history    ' +
+      HISTORY.length +
+      ' derived + ' +
+      (history.length - HISTORY.length) +
+      ' preserved from the ' +
+      (prev.state === 'absent' ? 'file this run created (there was no pin on disk)' : 'pin this run overwrote')
+  );
   for (const line of formatChain(chainGaps(detector, history, prevDetector), out, pin.measuredAt.slice(0, 10))) console.log(line);
   return 0;
 }
