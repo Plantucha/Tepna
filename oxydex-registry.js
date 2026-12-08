@@ -85,9 +85,34 @@
       goodDirection: 'down',
       depth: 'basic',
       evidence: 'validated',
-      cite: 'AASM 4% oxygen desaturation index. Caveat: still modestly UNDER-counts AHI on severe nights (dense desaturations sag the detection baseline; truth-AHI ≈ 1.4× ODI-4) even after the v22.36 ceiling-baseline correction — read low ODI-4 on a clinically severe night with care'
+      cite: 'AASM 4% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed on the first re-rise (>= 10 s measured). Vendor tools that score a 120 s trailing MEAN count fewer events on the same night; that criterion prints beside it as odi4MeanBl. Caveat: still modestly UNDER-counts AHI on severe nights (dense desaturations sag the detection baseline; truth-AHI ≈ 1.4× ODI-4) even after the v22.36 ceiling-baseline correction — read low ODI-4 on a clinically severe night with care'
     },
-    odi3: { label: 'ODI-3', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'AASM 3% oxygen desaturation index' },
+    odi3: {
+      label: 'ODI-3',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'validated',
+      cite: 'AASM 3% oxygen desaturation index, scored against the trailing p90 CEILING of the last 300 s and closed on the first re-rise (>= 10 s measured). The 120 s trailing-mean criterion prints beside it as odi3MeanBl'
+    },
+    /* DXO-1 (board #14007) — the same night under the trailing-MEAN criterion much oximetry software uses.
+       A definition, not a new physiology: it sits one rung below the headline it is compared with. */
+    odi3MeanBl: {
+      label: 'ODI-3 (mean baseline)',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: '3% desaturations against the trailing MEAN of the measured SpO2 in the last 120 s, frozen at onset; a run at or below the threshold lasting 10 to 120 s. A run cut by an absent second is not counted (cutByGap3)'
+    },
+    odi4MeanBl: {
+      label: 'ODI-4 (mean baseline)',
+      unit: '/hr',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: '4% desaturations against the trailing MEAN of the measured SpO2 in the last 120 s, frozen at onset; a run at or below the threshold lasting 10 to 120 s. A run cut by an absent second is not counted (cutByGap4)'
+    },
     meanSpo2: { label: 'Mean SpO₂', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Nocturnal mean oxygen saturation — direct oximeter reading' },
     minSpo2: { label: 'Min SpO₂', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Lowest recorded SpO₂ (nadir) — direct oximeter reading' },
     t90: { label: 'T90', unit: '%', goodDirection: 'down', depth: 'basic', evidence: 'validated', cite: '% recording below 90% SpO₂ — sleep-apnoea severity marker' },
@@ -1066,6 +1091,13 @@
     'odi-4 rate': 'odi4',
     odi4: 'odi4',
     'odi-3': 'odi3',
+    'odi-3 (mean baseline)': 'odi3MeanBl',
+    'odi-4 (mean baseline)': 'odi4MeanBl',
+    // the research-panel labels `prettify` builds from the object's fields
+    'odi3 mean bl': 'odi3MeanBl',
+    'odi3 mean bl count': 'odi3MeanBl',
+    'odi4 mean bl': 'odi4MeanBl',
+    'odi4 mean bl count': 'odi4MeanBl',
     'odi-3 rate': 'odi3',
     'mean spo₂': 'meanSpo2',
     'mean spo2': 'meanSpo2',

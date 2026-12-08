@@ -846,6 +846,7 @@ var OXY_RESEARCH_GROUPS = [
     [
       'spo2Drift',
       'odi2',
+      'odiMeanBl',
       'odi1',
       'spo2Over',
       'spo2Ac1',

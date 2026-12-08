@@ -9164,6 +9164,88 @@
       }
     });
 
+    group('OxyDex DXO-1 — the mean-baseline ODI names its criterion and counts on the vendor rule', 'oxydex-dsp · odi · criterion', function (T) {
+      /* The headline ODI scores a dip against the trailing p90 CEILING of the last 300 s. Vendor
+         tools score it against the trailing MEAN of the last 120 s, frozen at onset, and keep a run
+         that lasts 10 to 120 s. The two criteria count different events on one night, so OxyDex
+         prints the second one beside the headline instead of letting a reader compare unlike rates.
+         Every input below is a synthetic 1 Hz night at a flat 96 %, with one disturbance. */
+      var _od = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OD = (_od && _od._bare) || _od;
+      if (!OD || typeof OD.computeODIMeanBaseline !== 'function') {
+        T.ok('computeODIMeanBaseline is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 27, 23, 0, 0);
+      function night(n, f) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var r = { tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: 96, hr: 70, motion: 0, pi: 3 };
+          f(r, i);
+          out.push(r);
+        }
+        return out;
+      }
+      var mb = OD.computeODIMeanBaseline;
+
+      // A 4-point dip held 15 s: one event under both drops, rated over the measured hours.
+      var dip4 = mb(
+        night(600, function (r, i) {
+          if (i >= 300 && i < 315) r.spo2 = 92;
+        })
+      );
+      T.eq('a 4-point dip held 15 s is one ODI-4 event', dip4.odi4MeanBlCount, 1);
+      T.eq('the same dip is one ODI-3 event', dip4.odi3MeanBlCount, 1);
+      T.eq('the rate divides by the measured hours (1 event in 600 s)', dip4.odi4MeanBl, 6);
+      T.eq('a counted night carries no refusal reason', dip4.reason, null);
+      T.ok('the result names its criterion', /trailing mean/.test(dip4.criterion) && /120 s/.test(dip4.criterion));
+
+      // A 3-point dip clears baseline − 3 and not baseline − 4.
+      var dip3 = mb(
+        night(600, function (r, i) {
+          if (i >= 300 && i < 315) r.spo2 = 93;
+        })
+      );
+      T.eq('a 3-point dip is one ODI-3 event', dip3.odi3MeanBlCount, 1);
+      T.eq('a 3-point dip is no ODI-4 event', dip3.odi4MeanBlCount, 0);
+
+      // Duration: a run under 10 s is not an event; a run over 120 s is counted apart as overMax.
+      var brief = mb(
+        night(600, function (r, i) {
+          if (i >= 300 && i < 305) r.spo2 = 92;
+        })
+      );
+      T.eq('a 5 s dip is under the 10 s floor and counts nothing', brief.odi4MeanBlCount, 0);
+      var long = mb(
+        night(900, function (r, i) {
+          if (i >= 300 && i < 500) r.spo2 = 92;
+        })
+      );
+      T.eq('a 200 s plateau is not an event (the threshold froze at onset)', long.odi4MeanBlCount, 0);
+      T.eq('the 200 s plateau is counted as overMax', long.overMax4, 1);
+
+      // §∅: an absent second inside a run ends it as cut-by-gap, never as a recovery or an event.
+      var gap = mb(
+        night(600, function (r, i) {
+          if (i >= 300 && i < 315) r.spo2 = 92;
+          if (i === 308) r.spo2 = null;
+        })
+      );
+      T.eq('🔴 §∅ · a run cut by an absent second is not an event', gap.odi4MeanBlCount, 0);
+      T.eq('🔴 §∅ · the cut run is counted as cutByGap', gap.cutByGap4, 1);
+
+      // §∅: a night under 60 measured seconds refuses with a named reason.
+      var short = mb(
+        night(600, function (r, i) {
+          if (i >= 50) r.spo2 = null;
+        })
+      );
+      T.eq('🔴 §∅ · under 60 measured seconds the ODI-4 rate is null', short.odi4MeanBl, null);
+      T.eq('🔴 §∅ · under 60 measured seconds the ODI-3 count is null', short.odi3MeanBlCount, null);
+      T.eq('the refusal names its reason', short.reason, 'under-60-measured-seconds');
+      T.eq('a non-array input returns null', mb(undefined), null);
+    });
+
     group('OxyDex §∅ — an ABSENT oximetry index is not a measured zero, and Normal is a claim', 'oxydex-dsp · absence', function (T) {
       var _odn = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OD = (_odn && _odn._bare) || _odn;
