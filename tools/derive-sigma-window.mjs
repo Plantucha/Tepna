@@ -44,7 +44,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 import { mergeEcg, mergePpg } from './trio-fold-merge.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -53,7 +53,7 @@ import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 const args = process.argv.slice(2);
 /* Shrike 533: the loop below had no else-branch, so `--ppp` for `--ppg` left both legs empty and the
    run printed `done` with exit 0. Every token is now one the loop reads, or the run refuses. */
-refuseUnknownArgvOrExit(args, { valued: ['--ppg', '--ecg', '--date', '--out', '--sqi-gate'] }, { tool: 'derive-sigma-window' });
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(args, { valued: ['--ppg', '--ecg', '--date', '--out', '--sqi-gate'] }, { tool: 'derive-sigma-window' });
 const ppg = [],
   ecg = [];
 let date = null,

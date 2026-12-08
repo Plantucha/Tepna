@@ -470,7 +470,8 @@ if (IS_CLI) {
          display is a different question from the verdict; the verdict now gets what it always wanted. */
       if (!entriesBy[k]) entriesBy[k] = [];
       entriesBy[k].push({ ppm: r.ppm, ppmUncertainty: r.ppmUncertainty });
-      spanBy[k] = (spanBy[k] || 0) + r.spanMin;
+      if (!(k in spanBy)) spanBy[k] = 0;
+      spanBy[k] += r.spanMin;
     } else {
       if (!refusedBy[k]) refusedBy[k] = {};
       refusedBy[k][v.kind] = (refusedBy[k][v.kind] || 0) + 1;

@@ -128,7 +128,8 @@ export function findLag(envA, envB, gridMs, maxLagMs) {
   const n = Math.min(envA.length, envB.length) - 2 * maxK;
   const lags = 2 * maxK + 1;
   const minBins = MIN_BINS_PER_LAG * lags;
-  if (!(n >= minBins)) return { ok: false, reason: `series too short for the requested lag range: ${Math.max(n, 0)} bins against ${lags} lags needs ${minBins}`, n: Math.max(n, 0), lags, minBins, gridMs };
+  if (!(n >= minBins))
+    return { ok: false, reason: `series too short for the requested lag range: ${Math.max(n, 0)} bins against ${lags} lags needs ${minBins}`, n: Math.max(n, 0), lags, minBins, gridMs };
   let best = null,
     second = -Infinity;
   for (let k = -maxK; k <= maxK; k++) {
