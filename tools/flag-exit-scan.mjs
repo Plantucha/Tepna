@@ -526,11 +526,12 @@ function report(c) {
    instance. That is the defect it exists to find, and a scanner wearing it would be the §4b family. */
 function selftest(parse = jsParse()) {
   /* A selftest that cannot parse must not read as a pass. It reports 0 of its legs examined and
-     exits 0, because the CI loop at .github/workflows/tests.yml:247 judges the EXIT CODE, and a
-     non-zero there would call an absent devDependency a broken tool. The message is the verdict. */
+     exits 2, the code for "it could not look" (Shrike 490.3, the twin of flag-exit-drive). The CI
+     selftest loop reads exit 2 plus this line as a SKIP under its ceiling, and exit 0 plus this line
+     as a FAIL. */
   if (!parse) {
     console.log('⊘ SKIP flag-exit-scan selftest: no JS parser in this environment, 0 leg(s) examined');
-    process.exit(0);
+    process.exit(2);
   }
   let pass = 0;
   let fail = 0;

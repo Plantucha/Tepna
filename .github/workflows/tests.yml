@@ -306,12 +306,16 @@ jobs:
           for f in $(grep -rln -- '--selftest' tools/*.mjs | sort); do
             found=$((found+1))
             printf '%-44s' "$f"
-            if node "$f" --selftest > /tmp/selftest.log 2>&1; then
-              # A SELFTEST THAT EXAMINED NOTHING IS NOT A PASS (Muse #4269, T-4). A tool whose parser is
-              # an absent devDependency exits 0 and prints "0 leg(s) examined"; read the message.
-              if grep -q '0 leg(s) examined' /tmp/selftest.log; then skipped=$((skipped+1)); echo 'SKIP (0 legs examined)'; else echo 'PASS'; fi
+            if node "$f" --selftest > /tmp/selftest.log 2>&1; then rc=0; else rc=$?; fi
+            # A SELFTEST THAT EXAMINED NOTHING IS NOT A PASS (Muse #4269, T-4). A tool whose parser is
+            # an absent devDependency prints "0 leg(s) examined" and exits 2, the code for "it could
+            # not look" (Shrike 490.3). Exit 0 with that line is a FAIL: zero legs never read as green.
+            if [ "$rc" -eq 2 ] && grep -q '0 leg(s) examined' /tmp/selftest.log; then
+              skipped=$((skipped+1)); echo 'SKIP (0 legs examined, exit 2)'
+            elif [ "$rc" -eq 0 ] && ! grep -q '0 leg(s) examined' /tmp/selftest.log; then
+              echo 'PASS'
             else
-              failed=$((failed+1)); echo 'FAIL'; sed 's/^/    | /' /tmp/selftest.log
+              failed=$((failed+1)); echo "FAIL (exit $rc)"; sed 's/^/    | /' /tmp/selftest.log
             fi
           done
           echo "--- $found tool selftest(s), $failed failed, $skipped examined nothing"
