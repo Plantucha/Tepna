@@ -60,6 +60,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry } from './argv-guard.mjs';
 import { boundedChild } from './child-bound.mjs';
 
 const SELF = dirname(fileURLToPath(import.meta.url));
@@ -75,12 +76,20 @@ const opt = (f, d) => {
 };
 
 /* A duration and a wall-clock stamp move on every run and carry no verdict. NOTHING ELSE is stripped:
-   an assertion count, a group count, a name and a reported value all survive into the hash. */
+   an assertion count, a group count, a name and a reported value all survive into the hash.
+   🔴 A DURATION IS THE RUNNER'S SPELLING, NOT EVERY NUMBER WITH A TIME UNIT (Shrike 488, extra 1).
+   The first version stripped `N ms` and `N s` with an optional space, so `shift median 1.2 ms` and
+   `shift median 9.9 ms` hashed equal and two legs that disagreed about a printed measurement read
+   PASS. `tests/run-tests.mjs` prints a duration with NO space (`18ms`, `1.2s`, `elapsed 0s`, `1m05s`),
+   so only that spelling is stripped. A spaced value survives into the hash. A measurement printed with
+   no space still reads as a duration: a caller who prints one that way declares nothing, and the
+   selftest control below pins the spaced case only. */
 export function normalize(text, volatile) {
   let out = String(text)
     .replace(/\u001b\[[0-9;]*m/g, '')
-    .replace(/\b\d+(\.\d+)?\s?ms\b/g, '<ms>')
-    .replace(/\b\d+(\.\d+)?\s?s\b/g, '<s>')
+    .replace(/\b\d+m\d{2}s\b/g, '<s>')
+    .replace(/\b\d+(\.\d+)?ms\b/g, '<ms>')
+    .replace(/\b\d+(\.\d+)?s\b/g, '<s>')
     .replace(/\b\d{4}-\d{2}-\d{2}T[\d:.]+Z?\b/g, '<at>');
   /* 🔴 A VOLATILE TOKEN THE CALLER DECLARES, AND NOTHING THIS TOOL GUESSES. Measured 2026-11-15:
      89 legs of `.claude/hooks/guard-stale-brief.test.sh` produced 89 DISTINCT result sets, and the
@@ -114,6 +123,15 @@ export function unitsCounted(text) {
   const s = String(text).replace(/\u001b\[[0-9;]*m/g, '');
   const m = s.split('\n').filter((l) => /^\s*(?:ok|OK|not ok|PASS|FAIL|REFUSE|\u2713|\u2717)\b/.test(l));
   return m.length;
+}
+
+/* 🔴 A SKIPPED UNIT IS NOT AN AGREEING ONE (Shrike 488.2). A unit skipped in every leg prints the same
+   line in every leg, so the hashes agree about a unit no leg ran, and `unitsCounted` never saw it. The
+   runner's spelling is `⊘` (tests/run-tests.mjs), and a TAP or pytest command prints `# SKIP`,
+   `SKIPPED` or `skip`. This counts those lines so the verdict can name them. */
+export function unitsSkipped(text) {
+  const s = String(text).replace(/\u001b\[[0-9;]*m/g, '');
+  return s.split('\n').filter((l) => /^\s*(?:\u2298|skip\b|SKIP\b|SKIPPED\b)/.test(l) || /#\s*SKIP\b/i.test(l)).length;
 }
 
 /* `1/30`, `0.033` or nothing. A rate this tool cannot read is `null`, never a default — §∅. */
@@ -209,6 +227,7 @@ export function runLeg({ selector, group, tree, boundMs, impl, legNo, volatile }
     /* ONE field, two readers. The runner prints its group count; an arbitrary command prints its own
        result lines. Neither is ever inferred from the other. */
     groups: sel.countsGroups ? groupsSelected(text) : unitsCounted(text),
+    skipped: unitsSkipped(text),
     hash: createHash('sha256').update(norm).digest('hex').slice(0, 12),
     text: norm
   };
@@ -255,6 +274,9 @@ export function judge(legs, requested, opts) {
     groups: read[0].groups,
     distinctResultSets: hashes.length,
     distinctExitStatuses: statuses.length,
+    /* The most any leg skipped. Legs that skip different units already hash apart and FAIL. A leg
+       built without the count (an older caller) reads null, never 0. */
+    unitsSkipped: read.every((l) => Number.isInteger(l.skipped)) ? Math.max(...read.map((l) => l.skipped)) : null,
     hashes
   };
   if (hashes.length === 1 && statuses.length === 1) {
@@ -268,7 +290,16 @@ export function judge(legs, requested, opts) {
         reason: `${read.length} agreeing leg(s) against a floor of ${floor}: at a pre-stated rate of ${rate} and ${confidence} confidence, this many legs agree by chance`
       };
     }
-    return { ...base, status: 'PASS', result: floor === null ? result : { ...result, powerFloor: floor, rate, confidence } };
+    const out = floor === null ? result : { ...result, powerFloor: floor, rate, confidence };
+    if (result.unitsSkipped !== null && result.unitsSkipped > 0) {
+      return {
+        ...base,
+        status: 'SHORTFALL',
+        result: out,
+        reason: `${read.length} leg(s) agree, and ${result.unitsSkipped} unit(s) were skipped in the legs, so the agreement says nothing about those units`
+      };
+    }
+    return { ...base, status: 'PASS', result: out };
   }
   const a = read.find((l) => l.hash === hashes[0]);
   const b = read.find((l) => l.hash !== hashes[0]) || read[1];
@@ -335,7 +366,15 @@ function main() {
     process.stderr.write('       [--rate 1/30] [--confidence 0.95] [--min-units N] [--tree <path>] [--bound-ms N] [--json]\n');
     return 2;
   }
-  const legsWanted = Math.max(1, Number(opt('--legs', '3')));
+  /* Shrike 488, extra 3 — a fractional or unreadable leg count refuses here, by the flag's name. It
+     reached `Verdict.validate` before and threw a sentence about the verdict. */
+  const legsRaw = opt('--legs', '3');
+  const legsNum = Number(legsRaw);
+  if (!Number.isInteger(legsNum)) {
+    process.stderr.write(`suite-determinism: --legs ${legsRaw} is not a whole number of legs\n`);
+    return 2;
+  }
+  const legsWanted = Math.max(1, legsNum);
   const tree = opt('--tree', ROOT);
   const boundMs = Number(opt('--bound-ms', '900000'));
   const asJson = has('--json');
@@ -396,6 +435,24 @@ function selftest() {
   ok('normalize KEEPS an assertion count', normalize('all 1722 assertions passed').includes('1722'));
   ok('normalize KEEPS a group count', normalize('(116 groups)').includes('116'));
   ok('normalize drops blank lines', normalize('a\n\n\nb') === 'a\nb');
+  /* Shrike 488, extra 1 — a reported value with a spaced unit survives into the hash. */
+  ok('normalize KEEPS a spaced millisecond measurement', normalize('shift median 1.2 ms') !== normalize('shift median 9.9 ms'), normalize('shift median 1.2 ms'));
+  ok('normalize KEEPS a spaced seconds measurement', normalize('lag 3 s') !== normalize('lag 4 s'));
+  ok('CONTROL · normalize strips the runner duration spellings', normalize('1.2s 18ms elapsed 0s ETA 1m05s') === '<s> <ms> elapsed <s> ETA <s>', normalize('1.2s 18ms elapsed 0s ETA 1m05s'));
+  const measured = legsFrom([SUITE(1722, 116, '  shift median 1.2 ms\n'), SUITE(1722, 116, '  shift median 9.9 ms\n')]);
+  ok('two legs that disagree about a printed measurement read FAIL', judge(measured, 2).status === 'FAIL', judge(measured, 2).status);
+  /* Shrike 488.2 — skipped units are counted and never read as agreement. */
+  ok(
+    'unitsSkipped counts the runner skip mark and the TAP and pytest spellings',
+    unitsSkipped('  \u2298 a leg\nok 2 # SKIP no fixture\nSKIPPED [1] x\n  ✓ ran') === 3,
+    `${unitsSkipped('  \u2298 a leg\nok 2 # SKIP no fixture\nSKIPPED [1] x\n  ✓ ran')}`
+  );
+  ok('CONTROL · unitsSkipped reads 0 over a run with no skip', unitsSkipped('  ✓ ran\n  ✓ also ran') === 0);
+  const skipped = legsFrom([SUITE(1722, 116, '  \u2298 the corpus leg\n'), SUITE(1722, 116, '  \u2298 the corpus leg\n')]);
+  const jSkip = judge(skipped, 2);
+  ok('a unit skipped in every leg turns agreement into SHORTFALL', jSkip.status === 'SHORTFALL', jSkip.status);
+  ok('…and the result counts the skipped unit', jSkip.result && jSkip.result.unitsSkipped === 1, JSON.stringify(jSkip.result && jSkip.result.unitsSkipped));
+  ok('…and the SHORTFALL verdict validates', Verdict.validate(verdictOf({ ...jSkip, group: 'x', legs: 2 })).ok);
   ok('groupsSelected reads the filtered-run arrow', groupsSelected(SUITE(10, 116)) === 116);
   ok('groupsSelected reads a parenthesised count alone', groupsSelected('✓ all 3 assertions passed  (7 groups)') === 7);
   ok('groupsSelected reads the ZERO-match line as 0', groupsSelected('  ✗ filter matched ZERO groups — check the pattern') === 0);
@@ -576,6 +633,7 @@ function selftest() {
   return fail === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && process.argv[1].endsWith('suite-determinism.mjs')) {
+/* Shrike 488, extra 2 — the shared entry test, so a copy or a symlink still runs. */
+if (isCliEntry(import.meta.url)) {
   process.exit(has('--selftest') ? selftest() : main());
 }
