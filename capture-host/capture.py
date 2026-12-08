@@ -14433,6 +14433,25 @@ def malloc_info_xml() -> tuple[bytes | None, str | None]:
             fre(ctypes.cast(buf, ctypes.c_void_p))
 
 
+#: The LAST `</heap>` closes the per-arena section of glibc's document, so the root-level summary
+#: `parse_malloc_info` reads sits after it. `<heap nr=` is how glibc opens each arena block.
+_HEAP_END = b"</heap>"
+_HEAP_OPEN = b"<heap nr="
+
+
+def _arena_totals(doc: bytes) -> dict:
+    """The six keys read from the DIRECT CHILDREN of `doc`'s root, with `heaps` as its `<heap>` count."""
+    root = _ET.fromstring(doc)
+    out: dict[str, Any] = dict.fromkeys(_ARENA_KEYS)
+    out["heaps"] = len(root.findall("heap"))
+    for el in root:
+        name = {"total": el.get("type"), "system": f"system_{el.get('type')}"}.get(el.tag)
+        if name in _ARENA_KEYS:
+            raw = el.get("size")
+            out[name] = int(raw) if raw is not None and raw.isdigit() else None
+    return out
+
+
 def parse_malloc_info(xml: bytes) -> dict:
     """PURE: the ACROSS-ARENA totals from glibc's XML, in bytes.
 
@@ -14443,16 +14462,32 @@ def parse_malloc_info(xml: bytes) -> dict:
     §∅: an element or an attribute glibc did not write stays `None`. Measured on glibc 2.43: a
     single-arena process gets NO root-level `<total type="fast">` at all, so `fast` reads `null` there
     rather than 0 — "the allocator reported no fastbin total" and "the fastbin total is zero" are
-    different facts. A malformed document raises, and the caller turns that into a reason."""
-    root = _ET.fromstring(xml)
-    out: dict[str, Any] = dict.fromkeys(_ARENA_KEYS)
-    out["heaps"] = len(root.findall("heap"))
-    for el in root:
-        name = {"total": el.get("type"), "system": f"system_{el.get('type')}"}.get(el.tag)
-        if name in _ARENA_KEYS:
-            raw = el.get("size")
-            out[name] = int(raw) if raw is not None and raw.isdigit() else None
-    return out
+    different facts. A malformed document raises, and the caller turns that into a reason.
+
+    🔴 THE SUMMARY TAIL, NOT THE WHOLE DOCUMENT. Every `<heap>` block carries a `<sizes>` section
+    of one element per bin, and this probe reads NONE of it — six root-level numbers are the whole
+    answer. Building the tree anyway made the status tick the loop's largest allocator: measured on the
+    rig against real glibc documents, 0.221 ms and a 214 kB allocation peak per call, against 0.008 ms
+    and 14 kB for the tail below. The tick runs every 10 s, so the instrument pushed about 1.8 GB a day
+    of allocation traffic through the arenas it exists to measure. The worst loop stall in the 834
+    sampled rows on this box, 1536.5 ms, sampled the loop INSIDE this parse (board 14000, 2026-12-07).
+    One sample over a 0.221 ms function does not make the parse 1536 ms of work, and that residual
+    stays open — an instrument this cheap to shrink has no business holding the loop at all.
+
+    The slice is SELF-CHECKING, because a cheaper reader that answers differently is worse than a slow
+    one. The fast path answers only when it found a root `<system type="current">` after the last
+    `</heap>`; a document written in any other order, or a slice that is not a document of its own,
+    hands the whole thing to the same reader. `heaps` counts what glibc writes per arena."""
+    cut = xml.rfind(_HEAP_END)
+    if cut >= 0:
+        try:
+            out = _arena_totals(b"<malloc>" + xml[cut + len(_HEAP_END) :])
+        except _ET.ParseError:
+            out = {}  # not a document on its own; the whole one answers below
+        if out.get("system_current") is not None:
+            out["heaps"] = xml.count(_HEAP_OPEN)
+            return out
+    return _arena_totals(xml)
 
 
 def malloc_arenas() -> dict:
