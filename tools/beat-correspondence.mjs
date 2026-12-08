@@ -37,7 +37,7 @@
  *
  * Usage:
  *   node tools/beat-correspondence.mjs --selftest
- *   node tools/beat-correspondence.mjs <night-dir> [--q 1/150] [--band 48]
+ *   node tools/beat-correspondence.mjs <night-dir> [--q 1/150] [--band 48] [--max-residual-ms <ms>]
  * ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -101,7 +101,7 @@ export function seamBlock(rec, seamsText) {
 /* ONE spec, read twice: the guard refuses an undeclared flag with it, and `positionalArgs`
    skips each valued flag's VALUE with it, so a flag written before the positional cannot be
    mistaken for the positional (residue `2026-10-21-a-dash-test-picker-takes-a-valued-flags-value`). */
-const ARGV_SPEC = { valued: ['--q', '--band', '--ecg-axis'], boolean: ['--selftest', '--verdict-sample'], positional: true };
+const ARGV_SPEC = { valued: ['--q', '--band', '--ecg-axis', '--max-residual-ms'], boolean: ['--selftest', '--verdict-sample'], positional: true };
 const ECG_AXES = ['linear', 'piecewise', 'counter'];
 
 const TOOL = 'tools/beat-correspondence.mjs';
@@ -165,6 +165,17 @@ export function vpAlign(timesA, timesB, opts) {
   const o = opts || {};
   const q = o.q > 0 ? o.q : 1 / 150; // default: 2/q = 300 ms — well past honest beat scatter, inside one RR
   const band = o.band > 0 ? o.band | 0 : 48;
+  /* ∅ THE ACCEPTANCE BAR IS STATED, NEVER IMPLIED (row
+     2026-12-08-beat-correspondence-a-pairing-inside-two-over-q-counts-as-matched, shrike report 431
+     A1). `matched++` in the traceback below runs on the dynamic programme's move alone, so the only
+     bar on a matched beat's residual was whatever `2 / q` came to. At q = 10 that bar is 0.2 ms, and
+     at q = 1/2000 it is 4 s — a whole RR past any honest partner. The bar now rides the result, and
+     a matched beat past it refuses the alignment rather than adding to a count.
+     DECISION 2026-12-08 (Heron, `CLAUDE.md` §7): the default bar stays the cost model's own boundary
+     `2 / q`, so no caller's figures move. The rejected option was a fixed 40 ms, the strict window
+     `tools/pat-matchrate-strict.mjs:98` states — it refuses a real night over honest scatter. A
+     caller that holds a physiological bar states it as `maxResidualMs`. */
+  const residualBarMs = o.maxResidualMs > 0 ? o.maxResidualMs : 2 / q;
   const lag = Number.isFinite(o.lag) ? o.lag | 0 : 0;
   const nA = timesA ? timesA.length : 0,
     nB = timesB ? timesB.length : 0;
@@ -256,6 +267,7 @@ export function vpAlign(timesA, timesB, opts) {
     matched = 0,
     delA = 0,
     insB = 0,
+    beyondBar = 0,
     edgeContact = false,
     sumAbsDt = 0,
     maxAbsDt = 0;
@@ -275,6 +287,7 @@ export function vpAlign(timesA, timesB, opts) {
       const dt = Math.abs(timesB[j - 1] - offsetMs - timesA[i - 1]);
       sumAbsDt += dt;
       if (dt > maxAbsDt) maxAbsDt = dt;
+      if (dt > residualBarMs) beyondBar++;
       matched++;
       i--; // k unchanged: diagonal keeps the same band index
     } else if (mv === 2) {
@@ -291,10 +304,27 @@ export function vpAlign(timesA, timesB, opts) {
      as hostAxis's implausible-rate bound: when the input cannot be trusted the answer is "no answer",
      not a confident wrong one. */
   if (edgeContact) return { ok: false, reason: 'alignment-touches-band-edge — widen --band or fix the anchor', nA, nB, lag, band, kMin, kMax, firstContactI };
+  /* A matched beat past the stated bar makes the counts describe the WINDOW and not the agreement, so
+     the indel rate reads low over beats nothing paired honestly. Refuse — the rule the band-edge
+     contact above takes. */
+  if (beyondBar)
+    return {
+      ok: false,
+      reason: `matched-beat-past-the-residual-bar — ${beyondBar} of ${matched} matched beat(s) sit past the ${residualBarMs.toFixed(3)} ms bar (worst ${maxAbsDt.toFixed(3)} ms); raise --max-residual-ms or raise q`,
+      nA,
+      nB,
+      lag,
+      band,
+      matched,
+      beyondBar,
+      residualBarMs,
+      maxAbsDtMs: matched ? maxAbsDt : null
+    };
   return {
     ok: true,
     q,
     twoOverQMs: 2 / q,
+    residualBarMs,
     band,
     lag,
     offsetMs,
@@ -370,6 +400,24 @@ function selftest() {
      On a short train with a full-width band the all-indel path is unconstrained and matched IS 0. */
   const rLo = vpAlign(A, B2, { q: 1e-9, band: 32 });
   say(rLo.ok === true && rLo.deletionsA + rLo.insertionsB < 11, `q→0 ABSORBS planted indels — the audit under-counts (11 planted, ${rLo.deletionsA + rLo.insertionsB} seen)`);
+  /* (5b) THE STATED BAR TURNS THAT ABSORPTION INTO A REFUSAL (row
+     2026-12-08-beat-correspondence-a-pairing-inside-two-over-q-counts-as-matched). The q→0 run above
+     IS the defect in one line: the bar it carried was 2/q = 2e9 ms, so a beat a whole second from its
+     partner paired as a cheap match, and 11 planted indels read as 3. A caller that states a
+     physiological bar reads the refusal instead, and the refusal counts the beats past the bar. */
+  say(rLo.residualBarMs === 2 / 1e-9, `the absorbing run PUBLISHES the bar it accepted (${rLo.residualBarMs} ms)`);
+  say(rLo.maxAbsDtMs > 1000, `…and the worst residual it accepted is a whole RR (${rLo.maxAbsDtMs.toFixed(1)} ms)`);
+  const rBar = vpAlign(A, B2, { q: 1e-9, band: 32, maxResidualMs: 40 });
+  say(rBar.ok === false && /matched-beat-past-the-residual-bar/.test(rBar.reason || ''), `a stated 40 ms bar REFUSES the absorbing run: ${rBar.reason || 'no reason'}`);
+  say(
+    rBar.beyondBar > 700 && rBar.beyondBar < rBar.matched && rBar.residualBarMs === 40,
+    `the refusal counts the beats past the bar (${rBar.beyondBar} of ${rBar.matched} past ${rBar.residualBarMs} ms)`
+  );
+  /* CONTROL · the bar is not a blanket refusal: the honest run's worst residual is 10.2 ms, so the
+     same 40 ms bar passes it. A guard that refuses both runs proves nothing. */
+  const rBarOk = vpAlign(A, B2, { q: 1 / 150, band: 32, maxResidualMs: 40 });
+  say(rBarOk.ok === true && rBarOk.residualBarMs === 40 && rBarOk.maxAbsDtMs < 40, `CONTROL · the same 40 ms bar passes the honest run (worst ${rBarOk.maxAbsDtMs.toFixed(1)} ms)`);
+  say(vpAlign(A, B2, { q: 1 / 150, band: 32 }).residualBarMs === 300, 'an unstated bar reads the cost model boundary, 2/q = 300 ms');
   const rHiLong = vpAlign(A, B2, { q: 10, band: 32 });
   say(rHiLong.ok === false, `q→∞ on the long train REFUSES (all-indel path needs the band edge): ${rHiLong.reason || 'no reason'}`);
   const As = A.slice(0, 60),
@@ -397,6 +445,15 @@ function selftest() {
   const noBand = gateVerdict(vb);
   say(noBand.status === 'UNKNOWN', `PLANT · a clean 2.1 % indel rate is UNKNOWN without a cited band (got ${noBand.status})`);
   say(/no pre-stated criterion/.test(noBand.reason || ''), 'PLANT · …and the reason names the absent band, not the number');
+  /* ∅ THE UNDECIDED CRITERION STATES NO RATE TEST (row
+     2026-12-08-beat-correspondence-the-undecided-criterion-holds-for-every-rate). It read
+     `threshold: 0` with `direction: 'gte'` over unit `fraction`, which EVERY non-negative indel rate
+     meets, so the object said UNKNOWN and its criterion said a met threshold. */
+  say(
+    noBand.criterion.name === 'cited_band_for_this_indel_rate' && noBand.criterion.unit === 'bands' && noBand.criterion.threshold === 1 && noBand.criterion.direction === 'gte',
+    `PLANT · the undecided criterion tests the cited band and not the rate (got ${JSON.stringify(noBand.criterion)})`
+  );
+  say(!(noBand.criterion.unit === 'fraction' && noBand.criterion.direction === 'gte' && noBand.criterion.threshold === 0), 'PLANT · …so no indel rate satisfies the criterion by being non-negative');
   say(gateVerdict({ ...vb, indelRate: 0.0001 }).status === 'UNKNOWN', 'PLANT · a near-perfect 0.01 % rate is ALSO UNKNOWN — a good number cannot supply its own bar');
   const given = gateVerdict({ ...vb, band: { maxIndelRate: 0.05, source: 'test-only, not a norm' } });
   say(given.status === 'PASS', `CONTROL · given a sourced band, 2.1 % ≤ 5 % ⇒ PASS (got ${given.status})`);
@@ -414,6 +471,14 @@ function selftest() {
   const withM = gateVerdict({ ...vb, matched: 29100 });
   say(withM.result.matched === 29100, `the object publishes the mean's denominator (got ${JSON.stringify(withM.result.matched)})`);
   say(gateVerdict(vb).result.matched === null, 'CONTROL · a caller that named no denominator publishes null, never 0');
+  /* ∅ the worst residual and the bar it passed, planted both ways (row
+     2026-12-08-beat-correspondence-a-pairing-inside-two-over-q-counts-as-matched). */
+  const withR = gateVerdict({ ...vb, maxAbsDtMs: 112.6, residualBarMs: 300 });
+  say(
+    withR.result.maxAbsDtMs === 112.6 && withR.result.residualBarMs === 300,
+    `the object publishes the worst residual beside its bar (got ${JSON.stringify([withR.result.maxAbsDtMs, withR.result.residualBarMs])})`
+  );
+  say(gateVerdict(vb).result.maxAbsDtMs === null && gateVerdict(vb).result.residualBarMs === null, 'CONTROL · a caller that named neither publishes null, never 0');
   /* ∅ THE SEAM CHANNEL'S FOUR STATES, planted (report 431 A2). An absent sidecar must not read like
      a stream the box examined and found seam-free, so `tMs` is null in every state but `read`. */
   const sbAbsent = seamBlock({}, null);
@@ -721,7 +786,7 @@ export { loadDsps, ecgRpeakTimes, ppgFootTimes };
    an unidentifiable anchor or an all-planes-refused sweep is UNKNOWN (it ran and could not decide — an
    instrument failure, per the contract's own wording), and an absent ECG/PPG pair is NOT_RUN.
    Pure and exported so the plants drive it without a night. */
-export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, matched, refusal, commit, at, band }) {
+export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, maxAbsDtMs, residualBarMs, matched, refusal, commit, at, band }) {
   const producedBy = { tool: 'tools/beat-correspondence.mjs', commit: commit == null ? null : commit };
   if (commit == null) producedBy.commitReason = 'not run inside a git checkout';
   const decided = band && typeof band.maxIndelRate === 'number' && typeof band.source === 'string';
@@ -734,12 +799,34 @@ export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, matched, refusal, 
     population: { checked: inert || refusal ? 0 : pairs, eligible: pairs, excluded: inert || refusal ? pairs : 0 },
     criterion: decided
       ? { name: 'indel_rate_vs_cited_norm', threshold: band.maxIndelRate, unit: 'fraction', direction: 'lte' }
-      : { name: 'beat_correspondence_indel_rate', threshold: 0, unit: 'fraction', direction: 'gte' },
+      : /* ∅ AN UNDECIDED RUN STATES NO RATE TEST (row
+           2026-12-08-beat-correspondence-the-undecided-criterion-holds-for-every-rate, shrike report
+           431). This read `threshold: 0` with `direction: 'gte'`, which every non-negative rate meets,
+           so a consumer reading the criterion beside the result read a met threshold under an
+           `UNKNOWN` status. `verdict.js` takes a finite threshold only, so the criterion states the
+           ELIGIBILITY test the run failed: one cited band. The result below carries the rate, and the
+           reason names why nothing judged it. */
+        { name: 'cited_band_for_this_indel_rate', threshold: 1, unit: 'bands', direction: 'gte' },
     /* ∅ A MEAN TRAVELS WITH ITS DENOMINATOR. Report 431 A3, verified 2026-12-08: the object published
        `meanAbsDtMs` and never `matched`, so a consumer of the object alone could not recover how many
        beats backed the number. `indelRate`'s denominator already rode the object as `beatsEcg` plus
        `beatsPpg`. `matched` reads `null` when the caller named none, which is the absence, never 0. */
-    result: inert || refusal ? null : { beatsEcg: nA, beatsPpg: nB, indelRate: indelRate, meanAbsDtMs: meanAbsDtMs, matched: Number.isFinite(matched) ? matched : null },
+    /* ∅ AND THE WORST RESIDUAL TRAVELS WITH THE BAR IT PASSED. A mean hides the one beat the window
+       let through, and the aligner published `maxAbsDtMs` that no layer read (row
+       2026-12-08-beat-correspondence-a-pairing-inside-two-over-q-counts-as-matched). Both read `null`
+       when the caller named none, which is the absence, never 0. */
+    result:
+      inert || refusal
+        ? null
+        : {
+            beatsEcg: nA,
+            beatsPpg: nB,
+            indelRate: indelRate,
+            meanAbsDtMs: meanAbsDtMs,
+            maxAbsDtMs: Number.isFinite(maxAbsDtMs) ? maxAbsDtMs : null,
+            residualBarMs: Number.isFinite(residualBarMs) ? residualBarMs : null,
+            matched: Number.isFinite(matched) ? matched : null
+          },
     evidence: ['tools/beat-correspondence.mjs'],
     reason:
       refusal === 'no-pair'
@@ -777,12 +864,12 @@ async function main() {
   if (args.includes('--verdict-sample')) {
     /* What `tools/verdict-adoption.mjs --check` RUNS — above the night-directory check, so it answers
        without a corpus. Representative figures, not a measurement. */
-    console.log(JSON.stringify(gateVerdict({ nA: 30000, nB: 29800, indelRate: 0.021, meanAbsDtMs: 18.4, matched: 29100, commit: gitShort() })));
+    console.log(JSON.stringify(gateVerdict({ nA: 30000, nB: 29800, indelRate: 0.021, meanAbsDtMs: 18.4, maxAbsDtMs: 112.6, residualBarMs: 300, matched: 29100, commit: gitShort() })));
     process.exit(0);
   }
   const dir = positionalArgs(args, ARGV_SPEC)[0];
   if (!dir) {
-    console.error('usage: node tools/beat-correspondence.mjs <night-dir> [--q 1/150] [--band 48] [--ecg-axis linear|piecewise|counter] | --selftest');
+    console.error('usage: node tools/beat-correspondence.mjs <night-dir> [--q 1/150] [--band 48] [--max-residual-ms <ms>] [--ecg-axis linear|piecewise|counter] | --selftest');
     process.exit(2);
   }
   const getOpt = (name, dflt) => {
@@ -792,7 +879,8 @@ async function main() {
     return v.includes('/') ? Number(v.split('/')[0]) / Number(v.split('/')[1]) : Number(v);
   };
   const q = getOpt('--q', 1 / 150),
-    band = getOpt('--band', 48);
+    band = getOpt('--band', 48),
+    maxResidualMs = getOpt('--max-residual-ms', NaN);
   loadDsps();
   /* THE PAIR RULE IS THE POPULATION RULE, so the lister the snapshot names is the same predicate the
      two filters below apply. A bare `readdirSync` threw the root's errno as an uncaught stack, which
@@ -908,7 +996,7 @@ async function main() {
   const baseOff = probe.ok ? probe.offsetMs : Number.isFinite(probe.offsetMs) ? probe.offsetMs : 0;
   const planes = [];
   for (let k = -2; k <= 2; k++) {
-    const r = vpAlign(tA, tB, { q, band, lag: an.lag, offsetMs: baseOff + k * medRR });
+    const r = vpAlign(tA, tB, { q, band, lag: an.lag, offsetMs: baseOff + k * medRR, maxResidualMs });
     planes.push({ k, off: baseOff + k * medRR, r });
     console.log(
       `  plane k=${String(k).padStart(2)}  offset ${(baseOff + k * medRR).toFixed(1).padStart(9)} ms  ` +
@@ -927,7 +1015,10 @@ async function main() {
   const r = bestP.r;
   console.log(`beats  ECG ${r.nA}  PPG ${r.nB}   offset ${r.offsetMs.toFixed(1)} ms`);
   console.log(`matched ${r.matched}   deletions(ECG-only) ${r.deletionsA}   insertions(PPG-only) ${r.insertionsB}   indel rate ${(100 * r.indelRate).toFixed(2)} %`);
-  console.log(`residual |Δt|: mean ${r.meanAbsDtMs.toFixed(1)} ms   max ${r.maxAbsDtMs.toFixed(1)} ms   VP distance ${r.distance.toFixed(1)}`);
+  console.log(
+    `residual |Δt|: mean ${r.meanAbsDtMs.toFixed(1)} ms   max ${r.maxAbsDtMs.toFixed(1)} ms   bar ${r.residualBarMs.toFixed(1)} ms` +
+      `${Number.isFinite(maxResidualMs) ? ' (stated)' : " (the cost model's 2/q)"}   VP distance ${r.distance.toFixed(1)}`
+  );
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
 }
