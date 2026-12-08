@@ -65,6 +65,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -78,16 +79,63 @@ export function distinctiveConstants(formula) {
   return [...nums].filter((x) => !COMMON.has(x) && (x.includes('.') || x.length >= 3));
 }
 
-export function constantPresent(x, code) {
-  /* A constant counts as present under any faithful spelling: literal, float-normalised (`0.40` ->
-     `0.4`), or trailing-zero-trimmed. NOT reciprocals — `6.7` for `0.15` is a real derived value and
-     must surface as a flag for a human to dismiss, or the tool would hide genuine mismatches too. */
-  if (code.includes(x)) return true;
-  if (x.includes('.')) {
-    if (code.includes(String(Number.parseFloat(x)))) return true;
-    if (code.includes(x.replace(/0+$/, '').replace(/\.$/, ''))) return true;
+/* The faithful spellings of one constant: literal, float-normalised (`0.40` -> `0.4`), and
+   trailing-zero-trimmed. NOT reciprocals — `6.7` for `0.15` is a real derived value and must surface
+   as a flag for a human to dismiss, or the tool would hide genuine mismatches too. Hoisted so the
+   presence test and the locator read the SAME list rather than two copies that drift. */
+export function spellingsOf(x) {
+  const out = [String(x)];
+  if (String(x).includes('.')) {
+    out.push(String(Number.parseFloat(x)));
+    out.push(String(x).replace(/0+$/, '').replace(/\.$/, ''));
   }
-  return false;
+  return [...new Set(out)].filter(Boolean);
+}
+
+/* 🔴 A NUMBER INSIDE A LONGER NUMBER IS NOT THAT NUMBER. `code.includes('0.82')` answered true over
+   `r = -0.821`, `includes('111')` over `n=5,111` written as `0.111`, and `includes('333')` over the PR
+   number `#2333` — MEASURED 2026-12-08 over the tracked corpus: 3 of 152 constants the sweep called
+   present match nowhere except inside a longer literal. Each of the three is a citation-card value the
+   header names as described-never-implemented, so the substring test silenced exactly the class this
+   audit exists to raise. The flank guard refuses a digit or a dot on either side.
+   ⚠ THE SHORT-INTEGER MEASUREMENT PINNED IN `mainDescriptions` STILL HOLDS and this does not reach it:
+   a 1-2 digit value is present somewhere under every strategy, which is why those values are REFUSED
+   and counted rather than checked. This guard moves the >= 3-character and decimal values only.
+   ⚠ It over-flags by design in one direction: `660` against a code literal `660.0` now reads absent
+   and becomes a QUESTION. Under-flagging is the defect; a question is the contract. */
+export function constantPresent(x, code) {
+  return spellingsOf(x).some((sp) => flankRe(sp).test(String(code)));
+}
+
+/** PURE. The standalone-token matcher for one spelling. A cache, because the sweep re-tests one
+ *  spelling against every file of a node. */
+const FLANK = new Map();
+export function flankRe(spelling) {
+  let re = FLANK.get(spelling);
+  if (!re) {
+    re = new RegExp('(?<![\\d.])' + spelling.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.])');
+    FLANK.set(spelling, re);
+  }
+  return re;
+}
+
+/* ── WHERE IT WAS FOUND, because "present" with no location is a claim about 717 kB ────────────────
+   Report 456.1: the presence decision was one substring test over every `<node>-*.js` concatenated,
+   and the record published `missing` only. A reader could not tell a constant implemented in the
+   metric's own function from a coincidental run of digits in another metric's threshold. This locator
+   answers the FIRST standalone match as `file:line`, so every present constant carries its evidence.
+   PURE over an injected source list. */
+export function locateConstant(x, sources) {
+  for (const sp of spellingsOf(x)) {
+    const re = flankRe(sp);
+    for (const src of sources || []) {
+      const lines = String(src.code).split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        if (re.test(lines[i])) return { value: x, spelling: sp, at: `${src.file}:${i + 1}` };
+      }
+    }
+  }
+  return null;
 }
 
 /* The guide-text normaliser, HOISTED out of `parseGuide` so the description sweep uses the byte-same
@@ -206,7 +254,19 @@ function nodeSourceFor(guidePath) {
      filename and the guide then reads as "no matching source", which is false. */
   const node = nodeNameFor(guidePath);
   const files = readdirSync(ROOT).filter((f) => f.startsWith(node + '-') && f.endsWith('.js'));
-  return { files, code: files.map((f) => readFileSync(join(ROOT, f), 'utf8')).join('\n') };
+  /* 🔴 ONE UNREADABLE SOURCE USED TO END THE WHOLE SWEEP with a stack and no line naming the guide
+     (report 456.3, MINOR). The read is caught HERE, and the caller counts the guide as unreadable and
+     names it, so the sweep keeps its denominator and the reader learns which guide it lost. The
+     sources travel per file, because the locator answers `file:line` and a joined blob cannot. */
+  const sources = [];
+  for (const f of files) {
+    try {
+      sources.push({ file: f, code: readFileSync(join(ROOT, f), 'utf8') });
+    } catch (e) {
+      return { files, sources: [], code: '', error: `${f}: ${e.message}` };
+    }
+  }
+  return { files, sources, code: sources.map((x) => x.code).join('\n'), error: null };
 }
 
 /* ── THE CORPUS IS THE TRACKED TREE, AND A REJECTION NAMES ITS REASON ───────────────────────────────
@@ -277,7 +337,29 @@ function guideCorpus() {
    checkable value), excluded = (D - C) dropped as non-claim-bearing + (C - Ck) claim-bearing but every
    value refused. The filter's selectivity — the thing the bands calibrate — is visible in the equality,
    not only in the floor. The value-level split (K / U) rides in `result`. */
-export function fcaVerdict({ mode, D, C, Ck, K, U, flagged, rate, guides, guidesSkipped, guidesRejected = 0, guidesNoItems = 0, rejections = [], corpusError = null, hits, at, commit, commitReason }) {
+export function fcaVerdict({
+  mode,
+  D,
+  C,
+  Ck,
+  K,
+  U,
+  flagged,
+  rate,
+  guides,
+  guidesSkipped,
+  guidesRejected = 0,
+  guidesNoItems = 0,
+  guidesUnreadable = 0,
+  rejections = [],
+  located = [],
+  locatedUnplaced = [],
+  corpusError = null,
+  hits,
+  at,
+  commit,
+  commitReason
+}) {
   const bands = mode === 'descriptions';
   const violated = [];
   if (bands && C < 40) violated.push(`FILTER TOO TIGHT: ${C} claim-bearing of ${D} descriptions, pre-registered floor is 40`);
@@ -290,9 +372,13 @@ export function fcaVerdict({ mode, D, C, Ck, K, U, flagged, rate, guides, guides
       name: bands
         ? 'the extractor is within its PRE-REGISTERED calibration bands (claim-bearing >= 40, flagged <= 30%). A bar on the INSTRUMENT, not the corpus: out of band the tool cannot answer (UNKNOWN), and FAIL is reachable from nothing — flags are questions to hand-verify, never failures'
         : 'formula mode carries NO calibration bands: PASS means the sweep ran over >= 1 formula and its flags are questions in result. FAIL is reachable from nothing — a flag is a QUESTION, never a failure',
-      direction: 'eq',
-      threshold: 0,
-      unit: 'calibration bands violated'
+      /* 🔴 A CRITERION THE MODE CANNOT VIOLATE MEASURES NOTHING (report 456.4). Formula mode carries no
+         bands, so `0 calibration bands violated` was unfalsifiable there. Each mode now names the
+         quantity its own run can move: the band count where bands exist, and the examined formula
+         count where they do not. Neither becomes a FAIL — that stays reachable from nothing. */
+      direction: bands ? 'eq' : 'gte',
+      threshold: bands ? 0 : 1,
+      unit: bands ? 'calibration bands violated' : 'formulas examined'
     },
     evidence: ['tools/formula-constant-audit.mjs', 'audits/CITATION-VERIFICATION-2026-08-05.md'],
     at,
@@ -308,7 +394,7 @@ export function fcaVerdict({ mode, D, C, Ck, K, U, flagged, rate, guides, guides
       result: null,
       reason: corpusError
         ? `the corpus could not be read, so nothing was examined: ${corpusError}`
-        : `no ${unit} examined: ${guides} guide(s) found, ${guidesSkipped} skipped for having no matching <node>-*.js source, ${guidesRejected} rejected before the loop`
+        : `no ${unit} examined: ${guides} guide(s) found, ${guidesSkipped} skipped for having no matching <node>-*.js source, ${guidesUnreadable} skipped for an unreadable source, ${guidesRejected} rejected before the loop`
     });
   const dropped = D - C;
   const allRefused = C - Ck;
@@ -329,7 +415,15 @@ export function fcaVerdict({ mode, D, C, Ck, K, U, flagged, rate, guides, guides
     guidesSkipped,
     guidesRejected,
     guidesNoItems,
+    guidesUnreadable,
     rejections: rejections.map((r) => ({ path: r.path, reason: r.reason })),
+    /* `present` WITH ITS EVIDENCE (report 456.1). `located` names every constant the sweep called
+       implemented and the `file:line` it read it at; `locatedUnplaced` is the contradiction — present
+       by the test and placed by nothing — and it must stay empty. */
+    locatedCount: located.length,
+    locatedUnplacedCount: locatedUnplaced.length,
+    located: located.map((l) => ({ guide: l.guide, name: l.name, value: l.value, spelling: l.spelling, at: l.at })),
+    locatedUnplaced: locatedUnplaced.map((l) => ({ guide: l.guide, name: l.name, value: l.value })),
     bandsViolated: violated.length,
     questions: hits.map((h) => ({ guide: h.guide, name: h.name, missing: h.missing }))
   };
@@ -348,8 +442,10 @@ function mainDescriptions() {
   const corpus = guideCorpus();
   if (corpus.error) {
     console.log(`\u2717 CORPUS UNREADABLE: ${corpus.error}\n  Nothing was examined, and this run asserts nothing about any guide.`);
-    console.log(JSON.stringify(fcaVerdict({ mode: 'descriptions', D: 0, C: 0, Ck: 0, K: 0, U: 0, flagged: 0, rate: 0, guides: 0, guidesSkipped: 0, hits: [], corpusError: corpus.error })));
-    return 1;
+    const NR = fcaVerdict({ mode: 'descriptions', D: 0, C: 0, Ck: 0, K: 0, U: 0, flagged: 0, rate: 0, guides: 0, guidesSkipped: 0, hits: [], corpusError: corpus.error });
+    console.log(JSON.stringify(NR));
+    /* 1 READ AS A FAILING CHECK over a run that examined nothing. NOT_RUN plus `couldNotLook` is 2. */
+    return exitFor(NR.status, { couldNotLook: true });
   }
   const guides = corpus.guides;
   let D = 0;
@@ -360,14 +456,22 @@ function mainDescriptions() {
   let Ck = 0; // descriptions with >= 1 CHECKABLE value — the population's `checked`, in ONE unit
   let guidesSkipped = 0;
   let guidesNoItems = 0;
+  let guidesUnreadable = 0;
+  const located = [];
+  const locatedUnplaced = [];
   console.log(`DENOMINATOR: ${guides.length} guide(s) — DESCRIPTIONS (<p class="md">)\n`);
   for (const r of corpus.rejected) console.log(`  ${r.path} \u2014 REJECTED from the corpus: ${r.reason}`);
   const hitsAll = [];
   for (const g of guides) {
-    const { files, code } = nodeSourceFor(g);
+    const { files, sources, code, error } = nodeSourceFor(g);
     if (!files.length) {
       console.log(`  ${g} — no matching <node>-*.js source, SKIPPED (not "clean")`);
       guidesSkipped++;
+      continue;
+    }
+    if (error) {
+      console.log(`  ${g} — a <node>-*.js source could not be read, SKIPPED (not "clean"): ${error}`);
+      guidesUnreadable++;
       continue;
     }
     const cards = parseGuideDescriptions(readFileSync(join(ROOT, g), 'utf8'));
@@ -394,6 +498,12 @@ function mainDescriptions() {
       K += checkable.length;
       if (checkable.length) Ck++;
       const missing = checkable.filter((x) => !constantPresent(x, code));
+      /* The same evidence rule as formula mode: a checkable value called present names its file:line. */
+      for (const x of checkable.filter((y) => !missing.includes(y))) {
+        const loc = locateConstant(x, sources);
+        if (loc) located.push({ guide: g, name, ...loc });
+        else locatedUnplaced.push({ guide: g, name, value: x });
+      }
       if (missing.length) hits.push({ guide: g, name, missing, description });
     }
     D += cards.length;
@@ -426,20 +536,26 @@ function mainDescriptions() {
     guidesSkipped,
     guidesRejected: corpus.rejected.length,
     guidesNoItems,
+    guidesUnreadable,
     rejections: corpus.rejected,
+    located,
+    locatedUnplaced,
     hits: hitsAll
   });
   if (C < 40) {
     console.log(`\n🔴 FILTER TOO TIGHT — ${C} claim-bearing of ${D} descriptions, pre-registered floor is 40.`);
     console.log('   This is a REDESIGN, not a finding. Do not publish a rate from this run.');
     console.log(JSON.stringify(V));
-    return 0;
+    /* 🔴 THE REFUSAL USED TO EXIT 0 (report 456.3), alone in this family. A caller that reads the code
+       alone — a shell step, a CI job, a timer — read "the guide constants are fine" off a run whose own
+       words were REDESIGN. UNKNOWN maps to 2 through the shared table: it decided nothing. */
+    return exitFor(V.status, { couldNotLook: true });
   }
   if (rate > 0.3) {
     console.log(`\n🔴 FILTER TOO LOOSE — ${(rate * 100).toFixed(0)}% of claim-bearing flagged, pre-registered ceiling is 30%.`);
     console.log('   Incidental numerals are dominating. REDESIGN; do not publish a hand rate from this run.');
     console.log(JSON.stringify(V));
-    return 0;
+    return exitFor(V.status, { couldNotLook: true });
   }
   console.log(`\nWithin the pre-registered bands (${C} claim-bearing >= 40, ${(rate * 100).toFixed(0)}% flagged <= 30%).`);
   console.log('Each flag is a QUESTION. Hand-verify before calling any of them a defect.');
@@ -453,16 +569,19 @@ function mainDescriptions() {
     console.log(`            ${h.description.slice(0, 104)}`);
   }
   if (hitsAll.length > 40) console.log(`        … and ${hitsAll.length - 40} more`);
+  console.log(`LOCATED: ${located.length} present value(s) carry a file:line; ${locatedUnplaced.length} present with no line (a contradiction if nonzero).`);
   console.log(JSON.stringify(V));
-  return 0;
+  return exitFor(V.status, { couldNotLook: true });
 }
 
 function main() {
   const corpus = guideCorpus();
   if (corpus.error) {
     console.log(`\u2717 CORPUS UNREADABLE: ${corpus.error}\n  Nothing was examined, and this run asserts nothing about any guide.`);
-    console.log(JSON.stringify(fcaVerdict({ mode: 'formula', D: 0, C: 0, Ck: 0, K: 0, U: 0, flagged: 0, rate: 0, guides: 0, guidesSkipped: 0, hits: [], corpusError: corpus.error })));
-    return 1;
+    const NR = fcaVerdict({ mode: 'formula', D: 0, C: 0, Ck: 0, K: 0, U: 0, flagged: 0, rate: 0, guides: 0, guidesSkipped: 0, hits: [], corpusError: corpus.error });
+    console.log(JSON.stringify(NR));
+    /* 1 READ AS A FAILING CHECK over a run that examined nothing. NOT_RUN plus `couldNotLook` is 2. */
+    return exitFor(NR.status, { couldNotLook: true });
   }
   const guides = corpus.guides;
   let F = 0;
@@ -470,14 +589,22 @@ function main() {
   let flagged = 0;
   let guidesSkipped = 0;
   let guidesNoItems = 0;
+  let guidesUnreadable = 0;
   const hitsAll = [];
+  const located = [];
+  const locatedUnplaced = [];
   console.log(`DENOMINATOR: ${guides.length} guide(s)\n`);
   for (const r of corpus.rejected) console.log(`  ${r.path} \u2014 REJECTED from the corpus: ${r.reason}`);
   for (const g of guides) {
-    const { files, code } = nodeSourceFor(g);
+    const { files, sources, code, error } = nodeSourceFor(g);
     if (!files.length) {
       console.log(`  ${g} — no matching <node>-*.js source, SKIPPED (not "clean")`);
       guidesSkipped++;
+      continue;
+    }
+    if (error) {
+      console.log(`  ${g} — a <node>-*.js source could not be read, SKIPPED (not "clean"): ${error}`);
+      guidesUnreadable++;
       continue;
     }
     const cards = parseGuide(readFileSync(join(ROOT, g), 'utf8'));
@@ -490,7 +617,15 @@ function main() {
       if (!dist.length) continue;
       withConst++;
       const missing = dist.filter((x) => !constantPresent(x, code));
-      if (missing.length) hits.push({ name, missing, formula });
+      /* EVERY PRESENT CONSTANT CARRIES ITS `file:line`, so `present` is a measurement and not a claim
+         about 717 kB. `locateConstant` and `constantPresent` read one spelling list, so a located
+         null beside a present true would be a contradiction the census would show. */
+      for (const x of dist.filter((y) => !missing.includes(y))) {
+        const loc = locateConstant(x, sources);
+        if (loc) located.push({ guide: g, name, ...loc });
+        else locatedUnplaced.push({ guide: g, name, value: x });
+      }
+      if (missing.length) hits.push({ guide: g, name, missing, formula });
     }
     F += cards.length;
     C += withConst;
@@ -501,27 +636,28 @@ function main() {
   }
   console.log(`\n${flagged} flagged of ${C} constant-bearing formula(s), across ${F} formula(s) in ${guides.length} guide(s).`);
   console.log('A flag is a QUESTION — read the card before treating it as a defect (see the header).');
-  console.log(
-    JSON.stringify(
-      fcaVerdict({
-        mode: 'formula',
-        D: F,
-        C,
-        Ck: C,
-        K: null,
-        U: null,
-        flagged,
-        rate: C ? flagged / C : 0,
-        guides: guides.length,
-        guidesSkipped,
-        guidesRejected: corpus.rejected.length,
-        guidesNoItems,
-        rejections: corpus.rejected,
-        hits: hitsAll
-      })
-    )
-  );
-  return 0;
+  const V = fcaVerdict({
+    mode: 'formula',
+    D: F,
+    C,
+    Ck: C,
+    K: null,
+    U: null,
+    flagged,
+    rate: C ? flagged / C : 0,
+    guides: guides.length,
+    guidesSkipped,
+    guidesRejected: corpus.rejected.length,
+    guidesNoItems,
+    guidesUnreadable,
+    rejections: corpus.rejected,
+    located,
+    locatedUnplaced,
+    hits: hitsAll
+  });
+  console.log(`LOCATED: ${located.length} present constant(s) carry a file:line; ${locatedUnplaced.length} present with no line (a contradiction if nonzero).`);
+  console.log(JSON.stringify(V));
+  return exitFor(V.status, { couldNotLook: true });
 }
 
 /* ⚠️ THE FLAG IS `--selftest`, UNHYPHENATED, AND THAT IS LOAD-BEARING — `--self-test` is accepted only
@@ -682,6 +818,67 @@ if ((process.argv.includes('--selftest') || process.argv.includes('--self-test')
     brokeV.status === 'NOT_RUN' && /could not be read/.test(brokeV.reason) && /boom/.test(brokeV.reason),
     'verdict: an unreadable corpus is NOT_RUN naming the reason, never an empty corpus reading as a clean sweep'
   );
+  /* ── 456.1 · A NUMBER INSIDE A LONGER NUMBER, and the location that proves presence ─────────── */
+  eq(!constantPresent('0.82', 'r = -0.821 with mean SpO2'), 'a constant inside a longer decimal is NOT present (measured: Uth-Sørensen 0.82 in -0.821)');
+  eq(!constantPresent('111', 'max CV 0.111'), 'nor inside a longer fraction (measured: Azarbarzin 111 in 0.111)');
+  eq(!constantPresent('333', 'see #2333 for the kept-frame fix'), 'nor inside an issue number (measured: VLF 333 in #2333)');
+  eq(constantPresent('0.82', 'const r = 0.82;'), 'and the standalone literal still counts as present');
+  eq(constantPresent('660', 'wl = 660 /* nm */'), 'an integer flanked by a space counts');
+  eq(!constantPresent('660', 'wl = 660.5'), 'the same integer inside a longer number does not');
+  eq(JSON.stringify(spellingsOf('0.40')) === '["0.40","0.4"]', 'the spellings of one constant are hoisted, so the test and the locator read one list');
+  eq(locateConstant('0.88', [{ file: 'a-dsp.js', code: 'x\ny = 0.88;' }]).at === 'a-dsp.js:2', 'the locator answers file:line for the first standalone match');
+  eq(locateConstant('0.88', [{ file: 'a-dsp.js', code: 'y = 0.881;' }]) === null, 'and it places nothing where only a longer number sits');
+  eq(locateConstant('0.40', [{ file: 'b-dsp.js', code: 'hf = 0.4;' }]).spelling === '0.4', 'the located record names WHICH spelling matched, not only the guide value');
+  {
+    const srcs = [
+      { file: 'a-dsp.js', code: 'nothing here' },
+      { file: 'b-dsp.js', code: 'k = 2.73;' }
+    ];
+    eq(locateConstant('2.73', srcs).at === 'b-dsp.js:1', 'the locator reads per FILE, so file:line is answerable at all');
+  }
+  /* ── 456.1 · the census rides in the verdict, and a contradiction is visible ─────────────────── */
+  {
+    const lv = fcaVerdict({
+      mode: 'formula',
+      D: 3,
+      C: 2,
+      Ck: 2,
+      K: null,
+      U: null,
+      flagged: 0,
+      rate: 0,
+      guides: 1,
+      guidesSkipped: 0,
+      located: [{ guide: 'G', name: 'card', value: '0.88', spelling: '0.88', at: 'a-dsp.js:2' }],
+      locatedUnplaced: [{ guide: 'G', name: 'other', value: '2.73' }],
+      hits: [],
+      ...VAT
+    });
+    eq(lv.result.locatedCount === 1 && lv.result.located[0].at === 'a-dsp.js:2', 'verdict: every present constant carries its file:line in the record');
+    eq(lv.result.locatedUnplacedCount === 1 && lv.result.locatedUnplaced[0].value === '2.73', 'verdict: present-but-unplaced is counted and named, because it contradicts the presence test');
+  }
+  /* ── 456.3 · an unreadable source is counted and named, not a stack ─────────────────────────── */
+  {
+    const nr = fcaVerdict({ mode: 'formula', D: 0, C: 0, Ck: 0, K: 0, U: 0, flagged: 0, rate: 0, guides: 4, guidesSkipped: 1, guidesUnreadable: 3, hits: [], ...VAT });
+    eq(nr.status === 'NOT_RUN' && /3 skipped for an unreadable source/.test(nr.reason), 'verdict: the empty-sweep reason separates an unreadable source from an absent one');
+  }
+  /* ── 456.4 · each mode names a quantity its own run can move ────────────────────────────────── */
+  {
+    const fm2 = fcaVerdict({ mode: 'formula', D: 5, C: 2, Ck: 2, K: null, U: null, flagged: 1, rate: 0.5, guides: 1, guidesSkipped: 0, hits: [], ...VAT });
+    eq(
+      fm2.criterion.unit === 'formulas examined' && fm2.criterion.threshold === 1 && fm2.criterion.direction === 'gte',
+      'verdict: formula mode is measured on the formulas it examined, never on bands it does not carry'
+    );
+    const dm2 = fcaVerdict({ mode: 'descriptions', D: 300, C: 120, Ck: 90, K: 10, U: 10, flagged: 1, rate: 0.01, guides: 1, guidesSkipped: 0, hits: [], ...VAT });
+    eq(dm2.criterion.unit === 'calibration bands violated' && dm2.criterion.threshold === 0, 'verdict: descriptions mode keeps the band criterion it can violate');
+  }
+  /* ── the exits, read off THIS FILE: every needle is built from pieces, so no leg matches itself ── */
+  {
+    const self = readFileSync(join(ROOT, 'tools', 'formula-constant-audit.mjs'), 'utf8');
+    eq(!/\n    return 0;\n  \}/.test(self), 'source: no refusal branch returns a bare 0');
+    eq(self.split('return exit' + 'For(').length - 1 >= 5, 'source: every terminal path exits through the shared status map');
+    eq(self.includes('import { exit' + "For } from './verdict-exit.mjs'"), 'source: and that map is the shared one, not a local copy');
+  }
   console.log(`all ${legs} selftests passed`);
   process.exit(0);
 }
