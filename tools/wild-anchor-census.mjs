@@ -46,7 +46,7 @@
 //   node tools/wild-anchor-census.mjs --out <path>             # also write the per-stream result
 //   node tools/wild-anchor-census.mjs --verdict-sample
 //   node tools/wild-anchor-census.mjs --selftest
-import { closeSync, mkdtempSync, openSync, readdirSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
@@ -111,6 +111,11 @@ export function streamAnchors(path, parseTimestamp, opts = {}) {
   let row = 0;
   let bytes = 0;
   let unparsable = 0;
+  /* A ROW TOO SHORT TO HOLD EITHER COLUMN IS A DROP WITH ITS OWN CAUSE (report 481, extras). It
+     used to leave by the early return below, so `unparsable` counted only well-formed rows and a
+     truncated file read as a clean one. The two causes stay apart: a short row lost a COLUMN, an
+     unparsable row lost a VALUE. */
+  let short = 0;
   const anchors = [];
   const take = (line) => {
     if (header === null) {
@@ -122,7 +127,10 @@ export function streamAnchors(path, parseTimestamp, opts = {}) {
     if (devIdx < 0) return;
     if (row++ % step !== 0) return;
     const p = line.split(';');
-    if (p.length <= devIdx || p.length <= hostIdx) return;
+    if (p.length <= devIdx || p.length <= hostIdx) {
+      short++;
+      return;
+    }
     const stamp = parseTimestamp(p[hostIdx]);
     const dev = Number(p[devIdx]);
     if (!stamp || !Number.isFinite(dev)) {
@@ -152,8 +160,8 @@ export function streamAnchors(path, parseTimestamp, opts = {}) {
   if (header === null) return { ok: false, reason: 'empty file' };
   if (devIdx < 0) return { ok: false, reason: `no \`${DEV_COL}\` column — not a PSL-layout capture` };
   if (hostIdx < 0) return { ok: false, reason: `no \`${HOST_COL}\` column — one clock, so no divergence exists` };
-  if (anchors.length < 3) return { ok: false, reason: `${anchors.length} anchor(s), under the spine's floor of 3`, unparsable, bytes };
-  return { ok: true, anchors, rows: row, unparsable, bytes };
+  if (anchors.length < 3) return { ok: false, reason: `${anchors.length} anchor(s), under the spine's floor of 3`, unparsable, short, bytes };
+  return { ok: true, anchors, rows: row, unparsable, short, bytes };
 }
 
 /* The spine's verdict on a stream, reduced to scalars. `ok:false` is not a flag and not a pass: the
@@ -224,6 +232,11 @@ export function walkNights(root, opts = {}) {
   const maxDepth = opts.maxDepth || 3;
   const nights = [];
   const skipped = [];
+  /* 🔴 THE WALK PUBLISHES ITS OWN DENOMINATOR (report 481.3). `found` counts every night folder the
+     name rule admitted, across every depth; `deselected` names the ones `--night` dropped. Both used
+     to live in a per-level local and die there, so a one-night run read like a corpus-wide one. */
+  let found = 0;
+  const deselected = [];
   const visit = (dir, rel, depth) => {
     let subs;
     try {
@@ -233,32 +246,38 @@ export function walkNights(root, opts = {}) {
       return;
     }
     const dirs = subs.filter((d) => d.isDirectory()).sort((a, b) => (a.name < b.name ? -1 : 1));
-    let found = 0;
     for (const d of dirs) {
       const child = join(dir, d.name);
       const childRel = rel ? `${rel}/${d.name}` : d.name;
       if (NIGHT_RE.test(d.name)) {
         found++;
-        if (opts.night && d.name !== opts.night) continue;
+        if (opts.night && d.name !== opts.night) {
+          deselected.push(d.name);
+          continue;
+        }
         nights.push({ night: d.name, dir: child, group: maskDir(rel || '.') });
         continue;
       }
       if (depth < maxDepth) visit(child, childRel, depth + 1);
       else skipped.push({ dir: maskDir(childRel), reason: `below the walk depth of ${maxDepth}` });
     }
-    if (!found && !dirs.length && rel) skipped.push({ dir: maskDir(rel), reason: 'holds no directory at all' });
+    if (!dirs.length && rel) skipped.push({ dir: maskDir(rel), reason: 'holds no directory at all' });
   };
   visit(root, '', 1);
-  return { nights, skipped };
+  return { nights, skipped, found, deselected };
 }
 
 /* One night's PSL streams, keyed without the serial. */
-export function nightStreams(night) {
+/* `skipped` is the sink a caller passes to hear about a directory this function could not read.
+   🔴 WITHOUT IT THE CATCH WAS SILENT (report 481, extras): an unreadable night became a night with
+   zero streams, indistinguishable from a night that holds no capture. */
+export function nightStreams(night, skipped = null) {
   const out = [];
   let names = [];
   try {
     names = readdirSync(night.dir);
-  } catch {
+  } catch (e) {
+    if (skipped) skipped.push({ dir: maskDir(night.night), reason: `night unreadable (${(e && e.code) || e})` });
     return out;
   }
   for (const name of names.sort()) {
@@ -269,7 +288,9 @@ export function nightStreams(night) {
   return out;
 }
 
-export function censusPopulation(rows, bound) {
+/* `nights` is the walk's own census, passed in by the caller. A run with none still reports every
+   stream figure; it reports NO night figure rather than a fabricated one (§∅). */
+export function censusPopulation(rows, bound, nights = null) {
   const checked = rows.filter((r) => r.measured);
   const excluded = rows.filter((r) => !r.measured);
   const flagged = checked.filter((r) => r.flagged);
@@ -338,11 +359,32 @@ export function censusPopulation(rows, bound) {
       `${flagged.length} of ${checked.length} measured stream(s) carry an anchor step at or over the ` +
       `recording's own span, which no continuous recording can do; the spine's own checks already ` +
       `refused ${flagged.length - accepted.length} of them and accepted ${accepted.length}`;
+  } else if (nights && (nights.droppedByLimit || nights.droppedBySelection)) {
+    /* 🔴 A NARROWED WALK DOES NOT PASS OVER THE CORPUS (report 481.3). The streams it did measure
+       carry no impossible step, which is what SHORTFALL says: the probe examined part of the
+       population and found nothing wrong THERE. */
+    status = 'SHORTFALL';
+    const why = [];
+    if (nights.droppedBySelection) why.push(`${nights.droppedBySelection} night(s) dropped by --night ${nights.night}`);
+    if (nights.droppedByLimit) why.push(`${nights.droppedByLimit} night(s) dropped by --limit ${nights.limit}`);
+    reason = `no impossible step among the ${checked.length} measured stream(s), over ${nights.walked} of ${nights.found} night folder(s): ${why.join(' and ')}`;
   } else {
     status = 'PASS';
   }
+  /* The drop causes of every measured stream, summed. Each number used to live on a row and reach no
+     reader: a stream that lost most of its rows reported the same clean figure as one that lost none.
+     A SUM OVER A ROW THAT DOES NOT CARRY THE FIELD IS NOT A SUM (§∅). Every row `runCensus` measures
+     carries both counts, so an absent one means a hand-built row: the totals then go null rather
+     than reporting the rows that did carry them as the whole population. */
+  const dropsKnown = checked.every((r) => Number.isFinite(r.unparsable) && Number.isFinite(r.short));
+  const unparsableRows = dropsKnown ? checked.reduce((a, r) => a + r.unparsable, 0) : null;
+  const shortRows = dropsKnown ? checked.reduce((a, r) => a + r.short, 0) : null;
   return {
     status,
+    nights: nights || null,
+    unparsableRows,
+    shortRows,
+    streamsWithDroppedRows: dropsKnown ? checked.filter((r) => r.unparsable + r.short > 0).length : null,
     reason,
     bound,
     checked: checked.length,
@@ -359,8 +401,8 @@ export function censusPopulation(rows, bound) {
   };
 }
 
-export function censusVerdict(rows, roots, bound, commit) {
-  const p = censusPopulation(rows, bound);
+export function censusVerdict(rows, roots, bound, commit, nights = null) {
+  const p = censusPopulation(rows, bound, nights);
   return makeVerdict({
     gate: 'wild-anchor-census',
     status: p.status,
@@ -370,6 +412,13 @@ export function censusVerdict(rows, roots, bound, commit) {
       p.status === 'NOT_RUN'
         ? null
         : {
+            nightsFound: p.nights ? p.nights.found : null,
+            nightsWalked: p.nights ? p.nights.walked : null,
+            nightsDroppedBySelection: p.nights ? p.nights.droppedBySelection : null,
+            nightsDroppedByLimit: p.nights ? p.nights.droppedByLimit : null,
+            unparsableRows: p.unparsableRows,
+            shortRows: p.shortRows,
+            streamsWithDroppedRows: p.streamsWithDroppedRows,
             flagged: p.flagged,
             flaggedAndAccepted: p.flaggedAndAccepted,
             axisAccepted: p.axisAccepted,
@@ -390,12 +439,23 @@ export function censusVerdict(rows, roots, bound, commit) {
 
 export function censusLines(rows, pop, roots) {
   const out = [`wild-anchor census over ${roots.map(collapseHome).join(', ')}`];
+  /* 🔴 THE NIGHT LINE (report 481.3). Without it a truncated walk printed exactly what a full
+     census prints, and a reader had no way to tell three nights from forty. */
+  if (pop.nights)
+    out.push(
+      `  ${pop.nights.walked} of ${pop.nights.found} night folder(s) walked` +
+        (pop.nights.droppedBySelection ? ` · ${pop.nights.droppedBySelection} dropped by --night ${pop.nights.night}` : '') +
+        (pop.nights.droppedByLimit ? ` · ${pop.nights.droppedByLimit} dropped by --limit ${pop.nights.limit}` : '')
+    );
+  else out.push('  the caller passed no night census, so this run states no night population');
   out.push(`  ${pop.eligible} stream(s) found · ${pop.checked} measured · ${pop.excluded} excluded · bound ${pop.bound} (step over span)`);
+  if (pop.unparsableRows === null) out.push('  a measured row carries no drop counts, so this run states no row-drop total');
+  else out.push(`  rows dropped inside the measured streams: ${pop.unparsableRows} unparsable · ${pop.shortRows} too short for either column · over ${pop.streamsWithDroppedRows} stream(s)`);
   for (const r of rows.filter((x) => x.measured && x.flagged)) {
     out.push(`  FLAGGED ${r.night} ${r.device} ${r.stream} — raw step ${r.rawStepMs} ms over a span of ${r.spanMs} ms, ratio ${r.ratio}`);
     out.push(`    the spine said ${r.axisOk ? 'OK' : `no (${r.axisReason})`}, jitter ${r.stackJitterMs} ms, maxStep ${r.maxStepMs} ms over ${r.n} anchors`);
   }
-  if (pop.worstUnflaggedRatio !== null) out.push(`  worst ratio among the streams the bound did NOT flag: ${pop.worstUnflaggedRatio.toExponential(2)}`);
+  if (pop.worstUnflaggedRatio !== null) out.push(`  worst ratio among the ${pop.checked - pop.flagged} stream(s) the bound did NOT flag: ${pop.worstUnflaggedRatio.toExponential(2)}`);
   else out.push('  no measured stream carries a finite ratio, so nothing bounds the clean side');
   out.push(`  the spine accepted ${pop.axisAccepted} of ${pop.checked} measured axis/axes and refused ${pop.axisRefused}`);
   for (const s of pop.strata || []) {
@@ -424,25 +484,42 @@ export function runCensus(roots, opts = {}) {
   const rows = [];
   const skipped = [];
   let nights = [];
+  let found = 0;
+  let deselected = 0;
   for (const root of roots) {
     const w = walkNights(root, opts);
     nights = nights.concat(w.nights);
+    found += w.found;
+    deselected += w.deselected.length;
     for (const s of w.skipped) skipped.push(s);
   }
+  /* 🔴 THE TRUNCATION IS A MEASUREMENT, NOT A SILENCE (report 481.3). `--limit 3` over a 40-night
+     corpus used to print a line identical in form to a full census and publish a PASS over three
+     nights. The count it dropped now rides the result, and `censusPopulation` holds the headline
+     back to SHORTFALL for it. */
+  const selected = nights.length;
   if (opts.limit) nights = nights.slice(0, opts.limit);
+  const nightCensus = {
+    found,
+    walked: nights.length,
+    droppedBySelection: deselected,
+    droppedByLimit: selected - nights.length,
+    limit: opts.limit || null,
+    night: opts.night || null
+  };
   for (const night of nights) {
-    for (const s of nightStreams(night)) {
+    for (const s of nightStreams(night, skipped)) {
       const a = streamAnchors(s.path, spine.clock.parseTimestamp, opts);
       const key = { night: s.night, group: s.group, device: s.device, stream: s.stream };
       if (!a.ok) {
         rows.push({ ...key, measured: false, reason: a.reason });
         continue;
       }
-      rows.push({ ...key, measured: true, rows: a.rows, unparsable: a.unparsable, ...measureStream(a.anchors, spine, bound) });
+      rows.push({ ...key, measured: true, rows: a.rows, unparsable: a.unparsable, short: a.short, ...measureStream(a.anchors, spine, bound) });
       if (opts.onStream) opts.onStream(rows[rows.length - 1]);
     }
   }
-  return { rows, skipped, nights: nights.length, bound };
+  return { rows, skipped, nights: nights.length, nightCensus, bound };
 }
 
 /* ── selftest ────────────────────────────────────────────────────────────────────────────────── */
@@ -546,6 +623,85 @@ function selftest() {
   );
   const lns = censusLines([row({ ...wildM })], popWild, ['/r']);
   eq('lines · a flagged stream prints the spine answer beside the ratio', /the spine said OK/.test(lns.join('\n')), true);
+
+  /* 🔴 THE NIGHT DENOMINATOR (report 481.3). A walk narrowed by `--night`, or truncated by
+     `--limit`, cannot publish a PASS over the corpus, and the line must name what it dropped. */
+  const nightsFull = { found: 4, walked: 4, droppedBySelection: 0, droppedByLimit: 0, limit: null, night: null };
+  const nightsCut = { found: 40, walked: 3, droppedBySelection: 0, droppedByLimit: 37, limit: 3, night: null };
+  const nightsOne = { found: 40, walked: 1, droppedBySelection: 39, droppedByLimit: 0, limit: null, night: '2026-08-15' };
+  eq('CONTROL · a full walk over a clean stream still PASSES', censusPopulation([row({ ...cleanM })], 1, nightsFull).status, 'PASS');
+  const popCut = censusPopulation([row({ ...cleanM })], 1, nightsCut);
+  eq('population · a --limit walk reads SHORTFALL, never PASS', popCut.status, 'SHORTFALL');
+  eq(
+    '…and the reason names the walked population and the limit that cut it',
+    [/3 of 40 night folder\(s\)/.test(popCut.reason), /37 night\(s\) dropped by --limit 3/.test(popCut.reason)],
+    [true, true]
+  );
+  const popOne = censusPopulation([row({ ...cleanM })], 1, nightsOne);
+  eq('population · a --night walk reads SHORTFALL and names the selection', [popOne.status, /39 night\(s\) dropped by --night 2026-08-15/.test(popOne.reason)], ['SHORTFALL', true]);
+  eq('CONTROL · a flagged stream still FAILS under a truncated walk', censusPopulation([row({ ...wildM })], 1, nightsCut).status, 'FAIL');
+  eq(
+    'lines · the night line states walked of found, and the drop',
+    /3 of 40 night folder\(s\) walked · 37 dropped by --limit 3/.test(censusLines([row({ ...cleanM })], popCut, ['/r']).join('\n')),
+    true
+  );
+  eq(
+    'CONTROL · a run with no night census says so rather than printing a number',
+    /states no night population/.test(censusLines([row({ ...cleanM })], censusPopulation([row({ ...cleanM })], 1), ['/r']).join('\n')),
+    true
+  );
+  const vCut = censusVerdict([row({ ...cleanM })], ['/r'], 1, 'deadbeef', nightsCut);
+  eq('verdict · the night census rides the result', [vCut.status, vCut.result.nightsFound, vCut.result.nightsWalked, vCut.result.nightsDroppedByLimit], ['SHORTFALL', 40, 3, 37]);
+
+  /* THE DROPPED ROWS OF EVERY MEASURED STREAM REACH A READER (report 481, extras). */
+  const dropRows = [row({ ...cleanM, unparsable: 12, short: 3 }), row({ ...cleanM, unparsable: 0, short: 0 })];
+  const popDrops = censusPopulation(dropRows, 1, nightsFull);
+  eq('population · the rows each measured stream dropped are summed and attributed', [popDrops.unparsableRows, popDrops.shortRows, popDrops.streamsWithDroppedRows], [12, 3, 1]);
+  eq(
+    'lines · …and the line prints both causes with the stream count',
+    /rows dropped inside the measured streams: 12 unparsable · 3 too short for either column · over 1 stream\(s\)/.test(censusLines(dropRows, popDrops, ['/r']).join('\n')),
+    true
+  );
+  const popNoCounts = censusPopulation([row({ ...cleanM })], 1, nightsFull);
+  eq('CONTROL · a row carrying no drop counts leaves the total null, never 0', [popNoCounts.unparsableRows, popNoCounts.shortRows, popNoCounts.streamsWithDroppedRows], [null, null, null]);
+  eq('lines · …and the line says the run states no row-drop total', /states no row-drop total/.test(censusLines([row({ ...cleanM })], popNoCounts, ['/r']).join('\n')), true);
+  eq(
+    'lines · the clean side carries its own count beside the ratio',
+    /worst ratio among the 1 stream\(s\) the bound did NOT flag/.test(censusLines([row({ ...cleanM })], popNoCounts, ['/r']).join('\n')),
+    true
+  );
+
+  /* A ROW TOO SHORT FOR EITHER COLUMN, AND A ROW WHOSE STAMP WILL NOT PARSE, ARE TWO CAUSES. */
+  const twoCause = join(dir, 'Polar_H10_02849638_20260815024241_GYRO.txt');
+  writeFileSync(
+    twoCause,
+    `${HOST_COL};${DEV_COL};X\n2026-08-15T02:42:10.000\n2026-08-15T02:42:11.000;1000000;7\n2026-08-15T02:42:12.000;2000000;7\n2026-08-15T02:42:13.000;3000000;7\nnot-a-stamp;4000000;7\n`
+  );
+  const twoRead = streamAnchors(twoCause, spine.clock.parseTimestamp, { step: 1 });
+  eq('reader · a short row and an unparsable row are counted apart', [twoRead.ok, twoRead.anchors.length, twoRead.short, twoRead.unparsable], [true, 3, 1, 1]);
+  eq('CONTROL · a file of well-formed rows drops neither', [got.short, got.unparsable], [0, 0]);
+
+  /* 🔴 AN UNREADABLE NIGHT DIRECTORY IS NAMED (report 481, extras), never a night of zero streams. */
+  const sink = [];
+  const gone = nightStreams({ night: '2026-08-16', group: 'captures', dir: join(dir, 'does-not-exist') }, sink);
+  eq('walk · an unreadable night names itself in the skipped sink', [gone.length, sink.length, /night unreadable/.test(sink[0] ? sink[0].reason : '')], [0, 1, true]);
+  const sinkOk = [];
+  nightStreams({ night: '2026-08-15', group: 'captures', dir }, sinkOk);
+  eq('CONTROL · a readable night pushes nothing into the sink', sinkOk.length, 0);
+
+  /* THE WALK NAMES WHAT THE SELECTION DROPPED (report 481.3). */
+  const wRoot = mkdtempSync(join(tmpdir(), 'wildwalk-'));
+  for (const n of ['2026-08-15', '2026-08-16', '2026-08-17']) mkdirSync(join(wRoot, n));
+  const wAll = walkNights(wRoot);
+  eq('walk · found counts every night folder the name rule admitted', [wAll.found, wAll.nights.length, wAll.deselected.length], [3, 3, 0]);
+  const wOne = walkNights(wRoot, { night: '2026-08-16' });
+  eq('walk · --night names the nights it dropped rather than losing them', [wOne.found, wOne.nights.length, wOne.deselected], [3, 1, ['2026-08-15', '2026-08-17']]);
+  const cut = runCensus([wRoot], { spine, limit: 2 });
+  eq('runCensus · the night census carries the walk, the limit and the drop', [cut.nightCensus.found, cut.nightCensus.walked, cut.nightCensus.droppedByLimit, cut.nightCensus.limit], [3, 2, 1, 2]);
+  const whole = runCensus([wRoot], { spine });
+  eq('CONTROL · an untruncated run drops no night', [whole.nightCensus.walked, whole.nightCensus.droppedByLimit, whole.nightCensus.droppedBySelection], [3, 0, 0]);
+  rmSync(wRoot, { recursive: true, force: true });
+
   console.log(`\n  ${fail ? `${fail} FAILED` : `SELFTEST=PASS (${pass}/${pass})`}`);
   return fail ? 1 : 0;
 }
@@ -596,10 +752,10 @@ if (isCliEntry(import.meta.url)) {
     limit: opt('--limit') ? Number(opt('--limit')) : null,
     step: opt('--step') ? Number(opt('--step')) : ANCHOR_STEP
   });
-  const pop = censusPopulation(res.rows, res.bound);
+  const pop = censusPopulation(res.rows, res.bound, res.nightCensus);
   for (const l of censusLines(res.rows, pop, roots)) console.error(l);
   for (const l of skippedLines(res.skipped)) console.error(l);
-  const v = censusVerdict(res.rows, roots, res.bound, commit);
+  const v = censusVerdict(res.rows, roots, res.bound, commit, res.nightCensus);
   if (opt('--out')) writeFileSync(opt('--out'), `${JSON.stringify({ verdict: v, rows: res.rows }, null, 1)}\n`);
   printVerdict(v, { json: flag('--json') });
   process.exit(censusExitCode(pop.status));
