@@ -115,8 +115,11 @@ For each device and outcome:
   and it may not report that as "no effect".
 
 The run emits one `tepna.verdict/1` object, gate `battery-quality-study`, scope `internal`.
-`PASS` means every eligible device and outcome reached a call; `SHORTFALL` means at least one came
-back INCONCLUSIVE or underpowered; `FAIL` means the tool could not read its population.
+`PASS` means every offered device and outcome reached a call; `SHORTFALL` means at least one came
+back INCONCLUSIVE, underpowered or NOT_RUN; `FAIL` means the tool could not read its population.
+**An arm the run never attempted stays in the denominator** (report 471.3, 2026-12-08). A corpus that
+answered two arms of six is not a full pass over two, so `excluded` carries the other four and the
+headline falls to SHORTFALL.
 
 A rho is not a cause. A PRESENT call says the two move together at the same time of night; it does
 not say the battery caused it. The brief says so before the numbers exist.
