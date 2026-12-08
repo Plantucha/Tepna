@@ -32,7 +32,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -354,6 +354,29 @@ async function readLatest(src) {
   };
 }
 
+/* THE STATE FILE IS READ, NEVER ASSUMED (report 493, extra MAJOR). `JSON.parse` used to sit outside
+   every `try`, so a run killed between the truncate and the write left a partial file, and every later
+   run died there with a stack, exit 1 and NO `tepna.verdict/1` object at all. A file that will not
+   parse is also not an empty file: the first-sight soak and the posted-already memory are both ABSENT,
+   never zero, so the caller must hear that rather than start a fresh map over it (§∅). */
+export function parseState(text) {
+  if (text == null) return { state: { firstSeen: {}, notified: {} }, present: false, parsed: true, why: null };
+  try {
+    const s = JSON.parse(text);
+    if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('the state file holds no object');
+    return { state: { firstSeen: s.firstSeen || {}, notified: s.notified || {} }, present: true, parsed: true, why: null };
+  } catch (e) {
+    return {
+      state: { firstSeen: {}, notified: {} },
+      present: true,
+      parsed: false,
+      why: String(e.message || e)
+        .split('\n')[0]
+        .slice(0, 160)
+    };
+  }
+}
+
 function statePath() {
   try {
     const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim();
@@ -445,6 +468,46 @@ function selftest() {
       'every DOC_ROWS mapping names a source this tool reads'
     );
   }
+
+  /* THE STATUS AND THE STATE FILE (report 493.3 and its two extras). Each leg below reds on its own
+     when the status rule, the population arithmetic or the state note moves. */
+  const DIG = `sha256:${'f'.repeat(64)}`;
+  const rRead = { name: 'a', ready: false, why: 'current' };
+  const rRead2 = { name: 'b', ready: false, why: 'current' };
+  const rFailed = { name: 'c', ready: false, why: 'unread', unread: true, unreadKind: 'read failed', error: 'ENOENT' };
+  const rAbsent = { name: 'd', ready: false, why: 'unread', unread: true, unreadKind: 'version absent' };
+  const rReady = { name: 'e', ready: true, latest: DIG, why: '3 d old' };
+  const stOk = { present: true, parsed: true, why: null };
+  const stBroken = { present: true, parsed: false, why: 'Unexpected end of JSON input' };
+  const V = (o) => watchVerdict({ rows: [rRead, rRead2], drift: [], posted: 0, postErrors: [], stateNote: stOk, notifyRefused: false, ...o });
+  ok(V().status === 'PASS' && V().reason === null, 'every source read and no update ready reads PASS with no reason');
+  ok(V({ rows: [rRead, rFailed] }).status === 'SHORTFALL', 'one unread source among readable ones reads SHORTFALL, never PASS');
+  ok(/1 of 2 source\(s\) went unread/.test(V({ rows: [rRead, rFailed] }).reason), '…and the reason counts the sources that went unread');
+  ok(/c \(read failed\)/.test(V({ rows: [rRead, rFailed] }).reason), '…and it names the source and which kind of unread');
+  ok(/d \(version absent\)/.test(V({ rows: [rRead, rAbsent] }).reason), 'an absent version and a read failure read as different kinds');
+  ok(V({ rows: [rFailed, rAbsent] }).result.readFailed === 1 && V({ rows: [rFailed, rAbsent] }).result.versionAbsent === 1, 'the two kinds count apart, and neither reads the whole unread count');
+  ok(V({ rows: [rRead, rFailed] }).population.checked === 1 && V({ rows: [rRead, rFailed] }).population.excluded === 1, 'an unread source leaves checked and enters excluded');
+  ok(V({ rows: [rReady] }).status === 'FAIL', 'a ready update reds the gate');
+  ok(V({ rows: [rReady, rFailed] }).status === 'FAIL' && /went unread/.test(V({ rows: [rReady, rFailed] }).reason), 'a ready update outranks an unread source, and the reason still names it');
+  ok(V({ rows: [rFailed] }).status === 'UNKNOWN', 'every source unread reads UNKNOWN');
+  ok(V({ rows: [] }).status === 'NOT_RUN', 'no source at all reads NOT_RUN, never PASS');
+  ok(V({ rows: [rReady] }).result.ready[0] === `e@${DIG}`, 'the verdict names a ready update by its whole version, never a shortened digest');
+  ok(V({ stateNote: stBroken }).status === 'SHORTFALL' && /would not parse/.test(V({ stateNote: stBroken }).reason), 'a state file that will not parse reads SHORTFALL and says so');
+  ok(V({ notifyRefused: true }).status === 'SHORTFALL' && /posted nothing/.test(V({ notifyRefused: true }).reason), 'a refused notify says the run posted nothing');
+  ok(V({ postErrors: ['a@1: board refused'] }).status === 'SHORTFALL', 'a board post that failed reds the status, and the verdict still publishes');
+  ok(V({ postErrors: ['a@1: board refused'] }).result.postFailed === 1, '…and the result counts the posts that failed');
+  const stReal = parseState('{"firstSeen":{"a":1},"notified":{"b":2}}');
+  ok(
+    V({ stateNote: stReal }).result.state.parsed === true && V({ stateNote: stReal }).result.state.state === undefined,
+    'the verdict carries the state note, never the state itself — that map holds every version ever posted'
+  );
+  ok(parseState(null).present === false && parseState(null).parsed === true, 'no state file yet is absent, never unparsable');
+  ok(parseState('{"firstSeen":{"a":1}}').state.firstSeen.a === 1, 'a good state file reads its first-sight map');
+  ok(parseState('{"firstSeen"').parsed === false && parseState('{"firstSeen"').why !== null, 'a truncated state file reads unparsable with a named reason');
+  ok(parseState('{"firstSeen"').present === true, 'a truncated state file is present and unparsable, never absent — the status rule reads both halves');
+  ok(V({ stateNote: parseState('{"firstSeen"') }).status === 'SHORTFALL', 'the note a truncated file produces moves the status, composed end to end');
+  ok(Object.keys(parseState('{"firstSeen"').state.notified).length === 0, '…and its maps read empty, so a file nobody could read suppresses nothing');
+  ok(parseState('[]').parsed === false, 'a state file holding an array is unparsable, never an empty map');
   console.log(fails ? `\n${fails} of ${n} selftest(s) FAILED` : `\nall ${n} selftests passed`);
   process.exit(fails ? 1 : 0);
 }
@@ -452,6 +515,61 @@ function selftest() {
 /* ── main ─────────────────────────────────────────────────────────────────────────────────── */
 
 const CRITERION = { name: 'updates_ready', threshold: 0, unit: 'updates', direction: 'lte' };
+
+/* THE STATUS READS THE WHOLE POPULATION (report 493.3). `status` used to read UNKNOWN only when EVERY
+   source failed, so one unreadable source among six gave PASS with `reason: null` over
+   `checked: 5, eligible: 6, excluded: 1`. A ready update on the source that failed was invisible, and
+   nothing in the status or the reason said a source went unread. Precedence follows the verdict
+   contract: FAIL over SHORTFALL over UNKNOWN (`briefs/VERDICT-CONTRACT-2026-09-21-BRIEF.md`). */
+export function watchVerdict({ rows, drift, posted, postErrors, stateNote, notifyRefused }) {
+  const all = rows || [];
+  const unreadRows = all.filter((r) => r.unread);
+  const ready = all.filter((r) => r.ready);
+  const checked = all.length - unreadRows.length;
+  const errs = postErrors || [];
+  const broken = !!(stateNote && stateNote.present && !stateNote.parsed);
+  const parts = [];
+  /* NOT_RUN owes a reason and a null result, by the contract (`verdict.js` validate). */
+  if (!all.length) parts.push('no source was read at all, so this run examined nothing');
+  if (unreadRows.length)
+    parts.push(`${unreadRows.length} of ${all.length} source(s) went unread, so an update on them could not show: ${unreadRows.map((r) => `${r.name} (${r.unreadKind || 'unread'})`).join(', ')}`);
+  if (broken) parts.push(`the state file would not parse (${stateNote.why}), so the first-sight soak and the posted-already memory are both absent`);
+  if (notifyRefused) parts.push('a --notify over that state file would post every ready update again, so this run posted nothing');
+  if (errs.length) parts.push(`${errs.length} board post(s) failed: ${errs.join('; ')}`);
+  if (ready.length) parts.push(`${ready.length} update(s) ready`);
+  let status;
+  if (!all.length) status = 'NOT_RUN';
+  else if (ready.length) status = 'FAIL';
+  else if (checked === 0) status = 'UNKNOWN';
+  else if (unreadRows.length || broken || notifyRefused || errs.length) status = 'SHORTFALL';
+  else status = 'PASS';
+  return makeVerdict({
+    gate: 'update-watch',
+    status,
+    population: { checked, eligible: all.length, excluded: unreadRows.length },
+    criterion: CRITERION,
+    result: !all.length
+      ? null
+      : {
+          /* THE FULL VERSION, NEVER THE SHORTENED ONE (report 493, MINOR). Two Ollama digests that share a
+         12-character prefix were one string in this object, and a session reading the verdict could not
+         name the version it had to install. The table keeps the short form for a human reader. */
+          ready: ready.map((r) => `${r.name}@${r.latest}`),
+          unread: unreadRows.map((r) => `${r.name}: ${r.unreadKind || 'unread'}`),
+          readFailed: unreadRows.filter((r) => r.unreadKind === 'read failed').length,
+          versionAbsent: unreadRows.filter((r) => r.unreadKind === 'version absent').length,
+          posted,
+          postFailed: errs.length,
+          postErrors: errs,
+          /* The NOTE rides the verdict, never the state itself: the map holds every version ever posted. */
+          state: stateNote ? { present: stateNote.present, parsed: stateNote.parsed, why: stateNote.why } : null,
+          docDrift: (drift || []).map((f) => `${f.label}:${f.kind}`)
+        },
+    evidence: [TOOL],
+    reason: parts.length ? parts.join('. ') : null,
+    tool: TOOL
+  });
+}
 
 /* ENTRY GUARD (2026-11-22, residue `2026-11-21-update-watch-runs-its-whole-main-on-import`).
    Every statement below used to sit at module scope, so an import of any export ran the whole
@@ -482,7 +600,10 @@ async function main() {
 
   const nowMs = Date.now();
   const SP = statePath();
-  const state = existsSync(SP) ? JSON.parse(readFileSync(SP, 'utf8')) : { firstSeen: {}, notified: {} };
+  const stateNote = parseState(existsSync(SP) ? readFileSync(SP, 'utf8') : null);
+  stateNote.path = SP;
+  const state = stateNote.state;
+  if (stateNote.present && !stateNote.parsed) console.error(`  UNREAD   the state file would not parse: ${stateNote.why}`);
   const rows = [];
   for (const src of SOURCES) {
     const row = { name: src.name, quiet: src.quiet, steps: src.steps, owner: src.owner };
@@ -507,9 +628,17 @@ async function main() {
           nowMs
         })
       );
+      /* TWO FACTS WORE ONE WORD (report 493.3). `readiness` answers `why: 'unread'` for a version it
+         could not read, and the catch below used to answer the same word for an exception. Only
+         `row.error` told them apart, and the verdict carried neither. The kind rides the row now, and
+         the tally below reads this FLAG rather than matching the display string. */
+      row.unread = i.version == null || l.version == null;
+      if (row.unread) row.unreadKind = 'version absent';
     } catch (e) {
       row.ready = false;
       row.why = 'unread';
+      row.unread = true;
+      row.unreadKind = 'read failed';
       row.error = String(e.message || e)
         .split('\n')[0]
         .slice(0, 160);
@@ -530,41 +659,49 @@ async function main() {
   if (!flag('--json')) for (const f of drift) console.log(`  DRIFT  ${f.label.padEnd(24)} ${short(f.recorded).padEnd(16)} ← doc · box ${short(f.installed)} · ${f.kind}`);
 
   let posted = 0;
-  if (flag('--notify')) {
+  const postErrors = [];
+  /* A --notify OVER AN UNREADABLE STATE FILE WOULD POST EVERY READY UPDATE AGAIN. The suppression map
+     is the only record of what already went to the board, so an absent map is not an empty one. */
+  const notifyRefused = flag('--notify') && stateNote.present && !stateNote.parsed;
+  if (notifyRefused) console.error('  REFUSED  --notify: the posted-already memory would not parse, so every ready update would post a second time');
+  if (flag('--notify') && !notifyRefused) {
     const board = process.env.AGENT_BOARD || join(homedir(), '.local/bin/agent-board');
-    for (const r of rows.filter((x) => x.ready)) {
-      const key = `${r.name}@${r.latest}`;
-      if (state.notified[key]) continue;
-      run(board, ['--as', 'update-watch', 'post', '6', '--kind', 'question', '--to', 'kestrel', '--no-lint', promptText(r)], 30000);
-      state.notified[key] = nowMs;
-      posted++;
-    }
-    for (const f of drift) {
-      const key = `doc-drift:${f.label}@${f.installed ?? f.kind}`;
-      if (state.notified[key]) continue;
-      run(board, ['--as', 'update-watch', 'post', '6', '--kind', 'finding', '--to', 'kestrel', '--no-lint', driftText(f)], 30000);
-      state.notified[key] = nowMs;
-      posted++;
-    }
+    /* A BOARD THAT IS DOWN NO LONGER COSTS THE RUN ITS REPORT (report 493, extra MAJOR). `run` throws
+       on a non-zero exit, and the throw used to leave `main` with the rows, the drift and the verdict
+       already computed and all of it discarded: no object on stdout, exit 1. Each failure lands in
+       `postErrors`, the verdict publishes, and the exit code below says a post failed. */
+    const post = (key, kind, text) => {
+      if (state.notified[key]) return;
+      try {
+        run(board, ['--as', 'update-watch', 'post', '6', '--kind', kind, '--to', 'kestrel', '--no-lint', text], 30000);
+        state.notified[key] = nowMs;
+        posted++;
+      } catch (e) {
+        postErrors.push(
+          `${key}: ${String(e.message || e)
+            .split('\n')[0]
+            .slice(0, 160)}`
+        );
+      }
+    };
+    for (const r of rows.filter((x) => x.ready)) post(`${r.name}@${r.latest}`, 'question', promptText(r));
+    for (const f of drift) post(`doc-drift:${f.label}@${f.installed ?? f.kind}`, 'finding', driftText(f));
+    for (const e of postErrors) console.error(`  UNPOSTED ${e}`);
   }
-  mkdirSync(dirname(SP), { recursive: true });
-  writeFileSync(SP, `${JSON.stringify(state, null, 1)}\n`);
+  /* THE UNPARSABLE FILE STAYS ON DISK. Writing a fresh map over it would destroy the only record a
+     reader could repair, and the next run would read the loss as "nothing was ever posted". */
+  if (stateNote.present && !stateNote.parsed) console.error(`  KEPT     the state file stays for repair: ${SP}`);
+  else {
+    mkdirSync(dirname(SP), { recursive: true });
+    const tmp = `${SP}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(state, null, 1)}\n`);
+    renameSync(tmp, SP);
+  }
 
-  const unread = rows.filter((r) => r.why === 'unread').length;
-  const ready = rows.filter((r) => r.ready);
-  const checked = rows.length - unread;
-  const v = makeVerdict({
-    gate: 'update-watch',
-    status: checked === 0 ? 'UNKNOWN' : ready.length ? 'FAIL' : 'PASS',
-    population: { checked, eligible: rows.length, excluded: unread },
-    criterion: CRITERION,
-    result: { ready: ready.map((r) => `${r.name}@${short(r.latest)}`), posted, docDrift: drift.map((f) => `${f.label}:${f.kind}`) },
-    evidence: [TOOL],
-    reason: checked === 0 ? 'no source could be read' : ready.length ? `${ready.length} update(s) ready` : null,
-    tool: TOOL
-  });
+  const v = watchVerdict({ rows, drift, posted, postErrors, stateNote, notifyRefused });
   if (flag('--json')) console.log(JSON.stringify({ verdict: v, rows }, null, 1));
   else printVerdict(v);
+  if (notifyRefused || postErrors.length) process.exitCode = 2;
 }
 
 if (isCliEntry(import.meta.url)) await main();
