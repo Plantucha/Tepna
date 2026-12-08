@@ -66,10 +66,10 @@
  */
 import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -183,7 +183,11 @@ export function compareHost(host, { tracked, installed, states, byDesign }) {
     }
     if (states.get(name) === 'disabled') findings.push({ host, unit: name, kind: 'disabled', detail: `${host}: ${name} is installed and disabled` });
   }
-  return { findings, compared: names.size, byDesignSeen };
+  /* A BY-DESIGN UNIT USED TO SIT IN BOTH CELLS (report 494.3). `compared` was the whole union, and
+     `main` then read `excluded = byDesignSeen`, so `checked + excluded` counted each by-design unit
+     twice and `eligible` grew by the same amount. The identity closed by construction either way,
+     which is why only the arithmetic shows it. */
+  return { findings, compared: names.size - byDesignSeen, byDesignSeen };
 }
 
 /** The post-on-change key: findings plus the script-hash map, so a
@@ -199,24 +203,60 @@ export function diffFindings(prev, cur) {
 
 // An unread host is not drift: nothing on it was compared, so it cannot fail the criterion.
 // It goes to result.unread. With no drift finding the gate cannot decide, so the status is UNKNOWN.
-export function statusOf(findings, unread = []) {
+export function statusOf(findings, unread = [], shortfalls = []) {
   const hosts = unread.map((u) => u.host).join(', ');
+  const missed = (shortfalls || []).map((x) => (typeof x === 'string' ? x : x.detail || x.host)).filter(Boolean);
+  const missedTail = missed.length ? `; ${missed.length} part(s) of the estate went unexamined (${missed.join('; ')})` : '';
   if (findings.length) {
     const tail = unread.length ? `; ${unread.length} host(s) unread (${hosts})` : '';
-    return { status: 'FAIL', reason: `${findings.length} drift finding(s) across the estate${tail}` };
+    return { status: 'FAIL', reason: `${findings.length} drift finding(s) across the estate${tail}${missedTail}` };
   }
-  if (unread.length) return { status: 'UNKNOWN', reason: `no drift on the hosts that were read, but ${unread.length} host(s) could not be read (${hosts}), so the estate is undecided` };
+  if (unread.length)
+    return {
+      status: 'UNKNOWN',
+      reason: `no drift on the hosts that were read, but ${unread.length} host(s) could not be read (${hosts}), so the estate is undecided${missedTail}`
+    };
+  /* A DECLARED SKIP IS STILL A SMALLER ESTATE (report 494.3). `TEPNA_ESTATE_VIGIL=off` left `unread`
+     empty, so the gate read PASS over the rig alone and no field said a host went unseen. The verdict
+     contract PERMITS a PASS over a declared exclusion. This gate takes SHORTFALL instead, because a
+     reader of a PASS from a drift gate reads it as the whole estate (Heron decision, 2026-12-08). */
+  if (missed.length) return { status: 'SHORTFALL', reason: `no drift on what was examined, but${missedTail.slice(1)}` };
   return { status: 'PASS', reason: null };
 }
 
-export function verdictOf({ status, findings, checked, excluded, scripts, reason, unread = [] }) {
+/**
+ * The post-on-change record, read as a RECORD rather than as a value (§∅). A half-written file used
+ * to land in the same branch as a first run, so `prev` read empty and the whole finding set posted
+ * again as new. `parsed: false` keeps the two apart, and the caller then refuses the post, keeps the
+ * bytes for repair and says so in the verdict (report 494, the §∅ shape).
+ */
+export function readPostState(text) {
+  const empty = { findings: [], scripts: {} };
+  if (text == null) return { prev: empty, present: false, parsed: true, why: null };
+  try {
+    const p = JSON.parse(text);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('the record holds no object');
+    return { prev: { findings: p.findings || [], scripts: p.scripts || {} }, present: true, parsed: true, why: null };
+  } catch (e) {
+    return {
+      prev: empty,
+      present: true,
+      parsed: false,
+      why: String(e.message || e)
+        .split('\n')[0]
+        .slice(0, 120)
+    };
+  }
+}
+
+export function verdictOf({ status, findings, checked, excluded, scripts, reason, unread = [], shortfalls = [] }) {
   const failReason = status === 'FAIL' && !reason && findings.length ? `${findings.length} finding(s); first: ${findings[0].detail}` : reason;
   const v = Verdict.make({
     gate: 'estate-drift',
     status,
     population: { checked, eligible: checked + excluded, excluded },
     criterion: { name: 'installed-units-match-tracked-copies', threshold: 0, unit: 'findings', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { findings, scripts, unread },
+    result: status === 'NOT_RUN' ? null : { findings, scripts, unread, shortfalls },
     evidence: ['tools/estate-drift.mjs', 'tools/systemd', 'capture-host/systemd', 'systemctl list-unit-files'],
     reason: failReason ?? null,
     producedBy: { tool: 'tools/estate-drift.mjs', commit: gitHead() },
@@ -232,7 +272,7 @@ function gitHead() {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-export function selftest() {
+export async function selftest() {
   const fail = [];
   let ran = 0;
   const t = (name, cond) => {
@@ -343,6 +383,103 @@ export function selftest() {
   const sp = statusOf([], []);
   t('no drift and no unread host is PASS', sp.status === 'PASS' && sp.reason === null);
 
+  /* REPORT 494 — the population arithmetic, the unread host and the declared skip. */
+  const bd = compareHost('rig', {
+    tracked: new Map([['a.service', unit('A')]]),
+    installed: new Map([
+      ['a.service', unit('A')],
+      ['extra.service', unit('X')]
+    ]),
+    states: new Map(),
+    byDesign: new Map([['extra.service', 'by design']])
+  });
+  t('a by-design unit leaves the compared count', bd.compared === 1);
+  t('…and it counts once as by-design', bd.byDesignSeen === 1);
+  t('…so checked plus excluded names each unit once', bd.compared + bd.byDesignSeen === 2);
+  t('a clean estate reads PASS with no reason', statusOf([], [], []).status === 'PASS' && statusOf([], [], []).reason === null);
+  t('a skipped host reads SHORTFALL, never PASS', statusOf([], [], [{ host: 'vigil', detail: 'vigil: skipped' }]).status === 'SHORTFALL');
+  t('…and the reason names what went unexamined', /vigil: skipped/.test(statusOf([], [], [{ host: 'vigil', detail: 'vigil: skipped' }]).reason));
+  t('an unread host still outranks a skip', statusOf([], [{ host: 'vigil', detail: 'd' }], [{ host: 'x', detail: 'y' }]).status === 'UNKNOWN');
+  t('a drift finding outranks both', statusOf([{ kind: 'differs', host: 'rig', unit: 'a', detail: 'd' }], [{ host: 'v', detail: 'u' }], [{ host: 'x', detail: 'y' }]).status === 'FAIL');
+  t('…and its reason still names the skip', /went unexamined/.test(statusOf([{ kind: 'differs', host: 'rig', unit: 'a', detail: 'd' }], [], [{ host: 'x', detail: 'y' }]).reason));
+  const vSkip = verdictOf({ status: 'SHORTFALL', findings: [], checked: 3, excluded: 0, scripts: {}, reason: 'skipped', shortfalls: [{ host: 'vigil', detail: 'vigil: skipped' }] });
+  t('the verdict carries the skipped part of the estate', vSkip.result.shortfalls.length === 1);
+  t('…and the population still closes', vSkip.population.checked + vSkip.population.excluded === vSkip.population.eligible);
+
+  /* THE WALK ITSELF, over a tree this leg builds and removes. A dangling symlink makes `stat` fail
+     for any user, so the leg reads the same as root and as a plain account. */
+  const tmp = mkdtempSync(join(tmpdir(), 'edr-selftest-'));
+  try {
+    const absent = await readUnitDir(join(tmp, 'no-such-dir'));
+    t('an unreadable unit directory says it was not read', absent.read === false);
+    t('…and it names why', typeof absent.why === 'string' && absent.why.length > 0);
+    t('…and it reports no unit at all, rather than an empty estate', absent.units.size === 0);
+    writeFileSync(join(tmp, 'good.service'), '[Unit]\n');
+    symlinkSync(join(tmp, 'gone'), join(tmp, 'broken.service'));
+    symlinkSync(join(tmp, 'gone-too'), join(tmp, 'good.service.d'));
+    writeFileSync(join(tmp, 'dropin.service'), '[Unit]\n');
+    mkdirSync(join(tmp, 'dropin.service.d'));
+    writeFileSync(join(tmp, 'dropin.service.d', '10-x.conf'), '[Service]\n');
+    const walked = await readUnitDir(tmp);
+    t('a readable directory says it was read', walked.read === true && walked.why === null);
+    t('…and the unit it could open is there', walked.units.has('good.service'));
+    t(
+      '…and the unit it could not stat rides the unreadable list',
+      walked.unreadable.some((u) => u.startsWith('broken.service:'))
+    );
+    t(
+      '…and so does the drop-in directory it could not stat',
+      walked.unreadable.some((u) => u.startsWith('good.service.d:'))
+    );
+    t('a drop-in it could read rides its own unit', walked.units.get('dropin.service').dropins.has('10-x.conf'));
+    t('…and no entry of it reads as a drift finding', compareHost('rig', { tracked: walked.units, installed: walked.units, states: new Map(), byDesign: new Map() }).findings.length === 0);
+    const denied = await readUnitDir(tmp, {
+      readFile: (f) => {
+        if (f.endsWith('good.service')) {
+          const e = new Error('permission denied');
+          e.code = 'EACCES';
+          return Promise.reject(e);
+        }
+        return readFile(f);
+      }
+    });
+    t(
+      'a unit that stats and will not open rides the unreadable list',
+      denied.unreadable.some((u) => u === 'good.service: read EACCES')
+    );
+    t('…and it is not reported as an installed unit either', !denied.units.has('good.service'));
+    t('…and the walk still says it read the directory', denied.read === true);
+    const deniedConf = await readUnitDir(tmp, {
+      readFile: (f) => {
+        if (f.endsWith('10-x.conf')) {
+          const e = new Error('permission denied');
+          e.code = 'EACCES';
+          return Promise.reject(e);
+        }
+        return readFile(f);
+      }
+    });
+    t(
+      'a drop-in that will not open rides the unreadable list',
+      deniedConf.unreadable.some((u) => u === 'dropin.service.d/10-x.conf: read EACCES')
+    );
+    t('…and its unit reports no drop-in rather than a drop-in-free unit', deniedConf.units.get('dropin.service').dropins.size === 0);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+
+  /* THE POST-ON-CHANGE RECORD, as a record (§∅). */
+  t('an absent record is a first run, never a broken one', readPostState(null).present === false && readPostState(null).parsed === true);
+  t('…and its prev set is empty', readPostState(null).prev.findings.length === 0);
+  const halfWritten = readPostState('{"findings": [{"host"');
+  t('a half-written record says it is present', halfWritten.present === true);
+  t('…and says it would not parse', halfWritten.parsed === false);
+  t('…and names why', typeof halfWritten.why === 'string' && halfWritten.why.length > 0);
+  t('…and never reads as a first run with an empty prev set it could not verify', halfWritten.present && !halfWritten.parsed);
+  t('a bare array is no record', readPostState('[]').parsed === false);
+  const whole = readPostState('{"findings":[{"host":"rig","unit":"a.service","kind":"differs","detail":"d"}],"scripts":{"s":"h"}}');
+  t('a whole record parses and carries its finding set', whole.parsed === true && whole.prev.findings.length === 1);
+  t('…and its script map', whole.prev.scripts.s === 'h');
   const line = fail.length ? `estate-drift selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ran, fail, line };
 }
@@ -351,25 +488,40 @@ export function selftest() {
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
-async function readUnitDir(dir) {
+/* AN UNREADABLE DIRECTORY IS NOT AN EMPTY ONE (report 494.1). This used to return a bare Map, and the
+   `catch` returned it empty, so `compareHost` reported every tracked unit as `absent` — "the box does
+   not have it" — when the run had simply not been allowed to read the directory. The same residue
+   family reads on four other enumerators (`2026-10-28-four-single-root-enumerators-read-an-unreadable-
+   root-as-empty-or-threw`, `2026-10-28-the-wearable-walk-swallows-an-unreadable-subdirectory`). The
+   record now carries `read`, so the caller can tell the two apart, and `unreadable` names every entry
+   the walk could not stat or open. A per-file error used to throw out of `main`: no verdict, exit 1. */
+async function readUnitDir(dir, io = {}) {
+  /* `io` is the reader seam, LAST and optional, so every caller is unchanged. A file that STATS as a
+     file and then will not open is the one failure a built tree cannot stage without a permission
+     bit, and a permission bit tests the account rather than the code. The seam makes that leg read
+     the same for every account. */
+  const readFileFn = io.readFile || readFile;
   const out = new Map();
+  const unreadable = [];
   let names;
   try {
     names = await readdir(dir);
-  } catch {
-    return out;
+  } catch (e) {
+    return { units: out, read: false, why: e.code || e.message, unreadable };
   }
   const isFile = async (p) => {
     try {
       return (await stat(p)).isFile();
-    } catch {
+    } catch (e) {
+      unreadable.push(`${p.slice(p.lastIndexOf('/') + 1)}: stat ${e.code || e.message}`);
       return false;
     }
   };
   const isDir = async (p) => {
     try {
       return (await stat(p)).isDirectory();
-    } catch {
+    } catch (e) {
+      unreadable.push(`${p.slice(p.lastIndexOf('/') + 1)}: stat ${e.code || e.message}`);
       return false;
     }
   };
@@ -377,7 +529,13 @@ async function readUnitDir(dir) {
   // and a dirent calls a symlink neither file nor directory.
   for (const name of names) {
     if (isUnitFile(name) && (await isFile(join(dir, name)))) {
-      const buf = await readFile(join(dir, name));
+      let buf;
+      try {
+        buf = await readFileFn(join(dir, name));
+      } catch (e) {
+        unreadable.push(`${name}: read ${e.code || e.message}`);
+        continue;
+      }
       out.set(name, { hash: sha256(buf), text: buf.toString('utf8'), dropins: new Map() });
     }
   }
@@ -385,14 +543,25 @@ async function readUnitDir(dir) {
     if (name.endsWith('.d') && (await isDir(join(dir, name)))) {
       const unitName = name.slice(0, -2);
       if (!out.has(unitName)) continue;
-      for (const f of await readdir(join(dir, name))) {
+      let dropNames;
+      try {
+        dropNames = await readdir(join(dir, name));
+      } catch (e) {
+        unreadable.push(`${name}: readdir ${e.code || e.message}`);
+        continue;
+      }
+      for (const f of dropNames) {
         if (f.endsWith('.conf') && (await isFile(join(dir, name, f)))) {
-          out.get(unitName).dropins.set(f, sha256(await readFile(join(dir, name, f))));
+          try {
+            out.get(unitName).dropins.set(f, sha256(await readFileFn(join(dir, name, f))));
+          } catch (e) {
+            unreadable.push(`${name}/${f}: read ${e.code || e.message}`);
+          }
         }
       }
     }
   }
-  return out;
+  return { units: out, read: true, why: null, unreadable };
 }
 
 function systemctlStates(user) {
@@ -488,7 +657,7 @@ async function main() {
   const argv = process.argv.slice(2);
   refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'estate-drift' });
   if (argv.includes('--selftest')) {
-    const r = selftest();
+    const r = await selftest();
     console.log(r.line);
     for (const f of r.fail) console.log(`  ✕ ${f}`);
     process.exit(r.fail.length ? 1 : 0);
@@ -505,23 +674,42 @@ async function main() {
     process.exit(2);
   }
 
-  const rigTracked = await readUnitDir(join(ROOT, 'tools', 'systemd'));
-  const rigInstalled = await readUnitDir(installedDir);
-  const rigCmp = compareHost('rig', { tracked: rigTracked, installed: rigInstalled, states, byDesign: BY_DESIGN });
-  const { scripts, findings: scriptFindings } = await rigScripts(rigInstalled);
-  let findings = [...rigCmp.findings, ...scriptFindings];
-  let checked = rigCmp.compared;
+  const rigTrackedR = await readUnitDir(join(ROOT, 'tools', 'systemd'));
+  const rigInstalledR = await readUnitDir(installedDir);
   const unread = [];
-  let excluded = rigCmp.byDesignSeen;
+  const shortfalls = [];
+  let findings = [];
+  let checked = 0;
+  let excluded = 0;
+  const scripts = {};
+  /* NEITHER SIDE MAY BE GUESSED. A tracked side the run could not read makes every installed unit
+     `untracked`; an installed side it could not read makes every tracked unit `absent`. Both are the
+     same wrong answer to "is the box in drift", so the host goes to `unread` and nothing is compared. */
+  if (!rigTrackedR.read || !rigInstalledR.read) {
+    const which = !rigTrackedR.read ? `the tracked set (${rigTrackedR.why})` : `the installed set (${rigInstalledR.why})`;
+    unread.push({ host: 'rig', detail: `rig: ${which} could not be read, so no unit on this host was compared` });
+  } else {
+    const rigCmp = compareHost('rig', { tracked: rigTrackedR.units, installed: rigInstalledR.units, states, byDesign: BY_DESIGN });
+    const rs = await rigScripts(rigInstalledR.units);
+    Object.assign(scripts, rs.scripts);
+    findings = [...rigCmp.findings, ...rs.findings];
+    checked = rigCmp.compared;
+    excluded = rigCmp.byDesignSeen;
+  }
+  for (const u of [...rigTrackedR.unreadable, ...rigInstalledR.unreadable]) shortfalls.push({ host: 'rig', detail: `rig: ${u}` });
 
-  if (process.env.TEPNA_ESTATE_VIGIL !== 'off') {
+  if (process.env.TEPNA_ESTATE_VIGIL === 'off') {
+    shortfalls.push({ host: 'vigil', detail: 'vigil: skipped by TEPNA_ESTATE_VIGIL=off, so this run read one host of two' });
+  } else {
     const host = process.env.TEPNA_ESTATE_VIGIL_HOST || 'vigil';
     try {
-      const vigilTracked = await readUnitDir(join(ROOT, 'capture-host', 'systemd'));
+      const vigilTrackedR = await readUnitDir(join(ROOT, 'capture-host', 'systemd'));
+      if (!vigilTrackedR.read) throw new Error(`the tracked set would not read (${vigilTrackedR.why})`);
+      for (const u of vigilTrackedR.unreadable) shortfalls.push({ host: 'vigil', detail: `vigil: ${u}` });
       const sysMap = await hashRemoteDir(host, '/etc/systemd/system');
       const vigilInstalled = remoteInstalled(sysMap);
       const stateText = await sshRun(host, 'systemctl list-unit-files --no-pager');
-      const vigilCmp = compareHost('vigil', { tracked: vigilTracked, installed: vigilInstalled, states: parseUnitStates(stateText), byDesign: new Map() });
+      const vigilCmp = compareHost('vigil', { tracked: vigilTrackedR.units, installed: vigilInstalled, states: parseUnitStates(stateText), byDesign: new Map() });
       findings = [...findings, ...vigilCmp.findings];
       checked += vigilCmp.compared;
       // Vigil scripts under the deployed checkout's systemd dir (tepna-btattach.sh).
@@ -535,16 +723,18 @@ async function main() {
   }
 
   findings.sort((a, b) => `${a.host}:${a.unit}:${a.kind}`.localeCompare(`${b.host}:${b.unit}:${b.kind}`));
-  const { status, reason } = statusOf(findings, unread);
+  /* A STATE FILE THAT WILL NOT PARSE IS NOT A FIRST RUN (§∅). The catch used to read a half-written
+     file as "no finding was ever posted", so the whole set posted again as new. The run keeps the
+     bytes for repair, posts nothing and says so. */
+  const statePath = resolveStatePath(ROOT, 'estate-drift.json');
+  const stateNote = readPostState(existsSync(statePath) ? readFileSync(statePath, 'utf8') : null);
+  const prev = stateNote.prev;
+  if (!stateNote.parsed && argv.includes('--post')) shortfalls.push({ host: 'rig', detail: `the post-on-change record would not parse (${stateNote.why}), so this run posted nothing` });
 
-  if (argv.includes('--post')) {
-    const p = resolveStatePath(ROOT, 'estate-drift.json');
-    let prev = { findings: [], scripts: {} };
-    try {
-      if (existsSync(p)) prev = JSON.parse(readFileSync(p, 'utf8'));
-    } catch {
-      prev = { findings: [], scripts: {} };
-    }
+  const { status, reason } = statusOf(findings, unread, shortfalls);
+
+  if (argv.includes('--post') && stateNote.parsed) {
+    const p = statePath;
     if (findingKey(prev.findings || [], prev.scripts || {}) !== findingKey(findings, scripts)) {
       const { added, cleared } = diffFindings(prev.findings || [], findings);
       const scriptNote = added.length === 0 && cleared.length === 0 ? 'A host-local script hash changed; the finding set did not.' : null;
@@ -554,12 +744,13 @@ async function main() {
     }
   }
 
-  const v = verdictOf({ status, findings, checked, excluded, scripts, reason, unread });
+  const v = verdictOf({ status, findings, checked, excluded, scripts, reason, unread, shortfalls });
   if (asJson) process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
   else {
     console.log(`estate-drift · ${checked} unit(s) compared · ${excluded} by-design · ${Object.keys(scripts).length} script(s) hashed · ${findings.length} finding(s)`);
     for (const f of findings) console.log(`  ✕ ${f.kind.padEnd(9)} ${f.detail}`);
     for (const u of unread) console.log(`  ? unread    ${u.detail}`);
+    for (const x of shortfalls) console.log(`  ⚠ unseen    ${x.detail}`);
   }
   process.exit(status === 'FAIL' ? 1 : status === 'UNKNOWN' ? 2 : 0);
 }
