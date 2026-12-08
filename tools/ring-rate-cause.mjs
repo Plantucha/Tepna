@@ -525,7 +525,7 @@ export function verdictObject(rows, { eligible, excluded, excludedNights = [], f
     return makeVerdict({
       ...base,
       status: 'UNKNOWN',
-      population: { checked: rows.length, eligible: eligible || rows.length, excluded: excluded || 0 },
+      population: { checked: rows.length, eligible, excluded },
       result: { nightsChecked: rows.length, fragmentsChecked: allFrags.length, fragmentsRated: 0 },
       reason: `${allFrags.length} fragment(s) over ${rows.length} night(s) were read, and none published a rate, so whether any rate sits outside the floors is UNKNOWN`
     });
