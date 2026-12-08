@@ -35,13 +35,14 @@
 //   node tools/corpus-scope.mjs --nights          # the corpus size: directories AND distinct names
 //   node tools/corpus-scope.mjs --selftest
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { corpusSearch } from './regen-goldens-core.mjs';
+import { exitFor } from './verdict-exit.mjs';
 /* ⚠️ THE POPULATION HALF LIVES IN corpus-scope-core.mjs AND IS RE-EXPORTED HERE UNCHANGED, so every
    caller of this module still reads the same names. A tool that wants the probe-safe closure imports
    the core directly; a tool that needs `countUnder` imports this file and accepts `exec`. */
@@ -99,42 +100,63 @@ export function applyElidedUploads(rows, hit) {
  *
  *  ⚠️ `-L` IS LOAD-BEARING AND ITS ABSENCE IS SILENT. Three documented roots are symlinks, and a
  *  `find` that starts at one prints nothing and exits 0 — four trees read as empty that way while
- *  #3950 was being measured. It is not an optimisation to drop. */
-export function findDirNames(root) {
+ *  #3950 was being measured. It is not an optimisation to drop.
+ *
+ *  MTX-2c · `note` is an optional caller-owned object. Validity travels OUT OF BAND (§∅), because
+ *  the return value is a count and every integer in its range is a legal one. It receives
+ *  `partial: true` when `find` printed a prefix and then failed, and `why` when the root itself
+ *  could not be read: `absent`, `unreadable` or `not-a-directory` are three different facts, and the
+ *  caller printed the first one for all three. */
+export function findDirNames(root, note = {}) {
   try {
-    if (!statSync(root).isDirectory()) return null;
-  } catch {
+    if (!statSync(root).isDirectory()) {
+      note.why = 'not-a-directory';
+      return null;
+    }
+  } catch (e) {
+    note.why = e && e.code === 'ENOENT' ? 'absent' : 'unreadable';
+    note.statErr = (e && e.code) || null;
     return null;
   }
   try {
-    const out = execFileSync('find', ['-L', root, '-type', 'd', '-printf', '%f\n'], { encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
-    return out.split('\n').filter(Boolean);
+    const printed = execFileSync('find', ['-L', root, '-type', 'd', '-printf', '%f\n'], { encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+    return printed.split('\n').filter(Boolean);
   } catch (e) {
-    // `find` exits non-zero on an unreadable subtree while still printing what it saw
-    const printed = String(e.stdout || '')
+    /* `find` exits non-zero on an unreadable subtree while still printing what it saw. The prefix is
+       a LOWER BOUND, and the label is what makes it one. An empty prefix used to read as `null`,
+       which the caller prints as "not on this machine" for a root that is right here. */
+    note.partial = true;
+    return String(e.stdout || '')
       .split('\n')
       .filter(Boolean);
-    return printed.length ? printed : null;
   }
 }
 
 /** Count files matching `pattern` under one root. Returns null — never 0 — when the root is not a
- *  directory here, because "not on this machine" and "empty" are different facts (§∅). */
-export function countUnder(root, pattern) {
+ *  directory here, because "not on this machine" and "empty" are different facts (§∅).
+ *  MTX-2c · `note` carries the same out-of-band labels `findDirNames` writes. */
+export function countUnder(root, pattern, note = {}) {
   try {
-    if (!statSync(root).isDirectory()) return null;
-  } catch {
+    if (!statSync(root).isDirectory()) {
+      note.why = 'not-a-directory';
+      return null;
+    }
+  } catch (e) {
+    note.why = e && e.code === 'ENOENT' ? 'absent' : 'unreadable';
+    note.statErr = (e && e.code) || null;
     return null;
   }
   try {
-    const out = execFileSync('find', ['-L', root, '-name', pattern, '-type', 'f'], { encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
-    return out.split('\n').filter(Boolean).length;
+    const found = execFileSync('find', ['-L', root, '-name', pattern, '-type', 'f'], { encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+    return found.split('\n').filter(Boolean).length;
   } catch (e) {
-    // `find` exits non-zero on an unreadable subtree while still printing what it saw
-    const printed = String(e.stdout || '')
+    /* MTX-2c · the partial prefix is a lower bound and now says so. `printed || null` also turned a
+       partial walk that printed NOTHING into the absent reason, which is the one conflation this
+       file's own header forbids: a root that is here and unreadable is not a root that is away. */
+    note.partial = true;
+    return String(e.stdout || '')
       .split('\n')
       .filter(Boolean).length;
-    return printed || null;
   }
 }
 
@@ -231,6 +253,84 @@ function selftest() {
   /* PLANT — the whole defect in one assertion: a root that is not here returns null, NEVER 0. */
   ok('an absent root counts null, not 0', countUnder('/nonexistent-corpus-root-xyz', '*_ECG.txt') === null);
   ok('a real directory counts a number', typeof countUnder(ROOT, 'package.json') === 'number');
+
+  /* MTX-2c PLANT — the three facts `why: 'absent'` used to carry for all three, read through the
+     out-of-band `note` (§∅: the return value is a count, and every integer in its range is legal). */
+  const nAbs = {};
+  ok('an absent root names itself absent in the note, and counts null', countUnder('/nonexistent-corpus-root-xyz', '*_ECG.txt', nAbs) === null && nAbs.why === 'absent', JSON.stringify(nAbs));
+  const nFile = {};
+  ok(
+    'a PATH THAT IS A FILE is not an absent root — the note says not-a-directory',
+    countUnder(join(ROOT, 'package.json'), '*', nFile) === null && nFile.why === 'not-a-directory',
+    JSON.stringify(nFile)
+  );
+  /* The CONTROL walks a clean tree built here, never this checkout: a worktree carries the
+     `node_modules` symlink CLAUDE.md §1 requires, and `find -L` over it hits a filesystem loop and
+     exits 1. Measured 2026-12-07 in `/srv/data/wt/mtx2c-osp`:
+     `bfs: error: ./node_modules/node_modules: Filesystem loop back to ./node_modules`, exit 1.
+     So every count this tool took under such a tree was ALREADY a labelled-nowhere lower bound. */
+  const clean = mkdtempSync(join(tmpdir(), 'cs-whole-'));
+  try {
+    mkdirSync(join(clean, 'sub'));
+    writeFileSync(join(clean, 'sub', 'package.json'), '{}');
+    const nWhole = {};
+    ok(
+      'CONTROL · a walk that completed counts its files and writes NO label',
+      countUnder(clean, 'package.json', nWhole) === 1 && nWhole.partial === undefined && nWhole.why === undefined,
+      JSON.stringify(nWhole)
+    );
+    const nDirWhole = {};
+    const names = findDirNames(clean, nDirWhole);
+    ok('CONTROL · a completed directory walk returns the names and writes no label', Array.isArray(names) && names.includes('sub') && nDirWhole.partial === undefined, JSON.stringify(nDirWhole));
+  } finally {
+    rmSync(clean, { recursive: true, force: true });
+  }
+  const nDir = {};
+  ok('findDirNames carries the same three labels', findDirNames('/nonexistent-corpus-root-xyz', nDir) === null && nDir.why === 'absent', JSON.stringify(nDir));
+
+  /* The partial walk itself. `find` exits non-zero on an unreadable subtree and still prints what it
+     saw, so a prefix is a LOWER BOUND. An unreadable subtree is built here rather than assumed. */
+  if (process.getuid && process.getuid() === 0) {
+    /* No `ok` here: a leg that could not look must not print as a pass (§4b). */
+    console.log('  ⊘ SKIP a partial walk labels its lower bound — this process is root, and root reads every subtree');
+  } else {
+    const pt = mkdtempSync(join(tmpdir(), 'cs-partial-'));
+    try {
+      writeFileSync(join(pt, 'top.txt'), 'x');
+      const closed = join(pt, 'closed');
+      mkdirSync(closed);
+      writeFileSync(join(closed, 'inner.txt'), 'x');
+      chmodSync(closed, 0o000);
+      const nPart = {};
+      const cnt = countUnder(pt, '*.txt', nPart);
+      ok('a partial walk keeps the prefix it printed as a LOWER BOUND, never null', cnt === 1, `count=${cnt} note=${JSON.stringify(nPart)}`);
+      ok('…and the note labels it partial, so the caller can say "at least"', nPart.partial === true && nPart.why === undefined, JSON.stringify(nPart));
+      const nPart0 = {};
+      const c0 = countUnder(pt, '*.nothing-matches', nPart0);
+      ok('a partial walk that printed NOTHING is still partial, and no longer reads as absent', c0 === 0 && nPart0.partial === true, `count=${c0} note=${JSON.stringify(nPart0)}`);
+      const nPd = {};
+      const dirs = findDirNames(pt, nPd);
+      ok('findDirNames marks the same walk partial and keeps the names it saw', Array.isArray(dirs) && nPd.partial === true, `dirs=${JSON.stringify(dirs)} note=${JSON.stringify(nPd)}`);
+    } finally {
+      try {
+        chmodSync(join(pt, 'closed'), 0o700);
+      } catch {}
+      rmSync(pt, { recursive: true, force: true });
+    }
+  }
+
+  /* The verdict is where a reader meets the number, so the label has to reach it. */
+  const pr = censusVerdict('*_ECG.txt', [
+    { root: '/a', count: 5, why: 'partial-walk', partial: true },
+    { root: '/b', count: 7, why: null }
+  ]);
+  ok('censusVerdict counts the partial roots beside the total', pr.result.files === 12 && pr.result.partialRoots === 1, JSON.stringify(pr.result).slice(0, 200));
+  ok('CONTROL · every root walked whole reads a MEASURED zero, not an absent field', censusVerdict('*_ECG.txt', [{ root: '/b', count: 7, why: null }]).result.partialRoots === 0);
+  const pn = nightCensusVerdict([
+    { root: '/a', directories: 3, names: ['2026-01-01'], why: 'partial-walk', partial: true },
+    { root: '/b', directories: 1, names: ['2026-01-02'], why: null }
+  ]);
+  ok('the night census carries it too', pn.result.directories === 4 && pn.result.partialRoots === 1, JSON.stringify(pn.result).slice(0, 200));
 
   /* PLANT — two doc rows naming ONE tree must not be summed twice (measured: 554 + 554 = 1761
      against a true 1207). The resolver is injected, so this is a rule about the rule, not the disk. */
@@ -1031,12 +1131,18 @@ function main() {
     );
     const walked = rts.map((r) => {
       const dir = r.resolvedDir || r.path;
-      const w = r.countable ? nightDirsUnder(resolve(dir), { lister: findDirNames }) : null;
+      /* MTX-2c · the walk's own labels, read beside its count. `why: 'absent'` stood for three
+         different facts: a root that is away, a root that is here and unreadable, and a walk that
+         printed a prefix. The first excludes the root, and the last is reduced COVERAGE, which the
+         owner ruling of 2026-09-17 annotates rather than refuses. */
+      const note = {};
+      const w = r.countable ? nightDirsUnder(resolve(dir), { lister: (x) => findDirNames(x, note) }) : null;
       return {
         root: r.path,
         directories: w ? w.directories : null,
         names: w ? w.names : null,
-        why: r.countable ? (w && w.ok ? null : 'absent') : r.why,
+        why: r.countable ? (w && w.ok ? (note.partial ? 'partial-walk' : null) : note.why || 'absent') : r.why,
+        ...(note.partial ? { partial: true } : {}),
         ...(r.resolvedBy ? { resolvedBy: r.resolvedBy } : {})
       };
     });
@@ -1057,7 +1163,7 @@ function main() {
     const nv = nightCensusVerdict(dd, { commit, commitReason });
     if (argv.includes('--json')) {
       console.log(JSON.stringify(nv, null, 2));
-      return;
+      return nv;
     }
     console.log(`corpus night census · rule ${String(NIGHT_RE)} · recursive · roots from ${DOC}\n`);
     for (const r of dd) {
@@ -1067,9 +1173,10 @@ function main() {
     }
     if (nv.result === null) {
       console.log(`\n  ${nv.status} — ${nv.reason}`);
-      return;
+      return nv;
     }
     const R = nv.result;
+    if (R.partialRoots) console.log(`\n  ${R.partialRoots} root(s) printed a PREFIX and then failed — the figures below are lower bounds, not counts.`);
     console.log(
       `\n  ${R.directories} night-shaped DIRECTORY(ies) over ${R.distinctNames} DISTINCT NAME(s), across ${R.summedRoots} distinct tree(s), ` +
         `from ${nv.population.eligible} documented root(s): ${nv.population.excluded} not walkable here, ${nv.population.checked - R.summedRoots} an alias or subtree of another.`
@@ -1088,22 +1195,57 @@ function main() {
   const docPath = join(ROOT, DOC);
   const roots = existsSync(docPath) ? parseRoots(readFileSync(docPath, 'utf8')) : [];
   const rows = roots.map((r) => {
-    const count = r.countable ? countUnder(resolve(r.path), pattern) : null;
-    return { root: r.path, count, why: r.countable ? (count === null ? 'absent' : null) : r.why };
+    /* MTX-2c · same three facts, same out-of-band channel. A partial walk keeps its lower bound and
+       carries the label that makes it one. */
+    const note = {};
+    const count = r.countable ? countUnder(resolve(r.path), pattern, note) : null;
+    return {
+      root: r.path,
+      count,
+      why: r.countable ? (count === null ? note.why || 'absent' : note.partial ? 'partial-walk' : null) : r.why,
+      ...(note.partial ? { partial: true } : {})
+    };
   });
   const deduped = dedupeRoots(rows, (x) => realpathSync(resolve(x)));
   const v = censusVerdict(pattern, deduped);
   if (argv.includes('--json')) {
     console.log(JSON.stringify(v, null, 2));
-    return;
+    return v;
   }
   console.log(`corpus census · pattern ${pattern} · roots from ${DOC}\n`);
-  for (const r of deduped) console.log(`  ${r.count === null ? 'NOT COUNTABLE HERE'.padEnd(12) : String(r.count).padStart(12)}  ${r.root}${r.why ? `   (${r.why})` : ''}`);
+  for (const r of deduped)
+    console.log(`  ${r.count === null ? 'NOT COUNTABLE HERE'.padEnd(12) : `${r.partial ? '\u2265' : ' '}${String(r.count).padStart(11)}`}  ${r.root}${r.why ? `   (${r.why})` : ''}`);
+  /* MTX-2c · a run with no countable root is NOT_RUN or UNDERPOWERED, and `v.result` is null for the
+     first. Reading `v.result.files` threw a TypeError over the verdict it had just built, so an
+     absent or restructured doc printed a stack trace instead of the refusal. */
+  if (v.result === null) {
+    console.log(`\n  ${v.status} — ${v.reason}`);
+    return v;
+  }
+  /* `censusVerdict` always writes `partialRoots` beside the total, so this reads the field and
+     defaults nothing: a `|| 0` here would publish an absent count as a measured zero (§∅). */
+  const partialRoots = v.result.partialRoots;
   console.log(
-    `\n  ${v.result.files} file(s) across ${v.result.summedRoots} DISTINCT tree(s), from ${v.population.eligible} documented root(s): ` +
+    `\n  ${partialRoots ? 'at least ' : ''}${v.result.files} file(s) across ${v.result.summedRoots} DISTINCT tree(s), from ${v.population.eligible} documented root(s): ` +
       `${v.population.excluded} not countable here, ${v.population.checked - v.result.summedRoots} an alias or subtree of another.`
   );
+  if (partialRoots) console.log(`  ${partialRoots} root(s) printed a PREFIX and then failed — the total above is a lower bound, not a count.`);
   console.log('  A count that does not name its roots is not a count — quote this scope with the number.');
+  return v;
 }
 
-if (isCliEntry(import.meta.url)) main();
+/* ── MTX-2c · THE VERDICT REACHES THE EXIT CODE ───────────────────────────────────────────────────
+   `main()` was called bare, so a NOT_RUN or UNDERPOWERED run exited 0. No job reads this tool today,
+   which is exactly when the shape is cheap to fix. The two declarations, with their reasons:
+   · `couldNotLook: true` — NOT_RUN here means `docs/CORPUS-LOCATIONS.md` listed no root, so the doc
+     could not be parsed. That is a refusal, not an empty eligible set, and this module's own header
+     cites report 405 for the same answer over an absent corpus root.
+   · UNDERPOWERED keeps its default 0. Every root unreachable is the EXPECTED state away from the
+     primary checkout — a worktree holds no corpus — so it is a narrowed scope the run states, and
+     not a failure. The verdict says so in its `population`, and the printed line names the roots.
+   A branch that prints guidance and builds no verdict returns nothing, and it keeps exit 0: there is
+   no decision to report. */
+if (isCliEntry(import.meta.url)) {
+  const v = main();
+  if (v && v.schema) process.exitCode = exitFor(v.status, { couldNotLook: true });
+}
