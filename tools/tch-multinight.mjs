@@ -465,6 +465,46 @@ function median(xs) {
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
 
+/* ── A MEDIAN WITH NO SPREAD BESIDE IT IS NOT A MEASUREMENT (report 450 A2) ────────────────────
+   §F3 cited a 0.73 bpm shift in one of these medians. The per-night values behind a single
+   printed median span 2.18 to 3.68 bpm, which is wider than the shift the median was cited for, and
+   a reader who meets the median alone cannot see that. The range, the two quartiles and the `n`
+   therefore travel with every median this tool publishes.
+   ∅ — an empty set gives `null` for every field, never a zero. A zero `min` reads as a night
+   whose σ was measured at zero. */
+/* ── Σσ² OVER THREE CORNERS, OR NOTHING (report 450 A3) ──────────────────────────
+   Module scope, so `--selftest` calls it rather than reaching inside `verify`. A σ of exactly zero is
+   a legal value and sums; an ABSENT member nulls the whole sum. */
+export function sumVariance(m) {
+  if (!m) return null;
+  let t = 0;
+  for (const L of LABELS) {
+    const v = m[L];
+    if (v == null || !isFinite(v)) return null;
+    t += v * v;
+  }
+  return t;
+}
+
+/* THE EPOCH COLUMN, as a value a leg can read (report 450 A3). */
+export function epochCell(row) {
+  return row.notANight || row.incomplete ? '  —' : String(row.n).padStart(3);
+}
+
+function spreadOf(xs) {
+  const r3 = (x) => (x == null ? null : +x.toFixed(3));
+  const a = xs
+    .filter((x) => x != null && isFinite(x))
+    .slice()
+    .sort((p, q) => p - q);
+  if (!a.length) return { n: 0, min: null, p25: null, p50: null, p75: null, max: null };
+  const q = (f) => a[Math.min(a.length - 1, Math.max(0, Math.round(f * (a.length - 1))))];
+  return { n: a.length, min: r3(a[0]), p25: r3(q(0.25)), p50: r3(median(a)), p75: r3(q(0.75)), max: r3(a[a.length - 1]) };
+}
+function spreadLine(s) {
+  return s.n ? 'n=' + s.n + ' · ' + fmt(s.min) + '–' + fmt(s.max) + ' (p25 ' + fmt(s.p25) + ' · p75 ' + fmt(s.p75) + ')' : 'n=0 · no night contributed';
+}
+
 /* THE DENOMINATOR IS THE PRODUCT, so it is computed here and pinned by `--selftest` rather than
    only formatted inline. Residue `2026-09-12-partial-fold-reads-as-zero-overlap`.
 
@@ -510,20 +550,45 @@ function summarize(rows) {
     const v = solved.map(f).filter((x) => x != null && isFinite(x));
     return v.length ? +median(v).toFixed(3) : null;
   };
+  /* THE PUBLISHED OBJECT CARRIES THE SPREAD TOO (report 450 A2), so a reader of the verdict file
+     meets the same range the printed report shows. */
+  const spreadRows = (f) => spreadOf(solved.map(f));
   const per = {};
-  for (const L of LABELS) per[L] = { classic: medOf((x) => x.sigmaClassic && x.sigmaClassic[L]), rhoOn: medOf((x) => x.sigmaRho && x.sigmaRho[L]) };
+  for (const L of LABELS)
+    per[L] = {
+      classic: medOf((x) => x.sigmaClassic && x.sigmaClassic[L]),
+      rhoOn: medOf((x) => x.sigmaRho && x.sigmaRho[L]),
+      classicSpread: spreadRows((x) => x.sigmaClassic && x.sigmaClassic[L]),
+      rhoOnSpread: spreadRows((x) => x.sigmaRho && x.sigmaRho[L])
+    };
   /* NIGHTS, not directories. A non-night directory published as `eligible` over-states the corpus a
      figure was cut from, and the names travel so a reader can chase the subtraction (a count cannot
      be chased). */
   const nights = rows.filter((x) => !x.notANight);
   const notNights = rows.filter((x) => x.notANight).map((x) => x.label);
+  /* ── THE DENOMINATOR IS THE NIGHTS THE RUN COULD FOLD (report 450 A1) ────────────────
+     `nights` counts every night-shaped name, so a root of two directories no export could be read
+     from published `eligible: 2` while `distributionHeading` had already excluded both. An
+     incomplete night never reached the estimator, so it belongs outside the estimator's population
+     — and `unsolved` counted it as a night the estimator had failed on.
+     The nights outside `eligible` travel as NAMES rather than as a count, because a count cannot be
+     chased back to the directory it came from. */
+  const incompleteNights = nights
+    .filter((x) => x.incomplete)
+    .map((x) => x.label)
+    .sort();
+  const foldable = nights.length - incompleteNights.length;
   return {
     nights: nights.length,
+    foldable,
     notNights,
+    incomplete: incompleteNights.length,
+    incompleteNights,
     solved: solved.length,
     degenerate: solvedAll.length - solved.length,
-    unsolved: nights.length - solvedAll.length,
+    unsolved: foldable - solvedAll.length,
     medianCulpritSigmaRhoOnBpm: culpritSig.length ? +median(culpritSig).toFixed(3) : null,
+    culpritSigmaSpread: spreadOf(culpritSig),
     medianSigmaBpm: per
   };
 }
@@ -531,15 +596,31 @@ function summarize(rows) {
    record: §F3), so the object is UNKNOWN by design with summarize() in `result`; on the known-answer
    corpus the checks decide the SELF-TEST (exit code), not the verdict. */
 function emitVerdict(rows, evidence) {
+  printVerdict(verdictOf(rows, evidence));
+}
+/* THE OBJECT, BESIDE THE PRINT (report 450 A1), so a leg reads the population this tool publishes
+   instead of parsing the line it printed. */
+export function verdictOf(rows, evidence) {
   const st = summarize(rows);
-  printVerdict(
-    undeclaredVerdict({
-      tool: 'tools/tch-multinight.mjs',
-      stat: { label: 'IntegratorTCH multi-night σ medians (bpm), classic vs per-night motion-ρ', ...st },
-      population: { checked: st.solved, eligible: st.nights },
-      evidence
-    })
-  );
+  const v = undeclaredVerdict({
+    tool: 'tools/tch-multinight.mjs',
+    stat: { label: 'IntegratorTCH multi-night σ medians (bpm), classic vs per-night motion-ρ', ...st },
+    /* `eligible` IS THE FOLDABLE SET (report 450 A1), so `excluded` holds one unit: a night the
+         fold delivered and the estimator could not solve. The incomplete nights and the non-night
+         names ride in `stat` by name, since this helper derives `excluded` from the two counts. */
+    population: { checked: st.solved, eligible: st.foldable },
+    evidence
+  });
+  /* ── A RUN THAT FOLDED NOTHING STILL SAYS WHAT IT WALKED (report 450 A1) ───────────────
+     `undeclaredVerdict` drops `result` when `checked` is 0, so the named buckets above go with it and
+     the reason reads "0 of 0". That collapses an EMPTY root and a root of two nights nobody could
+     fold into one sentence (∅). The names therefore ride in the reason, which every status carries. */
+  if (v.population.checked === 0 && (st.nights || st.notNights.length))
+    v.reason +=
+      ` — this run walked ${st.nights} night-shaped name(s) and folded none` +
+      (st.incomplete ? `: ${st.incompleteNights.join(', ')} never reached the estimator` : '') +
+      (st.notNights.length ? ` · ${st.notNights.length} name(s) hold no export: ${st.notNights.join(', ')}` : '');
+  return v;
 }
 
 function report(rows, { json } = {}) {
@@ -553,7 +634,10 @@ function report(rows, { json } = {}) {
   console.log('  ' + '─'.repeat(104));
   for (const row of rows) {
     if (!row.ok) {
-      console.log('  ' + w(row.label, 7) + r(row.n, 3) + '   —    ' + row.reason);
+      /* ∅ — A NIGHT NO FOLD ALIGNED HAS NO EPOCH COUNT (report 450 A3). This column printed `0`
+         for a directory holding no readable export, in the same column as a real epoch count. An
+         overlap refusal keeps its number: there the 0 IS the measured overlap. */
+      console.log('  ' + w(row.label, 7) + epochCell(row) + '   —    ' + row.reason);
       continue;
     }
     const sc = row.sigmaClassic,
@@ -634,11 +718,15 @@ function report(rows, { json } = {}) {
     console.log('    no night produced a non-degenerate solution — nothing to summarise.');
     return;
   }
-  console.log('    median culprit σ (ρ-on)  = ' + fmt(median(culpritSig)) + ' bpm');
+  /* EVERY MEDIAN PRINTS ITS SPREAD (report 450 A2). See `spreadOf` for why the range matters more
+     than the median on this corpus. */
+  const cSpread = spreadOf(culpritSig);
+  console.log('    median culprit σ (ρ-on)  = ' + fmt(cSpread.p50) + ' bpm  · ' + spreadLine(cSpread));
   LABELS.forEach((L) => {
-    console.log(
-      '    median σ[' + L + ']  classic=' + fmt(median(solved.map((x) => x.sigmaClassic && x.sigmaClassic[L]))) + '  ρ-on=' + fmt(median(solved.map((x) => x.sigmaRho && x.sigmaRho[L]))) + ' bpm'
-    );
+    const spC = spreadOf(solved.map((x) => x.sigmaClassic && x.sigmaClassic[L]));
+    const spR = spreadOf(solved.map((x) => x.sigmaRho && x.sigmaRho[L]));
+    console.log('    median σ[' + L + ']  classic=' + fmt(spC.p50) + '  ρ-on=' + fmt(spR.p50) + ' bpm');
+    console.log('      spread  classic ' + spreadLine(spC) + '  ·  ρ-on ' + spreadLine(spR));
   });
   /* PER-COHORT medians when the corpus is mixed. Saying "mixed" without saying what the mix is worth
      leaves a reader unable to judge whether it matters — on this corpus it is 1.5 bpm of PpgDex σ,
@@ -667,10 +755,16 @@ function fmt(x) {
 }
 
 /* ── known-answer verdict for the synthetic corpus ────────────────────────── */
-function verify(rows, corpus) {
+function verify(rows, corpus, nested) {
   const checks = [];
   const ok = (name, cond, detail) => {
     checks.push({ name, pass: !!cond, detail: detail || '' });
+  };
+  /* A LEG THAT COULD NOT LOOK IS NEITHER A PASS NOR A FAIL (report 450 A3, CLAUDE.md §4c). It
+     counts against the green line and exits 2 — the repo's word for "it could not look" — rather
+     than reporting a verdict about an input it never read. */
+  const unexamined = (name, detail) => {
+    checks.push({ name, pass: false, unexamined: true, detail: detail || '' });
   };
   const byLabel = Object.fromEntries(corpus.map((c) => [c.label, c]));
 
@@ -837,11 +931,124 @@ function verify(rows, corpus) {
       // §5 invariant (positive common-mode makes classic UNDER-estimate; ρ un-biases σ upward).
       // Per-node it can redistribute (a scalar-ρ solve may lower one corner while raising others),
       // so the invariant is on the SUM, not each component.
-      const sum = (m) => (m ? LABELS.reduce((a, L) => a + (m[L] != null ? m[L] * m[L] : 0), 0) : null);
-      const s2c = sum(row.sigmaClassic),
-        s2r = sum(row.sigmaRho);
-      ok(row.label + ': ρ does not lower total Σσ² (§5 invariant)', s2c != null && s2r != null && s2r >= s2c - 0.5, 'Σσ² classic=' + fmt(s2c) + ' → ρ-on=' + fmt(s2r));
+      /* ── AN ABSENT σ IS NOT ZERO VARIANCE (report 450 A3) ──────────────────────────
+         `sum` added `0` for a corner whose σ was absent. `sigmaMap` returns null whole when a solve
+         fails, so the gap is a solve that RETURNS a sigma object with one member undefined: that
+         corner then entered Σσ² as a corner of zero error variance, and this comparison — the only
+         check binding ρ to the §5 mechanism — read as a property of the estimator over a member it
+         had never measured. A non-finite member now nulls the whole sum, and the leg says it could
+         not look. */
+      const s2c = sumVariance(row.sigmaClassic),
+        s2r = sumVariance(row.sigmaRho);
+      const invariantLeg = row.label + ': ρ does not lower total Σσ² (§5 invariant)';
+      if (s2c == null || s2r == null) unexamined(invariantLeg, 'a corner carries no σ, so Σσ² is not computable — classic=' + fmt(s2c) + ' ρ-on=' + fmt(s2r));
+      else ok(invariantLeg, s2r >= s2c - 0.5, 'Σσ² classic=' + fmt(s2c) + ' → ρ-on=' + fmt(s2r));
     }
+  }
+
+  /* ════ REPORT 450 A2 · EVERY MEDIAN CARRIES ITS SPREAD ════════════════════════════ */
+  {
+    const sp = spreadOf([1, 2, 3, 4, 9]);
+    ok('spread · the range and the quartiles come off the values, with the n they came from', sp.n === 5 && sp.min === 1 && sp.max === 9 && sp.p50 === 3, JSON.stringify(sp));
+    const spE = spreadOf([]);
+    ok(
+      'spread · ∅ CONTROL · an empty set gives null for every field, never a zero',
+      spE.n === 0 && spE.min === null && spE.p25 === null && spE.p50 === null && spE.p75 === null && spE.max === null,
+      JSON.stringify(spE)
+    );
+    const spN = spreadOf([2, null, Number.NaN, 6, undefined]);
+    ok('spread · an absent member drops out, and n counts the measured values only', spN.n === 2 && spN.min === 2 && spN.max === 6, JSON.stringify(spN));
+    ok('spread · the line names the n and the range it came from', /^n=5 · 1\.00–9\.00 \(p25 /.test(spreadLine(sp)), spreadLine(sp));
+    ok('spread · ∅ CONTROL · an empty set prints no range at all', spreadLine(spE) === 'n=0 · no night contributed', spreadLine(spE));
+  }
+  {
+    const st = summarize(rows);
+    const P = st.medianSigmaBpm.PpgDex;
+    ok('spread · the published object carries a spread beside each median', !!(P.rhoOnSpread && P.classicSpread && P.rhoOnSpread.n === st.solved), JSON.stringify(P.rhoOnSpread));
+    ok('spread · …and the median sits inside its own range', P.rhoOnSpread.min <= P.rhoOn && P.rhoOn <= P.rhoOnSpread.max, P.rhoOnSpread.min + ' <= ' + P.rhoOn + ' <= ' + P.rhoOnSpread.max);
+    /* ANTI-VACUITY: a spread equal to the median everywhere would pass the two legs above and say
+       nothing. This corpus spreads the PpgDex corner, which is the number §F3 cited. */
+    ok('spread · …and the corpus spread is real, not a repeated median', P.rhoOnSpread.max - P.rhoOnSpread.min > 0.2, P.rhoOnSpread.min + '–' + P.rhoOnSpread.max);
+    ok('spread · the culprit σ median carries one too', !!(st.culpritSigmaSpread && st.culpritSigmaSpread.n === st.solved), JSON.stringify(st.culpritSigmaSpread));
+  }
+
+  /* ════ REPORT 450 A1 · THE DENOMINATOR IS THE FOLDABLE NIGHTS ═════════════════════ */
+  {
+    const _solved = (label) => ({
+      label,
+      ok: true,
+      withRho: { ok: true, method: 'correlated-external', culprit: 'PpgDex' },
+      sigmaClassic: { ECGDex: 1, PpgDex: 2, OxyDex: 1.5 },
+      sigmaRho: { ECGDex: 1.2, PpgDex: 2.6, OxyDex: 1.8 }
+    });
+    const mixed = [_solved('2026-06-10'), { label: '2026-06-11', ok: false, incomplete: true }, { label: 'logs', ok: false, notANight: true }];
+    const stM = summarize(mixed);
+    ok(
+      'denominator · the foldable count leaves out the incomplete night',
+      stM.nights === 2 && stM.foldable === 1 && stM.incomplete === 1,
+      JSON.stringify({ n: stM.nights, f: stM.foldable, i: stM.incomplete })
+    );
+    ok('denominator · …and it travels by NAME, because a count cannot be chased', stM.incompleteNights.join() === '2026-06-11', JSON.stringify(stM.incompleteNights));
+    ok('denominator · an incomplete night is no longer counted as a night the estimator failed on', stM.unsolved === 0, 'unsolved=' + stM.unsolved);
+    const stC = summarize([_solved('2026-06-10'), _solved('2026-06-12')]);
+    ok(
+      'denominator · CONTROL · with nothing incomplete the foldable set IS the nights',
+      stC.foldable === 2 && stC.incomplete === 0 && !stC.incompleteNights.length,
+      JSON.stringify({ f: stC.foldable, i: stC.incompleteNights })
+    );
+    const vM = verdictOf(mixed, ['<leg>']);
+    const vNone = verdictOf(
+      [
+        { label: '2026-06-11', ok: false, incomplete: true },
+        { label: 'logs', ok: false, notANight: true }
+      ],
+      ['<leg>']
+    );
+    ok(
+      'denominator · ∅ a run that folded nothing still names what it walked',
+      vNone.population.eligible === 0 && /walked 1 night-shaped name\(s\) and folded none: 2026-06-11/.test(vNone.reason) && /logs/.test(vNone.reason),
+      vNone.reason
+    );
+    ok(
+      'denominator · CONTROL · …and a run that folded a night carries no such clause',
+      !/folded none/.test(verdictOf([_solved('2026-06-10')], ['<leg>']).reason),
+      verdictOf([_solved('2026-06-10')], ['<leg>']).reason.slice(0, 60)
+    );
+    ok(
+      'denominator · the verdict publishes the foldable set as `eligible`, and the arithmetic closes',
+      vM.population.eligible === 1 && vM.population.checked === 1 && vM.population.checked + vM.population.excluded === vM.population.eligible,
+      JSON.stringify(vM.population)
+    );
+    ok(
+      'denominator · …and `stat` still names every night outside it',
+      vM.result.incompleteNights.join() === '2026-06-11' && vM.result.notNights.join() === 'logs',
+      JSON.stringify({ i: vM.result.incompleteNights, nn: vM.result.notNights })
+    );
+  }
+
+  /* ════ REPORT 450 A3 · AN ABSENT σ IS NOT ZERO VARIANCE ═══════════════════════ */
+  {
+    ok('Σσ² · three present corners sum', sumVariance({ ECGDex: 1, PpgDex: 2, OxyDex: 2 }) === 9, String(sumVariance({ ECGDex: 1, PpgDex: 2, OxyDex: 2 })));
+    ok('Σσ² · ∅ an absent corner nulls the whole sum, rather than entering it as zero variance', sumVariance({ ECGDex: 1, PpgDex: 2 }) === null, String(sumVariance({ ECGDex: 1, PpgDex: 2 })));
+    ok('Σσ² · CONTROL · a σ measured at zero is a value and still sums', sumVariance({ ECGDex: 1, PpgDex: 0, OxyDex: 2 }) === 5, String(sumVariance({ ECGDex: 1, PpgDex: 0, OxyDex: 2 })));
+    ok('Σσ² · a failed solve carries no map at all, and that is null too', sumVariance(null) === null, String(sumVariance(null)));
+    ok(
+      'epochs · ∅ a night no fold aligned prints no epoch count',
+      epochCell({ n: 0, incomplete: true }).trim() === '—' && epochCell({ n: 0, notANight: true }).trim() === '—',
+      JSON.stringify(epochCell({ n: 0, incomplete: true }))
+    );
+    ok('epochs · CONTROL · an overlap refusal keeps its measured count, zero included', epochCell({ n: 0 }).trim() === '0' && epochCell({ n: 7 }).trim() === '7', JSON.stringify(epochCell({ n: 0 })));
+  }
+  if (!nested) {
+    /* THE GATE ITSELF REPORTS THE ABSENCE. A doctored PV row drops one corner of its ρ-on map, so the
+       §5 invariant leg has nothing to compare; it must say it could not look. `nested` stops this
+       inner call from re-entering the same leg. */
+    const doctored = rows.map((r) => (r.label === 'PV-1' && r.sigmaRho ? { ...r, sigmaRho: { ECGDex: r.sigmaRho.ECGDex, PpgDex: r.sigmaRho.PpgDex } } : r));
+    const inner = verify(doctored, corpus, true);
+    const leg = inner.find((c) => /PV-1.*§5 invariant/.test(c.name));
+    ok('Σσ² · the gate reports UNEXAMINED over a night whose corner carries no σ', !!(leg && leg.unexamined && !leg.pass), JSON.stringify(leg));
+    const legOk = checks.find((c) => /PV-1.*§5 invariant/.test(c.name));
+    ok('Σσ² · CONTROL · …and the same leg PASSES on the undoctored night', !!(legOk && legOk.pass && !legOk.unexamined), JSON.stringify(legOk));
   }
   return checks;
 }
@@ -887,7 +1094,20 @@ function main() {
     const notNights = new Set(rows.filter((r) => r.notANight).map((r) => r.label));
     const population = populationVerdict(scoredSnapshot(popBefore, notNights), scoredSnapshot(snapshotNights(base, { re: /./ }), notNights), { tool: TOOL, evidence: [TOOL] });
     report(rows, { json });
-    console.log(`  population: ${population.status} — ${population.population.checked} night(s) covered of ${population.population.eligible}${population.reason ? ` · ${population.reason}` : ''}`);
+    /* ── A STABILITY VERDICT IS NOT A COVERAGE FIGURE (report 450 A1) ──────────────────
+       This line read `population: PASS — 2 night(s) covered of 2` over a root of two directories no
+       export could be read from. `populationVerdict` compares the root before the run with the root
+       after it, so its `checked` counts the nights that STAYED in the root, and never the nights a
+       fold covered. Each sentence now names what it measures, and the fold line takes the foldable
+       nights as its denominator. */
+    const st = summarize(rows);
+    console.log(
+      `  root stability: ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s) stayed in the root through the run${population.reason ? ` · ${population.reason}` : ''}`
+    );
+    console.log(
+      `  fold coverage: ${st.solved} of ${st.foldable} foldable night(s) produced a σ` +
+        (st.incomplete ? ` · ${st.incomplete} incomplete night(s) never reached the estimator: ${st.incompleteNights.join(', ')}` : '')
+    );
     {
       const rl = ruleLine(population);
       if (rl) console.log(rl);
@@ -906,12 +1126,19 @@ function main() {
   emitVerdict(rows, ['<synthetic known-answer corpus built in this tool: synthCorpus()>']);
   const checks = verify(rows, corpus);
   const pass = checks.filter((c) => c.pass).length,
-    fail = checks.length - pass;
-  console.log('\n  known-answer checks: ' + pass + '/' + checks.length + ' passed');
-  for (const c of checks) if (!c.pass) console.log('    ✗ ' + c.name + (c.detail ? '  [' + c.detail + ']' : ''));
+    blind = checks.filter((c) => c.unexamined).length,
+    fail = checks.length - pass - blind;
+  console.log('\n  known-answer checks: ' + pass + '/' + checks.length + ' passed' + (blind ? ' · ' + blind + ' UNEXAMINED' : ''));
+  for (const c of checks) if (!c.pass) console.log('    ' + (c.unexamined ? '⏱ UNEXAMINED ' : '✗ ') + c.name + (c.detail ? '  [' + c.detail + ']' : ''));
   if (fail) {
     console.error('\n  SELF-TEST RED — ' + fail + ' known-answer check(s) failed');
     process.exit(1);
+  }
+  /* A LEG THAT COULD NOT LOOK KEEPS THE GREEN LINE OFF THE SCREEN (report 450 A3). Exit 2 says the
+     suite could not examine an input, which is neither the pass nor the failure above. */
+  if (blind) {
+    console.error('\n  SELF-TEST UNEXAMINED — ' + blind + ' known-answer check(s) could not look at their input');
+    process.exit(2);
   }
   console.log('  ✓ multi-night mechanism + rescue + magnitude reproduced on the known-answer corpus');
   console.log('  all ' + checks.length + ' selftests passed\n');
