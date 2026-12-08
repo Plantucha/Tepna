@@ -431,6 +431,14 @@ if (SELFTEST) {
     const wNoEnd = windowFor([{ path: fTail, t: nameH }], lV, firstRowMs, lastRowMs);
     eq(wNoEnd.endOn === 'length-no-readable-end' && wNoEnd.noEnd === 1, 'a side with no readable end keeps the length and reports the file count (§∅)');
 
+    /* Shrike 449 A1 — second 70 rolled onto 22:01:10 and reached a bin. The clock refuses it now. */
+    const gT0 = Date.UTC(2026, 6, 21, 22, 0, 0);
+    let gBody = HEAD;
+    for (let s = 0; s < 12; s++) gBody += `2026-07-21T22:00:${String(s).padStart(2, '0')}.000;1000;${10 + s};20;30\n`;
+    gBody += '2026-07-21T22:00:70.000;1000;99;20;30\n';
+    const g = gridMotion([{ path: write('g.txt', gBody) }], gT0, gT0 + 120000, 1);
+    eq(g.refusedRows === 1 && Number.isNaN(g[70]) && g[11] > 0, 'a row stamp the clock refuses is counted and never binned');
+
     // streams that never overlap are REFUSED, not given a window
     const nH = [{ path: write('nh.txt', span('2026-07-21T22:00:00.000', '2026-07-21T23:00:00.000')), t: nameH }];
     const nV = [{ path: write('nv.txt', span('2026-07-22T05:00:00.000', '2026-07-22T06:00:00.000')), t: nameV }];
@@ -524,12 +532,16 @@ if (bucketed) {
    The differencing removes gravity and posture before any resampling, so a device
    lying at a different tilt cannot contribute a constant that survives binning. A
    slot no sample reached stays NaN — never 0, which the correlator would read as
-   "measured stillness" rather than "not measured". */
+   "measured stillness" rather than "not measured".
+   Each row stamp goes through `CK.parseTimestamp`, as the head and tail probes do (Shrike 449 A1): a
+   bare `Date.UTC` on regex slices rolled second 70 or month 13 onto a real instant. A refused row is
+   counted on `refusedRows`, never binned. */
 function gridMotion(files, t0, t1, fs) {
   const n = Math.floor(((t1 - t0) / 1000) * fs);
   if (n <= 0) return null;
   const sum = new Float64Array(n),
     cnt = new Float64Array(n);
+  let refused = 0;
   for (const { path } of files) {
     let txt;
     try {
@@ -548,9 +560,14 @@ function gridMotion(files, t0, t1, fs) {
     for (let i = 1; i < lines.length; i++) {
       const c = lines[i].split(';');
       if (c.length < 4) continue;
-      const m = ISO.exec(c[0]);
-      if (!m) continue;
-      const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], m[7] ? +m[7].padEnd(3, '0') : 0);
+      const stamp = String(c[0]).trim();
+      if (!ISO.test(stamp)) continue;
+      const t = CK.parseTimestamp(stamp);
+      if (!t || !isFinite(t.tMs)) {
+        refused++;
+        continue;
+      }
+      const ms = t.tMs;
       const x = +c[ix[0]],
         y = +c[ix[1]],
         z = +c[ix[2]];
@@ -569,6 +586,7 @@ function gridMotion(files, t0, t1, fs) {
   }
   const out = new Float64Array(n);
   for (let i = 0; i < n; i++) out[i] = cnt[i] ? Math.log1p(sum[i] / cnt[i]) : NaN;
+  out.refusedRows = refused;
   return out;
 }
 
@@ -646,6 +664,7 @@ for (const k of keys) {
     console.log(`${k}  — could not grid one of the streams`);
     continue;
   }
+  if (A.refusedRows || B.refusedRows) console.log(`${k}  — ${A.refusedRows} H10 and ${B.refusedRows} Verity row(s) carry a stamp the clock refuses; they are not binned`);
   const r = DSP.alignEnvelopes(A, B, FS_HZ, { windowSec: WIN, hopSec: HOP, maxLagSec: MAXLAG, nullIters: 20 });
   const span = (Math.min(A.length, B.length) / FS_HZ / 3600).toFixed(2);
   const row = {
@@ -655,6 +674,7 @@ for (const k of keys) {
     spanH: +span,
     anchor: { t0, onRow: w.onRow, onName: w.onName },
     window: { t0, t1, endOn: w.endOn, hours: +((t1 - t0) / 3600000).toFixed(2) },
+    refusedRows: { H10: A.refusedRows, VER: B.refusedRows },
     ...r
   };
   delete row.windows; // the per-window detail is for --json, not the console

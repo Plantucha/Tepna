@@ -206,17 +206,26 @@ function riskIn(node) {
    and a detector keyed on the literal member expression sees none of it. This scanner was written that
    way too: its own self-check passed on both counts while the file wore the shape twice over. So the
    argv-derived NAMES are collected from module scope first, and a read of one of them counts. */
-function argvAliases(ast) {
+/* Shrike 445 A1 — run to a FIXPOINT: `const SELFTEST = argv.includes('--selftest')` derives from the
+   alias `argv`, and one hop missed it, so every `if (SELFTEST)` guard was invisible. */
+export function argvAliases(ast) {
   const names = new Set();
-  for (const stmt of ast.body) {
-    if (stmt.type !== 'VariableDeclaration') continue;
-    for (const d of stmt.declarations) {
-      if (!d.id || d.id.type !== 'Identifier' || !d.init) continue;
-      let derived = false;
-      walk(d.init, (n) => {
-        if (n.type === 'MemberExpression' && calleeName(n) === 'process.argv') derived = true;
-      });
-      if (derived) names.add(d.id.name);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const stmt of ast.body) {
+      if (stmt.type !== 'VariableDeclaration') continue;
+      for (const d of stmt.declarations) {
+        if (!d.id || d.id.type !== 'Identifier' || !d.init || names.has(d.id.name)) continue;
+        let derived = false;
+        walk(d.init, (n) => {
+          if (n.type === 'MemberExpression' && calleeName(n) === 'process.argv') derived = true;
+          if (n.type === 'Identifier' && names.has(n.name)) derived = true;
+        });
+        if (derived) {
+          names.add(d.id.name);
+          grew = true;
+        }
+      }
     }
   }
   return names;
@@ -343,29 +352,35 @@ export function flagExitShape(src, label = '<src>', parse = jsParse()) {
 }
 
 /** Tools a test or selftest SPAWNS as a child. A LOWER bound: a grep cannot prove what a spawn drives. */
+/* Shrike 445 A3 — an unreadable root or file is RETURNED, so the lower bound can say it is not one.
+   The scanner's own file is skipped: a tool path in its comments is not a spawn. */
 function spawnedTools() {
   const named = new Set();
+  const unreadable = [];
   const roots = [join(REPO, 'tests'), join(REPO, 'tools')];
   for (const root of roots) {
     let entries;
     try {
       entries = readdirSync(root);
-    } catch {
+    } catch (err) {
+      unreadable.push(`${relative(REPO, root)}: ${err.code || err.message}`);
       continue;
     }
     for (const name of entries) {
       if (!/\.(mjs|js)$/.test(name)) continue;
+      if (root.endsWith('tools') && name === 'flag-exit-scan.mjs') continue;
       let text;
       try {
         text = readFileSync(join(root, name), 'utf8');
-      } catch {
+      } catch (err) {
+        unreadable.push(`${relative(REPO, join(root, name))}: ${err.code || err.message}`);
         continue;
       }
       if (!/(execFileSync|spawnSync|execSync|spawn\()/.test(text)) continue;
       for (const m of text.matchAll(/tools\/([a-z0-9-]+\.mjs)/g)) named.add(m[1]);
     }
   }
-  return named;
+  return { named, unreadable };
 }
 
 function census(parse = jsParse()) {
@@ -399,8 +414,8 @@ function census(parse = jsParse()) {
     });
   }
   const spawned = spawnedTools();
-  for (const r of rows) r.covered = spawned.has(r.tool.replace('tools/', ''));
-  return { rows, unparsed, examined: readdirSync(dir).filter((f) => f.endsWith('.mjs')).length };
+  for (const r of rows) r.covered = spawned.named.has(r.tool.replace('tools/', ''));
+  return { rows, unparsed, spawnUnreadable: spawned.unreadable, examined: readdirSync(dir).filter((f) => f.endsWith('.mjs')).length };
 }
 
 function commitOf() {
@@ -430,8 +445,14 @@ const CRITERIA = {
   ratchet: { name: 'tools_joining_the_census_since_the_baseline', threshold: 0, unit: 'tools', direction: 'lte' }
 };
 
-function verdict(c, status, reason, mode = 'census', grew = null) {
+function verdict(c, statusIn, reasonIn, mode = 'census', grew = null) {
   const claiming = c.rows.filter((r) => r.claiming.length);
+  /* Shrike 445 A2 — a PASS over 0 judged tools shows nothing clean. It is UNKNOWN, with the scan size. */
+  const judgedN = mode === 'ratchet' ? claiming.length : c.rows.length;
+  const blind = statusIn === 'PASS' && judgedN === 0;
+  const status = blind ? 'UNKNOWN' : statusIn;
+  const reason = blind ? `the scan judged 0 tool(s) of ${c.examined} examined, so it shows no clean result` : reasonIn;
+  const spawnUnreadable = c.spawnUnreadable || [];
   return {
     schema: 'tepna.verdict/1',
     gate: 'flag-exit-scan',
@@ -453,7 +474,9 @@ function verdict(c, status, reason, mode = 'census', grew = null) {
       census: c.rows.length,
       claimingHealth: claiming.length,
       benignOnly: c.rows.length - claiming.length,
-      coveredLowerBound: claiming.filter((r) => r.covered).length,
+      /* ∅ — a spawn scan that could not read a file is no lower bound; the list says what it missed. */
+      coveredLowerBound: spawnUnreadable.length ? null : claiming.filter((r) => r.covered).length,
+      spawnScanUnreadable: spawnUnreadable,
       byRisk: claiming.reduce((a, r) => ({ ...a, [r.riskKind]: (a[r.riskKind] || 0) + 1 }), {}),
       unparsed: c.unparsed.map((u) => u.name)
     },
@@ -528,6 +551,39 @@ function selftest(parse = jsParse()) {
 
   const LOGICAL = ["import vm from 'node:vm';", "process.argv.includes('--check') && process.exit(0);", 'const ctx = vm.createContext({});'].join('\n');
   ok('the `flag && exit` form is the same shape', flagExitShape(LOGICAL, 'logical').risk !== null);
+
+  /* Shrike 445 A1 — the alias set reaches a fixpoint: a name derived from an ALIAS is a flag read too. */
+  const TWOHOP = [
+    "import vm from 'node:vm';",
+    'const argv = process.argv.slice(2);',
+    "const SELFTEST = argv.includes('--selftest');",
+    'if (SELFTEST) { process.exit(0); }',
+    'const ctx = vm.createContext({});'
+  ].join('\n');
+  ok('A1 · a guard on a two-hop alias is the same shape', flagExitShape(TWOHOP, 'twohop').risk !== null);
+  const THREEHOP = [
+    "import vm from 'node:vm';",
+    "const SELFTEST = argv0.includes('--selftest');",
+    'const argv0 = argv1;',
+    'const argv1 = process.argv;',
+    'if (SELFTEST) { process.exit(0); }',
+    'const ctx = vm.createContext({});'
+  ].join('\n');
+  ok('A1 · declaration order does not end the fixpoint early', flagExitShape(THREEHOP, 'threehop').risk !== null);
+  ok('A1 CONTROL · a name that touches no alias stays out', argvAliases(parse('const a = 1; const b = a + 2;', { ecmaVersion: 'latest', sourceType: 'module' })).size === 0);
+
+  /* Shrike 445 A2 — a PASS over 0 judged tools is UNKNOWN and exits 2. */
+  const empty = { rows: [], unparsed: [], examined: 0, spawnUnreadable: [] };
+  const ve = verdict(empty, 'PASS', null, 'ratchet', []);
+  ok('A2 · a ratchet PASS over 0 judged tools is UNKNOWN, with a reason', ve.status === 'UNKNOWN' && /0 tool/.test(ve.reason) && exitOf(ve.status) === 2);
+  ok('A2 · the census PASS over 0 rows is UNKNOWN too', verdict(empty, 'PASS', null).status === 'UNKNOWN');
+  ok('A2 CONTROL · a FAIL stays FAIL and exits 1; a SHORTFALL exits 0', exitOf('FAIL') === 1 && exitOf('SHORTFALL') === 0 && exitOf('PASS') === 0);
+
+  /* Shrike 445 A3 — an unreadable spawn-scan file voids the lower bound and is named. */
+  const row = { tool: 'tools/x.mjs', claiming: ['--selftest'], covered: true, riskKind: 'vm-realm' };
+  const vu = verdict({ rows: [row], unparsed: [], examined: 1, spawnUnreadable: ['tests/y.mjs: EACCES'] }, 'PASS', null, 'ratchet', []);
+  ok('A3 · an unreadable spawn file nulls the lower bound and names the file', vu.result.coveredLowerBound === null && vu.result.spawnScanUnreadable.join() === 'tests/y.mjs: EACCES');
+  ok('A3 CONTROL · a clean spawn scan keeps the count', verdict({ rows: [row], unparsed: [], examined: 1, spawnUnreadable: [] }, 'PASS', null, 'ratchet', []).result.coveredLowerBound === 1);
 
   /* CONTROL · the risk ABOVE the guard is evaluated on every run, so it is not this defect. */
   const ABOVE = ["import vm from 'node:vm';", 'const ctx = vm.createContext({});', "if (process.argv.includes('--selftest')) { process.exit(0); }"].join('\n');
@@ -707,8 +763,9 @@ function main() {
     }
     const grew = claiming.map((r) => r.tool).filter((tool) => !base.tools.includes(tool));
     report(c);
-    console.log(JSON.stringify(verdict(c, grew.length ? 'FAIL' : 'PASS', grew.length ? `${grew.length} tool(s) joined the census since the baseline: ${grew.join(', ')}` : null, 'ratchet', grew)));
-    process.exit(grew.length ? 1 : 0);
+    const v = verdict(c, grew.length ? 'FAIL' : 'PASS', grew.length ? `${grew.length} tool(s) joined the census since the baseline: ${grew.join(', ')}` : null, 'ratchet', grew);
+    console.log(JSON.stringify(v));
+    process.exit(exitOf(v.status));
   }
 
   if (argv.includes('--json')) {
@@ -717,7 +774,16 @@ function main() {
   }
 
   report(c);
-  console.log(JSON.stringify(verdict(c, claiming.length ? 'SHORTFALL' : 'PASS', claiming.length ? `${claiming.length} health flag(s) exit above module-scope evaluation` : null)));
+  const v = verdict(c, claiming.length ? 'SHORTFALL' : 'PASS', claiming.length ? `${claiming.length} health flag(s) exit above module-scope evaluation` : null);
+  console.log(JSON.stringify(v));
+  process.exit(exitOf(v.status));
+}
+
+/* FAIL exits 1; a verdict that examined nothing (UNKNOWN, NOT_RUN) exits 2; the census SHORTFALL is
+   informational and exits 0, as before. */
+export function exitOf(status) {
+  if (status === 'FAIL') return 1;
+  return status === 'UNKNOWN' || status === 'NOT_RUN' ? 2 : 0;
 }
 
 if (isCliEntry(import.meta.url)) main();
