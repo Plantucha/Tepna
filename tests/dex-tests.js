@@ -166639,6 +166639,7 @@
         ["from './residue-ids.mjs'", 'from ' + JSON.stringify(fileUrl(P.join(root, 'tools', 'residue-ids.mjs')))],
         ["from './argv-guard.mjs'", 'from ' + JSON.stringify(fileUrl(P.join(root, 'tools', 'argv-guard.mjs')))],
         ["from './write-root.mjs'", 'from ' + JSON.stringify(fileUrl(P.join(root, 'tools', 'write-root.mjs')))],
+        ["from './verdict-exit.mjs'", 'from ' + JSON.stringify(fileUrl(P.join(root, 'tools', 'verdict-exit.mjs')))],
         ["('../verdict.js')", '(' + JSON.stringify(P.join(root, 'verdict.js')) + ')'],
         ["const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');", 'const ROOT = ' + JSON.stringify(root) + ';']
       ];
