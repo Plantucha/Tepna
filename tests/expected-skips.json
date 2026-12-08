@@ -47,6 +47,7 @@
       "A rate is refused when there is no second clock — WEARABLE-DRIFT-DIRECT §6 :: env.DualClock provided to the runner",
       "AHI refit paper item 8 — every citation of the published R² 0.27 names its definition :: env.toolSources + env.docsLedger provided to the runner",
       "An absent, empty or mis-aimed capture directory is refused BY NAME :: env.DualClock provided to the runner",
+      "the clock roll-up quotes no rate from one fragment :: dual-clock-rate available",
       "Analysis tools are self-contained (file://-safe — no external src / no file worker) :: env.analysisTools provided to the runner",
       "Beat attenuation — the alpha = 1 control must be able to fail :: attenuation core is wired into this lane",
       "Biome actually reads every file it claims to check (no silent maxSize skip) :: env.biomeCoverage provided to the runner",
