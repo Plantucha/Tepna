@@ -31435,7 +31435,10 @@
         return;
       }
       var FIVE = [
-        { stem: 'beat-correspondence.mjs', anti: /const ARGV_SPEC = \{ valued: \['--q', '--band', '--ecg-axis'\]/, lister: /const listPairFiles = /, unit: 'pair-files' },
+        /* The anti-vacuity regex pins this tool's VALUED FLAG ARRAY, so a new flag re-aims it. Row
+           2026-12-08-beat-correspondence-a-pairing-inside-two-over-q-counts-as-matched added
+           `--max-residual-ms`, which states the residual bar a matched beat may not pass. */
+        { stem: 'beat-correspondence.mjs', anti: /const ARGV_SPEC = \{ valued: \['--q', '--band', '--ecg-axis', '--max-residual-ms'\]/, lister: /const listPairFiles = /, unit: 'pair-files' },
         { stem: 'dual-clock-rate.mjs', anti: /export const CAPTURE_FILE_RE = /, lister: /const listCaptureFiles = /, unit: 'capture-files' },
         { stem: 'ecg-rate-transfer.mjs', anti: /export const BAND_MEDIAN_ABS_MS = 4;/, lister: /const listEcgRecords = /, unit: 'ecg-records' },
         { stem: 'resp-acc-headless.mjs', anti: /const STAMP_SOURCES|const stampOf = /, lister: /const listAccFiles = /, unit: 'acc-files' },
