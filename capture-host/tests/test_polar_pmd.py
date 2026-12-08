@@ -1165,3 +1165,34 @@ def test_tlv_settings_stops_at_the_first_block_accept_refuses_and_drops_the_rest
 
 def test_tlv_settings_reads_a_block_at_the_very_last_two_bytes():
     assert pmd.tlv_settings(bytes([0x00, 0x00]), 0) == [(0x00, [])]
+
+
+# ∅ AN UNANSWERED SETTINGS QUERY IS NOT AN EMPTY MENU (Magpie #13758): the probes published a fixed-table
+# START with nothing to say the query went unanswered. The command is unchanged; the source names the case.
+_GYRO_MENU = bytes.fromhex("f00105000000013400010110000201d007040103")
+
+
+def test_start_for_reply_names_an_unanswered_settings_query_beside_the_fixed_command():
+    assert pmd.start_for_reply(pmd.ACC, None) == (pmd.START[pmd.ACC], "fixed table: the settings query got no reply")
+
+
+def test_start_for_reply_negotiates_from_an_answered_menu():
+    assert pmd.start_for_reply(pmd.GYRO, _GYRO_MENU) == (
+        bytes.fromhex("020500013400010110000201d007040103"),
+        "negotiated from the settings the device answered",
+    )
+
+
+def test_start_for_reply_tells_an_empty_answered_menu_from_no_reply():
+    assert pmd.start_for_reply(pmd.ACC, bytes.fromhex("f0010105000000")) == (
+        pmd.START[pmd.ACC],
+        "fixed table: the device answered with no settings menu",
+    )
+
+
+def test_start_for_reply_falls_back_when_the_answered_menu_builds_nothing(monkeypatch):
+    monkeypatch.setattr(pmd, "build_start", lambda *a, **k: None)
+    assert pmd.start_for_reply(pmd.ACC, _GYRO_MENU) == (
+        pmd.START[pmd.ACC],
+        "fixed table: the answered settings built no start",
+    )

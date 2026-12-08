@@ -237,10 +237,10 @@ async def _with_link(address: str, adapter: str | None, body, attempts: int = 3)
 
 
 def _states(reply):
-    return {
-        pmd.MEAS_NAME[m]: pmd.ACTIVE_NAME.get(st, st)
-        for m, st in sorted(pmd.parse_status_response(reply or b"").items())
-    }
+    # ∅ An unanswered status read is None, never `{}` — `{}` reads as "nothing was active".
+    if reply is None:
+        return None
+    return {pmd.MEAS_NAME[m]: pmd.ACTIVE_NAME.get(st, st) for m, st in sorted(pmd.parse_status_response(reply).items())}
 
 
 def _settings(reply):
@@ -250,7 +250,7 @@ def _settings(reply):
         return None
     return {
         pmd.SETTING_NAME.get(sid, f"setting_{sid:#04x}"): vals
-        for sid, vals in pmd.parse_settings_response(reply or b"").items()
+        for sid, vals in pmd.parse_settings_response(reply).items()
     }
 
 
@@ -349,8 +349,8 @@ async def phase_record(address, adapter, meas, seconds, out):
         got = {"measurement": pmd.MEAS_NAME[meas], "requested_seconds": seconds}
         got["status_before"] = _states(await cp.send(pmd.status_cmd()))
         await cp.send(pmd.stop_cmd(meas))  # clear anything stale; proves STOP works first
-        settings = pmd.parse_settings_response(await cp.send(pmd.get_settings_cmd(meas)) or b"")
-        start = pmd.build_start(meas, settings) or pmd.START.get(meas)
+        # ∅ The source names an unanswered settings query beside the command it led to (`pmd.start_for_reply`).
+        start, got["start_source"] = pmd.start_for_reply(meas, await cp.send(pmd.get_settings_cmd(meas)))
         if start is None:
             got["error"] = f"no START for {pmd.MEAS_NAME[meas]}"
             return got

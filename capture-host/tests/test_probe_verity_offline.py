@@ -684,6 +684,7 @@ def test_M5_F5_a_forced_run_reports_exactly_these_keys_and_values(monkeypatch):
         "status_before",
         "pre_stop_ack",
         "start_cmd",
+        "start_source",
         "start_ack",
         "status_during",
         "recording_confirmed_by_device",
@@ -719,3 +720,21 @@ def test_M5_F6_a_status_state_outside_the_table_is_reported_as_its_raw_code(monk
     monkeypatch.setattr(pmd, "parse_status_response", lambda reply: {pmd.ACC: 9, pmd.PPG: 1})
     assert probe._status_of(b"\x00") == {"ppg": "online", "acc": 9}
     assert probe._status_of(None) == {"error": "no reply to status"}
+
+
+def test_PLANT_an_unanswered_settings_query_is_published_beside_the_fixed_start(monkeypatch):
+    """∅ `cp.send(...) or b""` read an unanswered settings query as an empty menu, and the run published a
+    fixed-table START with nothing beside it (Magpie #13758). The command stays; the source says why."""
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.05)
+    replies = list(_FORCED)
+    replies[2] = None  # the settings query goes UNANSWERED
+    _install(monkeypatch, _FakeClient(replies))
+    out = _run(probe.run("AA:BB", None, pmd.ACC, force=True, seconds=0))
+    assert bytes.fromhex(out["start_cmd"]) == pmd.as_offline(pmd.START[pmd.ACC])
+    assert out["start_source"] == "fixed table: the settings query got no reply", out["start_source"]
+
+    _install(monkeypatch, _FakeClient(list(_FORCED)))
+    out = _run(probe.run("AA:BB", None, pmd.ACC, force=True, seconds=0))
+    assert out["start_source"] == pmd.start_for_reply(pmd.ACC, b"\xf0\x01\x02\x00\x00")[1], (
+        "an answered query is published as answered, never as no reply"
+    )

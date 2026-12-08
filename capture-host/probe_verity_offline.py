@@ -182,8 +182,9 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
         code, name = _ack_status(await cp.send(pmd.stop_cmd(meas)))
         out["pre_stop_ack"] = name
 
-        settings = pmd.parse_settings_response(await cp.send(pmd.get_settings_cmd(meas)) or b"")
-        start = pmd.build_start(meas, settings) or pmd.START.get(meas)
+        # ∅ The second value names how the START was chosen, so an unanswered settings query is published
+        # beside the fixed-table command it led to, never read as an empty menu (`pmd.start_for_reply`).
+        start, out["start_source"] = pmd.start_for_reply(meas, await cp.send(pmd.get_settings_cmd(meas)))
         if start is None:
             return {**out, "error": f"no START command for {pmd.MEAS_NAME[meas]}"}
         out["start_cmd"] = pmd.as_offline(start).hex()

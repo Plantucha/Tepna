@@ -370,8 +370,8 @@ export const SEEDS = [
   {
     at: 'capture-host/probe_verity_survey.py:587',
     half: 'settings-send-unanswered',
-    state: 'open',
-    note: 'the second half of the collapsed snippet, and NOT covered by #3042: the status path answers through `_status_or_unanswered`, while the SETTINGS path still turns an unanswered send into empty bytes — `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b"")`, and the two menu reads do the same with `reply or b""`. Measured 2026-12-07 (Magpie) on `ac1b7232c`: `or b""` holds 6 occurrences in this file, of which the settings send is the live one (a prose hint, the line was 352). The capture-host lane owns the repair.'
+    state: 'fixed',
+    note: 'fixed 2026-12-08 (Wren): the settings send goes through `polar_pmd.start_for_reply`, which takes the raw reply, keeps the fixed-table fallback and publishes `start_source` beside the command, so an unanswered query reads `fixed table: the settings query got no reply`, never an empty menu. Plants: test_start_for_reply_names_an_unanswered_settings_query_beside_the_fixed_command, test_PLANT_an_unanswered_settings_query_is_published_beside_the_fixed_start, test_an_unanswered_settings_query_is_named_in_the_record. Was: the second half of the collapsed snippet, and NOT covered by #3042: the status path answers through `_status_or_unanswered`, while the SETTINGS path still turns an unanswered send into empty bytes — `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b"")`, and the two menu reads do the same with `reply or b""`. Measured 2026-12-07 (Magpie) on `ac1b7232c`: `or b""` holds 6 occurrences in this file, of which the settings send is the live one (a prose hint, the line was 352). The capture-host lane owns the repair.'
   },
   {
     at: 'capture-host/probe_verity_offline.py:187',
@@ -381,8 +381,8 @@ export const SEEDS = [
   {
     at: 'capture-host/probe_verity_offline.py:187',
     half: 'settings-send-unanswered',
-    state: 'open',
-    note: 'the second half of this position, and NOT covered by #3042: the STATUS read it fixed is a different statement from the SETTINGS read in the same block, and `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b"")` still turns an unanswered send into empty bytes, so an unread settings menu parses as a measured empty one. Measured 2026-12-07 (Magpie) on `ac1b7232c`: 1 occurrence of `or b""` in this file, on that settings send (a prose hint, the line was 185 — the surveyed line 187 named the status read). The capture-host lane owns the repair.'
+    state: 'fixed',
+    note: 'fixed 2026-12-08 (Wren): the settings send goes through `polar_pmd.start_for_reply`, which takes the raw reply, keeps the fixed-table fallback and publishes `start_source` beside the command, so an unanswered query reads `fixed table: the settings query got no reply`, never an empty menu. Plants: test_start_for_reply_names_an_unanswered_settings_query_beside_the_fixed_command, test_PLANT_an_unanswered_settings_query_is_published_beside_the_fixed_start, test_an_unanswered_settings_query_is_named_in_the_record. Was: the second half of this position, and NOT covered by #3042: the STATUS read it fixed is a different statement from the SETTINGS read in the same block, and `parse_settings_response(await cp.send(get_settings_cmd(meas)) or b"")` still turns an unanswered send into empty bytes, so an unread settings menu parses as a measured empty one. Measured 2026-12-07 (Magpie) on `ac1b7232c`: 1 occurrence of `or b""` in this file, on that settings send (a prose hint, the line was 185 — the surveyed line 187 named the status read). The capture-host lane owns the repair.'
   },
   {
     at: 'capture-host/nightqc.py:1676',

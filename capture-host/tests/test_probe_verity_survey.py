@@ -1303,3 +1303,24 @@ def test_a_session_tail_must_be_exactly_six_digits():
 def test_the_start_tlv_tokenizer_ends_on_a_value_with_no_bytes_left_instead_of_raising():
     """A count that promises a value, then nothing: the setting stays, empty, and no StopIteration escapes."""
     assert psv._settings_from_start(bytes([0x02, 0x01, 0x00, 0x01])) == {"rate_hz": []}
+
+
+def test_an_unanswered_settings_query_is_named_in_the_record(monkeypatch):
+    """∅ An unanswered get_settings parsed to `{}` and the fixed START went out unnamed (Magpie #13758)."""
+    _patch_link(monkeypatch, _Verity(silent={0x01}))
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["start_source"] == "fixed table: the settings query got no reply"
+    assert bytes.fromhex(out["record"]["start_cmd"]) == pmd.as_offline(pmd.START[PPG])
+
+
+def test_an_answered_settings_query_is_named_as_negotiated(monkeypatch):
+    _patch_link(monkeypatch, _Verity())
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["start_source"] == "negotiated from the settings the device answered"
+
+
+def test_an_unanswered_status_read_is_none_never_nothing_active():
+    assert psv._states(None) is None
+    assert psv._states(bytes([0xF0, 0x05, 0xFF, 0x00, 0x00, (pmd.OFFLINE_ACTIVE << 6) | PPG])) == {"ppg": "offline"}
