@@ -2056,20 +2056,18 @@
          unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
          THREE different absences, so each names itself. */
       residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
-      /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3 — `0.00` on all 197 nights of the reference corpus,
-         and not because the subject had no RERAs: this device does not score them AT ALL. Its EVE
-         vocabulary is exactly `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording
-         starts` — there is no RERA label for `aCount('RE')` to find, ever. Publishing 0.00 asserts a
-         measurement that was never made, which is the same fabricated-absence class as §1's
-         periodic breathing (and as `meanPi`, and as the sleep-stability subscores).
+      /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
+         vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
+         This comment once read that list as "the device does not score RERA at all". That was wrong:
+         `Arousal` IS the device's RERA. Its own daily summary counts those events as the RERA index
+         (STR.edf `RIN`), and CPAP Clarity and OSCAR both show them as RERA. The reader dropped the
+         text as 'Unclassified', so `aCount('RE')` never saw one, and the old `0.00` was a count of a
+         lost label, not a measurement. `CpapEdf.classifyAnnotation` now maps `Arousal` to 'RERA'.
 
-         Unlike §1 there is no better source to switch to, so the honest report is ABSENCE. The
-         trade-off is real and taken deliberately: on a model that DOES score RERA, a genuine zero
-         now also reads `null`. That loses a true negative; the alternative asserts a false positive
-         measurement on every device that cannot score it. Absence of evidence is not a zero.
-
-         `nRE > 0` rather than a capability probe because capability is not knowable from one
-         session's annotations — see the multi-night sibling below, which can and does pool. */
+         The `nRE > 0` guard stays. A session with no RERA annotation still reads `null`, because one
+         session's annotations cannot show that its device scores RERA. That loses a true zero on a
+         night where the device scored none; whether the STR day record may restore that zero is a
+         separate, open question. The multi-night sibling below pools sessions and can say more. */
       reraIndex: idxHours > 0 && aCount('RE') > 0 ? +(aCount('RE') / idxHours).toFixed(2) : null,
       /* §7 (DEEP-AUDIT-2026-07-14) intended "null on absence" — but the guard it shipped was
          `durSec > 0`, which is the DENOMINATOR, not the channel. So a night whose CSL file never
@@ -3004,8 +3002,8 @@
         { class: 'Central Apnea', durSec: 12, onsetSec: 300, tMs: t0 + 300000 },
         { class: 'Hypopnea', durSec: 20, onsetSec: 400, tMs: t0 + 400000 }
       ]
-        // §3: `noRera` models the REAL AirSense vocabulary, which has no RERA label at all — the
-        // shape 197 of 197 corpus nights actually have, and the one that used to report 0.00.
+        // §3: `noRera` models a session in which the device scored no RERA (no "Arousal" TAL), the
+        // shape that must read null, never 0.00 (board #13986 corrected the older premise here).
         .concat(opts.noRera ? [] : [{ class: 'RERA', durSec: 8, onsetSec: 500, tMs: t0 + 500000 }])
     };
     /* Two PB encodings, both real (MULTINIGHT-CORPUS-FINDINGS §1):
@@ -3423,8 +3421,8 @@
     ok('EDF session: obstructiveIndex from 2 OA', near(sess.metrics.obstructiveIndex, 2 / uh, 0.5), sess.metrics.obstructiveIndex);
     ok('EDF session: reraIndex from 1 RERA', near(sess.metrics.reraIndex, 1 / uh, 0.5), sess.metrics.reraIndex);
     /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3 — the control the assertion above needs: a session with
-       NO RERA annotation must report ABSENCE, not a measured-looking 0. On the reference corpus this
-       is every one of 197 nights, because the device has no RERA label at all. */
+       NO RERA annotation must report ABSENCE, not a measured-looking 0. (The device DOES score RERA,
+       as the text "Arousal"; a session that carries none still cannot prove that, board #13986.) */
     var _noRera = /** @type {any} */ (buildSessionFromEdf(_synthEdfSet({ noRera: true }), { fname: 'nr' }));
     ok('EDF session: no RERA annotation ⇒ reraIndex null, never 0 (absence is not a zero)', _noRera.metrics.reraIndex === null, _noRera.metrics.reraIndex);
     ok(

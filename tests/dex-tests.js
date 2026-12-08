@@ -92144,6 +92144,60 @@
       }
     });
 
+    /* ════ The AirSense "Arousal" text is the device's RERA (board #13986, unit CQR-1)
+       ResMed AirSense writes each device-scored RERA as the bare EVE text "Arousal". Its own daily summary
+       counts those events as the RERA index (STR.edf RIN), and CPAP Clarity and OSCAR show them as RERA.
+       `classifyAnnotation` matched only /rera|effort.?related/, so the text fell to 'Unclassified' and
+       reraIndex read null on every night. Every earlier fixture fed a PRE-CLASSIFIED 'RERA' object, so no
+       test ever passed the vendor word through the reader. This drives raw TEXT → class → reraIndex. ════ */
+    group('CPAPDex — the AirSense "Arousal" text reaches reraIndex as a RERA (board #13986)', 'cpapdex-edf · cpapdex-dsp · arousal-is-rera', function (T) {
+      var D = env.CpapDsp,
+        ED = env.CpapEdf;
+      var ok = !!(D && typeof D.buildSessionFromEdf === 'function' && typeof D._synthEdfSet === 'function' && ED && typeof ED.classifyAnnotation === 'function');
+      T.ok('CpapDsp.buildSessionFromEdf + CpapEdf.classifyAnnotation co-loaded', ok, ok ? '' : 'wire cpapdex-edf.js + cpapdex-dsp.js into BOTH runners');
+      if (!ok) return;
+
+      // (a) the text → class step.
+      T.eq('"Arousal" → class "RERA"', ED.classifyAnnotation('Arousal'), 'RERA');
+      T.eq('"arousal" in lower case → class "RERA"', ED.classifyAnnotation('arousal'), 'RERA');
+      T.eq('control — "RERA" text still → "RERA"', ED.classifyAnnotation('RERA'), 'RERA');
+      T.eq('control — a longer label that names an arousal stays "Unclassified" (whole-text match only)', ED.classifyAnnotation('Arousal (spontaneous)'), 'Unclassified');
+      T.eq('control — "Recording starts" stays "Unclassified"', ED.classifyAnnotation('Recording starts'), 'Unclassified');
+
+      // (b) raw texts through buildSessionFromEdf: 2 OA + 1 H + 2 Arousal over the synthetic session.
+      var rawTexts = ['Obstructive Apnea', 'Arousal', 'Obstructive Apnea', 'Hypopnea', 'Arousal', 'Recording starts'];
+      var set = D._synthEdfSet({});
+      var t0 = set.PLD.clock.t0Ms;
+      set.EVE = {
+        clock: { t0Ms: t0 },
+        recordsRead: 1,
+        recDurSec: 0,
+        signals: {},
+        annotations: rawTexts.map(function (txt, i) {
+          return { text: txt, class: ED.classifyAnnotation(txt), durSec: 10, onsetSec: 30 + i * 30, tMs: t0 + (30 + i * 30) * 1000 };
+        })
+      };
+      var sess = D.buildSessionFromEdf(set, {});
+      var uh = sess.usageHours;
+      T.eq('the 2 "Arousal" texts are counted as RERA (nRE = 2)', sess._pool.nRE, 2);
+      T.approx('reraIndex = 2 RERA / usageHours, not null', sess.metrics.reraIndex, +(2 / uh).toFixed(2), 0.2);
+      T.approx('residualAHI is unchanged by the RERAs (3 events / usageHours)', sess.metrics.residualAHI, +(3 / uh).toFixed(2), 0.2);
+
+      // (c) the control: the same session with no "Arousal" text still reports ABSENCE, never 0.
+      var set0 = D._synthEdfSet({});
+      set0.EVE = {
+        clock: { t0Ms: t0 },
+        recordsRead: 1,
+        recDurSec: 0,
+        signals: {},
+        annotations: ['Obstructive Apnea', 'Hypopnea'].map(function (txt, i) {
+          return { text: txt, class: ED.classifyAnnotation(txt), durSec: 10, onsetSec: 30 + i * 30, tMs: t0 + (30 + i * 30) * 1000 };
+        })
+      };
+      var sess0 = D.buildSessionFromEdf(set0, {});
+      T.eq('no "Arousal" text ⇒ reraIndex null (absence is not a zero)', sess0.metrics.reraIndex, null);
+    });
+
     /* ════ Integrator ingests a MULTI-NIGHT CPAP wrapper — no silent payload drop (DEEP-AUDIT-2026-07-14 §2)
        A CPAPDex ≥3-night Export is a wrapper { schema.multiNight:true, nights:[ per-night node-export ] }
        with NO top-level recording / ganglior_events / metrics. `normalizeFile` unwrapped a `nights[]`
