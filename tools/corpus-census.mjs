@@ -127,6 +127,13 @@ export function walkFiles(root, { fs = null, unreadableDirs = null } = {}) {
    the tree is traversed once; `account` collects what the glob REJECTED, which is the denominator
    the published count is a numerator of — "597 files" over a tree holding 4000 says one thing and
    over a tree holding 598 says another. */
+/* THE DENOMINATOR'S OWN CONTAINER. Two call sites built this object by hand, so a new gap list had to
+   be added in both or the census would read a gap it could not state. ∅: every list starts empty, and
+   `walked` stays 0 until a walk has run. */
+export function makeAccount(unreadableDirs = []) {
+  return { walked: 0, rejected: [], unreadableDirs, unreadableFiles: [] };
+}
+
 export function census(root, glob, { full = false, fs = null, members = null, account = null } = {}) {
   const re = globToRe(glob);
   const rels = members || walkFiles(root, { fs, unreadableDirs: account ? account.unreadableDirs : null });
@@ -137,8 +144,21 @@ export function census(root, glob, { full = false, fs = null, members = null, ac
       continue;
     }
     const p = join(root, rel);
-    const st = fs ? fs.statSync(p) : statSync(p);
-    rows.push({ name: rel, bytes: st.size, sha8m: fs ? fs.digest(p) : digestPrefix(p, full) });
+    let st;
+    let sha8m;
+    try {
+      st = fs ? fs.statSync(p) : statSync(p);
+      sha8m = fs ? fs.digest(p) : digestPrefix(p, full);
+    } catch (e) {
+      /* ∅ — A FILE THE CENSUS COULD NOT READ IS NEITHER A ROW NOR A SILENT ABSENCE. A row would say
+         0 bytes with an empty digest, which the diff then reads as a changed file. Dropping it
+         silently would make `matched` a count over a tree nobody fully read. With nowhere to state
+         the gap it throws, exactly as the walk does one function above. */
+      if (!account) throw e;
+      account.unreadableFiles.push(`${rel}: ${e.code || e.message}`);
+      continue;
+    }
+    rows.push({ name: rel, bytes: st.size, sha8m });
   }
   if (account) account.walked = rels.length;
   rows.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -194,8 +214,14 @@ export function manifest(rows, { root, glob, name, full = false, at, account = n
        population — a manifest built from rows alone cannot know what the tree offered, and `0`
        there would read as a tree holding nothing but matches. */
     population: account
-      ? { walked: account.walked, matched: rows.length, rejectedByGlob: account.rejected.length, unreadableDirs: account.unreadableDirs.slice() }
-      : { walked: null, matched: rows.length, rejectedByGlob: null, unreadableDirs: null },
+      ? {
+          walked: account.walked,
+          matched: rows.length,
+          rejectedByGlob: account.rejected.length,
+          unreadableDirs: account.unreadableDirs.slice(),
+          unreadableFiles: (account.unreadableFiles || []).slice()
+        }
+      : { walked: null, matched: rows.length, rejectedByGlob: null, unreadableDirs: null, unreadableFiles: null },
     duplicates: d.dupes,
     files: rows
   };
@@ -218,7 +244,24 @@ export function diff(oldM, rows) {
   return { added, removed, changed, before: (oldM.files || []).length, after: rows.length };
 }
 
-export function verdictObject(mode, payload, { name, root, path, commit, commitReason, at, home = homedir() } = {}) {
+/* 🔴 THE GAPS A STATUS MUST READ. `unreadableDirs` was written into the manifest and read by nothing,
+   so a census over a tree with a locked subdirectory published PASS (report 491.1). ∅: `null` means
+   no account watched for gaps, which is not the same as an account that found none. */
+export function readGaps(population) {
+  const dirs = (population && population.unreadableDirs) || [];
+  const files = (population && population.unreadableFiles) || [];
+  return { dirs, files, short: dirs.length + files.length, watched: !!(population && population.unreadableDirs) };
+}
+
+/** The clause a SHORTFALL over a part-read tree states. */
+export function gapReason(g) {
+  const parts = [];
+  if (g.dirs.length) parts.push(`${g.dirs.length} unreadable subdirector${g.dirs.length === 1 ? 'y' : 'ies'} (${g.dirs.slice(0, 3).join(' · ')}${g.dirs.length > 3 ? ' …' : ''})`);
+  if (g.files.length) parts.push(`${g.files.length} unreadable file(s) (${g.files.slice(0, 3).join(' · ')}${g.files.length > 3 ? ' …' : ''})`);
+  return `the walk could not read ${parts.join(' and ')}, so every count below covers PART of the tree`;
+}
+
+export function verdictObject(mode, payload, { name, root, path, commit, commitReason, at, home = homedir(), account = null } = {}) {
   const criterion = {
     name:
       mode === 'diff'
@@ -236,7 +279,25 @@ export function verdictObject(mode, payload, { name, root, path, commit, commitR
     /* The diff compared the files that remain AND the files that left, so a diff that only removes
        files still examined them. `after` alone read {0, 0, 0} over a SHORTFALL. */
     const compared = payload.after + payload.removed.length;
-    const population = { checked: compared, eligible: compared, excluded: 0 };
+    /* 🔴 `eligible` USED TO BE `compared` BY CONSTRUCTION, on every diff, with `excluded` the constant
+       0 (report 491.3). The walk that offered the comparison is the real denominator: a diff of 600
+       matched files over a tree holding 4000 says one thing, and over a tree holding 601 another. The
+       recorded files that left were examined too, so they ride both sides. */
+    const eligible = account && account.walked ? account.walked + payload.removed.length : compared;
+    const population = { checked: compared, eligible, excluded: eligible - compared };
+    const g = readGaps(account);
+    /* A COMPARISON THAT COULD NOT START IS NOT_RUN. `--diff` on an absent or non-JSON manifest threw
+       out of `main`: exit 1, no `tepna.verdict/1` anywhere, and nothing on stdout for a `--json`
+       caller, where a manifest holding no file already refused by name (report 491.2 extra). */
+    if (payload.notRead) {
+      return makeVerdict({
+        ...base,
+        status: 'NOT_RUN',
+        population: { checked: 0, eligible: 0, excluded: 0 },
+        result: null,
+        reason: `the recorded manifest at ${path || '(unnamed)'} could not be read: ${payload.notRead}`
+      });
+    }
     if (!payload.before) {
       return makeVerdict({
         ...base,
@@ -246,17 +307,29 @@ export function verdictObject(mode, payload, { name, root, path, commit, commitR
         reason: `the recorded manifest for "${name}" holds no files — nothing to diff against`
       });
     }
+    /* A SUBDIRECTORY THE WALK COULD NOT OPEN PRESENTS AS FILES REMOVED, named one by one, and the old
+       object said nothing about the failed read. The header comment in `main` has named that case
+       since the file was written; now the status carries it. */
     return makeVerdict({
       ...base,
-      status: moved ? 'SHORTFALL' : 'PASS',
+      status: moved || g.short ? 'SHORTFALL' : 'PASS',
       population,
-      result: payload,
+      /* Under `--json` stdout carries this object ALONE, so the walk and its gaps ride inside it. The
+         population line goes to stderr, and a machine consumer used to receive a status with
+         `checked === eligible` and no trace of a half-read tree (report 491.3). */
+      result: { ...payload, account: account ? { walked: account.walked, rejectedByGlob: account.rejected.length, unreadableDirs: g.dirs, unreadableFiles: g.files } : null },
       /* A MOVED POPULATION IS NOT A FAILURE — a corpus grows. It is a SHORTFALL because the headline
          (the census ran, every file is accounted for) held while a named sub-population changed
          under a published number: re-run what the manifest was cited by, or re-state the n. */
-      reason: moved
-        ? `${moved} file(s) moved since the recorded census: ${payload.added.length} added, ${payload.removed.length} removed, ${payload.changed.length} changed — ${[...payload.added.slice(0, 3), ...payload.removed.slice(0, 2).map((n) => '−' + n), ...payload.changed.slice(0, 2).map((c) => '~' + c.name)].join(' · ')}${moved > 7 ? ' …' : ''}. Every number computed over the recorded set needs re-running or re-stating`
-        : null
+      reason:
+        [
+          g.short ? gapReason(g) : null,
+          moved
+            ? `${moved} file(s) moved since the recorded census: ${payload.added.length} added, ${payload.removed.length} removed, ${payload.changed.length} changed — ${[...payload.added.slice(0, 3), ...payload.removed.slice(0, 2).map((n) => '−' + n), ...payload.changed.slice(0, 2).map((c) => '~' + c.name)].join(' · ')}${moved > 7 ? ' …' : ''}. Every number computed over the recorded set needs re-running or re-stating`
+            : null
+        ]
+          .filter(Boolean)
+          .join('. ') || null
     });
   }
   const rows = payload.files || [];
@@ -275,12 +348,17 @@ export function verdictObject(mode, payload, { name, root, path, commit, commitR
      a denominator rather than its own. Without an account the two are equal — which is the
      tautological shape this wiring exists to retire, kept only for a manifest built from rows. */
   const walked = payload.population && payload.population.walked != null ? payload.population.walked : null;
+  /* 🔴 THE STATUS NOW READS THE GAP THE MANIFEST RECORDS. This returned PASS for any non-empty row
+     set, and `unreadableDirs` sat in the artifact with no consumer: a census over a tree holding one
+     locked subdirectory published a complete run (report 491.1). The arithmetic below is right over
+     what the walk OFFERED, which is exactly why the status has to say the walk fell short. */
+  const g = readGaps(payload.population);
   return makeVerdict({
     ...base,
-    status: 'PASS',
+    status: g.short ? 'SHORTFALL' : 'PASS',
     population: walked == null ? { checked: rows.length, eligible: rows.length, excluded: 0 } : { checked: rows.length, eligible: walked, excluded: walked - rows.length },
     result: { counts: payload.counts, digest: payload.digest, glob: payload.glob, population: payload.population ?? null },
-    reason: null
+    reason: g.short ? `${gapReason(g)}; a later --diff against this manifest reads the unread part as files REMOVED` : null
   });
 }
 
@@ -428,6 +506,59 @@ function selftest() {
     2,
     'control · with no account the two are equal again, which is the tautology this wiring retires'
   );
+
+  /* 491.1 · THE GAP THE MANIFEST RECORDED NOW MOVES THE STATUS. */
+  const gapAcct = makeAccount();
+  const gapRows = census('/t', '**/*_ECG.txt', { fs: treeOf(true), account: gapAcct });
+  eq(gapAcct.unreadableDirs.length, 1, 'an unreadable subdirectory lands in the account the manifest publishes');
+  const gapM = manifest(gapRows, { root: '/t', glob: '**/*_ECG.txt', name: 'scratch', at: AT.at, account: gapAcct });
+  const gapV = verdictObject('write', gapM, AT);
+  eq(gapV.status, 'SHORTFALL', '…and the write verdict reads SHORTFALL over a part-read tree, never PASS');
+  eq(/unreadable subdirector/.test(gapV.reason), true, '…naming the gap it read rather than a bare status');
+  eq(gapV.population.checked + gapV.population.excluded === gapV.population.eligible, true, '…and the arithmetic still closes over what the walk OFFERED');
+  const okAcct = makeAccount();
+  const okRows = census('/t', '**/*_ECG.txt', { fs: treeOf(false), account: okAcct });
+  const okV = verdictObject('write', manifest(okRows, { root: '/t', glob: '**/*_ECG.txt', name: 'scratch', at: AT.at, account: okAcct }), AT);
+  eq(okV.status, 'PASS', 'control · a tree the walk read whole still reads PASS');
+  /* A FILE THE CENSUS COULD NOT READ — the mirror of the subdirectory, and never a 0-byte row. */
+  const lockedFile = {
+    ...treeOf(false),
+    statSync: (f) => {
+      if (String(f).includes('a_ECG.txt')) {
+        const e = new Error('permission denied');
+        e.code = 'EACCES';
+        throw e;
+      }
+      return { size: 10 };
+    }
+  };
+  const fAcct = makeAccount();
+  const fRows = census('/t', '**/*_ECG.txt', { fs: lockedFile, account: fAcct });
+  eq(`${fRows.length}/${fAcct.unreadableFiles.length}`, '1/1', 'a file the census could not read is NAMED, and it is never a 0-byte row');
+  eq(
+    threw(() => census('/t', '**/*_ECG.txt', { fs: lockedFile })),
+    'EACCES',
+    'control · with nowhere to state the gap the file error throws, as the walk does'
+  );
+  const fV = verdictObject('write', manifest(fRows, { root: '/t', glob: '**/*_ECG.txt', name: 'scratch', at: AT.at, account: fAcct }), AT);
+  eq(fV.status, 'SHORTFALL', '…and one unreadable file is enough to say the census covers part of the tree');
+  /* 491.3 · THE DIFF POPULATION HAS A DENOMINATOR IT DID NOT DERIVE FROM ITSELF. */
+  const dOld = { census: 'scratch', glob: '*', at: AT.at, files: [R('a', 1, 'aaaaaaaaaaaaaaaa'), R('gone', 1, 'bbbbbbbbbbbbbbbb')] };
+  const dNow = [R('a', 1, 'aaaaaaaaaaaaaaaa'), R('new', 1, 'cccccccccccccccc')];
+  const dAcct = makeAccount();
+  dAcct.walked = 10;
+  const dV = verdictObject('diff', diff(dOld, dNow), { ...AT, account: dAcct });
+  eq(`${dV.population.checked}/${dV.population.eligible}/${dV.population.excluded}`, '3/11/8', 'the diff population counts the walk that OFFERED the comparison, never its own numerator');
+  eq(dV.population.checked + dV.population.excluded === dV.population.eligible, true, '…and §🧾 closes: checked + excluded = eligible');
+  eq(dV.result.account.walked, 10, '…and the walk rides the object, which is all stdout carries under --json');
+  eq(verdictObject('diff', diff(dOld, dNow), AT).population.eligible, 3, 'control · with no account the two are equal again, the tautology this wiring retires');
+  const dSame = diff({ ...dOld, files: [R('a', 1, 'aaaaaaaaaaaaaaaa')] }, [R('a', 1, 'aaaaaaaaaaaaaaaa')]);
+  eq(verdictObject('diff', dSame, AT).status, 'PASS', 'control · an unmoved tree with no gap reads PASS');
+  const dGapV = verdictObject('diff', dSame, { ...AT, account: makeAccount(['sub: EACCES']) });
+  eq(dGapV.status, 'SHORTFALL', 'an unmoved diff over a part-read tree reads SHORTFALL, because a file it never read presents as REMOVED');
+  eq(/unreadable subdirector/.test(dGapV.reason), true, '…and the reason names the gap beside the movement');
+  const nrV = verdictObject('diff', { notRead: 'ENOENT', added: [], removed: [], changed: [], before: 0, after: 0 }, AT);
+  eq(`${nrV.status}/${/could not be read/.test(nrV.reason)}`, 'NOT_RUN/true', 'a manifest the run could not read is NOT_RUN with an object, never a throw with no verdict');
   /* the digest really reads the file */
   /* 🔴 THE SCRATCH FILE LEAVES THE SCANNED TREE, AND ITS NAME CARRIES THE PID. This was
      `tools/.census-selftest.tmp`: one fixed name inside a directory other selftests WALK.
@@ -504,7 +635,7 @@ function main() {
     console.error(`✕ ${root} cannot be walked — ${opening.reason}  (the corpus is gitignored — point --root at the volume that holds it)`);
     process.exit(2);
   }
-  const account = { walked: 0, rejected: [], unreadableDirs: unreadable };
+  const account = makeAccount(unreadable);
   /* BOTH PATHS PUBLISH IT. `--diff` reads the same tree through the same walk, and a diff over a
      half-readable tree is the case this file exists to catch: a subdirectory the walk could not open
      presents as files REMOVED, named one by one, with nothing saying the read failed.
@@ -524,7 +655,20 @@ function main() {
     return population;
   };
   if (diffPath) {
-    const oldM = JSON.parse(readFileSync(diffPath, 'utf8'));
+    let oldM = null;
+    let notRead = null;
+    try {
+      oldM = JSON.parse(readFileSync(diffPath, 'utf8'));
+    } catch (e) {
+      notRead = e.code || e.message;
+    }
+    if (notRead) {
+      const v0 = verdictObject('diff', { notRead, added: [], removed: [], changed: [], before: 0, after: 0 }, { name: diffPath, root, path: diffPath, account });
+      if (json) console.log(JSON.stringify(v0));
+      else out(`\n  tepna.verdict/1: ${v0.status}  — ${v0.reason}`);
+      console.error(`\u2715 NO DIFF RUN — ${diffPath} could not be read (${notRead})`);
+      process.exit(2);
+    }
     const rows = census(root, oldM.glob, { full: /file\)/.test(oldM.digest || ''), members: opening.members, account });
     const d = diff(oldM, rows);
     out(`▸ census "${oldM.census}" — recorded ${d.before} file(s) on ${oldM.at}, tree now holds ${d.after}`);
@@ -532,12 +676,21 @@ function main() {
     for (const r of d.removed) out(`   − ${r}`);
     for (const c of d.changed) out(`   ~ ${c.name}   ${c.bytes[0]}→${c.bytes[1]} bytes · ${c.sha8m[0]}→${c.sha8m[1]}`);
     publishPopulation(oldM.glob, rows.length);
-    const v = verdictObject('diff', d, { name: oldM.census, root, path: diffPath });
+    const v = verdictObject('diff', d, { name: oldM.census, root, path: diffPath, account });
     if (json) console.log(JSON.stringify(v));
     else out(`\n  tepna.verdict/1: ${v.status}${v.reason ? '  — ' + v.reason.slice(0, 200) : ''}`);
     /* A DIFF AGAINST A MANIFEST HOLDING NO FILE EXAMINED NOTHING, so it exits 2 rather than carrying
        a complete run's status over a comparison it could not make. */
     if (v.status === 'NOT_RUN') process.exit(2);
+    /* 🔴 A DIFF OVER A PART-READ TREE NAMES FILES AS REMOVED THAT IT NEVER READ. The comparison no
+       longer describes one tree, which is a DISCONTINUITY and not reduced coverage, so the run
+       refuses (§∅ owner ruling 2026-09-17). The write path annotates instead: its manifest records
+       the gap for the reader who comes next. */
+    const dg = readGaps(account);
+    if (dg.short) {
+      console.error(`\u2715 DIFF REFUSED — ${gapReason(dg)}. A file under an unreadable path reads as REMOVED here, so this comparison is not one tree`);
+      process.exit(2);
+    }
     return;
   }
   const rows = census(root, glob, { full, members: opening.members, account });
@@ -568,9 +721,13 @@ function main() {
     writeFileSync(path, JSON.stringify(m, null, 1) + '\n');
     out(`   written → ${relative(ROOT, path)}   (COMMIT it — a census that is not committed cannot be diffed)`);
   } else out('   (not written — pass --write to record it; the manifest is ~60 bytes a file and carries no signal)');
-  const v = verdictObject('write', m, { name, root, path: path ? relative(ROOT, path) : null });
+  const v = verdictObject('write', m, { name, root, path: path ? relative(ROOT, path) : null, account });
   if (json) console.log(JSON.stringify(v));
   else out(`\n  tepna.verdict/1: ${v.status}${v.reason ? '  — ' + v.reason.slice(0, 200) : ''}`);
+  /* The census covers part of the tree, and the manifest says so. A reader of the terminal gets the
+     same sentence, because a SHORTFALL printed inside a 200-character slice is easy to miss. */
+  const wg = readGaps(m.population);
+  if (wg.short) console.error(`\u26a0 PART-READ TREE — ${gapReason(wg)}. The manifest records every gap under population.unreadableDirs and population.unreadableFiles`);
 }
 
 if (isCliEntry(import.meta.url)) main();
