@@ -145,8 +145,29 @@ const opt = (k, d) => {
 const flag = (k) => args.includes(k);
 const SRC = path.resolve(opt('--src', '/srv/data/tepna-corpus'));
 const NAS = path.resolve(opt('--nas', '/mnt/nas/tepna-corpus'));
-const KEEP = Number(opt('--keep', '30'));
-const NAS_MIN_FILES = Number(opt('--nas-min-files', '1000'));
+/* ── A WINDOW THAT IS NOT A NUMBER TIERS THE WHOLE CORPUS OUT ────────────────────
+   `Number(opt('--keep', '30'))` read `--keep abc` as NaN, and `sorted.slice(0, NaN)` keeps NOTHING:
+   every night went to the NAS, at exit 0, with no line naming the value. The same shape on
+   `--nas-min-files` is worse. `++nasCount >= NaN` never breaks, so the mount check walks the WHOLE
+   NAS, and `nasCount < NaN` is then false, so it never refuses either. Both guards name the flag and
+   the value, and both run BEFORE the walk.
+   ZERO STAYS LEGAL ON `--keep`. This tool's own selftest passes `--keep 0` to tier its one night
+   out, so a guard that refused zero would refuse the only plant the file has. Zero on
+   `--nas-min-files` is refused by name, because a floor of zero disables the mount check that
+   `--skip-mount-check` already turns off on purpose. */
+function wholeOpt(key, dflt, min, noun) {
+  const i = args.indexOf(key);
+  const raw = i >= 0 && args[i + 1] ? args[i + 1] : dflt;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min) {
+    console.error(`${key} must be a whole number of ${noun}, ${min} or more, and it reads ${JSON.stringify(raw)}`);
+    console.error('  nothing was walked, tiered or deleted: a window this tool cannot read would tier the whole corpus out at exit 0');
+    process.exit(2);
+  }
+  return n;
+}
+const KEEP = wholeOpt('--keep', '30', 0, 'nights');
+const NAS_MIN_FILES = wholeOpt('--nas-min-files', '1000', 1, 'files');
 const DRY = flag('--dry-run');
 const FAST = flag('--fast');
 const SKIP_MOUNT = flag('--skip-mount-check'); // TEST ONLY: plants run on a tmpdir, not a mount
@@ -318,6 +339,34 @@ async function selftest() {
   }
   await fs.rm(emptyRoot, { recursive: true, force: true });
 
+  /* ── THE WINDOW GUARD, PLANTED AS A RUN (report 447 A3) ──────────────────────────
+     Every leg runs the real CLI over a tree whose one night HAS a byte-identical twin on the NAS
+     side, so a run that proceeded would tier it. That is the control: a refusal must leave the file
+     regular. `--keep 0` is the counter-control, because zero is a supported window and the arms
+     above rely on it, so these legs refuse for the VALUE rather than because every run refuses. */
+  const gRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'corpus-tier-window-'));
+  const gSrc = path.join(gRoot, 'src'),
+    gNas = path.join(gRoot, 'nas');
+  await fs.mkdir(path.join(gSrc, night), { recursive: true });
+  await fs.mkdir(path.join(gNas, night), { recursive: true });
+  await fs.writeFile(path.join(gSrc, night, 'control.dat'), body);
+  await fs.writeFile(path.join(gNas, night, 'control.dat'), body);
+  const gRun = (extra) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--src', gSrc, '--nas', gNas, '--skip-mount-check', '--json', ...extra], { encoding: 'utf8' });
+  const keepNaN = gRun(['--keep', 'abc', '--nas-min-files', '1']);
+  const keepNeg = gRun(['--keep', '-1', '--nas-min-files', '1']);
+  const keepFrac = gRun(['--keep', '1.5', '--nas-min-files', '1']);
+  const floorZero = gRun(['--keep', '0', '--nas-min-files', '0']);
+  const refusedLeftRegular = await fs.lstat(path.join(gSrc, night, 'control.dat')).then(
+    (st) => st.isFile() && !st.isSymbolicLink(),
+    () => false
+  );
+  const keepZero = gRun(['--keep', '0', '--nas-min-files', '1']);
+  const keepZeroTiered = await fs.lstat(path.join(gSrc, night, 'control.dat')).then(
+    (st) => st.isSymbolicLink(),
+    () => false
+  );
+  await fs.rm(gRoot, { recursive: true, force: true });
+
   const res = child && child.result ? child.result : {};
   const checks = {
     /* ANTI-VACUITY: an empty stdout AND stderr would make both checks below pass by examining
@@ -373,7 +422,22 @@ async function selftest() {
       res.population.status === 'PASS' &&
       res.population.result.added.length === 0 &&
       res.population.result.removed.length === 0
-    )
+    ),
+    /* ── REPORT 447 A3: A WINDOW THE TOOL CANNOT READ ────────────────────────────
+       ANTI-VACUITY first: a child that wrote nothing to either stream would pass every refusal leg
+       below by examining nothing — the examined-nothing shape, in a plant. */
+    aWindowGuardChildActuallyRan: !!(String(keepNaN.stdout) + String(keepNaN.stderr)).trim(),
+    anUnreadableKeepRefusesNamingTheFlag: keepNaN.status === 2 && /--keep must be a whole number of nights/.test(String(keepNaN.stderr)) && /"abc"/.test(String(keepNaN.stderr)),
+    aNegativeKeepRefusesNamingTheValue: keepNeg.status === 2 && /"-1"/.test(String(keepNeg.stderr)),
+    aFractionalKeepRefusesNamingTheValue: keepFrac.status === 2 && /"1\.5"/.test(String(keepFrac.stderr)),
+    aZeroNasFloorRefusesNamingTheFlag: floorZero.status === 2 && /--nas-min-files must be a whole number of files, 1 or more/.test(String(floorZero.stderr)),
+    /* THE CONTROL: the tree is the same tree the counter-control tiers, so a guard that refused by
+       doing nothing at all would still have to leave this file regular. */
+    theRefusedWindowLeftTheTreeUntouched: refusedLeftRegular,
+    /* THE COUNTER-CONTROL: zero nights is a supported window, and every arm above passes it. */
+    aZeroKeepStaysLegalAndTiers: keepZero.status === 0 && keepZeroTiered,
+    /* REPORT 447 A1: the offered total prints before the loop decides, so it says `offered`. */
+    theOfferedTotalSaysItIsOffered: /tier out: +\d+ nights, \d+ files offered/.test(String(r.stderr))
   };
   await fs.rm(root, { recursive: true, force: true });
   const failed = Object.keys(checks).filter((k) => !checks[k]);
@@ -573,7 +637,10 @@ async function main() {
   out(`  regular files ${files.length} · already symlinked ${alreadyLinked} · undated (stay local) ${undated} · nights ${sorted.length}`);
   const keepLocal = [...keepSet].reduce((a, n) => a + nights.get(n).length, 0);
   out(`  keep local: ${sorted.slice(0, KEEP).length} nights, ${keepLocal} files (${sorted[Math.min(KEEP, sorted.length) - 1] ?? '—'} … ${sorted[0] ?? '—'})`);
-  out(`  tier out:   ${sorted.length - keepSet.size} nights, ${tierOut.length} files`);
+  /* OFFERED, NOT TIERED (report 447 A1). This line prints before the loop decides anything, so a
+     reader who stops here reads an intent as an outcome. The `decided:` line below names the four
+     outcomes, `vanished` among them, and `population.excluded` carries that same count. */
+  out(`  tier out:   ${sorted.length - keepSet.size} nights, ${tierOut.length} files offered`);
   out(`  ${DRY ? 'would sync' : 'synced'} to NAS: ${synced} new file(s) · sync failed ${syncFailed.length}`);
   for (const r of syncFailed.slice(0, 10)) out(`    ! ${r}`);
 
