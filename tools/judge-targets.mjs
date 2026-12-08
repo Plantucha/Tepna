@@ -28,6 +28,16 @@
  *
  * ABSTENTION IS NOT AGREEMENT. `undecidable` carries a named reason and is counted apart, and an
  * adopted row that abstains is EXCLUDED from the control rather than read as agreement.
+ * A STAMP IS NOT A JUDGEMENT EITHER (Shrike 446, 2026-12-08). A row whose every child call asks only
+ * `git rev-parse --short HEAD` names the code that produced a verdict and no tree that was judged, so
+ * it joins `no-site` in `excluded` instead of reaching `checked` with `contradictions: 0`. Measured
+ * before the repair: one adopted `own-commit` row read PASS, checked 1, excluded 0. The predicate is
+ * `unexaminable()` and it reads the SITES, never the class name — see its own comment for why.
+ *
+ * AND A FILTER THAT MATCHED NOTHING IS NOT A PASS. `--only` fed only the printer, after `verdict()`
+ * had already run over every row: `--only zzz` printed zero bytes and exited 0, and `--json --only
+ * zzz` printed PASS over all 15 checked rows beside `rows: []`. It now refuses, and the exit code
+ * comes from `tools/verdict-exit.mjs` rather than a ternary that read every status but FAIL as 0.
  *
  * WHAT IT EXAMINES NOTHING ABOUT. The population is the judge arm's own list, and the call set is the
  * five `node:child_process` entry points. A gate that judges a tree through a library call, through
@@ -49,6 +59,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { bareSource } from './verdict-adoption.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { WriteRootRefusal, judgeRoot, verdictRefusalReason } from './write-root.mjs';
 import { callArgs, declarations, defaultedRoots, direct, functions, guardedRoots, pathDerived, rootNames, splitTopArgs } from './write-targets.mjs';
 
@@ -412,6 +423,25 @@ export function contradiction(tool) {
   return `its adopted row claims a wrapper decides the tree, and line ${s.line} still hands \`${s.cwd}\` to a child that asks for the ${s.ask === 'work-unit' ? 'work unit' : 'tracked tree'}`;
 }
 
+/**
+ * WHY A ROW CANNOT BE EXAMINED, or `null` when it can. PURE and exported, so a selftest reaches the
+ * predicate rather than the printer that uses it.
+ *
+ * A STAMP IS NOT A JUDGEMENT. `own-commit` names a child that asks only which code produced the
+ * verdict, so a row whose EVERY site is a stamp measured nothing about the tree it judges — the same
+ * absence `no-site` is excluded for, and `READING['own-commit']` already reads "confirm, then
+ * exempt". The CLASS NAME cannot answer this: `own-commit` outranks `own-fixtures` and `inherits` in
+ * `SITE_CLASSES`, so it is also the class of a row that carries a real reading beside its stamp, and
+ * excluding by name would throw that reading away.
+ */
+export function unexaminable(row) {
+  if (row.cls === 'undecidable') return 'this scan abstains on its cwd, so its adopted row stays unchecked';
+  if (row.cls === 'no-site') return 'it calls no child process, so this scan measured nothing about how it judges';
+  if (row.sites.length && row.sites.every((s) => s.cls === 'own-commit'))
+    return `all ${row.sites.length} of its child calls ask only for its own commit stamp, so this scan measured nothing about how it judges`;
+  return null;
+}
+
 export function verdict(rows, pop, opts = {}) {
   const by = new Map(rows.map((r) => [r.name, r]));
   const absent = pop.adopted.filter((n) => !by.has(n));
@@ -420,8 +450,8 @@ export function verdict(rows, pop, opts = {}) {
   for (const name of pop.adopted) {
     const row = by.get(name);
     if (!row) continue;
-    if (row.cls === 'undecidable') excluded.push(`${name}: this scan abstains on its cwd, so its adopted row stays unchecked`);
-    else if (row.cls === 'no-site') excluded.push(`${name}: it calls no child process, so this scan measured nothing about how it judges`);
+    const why = unexaminable(row);
+    if (why) excluded.push(`${name}: ${why}`);
     else examined.push(row);
   }
   const bad = examined.map((r) => ({ name: r.name, msg: contradiction(r) })).filter((x) => x.msg !== null);
@@ -661,6 +691,29 @@ function selftest() {
   ok(nr.status === 'NOT_RUN' && nr.result === null && nr.population.checked === 0, 'the refusal verdict examines nothing');
   ok(/judge/.test(nr.reason) && nr.reason.length > 20, `and it names what it would not judge (got ${nr.reason})`);
 
+  /* 446 A1 · A STAMP IS NOT A JUDGEMENT. The class name cannot answer it, so these read the sites. */
+  const ocRow = { name: 'oc.mjs', set: 'adopted', ...classifyTool(PLANT['own-commit.mjs']) };
+  const ociRow = { name: 'oci.mjs', set: 'adopted', ...classifyTool(PLANT['own-commit.mjs'] + PLANT['inherits.mjs']) };
+  ok(ocRow.cls === 'own-commit' && ociRow.cls === 'own-commit', `both plants classify own-commit, which is why the name decides nothing (got ${ocRow.cls}/${ociRow.cls})`);
+  ok(unexaminable(ocRow) !== null, 'a row whose every child call is a stamp is unexaminable');
+  ok(/all 1 of its child calls ask only for its own commit stamp/.test(unexaminable(ocRow)), `and the reason states how many calls it counted (got ${unexaminable(ocRow)})`);
+  ok(unexaminable(ociRow) === null, 'but a stamp beside an `inherits` site leaves a real reading, so the row stays examinable');
+  ok(unexaminable(rows[0]) === null && unexaminable(rows[1]) === null, 'a guarded row and a contradicting row are both examinable');
+  ok(/abstains on its cwd/.test(String(unexaminable(rows[2]))), 'an abstention keeps its own sentence');
+  const noSiteRow = { name: 'ns.mjs', set: 'adopted', ...classifyTool(PLANT['no-site.mjs']) };
+  ok(noSiteRow.sites.length === 0 && /calls no child process/.test(String(unexaminable(noSiteRow))), 'and a row with no site keeps its own sentence too');
+  const v6 = verdict([ocRow], { adopted: ['oc.mjs'], readings: {} }, { commit: 'deadbeef' });
+  ok(v6.status === 'NOT_RUN' && v6.population.checked === 0 && v6.population.excluded === 1, `one stamp-only adopted row examines nothing (got ${v6.status}, checked ${v6.population.checked})`);
+  const v7 = verdict([ociRow], { adopted: ['oci.mjs'], readings: {} }, { commit: 'deadbeef' });
+  ok(v7.status === 'PASS' && v7.population.checked === 1, 'while the row with a reading beside its stamp is still checked');
+  ok(v6.population.checked + v6.population.excluded === v6.population.eligible, 'the population balances over the stamp-only row');
+
+  /* 446 A2/A3 · the needles are built from pieces, so no leg matches its own text. */
+  const jtSrc = readFileSync(join(judgeRoot(import.meta.url), SELF), 'utf8');
+  ok(!jtSrc.includes("status === 'FAIL' ?" + ' 1 : 0'), 'no hand-rolled status ternary decides the exit code');
+  ok(jtSrc.includes('exitFor(v.status,'), 'the CLI exit code comes from the shared status map');
+  ok(jtSrc.includes('only && picked.length ===' + ' 0'), 'and a `--only` that resolved to no row is refused before any printer runs');
+
   console.log(fails.length ? `✗ judge-targets selftest: ${fails.length} of ${pass + fails.length} failed` : `✓ judge-targets selftest — all ${pass} assertions passed`);
   for (const f of fails) console.log(`  ✗ ${f}`);
   return fails.length ? 1 : 0;
@@ -694,7 +747,17 @@ if (isCliEntry(import.meta.url)) {
   const v = verdict(rows, pop);
   const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
   const picked = only ? rows.filter((r) => r.name === only || r.name.endsWith(`/${only}`)) : rows;
-  if (argv.includes('--json')) console.log(JSON.stringify({ verdict: v, rows: picked }, null, 2));
+  /* A NAME THAT RESOLVED TO NO ROW IS A REQUEST THIS RUN COULD NOT ANSWER, and the arm-wide verdict is
+     not an answer to it: before this refusal `--only zzz` printed nothing at all and exited 0, and
+     `--json --only zzz` printed PASS over all 15 checked rows beside `rows: []`. */
+  if (only && picked.length === 0) {
+    const nr = notRun(`--only ${only} named no judge tool — this scan read ${rows.length} and none of them carries that name`, { commit: v.producedBy?.commit });
+    console.error(`⊘ --only ${only} matched none of the ${rows.length} tool(s) this scan read — nothing was examined for it`);
+    console.log(JSON.stringify(nr, null, 2));
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
+  }
+  /* THE LENS IS NAMED BESIDE THE VERDICT, because `v` covers the whole arm while `rows` may not. */
+  if (argv.includes('--json')) console.log(JSON.stringify({ verdict: v, only, rowsShown: picked.length, rowsRead: rows.length, rows: picked }, null, 2));
   else if (argv.includes('--control')) console.log(JSON.stringify(v, null, 2));
   else if (only) sites(picked);
   else {
@@ -706,5 +769,8 @@ if (isCliEntry(import.meta.url)) {
     for (const c of v.result?.contradicting || []) console.log(`    ✗ ${c}`);
     for (const u of v.result?.unexaminable || []) console.log(`    ⊘ ${u}`);
   }
-  process.exit(v.status === 'FAIL' ? 1 : 0);
+  /* ONE SHARED STATUS -> EXIT MAP (`tools/verdict-exit.mjs`). The hand-rolled ternary this replaces
+     made NOT_RUN green, so a run that examined no adopted row at all read as a pass to an unattended
+     caller. SHORTFALL keeps 0 by that module's measured contract: reduced coverage annotates. */
+  process.exit(exitFor(v.status, { couldNotLook: true }));
 }
