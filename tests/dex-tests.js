@@ -30790,7 +30790,14 @@
         'the guard calls refuseWithPopulation'
       );
       T.ok('that refusal publishes NOT_RUN over nothing, never a PASS', /status: 'NOT_RUN'[\s\S]{0,200}?checked: 0/.test(RV), 'NOT_RUN with checked 0');
-      T.eq('ONE printer, so the refusal and the scoring path cannot drift apart', (RV.match(/population: \$\{/g) || []).length, 1);
+      /* This leg used to assert the printer's old lead, `population: ` plus a template hole. That
+         sentence read `population: <status> — n night(s) covered of m`, and `populationVerdict`
+         counts the nights that STAYED in the root between the opening and closing snapshot — never
+         the nights the run covered (residue
+         `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`).
+         `tools/tch-multinight.mjs` carries the first repair of the sentence. The leg still counts ONE
+         printer, and it counts the new lead. */
+      T.eq('ONE printer, so the refusal and the scoring path cannot drift apart', (RV.match(/root stability: \$\{/g) || []).length, 1);
       /* AND A RUN THAT SCORED NOTHING DOES NOT READ AS A PASS. Row
          2026-10-22-a-present-but-empty-input-path-still-exits-zero: with `DEX_ECG_NIGHTLY` pointed at
          an empty directory the tool walked all 147 nights, published `population: PASS`, printed

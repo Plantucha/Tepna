@@ -487,7 +487,11 @@ function main() {
   console.log(`\n  D7 · fused-hat degeneracy — ${res.dir}\n`);
   console.log(`  ${solved.length} of ${res.rows.length} night(s) solved · ${solved.filter((r) => r.hasConf).length} carry per-beat conf`);
   console.log(
-    `  population: ${res.population.status} — ${res.population.population.checked} night(s) covered of ${res.population.population.eligible}${res.population.reason ? ` · ${res.population.reason}` : ''}\n`
+    /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+       `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+       counts the nights that STAYED in the root between the two snapshots, and never the nights this
+       run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+    `  root stability: ${res.population.status} — ${res.population.population.checked} of ${res.population.population.eligible} night(s) stayed in the root through the run${res.population.reason ? ` · ${res.population.reason}` : ''}\n`
   );
   console.log('  night        n_s   fused        common       ρ-solve');
   console.log('  ' + '─'.repeat(66));
