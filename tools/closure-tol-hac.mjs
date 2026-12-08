@@ -145,9 +145,13 @@ function beatTimes(exp, key) {
    heteroskedasticity-robust (White) SE, and with homoskedastic independent
    residuals to the textbook OLS SE — so the L sweep below contains the
    rejected naive estimator as its own first row, which is the point. */
+/* BLOCKS PER LAG (Shrike 515). The only floor was 8 blocks per leg against a top lag of 8, so the
+   l = 8 term summed over nothing and the night still voted with a number. A lag-L estimate now needs
+   HAC_MIN_BLOCKS_PER_LAG · (L + 1) blocks, or it is null and the night leaves that row's count. */
+const HAC_MIN_BLOCKS_PER_LAG = 4;
 function olsHac(x, y, L) {
   const n = x.length;
-  if (n < 5) return null;
+  if (n < 5 || n < HAC_MIN_BLOCKS_PER_LAG * (L + 1)) return null;
   const mx = x.reduce((s, v) => s + v, 0) / n;
   const my = y.reduce((s, v) => s + v, 0) / n;
   let sxx = 0;
@@ -170,7 +174,10 @@ function olsHac(x, y, L) {
     S += 2 * w * acc;
   }
   const varB = S / (sxx * sxx);
-  return { slope, se: Math.sqrt(Math.max(0, varB)) };
+  /* Bartlett weights keep this estimate non-negative (Newey-West), so a negative or NaN value is a
+     defect upstream. It is null, never an SE of 0 that would count the night a VOID (Shrike 515). */
+  if (!(varB >= 0)) return null;
+  return { slope, se: Math.sqrt(varB) };
 }
 
 /* The closure triple is the one `trio-batch` actually builds: H10 chest ECG,
@@ -251,7 +258,7 @@ for (const night of nights) {
   rows.push({ night, closure, maxleg, oldTol, hac, nBlocks: fits.map((f) => f.blocks_.length) });
   console.log(
     `  ${night}  closure=${closure.toFixed(1).padStart(7)} ppm  maxleg=${maxleg.toFixed(1).padStart(6)}` +
-      `  oldTol=${oldTol.toFixed(1).padStart(6)}  hacSE(L=4)=${hac[4] == null ? '  n/a' : hac[4].toFixed(2).padStart(6)}`
+      `  oldTol=${oldTol.toFixed(1).padStart(6)}  hacSE(L=4)=${hac[4] == null ? '  n/a' : hac[4].toFixed(2).padStart(6)}  blocks=${fits.map((f) => f.blocks_.length).join('/')}`
   );
 }
 
@@ -303,8 +310,14 @@ console.log(`    magnitude  max(5, .25*leg)  ${String(oldClose).padStart(6)}  ${
 for (const L of LAGS) {
   const usable = rows.filter((r) => r.hac[L] != null);
   const c = usable.filter((r) => Math.abs(r.closure) <= 1.96 * r.hac[L]).length;
-  const medSE = usable.length ? [...usable.map((r) => r.hac[L])].sort((a, b) => a - b)[Math.floor(usable.length / 2)] : NaN;
-  console.log(`    HAC 1.96*SE  L=${String(L).padEnd(2)}          ${String(c).padStart(6)}  ${String(usable.length - c).padStart(6)}   (median SE ${medSE.toFixed(2)} ppm)`);
+  /* A true median: the midpoint of the two middle values on an even count, and absent on none. */
+  const sorted = usable.map((r) => r.hac[L]).sort((a, b) => a - b);
+  const m = sorted.length;
+  const medSE = m ? (m % 2 ? sorted[(m - 1) / 2] : (sorted[m / 2 - 1] + sorted[m / 2]) / 2) : null;
+  const minBlocks = Math.max(5, HAC_MIN_BLOCKS_PER_LAG * (L + 1));
+  console.log(
+    `    HAC 1.96*SE  L=${String(L).padEnd(2)}          ${String(c).padStart(6)}  ${String(usable.length - c).padStart(6)}   (median SE ${medSE == null ? '—' : medSE.toFixed(2)} ppm · ${usable.length} of ${rows.length} nights have ≥ ${minBlocks} blocks on every leg)`
+  );
 }
 
 /* Does closure track PRECISION better than it tracks MAGNITUDE? That is the whole
@@ -330,7 +343,7 @@ console.log(
   `    vs leg MAGNITUDE (old rule) : r = ${pearson(
     absClosure,
     rows.map((r) => r.maxleg)
-  ).toFixed(3)}`
+  ).toFixed(3)}  (n=${rows.length})`
 );
 for (const L of LAGS) {
   const u = rows.filter((r) => r.hac[L] != null);
