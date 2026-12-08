@@ -627,6 +627,83 @@ def test_BOTH_counters_absent_puts_BOTH_REASONS_in_one_line():
     assert "majflt unread" in out["reason"] and "VmSwap unread" in out["reason"]
 
 
+def _stat_text(comm="python3", majflt=7, minflt=3):
+    """A `/proc/<pid>/stat` line, with `majflt` and `minflt` DIFFERENT so a wrong field shows.
+
+    `rpartition(") ")` drops `pid` and the parenthesised `comm`, so index 0 is field 3 (`state`)
+    and index 9 is field 12 (`majflt`). A split of the WHOLE line lands on field 10 (`minflt`)
+    instead, which is why the two values here never agree."""
+    after = ["S"] + ["0"] * 20
+    after[7] = str(minflt)
+    after[9] = str(majflt)
+    return "1234 (" + comm + ") " + " ".join(after) + "\n"
+
+
+def test_MAJFLT_COMES_FROM_FIELD_12_and_never_from_a_WHOLE_LINE_SPLIT(tmp_path):
+    """Index 9 of the whole line is `minflt`, a real counter that answers the wrong question."""
+    stat = tmp_path / "stat"
+    stat.write_text(_stat_text(majflt=7, minflt=3), encoding="ascii")
+    out = ss.proc_faults(stat_path=str(stat))
+    assert out["majflt"] == 7, "7 is majflt; 3 is the minflt a whole-line split would report"
+
+
+def test_a_COMM_HOLDING_the_TERMINATOR_still_reads_the_LAST_one(tmp_path):
+    """A process may name itself `py) thon`, so the first `") "` is inside the comm field."""
+    stat = tmp_path / "stat"
+    stat.write_text(_stat_text(comm="py) thon", majflt=11, minflt=4), encoding="ascii")
+    out = ss.proc_faults(stat_path=str(stat))
+    assert out["majflt"] == 11
+    assert out["reason"] is None
+
+
+def test_a_STAT_LINE_with_NO_COMM_TERMINATOR_REFUSES_rather_than_reading_ANOTHER_FIELD(tmp_path):
+    """§∅. Field 10 of a line this parse cannot read is a number nobody asked for."""
+    stat = tmp_path / "stat"
+    stat.write_text("1234 python3 S 0 0 0 0 0 0 3 0 7 0\n", encoding="ascii")
+    out = ss.proc_faults(stat_path=str(stat))
+    assert out["majflt"] is None
+    assert "majflt unread (ValueError)" in out["reason"]
+
+
+def test_a_NON_ASCII_STAT_LINE_reads_as_UNREAD_and_never_through_the_LOCALE(tmp_path):
+    """The ascii read is deliberate: a comm field of arbitrary bytes nulls the counter with a
+    reason, and never decodes under whatever encoding the host happens to carry."""
+    stat = tmp_path / "stat"
+    stat.write_bytes(_stat_text(comm="pyth\u00f3n").encode("utf-8"))
+    out = ss.proc_faults(stat_path=str(stat))
+    assert out["majflt"] is None
+    assert "majflt unread (UnicodeDecodeError)" in out["reason"]
+
+
+def test_a_NON_ASCII_STATUS_FILE_reads_as_UNREAD_and_never_through_the_LOCALE(tmp_path):
+    """Same promise on the status side, where the name line carries the same arbitrary bytes."""
+    status = tmp_path / "status"
+    status.write_bytes("Name:\tpyth\u00f3n\nVmSwap:\t  12 kB\n".encode("utf-8"))
+    out = ss.proc_faults(status_path=str(status))
+    assert out["swap_kb"] is None
+    assert "VmSwap unread (UnicodeDecodeError)" in out["reason"]
+
+
+def test_TWO_REASONS_JOIN_WITH_A_SEMICOLON_AND_A_SPACE():
+    """The row carries ONE reason line, so the separator between two of them is part of it."""
+    out = ss.proc_faults(stat_path="/nonexistent/stat", status_path="/nonexistent/status")
+    assert out["reason"] == ("majflt unread (FileNotFoundError); VmSwap unread (FileNotFoundError)")
+
+
+def test_the_FAULT_FIELDS_REASON_USES_THE_SAME_SEPARATOR():
+    """`fault_fields` joins three absences, and a reader splits that line on `; `."""
+    row = ss.fault_fields(None, None, None)
+    assert row["faults_reason"] == ("no counter at the open; no tick before the stall; the episode never closed")
+
+
+def test_PROC_FAULTS_CARRIES_EXACTLY_THE_THREE_NAMED_KEYS(tmp_path):
+    """A consumer reads these three names. A fourth key, or a renamed one, is a contract break."""
+    stat = tmp_path / "stat"
+    stat.write_text(_stat_text(), encoding="ascii")
+    out = ss.proc_faults(stat_path=str(stat))
+    assert set(out) == {"majflt", "swap_kb", "reason"}
+
+
 def test_a_DELTA_over_an_ABSENT_SIDE_is_NULL_and_never_the_other_sides_value():
     assert ss._delta(None, _ctr(majflt=5), "majflt") is None
     assert ss._delta(_ctr(majflt=5), None, "majflt") is None

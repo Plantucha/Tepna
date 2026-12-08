@@ -119,7 +119,15 @@ def proc_faults(stat_path: str = _STAT_PATH, status_path: str = _STATUS_PATH) ->
     why = []
     try:
         with open(stat_path, encoding="ascii") as fh:
-            out["majflt"] = int(fh.read().rsplit(") ", 1)[-1].split()[_MAJFLT_INDEX])
+            raw = fh.read()
+        # A LINE WITH NO `") "` IS NOT A STAT LINE, and this must say so rather than read field 10.
+        # The comm field is the process name in parentheses and may itself hold `") "`, so the parse
+        # takes the LAST one. Over the whole line index 9 is `minflt`: a real counter, answering a
+        # question nobody asked, and §∅ forbids that number standing in for the one asked for.
+        _before_comm, comm_end, after_comm = raw.rpartition(") ")
+        if not comm_end:
+            raise ValueError("the stat line carries no comm terminator")
+        out["majflt"] = int(after_comm.split()[_MAJFLT_INDEX])
     except Exception as e:  # noqa: BLE001 — an instrument never takes the watchdog down
         why.append(f"majflt unread ({type(e).__name__})")
     try:
