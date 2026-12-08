@@ -1478,7 +1478,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "DEFECT-BENCHMARK builder (briefs/DEFECT-BENCHMARK-2026-10-12-BRIEF.md): --build proves each candidate task by running the fix commit's own tests against the parent checkout and the fix, and emits ONE tepna.verdict/1 over the included set. The criterion is pre-stated \u2014 every included task owns a proven fail-then-pass pair \u2014 so a task that cannot be proven is EXCLUDED by a named reason rather than counted. --verdict-sample prints the object alone for this check."
+   "note": "DEFECT-BENCHMARK builder (briefs/DEFECT-BENCHMARK-2026-10-12-BRIEF.md): --build proves each candidate task by running the fix commit's own tests against the parent checkout and the fix, and emits ONE tepna.verdict/1 over the included set. The criterion is pre-stated \u2014 every included task owns a proven fail-then-pass pair \u2014 so a task that cannot be proven is EXCLUDED by a named reason rather than counted. The criterion counts every included task whose proof this run cannot vouch for: --prove defaults to 0, so a cached proof carries the commit and the oracle id it was derived under, and a reused proof reads SHORTFALL. --verdict-sample prints the object alone for this check."
   },
   "tools/defect-pin-census.mjs": {
    "bin": "decides",
