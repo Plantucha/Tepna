@@ -94,13 +94,126 @@ def thread_stacks(limit: int = TOP_FRAMES, exclude_ident: int | None = None) -> 
     return out
 
 
+#: `/proc/self/stat` field 12 is `majflt`, the faults that went to the disk, and `/proc/self/status`
+#: carries `VmSwap`. Both cost one read of a few hundred bytes, so the watchdog can take them on
+#: every tick. Field 12 sits at index 9 once the parenthesised `comm` field and the two before it
+#: come off, which is why the parse splits on the LAST `") "` rather than on whitespace.
+_STAT_PATH = "/proc/self/stat"
+_STATUS_PATH = "/proc/self/status"
+_MAJFLT_INDEX = 9
+
+
+def proc_faults(stat_path: str = _STAT_PATH, status_path: str = _STATUS_PATH) -> dict:
+    """This process's `majflt` and `VmSwap`, or nulls with a REASON (§∅).
+
+    ⚠️ THE BLIND INTERVAL IS THE MEASUREMENT. A stall whose MainThread keeps the GIL gives the
+    watchdog no tick at all, so the row's single sample lands at the END of the stall: night
+    2026-12-07 filed 1536.5 ms over one sample, and the stack named a frame that costs 0.221 ms
+    (residue `2026-12-08-the-worst-loop-stall-is-a-blocking-frame-and-not-the-parse-it-names`). The
+    counters at the tick BEFORE the stall and at that sample bracket the interval nothing else saw,
+    and a major-fault count over it separates a hold on a page fault from a hold on slow code.
+
+    Never a 0 on a counter nobody read: `majflt 0` is the answer "the loop never waited on the disk",
+    which is the one thing this must not say by accident."""
+    out: dict = {"majflt": None, "swap_kb": None, "reason": None}
+    why = []
+    try:
+        with open(stat_path, encoding="ascii") as fh:
+            raw = fh.read()
+        # A LINE WITH NO `") "` IS NOT A STAT LINE, and this must say so rather than read field 10.
+        # The comm field is the process name in parentheses and may itself hold `") "`, so the parse
+        # takes the LAST one. Over the whole line index 9 is `minflt`: a real counter, answering a
+        # question nobody asked, and §∅ forbids that number standing in for the one asked for.
+        # The REFUSAL CARRIES ITS OWN WORDS, and never an exception class alone. A reader of the row
+        # sees why the counter is null, and the sentence itself reaches a test. An exception message
+        # here reached nothing: `type(e).__name__` drops it, so no assertion could observe it.
+        _before_comm, comm_end, after_comm = raw.rpartition(") ")
+        if comm_end:
+            out["majflt"] = int(after_comm.split()[_MAJFLT_INDEX])
+        else:
+            why.append("majflt unread (the stat line carries no comm terminator)")
+    except Exception as e:  # noqa: BLE001 — an instrument never takes the watchdog down
+        why.append(f"majflt unread ({type(e).__name__})")
+    try:
+        with open(status_path, encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("VmSwap:"):
+                    out["swap_kb"] = int(line.split()[1])
+                    break
+            else:
+                why.append("VmSwap absent from the status file")
+    except Exception as e:  # noqa: BLE001 — see above
+        why.append(f"VmSwap unread ({type(e).__name__})")
+    out["reason"] = "; ".join(why) or None
+    return out
+
+
+def _delta(a: dict | None, b: dict | None, key: str) -> int | None:
+    """`b - a` for one counter, or null when either side never read it (§∅)."""
+    if a is None or b is None or a.get(key) is None or b.get(key) is None:
+        return None
+    return int(b[key]) - int(a[key])
+
+
+def fault_fields(prev: dict | None, at_open: dict | None, at_close: dict | None) -> dict:
+    """The four fault fields of a row and ONE reason naming every absence behind a null.
+
+    `prev` is the last healthy tick, `at_open` the tick that opened the episode, and `at_close` the
+    tick that ended it. The blind pair is `prev` to `at_open`, because those two bracket the interval
+    the watchdog could not sample."""
+    why = []
+    if at_open is None:
+        why.append("no counter at the open")
+    elif at_open.get("reason"):
+        why.append(at_open["reason"])
+    if prev is None:
+        why.append("no tick before the stall")
+    elif prev.get("reason"):
+        why.append(prev["reason"])
+    if at_close is None:
+        why.append("the episode never closed")
+    elif at_close.get("reason"):
+        why.append(at_close["reason"])
+    return {
+        "majflt_blind": _delta(prev, at_open, "majflt"),
+        "majflt_episode": _delta(prev, at_close, "majflt"),
+        "swap_kb_at_open": None if at_open is None else at_open.get("swap_kb"),
+        "swap_delta_blind_kb": _delta(prev, at_open, "swap_kb"),
+        "faults_reason": "; ".join(why) or None,
+    }
+
+
+def fault_note(row: dict) -> str:
+    """One journal-readable clause on what the blind interval cost, or the row's own REASON (§∅).
+
+    Same shape as `thread_names`, and for the same reason: a line that trails off reads as a
+    formatting bug rather than as the finding it is."""
+    blind = row.get("majflt_blind")
+    if blind is None:
+        return "faults unknown: " + (row.get("faults_reason") or "no reason recorded")
+    parts = [f"{blind} major fault(s) over the blind interval"]
+    swap = row.get("swap_kb_at_open")
+    if swap is not None:
+        parts.append(f"VmSwap {swap} kB at the sample")
+    moved = row.get("swap_delta_blind_kb")
+    if moved is not None:
+        parts.append(f"swap moved {moved:+d} kB")
+    return ", ".join(parts)
+
+
 class StallSampler:
     """The episode machine. `tick` is one watchdog step and returns a row, or `None` for no row yet.
 
     It is a plain object with an injectable step so the whole of it is testable without a thread: the
     thread in `run` does nothing but call `tick` on a cadence."""
 
-    def __init__(self, threshold_ms: float = THRESHOLD_MS, max_rows: int = MAX_ROWS, limit: int = TOP_FRAMES) -> None:
+    def __init__(
+        self,
+        threshold_ms: float = THRESHOLD_MS,
+        max_rows: int = MAX_ROWS,
+        limit: int = TOP_FRAMES,
+        faults=proc_faults,
+    ) -> None:
         self.threshold_ms = float(threshold_ms)
         self.max_rows = int(max_rows)
         self.limit = int(limit)
@@ -112,6 +225,11 @@ class StallSampler:
         #: at shutdown — a swallowed exception that nothing counts is an instrument that lies by silence.
         self.errors = 0
         self._open: dict | None = None
+        #: The counter reader, injected so every branch of a row is testable without a `/proc`.
+        self._faults = faults
+        #: The LAST HEALTHY TICK's counters. A stall that keeps the GIL leaves no tick inside itself,
+        #: so this is the only reading from before the interval the watchdog could not see.
+        self._prev: dict | None = None
 
     def tick(self, now_s: float, heartbeat_s: float | None, wall: str | None = None) -> dict | None:
         """One watchdog step. `heartbeat_s` is the loop's last tick on the same monotonic clock as
@@ -123,6 +241,8 @@ class StallSampler:
         `truncated`."""
         if heartbeat_s is None:
             return None
+        faults = self._faults()
+        prev, self._prev = self._prev, faults
         lag_ms = (now_s - heartbeat_s) * 1000.0
         if lag_ms >= self.threshold_ms:
             if self._open is None:
@@ -132,6 +252,8 @@ class StallSampler:
                     "max_lag_ms": round(lag_ms, 1),
                     "samples": 1,
                     "stacks": thread_stacks(self.limit, _threading.get_ident()) or None,
+                    "faults_prev": prev,
+                    "faults_open": faults,
                 }
             else:
                 self._open["max_lag_ms"] = max(self._open["max_lag_ms"], round(lag_ms, 1))
@@ -141,6 +263,7 @@ class StallSampler:
             return None
         ep = self._open
         self._open = None
+        ep["faults_close"] = faults
         return self._row(ep, truncated=False)
 
     def _row(self, ep: dict, *, truncated: bool) -> dict | None:
@@ -174,6 +297,10 @@ class StallSampler:
             #: 16 s freeze was not. A row with a null here still carries its duration, which is a
             #: reduced-coverage annotation rather than a refusal.
             "stacks_reason": None if ep["stacks"] else "only-the-sampler-thread-was-running",
+            #: WHAT THE BLIND INTERVAL COST. A truncated episode has no closing tick, so
+            #: `majflt_episode` is null there with the reason beside it, while `majflt_blind` still
+            #: reads: the pair that brackets the unsampled interval closed when the episode opened.
+            **fault_fields(ep.get("faults_prev"), ep.get("faults_open"), ep.get("faults_close")),
         }
 
     def run(
