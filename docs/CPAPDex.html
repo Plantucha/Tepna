@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d9251a96a0a9" data-compute-hash="b7571f28e47d">
+<html lang="en" data-manifest-hash="4ccb933123ed" data-compute-hash="12fddb8c006d">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-49TPycw/fzn/WtBWupD75gbvxRQasNz5zrI2OK/8hew=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-ivm3UW4ag6CZL/Yr0IiAjbdBlcuaIxIgxe0hkRI4IpU=' 'sha256-jYWwt+RlctA1oLKVxm82ejorGyN7yQinwaFRlHLoqjo=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qc5QIHjg/enHD8PQglLZ1nfmhB/FVlL51fGZb0xTFwM=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1oFXc4CnyktBZSgHWScsdYmoQh7Ri/3MfIlpmOgZ1RU=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AvMOJ1Lm+SgHTukyXiiAcEVElHrwctovBcETglIBL8M=' 'sha256-DjilpNZyw17GLi9HpD98ernlPQcoQ2sqp/8Wy9BWKAE=' 'sha256-JnDZr/beqxJ46hamKLvT5Ej4fw0+JbUGTpxl0uhIDU0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-bQyvwBunDWvJtKHANdraWn4gkO8cZklUduZzJ1cZ9DM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qc5QIHjg/enHD8PQglLZ1nfmhB/FVlL51fGZb0xTFwM=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.8.0</title>
@@ -6294,7 +6294,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Respiratory-effort-related arousals per hour — device-scored (STR.edf RIN), distinct from the flow-shape reraIndex CPAPDex estimates'
+      cite: 'Respiratory-effort-related arousals per hour — the device daily summary (STR.edf RIN). The same device events, read from the EVE annotations, give reraIndex'
     },
     deviceCsr: {
       label: 'Device CSR',
@@ -6381,7 +6381,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       goodDirection: 'down',
       depth: 'research',
       evidence: 'measured',
-      cite: 'RERA/usage h — device-scored EVE (softer scoring). Estimated from flow-limitation shape; not all machines report it'
+      cite: 'RERA/usage h — device-scored EVE annotations (ResMed writes them as "Arousal"); the STR.edf RIN counts the same events. Not all machines report it'
     },
     periodicBreathingPct: { label: 'Periodic Breathing', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: '% therapy in CSL Cheyne-Stokes/PB spans — device-scored' },
 
@@ -7011,6 +7011,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     if (/mixed\s*ap/.test(s)) return 'Mixed Apnea';
     if (/hypop|^h$|\bh\b/.test(s)) return 'Hypopnea';
     if (/rera|effort.?related/.test(s)) return 'RERA';
+    /* ResMed AirSense writes its device-scored RERA as the bare text "Arousal". The vendor's own
+       daily summary counts these events as its RERA index (STR.edf `RIN`,
+       CPAPDEX-STR-SUMMARY-INGEST §RIN), and CPAP Clarity and OSCAR both show them as RERA. Before
+       this line the text fell to 'Unclassified' and the device's RERA count was lost (board #13986).
+       The match is the WHOLE text only, so a longer label that names an arousal stays unclassified. */
+    if (/^\s*arousal\s*$/.test(s)) return 'RERA';
     if (/cheyne|csr|\bcsl\b/.test(s)) return 'Cheyne-Stokes';
     if (/periodic\s*breath|\bpb\b/.test(s)) return 'PeriodicBreathing';
     if (/^apnea$|^apnoea$/.test(s)) return 'Apnea';
@@ -9621,20 +9627,18 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
          THREE different absences, so each names itself. */
       residualAHIReason: !eveObserved ? 'no-eve-lane' : !(idxHours > 0) ? 'no-usage-hours' : eventsAllOffMaskOn ? 'events-outside-mask-on' : null,
-      /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3 — `0.00` on all 197 nights of the reference corpus,
-         and not because the subject had no RERAs: this device does not score them AT ALL. Its EVE
-         vocabulary is exactly `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording
-         starts` — there is no RERA label for `aCount('RE')` to find, ever. Publishing 0.00 asserts a
-         measurement that was never made, which is the same fabricated-absence class as §1's
-         periodic breathing (and as `meanPi`, and as the sleep-stability subscores).
+      /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3, CORRECTED by board #13986. The AirSense EVE
+         vocabulary is `Central Apnea · Hypopnea · Obstructive Apnea · Arousal · Recording starts`.
+         This comment once read that list as "the device does not score RERA at all". That was wrong:
+         `Arousal` IS the device's RERA. Its own daily summary counts those events as the RERA index
+         (STR.edf `RIN`), and CPAP Clarity and OSCAR both show them as RERA. The reader dropped the
+         text as 'Unclassified', so `aCount('RE')` never saw one, and the old `0.00` was a count of a
+         lost label, not a measurement. `CpapEdf.classifyAnnotation` now maps `Arousal` to 'RERA'.
 
-         Unlike §1 there is no better source to switch to, so the honest report is ABSENCE. The
-         trade-off is real and taken deliberately: on a model that DOES score RERA, a genuine zero
-         now also reads `null`. That loses a true negative; the alternative asserts a false positive
-         measurement on every device that cannot score it. Absence of evidence is not a zero.
-
-         `nRE > 0` rather than a capability probe because capability is not knowable from one
-         session's annotations — see the multi-night sibling below, which can and does pool. */
+         The `nRE > 0` guard stays. A session with no RERA annotation still reads `null`, because one
+         session's annotations cannot show that its device scores RERA. That loses a true zero on a
+         night where the device scored none; whether the STR day record may restore that zero is a
+         separate, open question. The multi-night sibling below pools sessions and can say more. */
       reraIndex: idxHours > 0 && aCount('RE') > 0 ? +(aCount('RE') / idxHours).toFixed(2) : null,
       /* §7 (DEEP-AUDIT-2026-07-14) intended "null on absence" — but the guard it shipped was
          `durSec > 0`, which is the DENOMINATOR, not the channel. So a night whose CSL file never
@@ -10569,8 +10573,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         { class: 'Central Apnea', durSec: 12, onsetSec: 300, tMs: t0 + 300000 },
         { class: 'Hypopnea', durSec: 20, onsetSec: 400, tMs: t0 + 400000 }
       ]
-        // §3: `noRera` models the REAL AirSense vocabulary, which has no RERA label at all — the
-        // shape 197 of 197 corpus nights actually have, and the one that used to report 0.00.
+        // §3: `noRera` models a session in which the device scored no RERA (no "Arousal" TAL), the
+        // shape that must read null, never 0.00 (board #13986 corrected the older premise here).
         .concat(opts.noRera ? [] : [{ class: 'RERA', durSec: 8, onsetSec: 500, tMs: t0 + 500000 }])
     };
     /* Two PB encodings, both real (MULTINIGHT-CORPUS-FINDINGS §1):
@@ -10988,8 +10992,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     ok('EDF session: obstructiveIndex from 2 OA', near(sess.metrics.obstructiveIndex, 2 / uh, 0.5), sess.metrics.obstructiveIndex);
     ok('EDF session: reraIndex from 1 RERA', near(sess.metrics.reraIndex, 1 / uh, 0.5), sess.metrics.reraIndex);
     /* MULTINIGHT-CORPUS-FINDINGS-FOLLOWUPS §3 — the control the assertion above needs: a session with
-       NO RERA annotation must report ABSENCE, not a measured-looking 0. On the reference corpus this
-       is every one of 197 nights, because the device has no RERA label at all. */
+       NO RERA annotation must report ABSENCE, not a measured-looking 0. (The device DOES score RERA,
+       as the text "Arousal"; a session that carries none still cannot prove that, board #13986.) */
     var _noRera = /** @type {any} */ (buildSessionFromEdf(_synthEdfSet({ noRera: true }), { fname: 'nr' }));
     ok('EDF session: no RERA annotation ⇒ reraIndex null, never 0 (absence is not a zero)', _noRera.metrics.reraIndex === null, _noRera.metrics.reraIndex);
     ok(
