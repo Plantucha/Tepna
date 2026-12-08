@@ -599,11 +599,14 @@ if (IS_CLI && process.argv.includes('--verdict-sample')) {
              it. `cellMs` keeps that file out of this branch now. The counts print anyway, because
              the next misattribution of this family has to be legible from the refusal line. */
           const bad = !ax.ok ? { tag: 'ECG', r: ax, a: ea } : { tag: 'PPG', r: px, a: pa };
+          const said = (v) => (typeof v === 'number' && isFinite(v) ? String(v) : 'unscanned');
           const rj = bad.a.rejects || {};
           note(
             `${night}: hostAxis refused — ${bad.tag} ${bad.r.reason}` +
               (rj.blankDev || rj.noStamp ? ` · this stream's reader dropped ${rj.blankDev} blank device cell(s) and ${rj.noStamp} stamp-less row(s) before the axis` : '') +
-              (bad.r.nAnchorsAbsent || bad.r.nDeviceContradictions ? ` · hostAxis dropped ${bad.r.nAnchorsAbsent || 0} absent and ${bad.r.nDeviceContradictions || 0} contradicting anchor(s)` : '')
+              /* ∅ `clock.js` writes these as `null` when the fold scan never ran, so a `|| 0` here
+                 would publish an unscanned count as a measured zero. They print as `unscanned`. */
+              ` · hostAxis dropped ${said(bad.r.nAnchorsAbsent)} absent and ${said(bad.r.nDeviceContradictions)} contradicting anchor(s)`
           );
           continue;
         }
