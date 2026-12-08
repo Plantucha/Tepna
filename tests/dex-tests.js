@@ -34896,7 +34896,7 @@
        0 is a legal device stamp and this guard reads the TEXT, never the value. */
     group('pat-host-offset — a blank device cell, the hidden raw step, and the run exit', 'tools · pat-host-offset · absence', function (T) {
       if (!env.nodeSpawnSync || !env.nodeFs || !env.nodeOs || !env.nodePath || !env.repoRoot) {
-        T.skip('needs Node child_process and the repo root — not available in the browser lane');
+        T.skip('the planted-file harness needs Node', 'spawns the tool — not available in the browser lane');
         return;
       }
       var fs = env.nodeFs,
