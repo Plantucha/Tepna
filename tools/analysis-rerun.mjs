@@ -73,6 +73,14 @@
  *     against that report, deliberately not automated.
  *   · No comparison against the papers' published values — that needs the values parsed out of the
  *     papers, which is the next unit. This tool produces the LEFT side of that comparison only.
+ *     ⚠ THE RECORD SAYS SO ITSELF: every published entry carries `comparedAgainstPaper: { done:
+ *     false, reason }`, because this limitation used to live in this header alone while the artifact
+ *     put `expect` beside a result with `err: null` and nothing between them (§∅).
+ *   · The run PUBLISHES ITS OWN VERDICT. The record carries a `tepna.verdict/1` over the entries it
+ *     published, and the process exit code comes from it through `tools/verdict-exit.mjs`: 0 when
+ *     every tool captured, 1 when some did not (SHORTFALL is named in `failOn`, because a tool that
+ *     captured nothing leaves its paper holding the number it published before), and 2 when the run
+ *     captured nothing at all or refused before it started.
  *   · (RESOLVED 2026-09-16) `hrv-confound-analysis.html` had no result global. Its `RESULT` object
  *     was built and never assigned, so nothing outside the page could read it; publishing it as
  *     `window.HRV_CONFOUND` was a one-line source change. ⚠️ The edit belongs in
@@ -94,9 +102,18 @@ import { dirname, join } from 'node:path';
 import { cpus } from 'node:os';
 import { launch } from './pw-launch.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
+import { exitFor } from './verdict-exit.mjs';
+import { makeVerdict } from './verdict-emit.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CKPT = join(ROOT, '.cache', 'analysis-rerun-checkpoint.json');
+/* THE TREE THIS RUN BUILDS, SWAPS AND JUDGES IS THE CALLER'S, NOT THIS FILE'S. Residue
+   `2026-11-04-a-verdict-gate-judges-the-checkout-it-lives-in-not-the-one-it-ran-from`. Run by
+   absolute path from a worktree, the line below would read the SHARED root: `gitIsClean(ROOT)` would
+   clear another work-unit's tree, `build-analysis.mjs` would rebuild its pages, the swap would move
+   its files, and the verdict would state all of that about a checkout the caller never named. The
+   default serves a library import, which must never refuse; the CLI run replaces it through
+   `judgeRootOrDie`. `CKPT` and `OUT` therefore resolve INSIDE `main`, after the replacement. */
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /* ── the inventory, READ from the pages (see §2.1) ═══════════════════════════════════════════ */
 export const TOOLS = [
@@ -224,11 +241,110 @@ export function progressLine(i, total, name, ms, keys) {
 }
 
 /* Which tools still need running, given a checkpoint. Pure, so it is testable without a browser. */
+/* ── WHAT THE RECORD SAYS ABOUT ITSELF ══════════════════════════════════════════
+
+   THE PREDICTION AND THE MEASUREMENT RIDE IN ONE OBJECT, AND NOTHING SAID THEY WERE NEVER CONFRONTED.
+   §2.11 states in prose that this tool produces the LEFT side only. The prose is honest and the
+   ARTIFACT was not: a reader of `{ expect: 'no change — cohort-wide', err: null, result: {…} }` sees a
+   prediction, no error and numbers. `err` is the object's only status word and it means "no exception
+   was raised", which reads as "the prediction held". Measured 2026-12-08 on `hrv-confound-analysis`,
+   whose own `expect` string ends "so TEST it": the published entry carried `err: null` and a
+   17-key result, and no field anywhere recorded that nothing tested it.
+
+   So the marker travels WITH every entry. It is not a comparison — parsing the papers' values is
+   still the next unit (§2.11). It is the statement that the comparison did not happen (∅). */
+export const COMPARISON_UNTESTED = Object.freeze({
+  done: false,
+  reason: 'this run captured the LEFT side only — no published paper value was parsed, so `expect` is an UNTESTED prediction (§2.11)'
+});
+
+/* PURE. One entry CAPTURED what it was asked for. Every tool in the inventory declares a non-null
+   `resultGlobal` (asserted below), so a null `result` is never a legal outcome here — it is a capture
+   that failed, exactly like a raised error. Both are read as one fact, because a consumer cannot
+   distinguish them and neither one yields a number a paper can use. */
+export function entryCaptured(d) {
+  return !!d && d.err == null && d.result != null;
+}
+
+/* PURE. EVERY PUBLISHED ENTRY STATES IT, including one carried in from an older checkpoint.
+   Measured 2026-12-08: with the marker written only at the loop's write site, a `--resume` run
+   published 5 entries declaring the comparison untested and 1 — the resumed one — saying nothing.
+   A silent entry among five declared ones reads as THE ONE THAT WAS COMPARED, which is worse than
+   none of them carrying it. The claim is about this tool and never about one run: it compares
+   nothing, ever (§2.11). So the record states it for every entry as it is PUBLISHED. */
+export function withComparisonNote(done) {
+  const out = {};
+  for (const [k, v] of Object.entries(done || {})) out[k] = Object.assign({}, v, { comparedAgainstPaper: COMPARISON_UNTESTED });
+  return out;
+}
+
+/* PURE. The population the exit code is computed over — THE PUBLISHED RECORD, never this run's loop.
+   A `--resume` run whose loop attempts nothing still publishes every checkpoint entry, so a verdict
+   taken from the loop would report a clean population over a record carrying failures. */
+export function runPopulation(done) {
+  const names = Object.keys(done || {});
+  const captured = names.filter((n) => entryCaptured(done[n]));
+  const failed = names.filter((n) => !entryCaptured(done[n]));
+  return { eligible: names.length, checked: captured.length, excluded: failed.length, captured, failed };
+}
+
+/* PURE. NOT_RUN is this tool's "could not look": an empty record, or a record in which no tool at all
+   captured. SHORTFALL is reduced coverage — and this tool NAMES it in `failOn` (see the exit site),
+   because a paper whose tool captured nothing keeps its previously published number. */
+export function runStatus(pop) {
+  if (!pop || pop.eligible === 0 || pop.checked === 0) return 'NOT_RUN';
+  return pop.excluded === 0 ? 'PASS' : 'SHORTFALL';
+}
+
+/* PURE. `--only` resolution, kept APART from the resume filter. ⚠ AN EMPTY `todo` IS LEGITIMATE: a
+   fully-resumed run empties it through `pending()` and names the skip. So the refusal is keyed on
+   "`--only` named no page", measured BEFORE that filter — never on "todo came out empty", which is
+   the same bytes for a correct run and for a typo. */
+export function resolveOnly(tools, only) {
+  if (!only) return { picked: tools, unmatched: null };
+  const picked = tools.filter((t) => t.page === only);
+  return { picked, unmatched: picked.length === 0 ? only : null };
+}
+
+/* PURE. The verdict a published record earns. */
+export function recordVerdict(done, opts) {
+  const o = opts || {};
+  const pop = runPopulation(done);
+  const status = runStatus(pop);
+  return makeVerdict({
+    gate: 'analysis-rerun',
+    tool: 'tools/analysis-rerun.mjs',
+    status,
+    population: { checked: pop.checked, eligible: pop.eligible, excluded: pop.excluded },
+    criterion: { name: 'every tool in the published record captured its result object', threshold: 0, unit: 'tools that captured nothing', direction: 'lte' },
+    /* ⚠ NOT_RUN CARRIES `result: null` — `verdict.js` refuses anything else, and it is right: a run
+       that captured nothing measured nothing, so a `captured: []` would be a number standing in for
+       an absence (∅). The names still reach the reader through `reason`. */
+    result: status === 'NOT_RUN' ? null : { captured: pop.captured, failed: pop.failed, paperScale: !!o.paperScale, comparedAgainstPaper: false },
+    evidence: ['tools/analysis-rerun.mjs'].concat(o.out ? [o.out] : []),
+    reason:
+      pop.eligible === 0
+        ? 'the record is empty — this run published no tool, so it measured nothing'
+        : pop.checked === 0
+          ? 'no tool in the record captured a result — ' + pop.failed.join(', ')
+          : pop.excluded === 0
+            ? null
+            : pop.excluded + ' of ' + pop.eligible + ' tool(s) captured nothing: ' + pop.failed.join(', '),
+    commit: o.commit
+  });
+}
+
 export function pending(tools, ck, paperScale) {
   const done = (ck && ck.done) || {};
   return tools.filter((t) => {
     const d = done[t.page];
     if (!d) return true;
+    /* AN ERRORED ENTRY IS NOT DONE. `ck.done` is keyed by attempt, not by outcome, so a tool that
+       captured nothing used to read as finished for every later `--resume`: measured 2026-12-08, a
+       planted entry with `result: null` printed `1 tool(s) already in the checkpoint — not re-run`
+       and republished its own error. An operator who re-runs to RECOVER a failure got the failure
+       back. Retry it instead. */
+    if (!entryCaptured(d)) return true;
     /* a unit scored at a DIFFERENT scale is not done for this run — see the note at the write site */
     return !!d.paperScale !== !!paperScale;
   });
@@ -258,6 +374,7 @@ export function gitIsClean(root) {
 }
 
 async function main(argv) {
+  const CKPT = join(ROOT, '.cache', 'analysis-rerun-checkpoint.json');
   /* Refuse a token nobody reads BEFORE a single tool is rebuilt or re-run. This one is the expensive
      case: a `--paper-scale` run is budgeted in HOURS (`--timeout-min` defaults to 120 under it), so a
      mistyped flag does not fail fast — it spends the afternoon computing the wrong configuration and
@@ -266,7 +383,7 @@ async function main(argv) {
     argv,
     {
       valued: ['--cohort-gen', '--fig-dir', '--jobs', '--only', '--out', '--timeout-min'],
-      boolean: ['--figures', '--paper-scale', '--resume', '--selftest']
+      boolean: ['--figures', '--paper-scale', '--resume', '--selftest', '--verdict-sample']
     },
     { tool: 'analysis-rerun' }
   );
@@ -351,7 +468,21 @@ async function main(argv) {
 
   let ck = RESUME ? loadCheckpoint(CKPT) : null;
   if (!ck) ck = { started: null, done: {} };
-  let todo = TOOLS.filter((t) => !ONLY || t.page === ONLY);
+  const sel = resolveOnly(TOOLS, ONLY);
+  if (sel.unmatched !== null) {
+    /* ⚠ REFUSE BEFORE THE BROWSER LAUNCH. Measured 2026-12-08 on `--only qrs-yield-analysis` (the
+       PAPER name, not the page): the launch happened, the loop body never ran, the tool wrote
+       `{"tools": {}}`, printed its own `results` line and returned 0. Not one line named the page that
+       was asked for and never ran. */
+    console.error('\u2298 REFUSING to run: --only ' + sel.unmatched + ' names no tool on this inventory');
+    console.error('  this run examined NOTHING. The ' + TOOLS.length + ' page name(s) are:');
+    for (const t of TOOLS) console.error('    ' + t.page + '   (paper ' + t.paper + ')');
+    console.error('  — `--only` takes the PAGE, never the paper.');
+    const v = recordVerdict({}, { out: OUT, paperScale: PAPER_SCALE });
+    console.log(JSON.stringify(v, null, 2));
+    return exitFor('NOT_RUN', { couldNotLook: true });
+  }
+  let todo = sel.picked.slice();
   const skipped = RESUME ? todo.length - pending(todo, ck, PAPER_SCALE).length : 0;
   todo = RESUME ? pending(todo, ck, PAPER_SCALE) : todo;
   if (skipped) console.log('  resume    ' + skipped + ' tool(s) already in the checkpoint — not re-run');
@@ -476,7 +607,7 @@ async function main(argv) {
        demo-cohort numbers as the re-cut: the verification run leaves 40-subject results in the
        checkpoint, and a later `--paper-scale --resume` would skip those tools as "done". That is
        the very substitution --paper-scale exists to prevent, arriving through the resume path. */
-    ck.done[t.page] = { paper: t.paper, expect: t.expect, ms, err, paperScale: PAPER_SCALE, result: captured };
+    ck.done[t.page] = { paper: t.paper, expect: t.expect, comparedAgainstPaper: COMPARISON_UNTESTED, ms, err, paperScale: PAPER_SCALE, result: captured };
     saveCheckpoint(CKPT, ck); // §2.2 — written IMMEDIATELY, so a kill loses at most the one in flight
     console.log(progressLine(i, total, t.page, ms, captured ? Object.keys(captured).length : null) + (err ? '  ⚠ ' + err : ''));
   }
@@ -490,12 +621,22 @@ async function main(argv) {
     console.log('  rebuilt   ' + ONLY + ' back against the repo generator');
     if (!gitIsClean(ROOT)) console.log('  ⚠ tree is NOT clean after restore — inspect `git status` before trusting the next run');
   }
-  writeFileSync(OUT, JSON.stringify({ generated: null, tools: ck.done }, null, 1));
+  const verdict = recordVerdict(ck.done, { out: OUT, paperScale: PAPER_SCALE });
+  writeFileSync(OUT, JSON.stringify({ generated: null, verdict, tools: withComparisonNote(ck.done) }, null, 1));
   console.log('');
   console.log('  results   ' + OUT);
   console.log('  ⚠ NUMBERS ONLY — figures, paper edits and the comparison against published values are');
   console.log('    NOT done here and are declared in the header (§2.11).');
-  return 0;
+  const pop = runPopulation(ck.done);
+  console.log('  captured  ' + pop.checked + ' of ' + pop.eligible + ' tool(s) in the record' + (pop.excluded ? ';  CAPTURED NOTHING: ' + pop.failed.join(', ') : ''));
+  console.log('  verdict   ' + verdict.status + (verdict.reason ? ' — ' + verdict.reason : ''));
+  /* ⚠ SHORTFALL IS NAMED IN `failOn` ON PURPOSE, against this module's own criterion. A tool that
+     captured nothing leaves its paper holding the number it published before, and the next step here
+     is a human or agent editing those papers from this record. So reduced coverage is a FAILED run
+     for this tool, and `tools/verdict-exit.mjs` requires the caller to say so rather than inherit a
+     default. `return 0` used to fire for any number of errored tools: measured 2026-12-08, a 1-of-1
+     run whose only tool threw returned 0. */
+  return exitFor(verdict.status, { couldNotLook: true, failOn: ['SHORTFALL'] });
 }
 
 /* ── selftest ═════════════════════════════════════════════════════════════════════════════════ */
@@ -544,11 +685,12 @@ function selftest() {
   A('pending: with no checkpoint, everything is pending', pending(T, null).length === 3);
   A(
     'pending: a completed tool is not re-run',
-    pending(T, { done: { 'b.html': {} } })
+    pending(T, { done: { 'b.html': { err: null, result: { k: 1 } } } })
       .map((x) => x.page)
       .join(',') === 'a.html,c.html'
   );
-  A('pending: an all-done checkpoint leaves nothing', pending(T, { done: { 'a.html': {}, 'b.html': {}, 'c.html': {} } }).length === 0);
+  const CAP = { err: null, result: { k: 1 } };
+  A('pending: an all-done checkpoint leaves nothing', pending(T, { done: { 'a.html': CAP, 'b.html': CAP, 'c.html': CAP } }).length === 0);
   A(
     'pending: a unit scored at the OTHER scale is NOT treated as done — a resume must not serve demo numbers as the re-cut',
     pending(T, { done: { 'a.html': { paperScale: false } } }, true)
@@ -557,7 +699,7 @@ function selftest() {
   );
   A(
     'pending: a unit scored at the SAME scale is skipped',
-    pending(T, { done: { 'a.html': { paperScale: true } } }, true)
+    pending(T, { done: { 'a.html': { paperScale: true, err: null, result: { k: 1 } } } }, true)
       .map((x) => x.page)
       .join(',') === 'b.html,c.html'
   );
@@ -680,6 +822,110 @@ function selftest() {
     TOOLS.every((t) => !(t.figures && t.figureElement))
   );
 
+  /* ── 455.1 / 455.2 / 455.3 and the resume shape ════════════════════════════════════ */
+  A('entryCaptured: a result with no error is captured', entryCaptured({ err: null, result: { k: 1 } }));
+  A('entryCaptured: an error is NOT captured', !entryCaptured({ err: 'boom', result: { k: 1 } }));
+  A('entryCaptured: a null result is NOT captured, even with no error — every tool declares a resultGlobal', !entryCaptured({ err: null, result: null }));
+  A('entryCaptured: an absent entry is NOT captured', !entryCaptured(undefined) && !entryCaptured(null));
+  A(
+    'inventory: EVERY tool declares a non-null resultGlobal — the premise that makes a null result a FAILURE and not a declared absence',
+    TOOLS.every((t) => typeof t.resultGlobal === 'string' && t.resultGlobal.length > 0),
+    TOOLS.filter((t) => !t.resultGlobal)
+      .map((t) => t.page)
+      .join(';')
+  );
+
+  A('pending: an ERRORED entry is re-run — `ck.done` is keyed by attempt, not by outcome', pending(T, { done: { 'b.html': { err: 'never appeared', result: null } } }).length === 3);
+  A('pending: an entry with a null result is re-run even with no error', pending(T, { done: { 'b.html': { err: null, result: null } } }).length === 3);
+  A('CONTROL: the retry legs above did not simply break the skip — a captured entry at the same scale is still skipped', pending(T, { done: { 'b.html': CAP } }).length === 2);
+
+  A('resolveOnly: no --only picks the whole inventory and flags nothing', resolveOnly(TOOLS, null).picked.length === TOOLS.length && resolveOnly(TOOLS, null).unmatched === null);
+  A('resolveOnly: a real page picks exactly it', resolveOnly(TOOLS, 'qrs-yield-analysis.html').picked.length === 1 && resolveOnly(TOOLS, 'qrs-yield-analysis.html').unmatched === null);
+  A(
+    'resolveOnly: the PAPER name is unmatched and NAMED — the measured typo (`--only qrs-yield-analysis`)',
+    resolveOnly(TOOLS, 'qrs-yield-analysis').picked.length === 0 && resolveOnly(TOOLS, 'qrs-yield-analysis').unmatched === 'qrs-yield-analysis'
+  );
+  A(
+    'resolveOnly: it is keyed on --only ALONE, so a fully-resumed empty todo cannot reach the refusal',
+    resolveOnly(TOOLS, null).unmatched === null && pending(TOOLS, { done: Object.fromEntries(TOOLS.map((t) => [t.page, CAP])) }).length === 0
+  );
+
+  A(
+    'runPopulation: checked + excluded = eligible',
+    (() => {
+      const q = runPopulation({ a: CAP, b: { err: 'x', result: null } });
+      return q.checked + q.excluded === q.eligible && q.eligible === 2;
+    })()
+  );
+  A('runPopulation: it names the failures, never only counts them', runPopulation({ a: CAP, b: { err: 'x', result: null } }).failed.join(',') === 'b');
+  A('runStatus: an empty record is NOT_RUN — it could not look', runStatus(runPopulation({})) === 'NOT_RUN');
+  A('runStatus: a record in which NOTHING captured is NOT_RUN', runStatus(runPopulation({ a: { err: 'x', result: null } })) === 'NOT_RUN');
+  A('runStatus: one failure among captures is SHORTFALL', runStatus(runPopulation({ a: CAP, b: { err: 'x', result: null } })) === 'SHORTFALL');
+  A('runStatus: every tool captured is PASS', runStatus(runPopulation({ a: CAP, b: CAP })) === 'PASS');
+
+  A('exit: a clean record exits 0', exitFor(runStatus(runPopulation({ a: CAP })), { couldNotLook: true, failOn: ['SHORTFALL'] }) === 0);
+  A(
+    'exit: ONE errored tool exits 1 — the measured defect was `return 0` for any number of them',
+    exitFor(runStatus(runPopulation({ a: CAP, b: { err: 'x', result: null } })), { couldNotLook: true, failOn: ['SHORTFALL'] }) === 1
+  );
+  A(
+    'exit: a run that captured nothing exits 2 — it could not look, which is not a failed rule',
+    exitFor(runStatus(runPopulation({ a: { err: 'x', result: null } })), { couldNotLook: true, failOn: ['SHORTFALL'] }) === 2
+  );
+  A('exit: an empty record exits 2', exitFor(runStatus(runPopulation({})), { couldNotLook: true, failOn: ['SHORTFALL'] }) === 2);
+
+  A('verdict: a mixed record validates under verdict.js and reports SHORTFALL', recordVerdict({ a: CAP, b: { err: 'x', result: null } }, { commit: null }).status === 'SHORTFALL');
+  A('verdict: it names the tool that captured nothing in its reason', /\bb\b/.test(recordVerdict({ a: CAP, b: { err: 'x', result: null } }, { commit: null }).reason || ''));
+  A('verdict: NOT_RUN carries result null, as verdict.js demands', recordVerdict({}, { commit: null }).result === null);
+  A(
+    'verdict: population arithmetic holds in the emitted object',
+    (() => {
+      const v = recordVerdict({ a: CAP, b: { err: 'x', result: null } }, { commit: null });
+      return v.population.checked + v.population.excluded === v.population.eligible;
+    })()
+  );
+  A(
+    'verdict: a clean record reports PASS with a null reason',
+    (() => {
+      const v = recordVerdict({ a: CAP }, { commit: null });
+      return v.status === 'PASS' && v.reason === null;
+    })()
+  );
+
+  A('comparison: the marker says the comparison did NOT happen', COMPARISON_UNTESTED.done === false);
+  A(
+    'comparison: a RESUMED entry written before the marker existed still gets it — the measured gap, where 1 silent entry among 5 declared ones read as the one that WAS compared',
+    withComparisonNote({ 'legacy.html': { err: null, result: { k: 1 } } })['legacy.html'].comparedAgainstPaper.done === false
+  );
+  A('comparison: normalising does not drop the entry it annotates', withComparisonNote({ 'legacy.html': { err: null, result: { k: 1 }, ms: 5 } })['legacy.html'].ms === 5);
+  A(
+    'comparison: EVERY published entry carries it, never a subset',
+    (() => {
+      const r = withComparisonNote({ a: { err: null, result: { k: 1 } }, b: { err: 'x', result: null } });
+      return Object.values(r).every((v) => v.comparedAgainstPaper === COMPARISON_UNTESTED);
+    })()
+  );
+  A(
+    "comparison: it does not mutate the record it reads — the checkpoint stays the operator's bytes",
+    (() => {
+      const src = { a: { err: null, result: { k: 1 } } };
+      withComparisonNote(src);
+      return !Object.hasOwn(src.a, 'compared' + 'AgainstPaper');
+    })()
+  );
+  A('comparison: and it carries a reason, never a bare boolean', typeof COMPARISON_UNTESTED.reason === 'string' && COMPARISON_UNTESTED.reason.length > 20);
+  A('comparison: the emitted verdict also states it compared nothing', recordVerdict({ a: CAP }, { commit: null }).result.comparedAgainstPaper === false);
+
+  /* the three legs below read THIS FILE, so each needle is built from pieces — a leg that contains
+     its own needle passes over itself and examines nothing */
+  const self = readFileSync(join(ROOT, 'tools', 'analysis-rerun.mjs'), 'utf8');
+  A('source: the published entry carries the untested-comparison marker', self.includes('compared' + 'AgainstPaper: COMPARISON_UNTESTED'));
+  A('source: the record is published THROUGH the normaliser, so no path can publish an unmarked entry', self.includes('tools: with' + 'ComparisonNote(ck.done)'));
+  A('source: no bare `return 0` remains at the end of main', !/\n  return 0;\n\}/.test(self));
+  A('source: the CLI run resolves the tree it judges through the shared wrapper, never from this file', self.includes('ROOT = judge' + 'RootOrDie(import.meta.url)'));
+  A('source: and the two examining-nothing branches stay outside that resolution, so neither can refuse', self.indexOf('--verdict' + '-sample') < self.indexOf('ROOT = judge' + 'RootOrDie'));
+  A('source: the exit code comes from the shared status map, with SHORTFALL declared', self.includes('exitFor(verdict.status, { couldNotLook: true, failOn: [' + "'SHORTFALL'" + '] })'));
+
   console.log('\n' + (bad ? '✗ ' + bad + ' failed' : '✓ all ' + good + ' assertions passed'));
   return bad ? 1 : 0;
 }
@@ -687,5 +933,17 @@ function selftest() {
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI) {
   if (process.argv.includes('--selftest')) process.exit(selftest());
-  else process.exit(await main(process.argv.slice(2)));
+  else if (process.argv.includes('--verdict-sample')) {
+    /* THE ADOPTION GATE RUNS THIS (brief VERDICT-CONTRACT §3b). It emits the object this tool
+       publishes, over an EMPTY record, so the gate validates the real shape without a browser, a
+       corpus or a page load. An empty record is NOT_RUN, which is the honest verdict for it. */
+    console.log(JSON.stringify(recordVerdict({}, { out: null, paperScale: false }), null, 2));
+    process.exit(0);
+  } else {
+    /* ADOPTED judgeRootOrDie (brief WRITE-ROOT §6.5). It stands HERE and not in the two branches
+       above: `--selftest` and `--verdict-sample` read this file and examine no tree, so neither may
+       refuse over a cwd. */
+    ROOT = judgeRootOrDie(import.meta.url);
+    process.exit(await main(process.argv.slice(2)));
+  }
 }
