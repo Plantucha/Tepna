@@ -59,7 +59,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'measured',
-      cite: 'Respiratory-effort-related arousals per hour — device-scored (STR.edf RIN), distinct from the flow-shape reraIndex CPAPDex estimates'
+      cite: 'Respiratory-effort-related arousals per hour — the device daily summary (STR.edf RIN). The same device events, read from the EVE annotations, give reraIndex'
     },
     deviceCsr: {
       label: 'Device CSR',
@@ -146,7 +146,7 @@
       goodDirection: 'down',
       depth: 'research',
       evidence: 'measured',
-      cite: 'RERA/usage h — device-scored EVE (softer scoring). Estimated from flow-limitation shape; not all machines report it'
+      cite: 'RERA/usage h — device-scored EVE annotations (ResMed writes them as "Arousal"); the STR.edf RIN counts the same events. Not all machines report it'
     },
     periodicBreathingPct: { label: 'Periodic Breathing', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: '% therapy in CSL Cheyne-Stokes/PB spans — device-scored' },
 
