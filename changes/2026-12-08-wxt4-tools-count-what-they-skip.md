@@ -11,3 +11,4 @@ WXT-4 fleet tools now count what they did not examine.
 - `suite-determinism`: the normalizer strips only the runner duration spelling. A printed measurement with a spaced unit now survives into the hash. A unit that every leg skipped turns agreement into SHORTFALL. A fractional `--legs` refuses by the flag name.
 - `flag-exit-drive` and `flag-exit-scan`: a selftest with no parser now exits 2, not 0. The CI selftest loop counts exit 2 with the message as a skip. It counts exit 0 with the message as a failure.
 - `flag-exit-drive`: a recipe whose tool file is gone now fails that drive with a verdict. An UNKNOWN run still names its failing drives, and `--json` exits 2 on UNKNOWN.
+- `brief-header-claims`: a brief with no Status header now counts as excluded, not checked. One CLAIM now sources one count, so a second count of the same number needs its own source. A `--base` ref that git cannot resolve now exits 2.
