@@ -199,6 +199,34 @@ function classifySpo2(v) {
   return { n: v.length, real, sentinel, other, realFrac: v.length ? real / v.length : 0 };
 }
 
+/**
+ * ∅ The same predicate as `classifySpo2`, applied per sample: a value that is not a
+ * real saturation becomes `null`. The −1 "no sensor" fill is FINITE, so without
+ * this map it paired with the ring and entered Bland–Altman, ODI-4 and the nadir.
+ */
+function realSpo2OrNull(v) {
+  const out = new Array(v.length);
+  for (let i = 0; i < v.length; i++) {
+    const x = v[i];
+    out[i] = x != null && isFinite(x) && x >= 50 && x <= 100 ? x : null;
+  }
+  return out;
+}
+
+/**
+ * One night's agreement: null the SA2 fill, align, pair, Bland–Altman.
+ * `why` names the step that produced nothing, so the caller counts each drop.
+ */
+function agreeNight(sa2Raw, ringShifted, hz, maxLagSec) {
+  const sa2 = realSpo2OrNull(sa2Raw);
+  const al = alignByTrace(sa2, ringShifted, hz, maxLagSec);
+  if (!al) return { why: 'no-align' };
+  const [pa, pb] = pairAt(sa2, ringShifted, hz, al.lag);
+  const ba = blandAltman(pa, pb);
+  if (!ba) return { why: 'no-pairs', al };
+  return { why: null, al, pa, pb, ba };
+}
+
 function nadirT90(v) {
   let nadir = Infinity;
   let below = 0;
@@ -559,6 +587,26 @@ function selftest() {
   ok('a partly-attached session counts only the attached part', cm.real === 3600 && cm.sentinel === 1800, `${cm.real} real / ${cm.sentinel} sentinel`);
   ok('valid saturations are 50–100 %, so 0 and negatives are never data', classifySpo2([0, -1, -100, 49, 96, 100]).real === 2);
 
+  /* ── ∅ the −1 fill never pairs (Shrike 443 A1) ───────────────────────
+     The first 30 min are the fill; the rest reads the ring + 1.8 %. A raw pass
+     paired −1 against ~96 and dragged the bias far negative. */
+  const NR = 5400;
+  const ringT = Array.from({ length: NR }, (_, i) => (i % 300 < 30 ? 90 : 96));
+  const sa2T = ringT.map((x, i) => (i < 1800 ? -1 : x + 1.8));
+  const mapped = realSpo2OrNull([-1, 0, 49, 50, 96, 100, 101, NaN, null]);
+  ok('realSpo2OrNull keeps only 50–100 %', JSON.stringify(mapped) === JSON.stringify([null, null, null, 50, 96, 100, null, null, null]), JSON.stringify(mapped));
+  const ag = agreeNight(sa2T, ringT, 1, 60);
+  ok('a part-fill night pairs only its real samples', ag.why === null && ag.ba.n === NR - 1800 && ag.pa.every((x) => x >= 50), ag.ba ? `n=${ag.ba.n}` : String(ag.why));
+  ok('…so the −1 fill does not move the bias', ag.ba != null && Math.abs(ag.ba.bias - 1.8) < 1e-9, ag.ba ? `bias ${ag.ba.bias.toFixed(3)}` : '—');
+  /* The ring steps down 30 s after the fill ends. A raw sweep lines the fill's
+     −1→97 edge up with that step (lag 30); the real samples alone sit at lag 0. */
+  const ringS = Array.from({ length: NR }, (_, i) => (i % 300 < 30 ? 95 : 96) - (i >= 1830 ? 6 : 0));
+  const sa2S = ringS.map((x, i) => (i < 1800 ? -1 : x + 1.8));
+  const agS = agreeNight(sa2S, ringS, 1, 60);
+  ok('…and the fill does not steer the lag sweep', agS.al != null && agS.al.lag === 0, agS.al ? `lag ${agS.al.lag}` : String(agS.why));
+  const agFill = agreeNight(new Array(NR).fill(-1), ringT, 1, 60);
+  ok('an all-fill night names the drop, never a number', agFill.why === 'no-align' && agFill.ba === undefined, String(agFill.why));
+
   // ── guardrail: nothing here averages the two sources
   ok('no fused/averaged SpO₂ is produced (MULTI-SENSOR-DERIVATIONS §2.2)', typeof globalThis.fuseSpo2 === 'undefined');
 
@@ -671,10 +719,16 @@ function run() {
   const odiPairs = [];
   let compared = 0;
   let skippedSentinel = 0;
+  let skippedNoRing = 0;
+  let skippedNoAlign = 0;
+  let skippedNoPairs = 0;
   for (const [night, sess] of [...nights].sort()) {
     if (only && night !== only) continue;
     const ring = ringSpo2(ringDir, night);
-    if (!ring) continue;
+    if (!ring) {
+      skippedNoRing++;
+      continue;
+    }
     // The longest session stands for the night in the agreement pass: stitching
     // sessions across a mask-off gap would fabricate samples across the hole.
     const withData = sess.filter((x) => x.cls.real > 0);
@@ -689,11 +743,16 @@ function run() {
     // sweep absorb whatever the CPAP clock is wrong by
     const offsetSec = s0.t0Ms != null && ring.t0Ms ? Math.round((s0.t0Ms - ring.t0Ms) / 1000) : 0;
     const ringShifted = offsetSec >= 0 ? ring.values.slice(offsetSec) : new Array(-offsetSec).fill(null).concat(ring.values);
-    const al = alignByTrace(s0.values, ringShifted, hz, MAX_LAG_MIN * 60);
-    if (!al) continue;
-    const [pa, pb] = pairAt(s0.values, ringShifted, hz, al.lag);
-    const ba = blandAltman(pa, pb);
-    if (!ba) continue;
+    const ag = agreeNight(s0.values, ringShifted, hz, MAX_LAG_MIN * 60);
+    if (ag.why === 'no-align') {
+      skippedNoAlign++;
+      continue;
+    }
+    if (ag.why === 'no-pairs') {
+      skippedNoPairs++;
+      continue;
+    }
+    const { al, pa, pb, ba } = ag;
     compared++;
     biases.push(ba.bias);
     const oa = odi4(pa, hz);
@@ -715,6 +774,9 @@ function run() {
     );
   }
   if (skippedSentinel) console.log(`\n  ${skippedSentinel} night(s) skipped: SA2 present but its SpO2 is entirely the -1 "no sensor" fill.`);
+  if (skippedNoRing) console.log(`  ${skippedNoRing} night(s) skipped: no ring timeseries.spo2 for the night.`);
+  if (skippedNoAlign) console.log(`  ${skippedNoAlign} night(s) skipped: the lag sweep found no lag with 600 or more paired real samples.`);
+  if (skippedNoPairs) console.log(`  ${skippedNoPairs} night(s) skipped: the aligned pairs gave no Bland–Altman result.`);
   if (!compared) {
     console.log('  (no night had BOTH real SA2 saturations and a ring timeseries.spo2)');
     /* §∅: a pass asked for an agreement and produced none. It refuses rather than exiting 0 over
