@@ -381,7 +381,6 @@ export const UNPARSEABLE_RATCHET = new Set([
   'acc-shared-movement.mjs',
   'aperiodic-method-compare.mjs',
   'deep-vlf-probe.mjs',
-  'device-stability.mjs',
   'find-copied-bodies.mjs',
   'find-unwired-js.mjs',
   'gate-subject.mjs',
