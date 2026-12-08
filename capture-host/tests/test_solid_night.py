@@ -1446,3 +1446,35 @@ def test_NEWEST_WRITTEN_IS_NONE_WHEN_NO_NIGHT_HAS_BEEN_JUDGED(tmp_path):
     (captures / "2026-09-19").mkdir(parents=True)
     assert sn.newest_written(str(captures), ["2026-09-19"]) is None
     assert sn.newest_written(str(captures), []) is None
+
+
+def test_REJUDGE_ORDER_IS_NEWEST_FIRST_AND_AN_UNDECIDED_NIGHT_GOES_BEFORE_A_PASS(tmp_path):
+    """Board 14000, 2026-12-07. A poller re-judges ONE night per poll, so the ORDER is the whole remedy.
+
+    `code_moved` compares the stored commit over a 16-file closure, so nearly any deploy makes every night
+    in the window stale at once. The caller walks oldest first, which left the newest night about 14 h
+    behind. A stored UNKNOWN or FAIL is the verdict a judge fix is most likely to move, so it goes first."""
+    captures = tmp_path / "captures"
+    for name, status in (("2026-09-16", "PASS"), ("2026-09-17", "FAIL"), ("2026-09-19", "PASS")):
+        d = captures / name
+        d.mkdir(parents=True)
+        (d / sn.VERDICT_NAME).write_text(json.dumps({"status": status, "reason": None}))
+    (captures / "2026-09-18").mkdir()  # no verdict file at all: it cannot answer either
+    nights = ["2026-09-16", "2026-09-17", "2026-09-18", "2026-09-19"]
+    assert sn.REJUDGE_FIRST == frozenset({"UNKNOWN", "FAIL"})
+    assert sn.rejudge_order(str(captures), nights) == ["2026-09-18", "2026-09-17", "2026-09-19", "2026-09-16"]
+    # The list's own order decides nothing: the function sorts what it is handed.
+    assert sn.rejudge_order(str(captures), list(reversed(nights)))[0] == "2026-09-18"
+    assert sn.rejudge_order(str(captures), []) == []
+
+
+def test_A_VERDICT_THAT_WILL_NOT_PARSE_RANKS_WITH_THE_UNDECIDED_NIGHTS(tmp_path):
+    """A night whose verdict is truncated or absent is the other kind of night that cannot answer, and a
+    re-judge is what fixes it. A status this code does not know is NOT treated as undecided: it is an
+    answer, and inventing urgency for it would spend the budget on the wrong night."""
+    captures = tmp_path / "captures"
+    for name, body in (("2026-09-17", "{truncated"), ("2026-09-18", '{"status": "SHORTFALL"}')):
+        d = captures / name
+        d.mkdir(parents=True)
+        (d / sn.VERDICT_NAME).write_text(body)
+    assert sn.rejudge_order(str(captures), ["2026-09-17", "2026-09-18"]) == ["2026-09-17", "2026-09-18"]

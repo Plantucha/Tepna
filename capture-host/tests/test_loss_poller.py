@@ -385,7 +385,10 @@ def test_an_empty_captures_tree_publishes_nothing_rather_than_a_night_shaped_nul
 def test_a_verdict_older_judge_code_wrote_is_re_judged_one_night_per_poll(tmp_path, monkeypatch, caplog):
     """The 2026-10-09 defect: a settled night's data never changes, so its verdict stood after the judge was
     fixed. Two nights judged under OLD; the daemon restarts on NEW with the judge changed between them. Each
-    poll re-judges ONE night, the withdrawal says why, and once both carry NEW the poller stands down."""
+    poll re-judges ONE night, the withdrawal says why, and once both carry NEW the poller stands down.
+
+    The budget goes to the NEWEST night first (board 14000). The window walks oldest first, so walk order
+    put the night a reader asks about behind every older night in the window."""
     a, b = _night(tmp_path, "2026-09-17"), _night(tmp_path, "2026-09-18")
     monkeypatch.setattr(capture, "STATUS", {})
     monkeypatch.setattr(capture.diskguard, "active_nights", lambda c, s: set())
@@ -399,17 +402,40 @@ def test_a_verdict_older_judge_code_wrote_is_re_judged_one_night_per_poll(tmp_pa
     monkeypatch.setattr(capture.verdict, "commit_sha", lambda: "4e44e401")
     with caplog.at_level("INFO"):
         _poll_once(monkeypatch, tmp_path)
-    assert audits[2:] == ["2026-09-17"], "one re-judge per poll: each is a full audit in the daemon"
+    assert audits[2:] == ["2026-09-18"], "one re-judge per poll, and the NEWEST night takes the budget"
     why = capture.solid_night.CODE_MOVED.format(old="01d01d01", new="4e44e401")
     assert any(why in r.getMessage() for r in caplog.records)
-    w = json.loads((a / capture.solid_night.WITHDRAWN_NAME).read_text().splitlines()[-1])
+    w = json.loads((b / capture.solid_night.WITHDRAWN_NAME).read_text().splitlines()[-1])
     assert w["reason"] == why and w["replaced_by"]["commit"] == "4e44e401"
     _poll_once(monkeypatch, tmp_path)
-    assert audits[3:] == ["2026-09-18"]
-    wb = [json.loads(ln) for ln in (b / capture.solid_night.WITHDRAWN_NAME).read_text().splitlines()]
-    assert [w["reason"] for w in wb] == [why], wb
+    assert audits[3:] == ["2026-09-17"]
+    wa = [json.loads(ln) for ln in (a / capture.solid_night.WITHDRAWN_NAME).read_text().splitlines()]
+    assert [w["reason"] for w in wa] == [why], wa
     _poll_once(monkeypatch, tmp_path)
     assert audits[4:] == [], "both nights carry the running commit now: nothing is re-judged"
+
+
+def test_a_stored_UNKNOWN_or_FAIL_is_RE_JUDGED_BEFORE_a_PASS(tmp_path, monkeypatch):
+    """Board 14000. The budget is ONE night per poll, so the order IS the remedy. A stored PASS is the
+    verdict a judge fix is least likely to move, so an UNKNOWN or a FAIL goes first, newest inside a rank."""
+    a, b = _night(tmp_path, "2026-09-17"), _night(tmp_path, "2026-09-18")
+    monkeypatch.setattr(capture, "STATUS", {})
+    monkeypatch.setattr(capture.diskguard, "active_nights", lambda c, s: set())
+    audits = []
+    monkeypatch.setattr(capture.loss_audit, "write_night", _audit_writer(audits))
+    monkeypatch.setattr(capture.solid_night, "_moved", {})
+    monkeypatch.setattr(capture.solid_night._bid, "_git", lambda *a, **k: "capture-host/solid_night_inputs.py")
+    monkeypatch.setattr(capture.verdict, "commit_sha", lambda: "01d01d01")
+    _poll_once(monkeypatch, tmp_path)
+    assert audits == ["2026-09-17", "2026-09-18"]
+    for d, st in ((a, "FAIL"), (b, "PASS")):
+        vp = d / capture.solid_night.VERDICT_NAME
+        obj = json.loads(vp.read_text())  # the real judge wrote it, so the provenance commit stays
+        obj["status"] = st
+        vp.write_text(json.dumps(obj))
+    monkeypatch.setattr(capture.verdict, "commit_sha", lambda: "4e44e401")
+    _poll_once(monkeypatch, tmp_path)
+    assert audits[2:] == ["2026-09-17"], "the older FAIL takes the budget before the newer PASS"
 
 
 def test_a_config_edit_that_changes_the_expected_devices_re_judges_the_night_once(tmp_path, monkeypatch, caplog):

@@ -64,6 +64,70 @@ def test_active_nights_flags_only_recently_written(tmp_path):
     assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}
 
 
+def test_a_STALLS_row_filed_INTO_a_night_is_NOT_night_activity(tmp_path):
+    """Board 14000, 2026-12-07. The stall sampler files a row into the night it sampled, so counting that
+    write as activity made the write its own evidence: one row kept a FINISHED night active, which kept
+    it off the archive and the prune list, and the next stall landed in the same finished night.
+
+    The set is pinned to the audit side's own constant, because diskguard imports nothing from there."""
+    import loss_audit
+
+    assert diskguard.NOT_ACTIVITY == frozenset({loss_audit.STALLS_FILE})
+    cap = tmp_path / "captures"
+    _mk_nights(str(cap), ["2026-07-18", "2026-07-19"])
+    (cap / "2026-07-18" / loss_audit.STALLS_FILE).write_text('{"lag_ms":900}\n')
+    (cap / "2026-07-19" / "live.txt").write_text("x")
+    now = os.path.getmtime(cap / "2026-07-19" / "live.txt") + 1
+    assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}
+
+
+def test_a_fresh_file_LISTED_AFTER_the_stall_row_still_marks_the_night_active(tmp_path, monkeypatch):
+    """The skip continues the scan; it does not end it. `os.listdir` order is arbitrary, so this test
+    fixes it with the stall row first. A `break` there reads a night as settled while a device writes
+    into it, and this set is the protect-list the archive and retention read."""
+    import loss_audit
+
+    cap = tmp_path / "captures"
+    _mk_nights(str(cap), ["2026-07-19"])
+    (cap / "2026-07-19" / loss_audit.STALLS_FILE).write_text('{"lag_ms":900}\n')
+    (cap / "2026-07-19" / "live.txt").write_text("x")
+    real = os.listdir
+    monkeypatch.setattr(diskguard.os, "listdir", lambda d: sorted(real(d), key=lambda f: f != loss_audit.STALLS_FILE))
+    now = os.path.getmtime(cap / "2026-07-19" / "live.txt") + 1
+    assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}
+
+
+def test_a_write_EXACTLY_settle_sec_old_is_NOT_activity(tmp_path):
+    """The bound is strict, and the injected clock makes the boundary exact rather than raced. At
+    exactly `settle_sec` the newest write is as old as the window, so the night has settled."""
+    cap = tmp_path / "captures"
+    _mk_nights(str(cap), ["2026-07-19"])
+    p = cap / "2026-07-19" / "live.txt"
+    p.write_text("x")
+    t = 1765000000
+    os.utime(p, (t, t))
+    assert diskguard.active_nights(str(cap), 600.0, _now=lambda: t + 600.0) == set()
+    assert diskguard.active_nights(str(cap), 600.0, _now=lambda: t + 599.5) == {"2026-07-19"}
+
+
+def test_a_night_that_VANISHED_mid_scan_does_not_END_the_scan(tmp_path, monkeypatch):
+    """`continue`, never `break`. One dir removed between the listing and the read would otherwise hide
+    every later night's activity, and an active night read as settled is one retention may delete."""
+    cap = tmp_path / "captures"
+    _mk_nights(str(cap), ["2026-07-18", "2026-07-19"])
+    (cap / "2026-07-19" / "live.txt").write_text("x")
+    real = os.listdir
+
+    def listdir(d):
+        if d.endswith("2026-07-18"):
+            raise FileNotFoundError(d)
+        return real(d)
+
+    monkeypatch.setattr(diskguard.os, "listdir", listdir)
+    now = os.path.getmtime(cap / "2026-07-19" / "live.txt") + 1
+    assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}
+
+
 def test_active_nights_cross_midnight_returns_both(tmp_path):
     cap = tmp_path / "captures"
     _mk_nights(str(cap), ["2026-07-18", "2026-07-19"])
