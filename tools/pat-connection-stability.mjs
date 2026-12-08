@@ -361,7 +361,14 @@ function main() {
       console.log('assumption is doing real work and is wrong; well under it means the assumption holds.');
     }
   } else console.log('\nno connection scored — nothing measured, and that is not a pass.');
-  console.log(`\npopulation: ${population.status} — ${population.population.checked} night(s) covered of ${population.population.eligible}` + (population.reason ? `\n  ${population.reason}` : ''));
+  /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+     `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+     counts the nights that STAYED in the root between the two snapshots, and never the nights this
+     run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+  console.log(
+    `\nroot stability: ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s) stayed in the root through the run` +
+      (population.reason ? `\n  ${population.reason}` : '')
+  );
   console.log(`offered but not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
   /* §🧾 NAMES THE OBJECT AS THE API and the prose as the explanation. This run published the
      sentence and kept the object to itself, so no reader could take the population machine-readably

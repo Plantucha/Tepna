@@ -297,7 +297,13 @@ function main() {
   const pick = (k, which) => solved.map((r) => r[which][k]).filter((x) => x != null && x > 0);
   console.log('\n  ' + '─'.repeat(94));
   console.log(`  solved ${solved.length} / ${rows.length} night(s)${skipped.length ? ` · ${skipped.length} skipped` : ''}`);
-  console.log(`  population: ${population.status} — ${population.population.checked} night(s) covered of ${population.population.eligible}${population.reason ? ` · ${population.reason}` : ''}`);
+  /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+     `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+     counts the nights that STAYED in the root between the two snapshots, and never the nights this
+     run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+  console.log(
+    `  root stability: ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s) stayed in the root through the run${population.reason ? ` · ${population.reason}` : ''}`
+  );
   if (!solved.length) return;
   const noConf = solved.filter((r) => !r.hasConf).length;
   if (noConf)

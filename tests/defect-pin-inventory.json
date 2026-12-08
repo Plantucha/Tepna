@@ -217,6 +217,13 @@
       "mechanism": "expected-value",
       "reaimed": null,
       "why": "It asserted sentinelRejected/sentinelKept == 0 on a wrist layout that runs no sentinel pass; it now asserts null, which is what says no pass ran."
+    },
+    {
+      "file": "tests/dex-tests.js",
+      "quote": "/* This leg used to assert the printer's old lead, `population: ` plus",
+      "mechanism": "expected-value",
+      "reaimed": "2026-12-08",
+      "why": "It counted the printer's old lead `population: ` plus a template hole, which led a stability figure with a coverage word; it now counts the one `root stability: ` lead."
     }
   ]
 }

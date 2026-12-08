@@ -1008,7 +1008,11 @@ if (IS_CLI && argv.includes('--verdict-sample')) {
      the rows this run scored, and a short difference stops it. */
   coverageIdentity({ nights }, coveredRows, unscored);
   const popLine =
-    `population: ${population.status} — ${population.population.checked} night(s) covered of ${population.population.eligible}` +
+    /* A STABILITY VERDICT IS NOT A COVERAGE FIGURE (residue
+       `2026-12-08-nine-tools-print-a-stability-verdict-as-a-coverage-figure`). `populationVerdict`
+       counts the nights that STAYED in the root between the two snapshots, and never the nights this
+       run covered. `tools/tch-multinight.mjs` carries the first repair of this sentence. */
+    `root stability: ${population.status} — ${population.population.checked} of ${population.population.eligible} night(s) stayed in the root through the run` +
     (ONLY ? ` · --night ${ONLY} left ${popBefore.n - nights.length} offered night(s) unread` : '') +
     (population.reason ? `\n  ${population.reason}` : '');
 
