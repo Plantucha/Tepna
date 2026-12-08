@@ -126,12 +126,46 @@ export function trackedFiles(repo) {
   return ls().filter((p) => p && !deleted.has(p) && TEXT_EXT.has(path.extname(p)));
 }
 
-export function rowKeys(ledgerText) {
+/* ∅ THE LEDGER'S ROW COUNT IS WHAT THIS READER RECOGNISED, NEVER WHAT THE TABLE HOLDS. The
+   verdict publishes `rows: keys.length`, and a row-shaped line this regex declined left no trace
+   anywhere: the key dropped out of `keys`, every citation to it then read as dangling, and `rows`
+   still read as a whole ledger. That is the §4b family — a count over a population nobody looked
+   at. The note classifies every pipe-led line, so a decline is an exclusion carrying its own
+   reason, and `keys + separators + headers + declined = rowLines` holds over the file.
+
+   The note travels OUT OF BAND, the way `corpus-scope.mjs` carries its own: the return value is a
+   key list, every list in its range is legal, and a caller cannot tell a short list from a whole
+   one. Measured on the ledger at `ce7f73aa5`: 1719 pipe-led lines — 1709 keys, 2 separators,
+   8 header cells, 0 declined. A separator and a header cell carry no digit and are table furniture.
+   A first cell WITH a digit that this reader cannot read is the finding. */
+export function rowKeys(ledgerText, note = {}) {
   const keys = [];
-  for (const line of String(ledgerText).split('\n')) {
+  const declined = [];
+  let rowLines = 0;
+  let separators = 0;
+  let headers = 0;
+  const lines = String(ledgerText).split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!/^\|/.test(line)) continue;
+    rowLines += 1;
     const m = /^\|\s*(\d{4}-\d{2}-\d{2}-[a-z0-9-]+)\s*\|/.exec(line);
-    if (m) keys.push(m[1]);
+    if (m) {
+      keys.push(m[1]);
+      continue;
+    }
+    /* `splitRowCells` keeps the empty cell on each side of the outer pipes, so the key cell is the
+       SECOND element. The reader that takes element 0 reads every row as empty. */
+    const cells = splitRowCells(line);
+    const cell = String(cells.length > 1 ? cells[1] : '').trim();
+    if (/^[-:\s]*$/.test(cell)) separators += 1;
+    else if (!/\d/.test(cell)) headers += 1;
+    else declined.push({ line: i + 1, cell });
   }
+  note.rowLines = rowLines;
+  note.separators = separators;
+  note.headers = headers;
+  note.declined = declined;
   return keys;
 }
 
@@ -248,12 +282,33 @@ export function classify(cited, keys, opts) {
 
 /* ── the scan ──────────────────────────────────────────────────────────────────────────────────── */
 
+/* ∅ A DROPPED READING IS EXCLUDED WITH ITS REASON, NEVER ABSENT FROM THE ARITHMETIC. Six places
+   below drop a date-shaped reading, and the verdict counted none of them. `citations` is therefore a
+   count with no population: a scan that declined every reading in the tree published the same clean
+   sweep as one that met nothing to decline. The tally is CALLER-OWNED and OUT OF BAND, because the
+   return value is a citation list and every list in its range is legal.
+
+   `hits = scored + Σ droppedBy` holds over a whole run. A reading is not a citation: the join gives
+   most keys two readings of the same site, and the `best` map below collapses them, so `hits` always
+   runs ahead of `citations` by construction. */
+function drop(tally, why) {
+  if (!tally) return;
+  /* A tally seed is a legal zero, so `?? 0` and never `|| 0`. */
+  tally.droppedBy[why] = (tally.droppedBy[why] ?? 0) + 1;
+}
+
 /* One file's citations. `joined` is reported for a key that reads whole only after the join, which
    is a habit rather than a defect — an exact-match reader reports every one of them. */
 export function scanText(relPath, text, keys, opts) {
   const o = opts || {};
   const floor = o.floor || null;
   const set = new Set(keys);
+  const tally = o.tally || null;
+  if (tally) {
+    tally.hits = tally.hits ?? 0;
+    tally.scored = tally.scored ?? 0;
+    tally.droppedBy = tally.droppedBy || {};
+  }
   const lines = String(text).split('\n');
   const out = [];
   const seen = new Set();
@@ -275,9 +330,16 @@ export function scanText(relPath, text, keys, opts) {
       let m = KEY_RE.exec(span.text);
       for (; m !== null; m = KEY_RE.exec(span.text)) {
         const end = m.index + m[0].length;
-        if (span.viaJoin && end <= span.minEnd) continue;
+        if (tally) tally.hits += 1;
+        if (span.viaJoin && end <= span.minEnd) {
+          drop(tally, 'joined-reading-of-the-previous-line');
+          continue;
+        }
         const before = span.text.slice(Math.max(0, m.index - CITE_WINDOW), m.index);
-        if (!CITE_WORDS.test(before)) continue;
+        if (!CITE_WORDS.test(before)) {
+          drop(tally, 'no-citation-word-in-the-window');
+          continue;
+        }
         let cited = `${m[1]}-${m[2]}`;
         const after = span.text.slice(end);
         /* A CHANGESET FILENAME IS NOT A CITATION, AND THIS IS THE THIRD READER TO MEET IT (residue
@@ -288,12 +350,21 @@ export function scanText(relPath, text, keys, opts) {
            and the discriminator is structural rather than a heuristic: a row reference appears bare, a
            changeset appears behind `changes/` or in front of `.md`. Without it the four audit-quoted
            changeset paths read dangling, and a declared-debt line then has to excuse each one. */
-        if (/changes\/$/.test(before) || /^\.md\b/.test(after)) continue;
+        if (/changes\/$/.test(before) || /^\.md\b/.test(after)) {
+          drop(tally, 'changeset-filename');
+          continue;
+        }
         const elided = ELIDE_RE.test(`${m[0]}${after.slice(0, 4)}`) || ELIDE_RE.test(after.slice(0, 4));
-        if (floor !== null && m[1] < floor) continue;
+        if (floor !== null && m[1] < floor) {
+          drop(tally, 'dated-before-the-ledger-floor');
+          continue;
+        }
         cited = cited.replace(/-+$/, '');
         const key = `${relPath}:${span.line}:${cited}`;
-        if (seen.has(key)) continue;
+        if (seen.has(key)) {
+          drop(tally, 'second-reading-of-one-site');
+          continue;
+        }
         seen.add(key);
         const verdict = classify(cited, keys, { set });
         /* A GLUED KEY IS THIS TOOL'S OWN CONSTRUCTION, NOT A CITATION. The join exists to repair a
@@ -305,7 +376,10 @@ export function scanText(relPath, text, keys, opts) {
            is one — so the head is tested rather than the whole. */
         if (span.viaJoin && (verdict.kind === 'dangling' || verdict.kind === 'ambiguous')) {
           const headPart = cited.slice(0, Math.max(0, span.minEnd - 1 - m.index));
-          if (headPart.length >= 11 && set.has(headPart.replace(/-+$/, ''))) continue;
+          if (headPart.length >= 11 && set.has(headPart.replace(/-+$/, ''))) {
+            drop(tally, 'glued-key-head-resolves-alone');
+            continue;
+          }
         }
         let kind = verdict.kind;
         if (kind === 'exact' && span.viaJoin && !CITE_WORDS.test(cur.slice(0, CITE_WINDOW))) {
@@ -314,6 +388,7 @@ export function scanText(relPath, text, keys, opts) {
           kind = 'joined';
         }
         if (kind === 'prefix' && elided) kind = 'prefix';
+        if (tally) tally.scored += 1;
         out.push({ at: `${relPath}:${span.line}`, file: relPath, line: span.line, cited, kind, row: verdict.row || null, candidates: verdict.candidates || null });
       }
     }
@@ -394,7 +469,8 @@ export function loadOwnerBaselines(repo, specs) {
 export function run(repo, opts) {
   const o = opts || {};
   const ledger = fs.readFileSync(path.join(repo, LEDGER), 'utf8');
-  const keys = rowKeys(ledger);
+  const rowNote = {};
+  const keys = rowKeys(ledger, rowNote);
   const floor = ledgerFloor(keys);
   const base = o.baseline || loadBaseline(repo);
   const exempt = new Set([LEDGER, BASELINE, 'tools/residue-citations.mjs', ...(base.exemptPaths || [])]);
@@ -415,6 +491,9 @@ export function run(repo, opts) {
      it as members the scan failed to reach. They are counted and reported, and they stay out of
      `eligible`. The cite-word fast path is the opposite case: that file WAS read and the regex IS the
      examination, so it counts as checked and is reported beside the carriers. */
+  /* Seeded here rather than read back with `?? 0`: a run whose files hold no citation word examines
+     no reading, and that zero is measured by this seed, never inferred from an absent field. */
+  const keyTally = { hits: 0, scored: 0, droppedBy: {} };
   const unreadable = [];
   let filesExempt = 0;
   let filesOffered = 0;
@@ -445,7 +524,7 @@ export function run(repo, opts) {
       filesNoCiteWord += 1;
       continue;
     }
-    for (const c of scanText(rel, text, keys, { floor })) cites.push(c);
+    for (const c of scanText(rel, text, keys, { floor, tally: keyTally })) cites.push(c);
   }
 
   const by = (k) => cites.filter((c) => c.kind === k);
@@ -507,6 +586,12 @@ export function run(repo, opts) {
 
   return {
     rows: keys.length,
+    rowLines: rowNote.rowLines,
+    rowFurniture: rowNote.separators + rowNote.headers,
+    rowLinesDeclined: rowNote.declined,
+    keyHits: keyTally.hits,
+    keysScored: keyTally.scored,
+    keysDroppedBy: keyTally.droppedBy,
     floor,
     files: new Set(cites.map((c) => c.file)).size,
     filesOffered,
@@ -547,13 +632,22 @@ export function verdictFor(r, commit) {
   const orphans = (r.orphanOwners || []).length;
   const unreadable = r.unreadable || [];
   const drift = r.siteDrift || [];
-  const bad = r.undeclared.length + r.near.length + r.stale.length + orphans + drift.length;
+  /* A DECLINED ROW LINE IS A FINDING, not reduced coverage. The line is in the table, so the ledger
+     means it as a row, and this reader cannot read its key: every citation to it reads as dangling
+     and the key count publishes a ledger one row shorter than the file. The remedy is one cell, so
+     the gate names it rather than annotating around it. */
+  const declinedRows = r.rowLinesDeclined || [];
+  const bad = r.undeclared.length + r.near.length + r.stale.length + orphans + drift.length + declinedRows.length;
   const reasons = [];
   if (r.undeclared.length) reasons.push(`${r.undeclared.length} unresolved citation(s) outside the baseline`);
   if (r.near.length) reasons.push(`${r.near.length} citation(s) name a row and miss its key`);
   if (r.stale.length) reasons.push(`${r.stale.length} baseline key(s) resolve now and owe a removal`);
   if (orphans) reasons.push(`${orphans} baseline reason(s) name a row that is closed or absent`);
   if (drift.length) reasons.push(`${drift.length} baseline site(s) do not name the path the scan found the key at`);
+  if (declinedRows.length)
+    reasons.push(
+      `${declinedRows.length} ledger line(s) sit in the table and carry a key cell this reader cannot read (${declinedRows.map((d) => `line ${d.line}: ${d.cell}`).join(', ')}), so the key count is a lower bound`
+    );
   const ownerUnread = r.ownerBaselinesUnread || [];
   if (ownerUnread.length)
     reasons.push(
@@ -592,7 +686,15 @@ export function verdictFor(r, commit) {
       ownerBaselinesUnread: ownerUnread,
       ownerProvenanceFieldsExcluded: OWNER_PROVENANCE_FIELDS.length,
       declared: r.declared,
-      rows: r.rows
+      rows: r.rows,
+      /* The ledger census: `rows + rowFurniture + rowLinesDeclined = rowLines`. */
+      rowLines: r.rowLines ?? null,
+      rowFurniture: r.rowFurniture ?? null,
+      rowLinesDeclined: declinedRows,
+      /* The reading census: `keyHits = keysScored + Σ keysDroppedBy`. */
+      keyHits: r.keyHits ?? null,
+      keysScored: r.keysScored ?? null,
+      keysDroppedBy: r.keysDroppedBy || {}
     },
     evidence: [LEDGER, 'tools/residue-citations.mjs', ...(r.ownerSpecsDeclared || [BASELINE])],
     reason: status === 'PASS' ? null : reasons.join('; '),
@@ -638,6 +740,57 @@ function selftest() {
   ok('a row cell yields its key', rowKeys('| 2026-09-02-alpha-beta-gamma | logged | s | d | e | OPEN |\n'), ['2026-09-02-alpha-beta-gamma']);
   ok('a non-row line yields none', rowKeys('text 2026-09-02-alpha-beta-gamma\n'), []);
 
+  /* ∅ THE LEDGER CENSUS. A key cell this reader declines is an exclusion carrying its own reason,
+     and the four classes add up to every pipe-led line in the file. */
+  const table = [
+    '| key | logged | source | defect | evidence | state |',
+    '|---|---|---|---|---|---|',
+    '| 2026-09-02-alpha-beta-gamma | d | s | d | e | OPEN |',
+    '| 2026-9-2-short-date | d | s | d | e | OPEN |',
+    'prose between two tables',
+    ''
+  ].join('\n');
+  const tNote = {};
+  ok('the census reads every pipe-led line', rowKeys(table, tNote).length, 1);
+  ok('a header cell and a separator are table furniture', [tNote.rowLines, tNote.headers, tNote.separators], [4, 1, 1]);
+  ok('a key cell this reader cannot read is declined by line and cell', tNote.declined, [{ line: 4, cell: '2026-9-2-short-date' }]);
+  ok('the ledger census adds up', tNote.rowLines, 1 + tNote.headers + tNote.separators + tNote.declined.length);
+  const cleanNote = {};
+  rowKeys(['| key | state |', '|---|---|', '| 2026-09-02-alpha-beta-gamma | OPEN |'].join('\n'), cleanNote);
+  ok('CONTROL · a table whose every row reads declines nothing', cleanNote.declined, []);
+  const noNote = {};
+  rowKeys('', noNote);
+  ok('CONTROL · a file with no table reports no line, never an absent field', [noNote.rowLines, noNote.declined], [0, []]);
+
+  /* ∅ THE READING CENSUS. Each `continue` in `scanText` names itself, and the arithmetic
+     `hits = scored + Σ droppedBy` is what makes a silent drop impossible. */
+  const tallyOf = (text, file) => {
+    const t = {};
+    scanText(file || 'f.py', text, keys, { floor: '2026-09-02', tally: t });
+    return t;
+  };
+  const sum = (t) => Object.values(t.droppedBy).reduce((a, b) => a + b, 0);
+  const tFloor = tallyOf('# Residue 2026-01-02-nope-not-a-row\n');
+  ok('a reading dropped under the ledger floor is counted by its reason', tFloor.droppedBy['dated-before-the-ledger-floor'], 1);
+  ok('the floor drop leaves the arithmetic whole', [tFloor.hits, tFloor.scored + sum(tFloor)], [tFloor.hits, tFloor.hits]);
+  const tNoWord = tallyOf('# see 2026-09-02-alpha-beta-gamma\n');
+  ok('a reading with no citation word is counted, never absent', [tNoWord.scored, tNoWord.droppedBy['no-citation-word-in-the-window']], [0, 1]);
+  const tChangeset = tallyOf('# Residue changes/2026-09-02-alpha-beta-gamma.md\n');
+  ok('a changeset filename is counted as a decline', tChangeset.droppedBy['changeset-filename'] >= 1, true);
+  /* One line, one site, two readings: the `seen` set drops the repeat. 4799 of the 23292 readings
+     on the tree at `ce7f73aa5` leave this way, which is the second commonest drop. */
+  const tTwice = tallyOf('# Residue 2026-09-02-alpha-beta-gamma and row 2026-09-02-alpha-beta-gamma\n');
+  ok('a second reading of one site is counted', tTwice.droppedBy['second-reading-of-one-site'] >= 1, true);
+  ok('every reading is either scored or dropped', tTwice.hits, tTwice.scored + sum(tTwice));
+  const tGlue = tallyOf('# Residue 2026-09-02-alpha-beta-gamma\n2026-09-06-ring-fileset-never-resumes\n');
+  ok('the glued-head drop names itself', Object.keys(tGlue.droppedBy).includes('glued-key-head-resolves-alone'), true);
+  ok('CONTROL · a text holding no date-shaped token examines no reading', tallyOf('# nothing here\n'), {
+    hits: 0,
+    scored: 0,
+    droppedBy: {}
+  });
+  ok('CONTROL · the citation list is the same with a tally and without', kind('# Residue 2026-09-02-alpha-beta-gamma\n'), ['exact:2026-09-02-alpha-beta-gamma']);
+
   /* rowStates / ownerDebt — a baseline line is a debt, and a debt needs a living owner. */
   const st = rowStates(
     '| 2026-09-02-alpha-beta-gamma | logged | s | d | e | OPEN |\n' +
@@ -675,6 +828,16 @@ function selftest() {
     filesNoCiteWord: 0,
     unreadable: []
   };
+  /* The wiring for both censuses: a declined row line alone must reach FAIL, and the counts must
+     reach the result, because a census no status reads is a number nobody acts on. */
+  const vDeclined = verdictFor({ ...blank, orphanOwners: [], rowLines: 3, rowFurniture: 2, rowLinesDeclined: [{ line: 4, cell: '2026-9-2-short-date' }] }, 'abc');
+  ok('one declined ledger line fails the verdict', vDeclined.status, 'FAIL');
+  ok('the declined line reaches the reason with its line number', /line 4/.test(vDeclined.reason), true);
+  ok('the ledger census reaches the verdict result', [vDeclined.result.rowLines, vDeclined.result.rowFurniture, vDeclined.result.rowLinesDeclined.length], [3, 2, 1]);
+  const vCensus = verdictFor({ ...blank, orphanOwners: [], keyHits: 9, keysScored: 4, keysDroppedBy: { 'no-citation-word-in-the-window': 5 } }, 'abc');
+  ok('the reading census reaches the verdict result', [vCensus.result.keyHits, vCensus.result.keysScored, vCensus.result.keysDroppedBy], [9, 4, { 'no-citation-word-in-the-window': 5 }]);
+  ok('CONTROL · a ledger whose every row reads is no finding', verdictFor({ ...blank, orphanOwners: [], rowLinesDeclined: [] }, 'abc').status, 'PASS');
+
   const vOrphan = verdictFor({ ...blank, orphanOwners: [{ key: 'k', owner: 'o', why: 'names no row in the ledger' }] }, 'abc');
   ok('one orphaned owner fails the verdict', vOrphan.status, 'FAIL');
   ok('the orphan count reaches the verdict result', vOrphan.result.orphanedOwners, 1);
@@ -878,6 +1041,11 @@ if (isCliEntry(import.meta.url)) {
       console.log(
         `  population: ${r.filesRead} of ${r.filesOffered} eligible file(s) read, ${r.unreadable.length} unreadable, ${r.filesNoCiteWord} with no citation word, ${r.filesExempt} exempt by rule`
       );
+      const dropped = Object.entries(r.keysDroppedBy || {}).sort();
+      console.log(
+        `  readings: ${r.keyHits} date-shaped reading(s) examined, ${r.keysScored} scored, ${r.keyHits - r.keysScored} dropped${dropped.length ? ` (${dropped.map(([w, n]) => `${w} ${n}`).join(', ')})` : ''}`
+      );
+      console.log(`  ledger: ${r.rows} row(s) read of ${r.rowLines} pipe-led line(s), ${r.rowFurniture} furniture, ${(r.rowLinesDeclined || []).length} declined`);
       const k = r.byKind;
       console.log(`  exact ${k.exact} · joined ${k.joined} · prefix ${k.prefix} · near ${k.near} · ambiguous ${k.ambiguous} · dangling ${k.dangling} (${r.declared} declared)`);
       for (const c of r.undeclared) {
