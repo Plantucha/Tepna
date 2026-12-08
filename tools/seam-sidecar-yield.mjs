@@ -24,19 +24,84 @@
 // difference IS the number of boundaries that reached an examined population, and the criterion is
 // that none is left out.
 //
+// THE SIDECARS ARE NOT THE POPULATION. A census that walks `*SEAMS.txt` cannot see a capture stream
+// that carries no sidecar, so a stream the writer never fed was absent from every count and the
+// headline read as a complete census (report 458.1). The walk therefore returns the streams as well,
+// and a stream of a seam-fed kind with no sidecar beside it holds a PASS to UNKNOWN by name.
+//
 // §∅: a file whose companion stream is absent or unreadable is EXCLUDED by name. It is never counted
 // as a file with zero unexamined boundaries, because a sidecar we could not place against its stream
 // has told us nothing about its population.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, openSync, readSync, closeSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { existsSync, openSync, readSync, closeSync, statSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { makeVerdict, printVerdict } from './verdict-emit.mjs';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { collapseHome } from './home-paths.mjs';
 
 const BOUND_DEFAULT_MS = 60000;
+
+/* ── WHICH STREAMS ARE OWED A SIDECAR, from the writer's own declaration ─────────────────────────
+   `SEAM_FED_WRITERS` (capture-host/writers.py) names the ten entry points that carry a device clock,
+   and `capture-host/tests/test_seam_sidecar.py` holds that tuple to the feed. The population below
+   is read from it, never from the sidecars a corpus happens to hold: a set derived from the sample
+   cannot name a kind whose sidecar is absent EVERYWHERE, which is the strongest form of the question
+   (measured 2026-12-08 over the local corpus: GYRO, MAG, PLETHA and PPG2W are declared fed and carry
+   not one sidecar).
+
+   ⚠️ THE TAG IS NOT THE WRITER'S NAME UPPER-CASED. `capture_filename` writes `<…>_<STREAM>.<ext>`
+   from the writer's own stream token (`:744`), which makes nine of the ten tags the token in capital
+   letters — and `write_muse` is the tenth: capture.py opens it as
+   `StreamWriter(_path('raw', 'txt'), 'muse', …)`, so the headband's file reads `…_RAW.txt`. A map
+   built by upper-casing the names would hunt for a `_MUSE.txt` no night holds, and every headband
+   stream would read as a kind outside this question. */
+const SEAM_FED_TAG_BY_WRITER = {
+  write_ecg: 'ECG',
+  write_acc: 'ACC',
+  write_pletha: 'PLETHA',
+  write_ppg: 'PPG',
+  write_ppg2w: 'PPG2W',
+  write_gyro: 'GYRO',
+  write_mag: 'MAG',
+  write_ppi: 'PPI',
+  write_hr: 'HR',
+  write_muse: 'RAW'
+};
+const WRITERS_PY = fileURLToPath(new URL('../capture-host/writers.py', import.meta.url));
+
+/**
+ * The stream tags a sidecar is owed, held to `SEAM_FED_WRITERS` in `writersPy`.
+ *
+ * A writer added to that tuple with no tag here is NAMED and holds the verdict: the tool would
+ * otherwise read a whole stream kind as outside the question, silently, which is the one outcome a
+ * declared set exists to prevent.
+ */
+export function seamFedTags(writersPy = WRITERS_PY) {
+  const all = Object.values(SEAM_FED_TAG_BY_WRITER).sort();
+  let src;
+  try {
+    src = readFileSync(writersPy, 'utf8');
+  } catch {
+    return { tags: all, source: 'declared-map', writers: [], undeclaredWriters: [], reason: "capture-host/writers.py is not beside this tool, so the tag set is this tool's own declaration" };
+  }
+  /* ANCHORED AT A LINE START: a prose mention of the tuple inside a comment would otherwise answer
+     for the tuple itself, and the first match wins. */
+  const m = src.match(/^SEAM_FED_WRITERS = \(([^)]*)\)/m);
+  const writers = m ? [...m[1].matchAll(/"(write_[a-z0-9_]+)"/g)].map((x) => x[1]) : [];
+  if (!writers.length) return { tags: all, source: 'declared-map', writers: [], undeclaredWriters: [], reason: "writers.py names no seam-fed writer, so the tag set is this tool's own declaration" };
+  const undeclaredWriters = writers.filter((w) => !(w in SEAM_FED_TAG_BY_WRITER)).sort();
+  const tags = [...new Set(writers.filter((w) => w in SEAM_FED_TAG_BY_WRITER).map((w) => SEAM_FED_TAG_BY_WRITER[w]))].sort();
+  return {
+    tags,
+    source: 'writers.py',
+    writers,
+    undeclaredWriters,
+    reason: undeclaredWriters.length ? `${undeclaredWriters.length} seam-fed writer(s) carry no stream tag in this tool: ${undeclaredWriters.join(', ')}` : null
+  };
+}
 
 // `fix(capture-host): a resumed seam sidecar examines the reconnect boundary` (#2902, 8f19897eb,
 // 2026-09-22). Before it, a resumed sidecar stored its first sample and judged nothing, so EVERY
@@ -62,24 +127,37 @@ function captureDay(path) {
 }
 
 /**
- * Every `*SEAMS.txt` under `root`, found by `find` so a deep corpus tree costs one process.
+ * Every `*.txt` under `root`, found by `find` so a deep corpus tree costs one process, split into
+ * the sidecars and the capture streams a sidecar could annotate.
  *
  * §4b: `find` exits non-zero when any part of the tree went unread, and it still prints everything
  * it did reach. Discarding that output turns a census of an UNKNOWN population into a census of no
  * population, reported as a clean one — so the rows are kept and the partial walk is named instead.
+ *
+ * THE STREAMS ARE WALKED BECAUSE A SIDECAR CENSUS CANNOT SEE A STREAM THAT HAS NONE (report 458.1).
+ * `<base>SEAMS.txt` and `<base>RUNS.txt` are the two sidecar names `writers.py` derives by rule
+ * (`:1287`, `:1552`), so what is left and carries a `_<KIND>.txt` tail is a capture stream.
  */
-function findSidecars(root) {
-  const r = spawnSync('find', [root, '-name', '*SEAMS.txt', '-type', 'f'], {
+function findTxt(root) {
+  const r = spawnSync('find', [root, '-name', '*.txt', '-type', 'f'], {
     encoding: 'utf8',
     maxBuffer: 1 << 26
   });
-  const files = String(r.stdout || '')
+  const all = String(r.stdout || '')
     .split('\n')
     .filter(Boolean)
     .sort();
+  const files = [];
+  const streams = [];
+  for (const f of all) {
+    const b = basename(f);
+    if (b.endsWith('SEAMS.txt')) files.push(f);
+    else if (!b.endsWith('RUNS.txt') && /_[A-Z0-9]+\.txt$/.test(b)) streams.push(f);
+  }
   const partial = r.status !== 0;
   return {
     files,
+    streams,
     partial,
     reason: partial ? `the walk exited ${r.status === null ? 'on a signal' : r.status}, so part of this tree went unread` : null
   };
@@ -156,7 +234,9 @@ function readSidecar(path) {
     boundMs: null,
     sessions: [],
     seamRows: 0,
-    maxStepMs: 0,
+    stepsRead: 0,
+    stepFieldUnreadable: 0,
+    maxStepMs: null,
     maxStepAt: null,
     malformed: 0
   };
@@ -185,8 +265,19 @@ function readSidecar(path) {
       continue;
     }
     out.seamRows++;
-    const step = Math.abs(Number(f[2]));
-    if (Number.isFinite(step) && step > out.maxStepMs) {
+    /* §∅ (report 458.2): `Number('')` is 0, so an EMPTY step field left `maxStepMs` at its 0 initial
+       value while `seamRows` rose, and the report below then read "the largest device step reads
+       0.000 ms" — a MEASURED zero, which is the opposite claim to an absent one. The maximum starts
+       at `null`, and a step raises it only when its own field parsed. An unparseable field is
+       counted by name rather than dropped. */
+    const raw = String(f[2] ?? '').trim();
+    const step = raw === '' ? Number.NaN : Math.abs(Number(raw));
+    if (!Number.isFinite(step)) {
+      out.stepFieldUnreadable++;
+      continue;
+    }
+    out.stepsRead++;
+    if (out.maxStepMs === null || step > out.maxStepMs) {
       out.maxStepMs = step;
       out.maxStepAt = f[0] || null;
     }
@@ -215,6 +306,7 @@ function newKind() {
     sessions: 0,
     seams: 0,
     examined: 0,
+    intervals: 0,
     boundaries: 0,
     boundariesExamined: 0,
     boundariesSinceFix: 0,
@@ -228,8 +320,9 @@ function newKind() {
  * The census over every `*SEAMS.txt` under `dirs`. Returns the report lines and the verdict rather
  * than printing either, so the selftest below drives every branch over a planted tree.
  */
-function census(dirs) {
+function census(dirs, writersPy = WRITERS_PY) {
   const files = [];
+  const streams = [];
   // A named root that does not exist, or one `find` could not walk in full, is NAMED. Skipping it
   // silently would let a typo read as a clean corpus with nothing to answer for.
   const rootStates = [];
@@ -238,13 +331,14 @@ function census(dirs) {
       rootStates.push({ root: collapseHome(d), state: 'absent', reason: 'the named root does not exist' });
       continue;
     }
-    const w = findSidecars(d);
+    const w = findTxt(d);
     rootStates.push({
       root: collapseHome(d),
       state: w.partial ? 'partial' : 'read',
       reason: w.reason
     });
     for (const f of w.files) files.push(f);
+    for (const f of w.streams) streams.push(f);
   }
   const rootsUnread = rootStates.filter((r) => r.state !== 'read').length;
 
@@ -254,15 +348,21 @@ function census(dirs) {
   let sessions = 0;
   let seamRows = 0;
   let examined = 0;
+  let intervals = 0;
   let boundaries = 0;
   let boundariesExamined = 0;
-  let maxStepMs = 0;
+  let stepsRead = 0;
+  let stepFieldUnreadable = 0;
+  let maxStepMs = null;
   let maxStepKind = null;
   let maxStepAt = null;
   let filesWithSeam = 0;
   let malformed = 0;
   let unplaceable = 0;
   let datedByMtime = 0;
+  let undated = 0;
+  let boundariesSinceFixByMtime = 0;
+  let boundariesUndated = 0;
   let filesSinceFix = 0;
   let boundariesSinceFix = 0;
   let boundariesExaminedSinceFix = 0;
@@ -286,6 +386,10 @@ function census(dirs) {
       continue;
     }
     const samples = compLines - hdr;
+    /* THE DENOMINATOR `examined` IS A SHARE OF (report 458.3). A stream of `samples` rows holds
+       `samples - 1` adjacent intervals, and the figure was computed here and never published, so a
+       reader met `examined 1,284,660` with nothing to read it against. */
+    const fileIntervals = Math.max(0, samples - 1);
     const S = sc.sessions.length;
     const ex = sc.sessions.reduce((a, s) => a + s.examined, 0);
     const sm = sc.sessions.reduce((a, s) => a + s.seams, 0);
@@ -309,24 +413,34 @@ function census(dirs) {
       continue;
     }
 
+    /* THE DATING BASIS DECIDES THE CRITERION POPULATION (report 458.4). A filename stamp is the
+       capture's own; an mtime is whatever last wrote the file, so a corpus copied without `-p` dates
+       every pre-fix night to today. A file this tool could not date at all is counted by name rather
+       than dropped, because `day === null` leaves it out of the since-fix population silently. */
     const cap = captureDay(path);
     const sinceFix = cap.day !== null && cap.day >= SEED_FIX_DAY;
     if (cap.source === 'mtime') datedByMtime++;
+    else if (cap.day === null) undated++;
+    if (cap.day === null) boundariesUndated += b;
 
     checked++;
     sessions += S;
     examined += ex;
+    intervals += fileIntervals;
     seamRows += sc.seamRows;
+    stepsRead += sc.stepsRead;
+    stepFieldUnreadable += sc.stepFieldUnreadable;
     boundaries += b;
     boundariesExamined += bExamined;
     if (sinceFix) {
       filesSinceFix++;
       boundariesSinceFix += b;
       boundariesExaminedSinceFix += bExamined;
+      if (cap.source === 'mtime') boundariesSinceFixByMtime += b;
     }
     malformed += sc.malformed;
     if (sm > 0 || sc.seamRows > 0) filesWithSeam++;
-    if (sc.maxStepMs > maxStepMs) {
+    if (sc.maxStepMs !== null && (maxStepMs === null || sc.maxStepMs > maxStepMs)) {
       maxStepMs = sc.maxStepMs;
       maxStepKind = kind;
       maxStepAt = sc.maxStepAt;
@@ -337,9 +451,10 @@ function census(dirs) {
     k.sessions += S;
     k.seams += sc.seamRows;
     k.examined += ex;
+    k.intervals += fileIntervals;
     k.boundaries += b;
     k.boundariesExamined += bExamined;
-    if (sc.maxStepMs > (k.maxStepMs ?? 0)) k.maxStepMs = sc.maxStepMs;
+    if (sc.maxStepMs !== null && (k.maxStepMs === null || sc.maxStepMs > k.maxStepMs)) k.maxStepMs = sc.maxStepMs;
     if (sinceFix) {
       k.filesSinceFix++;
       k.boundariesSinceFix += b;
@@ -351,13 +466,54 @@ function census(dirs) {
   const unexamined = boundaries - boundariesExamined;
   const unexaminedSinceFix = boundariesSinceFix - boundariesExaminedSinceFix;
 
+  /* ── THE STREAMS THAT CARRY NO SIDECAR (report 458.1) ──────────────────────────────────────────
+     The census above walks sidecars, so a stream the writer never gave one was absent from every
+     count, and "330 found, 321 measured, 9 excluded" read as a complete census of the question.
+     A kind that any sidecar in this corpus carries is DEMONSTRABLY seam-fed, by its own writer's
+     output (`SEAM_FED_WRITERS` in capture-host/writers.py names the ten entry points, and
+     `capture-host/tests/test_seam_sidecar.py` holds that set to the feed). A stream of such a kind
+     with no sidecar beside it therefore holds boundaries that reached no examined population here.
+     ∅ — this tool cannot tell that stream from a Polar Sensor Logger export, which never had a
+     sidecar to lose, so the gap holds a PASS to UNKNOWN and names the kinds rather than counting a
+     failure. The by-kind split below is what a later unit establishes provenance over. */
+  const annotated = new Set();
+  for (const f of files) {
+    const c = companionOf(f);
+    if (c) annotated.add(c);
+  }
+  const fed = seamFedTags(writersPy);
+  const fedKinds = new Set(fed.tags);
+  const uncoveredByKind = new Map();
+  let streamsAnnotated = 0;
+  for (const st of streams) {
+    if (annotated.has(st)) {
+      streamsAnnotated++;
+      continue;
+    }
+    const k = (basename(st).match(/_([A-Z0-9]+)\.txt$/) || [])[1] ?? 'unknown';
+    uncoveredByKind.set(k, (uncoveredByKind.get(k) ?? 0) + 1);
+  }
+  const streamsUnannotated = streams.length - streamsAnnotated;
+  const uncoveredFed = [...uncoveredByKind].filter(([k]) => fedKinds.has(k)).sort();
+  const uncoveredOther = [...uncoveredByKind].filter(([k]) => !fedKinds.has(k)).sort();
+  const uncoveredFedCount = uncoveredFed.reduce((a, [, n]) => a + n, 0);
+  /* A SIDECAR OF A KIND THE DECLARED SET DOES NOT HOLD proves the set short, not the file wrong. */
+  const sidecarKindsUndeclared = [...new Set(files.map(kindOf))].filter((k) => !fedKinds.has(k)).sort();
+
   const lines = [];
   lines.push(`▸ seam sidecars: ${files.length} found, ${checked} measured, ${excluded.length} excluded ` + `(${unplaceable} of them unplaceable against their stream)`);
+  lines.push(
+    `  capture streams: ${streams.length} walked · ${streamsAnnotated} carry a sidecar · ${streamsUnannotated} carry none, ` +
+      (uncoveredFedCount
+        ? `${uncoveredFedCount} of them of a kind this corpus proves seam-fed (${uncoveredFed.map(([k, n]) => `${n} ${k}`).join(' · ')})`
+        : 'none of them of a kind this corpus proves seam-fed')
+  );
+  if (uncoveredOther.length) lines.push(`  ⊘ outside this question: ${uncoveredOther.map(([k, n]) => `${n} ${k}`).join(' · ')} stream(s), of kinds no sidecar here covers`);
   for (const [kind, k] of [...byKind].sort()) {
     const un = k.boundaries - k.boundariesExamined;
     lines.push(
       `  ${kind.padEnd(8)} files ${String(k.files).padStart(4)} · sessions ${String(k.sessions).padStart(5)} ` +
-        `· examined ${String(k.examined).padStart(10)} · seam rows ${String(k.seams).padStart(4)} ` +
+        `· examined ${String(k.examined).padStart(10)} of ${String(k.intervals).padStart(10)} interval(s) · seam rows ${String(k.seams).padStart(4)} ` +
         `· boundaries ${String(k.boundaries).padStart(5)}, ${un} outside any examined population` +
         ` · since ${SEED_FIX_DAY}: ${k.boundariesSinceFix - k.boundariesExaminedSinceFix} of ` +
         `${k.boundariesSinceFix} outside, over ${k.filesSinceFix} file(s)` +
@@ -368,14 +524,22 @@ function census(dirs) {
     // §∅: with no seam row anywhere, there is no maximum — reporting 0 would read as a measured
     // 0 ms step, which is the opposite claim. Say that nothing was found instead.
     lines.push(
-      seamRows === 0
-        ? `  ${checked} measured file(s) carry NO seam row, so there is no largest device step to report`
+      stepsRead === 0
+        ? `  ${checked} measured file(s) carry no readable device step, so there is no largest step to report` +
+            (seamRows === 0 ? ' (no seam row at all)' : ` (${seamRows} seam row(s), ${stepFieldUnreadable} of them with an unreadable step field)`)
         : `  ${filesWithSeam} of ${checked} measured file(s) carry at least one seam row; ` +
             `the largest device step reads ${maxStepMs.toFixed(3)} ms` +
             (maxStepKind ? ` on a ${maxStepKind} stream` : '') +
-            (maxStepAt ? ` at ${String(maxStepAt).slice(0, 10)}` : '')
+            (maxStepAt ? ` at ${String(maxStepAt).slice(0, 10)}` : '') +
+            (stepFieldUnreadable ? ` · ${stepFieldUnreadable} seam row(s) carry no readable step` : '') +
+            ' — a diagnostic, outside the criterion, which binds on boundary counts alone'
     );
   }
+  if (datedByMtime > 0)
+    lines.push(
+      `  ⚠ dating: ${datedByMtime} measured file(s) carry no 14-digit stamp, so a MUTABLE mtime dates them · ${boundariesSinceFixByMtime} of their boundary interval(s) sit in the criterion population`
+    );
+  if (undated > 0) lines.push(`  ⚠ dating: ${undated} measured file(s) carry no date at all, so ${boundariesUndated} boundary interval(s) sit outside every dated population`);
   for (const r of rootStates.filter((x) => x.state !== 'read')) {
     lines.push(`  ⚠ root ${r.root} reads ${r.state}: ${r.reason}`);
   }
@@ -389,16 +553,31 @@ function census(dirs) {
   // A FAIL survives an incomplete walk, because one boundary outside every examined population is a
   // positive finding whatever else went unread. A PASS does not: no counterexample over a population
   // the tool could not enumerate is UNKNOWN, never a pass.
-  const status = checked === 0 ? 'NOT_RUN' : boundariesSinceFix === 0 ? 'NOT_RUN' : unexaminedSinceFix > 0 ? 'FAIL' : rootsUnread > 0 ? 'UNKNOWN' : 'PASS';
+  /* EVERY BLINDNESS THAT HOLDS A PASS, NAMED IN ONE LIST. An unread root was the only one of these
+     the status read; the stream with no sidecar and the mtime-dated night are the same shape — no
+     counterexample over a population the tool could not establish, which is UNKNOWN (reports 458.1
+     and 458.4). A FAIL still outranks them, because one boundary outside every examined population
+     is a positive finding whatever else went unread. */
+  const blind = [];
+  if (rootsUnread > 0) blind.push(`${rootsUnread} of ${rootStates.length} named root(s) could not be walked in full`);
+  if (fed.reason) blind.push(fed.reason);
+  if (sidecarKindsUndeclared.length) blind.push(`${sidecarKindsUndeclared.length} sidecar kind(s) sit outside the declared seam-fed set, so the set is short: ${sidecarKindsUndeclared.join(' · ')}`);
+  if (uncoveredFedCount > 0)
+    blind.push(`${uncoveredFedCount} capture stream(s) of a kind this corpus proves seam-fed carry no sidecar at all (${uncoveredFed.map(([k, n]) => `${n} ${k}`).join(' · ')})`);
+  if (boundariesSinceFixByMtime > 0)
+    blind.push(`${boundariesSinceFixByMtime} boundary interval(s) sit in the criterion population on a mutable mtime date, over ${datedByMtime} file(s) carrying no 14-digit stamp`);
+  if (boundariesUndated > 0) blind.push(`${boundariesUndated} boundary interval(s) sit on ${undated} file(s) this tool could not date at all`);
+
+  const status = checked === 0 ? 'NOT_RUN' : boundariesSinceFix === 0 ? 'NOT_RUN' : unexaminedSinceFix > 0 ? 'FAIL' : blind.length > 0 ? 'UNKNOWN' : 'PASS';
   const reason =
     checked === 0
-      ? `no seam sidecar could be placed against its companion stream over ${files.length} found under ${rootStates.length} named root(s), so nothing was examined (${unplaceable} unplaceable, ${excluded.length - unplaceable} excluded for another reason, ${rootsUnread} root(s) unread)`
+      ? `no seam sidecar could be placed against its companion stream over ${files.length} found under ${rootStates.length} named root(s), so nothing was examined (${unplaceable} unplaceable, ${excluded.length - unplaceable} excluded for another reason, ${rootsUnread} root(s) unread, ${streamsUnannotated} of ${streams.length} capture stream(s) carrying no sidecar)`
       : boundariesSinceFix === 0
         ? `no night recorded on or after ${SEED_FIX_DAY} carries a reconnect boundary, so the question has no population here — ${boundaries} earlier boundary interval(s) were read for context only`
         : unexaminedSinceFix > 0
           ? `${unexaminedSinceFix} reconnect boundary interval(s) of ${boundariesSinceFix} recorded since ${SEED_FIX_DAY} lie outside every examined population, so the emission is not proven on those nights`
-          : rootsUnread > 0
-            ? `every boundary recorded since ${SEED_FIX_DAY} reached an examined population, but ${rootsUnread} of ${rootStates.length} named root(s) could not be walked in full, so the population examined is not the population named`
+          : blind.length > 0
+            ? `every boundary recorded since ${SEED_FIX_DAY} reached an examined population, but the population examined is not the population named: ${blind.join(' · ')}`
             : null;
 
   const v = makeVerdict({
@@ -422,7 +601,21 @@ function census(dirs) {
             measured: checked,
             sessions,
             examined,
+            intervals,
+            streams: streams.length,
+            streamsAnnotated,
+            streamsUnannotated,
+            streamsUnannotatedSeamFedKind: uncoveredFedCount,
+            streamsUnannotatedByKind: Object.fromEntries(uncoveredFed),
+            streamsOutsideQuestionByKind: Object.fromEntries(uncoveredOther),
+            seamFedTags: fed.tags,
+            seamFedTagSource: fed.source,
+            seamFedWritersDeclared: fed.writers.length,
+            seamFedWritersWithNoTag: fed.undeclaredWriters,
+            sidecarKindsUndeclared,
             seamRows,
+            stepsRead,
+            stepFieldUnreadable,
             filesWithSeam,
             boundaries,
             boundariesExamined,
@@ -434,12 +627,20 @@ function census(dirs) {
             unexaminedBoundariesSinceFix: unexaminedSinceFix,
             unplaceableFiles: unplaceable,
             datedByMtime,
-            maxStepMs: seamRows > 0 ? maxStepMs : null,
-            maxStepKind: seamRows > 0 ? maxStepKind : null,
+            boundariesSinceFixByMtime,
+            undated,
+            boundariesUndated,
+            /* `maxStepMs` is a DIAGNOSTIC: the criterion binds on boundary counts alone, and this
+               field decides nothing (report 458.2, Clock Contract §🔒.7 on `ppm` and `maxStepMs`). */
+            maxStepJudged: false,
+            maxStepMs: stepsRead > 0 ? maxStepMs : null,
+            maxStepKind: stepsRead > 0 ? maxStepKind : null,
             maxStepReason:
-              seamRows > 0
+              stepsRead > 0
                 ? null
-                : `no measured file carries a seam row over ${checked} file(s) and ${examined} examined interval(s), so a largest step has no population — this is not a measured 0 ms`,
+                : `no measured file carries a READABLE device step over ${checked} file(s), ${seamRows} seam row(s) and ${examined} examined interval(s)` +
+                  (stepFieldUnreadable > 0 ? ` — ${stepFieldUnreadable} seam row(s) carry an unreadable step field` : ' — no seam row at all') +
+                  ', so a largest step has no population and this is not a measured 0 ms',
             boundMsDefault: BOUND_DEFAULT_MS,
             rootsNamed: rootStates.length,
             rootsUnread,
@@ -624,6 +825,166 @@ function selftest() {
     eq('a census of no tree is NOT_RUN over a null result', [rj.status, rj.result], ['NOT_RUN', null]);
     eq('…and the population it examined is 0 of 0', [rj.population.checked, rj.population.eligible], [0, 0]);
     eq('…and says why', typeof rj.reason, 'string');
+
+    /* M · a capture stream with NO sidecar beside it (report 458.1). The sidecar census cannot see
+       it, so the walk reads the streams as well and the gap holds the verdict. */
+    const m = plantPair(root, 'm', 'plant20261004120000_ECG', 10, [
+      { seams: 0, examined: 5 },
+      { seams: 0, examined: 4 }
+    ]);
+    plantStream(m, 'plant20261005120000_ECG', 10);
+    const rm = census([m]);
+    eq('a stream carrying no sidecar is walked and counted', [rm.verdict.result.streams, rm.verdict.result.streamsUnannotated], [2, 1]);
+    eq('…under the kind this corpus proves seam-fed', rm.verdict.result.streamsUnannotatedByKind, { ECG: 1 });
+    eq('…so a clean boundary count cannot read PASS', rm.verdict.status, 'UNKNOWN');
+    eq('…and the reason names the gap', String(rm.verdict.reason).includes('carry no sidecar at all'), true);
+    eq(
+      '…and the prose carries the stream census',
+      rm.lines.some((l) => l.includes('capture streams: 2 walked')),
+      true
+    );
+    eq('CONTROL · the same arithmetic with every stream annotated reads PASS', [census([a]).verdict.status, census([a]).verdict.result.streamsUnannotated], ['PASS', 0]);
+
+    /* M2 · a stream of a kind no sidecar here covers. `writers.py` says a stream absent from the
+       sidecar map gets none, so this one is named and left outside the question. */
+    const m2 = plantPair(root, 'm2', 'plant20261006120000_ECG', 10, [
+      { seams: 0, examined: 5 },
+      { seams: 0, examined: 4 }
+    ]);
+    plantStream(m2, 'plant20261006120000_LINK', 10);
+    const rm2 = census([m2]);
+    eq('a stream of an uncovered kind sits outside the question', rm2.verdict.result.streamsOutsideQuestionByKind, { LINK: 1 });
+    eq('…and does not hold the verdict', rm2.verdict.status, 'PASS');
+    eq(
+      '…while the prose still names it',
+      rm2.lines.some((l) => l.includes('outside this question') && l.includes('LINK')),
+      true
+    );
+
+    /* N · a seam row whose step field is EMPTY (report 458.2). `Number('')` is 0, so this row used
+       to publish "the largest device step reads 0.000 ms" over a step nobody measured. */
+    const n = plantPair(
+      root,
+      'n',
+      'plant20261007120000_PPG',
+      10,
+      [
+        { seams: 1, examined: 5 },
+        { seams: 0, examined: 4 }
+      ],
+      ['2026-10-07 01:02:03;700000000;;a;b;c;d']
+    );
+    const rn = census([n]);
+    eq('§∅: an EMPTY step field is no 0 ms step', [rn.verdict.result.seamRows, rn.verdict.result.maxStepMs], [1, null]);
+    eq('…and the unreadable field is counted by name', [rn.verdict.result.stepsRead, rn.verdict.result.stepFieldUnreadable], [0, 1]);
+    eq(
+      '…so the prose refuses the magnitude',
+      rn.lines.some((l) => l.includes('no readable device step')),
+      true
+    );
+    eq(
+      '…and no line claims a 0.000 ms step',
+      rn.lines.some((l) => l.includes('0.000 ms')),
+      false
+    );
+    const n2 = plantPair(
+      root,
+      'n2',
+      'plant20261008120000_PPG',
+      10,
+      [
+        { seams: 1, examined: 5 },
+        { seams: 0, examined: 4 }
+      ],
+      ['2026-10-08 01:02:03;700000000;not-a-number;a;b;c;d']
+    );
+    eq('an unparseable step field is counted, never dropped', census([n2]).verdict.result.stepFieldUnreadable, 1);
+    /* N3 · §∅'s twin: a seam row whose step READS 0.000 ms is a MEASURED zero, and it carries its
+       own instant. A maximum that starts at 0 instead of `null` publishes the same magnitude with no
+       instant beside it, which is why the initial value is `null`. */
+    const n3 = plantPair(
+      root,
+      'n3',
+      'plant20261010120000_PPG',
+      10,
+      [
+        { seams: 1, examined: 5 },
+        { seams: 0, examined: 4 }
+      ],
+      ['2026-10-10 01:02:03;700000000;0.0;a;b;c;d']
+    );
+    const rn3 = census([n3]);
+    eq('a step that READS 0 ms is measured, not absent', [rn3.verdict.result.stepsRead, rn3.verdict.result.maxStepMs], [1, 0]);
+    eq(
+      '…and it carries the instant it was read at',
+      rn3.lines.some((l) => l.includes('0.000 ms') && l.includes('at 2026-10-10')),
+      true
+    );
+
+    const rfl = census([f]);
+    eq('CONTROL · a readable step still reports its magnitude', rfl.verdict.result.maxStepMs, 1234.5);
+    eq('…and the step says it decides nothing', rfl.verdict.result.maxStepJudged, false);
+    eq(
+      '…in the prose as well as the verdict',
+      rfl.lines.some((l) => l.includes('outside the criterion')),
+      true
+    );
+
+    /* O · `examined` carries the intervals its stream holds (report 458.3). */
+    const ro = census([a]);
+    eq('`examined` travels with the intervals the stream holds', [ro.verdict.result.examined, ro.verdict.result.intervals], [9, 9]);
+    eq('…per kind as well', ro.verdict.result.byKind.ECG.intervals, 9);
+    eq(
+      '…and the prose prints the denominator beside it',
+      ro.lines.some((l) => /examined\s+9 of\s+9 interval\(s\)/.test(l)),
+      true
+    );
+
+    /* P · the dating basis decides the criterion population (report 458.4). */
+    const rp = census([h]);
+    eq('an mtime-dated night in the criterion population cannot read PASS', rp.verdict.status, 'UNKNOWN');
+    eq('…and the boundaries resting on that date are counted', rp.verdict.result.boundariesSinceFixByMtime, 1);
+    eq(
+      '…and the prose names the basis',
+      rp.lines.some((l) => l.includes('MUTABLE mtime')),
+      true
+    );
+    eq('CONTROL · a stamped night reads PASS over the same arithmetic', census([a]).verdict.status, 'PASS');
+
+    /* R · the seam-fed tags come from the writer's own tuple, never from the sidecars on hand. */
+    const fedR = seamFedTags();
+    eq('the seam-fed stream tags are read from writers.py', fedR.source, 'writers.py');
+    eq('…and every writer that tuple names carries a tag here', fedR.undeclaredWriters, []);
+    eq('…the headband among them, whose file reads _RAW.txt and never _MUSE.txt', fedR.tags.includes('RAW'), true);
+    eq('…over the ten writers the tuple declares', fedR.writers.length, 10);
+
+    /* R2 · a stream of a DECLARED kind whose sidecar is absent EVERYWHERE is the gap a set derived
+       from the sample cannot see — nothing in this plant carries a GYRO sidecar. */
+    const r2 = plantPair(root, 'r2', 'plant20261009120000_ECG', 10, [
+      { seams: 0, examined: 5 },
+      { seams: 0, examined: 4 }
+    ]);
+    plantStream(r2, 'plant20261009120000_GYRO', 10);
+    const rr2 = census([r2]);
+    eq('a declared kind with no sidecar anywhere counts as a gap', rr2.verdict.result.streamsUnannotatedByKind, { GYRO: 1 });
+    eq('…and holds the verdict', rr2.verdict.status, 'UNKNOWN');
+
+    /* R3 · a writer added to the tuple with no tag here is NAMED, never read as outside. */
+    const fakeDir = join(root, 'fake-checkout');
+    mkdirSync(fakeDir, { recursive: true });
+    const fake = join(fakeDir, 'writers.py');
+    writeFileSync(fake, 'SEAM_FED_WRITERS = (\n    "write_ecg",\n    "write_newstream",\n)\n');
+    eq('a seam-fed writer with no stream tag is named', seamFedTags(fake).undeclaredWriters, ['write_newstream']);
+    const rr3 = census([a], fake);
+    eq('…and holds a clean boundary count to UNKNOWN', rr3.verdict.status, 'UNKNOWN');
+    eq('…with the reason naming the writer', String(rr3.verdict.reason).includes('write_newstream'), true);
+    eq('CONTROL · the real tuple leaves that reason absent', census([a]).verdict.status, 'PASS');
+
+    /* R4 · no writers.py beside the tool: the map answers, and the verdict says which source did. */
+    const fedR4 = seamFedTags(join(root, 'no-such-writers.py'));
+    eq('an absent writers.py names its fallback', [fedR4.source, typeof fedR4.reason], ['declared-map', 'string']);
+    eq('…and the fallback carries every declared tag', fedR4.tags.length, 10);
+    eq('…while the verdict refuses to read PASS over it', census([a], join(root, 'no-such-writers.py')).verdict.status, 'UNKNOWN');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
