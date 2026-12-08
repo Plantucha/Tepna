@@ -66,8 +66,8 @@ const { classicify } = createRequire(import.meta.url)(join(ROOT, 'tools/build-co
    conclusion the reader can check. */
 export const CORPUS = corpusSearch(ROOT);
 
-/* DexClock's own bound, not one derived from the data it judges (§🧾: a threshold read off the
-   measurement is `UNKNOWN`). A quartz oscillator holds tens of ppm; `CK_AXIS_MAX_PPM` is 50 000 and
+/* A crystal's bound, not DexClock's refusal bound and not one derived from the data it judges (§🧾:
+   a threshold read off the measurement is `UNKNOWN`). A quartz oscillator holds tens of ppm; `CK_AXIS_MAX_PPM` is 50 000 and
    refuses, which is three orders coarser than anything a crystal does. */
 export const IMPLAUSIBLE_PPM = 50;
 /* The owner's pre-stated step bound, quoted by row 2026-09-29-thirty-five-of-ninety-folded-ring-
@@ -467,6 +467,14 @@ function measureFragment(PPG, frag) {
   return out;
 }
 
+/* Shrike 442 A2 — `--limit N` stops the walk, so each night after it is EXCLUDED with its reason.
+   Before, those nights stayed inside `eligible` with nothing against them, and `checked + excluded`
+   fell short of `eligible`, so the verdict emitter threw. */
+export function notReachedUnderLimit(eligibleRows, reached, limit) {
+  if (limit == null) return [];
+  return eligibleRows.slice(reached).map((el) => ({ night: el.night, reason: `not reached under --limit ${limit}` }));
+}
+
 export function runCensus({ uploads = CORPUS.dir, night = null, limit = null, log = () => {} } = {}) {
   const folded = foldedRingNights(uploads);
   const eligibleRows = folded.nights.filter((r) => !night || r.night === night);
@@ -509,12 +517,15 @@ export function runCensus({ uploads = CORPUS.dir, night = null, limit = null, lo
         `  drawn ${row.fragmentsDrawnAxis}/${row.fragments}`
     );
   }
+  const notReachedNights = notReachedUnderLimit(eligibleRows, n, limit);
+  for (const u of notReachedNights) excludedNights.push(u.night);
   const after = snapshotNights(capturesRoot);
   return {
     rows,
     eligible: eligibleRows.length + folded.unreadable.length,
     excludedNights: [...new Set([...excludedNights, ...folded.unreadable.map((u) => u.night)])],
     unreadableNights,
+    notReachedNights,
     before,
     after,
     capturesRoot
@@ -668,6 +679,12 @@ function selftest() {
   eq('a read that failed names its errno and is not absence', [notDir.absent, notDir.errno], [false, 'ENOTDIR']);
   const impl = reduceSegments([{ flatOffsetMs: null, ppm: -9484.4, rateReason: null, implied: true }]);
   eq('an unsegmented recording contributes one rated segment, so its rate is judged', [impl.segments, impl.rated, impl.implausibleRated], [1, 1, 1]);
+  const nrl = notReachedUnderLimit([{ night: 'a' }, { night: 'b' }, { night: 'c' }], 1, 1);
+  eq(
+    'the nights --limit never reached are excluded, each with its reason (Shrike 442 A2)',
+    [nrl.length, nrl.map((u) => u.night), nrl[0].reason, notReachedUnderLimit([{ night: 'a' }], 1, null)],
+    [2, ['b', 'c'], 'not reached under --limit 1', []]
+  );
   eq('a corpus that rated nothing has no worst rate, and never a 0', [nullableMax([]), nullableMax([null, 3, 7])], [null, 7]);
   const unrated = verdictObject([row], { eligible: 1, excluded: 0, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
   eq('an all-unrated census reports null for the worst rate, not 0', [unrated.status, unrated.result.maxRatedAbsPpm, unrated.result.ratedSegments], ['PASS', null, 0]);
@@ -731,7 +748,7 @@ if (isCliEntry(import.meta.url)) {
       console.error('  corpus search:\n' + formatCorpusSearch(CORPUS));
       process.exit(2);
     }
-    const { rows, eligible, excludedNights, unreadableNights, before, after, capturesRoot } = census;
+    const { rows, eligible, excludedNights, unreadableNights, notReachedNights, before, after, capturesRoot } = census;
     /* `gitCommitOf` returns BOTH halves — a sha, or null with the sentence saying why. A worktree's
        `.git` is a file, so the null branch is the common case here, not the exotic one. */
     const { commit, reason: commitReason } = gitCommitOf(ROOT);
@@ -761,6 +778,7 @@ if (isCliEntry(import.meta.url)) {
     if (ruleAccount) console.error('  ' + ruleAccount);
     console.error(
       `  ${rows.length} night(s) segmented, ${excludedNights.length} excluded` +
+        (notReachedNights.length ? `, ${notReachedNights.length} of them never reached under --limit` : '') +
         (unreadableNights.length ? `, ${unreadableNights.length} unreadable (${unreadableNights.map((u) => `${u.night}: ${u.errno}`).join('; ')})` : '') +
         `, in ${((Date.now() - t0) / 1000).toFixed(1)} s`
     );

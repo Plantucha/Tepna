@@ -437,13 +437,26 @@ export function study(c) {
 export function verdictFor(c, s, { commit = null, at = new Date().toISOString() } = {}) {
   const hyps = [s.H1, s.H2, s.H3];
   const decided = hyps.filter((h) => !['UNDERPOWERED', 'NOT_RUN'].includes(h.call));
-  const status = s.underpowered ? 'UNDERPOWERED' : decided.length === hyps.length ? 'PASS' : 'SHORTFALL';
+  const notRun = hyps.filter((h) => h.call === 'NOT_RUN');
+  /* Shrike 452 A3 — the status follows the CALLS, not only decidedness. The criterion is the H3 ship
+     criterion, so a NOT_MET H3 is a FAIL. Before, it read PASS and the run exited 0. */
+  const status = s.underpowered ? 'UNDERPOWERED' : s.H3.call === 'NOT_MET' ? 'FAIL' : decided.length === hyps.length ? 'PASS' : 'SHORTFALL';
+  const fmt = (x) => (x == null ? 'null' : String(x));
+  const reason =
+    status === 'UNDERPOWERED'
+      ? `${s.nNights} nights and ${s.totalPaired} paired epochs — under the §5 floor of ${MIN_NIGHTS} nights and ${MIN_PAIRED_EPOCHS} epochs`
+      : status === 'FAIL'
+        ? `the ship criterion is NOT_MET on the normalised arm: kappa ${fmt(s.H3.kappa_normalised)} against ${KAPPA_SHIP} (leg ${fmt(s.H3.kappa_leg)}), wrist/chest REM share ratio ${fmt(s.H3.rem_share_ratio)} against [${REM_SHARE_LO}, ${REM_SHARE_HI}] (leg ${fmt(s.H3.rem_leg)})`
+        : status === 'SHORTFALL'
+          ? `${notRun.length} of ${hyps.length} hypotheses NOT_RUN: ${notRun.map((h) => h.name).join('; ')}`
+          : null;
   return {
     schema: 'tepna.verdict/1',
     gate: 'wrist-stage-agreement',
     status,
     scope: 'internal',
-    population: { checked: decided.length, eligible: hyps.length, excluded: hyps.length - decided.length },
+    /* Shrike 452 A2 — the population is the NIGHTS the kappa was computed over, never the hypotheses. */
+    population: { checked: s.nNights, eligible: s.nNights + c.skipped.length, excluded: c.skipped.length },
     criterion: { name: 'pooled_cohens_kappa_chest_vs_wrist_normalised_motion', threshold: KAPPA_SHIP, unit: 'kappa', direction: 'gte' },
     result: {
       comparator: 'the ECGDex chest hypnogram — a COMPARATOR, never ground truth; there is no PSG in this corpus, so this is concordance between two unvalidated stagers',
@@ -471,11 +484,12 @@ export function verdictFor(c, s, { commit = null, at = new Date().toISOString() 
         ])
       ),
       hypotheses: { H1: s.H1, H2: s.H2, H3: s.H3 },
+      hypotheses_decided: decided.length,
       ships_ppgdex_sleep_block: s.H3.call === 'MET',
       population_scope: c.population ?? null
     },
     evidence: [TOOL, BRIEF, '<trio>/<night>/ECGDex_*.node-export.json', '<trio>/<night>/PpgDex_*.node-export.json'],
-    reason: s.underpowered ? `${s.nNights} nights and ${s.totalPaired} paired epochs — under the §5 floor of ${MIN_NIGHTS} nights and ${MIN_PAIRED_EPOCHS} epochs` : null,
+    reason,
     producedBy: { tool: TOOL, commit, ...(commit ? {} : { commitReason: 'not run inside a git tree' }) },
     at
   };
@@ -502,11 +516,11 @@ export function report(c, s, v) {
   L.push('');
   L.push(`nights paired ${s.nNights} · skipped ${c.skipped.length} · paired epochs ${s.totalPaired}`);
   L.push('');
-  L.push('arm           kappa   agree    wrist REM   chest REM   wrist share  chest share');
+  L.push('arm           kappa   agree        N    wrist REM   chest REM   wrist share  chest share');
   for (const a of ARMS) {
     const p = s.pooled[a];
     L.push(
-      `${a.padEnd(13)} ${(p.kappa == null ? '—' : p.kappa.toFixed(4)).padStart(6)}  ${pct(p.po).padStart(7)}  ${String(p.wristRemMin + ' min').padStart(10)}  ${String(p.chestRemMin + ' min').padStart(10)}  ${pct(p.wristRemShare).padStart(11)}  ${pct(p.chestRemShare).padStart(11)}`
+      `${a.padEnd(13)} ${(p.kappa == null ? '—' : p.kappa.toFixed(4)).padStart(6)}  ${pct(p.po).padStart(7)}  ${String(p.pairedEpochs).padStart(7)}  ${String(p.wristRemMin + ' min').padStart(10)}  ${String(p.chestRemMin + ' min').padStart(10)}  ${pct(p.wristRemShare).padStart(11)}  ${pct(p.chestRemShare).padStart(11)}`
     );
   }
   L.push('');
@@ -653,6 +667,39 @@ function selftest() {
   const chk = Verdict.validate(v);
   ok('the sample verdict validates under verdict.js', chk.ok, true);
   ok('the population arithmetic holds', v.population.checked + v.population.excluded, v.population.eligible);
+  /* Shrike 452 A2/A3 — the status follows the calls, the population is nights, the exit is not 0. */
+  const armStub = {
+    kappa: 0.2,
+    po: 0.5,
+    pairedEpochs: 1440,
+    wristRemMin: 10,
+    chestRemMin: 20,
+    wristRemShare: 0.1,
+    chestRemShare: 0.2,
+    motionCensus: { withMotion: 0, nullMotion: 0, reachWake: 0, reachRemVeto: 0 }
+  };
+  const mkS = (h3, h1 = 'CONFIRMED') => ({
+    pooled: Object.fromEntries(ARMS.map((a) => [a, armStub])),
+    nNights: 12,
+    totalPaired: 1440,
+    underpowered: false,
+    H1: { name: 'h1', call: h1 },
+    H2: { name: 'h2', call: 'CONFIRMED' },
+    H3: { name: 'h3', call: h3, kappa_normalised: 0.2, kappa_leg: false, rem_share_ratio: 0.5, rem_leg: true }
+  });
+  const cStub = { skipped: [{}, {}], population: null };
+  const at = '2026-12-08T00:00:00.000Z';
+  const vNot = verdictFor(cStub, mkS('NOT_MET'), { at });
+  ok('a NOT_MET ship criterion is a FAIL with its reason, and it validates', [vNot.status, /NOT_MET/.test(vNot.reason), Verdict.validate(vNot).ok, exitOf(vNot.status)], ['FAIL', true, true, 1]);
+  ok('the population is the nights, never the hypotheses', vNot.population, { checked: 12, eligible: 14, excluded: 2 });
+  const vShort = verdictFor(cStub, mkS('MET', 'NOT_RUN'), { at });
+  ok(
+    'a NOT_RUN hypothesis is a SHORTFALL that names it, validates, and exits 2',
+    [vShort.status, /h1/.test(vShort.reason), Verdict.validate(vShort).ok, exitOf(vShort.status)],
+    ['SHORTFALL', true, true, 2]
+  );
+  const vPass = verdictFor(cStub, mkS('MET'), { at });
+  ok('only a MET criterion with every hypothesis decided is a PASS, and only it exits 0', [vPass.status, vPass.reason, exitOf(vPass.status), exitOf('UNDERPOWERED')], ['PASS', null, 0, 2]);
   ok('…and no night folder or capture path rides in the evidence', !/uploads|srv|\/home\//.test(JSON.stringify(v.evidence)), true);
 
   console.log(fails ? `${fails} failed of ${legs}` : `all ${legs} selftests passed`);
@@ -719,7 +766,13 @@ function main(argv) {
   const chk = Verdict.validate(v);
   if (!chk.ok) throw new Error(`wrist-stage-agreement: the verdict is invalid under verdict.js — ${chk.errors.join(' | ')}`);
   console.log(argv.includes('--json') ? JSON.stringify(v, null, 2) : report(c, s, v));
-  return v.status === 'FAIL' ? 1 : 0;
+  return exitOf(v.status);
+}
+
+/* Shrike 452 A3 — PASS 0, FAIL 1, and every other status 2: none of them is a decided pass. */
+export function exitOf(status) {
+  if (status === 'PASS') return 0;
+  return status === 'FAIL' ? 1 : 2;
 }
 
 if (IS_CLI) process.exit(main(process.argv.slice(2)));

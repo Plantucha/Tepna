@@ -292,7 +292,25 @@ export function groupedIdLines(promptText) {
  *  the original before a test, and a tool that scored the reader would be deciding what it fetched.
  *  `MAX_TOKENS` is therefore UNKNOWN and never PASS: a truncated reply examined the prompt and settled
  *  nothing, which is exactly the shape §∅ and §🧾 refuse to let read green. */
-export function reviewVerdict({ status, reason, model, version, ids = 0, answerBytes = 0, finish = null, stop = null, at }) {
+/* Shrike 468.2 — THE KEY THE RUN SENDS passes the cross-provider guard first. The guard was exported
+   and selftested and never called, so a Groq key in gemini.env went to Google in `x-goog-api-key`.
+   `main` takes its key from here and nowhere else, so the selftest drives the run path. */
+export function keyForRun(providerName, k) {
+  if (k.reason) return { reason: k.reason };
+  const xp = crossProviderKey(providerName, k.key);
+  return xp ? { reason: xp } : { key: k.key };
+}
+
+export function reviewVerdict({ status: statusIn, reason: reasonIn, model, version, ids = 0, answerBytes = 0, finish = null, stop = null, absentModules = [], at }) {
+  /* Shrike 468 — THE STATUS FOLLOWS THE MEASUREMENT. A reply with no finish reason (or a provider with
+     no known completed value) has `truncated: null`, so `truncated_replies lte 0` was never evaluated.
+     A caller's PASS over that is UNKNOWN, with the reason, never a green over an absent numerator. */
+  const truncated = finish === null || finish === undefined || stop === null ? null : finish === stop ? 0 : 1;
+  const blind = statusIn === 'PASS' && truncated === null;
+  const status = blind ? 'UNKNOWN' : statusIn;
+  const reason = blind
+    ? `the reply carried ${finish == null ? 'no finish reason' : `finish ${finish} and the provider has no known completed value`}, so the truncation criterion was not evaluated`
+    : reasonIn;
   const examined = status === 'PASS' || status === 'UNKNOWN' ? 1 : 0;
   return makeVerdict({
     gate: 'gemini-review',
@@ -315,7 +333,9 @@ export function reviewVerdict({ status, reason, model, version, ids = 0, answerB
       ids,
       answerBytes,
       finishReason: finish,
-      truncated: finish === null || finish === undefined || stop === null ? null : finish === stop ? 0 : 1
+      truncated,
+      /* Shrike 468.3 — a module the prompt named and the export does not carry was never shown. */
+      absentModules
     },
     evidence: ['tools/gemini-review.mjs'],
     reason: reason ?? null,
@@ -386,11 +406,12 @@ async function main(argv) {
     mode: (f) => statSync(f).mode,
     read: (f) => readFileSync(f, 'utf8')
   });
-  if (k.reason) {
-    console.error(`gemini-review: REFUSING — ${k.reason}`);
+  const kr = keyForRun(providerName, k);
+  if (kr.reason) {
+    console.error(`gemini-review: REFUSING — ${kr.reason}`);
     return 1;
   }
-  const key = k.key;
+  const key = kr.key;
   try {
     const src = val('--src');
     const v = verifyExport(src);
@@ -417,6 +438,7 @@ async function main(argv) {
        path that escapes the export is a refusal, not a skip — the boundary is the point. */
     const mods = [...new Set([...promptText.matchAll(/^([A-Za-z]\.\s+)?([a-z0-9_]+)\.[a-z0-9_]+\(/gm)].map((m) => m[2]))];
     const sources = [];
+    const absentModules = [];
     for (const m of mods) {
       const rel = join('capture-host', `${m}.py`);
       const p = join(src, rel);
@@ -425,7 +447,9 @@ async function main(argv) {
         return 1;
       }
       if (existsSync(p)) sources.push([rel, readFileSync(p, 'utf8')]);
+      else absentModules.push(rel);
     }
+    if (absentModules.length) console.error(`gemini-review: ⚠ ${absentModules.length} module(s) the prompt names are not in the export, so the reader never sees them: ${absentModules.join(', ')}`);
     if (!sources.length) {
       console.error('gemini-review: REFUSING — the prompt named no module this export carries; nothing to show the reader');
       return 1;
@@ -491,8 +515,21 @@ async function main(argv) {
       console.error(`gemini-review: EMPTY answer (finish ${finish}) — nothing was read`);
       return 1;
     }
-    console.log(`# provider ${providerName}  ·  model ${model} version ${version}  ·  ${sources.length} source file(s) sent  ·  jsonl ${out || '(not kept)'}`);
+    console.log(
+      `# provider ${providerName}  ·  model ${model} version ${version}  ·  ${sources.length} source file(s) sent${absentModules.length ? ` (${absentModules.length} named, absent)` : ''}  ·  jsonl ${out || '(not kept)'}`
+    );
     console.log(text);
+    const rv = reviewVerdict({
+      status: 'PASS',
+      model,
+      version,
+      ids: groupedIdLines(promptText).length ? 0 : (promptText.match(/^\s*[A-F][0-9_a-z]*:/gm) || []).length,
+      answerBytes: text.length,
+      finish,
+      stop: P.stop,
+      absentModules
+    });
+    if (rv.status !== 'PASS') console.error(`gemini-review: ⚠ ${rv.status} — ${rv.reason}`);
     if (argv.includes('--json'))
       console.log(
         JSON.stringify(
@@ -507,13 +544,14 @@ async function main(argv) {
                provider: the machine-readable verdict §🧾 calls the API was unreachable, and the
                human-readable text above it hid that. Found by the first real scored run. */
             finish,
-            stop: P.stop
+            stop: P.stop,
+            absentModules
           }),
           null,
           2
         )
       );
-    return 0;
+    return rv.status === 'PASS' ? 0 : 2;
   } catch (e) {
     console.error(scrub(`gemini-review: ${e && e.stack ? e.stack : e}`, key));
     return 1;
@@ -625,6 +663,25 @@ function selftest() {
   const aWithKey = resolveKey({ keyVar: A.keyVar, keyFile: aFile, env: {}, exists: () => true, mode: () => 0o640, read: () => `ANTHROPIC_API_KEY=${SECRET}\n` });
   ck('anthropic: a refusal over a readable file NEVER echoes the key', (aWithKey.reason || '').includes(SECRET), false);
   ck('…and the same holds for the empty-value refusal', (aEmpty.reason || '').includes('ANTHROPIC_API_KEY='), false);
+
+  /* ── Shrike 468: the key guard on the run path, the status from the measurement, the absent modules ── */
+  ck('468.2 · a groq key resolved for gemini never reaches the run', keyForRun('gemini', { key: 'gsk_x' }).key, undefined);
+  ck('468.2 · …and the refusal names no value', /gsk_x/.test(keyForRun('gemini', { key: 'gsk_x' }).reason || 'x'), false);
+  ck('468.2 CONTROL · a provider own key passes', keyForRun('groq', { key: 'gsk_x' }), { key: 'gsk_x' });
+  ck('468.2 CONTROL · a resolve refusal stays a refusal', keyForRun('gemini', { reason: 'no key' }), { reason: 'no key' });
+  const vNoFin = reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: null, stop: 'STOP', at: '2026-10-10T22:00:00Z' });
+  ck('468 · a PASS with no finish reason is UNKNOWN, with a reason', [vNoFin.status, /no finish reason/.test(vNoFin.reason)], ['UNKNOWN', true]);
+  ck(
+    '468 · a PASS on a provider with no completed value is UNKNOWN',
+    reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: 'x', stop: null, at: '2026-10-10T22:00:00Z' }).status,
+    'UNKNOWN'
+  );
+  ck('468 CONTROL · a completed reply stays PASS', reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: 'STOP', stop: 'STOP', at: '2026-10-10T22:00:00Z' }).status, 'PASS');
+  ck(
+    '468.3 · the absent modules travel in the result',
+    reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: 'STOP', stop: 'STOP', absentModules: ['capture-host/x.py'], at: '2026-10-10T22:00:00Z' }).result.absentModules,
+    ['capture-host/x.py']
+  );
 
   /* ── the per-provider completed value in the verdict (was Gemini's literal for everyone) ── */
   const vClean = reviewVerdict({ status: 'PASS', model: 'm', version: 'v', finish: 'end_turn', stop: 'end_turn', at: '2026-10-10T22:00:00Z' });

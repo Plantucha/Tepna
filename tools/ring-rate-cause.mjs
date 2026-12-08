@@ -219,8 +219,9 @@ export function decompose({ n, hostSpanMs, devSpanMs, stepNomMs, stepTrueMs, gap
      really the whole span error. `termsMeasured` says which case a row is in. */
   const termsMeasured = ratePpm != null;
   const lossPpm = termsMeasured ? gapMs * per : null;
-  const skipPpm = -(skippedSteps || 0) * stepNomMs * per;
-  const jitterPpm = termsMeasured ? spanPpm - (ratePpm + lossPpm + skipPpm) : null;
+  /* ∅ (Shrike 451 A1) — an underivable skip count is UNMEASURED like the other terms, never a 0 ppm. */
+  const skipPpm = termsMeasured && Number.isFinite(skippedSteps) ? -skippedSteps * stepNomMs * per : null;
+  const jitterPpm = termsMeasured && skipPpm != null ? spanPpm - (ratePpm + lossPpm + skipPpm) : null;
   /* The smoothing's own contribution, which is the part no identity can show: `hostAxis` reads the
      running median at the LAST anchor, not the span, and the clamped window biases it by five
      anchors' drift (`clock.js`, CLAUDE.md §7). On a short fragment this term is the whole answer. */
@@ -398,7 +399,7 @@ export function fragmentRow(raw, DexClock, f) {
      steps minus the intervals actually delivered IS the number of samples the counter spanned and
      never handed over. Exact, and it cannot disagree with the span it is subtracted from. */
   const nAnch = raw.anchoredRows || 0;
-  const skipped = stepNomMs && nAnch > 1 && Number.isFinite(raw.devSpanMs) ? Math.max(0, Math.round(raw.devSpanMs / stepNomMs) - (nAnch - 1)) : 0;
+  const skipped = stepNomMs && nAnch > 1 && Number.isFinite(raw.devSpanMs) ? Math.max(0, Math.round(raw.devSpanMs / stepNomMs) - (nAnch - 1)) : null;
   const row = {
     rows: raw.rows,
     anchoredRows: nAnch,
@@ -458,6 +459,8 @@ export function nightRow(night, frags) {
     worstAxisPpm: worst ? worst.axisPpm : null,
     worstCause: worst ? worst.cause : null,
     worstCauseShare: worst ? worst.causeShare : null,
+    /* Shrike 451 A2 — how many rated fragments the night's cause covers, so the name travels with its count. */
+    worstCauseFragments: worst && worst.cause ? causes[worst.cause] : null,
     worstSpanS: worst ? worst.spanS : null,
     causes,
     fragmentsOutsideFloors: frags.filter((x) => x.outsideFloors).length,
@@ -478,6 +481,14 @@ export function nightRow(night, frags) {
    default projection keeps each night's decisive fragment and counts the rest in `fragsOmitted`.
    An omission that is not counted is the absence-as-value bug in artifact form (§∅), so the count
    is a field and never an empty list. `--all-fragments` writes every record for a local read. */
+/* Shrike 451 A3 — FAIL exits 1. A verdict that examined nothing (NOT_RUN, UNKNOWN), or a run that
+   lost a night or a fragment to a read error, exits 2: neither is a clean corpus. */
+export function exitOf(status, unreadable) {
+  if (status === 'FAIL') return 1;
+  if (status !== 'PASS' || unreadable > 0) return 2;
+  return 0;
+}
+
 export function projectNight(row, { allFragments = false } = {}) {
   if (allFragments) return { ...row, fragsOmitted: 0 };
   const frags = row.frags || [];
@@ -508,6 +519,16 @@ export function verdictObject(rows, { eligible, excluded, excludedNights = [], f
   const allFrags = rows.flatMap((r) => r.frags);
   const rated = allFrags.filter((x) => Number.isFinite(x.axisPpm));
   const outside = allFrags.filter((x) => x.outsideFloors);
+  /* ∅ (Shrike 451 A1) — a fragment with no rate is outside no floor, so a run that rated nothing
+     cannot PASS the criterion: it examined no rate at all. */
+  if (!rated.length)
+    return makeVerdict({
+      ...base,
+      status: 'UNKNOWN',
+      population: { checked: rows.length, eligible, excluded },
+      result: { nightsChecked: rows.length, fragmentsChecked: allFrags.length, fragmentsRated: 0 },
+      reason: `${allFrags.length} fragment(s) over ${rows.length} night(s) were read, and none published a rate, so whether any rate sits outside the floors is UNKNOWN`
+    });
   const causes = {};
   for (const x of rated) if (x.cause) causes[x.cause] = (causes[x.cause] || 0) + 1;
   const nightCauses = {};
@@ -621,7 +642,7 @@ export function runCause({ uploads = CORPUS.dir, night = null, limit = null, log
       `  ${row.fragmentsOutsideFloors ? '✗' : '·'} ${row.night}  frags ${String(row.fragments).padStart(3)}` +
         `  rated ${String(row.ratedFragments).padStart(3)}  worst ${row.worstAxisPpm == null ? 'null' : row.worstAxisPpm.toFixed(0).padStart(7)} ppm` +
         `  over ${row.worstSpanS == null ? 'null' : row.worstSpanS.toFixed(0).padStart(5)} s` +
-        `  cause ${row.worstCause || 'none'}` +
+        `  cause ${row.worstCause || 'none'}${row.worstCause ? ` (${row.worstCauseFragments} of ${row.ratedFragments} rated)` : ''}` +
         `  delivered ${row.minDeliveredHz == null ? 'null' : row.minDeliveredHz.toFixed(3)}–${row.maxDeliveredHz == null ? 'null' : row.maxDeliveredHz.toFixed(3)} Hz`
     );
   }
@@ -817,6 +838,9 @@ function selftest() {
     [unstepped.cause, unstepped.causePpm, unstepped.termsMeasured, unstepped['host-stamp-jitter'], unstepped['undelivered-samples'], unstepped['drawn-constant-error']],
     [null, null, false, null, null, null]
   );
+  eq('…and the skip term is unmeasured too, never a 0 ppm (Shrike 451 A1)', unstepped['device-counted-skips'], null);
+  const noSkip = decompose({ n, hostSpanMs: (n - 1) * 7.9425, devSpanMs: (n - 1) * step, stepNomMs: step, stepTrueMs: 7.9425, gapMs: 0, skippedSteps: null, axisPpm: -1300 });
+  eq('an underivable skip count leaves the skip term and the residual null', [noSkip['device-counted-skips'], noSkip['host-stamp-jitter'], noSkip.termsMeasured], [null, null, true]);
   eq('a measured step says its terms were measured', pure.termsMeasured, true);
   const tail = decompose({ n: 2296, hostSpanMs: 18260, devSpanMs: 18260, stepNomMs: step, stepTrueMs: step, gapMs: 0, skippedSteps: 0, axisPpm: -5000 });
   eq('a rate the span identity does not hold is the end window', [tail.cause, Math.round(tail['end-window-median'])], ['end-window-median', -5000]);
@@ -874,6 +898,19 @@ function selftest() {
   const okRow = nightRow('2026-09-01', [{ ...fr(-12), quantizedShare: 0.02, outsideFloors: false, floorReasons: [] }]);
   const good = verdictObject([okRow], { eligible: 1, excluded: 0, floorsUsed: f, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
   eq('a corpus inside the floors PASSes with no reason', [good.status, good.reason], ['PASS', null]);
+  /* Shrike 451 A1 — two nights whose only fragment published no rate. */
+  const unrated = (night) => nightRow(night, [{ ...fr(null), axisPpm: null, cause: null, outsideFloors: false, floorReasons: [] }]);
+  const blindV = verdictObject([unrated('2026-09-02'), unrated('2026-09-03')], { eligible: 2, excluded: 0, floorsUsed: f, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
+  eq('a corpus that rated nothing is UNKNOWN, never a PASS', [blindV.status, blindV.result.fragmentsRated, /none published a rate/.test(blindV.reason)], ['UNKNOWN', 0, true]);
+  /* Shrike 451 A2 — the loud cause covers 1 of the 3 rated fragments. */
+  const split = nightRow('2026-09-04', [{ ...fr(-100), cause: 'end-window-median' }, { ...fr(-5), cause: 'end-window-median' }, fr(-30681)]);
+  eq("the night's cause carries the count it covers", [split.worstCause, split.worstCauseFragments, split.ratedFragments], ['drawn-constant-error', 1, 3]);
+  /* Shrike 451 A3 — only a PASS with every night read exits 0. */
+  eq(
+    'the exit names FAIL, an unexamined verdict and a read error',
+    [exitOf('PASS', 0), exitOf('FAIL', 0), exitOf('FAIL', 2), exitOf('NOT_RUN', 0), exitOf('UNKNOWN', 0), exitOf('PASS', 1)],
+    [0, 1, 1, 2, 2, 2]
+  );
   const sample = verdictSample();
   eq(
     'the documented object is the FAIL branch, computed',
@@ -1002,6 +1039,7 @@ if (isCliEntry(import.meta.url)) {
         `, in ${((Date.now() - t0) / 1000).toFixed(1)} s`
     );
     printVerdict(v, { json });
-    process.exit(v.status === 'FAIL' ? 1 : 0);
+    if (unreadableNights.length) console.error(`  ⚠ ${unreadableNights.length} night(s) or fragment(s) would not read — a read error is not an exclusion, so the run exits 2`);
+    process.exit(exitOf(v.status, unreadableNights.length));
   }
 }
