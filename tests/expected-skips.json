@@ -123,6 +123,7 @@
       "Queue-doctor — a DIRTY PR names whether the conflict is real, from a local merge probe :: queue-doctor DIRTY probe is wired into this lane",
       "Queue-doctor — a PR with a cancelled REQUIRED check is reported and trips --report :: queue-doctor attention set is wired into this lane",
       "Queue-doctor — a PR with a red REQUIRED check is reported and trips --report :: queue-doctor attention set is wired into this lane",
+      "Queue-doctor — an unreadable PR is classified unknown, so pick waits and --report cannot exit 0 :: queue-doctor unreadable rung is wired into this lane",
       "Queue-doctor — a green unarmed PR under a live merge bot serialises, and arming is never its remedy :: the queue-doctor merge-bot rung is wired into this lane",
       "Queue-doctor — a run that cannot start is not a queue position :: queue-doctor unclaimable-run core is wired into this lane",
       "Queue-doctor — green-and-stuck is a state, and one update per run is the only non-wasteful order :: queue-doctor core is wired into this lane",

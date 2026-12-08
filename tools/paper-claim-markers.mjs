@@ -615,6 +615,19 @@ function headSha() {
   }
 }
 
+/** PURE — the run status. Shrike 413 A3: an unresolved stated `--base` left the ratchet's growth half
+ *  unexamined, and the run still printed PASS and exited 0. A PASS over that gap is UNKNOWN. */
+export function finalStatus(base, reasons, growthExamined) {
+  if (base === 'PASS' && reasons.length) return 'FAIL';
+  if (base === 'PASS' && growthExamined === false) return 'UNKNOWN';
+  return base;
+}
+
+/** PURE — PASS 0; NOT_RUN and UNKNOWN 2, because the gate could not look (§4c); else 1. */
+export function exitOf(status) {
+  return status === 'PASS' ? 0 : status === 'NOT_RUN' || status === 'UNKNOWN' ? 2 : 1;
+}
+
 export function verdictOf({ c, growth = [], status, reason = null, growthExamined = null, declaredGrowth = [] }) {
   const st = status || censusStatus(c);
   const v = Verdict.make({
@@ -929,6 +942,12 @@ export function selftest() {
     v.result.baselineGrowthExamined === null && verdictOf({ c: held, growthExamined: false }).result.baselineGrowthExamined === false,
     'the verdict states whether baseline growth was examined, so an unresolved --base is not a silent green'
   );
+  /* Shrike 413 A3: the status and the exit code carry the unexamined growth too, not the JSON alone. */
+  ok(finalStatus('PASS', [], false) === 'UNKNOWN' && exitOf('UNKNOWN') === 2, '413 · a PASS census over an unresolved --base is UNKNOWN and exits 2');
+  ok(finalStatus('PASS', [], null) === 'PASS' && finalStatus('PASS', [], true) === 'PASS' && exitOf('PASS') === 0, '413 CONTROL · no --base, or a resolved one, keeps PASS and exit 0');
+  ok(finalStatus('PASS', ['x'], false) === 'FAIL' && exitOf('FAIL') === 1, '413 · a failing reason still outranks the unexamined growth');
+  ok(finalStatus('NOT_RUN', [], false) === 'NOT_RUN' && exitOf('NOT_RUN') === 2, '413 CONTROL · NOT_RUN keeps its own status and exit 2');
+  ok(verdictOf({ c: held, status: 'UNKNOWN', reason: 'a stated --base did not resolve', growthExamined: false }).status === 'UNKNOWN', '413 · the UNKNOWN verdict validates with its reason');
 
   const line = fail.length ? `paper-claim-markers selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
@@ -1022,7 +1041,11 @@ function main() {
   let declaredGrowth = [];
   let growthExamined = null;
   const bi = argv.indexOf('--base');
-  if (bi !== -1 && argv[bi + 1]) {
+  if (bi !== -1 && !argv[bi + 1]) {
+    /* A STATED --base WITH NO VALUE examined nothing too (Shrike 413 A3). */
+    growthExamined = false;
+    process.stderr.write('· paper-claim-markers: --base carries no ref, so baseline growth was NOT examined\n');
+  } else if (bi !== -1) {
     const ref = argv[bi + 1];
     let resolved = true;
     try {
@@ -1054,7 +1077,8 @@ function main() {
   if (c.unresolvedDeclared.length) reasons.push(`${c.unresolvedDeclared.length} declared key(s) name no paper`);
   if (c.declaredAlsoBaselined.length) reasons.push(`${c.declaredAlsoBaselined.length} page(s) are declared excluded AND baselined as unmarked`);
   const base = censusStatus(c);
-  const status = base === 'PASS' && reasons.length ? 'FAIL' : base;
+  const status = finalStatus(base, reasons, growthExamined);
+  if (status === 'UNKNOWN') reasons.push('a stated --base did not resolve, so baseline growth was NOT examined');
 
   if (argv.includes('--json')) {
     process.stdout.write(`${JSON.stringify(verdictOf({ c, growth, status, reason: reasons.join('; ') || null, growthExamined, declaredGrowth }), null, 1)}\n`);
@@ -1076,7 +1100,7 @@ function main() {
       );
     else process.stderr.write(`\npaper-claim-markers: ${status} — ${reasons.join('; ') || 'the census examined nothing'}\n`);
   }
-  process.exit(status === 'PASS' ? 0 : status === 'NOT_RUN' ? 2 : 1);
+  process.exit(exitOf(status));
 }
 
 if (isCliEntry(import.meta.url)) main();
