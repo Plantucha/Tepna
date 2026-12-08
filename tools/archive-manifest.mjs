@@ -79,13 +79,43 @@ function gitHead() {
   }
 }
 
-export function verdictOf({ status, findings, checked, reason, tolerated = [], classes = null, newlyManifested = null }) {
+/* The low of report 429, verified on `origin/main` 2026-12-08: `excluded` was the literal 0 and
+   `eligible` was a copy of `checked`, so the population could not move whatever the run left out.
+   `excluded` is now a PARAMETER, and the equality `checked + excluded = eligible` holds over the real
+   two sets. A1 of the same report asked a second question of this object: a PASS counted nights whose
+   bytes the run never read. So the result names the KIND of each check — `hashed`, `certificateAccepted`
+   and `selfCertified` — and a reader can no longer take `checked` for a count of hashed nights. */
+export function verdictOf({
+  status,
+  findings,
+  checked,
+  reason,
+  tolerated = [],
+  classes = null,
+  newlyManifested = null,
+  excluded = 0,
+  hashed = null,
+  certificateAccepted = null,
+  selfCertified = null
+}) {
   const v = Verdict.make({
     gate: 'archive-manifest',
     status,
-    population: { checked, eligible: checked, excluded: 0 },
+    population: { checked, eligible: checked + excluded, excluded },
     criterion: { name: 'blocking-findings', threshold: 0, unit: 'findings', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { findings, tolerated, classes: classes ?? emptyClasses(), failedTransientScopes: [], ...(Number.isInteger(newlyManifested) ? { newlyManifested } : {}) },
+    result:
+      status === 'NOT_RUN'
+        ? null
+        : {
+            findings,
+            tolerated,
+            classes: classes ?? emptyClasses(),
+            failedTransientScopes: [],
+            ...(Number.isInteger(newlyManifested) ? { newlyManifested } : {}),
+            ...(Number.isInteger(hashed) ? { hashed } : {}),
+            ...(Number.isInteger(certificateAccepted) ? { certificateAccepted } : {}),
+            ...(Number.isInteger(selfCertified) ? { selfCertified } : {})
+          },
     evidence: ['tools/archive-manifest.mjs'],
     reason: reason ?? (status === 'FAIL' ? findings.join('; ') : null),
     producedBy: { tool: 'tools/archive-manifest.mjs', commit: gitHead() },
@@ -104,6 +134,29 @@ export async function hashFile(path) {
   return h.digest('hex');
 }
 
+/* A2 of report 429, verified on `origin/main` 2026-12-08. The size came from `stat` and the digest
+   from a SECOND read of the same path. A file still growing between the two yields a record whose
+   `bytes` and `sha256` describe different byte strings, and neither describes the settled file.
+   So the pair now comes from ONE settled observation: stat, hash, stat again, and compare.
+   A moving file RETRIES once, then REFUSES BY NAME. `bytes: null` is the wrong answer here, because
+   a null would travel into the manifest as a measured absence and a reader cannot certify bytes it
+   never saw settle (§∅). A refusal names the path, and the caller decides what to do with the night. */
+export async function hashSettledFile(path, rel, attempts = 2, io = null) {
+  /* `io` is a seam for the selftest ALONE: a growing file cannot be planted on a real disk without a
+     race, so the two stats and the digest arrive through one injectable pair. Every caller uses the
+     default, and a leg below asserts the real pair reads a real file. */
+  const rd = io || { stat, hashFile };
+  let moved = null;
+  for (let i = 0; i < attempts; i++) {
+    const before = await rd.stat(path);
+    const sha256 = await rd.hashFile(path);
+    const after = await rd.stat(path);
+    if (before.size === after.size && before.mtimeMs === after.mtimeMs) return { path: rel, bytes: after.size, sha256 };
+    moved = `${rel}: ${before.size} → ${after.size} bytes while it was hashed, so the size and the digest describe different bytes`;
+  }
+  throw new Error(`refusing to certify a file in motion after ${attempts} read(s) — ${moved}`);
+}
+
 export async function hashLocalTree(root) {
   const out = [];
   async function walk(dir, rel) {
@@ -114,10 +167,7 @@ export async function hashLocalTree(root) {
       const p = join(dir, e.name);
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) await walk(p, r);
-      else if (e.isFile()) {
-        const st = await stat(p);
-        out.push({ path: r, bytes: st.size, sha256: await hashFile(p) });
-      }
+      else if (e.isFile()) out.push(await hashSettledFile(p, r));
     }
   }
   await walk(root, '');
@@ -135,12 +185,21 @@ for dirpath, dirnames, filenames in os.walk(root):
         if name.endswith('.part') or name.endswith('.tmp'):
             continue
         p = os.path.join(dirpath, name)
-        h = hashlib.sha256()
-        with open(p, 'rb') as f:
-            for chunk in iter(lambda: f.read(1 << 20), b''):
-                h.update(chunk)
         rel = os.path.relpath(p, root).replace(os.sep, '/')
-        print(json.dumps({'path': rel, 'bytes': os.path.getsize(p), 'sha256': h.hexdigest()}))
+        # A2 of report 429: the size read AFTER the hash describes other bytes when the file grew.
+        # One settled observation, a retry, then a refusal that names the path.
+        for attempt in (1, 2):
+            before = os.stat(p)
+            h = hashlib.sha256()
+            with open(p, 'rb') as f:
+                for chunk in iter(lambda: f.read(1 << 20), b''):
+                    h.update(chunk)
+            after = os.stat(p)
+            if (before.st_size, before.st_mtime_ns) == (after.st_size, after.st_mtime_ns):
+                print(json.dumps({'path': rel, 'bytes': after.st_size, 'sha256': h.hexdigest()}))
+                break
+        else:
+            sys.exit('refusing to certify a file in motion after 2 read(s): ' + rel)
 `;
 
 export function hashRemoteTree(host, root) {
@@ -492,6 +551,14 @@ async function doVerify(night, { quiet = false } = {}) {
   return { status: 'PASS', findings: [], tolerated, classes, checked: 1 };
 }
 
+/* The mapping A3 of report 429 asked for, as a pure rule so a leg can pin all four arms. A blocking
+   finding outranks a moved population, because a finding names a certificate that missed. */
+export function syncStatus(findingCount, populationStatus) {
+  if (findingCount) return 'FAIL';
+  if (populationStatus === 'PASS') return 'PASS';
+  return populationStatus === 'NOT_RUN' ? 'UNKNOWN' : 'SHORTFALL';
+}
+
 async function doSync() {
   const dest = destRoot();
   const unusable = await destUsable(dest);
@@ -503,13 +570,24 @@ async function doSync() {
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const entries = await readdir(dest, { withFileTypes: true });
-  const nights = entries
-    .filter((e) => e.isDirectory() && NIGHT_RE.test(e.name) && e.name < today)
+  const allNights = entries
+    .filter((e) => e.isDirectory() && NIGHT_RE.test(e.name))
     .map((e) => e.name)
     .sort();
+  const nights = allNights.filter((n) => n < today);
+  /* The sweep DOES leave nights out: every night that has not settled, today's among them. Those are
+     the exclusion this verdict owes a reader, and they are why `excluded` is no longer a literal 0. */
+  const unsettled = allNights.filter((n) => n >= today);
   /* An archive with no settled night gives the run nothing to examine: NOT_RUN with the reason, never a
      PASS over zero (Tern batch 21 F2). */
-  if (!nights.length) return { status: 'NOT_RUN', reason: `the archive at ${dest} holds no settled night, so there is nothing to certify`, findings: [], checked: 0 };
+  if (!nights.length)
+    return {
+      status: 'NOT_RUN',
+      reason: `the archive at ${dest} holds no settled night, so there is nothing to certify (${unsettled.length} night(s) have not settled)`,
+      findings: [],
+      checked: 0,
+      excluded: unsettled.length
+    };
   const findings = [];
   const tolerated = [];
   const classes = emptyClasses();
@@ -518,14 +596,26 @@ async function doSync() {
      new manifests, so the steady state (all nights manifested) was a PASS over 0 and `verdictOf` threw. */
   const checked = nights.length;
   let newlyManifested = 0;
+  /* A1 of report 429: a night that already holds a manifest leaves the loop before any copy is read,
+     and the archive-wide PASS still counted it. The count stays, because a run that reads a standing
+     certificate and accepts it HAS examined that night. What was absent is the KIND of examination, so
+     the three tallies below travel into the verdict and the PASS no longer reads as "every night
+     hashed". `certificateAccepted` is the set whose bytes this run never read. */
+  let hashed = 0;
+  let certificateAccepted = 0;
+  let selfCertified = 0;
   for (const night of nights) {
     const have = await readManifest(night);
-    if (have && !certifiesNothing(have)) continue;
+    if (have && !certifiesNothing(have)) {
+      certificateAccepted++;
+      continue;
+    }
     const probe = await probeSourceNight(src, night);
     if (probe === 'error') {
       findings.push(`${night}: source unreachable over ssh; manifest deferred`);
     } else if (probe === 'yes') {
       const r = await doWrite(night);
+      hashed++;
       if (r.status === 'PASS') newlyManifested++;
       tolerated.push(...(r.tolerated || []));
       for (const c of ALL_CLASSES) classes[c] += r.classes?.[c] || 0;
@@ -536,10 +626,18 @@ async function doSync() {
         findings.push(`${night}: the copy holds no file and the source no longer holds the night, so there is no baseline to certify`);
         continue;
       }
+      /* The second medium of report 429 A1: this manifest certifies the copy AGAINST ITSELF, because
+         the source no longer holds the night. The provenance already says so in `basis`, and the
+         verdict said nothing, so the night read as certified. A source that is gone is reduced
+         COVERAGE and not a discontinuity, so this ANNOTATES and the run still scores (owner ruling
+         2026-09-17). `selfCertified` carries the count, and `tolerated` names the night. */
       const manifest = buildManifest({ night, basis: 'copy-only-backfill', source: null, files: destFiles });
       await writeManifest(manifest);
+      hashed++;
+      selfCertified++;
+      tolerated.push(`${night}: certified against the copy alone, because the source no longer holds the night`);
       newlyManifested++;
-      console.log(`${night}: manifest written · ${manifest.file_count} files · basis copy-only-backfill`);
+      console.log(`${night}: manifest written · ${manifest.file_count} files · basis copy-only-backfill · self-certified`);
     }
   }
   const population = populationVerdict(popBefore, snapshotNights(dest), { tool: 'tools/archive-manifest.mjs', evidence: ['tools/archive-manifest.mjs'] });
@@ -548,7 +646,29 @@ async function doSync() {
   // Print every class, including the ones that hold zero, so a reader sees
   // which classes this run examined rather than which ones it happened to hit.
   console.log(`classes: ${ALL_CLASSES.map((c) => `${c}=${classes[c]}`).join(' · ')}`);
-  return { status: findings.length ? 'FAIL' : 'PASS', findings, tolerated, classes, checked, newlyManifested, population };
+  console.log(`checks: hashed=${hashed} · certificate-accepted=${certificateAccepted} · self-certified=${selfCertified} · excluded-unsettled=${unsettled.length}`);
+  /* A3 of report 429: the movement printed to stderr and the status read `findings.length` alone, so a
+     night added or removed mid-run left the tool at PASS and the CLI exited 0. The movement now
+     DECIDES. A blocking finding still outranks it, because a finding names a certificate that missed
+     and the movement names a population this run could not hold still. A failed snapshot is UNKNOWN
+     rather than SHORTFALL: the run cannot tell a stable population from a moved one. */
+  const status = syncStatus(findings.length, population.status);
+  const moved = population.status !== 'PASS';
+  const movedReason = moved ? `the archived night population moved while this run certified it: ${population.reason || population.status}` : null;
+  return {
+    status,
+    reason: findings.length ? null : movedReason,
+    findings,
+    tolerated,
+    classes,
+    checked,
+    excluded: unsettled.length,
+    hashed,
+    certificateAccepted,
+    selfCertified,
+    newlyManifested,
+    population
+  };
 }
 
 /* ── selftest ─────────────────────────────────────────────────────────── */
@@ -803,6 +923,11 @@ export async function selftest() {
     t('write refuses to certify a source night that holds no file', rw0.status === 'NOT_RUN' && (await readManifest('2026-02-04')) === null);
 
     t('sync counts every settled night it examined as checked, and the new ones as newlyManifested', rs.checked === 3 && rs.newlyManifested === 2);
+    t('A1 · sync names the kind of each check, so a reader sees which nights it hashed', rs.hashed === 2 && rs.certificateAccepted === 0 && rs.selfCertified === 2);
+    t(
+      'A1 · and a self-certified night is NAMED in tolerated, not only in its own basis field',
+      rs.tolerated.some((x) => x.startsWith('2026-02-02: certified against the copy alone'))
+    );
 
     // ── the steady state: every settled night already manifested (Tern batch 21 F2) ──
     const srcS = join(base, 'srcS');
@@ -821,6 +946,7 @@ export async function selftest() {
     t('a first sync manifests both settled nights', first.status === 'PASS' && first.checked === 2 && first.newlyManifested === 2);
     const steady = await doSync();
     t('a second sync with zero new nights still checks the whole archive', steady.status === 'PASS' && steady.checked === 2 && steady.newlyManifested === 0);
+    t('A1 · and the steady-state PASS says it hashed NOTHING, which is the claim it used to hide', steady.hashed === 0 && steady.certificateAccepted === 2 && steady.selfCertified === 0);
     let vs = null;
     try {
       vs = verdictOf(steady);
@@ -834,6 +960,19 @@ export async function selftest() {
       cliV = JSON.parse(cli.stdout.slice(cli.stdout.indexOf('{')));
     } catch {}
     t('sync-manifests --json on a settled archive prints a PASS verdict and exits 0', cli.code === 0 && cliV !== null && cliV.status === 'PASS' && cliV.population.checked === 2);
+
+    /* The low — a night that has not settled is a real exclusion, so the population can move. */
+    const nowS = new Date();
+    const todayS = `${nowS.getFullYear()}-${String(nowS.getMonth() + 1).padStart(2, '0')}-${String(nowS.getDate()).padStart(2, '0')}`;
+    await mkdir(join(destS, todayS), { recursive: true });
+    await wf(join(destS, todayS, 'a.bin'), Buffer.alloc(5, 4));
+    const withToday = await doSync();
+    t('low · an unsettled night is EXCLUDED and never checked', withToday.checked === 2 && withToday.excluded === 1);
+    let vw = null;
+    try {
+      vw = verdictOf(withToday);
+    } catch {}
+    t('low · and the verdict holds the equality over both sets', vw !== null && vw.population.eligible === 3 && vw.population.excluded === 1);
 
     const destE = join(base, 'destE');
     await mkdir(destE, { recursive: true });
@@ -862,6 +1001,52 @@ export async function selftest() {
       vr = verdictOf(rv);
     } catch {}
     t('verify over an absent dest yields a valid NOT_RUN verdict', rv.status === 'NOT_RUN' && vr !== null && vr.population.checked === 0);
+
+    /* ── REPORT 429, verified on `origin/main` 2026-12-08 ──────────────────────────────────────── */
+
+    /* A2 — the size and the digest must come from ONE settled observation. */
+    const settled = await hashSettledFile(join(srcRoot, night, 'a.bin'), 'a.bin');
+    t('A2 · a settled file yields its own size and digest', settled.bytes === 1000 && settled.sha256.length === 64 && settled.path === 'a.bin');
+    const growStub = (sizes) => {
+      let i = 0;
+      return { stat: async () => ({ size: sizes[Math.min(i++, sizes.length - 1)], mtimeMs: 10 }), hashFile: async () => 'f'.repeat(64) };
+    };
+    let refused = null;
+    try {
+      await hashSettledFile('x', 'growing.bin', 2, growStub([10, 20, 30, 40]));
+    } catch (e) {
+      refused = String(e.message);
+    }
+    t('A2 · a file that keeps growing REFUSES by name', refused !== null && refused.includes('growing.bin') && refused.includes('in motion'));
+    t('A2 · and the refusal names both sizes it read', refused !== null && refused.includes('30') && refused.includes('40'));
+    const retried = await hashSettledFile('x', 'late.bin', 2, growStub([10, 20, 55, 55]));
+    t('A2 · a file that settles on the retry is certified from the settled read', retried.bytes === 55 && retried.path === 'late.bin');
+    let mtimeRefused = null;
+    try {
+      let n = 0;
+      await hashSettledFile('x', 'touched.bin', 2, { stat: async () => ({ size: 7, mtimeMs: n++ }), hashFile: async () => 'a'.repeat(64) });
+    } catch (e) {
+      mtimeRefused = String(e.message);
+    }
+    t('A2 · a file whose mtime alone moved also refuses, so the guard is not size-only', mtimeRefused !== null && mtimeRefused.includes('touched.bin'));
+    t('A2 · the remote walker reads its size from a settled observation too', /before = os\.stat\(p\)[\s\S]*after = os\.stat\(p\)/.test(REMOTE_WALKER) && /in motion/.test(REMOTE_WALKER));
+    t('A2 · and no caller still reads the size from a second, separate stat', !/bytes': os\.path\.getsize/.test(REMOTE_WALKER));
+
+    /* The low — `excluded` is a parameter, and the population is an equality over two real sets. */
+    const vx = verdictOf({ status: 'PASS', findings: [], checked: 4, tolerated: [], excluded: 2 });
+    t('low · the verdict publishes a real exclusion', vx.population.checked === 4 && vx.population.excluded === 2 && vx.population.eligible === 6);
+    t('low · and an omitted exclusion still validates at zero', verdictOf({ status: 'PASS', findings: [], checked: 1 }).population.eligible === 1);
+
+    /* A1 — the verdict names the KIND of each check, so a PASS cannot read as "every night hashed". */
+    const vk = verdictOf({ status: 'PASS', findings: [], checked: 3, hashed: 1, certificateAccepted: 2, selfCertified: 1 });
+    t('A1 · the result names the kind of each check', vk.result.hashed === 1 && vk.result.certificateAccepted === 2 && vk.result.selfCertified === 1);
+    t('A1 · and a caller that counts no kinds publishes none of the three', verdictOf({ status: 'PASS', findings: [], checked: 1 }).result.hashed === undefined);
+
+    /* A3 — the population movement DECIDES the status, and a finding outranks it. */
+    t('A3 · a stable population with no finding passes', syncStatus(0, 'PASS') === 'PASS');
+    t('A3 · a moved population alone yields SHORTFALL, never PASS', syncStatus(0, 'SHORTFALL') === 'SHORTFALL');
+    t('A3 · a population that could not be enumerated is UNKNOWN', syncStatus(0, 'NOT_RUN') === 'UNKNOWN');
+    t('A3 · a blocking finding outranks a moved population', syncStatus(1, 'SHORTFALL') === 'FAIL');
   } finally {
     await rm(base, { recursive: true, force: true });
     delete process.env.TEPNA_ARCHIVE_SRC;
