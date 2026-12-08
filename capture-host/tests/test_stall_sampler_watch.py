@@ -222,3 +222,44 @@ def test_config_example_documents_the_key_OFF_and_its_defaults_match_the_code():
     block = text[text.index("stall_sampler:") :]
     assert "STALLS.jsonl" in block, "the example must name where a row lands"
     assert "capped" in block, "and that the cap travels in the row"
+
+
+# ── the fault clause rides the JOURNAL line, on both paths ──
+
+
+def test_the_JOURNAL_LINE_names_what_the_BLIND_INTERVAL_cost(tmp_path, caplog):
+    """A reader of the journal sees the thread and the frame. Without the fault clause that reader
+    cannot tell a slow frame from a frame that waited on a page fault, which is the whole question the
+    2026-12-07 row asked."""
+    captures = tmp_path / "captures"
+    _capturing(captures, "2026-10-12")
+    row = _row(lag=1515.0, samples=1)
+    row.update(
+        {
+            "majflt_blind": 3328,
+            "majflt_episode": 3330,
+            "swap_kb_at_open": 27368,
+            "swap_delta_blind_kb": -13256,
+            "faults_reason": None,
+        }
+    )
+    with caplog.at_level("WARNING"):
+        capture._stall_sink(str(captures), 600.0)(row)
+    msgs = " ".join(r.getMessage() for r in caplog.records)
+    assert "3328 major fault(s) over the blind interval" in msgs, msgs
+    assert "VmSwap 27368 kB at the sample" in msgs, msgs
+    assert "swap moved -13256 kB" in msgs, msgs
+    assert "loss_poller" in msgs, "and the clause does not displace the thread it sampled"
+
+
+def test_a_row_with_NO_FAULT_COUNTERS_says_so_on_the_journal_line_rather_than_a_zero(tmp_path, caplog):
+    """§∅: an unread counter is null with a reason, never a 0. A journal line reading `0 major
+    fault(s)` over an interval nobody counted would answer the 2026-12-07 question with a number
+    nothing measured."""
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    with caplog.at_level("WARNING"):
+        capture._stall_sink(str(captures), 600.0)(_row())
+    msgs = " ".join(r.getMessage() for r in caplog.records)
+    assert "faults unknown: no reason recorded" in msgs, msgs
+    assert "major fault(s)" not in msgs, "and it offers no count at all"
