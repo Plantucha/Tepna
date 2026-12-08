@@ -144,7 +144,6 @@
     "tools/xss-sink-gate.mjs": "its writes sit in its selftest, which builds a two-branch git fixture repo under `mkdtempSync(tmpdir())` and removes it, so the write regex reads its own test data; the gate writes no tracked artifact and nothing under the checkout"
    },
    "pending": [
-    "tools/analysis-rerun.mjs",
     "tools/beat-error-recovery.mjs",
     "tools/board-note.mjs",
     "tools/compute-feeder.mjs",
@@ -280,6 +279,11 @@
      "since": "2026-12-04",
      "wrapper": "judgeRootOrDie",
      "reading": "the tool reads `briefs/` of the tree it resolves, asks git for each brief at `--base`, and stamps `producedBy.commit`, so a cross-checkout run would judge another work-unit’s stamps under this branch’s commit"
+    },
+    "tools/analysis-rerun.mjs": {
+     "since": "2026-12-08",
+     "wrapper": "judgeRootOrDie",
+     "reading": "it clears the tree it resolves with `gitIsClean`, rebuilds that tree's analysis pages, swaps its files on disk and publishes a verdict over the record, so a cross-checkout run would mutate another work-unit's tree and call the answer this branch's"
     }
    },
    "exempt": {

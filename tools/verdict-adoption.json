@@ -894,6 +894,18 @@
    },
    "note": "the CONSUMER the ADEV-curve residue said was owed before the curve shipped (2026-09-21-adev-curve-not-exported-by-either-node): it RE-DERIVES the published slope from the published curve (log-log OLS over exactly those points) and looks for a KNEE by fitting each half of the ladder. Criterion: the published slope must be the fit over the published curve within 1.96\u00b7slopeSE \u2014 FAIL names both numbers; a KNEE is SHORTFALL (the headline held, a named sub-population \u2014 one half of the ladder \u2014 did not), never FAIL; an export carrying no curve (pre-2026-09-22) is NOT_RUN, never a pass. 19 plants; the cmd is a scratch \u03c4\u207b\u00b9 ladder, corpus-free."
   },
+  "tools/analysis-rerun.mjs": {
+   "bin": "already-json",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/analysis-rerun.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "THE RE-RUN OF THE SIX SYNTHETIC ANALYSIS TOOLS (brief COHORT-GEN-2.0-PAPER-RERUN): it drives each page headlessly and publishes the captured result objects as the LEFT side of the papers' comparison. The verdict is taken over the PUBLISHED RECORD and never over one run's loop, because a --resume run attempts nothing and still publishes every checkpoint entry. The criterion is that every entry in that record captured its result object: each tool declares a non-null resultGlobal, so a null result is a capture that failed and not a declared absence. SHORTFALL is named in failOn, because a tool that captured nothing leaves its paper holding the number it published before, and the next step is a person editing those papers from this record. It compares nothing against the papers' published values, which is a separate unit, so every published entry carries comparedAgainstPaper: { done: false, reason }. --verdict-sample emits the object over an EMPTY record, which is NOT_RUN, so this gate validates the real shape without playwright, a browser or a page load."
+  },
   "tools/aperiodic-method-compare.mjs": {
    "bin": "word-only",
    "status": "exempt",
