@@ -66,6 +66,10 @@ import { dirname, join } from 'node:path';
 import { makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
+/* ONE HOME FOR THE METACHARACTER CLASS. Row
+   `2026-10-30-the-regex-escaper-is-copied-seven-times-and-exported-twice`: a local copy reads as the
+   house form, and a `$`-only copy passed review once (#4134). */
+import { escapeRe } from './regex-escape-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -113,7 +117,7 @@ const FLANK = new Map();
 export function flankRe(spelling) {
   let re = FLANK.get(spelling);
   if (!re) {
-    re = new RegExp('(?<![\\d.])' + spelling.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\d.])');
+    re = new RegExp(`(?<![\\d.])${escapeRe(spelling)}(?![\\d.])`);
     FLANK.set(spelling, re);
   }
   return re;
@@ -668,6 +672,14 @@ function main() {
    "refuse a run finding fewer than ten" floor cannot see it either — the floor was met by the other 44.
    The banner must also read `all N selftests passed`: that is the string the runner parses for the
    COUNT, and a count is what makes a suite silently shrinking from 12 legs to 3 visible. */
+/* THIS READ SITS IN A FUNCTION BY DESIGN. A module-scope file read BELOW an exiting flag guard puts
+   the tool into the flag-exit census (`tools/flag-exit-scan.mjs`), which measures statements that no
+   health-flag run evaluates. A declaration reads nothing until a caller runs it, so this read happens
+   only on the leg that asks for it, and the guards above hide no work. */
+function selfSource() {
+  return readFileSync(join(ROOT, 'tools', 'formula-constant-audit.mjs'), 'utf8');
+}
+
 if (process.argv.includes('--verdict-sample')) {
   /* The --descriptions PASS shape from illustrative counts inside both bands. No guide is read. */
   console.log(
@@ -874,7 +886,7 @@ if ((process.argv.includes('--selftest') || process.argv.includes('--self-test')
   }
   /* ── the exits, read off THIS FILE: every needle is built from pieces, so no leg matches itself ── */
   {
-    const self = readFileSync(join(ROOT, 'tools', 'formula-constant-audit.mjs'), 'utf8');
+    const self = selfSource();
     eq(!/\n    return 0;\n  \}/.test(self), 'source: no refusal branch returns a bare 0');
     eq(self.split('return exit' + 'For(').length - 1 >= 5, 'source: every terminal path exits through the shared status map');
     eq(self.includes('import { exit' + "For } from './verdict-exit.mjs'"), 'source: and that map is the shared one, not a local copy');
