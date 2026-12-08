@@ -79,6 +79,19 @@ function printPopulation(v, snap) {
   console.log('POPULATION ' + JSON.stringify(v));
 }
 
+/* ONE COVERAGE PRINTER, CALLED BEFORE THE `no data` GUARD, so the refusal and the scoring path
+   report the same split and cannot drift apart — the same reason `printPopulation` is one printer.
+   An outcome count is never inferred from a subtraction: each night lands in exactly one of the
+   three sets at the site that decided it, so `scored + unreadable + noEpoch` equals the walk.
+   The per-night `✓`, `!` and `∘` lines above name the nights; this line counts them. */
+function printCoverage() {
+  const walked = scored.length + unreadable.length + noEpoch.length;
+  console.log(`  epoch coverage: ${scored.length} of ${walked} walked night(s) produced an epoch` + ` · ${unreadable.length} unreadable · ${noEpoch.length} with no usable epoch`);
+  if (walked !== ONLY.length) {
+    console.log(`  ⚠ the walk offered ${ONLY.length} night(s) and ${walked} reached an outcome — the split above is incomplete`);
+  }
+}
+
 /* AN ABSENT INPUT IS NOT A SMALLER MEASUREMENT. `checked` is 0 and the status is NOT_RUN, the one
    status that says this run examined nothing (§🧾). `eligible` is still readable, because the night
    root is in the checkout, so the report names what a mounted volume would have covered — and the
@@ -321,18 +334,30 @@ const popBefore = snapshotNights(TRIO, { re: NIGHT_RE });
 const DATES = popBefore.nights;
 const ONLY = process.env.ONLY ? [process.env.ONLY] : DATES;
 const all = [];
+/* ── A COUNT OF EPOCHS IS NOT A COUNT OF NIGHTS ────────────────────────────────────────────────
+   Residue `2026-12-08-the-tch-validation-run-prints-epochs-with-no-night-population`. The repair
+   above took the coverage claim OFF the root-stability sentence, which was right, and left this
+   run with no coverage figure at all: a `total epochs` figure reads the same over one night of the
+   185 in this root as over all 185. The three outcomes of the walk are counted here, where the
+   walk knows them. */
+const scored = [];
+const unreadable = [];
+const noEpoch = [];
 for (const d of ONLY) {
   let r = null;
   try {
     r = night(d);
   } catch (e) {
     console.log(`  ! ${d}: ${e.message}`);
+    unreadable.push(d);
     continue;
   }
   if (!r || !r.rows || !r.rows.length) {
     console.log(`  ∘ ${d}: no usable epochs`);
+    noEpoch.push(d);
     continue;
   }
+  scored.push(d);
   console.log(
     `  ✓ ${d}: ${r.rows.length} epochs  (CPAP ${mean(r.rows.map((x) => x.cpap)).toFixed(1)} · ECG ${mean(r.rows.map((x) => x.ecg)).toFixed(1)} · PPG ${mean(r.rows.map((x) => x.ppg)).toFixed(1)} br/min)`
   );
@@ -340,6 +365,7 @@ for (const d of ONLY) {
 }
 const population = populationVerdict(popBefore, snapshotNights(TRIO, { re: NIGHT_RE }), { tool: TOOL, evidence: [TOOL] });
 printPopulation(population, popBefore);
+printCoverage();
 if (process.env.ONLY) console.log(`  ONLY=${process.env.ONLY} narrowed this run to 1 of ${popBefore.n} night(s) in the root.`);
 
 /* A PRESENT INPUT PATH HOLDING NO READABLE RECORDING IS STILL AN ABSENT INPUT. The guard above

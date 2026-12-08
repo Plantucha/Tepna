@@ -30798,6 +30798,23 @@
          `tools/tch-multinight.mjs` carries the first repair of the sentence. The leg still counts ONE
          printer, and it counts the new lead. */
       T.eq('ONE printer, so the refusal and the scoring path cannot drift apart', (RV.match(/root stability: \$\{/g) || []).length, 1);
+      /* ── AND NOW NOTHING REPORTED COVERAGE AT ALL ────────────────────────────────────────────
+         Row `2026-12-08-the-tch-validation-run-prints-epochs-with-no-night-population`. Taking the
+         coverage claim off the stability sentence was right, and it left `total epochs: <n>` as the
+         only figure on the deciding path — a number that reads the same over one night of 185 as
+         over all 185. Measured 2026-12-08 against an empty `DEX_ECG_NIGHTLY` plus one planted
+         unreadable night: `0 of 185 walked night(s) produced an epoch · 1 unreadable · 184 with no
+         usable epoch`, and the three counts sum to the walk.
+         The legs pin the three properties a later edit would take away first: ONE coverage printer,
+         a call BEFORE the `no data` guard so the refusal reports the split too, and one push at
+         each of the three decision sites rather than a subtraction. */
+      T.eq('ONE coverage printer', (RV.match(/epoch coverage: \$\{/g) || []).length, 1);
+      T.ok(
+        'coverage prints before the no-data guard, so the refusal reports it too',
+        RV.indexOf('printCoverage();') >= 0 && RV.indexOf('printCoverage();') < RV.indexOf('no data — 0 usable'),
+        'the call sits after the guard, so a run that scored nothing names no split'
+      );
+      T.eq('each outcome lands at the site that decided it, never by subtraction', (RV.match(/(?:scored|unreadable|noEpoch)\.push\(d\)/g) || []).length, 3);
       /* AND A RUN THAT SCORED NOTHING DOES NOT READ AS A PASS. Row
          2026-10-22-a-present-but-empty-input-path-still-exits-zero: with `DEX_ECG_NIGHTLY` pointed at
          an empty directory the tool walked all 147 nights, published `population: PASS`, printed
