@@ -194,7 +194,9 @@ def test_a_genuinely_unreachable_device_gets_a_DIAGNOSIS_not_a_traceback(monkeyp
     _install(monkeypatch, _Refuses(), found=False)
     monkeypatch.setattr(probe, "_is_bonded", _bonded_says(True))
     out = _run(probe.run("AA:BB", None, pmd.ACC, force=False, seconds=1))
-    assert "could not reach the device" in out["error"], out
+    assert out["error"] == "could not reach the device: BleakError: Device with address AA:BB was not found.", (
+        "the error names the exception's own type and text, so the operator reads what BlueZ said"
+    )
     assert out["bonded"] is True
     assert "POWERED OFF" in out["diagnosis"], "the actionable half — press its button"
 
