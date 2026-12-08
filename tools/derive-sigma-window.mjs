@@ -44,12 +44,16 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 import { mergeEcg, mergePpg } from './trio-fold-merge.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 // ── tiny arg parser ───────────────────────────────────────────────────────
 const args = process.argv.slice(2);
+/* Shrike 533: the loop below had no else-branch, so `--ppp` for `--ppg` left both legs empty and the
+   run printed `done` with exit 0. Every token is now one the loop reads, or the run refuses. */
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(args, { valued: ['--ppg', '--ecg', '--date', '--out', '--sqi-gate'] }, { tool: 'derive-sigma-window' });
 const ppg = [],
   ecg = [];
 let date = null,
@@ -66,6 +70,24 @@ for (let i = 0; i < args.length; i++) {
 if (!date) {
   console.error('need --date YYYY-MM-DD (morning date of the overnight window)');
   process.exit(1);
+}
+/* A non-numeric `--sqi-gate` read as NaN, and `q < NaN` is false for every beat: the gate was off
+   with no word. A run with neither leg read nothing and wrote nothing, yet said `done` and exit 0. */
+if (!(sqiGate >= 0 && sqiGate <= 1)) {
+  console.error(`✗ derive-sigma-window: --sqi-gate must be a number in 0…1, got ${JSON.stringify(args[args.indexOf('--sqi-gate') + 1])} — nothing was read and nothing was written`);
+  process.exit(2);
+}
+if (!ppg.length && !ecg.length) {
+  console.error('✗ derive-sigma-window: need at least one --ppg or --ecg part — nothing was read and nothing was written');
+  process.exit(2);
+}
+/* ∅ NO ANCHOR, NO AXIS (Shrike 533). A stampless record keeps t0Ms null by design (Clock Contract
+   §2.6), and `null + n` is `n`: the rows were stamped from 1970 and written as an ordinary night.
+   A leg whose record carries no finite t0 writes no file. */
+function refuseNoAnchor(leg, t0) {
+  if (Number.isFinite(t0)) return;
+  console.error(`[${leg}] REFUSED: the record carries no clock anchor (t0Ms ${t0 === null ? 'null' : String(t0)}) — no file written for ${date}`);
+  process.exit(2);
 }
 
 // ── load the production detectors (IIFEs that assign global.PPGDSP/ECGDSP) ──
@@ -145,6 +167,7 @@ if (ppg.length) {
   const peakSec = res.beatTimes || [],
     sqi = res.sqi || [],
     t0 = res.t0Ms ?? rec.t0Ms;
+  refuseNoAnchor('PPG', t0);
   // per-second fused-hat confidence over the detected pulse indices + per-beat SQI (the DSP's own
   // beatConfidence, keyed by absolute second). Omitted — not defaulted — across a clock seam.
   const ppgSeam = !!(rec.clockResyncs && rec.clockResyncs.length);
@@ -154,7 +177,7 @@ if (ppg.length) {
      record the gate never judged. This leg already omits the column across a seam rather than
      defaulting it; an uncalibrated map is the same absence one derivative down, so it takes the
      same treatment and names its own cause. The map's sentence is `beatConfidence`'s own. */
-  const _ppgConfRaw = ppgSeam ? null : PPGDSP.beatConfidence(res.peakSamp || [], sqi, rec.fs, t0 || 0);
+  const _ppgConfRaw = ppgSeam ? null : PPGDSP.beatConfidence(res.peakSamp || [], sqi, rec.fs, t0);
   const ppgConf = _ppgConfRaw && _ppgConfRaw.calibrated ? _ppgConfRaw : null;
   if (ppgSeam) console.log('[PPG] clock seam(s) in this night — `c` column OMITTED (classic hat downstream)');
   else if (!ppgConf) console.log(`[PPG] the trust map could not calibrate — \`c\` column OMITTED (classic hat downstream): ${_ppgConfRaw ? _ppgConfRaw.reason : 'no map'}`);
@@ -224,6 +247,7 @@ if (ecg.length) {
   const tt = res.tt || [],
     nn = res.nn || [],
     t0 = res.t0Ms ?? rec.t0Ms; // tt = beat times (s), nn = NN (ms)
+  refuseNoAnchor('ECG', t0);
   const beats = [];
   for (let i = 0; i < tt.length; i++) {
     const hr = 60000 / nn[i];
@@ -243,7 +267,7 @@ if (ecg.length) {
      record the gate never judged. The sibling leg above and this one already omit the column across a seam rather than
      defaulting it; an uncalibrated map is the same absence one derivative down, so it takes the
      same treatment and names its own cause. The map's sentence is `beatConfidence`'s own. */
-  const _ecgConfRaw = ecgSeam ? null : ECGDSP.beatConfidence(res.peaks || [], res.sqi || [], rec.fs, t0 || 0);
+  const _ecgConfRaw = ecgSeam ? null : ECGDSP.beatConfidence(res.peaks || [], res.sqi || [], rec.fs, t0);
   const ecgConf = _ecgConfRaw && _ecgConfRaw.calibrated ? _ecgConfRaw : null;
   if (ecgSeam) console.log(`[ECG] ${rec.clockResyncs.length} clock seam(s) in this night — \`c\` column OMITTED (classic hat downstream)`);
   else if (!ecgConf) console.log(`[ECG] the trust map could not calibrate — \`c\` column OMITTED (classic hat downstream): ${_ecgConfRaw ? _ecgConfRaw.reason : 'no map'}`);

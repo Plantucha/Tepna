@@ -186,9 +186,17 @@ if (ANCH) {
   for (const line of fs.readFileSync(ANCH, 'utf8').trim().split('\n')) {
     const [d, off, r] = line.trim().split(/\s+/);
     if (!/^\d{8}$/.test(d || '')) continue;
+    /* A malformed row is no measurement (Shrike 531): `NaN < R_MIN` is false, so it passed the gate,
+       and a NaN offset then matched no epoch and scored the night 0 hits with no word. */
+    if (!Number.isFinite(Number(off)) || !Number.isFinite(Number(r))) {
+      console.error(`refused: --anchors row for ${d} carries a non-finite offset or r (${JSON.stringify(line.trim())}) — nothing was joined`);
+      process.exit(2);
+    }
     if (Number(r) < R_MIN) continue; // gated out: not an anchor, falls back to the cohort constant
     const key = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
-    if (!anchors.has(key)) anchors.set(key, { offsetSec: Number(off), r: Number(r) });
+    /* The best lock wins, not the first row: file order decided the measurement before. */
+    const prev = anchors.get(key);
+    if (!prev || Number(r) > prev.r) anchors.set(key, { offsetSec: Number(off), r: Number(r) });
   }
 }
 
@@ -221,6 +229,44 @@ function eventsFor(night) {
   return out;
 }
 
+/* ∅ AN EPOCH WITH NO FLOW RECORD IS NOT FREE OF APNEA (Shrike 531). The join scored every stage
+   epoch, and an epoch outside the flow record read as a non-hit, so a truncated flow leg deflated the
+   Deep share by its uncovered fraction. The flow span comes from the night's `_BRP.edf` HEADER: start
+   clock, declared records, record duration, and the records the file size holds. The EVE header
+   cannot serve, because some EVE files declare a record duration of 0. Memoised: --sweep re-joins. */
+const SPANS = new Map();
+function flowSpansFor(night) {
+  if (SPANS.has(night)) return SPANS.get(night);
+  const key = night.replace(/-/g, '');
+  const out = [];
+  for (const f of fs.readdirSync(EVE).filter((x) => x.startsWith(key) && /_BRP\.edf$/.test(x))) {
+    let fd = null;
+    try {
+      fd = fs.openSync(path.join(EVE, f), 'r');
+      const h = Buffer.alloc(256);
+      fs.readSync(fd, h, 0, 256, 0);
+      const ns = Number.parseInt(h.toString('latin1', 252, 256), 10);
+      if (!(ns > 0)) continue;
+      const hb = Buffer.alloc(256 * (ns + 1));
+      if (fs.readSync(fd, hb, 0, hb.length, 0) < hb.length) continue;
+      const edf = ctx.CpapEdf.readEDF(hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+      let perRecord = 0;
+      for (let i = 0; i < ns; i++) perRecord += Number.parseInt(hb.toString('latin1', 256 + ns * 216 + i * 8, 256 + ns * 216 + i * 8 + 8), 10);
+      const t0 = edf.clock && edf.clock.t0Ms;
+      if (!Number.isFinite(t0) || !(edf.recDurSec > 0) || !(perRecord > 0)) continue;
+      const present = Math.floor((fs.fstatSync(fd).size - hb.length) / (2 * perRecord));
+      const nRec = edf.numRecords > 0 ? Math.min(edf.numRecords, present) : present;
+      if (nRec > 0) out.push([t0, t0 + nRec * edf.recDurSec * 1000]);
+    } catch {
+      // an unreadable header gives no span; the night then carries no coverage
+    } finally {
+      if (fd !== null) fs.closeSync(fd);
+    }
+  }
+  SPANS.set(night, out);
+  return out;
+}
+
 /* One night, one applied offset → which 5-min epochs contain >=1 flow event, split Deep vs not. */
 function joinNight(night, shiftMin) {
   const p = path.join(TRIO, night, `ECGDex_${night}.node-export.json`);
@@ -231,6 +277,9 @@ function joinNight(night, shiftMin) {
   if (!Array.isArray(stages) || !stages.length || !isFinite(t0)) return null;
   const ev = eventsFor(night);
   if (!ev.length) return null;
+  const spans = flowSpansFor(night);
+  if (!spans.length) return null; // no flow record: coverage unknown, so the night is not scored
+  const shiftMs = shiftMin * 60000;
   const hit = new Set();
   for (const e of ev) {
     const rel = (e.tMs + shiftMin * 60000 - t0) / 60000; // minutes into the ECG record
@@ -241,9 +290,16 @@ function joinNight(night, shiftMin) {
   let deep = 0,
     deepHit = 0,
     other = 0,
-    otherHit = 0;
+    otherHit = 0,
+    uncovered = 0;
   for (const s of stages) {
     const isDeep = /deep|n3/i.test(s.stage || '');
+    const eStart = t0 + s.tMin * 60000;
+    const eEnd = eStart + EPOCH_MIN * 60000;
+    if (!spans.some(([a, b]) => a + shiftMs <= eStart && b + shiftMs >= eEnd)) {
+      uncovered++;
+      continue;
+    }
     const h = hit.has(s.tMin);
     if (isDeep) {
       deep++;
@@ -253,7 +309,7 @@ function joinNight(night, shiftMin) {
       if (h) otherHit++;
     }
   }
-  return { deep, deepHit, other, otherHit, nEv: ev.length };
+  return { deep, deepHit, other, otherHit, uncovered, nEv: ev.length };
 }
 
 /* THE NIGHT RULE IS THE POPULATION RULE. `snapshotNights` applies the same `YYYY-MM-DD` filter this
@@ -310,7 +366,7 @@ function printPopulation() {
    measurement; `extrapolated` nights carry the cohort constant, which `fitClockOffsetSegments`
    would refuse as extrapolation (§11e: 15 of 53 anchored here, 35 predating every anchor). */
 function runAll(sign) {
-  const blank = () => ({ deep: 0, deepHit: 0, other: 0, otherHit: 0, n: 0 });
+  const blank = () => ({ deep: 0, deepHit: 0, other: 0, otherHit: 0, uncovered: 0, n: 0 });
   const agg = { pre: blank(), post: blank(), anchored: blank(), extrapolated: blank() };
   for (const n of nights) {
     const c = cohortOf(n);
@@ -331,6 +387,7 @@ function runAll(sign) {
       a.deepHit += r.deepHit;
       a.other += r.other;
       a.otherHit += r.otherHit;
+      a.uncovered += r.uncovered;
       a.n++;
     }
   }
@@ -346,19 +403,21 @@ for (const sign of [+1, -1]) {
   for (const c of ['pre', 'post']) {
     const g = a[c];
     console.log(
-      `    ${c.padEnd(4)} n=${String(g.n).padStart(2)}  Deep ${String(g.deepHit).padStart(4)}/${String(g.deep).padStart(4)} = ${pct(g.deepHit, g.deep).padStart(5)} %   non-Deep ${pct(g.otherHit, g.other).padStart(5)} %`
+      `    ${c.padEnd(4)} n=${String(g.n).padStart(2)}  Deep ${String(g.deepHit).padStart(4)}/${String(g.deep).padStart(4)} = ${pct(g.deepHit, g.deep).padStart(5)} %   non-Deep ${pct(g.otherHit, g.other).padStart(5)} %   (${g.uncovered} epoch(s) outside the flow record, not scored)`
     );
   }
   const d = Math.abs(Number(pct(a.pre.deepHit, a.pre.deep)) - Number(pct(a.post.deepHit, a.post.deep)));
   console.log(`    → cohort Deep%% gap = ${isFinite(d) ? d.toFixed(1) : '—'} pp\n`);
-  if (ANCH) {
-    for (const k of ['anchored', 'extrapolated']) {
-      const g = a[k];
-      if (!g.n) continue;
-      console.log(`    ${k.padEnd(12)} n=${String(g.n).padStart(2)}  Deep ${pct(g.deepHit, g.deep).padStart(5)} %   non-Deep ${pct(g.otherHit, g.other).padStart(5)} %`);
-    }
-    console.log('');
+  /* The provenance split prints on EVERY run (Shrike 531). With no --anchors every night carries
+     the cohort constant, and the reader must see that the figure above is all extrapolation. */
+  if (!ANCH) console.log('    no --anchors: every night carries the cohort constant, an extrapolation');
+  for (const k of ['anchored', 'extrapolated']) {
+    const g = a[k];
+    console.log(
+      `    ${k.padEnd(12)} n=${String(g.n).padStart(2)}  Deep ${String(g.deepHit).padStart(4)}/${String(g.deep).padStart(4)} = ${pct(g.deepHit, g.deep).padStart(5)} %   non-Deep ${String(g.otherHit).padStart(4)}/${String(g.other).padStart(4)} = ${pct(g.otherHit, g.other).padStart(5)} %`
+    );
   }
+  console.log('');
 }
 console.log(`  ${eraCoverageLine(eraCoverage(eraOfNights(TRIO, [...READ].sort())))}\n`);
 printPopulation();

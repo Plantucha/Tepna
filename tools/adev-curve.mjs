@@ -27,6 +27,8 @@
  *   node tools/adev-curve.mjs --selftest | --verdict-sample
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
@@ -103,7 +105,7 @@ export function readCurve(st) {
   };
 }
 
-export function verdictObject(readings, { files = [], commit, commitReason, at } = {}) {
+export function verdictObject(readings, { files = [], unreadable = [], commit, commitReason, at } = {}) {
   const criterion = {
     name: 'curves_not_reproducing_their_slope (the published slope must be the log-log fit over the published curve, within 1.96·slopeSE; a KNEE is a SHORTFALL, not a failure)',
     threshold: 0,
@@ -118,16 +120,22 @@ export function verdictObject(readings, { files = [], commit, commitReason, at }
   const bad = withCurve.filter((r) => r.reproduces === false);
   const knees = withCurve.filter((r) => r.knee && r.knee.split);
   const population = { checked: withCurve.length, eligible: readings.length, excluded: readings.length - withCurve.length };
-  const result = { curves: readings.length, checked: withCurve.length, notReproducing: bad.length, knees: knees.length, readings };
+  /* Shrike 518.3 — a file that could not be read is named in the result and in every reason. It is in
+     no stability-object count, so without this a PASS would cover a population one file smaller than
+     the argv. A run with an unread file is never a PASS. */
+  const unread = unreadable.map((u) => `${u.file} (${u.code})`);
+  const unreadNote = unread.length ? `; ${unread.length} input file(s) could not be read: ${unread.join(', ')}` : '';
+  const result = { curves: readings.length, checked: withCurve.length, notReproducing: bad.length, knees: knees.length, unreadableFiles: unreadable.slice(), readings };
   if (!withCurve.length) {
     return makeVerdict({
       ...base,
       status: 'NOT_RUN',
       population,
       result: null,
-      reason: readings.length
-        ? `${readings.length} stability object(s) carry no curve of 3+ points with a slope outcome — nothing to re-derive (an export from before the curve was published?)`
-        : 'no stability object in the input'
+      reason:
+        (readings.length
+          ? `${readings.length} stability object(s) carry no curve of 3+ points with a slope outcome — nothing to re-derive (an export from before the curve was published?)`
+          : 'no stability object in the input') + unreadNote
     });
   }
   if (bad.length) {
@@ -136,7 +144,7 @@ export function verdictObject(readings, { files = [], commit, commitReason, at }
       status: 'FAIL',
       population,
       result,
-      reason: `${bad.length} of ${withCurve.length} curve(s) do not reproduce their published slope: ${bad.map((r) => `published ${r.publishedSlope.toFixed(3)} ± ${r.publishedSE == null ? '?' : r.publishedSE.toFixed(3)} vs refit ${r.refitSlope.toFixed(3)}`).join('; ')}`
+      reason: `${bad.length} of ${withCurve.length} curve(s) do not reproduce their published slope: ${bad.map((r) => `published ${r.publishedSlope.toFixed(3)} ± ${r.publishedSE == null ? '?' : r.publishedSE.toFixed(3)} vs refit ${r.refitSlope.toFixed(3)}`).join('; ')}${unreadNote}`
     });
   }
   if (knees.length) {
@@ -145,7 +153,7 @@ export function verdictObject(readings, { files = [], commit, commitReason, at }
       status: 'SHORTFALL',
       population,
       result,
-      reason: `${knees.length} of ${withCurve.length} curve(s) have a KNEE — the headline slope describes neither side: ${knees.map((r) => `at τ=${r.knee.atTauSec}s, ${r.knee.slopeBefore.toFixed(2)} → ${r.knee.slopeAfter.toFixed(2)} (gap ${r.knee.gap.toFixed(2)} > ${r.knee.tol.toFixed(2)})`).join('; ')}`
+      reason: `${knees.length} of ${withCurve.length} curve(s) have a KNEE — the headline slope describes neither side: ${knees.map((r) => `at τ=${r.knee.atTauSec}s, ${r.knee.slopeBefore.toFixed(2)} → ${r.knee.slopeAfter.toFixed(2)} (gap ${r.knee.gap.toFixed(2)} > ${r.knee.tol.toFixed(2)})`).join('; ')}${unreadNote}`
     });
   }
   if (undecided.length) {
@@ -154,10 +162,27 @@ export function verdictObject(readings, { files = [], commit, commitReason, at }
       status: 'SHORTFALL',
       population,
       result,
-      reason: `${undecided.length} curve(s) of 3+ points have no slope outcome (no refit or no published slope), so ${withCurve.length} of ${readings.length} reproduce their slope and the rest are unread`
+      reason: `${undecided.length} curve(s) of 3+ points have no slope outcome (no refit or no published slope), so ${withCurve.length} of ${readings.length} reproduce their slope and the rest are unread${unreadNote}`
+    });
+  }
+  if (unread.length) {
+    return makeVerdict({
+      ...base,
+      status: 'SHORTFALL',
+      population,
+      result,
+      reason: `every read curve reproduces its slope, but ${unread.length} input file(s) could not be read: ${unread.join(', ')}`
     });
   }
   return makeVerdict({ ...base, status: 'PASS', population, result, reason: null });
+}
+
+/** Shrike 518.3 — the exit code reads the status. 1 means the run looked and a curve failed; 2 means
+    it decided nothing, so a caller reading the code alone cannot take a run that opened nothing for a pass. */
+export function exitOf(status) {
+  if (status === 'PASS' || status === 'SHORTFALL') return 0;
+  if (status === 'FAIL') return 1;
+  return 2;
 }
 
 export function verdictSample() {
@@ -229,6 +254,18 @@ function selftest() {
   eq(stabilitiesIn({}).length, 0, 'an export with no stability yields none');
   eq(verdictSample().status, 'PASS', 'the scratch ladder sample is a PASS');
   eq(verdictSample().producedBy.commit, null, 'the sample claims no code identity');
+  /* 7 · Shrike 518.3 — an unread file is named, never a PASS, and the exit code reads the status. */
+  const U = [{ file: 'gone.json', code: 'ENOENT' }];
+  const vu = verdictObject([r1], { ...AT, unreadable: U });
+  eq(vu.status, 'SHORTFALL', 'an unread file beside a reproducing curve is SHORTFALL, never PASS');
+  eq(/gone\.json \(ENOENT\)/.test(vu.reason || ''), true, '…and the reason names the file and its code');
+  eq(vu.result.unreadableFiles.length, 1, '…and the result counts it');
+  eq(verdictObject([r1], { ...AT, unreadable: [] }).status, 'PASS', 'CONTROL · with every file read the same curve is a PASS');
+  const vz = verdictObject([], { ...AT, unreadable: U });
+  eq(vz.status === 'NOT_RUN' && /gone\.json/.test(vz.reason), true, 'NOT_RUN over nothing read still names the unread file');
+  eq([exitOf('PASS'), exitOf('SHORTFALL'), exitOf('FAIL'), exitOf('NOT_RUN'), exitOf('UNKNOWN')].join(','), '0,0,1,2,2', 'exitOf · PASS 0, SHORTFALL 0, FAIL 1, NOT_RUN 2, UNKNOWN 2');
+  const run = (args) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8' }).status;
+  eq(run(['/no/such/export-518.json']), 2, 'the CLI exits 2 over a file it could not read');
   console.log(`all ${n} selftests passed`);
 }
 
@@ -245,12 +282,14 @@ function main() {
     process.exit(2);
   }
   const readings = [];
+  const unreadable = [];
   for (const f of files) {
     let exp;
     try {
       exp = JSON.parse(readFileSync(f, 'utf8'));
     } catch (e) {
       out(`  ✗ ${f}: ${String(e.message).slice(0, 80)}`);
+      unreadable.push({ file: f, code: e.code || 'unparsable' });
       continue;
     }
     for (const { where, st } of stabilitiesIn(exp)) {
@@ -272,9 +311,10 @@ function main() {
       for (const p of Array.isArray(readCurveRaw(st)) ? readCurveRaw(st) : []) out(`     τ ${String(p.tauSec).padStart(7)} s   σ_y ${p.adevPpm.toPrecision(5).padStart(11)} ppm   n ${p.n}`);
     }
   }
-  const v = verdictObject(readings, { files });
+  const v = verdictObject(readings, { files, unreadable });
   if (json) console.log(JSON.stringify(v));
   else out(`\n  tepna.verdict/1: ${v.status}  ·  ${v.population.checked} checked / ${v.population.eligible} eligible${v.reason ? '  — ' + v.reason : ''}`);
+  process.exitCode = exitOf(v.status);
 }
 const readCurveRaw = (st) => (Array.isArray(st && st.curve) ? st.curve : []);
 
