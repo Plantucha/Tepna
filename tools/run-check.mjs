@@ -392,9 +392,11 @@ export function renderScopeNote({ steps = STEPS, subject, scoped, ranges }) {
     const r = byBase.get(base) || { resolved: false, added: 0, paths: [] };
     const held = new Set(r.paths || []);
     const unseen = subject.clean ? [] : (subject.tracked || []).filter((p) => !held.has(p));
-    if (r.resolved && r.added > 0 && !unseen.length) continue;
+    if (r.resolved && r.added > 0 && !unseen.length && !subject.unread) continue;
     out.push(`⚠ ${names.length} of ${steps.length} step(s) read the COMMITTED RANGE ${base}..HEAD, never this tree:`);
-    for (const l of formatSubject(subject)) out.push('  ' + l);
+    /* Shrike 425 A1: a refused `git status` is not a clean tree. The note says the tree is unread. */
+    if (subject.unread) out.push(`    ${subject.unread}, so whether this tree holds uncommitted work is UNKNOWN`);
+    else for (const l of formatSubject(subject)) out.push('  ' + l);
     if (!r.resolved) {
       out.push(`    ${base} does NOT resolve here, so what these steps examined is UNKNOWN, not green`);
     } else if (r.added === 0) {
@@ -480,7 +482,8 @@ export function runAll(opts) {
     bad.add(steps[i]);
   }
   if (!failures.length) {
-    log(`\n✓ check — all ${steps.length} steps passed`);
+    /* Shrike 425 A1: when the scope note fires, the green line says so, so it never reads alone. */
+    log(`\n✓ check — all ${steps.length} steps passed${o.scopeNote ? ' — but the ⚠ note below names steps that did not read this tree' : ''}`);
     /* THE GREEN LINE IS THE ONE THAT OVERSTATES. 9 of the 72 steps diffed a committed range, so a
        dirty tree makes that sentence true of 63 of them and true of nothing for the other nine. */
     if (o.scopeNote) log(o.scopeNote);
@@ -805,6 +808,28 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
   ok('diff-scope CONTROL · a clean tree over a range with added lines prints no note', cleanNote === '', cleanNote);
   const cleanEmpty = renderScopeNote({ steps: SKEYS, subject: describeSubject({ head: 'a', branch: 'b', porcelain: '' }), scoped: SC, ranges: EMPTY_RANGE });
   ok('diff-scope PLANT · a CLEAN tree whose range holds nothing is still an examined-nothing run', /0 added line/.test(cleanEmpty) && /verify:xss-sink/.test(cleanEmpty), cleanEmpty);
+  /* Shrike 425 A1: a refused `git status` is not a clean tree, so the note fires and says UNKNOWN. */
+  const unreadSubject = { ...describeSubject({ head: 'a', branch: 'b', porcelain: '' }), clean: false, unread: '`git status --porcelain` was refused' };
+  const unreadNote = renderScopeNote({ steps: SKEYS, subject: unreadSubject, scoped: SC, ranges: [{ base: 'origin/main', resolved: true, added: 9, paths: ['x.js'] }] });
+  ok(
+    '425 PLANT · a refused git status over a range with added lines still raises the note, as UNKNOWN',
+    /was refused, so whether this tree holds uncommitted work is UNKNOWN/.test(unreadNote),
+    unreadNote
+  );
+  const greenLog = [];
+  runAll({ steps: ['a'], exec: () => ({ code: 0 }), log: (l) => greenLog.push(l), scopeNote: '⚠ note' });
+  ok(
+    '425 PLANT · the green line names the scope note when it fires',
+    greenLog.some((l) => /all 1 steps passed — but the ⚠ note below/.test(l)),
+    greenLog.join('|')
+  );
+  const plainLog = [];
+  runAll({ steps: ['a'], exec: () => ({ code: 0 }), log: (l) => plainLog.push(l) });
+  ok(
+    '425 CONTROL · with no scope note the green line stays plain',
+    plainLog.some((l) => /all 1 steps passed$/.test(l)),
+    plainLog.join('|')
+  );
   const unres = renderScopeNote({ steps: SKEYS, subject: DIRTY, scoped: SC, ranges: [{ base: 'origin/main', resolved: false, added: 0, paths: [] }] });
   ok('diff-scope · a base that does not resolve is UNKNOWN scope, never silence', /does NOT resolve here/.test(unres) && /UNKNOWN, not green/.test(unres), unres);
   ok(
@@ -876,9 +901,15 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
     const scripts = readScripts(ROOT);
     const scoped = diffScopedSteps(scripts, steps);
     if (scoped.length) {
+      /* Shrike 425 A1: `g` records a refused `git status`, so the tree reads unread, never clean. The
+         record lives in this helper: a second spawn at entry scope joined the flag-exit census. */
+      let statusRefused = false;
       const g = (args, raw) => {
         const out = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' });
-        if (out.status !== 0) return '';
+        if (out.status !== 0) {
+          if (args[0] === 'status') statusRefused = true;
+          return '';
+        }
         return raw ? String(out.stdout).replace(/\n$/, '') : String(out.stdout).trim();
       };
       const subject = describeSubject({
@@ -887,6 +918,10 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
         /* NEVER trim porcelain: it is columnar and a leading space is DATA (gate-subject.mjs). */
         porcelain: g(['status', '--porcelain'], true)
       });
+      if (statusRefused) {
+        subject.clean = false;
+        subject.unread = '`git status --porcelain` was refused';
+      }
       const bases = [...new Set(scoped.map((x) => x.base))];
       scopeNote = renderScopeNote({ steps, subject, scoped, ranges: bases.map((b) => scopeFactsAt(b)) });
     }

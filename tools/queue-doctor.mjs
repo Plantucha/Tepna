@@ -487,6 +487,20 @@ export function redLedger(prev, failing, atIso, required) {
  * Choose AT MOST ONE pr to update.
  * Returns { action:'update', pr } · { action:'wait', why } · { action:'none', why }.
  */
+/** PURE — every PR gets a class, and an unreadable one gets `unknown`. Shrike 427: the old filter
+ *  dropped an unreadable PR before `pick`, so its own fail-closed rung (`unknown` ⇒ wait) never saw it,
+ *  and the "N open" line counted the readable PRs only. */
+export function classifyAll(prs, classifyOne) {
+  return prs.map((p) => (p.readable ? { pr: p, ...classifyOne(p) } : { pr: p, k: 'unknown', why: 'checks unreadable — refusing to classify' }));
+}
+
+/** PURE — the `--report` exit. 1 when a PR needs attention; 2 when none does but at least one PR was
+ *  unreadable, because the report could not look at it (§4c); else 0. */
+export function reportExit(att, unknownCount) {
+  if (att.stuck.length || att.failing.length || att.cancelled.length || att.wedged.length || att.dirty.length || att.unexpanded.length) return 1;
+  return unknownCount ? 2 : 0;
+}
+
 export function pick(classified) {
   if (classified.some((c) => c.k === 'unknown')) {
     return { action: 'wait', why: 'state unreadable for at least one PR — refusing to guess' };
@@ -779,7 +793,7 @@ function main() {
   const unreadable = prs.filter((p) => !p.readable);
   const now = Date.now();
   const botDrains = botOwnsDrain();
-  const classified = prs.filter((p) => p.readable).map((p) => ({ pr: p, ...classify(p, required, now, { botOwnsDrain: botDrains }) }));
+  const classified = classifyAll(prs, (p) => classify(p, required, now, { botOwnsDrain: botDrains }));
 
   const { stuck, failing, cancelled, wedged, dirty, unexpanded } = attention(classified);
   const stamp = new Date(now).toISOString().slice(11, 19);
@@ -790,7 +804,7 @@ function main() {
     console.log(`${stamp}  ⚠ GREEN AND STUCK: ${stuck.length} PR(s) — green, no blocking failures, and cannot merge without help`);
     for (const c of stuck) console.log(`    #${c.pr.number}  ${c.why}  — ${c.pr.title.slice(0, 52)}`);
   } else {
-    console.log(`${stamp}  no PR is green-and-stuck (${classified.length} open)`);
+    console.log(`${stamp}  no PR is green-and-stuck (${classified.length} open${unreadable.length ? `, ${unreadable.length} unreadable and not judged` : ''})`);
   }
 
   /* SERIALISING IS INFORMATION, NOT ATTENTION. It prints so the queue's shape stays visible, and it
@@ -883,7 +897,7 @@ function main() {
     }
   }
 
-  if (REPORT) process.exit(stuck.length || failing.length || cancelled.length || wedged.length || dirty.length || unexpanded.length ? 1 : 0);
+  if (REPORT) process.exit(reportExit({ stuck, failing, cancelled, wedged, dirty, unexpanded }, unreadable.length));
 
   const d = pick(classified);
   if (d.action !== 'update') {

@@ -105101,6 +105101,36 @@
       T.eq('an advisory red is not a red PR', att([advisoryRed]).failing.length, 0);
     });
 
+    /* ── queue-doctor: an UNREADABLE PR stays in the classified set (Shrike 427). The old filter
+       dropped it before `pick`, whose `unknown` rung exists to wait on exactly this state. */
+    group('Queue-doctor — an unreadable PR is classified unknown, so pick waits and --report cannot exit 0', 'tools · queue-doctor-unreadable', function (T) {
+      var all = env.qdClassifyAll,
+        rx = env.qdReportExit,
+        pk = env.qdPick,
+        att = env.qdAttention;
+      if (typeof all !== 'function' || typeof rx !== 'function' || typeof pk !== 'function' || typeof att !== 'function') {
+        T.skip('queue-doctor unreadable rung is wired into this lane', 'browser lane cannot import tools/queue-doctor.mjs');
+        return;
+      }
+      var ready = function () {
+        return { k: 'ready', why: 'green' };
+      };
+      var prs = [
+        { number: 1, readable: true },
+        { number: 2, readable: false }
+      ];
+      var c = all(prs, ready);
+      T.eq('both PRs are classified, the readable and the unreadable', c.length, 2);
+      T.eq('the unreadable PR is unknown', c[1].k, 'unknown');
+      T.eq('…and keeps its PR for the report', c[1].pr.number, 2);
+      T.eq('pick waits on an unknown PR, never acts over it', pk(c).action, 'wait');
+      T.eq('CONTROL: a readable PR keeps the class it earned', all([prs[0]], ready)[0].k, 'ready');
+      var none = att(c);
+      T.eq('--report exits 2 when nothing needs attention but a PR was unreadable', rx(none, 1), 2);
+      T.eq('CONTROL: --report exits 0 when every PR was read and none needs attention', rx(none, 0), 0);
+      T.eq('attention still outranks the unread PR', rx({ stuck: [1], failing: [], cancelled: [], wedged: [], dirty: [], unexpanded: [] }, 1), 1);
+    });
+
     /* ── queue-doctor: a CANCELLED required check is named, not read as green (residue
        2026-10-19-queue-doctor-is-silent-on-a-cancelled-required-check). Bucket `cancel` is neither
        `fail` nor `pending` and the context did report, so #3688 classified `ready` while it waited
