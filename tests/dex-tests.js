@@ -150186,6 +150186,25 @@
       T.eq('a wide spread WITH error bars can still be one crystal', withSigma.verdict, 'crystal');
       T.ok('…and it reports the reduced chi-square it used', isFinite(withSigma.chi2));
     });
+    /* Shrike 534: the per-device roll-up printed one fragment as a median at spread 0.0, the look of a
+       perfect crystal, and took `s2[length >> 1]` as the median of an even count. `rollupRow` keeps the
+       spine's `unchallenged` and refuses to quote it, takes a true median, and carries the span. */
+    group('the clock roll-up quotes no rate from one fragment', 'tools · clock · rollup-unchallenged', function (T) {
+      const DC = env.DualClock;
+      if (!DC || typeof DC.rollupRow !== 'function') {
+        T.skip('dual-clock-rate available', 'Node-lane only');
+        return;
+      }
+      const one = DC.rollupRow([-20.3], [{ ppm: -20.3, ppmUncertainty: null }], 400);
+      T.eq('one fragment reads unchallenged', one.verdict, 'unchallenged');
+      T.eq('…and it is not quotable as a device rate', one.quotable, false);
+      T.eq('…and its spread is absent, never 0.0', one.spread, null);
+      const four = DC.rollupRow([-20, -10, -12, -30], [{ ppm: -20 }, { ppm: -10 }, { ppm: -12 }, { ppm: -30 }], 900);
+      T.eq('an even count takes the midpoint of the two middle values', four.median, -16);
+      T.eq('a coherent set of four is quotable', four.quotable, true);
+      T.eq('the row carries the total span', four.spanMin, 900);
+      T.eq('no fragment: no span, never 0', DC.rollupRow([], [], undefined).spanMin, null);
+    });
 
     group('A rate is refused when there is no second clock — WEARABLE-DRIFT-DIRECT §6', 'tools · clock · independence', function (T) {
       var DC = env.DualClock;

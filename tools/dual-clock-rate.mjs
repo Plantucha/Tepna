@@ -132,6 +132,20 @@ export function crystalCoherence(vals) {
   return { incoherent: v.verdict === 'not-a-crystal', verdict: v.verdict, spreadPpm: v.spreadPpm, n: v.n, chi2: v.chi2 ?? null, note: v.note ?? null };
 }
 
+/* PURE roll-up row for one device (Shrike 534). The row used to take `s2[length >> 1]` as the median,
+   one fragment's value on an even count, and it printed one fragment as a median at spread 0.0, the
+   look of a perfect crystal. The spine names that case `unchallenged` (device-stability.mjs:169), so
+   a device with one usable fragment now prints no device rate, and the row carries its total span. */
+export function rollupRow(vals, entries, spanMin) {
+  const s2 = (vals || []).slice().sort((a, b) => a - b);
+  const n = s2.length;
+  const coh = crystalCoherence(entries || []);
+  const median = n ? (n % 2 ? s2[(n - 1) / 2] : (s2[n / 2 - 1] + s2[n / 2]) / 2) : null;
+  const spread = n > 1 ? s2[n - 1] - s2[0] : null;
+  const quotable = n > 1 && !coh.incoherent && coh.verdict !== 'unchallenged';
+  return { n, median, spread, spanMin: Number.isFinite(spanMin) ? spanMin : null, verdict: coh.verdict, incoherent: coh.incoherent, quotable };
+}
+
 /* PURE decision predicate — what this tool is entitled to CONCLUDE from one fragment's fit. Separated
    from the I/O so it is gateable on values (tests/dex-tests.js `dual-clock-rate`), which a source scan
    over the streaming loop could never be. Order matters: a DRAWN device axis is reported even when the
@@ -435,6 +449,7 @@ if (IS_CLI) {
   const entriesBy = {}; // device -> [{ppm, ppmUncertainty}] for the χ² crystal verdict
   const drawnBy = {}; // device -> count of long fragments whose axis is drawn
   const refusedBy = {}; // device -> { kind: count } — why a fragment yielded no rate
+  const spanBy = {}; // device -> total span (min) of the fragments that yield a rate
   console.log('device   spanMin   ppm vs host   sigma_y ppm @tau   resid ms   samples   file');
   for (const { f } of big) {
     const r = await rateOf(path.join(DIR, f));
@@ -455,6 +470,8 @@ if (IS_CLI) {
          display is a different question from the verdict; the verdict now gets what it always wanted. */
       if (!entriesBy[k]) entriesBy[k] = [];
       entriesBy[k].push({ ppm: r.ppm, ppmUncertainty: r.ppmUncertainty });
+      if (!(k in spanBy)) spanBy[k] = 0;
+      spanBy[k] += r.spanMin;
     } else {
       if (!refusedBy[k]) refusedBy[k] = {};
       refusedBy[k][v.kind] = (refusedBy[k][v.kind] || 0) + 1;
@@ -477,7 +494,7 @@ if (IS_CLI) {
      crystal, which is innocent. There is no crystal in the file at all (O2RING-SYNTHESISED-AXIS §5).
      A device with NO usable fragment gets a line saying so rather than no line: silence would read as
      "not present in this capture", which is a different fact. */
-  console.log('\n            fragments yielding a rate   median ppm   spread');
+  console.log('\n            fragments yielding a rate   span min   median ppm   spread');
   const devices = Array.from(new Set([...Object.keys(byDev), ...Object.keys(refusedBy)])).sort();
   for (const dev of devices) {
     const vals = byDev[dev] || [];
@@ -486,22 +503,21 @@ if (IS_CLI) {
       .map(([kind, n]) => n + ' ' + kind)
       .join(', ');
     if (!vals.length) {
-      console.log(`  ${dev.padEnd(8)} ${String(0).padStart(24)}   ${'—'.padStart(10)}   ${'—'.padStart(6)}   ← NO RATE from this capture (${refTxt || 'none read'})`);
+      console.log(`  ${dev.padEnd(8)} ${String(0).padStart(24)}   ${'—'.padStart(8)}   ${'—'.padStart(10)}   ${'—'.padStart(6)}   ← NO RATE from this capture (${refTxt || 'none read'})`);
       continue;
     }
-    const s2 = vals.slice().sort((a, b) => a - b);
-    const md = s2[s2.length >> 1];
-    const spread = s2[s2.length - 1] - s2[0];
+    const row = rollupRow(vals, entriesBy[dev], spanBy[dev]);
     const nDrawn = drawnBy[dev] || 0;
-    const coh = crystalCoherence(entriesBy[dev] || []);
-    const incoherent = coh.incoherent;
     const why = nDrawn
       ? `   ← ${nDrawn} fragment(s) have a DRAWN axis: no device clock in the file, so those ppm are drawing error`
-      : incoherent
-        ? `   ← REFUSED: fragments of one night disagree by ${spread.toFixed(0)} ppm (> ${MAX_CRYSTAL_SPREAD_PPM}). A crystal does not do that — this is not a rate`
-        : '';
+      : row.incoherent
+        ? `   ← REFUSED: fragments of one night disagree by ${row.spread.toFixed(0)} ppm (> ${MAX_CRYSTAL_SPREAD_PPM}). A crystal does not do that — this is not a rate`
+        : row.verdict === 'unchallenged'
+          ? '   ← UNCHALLENGED: one fragment, no second fragment to agree with — not a device rate'
+          : '';
+    const spanTxt = row.spanMin == null ? '—' : row.spanMin.toFixed(0);
     console.log(
-      `  ${dev.padEnd(8)} ${String(vals.length).padStart(24)}   ${(incoherent ? '—' : md.toFixed(1)).padStart(10)}   ${spread.toFixed(1).padStart(6)}${why}${refTxt ? '   (refused: ' + refTxt + ')' : ''}`
+      `  ${dev.padEnd(8)} ${String(row.n).padStart(24)}   ${spanTxt.padStart(8)}   ${(row.quotable ? row.median.toFixed(1) : '—').padStart(10)}   ${(row.spread == null ? '—' : row.spread.toFixed(1)).padStart(6)}${why}${refTxt ? '   (refused: ' + refTxt + ')' : ''}`
     );
   }
 }

@@ -111,25 +111,43 @@ const pearson = (a, b, off, n) => {
     nb += y * y;
     nab += x * y;
   }
-  return nab / Math.sqrt(na * nb || 1);
+  /* A zero-variance window has no correlation. `|| 1` read it as r = 0, a measured-looking number
+     (Shrike 520); it is now null, and findLag skips that lag. */
+  if (!(na > 0 && nb > 0)) return null;
+  return nab / Math.sqrt(na * nb);
 };
+
+/* THE SAMPLE FLOOR SCALES WITH THE HYPOTHESES (Shrike 520). The old floor was n > 10 bins, so about
+   21 s of overlap was scored against 401 lags and `locked` was published from it. A lag surface now
+   needs at least this many envelope bins per lag it tests. */
+export const MIN_BINS_PER_LAG = 10;
 
 /** Lag of B relative to A, in ms, by peak correlation of the aperiodic envelopes. */
 export function findLag(envA, envB, gridMs, maxLagMs) {
   const maxK = Math.floor(maxLagMs / gridMs);
   const n = Math.min(envA.length, envB.length) - 2 * maxK;
-  if (n <= 10) return { ok: false, reason: 'series too short for the requested lag range' };
+  const lags = 2 * maxK + 1;
+  const minBins = MIN_BINS_PER_LAG * lags;
+  if (!(n >= minBins))
+    return { ok: false, reason: `series too short for the requested lag range: ${Math.max(n, 0)} bins against ${lags} lags needs ${minBins}`, n: Math.max(n, 0), lags, minBins, gridMs };
   let best = null,
     second = -Infinity;
   for (let k = -maxK; k <= maxK; k++) {
     const r = pearson(envA.subarray(maxK, maxK + n), envB, maxK + k, n);
+    if (r === null) continue;
     if (!best || r > best.r) {
       if (best) second = Math.max(second, best.r);
       best = { k, r };
     } else second = Math.max(second, r);
   }
+  if (!best) return { ok: false, reason: 'every lag window has zero variance — no correlation to read', n, lags, minBins, gridMs };
   return {
     ok: true,
+    /* The population behind the surface: bins per lag window, lags tested, the floor it cleared. */
+    n,
+    lags,
+    minBins,
+    gridMs,
     lagMs: best.k * gridMs,
     r: best.r,
     /* PEAK PROMINENCE — the number that says whether the lag is a measurement or an argmax of noise.
@@ -183,8 +201,16 @@ function selfTest() {
   const got = findLag(eA, eB, grid, 5000);
   ok('a planted 2000 ms lag is recovered exactly', got.ok && got.lagMs === shift * grid, `lag=${got.lagMs} r=${got.r.toFixed(3)}`);
   ok('…with a prominent peak, not an argmax of noise', got.prominence > 0.2, `prominence=${got.prominence.toFixed(3)}`);
-  const zero = findLag(eA, eA, grid, 5000);
-  ok('a stream against itself gives zero lag', zero.lagMs === 0 && zero.r > 0.99);
+  /* A stream against ITSELF gives k = 0 and r = 1 by arithmetic, for any input (Shrike 520). The
+     control is an unshifted copy with its own posture: zero lag must come from the shared impulses. */
+  const mB0 = mA.map((_, i) => 1400 - 90 * Math.sin(i / 700) + (impulses.has(i) ? 700 : 0));
+  const zero = findLag(eA, envelope(tA, mB0, grid, t0, t1), grid, 5000);
+  ok('an unshifted copy with its own posture gives zero lag', zero.ok && zero.lagMs === 0 && zero.locked, `lag=${zero.lagMs} prominence=${zero.prominence?.toFixed(3)}`);
+  ok('the result names the bins and lags behind it', got.n === eA.length - 200 && got.lags === 201 && got.minBins === 2010, `n=${got.n} lags=${got.lags}`);
+  const short = findLag(eA.subarray(0, 1500), eB.subarray(0, 1500), grid, 5000);
+  ok('a surface under 10 bins per lag is refused', short.ok === false && /1300 bins against 201 lags/.test(short.reason), short.reason);
+  const flat = findLag(new Float64Array(3000), new Float64Array(3000), grid, 1000);
+  ok('a zero-variance pair is refused, never r = 0', flat.ok === false && /zero variance/.test(flat.reason), flat.reason);
   /* THE CONTROL THAT MATTERS: posture-only, no shared impulses. The method must NOT report a confident
      lag — otherwise it would "recover" an offset from two unrelated recordings. */
   const pA = [],
@@ -229,7 +255,12 @@ function main(argv) {
   const grid = Number(arg('--grid-ms') || 50);
   const A = parseAcc(readFileSync(fa, 'utf8'));
   const B = parseAcc(readFileSync(fb, 'utf8'));
-  if (inject) for (let i = 0; i < B.t.length; i++) B.t[i] += inject;
+  /* The header names this experiment vacuous: a constant shift moves the argmax by exactly the shift.
+     It still runs for a caller who wants to see that, but never silently (Shrike 520). */
+  if (inject) {
+    console.error(`⚠ --inject-ms ${inject}: a constant shift is recovered exactly whether or not the lag means anything — read prominence, not the recovery`);
+    for (let i = 0; i < B.t.length; i++) B.t[i] += inject;
+  }
   const t0 = Math.max(A.t[0], B.t[0]),
     t1 = Math.min(A.t[A.t.length - 1], B.t[B.t.length - 1]);
   if (!(t1 > t0)) {
@@ -240,7 +271,9 @@ function main(argv) {
     eB = envelope(B.t, B.mag, grid, t0, t1);
   const r = findLag(eA, eB, grid, maxLagMs);
   console.log(JSON.stringify({ overlapHours: +((t1 - t0) / 3.6e6).toFixed(2), gridMs: grid, injectedMs: inject, ...r }, null, 1));
-  return 0;
+  /* A refusal is not a result: the exit code is the verdict (verdict-adoption.json exempts this tool
+     on that ground), so ok:false exits 2 — the tool could not look. */
+  return r.ok ? 0 : 2;
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));
