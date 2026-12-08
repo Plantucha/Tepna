@@ -358,6 +358,23 @@ export function diffScopedSteps(scripts, steps = STEPS) {
   return out;
 }
 
+/* THE CODE A RUN EARNS, in one named place (report 425 A2, residue
+   `2026-12-08-run-check-a-declared-step-subset-exits-zero-like-the-full-gate`). A `--steps=` subset
+   that passed used to exit 0, the code of a full green, so a shell saw the gate where no gate ran.
+
+   A SUBSET NEVER ANSWERED THE GATE'S QUESTION. The gate asks whether the whole tree passes every
+   step; a declared subset examined a smaller question and answered that one. So it earns 2, the code
+   `tools/verdict-exit.mjs` gives a run that could not look, rather than the 1 of a measured failure.
+   The green line above says the same thing in words.
+
+   A FAIL OUTRANKS THE SUBSET, as the shared map requires: a red step inside a subset is a real
+   finding, so its own code reaches the caller. The unfiltered gate keeps 0 and 1 exactly as the
+   shell and CI read them today (§3d). */
+export function runExit(r, { declaredExcluded = [] } = {}) {
+  if (!r || !r.ok) return (r && r.code) || 1;
+  return declaredExcluded.length ? 2 : 0;
+}
+
 /** `git diff --numstat` → `{ added, paths }`. Pure, so the binary row can be planted. */
 export function parseNumstat(text) {
   let added = 0;
@@ -483,7 +500,15 @@ export function runAll(opts) {
   }
   if (!failures.length) {
     /* Shrike 425 A1: when the scope note fires, the green line says so, so it never reads alone. */
-    log(`\n✓ check — all ${steps.length} steps passed${o.scopeNote ? ' — but the ⚠ note below names steps that did not read this tree' : ''}`);
+    /* A DECLARED SUBSET NEVER WEARS THE GATE'S SENTENCE (report 425 A2). `✓ check — all N steps
+       passed` is the line a reader and a `grep` each take for the whole gate, and a `--steps=` run
+       earned that same line over as few as one step. The subset line drops the words `check` and
+       `all`, names the eligible total beside the checked one, and states the code it leaves. */
+    const excludedCount = (o.declaredExcluded || []).length;
+    const green = excludedCount
+      ? `\n✓ ${steps.length} of ${steps.length + excludedCount} DECLARED step(s) passed — a SUBSET, and NOT the gate, so this run exits 2`
+      : `\n✓ check — all ${steps.length} steps passed`;
+    log(`${green}${o.scopeNote ? ' — but the ⚠ note below names steps that did not read this tree' : ''}`);
     /* THE GREEN LINE IS THE ONE THAT OVERSTATES. 9 of the 72 steps diffed a committed range, so a
        dirty tree makes that sentence true of 63 of them and true of nothing for the other nine. */
     if (o.scopeNote) log(o.scopeNote);
@@ -830,6 +855,32 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
     plainLog.some((l) => /all 1 steps passed$/.test(l)),
     plainLog.join('|')
   );
+  /* ══ A DECLARED SUBSET IS NOT THE GATE (report 425 A2) ════════════════════════════════════════ */
+  const subLog = [];
+  const subGreen = runAll({ steps: ['a', 'b'], declaredExcluded: ['c', 'd'], exec: () => ({ code: 0 }), log: (l) => subLog.push(l) });
+  ok(
+    '425 A2 PLANT · a declared subset drops the gate sentence, names the eligible total, and says it exits 2',
+    subLog.some((l) => /2 of 4 DECLARED step\(s\) passed — a SUBSET, and NOT the gate, so this run exits 2/.test(l)) && !subLog.some((l) => /all 2 steps passed/.test(l)),
+    subLog.join('|')
+  );
+  ok('425 A2 · and the subset exits 2, never the 0 of a full green', runExit(subGreen, { declaredExcluded: ['c', 'd'] }) === 2);
+  ok(
+    '425 A2 CONTROL · an unfiltered green keeps the gate sentence',
+    plainLog.some((l) => /✓ check — all 1 steps passed$/.test(l)),
+    plainLog.join('|')
+  );
+  ok('425 A2 CONTROL · and an unfiltered green exits 0', runExit({ ok: true, code: 0 }) === 0);
+  ok('425 A2 · a red step inside a subset exits on its own code, because a FAIL outranks the subset', runExit({ ok: false, code: 3 }, { declaredExcluded: ['c'] }) === 3);
+  ok('425 A2 · a red run that carries no code still exits 1, never 0', runExit({ ok: false, code: 0 }) === 1);
+  ok('425 A2 EDGE · a result object the caller never built exits 1, rather than reading as a pass', runExit(null) === 1);
+  /* EACH PIN IS SPLIT, because a leg that holds the whole literal MATCHES ITSELF: the positive pin
+     would pass over its own text with the CLI line deleted, and the negative pin reds on nothing but
+     its own argument. The fragments join at run time and never appear whole in the file. */
+  ok('425 A2 PINNED · the CLI exits through `runExit`', SELF_TEXT.includes('process.exit(runExit(r, { declared' + 'Excluded }));'));
+  ok('425 A2 PINNED · no bare `r.ok` ternary ends the CLI any more', !SELF_TEXT.includes('process.exit(r.ok ? 0 : r' + '.code || 1);'));
+  /* THE WIRING NEEDS ITS OWN PIN: every leg above hands `declaredExcluded` to `runAll` by hand, so
+     dropping it from the CLI call would leave the subset line silent and no leg would fail. */
+  ok('425 A2 PINNED · the CLI hands the declared exclusion to `runAll`', SELF_TEXT.includes('    declared' + 'Excluded,\n    failFast:'));
   const unres = renderScopeNote({ steps: SKEYS, subject: DIRTY, scoped: SC, ranges: [{ base: 'origin/main', resolved: false, added: 0, paths: [] }] });
   ok('diff-scope · a base that does not resolve is UNKNOWN scope, never silence', /does NOT resolve here/.test(unres) && /UNKNOWN, not green/.test(unres), unres);
   ok(
@@ -931,12 +982,14 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
   }
   const r = runAll({
     steps,
+    declaredExcluded,
     failFast: process.argv.includes('--fail-fast'),
     exec: (step) => defaultExec(step, { toStderr: json }),
     log: json ? (...a) => console.error(...a) : console.log,
     scopeNote
   });
   if (json) console.log(JSON.stringify(runVerdict(r, { steps, declaredExcluded, excludedBy: selected ? stepsArg : null })));
-  /* THE EXIT CODE STAYS — the shell and CI read it until the consumer reads the object (§3d). */
-  process.exit(r.ok ? 0 : r.code || 1);
+  /* THE EXIT CODE STAYS FOR THE GATE — the shell and CI read it until the consumer reads the object
+     (§3d). A DECLARED SUBSET is the one run that code cannot stand for, so `runExit` gives it 2. */
+  process.exit(runExit(r, { declaredExcluded }));
 }
