@@ -43,8 +43,8 @@
  *   node tools/compute-feeder.mjs --selftest
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -77,18 +77,42 @@ const utcStamp = (d = new Date()) =>
     .replace(/\.\d+Z$/, 'Z');
 const log = (m) => console.log(`[compute-feeder ${new Date().toISOString().slice(11, 19)}Z] ${m}`);
 
-function readJsonl(p) {
-  if (!existsSync(p)) return [];
-  return readFileSync(p, 'utf8')
+/* 🔴 A LEDGER READ STATES WHAT IT READ (report 487.1). The old reader returned a bare array, so an
+   ABSENT file, an EMPTY one and a file whose lines would not parse all gave the same `[]`. Every
+   caller then published the resulting count as a measurement: an absent `qwen-done.jsonl` turned
+   "answered" into "never asked", and an unparsable `shrike-issued.jsonl` re-issued every audit.
+   `present` separates the first run from a lost file, and `dropped` counts the lines the parse
+   refused rather than swallowing them. */
+export function readLedger(p) {
+  if (!existsSync(p)) return { present: false, rows: [], lines: 0, dropped: 0 };
+  const lines = readFileSync(p, 'utf8')
     .split('\n')
-    .filter((l) => l.trim())
-    .flatMap((l) => {
-      try {
-        return [JSON.parse(l)];
-      } catch {
-        return [];
-      }
-    });
+    .filter((l) => l.trim());
+  const rows = [];
+  let dropped = 0;
+  for (const l of lines) {
+    try {
+      rows.push(JSON.parse(l));
+    } catch {
+      dropped++;
+    }
+  }
+  return { present: true, rows, lines: lines.length, dropped };
+}
+
+/** The census of a ledger read with the rows left out, for an artifact that states what it read. */
+export function ledgerCensus(r) {
+  return { present: r.present, lines: r.lines, parsed: r.rows.length, dropped: r.dropped };
+}
+
+/** Pure: the item keys a ledger ANSWERS. A record with an unjudged site is history, never an answer. */
+export function answeredKeys(rows) {
+  return new Set(rows.filter((d) => d.complete !== false).map((d) => d.key));
+}
+
+/** The rows alone, for a caller that has already read the census beside them. */
+function readJsonl(p) {
+  return readLedger(p).rows;
 }
 const appendJsonl = (p, o) => appendFileSync(p, `${JSON.stringify(o)}\n`);
 
@@ -167,20 +191,34 @@ async function embedMs() {
 async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
   mkdirSync(join(STATE, 'leads'), { recursive: true });
   const doneP = join(STATE, 'qwen-done.jsonl');
-  const done = new Set(readJsonl(doneP).map((d) => d.key));
+  const ledger = readLedger(doneP);
+  /* An absent ledger is a FIRST RUN, and the log says so. An unparsable one is a lost answer set:
+     the pending count would re-ask work the model already judged, and the number a reader sees would
+     describe lines nobody parsed. The cycle refuses rather than publishing it (report 487.1). */
+  if (!ledger.present) log(`qwen: no done-ledger yet, so every item reads as pending — a first run, never a measured zero`);
+  if (ledger.dropped) {
+    log(`qwen: REFUSED — ${ledger.dropped} of ${ledger.lines} done-ledger line(s) would not parse, so the pending count cannot be stated`);
+    return { leadsFile: null, sites: 0, code: 2, why: 'done-ledger unparsable' };
+  }
+  /* A record written for an item with an unjudged site carries `complete: false`. It is history, not
+     an answer, so it never clears the item (report 487.2). */
+  const done = answeredKeys(ledger.rows);
   const pending = listItems().filter((it) => (!lensFilter || it.lens === lensFilter) && !done.has(itemKey(it)));
-  log(`qwen: ${pending.length} lens×file item(s) pending`);
-  if (!pending.length || dryRun) return { leadsFile: null, sites: 0 };
+  log(`qwen: ${pending.length} lens×file item(s) pending of ${ledger.rows.length} ledger row(s), ${done.size} answered`);
+  if (!pending.length) return { leadsFile: null, sites: 0, code: 0, why: 'nothing pending' };
+  if (dryRun) return { leadsFile: null, sites: 0, code: 0, why: 'dry run' };
 
   let gate;
   try {
     gate = await gpuState(model, OLLAMA);
   } catch (e) {
     log(`qwen: ollama unreachable (${e.message}); skipped`);
-    return { leadsFile: null, sites: 0 };
+    return { leadsFile: null, sites: 0, code: 2, why: `ollama unreachable: ${e.message}` };
   }
   log(`qwen: VRAM gate — ${gate.why}`);
-  if (!gate.ok) return { leadsFile: null, sites: 0 };
+  /* The VRAM gate is a DELIBERATE HOLD, not a failure: another job owns the card. It keeps exit 0,
+     and `why` tells the caller which of the three zero-site outcomes it holds (report 487.2). */
+  if (!gate.ok) return { leadsFile: null, sites: 0, code: 0, why: `vram gate: ${gate.why}` };
 
   const mainRef = git(['rev-parse', 'origin/main']).trim();
   const leadsFile = join(STATE, 'leads', `${utcStamp()}.jsonl`);
@@ -188,11 +226,20 @@ async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
   let sites = 0;
   let leads = 0;
   let stop = null;
+  /* A HOLD and a FAILURE both used to land in `stop` and both exited 0. The time budget and the embed
+     gate are holds. A generate call that threw is a failure, and `failWhy` carries it to the exit code
+     (report 487.3). */
+  let failWhy = null;
+  let unjudgedAll = 0;
   for (const it of pending) {
     const text = git(['cat-file', 'blob', it.blob]);
     const lines = text.split('\n');
     const all = sitesIn(it.lens, text);
     let complete = true;
+    /* A reply that is not a clean boolean leaves the SITE UNJUDGED. It used to pass silently and the
+       item still earned its done key, so the ledger read as "every site judged" (report 487.2). */
+    let unjudged = 0;
+    let asked = 0;
     for (const n of all) {
       if (Date.now() > deadline) stop = 'time budget spent';
       else if (sites % 10 === 0) {
@@ -217,10 +264,16 @@ async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
         reply = parseReply(r.response);
       } catch (e) {
         stop = `generate failed: ${e.message}`;
+        failWhy = stop;
         complete = false;
         break;
       }
       sites++;
+      asked++;
+      if (!reply) {
+        unjudged++;
+        complete = false;
+      }
       if (reply?.defect) {
         leads++;
         appendJsonl(leadsFile, {
@@ -235,35 +288,64 @@ async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
         });
       }
     }
-    if (complete) appendJsonl(doneP, { key: itemKey(it), sites: all.length, at: new Date().toISOString() });
+    /* The record lands either way, and it carries the three counts. A reader of the ledger can then
+       see WHICH items the model never finished, instead of reading their absence as pending work
+       nobody tried. */
+    appendJsonl(doneP, { key: itemKey(it), sites: all.length, asked, judged: asked - unjudged, unjudged, complete, at: new Date().toISOString() });
+    unjudgedAll += unjudged;
+    if (unjudged) log(`qwen: ${it.lens}:${it.file} stays pending — ${unjudged} site(s) the model left unjudged`);
     if (stop) break;
   }
+  let unloaded = true;
   try {
     await api('/api/generate', { model, keep_alive: 0 }, 30_000);
-  } catch {}
-  log(`qwen: ${sites} site(s) asked, ${leads} raw lead(s)${stop ? `; stopped: ${stop}` : ''}; model unloaded`);
-  if (!leads) return { leadsFile: null, sites };
+  } catch (e) {
+    /* The card keeps the model resident. It is not a measurement failure, and the log names it rather
+       than reporting "model unloaded" over a call that threw. */
+    unloaded = false;
+    log(`qwen: the unload call failed (${e.message}), so the model may stay resident`);
+  }
+  log(`qwen: ${sites} site(s) asked, ${unjudgedAll} left unjudged, ${leads} raw lead(s)${stop ? `; stopped: ${stop}` : ''}${unloaded ? '; model unloaded' : ''}`);
+  const tail = { sites, unjudged: unjudgedAll, code: failWhy ? 2 : 0, why: failWhy || stop || null };
+  if (!leads) return { leadsFile: null, ...tail };
   const raw = readLeads(leadsFile);
   const res = checkLeads(raw, repoSource());
   const keptP = leadsFile.replace(/\.jsonl$/, '.kept.jsonl');
   writeFileSync(keptP, res.kept.map((l) => JSON.stringify(l)).join('\n') + (res.kept.length ? '\n' : ''));
   log(`qwen: lead check kept ${res.kept.length} of ${raw.length}; dropped ${JSON.stringify(res.dropped)}`);
-  return { leadsFile: keptP, sites };
+  return { leadsFile: keptP, ...tail };
 }
 
 /* ── shrike ─────────────────────────────────────────────────────────────────────────────────── */
 
-/** Pure: estimated hours of one queue file (`est-hours: N` line; 1 h when absent). */
+/** The hours one unestimated task stands for. The planner needs a number; the census keeps the count. */
+export const EST_HOURS_DEFAULT = 1;
+
+/** Pure: estimated hours of one queue file, or `null` when the file states none (report 487.1). */
 export function estHours(text) {
   const m = String(text).match(/^est-hours:\s*([\d.]+)/m);
-  return m ? +m[1] : 1;
+  return m ? +m[1] : null;
 }
 
+/* 🔴 AN ABSENT POOL IS NOT AN EMPTY ONE. This returned a bare number, so a reserve directory that does
+   not exist read as 0 h through a `?? 0` at the call site — the same figure a pool holding no task
+   gives. The planner then filled a pool it could not see. `present` separates them, and `unestimated`
+   counts the files whose own hours the planner had to assume (report 487.1). */
 export function queuedHours(dir = join(OUTBOX, 'queue')) {
-  if (!existsSync(dir)) return null;
-  let h = 0;
-  for (const f of readdirSync(dir)) if (f.endsWith('.md')) h += estHours(readFileSync(join(dir, f), 'utf8'));
-  return h;
+  if (!existsSync(dir)) return { present: false, hours: null, files: 0, unestimated: 0 };
+  let hours = 0;
+  let files = 0;
+  let unestimated = 0;
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.md')) continue;
+    files++;
+    const h = estHours(readFileSync(join(dir, f), 'utf8'));
+    if (h == null) {
+      unestimated++;
+      hours += EST_HOURS_DEFAULT;
+    } else hours += h;
+  }
+  return { present: true, hours, files, unestimated };
 }
 
 const RULE0 = '**Rule 0 first.** `git fetch` and `git pull` in your clone, then run the Rule 0 searches from HOUSE-RULES. Put the `Rule 0:` line first in the output file.';
@@ -372,15 +454,26 @@ function poolFiles(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => f.endsWith('.md'))
-    .map((f) => ({ name: f, est: estHours(readFileSync(join(dir, f), 'utf8')) }));
+    .map((f) => {
+      const est = estHours(readFileSync(join(dir, f), 'utf8'));
+      /* `estimated` keeps the assumption readable. `pickRelease` needs a number, and a file that
+         states no hours must not pass as one that states an hour. */
+      return { name: f, est: est == null ? EST_HOURS_DEFAULT : est, estimated: est != null };
+    });
 }
 
 function runRelease({ wantH, dryRun, why }) {
   const q = join(OUTBOX, 'queue');
   const r = RESERVE;
   const queueH = queuedHours(q);
-  if (queueH == null) return 0;
-  const names = pickRelease(poolFiles(r), queueH, wantH);
+  if (!queueH.present) {
+    log(`shrike: no queue pool at ${q}, so no release — an absent pool, never 0 h of queued work`);
+    return 0;
+  }
+  const pool = poolFiles(r);
+  const assumed = pool.filter((f) => !f.estimated).length;
+  if (assumed) log(`shrike: ${assumed} of ${pool.length} reserve file(s) state no est-hours, so the pick assumes ${EST_HOURS_DEFAULT} h each`);
+  const names = pickRelease(pool, queueH.hours, wantH);
   // copy then unlink: a new file takes the queue folder group and ACL, and the pools can sit on two filesystems
   for (const n of names)
     if (!dryRun) {
@@ -394,24 +487,47 @@ function runRelease({ wantH, dryRun, why }) {
 function runShrike({ nowHours, reserveHours, dryRun }) {
   const qdir = join(OUTBOX, 'queue');
   const rdir = RESERVE;
-  if (!dryRun) mkdirSync(rdir, { recursive: true });
   const qHave = queuedHours(qdir);
-  if (qHave == null) {
+  if (!qHave.present) {
     log(`shrike: no ${qdir}; skipped`);
-    return 0;
+    return { wrote: 0, code: 0, why: 'no queue pool' };
   }
-  if (!dryRun) mkdirSync(rdir, { recursive: true });
-  const rHave = queuedHours(rdir) ?? 0;
+  /* A dry run writes nothing, so it creates nothing either. The two `mkdirSync` calls used to run
+     before the dry-run guard, so `--dry-run` left two directories behind. */
+  if (!dryRun) {
+    mkdirSync(rdir, { recursive: true });
+    mkdirSync(STATE, { recursive: true });
+  }
+  const rHave = queuedHours(rdir);
+  if (!rHave.present) log(`shrike: no reserve pool at ${rdir} yet, so its 0 h is an absent pool rather than an empty one`);
+  const assumed = qHave.unestimated + rHave.unestimated;
+  if (assumed) log(`shrike: ${assumed} queued file(s) state no est-hours, so each stands for ${EST_HOURS_DEFAULT} h against the targets`);
   const issuedP = join(STATE, 'shrike-issued.jsonl');
-  mkdirSync(STATE, { recursive: true });
-  const issued = readJsonl(issuedP);
-  const hours = { queue: qHave, reserve: rHave };
+  const issuedL = readLedger(issuedP);
+  /* An unparsable issued-ledger cannot say what Shrike already holds. Issuing over it duplicates every
+     audit the pool already carries, so the cycle refuses (report 487.1). */
+  if (issuedL.dropped) {
+    log(`shrike: REFUSED — ${issuedL.dropped} of ${issuedL.lines} issued-ledger line(s) would not parse, so what Shrike already holds is unknown`);
+    return { wrote: 0, code: 2, why: 'issued-ledger unparsable' };
+  }
+  if (!issuedL.present) log(`shrike: no issued-ledger yet, so every item reads as un-issued — a first run, never a measured zero`);
+  const issued = issuedL.rows;
+  const hours = { queue: qHave.hours, reserve: rHave.present ? rHave.hours : 0 };
   let wrote = 0;
+  let collisions = 0;
   const today = new Date().toISOString().slice(0, 10);
   const write = (pool, slug, text, rec, est) => {
     const name = `800-${utcStamp()}-${String(wrote).padStart(2, '0')}-${slug}.md`;
+    const target = join(pool === 'queue' ? qdir : rdir, name);
+    /* A name that already exists is another run's task. `writeFileSync` would replace its text while
+       the issued-ledger kept both rows, so the pool would hold one file for two issues. */
+    if (existsSync(target)) {
+      collisions++;
+      log(`shrike: REFUSED to overwrite ${pool}/${name}, which already exists`);
+      return;
+    }
     if (!dryRun) {
-      writeFileSync(join(pool === 'queue' ? qdir : rdir, name), text);
+      writeFileSync(target, text);
       appendJsonl(issuedP, { ...rec, pool, task: name, at: new Date().toISOString() });
     }
     wrote++;
@@ -437,53 +553,85 @@ function runShrike({ nowHours, reserveHours, dryRun }) {
   }
 
   // 2 · lens audits: the reserve first (the out-of-tokens promise), then the now queue
+  let code = 0;
   if (hours.reserve < reserveHours || hours.queue < nowHours) {
     let changed = new Set();
+    /* 🔴 THE AUDIT ORDER RIDES THIS SET, and the swallowed throw turned "no file changed since
+       2026-11-16" and "the git call failed" into one empty set. The order then read as recency-aware
+       over a list nobody built. Shrike still gets its tasks — starving the queue is the worse
+       outcome — but every record says the recency was unknown, and the cycle exits non-zero. */
+    let changedKnown = true;
     try {
       changed = new Set(git(['log', '--since=2026-11-16', '--name-only', '--format=', 'origin/main']).split('\n').filter(Boolean));
-    } catch {}
+    } catch (e) {
+      changedKnown = false;
+      log(`shrike: the recency walk failed (${e.message}), so the audit order carries no recency`);
+    }
+    if (!changedKnown) code = 2;
     for (const it of auditOrder(listItems(), issued, changed)) {
       const pool = hours.reserve < reserveHours ? 'reserve' : hours.queue < nowHours ? 'queue' : null;
       if (!pool) break;
       const slug = `${it.lens}-${it.file.replace(/[^a-z0-9]+/gi, '-').replace(/-js$|-py$/, '')}`;
       const out = `${OUTBOX}/${today}-FEEDER-${slug}.md`;
-      write(pool, slug, auditTask(it.lens, it.file, it.blob, out), { kind: 'audit', lens: it.lens, file: it.file, blob: it.blob }, AUDIT_EST_H);
+      write(pool, slug, auditTask(it.lens, it.file, it.blob, out), { kind: 'audit', lens: it.lens, file: it.file, blob: it.blob, changedSinceKnown: changedKnown }, AUDIT_EST_H);
     }
   }
-  log(`shrike: queue ${qHave} → ${hours.queue} h (now target ${nowHours}); reserve ${rHave} → ${hours.reserve} h (target ${reserveHours}); ${wrote} file(s) ${dryRun ? 'planned' : 'written'}`);
-  return wrote;
+  log(
+    `shrike: queue ${qHave.hours} → ${hours.queue} h (now target ${nowHours}); reserve ${rHave.present ? rHave.hours : 'absent'} → ${hours.reserve} h (target ${reserveHours}); ${wrote} file(s) ${dryRun ? 'planned' : 'written'}${collisions ? `; ${collisions} name collision(s) refused` : ''}`
+  );
+  if (collisions) code = 2;
+  return { wrote, code, why: code ? 'a task name collided or the recency walk failed' : null };
 }
 
 /* ── status ─────────────────────────────────────────────────────────────────────────────────── */
 
 function status() {
-  const done = readJsonl(join(STATE, 'qwen-done.jsonl'));
-  const doneKeys = new Set(done.map((d) => d.key));
+  /* 🔴 EVERY FIGURE BELOW CARRIES ITS READ. `status` is what a reader and the driver's log consult, and
+     it used to publish a pending count over a ledger it could not parse and an hours figure over a
+     pool that does not exist. A dropped ledger line nulls the counts it would have decided, with the
+     reason beside them (report 487.1). */
+  const doneL = readLedger(join(STATE, 'qwen-done.jsonl'));
+  const issuedL = readLedger(join(STATE, 'shrike-issued.jsonl'));
+  const unreadable = doneL.dropped ? `${doneL.dropped} of ${doneL.lines} done-ledger line(s) would not parse` : null;
+  /* A record written for an unfinished item carries `complete: false`, so it never clears the item. */
+  const doneKeys = answeredKeys(doneL.rows);
   const items = listItems();
   const byLens = {};
   for (const it of items) {
-    if (!byLens[it.lens]) byLens[it.lens] = { files: 0, pending: 0 };
+    if (!byLens[it.lens]) byLens[it.lens] = { files: 0, pending: unreadable ? null : 0 };
     const b = byLens[it.lens];
     b.files++;
-    if (!doneKeys.has(itemKey(it))) b.pending++;
+    if (!unreadable && !doneKeys.has(itemKey(it))) b.pending++;
   }
-  const issued = readJsonl(join(STATE, 'shrike-issued.jsonl'));
+  const qh = queuedHours();
+  const rh = queuedHours(RESERVE);
+  const lastMs = lastBirdPostMs();
   console.log(
     JSON.stringify(
       {
         state: STATE,
-        qwen: { byLens, answeredItems: done.length },
+        qwen: {
+          byLens,
+          answeredItems: unreadable ? null : doneKeys.size,
+          unfinishedItems: unreadable ? null : doneL.rows.filter((d) => d.complete === false).length,
+          ledger: ledgerCensus(doneL),
+          pendingReason: unreadable
+        },
         shrike: {
-          queueHours: queuedHours(),
-          reserveHours: queuedHours(RESERVE),
-          issuedTasks: issued.length,
-          lastBirdPost: lastBirdPostMs() ? new Date(lastBirdPostMs()).toISOString() : null
+          queueHours: qh.hours,
+          reserveHours: rh.hours,
+          pools: { queue: qh, reserve: rh },
+          issuedTasks: issuedL.dropped ? null : issuedL.rows.length,
+          issuedLedger: ledgerCensus(issuedL),
+          lastBirdPost: lastMs == null ? null : new Date(lastMs).toISOString(),
+          boardRead: lastMs != null
         }
       },
       null,
       2
     )
   );
+  return doneL.dropped || issuedL.dropped ? 2 : 0;
 }
 
 /* ── selftest ───────────────────────────────────────────────────────────────────────────────── */
@@ -504,7 +652,42 @@ function selftest() {
   ck('parseReply reads a no', parseReply('{"defect":false}'), { defect: false });
   ck('parseReply refuses prose', parseReply('YES it is'), null);
   ck('parseReply refuses a lead with no claim', parseReply('{"defect":true}'), null);
-  ck('estHours reads the header', [estHours('x\nest-hours: 2.5\n'), estHours('no header')], [2.5, 1]);
+  ck('estHours reads the header, and a file stating none reads null', [estHours('x\nest-hours: 2.5\n'), estHours('no header')], [2.5, null]);
+  const lx = mkdtempSync(join(tmpdir(), 'feeder-'));
+  const lp = join(lx, 'l.jsonl');
+  ck('readLedger · an absent file says so, and never reads as an empty one', ledgerCensus(readLedger(lp)), { present: false, lines: 0, parsed: 0, dropped: 0 });
+  writeFileSync(lp, '{"key":"a"}\nnot json\n{"key":"b","complete":false}\n');
+  ck('readLedger · a line the parse refused counts rather than disappearing', ledgerCensus(readLedger(lp)), { present: true, lines: 3, parsed: 2, dropped: 1 });
+  writeFileSync(lp, '{"key":"a"}\n{"key":"b"}\n');
+  ck('CONTROL · a ledger whose every line parses drops none', ledgerCensus(readLedger(lp)), { present: true, lines: 2, parsed: 2, dropped: 0 });
+  ck('answeredKeys · an unfinished record stays pending, a finished one answers', [...answeredKeys([{ key: 'a' }, { key: 'b', complete: false }, { key: 'c', complete: true }])], ['a', 'c']);
+  ck(
+    'CONTROL · a ledger of finished records answers every key',
+    [
+      ...answeredKeys([
+        { key: 'a', complete: true },
+        { key: 'b', complete: true }
+      ])
+    ],
+    ['a', 'b']
+  );
+  ck('queuedHours · an absent pool is apart from an empty one', queuedHours(join(lx, 'nope')), { present: false, hours: null, files: 0, unestimated: 0 });
+  ck('CONTROL · an empty pool that exists states 0 h over 0 file(s)', queuedHours(lx), { present: true, hours: 0, files: 0, unestimated: 0 });
+  writeFileSync(join(lx, 'a.md'), 'est-hours: 2\n');
+  writeFileSync(join(lx, 'b.md'), 'no header here\n');
+  ck('queuedHours · a file stating no hours counts, and stands for the default', queuedHours(lx), { present: true, hours: 2 + EST_HOURS_DEFAULT, files: 2, unestimated: 1 });
+  writeFileSync(join(lx, 'b.md'), 'est-hours: 3\n');
+  ck('CONTROL · a pool whose every file states its hours assumes nothing', queuedHours(lx), { present: true, hours: 5, files: 2, unestimated: 0 });
+  writeFileSync(join(lx, 'b.md'), 'no header here\n');
+  ck(
+    'poolFiles · the assumed hour is readable as an assumption',
+    poolFiles(lx).map((f) => [f.name, f.est, f.estimated]),
+    [
+      ['a.md', 2, true],
+      ['b.md', EST_HOURS_DEFAULT, false]
+    ]
+  );
+  rmSync(lx, { recursive: true, force: true });
   const vt = verifyTask([{ lens: 'absence', file: 'a.js', line: 4, quote: 'x | y', claim: 'c' }], '/o.md');
   ck('a verify task starts with Rule 0 and keeps the table intact', [vt.startsWith('**Rule 0 first.**'), vt.includes('`x   y`')], [true, true]);
   ck('an audit task in Heron lane routes to Heron', auditTask('absence', 'pulsedex-dsp.js', 'abcdef0123', '/o.md').includes('Heron'), true);
@@ -564,22 +747,35 @@ if (isCliEntry(import.meta.url)) {
   const qopts = { budgetMin: +val('--budget-min', 20), lensFilter, model: val('--model', 'qwen3.8:27b'), dryRun };
   const sopts = { nowHours: +val('--now-hours', 6), reserveHours: +val('--reserve-hours', 48), dryRun };
   const quietH = +val('--quiet-h', 3);
-  if (cmd === 'status') status();
-  else if (cmd === 'qwen') await runQwen(qopts);
-  else if (cmd === 'shrike') runShrike(sopts);
+  /* 🔴 NO COMMAND USED TO SET A CODE. `main` ended by falling off the bottom, so an unparsable
+     ledger, a refused name collision, a failed recency walk and an unreadable board all exited 0.
+     `tools/qwen-idle-driver.sh` reads the code and logs it, so every one of those read as a clean
+     cycle. The exit code is the only channel the driver has (report 487.3). */
+  let code = 0;
+  if (cmd === 'status') code = status();
+  else if (cmd === 'qwen') code = (await runQwen(qopts)).code;
+  else if (cmd === 'shrike') code = runShrike(sopts).code;
   else if (cmd === 'release') runRelease({ wantH: +val('--hours', Number.POSITIVE_INFINITY), dryRun, why: 'asked by hand' });
   else if (cmd === 'run') {
     const last = lastBirdPostMs();
-    if (fleetQuiet(last, Date.now(), quietH)) {
+    /* `fleetQuiet` reads an unreadable board as NOT quiet, which is the safe hold. The release was
+       then skipped for a reason nobody stated. */
+    if (last == null) {
+      log('run: the board is unreadable, so the quiet-fleet release is skipped — an absent read, never a busy fleet');
+      code = 2;
+    } else if (fleetQuiet(last, Date.now(), quietH)) {
       runRelease({ wantH: sopts.nowHours + 12, dryRun, why: `no bird posted for ${((Date.now() - last) / 3_600_000).toFixed(1)} h` });
     }
-    runShrike(sopts);
-    await runQwen(qopts);
-    runShrike(sopts); // fresh kept leads go to Shrike in the same cycle
+    const first = runShrike(sopts);
+    const qwen = await runQwen(qopts);
+    const second = runShrike(sopts); // fresh kept leads go to Shrike in the same cycle
+    code = Math.max(code, first.code, qwen.code, second.code);
   } else {
     console.error(
       'usage: node tools/compute-feeder.mjs status|qwen|shrike|release|run [--budget-min N] [--lens L] [--model M] [--now-hours H] [--reserve-hours H] [--quiet-h H] [--hours H] [--dry-run] | --selftest'
     );
     process.exit(2);
   }
+  /* `exitCode` rather than `exit`: the cycle appends its ledgers and the original ended naturally. */
+  process.exitCode = code;
 }
