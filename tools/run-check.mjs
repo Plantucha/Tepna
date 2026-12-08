@@ -901,9 +901,15 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
     const scripts = readScripts(ROOT);
     const scoped = diffScopedSteps(scripts, steps);
     if (scoped.length) {
+      /* Shrike 425 A1: `g` records a refused `git status`, so the tree reads unread, never clean. The
+         record lives in this helper: a second spawn at entry scope joined the flag-exit census. */
+      let statusRefused = false;
       const g = (args, raw) => {
         const out = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' });
-        if (out.status !== 0) return '';
+        if (out.status !== 0) {
+          if (args[0] === 'status') statusRefused = true;
+          return '';
+        }
         return raw ? String(out.stdout).replace(/\n$/, '') : String(out.stdout).trim();
       };
       const subject = describeSubject({
@@ -912,7 +918,7 @@ if (IS_MAIN && !process.argv.includes('--selftest')) {
         /* NEVER trim porcelain: it is columnar and a leading space is DATA (gate-subject.mjs). */
         porcelain: g(['status', '--porcelain'], true)
       });
-      if (spawnSync('git', ['-C', ROOT, 'status', '--porcelain'], { encoding: 'utf8' }).status !== 0) {
+      if (statusRefused) {
         subject.clean = false;
         subject.unread = '`git status --porcelain` was refused';
       }
