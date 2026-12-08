@@ -530,9 +530,12 @@ def rejudge_order(captures_dir: str, nights: list[str]) -> list[str]:
     cannot answer, and a re-judge is what fixes it. Costs one small `read_json` per night, against the
     audit a misplaced budget spends."""
 
-    def _rank(night: str) -> int:
+    # A BOOL, never 0 and 1. Two interchangeable integers let a mutant swap one for any other number
+    # with no test able to see the difference (survivor `x_rejudge_order__mutmut_21`, 2026-12-08).
+    # False sorts before True, so a status in `REJUDGE_FIRST` goes first — which is the whole point.
+    def _rank(night: str) -> bool:
         obj = _inputs.read_json(os.path.join(captures_dir, night, VERDICT_NAME))
-        return 0 if str((obj or {}).get("status") or "UNKNOWN") in REJUDGE_FIRST else 1
+        return str((obj or {}).get("status") or "UNKNOWN") not in REJUDGE_FIRST
 
     # Two sorts, never one key: `sorted` is stable, so the rank pass keeps newest-first INSIDE a rank.
     # One key would need an inverted date string, which is the same answer spelled to be misread.
