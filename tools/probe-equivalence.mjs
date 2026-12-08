@@ -105,6 +105,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { gitShort, makeVerdict } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -761,6 +762,16 @@ if (IS_MAIN && has('--selftest')) {
   );
   const _nr = probeEquivalenceVerdict({ file: 'x.js', families: [_F('clean')], survivors: _sv, baseErr: 'SyntaxError', commit: 'abc1234' });
   ok('verdict · baseline realm failed ⇒ NOT_RUN with result null', _nr.status === 'NOT_RUN' && _nr.result === null, _nr.status);
+  /* ── THE EXIT CODE THIS TOOL'S OWN VERDICTS EARN (report 410, the medium) ─────────────────────
+     Every leg reads the real builder's status through the real map, with the declaration `main`
+     passes. A caller that reads the code alone is the reader these legs stand for. */
+  const _code = (v) => exitFor(v && v.status, { failOn: ['UNDERPOWERED'] });
+  ok('exit · a BLIND battery earns 1 — it looked and a rule failed', _code(_blind) === 1, String(_code(_blind)));
+  ok('exit · every family clean earns 0', _code(_clean) === 0, String(_code(_clean)));
+  ok('exit · nothing evaluable earns 1, because no mutant was adjudicated at all', _code(_none) === 1, String(_code(_none)));
+  ok('exit · a sweep that named no kills earns 1 for the same reason', _code(_kla) === 1, String(_code(_kla)));
+  ok('exit · a verdict this tool never produced earns 2, never 0', _code(undefined) === 2 && _code({ status: 'GREEN' }) === 2);
+  ok('exit · CONTROL · a NOT_RUN verdict earns 0 here, and the baseline-fail path exits 1 before one exists', _code(_nr) === 0, String(_code(_nr)));
   ok('verdict · the survivor findings ride in result, never as a status', _clean.result.survivors.noDistinguishing === 5);
   ok(
     'verdict · controls that failed to LOAD are carried, so a partial drop is visible',
@@ -1171,18 +1182,37 @@ async function main() {
   /* One object beside the prose — the reader above is a human, this one is a machine. A family that
      never reached its controls is EXCLUDED by name; only a BLIND one is a failure, and it is a
      failure of the battery. */
-  console.log(
-    '\nVERDICT ' +
-      JSON.stringify(
-        probeEquivalenceVerdict({
-          file: FILE,
-          families: famRows,
-          controlRealmFailures: ctlLoadFailTotal,
-          survivors: svTotal,
-          commit: gitShort()
-        })
-      )
-  );
+  const verdict = probeEquivalenceVerdict({
+    file: FILE,
+    families: famRows,
+    controlRealmFailures: ctlLoadFailTotal,
+    survivors: svTotal,
+    commit: gitShort()
+  });
+  console.log('\nVERDICT ' + JSON.stringify(verdict));
+  return verdict;
 }
 
-if (IS_MAIN) await main();
+/* ── THE DECISION REACHES A CALLER THAT READS THE CODE ALONE (Shrike report 410, the medium) ─────
+   `main` printed `VERDICT {"status":"FAIL"}` and left status 0, so an unattended caller — a CI step,
+   `run-check.mjs`, a systemd unit — read green over a battery that convicted itself. The map is
+   `tools/verdict-exit.mjs`, never a ternary here: the audit measured four hand-rolled maps that
+   disagree, and an author who copies a neighbour inherits its answer.
+
+   TWO DECLARATIONS, BOTH THIS TOOL'S OWN, and both stated rather than inherited:
+
+   · `couldNotLook` is false. This tool publishes NOT_RUN only over a baseline realm that did not
+     build, and that path already exits 1 above, before any verdict exists. No NOT_RUN verdict
+     reaches this line, so the flag would decide nothing either way.
+   · UNDERPOWERED rides `failOn`. In this tool it means every declared family was EXCLUDED, so no
+     mutant was adjudicated at all (`checked: 0`). That is the same class of failure as BLIND, which
+     already earns FAIL: the battery convicts itself, not the subject. `verdict-exit` keeps
+     UNDERPOWERED at 0 for a tool whose thin stratum is an expected measurement state, and it asks a
+     tool that reads it otherwise to say so here.
+
+   A verdict this tool never produced is still a 2, because `exitFor` reads an unknown status as one.
+   `main` returns nothing only on a path that already exited, so `undefined` earns 2 as well. */
+if (IS_MAIN) {
+  const v = await main();
+  process.exitCode = exitFor(v && v.status, { failOn: ['UNDERPOWERED'] });
+}
