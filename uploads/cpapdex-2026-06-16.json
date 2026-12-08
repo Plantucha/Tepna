@@ -579,7 +579,7 @@
     "nEventsOffMaskOn": 0,
     "nEventsOffMaskOnSessions": 1,
     "residualAHIReason": null,
-    "reraIndex": null,
+    "reraIndex": 0.16,
     "periodicBreathingPct": 0,
     "periodicBreathingPctReason": null,
     "periodicBreathingPctReasonSet": null,
@@ -834,6 +834,19 @@
       "meta": {
         "class": "central",
         "durSec": 11,
+        "source": "device-scored"
+      }
+    },
+    {
+      "t": "01:49:38",
+      "tMs": 1781660978000,
+      "impulse": "rera",
+      "node": "CPAPDex",
+      "conf": 0.55,
+      "sqi": 1,
+      "meta": {
+        "class": "rera",
+        "durSec": 0,
         "source": "device-scored"
       }
     },

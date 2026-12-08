@@ -188,6 +188,12 @@
     if (/mixed\s*ap/.test(s)) return 'Mixed Apnea';
     if (/hypop|^h$|\bh\b/.test(s)) return 'Hypopnea';
     if (/rera|effort.?related/.test(s)) return 'RERA';
+    /* ResMed AirSense writes its device-scored RERA as the bare text "Arousal". The vendor's own
+       daily summary counts these events as its RERA index (STR.edf `RIN`,
+       CPAPDEX-STR-SUMMARY-INGEST §RIN), and CPAP Clarity and OSCAR both show them as RERA. Before
+       this line the text fell to 'Unclassified' and the device's RERA count was lost (board #13986).
+       The match is the WHOLE text only, so a longer label that names an arousal stays unclassified. */
+    if (/^\s*arousal\s*$/.test(s)) return 'RERA';
     if (/cheyne|csr|\bcsl\b/.test(s)) return 'Cheyne-Stokes';
     if (/periodic\s*breath|\bpb\b/.test(s)) return 'PeriodicBreathing';
     if (/^apnea$|^apnoea$/.test(s)) return 'Apnea';
