@@ -14017,22 +14017,29 @@ def _stall_sink(captures: str, settle_s: float):
 
     def _sink(row: dict) -> None:
         names = stallsampler.thread_names(row)
+        #: The fault clause rides BOTH lines. A stall that keeps the GIL leaves the sampler one
+        #: sample at the end of it, so the stack alone cannot say whether the frame was slow or
+        #: whether it waited on a page fault (residue
+        #: `2026-12-08-the-worst-loop-stall-is-a-blocking-frame-and-not-the-parse-it-names`).
+        faults = stallsampler.fault_note(row)
         night = _current_night(captures, settle_s, capturing_only=True)
         if night is None:
             log.warning(
-                "stall sampler: %.0f ms stall and NO night dir is CAPTURING, so the journal holds it — threads: %s",
+                "stall sampler: %.0f ms stall and NO night dir is CAPTURING, so the journal holds it — %s — threads: %s",
                 row["lag_ms"],
+                faults,
                 names,
             )
             return
         with open(os.path.join(captures, night, loss_audit.STALLS_FILE), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, separators=(",", ":")) + "\n")
         log.warning(
-            "stall sampler: %.0f ms stall over %d sample(s) filed in %s/%s — threads: %s",
+            "stall sampler: %.0f ms stall over %d sample(s) filed in %s/%s — %s — threads: %s",
             row["lag_ms"],
             row["samples"],
             night,
             loss_audit.STALLS_FILE,
+            faults,
             names,
         )
 

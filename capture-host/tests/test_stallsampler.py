@@ -572,3 +572,203 @@ def test_the_DROPPED_COUNT_rides_the_ROW_under_the_name_a_READER_looks_up():
     s.tick(110.6, 110.0)
     assert s.tick(110.7, 110.65) is None, "past the cap, so no row"
     assert s.rows_dropped == 1
+
+
+# ── the fault counters: what the BLIND INTERVAL cost ─────────────────────────────────────────────
+
+
+def _ctr(majflt=None, swap_kb=None, reason=None):
+    return {"majflt": majflt, "swap_kb": swap_kb, "reason": reason}
+
+
+def test_the_LIVE_counters_read_two_INTEGERS_and_name_no_absence():
+    """The reader runs against this process's own `/proc`, so a kernel that moved either field reds
+    here rather than on the box at 3 a.m."""
+    out = ss.proc_faults()
+    assert isinstance(out["majflt"], int) and out["majflt"] >= 0, out
+    assert isinstance(out["swap_kb"], int) and out["swap_kb"] >= 0, out
+    assert out["reason"] is None, out
+
+
+def test_an_UNREADABLE_stat_file_nulls_majflt_and_NAMES_why_while_VmSwap_still_reads():
+    """§∅. A `majflt` of 0 is the answer 'the loop never waited on the disk', which is the one thing
+    an unread counter must never say."""
+    out = ss.proc_faults(stat_path="/nonexistent/stat")
+    assert out["majflt"] is None
+    assert "majflt unread (FileNotFoundError)" in out["reason"]
+    assert isinstance(out["swap_kb"], int), "one absent counter does not take the other down"
+
+
+def test_a_STATUS_FILE_with_NO_VmSwap_line_says_so_rather_than_reporting_ZERO_SWAP():
+    """A kernel built with no swap support, or a cgroup that hides the field, must read as absent."""
+    out = ss.proc_faults(status_path="/proc/self/cmdline")
+    assert out["swap_kb"] is None
+    assert out["reason"] == "VmSwap absent from the status file"
+    assert isinstance(out["majflt"], int)
+
+
+def test_an_UNREADABLE_status_file_names_its_OWN_failure():
+    out = ss.proc_faults(status_path="/nonexistent/status")
+    assert out["swap_kb"] is None and "VmSwap unread (FileNotFoundError)" in out["reason"]
+
+
+def test_BOTH_counters_absent_puts_BOTH_REASONS_in_one_line():
+    out = ss.proc_faults(stat_path="/nonexistent/stat", status_path="/nonexistent/status")
+    assert out["majflt"] is None and out["swap_kb"] is None
+    assert "majflt unread" in out["reason"] and "VmSwap unread" in out["reason"]
+
+
+def test_a_DELTA_over_an_ABSENT_SIDE_is_NULL_and_never_the_other_sides_value():
+    assert ss._delta(None, _ctr(majflt=5), "majflt") is None
+    assert ss._delta(_ctr(majflt=5), None, "majflt") is None
+    assert ss._delta(_ctr(majflt=None), _ctr(majflt=5), "majflt") is None
+    assert ss._delta(_ctr(majflt=5), _ctr(majflt=None), "majflt") is None
+    assert ss._delta(_ctr(majflt=5), _ctr(majflt=9), "majflt") == 4
+
+
+def test_the_FOUR_FIELDS_read_over_a_COMPLETE_set_of_counters_and_NAME_no_absence():
+    out = ss.fault_fields(_ctr(10, 4000), _ctr(3338, 1000), _ctr(3340, 900))
+    assert out == {
+        "majflt_blind": 3328,
+        "majflt_episode": 3330,
+        "swap_kb_at_open": 1000,
+        "swap_delta_blind_kb": -3000,
+        "faults_reason": None,
+    }
+
+
+def test_NO_TICK_BEFORE_THE_STALL_nulls_both_DELTAS_and_says_which_reading_is_absent():
+    """The first tick of a run has no predecessor, and the pair that brackets the blind interval needs
+    one. The swap level AT the open still reads, because one counter does not need the pair."""
+    out = ss.fault_fields(None, _ctr(3338, 1000), _ctr(3340, 900))
+    assert out["majflt_blind"] is None and out["swap_delta_blind_kb"] is None
+    assert out["majflt_episode"] is None and out["swap_kb_at_open"] == 1000
+    assert out["faults_reason"] == "no tick before the stall"
+
+
+def test_an_EPISODE_THAT_NEVER_CLOSED_keeps_its_BLIND_DELTA_and_nulls_the_EPISODE_one():
+    out = ss.fault_fields(_ctr(10, 4000), _ctr(3338, 1000), None)
+    assert out["majflt_blind"] == 3328 and out["majflt_episode"] is None
+    assert out["faults_reason"] == "the episode never closed"
+
+
+def test_NO_COUNTER_AT_THE_OPEN_nulls_every_field_and_says_so():
+    out = ss.fault_fields(_ctr(10, 4000), None, _ctr(3340, 900))
+    assert out["majflt_blind"] is None and out["swap_kb_at_open"] is None
+    assert out["faults_reason"] == "no counter at the open"
+
+
+def test_a_COUNTERS_OWN_REASON_REACHES_the_rows_reason_rather_than_being_SWALLOWED():
+    out = ss.fault_fields(_ctr(10, None, "VmSwap absent from the status file"), _ctr(3338, 1000), _ctr(3340, 900))
+    assert out["majflt_blind"] == 3328, "the counter that DID read still reports"
+    assert out["swap_delta_blind_kb"] is None
+    assert out["faults_reason"] == "VmSwap absent from the status file"
+
+
+def test_the_JOURNAL_CLAUSE_names_the_FAULTS_the_SWAP_LEVEL_and_the_MOVEMENT():
+    row = {"majflt_blind": 3328, "swap_kb_at_open": 40624, "swap_delta_blind_kb": -13256}
+    assert (
+        ss.fault_note(row)
+        == "3328 major fault(s) over the blind interval, VmSwap 40624 kB at the sample, swap moved -13256 kB"
+    )
+
+
+def test_the_JOURNAL_CLAUSE_SIGNS_a_swap_that_GREW_so_a_reader_can_tell_IN_from_OUT():
+    assert "swap moved +48416 kB" in ss.fault_note(
+        {"majflt_blind": 2, "swap_kb_at_open": 0, "swap_delta_blind_kb": 48416}
+    )
+
+
+def test_the_JOURNAL_CLAUSE_DROPS_what_it_could_not_read_and_keeps_what_it_could():
+    assert ss.fault_note({"majflt_blind": 7}) == "7 major fault(s) over the blind interval"
+    out = ss.fault_note({"majflt_blind": 7, "swap_kb_at_open": 512})
+    assert out == "7 major fault(s) over the blind interval, VmSwap 512 kB at the sample"
+
+
+def test_a_ROW_with_NO_FAULT_COUNT_puts_its_REASON_in_the_clause_not_an_EMPTY_STRING():
+    """Same shape as `thread_names`, and for the same reason: a clause that trails off reads as a
+    formatting bug rather than as the absence it is."""
+    assert (
+        ss.fault_note({"majflt_blind": None, "faults_reason": "no tick before the stall"})
+        == "faults unknown: no tick before the stall"
+    )
+    assert ss.fault_note({}) == "faults unknown: no reason recorded"
+
+
+def test_the_ROW_of_a_GIL_HELD_STALL_carries_the_FAULTS_of_the_INTERVAL_NOBODY_SAMPLED():
+    """The 2026-12-07 shape: one sample, taken at the END of a 1536.5 ms stall, over a frame that
+    costs a fifth of a millisecond. The blind pair is the only reading of what the hold cost."""
+    seq = [_ctr(10, 40624), _ctr(3338, 27368), _ctr(3340, 27368)]
+    s = _s(threshold_ms=_THR, faults=lambda: seq.pop(0))
+    assert s.tick(0.0, 0.0, wall="2026-12-07T10:09:24") is None, "a healthy tick opens no episode"
+    assert s.tick(1.5365, 0.0, wall="2026-12-07T10:09:26") is None, "the opening tick returns no row"
+    row = s.tick(1.60, 1.60, wall="2026-12-07T10:09:26")
+    assert row["samples"] == 1 and row["lag_ms"] == 1536.5
+    assert row["majflt_blind"] == 3328 and row["swap_delta_blind_kb"] == -13256
+    assert row["swap_kb_at_open"] == 27368 and row["majflt_episode"] == 3330
+    assert row["faults_reason"] is None
+
+
+def test_a_TRUNCATED_row_still_reports_the_BLIND_INTERVAL_it_did_measure():
+    seq = [_ctr(10, 0), _ctr(99, 0)]
+    s = _s(threshold_ms=_THR, faults=lambda: seq.pop(0))
+    s.tick(0.0, 0.0, wall="w")
+    s.tick(1.0, 0.0, wall="w")
+    rows = []
+    s._flush_open(rows.append)
+    assert rows[0]["truncated"] is True
+    assert rows[0]["majflt_blind"] == 89 and rows[0]["majflt_episode"] is None
+    assert rows[0]["faults_reason"] == "the episode never closed"
+
+
+def test_the_FIRST_TICK_of_a_RUN_cannot_bracket_anything_and_the_ROW_says_which_reading_is_absent():
+    seq = [_ctr(10, 0), _ctr(12, 0)]
+    s = _s(threshold_ms=_THR, faults=lambda: seq.pop(0))
+    assert s.tick(1.0, 0.0, wall="w") is None, "the run's very first tick already reads a stall"
+    row = s.tick(1.05, 1.05, wall="w")
+    assert row["majflt_blind"] is None and row["faults_reason"] == "no tick before the stall"
+
+
+def test_the_COUNTER_READER_is_the_PROC_one_unless_a_CALLER_INJECTS_another():
+    assert _s()._faults is ss.proc_faults
+    sentinel = object()
+    assert _s(faults=sentinel)._faults is sentinel
+
+
+def test_a_REASON_on_the_TICK_BEFORE_the_stall_reaches_the_rows_reason():
+    """The counters of each tick carry their own reason, and the blind delta needs BOTH ticks. A reason
+    on the earlier one explains the null just as the later one does, so it must reach the row."""
+    f = ss.fault_fields(
+        _ctr(reason="majflt unread (PermissionError)"),
+        _ctr(majflt=12, swap_kb=40),
+        _ctr(majflt=19, swap_kb=40),
+    )
+    assert f["majflt_blind"] is None and f["majflt_episode"] is None
+    assert f["faults_reason"] == "majflt unread (PermissionError)", f
+    assert f["swap_kb_at_open"] == 40, "and a counter that DID read still reports its own value"
+
+
+def test_a_REASON_at_the_CLOSE_reaches_the_rows_reason_without_hiding_the_blind_delta():
+    """The episode delta and the blind delta fail independently. A close that could not read leaves the
+    episode figure null, and the blind figure still stands on the two ticks that did read."""
+    f = ss.fault_fields(
+        _ctr(majflt=12, swap_kb=40),
+        _ctr(majflt=15, swap_kb=30),
+        _ctr(reason="VmSwap absent from the status file"),
+    )
+    assert f["majflt_blind"] == 3
+    assert f["majflt_episode"] is None
+    assert f["faults_reason"] == "VmSwap absent from the status file", f
+
+
+def test_a_HALF_READ_tick_at_the_OPEN_keeps_the_counter_it_got_and_names_the_one_it_lost():
+    """One tick reads two counters from two files, so half a tick is the common case. The row keeps the
+    fault delta it can still compute, nulls the swap figure, and says which file it lost."""
+    f = ss.fault_fields(
+        _ctr(majflt=100, swap_kb=512),
+        _ctr(majflt=103, reason="VmSwap absent from the status file"),
+        _ctr(majflt=104, swap_kb=512),
+    )
+    assert f["majflt_blind"] == 3 and f["majflt_episode"] == 4
+    assert f["swap_kb_at_open"] is None and f["swap_delta_blind_kb"] is None
+    assert f["faults_reason"] == "VmSwap absent from the status file", f
