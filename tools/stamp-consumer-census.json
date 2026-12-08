@@ -370,6 +370,12 @@
       "anchored": true,
       "readBy": "Osprey",
       "note": "ROW stamps, never a filename stamp: the real-night arm reads the Polar `;` export through `isoMs` and the O2Ring CSV through `o2Ms`, and both now hand their regex groups to a local `_mkTMs` (the owner call sites) rather than to a bare `Date.UTC`. Anchored for that reason — every component is range-validated, the ISO `24:00:00` escape sits above the time bound, and a refused stamp is `null`, which every caller drops. The file spells no 14-digit run, so it enters on the owner call alone. The ring's DMY or MDY order locks ONCE per file through `_dmyLock` before any row is parsed (§3), which is the same scanner `sensor-trio-power-analysis.js` declares. The instant is binned to seconds and keys the three-way overlap; it names no night (Tern batch 12, S-1 and S-2)."
+    },
+    "tools/seam-sidecar-yield.mjs": {
+      "reads": ["accept-test", "identifier"],
+      "anchored": null,
+      "readBy": "Heron",
+      "note": "READ 2026-12-08 (Heron), the day the two accept tests entered the file. `streamLayout` at 312 and 313 decides a stream's provenance from its name alone: the contiguous 14-digit run is a host write from `capture_filename` in `capture-host/writers.py`, and the underscore-separated 8+6 run is a Polar Sensor Logger export. Neither site converts those digits, and neither calls a stamp owner. `captureDay` at 115 slices the same groups into a `YYYY-MM-DD` label that keys the day bucket, and it reaches no instant, so §∅ leaves `anchored` null. The one instant in this file comes from the filesystem mtime at 121, which is anchor 3 of the Clock Contract §4, and the local getters there hold that fallback day on the same floating axis as the stamp. Same accept-test reading as `tools/ring-offset-census.mjs`, with the digits also kept as a day label."
     }
   }
 }

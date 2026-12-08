@@ -298,6 +298,22 @@ function kindOf(path) {
   return m ? m[1] : 'unknown';
 }
 
+/* THE FILENAME LAYOUT NAMES THE PROVENANCE (residue
+   `2026-12-08-the-seam-sidecar-covers-two-percent-of-the-capture-streams`). `capture_filename` in
+   `capture-host/writers.py` writes the 14-digit stamp CONTIGUOUS, and Polar Sensor Logger writes the
+   same stamp UNDERSCORE-SEPARATED (`…_YYYYMMDD_HHMMSS_KIND`). That file's own comment is the
+   authority, and it carries the incident where a reader read the two layouts as one.
+
+   A FOREIGN EXPORT NEVER HAD A SIDECAR TO LOSE, so it sits outside this question rather than inside
+   the gap. A host-written stream with no sidecar sits inside it. A name matching neither layout keeps
+   its own bucket and keeps holding the verdict, because an unread layout is not a foreign one. */
+export function streamLayout(path) {
+  const b = basename(path);
+  if (/\d{8}_\d{6}_[A-Z0-9]+\.txt$/.test(b)) return 'foreign';
+  if (/\d{14}_[A-Z0-9]+\.txt$/.test(b)) return 'host';
+  return 'unknown';
+}
+
 /** One per stream kind. `null` maxima, because a maximum over no seam row is not 0 (§∅). */
 function newKind() {
   return {
@@ -484,6 +500,10 @@ function census(dirs, writersPy = WRITERS_PY) {
   const fed = seamFedTags(writersPy);
   const fedKinds = new Set(fed.tags);
   const uncoveredByKind = new Map();
+  /* THE GAP SPLITS BY LAYOUT, and only one part of it is owed a sidecar. `uncoveredFedOwed` holds
+     the verdict below. A foreign export is counted beside it and excluded by name. */
+  const uncoveredFedLayout = { host: 0, foreign: 0, unknown: 0 };
+  const uncoveredFedOwedByKind = new Map();
   let streamsAnnotated = 0;
   for (const st of streams) {
     if (annotated.has(st)) {
@@ -492,11 +512,17 @@ function census(dirs, writersPy = WRITERS_PY) {
     }
     const k = (basename(st).match(/_([A-Z0-9]+)\.txt$/) || [])[1] ?? 'unknown';
     uncoveredByKind.set(k, (uncoveredByKind.get(k) ?? 0) + 1);
+    if (!fedKinds.has(k)) continue;
+    const lay = streamLayout(st);
+    uncoveredFedLayout[lay]++;
+    if (lay !== 'foreign') uncoveredFedOwedByKind.set(k, (uncoveredFedOwedByKind.get(k) ?? 0) + 1);
   }
   const streamsUnannotated = streams.length - streamsAnnotated;
   const uncoveredFed = [...uncoveredByKind].filter(([k]) => fedKinds.has(k)).sort();
   const uncoveredOther = [...uncoveredByKind].filter(([k]) => !fedKinds.has(k)).sort();
   const uncoveredFedCount = uncoveredFed.reduce((a, [, n]) => a + n, 0);
+  const uncoveredFedOwed = uncoveredFedLayout.host + uncoveredFedLayout.unknown;
+  const uncoveredFedOwedList = [...uncoveredFedOwedByKind].sort();
   /* A SIDECAR OF A KIND THE DECLARED SET DOES NOT HOLD proves the set short, not the file wrong. */
   const sidecarKindsUndeclared = [...new Set(files.map(kindOf))].filter((k) => !fedKinds.has(k)).sort();
 
@@ -509,6 +535,12 @@ function census(dirs, writersPy = WRITERS_PY) {
         : 'none of them of a kind this corpus proves seam-fed')
   );
   if (uncoveredOther.length) lines.push(`  ⊘ outside this question: ${uncoveredOther.map(([k, n]) => `${n} ${k}`).join(' · ')} stream(s), of kinds no sidecar here covers`);
+  if (uncoveredFedCount)
+    lines.push(
+      `  provenance of those ${uncoveredFedCount} seam-fed stream(s): ${uncoveredFedLayout.host} host-written (a contiguous 14-digit stamp) · ` +
+        `${uncoveredFedLayout.foreign} foreign Polar Sensor Logger export(s) (an underscore-separated stamp, so no sidecar was ever owed) · ` +
+        `${uncoveredFedLayout.unknown} of neither layout`
+    );
   for (const [kind, k] of [...byKind].sort()) {
     const un = k.boundaries - k.boundariesExamined;
     lines.push(
@@ -562,8 +594,14 @@ function census(dirs, writersPy = WRITERS_PY) {
   if (rootsUnread > 0) blind.push(`${rootsUnread} of ${rootStates.length} named root(s) could not be walked in full`);
   if (fed.reason) blind.push(fed.reason);
   if (sidecarKindsUndeclared.length) blind.push(`${sidecarKindsUndeclared.length} sidecar kind(s) sit outside the declared seam-fed set, so the set is short: ${sidecarKindsUndeclared.join(' · ')}`);
-  if (uncoveredFedCount > 0)
-    blind.push(`${uncoveredFedCount} capture stream(s) of a kind this corpus proves seam-fed carry no sidecar at all (${uncoveredFed.map(([k, n]) => `${n} ${k}`).join(' · ')})`);
+  /* ONLY THE OWED PART HOLDS THE PASS. The foreign export is named in the same sentence, so a
+     reader of the reason sees the whole population the split came from. */
+  if (uncoveredFedOwed > 0)
+    blind.push(
+      `${uncoveredFedOwed} capture stream(s) of a kind this corpus proves seam-fed carry no sidecar and could be owed one ` +
+        `(${uncoveredFedLayout.host} host-written · ${uncoveredFedLayout.unknown} of neither layout; ` +
+        `${uncoveredFedLayout.foreign} foreign export(s) excluded by name): ${uncoveredFedOwedList.map(([k, n]) => `${n} ${k}`).join(' · ')}`
+    );
   if (boundariesSinceFixByMtime > 0)
     blind.push(`${boundariesSinceFixByMtime} boundary interval(s) sit in the criterion population on a mutable mtime date, over ${datedByMtime} file(s) carrying no 14-digit stamp`);
   if (boundariesUndated > 0) blind.push(`${boundariesUndated} boundary interval(s) sit on ${undated} file(s) this tool could not date at all`);
@@ -606,6 +644,9 @@ function census(dirs, writersPy = WRITERS_PY) {
             streamsAnnotated,
             streamsUnannotated,
             streamsUnannotatedSeamFedKind: uncoveredFedCount,
+            streamsUnannotatedSeamFedOwed: uncoveredFedOwed,
+            streamsUnannotatedSeamFedByLayout: { ...uncoveredFedLayout },
+            streamsUnannotatedSeamFedOwedByKind: Object.fromEntries(uncoveredFedOwedList),
             streamsUnannotatedByKind: Object.fromEntries(uncoveredFed),
             streamsOutsideQuestionByKind: Object.fromEntries(uncoveredOther),
             seamFedTags: fed.tags,
@@ -837,13 +878,53 @@ function selftest() {
     eq('a stream carrying no sidecar is walked and counted', [rm.verdict.result.streams, rm.verdict.result.streamsUnannotated], [2, 1]);
     eq('…under the kind this corpus proves seam-fed', rm.verdict.result.streamsUnannotatedByKind, { ECG: 1 });
     eq('…so a clean boundary count cannot read PASS', rm.verdict.status, 'UNKNOWN');
-    eq('…and the reason names the gap', String(rm.verdict.reason).includes('carry no sidecar at all'), true);
+    eq('…and the reason names the gap', String(rm.verdict.reason).includes('could be owed one'), true);
     eq(
       '…and the prose carries the stream census',
       rm.lines.some((l) => l.includes('capture streams: 2 walked')),
       true
     );
     eq('CONTROL · the same arithmetic with every stream annotated reads PASS', [census([a]).verdict.status, census([a]).verdict.result.streamsUnannotated], ['PASS', 0]);
+
+    /* M3 · THE LAYOUT SPLITS THE GAP (residue
+       `2026-12-08-the-seam-sidecar-covers-two-percent-of-the-capture-streams`). A foreign Polar
+       Sensor Logger export never had a sidecar to lose, so it leaves the question. A host-written
+       stream with no sidecar stays inside it and keeps holding the verdict. */
+    eq('a contiguous stamp reads host-written', streamLayout('/x/Polar_H10_0C301E3F_20260617010616_ECG.txt'), 'host');
+    eq('an underscore-separated stamp reads foreign', streamLayout('/x/Polar_H10_0C301E3F_20260617_010616_ECG.txt'), 'foreign');
+    eq('a name of neither layout reads unknown', streamLayout('/x/ECG.txt'), 'unknown');
+    const m3 = plantPair(root, 'm3', 'plant20261007120000_ECG', 10, [
+      { seams: 0, examined: 5 },
+      { seams: 0, examined: 4 }
+    ]);
+    plantStream(m3, 'Polar_H10_0C301E3F_20261007_120000_ECG', 10);
+    const rm3 = census([m3]);
+    eq('a foreign export with no sidecar is counted by layout', rm3.verdict.result.streamsUnannotatedSeamFedByLayout, { host: 0, foreign: 1, unknown: 0 });
+    eq('…and no stream is owed a sidecar there', rm3.verdict.result.streamsUnannotatedSeamFedOwed, 0);
+    eq('…so the gap no longer holds the verdict', rm3.verdict.status, 'PASS');
+    eq(
+      '…and the prose names the provenance',
+      rm3.lines.some((l) => l.includes('1 foreign Polar Sensor Logger export(s)')),
+      true
+    );
+    const m4 = plantPair(root, 'm4', 'plant20261008120000_ECG', 10, [
+      { seams: 0, examined: 5 },
+      { seams: 0, examined: 4 }
+    ]);
+    plantStream(m4, 'Polar_H10_0C301E3F_20261008120000_ECG', 10);
+    const rm4 = census([m4]);
+    eq('a host-written stream with no sidecar is owed one', [rm4.verdict.result.streamsUnannotatedSeamFedOwed, rm4.verdict.result.streamsUnannotatedSeamFedByLayout.host], [1, 1]);
+    eq('…so it still holds the verdict', rm4.verdict.status, 'UNKNOWN');
+    eq('…and the reason names the layout split', String(rm4.verdict.reason).includes('host-written'), true);
+    eq('…and names the kind it is owed for', rm4.verdict.result.streamsUnannotatedSeamFedOwedByKind, { ECG: 1 });
+    const m5 = plantPair(root, 'm5', 'plant20261009120000_ECG', 10, [
+      { seams: 0, examined: 5 },
+      { seams: 0, examined: 4 }
+    ]);
+    plantStream(m5, 'nostamp_ECG', 10);
+    const rm5 = census([m5]);
+    eq('a fed stream of neither layout is owed one as well', rm5.verdict.result.streamsUnannotatedSeamFedByLayout, { host: 0, foreign: 0, unknown: 1 });
+    eq('…so an unread layout keeps holding the verdict', [rm5.verdict.result.streamsUnannotatedSeamFedOwed, rm5.verdict.status], [1, 'UNKNOWN']);
 
     /* M2 · a stream of a kind no sidecar here covers. `writers.py` says a stream absent from the
        sidecar map gets none, so this one is named and left outside the question. */
