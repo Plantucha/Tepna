@@ -89,7 +89,9 @@ function git(cwd, args) {
   }
 }
 
-const sha = (text) => createHash('sha256').update(text).digest('hex').slice(0, 12);
+/* The FULL digest decides the class (Shrike 483, extra 3): only `behind` fails the gate, so the class
+   never rests on a prefix. */
+const sha = (text) => createHash('sha256').update(text).digest('hex');
 
 /* ── the checkout the hooks would run from ─────────────────────────────────────────────────────── */
 /** `$CLAUDE_PROJECT_DIR` is the primary checkout, and a worktree can resolve it without being told:
@@ -205,13 +207,16 @@ export function measureRemedy(root, ref) {
     if (line.length < 4) continue;
     const code = line.slice(0, 2);
     const named = line.slice(3).replace(/^"(.*)"$/, '$1');
-    const path = code.startsWith('R') ? named.split(' -> ').pop() : named;
-    if (!incoming.has(path)) {
+    /* A rename names TWO paths (Shrike 483, extra 2). The source carries uncommitted state as much as
+       the destination does, so either one inside the incoming set blocks the merge. */
+    const paths = code.startsWith('R') ? named.split(' -> ') : [named];
+    const hit = paths.filter((x) => incoming.has(x));
+    if (hit.length === 0) {
       dirtyElsewhere++;
       continue;
     }
-    if (code === '??') untrackedIncoming.push(path);
-    else dirtyIncoming.push(path);
+    if (code === '??') untrackedIncoming.push(...hit);
+    else dirtyIncoming.push(...hit);
   }
   return { ok: true, form, reason: null, fastForwardable, ahead, incoming: incoming.size, dirtyIncoming, untrackedIncoming, dirtyElsewhere };
 }
@@ -272,6 +277,9 @@ export function buildVerdict({ scanned, ref, rootFrom, envRoot, rootMatchesEnv, 
   const modified = rows.filter((r) => r.cls === 'modified').map((r) => r.script);
   const absent = rows.filter((r) => r.cls === 'absent').map((r) => r.script);
   const untracked = rows.filter((r) => r.cls === 'untracked-at-ref').map((r) => r.script);
+  /* Shrike 483, extra 1 — an in-place edit over a HEAD that is ALSO behind the ref. The live bytes run,
+     so the criterion stays on `behind`; the stale HEAD under the edit is counted, never left to prose. */
+  const headBehindUnderEdit = rows.filter((r) => r.cls === 'modified' && r.head != null && r.ref != null && r.head !== r.ref).map((r) => r.script);
   const excluded = absent.length + untracked.length;
   const checked = rows.length - excluded;
   const base = {
@@ -298,6 +306,8 @@ export function buildVerdict({ scanned, ref, rootFrom, envRoot, rootMatchesEnv, 
     behindScripts: behind,
     modifiedScripts: modified,
     absentScripts: absent,
+    headBehindUnderEdit: headBehindUnderEdit.length,
+    headBehindUnderEditScripts: headBehindUnderEdit,
     note: 'modified is reported and never folded into the criterion: an uncommitted edit and an unpulled tree need opposite remedies',
     /* Both are DIAGNOSTICS beside the pre-stated criterion, and neither moves `status`: a blocked
        remedy says who must act, not that more hooks are stale. Unmeasured reads `null`, never false. */
@@ -326,13 +336,29 @@ export function buildVerdict({ scanned, ref, rootFrom, envRoot, rootMatchesEnv, 
       reason: 'every script named in the settings was excluded: ' + absent.length + ' absent on disk, ' + untracked.length + ' with no copy at the ref'
     });
   }
+  /* Shrike 483.2 — a script the settings name with no file on disk is a guard that cannot run. It
+     stays out of the criterion count, and the status says so: PASS would read as "every hook current". */
+  const status = behind.length > 0 ? 'FAIL' : absent.length > 0 ? 'SHORTFALL' : 'PASS';
   return makeVerdict({
     ...base,
-    status: behind.length === 0 ? 'PASS' : 'FAIL',
+    status,
     population: { checked, eligible: rows.length, excluded },
     result,
-    reason: behind.length === 0 ? null : behind.length + ' hook script(s) run code older than ' + ref + ': ' + behind.join(', ')
+    reason:
+      status === 'FAIL'
+        ? behind.length + ' hook script(s) run code older than ' + ref + ': ' + behind.join(', ')
+        : status === 'SHORTFALL'
+          ? 'no checked script is behind ' + ref + ', and ' + absent.length + ' script(s) named in the settings have no file on disk, so those guards cannot run: ' + absent.join(', ')
+          : null
   });
+}
+
+/** Shrike 483.3 — the exit code reads the status. 1 means the run looked and the criterion failed;
+ *  2 means the run could not look (NOT_RUN, UNKNOWN). Every other status exits 0. */
+export function exitOf(status) {
+  if (status === 'FAIL') return 1;
+  if (status === 'NOT_RUN' || status === 'UNKNOWN') return 2;
+  return 0;
 }
 
 /* ── the sample ────────────────────────────────────────────────────────────────────────────────── */
@@ -530,6 +556,75 @@ function selftest() {
     rmSync(planted.dir, { recursive: true, force: true });
   }
 
+  /* Shrike 483.3 — the exit code reads the status, through the function main calls. */
+  eq('exitOf FAIL is 1', exitOf('FAIL'), 1);
+  eq('exitOf NOT_RUN is 2', exitOf('NOT_RUN'), 2);
+  eq('exitOf UNKNOWN is 2', exitOf('UNKNOWN'), 2);
+  eq('exitOf SHORTFALL is 0', exitOf('SHORTFALL'), 0);
+  eq('exitOf PASS is 0', exitOf('PASS'), 0);
+  /* And the real CLI, over a directory with no settings: a run that could not look exits 2. */
+  const bare = mkdtempSync(join(tmpdir(), 'hook-liveness-bare-'));
+  try {
+    let code = 0;
+    try {
+      execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--root', bare], { stdio: 'ignore' });
+    } catch (e) {
+      code = e.status;
+    }
+    eq('the CLI exits 2 over a checkout with no settings', code, 2);
+  } finally {
+    rmSync(bare, { recursive: true, force: true });
+  }
+
+  /* Shrike 483.2 — a current script beside an absent one is SHORTFALL, never PASS. */
+  const r = (script, cls, head, refD) => ({ script: HOOK_PREFIX + script, events: ['PreToolUse'], live: 'l', head, ref: refD, cls, reason: null });
+  const short = buildVerdict({
+    scanned: { ok: true, rows: [r('a.sh', 'current', 'x', 'x'), r('d.sh', 'absent', 'x', 'x')], entries: 2, entriesWithoutScript: 0, refCommit: '0' },
+    ref: DEFAULT_REF,
+    rootFrom: '--root',
+    envRoot: null,
+    rootMatchesEnv: null,
+    commit: null
+  });
+  eq('an absent script beside a current one reads SHORTFALL', short.status, 'SHORTFALL');
+  ok('the SHORTFALL reason names the absent script', /d\.sh/.test(short.reason || ''), short.reason);
+  eq('CONTROL · the absent script stays out of checked', short.population.checked, 1);
+  const allCurrent = buildVerdict({
+    scanned: { ok: true, rows: [r('a.sh', 'current', 'x', 'x')], entries: 1, entriesWithoutScript: 0, refCommit: '0' },
+    ref: DEFAULT_REF,
+    rootFrom: '--root',
+    envRoot: null,
+    rootMatchesEnv: null,
+    commit: null
+  });
+  eq('CONTROL · every script current reads PASS', allCurrent.status, 'PASS');
+
+  /* Shrike 483, extra 1 — an edit over a stale HEAD is counted; an edit over a current HEAD is not. */
+  const edits = buildVerdict({
+    scanned: { ok: true, rows: [r('m1.sh', 'modified', 'x', 'y'), r('m2.sh', 'modified', 'x', 'x')], entries: 2, entriesWithoutScript: 0, refCommit: '0' },
+    ref: DEFAULT_REF,
+    rootFrom: '--root',
+    envRoot: null,
+    rootMatchesEnv: null,
+    commit: null
+  });
+  eq('an edit over a stale HEAD is counted', edits.result.headBehindUnderEdit, 1);
+  eq('the count names that script', edits.result.headBehindUnderEditScripts[0], HOOK_PREFIX + 'm1.sh');
+
+  /* Shrike 483, extra 2 — a staged rename AWAY from an incoming path blocks the fast-forward. */
+  const re = plant();
+  try {
+    execFileSync('git', ['mv', 'shared.txt', 'moved-away.txt'], { cwd: re.dir, stdio: 'ignore' });
+    const m = measureRemedy(re.dir, re.ref);
+    ok('a rename whose source is incoming blocks the merge', m.dirtyIncoming.includes('shared.txt'), JSON.stringify(m.dirtyIncoming));
+    eq('CONTROL · the rename is not also counted outside the incoming set', m.dirtyElsewhere, 2);
+  } finally {
+    rmSync(re.dir, { recursive: true, force: true });
+  }
+
+  /* Shrike 483, extra 3 — the class reads the full digest. */
+  eq('the digest is the full sha256', sha('x').length, 64);
+
   console.log(fail === 0 ? '\nall ' + pass + ' selftests passed' : '\n' + fail + ' selftest(s) FAILED (' + pass + ' passed)');
   return fail === 0 ? 0 : 1;
 }
@@ -598,7 +693,7 @@ function main() {
       if (reader.note) console.log('  ⚠ ' + reader.note);
     }
   }
-  return v.status === 'FAIL' ? 1 : 0;
+  return exitOf(v.status);
 }
 
 if (IS_MAIN) process.exit(main());

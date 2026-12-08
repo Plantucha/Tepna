@@ -41,7 +41,7 @@
    ════════════════════════════════════════════════════════════════════════ */
 import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -118,6 +118,8 @@ export function scan(src) {
      `name:` and `description:`. A skill's description is one long line by design, because the harness
      matches a task against it; the first sweep of the skills read each one as a 40-word sentence. */
   const front = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
+  /* Inside a list, an indented line is the item's own text (Shrike 496.2). */
+  let inList = false;
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     if (i <= front) {
@@ -134,7 +136,17 @@ export function scan(src) {
       continue;
     }
     if (!raw.trim()) continue; // a blank line is not in the population at all
-    if (/^\s{4,}\S/.test(raw)) {
+    /* 🔴 FOUR SPACES ARE NOT ALWAYS CODE (Shrike 496.2). Every line indented four spaces was dropped
+       as code, so a list item's continuation paragraph and a nested bullet reached no rule. As in
+       Markdown, an indented line is code only after a blank line (it cannot interrupt a paragraph),
+       and inside a list only at eight columns or more. */
+    const indent = raw.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length;
+    const afterBlank = i === 0 || i - 1 === front || !lines[i - 1].trim();
+    const isItem = /^\s*(?:[-*+]|\d+\.)\s/.test(raw);
+    const isCode = indent >= 4 && afterBlank && (!inList || indent >= 8);
+    if (isItem) inList = true;
+    else if (indent < 2 && afterBlank) inList = false;
+    if (isCode) {
       excluded += 1;
       continue;
     } // indented code
@@ -292,6 +304,18 @@ function gitCommit() {
   }
 }
 
+/* Shrike 496.3 — a null commit carries its reason, or verdict.js refuses the object. */
+function producedBy() {
+  const commit = gitCommit();
+  return { tool: 'tools/ste-lint.mjs', commit, ...(commit ? {} : { commitReason: 'not a git checkout, or git is unavailable here' }) };
+}
+
+/** PASS 0, FAIL 1, and 2 when no prose line was examined (NOT_RUN): it could not look. Advisory is 0. */
+export function exitOf(v, advisory = false) {
+  if (advisory) return 0;
+  return v.status === 'FAIL' ? 1 : v.status === 'NOT_RUN' ? 2 : 0;
+}
+
 export function verdictFor(label, f, lineCount, { advisory = false, excluded = 0 } = {}) {
   const byRule = {};
   for (const x of f) byRule[x.rule] = (byRule[x.rule] || 0) + 1;
@@ -326,17 +350,25 @@ export function verdictFor(label, f, lineCount, { advisory = false, excluded = 0
     result: { target: label, findings: f.length, byRule },
     evidence: ['tools/ste-lint.mjs', 'docs/GLOSSARY.md'],
     reason,
-    producedBy: { tool: 'tools/ste-lint.mjs', commit: gitCommit() }
+    producedBy: producedBy()
   });
 }
 
 function main() {
   const argv = process.argv.slice(2);
   refuseUnknownArgvOrExit(argv, { boolean: ['--advisory', '--json', '--verdict-sample', '--selftest', '--strict'], positional: true, stdin: true }, { tool: 'ste-lint' });
-  const target = argv.find((a) => !a.startsWith('-')) || (argv.includes('-') ? '-' : null);
+  /* Shrike 496, extra — a second file was read by nobody, and the exit spoke for the first alone. */
+  const targets = argv.filter((a) => !a.startsWith('-'));
+  if (targets.length > 1) {
+    console.error(`ste-lint: one file per run; ${targets.length} given (${targets.join(', ')}), so none was read`);
+    process.exitCode = 2;
+    return;
+  }
+  const target = targets[0] || (argv.includes('-') ? '-' : null);
   if (!target) {
     console.error('usage: node tools/ste-lint.mjs <file.md|-> [--json] [--advisory]');
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const src = target === '-' ? readFileSync(0, 'utf8') : readFileSync(target, 'utf8');
   const g = readGlossary();
@@ -356,8 +388,10 @@ function main() {
     for (const x of f.slice(0, 25)) console.log(`   ${target}:${x.line}  ${x.rule} — ${x.detail}`);
     if (f.length > 25) console.log(`   … and ${f.length - 25} more`);
   }
-  /* `--strict` is accepted and means nothing: strict is the default now. */
-  process.exit(!advisory && f.length ? 1 : 0);
+  /* `--strict` is accepted and means nothing: strict is the default now.
+     🔴 NOT_RUN EXITS 2 (Shrike 496, extra). A file with no prose line read NOT_RUN and exited 0, so a
+     caller that reads the code saw a pass over nothing examined. `exitCode` lets a piped object drain. */
+  process.exitCode = exitOf(v, advisory);
 }
 
 const DIRECT = isCliEntry(import.meta.url);
@@ -429,6 +463,22 @@ if (DIRECT && process.argv.includes('--selftest')) {
   ck('a table row is skipped', rules('| ' + long + ' |').length, 0);
   ck('a quoted log line is skipped', rules('> ' + long).length, 0);
   ck('an indented code block is skipped', rules('    ' + long).length, 0);
+  /* Shrike 496.2 — an indented line inside a list, or straight after prose, is prose. */
+  ck('a list item continuation indented four spaces is prose', rules('- Item one.\n\n    ' + long).includes('long-sentence'), true);
+  ck('a nested bullet indented four spaces is prose', rules('- Item one.\n    - ' + long).includes('long-sentence'), true);
+  ck('an indented line straight after a paragraph is prose', rules('A short line.\n    ' + long).includes('long-sentence'), true);
+  ck('CONTROL · indented code after a blank line outside a list is skipped', rules('A short line.\n\n    ' + long).length, 0);
+  ck('CONTROL · eight columns inside a list is code', rules('- Item one.\n\n        ' + long).length, 0);
+  ck('CONTROL · a heading after a list ends it', rules('- Item one.\n\n# Head\n\n    ' + long).length, 0);
+  /* Shrike 496, extra — exit codes by status; a no-prose file exits 2. */
+  ck('exitOf · FAIL 1, NOT_RUN 2, PASS 0, advisory 0', [exitOf({ status: 'FAIL' }), exitOf({ status: 'NOT_RUN' }), exitOf({ status: 'PASS' }), exitOf({ status: 'FAIL' }, true)], [1, 2, 0, 0]);
+  {
+    const run = (args, input) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { input, encoding: 'utf8' }).status;
+    const cli = (input, args = []) => run([...args, '-'], input);
+    ck('the CLI exits 2 over a file with no prose line', cli('| a | b |\n|---|---|\n| ' + long + ' |\n'), 2);
+    ck('CONTROL · the CLI exits 0 over clean prose', cli('A short line.\n'), 0);
+    ck('the CLI refuses a second file with exit 2', run(['a.md', 'b.md']), 2);
+  }
   ck('a heading is skipped', rules('# ' + long).length, 0);
   ck('a Rule 0 evidence line is skipped', rules('Rule 0: ' + long).length, 0);
   ck('…and a Fleet-Session trailer too', rules('Fleet-Session: Kestrel (relay: ' + long + ')').length, 0);

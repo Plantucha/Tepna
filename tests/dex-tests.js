@@ -28186,8 +28186,10 @@
       });
       T.ok('the self-Worker rule reads the spawn it exempts', selfWorker(PLANTS[8][1]), 'the rule no longer matches its own plant');
       T.ok('the self-Worker rule refuses an ordinary tool', !selfWorker(PLANTS[7][1]), 'the rule matches a file that spawns nothing');
-      var PINNED_DIGEST = '4e4d3020';
-      var PINNED_TOTAL = 25;
+      /* 2026-12-08 (WXT-4, Shrike 488): suite-determinism now guards its CLI branch with isCliEntry,
+         so its one unguarded branch left the set: 25 to 24. */
+      var PINNED_DIGEST = 'b638aa65';
+      var PINNED_TOTAL = 24;
       var counts = {};
       var total = 0;
       var workers = 0;
@@ -106708,7 +106710,7 @@
       var FIND = [{ rule: 'private-term', file: 'f', line: 1, commit: null }];
 
       /* ── the verdict says which population it walked ── */
-      var d = SS.verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: 'abc1234' });
+      var d = SS.verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: 'abc1234', blindSpots: { mergeCommits: 0, binaryFilesUnread: 0 } });
       T.eq('a diff green counts the commits it walked and names that walk', [d.status, d.population.checked, d.result.walk], ['PASS', 2, 'diff']);
       T.eq('…and carries no file count, because it opened no tree', d.result.walked, null);
       var t = SS.verdictFor({ findings: [], commits: 0, privateTerms: 'configured', commit: 'abc1234', walk: 'tree', walked: 3401, dropped: [] });
@@ -106752,7 +106754,7 @@
         /* A tree finding is HISTORY. Telling the author to rewrite their branch would be wrong advice
            and would also hand a private value a second life in a public patch. */
         T.ok('…and sends it to the owner rather than at a branch rewrite', /owner/.test(String(ft.reason)) && !/this branch/.test(String(ft.reason)), String(ft.reason));
-        var fd = SS.verdictFor({ findings: FIND, commits: 1, privateTerms: 'configured', commit: 'abc1234' });
+        var fd = SS.verdictFor({ findings: FIND, commits: 1, privateTerms: 'configured', commit: 'abc1234', blindSpots: { mergeCommits: 0, binaryFilesUnread: 0 } });
         T.ok('CONTROL · a diff FAIL still names the commits this branch adds', /commits this branch adds/.test(String(fd.reason)), String(fd.reason));
       }
 
@@ -106761,14 +106763,14 @@
          addresses read 0 terms in every run, and the verdict still read PASS. A green that names its
          own skipped rule is the §🧾 requirement; the exit code stays on the findings, so a
          statement about coverage blocks no branch. ── */
-      var unlit = SS.verdictFor({ findings: [], commits: 2, privateTerms: 'not-configured', commit: 'abc1234' });
+      var unlit = SS.verdictFor({ findings: [], commits: 2, privateTerms: 'not-configured', commit: 'abc1234', blindSpots: { mergeCommits: 0, binaryFilesUnread: 0 } });
       T.eq('a clean scan with no term list reads SHORTFALL, never PASS', unlit.status, 'SHORTFALL');
       T.eq('…and names the rule that examined nothing', unlit.result.skippedRules, ['private-term']);
       T.ok('…and states the term count that rule read', /examined 0 term\(s\)/.test(String(unlit.reason)), String(unlit.reason));
       T.eq('CONTROL · a configured clean scan stays PASS and skips no rule', [d.status, d.result.skippedRules], ['PASS', []]);
       T.eq(
         'a finding with no term list still FAILs: a skipped rule never softens a find',
-        SS.verdictFor({ findings: FIND, commits: 2, privateTerms: 'not-configured', commit: 'abc1234' }).status,
+        SS.verdictFor({ findings: FIND, commits: 2, privateTerms: 'not-configured', commit: 'abc1234', blindSpots: { mergeCommits: 0, binaryFilesUnread: 0 } }).status,
         'FAIL'
       );
       T.eq('the gate blocks on the findings, never on the status word', [SS.blocksLanding([]), SS.blocksLanding(FIND)], [false, true]);
@@ -166271,8 +166273,9 @@
       T.eq('no home-directory path is written into the tool', (HL.match(/\/home\/[a-z]/g) || []).join(' · '), '');
       /* The criterion is pre-stated, and it counts only the class a pull repairs. */
       T.ok('the criterion names the behind count with a zero threshold', /name: 'hook_scripts_behind_the_ref', threshold: 0/.test(HL), 'criterion');
-      T.ok('the status reads the behind count alone', /status: behind\.length === 0 \? 'PASS' : 'FAIL'/.test(HL), 'status');
-      var statusSlice = HL.slice(HL.indexOf('status: behind.length === 0'), HL.indexOf('reason: behind.length === 0'));
+      /* Shrike 483.2: an absent script reads SHORTFALL beside a zero behind count; FAIL still reads behind alone. */
+      T.ok('the status reads the behind count, then the absent count', /const status = behind\.length > 0 \? 'FAIL' : absent\.length > 0 \? 'SHORTFALL' : 'PASS';/.test(HL), 'status');
+      var statusSlice = HL.slice(HL.indexOf('const status = behind.length'), HL.indexOf('return makeVerdict', HL.indexOf('const status = behind.length')));
       T.eq('and no modified count appears in the status expression', /modified/.test(statusSlice), false);
       /* NOT_RUN examined nothing, so it reports nothing — the contract refuses a result beside it. */
       T.ok('NOT_RUN carries no result', /result: scanned\.refMissing \? result : null,/.test(HL), 'NOT_RUN');

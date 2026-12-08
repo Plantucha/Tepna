@@ -45,11 +45,12 @@
  * tree through `writeRootOrDie` at the write site. Every other mode writes nothing and keeps its reach.
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { escapeRe } from './regex-escape-core.mjs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry } from './argv-guard.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -151,11 +152,18 @@ export function classify(briefs, baseline) {
     }
     const claims = countClaims(header);
     if (claims.length) headersWithClaims += 1;
+    /* 🔴 ONE CLAIM SOURCES ONE COUNT (Shrike 492.2). The test was `srcd.includes(value)`, so a header
+       that sourced `26` once marked every other count of 26 as sourced, whatever it counted. Each
+       CLAIM value is now spent on the first count that matches it, and a second count of the same
+       number needs its own CLAIM or a baseline entry. */
     const srcd = sourcedValues(header);
     const base = new Set(baseline[file] || []);
     for (const c of claims) {
-      if (srcd.includes(c.value)) rows.push({ file, tuple: c.tuple, status: 'sourced' });
-      else if (base.has(c.tuple)) rows.push({ file, tuple: c.tuple, status: 'baselined' });
+      const at = srcd.indexOf(c.value);
+      if (at !== -1) {
+        srcd.splice(at, 1);
+        rows.push({ file, tuple: c.tuple, status: 'sourced' });
+      } else if (base.has(c.tuple)) rows.push({ file, tuple: c.tuple, status: 'baselined' });
       else rows.push({ file, tuple: c.tuple, status: 'unsourced-new-claim' });
     }
   }
@@ -294,6 +302,30 @@ export function selftest() {
   ok(classify([{ file: 'briefs/X-BRIEF.md', text: sourced }], {}).violations.length === 0, 'a count whose value a sourced CLAIM states needs no baseline');
   const mixed = '**Status:** DONE — CLAIM a = 26 FROM f.json#k · and 48 nights';
   ok(classify([{ file: 'briefs/X-BRIEF.md', text: mixed }], {}).violations.length === 1, 'a SECOND, different count in a sourced header is still a violation');
+  /* Shrike 492.2 — one CLAIM sources one count, so the same number counted twice needs two. */
+  const twice = '**Status:** DONE — CLAIM a = 26 FROM f.json#k · 26 nights and 26 nodes';
+  ok(classify([{ file: 'briefs/X-BRIEF.md', text: twice }], {}).violations.length === 1, 'a SECOND count of the SAME number in a sourced header is still a violation');
+  const twiceSourced = '**Status:** DONE — CLAIM a = 26 FROM f.json#k · CLAIM b = 26 FROM g.json#k · 26 nights and 26 nodes';
+  ok(classify([{ file: 'briefs/X-BRIEF.md', text: twiceSourced }], {}).violations.length === 0, 'CONTROL · two CLAIMs of the same number source two counts');
+  /* Shrike 492.1 — a headerless brief is excluded from the population, by count. */
+  const pop = verdictOf({
+    status: 'PASS',
+    res: classify(
+      [
+        { file: 'briefs/A-BRIEF.md', text: 'no stamp here' },
+        { file: 'briefs/B-BRIEF.md', text: sourced }
+      ],
+      {}
+    ),
+    growth: [],
+    scanned: 2,
+    reason: ''
+  });
+  ok(pop.population.checked === 1 && pop.population.excluded === 1 && pop.result.briefsWithoutHeader === 1, 'a brief with no Status header is excluded, never checked');
+  /* Shrike 492.3 — a --base that git cannot resolve exits 2, never a PASS with the growth half off.
+     The one child this selftest spawns: the refusal lives in main(), behind the CLI. */
+  const typo = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', 'refs/heads/no-such-base-492'], { cwd: ROOT, encoding: 'utf8' });
+  ok(typo.status === 2 && /does not resolve to a commit/.test(typo.stderr), `an unresolvable --base exits 2 (got ${typo.status})`);
 
   /* THE FIXED GRAMMARS. Each digit shape below is never a count of the word after it, and the 09-23
      row's inflated 541-of-526 extraction is what leaving them in measures. */
@@ -377,17 +409,27 @@ export function selftest() {
 
 function headSha() {
   try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim();
+    return execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim() || null;
   } catch {
     return null;
   }
 }
 
-function verdictOf({ status, res, growth, scanned, reason }) {
+/* Shrike 492, extra — a null commit needs its reason, or `Verdict.validate` refuses the object. */
+function producedBy() {
+  const commit = headSha();
+  return { tool: 'tools/brief-header-claims.mjs', commit, ...(commit ? {} : { commitReason: 'not a git checkout, or git is unavailable here' }) };
+}
+
+/* 🔴 A BRIEF WITH NO STATUS HEADER WAS NEVER EXAMINED (Shrike 492.1). It stays out of the violations
+   by policy (`docs-ledger` owns it), and it was counted in `checked` all the same, with no count of its
+   own. It is now excluded, by count, so the object tells a full read from a partial one. */
+export function verdictOf({ status, res, growth, scanned, reason }) {
+  const noHeader = res.rows.filter((r) => r.status === 'no-header').length;
   const v = Verdict.make({
     gate: 'brief-header-claims',
     status,
-    population: { checked: scanned, eligible: scanned, excluded: 0 },
+    population: { checked: scanned - noHeader, eligible: scanned, excluded: noHeader },
     criterion: {
       name: 'no_unbaselined_unsourced_count_in_a_brief_status_header',
       threshold: 0,
@@ -396,6 +438,7 @@ function verdictOf({ status, res, growth, scanned, reason }) {
     },
     result: {
       briefsScanned: scanned,
+      briefsWithoutHeader: noHeader,
       headersWithACount: res.headersWithClaims,
       baselinedTuples: res.baselineSize,
       sourcedTuples: res.rows.filter((r) => r.status === 'sourced').length,
@@ -405,10 +448,7 @@ function verdictOf({ status, res, growth, scanned, reason }) {
     },
     evidence: ['tools/brief-header-claims.mjs', BASELINE_PATH, 'briefs/RESIDUE.md'],
     reason: status === 'PASS' ? null : reason,
-    producedBy: {
-      tool: 'tools/brief-header-claims.mjs',
-      commit: headSha()
-    },
+    producedBy: producedBy(),
     at: new Date().toISOString()
   });
   const chk = Verdict.validate(v);
@@ -532,6 +572,16 @@ function main() {
   const bi = argv.indexOf('--base');
   if (bi !== -1 && argv[bi + 1]) {
     const ref = argv[bi + 1];
+    /* 🔴 AN UNRESOLVABLE REF IS NOT AN ABSENT FILE (Shrike 492.3). The catch below refused only a ref
+       that failed a charset test, so `--base origin/mian` dropped this half and printed PASS. The ref
+       now resolves first, and a ref git cannot resolve exits 2: it could not look. */
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      process.stderr.write(`✕ brief-header-claims: --base ${ref} does not resolve to a commit here, so the baseline growth was not measured\n`);
+      process.exitCode = 2;
+      return;
+    }
     try {
       const prior = JSON.parse(execFileSync('git', ['show', `${ref}:${BASELINE_PATH}`], { cwd: ROOT, encoding: 'utf8' }));
       growth = baselineGrowth(prior.headers || {}, baseline);
@@ -562,11 +612,14 @@ function main() {
     if (res.retired.length) process.stdout.write(`· ${res.retired.length} baselined tuple(s) no longer appear — remove them from the baseline when convenient\n`);
     if (status === 'PASS')
       process.stdout.write(
-        `brief-header-claims: ✓ PASS — ${briefs.length} briefs, ${res.headersWithClaims} header(s) carry a count, ${res.baselineSize} grandfathered, ${res.rows.filter((r) => r.status === 'sourced').length} sourced\n`
+        `brief-header-claims: ✓ PASS — ${briefs.length} briefs (${res.rows.filter((r) => r.status === 'no-header').length} with no Status header, not examined), ${res.headersWithClaims} header(s) carry a count, ${res.baselineSize} grandfathered, ${res.rows.filter((r) => r.status === 'sourced').length} sourced\n`
       );
     else process.stderr.write(`\nbrief-header-claims: FAIL — ${reasons.join('; ')}\n`);
   }
   process.exit(status === 'PASS' ? 0 : 1);
 }
 
-main();
+/* Shrike 492, extra — the run sits behind the shared entry test, so importing a pure export never runs
+   the gate against the importer's argv or rewrites the baseline (residue
+   2026-11-21-update-watch-runs-its-whole-main-on-import). */
+if (isCliEntry(import.meta.url)) main();

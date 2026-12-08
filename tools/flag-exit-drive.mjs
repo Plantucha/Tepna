@@ -81,8 +81,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SELF = join(HERE, '..');
 let REPO = SELF;
 const PARSE = { ecmaVersion: 'latest', sourceType: 'module', locations: true, allowAwaitOutsideFunction: true };
-/* 60 s per child, against a measured 1.5 s for all eight together. The cap exists for a wedged
-   child, not for a slow one, and a run that hits it reports UNEXAMINED rather than a failure. */
+/* 60 s per child. The 1.5 s figure measured all eight recipes of 2026-10-30 together; the set is
+   larger now and nobody re-measured it (Shrike 490, extra). The cap exists for a wedged child, not
+   for a slow one, and a run that hits it reports UNEXAMINED rather than a failure. */
 const CHILD_MS = 60000;
 
 /** A synthetic Polar-shaped ACC export: 2 minutes at 20 Hz, with a movement burst every 5 s.
@@ -299,7 +300,15 @@ export function riskEnclosure(src, riskLine, parse = jsParse()) {
 
 /** One recipe, driven. Returns the five legs, the child's exit code, and the reason on a miss. */
 export function driveOne(r, parse = jsParse()) {
-  const src = readFileSync(join(REPO, r.tool), 'utf8');
+  /* 🔴 A RECIPE WHOSE TOOL FILE IS GONE IS A FAILED DRIVE, NOT A CRASH (Shrike 490, extra). The bare
+     read threw ENOENT out of `main`, so the gate printed no verdict and exited 1 by a stack trace.
+     The likeliest way a recipe rots is a deleted or moved tool, so it fails here, by name. */
+  let src;
+  try {
+    src = readFileSync(join(REPO, r.tool), 'utf8');
+  } catch (e) {
+    return { tool: r.tool, legs: { inCensus: false }, riskLine: null, riskKind: null, reason: `the recipe tool could not be read: ${e.code || e.message}` };
+  }
   const shape = flagExitShape(src, r.tool, parse);
   const out = { tool: r.tool, legs: {}, riskLine: shape.risk ? shape.risk.line : null, riskKind: shape.risk ? shape.risk.kind : null };
   out.legs.inCensus = shape.parsed === true && shape.risk !== null && shape.claiming.length > 0;
@@ -371,8 +380,10 @@ export function verdict(results) {
   let status = 'PASS';
   let reason = null;
   if (unexamined.length) {
+    /* Shrike 490, extra — one timed-out child must not hide the real failures from `reason`. */
     status = 'UNKNOWN';
     reason = `${unexamined.length} child(ren) did not finish inside the cap: ${unexamined.map((r) => r.tool).join(', ')}`;
+    if (failing.length) reason += `; and ${failing.length} tool(s) were not driven past the risk: ${failing.map((r) => r.tool).join(', ')}`;
   } else if (failing.length) {
     status = 'FAIL';
     reason = `${failing.length} tool(s) were not driven past the risk: ${failing.map((r) => `${r.tool} (${r.reason})`).join('; ')}`;
@@ -448,10 +459,16 @@ function report(results) {
 
 /* ── selftest ─────────────────────────────────────────────────────────────────────────────────────
    Static legs plus one real child, so the suite stays cheap enough for the CI selftest loop. */
+/* 🔴 A SELFTEST THAT EXAMINED NOTHING EXITS 2 (Shrike 490.3). It exited 0 before, while `main`
+   refused the same condition with exit 2. The CI selftest loop reads exit 2 plus this line as a
+   SKIP under its ceiling, and exit 0 plus this line as a FAIL. */
+export const NO_PARSER_SELFTEST = { line: '⊘ SKIP flag-exit-drive selftest: no JS parser in this environment, 0 leg(s) examined', code: 2 };
+
+/** Returns the exit code. The caller sets it, so a piped stdout drains before the process ends. */
 function selftest(parse = jsParse()) {
   if (!parse) {
-    console.log('⊘ SKIP flag-exit-drive selftest: no JS parser in this environment, 0 leg(s) examined');
-    process.exit(0);
+    console.log(NO_PARSER_SELFTEST.line);
+    return NO_PARSER_SELFTEST.code;
   }
   let pass = 0;
   let fail = 0;
@@ -531,8 +548,19 @@ function selftest(parse = jsParse()) {
   const self = flagExitShape(selfSrc, 'flag-exit-drive.mjs', parse);
   ok('the driver does not wear the shape it reports', self.parsed === true && self.risk === null);
 
+  /* Shrike 490 — the absent-parser selftest exits 2, a missing recipe file is a failed drive, and an
+     UNKNOWN still names its failures. */
+  ok('an absent parser makes the selftest exit 2, never 0', NO_PARSER_SELFTEST.code === 2 && /0 leg\(s\) examined/.test(NO_PARSER_SELFTEST.line));
+  const gone = driveOne({ tool: 'tools/no-such-recipe-tool-490.mjs', marker: 'x', code: 0 }, parse);
+  ok('a recipe whose tool file is gone is a failed drive, not a throw', gone.legs.inCensus === false && allLegsPass(gone) === false && /could not be read: ENOENT/.test(gone.reason));
+  const goneV = verdict(RECIPES.map((r, i) => (i === 0 ? gone : { ...good, tool: r.tool })));
+  ok('…and the verdict is FAIL and names it', goneV.status === 'FAIL' && /no-such-recipe-tool-490/.test(goneV.reason));
+  const mixed = verdict(RECIPES.map((r, i) => (i === 0 ? { tool: r.tool, legs: {}, unexamined: true } : i === 1 ? gone : { ...good, tool: r.tool })));
+  ok('exitOf maps PASS 0, UNKNOWN 2, NOT_RUN 2, FAIL 1', exitOf('PASS') === 0 && exitOf('UNKNOWN') === 2 && exitOf('NOT_RUN') === 2 && exitOf('FAIL') === 1);
+  ok('an UNKNOWN run still names its failing drives in reason', mixed.status === 'UNKNOWN' && /no-such-recipe-tool-490/.test(mixed.reason));
+
   console.log(fail ? `flag-exit-drive selftest: ${pass} passed, ${fail} failed` : `all ${pass} selftests passed`);
-  process.exit(fail ? 1 : 0);
+  return fail ? 1 : 0;
 }
 
 /* ── entry ─────────────────────────────────────────────────────────────────────────────────────────
@@ -541,9 +569,12 @@ function selftest(parse = jsParse()) {
 function main() {
   const argv = process.argv.slice(2);
   refuseUnknownArgvOrExit(argv, { boolean: ['--json', '--selftest', '--verdict-sample', '--help'] }, { tool: 'flag-exit-drive' });
+  /* Shrike 490, extra — every exit below sets `process.exitCode` and returns, so a verdict written
+     to a pipe drains before the process ends. `process.exit` after `console.log` can truncate it. */
   if (argv.includes('--help')) {
     console.log('usage: node tools/flag-exit-drive.mjs [--json | --selftest | --verdict-sample | --help]');
-    process.exit(0);
+    process.exitCode = 0;
+    return;
   }
   /* Every mode below this line reads a recipe's source or spawns it, so the judged tree comes first. */
   try {
@@ -552,29 +583,43 @@ function main() {
     if (!(e instanceof WriteRootRefusal)) throw e;
     console.error(e.message);
     console.log(JSON.stringify(crossCheckoutVerdict(verdictRefusalReason(e.reason, { tool: 'tools/flag-exit-drive.mjs', verb: 'drive' }))));
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const parse = jsParse();
-  if (argv.includes('--selftest')) selftest(parse);
+  if (argv.includes('--selftest')) {
+    process.exitCode = selftest(parse);
+    return;
+  }
   if (!parse) {
     console.log(JSON.stringify(noParserVerdict()));
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   const results = RECIPES.map((r) => driveOne(r, parse));
   const v = verdict(results);
+  /* UNKNOWN is exit 2 — it could not look. A real drive failure is exit 1. `--json` reads the same
+     map now; it gave 1 for UNKNOWN before (Shrike 490, extra). */
+  const code = exitOf(v.status);
   if (argv.includes('--verdict-sample')) {
     console.log(JSON.stringify(v));
-    process.exit(0);
+    process.exitCode = 0;
+    return;
   }
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ results, undriven: UNDRIVEN, verdict: v }, null, 2));
-    process.exit(v.status === 'PASS' ? 0 : 1);
+    process.exitCode = code;
+    return;
   }
   report(results);
   console.log(JSON.stringify(v));
-  /* UNKNOWN is exit 2 — it could not look. A real drive failure is exit 1. */
-  process.exit(v.status === 'PASS' ? 0 : v.status === 'UNKNOWN' ? 2 : 1);
+  process.exitCode = code;
+}
+
+/** PASS 0, UNKNOWN or NOT_RUN 2 (it could not look), anything else 1. */
+export function exitOf(status) {
+  return status === 'PASS' ? 0 : status === 'UNKNOWN' || status === 'NOT_RUN' ? 2 : 1;
 }
 
 if (isCliEntry(import.meta.url)) main();

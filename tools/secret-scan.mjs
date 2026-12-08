@@ -153,7 +153,10 @@ export const WALKS = ['diff', 'tree'];
 export function scannerArgs({ walk, range = null, cfg, report, target }) {
   if (!WALKS.includes(walk)) throw new Error('unknown walk `' + walk + '`: a scan has no default scope');
   if (walk === 'diff' && !range) throw new Error('the diff walk needs a commit range; an absent range is every commit, which is another scope');
-  const tail = ['-c', cfg, '--redact', '--no-banner', '-l', 'error', '--report-format', 'json', '--report-path', report, '--exit-code', '3', target];
+  /* `-l trace` is load-bearing: only at that level the scanner names each file it SKIPS (an archive
+     logs at trace, a binary or allowlisted file at debug), and `scannerSkips` turns those lines into
+     the excluded population (Shrike 478.2). Measured on this tree: 3.3 s, a 2.3 MB log. */
+  const tail = ['-c', cfg, '--redact', '--no-banner', '-l', 'trace', '--report-format', 'json', '--report-path', report, '--exit-code', '3', target];
   return walk === 'diff' ? ['git', '--log-opts=' + range, ...tail] : ['dir', ...tail];
 }
 
@@ -163,7 +166,62 @@ export function droppedNote(dropped) {
   return '⚠ ' + dropped.length + ' finding(s) in ' + files + ' file(s) sit outside this verdict: the scanner read them and the walk list does not name them (an ignored path).';
 }
 
-export function verdictFor({ findings, commits, privateTerms, commit, reason = null, status = null, walk = 'diff', walked = null, dropped = null }) {
+/* Shrike 478.2 — THE FILES THE SCANNER SKIPPED, read from its own trace log. Measured on gitleaks
+   8.30.1, each class with a planted value: a zip signature (`skipping binary file`), an archive
+   extension (`skipping archive`), a default-allowlisted file or DIRECTORY, an empty file and a
+   symlink. None of them reaches a rule. A directory skip covers every walk-list file under it. */
+const SKIP_CLASSES = [
+  [/skipping binary file/, 'binary'],
+  [/skipping archive/, 'archive'],
+  [/skipping file: global allowlist/, 'allowlist'],
+  [/skipping directory: global allowlist/, 'allowlist-dir'],
+  [/skipping empty file/, 'empty'],
+  [/skipping symlink/, 'symlink']
+];
+export function scannerSkips(log, root, walkList) {
+  const out = [];
+  const seen = new Set();
+  const add = (rel, why) => {
+    if (seen.has(rel) || (walkList && !walkList.has(rel))) return;
+    seen.add(rel);
+    out.push({ path: rel, why });
+  };
+  for (const raw of String(log || '').split('\n')) {
+    const line = raw.replace(/\x1b\[[0-9;]*m/g, '');
+    const hit = SKIP_CLASSES.find(([re]) => re.test(line));
+    const m = hit && line.match(/\bpath=(\S+)/);
+    if (!m) continue;
+    const rel = m[1].startsWith(root + '/') ? m[1].slice(root.length + 1) : m[1];
+    if (hit[1] !== 'allowlist-dir') add(rel, hit[1]);
+    else for (const f of walkList || []) if (f.startsWith(rel.replace(/\/$/, '') + '/')) add(f, 'allowlist');
+  }
+  return out;
+}
+
+/* Shrike 478.1 — THE DIFF WALK'S UNSHOWN PART. `git log -p` prints no patch for a merge commit, so a
+   value added while resolving a conflict reaches no rule (measured: gitleaks found none). A file git
+   classes as binary prints `Binary files differ` and no content. Both are counted, never folded in. */
+export function diffBlindSpots(numstat, merges) {
+  const binary = String(numstat || '')
+    .split('\n')
+    .filter((l) => /^-\t-\t/.test(l)).length;
+  /* An unreadable merge count is null, never 0: a 0 would claim no commit went unshown (§∅). */
+  const m = merges == null || String(merges).trim() === '' ? NaN : Number(merges);
+  return { mergeCommits: Number.isInteger(m) && m >= 0 ? m : null, binaryFilesUnread: binary };
+}
+
+/** The coverage the clean sentence must carry, or '' when the scan read everything it counted. */
+export function coverageNote(result) {
+  if (!result) return '';
+  const parts = [];
+  if (result.skippedFiles && result.skippedFiles.length)
+    parts.push(result.skippedFiles.length + ' file(s) the scanner skipped (' + [...new Set(result.skippedFiles.map((f) => f.why))].join(', ') + ')');
+  if (result.mergeCommits) parts.push(result.mergeCommits + ' merge commit(s) whose resolution no rule saw');
+  if (result.binaryFilesUnread) parts.push(result.binaryFilesUnread + ' binary file change(s) git shows without content');
+  return parts.length ? '; not examined: ' + parts.join(', ') : '';
+}
+
+export function verdictFor({ findings, commits, privateTerms, commit, reason = null, status = null, walk = 'diff', walked = null, dropped = null, skipped = [], blindSpots = null }) {
   const blind = status != null;
   const ok = !blind && findings.length <= ALLOWED_FINDINGS;
   /* Row 2026-11-10-the-required-secret-gate-never-ran-its-private-literal-rule. The pattern rules
@@ -178,10 +236,17 @@ export function verdictFor({ findings, commits, privateTerms, commit, reason = n
   /* Without the dropped set the tree verdict would count a filtered population and hide the filter. */
   if (!blind && walk === 'tree' && !Array.isArray(dropped)) throw new Error('the tree verdict states what the walk list dropped; an absent drop count hides a second population');
   const n = walk === 'tree' ? walked : commits;
+  /* The excluded part is what the scanner never showed a rule: skipped files in the tree walk, merge
+     commits in the diff walk. `checked` was `n` with `excluded: 0` hard-coded (Shrike 478.2). */
+  /* The diff walk states its merge count or refuses, the way the tree walk states its file count. A
+     defaulted 0 would claim that no commit went unshown (§∅). */
+  const merges = blindSpots ? blindSpots.mergeCommits : null;
+  if (!blind && walk === 'diff' && !Number.isInteger(merges)) throw new Error('the diff verdict needs its merge-commit count; an absent count would claim no commit went unshown');
+  const excluded = walk === 'tree' ? skipped.length : merges;
   return Verdict.make({
     gate: GATE,
     status: blind ? status : ok ? (litBlind ? 'SHORTFALL' : 'PASS') : 'FAIL',
-    population: blind ? { checked: 0, eligible: 0, excluded: 0 } : { checked: n, eligible: n, excluded: 0 },
+    population: blind ? { checked: 0, eligible: 0, excluded: 0 } : { checked: n - excluded, eligible: n, excluded },
     criterion: CRITERION,
     result: blind
       ? null
@@ -192,6 +257,9 @@ export function verdictFor({ findings, commits, privateTerms, commit, reason = n
           skippedRules: litBlind ? [PRIVATE_RULE] : [],
           walk,
           walked,
+          skippedFiles: walk === 'tree' ? skipped : [],
+          mergeCommits: blindSpots ? blindSpots.mergeCommits : null,
+          binaryFilesUnread: blindSpots ? blindSpots.binaryFilesUnread : null,
           ...(walk === 'tree' ? { droppedFindings: dropped.length, droppedFiles: new Set(dropped.map((f) => f.file)).size } : {})
         },
     evidence: [SELF, '.gitleaks.toml'],
@@ -200,7 +268,8 @@ export function verdictFor({ findings, commits, privateTerms, commit, reason = n
       : litBlind
         ? 'the `' +
           PRIVATE_RULE +
-          '` rule examined 0 term(s): TEPNA_PRIVATE_TERMS is empty, so the literals this gate exists for reached no rule; the pattern rules read all ' +
+          '` rule examined 0 term(s): TEPNA_PRIVATE_TERMS is empty, so the literals this gate exists for reached no rule; the pattern rules read ' +
+          (excluded ? n - excluded + ' of ' : 'all ') +
           n +
           ' ' +
           (walk === 'tree' ? 'walked file(s)' : 'commit(s)')
@@ -210,7 +279,8 @@ export function verdictFor({ findings, commits, privateTerms, commit, reason = n
             (walk === 'tree'
               ? ' finding(s) in the ' + walked + ' walked file(s), beside ' + dropped.length + ' the walk list drops; a value may predate this gate, so report the rule and file to the owner'
               : ' finding(s) in the commits this branch adds; remove the value, do not allowlist it'),
-    producedBy: { tool: SELF, commit }
+    /* ∅ — a null commit carries its reason, or `verdict.js` refuses the object (Shrike 478 extra 3). */
+    producedBy: commit ? { tool: SELF, commit } : { tool: SELF, commit: null, commitReason: 'git could not name HEAD here, so no commit identifies this code' }
   });
 }
 
@@ -322,6 +392,7 @@ function main() {
   let commits = 0;
   let walked = null;
   let walkList = null;
+  let blindSpots = null;
   if (walk === 'tree') {
     /* No merge base and no shallow check: the files on disk are everything this walk reads. */
     const list = git(['ls-files', '--cached', '--others', '--exclude-standard']);
@@ -337,6 +408,7 @@ function main() {
       refuse('no merge base between `' + base + '` and HEAD', commit);
     }
     commits = Number(git(['rev-list', '--count', mb + '..HEAD']));
+    blindSpots = diffBlindSpots(git(['log', '--numstat', '--format=', '--no-merges', mb + '..HEAD']), git(['rev-list', '--merges', '--count', mb + '..HEAD']));
     /* A PASS over zero commits is invalid under the verdict contract: nothing was examined. */
     if (commits === 0) {
       const v = verdictFor({ findings: [], commits: 0, privateTerms: null, commit, status: 'NOT_RUN', reason: 'HEAD adds no commits over ' + base });
@@ -348,6 +420,12 @@ function main() {
   const terms = parseTerms(process.env.TEPNA_PRIVATE_TERMS);
   const tmp = mkdtempSync(join(tmpdir(), 'secret-scan-'));
   let findings;
+  let scanLog = '';
+  /* 🔴 NO EXIT INSIDE THE TRY. `refuse` calls `process.exit`, which skips `finally`, so a refusal left
+     the 0600 config with the plaintext private literals in $TMPDIR (Shrike 478 extra 1). The failure
+     is held and refused AFTER the cleanup. A term that cannot enter TOML refuses with a verdict now,
+     not a stack (extra 2); the reason never quotes a term. */
+  let failure = null;
   try {
     let cfg = join(ROOT, '.gitleaks.toml');
     if (terms.length) {
@@ -356,22 +434,26 @@ function main() {
       cfg = extra;
     }
     const report = join(tmp, 'report.json');
-    {
-      const r = spawnSync(bin, scannerArgs({ walk, range: mb ? mb + '..HEAD' : null, cfg, report, target: ROOT }), {
-        encoding: 'utf8',
-        maxBuffer: 64 * 1024 * 1024
-      });
-      /* 0 = clean, 3 = findings (our exit code); anything else is the scanner failing. */
-      if (r.status !== 0 && r.status !== 3) refuse('the scanner exited ' + r.status + ' without a verdict', commit);
+    const r = spawnSync(bin, scannerArgs({ walk, range: mb ? mb + '..HEAD' : null, cfg, report, target: ROOT }), {
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024
+    });
+    scanLog = (r.stderr || '') + (r.stdout || '');
+    /* 0 = clean, 3 = findings (our exit code); anything else is the scanner failing. */
+    if (r.status !== 0 && r.status !== 3) failure = 'the scanner exited ' + r.status + ' without a verdict';
+    else
       try {
         findings = findingsFrom(JSON.parse(readFileSync(report, 'utf8')));
       } catch (e) {
-        refuse('the scanner report did not parse (' + e.message + ')', commit);
+        failure = 'the scanner report did not parse (' + e.message + ')';
       }
-    }
+  } catch (e) {
+    failure = 'the scan could not start: ' + (e && e.message ? e.message : String(e));
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+  if (failure) refuse(failure, commit);
+  const skipped = walk === 'tree' ? scannerSkips(scanLog, ROOT, walkList) : [];
 
   /* The scanner's `dir` walk reaches git-ignored paths, so the report is wider than the population. */
   let dropped = null;
@@ -381,12 +463,12 @@ function main() {
     dropped = part.dropped;
   }
 
-  const v = verdictFor({ findings, commits, privateTerms: terms.length ? 'configured' : 'not-configured', commit, walk, walked, dropped });
+  const v = verdictFor({ findings, commits, privateTerms: terms.length ? 'configured' : 'not-configured', commit, walk, walked, dropped, skipped, blindSpots });
   console.log(JSON.stringify(v));
   writeStepSummary(v);
   if (!terms.length) console.error('⚠ TEPNA_PRIVATE_TERMS is not set: the private-literal rule did not run; the pattern rules did');
   if (!blocksLanding(findings)) {
-    const population = walk === 'tree' ? walked + ' walked file(s)' : commits + ' commit(s) since ' + mb.slice(0, 9);
+    const population = (walk === 'tree' ? walked + ' walked file(s)' : commits + ' commit(s) since ' + mb.slice(0, 9)) + coverageNote(v.result);
     if (proseWanted(process.argv)) console.log(passNote(v.status, population));
     if (dropped && dropped.length) console.error(droppedNote(dropped));
     process.exit(0);
@@ -442,18 +524,21 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
     threw = true;
   }
   ck('a non-array report is refused, not read as clean', threw, true);
-  ck('zero findings over commits passes', verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).status, 'PASS');
-  const unlit = verdictFor({ findings: [], commits: 2, privateTerms: 'not-configured', commit: null });
+  /* A diff-walk fixture with no merge commit and no binary file, stated rather than defaulted. */
+  const NONE = { mergeCommits: 0, binaryFilesUnread: 0 };
+  const vf = (o) => verdictFor({ blindSpots: NONE, ...o });
+  ck('zero findings over commits passes', vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).status, 'PASS');
+  const unlit = vf({ findings: [], commits: 2, privateTerms: 'not-configured', commit: null });
   ck('a clean run with no term list is SHORTFALL, not PASS', unlit.status, 'SHORTFALL');
   ck('and it names the rule that examined nothing', unlit.result.skippedRules, [PRIVATE_RULE]);
   ck('and the reason states the term count it read', unlit.reason.includes('examined 0 term(s)'), true);
-  ck('a configured clean run skips no rule', verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).result.skippedRules, []);
+  ck('a configured clean run skips no rule', vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null }).result.skippedRules, []);
   ck('the exit decision reads the findings, never the status word', [blocksLanding([]), blocksLanding(rec)], [false, true]);
-  ck('a finding with no term list still FAILs', verdictFor({ findings: rec, commits: 2, privateTerms: 'not-configured', commit: null }).status, 'FAIL');
+  ck('a finding with no term list still FAILs', vf({ findings: rec, commits: 2, privateTerms: 'not-configured', commit: null }).status, 'FAIL');
   ck('the summary names the status and the skipped rule', [summaryFor(unlit).includes('SHORTFALL'), summaryFor(unlit).includes(PRIVATE_RULE)], [true, true]);
-  ck('the summary of a configured run names no skipped rule', summaryFor(verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null })).includes('nothing: none'), true);
+  ck('the summary of a configured run names no skipped rule', summaryFor(vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null })).includes('nothing: none'), true);
   ck('a verdict with no result still summarises', summaryFor(null).includes('no verdict object'), true);
-  ck('one finding fails', verdictFor({ findings: rec, commits: 2, privateTerms: 'configured', commit: null }).status, 'FAIL');
+  ck('one finding fails', vf({ findings: rec, commits: 2, privateTerms: 'configured', commit: null }).status, 'FAIL');
   const blind = verdictFor({ findings: [], commits: 0, privateTerms: null, commit: null, status: 'NOT_RUN', reason: 'r' });
   ck('a blind run is NOT_RUN with a null result', [blind.status, blind.result], ['NOT_RUN', null]);
   ck('the diff spec accepts --json', argvSpecFor('diff').boolean.includes('--json'), true);
@@ -547,10 +632,57 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
   ck(
     'a diff verdict counts commits and names its walk',
     (() => {
-      const d = verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null });
+      const d = vf({ findings: [], commits: 2, privateTerms: 'configured', commit: null });
       return [d.population.checked, d.result.walk, d.result.walked];
     })(),
     [2, 'diff', null]
+  );
+
+  /* ── Shrike 478: what the scanner never showed a rule is EXCLUDED, never counted as clean ── */
+  const LOG = [
+    '\x1b[90m12:51AM\x1b[0m DBG skipping binary file \x1b[36mmime_type=\x1b[0mapplication/zip \x1b[36mpath=\x1b[0m/r/fixtures/a.zip',
+    '12:51AM DBG skipping file: global allowlist path=/r/img/b.png',
+    '12:51AM DBG skipping binary file mime_type=application/zip path=/r/cache/ignored.zip',
+    '12:51AM DBG skipping binary file mime_type=application/zip path=/r/fixtures/a.zip',
+    '12:51AM TRC skipping archive: exceeds max archive depth max_archive_depth=0 path=/r/d.tar',
+    '12:51AM DBG skipping directory: global allowlist path=/r/vendor',
+    '12:51AM TRC skipping finding: low entropy entropy=1.2',
+    '12:51AM TRC scanning path path=/r/c.txt'
+  ].join('\n');
+  ck(
+    '478.2 · the scanner own skip lines name each walk-list file once, ANSI or not',
+    scannerSkips(LOG, '/r', new Set(['fixtures/a.zip', 'img/b.png', 'c.txt', 'd.tar', 'vendor/x.js', 'vendorish.js'])),
+    [
+      { path: 'fixtures/a.zip', why: 'binary' },
+      { path: 'img/b.png', why: 'allowlist' },
+      { path: 'd.tar', why: 'archive' },
+      { path: 'vendor/x.js', why: 'allowlist' }
+    ]
+  );
+  const tvSkip = verdictFor({ findings: [], commits: 0, privateTerms: 'configured', commit: 'abc1234', walk: 'tree', walked: 10, dropped: [], skipped: [{ path: 'a.zip', why: 'binary' }] });
+  ck('478.2 · a skipped file is excluded, not checked', tvSkip.population, { checked: 9, eligible: 10, excluded: 1 });
+  ck('478.2 · …and the clean sentence names it', coverageNote(tvSkip.result).includes('1 file(s) the scanner skipped (binary)'), true);
+  ck('478.2 CONTROL · a scan that skipped nothing adds no note', coverageNote(vf({ findings: [], commits: 2, privateTerms: 'configured', commit: 'abc1234' }).result), '');
+  const bs = diffBlindSpots('3\t1\ta.js\n-\t-\tb.zip\n\n-\t-\tc.png', '1');
+  ck('478.1 · the diff walk counts merge commits and binary changes', bs, { mergeCommits: 1, binaryFilesUnread: 2 });
+  let noMerges = null;
+  try {
+    verdictFor({ findings: [], commits: 2, privateTerms: 'configured', commit: null });
+  } catch (e) {
+    noMerges = e.message;
+  }
+  ck('§∅ · a diff verdict with no merge count refuses, never reads 0', /merge-commit count/.test(String(noMerges)), true);
+  ck('§∅ · an unreadable merge count is null', diffBlindSpots('', 'x').mergeCommits, null);
+  const dvMerge = verdictFor({ findings: [], commits: 3, privateTerms: 'configured', commit: 'abc1234', blindSpots: bs });
+  ck(
+    '478.1 · a merge commit is excluded from the commits checked',
+    [dvMerge.population, dvMerge.result.mergeCommits, dvMerge.result.binaryFilesUnread],
+    [{ checked: 2, eligible: 3, excluded: 1 }, 1, 2]
+  );
+  ck(
+    '478 extra 3 · a null commit carries its reason, and verdict.js accepts the object',
+    [dvMerge.producedBy.commit, Verdict.validate(vf({ findings: [], commits: 1, privateTerms: 'configured', commit: null })).ok],
+    ['abc1234', true]
   );
 
   /* The end-to-end case needs the binary. CI's selftest loop has none, so this half is optional. */
@@ -591,6 +723,23 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
         tree.every((f) => f.commit === null),
         true
       );
+      /* 478.2 end to end: a zip signature hides a value from every rule, and the debug log names it. */
+      const zipDir = mkdtempSync(join(tmpdir(), 'secret-scan-zip-'));
+      const zipBody = 'PK\x03\x04 ' + ['const conf = { api', '_key: "Zx9QmB4tLp7', 'VwR2nKc8HsJ5dFy3G" };'].join('') + '\n';
+      writeFileSync(join(zipDir, 'z.txt'), zipBody);
+      writeFileSync(join(zipDir, 'z.zip'), zipBody);
+      const zrep = join(cfgDir, 'zip.json');
+      const rz = spawnSync(bin, scannerArgs({ walk: 'tree', cfg: join(ROOT, '.gitleaks.toml'), report: zrep, target: zipDir }), { encoding: 'utf8' });
+      ck('end to end: the zip-signature file yields no finding', findingsFrom(JSON.parse(readFileSync(zrep, 'utf8'))).length, 0);
+      ck(
+        'end to end: …and the skip parser names the signature file binary and the archive an archive',
+        scannerSkips((rz.stderr || '') + (rz.stdout || ''), zipDir, new Set(['z.txt', 'z.zip'])).sort((a, b) => (a.path < b.path ? -1 : 1)),
+        [
+          { path: 'z.txt', why: 'binary' },
+          { path: 'z.zip', why: 'archive' }
+        ]
+      );
+      rmSync(zipDir, { recursive: true, force: true });
       /* The same three values in a git-ignored directory: the scanner reads them, the walk list drops them. */
       mkdirSync(join(repo, 'cache'));
       writeFileSync(join(repo, 'cache', 'b.txt'), planted.join('\n') + '\n');
