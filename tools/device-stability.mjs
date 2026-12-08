@@ -95,6 +95,16 @@ export const MAX_CRYSTAL_SPREAD_PPM = 50;
    would see jitter that is not there and clear a drawn axis. */
 export const DRAWN_MODAL_SHARE = 0.99;
 
+/* THE DECISION, SEPARATED FROM THE WALK so the gate drives it by value (report 459.3). `increasing`
+   is the number of adjacent device deltas that ADVANCE the counter, and it is the population of the
+   share. Zero of them is an absence: a counter stuck on one value, or one running backwards, told
+   this function nothing about quantisation. The old inline form read `increasing > 0 && share >= …`,
+   which published `false` — "this axis is not drawn" — having counted nothing (§∅). */
+export function drawnFromPairs(same, increasing) {
+  if (!(increasing > 0)) return null;
+  return same / increasing >= DRAWN_MODAL_SHARE;
+}
+
 /* PURE verdict — what one stream's fit entitles this tool to CONCLUDE. Separated from the I/O so the
    gate can drive it by value with no files. Ordering is load-bearing and mirrors `classifyRate`:
    a DRAWN axis outranks a derived host column (a drawing is disqualified for a stronger reason than
@@ -102,8 +112,21 @@ export const DRAWN_MODAL_SHARE = 0.99;
    use a longer file", which on a drawn or phone-captured axis is precisely wrong. */
 export function classifyStability(r) {
   if (!r || r.ok !== true) return 'unreadable';
+  /* 🔴 A FIELD WHOSE POPULATION WAS EMPTY IS NULL, AND NULL IS NOT A PASS (§∅; report 459.3).
+     `drawn` read `false` whenever the walk counted NO adjacent device delta at all, so a stream
+     whose counter never advances — the most quantised axis there is — cleared the very check that
+     exists to disqualify a drawn axis, over an empty population. The producer below now publishes
+     `null` there, and a stream whose drawn-ness nobody established is refused by its own name.
+     An ABSENT key is the same absence as `null`: a caller that does not measure the field cannot
+     answer for it either. The legs that read the ORDER below therefore pass `drawn: false`. */
+  if (r.drawn === null || r.drawn === undefined) return 'drawn-undetermined';
   if (r.drawn) return 'drawn-device-axis';
   if (r.independent === false) return 'no-second-clock';
+  /* The spine publishes `independent` as a boolean beside `ok: true` (`clock.js:846`), so this arm
+     cannot fire on a row this tool built. It stays because `=== false` alone reads an absent field
+     as a second clock, which is the §∅ collapse one field down, in the field the Clock Contract
+     §🔒.7 names first ("First ask whether there IS a second clock — read `independent`"). */
+  if (r.independent !== true) return 'second-clock-undetermined';
   if (!r.stability) return 'no-curve';
   if (r.spanMin < MIN_SPAN_MIN || r.stability.taus < MIN_TAUS) return 'too-short';
   return 'stability';
@@ -164,17 +187,26 @@ export function sigmaAtRefTau(curve, targetSec) {
 export const CRYSTAL_MAX_REDUCED_CHI2 = 3;
 
 export function crystalVerdict(entries) {
-  const f = (entries || []).map((e) => (typeof e === 'number' ? { ppm: e, ppmUncertainty: null } : e)).filter((e) => e && isFinite(e.ppm));
-  if (f.length === 0) return { verdict: 'none', spreadPpm: null, n: 0, chi2: null };
-  if (f.length === 1) return { verdict: 'unchallenged', spreadPpm: null, n: 1, chi2: null };
+  /* `Number.isFinite`, NEVER the global. The global coerces first, so `isFinite(null)` is TRUE and a
+     rate-less fragment survived this filter and entered the spread AS 0 ppm — an absent rate read as a
+     perfect one (§∅). A genuine `ppm: 0` reading is a measurement and still passes. */
+  const f = (entries || []).map((e) => (typeof e === 'number' ? { ppm: e, ppmUncertainty: null } : e)).filter((e) => e && Number.isFinite(e.ppm));
+  /* A FRAGMENT WITH NO RATE LEFT NO TRACE (report 459.3, minor). The filter above drops it, and `n`
+     counted what survived — so "over 4 fragments" described a night of five and said nothing about
+     the fifth. `offered` is what the caller handed over and `dropped` is the difference, on every
+     arm including the two that refuse. A reader can then tell a quiet night from a quiet filter. */
+  const offered = (entries || []).length;
+  const dropped = offered - f.length;
+  if (f.length === 0) return { verdict: 'none', spreadPpm: null, n: 0, chi2: null, offered, dropped };
+  if (f.length === 1) return { verdict: 'unchallenged', spreadPpm: null, n: 1, chi2: null, offered, dropped };
   const spread = Math.max(...f.map((e) => e.ppm)) - Math.min(...f.map((e) => e.ppm));
   /* Fast path, and the sibling tool's rule kept intact: fragments already agreeing inside
      MAX_CRYSTAL_SPREAD_PPM are a crystal whether or not uncertainties are available. */
-  if (spread <= MAX_CRYSTAL_SPREAD_PPM) return { verdict: 'crystal', spreadPpm: spread, n: f.length, chi2: null };
-  const usable = f.filter((e) => isFinite(e.ppmUncertainty) && e.ppmUncertainty > 0);
+  if (spread <= MAX_CRYSTAL_SPREAD_PPM) return { verdict: 'crystal', spreadPpm: spread, n: f.length, chi2: null, offered, dropped };
+  const usable = f.filter((e) => Number.isFinite(e.ppmUncertainty) && e.ppmUncertainty > 0);
   /* No uncertainties ⇒ the χ² test cannot run. Fall back to the raw bound rather than inventing a
      σ — a fabricated error bar would make every spread explicable. */
-  if (usable.length !== f.length) return { verdict: 'not-a-crystal', spreadPpm: spread, n: f.length, chi2: null, note: 'no uncertainties; raw-spread bound only' };
+  if (usable.length !== f.length) return { verdict: 'not-a-crystal', spreadPpm: spread, n: f.length, chi2: null, offered, dropped, note: 'no uncertainties; raw-spread bound only' };
   let sw = 0,
     swx = 0;
   for (const e of usable) {
@@ -191,6 +223,8 @@ export function crystalVerdict(entries) {
     spreadPpm: spread,
     n: f.length,
     chi2: red,
+    offered,
+    dropped,
     weightedPpm: mean,
     weightedSigmaPpm: Math.sqrt(1 / sw)
   };
@@ -223,7 +257,8 @@ async function stabilityOf(file, every) {
   let prevRaw = null,
     dRef = null,
     dSame = 0,
-    dTot = 0;
+    dTot = 0,
+    dPairs = 0;
   for await (const line of rl) {
     if (header === null) {
       header = line;
@@ -236,6 +271,7 @@ async function stabilityOf(file, every) {
     if (isFinite(rawNs) && rawNs > 0) {
       if (prevRaw !== null) {
         const dd = rawNs - prevRaw;
+        dPairs++;
         if (dd > 0) {
           if (dRef === null) dRef = dd;
           if (dd === dRef) dSame++;
@@ -284,13 +320,49 @@ async function stabilityOf(file, every) {
     ppm: ax.ppm,
     independent: ax.independent,
     spreadMs: ax.spreadMs,
-    drawn: dTot > 0 && dSame / dTot >= DRAWN_MODAL_SHARE,
+    /* NULL, NEVER `false`, WHEN THE WALK COUNTED NO PAIR. `dTot` counts adjacent device deltas that
+       INCREASE, so a counter that repeats one value, or one that runs backwards, leaves it at 0 and
+       the old `dTot > 0 && …` published `false` — "this axis is not drawn", measured over nothing.
+       `adjacentPairs` is the denominator a reader needs to tell the two apart, and
+       `nonIncreasingPairs` says which way the counter failed to advance. */
+    drawn: drawnFromPairs(dSame, dTot),
     modalDeltaShare: dTot > 0 ? dSame / dTot : null,
+    increasingPairs: dTot,
+    adjacentPairs: dPairs,
+    nonIncreasingPairs: dPairs - dTot,
     stability: ax.stability,
     /* THE ONLY FIGURE THAT MAY BE COMPARED ACROSS DEVICES. Null when the curve does not reach the
        reference τ — such a stream is dropped from the comparison, not compared at its own τ. */
     refSigma
   };
+}
+
+/* 🔴 THE LABEL MUST NAME THE τ THE READINGS WERE TAKEN AT (report 459.2). `sigmaAtRefTau` admits the
+   nearest octave point within `REF_TAU_TOLERANCE`, so a per-device median over those readings can
+   pool a σ measured at 128 s with one measured at 512 s and print it as `σ_y(256 s)` — the silent
+   substitution this file's own header calls the error `sigmaAtRefTau` exists to prevent. The
+   tolerance stays, because an octave-spaced curve rarely lands on 256 s exactly. What changes is
+   that the population rides beside the figure, and a pooled label says it pooled.
+   The per-stream line always printed its own τ (`:395`), so the defect lived one level above the
+   figure it belongs to — which is the level a reader stops at. */
+export function refTauPopulation(readings) {
+  const taus = (readings || []).map((r) => (r && r.refSigma ? r.refSigma.tau : r && r.tau)).filter((t) => Number.isFinite(t) && t > 0);
+  const bySec = {};
+  for (const t of taus) {
+    const k = String(Math.round(t));
+    bySec[k] = (bySec[k] || 0) + 1; /* absence-ok: a tally seeded at zero, never a measured value */
+  }
+  const distinct = Object.keys(bySec)
+    .map(Number)
+    .sort((x, y) => x - y);
+  return { n: taus.length, distinct, bySec, min: distinct.length ? distinct[0] : null, max: distinct.length ? distinct[distinct.length - 1] : null };
+}
+
+/** One τ ⇒ name it. Several ⇒ name every one of them with its count, and mark the figure POOLED. */
+export function refTauLabel(pop) {
+  if (!pop || !pop.n) return `σ_y(${REF_TAU_SEC}s)`;
+  if (pop.distinct.length === 1) return `σ_y(${pop.distinct[0]}s)`;
+  return `σ_y(pooled ≈${REF_TAU_SEC}s over τ ${pop.distinct.map((t) => `${t}s×${pop.bySec[String(t)]}`).join(' ')})`;
 }
 
 function median(a) {
@@ -365,13 +437,30 @@ async function main() {
   const commitOf = gitCommitOf();
 
   const rows = [];
+  /* THE WALK'S OWN CENSUS, PER NIGHT (report 459.4). A file this loop never listed and a stream it
+     listed and then refused left the SAME trace downstream: absent from `rows`. The coverage line
+     below then reported one cause for both. These four counters are what separate them. */
+  const walk = new Map();
+  const walkOf = (night) => {
+    if (!walk.has(night)) walk.set(night, { night, files: 0, nameUnparsed: 0, otherStream: 0, eligible: 0, readFailed: 0 });
+    return walk.get(night);
+  };
   for (const night of nights) {
     const nd = path.join(dir, night);
+    const w = walkOf(night);
     for (const base of fs.readdirSync(nd).sort()) {
+      w.files++;
       const nm = parseName(base);
-      if (!nm) continue;
+      if (!nm) {
+        w.nameUnparsed++;
+        continue;
+      }
       // Streams whose rows carry a `sensor timestamp [ns]` column. HR/RR/PPI/OXYFRAME do not.
-      if (!/^(ECG|PPG|ACC|GYRO|MAG)$/.test(nm.stream)) continue;
+      if (!/^(ECG|PPG|ACC|GYRO|MAG)$/.test(nm.stream)) {
+        w.otherStream++;
+        continue;
+      }
+      w.eligible++;
       const full = path.join(nd, base);
       let r;
       try {
@@ -379,6 +468,7 @@ async function main() {
       } catch (e) {
         r = { ok: false, reason: 'unreadable: ' + e.message };
       }
+      if (r.ok === false) w.readFailed++;
       const verdict = classifyStability(r);
       rows.push({ night, device: nm.model + '_' + nm.deviceId, model: nm.model, stream: nm.stream, file: base, verdict, ...r });
       const st = r.stability;
@@ -419,11 +509,17 @@ async function main() {
       `  ${k.padEnd(28)} ${v.verdict.padEnd(14)} ` +
         (v.spreadPpm === null
           ? '(n=1)'
-          : `raw spread ${v.spreadPpm.toFixed(1)} ppm over ${v.n} fragments` +
+          : `raw spread ${v.spreadPpm.toFixed(1)} ppm over ${v.n} of ${v.offered} fragments` +
+            (v.dropped ? ` (${v.dropped} carry no rate)` : '') +
             (v.chi2 === null ? '' : `  χ²red ${v.chi2.toFixed(2)}` + (v.weightedPpm != null ? `  ⇒ ${v.weightedPpm.toFixed(1)} ± ${v.weightedSigmaPpm.toFixed(1)} ppm` : '')))
     );
   }
-  console.log(`  ${[...crystalOf].filter(([, v]) => v.verdict === 'crystal').length} device-nights hold a crystal · ${notCrystal.length} do not`);
+  /* Every arm of `crystalVerdict` publishes `dropped`, so no fallback belongs here. An arm that ever
+     omits it must give NaN and show itself, rather than add a silent zero to a fleet-wide total. */
+  const droppedFragments = [...crystalOf].reduce((a, [, v]) => a + v.dropped, 0);
+  console.log(
+    `  ${[...crystalOf].filter(([, v]) => v.verdict === 'crystal').length} device-nights hold a crystal · ${notCrystal.length} do not · ${droppedFragments} fragment(s) carried no rate and entered no spread`
+  );
 
   // Per-DEVICE roll-up — the question §5 actually asks: which clock is unstable?
   const byDevice = new Map();
@@ -435,9 +531,11 @@ async function main() {
   }
   console.log(`\n=== PER-DEVICE σ_y AT A COMMON τ = ${REF_TAU_SEC} s ===`);
   console.log('(streams whose curve does not reach it are DROPPED, never compared at their own τ)');
+  console.log(`(a reading is the nearest octave point within a factor of ${REF_TAU_TOLERANCE} of ${REF_TAU_SEC} s, so each label below names the τ its readings share, or the set they span)`);
   const summary = [];
   for (const [model, rs] of [...byDevice].sort()) {
     const withRef = rs.filter((r) => r.refSigma);
+    const tauPop = refTauPopulation(withRef);
     const slopes = rs.map((r) => r.stability.slope);
     const noises = [...new Set(rs.map((r) => r.stability.noise || '(ambiguous)'))];
     const ref = withRef.map((r) => r.refSigma.ppm);
@@ -451,6 +549,9 @@ async function main() {
       refTauSec: REF_TAU_SEC,
       medianSigmaAtRefTauPpm: ref.length ? median(ref) : null,
       sigmaAtRefTauRangePpm: ref.length ? [Math.min(...ref), Math.max(...ref)] : null,
+      /* The τ the median was actually read at, per reading. A single-valued set makes the label a
+         plain `σ_y(<τ>s)`; more than one makes it POOLED by name. */
+      refTauPopulation: tauPop,
       noiseTypes: noises
     };
     summary.push(s);
@@ -458,7 +559,7 @@ async function main() {
       `${model.padEnd(14)} n=${String(withRef.length).padStart(3)}/${String(rs.length).padEnd(3)} over ${s.nights} nights  ` +
         `slope ${s.medianSlope.toFixed(2)} [${s.slopeRange[0].toFixed(2)}…${s.slopeRange[1].toFixed(2)}]  ` +
         (ref.length
-          ? `σ_y(${REF_TAU_SEC}s) ${s.medianSigmaAtRefTauPpm.toFixed(0)} ppm [${s.sigmaAtRefTauRangePpm[0].toFixed(0)}…${s.sigmaAtRefTauRangePpm[1].toFixed(0)}]  `
+          ? `${refTauLabel(tauPop)} ${s.medianSigmaAtRefTauPpm.toFixed(0)} ppm [${s.sigmaAtRefTauRangePpm[0].toFixed(0)}…${s.sigmaAtRefTauRangePpm[1].toFixed(0)}]  `
           : 'σ_y(ref) — no stream reached τ  ') +
         `${noises.join(',')}`
     );
@@ -485,26 +586,79 @@ async function main() {
     tool: 'tools/device-stability.mjs',
     evidence: ['tools/device-stability.mjs', 'tools/corpus-scope-core.mjs']
   });
-  const scoredNights = new Set(rows.map((r) => r.night));
+  /* 🔴 THE PRINTED FIGURE IS THE SET THE ARITHMETIC COUNTS (report 459.1). This read every row,
+     including a row whose read FAILED, while `notCovered` and `coverageIdentity` both skip
+     `ok === false`. A night whose every stream failed to read therefore rode in this set and in
+     `missed` at once, and the identity guard threw mid-run — measured 2026-12-08 over a planted
+     two-night root: `the line prints 2 scored where the arithmetic counts 1`, exit 1, after the
+     whole walk and with the `--json` artifact never written. */
+  const scoredNights = new Set(rows.filter((r) => r.ok !== false).map((r) => r.night));
   console.log(`\npopulation: ${snap.n} night(s) offered under the root · ${scoredNights.size} scored · movement ${population.status}` + (population.reason ? ` — ${population.reason}` : ''));
   const populationRule = ruleLine(population);
   if (populationRule) console.log(populationRule);
   /* THE OTHER HALF OF THE POPULATION. The verdict above is about MOVEMENT; it says nothing about the
-     offered nights this run never scored, and a COUNT of them names nothing to chase. A night falls
-     out here when it holds no ECG/PPG/ACC/GYRO/MAG stream at all — the only streams whose rows carry
-     a `sensor timestamp [ns]` column — so its absence from the roll-up is a property of the night,
-     not of the clock. */
+     offered nights this run never scored, and a COUNT of them names nothing to chase.
+     🔴 TWO CAUSES, NEVER ONE SENTENCE (report 459.1). A night can fall out because it holds no
+     ECG/PPG/ACC/GYRO/MAG stream at all — the only streams whose rows carry a `sensor timestamp [ns]`
+     column, which is a property of the night and not of the clock. It can also fall out because
+     every such stream it holds FAILED TO READ, which is a property of this run. The old line stated
+     the first cause for both, and sent a reader to look for a capture that is right there. */
   const missed = notCovered(snap, rows, { key: 'night' });
   /* THE DIFFERENCE ANSWERS TO THE ARITHMETIC (#4506). A night can carry
      several device rows, so the printed figure is `scoredNights.size` — the DISTINCT nights scored. */
   coverageIdentity(snap, rows, missed, { key: 'night', printedScored: scoredNights.size });
-  if (missed.length)
-    console.log(`  ${missed.length} offered night(s) carry no host-stamped stream, by name: ${missed.slice(0, 8).join(' · ')}${missed.length > 8 ? ` · … (+${missed.length - 8})` : ''}`);
+  const nameList = (xs) => `${xs.slice(0, 8).join(' · ')}${xs.length > 8 ? ` · … (+${xs.length - 8})` : ''}`;
+  const noStream = missed.filter((n) => (walk.get(n) ? walk.get(n).eligible : 0) === 0);
+  const everyReadFailed = missed.filter((n) => (walk.get(n) ? walk.get(n).eligible : 0) > 0);
+  if (noStream.length) console.log(`  ${noStream.length} offered night(s) carry no host-stamped stream, by name: ${nameList(noStream)}`);
+  if (everyReadFailed.length) {
+    const why = (n) => [...new Set(rows.filter((r) => r.night === n && r.ok === false).map((r) => String(r.reason || 'refused').split(':')[0]))].join(', ');
+    console.log(`  ${everyReadFailed.length} offered night(s) hold a host-stamped stream this run could not read, by name: ${nameList(everyReadFailed.map((n) => `${n} (${why(n)})`))}`);
+  }
+  const walkTotals = [...walk.values()].reduce(
+    (a, w) => ({
+      files: a.files + w.files,
+      nameUnparsed: a.nameUnparsed + w.nameUnparsed,
+      otherStream: a.otherStream + w.otherStream,
+      eligible: a.eligible + w.eligible,
+      readFailed: a.readFailed + w.readFailed
+    }),
+    {
+      files: 0,
+      nameUnparsed: 0,
+      otherStream: 0,
+      eligible: 0,
+      readFailed: 0
+    }
+  );
+  console.log(
+    `  walk: ${walkTotals.files} file(s) listed · ${walkTotals.eligible} of an eligible stream · ${walkTotals.readFailed} of those unreadable · ${walkTotals.nameUnparsed} name(s) this tool cannot parse · ${walkTotals.otherStream} other stream(s), which carry no device column`
+  );
   console.log('POPULATION ' + JSON.stringify(population));
 
   if (jsonIx >= 0) {
     const crystalRows = [...crystalOf].map(([k, v]) => ({ night: k.split('|')[0], device: k.split('|')[1], ...v }));
-    fs.writeFileSync(args[jsonIx + 1], JSON.stringify({ corpus: dir, every, refTauSec: REF_TAU_SEC, population, rows, crystal: crystalRows, summary, census }, null, 2));
+    fs.writeFileSync(
+      args[jsonIx + 1],
+      JSON.stringify(
+        {
+          corpus: dir,
+          every,
+          refTauSec: REF_TAU_SEC,
+          population,
+          rows,
+          crystal: crystalRows,
+          summary,
+          census,
+          walk: [...walk.values()],
+          walkTotals,
+          nightsWithNoEligibleStream: noStream,
+          nightsEveryReadFailed: everyReadFailed
+        },
+        null,
+        2
+      )
+    );
     console.log('wrote ' + args[jsonIx + 1]);
   }
 }
@@ -526,8 +680,10 @@ function selftest() {
   };
   const N = 4000,
     dt = 1000;
-  let fails = 0;
+  let fails = 0,
+    ran = 0;
   const say = (ok, msg) => {
+    ran++;
     if (!ok) fails++;
     console.log((ok ? 'PASS ' : 'FAIL ') + msg);
   };
@@ -572,7 +728,9 @@ function selftest() {
   const inert = DexClock.hostAxis(a, {});
   say(inert.ok !== true || inert.independent === false, 'a derived host column reads independent:false');
   say(inert.ok !== true || inert.stability === null, '…and yields NO curve rather than one built from rounding');
-  say(classifyStability({ ok: true, independent: false, stability: null }) === 'no-second-clock', 'classifyStability names it');
+  /* `drawn: false` is now EXPLICIT here. The row is about independence, and a row that leaves
+     `drawn` out no longer answers for it — see the §∅ arm in `classifyStability`. */
+  say(classifyStability({ ok: true, drawn: false, independent: false, stability: null }) === 'no-second-clock', 'classifyStability names it');
 
   // (5) ORDERING — a drawn axis outranks a derived host column and both outrank a length complaint.
   say(classifyStability({ ok: true, drawn: true, independent: false, stability: null, spanMin: 1 }) === 'drawn-device-axis', 'a drawn axis outranks no-second-clock');
@@ -599,6 +757,17 @@ function selftest() {
   say(crystalVerdict([-20.3, -19.1, -21.6]).verdict === 'crystal', 'fragments agreeing to ±3 ppm are a crystal');
   say(crystalVerdict([-188.0]).verdict === 'unchallenged', 'a single fragment is UNCHALLENGED, never a pass');
   say(crystalVerdict([]).verdict === 'none', 'no fragments is not a verdict either');
+  /* A FRAGMENT WITH NO RATE IS COUNTED, NOT DROPPED IN SILENCE (report 459.3, minor). */
+  const withNaN = crystalVerdict([
+    { ppm: -20.3, ppmUncertainty: 2 },
+    { ppm: -19.1, ppmUncertainty: 2 },
+    { ppm: null, ppmUncertainty: 2 }
+  ]);
+  say(withNaN.n === 2 && withNaN.offered === 3 && withNaN.dropped === 1, `a rate-less fragment is named, not dropped (n=${withNaN.n} of ${withNaN.offered})`);
+  say(crystalVerdict([-20.3, -19.1]).dropped === 0, 'CONTROL: two readings with rates drop none');
+  const zeroPpm = crystalVerdict([0, 0.4, -0.3]);
+  say(zeroPpm.n === 3 && zeroPpm.dropped === 0 && zeroPpm.verdict === 'crystal', `CONTROL: a measured 0 ppm is a reading, not an absence (n=${zeroPpm.n}, dropped ${zeroPpm.dropped})`);
+  say(crystalVerdict([]).offered === 0 && crystalVerdict([]).dropped === 0, 'an empty offer drops nothing and says so');
   /* THE CASE THAT OVERTURNED THE FIRST VERSION, taken verbatim from 2026-08-01 H10: one precise long
      fragment and four imprecise short ones. Raw spread 132 ppm; every short value within ~1σ. */
   const real2601 = [
@@ -651,7 +820,38 @@ function selftest() {
   say(nm && nm.model === 'VeritySense' && nm.deviceId === '0C301E3F' && nm.stream === 'PPG', 'filename parses to device + stream');
   say(parseName('QC-SUMMARY.json') === null, 'a non-capture file is not mistaken for a stream');
 
-  console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+  /* (10) A FIELD MEASURED OVER NOTHING IS NULL, AND NULL IS NOT A PASS (report 459.3). `drawn` was
+     `dTot > 0 && share >= DRAWN_MODAL_SHARE`, so a walk that counted no adjacent device delta
+     published `false` — "not drawn" — over an empty population. Each leg carries its CONTROL, so a
+     repair that refuses everything reds too. */
+  say(drawnFromPairs(0, 0) === null, 'a modal share over ZERO advancing pairs is null, never `false`');
+  say(drawnFromPairs(99, 100) === true, `CONTROL: ${DRAWN_MODAL_SHARE} of the pairs identical still reads DRAWN`);
+  say(drawnFromPairs(1, 100) === false, 'CONTROL: a jittering counter still reads not-drawn');
+  const long = { ok: true, independent: true, stability: { taus: 9, slope: -1 }, spanMin: 99 };
+  say(classifyStability({ ...long, drawn: null }) === 'drawn-undetermined', 'a drawn share measured over NO pair refuses by its own name');
+  say(classifyStability(long) === 'drawn-undetermined', '…and so does a row that carries no `drawn` field at all');
+  say(classifyStability({ ...long, drawn: false }) === 'stability', 'CONTROL: a share measured over real pairs still reads stability');
+  say(classifyStability({ ...long, drawn: true }) === 'drawn-device-axis', 'CONTROL: a drawn axis is still named first');
+  say(classifyStability({ ok: true, drawn: false, stability: { taus: 9 }, spanMin: 99 }) === 'second-clock-undetermined', 'an ABSENT `independent` is not a second clock either');
+  say(classifyStability({ ok: true, drawn: false, independent: false, stability: { taus: 9 }, spanMin: 99 }) === 'no-second-clock', 'CONTROL: `independent: false` keeps its own reason');
+
+  /* (11) THE τ THE READINGS WERE TAKEN AT RIDES WITH THE MEDIAN (report 459.2). `sigmaAtRefTau`
+     admits the nearest octave point within a factor of REF_TAU_TOLERANCE, so a per-device median can
+     pool 128 s and 512 s readings; the label must say so rather than assert 256 s. */
+  const mixed = refTauPopulation([{ refSigma: { tau: 128, ppm: 9 } }, { refSigma: { tau: 512, ppm: 3 } }, { refSigma: { tau: 512, ppm: 4 } }]);
+  say(mixed.n === 3 && mixed.distinct.length === 2 && mixed.min === 128 && mixed.max === 512, `three readings over two τ are counted as such (τ ${mixed.distinct.join(',')})`);
+  say(mixed.bySec['512'] === 2 && mixed.bySec['128'] === 1, '…with the count AT each τ, not just the span');
+  const mixedLabel = refTauLabel(mixed);
+  say(/pooled/.test(mixedLabel) && /128s×1/.test(mixedLabel) && /512s×2/.test(mixedLabel), `a pooled median says POOLED and names every τ (${mixedLabel})`);
+  say(!/^σ_y\(256s\)/.test(mixedLabel), '…and never prints the bare reference τ over readings taken elsewhere');
+  const oneTau = refTauPopulation([{ refSigma: { tau: 256, ppm: 3 } }, { refSigma: { tau: 256, ppm: 4 } }]);
+  say(refTauLabel(oneTau) === 'σ_y(256s)', 'CONTROL: readings that DO share τ keep the plain label');
+  say(refTauLabel(refTauPopulation([{ refSigma: { tau: 128, ppm: 3 } }])) === 'σ_y(128s)', 'one reading at 128 s is labelled 128 s, never the reference τ');
+  const none = refTauPopulation([]);
+  say(none.n === 0 && none.distinct.length === 0 && none.min === null, 'no reading is a population of zero with no τ, never a τ of 0');
+  say(refTauLabel(none) === `σ_y(${REF_TAU_SEC}s)`, '…and the empty label falls back to the reference τ it reached nothing at');
+
+  console.log(fails ? `\n${fails} of ${ran} FAILED` : `\nall ${ran} selftests passed`);
   process.exit(fails ? 1 : 0);
 }
 
