@@ -39,6 +39,9 @@ const STITCHED_DEFAULT = '/srv/tepna/stitched';
 const CAPTURES_DEFAULT = '/srv/tepna/captures';
 const GAP_MARKER = '#GAP';
 const QUIET_SEC = 1800; // no file writes in captures/ for 30 min = quiet
+/* THE FIVE REFUSAL REASONS A NIGHT CAN CARRY, declared so `gaps_by_status` publishes a zero for
+   every reason this run met no night for (report 441 A1). */
+const GAP_STATUSES = ['gap', 'parse-error', 'verity-no-hr', 'clock-unusable', 'no-overlap'];
 
 /* ══ THE VERITY CORNER IS DERIVED, NEVER READ OFF A COLUMN ══════════════════════════════
    CLAUDE.md "Honest HR": the Verity onboard `_HR.txt` is all-zero and `_PPI.txt` is often
@@ -250,10 +253,21 @@ function parseStitched(path, tsCol, valCol, delimiter) {
 // Each pair is shifted by the skew of its night. Pairs carry their night via the
 // manifest's contributing order; here we apply a single global skew map keyed by
 // device name fragment. Null skew = no correction (absent, not zero).
+/* ── A CLOCK SKEW HAS THREE STATES, AND `!skewSec` HAD TWO (report 441 A1) ──────────────
+   `if (!skewSec) return pairs;` folded an ABSENT sidecar entry, a MEASURED zero and an unusable value
+   into one silent branch, so no caller could tell a corner that ran UNCORRECTED from one that needed
+   no correction. ∅: `null` is the absence and carries its reason, a finite number (zero included) is
+   a measurement, and anything else is neither, so it refuses.
+   A night with an absent offset still runs. An absent correction is reduced COVERAGE and not a
+   DISCONTINUITY (CLAUDE.md ∅, owner ruling 2026-09-17), so the entry names the corner, `result`
+   counts the nights, and a no-overlap error quotes the list — which is the reader harm report 441
+   §3 measured. */
 function applyClock(pairs, skewSec) {
-  if (!skewSec) return pairs;
+  if (skewSec === null || skewSec === undefined) return { pairs, corrected: false, skewSec: null, reason: 'SIDECARS.json holds no clock offset for this corner' };
+  if (typeof skewSec !== 'number' || !Number.isFinite(skewSec)) return { pairs: null, corrected: false, skewSec: null, reason: `the clock offset is not a finite number: ${JSON.stringify(skewSec)}` };
+  if (skewSec === 0) return { pairs, corrected: true, skewSec: 0, reason: null };
   const shiftMs = skewSec * 1000;
-  return pairs.map(([ts, v]) => [ts - shiftMs, v]);
+  return { pairs: pairs.map(([ts, v]) => [ts - shiftMs, v]), corrected: true, skewSec, reason: null };
 }
 
 // Bucket pairs into per-second means keyed by absolute epoch second.
@@ -402,8 +416,10 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
     const sc = (sidecars.sidecars || {})[night] || {};
     const offs = sc.clock_offsets || {};
     for (const [dev, skew] of Object.entries(offs)) {
-      if (typeof skew !== 'number') continue;
       const low = dev.toLowerCase();
+      /* THE DEVICE KEY MATCHES, AND `applyClock` JUDGES THE VALUE (report 441 A1). A `typeof` skip
+         sat here, so a sidecar holding `"+3.2"` for this corner read exactly like a sidecar holding
+         nothing for it. An unusable value is not an absent one. */
       if (frags.some((f) => low.includes(f))) return skew;
     }
     return null;
@@ -442,16 +458,35 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
       continue;
     }
     // Per-night clock correction (this night's skew, not a global median).
-    const sH = skewFor(night, ['h10']);
-    const sV = skewFor(night, ['verity', 'sense']);
-    const sO = skewFor(night, ['o2ring', 'wellue']);
-    const cH = applyClock(hp.pairs, sH);
-    const cV = applyClock(vp.pairs, sV);
-    const cO = applyClock(op.pairs, sO);
-    const tch = tchOneNight(cH, cV, cO);
+    const arms = {
+      h10: applyClock(hp.pairs, skewFor(night, ['h10'])),
+      verity: applyClock(vp.pairs, skewFor(night, ['verity', 'sense'])),
+      o2: applyClock(op.pairs, skewFor(night, ['o2ring', 'wellue']))
+    };
+    const corners = Object.keys(arms);
+    /* THE AXIS THE NIGHT RAN ON, ON THE NIGHT'S OWN ENTRY. No field named it before, so sigma was
+       published over an axis no line in the artifact described. */
+    entry.clock = {
+      skewSec: { h10: arms.h10.skewSec, verity: arms.verity.skewSec, o2: arms.o2.skewSec },
+      uncorrected: corners.filter((k) => !arms[k].corrected),
+      reasons: Object.fromEntries(corners.filter((k) => arms[k].reason).map((k) => [k, arms[k].reason]))
+    };
+    const unusable = corners.filter((k) => arms[k].pairs === null);
+    if (unusable.length) {
+      /* AN UNUSABLE OFFSET REFUSES UNDER ITS OWN NAME, because the sidecar holds a value for this
+         corner and the tool cannot apply it. Folding it into `gap` would report the night as absent
+         data over a correction that exists. */
+      entry.status = 'clock-unusable';
+      entry.error = unusable.map((k) => `${k}: ${arms[k].reason}`).join('; ');
+      perNight.push(entry);
+      continue;
+    }
+    const tch = tchOneNight(arms.h10.pairs, arms.verity.pairs, arms.o2.pairs);
     if (tch.error) {
       entry.status = 'no-overlap';
-      entry.error = tch.error;
+      /* REPORT 441 §3: an absent correction can be the CAUSE of the no-overlap, so the error names
+         the uncorrected corners rather than leaving the reader with the symptom alone. */
+      entry.error = entry.clock.uncorrected.length ? `${tch.error} · uncorrected axis: ${entry.clock.uncorrected.join(', ')}` : tch.error;
       perNight.push(entry);
       continue;
     }
@@ -467,6 +502,22 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
   const ok = perNight.filter((e) => e.status === 'ok');
   result.n_nights = ok.length;
   result.n_gaps = perNight.length - ok.length;
+  /* ── WHAT `n_gaps` DID NOT SAY (report 441 A1) ────────────────────────────────
+     One word carried five refusal reasons, and no field counted the scored nights that ran on an
+     uncorrected axis. A reader cannot weigh the aggregate without that second figure. */
+  /* EVERY DECLARED REASON CARRIES A KEY, so a zero here measures "no night refused for this reason".
+     An absent key reads instead as a reason the run never considered, which is the §∅ collapse this
+     field exists to undo. A status outside the list still counts, under its own name. */
+  result.gaps_by_status = {};
+  for (const s of GAP_STATUSES) result.gaps_by_status[s] = 0;
+  for (const e of perNight) {
+    if (e.status === 'ok') continue;
+    const prior = Object.hasOwn(result.gaps_by_status, e.status) ? result.gaps_by_status[e.status] : 0;
+    result.gaps_by_status[e.status] = prior + 1;
+  }
+  result.n_uncorrected_axis = ok.filter((e) => e.clock && e.clock.uncorrected.length).length;
+  result.uncorrected_by_corner = { h10: 0, verity: 0, o2: 0 };
+  for (const e of ok) for (const k of (e.clock && e.clock.uncorrected) || []) result.uncorrected_by_corner[k]++;
 
   if (!ok.length) {
     result.error = 'no night produced a hat';
@@ -489,12 +540,31 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
   };
   // Mean pairwise correlations across ok nights (descriptive, not fused).
   const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-  result.r_mean = {
-    hv: mean(ok.map((e) => e.r.hv).filter((v) => typeof v === 'number')),
-    ho: mean(ok.map((e) => e.r.ho).filter((v) => typeof v === 'number')),
-    vo: mean(ok.map((e) => e.r.vo).filter((v) => typeof v === 'number'))
+  const rVals = {
+    hv: ok.map((e) => e.r.hv).filter((v) => typeof v === 'number'),
+    ho: ok.map((e) => e.r.ho).filter((v) => typeof v === 'number'),
+    vo: ok.map((e) => e.r.vo).filter((v) => typeof v === 'number')
   };
+  result.r_mean = { hv: mean(rVals.hv), ho: mean(rVals.ho), vo: mean(rVals.vo) };
+  /* ── A MEAN WITH NO n, AND A TOTAL WITH NO SPAN (report 441 A3) ───────────────────
+     `aggregate` already published its own `n`, and these two did not. The n and the span ride new
+     fields, so a reader of an older RESULT.json still reads the two numbers it has. */
+  result.r_mean_n = { hv: rVals.hv.length, ho: rVals.ho.length, vo: rVals.vo.length };
   result.overlap_s_total = ok.reduce((s, e) => s + (e.overlap_s || 0), 0);
+  const okNights = ok.map((e) => e.night).sort();
+  const dayMs = (str) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str));
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+  };
+  const d0 = dayMs(okNights[0]),
+    d1 = dayMs(okNights[okNights.length - 1]);
+  result.overlap_span = {
+    n_nights: ok.length,
+    firstNight: okNights[0],
+    lastNight: okNights[okNights.length - 1],
+    spanDays: d0 === null || d1 === null ? null : Math.round((d1 - d0) / 86400000) + 1,
+    spanReason: d0 === null || d1 === null ? 'a scored night is not named YYYY-MM-DD, so this run states no span' : null
+  };
   return result;
 }
 
@@ -670,6 +740,38 @@ async function selftest() {
   ok('34 an errored run carries the error text as its reason', marker(dErr).outcome === 'error' && /phase 3/.test(marker(dErr).reason || ''), markerText(dErr));
   ok('35 CONTROL · the three outcomes are distinguishable, which is what the old silence was not', new Set([marker(dRef).outcome, marker(dOk).outcome, marker(dErr).outcome]).size === 3);
 
+  /* ══ REPORT 441 A1 · THE THREE STATES OF A CLOCK SKEW ═════════════════════════
+     `applyClock` sits at module scope, so these legs call it. A MEASURED zero and an ABSENT sidecar
+     entry are exactly the pair the old `!skewSec` branch could not separate. */
+  const pairsIn = [
+    [1000, 1],
+    [2000, 2]
+  ];
+  const clkAbsent = applyClock(pairsIn, null);
+  const clkZero = applyClock(pairsIn, 0);
+  const clkReal = applyClock(pairsIn, 3);
+  const clkBad = applyClock(pairsIn, '+3.2');
+  ok(
+    '40 an absent offset leaves the pairs alone AND names the absence, rather than reading as a zero',
+    clkAbsent.corrected === false && clkAbsent.skewSec === null && clkAbsent.pairs === pairsIn && /holds no clock offset/.test(clkAbsent.reason || ''),
+    JSON.stringify(clkAbsent.reason)
+  );
+  ok(
+    '41 a MEASURED zero is a correction, not an absence — the one distinction the old branch lost',
+    clkZero.corrected === true && clkZero.skewSec === 0 && clkZero.reason === null,
+    JSON.stringify(clkZero)
+  );
+  ok('42 a real skew shifts every pair by its own milliseconds', clkReal.corrected === true && clkReal.pairs[0][0] === -2000 && clkReal.pairs[1][0] === -1000, JSON.stringify(clkReal.pairs));
+  ok(
+    '43 an unusable offset yields no pairs, so no night runs on a value this tool cannot apply',
+    clkBad.pairs === null && /not a finite number/.test(clkBad.reason || ''),
+    JSON.stringify(clkBad.reason)
+  );
+  ok(
+    '44 CONTROL · the three states are distinguishable, which is what the old single branch was not',
+    new Set([`${clkAbsent.corrected}/${clkAbsent.pairs === null}`, `${clkZero.corrected}/${clkZero.pairs === null}`, `${clkBad.corrected}/${clkBad.pairs === null}`]).size === 3
+  );
+
   /* ══ THE REFUSAL PATH, RUN AS A CHILD ══════════════════════════════════════════════════════════
      🔴 THE LEGS ABOVE CALL `writeRunMarker` DIRECTLY, SO NONE OF THEM CAN SEE ITS CALL SITES. A
      refusal exits the process, so the only way to read what the REFUSAL PATH writes is to run the
@@ -713,6 +815,81 @@ async function selftest() {
   const namesItself = idSelf.commit === null ? typeof idSelf.commitReason === 'string' && idSelf.commitReason.length > 0 : /^[0-9a-f]{7,40}$/.test(idSelf.commit);
   const saysWhyNot = idNowhere.commit === null && typeof idNowhere.commitReason === 'string' && idNowhere.commitReason.length > 0;
   ok('39 the commit is read from the TOOL directory, and a null one carries its reason', namesItself && saysWhyNot, `self ${JSON.stringify(idSelf)} / outside ${JSON.stringify(idNowhere)}`);
+
+  /* ══ REPORT 441 A1 · WHAT `n_gaps` DID NOT SAY, RUN AS A CHILD ════════════════════
+     Two nights refuse for two different reasons. The old `n_gaps` reported the count 2 and no word
+     about either reason, so the per-status map is what these legs read. The files are backdated past
+     the quiet window, or `captureActive` refuses before the night loop ever runs. */
+  const sdG = join(dir, 'child-gaps', 'stitched');
+  const cdG = join(dir, 'child-gaps', 'captures');
+  mkdirSync(join(sdG, '3corner'), { recursive: true });
+  writeFileSync(
+    join(sdG, '3corner', 'MANIFEST.json'),
+    JSON.stringify({
+      nights: ['2026-10-01', '2026-10-02'],
+      inputs: { 'Polar_H10_*_HR.txt': {}, 'Polar_VeritySense_*_PPG.txt': {}, 'O2Ring-S_*_SPO2.csv': {} }
+    }) + '\n'
+  );
+  const gapFiles = [
+    ['2026-10-01', 'unrelated.txt', 'x\n'],
+    ['2026-10-02', 'Polar_H10_x_HR.txt', 'Phone timestamp;no such column;\n'],
+    ['2026-10-02', 'Polar_VeritySense_x_PPG.txt', 'Phone timestamp;channel 0;\n'],
+    ['2026-10-02', 'O2Ring-S_x_SPO2.csv', 'Time,Pulse Rate\n2026-10-02 23:10:08,61\n']
+  ];
+  const staleSec = Date.now() / 1000 - QUIET_SEC * 4;
+  for (const [nd, f, text] of gapFiles) {
+    mkdirSync(join(cdG, nd), { recursive: true });
+    writeFileSync(join(cdG, nd, f), text);
+    utimesSync(join(cdG, nd, f), staleSec, staleSec);
+  }
+  const cG = childRun(sdG, cdG);
+  let rG = null;
+  try {
+    rG = JSON.parse(readFileSync(join(sdG, '3corner', 'RESULT.json'), 'utf8'));
+  } catch {
+    /* judged below */
+  }
+  ok('45 ANTI-VACUITY · the gap child ran and wrote a result, so the legs below read a real run', !!rG, `exit ${cG.status}`);
+  ok(
+    '46 every refusal reason is counted by name, beside the one word `n_gaps` folded them into',
+    !!(rG && rG.n_gaps === 2 && rG.gaps_by_status && rG.gaps_by_status.gap === 1 && rG.gaps_by_status['parse-error'] === 1),
+    JSON.stringify(rG && rG.gaps_by_status)
+  );
+  ok(
+    '47 CONTROL · the per-reason counts sum to `n_gaps`, so no reason hides inside the word',
+    !!(rG && rG.n_gaps === Object.values(rG.gaps_by_status || {}).reduce((a, b) => a + b, 0)),
+    JSON.stringify(rG && rG.n_gaps)
+  );
+
+  /* ══ REPORT 441 A3 · TWO FIELDS NO LEG HERE CAN REACH ══════════════════════════
+     `r_mean_n` and `overlap_span` sit past the `no night produced a hat` return, so only a night with
+     a real Verity derivation reaches them, and this file carries no PPG corpus. The anchors are
+     ASSEMBLED FROM FRAGMENTS, because a literal would match this leg's own text first. */
+  const srcSelf = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const at = (...frag) => srcSelf.indexOf(frag.join(''));
+  ok('48 the mean publishes its own n beside it, after the mean itself', at('result.r_mean', '_n = {') > at('result.r_mean', ' = { hv:') && at('result.r_mean', ' = { hv:') > 0);
+  ok(
+    '49 the total publishes the span it covers, and an unparseable night name gives a reason instead',
+    at('result.overlap', '_span = {') > at('result.overlap', '_s_total =') && at('span', 'Reason:') > at('result.overlap', '_span = {')
+  );
+
+  /* THREE MORE THE SAME READ GOVERNS. `skewFor` is an inner closure, and `entry.clock` plus the
+     enriched no-overlap error need a night whose Verity derivation SUCCEEDED, which no fixture here
+     carries. Each anchor reds when its line goes. */
+  ok(
+    '50 the device key alone decides the match, and the `typeof` skip that hid an unusable value is gone',
+    at('if (typeof skew !==', " 'number') continue;") < 0 && at('if (frags.some((f) => low.inclu', 'des(f))) return skew;') > 0
+  );
+  ok('51 a scored night records the corners that ran uncorrected', at('uncorrected: corners.filter((k) => !arms[k].co', 'rrected),') > 0);
+  ok('52 a no-overlap error names those corners, because an absent correction can be its cause', at('uncorrected axis: ${entry.clock.unco', 'rrected.join') > 0);
+
+  /* 53 reads the real child again: a declared reason the run met no night for must publish a zero,
+     because an absent key reads as a reason nobody considered. */
+  ok(
+    '53 every declared refusal reason carries a count, zero included',
+    !!(rG && rG.gaps_by_status && GAP_STATUSES.every((k) => Number.isInteger(rG.gaps_by_status[k])) && rG.gaps_by_status['no-overlap'] === 0),
+    JSON.stringify(rG && rG.gaps_by_status)
+  );
 
   console.log(fail === 0 ? `\n  all ${pass} selftests passed` : `\n  ${pass} passed, ${fail} failed`);
   if (fail > 0) process.exit(1);
@@ -812,7 +989,9 @@ function main() {
   writeFileSync(outPath, JSON.stringify(result, null, 2) + '\n');
   /* The per-night model never set `n` or `overlap_s`, and no run had ever reached this line: the
      Verity leg refused every night, so the success branch printed two `undefined`s unseen. */
-  console.log(`wrote ${outPath}: ${result.error ? 'ERROR: ' + result.error : `nights=${result.n_nights} gaps=${result.n_gaps} overlap_s=${result.overlap_s_total}`}`);
+  console.log(
+    `wrote ${outPath}: ${result.error ? 'ERROR: ' + result.error : `nights=${result.n_nights} gaps=${result.n_gaps} overlap_s=${result.overlap_s_total} span=${result.overlap_span.firstNight}…${result.overlap_span.lastNight} (${result.overlap_span.spanDays ?? result.overlap_span.spanReason}) uncorrected_axis=${result.n_uncorrected_axis}`}`
+  );
   writeRunMarker(toolDir, args.tool, result.error ? 'error' : 'ok', result.error || null);
   process.exit(result.error ? 1 : 0);
 }
