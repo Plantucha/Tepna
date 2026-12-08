@@ -48,7 +48,7 @@ import { dissentStampLine, dissentStampOf, refpickOf, refpickStampLine, signsOf 
 import { gitShort } from './verdict-emit.mjs';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
-import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { readRunsSidecar, readSeamsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* The ECG axis arithmetic is single-sourced in `pat-matchrate-strict.mjs` for row
    2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock: this tool held a private `t0 + i/fs`,
    so no axis request could reach it. `rPeakTimesOnAxis` is pure in the parsed record, so this
@@ -66,6 +66,37 @@ import { dropGapFeet, holdOverGaps, rPeakTimesOnAxis } from './pat-matchrate-str
    before. */
 const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
+
+/* ── AND THE BOX'S CLOCK-SEAM SIDECAR RIDES WITH THE SAME STREAM ────────────────────────────
+   Report 431 A2, verified on `origin/main` 2026-12-08: this audit took the validity sidecar alone and
+   held no seam reader, so a clock step inside the night reached `vpAlign` as drift. `vpAlign` removes
+   ONE median offset for the whole night, and a step smaller than the 48-beat band never walks the
+   band edge, so the path stays inside and every crossing match pays `q·|dt|` a little at a time. The
+   printed indel rate then describes a night whose two halves sat on different clocks.
+
+   A seam is a DISCONTINUITY, so the run REFUSES under its own name (owner ruling 2026-09-17, §∅); a
+   dropout is reduced COVERAGE and still scores. An ABSENT seam sidecar is seams UNKNOWN for that
+   stream, never a clean clock: the 2026-11-06 census measured 292 seam sidecars corpus-wide, and most
+   of this corpus predates the writer. */
+const SEAM_VALIDITY = {};
+const seamsOf = (streamPath, stream) => readSeamsSidecar(streamPath, stream, { tally: SEAM_VALIDITY }).seamsText;
+
+/* ∅ FOUR STATES, NEVER ONE COUNT THAT STANDS FOR ALL OF THEM. Both DSPs write `rec.seamsSidecar` when
+   a sidecar reached the parse, `recordedSeams: null` plus a `recordedSeamsReason` when its rows went
+   unplaced or it arrived empty, and no field at all when the caller handed none (`ecgdex-dsp.js`
+   `attachEcgSidecars`, `ppgdex-dsp.js` `attachPpgSeams`). `tMs` is `null` in every state but `read`,
+   so no consumer can read an absent sidecar as a seam-free stream. A row this reader cannot place
+   counts in `nUnplaceable` rather than vanishing into a smaller total. */
+export function seamBlock(rec, seamsText) {
+  const why = rec && typeof rec.recordedSeamsReason === 'string' && rec.recordedSeamsReason ? rec.recordedSeamsReason : null;
+  const sawSidecar = !!(rec && rec.seamsSidecar);
+  if (seamsText == null) return { sidecar: 'absent', reason: null, nSeams: null, nUnplaceable: null, tMs: null };
+  if (why) return { sidecar: sawSidecar ? 'unplaced' : 'empty', reason: why, nSeams: null, nUnplaceable: null, tMs: null };
+  if (!sawSidecar) return { sidecar: 'unplaced', reason: 'the seam text reached no parse, so this stream was not examined', nSeams: null, nUnplaceable: null, tMs: null };
+  const rows = Array.isArray(rec.recordedSeams) ? rec.recordedSeams : [];
+  const tMs = rows.map((r) => r && r.tMs).filter((v) => Number.isFinite(v));
+  return { sidecar: 'read', reason: null, nSeams: rows.length, nUnplaceable: rows.length - tMs.length, tMs };
+}
 
 /* ONE spec, read twice: the guard refuses an undeclared flag with it, and `positionalArgs`
    skips each valued flag's VALUE with it, so a flag written before the positional cannot be
@@ -378,6 +409,26 @@ function selftest() {
   say(/A refusal is not a low indel rate/.test(ref.reason || ''), '…and says so, because a refused alignment has no rate to be low');
   const noPair = gateVerdict({ nA: 0, nB: 0, indelRate: null, meanAbsDtMs: null, refusal: 'no-pair', commit: null });
   say(noPair.status === 'NOT_RUN', `no ECG/PPG pair ⇒ NOT_RUN (got ${noPair.status})`);
+  /* ∅ THE MEAN'S DENOMINATOR, planted both ways (report 431 A3). A caller that named `matched`
+     publishes it; one that named none publishes `null`, which is the absence rather than a zero. */
+  const withM = gateVerdict({ ...vb, matched: 29100 });
+  say(withM.result.matched === 29100, `the object publishes the mean's denominator (got ${JSON.stringify(withM.result.matched)})`);
+  say(gateVerdict(vb).result.matched === null, 'CONTROL · a caller that named no denominator publishes null, never 0');
+  /* ∅ THE SEAM CHANNEL'S FOUR STATES, planted (report 431 A2). An absent sidecar must not read like
+     a stream the box examined and found seam-free, so `tMs` is null in every state but `read`. */
+  const sbAbsent = seamBlock({}, null);
+  say(sbAbsent.sidecar === 'absent' && sbAbsent.tMs === null && sbAbsent.nSeams === null, `an absent seam sidecar reads ABSENT with null counts (got ${JSON.stringify(sbAbsent)})`);
+  const sbEmpty = seamBlock({ recordedSeamsReason: 'seam sidecar present and empty (sidecar-empty)' }, 'x');
+  say(sbEmpty.sidecar === 'empty' && sbEmpty.tMs === null, `a present, empty sidecar reads EMPTY with its own reason (got ${sbEmpty.sidecar})`);
+  const sbUnplaced = seamBlock({ seamsSidecar: {}, recordedSeams: null, recordedSeamsReason: 'seam sidecar rows unplaced: malformed rows only' }, 'x');
+  say(sbUnplaced.sidecar === 'unplaced' && sbUnplaced.tMs === null, `rows that went unplaced read UNPLACED, never zero seams (got ${sbUnplaced.sidecar})`);
+  const sbRead = seamBlock({ seamsSidecar: {}, recordedSeams: [{ tMs: 1000 }, { tMs: null }] }, 'x');
+  say(
+    sbRead.sidecar === 'read' && sbRead.nSeams === 2 && sbRead.nUnplaceable === 1 && sbRead.tMs.length === 1,
+    `a read sidecar counts every row and names the unplaceable one (got ${JSON.stringify(sbRead)})`
+  );
+  const sbClean = seamBlock({ seamsSidecar: {}, recordedSeams: [] }, 'x');
+  say(sbClean.sidecar === 'read' && sbClean.nSeams === 0 && sbClean.tMs.length === 0, 'CONTROL · a sidecar that examined and recorded no seam is a measured zero, not an absence');
   say(
     [noBand, given, over, ref, noPair].every((v) => Verdict.validate(v).ok),
     'every emitted object validates under verdict.js'
@@ -456,7 +507,13 @@ function loadDsps() {
    DELIBERATELY NOT PORTED: the source's `hrConfidence`, `dropArtifactPeaks` gating and
    `unmeasuredSec`, which this tool has never run. */
 function ecgRpeakTimes(text, runsText, opts) {
-  const rec = runsText ? ECGDSP.parseECG(text, { runsText }) : ECGDSP.parseECG(text);
+  /* BOTH COMPANIONS TRAVEL IN THE CALL'S OWN ARGUMENT LIST, because the validity ratchet reads a
+     companion only there. That ratchet also reads the GUARDED TERNARY below as the wired shape, and
+     its regex allows ONE `)` before the `:`, so a NESTED ternary reads as a bare call and reds the
+     pin. So `seamsText` rides in BOTH objects, and a null one reaches the parser as an absent
+     sidecar: `parseEcgSeams` answers null to every non-string. */
+  const seamsText = (opts && opts.seamsText) || null;
+  const rec = runsText ? ECGDSP.parseECG(text, { runsText, seamsText }) : ECGDSP.parseECG(text, { seamsText });
   if (rec.t0Ms == null) throw new Error('ECG file carried no phone timestamp.');
   const bp = ECGDSP.bandpass(rec.int16, rec.fs);
   const detected = ECGDSP.detectPeaks(rec.int16, bp, rec.fs);
@@ -479,7 +536,8 @@ function ecgRpeakTimes(text, runsText, opts) {
       reason: unplacedWhy,
       nRanges: sawSidecar && !unplacedWhy ? blankRanges.length : null,
       nDropped: sawSidecar && !unplacedWhy ? blanked.nDropped : null
-    }
+    },
+    seams: seamBlock(rec, seamsText)
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────
@@ -537,7 +595,12 @@ function ecgRpeakTimes(text, runsText, opts) {
    counterfactual belongs with the leg that measured it (#4234). So position two stays the sidecar
    and no caller can ask for an axis here. */
 function ppgFootTimes(text, runsText, opts) {
-  const rec = runsText ? PPGDSP.parsePPG(text, { runsText }) : PPGDSP.parsePPG(text);
+  /* The source's own `parsePPG` call carries `seamsText` beside `runsText` inside this same guarded
+     ternary, and the port note below says why the worker's `seamsText` OPTION stayed out. The
+     SIDECAR did not: `tools/beat-correspondence.mjs` is a caller of its own and reads the box's.
+     Both objects name `seamsText`, for the ratchet reason written on `ecgRpeakTimes` above. */
+  const seamsText = (opts && opts.seamsText) || null;
+  const rec = runsText ? PPGDSP.parsePPG(text, { runsText, seamsText }) : PPGDSP.parsePPG(text, { seamsText });
   if (rec.t0Ms == null) throw new Error('PPG file carried no phone timestamp.');
   const hold = !!(opts && opts.holdGaps);
   const chIn = hold && rec.gap ? rec.ch.map((c) => holdOverGaps(c, rec.gap)) : rec.ch;
@@ -627,7 +690,8 @@ function ppgFootTimes(text, runsText, opts) {
     signs: signsBefore,
     /* the pick stamp travels with the times, beside the polarity stamp (box 1 of
        CONSENSUS-REFPICK-FOLLOWUPS): a figure must name the rule behind its feet */
-    refpick
+    refpick,
+    seams: seamBlock(rec, seamsText)
   };
 }
 
@@ -657,7 +721,7 @@ export { loadDsps, ecgRpeakTimes, ppgFootTimes };
    an unidentifiable anchor or an all-planes-refused sweep is UNKNOWN (it ran and could not decide — an
    instrument failure, per the contract's own wording), and an absent ECG/PPG pair is NOT_RUN.
    Pure and exported so the plants drive it without a night. */
-export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, refusal, commit, at, band }) {
+export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, matched, refusal, commit, at, band }) {
   const producedBy = { tool: 'tools/beat-correspondence.mjs', commit: commit == null ? null : commit };
   if (commit == null) producedBy.commitReason = 'not run inside a git checkout';
   const decided = band && typeof band.maxIndelRate === 'number' && typeof band.source === 'string';
@@ -671,7 +735,11 @@ export function gateVerdict({ nA, nB, indelRate, meanAbsDtMs, refusal, commit, a
     criterion: decided
       ? { name: 'indel_rate_vs_cited_norm', threshold: band.maxIndelRate, unit: 'fraction', direction: 'lte' }
       : { name: 'beat_correspondence_indel_rate', threshold: 0, unit: 'fraction', direction: 'gte' },
-    result: inert || refusal ? null : { beatsEcg: nA, beatsPpg: nB, indelRate: indelRate, meanAbsDtMs: meanAbsDtMs },
+    /* ∅ A MEAN TRAVELS WITH ITS DENOMINATOR. Report 431 A3, verified 2026-12-08: the object published
+       `meanAbsDtMs` and never `matched`, so a consumer of the object alone could not recover how many
+       beats backed the number. `indelRate`'s denominator already rode the object as `beatsEcg` plus
+       `beatsPpg`. `matched` reads `null` when the caller named none, which is the absence, never 0. */
+    result: inert || refusal ? null : { beatsEcg: nA, beatsPpg: nB, indelRate: indelRate, meanAbsDtMs: meanAbsDtMs, matched: Number.isFinite(matched) ? matched : null },
     evidence: ['tools/beat-correspondence.mjs'],
     reason:
       refusal === 'no-pair'
@@ -709,7 +777,7 @@ async function main() {
   if (args.includes('--verdict-sample')) {
     /* What `tools/verdict-adoption.mjs --check` RUNS — above the night-directory check, so it answers
        without a corpus. Representative figures, not a measurement. */
-    console.log(JSON.stringify(gateVerdict({ nA: 30000, nB: 29800, indelRate: 0.021, meanAbsDtMs: 18.4, commit: gitShort() })));
+    console.log(JSON.stringify(gateVerdict({ nA: 30000, nB: 29800, indelRate: 0.021, meanAbsDtMs: 18.4, matched: 29100, commit: gitShort() })));
     process.exit(0);
   }
   const dir = positionalArgs(args, ARGV_SPEC)[0];
@@ -754,10 +822,10 @@ async function main() {
   );
   console.log('POPULATION ' + JSON.stringify(population));
   const ePath = join(dir, ecgF[0]);
-  const eRead = ecgRpeakTimes(readFileSync(ePath, 'utf8'), runsOf(ePath, 'ECG'), { axis: ecgAxis });
+  const eRead = ecgRpeakTimes(readFileSync(ePath, 'utf8'), runsOf(ePath, 'ECG'), { axis: ecgAxis, seamsText: seamsOf(ePath, 'ECG') });
   const tA = Array.from(eRead.times);
   const pPath = join(dir, ppgF[0]);
-  const pRead = ppgFootTimes(readFileSync(pPath, 'utf8'), runsOf(pPath, 'PPG'));
+  const pRead = ppgFootTimes(readFileSync(pPath, 'utf8'), runsOf(pPath, 'PPG'), { seamsText: seamsOf(pPath, 'PPG') });
   const tB = Array.from(pRead.times);
   const rrA = tA.slice(1).map((x, i) => x - tA[i]),
     rrB = tB.slice(1).map((x, i) => x - tB[i]);
@@ -781,6 +849,47 @@ async function main() {
         ? `${pb.droppedAllPinned} of ${pb.nDetected} feet dropped, ${pb.partialPinned} partial`
         : `${pb.wouldDropAllPinned} of ${pb.nDetected} feet WOULD drop, ${pb.wouldPartialPinned} partial`;
   console.log(`  PPG pinned: source ${pb.pinnedSource || 'unconfirmed'} · ${pinnedSize} · ${pb.channelsScanned == null ? 'no' : pb.channelsScanned} channel(s) scanned`);
+  /* ── THE SEAM CHANNEL DECIDES BEFORE THE ALIGNMENT DOES ─────────────────────────────────────────
+     Owner ruling 2026-09-17: a DISCONTINUITY refuses and reduced COVERAGE annotates. A seam inside
+     the stretch BOTH trains cover breaks the one offset `vpAlign` removes, so the night holds no
+     single correspondence to score and a rate over it would describe two clocks. A seam outside that
+     stretch touches no match, so it annotates and the run scores. The bound is the OVERLAP rather
+     than either train's own span, because a match pairs beats the two trains share. */
+  for (const [tag, sc] of [
+    ['ECG', eRead.seams],
+    ['PPG', pRead.seams]
+  ]) {
+    console.log(
+      `  ${tag} seams: sidecar ${sc.sidecar}${sc.reason ? ` (${sc.reason})` : ''} · ` +
+        (sc.nSeams == null ? 'count null — seams UNKNOWN for this stream, never a clean clock' : `${sc.nSeams} recorded, ${sc.nUnplaceable} unplaceable`)
+    );
+  }
+  const seamValidity = validityLine(SEAM_VALIDITY);
+  if (seamValidity) console.log('  seam channel: ' + seamValidity);
+  const covLo = Math.max(tA[0], tB[0]),
+    covHi = Math.min(tA[tA.length - 1], tB[tB.length - 1]);
+  const seamsInside = [...(eRead.seams.tMs || []), ...(pRead.seams.tMs || [])].filter((t) => t > covLo && t < covHi);
+  if (seamsInside.length) {
+    console.log(
+      `REFUSED clock-seam — ${seamsInside.length} recorded seam(s) inside the ${((covHi - covLo) / 60000).toFixed(0)} min both trains cover; ` +
+        'one median offset cannot place two clocks, and the band absorbs a step it never reaches the edge of'
+    );
+    console.log(
+      'VERDICT ' +
+        JSON.stringify(
+          gateVerdict({
+            nA: tA.length,
+            nB: tB.length,
+            indelRate: null,
+            meanAbsDtMs: null,
+            matched: null,
+            refusal: 'clock-seam: ' + seamsInside.length + ' recorded seam(s) inside the stretch both trains cover',
+            commit: gitShort()
+          })
+        )
+    );
+    process.exit(1);
+  }
   const an = nccAnchor(rrA, rrB, 400);
   console.log(`anchor: ${an.ok ? `lag ${an.lag} beats, ncc ${an.ncc.toFixed(4)}, margin ${an.margin.toFixed(4)}` : 'REFUSED — ' + an.reason}`);
   if (!an.ok) process.exit(1);

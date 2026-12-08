@@ -280,7 +280,7 @@ function callArity(src, name) {
 function ownSidecarPaths(src) {
   return stripComments(src, true)
     .split('\n')
-    .filter((l) => /RUNS\.txt/.test(l))
+    .filter((l) => /RUNS\.txt|SEAMS\.txt/.test(l))
     .filter((l) => /join\(|replace\(|existsSync|readFileSync|`|\+/.test(l));
 }
 
@@ -302,7 +302,10 @@ for (const f of [
   'pat-window-scaling.mjs'
 ]) {
   const src = readFileSync(join(here, '..', 'tools', f), 'utf8');
-  ok(/import \{ readRunsSidecar, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
+  /* The SEAM reader joined the same import for `beat-correspondence.mjs` (report 431 A2, verified
+     2026-12-08), so the middle name is OPTIONAL in all four legs below. Each leg still pins that both
+     readers arrive from ONE module, which is what stops a caller deriving a sidecar name of its own. */
+  ok(/import \{ readRunsSidecar(, readSeamsSidecar)?, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
   ok(/const runsOf = \(streamPath, stream\) => readRunsSidecar\(streamPath, stream, \{ tally: VALIDITY \}\)\.runsText;/.test(src), `${f} reads every sidecar through one tallying helper`);
   ok(/validityLine\(VALIDITY\)/.test(src), `${f} prints the tally beside its own numbers`);
   ok(/runsText \? [\w$.]+\(\w+, \{ runsText \}\) :/.test(src) || /\{ runsText: \w+ \}\) :/.test(src), `${f} parses through the guarded ternary, so a stream with no sidecar parses as it did`);
@@ -353,7 +356,7 @@ for (const [f, callees] of [
   ['pat-window-oracle.mjs', ['ppgFootTimes']]
 ]) {
   const src = readFileSync(join(here, '..', 'tools', f), 'utf8');
-  ok(/import \{ readRunsSidecar, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
+  ok(/import \{ readRunsSidecar(, readSeamsSidecar)?, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
   ok(/const runsOf = \(streamPath, stream\) => readRunsSidecar\(streamPath, stream, \{ tally: VALIDITY \}\)\.runsText;/.test(src), `${f} reads every sidecar through one tallying helper`);
   ok(/validityLine\(VALIDITY\)/.test(src), `${f} prints the tally beside its own numbers`);
   ok(ownSidecarPaths(src).length === 0, `${f} builds no sidecar path of its own (${ownSidecarPaths(src).join(' | ').slice(0, 90)})`);
@@ -652,7 +655,7 @@ for (const f of [
   'tch-reference-validation.mjs'
 ]) {
   const src = readFileSync(join(here, '..', 'tools', f), 'utf8');
-  ok(/import \{ readRunsSidecar, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
+  ok(/import \{ readRunsSidecar(, readSeamsSidecar)?, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
   ok(/const runsOf = \(streamPath, stream\) => readRunsSidecar\(streamPath, stream, \{ tally: VALIDITY \}\)\.runsText;/.test(src), `${f} reads every sidecar through one tallying helper`);
   ok(/validityLine\(VALIDITY\)/.test(src), `${f} prints the tally beside its own numbers`);
   ok(ownSidecarPaths(src).length === 0, `${f} builds no sidecar path of its own (${ownSidecarPaths(src).join(' | ').slice(0, 90)})`);
@@ -756,7 +759,7 @@ for (const f of [
    already uses for both of its other streams. */
 for (const f of ['acc-shared-movement.mjs', 'pat-dip-validate.mjs', 'pat-matchrate-strict.mjs']) {
   const src = readFileSync(join(here, '..', 'tools', f), 'utf8');
-  ok(/import \{ readRunsSidecar, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
+  ok(/import \{ readRunsSidecar(, readSeamsSidecar)?, validityLine \} from '\.\/trio-fold-validity\.mjs';/.test(src), `${f} imports the shared reader`);
   ok(/const runsOf = \(streamPath, stream\) => readRunsSidecar\(streamPath, stream, \{ tally: VALIDITY \}\)\.runsText;/.test(src), `${f} reads every sidecar through one tallying helper`);
   ok(/runsOf\([^)]*, 'ACC'\)/.test(src), `${f} asks for the ACC sidecar by its own stream name`);
   ok(/validityLine\(VALIDITY\)/.test(src), `${f} prints the tally beside its own numbers`);
@@ -960,6 +963,35 @@ ok(runsTextPlaceable([20000], 19999), 'one part needs no rebase, so its indices 
 ok(runsTextPlaceable([1000, 19000], 20000), 'two parts whose rows sum to the parsed samples are placeable');
 ok(!runsTextPlaceable([1000, 19000], 19999), 'a parse that dropped a row shifts every later index — NOT placeable');
 ok(!runsTextPlaceable([1000, 19000], undefined), 'and an unknown sample count is not a licence to place them');
+
+/* ── AND THE SEAM SIDECAR TRAVELS THE SAME ROAD ──────────────────────────────────────────────────
+   Report 431 A2, verified on `origin/main` 2026-12-08: `tools/beat-correspondence.mjs` held the
+   validity sidecar alone, so a clock step inside the night reached `vpAlign` as drift. One median
+   offset and a 48-beat band absorb a step that never walks the band edge, and the printed indel rate
+   then describes a night on two clocks.
+
+   These legs pin the SOURCE contract, because the tool's own selftest already plants the four states
+   of `seamBlock`. A seam reader that derived its own `<base>SEAMS.txt` name would read here exactly
+   like one that calls the shared reader, which is the trap `ownSidecarPaths` above was written for. */
+{
+  const src = readFileSync(join(here, '..', 'tools', 'beat-correspondence.mjs'), 'utf8');
+  const bare = stripComments(src, true);
+  ok(/readSeamsSidecar\(streamPath, stream, \{ tally: SEAM_VALIDITY \}\)\.seamsText/.test(bare), 'the seam channel reads through one tallying helper, as the runs channel does');
+  ok(/validityLine\(SEAM_VALIDITY\)/.test(bare), 'and it prints its own tally, so an absent seam sidecar is stated rather than assumed clean');
+  ok(/seamsText: seamsOf\(ePath, 'ECG'\)/.test(bare) && /seamsText: seamsOf\(pPath, 'PPG'\)/.test(bare), 'both streams are handed their seam sidecar at the call site that holds the path');
+  ok(/ECGDSP\.parseECG\(text, \{ runsText, seamsText \}\)/.test(bare), 'the ECG parse carries both companions in the call’s own argument list');
+  ok(/PPGDSP\.parsePPG\(text, \{ runsText, seamsText \}\)/.test(bare), 'and the PPG parse does too');
+  /* The validity ratchet (`dex-tests.js`, SAMPLE-VALIDITY-ENVELOPE done-when 4) reads the guarded
+     ternary as the wired shape, and its regex allows ONE `)` before the `:`. A nested ternary
+     therefore counts as a bare call and moves TOOLS_PIN. So the else-arm names `seamsText` as well,
+     and the ternary stays flat. */
+  ok(/ECGDSP\.parseECG\(text, \{ seamsText \}\)/.test(bare), 'the sidecar-less ECG arm still hands the seam text over, so the ternary stays flat');
+  ok(/PPGDSP\.parsePPG\(text, \{ seamsText \}\)/.test(bare), 'and the sidecar-less PPG arm does too');
+  ok(!/\?\s*\(seamsText \?/.test(bare), 'and no nested ternary reaches either parser, which the validity ratchet would read as bare');
+  ok(/refusal: 'clock-seam: '/.test(bare), 'a seam inside the covered stretch REFUSES under its own name, per the ruling of 2026-09-17');
+  ok(/t > covLo && t < covHi/.test(bare), 'the bound is the stretch BOTH trains cover, because a match pairs beats they share');
+  ok(ownSidecarPaths(src).length === 0, `beat-correspondence.mjs builds no seam path of its own (${ownSidecarPaths(src).join(' | ').slice(0, 90)})`);
+}
 
 if (fails.length) {
   console.error(`trio-fold-validity: ${fails.length} FAILED of ${pass + fails.length}`);
