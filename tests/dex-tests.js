@@ -34877,6 +34877,164 @@
       T.ok('an empty candidate list names the missing stream', /no candidate stream — missing \$\{missing\.join/.test(src));
     });
 
+    /* ════ A BLANK DEVICE CELL IS NOT DEVICE TIME ZERO (2026-12-08, Shrike 470) ═══════════════════
+       `hostAnchors` cast the `sensor timestamp [ns]` cell with `Number()`, and `Number('')` is 0 and
+       finite — so an empty cell became an anchor at device time ZERO beside a real host stamp. The
+       library cannot see this one: `clock.js:569` `_ckAxisMs` is an INNER function and accepts a
+       numeric 0 as a legitimate counter (the first anchor of a relative axis legitimately carries
+       0), so a caller that casts first walks past the guard that landed for row
+       `2026-12-03-clock-hostaxis-casts-a-blank-host-stamp-to-zero`.
+
+       Measured 2026-12-08 over a planted 181-row PSL file with ONE blank cell at a sampled row:
+       main published 4 anchors with device stamps [1000, 0, 1960, 2440], and `hostAxis` then refused
+       the night with `device epoch change of 1480 ms at device stamp 1000 … the axis carries a
+       resync`. So the cost was not a tilted axis — `clock.js` catches the jump — it was a night
+       dropped under a cause that names the SENSOR for a defect that was one empty cell, with nothing
+       in the output counting the cell. This branch reads 3 anchors and counts the blank.
+
+       The counter-leg is the one that keeps the fix honest: a cell holding `0` IS an anchor, because
+       0 is a legal device stamp and this guard reads the TEXT, never the value. */
+    group('pat-host-offset — a blank device cell, the hidden raw step, and the run exit', 'tools · pat-host-offset · absence', function (T) {
+      if (!env.nodeSpawnSync || !env.nodeFs || !env.nodeOs || !env.nodePath || !env.repoRoot) {
+        T.skip('needs Node child_process and the repo root — not available in the browser lane');
+        return;
+      }
+      var fs = env.nodeFs,
+        P = env.nodePath,
+        root = env.repoRoot;
+      var toolPath = P.join(root, 'tools', 'pat-host-offset.mjs');
+      var dir = fs.mkdtempSync(P.join(env.nodeOs.tmpdir(), 'pho-absence-'));
+      try {
+        /* The harness runs in its OWN process, because the tool loads `clock.js` into a vm realm and
+           the suite must not share that realm. It prints ONE aggregate line, so no leg reads a tail. */
+        var harness = [
+          "import { writeFileSync } from 'node:fs';",
+          "import { join } from 'node:path';",
+          'const M = await import(process.argv[2]);',
+          'M.loadDsps();',
+          'const dir = process.argv[3];',
+          'function csv(at, cell) {',
+          "  const L = ['Phone timestamp;sensor timestamp [ns];x'];",
+          '  for (let r = 0; r < 181; r++) {',
+          '    const ms = r * 8;',
+          "    const t = new Date(Date.UTC(2026, 5, 11, 22, 0, 0, 0) + ms).toISOString().replace('Z', '');",
+          "    L.push(t + ';' + (r === at ? cell : String(1000000000 + ms * 1e6)) + ';1');",
+          '  }',
+          "  return L.join('\\n') + '\\n';",
+          '}',
+          'const w = (n, t) => { const f = join(dir, n); writeFileSync(f, t); return f; };',
+          'const red = (a) => ({ ok: a.ok, n: a.anchors ? a.anchors.length : 0, zeros: a.anchors ? a.anchors.filter((x) => x.devMs === 0).length : 0, spanMs: a.spanMs === undefined ? null : a.spanMs, rejects: a.rejects, reason: a.reason || null });',
+          'const out = {};',
+          "out.cell = ['', ' ', 'abc', 'NaN', '0', '1e3', '-5', '12.5', '1,5'].map((x) => M.cellMs(x));",
+          "out.ctl = red(M.hostAnchors(w('ctl.txt', csv(-1, ''))));",
+          "out.blank = red(M.hostAnchors(w('blank.txt', csv(60, ''))));",
+          "out.space = red(M.hostAnchors(w('space.txt', csv(60, ' '))));",
+          "out.zero = red(M.hostAnchors(w('zero.txt', csv(60, '0'))));",
+          "out.allBlank = red(M.hostAnchors(w('all.txt', ['Phone timestamp;sensor timestamp [ns];x'].concat(Array.from({ length: 181 }, (_, r) => new Date(Date.UTC(2026, 5, 11, 22, 0, 0, 0) + r * 8).toISOString().replace('Z', '') + ';;1')).join('\\n') + '\\n')));",
+          "out.noCol = red(M.hostAnchors(w('nocol.txt', 'Phone timestamp;x\\n2026-06-11T22:00:00.000;1\\n')));",
+          'const flags = (o) => M.flagProblems(Object.assign({ windowMin: 120, surrogates: 50, candidates: 4, scanSurr: 50, scanStep: 25, scanLo: -1200, scanHi: 1200 }, o));',
+          'out.flagClean = flags({});',
+          'out.flagWindow0 = flags({ windowMin: 0 });',
+          'out.flagNaN = flags({ windowMin: NaN });',
+          'out.flagBand = flags({ scanLo: 1200, scanHi: -1200 });',
+          "const row = (o) => Object.assign({ night: '2026-06-11', win: 0, maxStepE: 1, maxStepP: 1, rawMaxStepE: 1, rawMaxStepP: 1, rawStepAtDevE: 5, rawStepAtDevP: 5, stepHiddenE: 1, stepHiddenP: 1, spanE: 9e6, spanP: 9e6 }, o);",
+          'out.annClean = M.stepAnnotations([row({})], 120);',
+          'out.annHidden = M.stepAnnotations([row({ rawMaxStepE: 940, stepHiddenE: 940 })], 120);',
+          'out.annSpan = M.stepAnnotations([row({ spanE: 60000 })], 120);',
+          "console.log('RESULT ' + JSON.stringify(out));"
+        ].join('\n');
+        var hPath = P.join(dir, 'h.mjs');
+        fs.writeFileSync(hPath, harness);
+        var h = env.nodeSpawnSync(process.execPath, [hPath, toolPath, dir], { encoding: 'utf8', timeout: 120000 });
+        if (!dexExitWas(T, 'the behavioural harness ran', h, 'tools/pat-host-offset.mjs')) return;
+        var line = String(h.stdout || '')
+          .split('\n')
+          .filter(function (l) {
+            return l.indexOf('RESULT ') === 0;
+          })[0];
+        T.ok('…and printed its one aggregate line', !!line, String(h.stdout || '').slice(-200) + String(h.stderr || '').slice(-300));
+        if (!line) return;
+        var R = JSON.parse(line.slice(7));
+
+        /* 1 · The cell reader. A blank, a space and a non-number are ABSENT; `0`, `1e3`, `-5` and a
+               decimal are device stamps. `1,5` is a decimal comma, which `Number` reads as NaN and
+               this reads as absent — the two agree there, and the leg pins it. */
+        T.eq('cellMs over blank, space, text, NaN, 0, 1e3, -5, 12.5, 1,5', JSON.stringify(R.cell), JSON.stringify([null, null, null, null, 0, 1000, -5, 12.5, null]));
+
+        /* 2 · The control first: without the control every leg below could pass on a reader that
+               rejects every row. */
+        T.eq('CONTROL · a clean file reads 4 anchors', R.ctl.n, 4);
+        T.eq('…none of them at device time zero', R.ctl.zeros, 0);
+        T.eq('…and the anchor span travels with them (ms)', R.ctl.spanMs, 1440);
+        T.eq('…with nothing rejected', JSON.stringify(R.ctl.rejects), JSON.stringify({ blankDev: 0, noStamp: 0, short: 0 }));
+
+        /* 3 · The defect, both spellings of an empty cell. */
+        T.eq('a blank device cell is not an anchor', R.blank.n, 3);
+        T.eq('…and no anchor sits at device time zero', R.blank.zeros, 0);
+        T.eq('…and the reader counts the cell it dropped', R.blank.rejects.blankDev, 1);
+        T.eq('a whitespace-only device cell is dropped too', R.space.n, 3);
+        T.eq('…and counted', R.space.rejects.blankDev, 1);
+
+        /* 4 · THE COUNTER-LEG. A real `0` is a legal device stamp (clock.js:600-604: the first anchor
+               of a relative axis carries it), so the guard reads the text and never the value. */
+        T.eq('a cell holding 0 IS an anchor', R.zero.n, 4);
+        T.eq('…and it sits at device time zero, by measurement', R.zero.zeros, 1);
+        T.eq('…and nothing was rejected', R.zero.rejects.blankDev, 0);
+
+        /* 5 · A file of blanks refuses, and the refusal says why rather than counting to zero. */
+        T.eq('an all-blank device column refuses', R.allBlank.ok, false);
+        T.ok('…and the reason names the blank cells it dropped', /blank or non-numeric device cell/.test(R.allBlank.reason || ''), R.allBlank.reason);
+        T.ok('a file with no device column keeps its own reason', /not a PSL-layout capture/.test(R.noCol.reason || ''), R.noCol.reason);
+
+        /* 6 · The flags the walk strides on. `--window 0` made the stride `w += 0`, so the run never
+               advanced and never printed: an unbounded loop reads as a slow corpus. */
+        T.eq('CONTROL · the shipped defaults raise nothing', JSON.stringify(R.flagClean), '[]');
+        T.ok('--window 0 is refused by name', R.flagWindow0.length === 1 && /--window 0/.test(R.flagWindow0[0]), JSON.stringify(R.flagWindow0));
+        T.ok('--window NaN is refused by name', R.flagNaN.length === 1 && /--window NaN/.test(R.flagNaN[0]), JSON.stringify(R.flagNaN));
+        T.ok('a scan band that cannot be strided is refused', R.flagBand.length === 1 && /--scan-hi/.test(R.flagBand[0]), JSON.stringify(R.flagBand));
+
+        /* 7 · The step the smoothed field cannot carry. ANNOTATION, never a refusal: `clock.js:985`
+               records that a bound over `rawMaxStepMs` would move 287 accepted axes at once, and that
+               call is the owner's. */
+        T.eq('CONTROL · a window whose raw step equals its smoothed step annotates nothing', JSON.stringify(R.annClean), '[]');
+        T.eq('a hidden raw step raises exactly one annotation', R.annHidden.length, 1);
+        T.ok('…and it carries the raw number, the ratio and the device stamp', /raw step 940\.0 ms vs smoothed 1\.0 ms \(×940\.0\) at device 5 ms/.test(R.annHidden[0]), R.annHidden[0]);
+        T.eq('an anchor span shorter than the window annotates too', R.annSpan.length, 1);
+        T.ok('…and says the correction is flat over the rest', /flat over the rest/.test(R.annSpan[0]), R.annSpan[0]);
+
+        /* 8 · The run answers with its exit code. Both of these exited 0 on main. */
+        var w0 = env.nodeSpawnSync(process.execPath, [toolPath, '--window', '0', '--dir', dir], { encoding: 'utf8', timeout: 60000 });
+        T.eq('--window 0 exits 2 instead of striding forever', w0.status, 2);
+        T.ok('…and stderr names the flag', /--window 0/.test(String(w0.stderr || '')), String(w0.stderr || '').slice(0, 160));
+        var nightRoot = P.join(dir, 'root');
+        fs.mkdirSync(P.join(nightRoot, '2026-06-11'), { recursive: true });
+        var empty = env.nodeSpawnSync(process.execPath, [toolPath, '--dir', nightRoot, '--json'], { encoding: 'utf8', timeout: 120000 });
+        T.eq('a run that scored no window exits 2 — it could not look', empty.status, 2);
+        var J = null;
+        try {
+          J = JSON.parse(String(empty.stdout || ''));
+        } catch {
+          J = null;
+        }
+        T.ok('…and the JSON carries the run beside the population', !!(J && J.run), String(empty.stdout || '').slice(0, 200));
+        if (J && J.run) {
+          T.eq('…whose status is NOT_RUN, not the population PASS', J.run.status, 'NOT_RUN');
+          T.eq('…over 0 windows', J.run.windows, 0);
+          T.eq('…and 1 refusal, so the night was not silently dropped', J.run.refusals, 1);
+          T.eq('…while the population verdict still reads the corpus, not the run', J.population.status, 'PASS');
+        }
+
+        /* 9 · The two statements a reader of the source needs: the exit comes from one mapper, and
+               the annotation cites the ruling that says not to bound it. */
+        var src = fs.readFileSync(toolPath, 'utf8');
+        T.ok('the exit code comes from verdict-exit', /exitFor\(run\.status, \{ couldNotLook: rows\.length === 0 \}\)/.test(src));
+        T.ok('the raw-step fields cite the ruling against bounding them', /ANNOTATE, NEVER BOUND/.test(src) && /clock\.js:982-996/.test(src));
+        T.ok('the cell reader names the row the library guard landed for', /2026-12-03-clock-hostaxis-casts-a-blank-host-stamp-to-zero/.test(src));
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     /* ALLAN-STABILITY-GAPS §2.5 — the REVERSE direction. `pat-align · regression` pins clock → PAT (a
        bad clock refuses PAT). Nothing pinned PAT ↛ clock: that no PAT module writes into the axis it
        reads. A source scan, because the property is "never assigns", which no behavioural sample can
