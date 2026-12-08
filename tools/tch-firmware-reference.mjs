@@ -228,18 +228,22 @@ export function axisPatch(ctx, axis) {
 }
 /* What the recorder saw, per corner. `independent` counts, never a mean ppm: a tally of real second
    clocks is the thing a reader of a corrected axis needs first — and `deviceDrawn` decides FIRST, so a
-   drawn host column is tallied as `drawn` rather than inflating either `independent` or `inert`. */
+   drawn host column is tallied as `drawn` rather than inflating either `independent` or `inert`.
+   `calls` EQUALS `drawn + independent + inert + unknown`, and a selftest leg holds the identity. */
 export function axisSummary(calls) {
   const by = {};
   for (const c of calls || []) {
     const k = c.tag || 'untagged';
-    if (!by[k]) by[k] = { calls: 0, refused: 0, drawn: 0, independent: 0, inert: 0, _ppm: [] };
+    if (!by[k]) by[k] = { calls: 0, refused: 0, drawn: 0, independent: 0, inert: 0, unknown: 0, _ppm: [] };
     const s = by[k];
     s.calls++;
     if (!c.ok) s.refused++;
     if (c.deviceDrawn === true) s.drawn++;
     else if (c.independent === true) s.independent++;
     else if (c.independent === false) s.inert++;
+    /* A CALL THAT ANSWERED NOTHING NAMES ITSELF, so `calls` equals the four buckets. The tally exists
+       to answer whether a second clock existed, and an absent answer that falls out of every bucket
+       reads as a smaller denominator rather than as an open question. */ else s.unknown++;
     if (c.ppm != null) s._ppm.push(c.ppm);
   }
   for (const k of Object.keys(by)) {
@@ -260,11 +264,21 @@ export function solidFromDir(dir, nights) {
     unreadable = [];
   for (const n of nights || []) {
     const p = path.join(dir, n, 'SOLID-VERDICT.json');
+    let text = null;
+    try {
+      text = fs.readFileSync(p, 'utf8');
+    } catch (e) {
+      /* ENOENT IS THE ONLY ABSENCE. A truncated, half-written or unreadable file is not "no verdict
+         file": the stratum would drop a night a reader could repair, and the night would leave the
+         bucket that shows it (§∅). Every other read error is unreadable, and the count says so. */
+      (e && e.code === 'ENOENT' ? absent : unreadable).push(n);
+      continue;
+    }
     let v = null;
     try {
-      v = JSON.parse(fs.readFileSync(p, 'utf8'));
+      v = JSON.parse(text);
     } catch {
-      absent.push(n);
+      unreadable.push(n);
       continue;
     }
     if (!v || v.gate !== SOLID_GATE) unreadable.push(n);
@@ -341,6 +355,13 @@ export function selectPopulations(rows, solid) {
    AXIS: a row with no `referenceAxis` reads as `device`, which is the only axis the reference was ever
    built on before `--reference-axis` existed. A matched-axis row and a mixed-axis row must never share
    a key, or the paired comparison compares a population with itself. */
+/* A `--night` NAME THE ROOT DOES NOT HOLD IS A TYPO, and the caller hears it as a usage error. The
+   names come from the opening snapshot, so this answer reads the one population every figure
+   describes. */
+export function unknownNightNames(have, only) {
+  return (only || []).filter((n) => (have || []).indexOf(n) < 0);
+}
+
 export function ledgerKey(night, axis, refAxis) {
   return String(night) + '\u0000' + (axis || 'host') + '\u0000' + (refAxis || REF_AXIS_DEFAULT);
 }
@@ -367,6 +388,20 @@ export function verdictObject(P, rows, meta) {
   else {
     status = 'FAIL';
     reason = `classic hat: ${P.classic.pass}/${P.classic.total} optical night-corners within ±${BAND_ABS} bpm or ±${BAND_REL * 100} % of the reference-measured σ (< ${PASS_FRAC * 100} %); Verity σ̂ ${r3(P.medians.verity.classic)} vs true ${r3(P.medians.verity.trueSd)} bpm, ρ(V,O) ${r3(P.medians.rho.vo)} · ${axisWord}`;
+  }
+  /* ∅ A POPULATION THE RUN COULD NOT VERIFY CANNOT CARRY A PASS. The movement verdict reports
+     NOT_RUN when a snapshot could not enumerate the root, and the figures below then describe
+     whichever set the enumeration caught. Before this block the headline said PASS over that set,
+     and only `detail.populationStability` carried the fact.
+     🔴 THE MOVE IS ONE-WAY. PASS and UNDERPOWERED become UNKNOWN, and a FAIL stays a FAIL with the
+     population fact named in its reason. An unverifiable population must never turn a measured
+     failure into "we cannot tell", and NOT_RUN already examined nothing. */
+  if (meta.populationUnverified && status !== 'NOT_RUN') {
+    if (status === 'FAIL') reason = `${reason} · and the population could not be verified: ${meta.populationUnverified}`;
+    else {
+      reason = `the population could not be verified: ${meta.populationUnverified} · the figures describe ${P.nights} night(s) the run caught, which would otherwise read ${status} · ${axisWord}`;
+      status = 'UNKNOWN';
+    }
   }
   const m = {};
   for (const k of KEYS) m[k] = { trueSd: r3(P.medians[k].trueSd), bias: r3(P.medians[k].bias), classic: r3(P.medians[k].classic), correlated: r3(P.medians[k].correlated) };
@@ -488,6 +523,24 @@ function selftest() {
   const bad = [{ night: 'x', ok: false, reason: 'no overlap' }];
   const vb = verdictObject(pool(bad), bad, { at: '2026-09-26T20:00:00Z' });
   ok(vb.population.checked === 0 && vb.population.excluded === 1 && V.validate(vb).ok, 'an all-refused run is UNDERPOWERED over checked 0, and says so');
+  /* ∅ A POPULATION THE RUN COULD NOT VERIFY CANNOT CARRY A PASS, AND CANNOT ERASE A FAIL. The
+     movement verdict reads NOT_RUN when a snapshot could not enumerate the root, and the headline
+     used to publish PASS over whichever set the enumeration caught. */
+  const AT = { at: '2026-09-26T20:00:00Z' };
+  const UNV = { ...AT, populationUnverified: 'the opening snapshot could not enumerate the root' };
+  const good = syntheticRows(12, 0);
+  const vGood = verdictObject(pool(good), good, AT);
+  const vUnv = verdictObject(pool(good), good, UNV);
+  ok(
+    vGood.status === 'PASS' && vUnv.status === 'UNKNOWN' && /could not be verified/.test(vUnv.reason) && V.validate(vUnv).ok,
+    'ANTI-VACUITY · the same rows read PASS with a verified population and UNKNOWN without one'
+  );
+  const hard = syntheticRows(12, 0.4);
+  const vHard = verdictObject(pool(hard), hard, UNV);
+  ok(vHard.status === 'FAIL' && /could not be verified/.test(vHard.reason), 'an unverifiable population never turns a measured FAIL into UNKNOWN, and the reason names it');
+  const vFew = verdictObject(pool(few), few, UNV);
+  const vNr = verdictObject(pool(few), few, { ...UNV, notRun: 'no --solid list' });
+  ok(vFew.status === 'UNKNOWN' && vNr.status === 'NOT_RUN', 'an UNDERPOWERED figure over an unverified population reads UNKNOWN, and a NOT_RUN examined nothing either way');
   // 6 · the axis switch: one call site, both modes recorded, and an unknown axis fails closed
   const fakeReal = (anchors) => ({ ok: true, n: anchors.length, ppm: -20.5, independent: true, correctionAt: () => 5 });
   const A3 = [
@@ -515,6 +568,18 @@ function selftest() {
   cD.DexClock.hostAxis(A3);
   const sD = axisSummary(cD.__axisCalls).o2;
   ok(sD.drawn === 1 && sD.independent === 0 && sD.inert === 0, 'a drawn host column tallies as `drawn`, never as independence (Clock Contract §7)');
+  /* ∅ A CALL THAT ANSWERED NOTHING IS NOT A SMALLER DENOMINATOR. `hostAxis` can return ok with no
+     `independent` field at all, and such a call used to fall out of every bucket, so `calls` exceeded
+     the buckets and no counter explained the gap. */
+  const cU = { DexClock: { hostAxis: () => ({ ok: true, n: 3, ppm: 0, correctionAt: () => 0 }) } };
+  axisPatch(cU, 'host');
+  cU.__axisTag = 'o2';
+  cU.DexClock.hostAxis(A3);
+  const sU = axisSummary(cU.__axisCalls).o2;
+  ok(
+    sU.calls === 1 && sU.unknown === 1 && sU.drawn + sU.independent + sU.inert === 0 && sD.unknown === 0,
+    'a call that answers nothing about a second clock lands in `unknown`, so `calls` equals the four buckets'
+  );
   let threw = null;
   try {
     axisPatch({ DexClock: { hostAxis: fakeReal } }, 'wallclock');
@@ -621,6 +686,20 @@ function selftest() {
     sd.nights.join(',') === '2026-09-01' && sd.notPass.length === 1 && sd.absent.length === 1 && sd.unreadable.length === 1,
     'solid = PASS under gate ' + SOLID_GATE + '; a non-PASS, an absent file and a foreign gate each stay OUT and are counted separately'
   );
+  /* ∅ A CORRUPT VERDICT FILE IS NOT AN ABSENT ONE. A half-written `SOLID-VERDICT.json` used to land
+     in `absent`, which reads as "the box wrote no verdict for this night" and hides a night a reader
+     could repair. ENOENT is the one absence; every other read or parse error is unreadable. */
+  fs.mkdirSync(path.join(tmp, '2026-09-05'));
+  fs.writeFileSync(path.join(tmp, '2026-09-05', 'SOLID-VERDICT.json'), '{"gate":"solid-nig');
+  /* AND THE READ HALF IS A SEPARATE PATH FROM THE PARSE HALF. A name that is there but yields no
+     bytes — a directory in the file's place — reaches the read, not the parse. Only ENOENT answers
+     "the box wrote no verdict for this night". */
+  fs.mkdirSync(path.join(tmp, '2026-09-06'));
+  fs.mkdirSync(path.join(tmp, '2026-09-06', 'SOLID-VERDICT.json'));
+  const sdD = solidFromDir(tmp, ['2026-09-03', '2026-09-06']);
+  ok(sdD.absent.join(',') === '2026-09-03' && sdD.unreadable.join(',') === '2026-09-06', 'a name the read cannot turn into bytes counts as unreadable, so only an absent file lands in `absent`');
+  const sdT = solidFromDir(tmp, ['2026-09-03', '2026-09-05']);
+  ok(sdT.absent.join(',') === '2026-09-03' && sdT.unreadable.join(',') === '2026-09-05', 'a truncated SOLID-VERDICT.json counts as unreadable, and only a file that is not there counts as absent');
   const lf = path.join(tmp, 'list.txt');
   fs.writeFileSync(lf, '# 2026-08-31 was excluded\n2026-09-01\n2026-09-02\n');
   ok(parseSolidSpec(lf, {}).nights.join(',') === '2026-09-01,2026-09-02', 'a --solid FILE reads one night per line, and a # comment contributes none of its dates');
@@ -629,6 +708,25 @@ function selftest() {
   ok(typo.parsed === false && !typo.nights.length && /no YYYY-MM-DD/.test(typo.reason), 'a malformed --solid spec FAILS CLOSED with a reason, never as an empty stratum');
   ok(parseSolidSpec('auto', {}).parsed === false && /needs --dir/.test(parseSolidSpec('auto', {}).reason), '--solid auto without --dir names what it lacks');
   fs.rmSync(tmp, { recursive: true, force: true });
+  /* THE ROW NAMES ITS CANDIDATE COUNT. Each input takes the LARGEST match of its regex, so a night
+     holding two exports of one stream feeds the biggest one to the measurement and the row said
+     nothing about the choice. The refusal path carries the counts too, because an input with zero
+     candidates is the refusal's own explanation. */
+  const candTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tch-cand-'));
+  fs.writeFileSync(path.join(candTmp, 'O2Ring_AAAA_SPO2.csv'), 'a'.repeat(10));
+  fs.writeFileSync(path.join(candTmp, 'O2Ring_BBBB_SPO2.csv'), 'b'.repeat(400));
+  const cand = scoreNightDir({}, candTmp);
+  ok(
+    cand.ok === false && (cand.inputCandidates || {}).spo2 === 2 && (cand.inputCandidates || {}).ecg === 0 && /missing ecg/.test(cand.reason),
+    'the row says how many files each input regex matched, so a reader tells a sole export from one picked out of two'
+  );
+  fs.rmSync(candTmp, { recursive: true, force: true });
+  /* A `--night` TYPO IS A USAGE ERROR. It used to yield an empty population and UNDERPOWERED at exit
+     0, so a caller read a mis-typed name as a corpus with too few nights. */
+  ok(
+    unknownNightNames(['2026-09-01'], ['2026-09-01']).length === 0 && unknownNightNames(['2026-09-01'], ['2026-9-1']).join(',') === '2026-9-1',
+    'a --night name the opening snapshot does not hold is reported, and a name it holds is not'
+  );
   // 8 · three populations, one verdict each, each carrying ITS OWN date range
   const dates = Array.from({ length: 40 }, (_, i) => '2026-09-' + String(i + 1).padStart(2, '0'));
   const dated = syntheticRows(40, 0.4).map((r, i) => ({ ...r, night: dates[i] }));
@@ -705,6 +803,16 @@ function selftest() {
     'ANTI-VACUITY · every ordering anchor is found, so no leg below passes on a pair of −1s'
   );
   ok(iOpen < iEnum, 'ORDERING · the opening snapshot is taken before the nights are enumerated');
+  /* The typo guard rides the SAME snapshot the figures describe, and it answers before any night is
+     scored. Assembled from fragments for the reason the block above states. */
+  /* THE SCORED ROW CARRIES THE CANDIDATE COUNTS TOO, and no leg above can reach that return: the
+     scored path needs a realm and a real night. So this one is PINNED IN THE SOURCE, assembled from
+     fragments for the reason the block above states. A plant that drops the field from the scored
+     row reds here and nowhere else. */
+  const iCand = at('      inputCan', 'didates,\n      ...s\n    };');
+  ok(iCand > 0, 'PINNED · the scored row publishes `inputCandidates`, which only a real night exercises');
+  const iTypo = at('const unknownNames = unknown', 'NightNames(popBefore.nights, only)');
+  ok(iTypo > iOpen && iTypo < iEnum && /return 2;/.test(src.slice(iTypo, iTypo + 340)), 'ORDERING · a --night name the root does not hold returns 2, before any night is enumerated');
   ok(at('fs\n    .readdir', 'Sync(dir)') < 0, 'ONE WALK · the scored nights come out of the snapshot, so no second enumeration of the root can disagree with the verdict');
   ok(iClose > iRows, 'ORDERING · the closing snapshot is taken after the scoring loop, not beside the opening one');
   ok(iCut < iSelect, 'ORDERING · the intersection narrows the rows before any population is selected from them');
@@ -842,9 +950,15 @@ export function loadRealm(axis, refAxis) {
   ctx.__refAxis = rA;
   return ctx;
 }
+/* THE INPUT FOLLOWS SIZE, AND NOW THE ROW SAYS HOW MANY FILES IT PASSED OVER. A night directory can
+   hold two `_ECG.txt` exports — a restart, a re-export, a concatenated dump — and the biggest one
+   then feeds both the reference and the H10 corner. The pick itself stays, because the brief puts the
+   choice out of scope. What changes is that the row names the candidate count, so a reader of the
+   artifact can tell a sole file from one picked out of three. */
 function largest(dir, re) {
   const c = fs.readdirSync(dir).filter((f) => re.test(f));
-  return c.length ? path.join(dir, c.sort((a, b) => fs.statSync(path.join(dir, b)).size - fs.statSync(path.join(dir, a)).size)[0]) : null;
+  const pick = c.length ? path.join(dir, c.sort((a, b) => fs.statSync(path.join(dir, b)).size - fs.statSync(path.join(dir, a)).size)[0]) : null;
+  return { path: pick, candidates: c.length };
 }
 export function scoreNightDir(ctx, dir) {
   const E = ctx.ECGDSP,
@@ -856,15 +970,21 @@ export function scoreNightDir(ctx, dir) {
       ctx.__axisTag = t;
     };
   if (Array.isArray(ctx.__axisCalls)) ctx.__axisCalls.length = 0;
-  const f = {
+  const picks = {
     ecg: largest(dir, /H10.*_ECG\.txt$/),
     rr: largest(dir, /H10.*_RR\.txt$/),
     ppg: largest(dir, /VeritySense.*_PPG\.txt$/),
     ring: largest(dir, /O2Ring.*_PPG\.txt$/),
     spo2: largest(dir, /_SPO2\.csv$/)
   };
+  const f = {},
+    inputCandidates = {};
+  for (const k of Object.keys(picks)) {
+    f[k] = picks[k].path;
+    inputCandidates[k] = picks[k].candidates;
+  }
   const missing = ['ecg', 'rr', 'ppg'].filter((k) => !f[k]).concat(f.ring || f.spo2 ? [] : ['ring']);
-  if (missing.length) return { night, axis, referenceAxis: refAxis, ok: false, reason: 'missing ' + missing.join(', ') };
+  if (missing.length) return { night, axis, referenceAxis: refAxis, ok: false, inputCandidates, reason: 'missing ' + missing.join(', ') };
   try {
     const ecgTxt = fs.readFileSync(f.ecg, 'utf8');
     const ecgRuns = runsOf(f.ecg, 'ECG');
@@ -929,6 +1049,7 @@ export function scoreNightDir(ctx, dir) {
       o2Source,
       reference: { consecutivePairs: cp.consecutive, agreeing: cp.pairs.length, seconds: REF.size, beats: selfNN.length, axisApplied: ref.applied, unplaceable: ref.dropped },
       hostAxis: axisSummary(ctx.__axisCalls),
+      inputCandidates,
       ...s
     };
   } catch (e) {
@@ -965,6 +1086,16 @@ async function main(argv) {
      set rather than whichever set the enumeration happened to catch. */
   const popBefore = snapshotNights(dir);
   const only = argv.flatMap((a, i) => (a === '--night' && argv[i + 1] ? [argv[i + 1]] : []));
+  /* A `--night` SPEC THAT NAMES NO DIRECTORY IS A USAGE ERROR, never a thin population. A typo used
+     to yield zero rows and UNDERPOWERED at exit 0, so a caller read a mis-typed name as a corpus
+     with too few nights. The `--solid` spec already returns 2 on the same mistake, and the two
+     specs now answer a typo the same way. The names come from the opening snapshot, so this check
+     reads the one population every figure below describes. */
+  const unknownNames = unknownNightNames(popBefore.nights, only);
+  if (unknownNames.length) {
+    console.error('--night: the captures root holds no directory named ' + unknownNames.join(', '));
+    return 2;
+  }
   const ledger = arg('--ledger');
   const seen = new Map();
   if (ledger && fs.existsSync(ledger))
@@ -1007,6 +1138,10 @@ async function main(argv) {
      ledger may hold rows for either, which is why the filter is by name against the intersection
      rather than by what `seen` contains. */
   if (popStability.status !== 'PASS') console.error(`population: ${popStability.reason}`);
+  /* NOT_RUN is the one movement status that leaves the population UNKNOWN: neither snapshot read the
+     root, or the root offered nothing. SHORTFALL still narrows the rows below, which is a measured
+     population and not an unverified one. */
+  const popUnverified = popStability.status === 'NOT_RUN' ? popStability.reason || 'the movement verdict reports NOT_RUN' : null;
   if (popStability.status === 'SHORTFALL') {
     const keep = new Set(intersectSnapshots(popBefore, popAfter).nights);
     const dropped = rows.filter((r) => !keep.has(r.night)).map((r) => r.night);
@@ -1021,7 +1156,19 @@ async function main(argv) {
   }
   const P = pool(rows);
   const pops = selectPopulations(rows, solid);
-  const verdicts = pops.map((p) => verdictObject(pool(p.rows), p.rows, { roots: [dir], commit, axis, referenceAxis: refAxis, gate: p.gate, population: p.name, listed: p.listed, notRun: p.notRun }));
+  const verdicts = pops.map((p) =>
+    verdictObject(pool(p.rows), p.rows, {
+      roots: [dir],
+      commit,
+      axis,
+      referenceAxis: refAxis,
+      gate: p.gate,
+      population: p.name,
+      listed: p.listed,
+      notRun: p.notRun,
+      populationUnverified: popUnverified
+    })
+  );
   /* The ALL population stays at the top level, byte-shape unchanged for every existing reader
      (`tepna-tchref-nightly.service` writes this object straight to its verdict file); the two new
      populations ride beside it in `verdicts`. */

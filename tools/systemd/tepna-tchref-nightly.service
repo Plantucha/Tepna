@@ -34,5 +34,18 @@ ExecStartPre=/usr/bin/git fetch -q origin main
 ExecStartPre=/usr/bin/git checkout -q --detach origin/main
 # A missing tool is "not on main yet", exit 0 — not a green verdict: nothing is written, so the
 # previous verdict file keeps its `at` stamp and reads as stale. A FAIL verdict is a normal completion
-# (exit 0 with status FAIL in the object); only a tool crash or an incomplete env fails the unit.
-ExecStart=/bin/sh -c '[ -f tools/tch-firmware-reference.mjs ] || { echo "tch-firmware-reference.mjs not on origin/main yet — nothing to run"; exit 0; }; [ -n "$TCHREF_DIR" ] && [ -n "$TCHREF_LEDGER" ] && [ -n "$TCHREF_VERDICT" ] || { echo "tchref.env incomplete (TCHREF_DIR / TCHREF_LEDGER / TCHREF_VERDICT)"; exit 2; }; node tools/tch-firmware-reference.mjs --dir "$TCHREF_DIR" --ledger "$TCHREF_LEDGER" --json > "$TCHREF_VERDICT.tmp" && mv "$TCHREF_VERDICT.tmp" "$TCHREF_VERDICT"'
+# (status FAIL in the object); only a tool crash or an incomplete env fails the unit.
+#
+# ⚠️ THE PUBLISH STEP READS THE EXIT CODE, IT DOES NOT HANG OFF IT. The line below used to end
+# `node … > tmp && mv tmp final`, so the day the tool starts returning 1 for a measured FAIL the `mv`
+# would be skipped and the LIVE verdict file would silently keep yesterday's `at` stamp. The fleet's
+# measured idiom is `node …; r=$?; [ "$r" -le 1 ] && exit 0; exit "$r"` (tepna-unit-health.service,
+# tepna-estate-drift.service): 0 and 1 are both ANSWERS and both publish, while 2 and above mean the
+# run could not look, so the previous file stays and the unit fails. A truncated write is not a
+# verdict either: an empty temp file publishes nothing and the unit fails, rather than reading green
+# over a file nobody rewrote.
+#
+# 🔴 THE INSTALLED ExecStart NEVER UPDATES ITSELF. The ExecStartPre pair fast-forwards the TOOL, so a
+# repo edit to this line reaches the box only when the owner re-copies the unit and reloads. Until
+# then the box runs the line it was installed with.
+ExecStart=/bin/sh -c '[ -f tools/tch-firmware-reference.mjs ] || { echo "tch-firmware-reference.mjs not on origin/main yet — nothing to run"; exit 0; }; [ -n "$TCHREF_DIR" ] && [ -n "$TCHREF_LEDGER" ] && [ -n "$TCHREF_VERDICT" ] || { echo "tchref.env incomplete (TCHREF_DIR / TCHREF_LEDGER / TCHREF_VERDICT)"; exit 2; }; node tools/tch-firmware-reference.mjs --dir "$TCHREF_DIR" --ledger "$TCHREF_LEDGER" --json > "$TCHREF_VERDICT.tmp"; r=$?; if [ "$r" -le 1 ] && [ -s "$TCHREF_VERDICT.tmp" ]; then mv "$TCHREF_VERDICT.tmp" "$TCHREF_VERDICT"; exit 0; fi; rm -f "$TCHREF_VERDICT.tmp"; echo "tch-firmware-reference exited $r with no publishable object — the previous verdict file stays, and its own stamp shows it is stale"; [ "$r" -gt 1 ] && exit "$r"; exit 1'
