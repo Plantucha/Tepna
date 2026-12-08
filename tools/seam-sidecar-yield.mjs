@@ -34,9 +34,9 @@
 // has told us nothing about its population.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, openSync, readSync, closeSync, statSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { existsSync, openSync, readSync, closeSync, statSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeVerdict, printVerdict } from './verdict-emit.mjs';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -130,6 +130,13 @@ function captureDay(path) {
  * Every `*.txt` under `root`, found by `find` so a deep corpus tree costs one process, split into
  * the sidecars and the capture streams a sidecar could annotate.
  *
+ * ⚠️ `-L` IS LOAD-BEARING: `find` under its default `-P` does not follow a symlinked START POINT, so
+ * it treats such a root as a plain file, matches nothing and EXITS 0. Two of this rig's corpus roots
+ * are symlinks, and the census then read `0 found under 1 named root(s)` over a tree holding 17984
+ * `*.txt` files. That reason blamed the corpus for a blindness of the instrument
+ * (`docs/CORPUS-LOCATIONS.md` measured the same trap on 2026-08-27). `-L` also descends a symlinked
+ * night directory, and a symlink loop exits non-zero, which the partial arm below already names.
+ *
  * §4b: `find` exits non-zero when any part of the tree went unread, and it still prints everything
  * it did reach. Discarding that output turns a census of an UNKNOWN population into a census of no
  * population, reported as a clean one — so the rows are kept and the partial walk is named instead.
@@ -139,7 +146,7 @@ function captureDay(path) {
  * (`:1287`, `:1552`), so what is left and carries a `_<KIND>.txt` tail is a capture stream.
  */
 function findTxt(root) {
-  const r = spawnSync('find', [root, '-name', '*.txt', '-type', 'f'], {
+  const r = spawnSync('find', ['-L', root, '-name', '*.txt', '-type', 'f'], {
     encoding: 'utf8',
     maxBuffer: 1 << 26
   });
@@ -342,21 +349,52 @@ function census(dirs, writersPy = WRITERS_PY) {
   // A named root that does not exist, or one `find` could not walk in full, is NAMED. Skipping it
   // silently would let a typo read as a clean corpus with nothing to answer for.
   const rootStates = [];
+  /* ONE TREE COUNTED ONCE, WHATEVER PATH NAMED IT. `-L` reaches a symlinked root, and that is also
+     how one tree arrives twice: `/srv/data/tepna-corpus` is a symlink to the NAS copy, so a caller
+     naming both paths, or a parent and a child, doubles every figure below. `realpathSync` on each
+     root rewrites every found path to its canonical form, and the set drops the second arrival. A
+     lexical compare cannot do this — `path.resolve` never reads a symlink (memory
+     `a-lexical-root-compare-cannot-see-a-symlinked-root`, PR 5569). */
+  const seen = new Set();
+  let pathsDeduped = 0;
+  const keep = (into, canon) => {
+    if (seen.has(canon)) {
+      pathsDeduped += 1;
+      return;
+    }
+    seen.add(canon);
+    into.push(canon);
+  };
   for (const d of dirs) {
     if (!existsSync(d)) {
       rootStates.push({ root: collapseHome(d), state: 'absent', reason: 'the named root does not exist' });
       continue;
     }
+    let real = d;
+    let realReason = null;
+    try {
+      real = realpathSync(d);
+    } catch (e) {
+      realReason = `the canonical path of this root went unread (${e.code || 'unknown'}), so a second naming of one tree cannot be dropped`;
+    }
     const w = findTxt(d);
+    const canon = (f) => (f === d ? real : f.startsWith(d + sep) ? real + f.slice(d.length) : f);
+    for (const f of w.files) keep(files, canon(f));
+    for (const f of w.streams) keep(streams, canon(f));
+    const empty = !w.partial && w.files.length + w.streams.length === 0;
     rootStates.push({
       root: collapseHome(d),
-      state: w.partial ? 'partial' : 'read',
-      reason: w.reason
+      state: w.partial ? 'partial' : empty ? 'empty' : 'read',
+      reason: w.reason || (empty ? 'the walk read this tree in full and found no `*.txt` file, so this root names no population' : realReason)
     });
-    for (const f of w.files) files.push(f);
-    for (const f of w.streams) streams.push(f);
   }
-  const rootsUnread = rootStates.filter((r) => r.state !== 'read').length;
+  /* AN UNREAD ROOT IS A NAMED SET, never `state !== 'read'`. An EMPTY root was walked in full, and
+     with `-L` above the one cause that made an empty read a lie is gone — a permission error exits
+     non-zero and reads `partial` instead. So an empty root is named and counted, and it holds no
+     PASS (§7 decision 2026-12-08; the rejected option held the PASS and over-refused a corpus root
+     that is simply new). */
+  const rootsUnread = rootStates.filter((r) => r.state === 'absent' || r.state === 'partial').length;
+  const rootsEmpty = rootStates.filter((r) => r.state === 'empty').length;
 
   const byKind = new Map();
   const excluded = [];
@@ -575,6 +613,8 @@ function census(dirs, writersPy = WRITERS_PY) {
   for (const r of rootStates.filter((x) => x.state !== 'read')) {
     lines.push(`  ⚠ root ${r.root} reads ${r.state}: ${r.reason}`);
   }
+  if (pathsDeduped > 0)
+    lines.push(`  ⚠ roots: ${pathsDeduped} found path(s) arrived twice under ${rootStates.length} named root(s), so one tree was named more than once and each figure counts it once`);
   if (malformed > 0) lines.push(`  ⚠ ${malformed} malformed line(s) across the measured files`);
   for (const e of excluded.slice(0, 6)) lines.push(`  ⊘ ${e.kind}: ${e.reason}`);
   if (excluded.length > 6) lines.push(`  ⊘ … and ${excluded.length - 6} more excluded`);
@@ -609,7 +649,7 @@ function census(dirs, writersPy = WRITERS_PY) {
   const status = checked === 0 ? 'NOT_RUN' : boundariesSinceFix === 0 ? 'NOT_RUN' : unexaminedSinceFix > 0 ? 'FAIL' : blind.length > 0 ? 'UNKNOWN' : 'PASS';
   const reason =
     checked === 0
-      ? `no seam sidecar could be placed against its companion stream over ${files.length} found under ${rootStates.length} named root(s), so nothing was examined (${unplaceable} unplaceable, ${excluded.length - unplaceable} excluded for another reason, ${rootsUnread} root(s) unread, ${streamsUnannotated} of ${streams.length} capture stream(s) carrying no sidecar)`
+      ? `no seam sidecar could be placed against its companion stream over ${files.length} found under ${rootStates.length} named root(s), so nothing was examined (${unplaceable} unplaceable, ${excluded.length - unplaceable} excluded for another reason, ${rootsUnread} root(s) unread, ${rootsEmpty} root(s) holding no file at all, ${streamsUnannotated} of ${streams.length} capture stream(s) carrying no sidecar)`
       : boundariesSinceFix === 0
         ? `no night recorded on or after ${SEED_FIX_DAY} carries a reconnect boundary, so the question has no population here — ${boundaries} earlier boundary interval(s) were read for context only`
         : unexaminedSinceFix > 0
@@ -685,6 +725,8 @@ function census(dirs, writersPy = WRITERS_PY) {
             boundMsDefault: BOUND_DEFAULT_MS,
             rootsNamed: rootStates.length,
             rootsUnread,
+            rootsEmpty,
+            pathsDeduped,
             byKind: Object.fromEntries([...byKind].sort())
           },
     evidence: ['tools/seam-sidecar-yield.mjs', 'capture-host/writers.py'],
@@ -1060,6 +1102,49 @@ function selftest() {
     eq('…and holds a clean boundary count to UNKNOWN', rr3.verdict.status, 'UNKNOWN');
     eq('…with the reason naming the writer', String(rr3.verdict.reason).includes('write_newstream'), true);
     eq('CONTROL · the real tuple leaves that reason absent', census([a]).verdict.status, 'PASS');
+
+    /* S · A SYMLINKED ROOT IS WALKED. `find` under its default `-P` treats a symlinked start point
+       as a plain file and exits 0 over nothing, which read as a corpus holding no stream. Two of
+       this rig's corpus roots are symlinks. The plant names the link and must read the tree. */
+    const sLink = join(root, 'link-to-a');
+    symlinkSync(a, sLink);
+    const rs = census([sLink]);
+    eq('a symlinked root is walked, never read as empty', [rs.verdict.result.files, rs.verdict.status], [census([a]).verdict.result.files, 'PASS']);
+    eq('…and the figures match the tree the link names', rs.verdict.result.measured, census([a]).verdict.result.measured);
+    eq(
+      '…so no line calls that root empty',
+      rs.lines.some((l) => l.includes('reads empty')),
+      false
+    );
+
+    /* S2 · ONE TREE NAMED TWICE COUNTS ONCE. `-L` above is also how a caller doubles a figure: the
+       link and its target are two paths over one tree. A lexical compare cannot see that. */
+    const rs2 = census([a, sLink]);
+    eq('one tree named twice reads the figures of one tree', [rs2.verdict.result.files, rs2.verdict.result.measured], [census([a]).verdict.result.files, census([a]).verdict.result.measured]);
+    eq('…and the duplicate arrivals are counted', rs2.verdict.result.pathsDeduped > 0, true);
+    eq(
+      '…and named in the prose',
+      rs2.lines.some((l) => l.includes('arrived twice')),
+      true
+    );
+    eq('…while the clean verdict survives the dedupe', rs2.verdict.status, 'PASS');
+
+    /* S3 · A PARENT AND ITS CHILD are the same overlap through a different path. */
+    const rs3 = census([root, a]);
+    eq('a child named beside its parent adds no second count', rs3.verdict.result.pathsDeduped > 0, true);
+
+    /* S4 · AN EMPTY ROOT IS NAMED. The walk read it in full and found nothing, which is a different
+       state from a tree it could not reach, and `-L` removed the one cause that confused the two. */
+    const emptyDir = join(root, 'empty-root');
+    mkdirSync(emptyDir, { recursive: true });
+    const rs4 = census([a, emptyDir]);
+    eq('a root holding no file reads empty, never read', [rs4.verdict.result.rootsEmpty, rs4.verdict.result.rootsUnread], [1, 0]);
+    eq(
+      '…and says so in the prose',
+      rs4.lines.some((l) => l.includes('reads empty')),
+      true
+    );
+    eq('…and an empty root beside a clean tree holds no PASS back', rs4.verdict.status, 'PASS');
 
     /* R4 · no writers.py beside the tool: the map answers, and the verdict says which source did. */
     const fedR4 = seamFedTags(join(root, 'no-such-writers.py'));
