@@ -108,6 +108,7 @@ const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
 
 import { printVerdict } from './verdict-emit.mjs';
+import { exitForAll } from './verdict-exit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -770,8 +771,24 @@ function selftest() {
     for (const n of ['2026-09-01', '2026-09-02']) fs.mkdirSync(path.join(popTmp, n));
     fs.writeFileSync(path.join(popTmp, 'README.md'), 'not a night\n');
     fs.mkdirSync(path.join(popTmp, '2026-09-0'));
-    const out = execFileSync(process.execPath, [path.join(HERE, 'tch-firmware-reference.mjs'), '--dir', popTmp, '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const ps = JSON.parse(out.slice(out.indexOf('{'))).detail.populationStability;
+    /* THE CHILD HOLDS THE DECLARED TOLERANCE (report 414.A3). These nights hold no ECG pair, so the
+       run scores nothing and publishes UNDERPOWERED, and the shared map keeps that at 0. So this leg
+       reads the CODE as well as the object: it is the one place the declaration is measured through
+       a real process, and a change of the tolerance to 1 or 2 would stop the nightly unit from
+       publishing a thin night at all. The `try` stays, so a future non-zero code reads as a number
+       here rather than letting `execFileSync` throw the run away. */
+    let out = null,
+      code = 0;
+    try {
+      out = execFileSync(process.execPath, [path.join(HERE, 'tch-firmware-reference.mjs'), '--dir', popTmp, '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch (e) {
+      out = e.stdout;
+      code = e.status;
+    }
+    ok(code === 0, 'END TO END · a root whose nights score nothing publishes UNDERPOWERED at the declared 0 — code ' + code);
+    const child = JSON.parse(String(out).slice(String(out).indexOf('{')));
+    ok(child.status === 'UNDERPOWERED' && child.reason !== null, 'END TO END · …and the object on stdout reads UNDERPOWERED with its reason, so the unit still publishes it');
+    const ps = child.detail.populationStability;
     ok(ps && ps.gate === 'corpus-population' && V.validate(ps).ok, 'a run carries a validating `corpus-population` verdict beside its own');
     ok(ps.status === 'PASS' && ps.reason === null, 'a root that does not move during the run reads PASS with no reason');
     ok(ps.population.checked === 2 && ps.population.eligible === 2 && ps.population.excluded === 0, 'the figure is the real night count, and nothing is excluded from a set that did not move');
@@ -876,6 +893,32 @@ function selftest() {
     const caught = planted.filter((r) => (r.match(/return \{[^}]*\bnight\b[^}]*\}/) || [''])[0] && !/referenceAxis/.test(r));
     ok(caught.length === 1 && caught[0] === planted[0], 'CONTROL · the same scan over a PLANTED pair names the axisless row and only that one, so the leg above can fail');
   }
+
+  /* ══ THE EXIT CODE (report 414.A3) ═══════════════════════════════════════════════════════════ */
+  const vStat = (st) => ({ status: st });
+  const EST = { status: 'PASS' };
+  ok(populationExit([vStat('PASS')], EST) === 0, 'a PASS over an established population exits 0');
+  ok(populationExit([vStat('FAIL')], EST) === 1, 'a measured FAIL exits 1, never the 0 it used to leave');
+  ok(populationExit([vStat('PASS'), vStat('FAIL'), vStat('PASS')], EST) === 1, 'one FAIL among passes reaches the caller, because the worst code wins');
+  ok(populationExit([vStat('UNDERPOWERED')], EST) === 0, 'UNDERPOWERED keeps 0, which the shared map calls the expected state of a thin stratum');
+  ok(populationExit([vStat('UNKNOWN')], EST) === 0, 'UNKNOWN keeps 0 by the tolerance declared here, as the sibling record declares it');
+  ok(populationExit([vStat('NOT_RUN')], EST) === 0, 'the empty NOT_RUN of the solid stratum keeps 0, because an empty set is not a refusal');
+  ok(populationExit([], EST) === 2, 'a run that published no verdict at all exits 2');
+  ok(populationExit([vStat('GREEN')], EST) === 2, 'a status outside the enum exits 2, and never 0');
+  ok(populationExit([vStat('PASS')], { status: 'NOT_RUN' }) === 2, 'a PASS over a population the run could not establish exits 2');
+  ok(populationExit([vStat('PASS')], { status: 'UNKNOWN' }) === 2, 'an UNKNOWN population stability earns the same 2');
+  ok(populationExit([vStat('FAIL')], { status: 'NOT_RUN' }) === 1, 'a FAIL outranks the unestablished population, as the shared map requires');
+  ok(populationExit([vStat('PASS')], { status: 'SHORTFALL' }) === 0, 'a SHORTFALL population narrowed the rows and established them, so 0 stands');
+  ok(populationExit([vStat('PASS')], null) === 0, 'a caller with no stability object at all reads the verdicts alone');
+  /* PINNED IN THE SOURCE: no leg can reach `main`'s own return, because the scored path needs a realm
+     and a real night. A plant that restores `return 0;` there reds here and nowhere else. */
+  ok(at('  return populationExit(verdicts', ', popStability);\n}') > 0, 'PINNED · `main` returns every published population through `populationExit`');
+  ok(at('  return 0;\n}\n\nif (isCliEntry', '') < 0, 'PINNED · no `return 0` ends `main` any more');
+  ok(at("import { exitForAll } from './verdict-exit", ".mjs';") > 0, 'PINNED · the code map arrives from the shared module, never a local ternary');
+  ok(
+    at('  const absentNights = only.filter', '((n) => !popBefore.nights.includes(n));') > 0,
+    'PINNED · a `--night` spec is held against the opening snapshot, the population every figure reports over'
+  );
 
   console.log(fails.length ? `SELFTEST FAIL (${fails.length}/${ran})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${ran}/${ran})`);
   return fails.length ? 1 : 0;
@@ -1057,6 +1100,37 @@ export function scoreNightDir(ctx, dir) {
   }
 }
 
+/* THE EXIT CODE CARRIES THE VERDICT (report 414.A3). `main` used to end `return 0`, so a measured
+   FAIL left the same code as a PASS. The usage guard returned 2, so the tool separated "misused"
+   from "ran" and never "ran and failed".
+
+   ONE SHARED MAP, NEVER A SIXTH HAND-ROLLED TERNARY. `tools/verdict-exit.mjs` exists because the
+   same audit read five tools each inventing its own status-to-code ternary, and three of the five
+   disagreed about SHORTFALL. The sibling `tools/tch-reference-record.mjs` reads this file's own
+   constants and already exits through `exitForAll`, so this tool takes that map and that shape of
+   declaration rather than a local answer.
+
+   THE TOLERANCE IS A DECLARATION, in one named place a selftest holds. UNKNOWN keeps 0 here, as it
+   does in the sibling: the figures exist, the population behind them is the only thing the run could
+   not verify, and the nightly unit must still publish the object. The shared map keeps UNDERPOWERED
+   and NOT_RUN at 0 by its own measurement, and report 408 names UNDERPOWERED the expected state of
+   the solid stratum.
+
+   THE EXIT COVERS EVERY PUBLISHED POPULATION, never the headline alone. `exitForAll` takes the worst
+   code, so one FAIL among four PASSes reaches a caller that reads nothing else.
+
+   A POPULATION THE RUN COULD NOT ESTABLISH CANNOT CARRY A PASS. When the closing snapshot fails to
+   read the root, `populationVerdict` reads NOT_RUN or UNKNOWN, and every figure then describes a set
+   the run never verified (report 414.A3, second finding). That earns 2, so `tepna-tchref-nightly`
+   keeps the previous verdict file and says why. A FAIL outranks it, as the shared map requires. */
+export function populationExit(verdicts, popStability) {
+  const code = exitForAll(verdicts, { tolerate: ['UNKNOWN'] });
+  if (code === 1) return 1;
+  const st = popStability && popStability.status;
+  if (st === 'NOT_RUN' || st === 'UNKNOWN') return 2;
+  return code;
+}
+
 async function main(argv) {
   if (argv.includes('--selftest')) return selftest();
   if (argv.includes('--verdict-sample')) {
@@ -1086,6 +1160,16 @@ async function main(argv) {
      set rather than whichever set the enumeration happened to catch. */
   const popBefore = snapshotNights(dir);
   const only = argv.flatMap((a, i) => (a === '--night' && argv[i + 1] ? [argv[i + 1]] : []));
+  /* A `--night` SPEC THAT NAMES NO NIGHT IS A MISUSE (report 414.A3, third finding). It used to
+     filter the list to nothing, score nothing, and publish UNDERPOWERED at a PASS's exit code. A
+     `--solid` spec that resolves to nothing already returns 2 below, so the two specs answer alike
+     now. The opening snapshot is the population every figure is reported over, so it is the right
+     list to hold the spec against. */
+  const absentNights = only.filter((n) => !popBefore.nights.includes(n));
+  if (absentNights.length) {
+    console.error('--night: no such night under the root — ' + absentNights.join(', '));
+    return 2;
+  }
   /* A `--night` SPEC THAT NAMES NO DIRECTORY IS A USAGE ERROR, never a thin population. A typo used
      to yield zero rows and UNDERPOWERED at exit 0, so a caller read a mis-typed name as a corpus
      with too few nights. The `--solid` spec already returns 2 on the same mistake, and the two
@@ -1216,7 +1300,7 @@ async function main(argv) {
       );
     printVerdict(verdict);
   }
-  return 0;
+  return populationExit(verdicts, popStability);
 }
 
 if (isCliEntry(import.meta.url)) main(process.argv.slice(2)).then((c) => process.exit(c));
