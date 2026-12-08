@@ -20,7 +20,8 @@
  *   node tools/battery-quality-study.mjs --selftest           the pure legs, no corpus
  */
 import vm from 'node:vm';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -223,7 +224,7 @@ export function binLink(perFile) {
       const k = `${r.addr}|${night}|${hour}`;
       let b = bins.get(k);
       if (!b) {
-        b = { addr: r.addr, name: r.name, night, hour, batt: [], rssi: [], drops: 0, n: 0 };
+        b = { addr: r.addr, name: r.name, night, hour, batt: [], rssi: [], drops: 0, epochRows: 0, epochPairs: 0, n: 0 };
         bins.set(k, b);
       }
       b.n += 1;
@@ -232,7 +233,13 @@ export function binLink(perFile) {
       if (r.rssi !== null && r.rssi < 0 && r.rssi >= -127) b.rssi.push(r.rssi);
       if (r.epoch !== null) {
         const prev = lastEpoch.get(r.addr);
-        if (prev !== undefined && r.epoch > prev) b.drops += r.epoch - prev;
+        b.epochRows += 1;
+        /* THE PAIR IS THE UNIT OF A DROP COUNT. One epoch reading carries no delta, so a bin holding
+           one row, or none, has no drop MEASUREMENT rather than a drop count of zero. */
+        if (prev !== undefined) {
+          b.epochPairs += 1;
+          if (r.epoch > prev) b.drops += r.epoch - prev;
+        }
         lastEpoch.set(r.addr, r.epoch);
       }
     }
@@ -246,8 +253,15 @@ export function binLink(perFile) {
       night: b.night,
       hour: b.hour,
       battery: median(b.batt),
-      /* A span under a tenth of an hour cannot carry a per-hour rate; the rate is null, not 0 (§∅). */
-      drops_per_connected_hour: connHours >= 0.1 ? b.drops / connHours : null,
+      /* A span under a tenth of an hour cannot carry a per-hour rate; the rate is null, not 0 (§∅).
+         🔴 AND A NUMERATOR OVER ZERO PAIRS IS NOT ZERO EITHER (report 471.1). `drops` starts at 0 and
+         moves only on a positive `link_epoch` delta, so a stream whose epoch column is empty on every
+         row published a rate of 0 — a measured value over an absence. The rate now needs one adjacent
+         pair of epoch readings, and `drops_refused` names which floor turned it down. */
+      drops_per_connected_hour: connHours >= 0.1 && b.epochPairs > 0 ? b.drops / connHours : null,
+      drops_refused: connHours < 0.1 ? 'span-under-a-tenth-hour' : b.epochPairs > 0 ? null : 'no-link-epoch-pair',
+      epoch_rows: b.epochRows,
+      epoch_pairs: b.epochPairs,
       rssi_median_dbm: median(b.rssi),
       rows: b.n
     });
@@ -285,6 +299,8 @@ export function binOxyframe(perFile) {
       battery: median(b.batt),
       pi_pct_median: median(b.pi),
       contact_share: b.contactN ? b.contact / b.contactN : null,
+      /* The share's own denominator, which `rows` is not: `rows` counts every row in the bin. */
+      contact_rows: b.contactN,
       rows: b.n
     });
   return out;
@@ -293,8 +309,20 @@ export function binOxyframe(perFile) {
 /* ── §5 steps 4–5 and §6, for one device key and one outcome field. ───────────────────────── */
 export function analyse(points, outcome) {
   const strata = new Map();
+  /* 🔴 EVERY DROP IS COUNTED BY ITS CAUSE (report 471, extras). Three filters below reduce the offer
+     — no battery median, no outcome value, and a night that already holds a point in this stratum —
+     and each one used to drop silently. A reader of `nights_total` could not tell an arm built from
+     every point it was handed from one built from a tenth of them. */
+  const census = { offered: points.length, no_battery: 0, no_outcome: 0, repeated_night: 0 };
   for (const p of points) {
-    if (p.battery === null || p[outcome] === null || p[outcome] === undefined) continue;
+    if (p.battery === null) {
+      census.no_battery += 1;
+      continue;
+    }
+    if (p[outcome] === null || p[outcome] === undefined) {
+      census.no_outcome += 1;
+      continue;
+    }
     const k = String(p.hour);
     if (!strata.has(k)) strata.set(k, []);
     strata.get(k).push({ night: p.night, b: p.battery, y: p[outcome] });
@@ -304,7 +332,10 @@ export function analyse(points, outcome) {
   for (const [hour, pts] of [...strata].sort((a, b) => +a[0] - +b[0])) {
     /* One night may contribute one point to one stratum; a repeated night would weight it twice. */
     const byNight = new Map();
-    for (const p of pts) if (!byNight.has(p.night)) byNight.set(p.night, p);
+    for (const p of pts) {
+      if (byNight.has(p.night)) census.repeated_night += 1;
+      else byNight.set(p.night, p);
+    }
     const rows = [...byNight.values()];
     if (rows.length < MIN_NIGHTS_PER_STRATUM) {
       underpowered.push({ hour: +hour, nights: rows.length });
@@ -328,7 +359,13 @@ export function analyse(points, outcome) {
     });
   }
   if (used.length < MIN_STRATA)
-    return { call: 'UNDERPOWERED', reason: `${used.length} stratum/strata reached ${MIN_NIGHTS_PER_STRATUM} nights; ${MIN_STRATA} are required`, strata: used, underpowered };
+    return {
+      call: 'UNDERPOWERED',
+      reason: `${used.length} stratum/strata reached ${MIN_NIGHTS_PER_STRATUM} nights; ${MIN_STRATA} are required`,
+      strata: used,
+      underpowered,
+      points: census
+    };
   const wsum = used.reduce((a, s) => a + s.nights, 0);
   const rho = used.reduce((a, s) => a + s.rho * s.nights, 0) / wsum;
   const spread = Math.max(...used.map((s) => s.battery_max)) - Math.min(...used.map((s) => s.battery_min));
@@ -339,6 +376,7 @@ export function analyse(points, outcome) {
     pooled_rho: +rho.toFixed(4),
     strata: used,
     underpowered,
+    points: census,
     nights_total: wsum,
     battery_spread_pp: +spread.toFixed(1),
     sign_agreement: +agree.toFixed(3)
@@ -384,11 +422,19 @@ export function collect(capturesDir, tMsOf, { at = null } = {}) {
   let framesDroppedRows = 0;
   let linkRows = 0;
   const seen = new Map();
+  /* 🔴 A NIGHT THE WALK ADMITTED AND NEVER READ LEAVES A LINE (report 471.2). A folder holding
+     neither a LINK nor an OXYFRAME file contributed no bin, printed no refusal and still rode in the
+     published night count. A run over 20 empty folders and 2 real ones reported a 22-night study. */
+  const walk = new Map();
   for (const night of nights) {
     const dir = join(capturesDir, night);
+    const w = { night, files: 0, link: 0, oxyframe: 0 };
+    walk.set(night, w);
     for (const f of readdirSync(dir)) {
       const p = join(dir, f);
+      w.files += 1;
       if (/_LINK\.csv$/.test(f)) {
+        w.link += 1;
         const r = parseLink(readFileSync(p, 'utf8'), tMsOf);
         linkFiles += 1;
         linkRows += r.rows.length;
@@ -397,14 +443,33 @@ export function collect(capturesDir, tMsOf, { at = null } = {}) {
         framesDroppedRows += r.rows.filter((x) => x.framesDropped !== null).length;
         link.push({ night, rows: r.rows });
       } else if (/OXYFRAME\.txt$/.test(f)) {
+        w.oxyframe += 1;
         const r = parseOxyframe(readFileSync(p, 'utf8'), tMsOf);
         oxyFiles += 1;
         oxy.push({ night, key: oxyframeKey(f), rows: r.rows });
       }
     }
   }
-  const population = populationVerdict(snap, snap, { tool: TOOL, at, evidence: [TOOL] });
-  return { nights, population, link, oxy, seen, droppedDisc, linkFiles, oxyFiles, framesDroppedRows, linkRows };
+  const nightsNoStudyFile = nights.filter((n) => walk.get(n).link === 0 && walk.get(n).oxyframe === 0);
+  /* THE CLOSING SNAPSHOT IS A SECOND READ OF THE ROOT. `populationVerdict(snap, snap, …)` compared
+     one snapshot with itself, so the movement verdict was stable by construction and could never
+     report a night that arrived or left during the walk (report 471.2). */
+  const snapAfter = snapshotNights(capturesDir, { at });
+  const population = populationVerdict(snap, snapAfter, { tool: TOOL, at, evidence: [TOOL] });
+  return {
+    nights,
+    walk: [...walk.values()],
+    nightsNoStudyFile,
+    population,
+    link,
+    oxy,
+    seen,
+    droppedDisc,
+    linkFiles,
+    oxyFiles,
+    framesDroppedRows,
+    linkRows
+  };
 }
 
 const LINK_OUTCOMES = ['drops_per_connected_hour', 'rssi_median_dbm'];
@@ -473,8 +538,14 @@ export function verdictFor(c, s, { commit = null, at = new Date().toISOString() 
   const short = s.arms.filter((a) => a.call === 'INCONCLUSIVE' || a.call === 'UNDERPOWERED');
   const notRun = s.arms.filter((a) => a.call === 'NOT_RUN');
   const present = s.arms.filter((a) => a.call === 'PRESENT');
-  const eligible = s.arms.length - notRun.length;
-  const status = decided.length === 0 ? 'UNDERPOWERED' : short.length ? 'SHORTFALL' : 'PASS';
+  /* 🔴 A NOT_RUN ARM IS ELIGIBLE AND UNDECIDED, NEVER OUTSIDE THE POPULATION (report 471.3). The
+     denominator used to subtract the arms the run never attempted, so a corpus where four of six arms
+     reported NOT_RUN printed "checked 2 of 2 eligible arms" and PASSED. `excluded` now carries them,
+     which is what the contract's `checked + excluded = eligible` arithmetic exists to show. */
+  const eligible = s.arms.length;
+  /* THE STATUS MOVES WITH THE DENOMINATOR. A run that never attempted four of six arms fell short of
+     its own design, so `notRun` holds the headline back just as an INCONCLUSIVE arm does. */
+  const status = decided.length === 0 ? 'UNDERPOWERED' : short.length || notRun.length ? 'SHORTFALL' : 'PASS';
   return {
     schema: 'tepna.verdict/1',
     gate: 'battery-quality-study',
@@ -484,17 +555,23 @@ export function verdictFor(c, s, { commit = null, at = new Date().toISOString() 
     criterion: { name: 'pooled_spearman_rho_battery_vs_quality', threshold: RHO_PRESENT, unit: 'rho', direction: 'gte' },
     result: {
       nights: c.nights.length,
+      nights_with_no_study_file: (c.nightsNoStudyFile || []).length,
+      nights_with_no_study_file_names: c.nightsNoStudyFile || [],
       link_files: c.linkFiles,
       oxyframe_files: c.oxyFiles,
       connected_link_rows: c.linkRows,
       disconnected_battery_rows_dropped: c.droppedDisc,
+      arms_offered: s.arms.length,
+      arms_not_run: notRun.length,
+      arms_not_run_reasons: notRun.map((a) => `${a.device} · ${a.outcome ?? '—'}: ${a.reason}`),
+      assumed_link_cadence_s: LINK_CADENCE_S,
       arms_present_count: present.length,
       arms_present: present.map((a) => `${a.device} · ${a.outcome} · rho ${a.pooled_rho}`),
       population_scope: c.population ?? null,
       arms: s.arms
     },
     evidence: ['tools/battery-quality-study.mjs', 'briefs/BATTERY-VS-SIGNAL-QUALITY-2026-11-29-BRIEF.md', '<captures>/<night>/*_LINK.csv', '<captures>/<night>/*_OXYFRAME.txt'],
-    reason: short.length ? short.map((a) => `${a.device} · ${a.outcome}: ${a.reason}`).join(' | ') : null,
+    reason: short.length || notRun.length ? [...short, ...notRun].map((a) => `${a.device} · ${a.outcome ?? '—'}: ${a.reason}`).join(' | ') : decided.length === 0 ? 'no arm reached a call' : null,
     producedBy: { tool: 'tools/battery-quality-study.mjs', commit, ...(commit ? {} : { commitReason: 'not run inside a git tree' }) },
     at
   };
@@ -585,17 +662,111 @@ function selftest() {
   const sv = sampleVerdict({ commit: 'deadbeef', at: '2026-01-01T00:00:00Z' });
   ok('the corpus-free sample verdict validates too', Verdict.validate(sv).ok, true);
   ok('…and it carries the planted PRESENT arm', [sv.status, sv.result.arms_present.length], ['PASS', 1]);
+
+  /* 🔴 AN EMPTY `link_epoch` COLUMN PUBLISHES NO DROP RATE (report 471.1). Fifteen rows clear the
+     span floor, so only the pair floor can refuse below, and the two CONTROLs keep a measurement. */
+  const epochRows = (col) => {
+    let txt = head;
+    for (let i = 0; i < 15; i += 1) txt += `2026-10-05T03:${String(i * 4).padStart(2, '0')}:00.000;Ring;1;-70;88;;;${col(i)};AA:BB\n`;
+    return parseLink(txt, tMsOf).rows;
+  };
+  const noEpoch = binLink([{ night: '2026-10-06', rows: epochRows(() => '') }])[0];
+  ok(
+    'a stream with no epoch reading has no drop RATE, and names the floor',
+    [noEpoch.drops_per_connected_hour, noEpoch.drops_refused, noEpoch.epoch_rows, noEpoch.epoch_pairs],
+    [null, 'no-link-epoch-pair', 0, 0]
+  );
+  const pairedEpoch = binLink([{ night: '2026-10-06', rows: epochRows((i) => String(i)) }])[0];
+  ok('CONTROL · fourteen adjacent pairs over the same span carry a rate', [pairedEpoch.epoch_pairs, pairedEpoch.drops_per_connected_hour > 0], [14, true]);
+  const steadyEpoch = binLink([{ night: '2026-10-06', rows: epochRows(() => '7') }])[0];
+  ok('CONTROL · a constant epoch is a measured zero rate, never a refusal', [steadyEpoch.drops_per_connected_hour, steadyEpoch.drops_refused], [0, null]);
+
+  const oxyBin = binOxyframe([
+    {
+      night: '2026-10-06',
+      key: 'SN01',
+      rows: [
+        { tMs: Date.UTC(2026, 9, 6, 4, 0, 0), pi: 1, motion: 0, contact: 1, batt: 80 },
+        { tMs: Date.UTC(2026, 9, 6, 4, 1, 0), pi: 1, motion: 0, contact: null, batt: 80 },
+        { tMs: Date.UTC(2026, 9, 6, 4, 2, 0), pi: 1, motion: 0, contact: 0, batt: 80 }
+      ]
+    }
+  ])[0];
+  ok('the contact share publishes its OWN denominator, not the bin row count', [oxyBin.contact_share, oxyBin.contact_rows, oxyBin.rows], [0.5, 2, 3]);
+
+  /* EVERY POINT THE ANALYSIS DROPS IS COUNTED BY ITS CAUSE (report 471, extras). */
+  const dirty = pts.concat([
+    { night: 'nX', hour: 0, battery: null, pi_pct_median: 2, contact_share: 0.9 },
+    { night: 'nY', hour: 0, battery: 50, pi_pct_median: null, contact_share: 0.9 },
+    { night: 'n0', hour: 0, battery: 55, pi_pct_median: 3, contact_share: 0.9 }
+  ]);
+  const cen = analyse(dirty, 'pi_pct_median').points;
+  ok('a point with no battery, no outcome or a repeated night is counted', [cen.offered, cen.no_battery, cen.no_outcome, cen.repeated_night], [27, 1, 1, 1]);
+  const clean = analyse(pts, 'pi_pct_median').points;
+  ok('CONTROL · a clean offer drops nothing', [clean.offered, clean.no_battery, clean.no_outcome, clean.repeated_night], [24, 0, 0, 0]);
+
+  /* 🔴 A NOT_RUN ARM IS ELIGIBLE AND UNDECIDED (report 471.3). */
+  const vNotRun = verdictFor(
+    { nights: ['2026-10-05'], linkFiles: 1, oxyFiles: 0, linkRows: 2, droppedDisc: 1, framesDroppedRows: 0, nightsNoStudyFile: ['2026-10-07'] },
+    {
+      arms: [
+        { device: 'Ring', outcome: 'pi_pct_median', call: 'PRESENT', pooled_rho: 1 },
+        { device: 'Mute', outcome: null, call: 'NOT_RUN', reason: 'no connected LINK row' },
+        { device: 'Quiet', outcome: null, call: 'NOT_RUN', reason: 'no connected LINK row' }
+      ],
+      linkPts: 1,
+      oxyPts: 0
+    },
+    { commit: 'deadbeef', at: '2026-01-01T00:00:00Z' }
+  );
+  ok('two arms the run never attempted stay in the denominator', [vNotRun.population.checked, vNotRun.population.eligible, vNotRun.population.excluded], [1, 3, 2]);
+  ok('…so the headline falls short rather than passing', vNotRun.status, 'SHORTFALL');
+  ok('…and the result names the count it could not run', [vNotRun.result.arms_offered, vNotRun.result.arms_not_run], [3, 2]);
+  ok('…and names the night folder this study could not read', vNotRun.result.nights_with_no_study_file_names, ['2026-10-07']);
+  ok('…and the poll it assumed for every connected hour', vNotRun.result.assumed_link_cadence_s, LINK_CADENCE_S);
+  ok('CONTROL · an all-decided set excludes nothing and passes', [v.population.eligible, v.population.excluded, v.status], [1, 0, 'PASS']);
+
+  /* THE WALK CENSUS AND THE CLOSING SNAPSHOT, over a planted root (report 471.2). */
+  const root = mkdtempSync(join(tmpdir(), 'bqs-selftest-'));
+  mkdirSync(join(root, '2026-10-05'));
+  mkdirSync(join(root, '2026-10-06'));
+  writeFileSync(join(root, '2026-10-06', 'notes.txt'), 'no study input here\n');
+  writeFileSync(join(root, '2026-10-05', 'Ring_AA-BB_LINK.csv'), head + '2026-10-05T01:00:00.000;Ring;1;-70;88;;;3;AA:BB\n');
+  const walked = collect(root, tMsOf);
+  ok('a night folder with neither input is admitted, read and NAMED', [walked.nights.length, walked.nightsNoStudyFile], [2, ['2026-10-06']]);
+  ok('CONTROL · the folder that carried a LINK file is not named', walked.nightsNoStudyFile.includes('2026-10-05'), false);
+  ok('…and a settled root gives a PASS population over both folders', [walked.population.status, walked.population.result.n, walked.population.result.added], ['PASS', 2, []]);
+
+  /* THE CLOSING SNAPSHOT IS A SECOND READ OF THE ROOT. The stamp reader runs between the two
+     snapshots, so a folder planted there arrives mid-walk. Under `populationVerdict(snap, snap, …)`
+     no arrival could ever show (report 471.2). */
+  let planted = false;
+  const plantingTMsOf = (raw) => {
+    if (!planted) {
+      planted = true;
+      mkdirSync(join(root, '2026-10-08'));
+    }
+    return tMsOf(raw);
+  };
+  const moved = collect(root, plantingTMsOf);
+  ok('a night arriving mid-walk is reported by the closing snapshot', [moved.population.status, moved.population.result.added], ['SHORTFALL', ['2026-10-08']]);
+  rmSync(root, { recursive: true, force: true });
   console.log(fails ? `\n${fails} of ${legs} failed` : `\n${legs} assertions passed`);
   return fails ? 1 : 0;
 }
 
 function report(c, s, v) {
   const L = [];
-  L.push(`battery-quality-study — ${c.nights.length} nights, ${c.linkFiles} LINK files, ${c.oxyFiles} OXYFRAME files`);
+  L.push(`battery-quality-study — ${c.nights.length} night folder(s), ${c.linkFiles} LINK files, ${c.oxyFiles} OXYFRAME files`);
   L.push(`connected LINK rows ${c.linkRows}; disconnected battery rows dropped ${c.droppedDisc} (§3)`);
+  const bare = c.nightsNoStudyFile || [];
+  /* A FOLDER THIS STUDY COULD NOT READ IS NAMED (report 471.2). It counts in the night figure above,
+     so the reader needs to see which folders carried neither input. */
+  if (bare.length) L.push(`night folder(s) with no LINK and no OXYFRAME file: ${bare.length} — ${bare.join(', ')}`);
+  L.push(`connected hours assume a ${LINK_CADENCE_S} s link poll; a changed cadence moves every per-hour rate`);
   L.push('');
   L.push(
-    `${'device'.padEnd(26)} ${'source'.padEnd(9)} ${'outcome'.padEnd(26)} ${'call'.padEnd(21)} ${'rho'.padStart(7)} ${'strata'.padStart(6)} ${'nights'.padStart(6)} ${'spread'.padStart(6)} ${'sign'.padStart(5)}`
+    `${'device'.padEnd(26)} ${'source'.padEnd(9)} ${'outcome'.padEnd(26)} ${'call'.padEnd(21)} ${'rho'.padStart(7)} ${'strata'.padStart(6)} ${'npts'.padStart(6)} ${'spread'.padStart(6)} ${'sign'.padStart(5)}`
   );
   for (const a of s.arms)
     L.push(
@@ -603,7 +774,10 @@ function report(c, s, v) {
         (a.reason ? `\n    ↳ ${a.reason}` : '')
     );
   L.push('');
-  L.push(`verdict ${v.status} — checked ${v.population.checked} of ${v.population.eligible} eligible arms`);
+  L.push('npts counts night-POINTS entering an arm, never night folders: one night can hold a point per hour stratum.');
+  /* THE REFUSED ARMS RIDE THE VERDICT LINE (report 471.3). The old line read the narrowed denominator,
+     so a run that attempted two of six arms announced full coverage. */
+  L.push(`verdict ${v.status} — checked ${v.population.checked} of ${v.population.eligible} offered arm(s) · ${v.result.arms_not_run} never run`);
   return L.join('\n');
 }
 
