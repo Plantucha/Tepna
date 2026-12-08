@@ -473,10 +473,11 @@ if (DIRECT && process.argv.includes('--selftest')) {
   /* Shrike 496, extra — exit codes by status; a no-prose file exits 2. */
   ck('exitOf · FAIL 1, NOT_RUN 2, PASS 0, advisory 0', [exitOf({ status: 'FAIL' }), exitOf({ status: 'NOT_RUN' }), exitOf({ status: 'PASS' }), exitOf({ status: 'FAIL' }, true)], [1, 2, 0, 0]);
   {
-    const cli = (input, args = []) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args, '-'], { input, encoding: 'utf8' }).status;
+    const run = (args, input) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { input, encoding: 'utf8' }).status;
+    const cli = (input, args = []) => run([...args, '-'], input);
     ck('the CLI exits 2 over a file with no prose line', cli('| a | b |\n|---|---|\n| ' + long + ' |\n'), 2);
     ck('CONTROL · the CLI exits 0 over clean prose', cli('A short line.\n'), 0);
-    ck('the CLI refuses a second file with exit 2', spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'a.md', 'b.md'], { encoding: 'utf8' }).status, 2);
+    ck('the CLI refuses a second file with exit 2', run(['a.md', 'b.md']), 2);
   }
   ck('a heading is skipped', rules('# ' + long).length, 0);
   ck('a Rule 0 evidence line is skipped', rules('Rule 0: ' + long).length, 0);
