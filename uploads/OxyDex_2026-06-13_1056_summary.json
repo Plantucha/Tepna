@@ -405,8 +405,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "d11fff1fd96f",
-          "computeHash": "55708fee9ed2"
+          "manifestHash": "c5330354f0ac",
+          "computeHash": "b3b3d37a409a"
         },
         "evidence": {
           "envelopeRef": null,
@@ -434,8 +434,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "d11fff1fd96f",
-          "computeHash": "55708fee9ed2"
+          "manifestHash": "c5330354f0ac",
+          "computeHash": "b3b3d37a409a"
         },
         "evidence": {
           "envelopeRef": null,
@@ -463,8 +463,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "d11fff1fd96f",
-          "computeHash": "55708fee9ed2"
+          "manifestHash": "c5330354f0ac",
+          "computeHash": "b3b3d37a409a"
         },
         "evidence": {
           "envelopeRef": null,
@@ -492,8 +492,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "d11fff1fd96f",
-          "computeHash": "55708fee9ed2"
+          "manifestHash": "c5330354f0ac",
+          "computeHash": "b3b3d37a409a"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1217,6 +1217,19 @@
       "odi2": {
         "odi2Count": 36,
         "odi2Rate": 4.96
+      },
+      "odiMeanBaseline": {
+        "criterion": "trailing mean of the measured SpO2 in the last 120 s, frozen at onset; a run at or below baseline - drop lasting 10 to 120 s",
+        "measuredHours": 7.26,
+        "odi3MeanBlCount": 6,
+        "odi3MeanBl": 0.8,
+        "odi4MeanBlCount": 6,
+        "odi4MeanBl": 0.8,
+        "cutByGap3": 0,
+        "cutByGap4": 0,
+        "overMax3": 1,
+        "overMax4": 0,
+        "reason": null
       },
       "spo2Overshoot": {
         "overshootMean": 0.48,
