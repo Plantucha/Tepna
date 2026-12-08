@@ -32423,6 +32423,107 @@
       T.ok('C1 · …and never a 0.0 total', !/therapy hours: 0\.0/.test(String(r0.out)), String(r0.out).slice(0, 200));
       T.eq('C6 · …and it exits 2, as docs/CORPUS-LOCATIONS.md now says', r0.status, 2);
     });
+    group('CQC-1 — cpap-corpus reads the CPAP clock companion and declares the rung the app declares', 'tools · cpap-corpus · clock · CPAP-CLOCK-CONSUMER', function (T) {
+      /* Muse #13991 finding B. The capture box writes `<day>/Tepna_CPAPCLOCK.json` beside the EDFs.
+         The app reads it and DECLARES each session's alignment through `CpapDsp.clockAlignment`; the
+         corpus tool listed it as an unrecognised name and computed every night on rung none. The
+         companion below is the synthetic one of `cpapdex_synthetic_clock_golden`: +1305.9 s, device
+         zone −240, host zone −300, host clock held on PPS, so the app path declares rung
+         `measured-disciplined` and shiftMs = (−300 + 240)·60 000 − 1 305 900 = −4 905 900. */
+      var probe = env.probeToolArgv;
+      var nodeLane = typeof process !== 'undefined' && process && process.env != null;
+      var fsM = typeof require === 'function' ? require('node:fs') : null;
+      var osM = typeof require === 'function' ? require('node:os') : null;
+      var pathM = env.nodePath;
+      if (!probe || !fsM || !osM || !pathM || typeof env.repoRoot !== 'string') {
+        if (nodeLane) T.ok('env.probeToolArgv, node:fs and env.repoRoot are wired in the node lane', false, 'absent — the CQC-1 legs examined nothing');
+        else T.skip('the CQC-1 legs', 'the browser lane cannot spawn a process: each leg spawns the tool, and the node lane carries them');
+        return;
+      }
+      var devS = (Date.UTC(2026, 5, 13, 23, 14, 33) + 240 * 60000) / 1000;
+      var companion = {
+        schema: 'tepna.cpap-clock/1',
+        night: 'synthetic',
+        offsetSec: 1305.9,
+        reason: null,
+        deviceZoneMin: -240,
+        hostZoneMin: -300,
+        windowDeviceEpochS: [devS - 21600, devS + 21600],
+        anchors: 680,
+        spanS: 43000,
+        measuredAtMs: Date.UTC(2026, 5, 14, 8, 0, 0),
+        hostSync: { rows: 360, absoluteOkRows: 360, held: true, references: ['PPS'], stratumMax: 1, rootDispersionMsMax: 0.3 },
+        hostSyncReason: null
+      };
+      var outDir = fsM.mkdtempSync(pathM.join(osM.tmpdir(), 'cqc1-out-'));
+      // One card: day 13 carries a valid companion, day 14 a malformed one, both carry the same EDF set.
+      var run = function (withCompanion, tag) {
+        var args = [];
+        var out = pathM.join(outDir, tag + '.json');
+        var r = probe('tools/cpap-corpus.mjs', args, {
+          timeoutMs: 60000,
+          seedTmp: function (dir) {
+            var card = pathM.join(dir, 'card');
+            ['20260613', '20260614'].forEach(function (d) {
+              fsM.mkdirSync(pathM.join(card, d), { recursive: true });
+              ['BRP', 'CSL', 'EVE', 'PLD', 'SA2'].forEach(function (t) {
+                fsM.copyFileSync(pathM.join(env.repoRoot, 'uploads', '20260613_231433_' + t + '.edf'), pathM.join(card, d, d + '_231433_' + t + '.edf'));
+              });
+            });
+            if (withCompanion) {
+              fsM.writeFileSync(pathM.join(card, '20260613', 'Tepna_CPAPCLOCK.json'), JSON.stringify(companion));
+              fsM.writeFileSync(pathM.join(card, '20260614', 'Tepna_CPAPCLOCK.json'), '{"schema":"tepna.cpap-clock/1"}');
+            }
+            args.push('--root', card, '--out', out);
+          }
+        });
+        var doc = null;
+        try {
+          doc = JSON.parse(fsM.readFileSync(out, 'utf8'));
+        } catch {
+          doc = null;
+        }
+        return { r: r, doc: doc, text: String(r.out) };
+      };
+      try {
+        var a = run(true, 'with');
+        T.eq('control · the run with companions exits 0', a.r.status, 0);
+        T.ok('control · it wrote both nights', !!(a.doc && a.doc.exports && a.doc.exports.length === 2), a.text.slice(0, 300));
+        if (!a.doc || !a.doc.exports || a.doc.exports.length !== 2) return;
+        var ca = (a.doc.exports[0].recording || {}).clockAlignment || {};
+        T.eq('🔴 the night with a companion declares the rung the app path declares', ca.rung, 'measured-disciplined');
+        T.eq('…with the zone term and the subtracted offset in one shift', ca.shiftMs, -4905900);
+        T.eq('…and it names its source file', ca.source, 'Tepna_CPAPCLOCK.json');
+        /* The app keeps every companion across days, and a session takes the one whose window covers
+           ITS start. Day 14 holds the same EDF set, so day 13's companion covers it as well. */
+        T.eq('a companion covers a session by its window, never by the folder it sat in', ((a.doc.exports[1].recording || {}).clockAlignment || {}).rung, 'measured-disciplined');
+        T.ok(
+          'a malformed companion is a named row and is left out',
+          a.doc.problems.some(function (p) {
+            return p.day === '20260614' && /malformed CPAP clock file/.test(p.why);
+          }),
+          JSON.stringify(a.doc.problems)
+        );
+        T.ok(
+          'the companion is not listed as an unrecognised filename',
+          !a.doc.problems.some(function (p) {
+            return /unrecognised filename/.test(p.why) && p.file === 'Tepna_CPAPCLOCK.json';
+          }),
+          JSON.stringify(a.doc.problems)
+        );
+        var b = run(false, 'without');
+        var cb = b.doc && b.doc.exports && b.doc.exports[0] ? (b.doc.exports[0].recording || {}).clockAlignment || {} : {};
+        T.eq('CONTROL · the same card with no companion declares rung none', cb.rung, 'none');
+        T.eq('CONTROL · …and says why', cb.reason, 'no-companion');
+        T.eq(
+          '§∅ · a declared rung never moves the device axis: startEpochMs is the same with and without it',
+          a.doc.exports[0].recording.startEpochMs,
+          b.doc && b.doc.exports && b.doc.exports[0] ? b.doc.exports[0].recording.startEpochMs : 'no export'
+        );
+      } finally {
+        fsM.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
     /* ════ THREE NSRR COHORT READERS PUBLISH THE RECORD SET THEY WERE OFFERED ══════════════════
        Row 2026-10-21-forty-one-corpus-enumerators-report-no-population, the NSRR slice.
        `nsrr-stage-validate.mjs`, `nsrr-oxydex-odi.mjs` and `nsrr-criterion-sweep.mjs` read the same
