@@ -46,6 +46,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { gitCommitOf, producedByOf } from './corpus-scope-core.mjs';
 import { blankComments } from './js-lex.mjs';
 import { blankPyComments } from './verdict-adoption.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -82,6 +83,22 @@ export const READS = ['accept-test', 'docstring', 'identifier', 'time'];
    `anchored` `null` rather than a `true` nobody measured. */
 const ANCHORABLE = 'time';
 const SUFFIX_RE = /\.(js|mjs|py)$/;
+/* ∅ THE SUFFIX BOUND IS THE POPULATION, AND IT REACHED NO READER. `sourcesOffered` counted the
+   files that PASS this test, so the verdict published a census over three extensions as a census over
+   the tree: 1243 of 3997 tracked files on `ce7f73aa5`, with the other 2754 absent from every number.
+   A bound nobody states is a bound nobody can falsify.
+
+   The declined files fall in three classes, each counted. A BUNDLE inlines the sources this census
+   already reads, so it is a build output of a counted file rather than a second reader — 45 of the
+   192 bundles spell an owner call, every one of them inlined from a `.js` file in the population. A
+   TRIPWIRE file can hold code and does not: a shell script, a unit file, a TypeScript source, a
+   config. The REST is data, documentation and binary. The tripwire is the falsifiable half — it
+   reads those files under the census's OWN two predicates, and the gate fails when one spells a
+   stamp or calls an owner, so the boundary stays a measurement. Measured over the same tree: 167
+   tripwire files, 0 hits. The predicate is the spelling and never an occurrence, so a file that
+   merely holds a stamped filename stays out, and comments are blanked before the read. */
+const BUNDLE_RE = /\.html$/;
+const TRIPWIRE_RE = /\.(sh|bash|ts|tsx|jsx|cjs|mts|cts|yml|yaml|service|timer|toml|conf|rules)$/;
 /* A test path is excluded, and the count is reported rather than dropped: the census's own
    derivation excluded them too, and a reader must be able to see how many. */
 const TEST_PATH_RE = /(^|\/)tests?\/|(^|\/)test_|_test\./;
@@ -197,7 +214,51 @@ export function trackedSources(repo = REPO, runner = gitLsFiles) {
   const all = runner(repo);
   const sources = all.filter((p) => SUFFIX_RE.test(p));
   const excluded = sources.filter((p) => TEST_PATH_RE.test(p));
-  return { offered: sources.length, excluded: excluded.length, files: sources.filter((p) => !TEST_PATH_RE.test(p)) };
+  const declined = all.filter((p) => !SUFFIX_RE.test(p));
+  const bundles = declined.filter((p) => BUNDLE_RE.test(p));
+  const tripwire = declined.filter((p) => !BUNDLE_RE.test(p) && TRIPWIRE_RE.test(p));
+  const byExt = {};
+  for (const p of declined) {
+    const base = p.slice(p.lastIndexOf('/') + 1);
+    const dot = base.lastIndexOf('.');
+    const ext = dot > 0 ? base.slice(dot) : '(no extension)';
+    byExt[ext] = (byExt[ext] ?? 0) + 1;
+  }
+  return {
+    tracked: all.length,
+    offered: sources.length,
+    excluded: excluded.length,
+    files: sources.filter((p) => !TEST_PATH_RE.test(p)),
+    /* `tracked = offered + bundles + tripwire + otherDeclined` holds, and the histogram names every
+       extension the bound turned away. */
+    declined: declined.length,
+    bundles: bundles.length,
+    tripwire,
+    otherDeclined: declined.length - bundles.length - tripwire.length,
+    declinedByExt: byExt
+  };
+}
+
+/* THE TRIPWIRE. A file outside the scanned suffixes that spells a stamp or calls a stamp owner is a
+   reader this census cannot see, so it is a finding rather than a quiet exclusion. Comments are
+   blanked `#`-style, which is right for every extension in `TRIPWIRE_RE`. */
+export function tripwireHits(files, reader) {
+  const hits = [];
+  const unreadable = [];
+  for (const p of files) {
+    let text;
+    try {
+      text = reader(p);
+    } catch (e) {
+      unreadable.push({ file: p, code: (e && e.code) || 'UNKNOWN' });
+      continue;
+    }
+    const bare = bareText(text, true);
+    const sp = spellingOf(bare);
+    const owners = ownerCalls(bare, true).concat(ownerCalls(bare, false));
+    if (sp || owners.length) hits.push({ file: p, spelling: sp || null, owners: owners.map((o) => o.owner) });
+  }
+  return { scanned: files.length, hits, unreadable };
 }
 
 function gitLsFiles(repo) {
@@ -211,7 +272,8 @@ function gitLsFiles(repo) {
    keeps no text, because the tree holds hundreds of sources and a whole-tree slurp is the memory
    rule's own case. */
 export function measure({ repo = REPO, runner = gitLsFiles, reader = (p) => readFileSync(join(repo, p), 'utf8') } = {}) {
-  const { offered, excluded, files } = trackedSources(repo, runner);
+  const src = trackedSources(repo, runner);
+  const { offered, excluded, files } = src;
   const found = new Map();
   let unreadable = 0;
   for (const p of files) {
@@ -227,7 +289,20 @@ export function measure({ repo = REPO, runner = gitLsFiles, reader = (p) => read
     const admittedBy = admissionOf(sp, owners);
     if (admittedBy) found.set(p, { spelling: sp, sites: siteLines(text), owners, admittedBy });
   }
-  return { offered, excluded, scanned: files.length, unreadable, found };
+  const tw = tripwireHits(src.tripwire, reader);
+  return {
+    offered,
+    excluded,
+    scanned: files.length,
+    unreadable,
+    found,
+    tracked: src.tracked,
+    declined: src.declined,
+    bundles: src.bundles,
+    otherDeclined: src.otherDeclined,
+    declinedByExt: src.declinedByExt,
+    tripwire: tw
+  };
 }
 
 /* The declared set, as shipped. Separate from the tool so a session that reads a file changes a
@@ -296,8 +371,19 @@ export function censusVerdict({ measured, declared, commit = null, commitReason 
     const called = (e.owners || []).map((o) => `${o.line} (${o.owner})`).join(', ');
     return `${p} [${e.spelling || 'no spelling'}; ${e.admittedBy}]` + (spelled ? ` at ${spelled}` : '') + (called ? ` · owner call at ${called}` : '');
   };
+  const tw = measured.tripwire || { scanned: 0, hits: [], unreadable: [] };
   const result = {
     stampDigits: STAMP_DIGITS,
+    /* THE BOUND, STATED: `sourcesTracked = sourcesOffered + bundlesDeclined + tripwireScanned +
+       otherDeclined`. A reader can now falsify the scope instead of inferring it from one count. */
+    sourcesTracked: measured.tracked ?? null,
+    sourcesDeclinedBySuffix: measured.declined ?? null,
+    bundlesDeclined: measured.bundles ?? null,
+    tripwireScanned: tw.scanned,
+    tripwireHits: tw.hits,
+    tripwireUnreadable: tw.unreadable,
+    otherDeclined: measured.otherDeclined ?? null,
+    declinedByExt: measured.declinedByExt || {},
     sourcesOffered: measured.offered,
     sourcesExcludedAsTests: measured.excluded,
     sourcesScanned: measured.scanned,
@@ -314,13 +400,28 @@ export function censusVerdict({ measured, declared, commit = null, commitReason 
     entries: entries.map(site),
     departures
   };
-  if (measured.unreadable)
+  if (measured.unreadable || tw.unreadable.length)
     return Verdict.make({
       ...base,
       status: 'UNKNOWN',
       population: { checked: 0, eligible: measured.scanned, excluded: measured.scanned },
       result,
-      reason: `${measured.unreadable} of ${measured.scanned} tracked source(s) could not be opened, so this run cannot state the population`
+      reason:
+        `${measured.unreadable} of ${measured.scanned} tracked source(s) could not be opened, so this run cannot state the population` +
+        (tw.unreadable.length
+          ? `; ${tw.unreadable.length} file(s) outside the scanned suffixes could not be opened either (${tw.unreadable.map((u) => `${u.file} ${u.code}`).join(', ')}), so the bound is unexamined`
+          : '')
+    });
+  /* A HIT ON THE TRIPWIRE IS A READER THE CENSUS CANNOT SEE, so it fails rather than sitting in a
+     count of exclusions. The remedy is one entry in `SUFFIX_RE`, or a named reason why the file is
+     not a reader. */
+  if (tw.hits.length)
+    return Verdict.make({
+      ...base,
+      status: 'FAIL',
+      population: { checked: 0, eligible: tw.scanned, excluded: tw.scanned },
+      result,
+      reason: `${tw.hits.length} of ${tw.scanned} tracked file(s) outside the scanned suffixes read a ${STAMP_DIGITS}-digit stamp or call a stamp owner: ${tw.hits.map((h) => `${h.file} (${h.spelling || h.owners.join(' ')})`).join(', ')}`
     });
   if (badReads.length)
     return Verdict.make({
@@ -390,10 +491,19 @@ export function censusVerdict({ measured, declared, commit = null, commitReason 
    count of spellings alone reads as a count of readers and is not one. */
 export function censusLine(v) {
   const r = v.result || {};
-  if (!r.filesMeasured) return '  no tracked source spells a 14-digit filename stamp or calls a stamp owner';
+  /* ∅ THE SENTENCE READS THE STATUS, NEVER THE SHAPE OF THE RESULT. A `NOT_RUN` carries
+     `result: null` by §🧾, and this printed `no tracked source spells a stamp` over it — an
+     assertion about the tree, from a run that examined nothing. The same blindness hid every
+     `UNKNOWN`: a file the census could not open left the headline reading as a measurement. The
+     status leads, and a refusal prints its own reason instead of a census it does not hold. */
+  const st = v.status;
+  if (st !== 'PASS' && (!v.result || !r.filesMeasured)) return `  ${st} — ${v.reason || 'no reason given'}`;
+  const head = st === 'PASS' ? '' : `  ${st} — ${v.reason || 'no reason given'}\n`;
+  if (!r.filesMeasured) return `${head}  no tracked source spells a ${r.stampDigits ?? STAMP_DIGITS}-digit filename stamp or calls a stamp owner`;
   const a = r.byAnchor || { anchored: 0, unanchored: 0 };
   const ad = r.byAdmission || { spelling: 0, 'owner-call': 0, both: 0 };
   return (
+    head +
     `  ${r.filesMeasured} file(s) read a ${r.stampDigits}-digit filename stamp · ${r.bySpelling.whole} spell it whole, ${r.bySpelling.split} spell it out · ${r.filesUnread} carry no reading\n` +
     `  admitted: ${ad.spelling} by the spelling alone, ${ad['owner-call']} by an owner call alone, ${ad.both} by both · ${r.ownerCallSites} owner call site(s)\n` +
     `  readings: ${READS.map((w) => `${r.byReading[w]} ${w}`).join(' · ')}\n` +
@@ -408,6 +518,13 @@ function sampleMeasured() {
     excluded: 180,
     scanned: 420,
     unreadable: 0,
+    /* The sample states the bound as a live run does: 600 + 90 + 80 + 1230 = 2000 tracked. */
+    tracked: 2000,
+    declined: 1400,
+    bundles: 90,
+    otherDeclined: 1230,
+    declinedByExt: { '.md': 700, '.json': 530, '.html': 90, '.sh': 80 },
+    tripwire: { scanned: 80, hits: [], unreadable: [] },
     found: new Map([
       ['clock.js', { spelling: 'whole', sites: [{ line: 812, parts: '14' }], owners: [], admittedBy: 'spelling' }],
       ['tools/cpap-corpus.mjs', { spelling: 'split', sites: [{ line: 118, parts: '8+6' }], owners: [{ owner: 'DexClock.fileStamp', line: 129 }], admittedBy: 'both' }],
@@ -555,6 +672,93 @@ function selftest() {
   ok('only js, mjs and py are offered', t.offered === 7, JSON.stringify(t));
   ok('every test path is excluded and counted, never dropped silently', t.excluded === 4 && t.files.length === 3, JSON.stringify(t));
 
+  console.log('\n### THE SUFFIX BOUND IS COUNTED, AND THE FILES OUTSIDE IT ARE WATCHED');
+  const wide = () => ['a.js', 'c.py', 'tests/e.js', 'B.html', 'docs/C.html', 'run.sh', 'x.service', 'app.ts', 'notes.md', 'data.json', 'logo.png', 'Makefile'];
+  const w = trackedSources('/nowhere', wide);
+  ok('the bound reports the whole tracked tree, never the admitted share alone', w.tracked === 12, JSON.stringify(w));
+  ok('the four classes add up to the tree', w.tracked === w.offered + w.bundles + w.tripwire.length + w.otherDeclined, JSON.stringify(w));
+  ok('a bundle is counted as a build output of a counted source', w.bundles === 2, JSON.stringify(w));
+  /* This harness reads a CONDITION, so every leg below compares as a string: an `ok(name, value,
+     want)` leg passes on any truthy value and examines nothing (§4b). */
+  const J = (x) => JSON.stringify(x);
+  ok('a shell script, a unit file and a TypeScript source reach the tripwire', J(w.tripwire) === J(['run.sh', 'x.service', 'app.ts']), J(w.tripwire));
+  ok(
+    'the histogram names every extension the bound turned away',
+    J(w.declinedByExt) === J({ '.html': 2, '.sh': 1, '.service': 1, '.ts': 1, '.md': 1, '.json': 1, '.png': 1, '(no extension)': 1 }),
+    J(w.declinedByExt)
+  );
+
+  const twRead = (map) => (q) => {
+    if (!(q in map)) {
+      const e = new Error('no such file');
+      e.code = 'ENOENT';
+      throw e;
+    }
+    return map[q];
+  };
+  const twSpell = tripwireHits(['run.sh'], twRead({ 'run.sh': 'stamp=$(grep -oE \'[0-9]{14}\' <<< "$f")\n' }));
+  ok('a file outside the suffixes that spells a stamp is a hit, never a silent exclusion', twSpell.hits.length === 1 && twSpell.hits[0].spelling === 'whole', JSON.stringify(twSpell));
+  const twOwner = tripwireHits(['x.ts'], twRead({ 'x.ts': 'const t = DexClock.fileStamp(name);\n' }));
+  ok('an owner call outside the suffixes is a hit too', twOwner.hits.length === 1 && twOwner.hits[0].owners.includes('DexClock.fileStamp'), JSON.stringify(twOwner));
+  /* CONTROL · the predicate is the SPELLING and never an occurrence, which is what keeps the
+     tripwire off every file that merely holds a stamped filename. The tree's one literal 14-digit
+     match is a hex capability mask in a shell comment, and it fails this predicate twice over. */
+  ok('CONTROL · a literal stamped filename is not a reader', tripwireHits(['n.sh'], twRead({ 'n.sh': 'f=run_20260621060523.dat\n' })).hits.length === 0, 'a bare occurrence read as a reader');
+  const twMask = tripwireHits(['c.sh'], twRead({ 'c.sh': "# the old reader spelled it '[0-9]{14}' here\n" }));
+  ok('CONTROL · a spelling inside a comment is no hit', twMask.hits.length === 0, J(twMask.hits));
+  ok('CONTROL · a tripwire file holding neither is no hit', tripwireHits(['q.yml'], twRead({ 'q.yml': 'on: push\n' })).hits.length === 0, 'an unrelated config read as a reader');
+  const twGone = tripwireHits(['gone.sh'], twRead({}));
+  ok('a tripwire file nobody could open is held with its errno, never read as clean', J(twGone.unreadable) === J([{ file: 'gone.sh', code: 'ENOENT' }]), J(twGone.unreadable));
+  ok('…and the scanned count is the files offered to it, so a refusal cannot shrink the denominator', twGone.scanned === 1 && twGone.hits.length === 0, JSON.stringify(twGone));
+
+  console.log('\n### THE BOUND AND THE STATUS REACH THE READER');
+  const withTw = (tripwire) => ({ ...sampleMeasured(), tripwire });
+  const vHit = censusVerdict({
+    measured: withTw({ scanned: 80, hits: [{ file: 'run.sh', spelling: 'whole', owners: [] }], unreadable: [] }),
+    declared: sampleDeclared(),
+    at: '2026-10-27T00:00:00Z'
+  });
+  ok('a reader outside the scanned suffixes fails the verdict', vHit.status === 'FAIL', JSON.stringify({ status: vHit.status, reason: vHit.reason }));
+  ok('…and the reason names the file and the count it came from', /run\.sh/.test(vHit.reason) && /1 of 80/.test(vHit.reason), vHit.reason);
+  ok('…and the object still validates', Verdict.validate(vHit).ok !== false, JSON.stringify(Verdict.validate(vHit)));
+  const vTwGone = censusVerdict({
+    measured: withTw({ scanned: 80, hits: [], unreadable: [{ file: 'q.sh', code: 'EACCES' }] }),
+    declared: sampleDeclared(),
+    at: '2026-10-27T00:00:00Z'
+  });
+  ok('a file outside the suffixes that nobody could open leaves the bound unexamined', vTwGone.status === 'UNKNOWN', JSON.stringify({ status: vTwGone.status, reason: vTwGone.reason }));
+  ok('…and the reason names it with its errno', /q\.sh EACCES/.test(vTwGone.reason), vTwGone.reason);
+  const vBound = censusVerdict({ measured: sampleMeasured(), declared: sampleDeclared(), at: '2026-10-27T00:00:00Z' });
+  ok(
+    'the bound reaches the result as four counts that add to the tree',
+    vBound.result.sourcesTracked === vBound.result.sourcesOffered + vBound.result.bundlesDeclined + vBound.result.tripwireScanned + vBound.result.otherDeclined,
+    JSON.stringify(vBound.result.sourcesTracked)
+  );
+  ok('CONTROL · a clean tripwire is no finding', vBound.status === 'PASS', `${vBound.status}: ${vBound.reason}`);
+
+  /* ∅ THE SENTENCE READS THE STATUS. A `NOT_RUN` carries `result: null`, and the headline asserted a
+     clean scan over it: the §4b family, a sentence about a tree nobody examined. */
+  const vNotRun = censusVerdict({ measured: withTw({ scanned: 0, hits: [], unreadable: [] }), declared: { meta: {}, files: {} }, at: '2026-10-27T00:00:00Z' });
+  ok('the NOT_RUN arm is what the empty declaration gives', vNotRun.status === 'NOT_RUN', vNotRun.status);
+  ok('…and the sentence a reader meets names the status, never a clean scan', /^ {2}NOT_RUN — /.test(censusLine(vNotRun)), censusLine(vNotRun));
+  ok('…and it never asserts that no source spells a stamp', !/no tracked source spells/.test(censusLine(vNotRun)), censusLine(vNotRun));
+  ok('a FAIL prints its status above the census it does hold', /^ {2}FAIL — /.test(censusLine(vHit)), censusLine(vHit).slice(0, 120));
+  ok('CONTROL · a PASS prints the census alone', /^ {2}48 file|^ {2}3 file/.test(censusLine(vBound)), censusLine(vBound).slice(0, 80));
+
+  /* THE EXIT CODE COMES FROM THE ONE SHARED MAP, and `couldNotLook` is the declaration that matters:
+     this gate cannot decide over an empty declaration or an empty measured set. */
+  const code = (v) => exitFor(v.status, { couldNotLook: true });
+  ok('a FAIL earns 1', code(vHit) === 1, String(code(vHit)));
+  ok('an unexaminable bound earns 2, never the exit code of a clean sweep', code(vTwGone) === 2, String(code(vTwGone)));
+  ok('a NOT_RUN earns 2 — the gate could not look', code(vNotRun) === 2, String(code(vNotRun)));
+  ok('a PASS earns 0', code(vBound) === 0, String(code(vBound)));
+  const cliSrc = readFileSync(join(REPO, SELF), 'utf8');
+  ok(
+    '…and the entry point reads that map rather than a hand-rolled line',
+    /process\.exit\(exitFor\(v\.status, \{ couldNotLook: true \}\)\)/.test(cliSrc),
+    'the CLI exit line drifted from the shared map'
+  );
+
   console.log('\n### EVERY ARM EMITS AN OBJECT THE CONTRACT ACCEPTS');
   /* A leg that reads `.status` alone cannot see an invalid object, so every arm below is validated
      as a WHOLE object by construction (the lesson of unit 92). */
@@ -644,6 +848,28 @@ function selftest() {
     liveErr = String(e && e.message);
   }
   ok('the shipped declared set and the live derivation are both non-empty', !!live && live.result.filesDeclared > 0 && live.result.filesMeasured > 0, liveErr || JSON.stringify(live && live.result));
+  /* THE BOUND IS LOAD-BEARING IN THE LIVE TREE, or the counts above are a formality. The tripwire
+     reads a real set of files every run, and it reads 0 of them as stamp readers today — which is
+     the measurement the exclusion rests on, rather than a rule nobody held against the tree. */
+  ok(
+    '…and the live bound states the whole tree, with the four classes adding up to it',
+    !!live && live.result.sourcesTracked === live.result.sourcesOffered + live.result.bundlesDeclined + live.result.tripwireScanned + live.result.otherDeclined,
+    JSON.stringify(
+      live && {
+        tracked: live.result.sourcesTracked,
+        offered: live.result.sourcesOffered,
+        bundles: live.result.bundlesDeclined,
+        tripwire: live.result.tripwireScanned,
+        other: live.result.otherDeclined
+      }
+    )
+  );
+  ok('…and the tripwire reads a non-empty set, so the exclusion is measured and not asserted', !!live && live.result.tripwireScanned > 0, JSON.stringify(live && live.result.tripwireScanned));
+  ok(
+    '…and no file outside the scanned suffixes reads a stamp today',
+    !!live && live.result.tripwireHits.length === 0 && live.result.tripwireUnreadable.length === 0,
+    JSON.stringify(live && { hits: live.result.tripwireHits, unreadable: live.result.tripwireUnreadable })
+  );
   ok(
     '…and the live population carries BOTH spellings, so the computed predicate is load-bearing',
     !!live && live.result.bySpelling.whole > 0 && live.result.bySpelling.split > 0,
@@ -779,5 +1005,9 @@ if (IS_CLI) {
   const v = censusVerdict({ measured: measure(), declared: loadDeclared(declaredPath), commit, commitReason });
   console.log(censusLine(v));
   console.log(JSON.stringify(v, null, 2));
-  process.exit(v.status === 'FAIL' || v.status === 'UNKNOWN' ? 1 : 0);
+  /* One map for every gate (`tools/verdict-exit.mjs`). The hand-rolled line read `FAIL || UNKNOWN`
+     as 1 and gave a `NOT_RUN` the exit code of a clean sweep: a census with nothing to compare
+     against reported success. `couldNotLook` is the whole point — this gate cannot decide when its
+     declaration or its measured set is empty. */
+  process.exit(exitFor(v.status, { couldNotLook: true }));
 }
