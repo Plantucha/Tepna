@@ -814,7 +814,15 @@ function runMutateBounded(args, budgetMs, onLog, opts = {}) {
       for (const line of String(err).split('\n')) {
         if (/^\s*memory held:/.test(line)) onLog && onLog('   ' + line.trim());
       }
-      if (killed) return reject(new Error('sweep stopped: ' + killed + ' — group reaped, no verdict for this file'));
+      if (killed) {
+        /* ∅ A REAP IS UNDECIDED, AND THE CALLER MUST NOT READ IT AS A THROW. `killed` carries one
+           value, `budget`, set by the soft timer above, so every reap here is this crawl's own
+           graceful stop. The flag travels on the error OBJECT rather than in its text: a caller
+           that matched the words would flip its branch on any edit to the sentence. */
+        const reaped = new Error('sweep stopped: ' + killed + ' — group reaped, no verdict for this file');
+        reaped.reapedAtBudget = true;
+        return reject(reaped);
+      }
       if (code !== 0) return reject(new Error('mutate.mjs exited ' + code + ': ' + err.slice(-300)));
       resolve(out);
     });
@@ -860,7 +868,25 @@ export function sweepRefusal(rec) {
    `o` counts the per-target outcomes — every arm of the loop increments exactly one of them, so
    `measured + skipped + missing + unmeasured + voided + failed + unreached` equals `targets`.
    Returns `{ code, tail }`, and `tail` is the whole line the run prints. */
-export const CRAWL_COUNTERS = ['targets', 'measured', 'skipped', 'missing', 'unmeasured', 'voided', 'failed'];
+export const CRAWL_COUNTERS = ['targets', 'measured', 'skipped', 'missing', 'unmeasured', 'voided', 'failed', 'reaped'];
+/* ∅ WHICH ANSWER IS THIS ERROR? The loop below asks this function, and the selftest asks the same
+   one, so no leg can pass over a branch the loop does not take. The flag lives on the error OBJECT:
+   a reader that matched the message text would bucket a THROW carrying those same words as a reap,
+   and the leg `the word of the message never decides it` holds that line. */
+export function sweepFailureBucket(e) {
+  return e && e.reapedAtBudget === true ? 'reaped' : 'failed';
+}
+
+/* ∅ ONE CALL, SO THE LOOP HAS NO BRANCH A SELFTEST CANNOT REACH. The catch in the crawl loop used
+   to pick the counter itself, and a hand plant that inverted that arm survived every leg: the branch
+   sat inside the long loop and nothing could call it. This function raises the counter AND returns
+   the line, so both halves of the decision answer to a known input. */
+export function recordSweepFailure(outcome, e) {
+  const bucket = sweepFailureBucket(e);
+  outcome[bucket]++;
+  return bucket === 'reaped' ? '   sweep REAPED at the budget — undecided, and the next run resumes this file' : '   sweep FAILED: ' + String(e && e.message).slice(0, 120);
+}
+
 export function crawlExitVerdict(o) {
   /* ∅ A COUNTER THE CALLER NEVER KEPT IS NOT A ZERO. The first draft read each one as
      `+(o && o[k]) || 0`, which publishes an absent count as a measured none — exactly the shape this
@@ -874,9 +900,17 @@ export function crawlExitVerdict(o) {
     };
   const n = (k) => o[k];
   const targets = n('targets');
-  const examined = n('measured') + n('unmeasured') + n('voided') + n('failed');
+  const examined = n('measured') + n('unmeasured') + n('voided') + n('failed') + n('reaped');
   const unreached = Math.max(0, targets - examined - n('skipped') - n('missing'));
-  const parts = [n('measured') + ' measured', n('skipped') + ' already complete', n('unmeasured') + ' unmeasured', n('voided') + ' voided', n('failed') + ' FAILED', n('missing') + ' not found'];
+  const parts = [
+    n('measured') + ' measured',
+    n('skipped') + ' already complete',
+    n('unmeasured') + ' unmeasured',
+    n('voided') + ' voided',
+    n('failed') + ' FAILED',
+    n('reaped') + ' reaped at the budget',
+    n('missing') + ' not found'
+  ];
   const head =
     o && o.stoppedReason ? 'crawl STOPPED EARLY (' + o.stoppedReason + ') — ' + unreached + ' of ' + targets + ' target(s) were never examined' : 'crawl finished over ' + targets + ' target(s)';
   const tail = head + ': ' + parts.join(' · ') + '. `node tools/mutation-crawl.mjs --status` for the summary.';
@@ -1707,15 +1741,21 @@ function selftest() {
     }
     const sampled = {};
     for (const pid of plantPids) sampled[pid] = cmdlineOf(pid);
-    let threw = null;
+    let threw = null,
+      caught = null;
     try {
       await call;
     } catch (e) {
+      caught = e;
       threw = String(e.message);
     }
     const took = Date.now() - t0;
     ck("the call RETURNS rather than hanging on the grandchild's pipe", threw != null, true);
     ck('…and says the budget stopped it, not that the sweep finished', /budget/.test(String(threw)), true);
+    /* ∅ THE FLAG, READ OFF A REAL REAP. The loop buckets on this property, so a run that reports
+       `budget` in its text and carries no flag would count as a THROW and red the nightly unit. */
+    ck('…and the rejection CARRIES the reap flag rather than only the word', caught && caught.reapedAtBudget === true, true);
+    ck('…so the loop buckets this very error as a reap', sweepFailureBucket(caught), 'reaped');
     /* 60 s is `runMutateBounded`'s own floor on the soft timer, + the 30 s grace, + slack. Before the
        fix this call does not return at all, so the bound is the assertion. */
     ck("…within the floor + grace, not at the unit's deadline hours later", took < 120000, true);
@@ -1755,7 +1795,7 @@ function selftest() {
        the full-coverage case: it must stay 0, or a nightly crawl of survivors reds its own unit. */
     console.log('\ncrawl exit verdict — the tail says what the run did, and the code agrees with it');
     {
-      const base = { targets: 3, measured: 3, skipped: 0, missing: 0, unmeasured: 0, voided: 0, failed: 0, stoppedReason: null };
+      const base = { targets: 3, measured: 3, skipped: 0, missing: 0, unmeasured: 0, voided: 0, failed: 0, reaped: 0, stoppedReason: null };
       const V = (o) => crawlExitVerdict({ ...base, ...o });
       ck('every target measured — a survivor is not a failure, so the code is 0', V({}).code, 0);
       ck('…and the tail names the count it measured', V({}).tail.indexOf('3 measured') >= 0, true);
@@ -1776,6 +1816,44 @@ function selftest() {
       ck('a counter the run never kept refuses, it does not read as none', crawlExitVerdict({ targets: 3, measured: 1 }).code, 2);
       ck('…and the refusal names the fields it could not read', crawlExitVerdict({ targets: 3, measured: 1 }).tail.indexOf('skipped') >= 0, true);
       ck('…and an argument of no shape at all refuses too', crawlExitVerdict(undefined).code, 2);
+      /* ∅ THE BUCKET, OVER THE FOUR SHAPES AN ERROR ARRIVES IN. */
+      ck('an error carrying the flag buckets as a reap', sweepFailureBucket(Object.assign(new Error('x'), { reapedAtBudget: true })), 'reaped');
+      ck('…a plain throw buckets as a failure', sweepFailureBucket(new Error('x')), 'failed');
+      ck('…a rejection of no shape at all buckets as a failure', sweepFailureBucket(undefined), 'failed');
+      ck('…and the word of the message never decides it', sweepFailureBucket(new Error('sweep stopped: budget — group reaped, no verdict for this file')), 'failed');
+      ck('…nor does a flag of the wrong type', sweepFailureBucket(Object.assign(new Error('x'), { reapedAtBudget: 'yes' })), 'failed');
+
+      /* ∅ THE COUNTER THE LOOP RAISES, read from the same call the loop makes. */
+      {
+        const o = { reaped: 0, failed: 0 };
+        const line = recordSweepFailure(o, Object.assign(new Error('x'), { reapedAtBudget: true }));
+        ck('a reaped error raises the reaped counter', o.reaped, 1);
+        ck('…and leaves the failed counter alone', o.failed, 0);
+        ck('…and its line says REAPED', line.indexOf('REAPED') >= 0, true);
+        ck('…and never says FAILED', line.indexOf('FAILED') >= 0, false);
+      }
+      {
+        const o = { reaped: 0, failed: 0 };
+        const line = recordSweepFailure(o, new Error('mutate.mjs exited 7'));
+        ck('a thrown error raises the failed counter', o.failed, 1);
+        ck('…and leaves the reaped counter alone', o.reaped, 0);
+        ck('…and its line carries the message it threw', line.indexOf('mutate.mjs exited 7') >= 0, true);
+      }
+
+      /* ∅ THE REAP LEGS. A sweep the budget reaped is undecided, so it annotates at 0 and the
+         tail never says THREW — the two-night nightly failure above is exactly this read. */
+      ck('a reaped sweep annotates at 0, because the next run resumes it', V({ measured: 2, reaped: 1 }).code, 0);
+      ck('…and the tail counts it as reaped at the budget', V({ measured: 2, reaped: 1 }).tail.indexOf('1 reaped at the budget') >= 0, true);
+      ck('…and the tail never calls a reap a throw', V({ measured: 2, reaped: 1 }).tail.indexOf('A sweep THREW') >= 0, false);
+      ck('a reap beside a real throw still reads the throw, so the code is 1', V({ measured: 1, failed: 1, reaped: 1 }).code, 1);
+      ck('a reap counts as examined, so it is not a target nobody reached', V({ targets: 3, measured: 2, reaped: 1 }).tail.indexOf('never examined') >= 0, false);
+      ck('a run whose ONLY answer is a reap examined something, so the code is 0', V({ measured: 0, reaped: 3 }).code, 0);
+      /* ∅ AND THE REFUSAL MUST BE THE REASON FOR THE 2. A first draft read only the code here, and
+         a plant that dropped `reaped` from CRAWL_COUNTERS survived: the field then reached the
+         arithmetic as `undefined`, `examined` became NaN, and the `examined nothing` arm answered 2
+         as well. Two different reasons, one number — so the leg reads the WORDS of the refusal. */
+      ck('∅ an absent reaped counter refuses rather than reading as none', crawlExitVerdict({ ...base, reaped: undefined }).code, 2);
+      ck('…and the refusal says it kept no count of that field', crawlExitVerdict({ ...base, reaped: undefined }).tail.indexOf('kept no count of reaped') >= 0, true);
       ck('control · a complete counter set never refuses', V({}).code, 0);
     }
 
@@ -1899,7 +1977,7 @@ async function main() {
   /* ∅ ONE COUNTER PER ARM OF THE LOOP BELOW, so the tail line and the exit code are read from what
      the run DID rather than from the fact that it reached the end. `crawlExitVerdict` states the
      arithmetic it expects: every target increments exactly one of these, or goes unreached. */
-  const OUTCOME = { targets: TARGETS.length, measured: 0, skipped: 0, missing: 0, unmeasured: 0, voided: 0, failed: 0, stoppedReason: null };
+  const OUTCOME = { targets: TARGETS.length, measured: 0, skipped: 0, missing: 0, unmeasured: 0, voided: 0, failed: 0, reaped: 0, stoppedReason: null };
   log('MUTATION CRAWL — measurement only. It never edits source, tests, or git.');
   log(
     'targets: ' + TARGETS.length + ' file(s) · jobs ' + (JOBS == null ? 'auto (mutate.mjs sizes from cores + free memory)' : JOBS) + ' · budget ' + (MAX_MS / 3600000).toFixed(1) + ' h · out ' + OUT
@@ -1987,8 +2065,15 @@ async function main() {
       rec = await sweep(file);
     } catch (e) {
       writeFileSync(dest, JSON.stringify({ file, complete: false, error: String(e.message).slice(0, 400) }, null, 2) + '\n');
-      log('   sweep FAILED: ' + String(e.message).slice(0, 120));
-      OUTCOME.failed++;
+      /* ∅ THE BUDGET REAP AND A THROW ARE DIFFERENT ANSWERS, AND ONE COUNTER CANNOT HOLD BOTH.
+         Measured 2026-12-08: `tepna-nightly-triage.service` failed on two consecutive nights, each
+         time 5 h after its start under `--max-hours 5`, because the file under sweep at the budget
+         landed here and raised `failed`. `crawlExitVerdict` then took the code-1 arm and reported
+         `A sweep THREW` over a run in which nothing threw, the nightly script read the code as
+         fatal, and the probe, the second opinion, the distill step and the §5 scan never ran.
+         The `--status` surface already called the same record INCOMPLETE, so two readers of one
+         record disagreed. A reaped sweep decided nothing and the next run resumes it. */
+      log(recordSweepFailure(OUTCOME, e));
       continue;
     }
     /* ∅ A SWEEP THAT REFUSED IS NOT A SWEEP WITH NO SURVIVORS, AND IT IS NOT A THROW EITHER.
