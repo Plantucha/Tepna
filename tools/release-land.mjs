@@ -283,6 +283,41 @@ export function prBody(version, level, n, session, changesets) {
   ].join('\n');
 }
 
+/* ── MTX-2b · THE PUBLISHED SET IS THE SET THE RELEASE FOLDED ──────────────────────────────────────
+   `plan` is step 1 and `worktree` is step 2, and the fetch lives in step 2. So `st.to`, `st.level`,
+   `st.n` and `st.names` described whatever HEAD the operator held, while the release is stamped in a
+   tree cut from `origin/main`. `stamp` catches a version mismatch below, and nothing derived the NAMES
+   again. `prBody` then publishes them as the evidence for its own Rule 0 line, so two trees that fold
+   to the same version with different pending sets — a changeset on main that does not move the level,
+   or a local changeset on the primary — made the body name a set this release never folded. The Rule 0
+   line exists so a reader can check that claim, and the check is what broke.
+   `release.mjs` prunes each consumed changeset in the worktree, so the fold leaves its own record:
+   the deleted paths under `changes/`. That record is the release, not a plan read from another tree. */
+export function foldedNames(gitDiffNameOnly) {
+  return (
+    String(gitDiffNameOnly || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith('changes/'))
+      .map((l) => l.slice('changes/'.length))
+      /* The same predicate `release.mjs` reads a changeset by (`isChangeset`): a README or a dot file
+       under `changes/` is not one, and a deleted one would not have been folded. */
+      .filter((f) => f.endsWith('.md') && f !== 'README.md' && !/^[._]/.test(f))
+      .sort()
+  );
+}
+
+/* What the plan said against what the fold did. Both lists, because either direction is a wrong
+   claim: a planned name the fold did not consume, and a consumed name the plan never saw. */
+export function nameDrift(planned, folded) {
+  const P = new Set(planned || []),
+    F = new Set(folded || []);
+  return {
+    plannedOnly: (planned || []).filter((x) => !F.has(x)).sort(),
+    foldedOnly: (folded || []).filter((x) => !P.has(x)).sort()
+  };
+}
+
 export function parsePlan(dryRunStdout) {
   const m = /DRY RUN: (\d+\.\d+\.\d+) → (\d+\.\d+\.\d+) \((major|minor|patch)\)/.exec(dryRunStdout || '');
   if (!m) return null;
@@ -554,6 +589,21 @@ const RUN = {
     /* README rows release.mjs could NOT check are a human's to read — echoed, never blocking. */
     const prose = r.out.split('\n').filter((l) => /README|prose|cannot|can't/i.test(l));
     for (const l of prose.slice(0, 12)) log(st, `  readme: ${l.trim()}`);
+    /* MTX-2b · the fold's own record, read in the tree that cut it. The deletions are unstaged here,
+       so a bare `git diff` reads them against this worktree's HEAD, which is `origin/main`. */
+    const planned = Array.isArray(st.names) ? st.names.slice().sort() : [];
+    const folded = foldedNames(must('git', ['diff', '--name-only', '--diff-filter=D', '--', 'changes/'], { cwd: st.worktree }));
+    if (!folded.length) throw new Error(`release.mjs stamped v${v} and pruned no changeset in ${st.worktree} — the fold left no record, so the PR body can name no set`);
+    const drift = nameDrift(planned, folded);
+    st.names = folded;
+    st.n = folded.length;
+    if (drift.plannedOnly.length || drift.foldedOnly.length) {
+      log(st, `changesets: the plan read ${planned.length} in the primary checkout, the fold consumed ${folded.length} here — the PR body names the fold`);
+      if (drift.plannedOnly.length) log(st, `  planned, not folded: ${drift.plannedOnly.join(', ')}`);
+      if (drift.foldedOnly.length) log(st, `  folded, not planned: ${drift.foldedOnly.join(', ')}`);
+    } else {
+      log(st, `changesets: ${folded.length} folded, and the plan named the same set`);
+    }
     log(st, `stamped v${v}`);
   },
   build(st) {
@@ -721,15 +771,34 @@ const RUN = {
     attachAssets(st, tag, st.mergeSha, st.to);
   },
   cleanup(st) {
+    /* MTX-2b · `wt-done` refusing is deliberate (the header: "refuses if in use — reported, not
+       forced"). What was absent is the OUTCOME: the exit code reached the log line's text or nothing,
+       an empty output left the line as `wt-done: `, and `--status` then showed the step done with
+       `failed` null. The state now carries the code, so a worktree this run did not remove is
+       readable without the log. */
     const r = sh('node', ['tools/wt-done.mjs', st.worktree], { cwd: ROOT });
-    log(st, `wt-done: ${(r.out + r.err).trim().split('\n').pop()}`);
+    const last = (r.out + r.err).trim().split('\n').pop();
+    st.worktreeRemoved = r.code === 0;
+    log(st, r.code === 0 ? `wt-done: ${last || '(no output)'}` : `wt-done REFUSED (exit ${r.code}), ${st.worktree} stays: ${last || '(no output)'}`);
+    /* MTX-2b · the ff below reads `origin/main`, and nothing in this step refreshed it. A stale
+       remote-tracking ref made the merge a no-op that returned 0, and the log then read
+       "fast-forwarded". The fetch is what makes the next line true. */
+    const fe = sh('git', ['fetch', '-q', 'origin', 'main'], { cwd: ROOT });
+    if (fe.code !== 0) log(st, `origin/main NOT refreshed (fetch exit ${fe.code}): ${fe.err.trim().slice(0, 120)}`);
     /* ff the primary checkout only when it is on main with no tracked modifications. Untracked files
        are someone's and are left alone; git refuses on its own if a merge would collide with one. */
     const onMain = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT }).out.trim() === 'main';
     const tracked = classifyStatus(sh('git', ['status', '--porcelain'], { cwd: ROOT }).out);
     if (onMain && !tracked.add.length && !tracked.del.length && !tracked.other.length) {
       const ff = sh('git', ['merge', '-q', '--ff-only', 'origin/main'], { cwd: ROOT });
-      log(st, ff.code === 0 ? 'primary checkout fast-forwarded to origin/main' : `primary checkout NOT synced: ${ff.err.trim().slice(0, 120)}`);
+      log(
+        st,
+        ff.code !== 0
+          ? `primary checkout NOT synced: ${ff.err.trim().slice(0, 120)}`
+          : fe.code === 0
+            ? 'primary checkout fast-forwarded to origin/main'
+            : 'primary checkout merged a remote-tracking ref this step could not refresh'
+      );
     } else {
       log(st, 'primary checkout left alone (not on main, or carries tracked changes)');
     }
@@ -939,6 +1008,18 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   ok(/Fleet-Session: Kestrel/.test(_pb), 'the Fleet-Session trailer survives — also required by the same gate');
   ok(prBody('2.11.0', 'minor', 0, 'Kestrel', []).split('\n')[0].startsWith('Rule 0:'), 'CONTROL · a zero-changeset body still opens with the line');
   ok(parsePlan('DRY RUN: 2.10.0 → 2.11.0 (minor)\n\nWould consume: a.md, b.md\n').names.length === 2, 'parsePlan keeps the changeset NAMES, not just the count');
+  /* MTX-2b · the published set is the fold's own record. `foldedNames` reads the deletions
+     `release.mjs` left in the worktree, and `nameDrift` names both directions of a disagreement. */
+  const _fd = foldedNames('changes/b.md\nchanges/a.md\nchanges/README.md\nchanges/.keep.md\ntools/x.mjs\n');
+  ok(_fd.length === 2 && _fd[0] === 'a.md' && _fd[1] === 'b.md', 'foldedNames reads the deleted changesets, sorted, with the changes/ prefix stripped');
+  ok(foldedNames('changes/README.md\nchanges/_draft.md\n').length === 0, "CONTROL · a README or a dot file under changes/ is not a changeset — release.mjs's own predicate");
+  ok(foldedNames('').length === 0 && foldedNames(null).length === 0, 'CONTROL · no deletions reads as an EMPTY set, which the stamp step refuses rather than publishes');
+  const _dr = nameDrift(['a.md', 'c.md'], ['a.md', 'b.md']);
+  ok(_dr.plannedOnly.length === 1 && _dr.plannedOnly[0] === 'c.md', 'nameDrift names a planned changeset the fold never consumed');
+  ok(_dr.foldedOnly.length === 1 && _dr.foldedOnly[0] === 'b.md', '…and a folded changeset the plan never saw — the case that published a wrong set');
+  const _agree = nameDrift(['a.md', 'b.md'], ['b.md', 'a.md']);
+  ok(_agree.plannedOnly.length === 0 && _agree.foldedOnly.length === 0, 'CONTROL · the same set in another order is NO drift');
+  ok(nameDrift(undefined, ['a.md']).foldedOnly.length === 1, 'CONTROL · a plan that carried no names reads the whole fold as unplanned, never as agreement');
   // plan parse
   const plan = parsePlan('DRY RUN: 2.10.0 → 2.11.0 (minor)\n\n## [2.11.0]\n\nWould consume: a.md, b.md, c.md\n');
   ok(plan && plan.to === '2.11.0' && plan.level === 'minor' && plan.n === 3, 'plan parsed from release.mjs --dry-run');
