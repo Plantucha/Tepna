@@ -3874,13 +3874,19 @@ def stall_verdict(last_changes, now, grace, streams, silent_before) -> tuple[str
     return "teardown", stalled, silent if live else frozenset()
 
 
-def _current_night(captures: str, settle_sec: float) -> str | None:
+def _current_night(captures: str, settle_sec: float, *, capturing_only: bool = False) -> str | None:
     """Which night is 'now' for a reader (QC) — the one still being CAPTURED, keyed on file activity not
     the wall clock (see _NIGHT_SETTLE_S). The newest ACTIVE night if any device is writing; otherwise the
     newest night on disk (an idle box between sessions still wants to report on last night, not on an
-    empty _now()-dated folder that no one has created). None only when captures/ holds no night at all."""
+    empty _now()-dated folder that no one has created). None only when captures/ holds no night at all.
+
+    🔴 A WRITER PASSES `capturing_only` AND TAKES None. Both fallbacks below answer "report on
+    last night", which is right for a READER and wrong for anything that files a row: a stall sampled
+    while no device wrote went into the newest FINISHED night, and that write then kept the finished
+    night active (board 14000, 2026-12-07). With `capturing_only` the answer is the active folder holding
+    the newest capture file, or None — never a lexical fallback, and never an idle box's last night."""
     active = diskguard.active_nights(captures, settle_sec)
-    if active:
+    if active or capturing_only:
         # NOT max(active) — THE LEXICALLY-NEWEST ACTIVE FOLDER CAN HOLD NO DATA. active_nights returns a
         # SET precisely because a cross-midnight session leaves TWO folders active (its own docstring
         # says so), and at 00:00 the LINK/CLOCK sidecars roll into a fresh date dir while every sensor
@@ -3897,7 +3903,7 @@ def _current_night(captures: str, settle_sec: float) -> str | None:
         withdata = [(m, n) for m, n in by_data if m is not None]
         if withdata:
             return max(withdata)[1]
-        return max(active)
+        return None if capturing_only else max(active)
     nights = diskguard.list_nights(captures)
     return nights[-1] if nights else None
 
@@ -11821,38 +11827,55 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # each costs a full audit and composition in this process (+311..+605 MB peak, measured on vigil
             # 2026-10-12), so a deploy that touches the judge works through the window one night per tick.
             rejudge = int(lcfg.get("rejudge_per_poll", 1))
-            jobs: "list[dict]" = []
-            for night in nights[-int(lcfg.get("max_nights", 31)) :]:
-                nd = os.path.join(captures, night)
-                vpath = os.path.join(nd, loss_audit.VERDICT_NAME)
-                # THE NIGHT'S DATA, NOT THE NIGHT'S DIRECTORY. `nightqc.newest_data_mtime` ranks
-                # DEVICE-CAPTURE files only and excludes sidecars deliberately — its docstring says
-                # that exclusion is the whole point. A directory-wide max counts every marker any
-                # other actor writes, and the archive mirror writes `.archived` per night on every
-                # verified push: measured on vigil 2026-09-23, that marker made **12 settled nights**
-                # read as "changed" on every 30-minute poll, re-reading ~1.9 GB of H10 ECG alone
-                # (more with the other devices), re-running a journal subprocess per device, and
-                # rewriting 24 files — forever, for nights whose data had not moved in days. The
-                # docstring above already promised "the night's PRIMARY files"; this is the code
-                # doing what it said.
+            window = nights[-int(lcfg.get("max_nights", 31)) :]
+            # WHICH NIGHTS CARRY A VERDICT NEWER THAN THEIR OWN DATA. The stat pair below is the
+            # whole test, and the nights it names are the only ones a re-judge can move.
+            #
+            # THE NIGHT'S DATA, NOT THE NIGHT'S DIRECTORY. `nightqc.newest_data_mtime` ranks
+            # DEVICE-CAPTURE files only and excludes sidecars deliberately — its docstring says
+            # that exclusion is the whole point. A directory-wide max counts every marker any
+            # other actor writes, and the archive mirror writes `.archived` per night on every
+            # verified push: measured on vigil 2026-09-23, that marker made **12 settled nights**
+            # read as "changed" on every 30-minute poll, re-reading ~1.9 GB of H10 ECG alone
+            # (more with the other devices), re-running a journal subprocess per device, and
+            # rewriting 24 files — forever, for nights whose data had not moved in days. The
+            # docstring above already promised "the night's PRIMARY files"; this is the code
+            # doing what it said.
+            fresh: "dict[str, bool]" = {}
+            for night in window:
+                vpath = os.path.join(captures, night, loss_audit.VERDICT_NAME)
                 newest = _settled[night]  # measured for the eligibility test above; a float by construction
-                # audit only when the night's DATA changed since the last audit (otherwise it stands) — or when
-                # the code that judged it has changed since, within this poll's re-judge budget
-                why = None
-                current = os.path.exists(vpath) and os.path.getmtime(vpath) >= newest
-                if current and rejudge > 0:
-                    why = await asyncio.to_thread(solid_night.rejudge_why, nd, commit, cfg.get("devices", []))
-                    if why:
-                        rejudge -= 1
-                        current = False
-                        log.info("solid-night: %s — %s", night, why)
+                fresh[night] = os.path.exists(vpath) and os.path.getmtime(vpath) >= newest
+            # 🔴 AND THE BUDGET GOES TO THE BEST NIGHT, NEVER TO THE FIRST ONE IN THE WINDOW. The window
+            # walks oldest first, so spending the budget in walk order put the NEWEST night — the one a
+            # reader asks about — behind up to 30 older nights, about 14 h at a 30-minute poll (board
+            # 13976, 2026-12-07). `solid_night.rejudge_order` ranks them newest first, and a stored
+            # UNKNOWN or FAIL ahead of a PASS. The jobs below keep the WINDOW order, because the audit
+            # order of a fresh night is not what this fixes.
+            why_of: "dict[str, str]" = {}
+            _judgeable = [n for n in window if fresh[n]]
+            for night in await asyncio.to_thread(solid_night.rejudge_order, captures, _judgeable):
+                if rejudge <= 0:
+                    break
+                why = await asyncio.to_thread(
+                    solid_night.rejudge_why, os.path.join(captures, night), commit, cfg.get("devices", [])
+                )
+                if why:
+                    rejudge -= 1
+                    fresh[night] = False
+                    why_of[night] = why
+                    log.info("solid-night: %s — %s", night, why)
+            jobs: "list[dict]" = []
+            for night in window:
+                nd = os.path.join(captures, night)
+                current = fresh[night]
                 # NOTHING TO DO IS NOT A JOB. A box carrying 14 settled nights polls every 30 minutes
                 # and on almost every poll has no work at all; discovering that must not cost a spawn.
                 # Two stats answer it here. A night that WILL be audited always makes a job, because the
                 # audit is what moves the gate the verdict reads — which is why the child re-reads it.
                 if current and not qc_child.compose_due(nd):
                     continue
-                jobs.append({"dir": nd, "night": night, "audit": not current, "why": why})
+                jobs.append({"dir": nd, "night": night, "audit": not current, "why": why_of.get(night)})
             # 🔴 ONE CHILD FOR THE WHOLE POLL, and the heavy calls live in it. Each of these nights cost
             # this process +311..+605 MB of peak (vigil 2026-10-12) for a full audit and composition,
             # and a peak taken in the daemon is a peak the daemon keeps: glibc returns a 64 MB arena to
@@ -13986,25 +14009,30 @@ def _stall_sink(captures: str, settle_s: float):
 
     ⚠️ A STALL WITH NOWHERE TO FILE IT STILL REACHES THE JOURNAL. Before the first night directory
     exists there is no file to append to, and a sampler that returned quietly there would lose exactly
-    the stalls that happen during start-up — the ones with the most threads doing first-time work."""
+    the stalls that happen during start-up — the ones with the most threads doing first-time work.
+
+    It asks for a CAPTURING night and files nothing without one. A night a device still writes is the
+    only night a stall belongs to. An idle box filed its stalls into the newest finished night, and that
+    write kept the finished night active, so the rows and the folder disagreed (board 14000)."""
 
     def _sink(row: dict) -> None:
         names = stallsampler.thread_names(row)
-        night = _current_night(captures, settle_s)
+        night = _current_night(captures, settle_s, capturing_only=True)
         if night is None:
             log.warning(
-                "stall sampler: %.0f ms stall and NO night dir to file it in — threads: %s",
+                "stall sampler: %.0f ms stall and NO night dir is CAPTURING, so the journal holds it — threads: %s",
                 row["lag_ms"],
                 names,
             )
             return
-        with open(os.path.join(captures, night, "STALLS.jsonl"), "a", encoding="utf-8") as fh:
+        with open(os.path.join(captures, night, loss_audit.STALLS_FILE), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, separators=(",", ":")) + "\n")
         log.warning(
-            "stall sampler: %.0f ms stall over %d sample(s) filed in %s/STALLS.jsonl — threads: %s",
+            "stall sampler: %.0f ms stall over %d sample(s) filed in %s/%s — threads: %s",
             row["lag_ms"],
             row["samples"],
             night,
+            loss_audit.STALLS_FILE,
             names,
         )
 

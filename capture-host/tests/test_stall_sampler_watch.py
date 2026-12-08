@@ -17,6 +17,7 @@ import asyncio
 import json
 import os
 import threading
+import time
 
 import pytest
 import yaml
@@ -101,11 +102,24 @@ def test_STOP_ALREADY_SET_still_arms_and_joins_rather_than_leaving_a_thread_behi
     assert "stopped after 0 row(s)" in " ".join(r.getMessage() for r in caplog.records)
 
 
+def _capturing(captures, name, *, age_s=0.0):
+    """A night folder a DEVICE is writing: one capture file, `age_s` old. The sink asks for a capturing
+    night, and `nightqc.newest_data_mtime` counts capture files only, so a sidecar will not do."""
+    d = captures / name
+    d.mkdir(parents=True)
+    f = d / ("Polar_H10_1_%s220000_ECG.txt" % name.replace("-", ""))
+    f.write_text("Phone timestamp;x\n2026-10-12T22:00:00.000;1\n")
+    if age_s:
+        t = time.time() - age_s
+        os.utime(str(f), (t, t))
+    return d
+
+
 def test_the_sink_files_ONE_JSON_LINE_in_the_nights_own_STALLS_jsonl(tmp_path, caplog):
     captures = tmp_path / "captures"
-    (captures / "2026-10-12").mkdir(parents=True)
+    _capturing(captures, "2026-10-12")
     with caplog.at_level("WARNING"):
-        sink = capture._stall_sink(str(captures), 0.0)
+        sink = capture._stall_sink(str(captures), 600.0)
         sink(_row())
         sink(_row(lag=900.0, samples=1))
     lines = (captures / "2026-10-12" / "STALLS.jsonl").read_text(encoding="utf-8").splitlines()
@@ -121,10 +135,10 @@ def test_the_night_is_resolved_PER_ROW_because_the_watch_OUTLIVES_the_night_boun
     """A watch armed at 21:00 is still running when the next night's directory appears. A path captured
     at arm time would file every later stall into the night that has already ended."""
     captures = tmp_path / "captures"
-    (captures / "2026-10-12").mkdir(parents=True)
-    sink = capture._stall_sink(str(captures), 0.0)
+    _capturing(captures, "2026-10-12", age_s=30.0)
+    sink = capture._stall_sink(str(captures), 600.0)
     sink(_row())
-    (captures / "2026-10-13").mkdir()
+    _capturing(captures, "2026-10-13")  # the next night's first capture file: newer data, same settle window
     sink(_row(lag=700.0))
     assert len((captures / "2026-10-12" / "STALLS.jsonl").read_text().splitlines()) == 1
     assert len((captures / "2026-10-13" / "STALLS.jsonl").read_text().splitlines()) == 1
@@ -137,11 +151,27 @@ def test_a_stall_with_NO_NIGHT_DIR_still_reaches_the_JOURNAL_and_writes_nothing(
     captures = tmp_path / "captures"
     captures.mkdir()
     with caplog.at_level("WARNING"):
-        capture._stall_sink(str(captures), 0.0)(_row())
+        capture._stall_sink(str(captures), 600.0)(_row())
     msgs = " ".join(r.getMessage() for r in caplog.records)
-    assert "NO night dir" in msgs and "16000 ms" in msgs, msgs
+    assert "NO night dir is CAPTURING" in msgs and "16000 ms" in msgs, msgs
     assert "loss_poller" in msgs, "and it still names the thread it sampled"
     assert list(captures.iterdir()) == []
+
+
+def test_a_stall_on_an_IDLE_BOX_goes_to_the_JOURNAL_and_NEVER_into_a_FINISHED_night(tmp_path, caplog):
+    """Board 14000, 2026-12-07. The sink used to take the reader's fallback — "the newest night on disk" —
+    so an idle box filed its stalls into a night that had ended hours earlier. The row then kept that
+    finished night ACTIVE, which held it off the archive and the prune list.
+
+    Measured on vigil: every night folder's rows carried dates from other nights. A stall belongs to the
+    night a device is writing, and an idle box has none, so the journal is the whole answer."""
+    captures = tmp_path / "captures"
+    _capturing(captures, "2026-10-12", age_s=4 * 3600.0)  # settled hours ago: the box records nothing now
+    with caplog.at_level("WARNING"):
+        capture._stall_sink(str(captures), 600.0)(_row())
+    msgs = " ".join(r.getMessage() for r in caplog.records)
+    assert "NO night dir is CAPTURING" in msgs and "16000 ms" in msgs, msgs
+    assert not (captures / "2026-10-12" / "STALLS.jsonl").exists(), "a finished night takes no row"
 
 
 def test_the_sink_survives_a_row_whose_STACKS_ARE_NULL(tmp_path, caplog):

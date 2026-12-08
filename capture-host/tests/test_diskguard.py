@@ -64,6 +64,23 @@ def test_active_nights_flags_only_recently_written(tmp_path):
     assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}
 
 
+def test_a_STALLS_row_filed_INTO_a_night_is_NOT_night_activity(tmp_path):
+    """Board 14000, 2026-12-07. The stall sampler files a row into the night it sampled, so counting that
+    write as activity made the write its own evidence: one row kept a FINISHED night active, which kept
+    it off the archive and the prune list, and the next stall landed in the same finished night.
+
+    The set is pinned to the audit side's own constant, because diskguard imports nothing from there."""
+    import loss_audit
+
+    assert diskguard.NOT_ACTIVITY == frozenset({loss_audit.STALLS_FILE})
+    cap = tmp_path / "captures"
+    _mk_nights(str(cap), ["2026-07-18", "2026-07-19"])
+    (cap / "2026-07-18" / loss_audit.STALLS_FILE).write_text('{"lag_ms":900}\n')
+    (cap / "2026-07-19" / "live.txt").write_text("x")
+    now = os.path.getmtime(cap / "2026-07-19" / "live.txt") + 1
+    assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}
+
+
 def test_active_nights_cross_midnight_returns_both(tmp_path):
     cap = tmp_path / "captures"
     _mk_nights(str(cap), ["2026-07-18", "2026-07-19"])

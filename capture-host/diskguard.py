@@ -60,6 +60,14 @@ def list_nights(captures_dir: str) -> list[str]:
     return sorted(n for n in entries if _NIGHT_RE.match(n) and os.path.isdir(os.path.join(captures_dir, n)))
 
 
+#: Night-directory names that are the BOX TALKING ABOUT ITSELF, never capture activity. A stall row is
+#: filed INTO the night it was sampled in, so counting that write as activity let one row keep a
+#: FINISHED night active, and the next stall then landed in the same finished night (board 14000,
+#: 2026-12-07). A test pins this set equal to `loss_audit.STALLS_FILE`: diskguard is the bottom of the
+#: import order and reads nothing from the audit side.
+NOT_ACTIVITY = frozenset({"STALLS.jsonl"})
+
+
 def active_nights(captures_dir: str, settle_sec: float, _now=time.time) -> set[str]:
     """Night dirs still being WRITTEN — any file modified within `settle_sec`. This is the anchor a
     24/7 daemon needs at midnight: a session that started before midnight keeps appending to its
@@ -80,6 +88,8 @@ def active_nights(captures_dir: str, settle_sec: float, _now=time.time) -> set[s
         d = os.path.join(captures_dir, n)
         try:
             for f in os.listdir(d):
+                if f in NOT_ACTIVITY:
+                    continue  # the box writing about the night is not the night being written
                 p = os.path.join(d, f)
                 if os.path.isfile(p) and (now - os.path.getmtime(p)) < settle_sec:
                     out.add(n)
