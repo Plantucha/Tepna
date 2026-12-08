@@ -1303,3 +1303,120 @@ def test_a_session_tail_must_be_exactly_six_digits():
 def test_the_start_tlv_tokenizer_ends_on_a_value_with_no_bytes_left_instead_of_raising():
     """A count that promises a value, then nothing: the setting stays, empty, and no StopIteration escapes."""
     assert psv._settings_from_start(bytes([0x02, 0x01, 0x00, 0x01])) == {"rate_hz": []}
+
+
+def test_an_unanswered_settings_query_is_named_in_the_record(monkeypatch):
+    """∅ An unanswered get_settings parsed to `{}` and the fixed START went out unnamed (Magpie #13758)."""
+    _patch_link(monkeypatch, _Verity(silent={0x01}))
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["start_source"] == "fixed table: the settings query got no reply"
+    assert bytes.fromhex(out["record"]["start_cmd"]) == pmd.as_offline(pmd.START[PPG])
+
+
+def test_an_answered_settings_query_is_named_as_negotiated(monkeypatch):
+    _patch_link(monkeypatch, _Verity())
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["start_source"] == "negotiated from the settings the device answered"
+
+
+def test_an_unanswered_status_read_is_none_never_nothing_active():
+    assert psv._states(None) is None
+    assert psv._states(bytes([0xF0, 0x05, 0xFF, 0x00, 0x00, (pmd.OFFLINE_ACTIVE << 6) | PPG])) == {"ppg": "offline"}
+
+
+# ══ phase 3 · what the record publishes (mutation gate on #7435) ═══════════════════════════════════════
+
+
+def test_the_record_names_its_measurement_its_hold_and_an_empty_status_before(monkeypatch):
+    _patch_link(monkeypatch, _Verity())
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    rec = out["record"]
+    assert (rec["measurement"], rec["requested_seconds"]) == ("ppg", 0.01)
+    assert rec["status_before"] == {}, "an ANSWERED read with nothing active is {}, never None"
+
+
+def test_a_state_outside_the_name_table_is_published_raw_never_dropped(monkeypatch):
+    """`ACTIVE_NAME.get(s, s)`: a state the table cannot name is shown as its number, not as None."""
+    monkeypatch.setattr(psv.pmd, "ACTIVE_NAME", {})
+    assert psv._states(bytes([0xF0, 0x05, 0xFF, 0x00, 0x00, (pmd.OFFLINE_ACTIVE << 6) | PPG])) == {"ppg": 2}
+    _patch_link(monkeypatch, _Verity(stop_works=False))
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["status_during"] == {"ppg": 2}
+    assert out["record"]["status_after"] == {"ppg": 2}
+
+
+def test_a_state_the_table_names_is_published_by_its_name_after_the_stop(monkeypatch):
+    _patch_link(monkeypatch, _Verity(stop_works=False))
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["status_after"] == {"ppg": "offline"}
+
+
+def test_the_start_stamp_is_read_on_the_UTC_clock(monkeypatch):
+    seen = []
+
+    class _Clock:
+        @staticmethod
+        def now(tz=None):
+            seen.append(tz)
+            return _dt.datetime(2026, 1, 2, 3, 4, 5, tzinfo=tz)
+
+    monkeypatch.setattr(
+        psv, "_dt", _types.SimpleNamespace(datetime=_Clock, timezone=_dt.timezone, timedelta=_dt.timedelta)
+    )
+    _patch_link(monkeypatch, _Verity())
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert seen == [_dt.timezone.utc], "the stamp is host UTC, never the local zone"
+    assert out["record"]["host_utc_start"] == "2026-01-02T03:04:05"
+
+
+class _StartReply(_Verity):
+    def __init__(self, reply):
+        super().__init__()
+        self.start_reply = reply
+
+    def _answer(self, data):
+        if data[0] == 0x02:
+            return self.start_reply
+        return _Verity._answer(self, data)
+
+
+def test_the_start_ack_status_is_byte_3_of_a_reply_of_at_least_4_bytes(monkeypatch):
+    _patch_link(monkeypatch, _StartReply(bytes([0xF0, 0x02, PPG, 0x00])))
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["start_ack"] == "ok", "four bytes carry the status at index 3"
+    _patch_link(monkeypatch, _StartReply(bytes([0xF0, 0x02, PPG])))
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["start_ack"] == "no_response", "three bytes carry no status"
+
+
+def test_an_unknown_start_status_is_named_by_its_code(monkeypatch):
+    _patch_link(monkeypatch, _Verity(start_status=0x7F))
+    out = {}
+    _run(psv.phase_record("AA:BB", None, PPG, 0.01, out))
+    assert out["record"]["start_ack"] == "unknown_0x7f"
+
+
+def test_the_recording_link_goes_to_the_asked_address_on_the_asked_adapter(monkeypatch):
+    seen = {}
+    dev = _Verity()
+
+    async def find(a, timeout=0):
+        seen.setdefault("addr", a)
+        return object()
+
+    def mk(_d, **kw):
+        seen.setdefault("kw", kw)
+        return dev
+
+    monkeypatch.setattr(psv.BleakScanner, "find_device_by_address", find)
+    monkeypatch.setattr(psv, "BleakClient", mk)
+    _run(psv.phase_record("AA:BB", "hci1", PPG, 0.01, {}))
+    assert seen == {"addr": "AA:BB", "kw": {"bluez": {"adapter": "hci1"}}}

@@ -587,6 +587,26 @@ DEFAULT_RANGE = {GYRO: 2000, MAG: 50}  # dps / gauss — the Verity's own offer;
 DEFAULT_RESOLUTION_BITS = 16
 
 
+def start_for_reply(meas: int, reply: bytes | None) -> tuple[bytes | None, str]:
+    """`(START command or None, how it was chosen)` from a get_settings reply that may be UNANSWERED.
+
+    ∅ AN UNANSWERED SETTINGS QUERY IS NOT AN EMPTY MENU. Both probes wrote
+    `parse_settings_response(await cp.send(...) or b"")`, so a query the device never answered parsed
+    to `{}`, `build_start({})` returned the fixed table, and the run published a START command with
+    nothing to say that the device had not been asked successfully. The command stays the same — the
+    fixed table is still the right fallback — and the second value says which of the three cases chose it.
+    """
+    if reply is None:
+        return START.get(meas), "fixed table: the settings query got no reply"
+    settings = parse_settings_response(reply)
+    built = build_start(meas, settings)
+    if built is None:
+        return START.get(meas), "fixed table: the answered settings built no start"
+    if not settings:
+        return built, "fixed table: the device answered with no settings menu"
+    return built, "negotiated from the settings the device answered"
+
+
 def axis_scale(meas: int, settings: dict[int, list[int]] | None = None) -> float:
     """Factor converting one raw PMD integer to the stream's physical unit — dps for GYRO, gauss for MAG,
     1.0 for every stream Polar already delivers in physical units. `settings` is a
