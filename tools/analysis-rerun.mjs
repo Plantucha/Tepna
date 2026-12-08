@@ -102,11 +102,18 @@ import { dirname, join } from 'node:path';
 import { cpus } from 'node:os';
 import { launch } from './pw-launch.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CKPT = join(ROOT, '.cache', 'analysis-rerun-checkpoint.json');
+/* THE TREE THIS RUN BUILDS, SWAPS AND JUDGES IS THE CALLER'S, NOT THIS FILE'S. Residue
+   `2026-11-04-a-verdict-gate-judges-the-checkout-it-lives-in-not-the-one-it-ran-from`. Run by
+   absolute path from a worktree, the line below would read the SHARED root: `gitIsClean(ROOT)` would
+   clear another work-unit's tree, `build-analysis.mjs` would rebuild its pages, the swap would move
+   its files, and the verdict would state all of that about a checkout the caller never named. The
+   default serves a library import, which must never refuse; the CLI run replaces it through
+   `judgeRootOrDie`. `CKPT` and `OUT` therefore resolve INSIDE `main`, after the replacement. */
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /* ── the inventory, READ from the pages (see §2.1) ═══════════════════════════════════════════ */
 export const TOOLS = [
@@ -367,6 +374,7 @@ export function gitIsClean(root) {
 }
 
 async function main(argv) {
+  const CKPT = join(ROOT, '.cache', 'analysis-rerun-checkpoint.json');
   /* Refuse a token nobody reads BEFORE a single tool is rebuilt or re-run. This one is the expensive
      case: a `--paper-scale` run is budgeted in HOURS (`--timeout-min` defaults to 120 under it), so a
      mistyped flag does not fail fast — it spends the afternoon computing the wrong configuration and
@@ -914,6 +922,8 @@ function selftest() {
   A('source: the published entry carries the untested-comparison marker', self.includes('compared' + 'AgainstPaper: COMPARISON_UNTESTED'));
   A('source: the record is published THROUGH the normaliser, so no path can publish an unmarked entry', self.includes('tools: with' + 'ComparisonNote(ck.done)'));
   A('source: no bare `return 0` remains at the end of main', !/\n  return 0;\n\}/.test(self));
+  A('source: the CLI run resolves the tree it judges through the shared wrapper, never from this file', self.includes('ROOT = judge' + 'RootOrDie(import.meta.url)'));
+  A('source: and the two examining-nothing branches stay outside that resolution, so neither can refuse', self.indexOf('--verdict' + '-sample') < self.indexOf('ROOT = judge' + 'RootOrDie'));
   A('source: the exit code comes from the shared status map, with SHORTFALL declared', self.includes('exitFor(verdict.status, { couldNotLook: true, failOn: [' + "'SHORTFALL'" + '] })'));
 
   console.log('\n' + (bad ? '✗ ' + bad + ' failed' : '✓ all ' + good + ' assertions passed'));
@@ -929,5 +939,11 @@ if (IS_CLI) {
        corpus or a page load. An empty record is NOT_RUN, which is the honest verdict for it. */
     console.log(JSON.stringify(recordVerdict({}, { out: null, paperScale: false }), null, 2));
     process.exit(0);
-  } else process.exit(await main(process.argv.slice(2)));
+  } else {
+    /* ADOPTED judgeRootOrDie (brief WRITE-ROOT §6.5). It stands HERE and not in the two branches
+       above: `--selftest` and `--verdict-sample` read this file and examine no tree, so neither may
+       refuse over a cwd. */
+    ROOT = judgeRootOrDie(import.meta.url);
+    process.exit(await main(process.argv.slice(2)));
+  }
 }
