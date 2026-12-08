@@ -599,9 +599,18 @@ def test_an_UNREADABLE_stat_file_nulls_majflt_and_NAMES_why_while_VmSwap_still_r
     assert isinstance(out["swap_kb"], int), "one absent counter does not take the other down"
 
 
-def test_a_STATUS_FILE_with_NO_VmSwap_line_says_so_rather_than_reporting_ZERO_SWAP():
-    """A kernel built with no swap support, or a cgroup that hides the field, must read as absent."""
-    out = ss.proc_faults(status_path="/proc/self/cmdline")
+def test_a_STATUS_FILE_with_NO_VmSwap_line_says_so_rather_than_reporting_ZERO_SWAP(tmp_path):
+    """A kernel built with no swap support, or a cgroup that hides the field, must read as absent.
+
+    THE FILE IS WRITTEN HERE, never borrowed from `/proc`. The first version passed
+    `/proc/self/cmdline`, whose bytes are this process's own argv, so the input was whatever
+    command happened to run the suite. The mutation gate names a class-method glob with
+    `U+01C1`, the ascii read of that argv raised `UnicodeDecodeError`, the reason read `VmSwap
+    unread` rather than absent, and mutmut's clean run died before it tested one mutant on PR
+    7507 (3 globs over `StallSampler`, 0 tested). A test owns its own input."""
+    status = tmp_path / "status"
+    status.write_text("Name:\tpython3\nVmRSS:\t    4096 kB\nThreads:\t2\n", encoding="ascii")
+    out = ss.proc_faults(status_path=str(status))
     assert out["swap_kb"] is None
     assert out["reason"] == "VmSwap absent from the status file"
     assert isinstance(out["majflt"], int)
