@@ -532,6 +532,13 @@ export function selftest() {
   ok(CR({ rangeFiles: 9 }).couldNotLook === false && CR({}).couldNotLook === false, 'CONTROL: neither a non-binding change nor an empty range claims it could not look');
   ok(CR({ captureWhy: 'git refused', rangeFiles: 7, scanned: 3, hitCount: 5 }).status === 'NOT_RUN', 'the refusal outranks every count, because a refused capture reports 0 of everything');
   ok(exitFor('FAIL', false) === 1, 'FAIL exits 1 — it looked and a rule failed');
+  /* Shrike 433: the range capture is the second source of a refusal. */
+  const OK = { ok: true, why: null };
+  ok(refusalOf(OK, { ok: false, why: 'range refused' }) === 'range refused', 'a refused range capture is a refusal, never zero changed files');
+  ok(refusalOf({ ok: false, why: 'diff refused' }, { ok: false, why: 'range never ran' }) === 'diff refused', 'the pathspec refusal keeps its own reason');
+  ok(refusalOf(OK, OK) === null, 'CONTROL: two answered captures carry no refusal');
+  const R433 = classifyRun({ captureWhy: refusalOf(OK, { ok: false, why: 'r' }), rangeFiles: 0, scanned: 0, hitCount: 0, base: 'B', head: 'H' });
+  ok(exitFor(R433.status, R433.couldNotLook) === 2, 'a refused range with an empty pathspec diff exits 2');
   ok(exitFor('NOT_RUN', true) === 2, 'a gate that could not look exits 2, never 0');
   ok(exitFor('NOT_RUN', false) === 0, 'an empty range is not a refusal, so it keeps 0 and a clean tree still passes `npm run check`');
   ok(exitFor('NOT_APPLICABLE', false) === 0 && exitFor('PASS', false) === 0, 'CONTROL: the two legitimate greens exit 0');
@@ -640,6 +647,20 @@ export function ratchet(count, baseline) {
  * @param {{captureWhy: string|null, rangeFiles: number, scanned: number, hitCount: number, base: string, head: string}} o
  * @returns {{status: string, reason: string|null, couldNotLook: boolean}}
  */
+/**
+ * PURE — the refusal that outranks every count, from BOTH captures. Shrike 433: the range capture
+ * (`git diff --name-only`) has its own refusal, and the old call passed only the pathspec one. So a
+ * refused range read as `rangeFiles = 0`, the run said "changed no file" as NOT_RUN, and it exited 0.
+ *
+ * @param {{ok: boolean, why: string|null}} cap
+ * @param {{ok: boolean, why: string|null}} rangeCap
+ * @returns {string|null}
+ */
+export function refusalOf(cap, rangeCap) {
+  if (!cap.ok) return cap.why;
+  return rangeCap.ok ? null : rangeCap.why;
+}
+
 export function classifyRun({ captureWhy, rangeFiles, scanned, hitCount, base, head }) {
   /* The refusal outranks every count, because a refused capture reports 0 of everything. */
   if (captureWhy) return { status: 'NOT_RUN', reason: captureWhy, couldNotLook: true };
@@ -728,7 +749,7 @@ function main() {
      and "there was no change" are different claims, and only the first is evidence. `--base HEAD` (the
      pre-push default) is the third. `classifyRun` keeps them apart and names the one that left the
      gate unable to look. */
-  const cls = classifyRun({ captureWhy: cap.ok ? null : cap.why, rangeFiles, scanned, hitCount: hits.length, base, head });
+  const cls = classifyRun({ captureWhy: refusalOf(cap, rangeCap), rangeFiles, scanned, hitCount: hits.length, base, head });
   const status = cls.status;
   if (asJson) {
     process.stdout.write(`${JSON.stringify(verdictOf({ status, scanned, excluded, citations, declared, patternNames: patterns.map((p) => p.name), hits, base, reason: cls.reason }), null, 1)}\n`);

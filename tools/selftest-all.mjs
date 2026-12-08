@@ -470,6 +470,8 @@ export function childrenFrom(results, nearMiss, ratchet) {
         status: 'UNKNOWN',
         why: ratchet.has(r.f) ? 'no parseable summary (ratcheted debt)' : 'no parseable summary and NOT in UNPARSEABLE_RATCHET'
       };
+    /* ∅ A SUMMARY THAT COUNTED ZERO tested nothing (Shrike 426). It is not a pass over an empty suite. */
+    if (r.n === 0) return { name: 'tools/' + r.f, provenance: 'summary', status: 'UNKNOWN', why: 'the summary counted 0 assertions, so nothing was tested' };
     return { name: 'tools/' + r.f, provenance: 'summary', status: 'PASS', n: r.n };
   });
   for (const f of nearMiss) kids.push({ name: 'tools/' + f, provenance: 'not-run', why: 'has a selftest discovery cannot reach' });
@@ -483,13 +485,17 @@ export function sweepVerdict(results, nearMiss, ratchet, { commit, commitReason,
   const paid = [...ratchet].filter((f) => results.some((r) => r.f === f && r.readable));
   let { status, reason, result } = agg;
   const assertions = results.reduce((a, r) => a + (r.ok && r.readable && r.n ? r.n : 0), 0);
+  /* The tools whose green summary carries no count. `assertions` sums the others, so it is a floor,
+     and this list names the tools it does not cover (Shrike 426). */
+  const uncounted = results.filter((r) => r.ok && r.readable && r.n == null).map((r) => r.f);
   if (result)
     result = {
       ...result,
       assertions,
+      uncounted,
       unratcheted,
       paid,
-      children: result.children.map((c, i) => ({ ...c, ...(children[i].n ? { n: children[i].n } : {}), ...(children[i].why ? { why: children[i].why } : {}) }))
+      children: result.children.map((c, i) => ({ ...c, ...(children[i].n !== undefined ? { n: children[i].n } : {}), ...(children[i].why ? { why: children[i].why } : {}) }))
     };
   /* THE RATCHET is the runner's own pre-stated criterion; a violation is FAIL by name even when every
      child is green — it is the only thing this script adds over the CI loop (see UNPARSEABLE_RATCHET). */
@@ -629,6 +635,16 @@ async function main() {
       const R3 = [ok('a.mjs', 3), ok('b.mjs', 4), ok('c.mjs', 5)];
       const green = sweepVerdict(R3, [], new Set(), AT);
       eq(green.status === 'PASS' && green.result.assertions === 12 && green.population.checked === 3, '§3d · every tool parsed ⇒ PASS, assertions summed');
+      /* Shrike 426: a zero count and a missing count are two different facts, and neither is a counted pass. */
+      const zero = sweepVerdict([ok('a.mjs', 3), ok('z.mjs', 0)], [], new Set(), AT);
+      eq(zero.status === 'UNKNOWN' && /counted 0 assertions/.test(JSON.stringify(zero.result.children)), '426 · a summary that counted 0 assertions is UNKNOWN, never PASS');
+      const nocount = sweepVerdict([ok('a.mjs', 3), ok('g.mjs', null)], [], new Set(), AT);
+      eq(nocount.result.uncounted.length === 1 && nocount.result.uncounted[0] === 'g.mjs' && nocount.result.assertions === 3, '426 · a green tool with no count is named outside the assertion total');
+      eq(
+        nocount.result.children.some((c) => c.name === 'tools/g.mjs' && c.n === null),
+        '426 · its child carries n: null, not a dropped key'
+      );
+      eq(green.result.uncounted.length === 0, '426 CONTROL · every tool counted ⇒ nothing uncounted');
       eq(
         green.result.children.every((c) => c.provenance === 'summary' && c.n),
         '§3d · children carry provenance summary and their count'
@@ -873,7 +889,10 @@ async function main() {
       }
     } else {
       total += r.n || 0;
-      out(`  ✓ tools/${r.f}${r.n ? '  ' + r.n + ' assertions' : '  green'}${slow(r)}`);
+      if (r.n === 0) {
+        warned++;
+        out(`  ⚠ tools/${r.f}  green (exit 0), but its summary counted 0 assertions — nothing was tested${slow(r)}`);
+      } else out(`  ✓ tools/${r.f}${r.n ? '  ' + r.n + ' assertions' : '  green, no count'}${slow(r)}`);
     }
   }
   for (const f of nearMiss) {
@@ -888,8 +907,9 @@ async function main() {
   for (const f of unratcheted) {
     out(`  → tools/${f}: end its selftest with \`all <N> selftests passed\` (see box-sample.mjs)`);
   }
+  const uncountedN = results.filter((r) => r.ok && r.readable && r.n == null).length;
   out(
-    `\n${failed || nearMiss.length ? `✗ ${failed} tool selftest(s) FAILED${nearMiss.length ? `, ${nearMiss.length} unreachable` : ''}` : `✓ ${results.length} tools, ${total}+ assertions — all green`}${warned ? `  (${warned} green but unparseable)` : ''}`
+    `\n${failed || nearMiss.length ? `✗ ${failed} tool selftest(s) FAILED${nearMiss.length ? `, ${nearMiss.length} unreachable` : ''}` : `✓ ${results.length} tools, ${total}+ assertions — all green`}${warned ? `  (${warned} green but unparseable or counted 0)` : ''}${uncountedN ? `  (${uncountedN} green with no count, outside the total)` : ''}`
   );
   if (JSON_OUT) console.log(JSON.stringify(sweepVerdict(results, nearMiss, UNPARSEABLE_RATCHET)));
   /* THE EXIT CODE STAYS — the shell and CI read it until the consumer reads the object (§3d). */

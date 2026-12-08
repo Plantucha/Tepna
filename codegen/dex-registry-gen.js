@@ -251,14 +251,29 @@
     var input = args[0];
     var oi = args.indexOf('--output');
     var output = oi >= 0 ? args[oi + 1] : null;
+    /* --check <file>: compare in-process and exit 1 on a difference. Shrike 425 A2: the old
+       `gen | cmp - file` in package.json read only cmp's status, so a generator exit was lost. */
+    var ci = args.indexOf('--check');
+    var check = ci >= 0 ? args[ci + 1] : null;
+    if (ci >= 0 && !check) {
+      console.error('--check needs the committed file to compare against');
+      process.exit(2);
+    }
     if (!input) {
-      console.error('usage: node dex-registry-gen.js <manifest.json> [--output <file>]');
+      console.error('usage: node dex-registry-gen.js <manifest.json> [--output <file> | --check <file>]');
       process.exit(1);
     }
     var manifest = JSON.parse(fs.readFileSync(input, 'utf8'));
     var res = generateRegistry(manifest);
     if (res.conflicts.length) console.error('⚠ alias conflicts skipped: ' + res.conflicts.join('; '));
-    if (output) {
+    if (check) {
+      var committed = fs.readFileSync(check, 'utf8');
+      if (committed !== res.source) {
+        console.error('✗ ' + check + ' differs from the generator output — re-run with --output ' + check);
+        process.exit(1);
+      }
+      console.log('✓ ' + check + ' matches the generator output (' + res.metricCount + ' metrics)');
+    } else if (output) {
       fs.writeFileSync(output, res.source);
       console.log('wrote ' + output + ' (' + res.metricCount + ' metrics)');
     } else process.stdout.write(res.source);
