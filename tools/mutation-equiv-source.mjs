@@ -41,11 +41,12 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { draftableShape, functionSpan, lineShape, parseAssignment, recordedLineState, splitKey } from './mutation-key-core.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** The closed set of answers. A class outside it is a bug, not a new case. */
-export const CLASSES = ['truthiness-equivalent', 'write-only', 'observable', 'expression-initialiser', 'publishes-own-field', 'not-an-initialiser', 'undecided', 'unresolved'];
+export const CLASSES = ['truthiness-equivalent', 'write-only', 'observable', 'expression-initialiser', 'publishes-own-field', 'not-an-initialiser', 'undecided', 'unreadable', 'unresolved'];
 
 /** The two classes that are PROOFS of equivalence — the only ones a closure may rest on. */
 export const PROVEN_EQUIVALENT = ['truthiness-equivalent', 'write-only'];
@@ -253,6 +254,33 @@ export function publishedFields(raw, reads, name) {
   return out;
 }
 
+/* ── 4b · THE READS THIS READER CANNOT SEE ─────────────────────────────────────
+   A PROOF says NO read of the name can distinguish the two values, and `readContexts` reads MASKED
+   text inside one span. Five Python constructs read a function local through a string that masking
+   blanked, so a `write-only` proof can rest on text this reader never examined — report 457.1 names
+   the shape (`globals()['quiet']`, `exec("…quiet…")`). The scan reads the MASKED lines, because a
+   comment that merely spells `eval(` is prose and refusing on it would cost a fixture for nothing.
+   `getattr`/`setattr`/`__dict__` stay OUT for the same reason: they reach an attribute, never a
+   local. The header's asymmetry decides the direction — a false equivalence deletes a real test
+   obligation, so an opaque read REFUSES rather than proving. */
+export const OPAQUE_READERS = ['eval(', 'exec(', 'locals()', 'globals()', 'vars()'];
+
+/* ⚠ THE NAME MUST BE THE BUILTIN, so each token carries a left flank. `asyncio.create_subprocess_exec(`
+   holds the text `exec(` and spawns a process — it reads no local, and 11 of the 12 capture-host
+   modules whose text matches these five tokens matched only that call. A substring test would refuse
+   a proof over every one of them, which is the cost the header says a missed equivalence must not
+   carry. An attribute call (`obj.eval(`) is not the builtin either, so the dot is in the flank. */
+const OPAQUE_RE = OPAQUE_READERS.map((tok) => ({ tok, re: new RegExp(`(?<![A-Za-z0-9_.])${escapeRe(tok)}`) }));
+
+export function opaqueReads(masked, span) {
+  const out = [];
+  for (let i = span[0]; i < span[1]; i += 1) {
+    const line = String(masked[i] == null ? '' : masked[i]);
+    for (const { tok, re } of OPAQUE_RE) if (re.test(line)) out.push({ line: i, token: tok, text: line.trim() });
+  }
+  return out;
+}
+
 /* ── 5 · THE DECISION ────────────────────────────────────────────────────────────────────────────── */
 export function classifyEntry(src, entry) {
   const key = String(entry.key || '').trimStart();
@@ -351,6 +379,17 @@ export function classifyEntry(src, entry) {
       reason: `no read of \`${name}\` can distinguish the two values, and one side of the mutation is \`${oldTruth === null ? before.value : after.value}\`, whose truth this reader cannot decide and whose evaluation it cannot rule out as a side effect`
     };
   }
+  /* 🔴 A PROOF REFUSES OVER TEXT THIS READER BLANKED (see § 4b). This sits ABOVE both proofs and
+     BELOW `observable`, because a named distinguishing read is evidence and needs no refusal. */
+  const opaque = opaqueReads(masked, span);
+  if (opaque.length) {
+    return {
+      ...base,
+      class: 'undecided',
+      opaqueReads: opaque.length,
+      reason: `no masked read of \`${name}\` can distinguish the two values, but \`${fname}\` calls \`${opaque[0].token}\` at line ${opaque[0].line + 1}, which reads a local through a string this reader blanked, so absence of reads is not proven here`
+    };
+  }
   if (!reads.length) {
     return {
       ...base,
@@ -374,20 +413,41 @@ export function classifyEntry(src, entry) {
 }
 
 /* ── 6 · THE CENSUS ─────────────────────────────────────────────────────────────────────────────── */
-export function census(entries, readSource) {
+/* 🔴 ABSENT AND UNREADABLE ARE TWO FACTS (CLAUDE.md §∅). A module the checkout does not carry is a
+   stale key and the orphan path's business, so it stays EXCLUDED and named. A module that IS here and
+   whose read THREW — `EACCES`, `EISDIR`, a decode error, a symlink loop — is this reader failing to
+   look, and report 457.3 measured what that cost: five unreadable modules beside seven placed ones
+   read PASS and exited 0 over a census that opened neither. `unreadable` therefore moves the status.
+   `resolvePath` is optional and comes last, so an injected reader that answers lines alone still
+   works; when it answers, every row names the file that served it (report 457.4). */
+export function census(entries, readSource, resolvePath) {
   const rows = [];
   for (const e of entries) {
     let src = null;
+    let readErr = null;
     try {
       src = readSource(e.module);
-    } catch {
+    } catch (err) {
+      readErr = err;
       src = null;
     }
-    if (src == null) {
-      rows.push({ entry: e, verdict: { class: 'unresolved', reason: `the module ${e.module} resolves to no readable file` } });
+    const at = typeof resolvePath === 'function' ? resolvePath(e.module) : null;
+    if (readErr) {
+      rows.push({
+        entry: e,
+        resolvedPath: at,
+        verdict: {
+          class: 'unreadable',
+          reason: `the module ${e.module}${at ? ` at ${at}` : ''} is here and the read threw: ${readErr && readErr.code ? `${readErr.code} — ` : ''}${readErr && readErr.message ? readErr.message : String(readErr)}`
+        }
+      });
       continue;
     }
-    rows.push({ entry: e, verdict: classifyEntry(src, e) });
+    if (src == null) {
+      rows.push({ entry: e, resolvedPath: at, verdict: { class: 'unresolved', reason: `the module ${e.module} resolves to no file under this checkout` } });
+      continue;
+    }
+    rows.push({ entry: e, resolvedPath: at, verdict: classifyEntry(src, e) });
   }
   return rows;
 }
@@ -403,27 +463,34 @@ export function countClasses(rows) {
 export function censusVerdictObject(rows) {
   const counts = countClasses(rows);
   const eligible = rows.length;
-  const excluded = counts.unresolved;
+  const excluded = counts.unresolved + counts.unreadable;
   const checked = eligible - excluded;
   /* `unresolved` is EXCLUDED and named, not failed: a key whose line today's source does not carry is
      the orphan path's business (`mutation-survivors.mjs orphans`), not this reader's. `undecided` IS
      checked and makes the whole census UNKNOWN, because a census that silently dropped the entries it
-     could not place would be the examined-nothing shape wearing a measurement's clothes. */
-  const status = eligible === 0 ? 'NOT_APPLICABLE' : counts.undecided > 0 ? 'UNKNOWN' : 'PASS';
+     could not place would be the examined-nothing shape wearing a measurement's clothes.
+     `unreadable` is excluded from `checked` — nothing was read — and it STILL moves the status, because
+     the reader could not look. And a run that placed NOTHING reports NOT_RUN with the counts in its
+     reason: `verdict.js` refuses a PASS over `checked: 0`, so the old builder died with a stack there
+     instead of saying what happened. */
+  const status = eligible === 0 ? 'NOT_APPLICABLE' : checked === 0 ? 'NOT_RUN' : counts.unreadable > 0 || counts.undecided > 0 ? 'UNKNOWN' : 'PASS';
+  const couldNotPlace = `${counts.unreadable} unreadable and ${counts.undecided} undecided of ${eligible} entr(ies) in scope`;
   const reason =
     eligible === 0
       ? 'no open entry is in scope — there is nothing to classify'
-      : counts.undecided > 0
-        ? `${counts.undecided} entr(ies) carry a side this reader cannot decide, so the census is incomplete`
-        : null;
+      : checked === 0
+        ? `this reader placed no entry at all: ${couldNotPlace}, and ${counts.unresolved} name no file under this checkout`
+        : counts.unreadable > 0 || counts.undecided > 0
+          ? `the census is incomplete: ${couldNotPlace}`
+          : null;
   return makeVerdict({
     gate: 'mutation-equiv-source',
     tool: 'tools/mutation-equiv-source.mjs',
     status,
     scope: 'internal',
     population: { checked, eligible, excluded },
-    criterion: { name: 'undecided_entries', threshold: 0, unit: 'entries', direction: 'lte' },
-    result: eligible === 0 ? null : counts,
+    criterion: { name: 'entries_the_reader_could_not_place', threshold: 0, unit: 'entries', direction: 'lte' },
+    result: eligible === 0 || checked === 0 ? null : counts,
     evidence: ['mutation-survivors.json', 'tools/mutation-equiv-source.mjs'],
     reason
   });
@@ -581,16 +648,80 @@ export function selftest() {
   eq(censusVerdictObject([]).status, 'NOT_APPLICABLE', 'no entry in scope is examined-nothing, not a green');
   eq(censusVerdictObject([]).result, null, 'and NOT_APPLICABLE carries no result');
   eq(vPass.criterion.threshold, 0, 'the criterion is pre-stated');
-  eq(CLASSES.length, 8, 'the class set is closed');
+  eq(CLASSES.length, 9, 'the class set is closed');
   for (const c of ['expression-initialiser', 'publishes-own-field']) ok(!PROVEN_EQUIVALENT.includes(c), `CONTROL: ${c} is a draftable shape, never a proof of equivalence`);
   eq(JSON.stringify(PROVEN_EQUIVALENT), '["truthiness-equivalent","write-only"]', 'only the two proofs may close an entry');
   for (const c of PROVEN_EQUIVALENT) ok(CLASSES.includes(c), `${c} is one of the classes`);
 
+  // ── a PROOF refuses over text this reader blanked (report 457.1) ──
+  /* ONE construct per copy of the fixture, inserted ABOVE the first read so the span covers it. The
+     proof legs above keep the untouched `FIX`, so each leg here differs from them by one line. */
+  const withLine = (line) => String(FIX).replace('    if quiet:', `${line}\n    if quiet:`);
+  const clsIn = (src, before, after) => classifyEntry(src, E(before, after)).class;
+  eq(clsIn(withLine('    hidden = globals()["unused"]'), 'unused = None', 'unused = ""'), 'undecided', 'a write-only proof refuses when the function reads a local through globals()');
+  ok(classifyEntry(withLine('    hidden = globals()["unused"]'), E('unused = None', 'unused = ""')).reason.includes('globals()'), 'and the refusal names the construct that defeated it');
+  eq(clsIn(withLine('    exec("unused = 1")'), 'unused = None', 'unused = ""'), 'undecided', 'and the same for exec of a string');
+  eq(clsIn(withLine('    hidden = locals()'), 'note = "no capture data"', 'note = "XXno capture dataXX"'), 'undecided', 'a truthiness proof refuses over locals() too');
+  eq(clsIn(withLine('    # globals() and eval( are named in this comment'), 'unused = None', 'unused = ""'), 'write-only', 'CONTROL: a comment naming the construct is prose, and the proof stands');
+  eq(clsIn(withLine('    hidden = getattr(os, "unused")'), 'unused = None', 'unused = ""'), 'write-only', 'CONTROL: getattr reaches an attribute and never a local, so it costs no fixture');
+  eq(clsIn(withLine('    hidden = globals()["unused"]'), 'span = None', 'span = ""'), 'observable', 'CONTROL: a named distinguishing read is evidence, so it answers above the refusal');
+  eq(opaqueReads([' x = 1', ' y = eval("z")'], [0, 2]).length, 1, 'opaqueReads counts the construct');
+  eq(opaqueReads([' x = 1', ' y = eval("z")'], [0, 1]).length, 0, 'CONTROL: and only inside the span it was given');
+  eq(OPAQUE_READERS.length, 5, 'the opaque-reader set is closed and stated');
+  eq(
+    clsIn(withLine('    proc = await asyncio.create_subprocess_exec("ls")'), 'unused = None', 'unused = ""'),
+    'write-only',
+    'CONTROL: create_subprocess_exec spawns a process and reads no local, so the proof stands'
+  );
+  eq(clsIn(withLine('    hidden = shim.eval("unused")'), 'unused = None', 'unused = ""'), 'write-only', 'CONTROL: an attribute call of that name is not the builtin either');
+  eq(opaqueReads(['    p = create_subprocess_exec(1)', '    q = exec("x")'], [0, 2]).length, 1, 'the flank admits the builtin and refuses the suffix match');
+
   // ── the census over a stand-in ledger ──
   const cen = census([E('quiet = None', 'quiet = ""'), E('span = None', 'span = ""'), { key: 'junk', function: 'judge', module: 'missing.py' }], (m) => (m === 'fix.py' ? FIX : null));
   eq(cen.length, 3, 'the census answers for every entry it was given');
-  eq(cen[2].verdict.class, 'unresolved', 'an unreadable module is unresolved, never skipped');
+  eq(cen[2].verdict.class, 'unresolved', 'a module that resolves to no file is unresolved, never skipped');
   ok(cen[2].verdict.reason.includes('missing.py'), 'and it names the module');
+
+  // ── absent and unreadable are two facts (report 457.3) ──
+  const boom = () => {
+    const err = new Error("EACCES: permission denied, open 'fix.py'");
+    err.code = 'EACCES';
+    throw err;
+  };
+  const cenErr = census([E('quiet = None', 'quiet = ""')], boom, () => 'capture-host/fix.py');
+  eq(cenErr[0].verdict.class, 'unreadable', 'a read that THREW is unreadable, never the absent class');
+  ok(cenErr[0].verdict.reason.includes('EACCES'), 'and the row carries the errno the reader got');
+  ok(cenErr[0].verdict.reason.includes('capture-host/fix.py'), 'and the file it could not read (report 457.4)');
+  eq(
+    census(
+      [E('quiet = None', 'quiet = ""')],
+      (m) => (m === 'fix.py' ? FIX : null),
+      () => 'capture-host/fix.py'
+    )[0].resolvedPath,
+    'capture-host/fix.py',
+    'every row names the file that served it'
+  );
+  eq(cen[0].resolvedPath, null, 'CONTROL: and a reader that answers lines alone still works');
+
+  const vUnread = censusVerdictObject(rows(['unreadable', 'observable']));
+  eq(vUnread.status, 'UNKNOWN', 'a module the reader could not open makes the census UNKNOWN');
+  eq(vUnread.population.checked, 1, 'the unreadable entry is not counted as checked');
+  eq(vUnread.population.excluded, 1, 'it is excluded, and the arithmetic still closes');
+  ok(vUnread.reason.includes('unreadable'), 'and the reason names the fact');
+  const vNone = censusVerdictObject(rows(['unreadable', 'unresolved']));
+  eq(vNone.status, 'NOT_RUN', 'a census that placed NOTHING reports NOT_RUN, never PASS over checked: 0');
+  eq(vNone.result, null, 'and NOT_RUN carries result: null');
+  ok(vNone.reason.includes('placed no entry'), 'and says so');
+  eq(exitFor(vNone.status, { couldNotLook: true }), 2, 'a reader that could not look exits 2');
+  eq(exitFor(vUnread.status, { couldNotLook: true }), 2, 'and so does a census that decided nothing about an entry');
+  eq(exitFor(vPass.status, { couldNotLook: true }), 0, 'CONTROL: a complete census still exits 0');
+
+  // ── read off THIS FILE: every needle is built from pieces, so no leg matches itself ──
+  {
+    const self = fs.readFileSync(path.join(HERE, 'mutation-equiv-source.mjs'), 'utf8');
+    ok(!/return v\.status === 'PASS' \? 0 : 1;/.test(self), 'source: no caller reads this census off a two-way exit');
+    eq(self.split('exit' + 'For(v.status').length - 1, 2, 'source: both CLI returns go through the shared status map');
+  }
 
   console.log(bad ? `mutation-equiv-source: ${bad} of ${n} assertions FAILED` : `mutation-equiv-source selftest: ${n} assertions passed`);
   return bad ? 1 : 0;
@@ -618,16 +749,26 @@ function cmdCensus(argv) {
   const root = path.join(HERE, '..');
   const ledgerPath = path.join(root, 'mutation-survivors.json');
   const ledger = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
-  const rows = census(openEntries(ledger, { lane: arg('--lane', argv), fn: arg('--function', argv) }), (m) => {
-    const f = resolveModule(m, root);
-    return f ? fs.readFileSync(f, 'utf8') : null;
-  });
+  /* The reader does NOT catch its own read: a throw is `unreadable` and an absent file is `null`, and
+     the census tells the two apart. `resolvePath` answers the second of `resolveModule`'s two
+     candidates when that is the one on disk, so two modules of one basename differ in the output. */
+  const rows = census(
+    openEntries(ledger, { lane: arg('--lane', argv), fn: arg('--function', argv) }),
+    (m) => {
+      const f = resolveModule(m, root);
+      return f ? fs.readFileSync(f, 'utf8') : null;
+    },
+    (m) => {
+      const f = resolveModule(m, root);
+      return f ? path.relative(root, f) : null;
+    }
+  );
   const v = censusVerdictObject(rows);
   /* `--json` emits ONE document with the verdict inside it. Printing the rows and then the verdict
      object on its own line gives a reader two valid JSON texts and a parser one syntax error. */
   if (argv.includes('--json')) {
-    console.log(JSON.stringify({ rows: rows.map((r) => ({ key: r.entry.key, mutant: r.entry.mutant, ...r.verdict })), verdict: v }, null, 2));
-    return v.status === 'PASS' ? 0 : 1;
+    console.log(JSON.stringify({ rows: rows.map((r) => ({ key: r.entry.key, mutant: r.entry.mutant, readFrom: r.resolvedPath == null ? null : r.resolvedPath, ...r.verdict })), verdict: v }, null, 2));
+    return exitFor(v.status, { couldNotLook: true });
   }
   {
     for (const c of CLASSES) {
@@ -637,6 +778,7 @@ function cmdCensus(argv) {
       for (const r of of) {
         console.log(`  ${r.entry.mutant || '(no mutant id)'}`);
         console.log(`    ${(splitKey(String(r.entry.key).trimStart()) || { before: r.entry.key }).before.trim()}`);
+        if (r.resolvedPath) console.log(`    read from ${r.resolvedPath}`);
         console.log(`    ${r.verdict.reason}`);
         const ff = [...new Set((r.verdict.publishedFields || []).map((f) => f.field))];
         if (ff.length) console.log(`    field hint: assert ${ff.join(', ')}`);
@@ -652,7 +794,7 @@ function cmdCensus(argv) {
     console.log('\nPROVEN equivalent (closeable): ' + rows.filter((r) => PROVEN_EQUIVALENT.includes(r.verdict.class)).length);
   }
   console.log(JSON.stringify(v));
-  return v.status === 'PASS' ? 0 : 1;
+  return exitFor(v.status, { couldNotLook: true });
 }
 
 export { cmdCensus };

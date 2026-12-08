@@ -2021,7 +2021,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "the source-reading census of the open python survivors (residue 2026-11-01-drafted-fixtures-discriminate-nothing-on-a-single-mutant-key) \u2014 PASS when every entry in scope receives one of the six named classes, UNKNOWN when any entry carries a side whose truth the reader refuses to decide, NOT_APPLICABLE over an empty scope; an entry whose recorded line today's source does not carry is EXCLUDED and named, because it belongs to the orphan path"
+   "note": "the source-reading census of the open python survivors (residue 2026-11-01-drafted-fixtures-discriminate-nothing-on-a-single-mutant-key) \u2014 PASS when every entry in scope receives one of the six named classes, UNKNOWN when any entry carries a side whose truth the reader refuses to decide OR names a module whose read threw, NOT_RUN when it placed no entry at all, NOT_APPLICABLE over an empty scope; an entry whose recorded line today's source does not carry is EXCLUDED and named, because it belongs to the orphan path"
   },
   "tools/mutation-excused-rate.mjs": {
    "bin": "decides",
