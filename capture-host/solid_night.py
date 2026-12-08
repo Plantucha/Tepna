@@ -508,6 +508,40 @@ def code_moved(night_dir: str, running: str | None, run=None) -> str | None:
     return CODE_MOVED.format(old=stored, new=running) if _moved[key] else None
 
 
+#: A stored status that puts a night at the FRONT of the re-judge walk. A verdict that could not decide
+#: (UNKNOWN) or decided against the night (FAIL) is the one a judge fix is most likely to move, so it
+#: goes before a night that already reads PASS.
+REJUDGE_FIRST = frozenset({"UNKNOWN", "FAIL"})
+
+
+def rejudge_order(captures_dir: str, nights: list[str]) -> list[str]:
+    """`nights` in the order a poller should spend its re-judge budget, best first.
+
+    NEWEST FIRST, and a stored UNKNOWN or FAIL before a PASS.
+
+    🔴 WHY THE CALLER'S OWN ORDER IS WRONG. A poller walks its window oldest first and re-judges ONE
+    night per poll, because each re-judge is a full audit in the daemon. `code_moved` compares the
+    stored commit with the running one over `code_closure()`, which holds 16 files — so almost any
+    capture-host deploy makes EVERY night in the window stale at once. The newest night, the one a
+    reader asks about, then waited behind up to 30 older nights at one night per 30-minute poll, which
+    is about 14 h (board 13976, measured 2026-12-07).
+
+    A night whose verdict will not parse ranks with the UNKNOWNs. It is the other kind of night that
+    cannot answer, and a re-judge is what fixes it. Costs one small `read_json` per night, against the
+    audit a misplaced budget spends."""
+
+    # A BOOL, never 0 and 1. Two interchangeable integers let a mutant swap one for any other number
+    # with no test able to see the difference (survivor `x_rejudge_order__mutmut_21`, 2026-12-08).
+    # False sorts before True, so a status in `REJUDGE_FIRST` goes first — which is the whole point.
+    def _rank(night: str) -> bool:
+        obj = _inputs.read_json(os.path.join(captures_dir, night, VERDICT_NAME))
+        return str((obj or {}).get("status") or "UNKNOWN") not in REJUDGE_FIRST
+
+    # Two sorts, never one key: `sorted` is stable, so the rank pass keeps newest-first INSIDE a rank.
+    # One key would need an inverted date string, which is the same answer spelled to be misread.
+    return sorted(sorted(nights, reverse=True), key=_rank)
+
+
 def newest_written(captures_dir: str, nights: list[str]) -> tuple[str, dict] | None:
     """The NEWEST night that has a written verdict beside it, as `(night, verdict)`.
 
