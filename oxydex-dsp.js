@@ -4152,6 +4152,7 @@
     // ── v20.6 New Metrics A–O ──────────────────────────────────────
     var spo2Drift = computeSpO2Drift(rows);
     var odi2 = computeODI2(rows);
+    var odiMeanBl = computeODIMeanBaseline(rows); // DXO-1: the mean-baseline criterion, beside the headline
     var spo2Over = computeSpO2Overshoot(rows, desat);
     var spo2Ac1 = computeSpO2Autocorr(rows);
     var hrFreq = computeHRFreqBands(rows);
@@ -4283,6 +4284,7 @@
       flags: flags,
       spo2Drift: spo2Drift,
       odi2: odi2,
+      odiMeanBl: odiMeanBl,
       spo2Over: spo2Over,
       spo2Ac1: spo2Ac1,
       hrFreq: hrFreq,
@@ -6880,6 +6882,102 @@
     }
     var durationHr = n / 3600;
     return { odi2Count: count, odi2Rate: durationHr > 0 ? +(count / durationHr).toFixed(2) : 0 };
+  }
+
+  /* ── DXO-1 · THE SAME NIGHT UNDER THE OTHER COMMON ODI CRITERION (board #14007, plan #14017) ──────────
+     The headline ODI-3/ODI-4 (`detectODI`) scores a dip against the trailing p90 CEILING of the last
+     300 s and closes it on the first re-rise. That ceiling is deliberate (v22.36, DEX-EVENT-UNIFY): dense
+     severe desaturations cannot drag it down. Much oximetry software scores a different criterion — the
+     trailing MEAN of the last 120 s, frozen at onset, and a run that stays at or below `B − drop` for
+     10 to 120 s. A mean sits below a p90 ceiling, so on a night whose SpO2 wanders by 3 % the two
+     criteria part by a wide margin; a same-input diff against such a tool parted across the 5/h line.
+     NEITHER IS WRONG, AND THE PRODUCT MUST NAME WHICH ONE IT PRINTS. This object is the mean-baseline
+     index beside the headline, under its own name, so a reader holding a vendor report can set like
+     beside like. It replaces nothing: the headline ODI, the AHI estimates and every satellite still
+     read the ceiling events.
+     §∅ — absent seconds never enter the baseline (measured members only, as `computeODI2`). A baseline
+     window with no measured second is no baseline, so no event can open there. A run that reaches an
+     absent second is a DISCONTINUITY: whether the dip continued is unknown, so the run is not counted
+     and is published as `cutByGapN`. Under 60 measured seconds the rates refuse with a named reason. */
+  var ODI_MB_WIN = 120, // trailing-mean window, s (1 Hz rows: one row is one second, as `detectODI`)
+    ODI_MB_MIN = 10, // shortest kept run, s (last in-run second − first)
+    ODI_MB_MAX = 120; // longest kept run, s
+  function computeODIMeanBaseline(rows) {
+    if (!Array.isArray(rows)) return null;
+    var n = rows.length,
+      spo2 = new Array(n),
+      measured = 0;
+    for (var k = 0; k < n; k++) {
+      spo2[k] = rows[k] && _has(rows[k].spo2) ? rows[k].spo2 : null;
+      if (spo2[k] != null) measured++;
+    }
+    var criterion = 'trailing mean of the measured SpO2 in the last ' + ODI_MB_WIN + ' s, frozen at onset; a run at or below baseline - drop lasting ' + ODI_MB_MIN + ' to ' + ODI_MB_MAX + ' s';
+    var out = { criterion: criterion, measuredHours: +(measured / 3600).toFixed(2) };
+    if (measured < 60) {
+      out.odi3MeanBlCount = null;
+      out.odi3MeanBl = null;
+      out.odi4MeanBlCount = null;
+      out.odi4MeanBl = null;
+      out.reason = 'under-60-measured-seconds';
+      return out;
+    }
+    // baseline[i] = mean of the MEASURED seconds in [i − WIN, i − 1]; null where that window holds none
+    var bl = new Array(n),
+      sum = 0,
+      cnt = 0;
+    for (var i = 0; i < n; i++) {
+      if (i >= 1 && spo2[i - 1] != null) {
+        sum += spo2[i - 1];
+        cnt++;
+      }
+      if (i >= ODI_MB_WIN + 1 && spo2[i - ODI_MB_WIN - 1] != null) {
+        sum -= spo2[i - ODI_MB_WIN - 1];
+        cnt--;
+      }
+      bl[i] = cnt > 0 ? sum / cnt : null;
+    }
+    function walk(drop) {
+      var count = 0,
+        cutByGap = 0,
+        overMax = 0,
+        a = 0;
+      while (a < n) {
+        if (spo2[a] == null || bl[a] == null || spo2[a] > bl[a] - drop) {
+          a++;
+          continue;
+        }
+        var thr = bl[a] - drop, // frozen at onset: the baseline cannot chase the dip
+          b = a,
+          gap = false;
+        while (b < n) {
+          if (spo2[b] == null) {
+            gap = true;
+            break;
+          }
+          if (spo2[b] > thr) break;
+          b++;
+        }
+        var dur = b - 1 - a;
+        if (gap) cutByGap++;
+        else if (dur > ODI_MB_MAX) overMax++;
+        else if (dur >= ODI_MB_MIN) count++;
+        a = b;
+      }
+      return { count: count, cutByGap: cutByGap, overMax: overMax };
+    }
+    var w3 = walk(3),
+      w4 = walk(4),
+      hrs = measured / 3600;
+    out.odi3MeanBlCount = w3.count;
+    out.odi3MeanBl = +(w3.count / hrs).toFixed(1);
+    out.odi4MeanBlCount = w4.count;
+    out.odi4MeanBl = +(w4.count / hrs).toFixed(1);
+    out.cutByGap3 = w3.cutByGap;
+    out.cutByGap4 = w4.cutByGap;
+    out.overMax3 = w3.overMax;
+    out.overMax4 = w4.overMax;
+    out.reason = null;
+    return out;
   }
 
   // ── C. SpO2 Reactive Overshoot ────────────────────────────────────
@@ -9809,6 +9907,7 @@
           // ── newMetrics: the v20.6+ extended metrics packed under one sub-key ──
           spo2Drift: (obj.newMetrics || {}).spo2Drift || null,
           odi2: (obj.newMetrics || {}).odi2 || null,
+          odiMeanBl: (obj.newMetrics || {}).odiMeanBaseline || null,
           spo2Over: (obj.newMetrics || {}).spo2Overshoot || null,
           spo2Ac1: (obj.newMetrics || {}).spo2Ac1 || null,
           hrFreq: (obj.newMetrics || {}).hrFreqBands || null,
@@ -10283,6 +10382,7 @@
       newMetrics: {
         spo2Drift: n.spo2Drift || null,
         odi2: n.odi2 || null,
+        odiMeanBaseline: n.odiMeanBl || null,
         spo2Overshoot: n.spo2Over || null,
         spo2Ac1: n.spo2Ac1 || null,
         hrFreqBands: n.hrFreq || null,
@@ -11594,6 +11694,7 @@
     computeGatedNadir,
     computeSpO2Drift,
     computeODI2,
+    computeODIMeanBaseline,
     computeSpO2Overshoot,
     computeSpO2Autocorr,
     computeHRFreqBands,
