@@ -109,6 +109,20 @@ const NOISE_LO = 4.0;
 const NOISE_HI = 8.0;
 const MIN_FEET = 60;
 const MIN_CHANNELS = 2;
+/* A CHANNEL WITH NO SKIN CONTACT CARRIES AMBIENT LIGHT, AND AMBIENT LIGHT HAS A POSITIVE VARIANCE,
+   so the flat-fit test below passes it and `mean3` then gives it a full 1/k share.
+   THE FLOOR IS RELATIVE TO THE SELECTED CHANNEL, not an absolute SNR. An absolute 1 was the first
+   choice and it is wrong: `snrOf` is std(0.7-3 Hz)/std(4-8 Hz) through this filter chain, and the
+   selftest's two white-noise channels read 1.28 and 1.27 on it against 2.81 for the channel that
+   carries pulse. The two bands are not equally wide and the filter is not flat, so a no-pulse
+   channel clears 1 comfortably. The paper states rho ~ 0.99 between the ring's LED channels, so a
+   channel in real contact reads CLOSE to the best channel in its own block. Half of that is a loose
+   floor, and no absolute number has to be fitted to anything.
+   A channel under the floor is NOT dropped and the block is NOT refused: a dead channel is the
+   condition under which a fusion loses, which is the very thing this tool measures. It is COUNTED,
+   and the advantage is published twice — over every scored block, and over the blocks where each
+   kept channel cleared the floor. */
+const MIN_CH_SNR_SHARE = 0.5;
 const MIN_BLOCKS = 10;
 const ADV_MAX = 1;
 const POWER_ITERS = 64;
@@ -332,6 +346,7 @@ export function scoreBlock(P, bps, rec, s, e) {
   if (fitSnr.some((v) => v == null)) return { excluded: 'fit-snr-unmeasurable' };
   let bestIdx = 0;
   for (let a = 1; a < k; a++) if (fitSnr[a] > fitSnr[bestIdx]) bestIdx = a;
+  const noPulseIdx = fitSnr.map((v, i) => (v < MIN_CH_SNR_SHARE * fitSnr[bestIdx] ? i : -1)).filter((i) => i >= 0);
 
   /* WEIGHTS, fitted on the first half only. */
   const zFit = fit.map((x, i) => znormWith(x, mom[i].m, mom[i].s));
@@ -366,7 +381,7 @@ export function scoreBlock(P, bps, rec, s, e) {
     adv[name] = advantageOf(v.single, v[name]);
     if (CRITERIA.some((c) => adv[name][c] == null || !Number.isFinite(adv[name][c]))) return { excluded: `advantage-unmeasurable:${name}` };
   }
-  return { row: { s, fitEnd, e, bestIdx, chRho: rhoOf(Rs), wPca, wGev, v, adv } };
+  return { row: { s, fitEnd, e, bestIdx, chSnr: fitSnr, noPulseIdx, chRho: rhoOf(Rs), wPca, wGev, v, adv } };
 }
 
 /* The paper states rho ~ 0.99 between the channels, so the run reports its own. Pulse-band
@@ -406,6 +421,31 @@ async function loadPpg() {
   }
   _realm = sb;
   return sb;
+}
+
+/* ∅ A NULL MEDIAN IS NOT A ZERO ADVANTAGE. `?? 0` printed `0.000` in the per-file table, which is
+   byte-identical to a measured parity (Shrike 444, the A2 residual). `scoreBlock`'s named refusals
+   make a null unreachable through the corpus path today, and nothing in that table kept it so. */
+export function fmt3(x) {
+  return x == null ? '  n/a' : x.toFixed(3);
+}
+
+/* The largest fusion advantage in a `byVariant` map, and the leg that holds it. Null in, null out —
+   a map of nulls means no block scored, which is not an advantage of zero. */
+export function peakOf(bv) {
+  let maxAdvantage = null;
+  let winner = null;
+  for (const v of FUSIONS) {
+    for (const c of CRITERIA) {
+      const x = bv[v] ? bv[v][c] : null;
+      if (x == null) continue;
+      if (maxAdvantage == null || x > maxAdvantage) {
+        maxAdvantage = x;
+        winner = `${v}/${c}`;
+      }
+    }
+  }
+  return { maxAdvantage, winner };
 }
 
 /* ═══════════════════════════════════════════ SELFTEST ═════════════════════════════════════════ */
@@ -620,6 +660,30 @@ async function selftest() {
       `[${r.wGev.map((x) => x.toFixed(3)).join(' ')}]`
     );
   }
+  if (res.row) {
+    const r = res.row;
+    ok(
+      r.noPulseIdx.length === 2 && r.noPulseIdx[0] === 1 && r.noPulseIdx[1] === 2,
+      'the two channels carrying no pulse are NAMED by index, so the block that weighted them is countable',
+      `[${r.noPulseIdx.join(' ')}] of snr [${r.chSnr.map((x) => x.toFixed(2)).join(' ')}]`
+    );
+    ok(
+      !r.noPulseIdx.includes(r.bestIdx),
+      'and the selected channel never names itself, so the floor can never empty a block of every channel',
+      `best ${r.bestIdx}, snr [${r.chSnr.map((x) => x.toFixed(2)).join(' ')}], floor ${(MIN_CH_SNR_SHARE * r.chSnr[r.bestIdx]).toFixed(2)}`
+    );
+  }
+  ok(fmt3(null) === '  n/a', 'a null median prints as n/a, never as 0.000');
+  ok(fmt3(0) === '0.000', 'and a measured zero still prints as 0.000, so the two stay apart');
+  ok(
+    peakOf({ mean3: { spectral: null, dispersion: null }, pca1: { spectral: null, dispersion: null }, gev: { spectral: null, dispersion: null } }).maxAdvantage === null,
+    'a peak over nothing measured is null, not zero'
+  );
+  ok(
+    peakOf({ mean3: { spectral: 0.4, dispersion: null }, pca1: { spectral: null, dispersion: 1.2 }, gev: { spectral: null, dispersion: null } }).winner === 'pca1/dispersion',
+    'and the peak names the leg that holds it'
+  );
+
   const flat = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
   ok(scoreBlock(P, flat, rec, 0, N).excluded === 'flat-fit-channel', 'a flat channel EXCLUDES the block by name rather than scoring it zero', scoreBlock(P, flat, rec, 0, N).excluded);
 
@@ -681,10 +745,19 @@ const files = offer.kept
   .sort((a, b) => b.size - a.size)
   .slice(0, MAX_FILES);
 
+/* THE VERDICT'S UNIT IS A BLOCK, so `eligible` counts the blocks the walk PLANNED and nothing else.
+   Before, `offered` was `blocks.length + Σ excluded` over a tally that mixed per-file refusals with
+   per-block ones, so `checked + excluded = eligible` closed by construction and could not disagree
+   (Shrike 444 A3). The two tallies are now separate, and the block identity is checked below. */
 const excluded = {};
 const bump = (why) => {
   excluded[why] = (excluded[why] || 0) + 1;
 };
+const fileExcluded = {};
+const bumpFile = (why) => {
+  fileExcluded[why] = (fileExcluded[why] || 0) + 1; // absence-ok: a tally key absent from the object has counted nothing yet, and 0 is its true count
+};
+let planned = 0;
 const validity = {};
 const fileRows = [];
 const blocks = [];
@@ -706,23 +779,23 @@ for (const f of files) {
     const text = readFileSync(f.p, 'utf8');
     rec = runsText ? P.parsePPG(text, { runsText }) : P.parsePPG(text);
   } catch (_e) {
-    bump('parse-failed');
+    bumpFile('parse-failed');
     console.log(`${basename(name).slice(0, 44).padEnd(44)}  ${'—'.padStart(5)}  ${'—'.padStart(6)}  parse-failed`);
     continue;
   }
   if (rec.t0Ms == null || !rec.ch || !rec.ch.length || !(rec.fs > 0)) {
-    bump('no-axis');
+    bumpFile('no-axis');
     console.log(`${basename(name).slice(0, 44).padEnd(44)}  ${'—'.padStart(5)}  ${'—'.padStart(6)}  no-axis`);
     continue;
   }
   const keepIdx = P.distinctChannelIdx(rec.ch);
   if (keepIdx.length < MIN_CHANNELS) {
-    bump('channels<2');
+    bumpFile('channels<2');
     console.log(`${basename(name).slice(0, 44).padEnd(44)}  ${rec.fs.toFixed(1).padStart(5)}  ${'—'.padStart(6)}  channels<2`);
     continue;
   }
   if (rec.gap) {
-    bump('gap');
+    bumpFile('gap');
     console.log(`${basename(name).slice(0, 44).padEnd(44)}  ${rec.fs.toFixed(1).padStart(5)}  ${'—'.padStart(6)}  gap`);
     continue;
   }
@@ -742,8 +815,9 @@ for (const f of files) {
   const polarity = dissentStampOf(polaritySigns, polarityActed);
   const bps = perChannel.map((pc) => pc.bp);
   const plan = blockPlan(rec.n, rec.fs);
+  planned += plan.length;
   if (!plan.length) {
-    bump('shorter-than-one-block');
+    bumpFile('shorter-than-one-block');
     console.log(`${basename(name).slice(0, 44).padEnd(44)}  ${rec.fs.toFixed(1).padStart(5)}  ${'—'.padStart(6)}  shorter-than-one-block`);
     continue;
   }
@@ -763,9 +837,9 @@ for (const f of files) {
   }
   const mAdv = (v, c) => median(mine.map((r) => r.adv[v][c]));
   fileRows.push({ rec: name, blocks: mine.length, polarityActed, polarity });
-  const pair = (v) => `${(mAdv(v, 'spectral') ?? 0).toFixed(3)}/${(mAdv(v, 'dispersion') ?? 0).toFixed(3)}`;
+  const pair = (v) => `${fmt3(mAdv(v, 'spectral'))}/${fmt3(mAdv(v, 'dispersion'))}`;
   console.log(
-    `${basename(name).slice(0, 44).padEnd(44)}  ${rec.fs.toFixed(1).padStart(5)}  ${String(mine.length).padStart(6)}  ${(median(mine.map((r) => r.chRho)) ?? 0).toFixed(3)}  ${median(
+    `${basename(name).slice(0, 44).padEnd(44)}  ${rec.fs.toFixed(1).padStart(5)}  ${String(mine.length).padStart(6)}  ${fmt3(median(mine.map((r) => r.chRho)))}  ${median(
       mine.map((r) => r.v.single.snr)
     )
       .toFixed(3)
@@ -782,33 +856,34 @@ const population = populationVerdict(snapBefore, snapshotEntries(DIR, { list: li
   evidence: [TOOL, 'tools/corpus-scope-core.mjs']
 });
 
-const offered = blocks.length + Object.values(excluded).reduce((a, b) => a + b, 0);
-const byVariant = {};
-for (const v of FUSIONS) {
-  byVariant[v] = {};
-  for (const c of CRITERIA) byVariant[v][c] = blocks.length ? median(blocks.map((r) => r.adv[v][c])) : null;
-}
-let maxAdvantage = null;
-let winner = null;
-for (const v of FUSIONS) {
-  for (const c of CRITERIA) {
-    const a = byVariant[v][c];
-    if (a == null) continue;
-    if (maxAdvantage == null || a > maxAdvantage) {
-      maxAdvantage = a;
-      winner = `${v}/${c}`;
-    }
+const offered = planned;
+const blockExclusions = Object.values(excluded).reduce((a, b) => a + b, 0);
+/* THE DECIDING POPULATION IS THE ONE WHERE EVERY KEPT CHANNEL CARRIES PULSE. A dead channel pulls a
+   fusion DOWN, so a corpus full of them pushes this gate toward PASS — the published direction would
+   then rest on the channels that measured nothing (Shrike 444 A1). Both medians are published; the
+   criterion reads the pulse-bearing one, and its own floor applies to it. */
+const pulseBlocks = blocks.filter((r) => !r.noPulseIdx.length);
+const medianOver = (rows) => {
+  const out = {};
+  for (const v of FUSIONS) {
+    out[v] = {};
+    for (const c of CRITERIA) out[v][c] = rows.length ? median(rows.map((r) => r.adv[v][c])) : null;
   }
-}
+  return out;
+};
+const byVariant = medianOver(blocks);
+const byVariantPulseOnly = medianOver(pulseBlocks);
+const { maxAdvantage, winner } = peakOf(byVariantPulseOnly);
+const allBlockPeak = peakOf(byVariant);
 
 let status = 'PASS';
 let reason = null;
 if (!blocks.length) {
   status = 'NOT_RUN';
   reason = `no block was scored, so nothing was examined — exclusions by name: ${JSON.stringify(excluded)}`;
-} else if (blocks.length < MIN_BLOCKS) {
+} else if (pulseBlocks.length < MIN_BLOCKS) {
   status = 'UNDERPOWERED';
-  reason = `${blocks.length} scored block(s) under the pre-stated floor of ${MIN_BLOCKS}, so the direction is not stated on this population`;
+  reason = `${pulseBlocks.length} block(s) where every kept channel cleared ${MIN_CH_SNR_SHARE} of the selected channel's pulse-band SNR, under the pre-stated floor of ${MIN_BLOCKS} — ${blocks.length} block(s) scored in all, so the direction is not stated on this population`;
 } else if (maxAdvantage > ADV_MAX) {
   status = 'FAIL';
   reason = `${winner} reads ${maxAdvantage.toFixed(3)}x above the published direction's bound of ${ADV_MAX}, so on this corpus a combination BEATS selection and Draft v2's negative result does not reproduce`;
@@ -823,13 +898,29 @@ const verdict = comboVerdict({
   result: () => ({
     maxAdvantage,
     winner,
+    decidedOn: 'blocks where every kept channel cleared the pulse-band floor',
+    decidedOnBlocks: pulseBlocks.length,
+    minChannelSnrShare: MIN_CH_SNR_SHARE,
+    byVariantPulseOnly,
     byVariant,
+    allBlockMaxAdvantage: allBlockPeak.maxAdvantage,
+    allBlockWinner: allBlockPeak.winner,
+    blocksWithNoPulseChannel: blocks.length - pulseBlocks.length,
     single: blocks.length ? { snr: median(blocks.map((r) => r.v.single.snr)), jitterMs: median(blocks.map((r) => r.v.single.jitterMs)), sdMs: median(blocks.map((r) => r.v.single.sdMs)) } : null,
     channelRho: blocks.length ? median(blocks.map((r) => r.chRho)) : null,
     files: fileRows.length,
-    excludedByReason: excluded
+    blocksPlanned: planned,
+    excludedByReason: excluded,
+    filesExcludedByReason: fileExcluded
   })
 });
+/* AN IDENTITY THAT CAN DISAGREE IS WORTH CHECKING, and this one can: `planned` comes from the block
+   planner and `blockExclusions` from the exclusion tally, so a block that left by neither path is a
+   defect in this file rather than a fact about the corpus. */
+if (planned - blocks.length !== blockExclusions) {
+  console.error(`block arithmetic disagrees: ${planned} planned - ${blocks.length} scored != ${blockExclusions} excluded by name`);
+  process.exit(2);
+}
 const chk = Verdict.validate(verdict);
 if (!chk.ok) {
   console.error(`verdict invalid: ${chk.errors.join(' · ')}`);
@@ -839,7 +930,10 @@ if (!chk.ok) {
 console.log('');
 if (blocks.length) {
   const fmt = (a) => (a.length ? `median ${median(a).toFixed(3)}  IQR ${quantile(a, 0.25).toFixed(3)}-${quantile(a, 0.75).toFixed(3)}` : 'n/a');
-  console.log(`${blocks.length} block(s) scored over ${fileRows.length} file(s)\n`);
+  console.log(`${blocks.length} block(s) scored over ${fileRows.length} file(s)`);
+  console.log(
+    `  ${pulseBlocks.length} of them held no channel under ${MIN_CH_SNR_SHARE} of the selected channel's pulse-band SNR, and the criterion reads those; ${blocks.length - pulseBlocks.length} block(s) weighted at least one channel that carried no pulse\n`
+  );
   console.log(`  best single channel         snr ${fmt(blocks.map((r) => r.v.single.snr))}   jitter ${fmt(blocks.map((r) => r.v.single.jitterMs))} ms`);
   for (const v of FUSIONS) {
     console.log(`  ${v.padEnd(26)} snr ${fmt(blocks.map((r) => r.v[v].snr))}   jitter ${fmt(blocks.map((r) => r.v[v].jitterMs))} ms`);
