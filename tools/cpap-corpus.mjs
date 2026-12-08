@@ -50,6 +50,9 @@ const stampRefusals = [];
    walked, published once before the read and once after, so a folder arriving or leaving mid-run
    is a FAIL rather than a silently different denominator. */
 const POP_TOOL = 'tools/cpap-corpus.mjs';
+/* CPAP-CLOCK-CONSUMER §4 — the capture box writes one measured AS11 clock per card night, as
+   `<day>/Tepna_CPAPCLOCK.json` (`capture-host/nights_index.py` CPAP_CLOCK). */
+const CLOCK_COMPANION_NAME = 'Tepna_CPAPCLOCK.json';
 const POP_EV = [POP_TOOL, 'tools/corpus-scope-core.mjs'];
 /* A NAMED lister: `snapshotEntries` publishes `rule: list.name`, and an inline arrow publishes
    `rule: null`. This function IS the walk below — the stock ResMed day folder, `YYYYMMDD`. */
@@ -182,6 +185,8 @@ export function sessionSetsForDay(dir) {
   };
   const stamps = fs
     .readdirSync(dir)
+    // The clock companion is not an EDF and not a stray name: the pre-pass below reads it.
+    .filter((f) => f !== CLOCK_COMPANION_NAME)
     .map(stampOf)
     .filter(Boolean)
     .sort((a, b) => a.sec - b.sec);
@@ -228,6 +233,28 @@ if (!snapBefore.ok) {
 }
 const commitOf = gitCommitOf();
 
+/* ── THE CLOCK COMPANIONS, read before any night (Muse #13991 finding B, unit CQC-1) ──────────
+   The app keeps every companion it was given across drops, and each session takes the companion
+   whose anchor window covers ITS device start (`CpapDsp.clockAlignment`). So this pass reads every
+   day folder's companion into ONE list, and every night below gets the whole list. Before this
+   pass the tool listed the file as an unrecognised name and computed every night on rung none,
+   while the app declared a measured rung on the same card. The alignment is DECLARED, never
+   applied: no tMs moves. A companion that does not parse is a row and is left out, as the app
+   leaves it out "with a word". */
+const clockCompanions = [];
+for (const day of snapBefore.members) {
+  const f = path.join(ROOT, day, CLOCK_COMPANION_NAME);
+  if (!fs.existsSync(f)) continue;
+  let cc = null;
+  try {
+    cc = ctx.CpapDsp.parseClockCompanion(JSON.parse(fs.readFileSync(f, 'utf8')), CLOCK_COMPANION_NAME);
+  } catch {
+    cc = null;
+  }
+  if (cc) clockCompanions.push(cc);
+  else problems.push({ day, why: 'malformed CPAP clock file, ignored', file: CLOCK_COMPANION_NAME });
+}
+
 /* The loop walks the SNAPSHOT, not a second `readdirSync`: the published population and the
    scored set then come from one enumeration, so the arithmetic control below is about the run
    rather than about two reads of the same directory. */
@@ -238,7 +265,8 @@ for (const day of snapBefore.members) {
     /* "empty folder" ONLY over an empty listing (Tern batch 48 C2, C3). A folder whose every name
        was refused or unrecognised already carries one row per name, and this row says why the day
        built no set, not that the card wrote nothing. */
-    problems.push({ day, why: fs.readdirSync(dir).length ? 'no session set: no file name reads as a ResMed EDF stamp' : 'empty folder' });
+    const names = fs.readdirSync(dir).filter((f) => f !== CLOCK_COMPANION_NAME);
+    problems.push({ day, why: names.length ? 'no session set: no file name reads as a ResMed EDF stamp' : 'empty folder' });
     continue;
   }
 
@@ -260,7 +288,7 @@ for (const day of snapBefore.members) {
 
   let exp = null;
   try {
-    exp = ctx.CPAPDex.compute({ edfSets: sets });
+    exp = ctx.CPAPDex.compute({ edfSets: sets, clockCompanions });
   } catch (e) {
     problems.push({ day, why: 'compute: ' + e.message });
     continue;
