@@ -20,17 +20,26 @@
 //      `RUNS.{ext}` form and `BOX_WIDE_SIDECAR_TAGS`) is in the registry, or declared a signal
 //      stream, a derived output or a human note. A new sidecar with no registry entry FAILS.
 //   2. Every writer and reader anchor still stands in its file.
-//   3. Every cited test exists: `def <name>(` in a pytest file, or the literal label in a JS test file.
+//   3. Every cited test exists: `def <name>(` in a pytest file, or the label INSIDE A STRING
+//      LITERAL in a JS test file. A label that only a comment spells proves no absent path.
 //   4. Every cited residue key is a row of `briefs/RESIDUE.md`.
 //   5. A node or box reader with neither a test nor a residue key FAILS. A TOOL reader with no test is
-//      counted and ranked, not failed (pre-stated: tools are analysis, nodes and the box are product).
+//      counted, named and ranked, not failed (pre-stated: tools are analysis, nodes and the box are
+//      product). That count is a RATCHET: `UNTESTED_TOOL_RATCHET` holds today's number, the verdict
+//      names every file, and one more untested tool reader FAILS the census.
 //
 // THE RANKING. Every residue key the registry cites is listed with its ledger state, open rows first,
 // ordered by class: a sidecar no code reads, then a node reader whose absent path is unproven, then a
 // box reader, then a tool reader.
 //
-// Limits, stated: discovery reads the box's top-level `capture-host/*.py` only, and an anchor is a
-// literal substring, so a renamed function fails until the registry follows it. That is the point.
+// THE POPULATION IS THE SCAN. `eligible` is every sidecar-shaped name the box's own code spells,
+// `excluded` is the names a declared non-sidecar class claims, and `checked` is the rest. The
+// registry total travels in `result` beside it, because a hand-kept list is no denominator.
+//
+// Limits, stated: discovery reads `capture-host/*.py`, `capture-host/tools/*.py` and
+// `capture-host/deploy/*.py`; `capture-host/tests/` stays out, because a test spells a sidecar name
+// it never writes. An anchor is a literal substring, so a renamed function fails until the registry
+// follows it. That is the point.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,6 +52,14 @@ import { makeVerdict, printVerdict } from './verdict-emit.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/sidecar-census.mjs';
 const GATE = 'sidecar-census';
+
+/* The tool readers that cite no absent-path test, counted on 2026-12-08 against this registry. A
+   tool reader is analysis, so rule 5 counts it instead of failing it — and the number may only
+   SHRINK. One more FAILS the census, and the verdict names every file so a PASS can name them. */
+export const UNTESTED_TOOL_RATCHET = 9;
+
+/* The box directories discovery reads. `tests` stays out by declaration. */
+export const DISCOVER_DIRS = ['', 'tools', 'deploy'];
 
 const ROW_ACC = '2026-11-04-two-acc-parsers-read-an-absent-run-sidecar-as-a-clean-one';
 const ROW_SEAMNODE = '2026-11-02-no-node-reads-a-seam-sidecar-or-the-radio-clock';
@@ -484,18 +501,23 @@ export function pyCodeLines(text) {
 
 /** Every sidecar-shaped name the code spells, with the first file:line that spells it. */
 export function discover(root) {
-  const dir = join(root, 'capture-host');
   const found = new Map();
   const add = (tag, where) => {
     if (!found.has(tag)) found.set(tag, where);
   };
-  const files = readdirSync(dir)
-    .filter((f) => f.endsWith('.py'))
-    .sort();
+  const files = [];
+  for (const sub of DISCOVER_DIRS) {
+    const dir = join(root, 'capture-host', sub);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir)
+      .filter((f) => f.endsWith('.py'))
+      .sort())
+      files.push({ path: join(dir, f), rel: sub ? `capture-host/${sub}/${f}` : `capture-host/${f}` });
+  }
   for (const f of files) {
-    const lines = pyCodeLines(readFileSync(join(dir, f), 'utf8'));
+    const lines = pyCodeLines(readFileSync(f.path, 'utf8'));
     lines.forEach((l, i) => {
-      const where = `capture-host/${f}:code-line ${i + 1}`;
+      const where = `${f.rel}:code-line ${i + 1}`;
       for (const m of l.matchAll(/["'][^"'\n]*?([A-Z][A-Z0-9]{2,}(?:-[A-Z]+)?)\.(?:csv|txt)["']/g)) add(m[1], where);
       for (const m of l.matchAll(/capture_filename\([^)]*?,\s*["']([a-z0-9]+)["']\s*,\s*["'](?:csv|txt)["']/g)) add(m[1].toUpperCase(), where);
       if (/RUNS\.\{/.test(l)) add('RUNS', where);
@@ -506,14 +528,17 @@ export function discover(root) {
   return found;
 }
 
-/** The registry tag a discovered name belongs to, or the non-sidecar class that claims it, or null. */
-export function classify(name, registry) {
+/**
+ * The registry tag a discovered name belongs to, or the non-sidecar class that claims it, or null.
+ * A caller may declare one more non-sidecar name through `notSidecars`.
+ */
+export function classify(name, registry, notSidecars = NOT_SIDECARS) {
   for (const s of registry) {
     if (s.tag === name || (s.rows || []).some((r) => r.name === name)) return { sidecar: s.tag };
   }
   if (name.endsWith('RUNS') && registry.some((s) => s.tag === 'RUNS')) return { sidecar: 'RUNS' };
   if (name.endsWith('SEAMS') && registry.some((s) => s.tag === 'SEAMS')) return { sidecar: 'SEAMS' };
-  for (const [cls, list] of Object.entries(NOT_SIDECARS)) if (list.includes(name)) return { not: cls };
+  for (const [cls, list] of Object.entries(notSidecars)) if (list.includes(name)) return { not: cls };
   return null;
 }
 
@@ -583,11 +608,32 @@ export const NODE_LEDGERS = [{ file: 'ecgdex-dsp.js', anchor: 'var _ECG_SIDECAR_
 
 /* ── THE CHECKS ────────────────────────────────────────────────────────────────────────────────── */
 
-function fileHas(root, rel, needle, cache) {
+function textOf(root, rel, cache) {
   const p = join(root, rel);
   if (!cache.has(p)) cache.set(p, existsSync(p) ? readFileSync(p, 'utf8') : null);
-  const t = cache.get(p);
+  return cache.get(p);
+}
+
+function fileHas(root, rel, needle, cache) {
+  const t = textOf(root, rel, cache);
   return t !== null && t.includes(needle);
+}
+
+/**
+ * Whether `name` sits inside a string literal on a line that is not a comment.
+ *
+ * A JS test label is a string the suite passes to its assertion, so the proof of a cited test is a
+ * literal that spells it. A label a COMMENT spells names a test that may never have existed, and the
+ * census would then certify a name instead of an absent path.
+ */
+export function labelInLiteral(text, name) {
+  let i = text.indexOf(name);
+  while (i >= 0) {
+    const head = text.slice(text.lastIndexOf('\n', i) + 1, i);
+    if (!/^\s*(?:\/\/|\*|\/\*)/.test(head) && /['"`]/.test(head)) return true;
+    i = text.indexOf(name, i + 1);
+  }
+  return false;
 }
 
 function testExists(root, ref, cache) {
@@ -595,18 +641,22 @@ function testExists(root, ref, cache) {
   if (i < 0) return false;
   const file = ref.slice(0, i),
     name = ref.slice(i + 2);
-  return file.endsWith('.py') ? fileHas(root, file, `def ${name}(`, cache) : fileHas(root, file, name, cache);
+  if (file.endsWith('.py')) return fileHas(root, file, `def ${name}(`, cache);
+  const t = textOf(root, file, cache);
+  return t !== null && labelInLiteral(t, name);
 }
 
 /**
  * The census over `root` against `registry`. Returns the report lines, the verdict and the ranking.
  * @param {string} root
  * @param {Sidecar[]} registry
- * @param {{related?: {key:string, cls:string}[], notSidecars?: object}} [opts]
+ * @param {{related?: {key:string, cls:string}[], notSidecars?: object, untestedRatchet?: number}} [opts]
  */
 export function census(root, registry = REGISTRY, opts = {}) {
   const related = opts.related || RELATED_ROWS;
   const nodeLedgers = opts.nodeLedgers || NODE_LEDGERS;
+  const notSidecars = opts.notSidecars ? { ...NOT_SIDECARS, ...opts.notSidecars } : NOT_SIDECARS;
+  const ratchet = opts.untestedRatchet ?? UNTESTED_TOOL_RATCHET;
   const cache = new Map();
   const ledgerPath = join(root, 'briefs/RESIDUE.md');
   const rows = existsSync(ledgerPath) ? parseRows(readFileSync(ledgerPath, 'utf8')) : null;
@@ -614,13 +664,22 @@ export function census(root, registry = REGISTRY, opts = {}) {
   const findings = [];
   const lines = [];
 
+  /* THE DENOMINATOR IS THE SCAN, not the registry. A name a declared non-sidecar class claims is the
+     exclusion; every other spelling stays inside `checked`, an unclassified one included — the gate
+     examined it and it failed. An unknown token can therefore never enter the exclusion by default.
+     The verdict names the excluded set, because an exclusion is a candidate finding until someone
+     shows it is a scope decision. */
   const discovered = discover(root);
+  const heldNames = [],
+    excludedNames = [];
   for (const [name, where] of discovered) {
-    if (!classify(name, registry)) findings.push(`unclassified sidecar name ${name} (first at ${where}): add it to the registry or to NOT_SIDECARS`);
+    const cls = classify(name, registry, notSidecars);
+    if (!cls) findings.push(`unclassified sidecar name ${name} (first at ${where}): add it to the registry or to NOT_SIDECARS`);
+    (cls && cls.not ? excludedNames : heldNames).push(name);
   }
 
-  let readers = 0,
-    untestedTools = 0;
+  let readers = 0;
+  const untestedTools = [];
   const cites = new Map();
   const cite = (key, cls, why) => {
     if (!cites.has(key)) cites.set(key, { key, cls, why: [] });
@@ -643,7 +702,7 @@ export function census(root, registry = REGISTRY, opts = {}) {
       if (r.test && !testExists(root, r.test, cache)) findings.push(`${s.tag}: cited test ${r.test} does not exist`);
       if (!r.test) {
         if (r.residue) cite(r.residue, r.kind, `${s.tag} ${r.kind} reader ${r.file} (${r.anchor.replace(/[ =(]+$/, '')})`);
-        else if (r.kind === 'tool') untestedTools++;
+        else if (r.kind === 'tool') untestedTools.push(`${s.tag} ${r.file}`);
         else findings.push(`${s.tag}: ${r.kind} reader ${r.file} cites neither an absent-path test nor a residue row`);
       }
       const proof = r.test ? `test ${r.test.split('::')[0].split('/').pop()}` : r.residue ? `row ${r.residue}` : 'untested tool';
@@ -665,13 +724,15 @@ export function census(root, registry = REGISTRY, opts = {}) {
   );
   if (findings.length) lines.push('', 'FINDINGS', ...findings.map((f) => `  ✗ ${f}`));
 
+  if (untestedTools.length > ratchet) findings.push(`${untestedTools.length} tool reader(s) cite no absent-path test, over the declared ${ratchet}: ${untestedTools.join(', ')}`);
+
   const sidecars = registry.length;
   const status = readers + sidecars === 0 ? 'NOT_RUN' : findings.length ? 'FAIL' : 'PASS';
   const verdict = makeVerdict({
     tool: TOOL,
     gate: GATE,
     status,
-    population: { checked: sidecars, eligible: sidecars, excluded: 0 },
+    population: status === 'NOT_RUN' ? { checked: 0, eligible: 0, excluded: 0 } : { checked: heldNames.length, eligible: discovered.size, excluded: excludedNames.length },
     criterion: { name: 'unaccounted_sidecar_claims', threshold: 0, unit: 'count', direction: 'lte' },
     result:
       status === 'NOT_RUN'
@@ -681,8 +742,11 @@ export function census(root, registry = REGISTRY, opts = {}) {
             sidecars,
             readers,
             discoveredNames: discovered.size,
+            excludedNames: [...excludedNames].sort(),
             sidecarsWithNoReader: registry.filter((s) => !s.readers.length).map((s) => s.tag),
-            untestedToolReaders: untestedTools,
+            untestedToolReaders: untestedTools.length,
+            untestedToolRatchet: ratchet,
+            untestedToolFiles: [...untestedTools],
             openRanked: ranking.filter(isOpen).map((c) => c.key)
           },
     evidence: [TOOL, 'capture-host/writers.py', 'briefs/RESIDUE.md'],
@@ -799,6 +863,38 @@ function selftest() {
     eq('a renamed sidecar table FAILS until the check follows it', [ren.status, ren.findings.some((f) => /anchor "var _RENAMED_LEDGER = \[" is absent/.test(f))], ['FAIL', true]);
 
     eq('an empty registry examined nothing: NOT_RUN with a null result', [run({}, []).verdict.status, run({}, []).verdict.result], ['NOT_RUN', null]);
+
+    /* THE POPULATION IS THE SCAN. The planted tree spells two names, and the stream word is the
+       exclusion. A hand-kept registry total cannot move, so it is no denominator. */
+    eq('the population counts the names the box spells, and the stream word is the exclusion', a.verdict.population, { checked: 1, eligible: 2, excluded: 1 });
+    eq('…and checked plus excluded equals eligible', a.verdict.population.checked + a.verdict.population.excluded, a.verdict.population.eligible);
+    eq('…and the verdict names the excluded set, never its count alone', a.verdict.result.excludedNames, ['ECG']);
+
+    const nsOpt = run({ 'capture-host/writers.py': PLANT['capture-host/writers.py'] + 'y = "NEWTHING.csv"\n' }, null, { notSidecars: { planted: ['NEWTHING'] } });
+    eq('a caller-declared non-sidecar name passes and lands in excluded', [nsOpt.status, nsOpt.verdict.population], ['PASS', { checked: 1, eligible: 3, excluded: 2 }]);
+
+    /* A JS TEST LABEL IS PROVEN BY A LITERAL, never by a comment that spells it. */
+    const jsTest = { 'tests/foo-tests.js': "T.ok('FOO · no sidecar → null', true);\n// FOO · a comment names this and nothing runs\n" };
+    const litReg = PLANT_REG();
+    litReg[0].readers[0].test = 'tests/foo-tests.js::FOO · no sidecar → null';
+    eq('a JS label inside a literal proves the cited test', run(jsTest, litReg).status, 'PASS');
+    const comReg = PLANT_REG();
+    comReg[0].readers[0].test = 'tests/foo-tests.js::FOO · a comment names this and nothing runs';
+    eq('…and a label only a comment spells FAILS', run(jsTest, comReg).status, 'FAIL');
+
+    /* THE UNTESTED TOOL COUNT IS A RATCHET. Rule 5 counts a tool reader, and one over the declared
+       number FAILS. */
+    const toolReg = PLANT_REG();
+    toolReg[0].readers[0] = { ...toolReg[0].readers[0], kind: 'tool', test: null };
+    const over = run({}, toolReg, { untestedRatchet: 0 });
+    eq('an untested tool reader over the ratchet FAILS and names the file', [over.status, over.findings.some((f) => /over the declared 0: FOO foo-dsp\.js/.test(f))], ['FAIL', true]);
+    const atR = run({}, toolReg, { untestedRatchet: 1 });
+    eq('…and at the ratchet it passes, named in the verdict', [atR.status, atR.verdict.result.untestedToolFiles], ['PASS', ['FOO foo-dsp.js']]);
+
+    /* DISCOVERY READS THE BOX'S OWN CODE: `tools/` and `deploy/` are in, and `tests/` stays out. */
+    const sub = run({ 'capture-host/tools/probe.py': 'x = "NEWTHING.csv"\n' });
+    eq('a name a box tool spells enters the census', [sub.status, sub.findings.some((f) => /unclassified sidecar name NEWTHING \(first at capture-host\/tools\/probe\.py/.test(f))], ['FAIL', true]);
+    eq('…and a name only a box test spells stays out', run({ 'capture-host/tests/test_probe.py': 'x = "NEWTHING.csv"\n' }).status, 'PASS');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
