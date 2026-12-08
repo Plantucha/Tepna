@@ -53,6 +53,7 @@ import vm from 'node:vm';
 import { dissentStampOf, dissentTallyLine, refpickOf, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
 import { legacyMatchRate, strictMatchRate, circShift, rawLags } from './pat-matchrate-strict.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { exitFor } from './verdict-exit.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
@@ -135,6 +136,21 @@ function loadDsps() {
    This is the whole point of the tool, so it reads the columns directly rather than through a parser
    that discards one of them. `sensor timestamp [ns]` is the device counter; `Phone timestamp` is the
    one host clock both devices are stamped by on a box capture. */
+/* A BLANK CELL IS NOT A DEVICE STAMP. `Number('')` and `Number(' ')` are both 0 and both finite, so
+   the cast below read an empty `sensor timestamp [ns]` as device time ZERO and paired that epoch
+   with a real host stamp. One such anchor tilts the whole axis, and `hostAxis` cannot see it:
+   `clock.js:569` `_ckAxisMs` is an INNER function, and it accepts a numeric 0 as a legitimate
+   counter, so a caller that casts first defeats the guard that landed for residue row
+   `2026-12-03-clock-hostaxis-casts-a-blank-host-stamp-to-zero`. The rule keeps its home there. This
+   mirrors it at the READER, which is the only place that still holds the text of the cell, and the
+   count travels with the answer so a file of blanks reads as a refusal rather than as an axis. */
+function cellMs(raw) {
+  const t = String(raw == null ? '' : raw).trim();
+  if (!t || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return isFinite(n) ? n : null;
+}
+
 function hostAnchors(path) {
   const txt = readFileSync(path, 'utf8');
   const nl = txt.indexOf('\n');
@@ -143,7 +159,10 @@ function hostAnchors(path) {
   if (ci < 0) return { ok: false, reason: 'no `sensor timestamp [ns]` column — not a PSL-layout capture' };
   const out = [];
   let i = nl + 1,
-    row = 0;
+    row = 0,
+    blankDev = 0,
+    noStamp = 0,
+    short = 0;
   while (i < txt.length) {
     const e = txt.indexOf('\n', i);
     const end = e < 0 ? txt.length : e;
@@ -152,14 +171,32 @@ function hostAnchors(path) {
       const p = line.split(';');
       if (p.length > ci) {
         const stamp = DexClock.parseTimestamp(p[0]);
-        const dev = Number(p[ci]);
-        if (stamp && isFinite(dev)) out.push({ devMs: dev / 1e6, hostMs: stamp.tMs });
-      }
+        const dev = cellMs(p[ci]);
+        if (dev === null) blankDev++;
+        else if (!stamp) noStamp++;
+        else out.push({ devMs: dev / 1e6, hostMs: stamp.tMs });
+      } else short++;
     }
     if (e < 0) break;
     i = e + 1;
   }
-  return out.length >= 3 ? { ok: true, anchors: out } : { ok: false, reason: 'only ' + out.length + ' anchors' };
+  /* THE SPAN, BESIDE THE COUNT. Three anchors one second apart satisfy `hostAxis`'s floor and then
+     describe a 120-minute window by a correction that is FLAT outside them (CLAUDE.md §7). The span
+     does not refuse here — it annotates, and `spanMs` travels to the row so a reader sees which
+     windows rest on anchors that cover them. */
+  const span = out.length ? out[out.length - 1].hostMs - out[0].hostMs : 0;
+  const rejects = { blankDev, noStamp, short };
+  return out.length >= 3
+    ? { ok: true, anchors: out, spanMs: span, rejects }
+    : {
+        ok: false,
+        rejects,
+        reason:
+          'only ' +
+          out.length +
+          ' anchors' +
+          (blankDev || noStamp || short ? ` (${blankDev} row(s) with a blank or non-numeric device cell, ${noStamp} with no host stamp, ${short} short of the column)` : '')
+      };
 }
 
 /* Put a stream's drawn axis (`t0Ms + idx/fs`, which rides the DEVICE rate) onto the host axis.
@@ -392,14 +429,64 @@ function verdictSample() {
   return populationVerdict(snap, snap, { tool: 'tools/pat-host-offset.mjs', at, evidence: ['tools/pat-host-offset.mjs'] });
 }
 
+/* A FLAG THAT CANNOT BE SATISFIED IS NOT A SETTING. `--window 0` made the stride `w += 0` at the
+   window loop, so the run never advanced and never printed anything: an unbounded loop reads as a
+   slow corpus, and nothing in the output said which number caused it. These are the quantities the
+   walk divides by or strides on, so each one is checked ONCE, before the walk, and the run refuses
+   with the flag named. A refusal here is `could not look`, not a finding about any night. */
+function flagProblems(v) {
+  const bad = [];
+  const pos = (name, x, floor) => {
+    if (!isFinite(x) || x < floor) bad.push(`--${name} ${x} — needs a finite number ≥ ${floor}`);
+  };
+  pos('window', v.windowMin, 1);
+  pos('surrogates', v.surrogates, 1);
+  pos('candidates', v.candidates, 1);
+  pos('scan-surrogates', v.scanSurr, 1);
+  pos('scan-step', v.scanStep, 1);
+  if (isFinite(v.scanLo) && isFinite(v.scanHi) && v.scanHi <= v.scanLo) bad.push(`--scan-hi ${v.scanHi} — needs to exceed --scan-lo ${v.scanLo}`);
+  else if (!isFinite(v.scanLo) || !isFinite(v.scanHi)) bad.push(`--scan-lo/--scan-hi ${v.scanLo}/${v.scanHi} — both need a finite number`);
+  return bad;
+}
+
+/* THE ANNOTATION, SEPARATED FROM THE TABLE. One line per window whose raw step exceeds the smoothed
+   one, or whose anchors span less than the window they describe. It states a fact and refuses
+   nothing (`clock.js:985-988`). */
+function stepAnnotations(rows, windowMin) {
+  const out = [];
+  for (const r of rows)
+    for (const tag of ['E', 'P']) {
+      const raw = r['rawMaxStep' + tag],
+        sm = r['maxStep' + tag];
+      const hidden = isFinite(raw) && isFinite(sm) && raw > sm + 1e-9;
+      const spanShort = isFinite(r['span' + tag]) && r['span' + tag] < windowMin * 60000;
+      if (!hidden && !spanShort) continue;
+      const bits = [];
+      if (hidden)
+        bits.push(
+          `raw step ${raw.toFixed(1)} ms vs smoothed ${sm.toFixed(1)} ms` +
+            (isFinite(r['stepHidden' + tag]) ? ` (×${r['stepHidden' + tag].toFixed(1)})` : '') +
+            (isFinite(r['rawStepAtDev' + tag]) ? ` at device ${Math.round(r['rawStepAtDev' + tag])} ms` : '')
+        );
+      if (spanShort) bits.push(`anchors span ${(r['span' + tag] / 60000).toFixed(1)} min of a ${windowMin}-min window, so the correction is flat over the rest`);
+      out.push(`${r.night} win${r.win} ${tag === 'E' ? 'ECG' : 'PPG'}: ${bits.join(' · ')}`);
+    }
+  return out;
+}
+
 const DIR_SAMPLE = '/srv/data/tepna-corpus/smoketest-captures';
 
-export { hostAnchors, hostCorrector, toHostAxis, scoreWindow, scanOffsets, verdictSample };
+export { cellMs, flagProblems, hostAnchors, loadDsps, hostCorrector, toHostAxis, scoreWindow, scanOffsets, stepAnnotations, verdictSample };
 
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI && process.argv.includes('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample()));
 } else if (IS_CLI) {
+  const badFlags = flagProblems({ windowMin: WINDOW_MIN, surrogates: N_SURR, candidates: CANDIDATES, scanSurr: SCAN_SURR, scanStep: SCAN_STEP, scanLo: SCAN_LO, scanHi: SCAN_HI });
+  if (badFlags.length) {
+    for (const b of badFlags) console.error('pat-host-offset: ' + b);
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
+  }
   const base = DIR.startsWith('/') ? DIR : join(ROOT, DIR);
   if (!existsSync(base)) {
     console.error(`pat-host-offset: ${DIR} not found. The raw corpus is gitignored — pass --dir.`);
@@ -504,7 +591,23 @@ if (IS_CLI && process.argv.includes('--verdict-sample')) {
         const ax = DexClock.hostAxis(ea.anchors),
           px = DexClock.hostAxis(pa.anchors);
         if (!ax.ok || !px.ok) {
-          note(`${night}: hostAxis refused — ${!ax.ok ? 'ECG ' + ax.reason : 'PPG ' + px.reason}`);
+          /* 🔴 THE READER'S OWN REJECTS TRAVEL WITH THE AXIS REFUSAL. Measured 2026-12-08 over a
+             planted PSL file: one blank `sensor timestamp [ns]` cell among the sampled rows made the
+             old cast publish an anchor at device time 0, and `hostAxis` then refused with `device
+             epoch change of 1480 ms at device stamp 1000 … the axis carries a resync`. That cause
+             names the SENSOR for a defect that was one empty cell, and the night was dropped under
+             it. `cellMs` keeps that file out of this branch now. The counts print anyway, because
+             the next misattribution of this family has to be legible from the refusal line. */
+          const bad = !ax.ok ? { tag: 'ECG', r: ax, a: ea } : { tag: 'PPG', r: px, a: pa };
+          const said = (v) => (typeof v === 'number' && isFinite(v) ? String(v) : 'unscanned');
+          const rj = bad.a.rejects || {};
+          note(
+            `${night}: hostAxis refused — ${bad.tag} ${bad.r.reason}` +
+              (rj.blankDev || rj.noStamp ? ` · this stream's reader dropped ${rj.blankDev} blank device cell(s) and ${rj.noStamp} stamp-less row(s) before the axis` : '') +
+              /* ∅ `clock.js` writes these as `null` when the fold scan never ran, so a `|| 0` here
+                 would publish an unscanned count as a measured zero. They print as `unscanned`. */
+              ` · hostAxis dropped ${said(bad.r.nAnchorsAbsent)} absent and ${said(bad.r.nDeviceContradictions)} contradicting anchor(s)`
+          );
           continue;
         }
         if (!ax.independent || !px.independent) {
@@ -582,6 +685,26 @@ if (IS_CLI && process.argv.includes('--verdict-sample')) {
                Residue: 2026-09-19-maxstep-juxtaposed-at-two-densities. */
             maxStepE: ax.maxStepMs,
             maxStepP: px.maxStepMs,
+            /* 🔴 THE SMOOTHED FIELD CANNOT SEE A STEP THE MEDIAN ATE. `maxStepMs` is the maximum over
+               the SMOOTHED residual series, and the running median of width 21 flattens a step that
+               falls inside one anchor gap — which is the exact shape the comment above says `ppm`
+               hides. `clock.js:982-996` publishes the raw maximum and says what to do with it:
+               ⚠ ANNOTATE, NEVER BOUND. 287 real accepted axes sit on today's answer, so a threshold
+               over `rawMaxStepMs` would move 287 recordings' corrections at once, and that call
+               belongs to the owner rather than to this tool. So these fields carry no refusal: they
+               give the reader the number, the device stamp of the later anchor so the gap is findable,
+               and the ratio the library already computes. `spanE`/`spanP` ride with them because an
+               anchor span shorter than the window means a FLAT correction over the rest of it. */
+            rawMaxStepE: ax.rawMaxStepMs,
+            rawMaxStepP: px.rawMaxStepMs,
+            rawStepAtDevE: ax.rawStepAtDevMs,
+            rawStepAtDevP: px.rawStepAtDevMs,
+            stepHiddenE: ax.stepHiddenRatio,
+            stepHiddenP: px.stepHiddenRatio,
+            stepHiddenReasonE: ax.stepHiddenReason,
+            stepHiddenReasonP: px.stepHiddenReason,
+            spanE: ea.spanMs,
+            spanP: pa.spanMs,
             nE: ax.n,
             nP: px.n,
             ...sc,
@@ -608,8 +731,21 @@ if (IS_CLI && process.argv.includes('--verdict-sample')) {
      covered count is the nights that produced at least one of them. */
   const population = populationVerdict(popBefore, snapshotNights(base), { tool: 'tools/pat-host-offset.mjs', evidence: ['tools/pat-host-offset.mjs'] });
   const coveredNights = new Set(rows.map((r) => r.night));
+  /* WHAT THE RUN ITSELF DID, in the machine output too. `population` labels corpus MOVEMENT and
+     says nothing about whether this invocation scored anything, so a consumer reading the JSON alone
+     could not tell an empty table from an unread corpus. */
+  const run = {
+    nightsOffered: popBefore.n,
+    nightsSelected: nights.length,
+    nightsScored: coveredNights.size,
+    windows: rows.length,
+    refusals: refusals.length,
+    windowMin: WINDOW_MIN,
+    status: rows.length ? population.status : 'NOT_RUN',
+    reason: rows.length ? population.reason : `no window scored over ${nights.length} selected night(s); every night left a refusal`
+  };
   if (JSON_OUT) {
-    console.log(JSON.stringify({ windowMin: WINDOW_MIN, surrogates: N_SURR, rows, refusals, population }, null, 2));
+    console.log(JSON.stringify({ windowMin: WINDOW_MIN, surrogates: N_SURR, rows, refusals, run, annotations: stepAnnotations(rows, WINDOW_MIN), population }, null, 2));
   } else {
     console.log(`\nPAT under a hostAxis-READ inter-device offset (PAT-UNDER-PERBLOCK-ALIGNMENT §3e.4)`);
     console.log(`windows ${WINDOW_MIN} min · ${N_SURR} surrogates · ref: ${REF_MODE} · PPG timing point: ${TIMING_POINT} · every pair and window scored, none selected\n`);
@@ -633,6 +769,11 @@ if (IS_CLI && process.argv.includes('--verdict-sample')) {
       );
       console.log(`strict beats its own null at p<0.05 on ${sig}/${rows.length} window(s)`);
     } else console.log('no window scored.');
+    const ann = stepAnnotations(rows, WINDOW_MIN);
+    if (ann.length) {
+      console.log(`\nclock-step and anchor-span annotations (${ann.length}) — the smoothed maxStep above does not carry these; neither one refuses a window (clock.js:985-988):`);
+      for (const a of ann) console.log(`  ⚠ ${a}`);
+    } else if (rows.length) console.log('every scored window: raw step ≡ smoothed step, and its anchors span the window.');
     for (const r of refusals) console.log(`⊘ ${r}`);
     /* The status labels MOVEMENT across the run, never coverage: the night counts are separate. */
     console.log(
@@ -648,4 +789,9 @@ if (IS_CLI && process.argv.includes('--verdict-sample')) {
     if (validity) console.log(validity);
     console.log('POPULATION ' + JSON.stringify(population));
   }
+  /* THE RUN ANSWERS WITH ITS EXIT CODE. Every path returned 0 before, including a run that scored no
+     window at all, so a caller could not tell a measured table from an unread corpus. A run that
+     scored nothing COULD NOT LOOK, and `verdict-exit` maps that to 2. This adds no second verdict
+     object: the status is the population verdict's own, which keeps the adoption row's one emitter. */
+  process.exit(exitFor(run.status, { couldNotLook: rows.length === 0 }));
 }
