@@ -249,6 +249,75 @@ def test_a_size_that_is_not_a_number_is_null_not_a_guess():
     assert out["rest"] is None
 
 
+def _glibc_like(heaps: int, bins: int) -> bytes:
+    """A document shaped the way glibc writes one: every arena carries the `<sizes>` section this probe
+    reads none of, and the across-arena summary sits after the last `</heap>`."""
+    body = []
+    for n in range(heaps):
+        sizes = "".join(
+            f'<size from="{16 + i * 16}" to="{31 + i * 16}" total="{(i + 1) * 64}" count="{i + 1}"/>'
+            for i in range(bins)
+        )
+        body.append(
+            f'<heap nr="{n}">\n<sizes>{sizes}<unsorted from="0" to="0" total="7" count="1"/></sizes>\n'
+            f'<total type="fast" count="1" size="{n + 1}"/><total type="rest" count="2" size="{100 + n}"/>'
+            f'<system type="current" size="{1000 + n}"/><system type="max" size="{1000 + n}"/>'
+            f'<aspace type="total" size="{1000 + n}"/></heap>'
+        )
+    root = (
+        '<total type="fast" count="3" size="99"/><total type="rest" count="4" size="888"/>'
+        '<total type="mmap" count="1" size="4096"/>'
+        '<system type="current" size="70000"/><system type="max" size="80000"/>'
+        '<aspace type="total" size="70000"/>'
+    )
+    return ('<malloc version="1">\n' + "\n".join(body) + "\n" + root + "\n</malloc>").encode()
+
+
+def test_THE_WHOLE_DOCUMENT_IS_NOT_PARSED_WHEN_THE_SUMMARY_TAIL_ANSWERS(monkeypatch):
+    """🔴 The six numbers live after the last `</heap>`, and every byte before it is bins this probe
+    never reads. Building the tree anyway cost 0.221 ms and a 214 kB allocation peak per status tick on
+    the rig, against 0.008 ms and 14 kB for the slice. The spy asserts the CALL, not the duration: a
+    reader that still parses the whole document is the defect, however fast the box is."""
+    doc = _glibc_like(9, 120)
+    real = capture._arena_totals
+    seen: list[int] = []
+
+    def spy(d: bytes) -> dict:
+        seen.append(len(d))
+        return real(d)
+
+    monkeypatch.setattr(capture, "_arena_totals", spy)
+    out = capture.parse_malloc_info(doc)
+    assert out == real(doc)
+    assert out["heaps"] == 9 and out["rest"] == 888 and out["system_current"] == 70000
+    assert len(seen) == 1 and seen[0] * 10 < len(doc)
+
+
+def test_A_DOCUMENT_WHOSE_SUMMARY_COMES_BEFORE_THE_HEAPS_IS_READ_WHOLE(monkeypatch):
+    """The slice answers only when it found a root `<system type="current">`. glibc writes the summary
+    last today; an order this reader cannot see is not an order it may guess at."""
+    doc = (
+        b'<malloc version="1">\n<total type="rest" count="9" size="777"/>\n'
+        b'<system type="current" size="5000"/>\n'
+        b'<heap nr="0"><sizes/><total type="rest" size="111"/><system type="current" size="222"/></heap>\n'
+        b"</malloc>"
+    )
+    out = capture.parse_malloc_info(doc)
+    assert out["rest"] == 777 and out["system_current"] == 5000 and out["heaps"] == 1
+
+
+def test_A_TAIL_THAT_IS_NOT_A_DOCUMENT_OF_ITS_OWN_IS_READ_WHOLE(monkeypatch):
+    """A `</heap>` inside a CDATA section moves the cut, so the slice opens on a `]]>` that no document
+    may carry. The whole document still parses, and it decides — a slice that throws reports nothing."""
+    doc = (
+        b'<malloc version="1">\n<heap nr="0"><sizes/><total type="rest" size="111"/></heap>\n'
+        b"<![CDATA[ </heap> ]]>\n"
+        b'<total type="rest" count="9" size="777"/>\n<system type="current" size="5000"/>\n</malloc>'
+    )
+    out = capture.parse_malloc_info(doc)
+    assert out["rest"] == 777 and out["system_current"] == 5000 and out["heaps"] == 1
+
+
 def test_a_document_that_does_not_parse_reads_null_with_a_reason(monkeypatch):
     monkeypatch.setattr(capture, "malloc_info_xml", lambda: (b"<malloc>truncated", None))
     out = capture.malloc_arenas()
