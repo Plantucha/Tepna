@@ -496,6 +496,16 @@ function selftest() {
   ok(V({ notifyRefused: true }).status === 'SHORTFALL' && /posted nothing/.test(V({ notifyRefused: true }).reason), 'a refused notify says the run posted nothing');
   ok(V({ postErrors: ['a@1: board refused'] }).status === 'SHORTFALL', 'a board post that failed reds the status, and the verdict still publishes');
   ok(V({ postErrors: ['a@1: board refused'] }).result.postFailed === 1, '…and the result counts the posts that failed');
+  const fDrift = { label: 'xerj', kind: 'drift', recorded: '1.0.0-rc.93', installed: '1.0.0-rc.105' };
+  ok(V({ drift: [fDrift] }).status === 'SHORTFALL', 'a licence-table drift moves the status, and never holds a PASS');
+  ok(/xerj \(drift\)/.test(V({ drift: [fDrift] }).reason), '…and the reason names the row and which kind of finding');
+  ok(V({ drift: [{ label: 'Local tools', kind: 'table absent', recorded: null, installed: null }] }).status === 'SHORTFALL', 'an absent table is a finding, so it moves the status too');
+  ok(V({ drift: [] }).status === 'PASS', 'an empty finding list keeps PASS, so a clean table raises no standing alarm');
+  ok(
+    V({ rows: [rReady], drift: [fDrift] }).status === 'FAIL' && /xerj \(drift\)/.test(V({ rows: [rReady], drift: [fDrift] }).reason),
+    'a ready update outranks a drift, and the reason still names the drift'
+  );
+  ok(V({ drift: [fDrift] }).result.docDrift[0] === 'xerj:drift', 'the result still carries the finding the status now reads');
   const stReal = parseState('{"firstSeen":{"a":1},"notified":{"b":2}}');
   ok(
     V({ stateNote: stReal }).result.state.parsed === true && V({ stateNote: stReal }).result.state.state === undefined,
@@ -528,6 +538,13 @@ export function watchVerdict({ rows, drift, posted, postErrors, stateNote, notif
   const checked = all.length - unreadRows.length;
   const errs = postErrors || [];
   const broken = !!(stateNote && stateNote.present && !stateNote.parsed);
+  /* THE DOC-TABLE DRIFT MOVES THE STATUS (residue
+     `2026-12-08-the-update-watch-doc-drift-never-moves-the-status`). `drift` reached `detail.docDrift`,
+     the human line and one board post per finding, and no status arm read it, so a stale licence table
+     held a PASS. SHORTFALL and never FAIL: the pre-stated criterion counts ready updates, the headline
+     here still holds, and a named sub-population missed — which is the word the verdict contract gives
+     that shape. An empty array keeps PASS, so a clean table raises no standing alarm. */
+  const drifted = drift || [];
   const parts = [];
   /* NOT_RUN owes a reason and a null result, by the contract (`verdict.js` validate). */
   if (!all.length) parts.push('no source was read at all, so this run examined nothing');
@@ -536,12 +553,13 @@ export function watchVerdict({ rows, drift, posted, postErrors, stateNote, notif
   if (broken) parts.push(`the state file would not parse (${stateNote.why}), so the first-sight soak and the posted-already memory are both absent`);
   if (notifyRefused) parts.push('a --notify over that state file would post every ready update again, so this run posted nothing');
   if (errs.length) parts.push(`${errs.length} board post(s) failed: ${errs.join('; ')}`);
+  if (drifted.length) parts.push(`${drifted.length} licence-table finding(s) stand unrepaired: ${drifted.map((f) => `${f.label} (${f.kind})`).join(', ')}`);
   if (ready.length) parts.push(`${ready.length} update(s) ready`);
   let status;
   if (!all.length) status = 'NOT_RUN';
   else if (ready.length) status = 'FAIL';
   else if (checked === 0) status = 'UNKNOWN';
-  else if (unreadRows.length || broken || notifyRefused || errs.length) status = 'SHORTFALL';
+  else if (unreadRows.length || broken || notifyRefused || errs.length || drifted.length) status = 'SHORTFALL';
   else status = 'PASS';
   return makeVerdict({
     gate: 'update-watch',
