@@ -58,6 +58,8 @@ import { createRequire } from 'node:module';
 import { stripNonCode } from './probe-equivalence.mjs';
 import { FIXTURE as XMT_FIXTURE, groundTruthVerdict } from './xmt-ground-truth.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { verdictFromExit } from './mutate.mjs';
+import { exitFor } from './verdict-exit.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -75,7 +77,7 @@ const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
      · PASS            0 new, over checked > 0 scored functions
    Population = function bodies SCORED (noticed + partial + pseudo); excluded = trivial / no applicable
    operator / not reached — the bodies the run declined to score, never silently credited. Pure. */
-export function gateVerdict({ file, known, now, scored, excluded, voided, fixed, commit, at }) {
+export function gateVerdict({ file, known, now, scored, excluded, voided, fixed, commit, at, voidReason, notRun }) {
   const mk = (status, fields) => {
     const producedBy = { tool: 'tools/extreme-mutate.mjs', commit: commit == null ? null : commit };
     if (commit == null) producedBy.commitReason = fields.commitReason || 'not run inside a git checkout';
@@ -98,10 +100,15 @@ export function gateVerdict({ file, known, now, scored, excluded, voided, fixed,
     if (!chk.ok) throw new Error('extreme-mutate produced an invalid verdict: ' + chk.errors.join('; '));
     return v;
   };
+  /* NOT_RUN and UNKNOWN both mean "nothing was measured", and they are not the same state. The run
+     never started under NOT_RUN; it started and could not be believed under UNKNOWN. A void used to
+     carry one hardcoded sentence — the canary one — so a void from any OTHER cause reported the
+     wrong reason to its reader. `voidReason` names the real one. */
+  if (notRun) return mk('NOT_RUN', { reason: notRun });
   if (voided)
     return mk('UNKNOWN', {
       result: { scored, pseudoTested: now ? now.length : null, known: known ? known.length : null },
-      reason: 'the canary survived on ' + file + ' — the harness detected nothing, so a clean ratchet would prove nothing'
+      reason: voidReason || 'the canary survived on ' + file + ' — the harness detected nothing, so a clean ratchet would prove nothing'
     });
   if (!known) return mk('NOT_APPLICABLE', { reason: file + ' is not in tools/pseudo-tested-baseline.json — unmeasured, deliberately not gated (add it with --write-baseline)' });
   const added = now.filter((f) => !known.includes(f));
@@ -287,9 +294,40 @@ export function trivialMatcher(src, b) {
 export function classifyExtreme(verdicts) {
   const v = verdicts.filter((x) => x !== undefined);
   if (!v.length) return 'not-applicable';
+  /* AN INVALID RUN CAN NEITHER SURVIVE NOR BE KILLED. It is checked before the two `every` tests
+     because those read it as the opposite of what it is: `every(survived)` would drop it silently
+     and `every(killed)` would count it as an assertion that fired. One invalid run leaves the
+     function UNMEASURED — the other operators cannot say whether the body matters, since the
+     operator that would have decided it never ran. */
+  if (v.includes('invalid')) return 'invalid-run';
   if (v.every((x) => x === 'survived')) return 'pseudo-tested';
   if (v.every((x) => x === 'killed')) return 'tested';
   return 'partially-tested';
+}
+
+/* ⚠️ THE PREDICATE IS EXPORTED BECAUSE THE EXPRESSION IT REPLACES WAS UNPINNABLE. `ok: !err` lived
+   inside the promise, so no selftest could reach it, and the bug Shrike 440 names at A1 survived 30
+   selftests for that reason alone. Pure: it reads one `execFile` error object and one stdout string.
+
+   `execFile` reports an EXIT STATUS as a NUMBER and a SPAWN FAILURE as a STRING errno (`ENOENT`,
+   `EACCES`). `verdictFromExit` reads a number or null, and its `no-exit` arm is written for exactly
+   the child that never started — so a string errno normalises to null and the errno rides in the
+   reason, rather than the run borrowing the timeout story for a missing binary. */
+export function outcomeOf(err, stdout) {
+  const out = String(stdout || '');
+  const signal = err && err.signal ? err.signal : null;
+  const code = err ? (typeof err.code === 'number' ? err.code : null) : 0;
+  const errno = err && typeof err.code === 'string' ? err.code : null;
+  const cls = verdictFromExit(code, signal, out);
+  const invalid = cls.verdict === 'INVALID';
+  return {
+    ok: cls.verdict === 'SURVIVED',
+    invalid,
+    reason: invalid ? cls.reason + (errno ? ':' + errno : '') : null,
+    out,
+    code,
+    signal
+  };
 }
 
 export function emptyBody(src, b) {
@@ -430,6 +468,59 @@ if (IS_MAIN && has('--selftest')) {
     stateDirs(ROOT).some((d) => resolveStatePath(ROOT, 'levela-x.jsonl').startsWith(d)),
     resolveStatePath(ROOT, 'levela-x.jsonl')
   );
+
+  /* ── Shrike 440 · A RUN THE HARNESS COULD NOT PERFORM IS NOT A KILL ────────────────────────────
+     Every leg below is a real comparison through `eq`, never a truthy condition: the helper note
+     twelve screens up records what an `ok(name, actual, expected)` call cost this file once. */
+  /* `Array.prototype.join` renders null as an EMPTY STRING, so a key built with a bare join reads
+     "no reason" and "reason absent" the same way. `String(null)` is the whole fix. */
+  const K = (o) => [o.ok, o.invalid, String(o.reason)].join('|');
+  /* A plain green suite. The only arm that may read `ok`. */
+  eq('440 · exit 0 is a SURVIVOR and nothing else', K(outcomeOf(null, 'group x\n  ✓ a\n')), 'true|false|null');
+  /* A1 · the four failures `ok: !err` used to fold into one. */
+  eq('440 A1 · a non-zero exit WITH assertion output is a kill', K(outcomeOf({ code: 1 }, '  ✕ [oxydex-dsp] a\n')), 'false|false|null');
+  eq('440 A1 · a non-zero exit with NO assertion output is INVALID, not a kill', K(outcomeOf({ code: 2 }, '')), 'false|true|no-output');
+  eq('440 A1 · a spawn that produced no child names its errno', K(outcomeOf({ code: 'ENOENT' }, '')), 'false|true|no-exit:ENOENT');
+  eq('440 A1 · an EACCES spawn carries ITS errno, not a borrowed one', K(outcomeOf({ code: 'EACCES' }, '')), 'false|true|no-exit:EACCES');
+  /* A2 · the timeout. The harness kills with SIGTERM, and a run with assertion output already
+     flushed is still not a measurement — the signal decides before the output test. */
+  eq('440 A2 · a SIGTERM timeout is INVALID', K(outcomeOf({ code: null, signal: 'SIGTERM' }, '')), 'false|true|timeout');
+  eq('440 A2 · …even when the dying run had already printed a mark', K(outcomeOf({ code: null, signal: 'SIGTERM' }, '  ✓ a\n')), 'false|true|timeout');
+  eq('440 A2 · a SIGKILL watchdog kill is INVALID too', K(outcomeOf({ code: null, signal: 'SIGKILL' }, '  ✓ a\n')), 'false|true|timeout');
+  /* The classifier. An invalid run is checked BEFORE both `every` tests, which read it as its own
+     opposite in each direction. */
+  eq('440 · one invalid run leaves the function UNMEASURED', classifyExtreme(['invalid']), 'invalid-run');
+  eq('440 · an invalid beside a kill is unmeasured, never tested', classifyExtreme(['killed', 'invalid']), 'invalid-run');
+  eq('440 · an invalid beside a survivor is unmeasured, never pseudo-tested', classifyExtreme(['survived', 'invalid']), 'invalid-run');
+  eq('440 CONTROL · every killed is still tested', classifyExtreme(['killed', 'killed']), 'tested');
+  eq('440 CONTROL · every survived is still pseudo-tested', classifyExtreme(['survived', 'survived']), 'pseudo-tested');
+  eq('440 CONTROL · an empty outcome set is still not-applicable', classifyExtreme([]), 'not-applicable');
+  eq('440 · coverage is still read FIRST: an uncovered function is not-covered', classifyDescartes(['invalid'], 0), 'not-covered');
+  eq('440 · a covered function with an invalid run is unmeasured', classifyDescartes(['invalid'], 3), 'invalid-run');
+  /* A3 · a void names its own cause, and NOT_RUN is not UNKNOWN. */
+  const vd = (f) => gateVerdict({ file: 'x.js', known: ['p'], now: ['p'], scored: 10, excluded: 2, voided: false, commit: null, at: '2026-09-22T00:00:00Z', ...f });
+  eq('440 A3 · a void carries the reason it was given', vd({ voided: true, voidReason: 'the canary could not run (timeout)' }).reason, 'the canary could not run (timeout)');
+  eq('440 A3 · …and that void is UNKNOWN', vd({ voided: true, voidReason: 'x' }).status, 'UNKNOWN');
+  eq('440 A3 CONTROL · a void with no reason keeps the canary sentence', /the canary survived/.test(vd({ voided: true }).reason), 'true');
+  eq('440 A3 · a baseline that never ran is NOT_RUN', vd({ notRun: 'the baseline run could not be performed (no-exit:ENOENT)' }).status, 'NOT_RUN');
+  eq('440 A3 · NOT_RUN examined nothing, so checked is 0', vd({ notRun: 'y' }).population.checked, '0');
+  eq('440 A3 · NOT_RUN keeps every eligible body in excluded', vd({ notRun: 'y' }).population.excluded, '12');
+  eq('440 A3 · NOT_RUN outranks a void: the run never started', vd({ notRun: 'y', voided: true, voidReason: 'z' }).status, 'NOT_RUN');
+  ok('440 A3 · every void verdict validates under verdict.js', Verdict.validate(vd({ voided: true, voidReason: 'x' })).ok, 'UNKNOWN');
+  ok('440 A3 · every NOT_RUN verdict validates under verdict.js', Verdict.validate(vd({ notRun: 'y' })).ok, 'NOT_RUN');
+  /* A3 · the exits. The lane carried its own status→exit map and answered 3 where every other
+     adopter answers 2, so the map is now `verdict-exit.mjs` and this leg holds it there. */
+  /* ⚠️ A LEG THAT SEARCHES THIS FILE FOR A STRING IT SPELLS MATCHES ITSELF — it then passes while
+     the code it guards is unchanged. The CLI lane lives BELOW this block, so narrowing the read is
+     not the fix either (it made the first of these legs vacuous in the other direction). The needle
+     is BUILT from pieces, so this line does not contain the text it looks for. */
+  const cliSrc = readFileSync(join(ROOT, 'tools/extreme-mutate.mjs'), 'utf8');
+  eq('440 A3 · every refusal in the CLI lane exits through the shared map', String((cliSrc.match(/process\.exit\(exitFor\(/g) || []).length >= 6), 'true');
+  eq('440 A3 · no refusal answers the old hand-rolled 3', cliSrc.includes('process.exit(' + '3)'), 'false');
+  eq('440 A3 · ONE place links node_modules, and it records the errno', String((cliSrc.match(/symlinkSync\(/g) || []).length), '1');
+  eq('440 A3 · both worker trees are prepared through it', String((cliSrc.match(/linkModules\(d\)/g) || []).length), '2');
+  eq('440 A3 · UNKNOWN and NOT_RUN both exit 2 — the run could not look', [exitFor('UNKNOWN', { couldNotLook: true }), exitFor('NOT_RUN', { couldNotLook: true })].join(','), '2,2');
+  eq('440 A3 CONTROL · a FAIL still exits 1 and a PASS still exits 0', [exitFor('FAIL'), exitFor('PASS'), exitFor('NOT_APPLICABLE')].join(','), '1,0,0');
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
   process.exit(fail ? 1 : 0);
 }
@@ -453,19 +544,77 @@ if (IS_MAIN && !has('--selftest')) {
     process.exit(2);
   }
 
+  /* A REFUSAL NAMES THE CODE IT REFUSED UNDER. The hash was read inside the `--baseline` lane, after
+     every refusal above it had already published `commit: null` — and `gateVerdict` then explains a
+     null hash as "not run inside a git checkout", which was false for each of them. One definition,
+     read before the first refusal. */
+  const gitShort = (() => {
+    try {
+      return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    } catch (_) {
+      return null;
+    }
+  })();
+
+  /* ⚠️ SEVEN REFUSALS, ONE MAP. Each site below and five more downstream answered a hand-rolled 3,
+     which no other adopter in the repo uses, so a caller reading exit codes across tools met a
+     status vocabulary of its own here. They all mean ONE thing — the run could not look — and
+     `tools/verdict-exit.mjs` already names it: UNKNOWN and NOT_RUN both exit 2.
+
+     🔴 ONE EXPRESSION USED TO DECIDE EVERY KILL (Shrike 440, A1 high and A2 medium).
+     `ok: !err` read a non-zero exit, a 600 s timeout, a spawn that produced no child and a stdout
+     overflow as the same thing, and the only consumer asked `res.ok ? 'survived' : 'killed'`. So a
+     worker whose `node_modules` symlink failed reported every function in the file as TESTED, and
+     the run exited 0. A RUN THE HARNESS COULD NOT PERFORM MEASURED NOTHING (∅): it is INVALID,
+     never a kill. The discriminator is the one `mutate.mjs` already owns and pins in its own
+     selftest, so this tool reads it rather than growing a second copy that can disagree. */
   const run = (dir) =>
     new Promise((res) => {
-      execFile(process.execPath, [join(dir, 'tests/run-tests.mjs'), '--group=' + group], { cwd: dir, timeout: 600000, maxBuffer: 1 << 24 }, (err, stdout) =>
-        res({ ok: !err, out: String(stdout || '') })
-      );
+      execFile(process.execPath, [join(dir, 'tests/run-tests.mjs'), '--group=' + group], { cwd: dir, timeout: 600000, maxBuffer: 1 << 24 }, (err, stdout) => res(outcomeOf(err, stdout)));
     });
 
   /* The baseline first: a red suite makes every emptied body look "noticed" and the whole run reads
-     as a clean bill of health. Same refusal as killcheck. */
+     as a clean bill of health. Same refusal as killcheck. A baseline that could not RUN is a third
+     state, and it used to print the red-suite sentence — sending its reader to fix a suite that
+     may be perfectly green. */
   const base = await run(ROOT);
+  if (base.invalid) {
+    console.error('✗ BASELINE COULD NOT RUN (' + base.reason + ') — nothing was measured. This is not a red suite.');
+    if (has('--json'))
+      console.log(
+        JSON.stringify(
+          gateVerdict({
+            file,
+            known: null,
+            now: [],
+            scored: 0,
+            excluded: 0,
+            voided: false,
+            commit: gitShort,
+            notRun: 'the baseline run of group ' + group + ' could not be performed (' + base.reason + ') — nothing was measured'
+          })
+        )
+      );
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
+  }
   if (!base.ok) {
     console.error('✗ BASELINE IS RED — every function would read as tested. Fix the suite first.');
-    process.exit(3);
+    if (has('--json'))
+      console.log(
+        JSON.stringify(
+          gateVerdict({
+            file,
+            known: null,
+            now: [],
+            scored: 0,
+            excluded: 0,
+            voided: false,
+            commit: gitShort,
+            notRun: 'the baseline run of group ' + group + ' is RED — every emptied body would read as noticed'
+          })
+        )
+      );
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
   }
 
   /* ── THE CANARY ──────────────────────────────────────────────────────────────────────────────
@@ -479,6 +628,31 @@ if (IS_MAIN && !has('--selftest')) {
      the first run (the first noticed function) and re-verified on every run after, exactly as
      mutate.mjs's canary works. A canary that survives VOIDS the run rather than degrading it: a
      number produced under that doubt is not evidence. */
+  /* A WORKER TREE THAT COULD NOT BE PREPARED IS NOT A WORKER TREE. The `node_modules` symlink was
+     made inside `catch (_) {}` at both sites, so a failed link left a tree in which `run-tests.mjs`
+     cannot resolve a dependency — every mutant then "failed", every failure read as a kill, and the
+     file reported clean (Shrike 440, A3). EEXIST is the benign case and the only one: the link is
+     already there. Every other errno is recorded by name, and the run voids rather than reporting a
+     number measured in a tree that cannot run the suite. */
+  const prepFailures = [];
+  /* ONE ERRNO PER KIND, WITH ITS COUNT. The first form joined 25 identical `ENOENT`s into a line a
+     reader had to count by eye. */
+  const prepSummary = () => {
+    const by = {};
+    for (const f of prepFailures) by[f.code] = (by[f.code] ?? 0) + 1;
+    return Object.keys(by)
+      .sort()
+      .map((k) => k + ' ×' + by[k])
+      .join(', ');
+  };
+  const linkModules = (d) => {
+    try {
+      symlinkSync(join(ROOT, 'node_modules'), join(d, 'node_modules'));
+    } catch (e) {
+      const code = (e && e.code) || 'UNKNOWN';
+      if (code !== 'EEXIST') prepFailures.push({ dir: d, code });
+    }
+  };
   const CANARY_FILE = join(ROOT, 'tools/extreme-canaries.json');
   let canaries = {};
   try {
@@ -492,7 +666,7 @@ if (IS_MAIN && !has('--selftest')) {
     const cb = bodies.find((b) => b.fn === canaryName);
     if (!cb) {
       console.error(`✗ CANARY GONE — ${canaryName} is no longer a function in ${file}. Delete its entry from tools/extreme-canaries.json deliberately, or fix the name.`);
-      process.exit(3);
+      process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
     }
     const d = mkdtempSync(join(dirname(ROOT), '.extreme-canary-'));
     execFileSync('cp', [
@@ -503,21 +677,44 @@ if (IS_MAIN && !has('--selftest')) {
         .map((e) => join(ROOT, e)),
       d
     ]);
-    try {
-      symlinkSync(join(ROOT, 'node_modules'), join(d, 'node_modules'));
-    } catch (_) {}
+    linkModules(d);
     rmSync(join(d, file), { force: true });
     writeFileSync(join(d, file), replaceBody(src, cb, EXTREME_OPS[0].body));
     const cr = await run(d);
     rmSync(d, { recursive: true, force: true });
-    canaryState = cr.ok ? 'FAILED' : 'PASSED';
+    /* THREE OUTCOMES, NOT TWO. `cr.ok ? 'FAILED' : 'PASSED'` read a canary that never ran as
+       PASSED — the one state in which the canary proves nothing at all, and the state a broken
+       worker tree produces. A canary that could not run voids the run exactly as a surviving one
+       does, and says which of the two happened. */
+    canaryState = cr.invalid ? 'INVALID' : cr.ok ? 'FAILED' : 'PASSED';
+    if (canaryState === 'INVALID') {
+      console.error(`✗ THE CANARY COULD NOT RUN (${cr.reason}) — emptying ${canaryName} was neither noticed nor missed.`);
+      console.error('  The harness answered nothing, so every verdict this run would produce rests on an');
+      console.error('  experiment that did not happen. Refusing to report a number.');
+      if (has('--json'))
+        console.log(
+          JSON.stringify(
+            gateVerdict({
+              file,
+              known: null,
+              now: [],
+              scored: 0,
+              excluded: 0,
+              voided: true,
+              commit: gitShort,
+              voidReason: 'the canary run on ' + file + ' could not be performed (' + cr.reason + ') — the harness answered nothing, so a clean ratchet would prove nothing'
+            })
+          )
+        );
+      process.exit(exitFor('UNKNOWN', { couldNotLook: true }));
+    }
     if (canaryState === 'FAILED') {
       console.error(`✗ CANARY FAILED — emptying ${canaryName} was NOT noticed by the suite.`);
       console.error('  The harness is not detecting mutations, so every "pseudo-tested" verdict this run');
       console.error('  would produce is meaningless. Refusing to report a number. (Check that workers run');
       console.error('  their OWN tests/run-tests.mjs — resolving back to the repo is how this breaks.)');
-      if (has('--json')) console.log(JSON.stringify(gateVerdict({ file, known: null, now: [], scored: 0, excluded: 0, voided: true, commit: null, commitReason: 'refused before scoring' })));
-      process.exit(3);
+      if (has('--json')) console.log(JSON.stringify(gateVerdict({ file, known: null, now: [], scored: 0, excluded: 0, voided: true, commit: gitShort })));
+      process.exit(exitFor('UNKNOWN', { couldNotLook: true }));
     }
     process.stderr.write(`  canary PASSED — emptying ${canaryName} is noticed, so the harness detects mutations\n`);
   }
@@ -579,7 +776,7 @@ if (IS_MAIN && !has('--selftest')) {
     console.error('✗ NO PER-FUNCTION COVERAGE for ' + file + ' — refusing to classify.');
     console.error('  Without it, "nothing calls this" is indistinguishable from "nothing asserts on this",');
     console.error('  and the first is far more common. Check that npx c8 runs and that the group filter is right.');
-    process.exit(3);
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
   }
   const reached = [...executions.values()].filter((n) => n > 0).length;
   process.stderr.write('  coverage: ' + reached + '/' + executions.size + ' functions executed by --group=' + group + '\n');
@@ -615,7 +812,7 @@ if (IS_MAIN && !has('--selftest')) {
     console.error('✗ --group=' + group + ' REACHES NOTHING in ' + file + ' — refusing to classify.');
     console.error('  Zero of ' + executions.size + ' functions were executed, which is indistinguishable from a filter typo.');
     console.error('  "not measured" is the honest answer here; "0 covered" would be a fabricated one.');
-    process.exit(3);
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
   }
   if (reached < executions.size) {
     process.stderr.write('  ⚠ ' + (executions.size - reached) + ' function(s) are NOT REACHED BY THIS NODE-LANE GROUP — an UPPER BOUND on what\n');
@@ -640,10 +837,32 @@ if (IS_MAIN && !has('--selftest')) {
         .map((e) => join(ROOT, e)),
       d
     ]);
-    try {
-      symlinkSync(join(ROOT, 'node_modules'), join(d, 'node_modules'));
-    } catch (_) {}
+    linkModules(d);
     dirs.push(d);
+  }
+  /* REFUSE BEFORE THE FIRST MUTANT, not in the baseline lane's tail: the plain measurement run never
+     reaches that tail, and it is the run a reader trusts for the pseudo-tested list. */
+  if (prepFailures.length) {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+    console.error('✗ ' + prepFailures.length + ' worker tree(s) could not be prepared (' + prepSummary() + ') — they do not carry the repo node_modules.');
+    console.error('  What the suite resolves there is not what this run intended, so nothing would be measured. Refusing to report a number.');
+    if (has('--json'))
+      console.log(
+        JSON.stringify(
+          gateVerdict({
+            file,
+            known: null,
+            now: [],
+            scored: 0,
+            excluded: 0,
+            voided: false,
+            commit: gitShort,
+            notRun:
+              prepFailures.length + ' worker tree(s) could not be prepared (' + prepSummary() + ') — they do not carry the repo node_modules, so no mutant was tested under the tree this run intended'
+          })
+        )
+      );
+    process.exit(exitFor('NOT_RUN', { couldNotLook: true }));
   }
 
   const pseudo = [];
@@ -651,6 +870,12 @@ if (IS_MAIN && !has('--selftest')) {
   const uncovered = [];
   const trivial = [];
   const noticedBodies = [];
+  /* THE UNMEASURED POPULATION. A function whose mutants could not be run is neither scored nor
+     trivially excluded: it is eligible and unmeasured, and it carries the reason why. Keeping it out
+     of `noticed` is the whole repair; keeping it out of `trivial` is what lets a reader see that the
+     coverage of this run was REDUCED rather than that the file is simpler than it is. */
+  const unmeasured = [];
+  const invalidByReason = {};
   let noticed = 0,
     next = 0,
     mutantsRun = 0;
@@ -710,6 +935,7 @@ if (IS_MAIN && !has('--selftest')) {
       }
       const verdicts = [];
       const survivedOps = [];
+      const invalidReasons = [];
       for (const op of EXTREME_OPS) {
         const mutated = replaceBody(src, b, op.body);
         if (mutated === null) continue;
@@ -723,9 +949,16 @@ if (IS_MAIN && !has('--selftest')) {
         writeFileSync(join(d, file), mutated);
         mutantsRun++;
         const res = await run(d);
-        verdicts.push(res.ok ? 'survived' : 'killed');
+        /* The three outcomes the classifier separates. `res.ok ? 'survived' : 'killed'` was the
+           expression Shrike 440 names at A1: it scored a timeout, a spawn with no child and a
+           stdout overflow as an assertion that fired. */
+        const outcome = res.invalid ? 'invalid' : res.ok ? 'survived' : 'killed';
+        verdicts.push(outcome);
+        if (outcome === 'invalid') invalidReasons.push(op.name + ':' + res.reason);
         if (res.ok) survivedOps.push(op.name);
-        if (!res.ok && !FULL) break;
+        /* BREAK ON A KILL, NEVER ON AN INVALID RUN. The old `!res.ok` ended the loop on a timeout
+           and then classified the function on the one outcome that was not a measurement. */
+        if (outcome === 'killed' && !FULL) break;
       }
       const verdict = classifyDescartes(verdicts, executions.get(b.fn) || 0);
       ledgerA.record(keyOf(b), { fn: b.fn, line: b.line, verdict });
@@ -745,6 +978,18 @@ if (IS_MAIN && !has('--selftest')) {
         partial.push({ ...b, ops: survivedOps });
         if (!has('--json'))
           process.stderr.write('  ◐ partially     ' + b.fn.padEnd(28) + ' L' + String(b.line).padEnd(6) + survivedOps.length + '/' + verdicts.length + ' survived: ' + survivedOps.join(', ') + '\n');
+      } else if (verdict === 'invalid-run') {
+        /* NOT a pass, and not an exclusion either: the experiment was attempted and the harness
+           could not answer. The reason travels with the row, because `unmeasured: 1` tells a reader
+           nothing about whether to re-run on an idle box or to fix a worker tree. */
+        unmeasured.push({ ...b, reasons: invalidReasons });
+        for (const r of invalidReasons) {
+          const why = r.slice(r.indexOf(':') + 1);
+          /* A tally seed is a legal zero, so `?? 0` and never `|| 0`. */
+          invalidByReason[why] = (invalidByReason[why] ?? 0) + 1;
+        }
+        ledgerA.record(keyOf(b), { fn: b.fn, line: b.line, verdict: 'invalid-run', reasons: invalidReasons });
+        if (!has('--json')) process.stderr.write('  ⊘ unmeasured    ' + b.fn.padEnd(28) + ' L' + String(b.line).padEnd(6) + ' the harness could not answer: ' + invalidReasons.join(', ') + '\n');
       } else if (verdict === 'not-applicable') {
         /* Every operator was skipped, so nothing was ever run. NOT a pass — the previous code fell
            through to `noticed++` here and credited the function as tested on an experiment that did
@@ -782,7 +1027,7 @@ if (IS_MAIN && !has('--selftest')) {
   if (noticed === 0) {
     console.error('\n✗ NOT ONE function was noticed — every body could be deleted with the suite green.');
     console.error('  That is far more likely to be a broken harness than a real finding. Refusing to report.');
-    process.exit(3);
+    process.exit(exitFor('UNKNOWN', { couldNotLook: true }));
   }
 
   pseudo.sort((a, b) => a.line - b.line);
@@ -839,36 +1084,53 @@ if (IS_MAIN && !has('--selftest')) {
       baseline = JSON.parse(readFileSync(BFILE, 'utf8'));
     } catch (_) {}
     const known = baseline[file];
-    const gitShort = (() => {
-      try {
-        return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
-      } catch (_) {
-        return null;
-      }
-    })();
     const scoredN = noticed + partial.length + pseudo.length;
+    /* A RATCHET OVER NOTHING IS NOT A CLEAN RATCHET (§4b). With every body unmeasured or declined,
+       `added.length` is 0 for the one reason that proves nothing, and the lane used to exit 0 on it.
+       A prepared-tree failure is the same shape one step earlier, so both void here. */
+    const voidWhy =
+      scoredN === 0 ? 'no function in ' + file + ' was scored: ' + unmeasured.length + ' unmeasured, ' + trivial.length + ' declined, ' + uncovered.length + ' not reached by group ' + group : null;
     const emitGate = (v) => {
       if (has('--json')) console.log(JSON.stringify(v));
       else process.stderr.write('  verdict (tepna.verdict/1): ' + v.status + (v.reason ? ' — ' + v.reason : '') + '\n');
     };
+    if (voidWhy) {
+      emitGate(
+        gateVerdict({
+          file,
+          known: known || null,
+          now: pseudo.map((p) => p.fn),
+          scored: scoredN,
+          excluded: trivial.length + unmeasured.length,
+          voided: true,
+          commit: gitShort,
+          voidReason: voidWhy
+        })
+      );
+      console.error('✗ VOID — ' + voidWhy);
+      process.exit(exitFor('UNKNOWN', { couldNotLook: true }));
+    }
     if (!known) {
-      emitGate(gateVerdict({ file, known: null, now: pseudo.map((p) => p.fn), scored: scoredN, excluded: trivial.length, voided: false, commit: gitShort }));
+      emitGate(gateVerdict({ file, known: null, now: pseudo.map((p) => p.fn), scored: scoredN, excluded: trivial.length + unmeasured.length, voided: false, commit: gitShort }));
       (has('--json') ? console.error : console.log)(`  ${file} is not in the baseline — not gated. Add it deliberately with --write-baseline.`);
-      process.exit(0);
+      process.exit(exitFor('NOT_APPLICABLE'));
     }
     const now = pseudo.map((p) => p.fn);
     const added = now.filter((f) => !known.includes(f));
     const fixed = known.filter((f) => !now.includes(f));
-    emitGate(gateVerdict({ file, known, now, scored: scoredN, excluded: trivial.length, voided: false, fixed, commit: gitShort }));
+    emitGate(gateVerdict({ file, known, now, scored: scoredN, excluded: trivial.length + unmeasured.length, voided: false, fixed, commit: gitShort }));
     if (fixed.length) console.log(`  ✓ ${fixed.length} function(s) NO LONGER pseudo-tested: ${fixed.join(', ')}\n    …update the baseline so the ratchet tightens: --write-baseline`);
     if (added.length) {
       console.error(`\n✗ ${added.length} NEWLY pseudo-tested function(s) in ${file}:`);
       for (const f of added) console.error(`    ${f}  — its entire body can be deleted with the suite green`);
       console.error('  Either assert on it, or record it deliberately with --write-baseline.');
-      process.exit(1);
+      process.exit(exitFor('FAIL'));
     }
     console.log(`  ✓ no new pseudo-tested functions in ${file} (${known.length} known)`);
-    process.exit(0);
+    if (unmeasured.length) console.log(`  ⊘ ${unmeasured.length} function(s) were UNMEASURED in this run — the ratchet held over ${scoredN} scored, not over the whole file`);
+    /* ONE SHARED STATUS→EXIT MAP (`tools/verdict-exit.mjs`), never a ternary here: this lane carried
+       its own, and its void arm answered 3 where every other adopter answers 2. */
+    process.exit(exitFor('PASS'));
   }
   if (has('--write-baseline')) {
     const BFILE = join(ROOT, 'tools/pseudo-tested-baseline.json');
@@ -893,6 +1155,9 @@ if (IS_MAIN && !has('--selftest')) {
           scope: '--group=' + group,
           lane: 'node (c8 cannot see the browser render rigs)',
           notReachedByGroup: uncovered.map((p) => ({ fn: p.fn, line: p.line })),
+          unmeasured: unmeasured.map((p) => ({ fn: p.fn, line: p.line, reasons: p.reasons })),
+          invalidByReason,
+          workerTreesNotPrepared: prepFailures.map((f) => f.code),
           excluded: trivial.map((p) => ({ fn: p.fn, line: p.line, matcher: p.matcher })),
           partiallyTested: partial.map((p) => ({ fn: p.fn, line: p.line, survived: p.ops })),
           noticed,
@@ -906,7 +1171,7 @@ if (IS_MAIN && !has('--selftest')) {
   } else {
     console.log(`\n▸ ${file} · ${bodies.length} function(s) · ${secs.toFixed(0)}s at ${jobs}-way`);
     console.log(
-      `  PSEUDO-TESTED ${pseudo.length}   partially ${partial.length}   not-reached ${uncovered.length}   excluded ${trivial.length}   tested ${noticed}` +
+      `  PSEUDO-TESTED ${pseudo.length}   partially ${partial.length}   not-reached ${uncovered.length}   excluded ${trivial.length}   unmeasured ${unmeasured.length}   tested ${noticed}` +
         /* DENOMINATOR = THE CLASSIFIED POPULATION, not every function in the file. An uncovered or
            Descartes-excluded function was never put to the question, so counting it below the line
            states a rate over experiments that did not run. */
