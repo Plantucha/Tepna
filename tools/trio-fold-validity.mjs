@@ -28,9 +28,22 @@ import { readFileSync as nodeReadFileSync } from 'node:fs';
 /* The sidecar path for a raw stream path: `…_ECG.txt` → `…_ECGRUNS.txt`, `…_PPG.txt` → `…_PPGRUNS.txt`.
    `null` when the path does not end in `_<STREAM>.txt`, so a caller never reads a guessed name. */
 export function runsSidecarPath(streamPath, stream) {
-  if (typeof streamPath !== 'string' || !/^[A-Z0-9]+$/.test(String(stream || ''))) return null;
+  return sidecarPath(streamPath, stream, 'RUNS');
+}
+
+/* THE WRITER NAMES TWO SIDECARS BY ONE RULE, so this reader derives both by one rule too.
+   `writers._RunSidecar` writes `<base>RUNS.txt` and `writers._SeamSidecar` writes `<base>SEAMS.txt`
+   (`capture-host/nights_index.py:135` states the pair). A second hand-rolled derivation is what the
+   docblock below already measured four times, so `kind` is a parameter and the name is never guessed. */
+export function sidecarPath(streamPath, stream, kind) {
+  if (typeof streamPath !== 'string' || !/^[A-Z0-9]+$/.test(String(stream || '')) || !/^[A-Z]+$/.test(String(kind || ''))) return null;
   const tail = `_${stream}.txt`;
-  return streamPath.endsWith(tail) ? `${streamPath.slice(0, -tail.length)}_${stream}RUNS.txt` : null;
+  return streamPath.endsWith(tail) ? `${streamPath.slice(0, -tail.length)}_${stream}${kind}.txt` : null;
+}
+
+/* The seam sidecar path for a raw stream path: `…_ECG.txt` → `…_ECGSEAMS.txt`. */
+export function seamsSidecarPath(streamPath, stream) {
+  return sidecarPath(streamPath, stream, 'SEAMS');
 }
 
 /* ── READ THAT SIDECAR, AND NAME WHICH OF FOUR THINGS HAPPENED ─────────────────────────────────────
@@ -54,21 +67,46 @@ export function runsSidecarPath(streamPath, stream) {
    `opts.io` takes a `{ readFileSync }` stand-in, so a test plants all four states with no disk.
    `opts.tally` counts them for `validityLine` below. */
 export function readRunsSidecar(streamPath, stream, opts) {
+  return _readSidecar(streamPath, stream, 'RUNS', 'runsText', 'no blanking runs', opts);
+}
+
+/* ── THE SEAM CHANNEL, READ THE SAME FOUR WAYS ──────────────────────────────────────────────────────
+   A clock seam is a DISCONTINUITY, so a window that crosses one refuses under its own name (owner
+   ruling 2026-09-17, `CLAUDE.md` §∅). A reader that holds the runs sidecar alone therefore proves
+   validity and still absorbs a clock step as drift, which is what report 431 graded high against
+   `tools/beat-correspondence.mjs`.
+
+   ⚠ AN ABSENT SEAM SIDECAR IS "SEAMS UNKNOWN", NEVER "NO SEAMS". The census of 2026-11-06 measured
+   292 seam sidecars corpus-wide, and most of the corpus predates the writer, so `absent` is the
+   common state. A consumer that reads `absent` as a clean clock publishes one offset for a night
+   that carried two.
+
+   §∅: `seamsText` is `null` in every state but `read`, so the caller's guarded
+   `seamsText ? parse(text, { seamsText }) : parse(text)` leaves an unmeasured stream parsing exactly
+   as it did before. Both DSPs then publish `rec.recordedSeams` and `rec.recordedSeamsReason`
+   (`ecgdex-dsp.js:8813`, `ppgdex-dsp.js:1347`), which is the one shape a consumer reads. */
+export function readSeamsSidecar(streamPath, stream, opts) {
+  return _readSidecar(streamPath, stream, 'SEAMS', 'seamsText', 'no clock seams', opts);
+}
+
+/* ONE reader for both kinds. `field` names the key the DSP's guarded ternary tests, and `never` names
+   the wrong answer an absent file would otherwise give. */
+function _readSidecar(streamPath, stream, kind, field, never, opts) {
   const io = opts && opts.io;
   const read = io && typeof io.readFileSync === 'function' ? io.readFileSync : nodeReadFileSync;
-  const path = runsSidecarPath(streamPath, stream);
-  const out = (state, runsText, reason) => {
+  const path = sidecarPath(streamPath, stream, kind);
+  const out = (state, text, reason) => {
     const tally = opts && opts.tally;
     if (tally) tally[state] = (Number.isFinite(tally[state]) ? tally[state] : 0) + 1;
-    return { path, stream: String(stream || '') || null, runsText, state, reason };
+    return { path, stream: String(stream || '') || null, [field]: text, state, reason };
   };
-  if (!path) return out('unnamed', null, `no \`_${stream}RUNS.txt\` name follows from this path, so nothing was read — validity UNKNOWN`);
+  if (!path) return out('unnamed', null, `no \`_${stream}${kind}.txt\` name follows from this path, so nothing was read — validity UNKNOWN`);
   let text;
   try {
     text = read(path, 'utf8');
   } catch (e) {
     const code = (e && e.code) || '';
-    if (code === 'ENOENT') return out('absent', null, `${path} is not there — validity UNKNOWN for this stream, never "no blanking runs"`);
+    if (code === 'ENOENT') return out('absent', null, `${path} is not there — validity UNKNOWN for this stream, never "${never}"`);
     return out('unreadable', null, `${path} could not be read (${code || (e && e.message)}) — validity UNKNOWN for this stream`);
   }
   return out('read', text, null);
