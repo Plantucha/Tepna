@@ -75289,6 +75289,54 @@
         C.attachStrSummary([night], s);
         T.ok('attach matches by day and adds deviceMode without touching inferred mode', night.deviceMode === 'APAP' && night.mode === null, JSON.stringify([night.deviceMode, night.mode]));
         T.eq('…and attaches the RERA index', night.deviceRera, 2.5);
+        /* ── A DEVICE-SCORED ZERO IS A MEASUREMENT, AN UNWITNESSED ONE IS NOT ───────────────
+           Row `2026-12-08-cpapdex-a-device-scored-zero-rera-night-publishes-null`. A night the
+           device scored and found no RERA read `null`, the same value as a night nothing can speak
+           for. One day of `RIN` at 0 cannot tell those apart, so the witness is the whole record.
+           Measured 2026-12-08 on the card's own daily summary: 53 of 130 day(s) above 0, range 0.0
+           to 3.5, so the channel is no constant floor. The four legs pin the resolver's whole
+           contract — it moves a night off `null` on exactly one reason and leaves the others. */
+        var mkRera = function (reason) {
+          return {
+            t0Ms: s[0].dateMs + 22 * 3600 * 1000,
+            mode: null,
+            metrics: { reraIndex: null, reraIndexReason: reason, reraIndexSource: null }
+          };
+        };
+        var nRW = mkRera('rera-capability-unwitnessed');
+        C.attachStrSummary([nRW], s);
+        T.ok(
+          'a scored night with no RERA annotation publishes the device-witnessed zero',
+          nRW.metrics.reraIndex === 0 && nRW.metrics.reraIndexSource === 'device-witnessed-zero' && nRW.metrics.reraIndexReason === null && nRW.deviceReraWitnessed === true,
+          JSON.stringify([nRW.metrics.reraIndex, nRW.metrics.reraIndexSource, nRW.metrics.reraIndexReason, nRW.deviceReraWitnessed])
+        );
+        var zeroDays = s.map(function (r) {
+          return { dateMs: r.dateMs, deviceRera: 0, sessions: r.sessions };
+        });
+        var nRZ = mkRera('rera-capability-unwitnessed');
+        C.attachStrSummary([nRZ], zeroDays);
+        T.ok(
+          'a summary whose every day reads 0 witnesses nothing, so the night keeps its absence',
+          nRZ.metrics.reraIndex === null && nRZ.metrics.reraIndexReason === 'rera-capability-unwitnessed' && nRZ.deviceReraWitnessed === false,
+          JSON.stringify([nRZ.metrics.reraIndex, nRZ.metrics.reraIndexReason, nRZ.deviceReraWitnessed])
+        );
+        var nRL = mkRera('no-eve-lane');
+        C.attachStrSummary([nRL], s);
+        T.ok(
+          'a night with no EVE lane keeps its own reason, witness or not',
+          nRL.metrics.reraIndex === null && nRL.metrics.reraIndexReason === 'no-eve-lane',
+          JSON.stringify([nRL.metrics.reraIndex, nRL.metrics.reraIndexReason])
+        );
+        var nRA = {
+          t0Ms: s[0].dateMs + 22 * 3600 * 1000,
+          metrics: { reraIndex: 1.4, reraIndexReason: null, reraIndexSource: 'annotations' }
+        };
+        C.attachStrSummary([nRA], s);
+        T.ok(
+          'an annotation-derived index is never overwritten by the witness',
+          nRA.metrics.reraIndex === 1.4 && nRA.metrics.reraIndexSource === 'annotations',
+          JSON.stringify([nRA.metrics.reraIndex, nRA.metrics.reraIndexSource])
+        );
       }
       // registry tier — the three device-scored metrics exist at measured tier
       var REG = env.CPAP_REGISTRY || (env.CpapRegistry && env.CpapRegistry.REGISTRY);
