@@ -2,7 +2,8 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 #
 # `probe_buzz_fiducial` — fire ONE commanded 0x83 into the ring's own raw 0x05 stream and locate the
-# artifact (O2RING-BUZZ-FIDUCIAL §3 step 1; ran live 2026-08-19: motion 0→6.88, ~1.1 s wide). The
+# artifact (O2RING-BUZZ-FIDUCIAL §3 step 1; ran live 2026-08-19: motion 0→6.88, ~1.1 s wide), or
+# into the 0x03 pleth stream that the same brief names as the sharper onset path. The
 # decision logic is pure (back_time / locate_artifact) and the session loop runs against a fake ring
 # through the real oxyii encode/Reassembler/decode path. The load-bearing control is
 # `test_flat_motion_is_not_called_an_artifact`: without it the probe would "detect" the buzz in any
@@ -20,6 +21,7 @@ import oxyii
 import probe_buzz_fiducial as probe
 from _srcscan import module_source
 from probe_buzz_fiducial import back_time, locate_artifact
+from probe_buzz_fiducial import back_time_pleth, locate_pleth_artifact, pleth_out_path, write_pleth_file
 
 
 def _run(coro):
@@ -46,6 +48,18 @@ def _rt_payload(recs):
 # leak into the capture is visible by inspection rather than by a count alone.
 _DECOY_CHA, _DECOY_CHB = -777_777, 4_242_424
 _DECOY_PAYLOAD = _rt_payload([(_DECOY_CHA, _DECOY_CHB, 250)] * 3)
+
+
+def _pleth_payload(samples):
+    """A genuine cmd=0x03 payload: a 6-byte header carrying the u16 LE count at [4:6], then one byte
+    per sample. The count comes from the device's own field, so a short body is not absorbed."""
+    return bytes(4) + len(samples).to_bytes(2, "little") + bytes(samples)
+
+
+# A flat window gives a spread of zero, and the alternating one gives a real spread. Neither value is
+# 156, so no row reads as a beat marker and the detector's marker branch stays out of these rows.
+_FLAT = tuple([80] * 20)
+_SPREAD = tuple(80 + (i % 2) * 40 for i in range(20))
 
 
 # ── back_time: the daemon's arrival back-timing, reproduced ─────────────────────────────────────────
@@ -110,9 +124,11 @@ class _Ring:
     """Answers each 0x05 poll with one raw buffer; motion goes hot after a 0x83 arrives. Records every
     opcode written so the tests can assert exactly which device-state writes happened."""
 
-    def __init__(self, motion_after_buzz=30, answers=True):
+    def __init__(self, motion_after_buzz=30, answers=True, pleth_before_buzz=_FLAT, pleth_after_buzz=_SPREAD):
         self.buzzed = False
         self.motion_after_buzz = motion_after_buzz
+        self.pleth_before_buzz = pleth_before_buzz
+        self.pleth_after_buzz = pleth_after_buzz
         self.answers = answers
         self.writes = []
         self.notify = None
@@ -148,6 +164,9 @@ class _Ring:
         elif op == oxyii.OP_RT_PPG and self.answers and self.notify is not None:
             mo = self.motion_after_buzz if self.buzzed else 0
             self.notify(0, oxyii.encode(oxyii.OP_RT_PPG, _rt_payload(_recs(20, mo)), frame[4]))
+        elif op == oxyii.OP_SAMPLES_A and self.answers and self.notify is not None:
+            body = self.pleth_after_buzz if self.buzzed else self.pleth_before_buzz
+            self.notify(0, oxyii.encode(oxyii.OP_SAMPLES_A, _pleth_payload(body), frame[4]))
 
 
 def _install(monkeypatch, ring, *, wall_start=1000.0):
@@ -235,7 +254,7 @@ def test_module_has_a_cli_guard():
 
 def test_a_decoy_frame_is_filtered_not_collected(tmp_path, monkeypatch, capsys):
     """A stray reply for a different opcode (the ring interleaves 0x04 live frames) must not be
-    swallowed into the raw-sample stream — the notify filter keeps only 0x05."""
+    swallowed into the raw-sample stream — the notify filter keeps 0x05 and 0x03, and nothing else."""
 
     class _Noisy(_Ring):
         async def write_gatt_char(self, char, frame, *, response):
@@ -431,3 +450,177 @@ def test_each_captured_row_carries_its_own_back_timed_utc_stamp_in_time_order(tm
     assert epochs == sorted(epochs), "the capture is written in host-clock order"
     assert all(995.0 <= e <= 1010.0 for e in epochs), (f"{min(epochs)}..{max(epochs)}", stamps[0])
     assert all(ln.split(";")[1] == "0" for ln in lines[1:]), "no device stamp is fabricated for a 0x05 buffer"
+
+
+# ── the 0x03 pleth leg: back-timing at the measured ADC rate ───────────────────────────────────────
+def test_back_time_pleth_steps_at_the_measured_rate_not_a_divided_span():
+    """The step is 1/125.058 s per record. A span divided by the count would stretch a short reply,
+    which is exactly what a capped 0x03 buffer delivers at the end of a drain."""
+    rows = back_time_pleth([(10, 0), (20, 0), (30, 1)], 500.0)
+    assert [r[0] for r in rows] == pytest.approx([500.0 - 2 / 125.058, 500.0 - 1 / 125.058, 500.0])
+    assert [(r[1], r[2]) for r in rows] == [(10, 0), (20, 0), (30, 1)]
+
+
+def test_back_time_pleth_empty_reply_is_empty():
+    assert back_time_pleth([], 500.0) == []
+
+
+def test_back_time_pleth_single_record_lands_at_arrival():
+    assert back_time_pleth([(77, 0)], 500.0) == [(500.0, 77, 0)]
+
+
+# ── locate_pleth_artifact: the pre-stated criterion, and the absences it refuses to call a 0 ───────
+def _pleth_rows(before, after, buzz=100.0):
+    rows = [(buzz - 0.5 + i * 0.001, v, 0) for i, v in enumerate(before)]
+    rows += [(buzz + i * 0.001, v, 0) for i, v in enumerate(after)]
+    return rows
+
+
+def test_a_pleth_spread_after_the_buzz_is_detected():
+    rep = locate_pleth_artifact(_pleth_rows(_FLAT, _SPREAD), 100.0)
+    assert rep["detected"] is True
+    assert rep["pleth_std_before"] == 0.0
+    assert rep["pleth_std_after"] > 1
+    assert rep["pleth_ratio"] == float("inf")
+
+
+def test_a_flat_pleth_on_both_sides_is_not_called_an_artifact():
+    rep = locate_pleth_artifact(_pleth_rows(_FLAT, _FLAT), 100.0)
+    assert rep["detected"] is False
+    assert rep["pleth_ratio"] == 1.0
+
+
+def test_a_pleth_spread_that_doubles_under_the_absolute_floor_is_not_an_artifact():
+    """The load-bearing control. Doubling alone is not enough: the criterion also asks for more than
+    one ADC count of lift, so a waveform that wobbles twice as much inside the noise stays undetected.
+    Without this clause the probe would report a buzz in any quiet baseline."""
+    before = tuple([80, 80, 80, 81] * 5)
+    after = tuple([80, 80, 82, 82] * 5)
+    rep = locate_pleth_artifact(_pleth_rows(before, after), 100.0)
+    assert rep["pleth_ratio"] >= 2
+    assert rep["pleth_std_after"] <= rep["pleth_std_before"] + 1
+    assert rep["detected"] is False
+
+
+def test_a_pleth_window_holding_only_markers_is_inconclusive_and_counts_them():
+    """A flagged 156 is a beat fiducial, never a sample of the waveform, so a window of markers has
+    measured nothing. The report says so and names no 0 for the spread."""
+    rows = [(99.9, 156, 1), (100.1, 80, 0), (100.2, 120, 0)]
+    rep = locate_pleth_artifact(rows, 100.0)
+    assert rep["detected"] is None
+    assert rep["reason"] == "no unflagged pleth row on one side"
+    assert rep["n_before"] == 0
+    assert rep["markers_before"] == 1
+    assert "pleth_std_before" not in rep
+
+
+def test_a_marker_inside_a_full_window_leaves_the_spread_alone():
+    """The same window with and without an isolated marker reports the same spread, which a value-blind
+    σ could not do — 156 on a baseline of 80 is a large excursion."""
+    plain = [(100.0 + i * 0.001, v, 0) for i, v in enumerate(_SPREAD)]
+    marked = plain + [(100.05, 156, 1)]
+    base = [(99.6 + i * 0.001, v, 0) for i, v in enumerate(_FLAT)]
+    a = locate_pleth_artifact(base + plain, 100.0)
+    b = locate_pleth_artifact(base + marked, 100.0)
+    assert a["pleth_std_after"] == b["pleth_std_after"]
+    assert b["markers_after"] == 1
+
+
+def test_no_buzz_names_its_reason_for_the_pleth_too():
+    rep = locate_pleth_artifact(_pleth_rows(_FLAT, _SPREAD), None)
+    assert rep["detected"] is None
+    assert rep["reason"] == "no buzz fired"
+
+
+def test_a_pleth_window_with_nothing_after_the_buzz_is_inconclusive():
+    rows = [(99.9, 80, 0), (99.95, 120, 0)]
+    rep = locate_pleth_artifact(rows, 100.0)
+    assert rep["detected"] is None
+    assert rep["n_after"] == 0
+
+
+# ── the two file paths and the writer ─────────────────────────────────────────────────────────────
+def test_pleth_out_path_inserts_the_suffix_before_the_extension():
+    assert pleth_out_path("buzz_fiducial.txt") == "buzz_fiducial_PLETH.txt"
+    assert pleth_out_path("/srv/a.b/run.csv") == "/srv/a.b/run_PLETH.csv"
+
+
+def test_pleth_out_path_with_no_extension_appends_the_suffix():
+    assert pleth_out_path("buzzrun") == "buzzrun_PLETH"
+
+
+def test_write_pleth_file_keeps_the_marker_in_its_own_column(tmp_path):
+    path = str(tmp_path / "p.txt")
+    write_pleth_file(path, [(1_700_000_000.25, 80, 0), (1_700_000_000.26, 156, 1)])
+    lines = open(path).read().splitlines()
+    assert lines[0] == "Phone timestamp;sensor timestamp [ns];pleth;beat marker"
+    assert lines[1].endswith(";0;80;0")
+    assert lines[2].endswith(";0;156;1")
+    assert re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3};", lines[1])
+
+
+# ── the session: which opcodes each mode polls, and the null a mode nobody asked for reports ──────
+def test_pleth_mode_polls_0x03_only_and_writes_one_file(tmp_path, monkeypatch, capsys):
+    ring = _Ring()
+    _install(monkeypatch, ring)
+    out = str(tmp_path / "b.txt")
+    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "pleth")) == 0
+    txt = capsys.readouterr().out
+    assert oxyii.OP_SAMPLES_A in ring.writes
+    assert oxyii.OP_RT_PPG not in ring.writes
+    assert "streams: raw=None pleth=" in txt
+    assert "BUZZ ARTIFACT in the 0x03 pleth" in txt
+    assert open(str(tmp_path / "b_PLETH.txt")).read().count("\n") > 1
+    assert not (tmp_path / "b.txt").exists(), "a raw file nobody polled must not be written"
+
+
+def test_both_mode_polls_both_opcodes_and_writes_two_files(tmp_path, monkeypatch, capsys):
+    """One buzz, two records. The row this unit serves asks for both streams on one worn finger, and a
+    separate run per stream would fire a separate buzz."""
+    ring = _Ring()
+    _install(monkeypatch, ring)
+    out = str(tmp_path / "b.txt")
+    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "both")) == 0
+    txt = capsys.readouterr().out
+    assert oxyii.OP_SAMPLES_A in ring.writes and oxyii.OP_RT_PPG in ring.writes
+    assert "streams: raw=80 pleth=80" in txt
+    assert "BUZZ ARTIFACT in motion" in txt and "BUZZ ARTIFACT in the 0x03 pleth" in txt
+    assert (tmp_path / "b.txt").exists() and (tmp_path / "b_PLETH.txt").exists()
+
+
+def test_the_default_mode_polls_no_0x03_and_reports_the_pleth_as_null(tmp_path, monkeypatch, capsys):
+    ring = _Ring()
+    _install(monkeypatch, ring)
+    assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"))) == 0
+    txt = capsys.readouterr().out
+    assert oxyii.OP_SAMPLES_A not in ring.writes
+    assert "streams: raw=80 pleth=None" in txt, "an unpolled stream reads null, never 0"
+
+
+def test_a_pleth_run_with_no_replies_is_inconclusive_and_not_a_zero_spread(tmp_path, monkeypatch, capsys):
+    _install(monkeypatch, _Ring(answers=False))
+    assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), False, "pleth")) == 0
+    txt = capsys.readouterr().out
+    assert "pleth artifact: inconclusive" in txt
+    assert "streams: raw=None pleth=0" in txt
+
+
+def test_a_flat_pleth_session_reports_no_artifact_rather_than_refusing(tmp_path, monkeypatch, capsys):
+    _install(monkeypatch, _Ring(pleth_before_buzz=_FLAT, pleth_after_buzz=_FLAT))
+    assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), False, "pleth")) == 0
+    assert "no clear pleth artifact" in capsys.readouterr().out
+
+
+def test_an_explicit_pleth_path_is_used_verbatim(tmp_path, monkeypatch, capsys):
+    _install(monkeypatch, _Ring())
+    named = str(tmp_path / "chosen.txt")
+    assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), False, "pleth", named)) == 0
+    assert named in capsys.readouterr().out
+    assert open(named).read().startswith("Phone timestamp")
+
+
+def test_the_cli_offers_the_stream_choices_and_the_pleth_path():
+    src = module_source("probe_buzz_fiducial.py")
+    assert '"--stream", choices=STREAMS' in src
+    assert '"--out-pleth"' in src
+    assert probe.STREAMS == ("raw", "pleth", "both")
