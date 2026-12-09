@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**395 tools** · 394 with a purpose line · **1 without**
+**396 tools** · 395 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -269,6 +269,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`pr-open.mjs`](../tools/pr-open.mjs) | one command that gates the body, pushes, opens the draft PR and posts the note. |
 | [`pr-preflight.mjs`](../tools/pr-preflight.mjs) | the three gates a local `npm run check` cannot see, before the push. |
 | [`pr-walker.mjs`](../tools/pr-walker.mjs) | pr-walker — the landing pipeline runs ITSELF: every open PR is classified each pass and the walker takes the one action its state calls for, with nobody typing a number into a queue file. |
+| [`pre-statement-stamp.mjs`](../tools/pre-statement-stamp.mjs) | time stamps that a reader outside the fleet can check node tools/pre-statement-stamp.mjs stamp FILE... |
 | [`probe-child-death-codes.mjs`](../tools/probe-child-death-codes.mjs) | WHAT A DYING CHILD ACTUALLY REPORTS — measured, not reasoned. |
 | [`probe-clock-equivalence.mjs`](../tools/probe-clock-equivalence.mjs) | IS A SURVIVING clock.js MUTANT A TEST GAP, OR IS IT UNKILLABLE? |
 | [`probe-coverage.mjs`](../tools/probe-coverage.mjs) | A BATTERY CAN ONLY CLASSIFY SURVIVORS INSIDE ITS FAMILIES' FUNCTIONS — AND NOTHING SAID SO. |
