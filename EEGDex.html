@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2306724546b1" data-compute-hash="6f71975d2aa1">
+<html lang="en" data-manifest-hash="c984cfae4200" data-compute-hash="54efee5a2341">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-2Lue4YEOn+cNifzjPOFDr9PBYP6IU16ZxhEOanFxepk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-VyN2Lh4/UcV2nyzlXm/ipV2TwbGPUi+ctbi7MPUnYZ0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-VyN2Lh4/UcV2nyzlXm/ipV2TwbGPUi+ctbi7MPUnYZ0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-uccQIXwzYqRjf67IeZqCNWJeGeZvRmHA3qJrVOQ1uUA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.9.0</title>
@@ -12939,7 +12939,41 @@ global.EegRegistry = {
       reasons = [],
       stageErr = null,
       fs2 = null;
-    if (opts.stages) {
+    /* ── DXS-1a · THE POSTERIOR FLOOR, AND IT SHIPS OFF ──────────────────────────────────────
+       `opts.minPosterior` is the smallest posterior this node will publish a stage over. Its
+       default is `null`, which is OFF: no night this page scores today moves, because the floor
+       no caller sets refuses nothing. Kestrel's routing (#14347) holds it there until a stamped
+       pre-statement and a judge set the owner names exist, for the reason the sizing gave — the
+       refusal moves SE, Wake % and the total sleep time, and an unjudged value would move them
+       on every reader's night. The test sets the floor; this file never does.
+
+       WHAT THE FLOOR IS FOR. The fit answers a posterior over its own classes for every epoch it
+       scores, including an epoch outside the domain it was fit on. An out-of-bed epoch is still
+       signal, so no quality gate here refuses it, and the argmax of a flat posterior then reads
+       as a measured stage. A floor converts that into `stage: null` with a named reason.
+
+       WHAT IT IS NOT. It is not an out-of-bed detector, and it may not be read as one. A low
+       posterior says this model named no class, never that the subject left the bed. The detector
+       is DXS-1b, and it stays blocked on the same judge set.
+
+       WHY THE POSTERIOR SURVIVES THE REFUSAL. The absence is the STAGE. `conf` and `deepScore`
+       are the posterior the fit really answered, so nulling them would hide the measurement that
+       explains the refusal. A reader sees `stage: null`, `absentReason: 'ambiguous-posterior'`
+       and the posterior that fell short, together.
+
+       AN INVALID FLOOR REFUSES THE NIGHT rather than disabling itself. A silent fallback to OFF
+       would make a caller that asked for a floor read as a night nothing refused, which is the
+       §∅ defect this unit exists to remove. The floor must be a finite number in (0, 1]. */
+    var postFloor = opts.minPosterior == null ? null : opts.minPosterior;
+    var floorBad = postFloor != null && !(typeof postFloor === 'number' && isFinite(postFloor) && postFloor > 0 && postFloor <= 1);
+    if (floorBad) {
+      for (i = 0; i < nEp; i++) {
+        stages.push(null);
+        confs.push(null);
+        deeps.push(null);
+        reasons.push('bad-posterior-floor');
+      }
+    } else if (opts.stages) {
       for (i = 0; i < nEp; i++) {
         var gv = opts.stages[i];
         var gs = gv && typeof gv === 'object' ? gv.stage : gv;
@@ -12987,6 +13021,19 @@ global.EegRegistry = {
              "no deep sleep here". */
           deeps.push(ep && kDeep >= 0 && ep.posterior && typeof ep.posterior[kDeep] === 'number' ? +ep.posterior[kDeep].toFixed(4) : null);
           reasons.push(ep && ep.stage == null ? ep.reason : null);
+        }
+        /* THE FLOOR RUNS AFTER THE POSTERIOR, over the fit's answer alone. `opts.stages` is the
+           simulator's plan rather than a measurement, and it carries no posterior of its own, so
+           a floor may not refuse it: a plan that names a class never claimed a probability.
+           An epoch the evaluator already refused keeps the reason it already has. */
+        if (postFloor != null) {
+          for (i = 0; i < nEp; i++) {
+            if (stages[i] == null || confs[i] == null) continue;
+            if (confs[i] < postFloor) {
+              stages[i] = null;
+              reasons[i] = 'ambiguous-posterior';
+            }
+          }
         }
       }
     } else {
