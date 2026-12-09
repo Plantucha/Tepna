@@ -76,6 +76,20 @@ const SAMPLE_AT = '2026-10-28T00:00:00Z';
    It lives in a helper called `verdictSample`, and that placement is an assertion: `corpus-reads.mjs`
    blanks such a body before it classifies the tool, so the population clearance comes off the real
    walk in `main` and never off these two synthetic names. */
+/* ═══════════ THE NIGHT THAT SCORED NOTHING IS ITS OWN POPULATION ═══════════ */
+/* ⚠️ `scored` USED TO BE THE ROW COUNT. Every night the walk reaches pushes a row, including one
+   whose ECG and PPG BOTH refused, so a reader quoting `population.scored` got nights ATTEMPTED and
+   the refused ones sat in the difference between it and `paired`. With one refusing night the two
+   disagree by one; over a corpus of refusing seams they disagree by most of the run.
+
+   `eitherRefused` is the PAIRING question (ρ needs both streams); `refusedBoth` is the night that
+   produced no index at all, and that is the count the `scored` label owes. */
+export function nightCensus(nights) {
+  const refusedBoth = nights.filter((n) => n.ecg.index == null && n.ppg.index == null);
+  const eitherRefused = nights.filter((n) => n.ecg.index == null || n.ppg.index == null);
+  return { attempted: nights.length, scored: nights.length - refusedBoth.length, refusedBoth: refusedBoth.length, eitherRefused: eitherRefused.length };
+}
+
 function verdictSample() {
   /* The sample walks a REAL root, built here and removed again, so the primitive runs the same path a
      corpus run takes. `snapshotNights` reads a directory and takes no injected name list, and a
@@ -426,6 +440,19 @@ export function selfTest() {
     ]).rho === null
   );
 
+  /* ── A REFUSED NIGHT IS NOT A SCORED ONE ──────────────────────────────────────────────────────
+     The `scored` key used to be the row count, and every night the walk reached pushed a row. */
+  const nt = (e, pp) => ({ ecg: { index: e }, ppg: { index: pp } });
+  const mixed = nightCensus([nt(3.1, 2.8), nt(null, 2.2), nt(4.0, null), nt(null, null)]);
+  ok('the census counts four nights attempted', mixed.attempted === 4);
+  ok('and three scored, because a night with one index scored', mixed.scored === 3);
+  ok('the night where both streams refused is the one that scored nothing', mixed.refusedBoth === 1);
+  ok('and the pairing question is a different count: three nights lack a pair', mixed.eitherRefused === 3);
+  ok('CONTROL: a night with both indices is scored and unrefused', nightCensus([nt(1, 2)]).scored === 1 && nightCensus([nt(1, 2)]).refusedBoth === 0);
+  ok('CONTROL: a run where every night refused both streams scores none', nightCensus([nt(null, null), nt(null, null)]).scored === 0);
+  ok('CONTROL: an empty run attempts none and scores none', nightCensus([]).attempted === 0 && nightCensus([]).scored === 0);
+  ok('a zero index is a measurement, so a night that scored 0/h is scored', nightCensus([nt(0, 0)]).scored === 1 && nightCensus([nt(0, 0)]).refusedBoth === 0);
+
   console.log(fail ? `${fail} failed of ${n}` : `all ${n} selftests passed`);
   return fail ? 1 : 0;
 }
@@ -534,13 +561,19 @@ function main(argv) {
     `  offered: ${popBefore.n} night director${popBefore.n === 1 ? 'y' : 'ies'} under ${tree}; ${committed.length} named by the control` +
       (uncontrolled.length ? `; ${uncontrolled.length} offered and never scored, because the control does not name them: ${uncontrolled.join(', ')}` : '; every offered night is named by the control')
   );
-  const publishPopulation = (scoredNights, resumedCount, cutCount) => {
+  /* ⚠️ `scored` AND `attempted` ARE DIFFERENT NIGHTS, AND THE LABEL USED TO CARRY THE WRONG ONE.
+     Every night the walk reached pushes a row, including one whose ECG and PPG BOTH refused, so the
+     row count is what was attempted. A reader quoting `population.scored` off this object got that
+     count, and the refused nights were the difference between it and `paired`. The scored count is
+     the nights that produced at least one index; both travel, under their own names. */
+  const publishPopulation = (attemptedNights, resumedCount, cutCount, scoredNights) => {
     const population = populationVerdict(popBefore, snapshotNights(tree, POP), {
       tool: 'tools/cvhr-fold-rescore.mjs',
       evidence: ['tools/cvhr-fold-rescore.mjs', controlPath.replace(ROOT + '/', '')]
     });
     console.log(
-      `  population: ${popBefore.n} night(s) offered by the tree, ${committed.length} named by the control, ${scoredNights} in this run` +
+      `  population: ${popBefore.n} night(s) offered by the tree, ${committed.length} named by the control, ${attemptedNights} attempted in this run` +
+        (scoredNights == null ? '' : `, of which ${scoredNights} scored at least one index and ${attemptedNights - scoredNights} refused both streams`) +
         (cutCount ? `; ${cutCount} cut by --limit ${limit}` : '') +
         (resumedCount ? `; ${resumedCount} carried from a prior run` : '')
     );
@@ -559,7 +592,15 @@ function main(argv) {
     console.error(`\n✕ REFUSING to score: ${bad.length} of ${committed.length} night(s) do not reproduce the committed merged view.`);
     console.error('  This tool enumerates for itself, and the committed view is what proves it selects as the fold does.');
     console.error('  A disagreement means the selection rule moved — fix that before any number is published.');
-    publishPopulation(0, 0, 0);
+    publishPopulation(0, 0, 0, 0);
+    return 1;
+  }
+  /* ⚠️ AN EMPTY CONTROL PASSES THIS PHASE VACUOUSLY, and the control is the only thing that vouches
+     for this tool's own selection. With no row to reproduce, `bad.length` is 0 and the line below
+     used to print a tick over nothing, after which the run scored no night and exited 0. */
+  if (!committed.length) {
+    console.error(`\n✕ REFUSING to score: the control at ${controlPath.replace(ROOT + '/', '')} names 0 nights, so nothing vouches for the selection this tool makes.`);
+    publishPopulation(0, 0, 0, 0);
     return 1;
   }
   console.log(`  ✓ all ${committed.length} nights reproduce the committed merged view`);
@@ -594,7 +635,9 @@ function main(argv) {
     nights.push(row);
     if (firstMs == null) {
       firstMs = row.wallMs;
-      const rest = (limit ? targets.length : committed.length) - 1;
+      /* The remaining count is over the TARGETS this run will score. `--resume` carries nights from
+         the prior output without scoring them, so counting them here overstates the wait. */
+      const rest = targets.length - resumed - (i + 1);
       console.log(
         `\n⏱  night one (${row.night}, ${row.ecgFragments}+${row.ppgFragments} fragments) took ${(firstMs / 1000).toFixed(0)} s · peak RSS ${(process.memoryUsage().rss / 1e9).toFixed(2)} GB`
       );
@@ -608,6 +651,8 @@ function main(argv) {
 
   const rho = spearman(nights.map((n) => [n.ecg.index, n.ppg.index]));
   const refused = nights.filter((n) => n.ecg.index == null || n.ppg.index == null);
+  const census = nightCensus(nights);
+  const scoredNights = census.scored;
   /* FRAGMENT-level refusals are counted separately from NIGHT-level ones, because a night can compose an
      index while one of its fragments refused — that is reduced COVERAGE, which annotates, not a
      DISCONTINUITY, which refuses (CLAUDE.md §∅, owner ruling 2026-09-17). Collapsing the two would
@@ -629,7 +674,7 @@ function main(argv) {
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
   console.log(`\n▸ rho ${rho.rho == null ? 'REFUSED — ' + rho.reason : rho.rho} over n=${rho.n} night(s) · ${refused.length} night(s) with a refused stream`);
-  const population = publishPopulation(nights.length, resumed, cutByLimit);
+  const population = publishPopulation(nights.length, resumed, cutByLimit, scoredNights);
   const out = {
     schema: 'tepna.cvhr-fold-rescore/1',
     population,
@@ -665,7 +710,10 @@ function main(argv) {
         uncontrolledNames: uncontrolled,
         cutByLimit,
         resumed,
-        scored: nights.length - resumed,
+        scored: scoredNights,
+        refusedBothStreams: census.refusedBoth,
+        attempted: nights.length,
+        attemptedThisRun: nights.length - resumed,
         nights: nights.length,
         paired: rho.n,
         unpaired: nights.length - rho.n
