@@ -1006,7 +1006,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "the comb sweep reports the night population it covered: `snapshotNights` over the per-night export folders before the sweep and again after it, so a folder that arrives or leaves mid-run reads as SHORTFALL. The rule is the tool's OWN \u2014 any directory, never `NIGHT_RE` \u2014 because narrowing it would drop a box night whose folder is not date-named, so the snapshot names the non-night folders it counted instead. A night that carried no loadable pair is named rather than counted as read. The sample is synthetic, because the per-night exports are gitignored"
+   "note": "the comb sweep reports the night population it covered: `snapshotNights` over the per-night export folders before the sweep and again after it, so a folder that arrives or leaves mid-run reads as SHORTFALL. The rule is the tool's OWN \u2014 any directory, never `NIGHT_RE` \u2014 because narrowing it would drop a box night whose folder is not date-named, so the snapshot names the non-night folders it counted instead. A night that carried no loadable pair is named rather than counted as read. The sample is synthetic, because the per-night exports are gitignored A run that reached no pair prints its failure and exits 1, so a caller cannot read silence as a pass; the loads it refused are tallied by reason."
   },
   "tools/beat-correspondence.mjs": {
    "bin": "decides",
@@ -2791,7 +2791,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "the population verdict this tool publishes through populationVerdict@tools/corpus-scope-core.mjs, over device PPG files. Row 2026-10-28-the-word-only-bin-misses-a-verdict-built-by-an-imported-helper re-bins it: the row read word-only, which exempts a producer from object validation, and the object half of the gate could not see a build one import away. checkWordOnlyObject now reads that hop, and only to a builder whose own body CONSTRUCTS \u2014 tools/rebase-safe.mjs calls extractVerdicts@tools/pr-compliance.mjs, which parses objects out of a PR body and constructs none, so it stays word-only as the measured control. --verdict-sample runs the real builder over a fabricated population listed by a closure, so the gate reads a complete object, the corpus stays untouched and the shape cannot drift from snapshotEntries."
+   "note": "the population verdict this tool publishes through populationVerdict@tools/corpus-scope-core.mjs, over device PPG files. Row 2026-10-28-the-word-only-bin-misses-a-verdict-built-by-an-imported-helper re-bins it: the row read word-only, which exempts a producer from object validation, and the object half of the gate could not see a build one import away. checkWordOnlyObject now reads that hop, and only to a builder whose own body CONSTRUCTS \u2014 tools/rebase-safe.mjs calls extractVerdicts@tools/pr-compliance.mjs, which parses objects out of a PR body and constructs none, so it stays word-only as the measured control. --verdict-sample runs the real builder over a fabricated population listed by a closure, so the gate reads a complete object, the corpus stays untouched and the shape cannot drift from snapshotEntries. A run that scored no file prints its failure and exits 1, and the ordinary run prints the epoch census and the refusal tally beside each median, because a median over two scored epochs is not the same claim as one over two hundred."
   },
   "tools/ppg-gap-bridge-scan.mjs": {
    "bin": "decides",

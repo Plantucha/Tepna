@@ -68,6 +68,7 @@ import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { refuseForeignPage, serveRepo } from './repo-origin.mjs';
+import { judgeRootOrDie } from './write-root.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -77,13 +78,78 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
    module-level refusal reads the IMPORTER's arguments — measured: the suite's `--jobs=auto`
    reached dual-clock-rate's guard through `await import()` and reded step 14 of 40. */
 const IS_CLI = isCliEntry(import.meta.url);
-if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), { valued: ['--url', '--figures'], boolean: ['--verdict-sample'], positional: true }, { tool: 'resp-acc-headless' });
+if (IS_CLI) refuseUnknownArgvOrExit(process.argv.slice(2), { valued: ['--url', '--figures'], boolean: ['--verdict-sample', '--selftest'], positional: true }, { tool: 'resp-acc-headless' });
 const SAMPLE_AT = '2026-10-28T00:00:00Z';
 
 /* THE ADOPTION SAMPLE prints the object ALONE, because `verdict-adoption` parses this stdout as
    JSON — the ordinary run prints the same object after a human line, which is right for a reader
    and unparseable for the checker. The names are synthetic and no commit identity is claimed, which
    is what `commitReason` says rather than a sha that would imply the sample was measured. */
+/* 🔴 A NULL COMMIT OWES THIS RUN'S OWN REASON (Shrike report 472, minor). The catch returned null
+   and the record carried only `PRODUCER_COMMIT_NOTE`, which is the shared sentence about what the
+   field is worth — not an account of why THIS cut has no commit. A reader then cannot tell a run
+   outside a checkout from a git that refused. */
+/* THE THREE HELPERS BELOW STAY MODULE-LOCAL, not exported. This file is a script: its body refuses a
+   missing staged directory and exits, so an importer would die before its first line, and the suite
+   group `no exporting tool exits from a bare top-level block` keys on exactly that pair (row
+   2026-10-30-a-module-level-guard-travels-with-the-import). The selftest reads them in place. */
+function producerCommitOf(read = null) {
+  const ask =
+    read ||
+    (() =>
+      createRequire(import.meta.url)('node:child_process')
+        .execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: judgeRootOrDie(import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+        .trim());
+  try {
+    const commit = ask();
+    return commit ? { commit, reason: null } : { commit: null, reason: 'git answered an empty sha for HEAD' };
+  } catch (e) {
+    return {
+      commit: null,
+      reason: `git could not name HEAD: ${String((e && e.message) || e)
+        .split('\n')[0]
+        .slice(0, 120)}`
+    };
+  }
+}
+
+/* ONE CELL PARSER AT MODULE SCOPE, so the published sums and the legs below read a cell the same
+   way. It answers null for a cell the page rendered as an em dash or left empty — that absence is
+   the tool's own convention, used verbatim by every `filter((v) => v != null)` beside it. */
+const numCell = (v) => {
+  const x = parseFloat(
+    String(v == null ? '' : v)
+      .replace(/[^0-9.+\u2212-]/g, '')
+      .replace('\u2212', '-')
+  );
+  return Number.isFinite(x) ? x : null;
+};
+
+/* 🔴 A SUM OVER AN ABSENT CELL IS NOT THE COHORT'S TOTAL (Shrike report 472, read 2026-12-09).
+   `numCell` answers null for a cell the page rendered as `—`, and the two sums folded that null to
+   0 with `|| 0`. A night with no `hours` cell therefore under-stated a PUBLISHED number while the
+   record still asserted it as the measurement, and nothing counted the folded nights. The sums now
+   skip an absent cell and carry their own n beside them, which is what reduced coverage owes under
+   §∅; a sum over no night at all is null, never a zero total. The claim builder is a FUNCTION so
+   the call site holds no arithmetic that could fold a null again. */
+function publishedSums(rows, toNumber = numCell) {
+  const fold = (key) => {
+    const read = rows.map((r) => toNumber(r[key]));
+    const have = read.filter((v) => v != null);
+    return { sum: have.length ? have.reduce((a, v) => a + v, 0) : null, nights: have.length, nightsAbsent: read.length - have.length };
+  };
+  const h = fold('hours');
+  const e = fold('epochs');
+  return {
+    hours: h.sum == null ? null : +h.sum.toFixed(1),
+    hoursNights: h.nights,
+    hoursNightsAbsent: h.nightsAbsent,
+    epochs: e.sum,
+    epochsNights: e.nights,
+    epochsNightsAbsent: e.nightsAbsent
+  };
+}
+
 /* THE SAMPLE LIVES IN A HELPER, and that placement is the assertion. `corpus-reads.mjs` blanks a
    body named `verdictSample` before it classifies the tool, so the clearance comes off the REAL
    walk below — a sample at top level would have this tool read as reporting a population over
@@ -98,6 +164,66 @@ function verdictSample() {
     commitReason: '--verdict-sample: synthetic acc-files names, no code identity claimed'
   });
 }
+/* THE LEGS RUN WITH NO BROWSER AND NO CORPUS, because they read the two pure helpers above. They
+   sit in front of the corpus refusal so `--selftest` answers in a plain clone. A plant that folds an
+   absent cell back to 0 reds leg 2 and leg 4. */
+function selftest() {
+  let pass = 0;
+  const fails = [];
+  const ok = (name, cond, got) => {
+    if (cond) pass++;
+    else fails.push(`${name}${got === undefined ? '' : ` — got ${JSON.stringify(got)}`}`);
+  };
+  const night = (hours, epochs) => ({ hours, epochs, scored: true });
+
+  ok('a rendered cell reads as its number', numCell('7.4') === 7.4, numCell('7.4'));
+  ok('an em-dash cell reads as null', numCell('\u2014') === null, numCell('\u2014'));
+  ok('an empty cell reads as null', numCell('') === null, numCell(''));
+  ok('an absent cell reads as null', numCell(null) === null, numCell(null));
+  ok('a minus sign cell keeps its sign', numCell('\u22120.42') === -0.42, numCell('\u22120.42'));
+
+  const two = publishedSums([night('5.0', '600'), night('\u2014', '\u2014')]);
+  ok('a night with no hours cell is not summed as a zero hour night', two.hours === 5, two.hours);
+  ok('the hours sum names the nights it covers', two.hoursNights === 1, two.hoursNights);
+  ok('the hours sum names the nights it skipped', two.hoursNightsAbsent === 1, two.hoursNightsAbsent);
+  ok('the epochs sum skips the absent cell too', two.epochs === 600, two.epochs);
+  ok('the epochs sum names its own n', two.epochsNights === 1 && two.epochsNightsAbsent === 1, two);
+
+  const full = publishedSums([night('5.0', '600'), night('6.5', '700')]);
+  ok('a complete pair sums both nights', full.hours === 11.5 && full.epochs === 1300, full);
+  ok('a complete pair reports no absent night', full.hoursNightsAbsent === 0 && full.epochsNightsAbsent === 0, full);
+
+  const none = publishedSums([night('\u2014', '\u2014')]);
+  ok('a cohort whose every cell is absent publishes null, never a zero total', none.hours === null && none.epochs === null, none);
+  ok('a null sum still names the nights it could not read', none.hoursNights === 0 && none.hoursNightsAbsent === 1, none);
+
+  const empty = publishedSums([]);
+  ok('no scored night publishes null with a zero n', empty.hours === null && empty.hoursNights === 0 && empty.hoursNightsAbsent === 0, empty);
+
+  const rounded = publishedSums([night('1.05', '1'), night('1.05', '1')]);
+  ok('the hours sum keeps the published precision', rounded.hours === 2.1, rounded.hours);
+
+  const injected = publishedSums([{ hours: 'x', epochs: 'y' }], () => null);
+  ok('an injected reader decides what a cell is worth', injected.hours === null && injected.hoursNightsAbsent === 1, injected);
+
+  const good = producerCommitOf(() => '9e547c13f');
+  ok('a commit the reader answers rides with a null reason', good.commit === '9e547c13f' && good.reason === null, good);
+  const refused = producerCommitOf(() => {
+    throw new Error('not a git repository');
+  });
+  ok('a refused git names this run\u2019s own reason', refused.commit === null && /not a git repository/.test(refused.reason), refused);
+  const blank = producerCommitOf(() => '');
+  ok('an empty sha is a refusal, not a commit', blank.commit === null && /empty sha/.test(blank.reason), blank);
+
+  const sample = verdictSample();
+  ok('the adoption sample still validates', sample && sample.schema === 'tepna.verdict/1', sample && sample.schema);
+
+  for (const f of fails) console.error(`  \u2717 ${f}`);
+  console.log(`${pass} passed, ${fails.length} failed`);
+  return fails.length === 0;
+}
+if (IS_CLI && process.argv.includes('--selftest')) process.exit(selftest() ? 0 : 1);
+
 /* The object ALONE on stdout, because `verdict-adoption` parses it as JSON; the ordinary run prints
    the same object after a human line, which is right for a reader and unparseable for the checker. */
 if (IS_CLI && process.argv.includes('--verdict-sample')) {
@@ -356,19 +482,13 @@ if (FIGDIR) {
   /* PUBLISHED-NUMBER RECORD (tepna.published-number-record/1) — the cohort numbers the paper's prose states,
      at the precision it states them, so every one is a `CLAIM … FROM analysis/published-numbers/<this>#claims/<key>`
      the table-provenance gate compares. Derived from the SAME dom tables as the manifest; nothing hand-typed. */
-  const num = (v) => {
-    const x = parseFloat(
-      String(v == null ? '' : v)
-        .replace(/[^0-9.+\u2212-]/g, '')
-        .replace('\u2212', '-')
-    );
-    return Number.isFinite(x) ? x : null;
-  };
+  const producerCommit = producerCommitOf();
   const scoredRows = manifest.nights.filter((n) => n.scored);
-  const hoursSum = scoredRows.reduce((a, n) => a + (num(n.hours) || 0), 0);
-  const epochsSum = scoredRows.reduce((a, n) => a + (num(n.epochs) || 0), 0);
-  const biases = scoredRows.map((n) => num(n.bias)).filter((v) => v != null);
-  const maes = scoredRows.map((n) => num(n.mae)).filter((v) => v != null);
+  const sums = publishedSums(scoredRows);
+  if (sums.hoursNightsAbsent || sums.epochsNightsAbsent)
+    console.log(`  ⊘ ABSENT CELL: ${sums.hoursNightsAbsent} scored night(s) carry no hours cell and ${sums.epochsNightsAbsent} carry no epochs cell; the published sums skip them and name their n`);
+  const biases = scoredRows.map((n) => numCell(n.bias)).filter((v) => v != null);
+  const maes = scoredRows.map((n) => numCell(n.mae)).filter((v) => v != null);
   // the paper's median: the mean of the two middle values when n is even (14 scored nights)
   const med = (a) => {
     const s = [...a].sort((x, y) => x - y);
@@ -379,15 +499,8 @@ if (FIGDIR) {
   const record = {
     schema: 'tepna.published-number-record/1',
     producer: 'tools/resp-acc-headless.mjs',
-    producerCommit: (() => {
-      try {
-        return createRequire(import.meta.url)('node:child_process')
-          .execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-          .trim();
-      } catch {
-        return null;
-      }
-    })(),
+    producerCommit: producerCommit.commit,
+    producerCommitReason: producerCommit.reason,
     producerCommitNote: PRODUCER_COMMIT_NOTE,
     /* THE INVOCATION IS A REPRODUCTION INSTRUCTION, SO IT MUST NAME A PATH A READER CAN TYPE. A
        `--figures` directory outside the checkout came out as `../../../tmp/...`, which is a path
@@ -411,8 +524,7 @@ if (FIGDIR) {
       pairedNights: manifest.counts.inClockTable,
       scoredNights: manifest.counts.scoredNights,
       stagedAccFiles: manifest.counts.stagedAccFiles,
-      hours: +hoursSum.toFixed(1),
-      epochs: epochsSum,
+      ...sums,
       perNightBiasMin: biases.length ? +Math.min(...biases).toFixed(2) : null,
       perNightBiasMax: biases.length ? +Math.max(...biases).toFixed(2) : null,
       perNightMaeMin: maes.length ? +Math.min(...maes).toFixed(2) : null,
@@ -471,7 +583,7 @@ if (FIGDIR) {
      plus the page's own words, never a number this file invented. A corpus with too few locks prints
      "Too few locks to fit a drift model", and that is an ABSENCE the record states as one (CLAUDE.md §∅). */
   const refRows = dom.ref || [];
-  const refMaes = refRows.map((r) => num(r['MAE med-vs-count'])).filter((v) => v != null);
+  const refMaes = refRows.map((r) => numCell(r['MAE med-vs-count'])).filter((v) => v != null);
   const refMedian = refMaes.length ? +med(refMaes).toFixed(2) : null;
   const refSaid = (() => {
     const m = /([\d.]+)\s*br\/min/.exec(dom.refSummary || '');
@@ -480,14 +592,14 @@ if (FIGDIR) {
   const refDisagrees = refMedian != null && refSaid != null && Math.abs(refMedian - refSaid) > 0.005;
   const driftM = /Drift fit on\s+(\d+)\s+confidently-locked nights?:\s*([+−-]?[\d.]+)\s*s\/day,\s*residual SD\s*([+−-]?[\d.]+)\s*s\s*\(max\s*([+−-]?[\d.]+)/.exec(dom.driftSummary || '');
   const sign = (v) => parseFloat(String(v).replace('−', '-'));
-  const refBreaths = refRows.map((r) => num(r.breaths)).filter((v) => v != null);
-  const refRs = refRows.map((r) => num(r.r)).filter((v) => v != null);
+  const refBreaths = refRows.map((r) => numCell(r.breaths)).filter((v) => v != null);
+  const refRs = refRows.map((r) => numCell(r.r)).filter((v) => v != null);
   const clockRows = dom.clock || [];
   const clockAbsDeltas = clockRows
-    .map((r) => num(r['\u0394 (s)']))
+    .map((r) => numCell(r['\u0394 (s)']))
     .filter((v) => v != null)
     .map((v) => Math.abs(v));
-  const clockPeakRs = clockRows.map((r) => num(r['peak |r|'])).filter((v) => v != null);
+  const clockPeakRs = clockRows.map((r) => numCell(r['peak |r|'])).filter((v) => v != null);
   /* The digest pins WHICH nights this record speaks for without publishing one of them. */
   const nightDigest = (() => {
     const labels = [...refRows, ...clockRows]
@@ -505,6 +617,7 @@ if (FIGDIR) {
     schema: 'tepna.published-number-record/1',
     producer: 'tools/resp-acc-headless.mjs',
     producerCommit: record.producerCommit,
+    producerCommitReason: record.producerCommitReason,
     producerCommitNote: PRODUCER_COMMIT_NOTE,
     invocation: record.invocation,
     generated: day,

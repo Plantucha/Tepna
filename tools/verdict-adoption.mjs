@@ -438,7 +438,7 @@ export const UNGATED_RATCHET = new Set(['tools/pulse-agreement.mjs', 'tools/tch-
    recoveries — without it this set would read 6, and `capture-host/tools/covscope.py`,
    `capture-host/tools/mutate.py` and `tools/tch-window-sensitivity.mjs` would sit in it while their
    tests spawn them. */
-export const NAME_ONLY_RATCHET = new Set(['tools/hostaxis-estimator-bakeoff.mjs', 'tools/pat-ppg-ppg-control.mjs', 'tools/resp-acc-headless.mjs']);
+export const NAME_ONLY_RATCHET = new Set(['tools/hostaxis-estimator-bakeoff.mjs', 'tools/pat-ppg-ppg-control.mjs']);
 
 /* ⚠️ A FOURTH SPELLING — and the comment in `selftest-all.mjs` predicted it. That predicate matched
    `has('--selftest')` / `includes('--selftest')` / `indexOf('--selftest')` by CALL POSITION, which is

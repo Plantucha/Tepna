@@ -113,6 +113,11 @@ const isSleepNight = (t0Ms, durSec) => {
 
 /* z-normalise in place-safe fashion: fusion must not be dominated by whichever channel happens to
    carry the largest counts. Returns a plain Float32Array. */
+/* 🔴 A FLAT CHANNEL IS NOT A Z-NORMALISED CHANNEL (Shrike report 473, read 2026-12-09). A channel
+   carrying no signal is constant, so `v === 0`, and `|| 1e-9` turned its standard deviation into a
+   floor: every sample came out exactly 0 and the dead channel joined the mean as a full member. A
+   three-channel record with one dead channel then published `(live1 + live2 + 0) / 3` under the
+   label "mean-of-3". The absence now answers `null`, and the fusion below counts its members. */
 export function znorm(x) {
   const n = x.length;
   let s = 0;
@@ -120,22 +125,32 @@ export function znorm(x) {
   const m = s / n;
   let v = 0;
   for (let i = 0; i < n; i++) v += (x[i] - m) * (x[i] - m);
-  const sd = Math.sqrt(v / Math.max(1, n - 1)) || 1e-9;
+  const sd = Math.sqrt(v / Math.max(1, n - 1));
+  if (!(sd > 0)) return null;
   const y = new Float32Array(n);
   for (let i = 0; i < n; i++) y[i] = (x[i] - m) / sd;
   return y;
 }
 
-export function meanFuse(chans) {
+/* THE FUSION NAMES ITS MEMBERS. `meanFuse` keeps its array return for every caller that only wants
+   the waveform; a caller that publishes the label "mean-of-3" reads the census instead, because the
+   count of channels that carried signal is the only thing that makes the label true. */
+export function meanFuseCensus(chans) {
   const z = chans.map(znorm);
-  const n = z[0].length;
+  const live = z.filter((c) => c != null);
+  if (!live.length) return { fused: null, members: 0, dropped: z.length, reason: 'every channel is flat, so no channel can be z-normalised' };
+  const n = live[0].length;
   const y = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     let s = 0;
-    for (let c = 0; c < z.length; c++) s += z[c][i];
-    y[i] = s / z.length;
+    for (let c = 0; c < live.length; c++) s += live[c][i];
+    y[i] = s / live.length;
   }
-  return y;
+  return { fused: y, members: live.length, dropped: z.length - live.length, reason: null };
+}
+
+export function meanFuse(chans) {
+  return meanFuseCensus(chans).fused;
 }
 
 /* PCA-1 by power iteration on the k x k covariance of the z-normalised channels. k is 2 or 3, so the
@@ -144,7 +159,21 @@ export function meanFuse(chans) {
    was that the beamformer "rediscovers channel selection", and a weight vector that collapses onto one
    channel says the same thing about PCA-1. */
 export function pca1Fuse(chans) {
-  const z = chans.map(znorm);
+  /* A FLAT CHANNEL CARRIES NO COVARIANCE COLUMN, so it cannot sit in the eigenproblem at all —
+     `znorm` now answers null for it (report 473). The fusion runs over the channels that carried
+     signal and names how many it dropped; under two it refuses rather than publish a single
+     channel as a beamformer output. */
+  const all = chans.map(znorm);
+  const z = all.filter((c) => c != null);
+  const droppedFlat = all.length - z.length;
+  if (z.length < 2)
+    return {
+      fused: null,
+      weights: null,
+      members: z.length,
+      dropped: droppedFlat,
+      reason: droppedFlat ? `${droppedFlat} of ${all.length} channel(s) are flat, so fewer than two channels can be fused` : `only ${z.length} channel(s) were offered`
+    };
   const k = z.length,
     n = z[0].length;
   const cov = [];
@@ -180,7 +209,46 @@ export function pca1Fuse(chans) {
     for (let a = 0; a < k; a++) s += w[a] * z[a][i];
     y[i] = s;
   }
-  return { fused: y, weights: Array.from(w) };
+  return { fused: y, weights: Array.from(w), members: k, dropped: droppedFlat, reason: null };
+}
+
+/* 🔴 A REFUSED EPOCH IS NOT A FUSED EPOCH (Shrike report 473, read 2026-12-09). `score` dropped a
+   thin epoch and an epoch with no coarse lag with a bare `continue`, and returned three medians with
+   no denominator. A file whose 39 of 40 epochs refused was scorable and printed as a fused variant.
+   The census travels with the medians, so every published median names the epochs behind it. */
+export function scoreCensus(parts, mid) {
+  const { ppv, rec, jit, epochs, thin, noLag } = parts;
+  if (!ppv.length) return null;
+  return {
+    ppv: mid(ppv),
+    rec: rec.length ? mid(rec) : null,
+    jit: jit.length ? mid(jit) : null,
+    ppvN: ppv.length,
+    recN: rec.length,
+    jitN: jit.length,
+    epochs,
+    epochsScored: ppv.length,
+    epochsThin: thin,
+    epochsNoLag: noLag
+  };
+}
+
+/* 🔴 A MEDIAN WITH NO n IS NOT A MEASUREMENT (Shrike report 473). The old printer reduced an array
+   and printed the file count above it as though it were every column's n, while the recall column
+   is mapped null on purpose whenever the reference epoch was empty. */
+export function statLine(a, mid, qnt) {
+  if (!a.length) return 'n/a (no file carried this column)';
+  return `median ${mid(a).toFixed(2)}  IQR ${qnt(a, 0.25).toFixed(2)}\u2013${qnt(a, 0.75).toFixed(2)}  (n ${a.length})`;
+}
+
+/* The headline difference and ratio are what E-3 is decided on, so each names its own n, and the
+   ratio refuses rather than divide by a consensus median of zero or by nothing at all. */
+export function deltaLine(label, jits, consJits, mid) {
+  if (!jits.length || !consJits.length) return `    ${label.padEnd(5)} n/a   (this variant carried ${jits.length} file(s) and the consensus ${consJits.length})`;
+  const d = mid(jits) - mid(consJits);
+  const mc = mid(consJits);
+  const ratio = mc > 0 ? `${(mid(jits) / mc).toFixed(3)}x` : 'refused — the consensus median is not above zero';
+  return `    ${label.padEnd(5)} ${(d >= 0 ? '+' : '') + d.toFixed(2)} ms   (ratio ${ratio}, n ${jits.length} vs ${consJits.length})`;
 }
 
 /* The filename pre-filter's bound, hoisted above the selftest so a leg can read it. The block
@@ -271,6 +339,43 @@ function selftest() {
     .sort((x, y) => y.size - x.size)
     .slice(0, 2);
   ok(capped.map((f) => f.p).join('') === 'bc', `the --max-nights cap keeps the largest FILES first (${capped.map((f) => f.p).join(',')}), so two files can be one night`);
+
+  /* ── report 473 · an absence is not a member, and a median owes its n ───────────────────── */
+  const flat = new Float32Array(n); // a channel carrying no signal at all
+  ok(znorm(flat) === null, 'a flat channel cannot be z-normalised, so it answers null rather than a zero vector');
+  ok(znorm(sig) !== null, 'a channel that carries signal still z-normalises');
+
+  const withDead = meanFuseCensus([sig, scaled, flat]);
+  ok(withDead.members === 2 && withDead.dropped === 1, `the mean fusion names its members (${withDead.members}) and the channel it dropped (${withDead.dropped})`);
+  let diluted = 0;
+  const live2 = meanFuseCensus([sig, scaled]);
+  for (let i = 0; i < n; i++) diluted = Math.max(diluted, Math.abs(withDead.fused[i] - live2.fused[i]));
+  ok(diluted < 1e-6, `a dead channel no longer scales the fused waveform by 2/3 (max difference ${diluted.toExponential(1)})`);
+  const allFlat = meanFuseCensus([flat, flat]);
+  ok(allFlat.fused === null && !!allFlat.reason, `a fusion with no live channel refuses and says why (${allFlat.reason})`);
+
+  const pcaDead = pca1Fuse([sig, scaled, flat]);
+  ok(pcaDead.fused !== null && pcaDead.members === 2 && pcaDead.dropped === 1, `PCA-1 fuses the live channels and names the dropped one (${pcaDead.members}/${pcaDead.dropped})`);
+  const pcaRefuse = pca1Fuse([sig, flat, flat]);
+  ok(pcaRefuse.fused === null && pcaRefuse.weights === null && !!pcaRefuse.reason, `PCA-1 refuses under two live channels (${pcaRefuse.reason})`);
+
+  const mid = (a) => {
+    const s2 = [...a].sort((x, y) => x - y);
+    return s2.length % 2 ? s2[s2.length >> 1] : (s2[s2.length / 2 - 1] + s2[s2.length / 2]) / 2;
+  };
+  const cen = scoreCensus({ ppv: [0.9], rec: [], jit: [3, 5], epochs: 40, thin: 38, noLag: 1 }, mid);
+  ok(cen.epochs === 40 && cen.epochsScored === 1, `a file scored on one epoch of forty says so (${cen.epochsScored} of ${cen.epochs})`);
+  ok(cen.epochsThin === 38 && cen.epochsNoLag === 1, 'the refused epochs are counted by their reason');
+  ok(cen.rec === null && cen.recN === 0, 'a recall column no file carried reads null with a zero n, never a zero recall');
+  ok(cen.jit === 4 && cen.jitN === 2, `the jitter median names the epochs behind it (n ${cen.jitN})`);
+  ok(scoreCensus({ ppv: [], rec: [], jit: [], epochs: 40, thin: 40, noLag: 0 }, mid) === null, 'a file with no scored epoch is no row at all');
+
+  const qnt = (a, q) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(q * a.length))];
+  ok(/\(n 3\)/.test(statLine([1, 2, 3], mid, qnt)), `a printed median carries its own n (${statLine([1, 2, 3], mid, qnt)})`);
+  ok(/no file carried this column/.test(statLine([], mid, qnt)), 'an empty column says no file carried it rather than printing n/a alone');
+  ok(/n 2 vs 3/.test(deltaLine('mean', [1, 2], [1, 2, 3], mid)), `the headline difference names both n (${deltaLine('mean', [1, 2], [1, 2, 3], mid)})`);
+  ok(/refused/.test(deltaLine('mean', [1], [0], mid)), 'a ratio against a zero consensus median refuses rather than printing Infinity');
+  ok(/n\/a/.test(deltaLine('mean', [], [1], mid)), 'a variant no file carried prints no difference at all');
 
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
@@ -470,13 +575,23 @@ function score(beatMs, eBeats, lo, hi) {
   const ppv = [],
     rec = [],
     jit = [];
+  let epochs = 0,
+    thin = 0,
+    noLag = 0;
   for (let t = lo; t + EPOCH_MS <= hi; t += EPOCH_MS) {
+    epochs++;
     const fe = beatMs.filter((x) => x >= t && x < t + EPOCH_MS);
     const eeIn = eBeats.filter((x) => x >= t && x < t + EPOCH_MS);
     const ee = eBeats.filter((x) => x >= t - MAX_LAG_MS && x < t + EPOCH_MS + MAX_LAG_MS);
-    if (fe.length < 60 || ee.length < 60) continue;
+    if (fe.length < 60 || ee.length < 60) {
+      thin++;
+      continue;
+    }
     const coarse = envelopeLagMs(hrEnvelope(fe, t, t + EPOCH_MS), hrEnvelope(ee, t, t + EPOCH_MS));
-    if (!coarse) continue;
+    if (!coarse) {
+      noLag++;
+      continue;
+    }
     const lag = refineLagByMatch(fe, ee, coarse.lagMs);
     const pairs = matchBeats(fe, ee, lag.lagMs);
     ppv.push(pairs.length / fe.length);
@@ -484,7 +599,7 @@ function score(beatMs, eBeats, lo, hi) {
     const j = ppiJitterMs(fe, ee, pairs);
     if (j) jit.push(j.sd);
   }
-  return ppv.length ? { ppv: median(ppv), rec: rec.length ? median(rec) : null, jit: jit.length ? median(jit) : null } : null;
+  return scoreCensus({ ppv, rec, jit, epochs, thin, noLag }, median);
 }
 
 console.log('PPGDEX-ALGORITHM-DEEP-DIVE §6 · E-3 — waveform fusion re-scored on PPI jitter, shipped detector');
@@ -492,19 +607,56 @@ console.log(`device: ${DEVICE}   ${SLEEP_ONLY ? '(only recordings inside a sleep
 console.log('file                                    pol  shape      jit_cons  jit_sing  jit_mean  jit_pca   ppv_cons  ppv_mean  ppv_pca   pca weights');
 
 const rows = [];
+/* 🔴 A NAMED FILE IS NOT A NAMED REASON (Shrike report 473, extra). Every per-file refusal below
+   was a bare `continue`, so a parse failure and a night with too few beats reached `notCovered`
+   alike. The tally carries the reason beside the count, and `printPopulation` prints it. */
+const skips = {};
+const skip = (why) => {
+  skips[why] = (skips[why] || 0) + 1; // absence-ok: a tally of refusal reasons starts at zero for a reason not yet seen
+};
 for (const f of ppgs) {
   let rec0;
   try {
     const pTxt = readFileSync(f.p, 'utf8');
     const pRuns = runsOf(f.p, 'PPG');
     rec0 = pRuns ? P.parsePPG(pTxt, { runsText: pRuns }) : P.parsePPG(pTxt);
-  } catch (_e) {
+  } catch (e) {
+    skip(
+      `the PPG file could not be parsed: ${String((e && e.message) || e)
+        .split('\n')[0]
+        .slice(0, 60)}`
+    );
     continue;
   }
-  if (rec0.t0Ms == null || !rec0.ch || !rec0.ch.length) continue;
+  if (rec0.t0Ms == null) {
+    skip('the record carries no first stamp');
+    continue;
+  }
+  if (!rec0.ch || !rec0.ch.length) {
+    skip('the record carries no channel');
+    continue;
+  }
   const keepIdx = P.distinctChannelIdx(rec0.ch);
-  if (SLEEP_ONLY && !isSleepNight(rec0.t0Ms, rec0.durSec || 0)) continue;
-  if (keepIdx.length < 2 || rec0.gap) continue; // fusion needs >=2 real channels; gaps need analyze()'s hold-over
+  if (SLEEP_ONLY) {
+    /* ∅ AN ABSENT DURATION IS NOT A SHORT NIGHT. `durSec || 0` made the four-hour test false, so a
+       record with no duration was dropped as if it were short (report 473, extra). */
+    if (rec0.durSec == null) {
+      skip('the record carries no duration, so the sleep window cannot be decided');
+      continue;
+    }
+    if (!isSleepNight(rec0.t0Ms, rec0.durSec)) {
+      skip('the recording sits outside the sleep window');
+      continue;
+    }
+  }
+  if (keepIdx.length < 2) {
+    skip('fewer than two distinct channels, so there is nothing to fuse');
+    continue;
+  }
+  if (rec0.gap) {
+    skip("the record carries a gap, which needs analyze()'s hold-over");
+    continue;
+  }
   const perChannel = keepIdx.map((c) => P.detectChannel(rec0.ch[c], rec0.fs));
   /* ∅ A ZERO FROM THIS PASS IS FIVE DIFFERENT FACTS — a unanimous set, a 1-1 tie, channels carrying
      no sign and a single-channel stream all return 0, and only the first means the channels agreed.
@@ -516,7 +668,19 @@ for (const f of ppgs) {
   const polarityCorrected = P.applyConsensusPolarity(perChannel, (i, sgn) => P.detectChannel(rec0.ch[keepIdx[i]], rec0.fs, sgn));
   const polarity = dissentStampOf(polaritySigns, polarityCorrected);
   const sel = P.pickChannel(rec0);
-  const refIdx = Math.max(0, keepIdx.indexOf(sel.idx));
+  /* 🔴 CHANNEL 0 IS NOT "THE BEST CHANNEL" (Shrike report 473, extra). `pickChannel` reports
+     `scored: false` for a record where every channel returned a null signal-to-noise, and
+     `Math.max(0, -1)` turned both that refusal and an index outside the kept set into channel 0 —
+     scored as the best single channel and as the consensus reference. */
+  if (!sel.scored) {
+    skip('no channel scored, so the record chose no reference');
+    continue;
+  }
+  const refIdx = keepIdx.indexOf(sel.idx);
+  if (refIdx < 0) {
+    skip('the chosen reference channel is not in the distinct set');
+    continue;
+  }
 
   const bps = perChannel.map((pc) => pc.bp);
   const toMs = (fi) => {
@@ -530,13 +694,25 @@ for (const f of ppgs) {
 
   const consensus = P.consensusBeats(perChannel, refIdx, rec0.fs);
   const pca = pca1Fuse(bps);
+  const mean3 = meanFuseCensus(bps);
+  if (mean3.fused == null || pca.fused == null) {
+    skip(`a fusion refused: ${mean3.reason || pca.reason}`);
+    continue;
+  }
+  if (mean3.dropped || pca.dropped) {
+    skip(`${Math.max(mean3.dropped, pca.dropped)} channel(s) carry no signal, so the fused label would name members the record does not hold`);
+    continue;
+  }
   const variants = {
     cons: feetToMs(consensus.feet),
     sing: feetToMs(perChannel[refIdx].feet),
-    mean: feetToMs(P.detectBeats(meanFuse(bps), rec0.fs).feet),
+    mean: feetToMs(P.detectBeats(mean3.fused, rec0.fs).feet),
     pca: feetToMs(P.detectBeats(pca.fused, rec0.fs).feet)
   };
-  if (Object.values(variants).some((v) => v.length < 100)) continue;
+  if (Object.values(variants).some((v) => v.length < 100)) {
+    skip('a variant found fewer than 100 feet');
+    continue;
+  }
 
   const fw = [rec0.t0Ms, rec0.t0Ms + (rec0.durSec || 0) * 1000];
   let best = null;
@@ -600,13 +776,15 @@ function printPopulation() {
 /* 🔴 A RUN THAT SCORED NOTHING STILL OWES ITS POPULATION. The early exit below used to be the only
    line such a run printed, so the one case where the population is the whole story was the one case
    that reported none. */
+/* 🔴 AND IT IS NOT A SUCCESS EITHER (Shrike report 473, extra). The sentence was honest and the exit
+   code was not, so an unattended invocation read a total non-result as a pass. */
 if (!rows.length) {
-  console.log(`\nno ${PPG_UNIT} scored — E-3 cannot be adjudicated on this corpus.`);
+  console.log(`\nno ${PPG_UNIT} scored — E-3 cannot be adjudicated on this corpus. Reporting FAILURE.`);
   printPopulation();
-  process.exit(0);
+  process.exit(1);
 }
 const col = (k, m) => rows.map((r) => (m === 'ppv' ? r.s[k].ppv * 100 : m === 'rec' ? (r.s[k].rec == null ? null : r.s[k].rec * 100) : r.s[k].jit)).filter((v) => v != null);
-const fmt = (a) => (a.length ? `median ${median(a).toFixed(2)}  IQR ${quantile(a, 0.25).toFixed(2)}–${quantile(a, 0.75).toFixed(2)}` : 'n/a');
+const fmt = (a) => statLine(a, median, quantile);
 console.log(`\n${rows.length} ${PPG_UNIT} scored\n`);
 for (const [k, label] of [
   ['cons', 'consensus (SHIPPED)'],
@@ -625,10 +803,8 @@ for (const [k, label] of [
 ]) {
   console.log(`  ${label}   PPV ${fmt(col(k, 'ppv'))} %   recall ${fmt(col(k, 'rec'))} %`);
 }
-const mc = median(col('cons', 'jit'));
 console.log(`\n  Δ jitter vs the SHIPPED consensus (negative = fusion better):`);
-for (const k of ['sing', 'mean', 'pca'])
-  console.log(`    ${k.padEnd(5)} ${(median(col(k, 'jit')) - mc >= 0 ? '+' : '') + (median(col(k, 'jit')) - mc).toFixed(2)} ms   (ratio ${(median(col(k, 'jit')) / mc).toFixed(3)}x)`);
+for (const k of ['sing', 'mean', 'pca']) console.log(deltaLine(k, col(k, 'jit'), col('cons', 'jit'), median));
 const wAbs = rows.map((r) => r.w.map(Math.abs).sort((a, b) => b - a));
 console.log(`\n  PCA-1 dominant-weight median ${median(wAbs.map((w) => w[0])).toFixed(3)}  ·  smallest-weight median ${median(wAbs.map((w) => w[w.length - 1])).toFixed(3)}`);
 console.log('  ^ §3.1 found the GEV beamformer collapsing to [0.0006, 0.0397, -0.9992] — "it rediscovers');
