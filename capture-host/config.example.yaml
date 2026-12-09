@@ -563,8 +563,19 @@ geo:
 # So the arming takes two nights, in a stated order, and never one.
 #
 # WHAT EACH ONE COSTS WHILE ARMED. `slow_callback` wraps every handle dispatch, measured at +0.26 us
-# per callback and 1.20x dispatch. `stall_sampler` runs one thread that wakes every 50 ms, reads a
-# single float, and takes no lock, so it can never itself be the reason the loop waits.
+# per callback and 1.20x dispatch. `stall_sampler` runs one thread that wakes every 100 ms
+# (`stallsampler.SAMPLE_INTERVAL_S`), reads a single float, and takes no lock, so it can never itself
+# be the reason the loop waits. TWO CLOCKS RUN HERE, and this line read 50 ms for the thread until
+# 2026-12-09: the loop stamps a float every 50 ms (`stallsampler.BEAT_INTERVAL_S`), and the thread
+# reads that float every 100 ms.
+#
+# 🔴 THE THREAD'S PERIOD BOUNDS WHAT A LOWERED BAR RESOLVES. The watch opens an episode on the first
+# tick at or over `threshold_ms`, so a row's first sample lands up to one tick past the bar, and
+# further when the stall holds the GIL through the ticks. Over 835 rows on 6 nights that gap reads a
+# median of 48.4 ms and a p99 of 104.2 ms, which is the 100 ms period and not the 50 ms one. One row
+# opened 1036.5 ms past a 500 ms bar with `samples: 1`, because the thread missed about ten ticks
+# (residue row `2026-12-08-the-1536-ms-stall-is-a-swap-in-under-a-gil-holding-walk`). So read
+# `sampled_at_lag_ms` beside `lag_ms` on every row, and weigh a 250 ms bar against a gap this size.
 slow_callback:
   enabled: false
   threshold_ms: 100       # a callback holding the loop this long is logged BY NAME. ONE definition of

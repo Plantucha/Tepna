@@ -13,9 +13,11 @@
 #   · a stall with nowhere to file it still reaches the JOURNAL, rather than returning quietly
 #   · the config's threshold and cap reach the sampler, not just the log line
 #   · the example documents the key OFF and its threshold and cap EQUAL the code defaults
+#   · the example's WAKE PERIOD equals the thread's own, and names the loop's beat as the other clock
 import asyncio
 import json
 import os
+import re
 import threading
 import time
 
@@ -263,3 +265,52 @@ def test_a_row_with_NO_FAULT_COUNTERS_says_so_on_the_journal_line_rather_than_a_
     msgs = " ".join(r.getMessage() for r in caplog.records)
     assert "faults unknown: no reason recorded" in msgs, msgs
     assert "major fault(s)" not in msgs, "and it offers no count at all"
+
+
+# ── the documented WAKE PERIOD is the thread's own, and not the loop's beat ──────────────────────────
+#
+# Two periods run in this instrument, 50 ms and 100 ms, and the example config named the wrong one as
+# the thread's until 2026-12-09. The number governs what a lowered bar can resolve: the watch opens an
+# episode on the first tick at or over the threshold, so a row's first sample lands a tick or more past
+# it. An operator weighing the 250 ms bar that row
+# `2026-12-08-the-stall-sampler-bar-sits-above-every-residual-event` asks for reads that figure here.
+
+
+def _sampler_prose() -> str:
+    """The example's cost paragraph, which is the one place the thread's period is written down."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    text = open(os.path.join(here, "config.example.yaml"), encoding="utf-8").read()
+    start = text.index("WHAT EACH ONE COSTS WHILE ARMED")
+    return text[start : text.index("slow_callback:", start)]
+
+
+def test_the_documented_WAKE_PERIOD_equals_the_threads_own_and_not_the_loops_beat():
+    """`SAMPLE_INTERVAL_S` reaches `run` as a default, so no call site states it and no source scan
+    compares it with the documented one. This assertion is the only reader of both."""
+    prose = _sampler_prose()
+    found = re.search(r"wakes every (\d+) ms", prose)
+    assert found, prose
+    assert float(found.group(1)) == ss.SAMPLE_INTERVAL_S * 1000.0, found.group(0)
+    beat_ms = int(ss.BEAT_INTERVAL_S * 1000.0)
+    assert beat_ms != int(ss.SAMPLE_INTERVAL_S * 1000.0), "sanity: the two periods differ"
+    assert f"the loop stamps a float every {beat_ms} ms" in prose, prose
+    assert "BEAT_INTERVAL_S" in prose, "the other clock is named, so a reader cannot conflate them"
+
+
+def test_the_example_tells_a_reader_to_read_the_FIRST_SAMPLE_LAG_beside_the_duration():
+    """A bar lowered toward the tick makes `sampled_at_lag_ms` a large share of `lag_ms`. A reader
+    told only the duration reads a blind interval as a short stall."""
+    prose = _sampler_prose()
+    assert "sampled_at_lag_ms" in prose, prose
+    assert "samples: 1" in prose, "and the row that showed the cost is named"
+
+
+def test_the_row_carries_BOTH_the_duration_and_the_first_sample_lag():
+    """The prose above is only true while the row holds both fields."""
+    sampler = ss.StallSampler(threshold_ms=500.0, faults=lambda: None)
+    assert sampler.tick(0.0, 0.0) is None
+    assert sampler.tick(1.6, 0.0) is None, "the episode opens and files nothing yet"
+    row = sampler.tick(1.7, 1.7)
+    assert row is not None
+    assert row["lag_ms"] >= row["sampled_at_lag_ms"] > 0.0, row
+    assert row["samples"] == 1, row
