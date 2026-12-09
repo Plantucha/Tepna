@@ -86,6 +86,11 @@ export const CARRIED_GRID_MS = 2.213;
    `--all-dates` widens it. */
 export const PAPER_FROM = '2026-06-10';
 export const PAPER_TO = '2026-07-13';
+/* The floor the status needs, PRE-STATED here and not chosen after a run. The carried figure is a
+   median over 30 paired nights (§2.1), and `verdictOf` had no floor above `checked > 0`: a run with
+   `--max-nights 1` published PASS over one night. One night reproducing a median is one coin landing
+   heads. The number is the same 4 `tools/pat-floor-offset.mjs` pre-states for the same reason. */
+export const MIN_NIGHTS = 4;
 
 /* ═════════════════════════════ THE PURE HALF ═════════════════════════════ */
 
@@ -326,30 +331,55 @@ export function measureSeries(series, peaks, refined, fs, opts = {}) {
           segMedianSdMs: rows.length > 1 ? sd(rows.map((r) => r.medMs)) : null
         }
       : null;
-  return { fs, beats: peaks.length, refined: pool(arms.refined), grid: pool(arms.grid), gridBoundMs: gridBoundMs(fs), excluded: excl };
+  /* Every `excl` increment is guarded by `arm === 'refined'`, so this tally covers the REFINED arm
+     alone. The table used to print it beside both arms' residuals under the bare name `excluded`. */
+  return { fs, beats: peaks.length, refined: pool(arms.refined), grid: pool(arms.grid), gridBoundMs: gridBoundMs(fs), excluded: excl, excludedArm: 'refined' };
 }
 
 /* The verdict. The criterion is the ROW's question — does a committed producer reproduce the figure
    the paper carries — AND the control held; both are terms of the criterion, each counted in `conditionsFailed`. */
+/**
+ * PURE. The population a run examined, as the verdict publishes it.
+ *
+ * `eligible: nights.length` made the equality a tautology: `nights` is the files the `--max-nights`
+ * cap already cut to, so a run that read 1 of 30 captures published `1 + 0 = 1`. The real eligible
+ * set is the captures inside the pre-stated window, and the cap's own cut belongs in `excluded`.
+ *
+ * @param {number} checked the nights that produced a residual
+ * @param {number} read the nights this run actually read
+ * @param {number|null} eligibleInWindow the captures inside the window, when the walk counted them
+ * @returns {{checked: number, eligible: number, excluded: number, nightsRead: number, cutByLimit: number}}
+ */
+export function populationOf(checked, read, eligibleInWindow) {
+  const eligible = Number.isFinite(eligibleInWindow) && eligibleInWindow >= read ? eligibleInWindow : read;
+  return { checked, eligible, excluded: eligible - checked, nightsRead: read, cutByLimit: eligible - read };
+}
+
 export function verdictOf(nights, opts = {}) {
   const scored = nights.filter((n) => n.refined && n.refined.sdMs > 0);
   const measured = scored.length ? median(scored.map((n) => n.refined.sdMs)) : null;
   const gridRows = scored.filter((n) => n.grid && n.grid.sdMs > 0);
   const gridMs = gridRows.length ? median(gridRows.map((n) => n.grid.sdMs)) : null;
-  const rep = reproduces(measured, CARRIED_RESIDUAL_MS, opts.band ?? CARRIED_BAND);
+  const band = opts.band ?? CARRIED_BAND;
+  const rep = reproduces(measured, CARRIED_RESIDUAL_MS, band);
   const controlHolds = measured != null && gridMs != null ? measured < gridMs : null;
   const reasons = [];
   if (!scored.length) reasons.push('no night produced a residual, so nothing was measured');
   if (rep && !rep.within)
     reasons.push(
-      `the measured ${measured.toFixed(3)} ms deviates from the carried ${CARRIED_RESIDUAL_MS} ms by ${(rep.deviation * 100).toFixed(0)} %, outside the pre-stated ${(CARRIED_BAND * 100).toFixed(0)} % band`
+      /* The band the run APPLIED, not the default. `--band` is a real flag, and the failure used to
+         explain a non-default run with the carried default's number. */
+      `the measured ${measured.toFixed(3)} ms deviates from the carried ${CARRIED_RESIDUAL_MS} ms by ${(rep.deviation * 100).toFixed(0)} %, outside the pre-stated ${(band * 100).toFixed(0)} % band`
     );
   if (controlHolds === false) reasons.push(`the control inverted: refinement read ${measured.toFixed(3)} ms against the integer grid's ${gridMs.toFixed(3)} ms`);
   if (controlHolds == null && scored.length) reasons.push('the control arm produced no residual, so the refinement was never held against the grid');
   const v = Verdict.make({
     gate: 'ecg-template-xcorr-residual',
-    status: !scored.length ? 'NOT_RUN' : reasons.length ? 'FAIL' : 'PASS',
-    population: { checked: scored.length, eligible: nights.length, excluded: nights.length - scored.length },
+    /* ∅ 463 MAJOR — THE FLOOR. `checked > 0` was the only floor, so `--max-nights 1` published PASS
+       over one night against a figure measured on 30. UNDERPOWERED is the status for a run that
+       measured something and measured too little of it, and its reason names both numbers. */
+    status: !scored.length ? 'NOT_RUN' : reasons.length ? 'FAIL' : scored.length < (opts.minNights ?? MIN_NIGHTS) ? 'UNDERPOWERED' : 'PASS',
+    population: populationOf(scored.length, nights.length, opts.eligible ?? null),
     /* A CONJUNCTION counted as conditions failed, as ecg-rate-transfer counts bands: the carried figure is
        reproduced within the pre-stated relative band (default CARRIED_BAND) AND the control holds (refined
        residual below the integer-grid residual). An inverted or absent control sets the status, so it is a
@@ -367,14 +397,25 @@ export function verdictOf(nights, opts = {}) {
           carriedResidualMs: CARRIED_RESIDUAL_MS,
           deviation: rep ? rep.deviation : null,
           gridMs,
+          /* ∅ 463.3 — THE CONTROL TERM OWES ITS OWN COUNT. `gridMs` is a median over the nights that
+             produced a GRID arm, which is a subset of `checked`, and the two medians are compared to
+             each other. A run where 10 of 30 nights took no grid arm compared a 30-night median
+             against a 20-night one and said so nowhere. */
+          gridN: gridRows.length,
           carriedGridMs: CARRIED_GRID_MS,
-          gridBoundMs: scored.length ? median(scored.map((n) => n.gridBoundMs)) : null,
+          gridBoundMs: (() => {
+            const bounds = scored.map((n) => n.gridBoundMs).filter((x) => Number.isFinite(x));
+            return bounds.length ? median(bounds) : null;
+          })(),
+          gridBoundN: scored.map((n) => n.gridBoundMs).filter((x) => Number.isFinite(x)).length,
           controlHolds,
           conditionsFailed: (rep && rep.within ? 0 : 1) + (controlHolds === true ? 0 : 1),
-          relativeBand: opts.band ?? CARRIED_BAND,
+          relativeBand: band,
+          minNights: opts.minNights ?? MIN_NIGHTS,
           beats: scored.reduce((s, n) => s + (n.refined ? n.refined.beats : 0), 0),
           window: { from: opts.from ?? null, to: opts.to ?? null },
           capturesEligibleInWindow: opts.eligible ?? null,
+          ...(opts.walk ? opts.walk : {}),
           validitySidecars: opts.validity ?? null,
           /* diagnostic only — see the note above `pool` in measureSeries */
           segAggregateSdMs: (() => {
@@ -383,7 +424,11 @@ export function verdictOf(nights, opts = {}) {
           })()
         },
     evidence: [TOOL, 'papers/ppg-ecg-hrv-validation.html'],
-    reason: reasons.length ? reasons.join('; ') : null,
+    reason: reasons.length
+      ? reasons.join('; ')
+      : scored.length < (opts.minNights ?? MIN_NIGHTS)
+        ? `${scored.length} night(s) produced a residual, under the ${opts.minNights ?? MIN_NIGHTS} this tool pre-states: the carried figure is a median over 30 paired nights, and a median over fewer nights does not hold it`
+        : null,
     producedBy: { tool: TOOL, commit: opts.commit ?? null, commitReason: opts.commit ? null : (opts.commitReason ?? 'not a git checkout') },
     at: opts.at ?? new Date().toISOString()
   });
@@ -528,13 +573,66 @@ function selftest() {
   ok(mw.refined && mw.refined.sdMs > m.refined.sdMs * 3, 'a deliberately displaced train reads WORSE, so the number is not a constant', mw.refined && `${mw.refined.sdMs.toFixed(3)} ms`);
 
   /* ── verdict legs ── */
-  const nightsOk = [
-    { refined: { sdMs: 0.25, beats: 100, segments: 1 }, grid: { sdMs: 2.2, beats: 100, segments: 1 }, gridBoundMs: 2.22 },
-    { refined: { sdMs: 0.27, beats: 100, segments: 1 }, grid: { sdMs: 2.1, beats: 100, segments: 1 }, gridBoundMs: 2.22 }
-  ];
+  const night = (sdMs, gridSd = 2.2) => ({ refined: { sdMs, beats: 100, segments: 1 }, grid: { sdMs: gridSd, beats: 100, segments: 1 }, gridBoundMs: 2.22 });
+  const nightsOk = [night(0.25), night(0.27), night(0.24), night(0.26)];
   const vOk = verdictOf(nightsOk, { commit: 'abcdef1' });
-  ok(vOk.status === 'PASS' && vOk.reason === null, 'two reproducing nights with a holding control read PASS');
+  ok(vOk.status === 'PASS' && vOk.reason === null, 'four reproducing nights with a holding control read PASS', `${vOk.status}/${vOk.reason}`);
   ok(vOk.population.checked + vOk.population.excluded === vOk.population.eligible, 'the population adds up');
+
+  /* ∅ 463 MAJOR · a median over too few nights does not hold a median over 30. */
+  const vFew = verdictOf([night(0.25)], { commit: 'abcdef1' });
+  ok(vFew.status === 'UNDERPOWERED', 'one reproducing night is UNDERPOWERED, never a PASS', vFew.status);
+  ok(/1 night\(s\)/.test(vFew.reason) && /4/.test(vFew.reason), 'the floor reason names the count and the pre-stated minimum as numbers', vFew.reason);
+  ok(vFew.result != null && vFew.result.minNights === 4, 'the floor rides in the result a reader quotes', JSON.stringify(vFew.result && vFew.result.minNights));
+  ok(verdictOf(nightsOk, { commit: 'abcdef1', minNights: 9 }).status === 'UNDERPOWERED', 'the floor is a pre-stated option, so a stricter run reads UNDERPOWERED too', 'PASS');
+
+  /* ∅ 463.3 · the population is the captures in the window, and the cap's cut is an exclusion. */
+  const vCap = verdictOf(nightsOk, { commit: 'abcdef1', eligible: 30 });
+  ok(vCap.population.eligible === 30 && vCap.population.excluded === 26, 'a run that read 4 of 30 eligible captures says so in its population', JSON.stringify(vCap.population));
+  ok(populationOf(4, 4, 30).cutByLimit === 26, 'the nights the limit cut are counted, not folded into the eligible set', populationOf(4, 4, 30).cutByLimit);
+  ok(populationOf(2, 4, null).eligible === 4, 'with no window count the nights read are the eligible set', populationOf(2, 4, null).eligible);
+  ok(populationOf(2, 4, 1).eligible === 4, 'an eligible count below the nights read is not trusted over the walk', populationOf(2, 4, 1).eligible);
+  ok(
+    vOk.result.gridN === 4 && verdictOf([night(0.25), { ...night(0.27), grid: null }], { commit: 'abcdef1', minNights: 2 }).result.gridN === 1,
+    'the control median carries the count of nights that produced a grid arm',
+    vOk.result.gridN
+  );
+  ok(
+    verdictOf([night(0.25), { refined: { sdMs: 0.26, beats: 100, segments: 1 }, grid: { sdMs: 2.1, beats: 100, segments: 1 }, gridBoundMs: null }], { commit: 'abcdef1', minNights: 2 }).result
+      .gridBoundN === 1,
+    'a night with no grid bound leaves the bound median rather than entering it as a zero',
+    'counted'
+  );
+  ok(
+    verdictOf([{ refined: { sdMs: 0.25, beats: 100, segments: 1 }, grid: { sdMs: 2.2, beats: 100, segments: 1 }, gridBoundMs: null }], { commit: 'abcdef1', minNights: 1 }).result.gridBoundMs === null,
+    'no night with a grid bound leaves the median absent, never 0',
+    'zero'
+  );
+
+  /* ∅ a subtree the walk could not enter is counted, never a silent zero. */
+  const unread = [];
+  const io = {
+    readdir: (d) => {
+      if (d === '/synthetic') return ['readable', 'denied'];
+      if (d === '/synthetic/denied') throw new Error('EACCES: permission denied');
+      return ['leaf.txt'];
+    },
+    stat: (f) => ({ isDirectory: () => !f.endsWith('.txt'), size: 7 })
+  };
+  const got = walk('/synthetic', [], unread, io);
+  ok(got.length === 1, 'the walk returns the paths it could read', got.length);
+  ok(unread.length === 1 && /denied/.test(unread[0]), 'a subtree the walk could not enter is named, never swallowed', JSON.stringify(unread));
+  ok(
+    walkCensus([]).pathsUnreadable === 0 && walkCensus([]).pathsUnreadableNames === null,
+    'a walk that read every subtree names none, and the field is null rather than an empty list',
+    JSON.stringify(walkCensus([]))
+  );
+  ok(walkCensus(['/nope: EACCES permission denied']).pathsUnreadable === 1, 'an unreadable subtree is counted', walkCensus(['/nope: EACCES']).pathsUnreadable);
+  ok(verdictOf([night(0.25)], { commit: 'abcdef1', minNights: 1, walk: walkCensus(['/nope: EACCES']) }).result.pathsUnreadable === 1, 'the count rides in the result a reader quotes', 'absent');
+
+  /* The band a non-default run applied is the band its own failure quotes. */
+  const vBand = verdictOf([night(0.4)], { commit: 'abcdef1', band: 0.1, minNights: 1 });
+  ok(/outside the pre-stated 10 % band/.test(vBand.reason), 'a non-default band is the one the reason names', vBand.reason);
   const vFar = verdictOf([{ refined: { sdMs: 1.4, beats: 100, segments: 1 }, grid: { sdMs: 2.2, beats: 100, segments: 1 }, gridBoundMs: 2.22 }], { commit: 'abcdef1' });
   ok(vFar.status === 'FAIL' && /outside the pre-stated/.test(vFar.reason), 'a figure outside the band FAILS and the reason says so');
   const vInv = verdictOf([{ refined: { sdMs: 0.25, beats: 100, segments: 1 }, grid: { sdMs: 0.1, beats: 100, segments: 1 }, gridBoundMs: 2.22 }], { commit: 'abcdef1' });
@@ -558,10 +656,15 @@ function selftest() {
 }
 
 export function verdictSample() {
+  /* The sample carries MIN_NIGHTS nights, so the exemplar shows the criterion decided rather than the
+     floor refusing it. Two nights published PASS here before the floor existed, which is the shape
+     the floor refuses; the selftest pins both arms. */
   return verdictOf(
     [
       { refined: { sdMs: 0.26, beats: 28000, segments: 95 }, grid: { sdMs: 2.18, beats: 28000, segments: 95 }, gridBoundMs: 2.22 },
-      { refined: { sdMs: 0.24, beats: 26500, segments: 90 }, grid: { sdMs: 2.21, beats: 26500, segments: 90 }, gridBoundMs: 2.22 }
+      { refined: { sdMs: 0.24, beats: 26500, segments: 90 }, grid: { sdMs: 2.21, beats: 26500, segments: 90 }, gridBoundMs: 2.22 },
+      { refined: { sdMs: 0.25, beats: 27200, segments: 92 }, grid: { sdMs: 2.2, beats: 27200, segments: 92 }, gridBoundMs: 2.22 },
+      { refined: { sdMs: 0.27, beats: 25900, segments: 88 }, grid: { sdMs: 2.19, beats: 25900, segments: 88 }, gridBoundMs: 2.22 }
     ],
     { commit: null, commitReason: 'synthetic sample — no corpus, no checkout read', at: '2026-11-03T00:00:00Z' }
   );
@@ -569,17 +672,47 @@ export function verdictSample() {
 
 /* ═════════════════════════════ CORPUS DISCOVERY ═════════════════════════════ */
 export const ECG_RE = /Polar_H10.*_ECG\.txt$/i;
-const walk = (d, o = []) => {
+/* ∅ A SUBTREE THAT COULD NOT BE READ IS NOT AN EMPTY SUBTREE. The bare `catch {}` here made an
+   unreadable directory, a dangling symlink and a permission denial into a silent zero, and the header
+   then reported "N path(s) walked" with no record that a subtree was never entered. The failures are
+   counted and named, and the walk still returns what it could read. The ROOT is deliberately outside
+   this catch (`listH10Ecg` stats it first), so an unreadable root refuses rather than reporting 0. */
+export const walkUnreadable = [];
+/**
+ * The paths under `d`, and the subtrees the walk could not enter.
+ *
+ * The readers are injected so a leg can plant a failing directory without a chmod: a selftest that
+ * depends on a permission bit reads as a pass on a box that runs as root.
+ *
+ * @param {string} d the directory to walk
+ * @param {Array<{p: string, size: number}>} [o] the accumulator
+ * @param {string[]} [unreadable] where a refusal is named
+ * @param {{readdir?: Function, stat?: Function}} [io] the two readers
+ */
+export const walk = (d, o = [], unreadable = walkUnreadable, io = {}) => {
+  const readdir = io.readdir || readdirSync;
+  const stat = io.stat || statSync;
   try {
-    for (const e of readdirSync(d)) {
+    for (const e of readdir(d)) {
       const p = join(d, e);
-      const st = statSync(p);
-      if (st.isDirectory()) walk(p, o);
+      const st = stat(p);
+      if (st.isDirectory()) walk(p, o, unreadable, io);
       else o.push({ p, size: st.size });
     }
-  } catch (_e) {}
+  } catch (e) {
+    unreadable.push(
+      `${d}: ${String((e && e.message) || e)
+        .split('\n')[0]
+        .slice(0, 120)}`
+    );
+  }
   return o;
 };
+
+/** PURE. What a run publishes about the subtrees its walk could not enter. */
+export function walkCensus(unreadable) {
+  return { pathsUnreadable: unreadable.length, pathsUnreadableNames: unreadable.length ? unreadable.slice(0, 8) : null };
+}
 
 /* The capture stamp a H10 filename carries, in either shape the corpus holds: `…_20260825195615_ECG`
    and `…_20260606_220643_ECG`. `null` for a name that carries no date — never today's date, and never
@@ -741,9 +874,10 @@ console.log(
     `\n  the --max-nights ${MAX_NIGHTS} cap kept ${_cap.keptNights.length} of ${_cap.nights.length} dated night(s), earliest first, whole nights only` +
     (_cap.droppedNights.length ? ` · nights left by name: ${_cap.droppedNights.slice(0, 8).join(' · ')}${_cap.droppedNights.length > 8 ? ` · … (+${_cap.droppedNights.length - 8})` : ''}` : '') +
     (_cap.undated.length ? ` · ∅ ${_cap.undated.length} candidate head(s) carried no clock, offered after every dated night, ${_cap.keptUndated.length} read` : '') +
+    (walkUnreadable.length ? `\n  ∅ ${walkUnreadable.length} subtree(s) could not be read, so the paths they hold were never offered: ${walkUnreadable.slice(0, 3).join(' · ')}` : '') +
     '\n'
 );
-console.log('file                                            fs      beats  refined  grid   bound  seg-ag  excluded');
+console.log('file                                            fs      beats  refined  grid   bound  seg-ag  excluded (refined arm)');
 const nights = [];
 for (const f of files) {
   let row = null;
@@ -767,7 +901,7 @@ for (const f of files) {
   }
   nights.push({ file: name, ...row });
   console.log(
-    `${basename(name).padEnd(44)}  ${row.fs.toFixed(2).padStart(6)}  ${String(row.beats).padStart(6)}  ${(row.refined ? row.refined.sdMs.toFixed(3) : '—').padStart(7)}  ${(row.grid ? row.grid.sdMs.toFixed(3) : '—').padStart(5)}  ${(row.gridBoundMs ?? 0).toFixed(3).padStart(5)}  ${(row.refined && row.refined.segMedianSdMs != null ? row.refined.segMedianSdMs.toFixed(3) : '—').padStart(6)}  ${JSON.stringify(row.excluded)}`
+    `${basename(name).padEnd(44)}  ${row.fs.toFixed(2).padStart(6)}  ${String(row.beats).padStart(6)}  ${(row.refined ? row.refined.sdMs.toFixed(3) : '—').padStart(7)}  ${(row.grid ? row.grid.sdMs.toFixed(3) : '—').padStart(5)}  ${(row.gridBoundMs == null ? '—' : row.gridBoundMs.toFixed(3)).padStart(5)}  ${(row.refined && row.refined.segMedianSdMs != null ? row.refined.segMedianSdMs.toFixed(3) : '—').padStart(6)}  ${JSON.stringify(row.excluded)}`
   );
 }
 
@@ -778,7 +912,7 @@ const population = populationVerdict(snapBefore, snapshotEntries(DIR, { list: li
   evidence: [TOOL]
 });
 const vline = validityLine(VALIDITY);
-const v = verdictOf(nights, { commit: commitOf.commit, commitReason: commitOf.reason, from: FROM, to: TO, eligible: windowed.length, validity: VALIDITY });
+const v = verdictOf(nights, { commit: commitOf.commit, commitReason: commitOf.reason, from: FROM, to: TO, eligible: windowed.length, validity: VALIDITY, walk: walkCensus(walkUnreadable) });
 if (has('--json')) console.log(JSON.stringify({ nights, population, verdict: v }, null, 2));
 else {
   console.log('');

@@ -52,7 +52,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
+import { gitCommitOf, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { corpusRoots, findNight, listCaptureFiles, median, realmShim, resolvedRootOf, scalarDigest, sharePct, spread } from './lomb-share-profile.mjs';
 
 const TOOL = 'tools/respcv-lomb-share.mjs';
@@ -139,11 +139,18 @@ export function siteShim(base) {
 export function readSites(ctx) {
   const out = {};
   for (const s of SITE_NAMES) {
+    /* ∅ 464.1 — A FAMILY THAT NEVER FIRED MEASURED NOTHING. The `|| 0` above this line published
+       0 ms, 0 beat-samples and 0 bins for a site that was never entered, in the same fields a real
+       sub-0.05 ms call occupies, and `shareOfLombPct` then read `0.00 % of lomb` off that zero. The
+       CALL COUNT is a true observation — the site did not fire, and 0 is what that means — so it
+       stays a number. The durations and the sizes it never measured are null. */
+    const calls = ctx.__lsSiteN[s] || 0; // absence-ok: a call count of a site that never fired is a measured zero, not an absence
+    const fired = calls > 0;
     out[s] = {
-      ms: +(ctx.__lsSiteMs[s] || 0).toFixed(1),
-      calls: ctx.__lsSiteN[s] || 0,
-      samples: ctx.__lsSiteSamples[s] || 0,
-      bins: ctx.__lsSiteBins[s] || 0
+      ms: fired ? +Number(ctx.__lsSiteMs[s] || 0).toFixed(1) : null, // absence-ok: the accumulator starts at zero only for a site this run did enter
+      calls,
+      samples: fired ? ctx.__lsSiteSamples[s] || 0 : null, // absence-ok: a tagged call with a zero-length series is a measured zero
+      bins: fired ? ctx.__lsSiteBins[s] || 0 : null // absence-ok: a call that passed no bin count reads zero, which the site did measure
     };
   }
   return out;
@@ -183,6 +190,30 @@ export function summarise(rows) {
     };
   }
   return per;
+}
+
+/**
+ * PURE. The human table, as lines.
+ *
+ * ∅ 464 MAJOR — `decide` nulls the result when nothing was examined, and the printer used to read
+ * `d.result.byRealm.main` straight off it. So the one run that most needs to say "nothing was
+ * examined" died with a TypeError, after the object was built and, under `--write`, already written.
+ * A refused run prints its own reason, and an absent figure prints `n/a` rather than a padded zero.
+ *
+ * @param {{status: string, reason: string|null, result: any}} d a decision from `decide`
+ * @returns {string[]} the lines, in print order
+ */
+export function humanLines(d) {
+  const m = d.result ? d.result.byRealm.main : null;
+  if (!m) return [`no product-path arm was timed, so no call site carries a share: ${d.reason || 'no reason given'}`];
+  const f = (v) => String(v == null ? 'n/a' : v);
+  const out = [];
+  for (const s of SITE_NAMES) {
+    const x = m.sites[s] || { ms: null, calls: null, shareOfLombPct: null, samples: null };
+    out.push(`${s.padEnd(15)} ${f(x.ms).padStart(8)} ms  ${f(x.calls).padStart(5)} call(s)  ${f(x.shareOfLombPct).padStart(6)} % of lomb  ${f(x.samples).padStart(8)} beat-sample(s)`);
+  }
+  out.push(`lomb ${f(m.lombMs)} ms of ${f(m.totalMs)} ms compute · realm inflation ${f(d.result.realmInflation)}× · spread ${f(m.spreadMs)} ms`);
+  return out;
 }
 
 /* ── PURE: the decision. Planted by --selftest on every branch. ─────────────────────────────────── */
@@ -354,13 +385,12 @@ function spawnChild(realm, nightPath) {
 function main() {
   const Verdict = req('../verdict.js');
   const runs = Math.max(1, Number(arg('--runs', DEFAULT_RUNS)) || DEFAULT_RUNS);
-  const commit = (() => {
-    try {
-      return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim().slice(0, 8);
-    } catch {
-      return null;
-    }
-  })();
+  /* A null commit owes a reason of its own, or `Verdict.validate` refuses the object and the run
+     exits 2 instead of publishing what it measured (verdict.js: `producedBy.commit is null without
+     producedBy.commitReason`). The shared reader names why the HEAD could not be read. */
+  const head = gitCommitOf(REPO);
+  const commit = head.commit;
+  const commitReason = head.reason;
 
   const nightPath = findNight(NIGHT);
   const popRoot = resolvedRootOf(nightPath ? [nightPath] : []);
@@ -425,7 +455,7 @@ function main() {
           },
     evidence: [TOOL, 'ecgdex-dsp.js', 'briefs/REM-STAGING-REDESIGN-2026-07-28-BRIEF.md', 'tools/lomb-share-profile.mjs'],
     reason: d.reason,
-    producedBy: { tool: TOOL, commit }
+    producedBy: commit == null ? { tool: TOOL, commit: null, commitReason } : { tool: TOOL, commit }
   });
   /* `validate` answers `{ ok, errors, checked }`. A `.length` read of that object is `undefined`,
      so a guard written on it never fires (`tools/astgrep-rules/no-verdict-validate-length.yml`). */
@@ -439,16 +469,7 @@ function main() {
   if (w) fs.writeFileSync(path.join(REPO, w), text);
   if (has('--json') || w) process.stdout.write(text);
   if (!has('--json')) {
-    const m = d.result.byRealm.main;
-    if (m) {
-      for (const s of SITE_NAMES) {
-        const x = m.sites[s];
-        console.error(
-          `${s.padEnd(15)} ${String(x.ms).padStart(8)} ms  ${String(x.calls).padStart(5)} call(s)  ${String(x.shareOfLombPct).padStart(6)} % of lomb  ${String(x.samples).padStart(8)} beat-sample(s)`
-        );
-      }
-      console.error(`lomb ${m.lombMs} ms of ${m.totalMs} ms compute · realm inflation ${d.result.realmInflation}× · spread ${m.spreadMs} ms`);
-    }
+    for (const l of humanLines(d)) console.error(l);
     console.error(`corpus population: ${corpusPopulation.status} — ${corpusPopulation.population.checked} record(s) of ${corpusPopulation.population.eligible} under ${popRoot}`);
     console.error(`${v.status}${v.reason ? ` — ${v.reason}` : ''}`);
   }
@@ -533,15 +554,12 @@ function selftest() {
     'every site family is reported, including one that never fired',
     (() => {
       const fresh = readSites(siteShim({}));
-      return SITE_NAMES.every((s) => fresh[s] && fresh[s].calls === 0 && fresh[s].ms === 0);
+      return SITE_NAMES.every((s) => fresh[s] && fresh[s].calls === 0 && fresh[s].ms === null);
     })(),
     'a site family is missing'
   );
-  ok(
-    'the per-site durations sum to the accumulator the wrapper kept',
-    Math.abs(SITE_NAMES.reduce((a, s) => a + read[s].ms, 0) - +sand.__lsAcc.toFixed(1)) < 0.5,
-    `${SITE_NAMES.reduce((a, s) => a + read[s].ms, 0)} vs ${sand.__lsAcc}`
-  );
+  const msSum = SITE_NAMES.reduce((a, s) => a + (read[s].ms ?? 0), 0); // absence-ok: the sum skips a family that measured nothing, and the leg above pins that it reads null
+  ok('the per-site durations sum to the accumulator the wrapper kept', Math.abs(msSum - +sand.__lsAcc.toFixed(1)) < 0.5, `${msSum} vs ${sand.__lsAcc}`);
 
   /* The statistic and the decision, over planted rows. */
   const row = (realm, totalMs, lombMs, resp, epoch, untaggedCalls = 0) => ({
@@ -573,8 +591,31 @@ function selftest() {
   ok('a share at or above the claim passes, and carries no reason', dMost.status === 'PASS' && dMost.reason === null, `${dMost.status}/${dMost.reason}`);
   const dUn = decide(summarise([row('main', 1000, 600, 300, 300, 7)]), { checked: 1, eligible: 1, excluded: 0, reason: null });
   ok('an untagged call makes the attribution UNKNOWN rather than a share over part of the time', dUn.status === 'UNKNOWN' && /no site tag/.test(dUn.reason), `${dUn.status}/${dUn.reason}`);
+  /* ∅ 464.1 · a family that never fired measured no duration, and no share of one. */
+  const neverFired = readSites(siteShim({}));
+  ok('a site family that never fired reports no duration, never 0 ms', neverFired.recordSpectrum.ms === null, neverFired.recordSpectrum.ms);
+  ok('a family that never fired keeps its call count, which is a measured zero', neverFired.recordSpectrum.calls === 0, neverFired.recordSpectrum.calls);
+  ok(
+    'a family that never fired reports no beat-sample count and no bin count',
+    neverFired.recordSpectrum.samples === null && neverFired.recordSpectrum.bins === null,
+    JSON.stringify(neverFired.recordSpectrum)
+  );
+  ok('a fired family still reports its measured duration', read.respCv.ms != null && read.respCv.calls === 1, JSON.stringify(read.respCv));
+  const unfiredMed = summarise([{ ...row('main', 1000, 600, 300, 300), sites: { ...row('main', 1000, 600, 300, 300).sites, recordSpectrum: neverFired.recordSpectrum } }]);
+  ok('a family that never fired carries no share of the lomb time, never 0.00 %', unfiredMed.main.sites.recordSpectrum.shareOfLombPct === null, unfiredMed.main.sites.recordSpectrum.shareOfLombPct);
+
   const dNone = decide(summarise([]), { checked: 0, eligible: 3, excluded: 3, reason: 'the corpus holds no night' });
   ok('no arm at all reports NOT_RUN and never a 0 % share', dNone.status === 'NOT_RUN' && dNone.result === null, `${dNone.status}/${JSON.stringify(dNone.result)}`);
+  /* ∅ 464 MAJOR · the human path must survive the result the decision deliberately nulled. */
+  const refusedLines = humanLines(dNone);
+  ok('a refused run prints its own reason rather than throwing on a null result', refusedLines.length === 1 && /the corpus holds no night/.test(refusedLines[0]), JSON.stringify(refusedLines));
+  const halfLines = humanLines(dHalf);
+  ok('a measured run still prints a line per site family and a compute line', halfLines.length === SITE_NAMES.length + 1, halfLines.length);
+  ok(
+    'an absent duration prints n/a rather than a padded zero',
+    /recordSpectrum\s+n\/a ms/.test(humanLines(decide(unfiredMed, { checked: 1, eligible: 1, excluded: 0, reason: null })).join('\n')),
+    humanLines(decide(unfiredMed, { checked: 1, eligible: 1, excluded: 0, reason: null })).join(' | ')
+  );
   /* Tern batch 45 V12: the NOT_RUN arm used to carry the whole result shell, which `validate` refuses,
      so the tool exited 2 with NO object on the one arm that reports "nothing was examined". */
   const Verdict = req('../verdict.js');
