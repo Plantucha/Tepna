@@ -8,6 +8,13 @@ instant `--pre` seconds in, keep streaming `--post` seconds, then compare the MO
 window AFTER the buzz against the baseline before it. The motion byte is the safer detector (the optical
 amplitude response is unverified); both are reported.
 
+`--stream pleth` polls cmd 0x03 instead, the single-channel lossless ~125 Hz buffer, and `--stream both`
+polls both per iteration so ONE buzz lands in both records. The 1 Hz motion byte cannot resolve the onset
+better than the ~1 s raw buffer it rides in; O2RING-BUZZ-FIDUCIAL §3 step 1 names the 125 Hz pleth path as
+the sharper alternative, and residue row `2026-09-22-buzz-on-a-worn-finger-unmeasured` asks whether that
+path carries the buzz on a WORN finger, where the motion byte reads 1-9 rather than ~22. A stream nobody
+polled reports null, never 0.
+
 SAFE BY CONSTRUCTION: the ONLY device-state write is 0x83, hard-coded. Never the 0xEE/0xE3 resets.
 Read/stream opcodes otherwise. Runs with the capture daemon stopped (link_guard).
 
@@ -30,6 +37,11 @@ from bleak import BleakClient  # noqa: E402
 
 VIBRATE = 0x83  # the ONLY device-state write this tool ever issues
 _SPAN_S = 1.0  # capture.py _RT_PPG_SPAN_S — one raw buffer covers ~1 s (bounded, not a rate)
+# The 0x03 ADC rate is a MEASURED device fact, not a nominal: see the cmd=0x03 note in oxyii.py, which
+# reads 125.058 Hz over 119.7 s against the 125.000 ADC. On this stream the raw row rate is the better
+# estimate, because the beat markers are real samples rather than inserted rows.
+_PLETH_HZ = 125.058
+STREAMS = ("raw", "pleth", "both")
 
 
 def back_time(recs, arrival_s: float, span_s: float = _SPAN_S):
@@ -43,6 +55,60 @@ def back_time(recs, arrival_s: float, span_s: float = _SPAN_S):
     for i, (a, b, mo) in enumerate(recs):
         out.append((arrival_s - (n - 1 - i) * step, a, b, mo))
     return out
+
+
+def back_time_pleth(recs, arrival_s: float, hz: float = _PLETH_HZ):
+    """Back-time one 0x03 reply from its arrival at the MEASURED ADC rate, one step per record.
+
+    `recs` is `parse_samples_a`'s output, `[(sample, is_beat_marker)]`. Returns
+    `[(host_s, sample, is_beat_marker)]`. The step here is a RATE, unlike `back_time`'s: a 0x03 reply
+    carries one byte per sample at a measured 125.058 Hz, and its record count is capped rather than
+    spanning a fixed window, so dividing a nominal span by the count would stretch a short reply. PURE."""
+    n = len(recs)
+    if n == 0:
+        return []
+    step = 1.0 / hz
+    return [(arrival_s - (n - 1 - i) * step, v, m) for i, (v, m) in enumerate(recs)]
+
+
+def locate_pleth_artifact(rows, buzz_s: float | None, window_s: float = 1.0):
+    """Compare the 0x03 waveform's spread after the buzz against the same span before it.
+
+    `rows` is `back_time_pleth`'s output. The criterion is PRE-STATED and mirrors the motion rule in
+    `locate_artifact`: a detection needs the standard deviation to double AND to lift by more than one
+    ADC count. Nothing here is fitted to a capture.
+
+    A flagged beat marker is an isolated 156 on a 0-255 waveform (see `parse_samples_a`), so it enters
+    no spread. The counts travel beside the verdict. `detected` is None with a named reason when a
+    window holds no unflagged row, because an unmeasured window is absence and never a 0. PURE."""
+    if buzz_s is None:
+        return {"detected": None, "reason": "no buzz fired"}
+    before = [r for r in rows if buzz_s - window_s <= r[0] < buzz_s]
+    after = [r for r in rows if buzz_s <= r[0] < buzz_s + window_s]
+    plain_b = [r[1] for r in before if r[2] == 0]
+    plain_a = [r[1] for r in after if r[2] == 0]
+    if not plain_b or not plain_a:
+        return {
+            "detected": None,
+            "reason": "no unflagged pleth row on one side",
+            "n_before": len(plain_b),
+            "n_after": len(plain_a),
+            "markers_before": len(before) - len(plain_b),
+            "markers_after": len(after) - len(plain_a),
+        }
+    sd = lambda xs: (sum((v - sum(xs) / len(xs)) ** 2 for v in xs) / len(xs)) ** 0.5
+    s_before, s_after = sd(plain_b), sd(plain_a)
+    ratio = s_after / s_before if s_before > 0 else (float("inf") if s_after > 0 else 1.0)
+    return {
+        "detected": bool(s_after >= 2 * s_before and s_after > s_before + 1),
+        "pleth_std_before": s_before,
+        "pleth_std_after": s_after,
+        "pleth_ratio": ratio,
+        "n_before": len(plain_b),
+        "n_after": len(plain_a),
+        "markers_before": len(before) - len(plain_b),
+        "markers_after": len(after) - len(plain_a),
+    }
 
 
 def locate_artifact(samples, buzz_s: float | None, window_s: float = 1.0):
@@ -83,8 +149,10 @@ class Chan:
         def on(_s, d):
             for f in self.reasm.feed(bytes(d)):
                 r = oxyii.decode(f)
-                if r and r[0] == oxyii.OP_RT_PPG:
-                    self.q.append(r[1])
+                # The queue is TAGGED by opcode, because `--stream both` polls 0x05 and 0x03 in one
+                # iteration and one reply must never be parsed by the other stream's parser.
+                if r and r[0] in (oxyii.OP_RT_PPG, oxyii.OP_SAMPLES_A):
+                    self.q.append((r[0], r[1]))
 
         await self.c.start_notify(oxyii.OXYII_NOTIFY, on)
 
@@ -108,7 +176,30 @@ def write_ppg2w_file(path, samples):
             fh.write(f"{stamp};0;{a};{b};{mo}\n")
 
 
-async def main(address: str, pre: float, post: float, out: str, sync: bool = False) -> int:
+def write_pleth_file(path, rows):
+    """One row per 0x03 sample, with the beat-marker flag kept in its own column rather than stripped."""
+    with open(path, "w") as fh:
+        fh.write("Phone timestamp;sensor timestamp [ns];pleth;beat marker\n")
+        for host_s, v, m in rows:
+            stamp = _timemod.strftime("%Y-%m-%dT%H:%M:%S", _timemod.gmtime(host_s)) + f".{int((host_s % 1) * 1000):03d}"
+            fh.write(f"{stamp};0;{v};{m}\n")
+
+
+def pleth_out_path(out: str) -> str:
+    """The pleth file name derived from `--out`, so one run writes two files nobody has to name."""
+    head, dot, ext = out.rpartition(".")
+    return f"{head}_PLETH.{ext}" if dot else f"{out}_PLETH"
+
+
+async def main(
+    address: str,
+    pre: float,
+    post: float,
+    out: str,
+    sync: bool = False,
+    stream: str = "raw",
+    out_pleth: str | None = None,
+) -> int:
     import datetime as _dt
 
     async with BleakClient(address, timeout=25.0) as c:
@@ -127,6 +218,9 @@ async def main(address: str, pre: float, post: float, out: str, sync: bool = Fal
             print(f"  ⏱ RTC synced to host {now:%H:%M:%S} (box clock ~7 ns of NTP)")
             await asyncio.sleep(0.3)
         samples: list = []
+        pleth: list = []
+        want_raw = stream in ("raw", "both")
+        want_pleth = stream in ("pleth", "both")
         buzz_s = None
         seq = 0
         t0 = monotonic()
@@ -139,12 +233,42 @@ async def main(address: str, pre: float, post: float, out: str, sync: bool = Fal
             if elapsed >= pre + post:
                 break
             seq = (seq + 1) & 0xFF
-            await ch.write(oxyii.rt_ppg_frame(seq))
+            if want_raw:
+                await ch.write(oxyii.rt_ppg_frame(seq))
+            if want_pleth:
+                await ch.write(oxyii.samples_a_frame(seq))
             await asyncio.sleep(0.2)
             arrival = wall()
-            for payload in ch.drain():
-                samples.extend(back_time(oxyii.parse_rt_ppg(payload), arrival))
+            for op, payload in ch.drain():
+                if op == oxyii.OP_RT_PPG:
+                    samples.extend(back_time(oxyii.parse_rt_ppg(payload), arrival))
+                else:
+                    pleth.extend(back_time_pleth(oxyii.parse_samples_a(payload), arrival))
         samples.sort(key=lambda r: r[0])
+        pleth.sort(key=lambda r: r[0])
+        # A stream nobody polled reports null. A 0 here would say the device answered nothing.
+        n_raw = len(samples) if want_raw else None
+        n_pleth = len(pleth) if want_pleth else None
+        print(f"  streams: raw={n_raw} pleth={n_pleth}")
+        if want_pleth:
+            ppath = out_pleth or pleth_out_path(out)
+            write_pleth_file(ppath, pleth)
+            print(f"  captured {len(pleth)} pleth samples over {pre + post:.0f}s → {ppath}")
+            prep = locate_pleth_artifact(pleth, buzz_s)
+            if prep["detected"] is None:
+                print(f"  pleth artifact: inconclusive — {prep['reason']}")
+            elif prep["detected"]:
+                print(
+                    f"  ✓ BUZZ ARTIFACT in the 0x03 pleth: σ {prep['pleth_std_before']:.2f} → "
+                    f"{prep['pleth_std_after']:.2f} (×{prep['pleth_ratio']:.1f})"
+                )
+            else:
+                print(
+                    f"  ✗ no clear pleth artifact: σ {prep['pleth_std_before']:.2f} → "
+                    f"{prep['pleth_std_after']:.2f} (×{prep['pleth_ratio']:.1f})"
+                )
+        if not want_raw:
+            return 0
         write_ppg2w_file(out, samples)
         print(f"  captured {len(samples)} raw samples over {pre + post:.0f}s → {out}")
         rep = locate_artifact(samples, buzz_s)
@@ -170,6 +294,8 @@ if __name__ == "__main__":
     ap.add_argument("--post", type=float, default=10.0)
     ap.add_argument("--out", default="buzz_fiducial.txt")
     ap.add_argument("--sync", action="store_true", help="push 0xC0 SET_UTC_TIME (host→ring RTC) before capture")
+    ap.add_argument("--stream", choices=STREAMS, default="raw", help="which optical buffer to poll")
+    ap.add_argument("--out-pleth", default=None, help="the 0x03 file; derived from --out when absent")
     a = ap.parse_args()
     require_free_link()
-    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync)))
+    sys.exit(asyncio.run(main(a.address, a.pre, a.post, a.out, a.sync, a.stream, a.out_pleth)))
