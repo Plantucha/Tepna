@@ -692,7 +692,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     </div>
     <div>
       <div class="st">Sleep Architecture</div>
-      <div class="sd">EEG-staged hypnogram and micro-architecture markers</div>
+      <div class="sd">EEG-staged hypnogram and micro-architecture markers — scored over the recording given, which declares no in-bed window</div>
     </div>
   </div>
   <div class="mg">
@@ -784,7 +784,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Hypnogram — per-epoch stage series from the fitted stage formula over one EEG channel — four classes: wake, light, deep and REM. No blind read has judged this port against an expert score"></span>
+    <span class="ev-corner ev-experimental" title="Hypnogram — per-epoch stage series from the fitted stage formula over one EEG channel — four classes: wake, light, deep and REM. No blind read has judged this port against an expert score. THE SCORED DOMAIN IS THE RECORDING, not an in-bed window: the node declares no in-bed state, so an epoch recorded outside the domain the model was fit on still reaches the stager, and the fit answers a posterior there as it does anywhere. A posterior floor refuses such an epoch as ambiguous-posterior and publishes no stage for it. The floor ships OFF, its default is null, and no figure on this page moves until a judged value turns it on. A low posterior says this model named no class; it never says the wearer left the bed"></span>
   </div>
 
   <div class="mc">
@@ -820,7 +820,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="SE — Sleep efficiency over the scored population — an unscorable epoch is excluded, never counted as wake"></span>
+    <span class="ev-corner ev-experimental" title="SE — Sleep efficiency over the scored population — an unscorable epoch is excluded, never counted as wake. An epoch refused as ambiguous-posterior leaves this denominator by the same rule, so turning the posterior floor on moves this figure"></span>
   </div>
 
   <div class="mc">
@@ -874,7 +874,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="Wake % — Wake fraction over the scored population — an unscorable epoch is excluded, never counted as wake. It is the complement of sleep efficiency over the same denominator"></span>
+    <span class="ev-corner ev-experimental" title="Wake % — Wake fraction over the scored population — an unscorable epoch is excluded, never counted as wake. It is the complement of sleep efficiency over the same denominator. An epoch refused as ambiguous-posterior leaves this denominator too, so turning the posterior floor on moves this figure"></span>
   </div>
 
   <div class="mc">
