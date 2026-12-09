@@ -462,7 +462,7 @@ async function main(argv) {
     });
     const ver = (readFileSync(GEN, 'utf8').match(/VERSION\s*=\s*'([^']+)'/) || [])[1] || '(unknown)';
     console.log('  generator SWAPPED to ' + ver + ' from ' + ALT_GEN);
-    execFileSync(process.execPath, [join(ROOT, 'tools', 'build-analysis.mjs'), '--only', ONLY], { cwd: ROOT, stdio: 'ignore' });
+    execFileSync(process.execPath, [join(ROOT, 'tools', 'build-analysis.mjs'), '--tool', ONLY], { cwd: ROOT, stdio: 'ignore' });
     console.log('  rebuilt   ' + ONLY + ' against ' + ver);
   }
 
@@ -617,7 +617,7 @@ async function main(argv) {
   if (ALT_GEN) {
     /* the rebuild wrote the ALT generator into the tool; put the tool back too, or the next run
        silently scores under a generator nobody asked for */
-    execFileSync(process.execPath, [join(ROOT, 'tools', 'build-analysis.mjs'), '--only', ONLY], { cwd: ROOT, stdio: 'ignore' });
+    execFileSync(process.execPath, [join(ROOT, 'tools', 'build-analysis.mjs'), '--tool', ONLY], { cwd: ROOT, stdio: 'ignore' });
     console.log('  rebuilt   ' + ONLY + ' back against the repo generator');
     if (!gitIsClean(ROOT)) console.log('  ⚠ tree is NOT clean after restore — inspect `git status` before trusting the next run');
   }
