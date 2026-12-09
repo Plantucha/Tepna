@@ -210,11 +210,15 @@ function binomPmf(k, n, p) {
    The testability rider IS a real decision and stays one: no usable x-axis range ⇒ NOT_APPLICABLE, because
    a null there is uninterpretable rather than evidence either way.
    Pure and exported so the plants drive it without a corpus. */
-export function gateVerdict({ qualifying, favouringDeep, pOneSided, medianRatio, xAxisHasRange, commit, at, alpha }) {
+export function gateVerdict({ qualifying, favouringDeep, pOneSided, medianRatio, xAxisHasRange, commit, at, alpha, commitReason }) {
   const producedBy = { tool: 'tools/deep-desat-falsifier.mjs', commit: commit == null ? null : commit };
-  if (commit == null) producedBy.commitReason = 'not run inside a git checkout';
+  if (commit == null) producedBy.commitReason = commitReason || 'not run inside a git checkout';
   const decided = alpha && typeof alpha.value === 'number' && typeof alpha.source === 'string';
-  const status = !qualifying ? 'NOT_RUN' : !xAxisHasRange ? 'NOT_APPLICABLE' : !decided ? 'UNKNOWN' : pOneSided < alpha.value ? 'FAIL' : 'PASS';
+  /* ∅ THE RIDER CAN BE UNMEASURED, and that is not the same statement as "no usable range". A run
+     with no `--cpap` record never built an x-axis, so `null` here routes to UNKNOWN with its own
+     reason, and never to the NOT_APPLICABLE the rider earns when the range was MEASURED and flat. */
+  const riderUnmeasured = xAxisHasRange == null;
+  const status = !qualifying ? 'NOT_RUN' : riderUnmeasured ? 'UNKNOWN' : !xAxisHasRange ? 'NOT_APPLICABLE' : !decided ? 'UNKNOWN' : pOneSided < alpha.value ? 'FAIL' : 'PASS';
   const inert = status === 'NOT_RUN' || status === 'NOT_APPLICABLE';
   const v = Verdict.make({
     gate: 'deep-desat-falsifier',
@@ -227,19 +231,42 @@ export function gateVerdict({ qualifying, favouringDeep, pOneSided, medianRatio,
     evidence: ['tools/deep-desat-falsifier.mjs', 'briefs/DEEP-STAGE-DESAT-CONFOUND-2026-07-29-BRIEF.md'],
     reason: !qualifying
       ? 'no qualifying night: none had ≥ 30 min of both Deep and Light, so the per-night test had nothing to run on'
-      : !xAxisHasRange
-        ? 'the x-axis has no usable range, so a null result here would be untestable rather than evidence — the rider the tool already computes'
-        : !decided
-          ? 'no pre-stated criterion — no alpha and no direction-of-rejection exists in DEEP-STAGE-DESAT-CONFOUND §7, REM-STAGING-REDESIGN §5 or the literature policy. §7.1 applies "conventional significance" in prose once (p = 0.1325 on 29 nights vs §1’s p ≈ 0.03 on 14) and demotes the sign test to a robustness check, not the headline. Choosing an alpha now, with those p-values on record, would be a threshold derived from the data it judges.'
-          : status === 'FAIL'
-            ? 'one-sided sign-test p = ' + pOneSided + ' < alpha ' + alpha.value + ' (' + alpha.source + ') — the stage-confound hypothesis is rejected at the pre-stated level'
-            : null,
+      : riderUnmeasured
+        ? 'the dose-response rider was not measured: this run carried no device-scored AHI record, so the x-axis range is unknown and no alpha is pre-stated either — the sign-test numbers are published beside this reason'
+        : !xAxisHasRange
+          ? 'the x-axis has no usable range, so a null result here would be untestable rather than evidence — the rider the tool already computes'
+          : !decided
+            ? 'no pre-stated criterion — no alpha and no direction-of-rejection exists in DEEP-STAGE-DESAT-CONFOUND §7, REM-STAGING-REDESIGN §5 or the literature policy. §7.1 applies "conventional significance" in prose once (p = 0.1325 on 29 nights vs §1’s p ≈ 0.03 on 14) and demotes the sign test to a robustness check, not the headline. Choosing an alpha now, with those p-values on record, would be a threshold derived from the data it judges.'
+            : status === 'FAIL'
+              ? 'one-sided sign-test p = ' + pOneSided + ' < alpha ' + alpha.value + ' (' + alpha.source + ') — the stage-confound hypothesis is rejected at the pre-stated level'
+              : null,
     producedBy,
     at: (at || new Date().toISOString()).replace(/\.\d{3}Z$/, 'Z')
   });
   const chk = Verdict.validate(v);
   if (!chk.ok) throw new Error('deep-desat-falsifier produced an invalid verdict: ' + chk.errors.join('; '));
   return v;
+}
+
+/* ∅ AN ABSENT DESAT CHANNEL IS NOT A QUIET NIGHT (CLAUDE.md §∅). `(oxy.ganglior_events || [])`
+   gave an export with no event key the same empty list a night the oximeter read and found quiet
+   gives, and the rate table published `desats 0`, `rate/h 0.00` and an exact Poisson CI over it. A
+   zero with a confidence interval is the most quotable form of "we looked and found nothing".
+   TWO READINGS DECIDE IT, and both are the night's own: the event channel has to EXIST (an array,
+   empty or not — that is the emitter saying it ran), and the oximeter has to have measured at least
+   one SpO2 sample. A night that passes both and carries no desat event measured zero. Returns the
+   events, or the reason this night carries no desaturation reading. */
+export function desatChannel(oxy) {
+  const events = oxy == null ? null : oxy.ganglior_events;
+  if (!Array.isArray(events)) {
+    return { events: null, reason: 'the OxyDex export carries no event channel, so this night has no desaturation reading' };
+  }
+  const vals = oxy.timeseries && oxy.timeseries.spo2 ? oxy.timeseries.spo2.values : null;
+  const covered = Array.isArray(vals) ? vals.filter((v) => typeof v === 'number' && Number.isFinite(v)).length : 0;
+  if (covered === 0) {
+    return { events: null, reason: 'the OxyDex export measured no SpO2 sample, so a quiet event channel cannot be read as no desaturation' };
+  }
+  return { events: events.filter((e) => e.impulse === 'desat_event' && e.tMs != null), reason: null, coveredSamples: covered };
 }
 
 function signTestPGE(k, n) {
@@ -351,9 +378,36 @@ if (SELFTEST) {
   vok('no usable x-axis range ⇒ NOT_APPLICABLE with checked:0 — a null there is uninterpretable', noRange.status === 'NOT_APPLICABLE' && noRange.population.checked === 0, noRange.status);
   const noNights = gateVerdict({ ...base, qualifying: 0, favouringDeep: 0, pOneSided: null, medianRatio: null });
   vok('no qualifying night ⇒ NOT_RUN, never a pass', noNights.status === 'NOT_RUN', 'got ' + noNights.status);
+  /* THE RIDER CAN BE UNMEASURED. A run with no AHI record built no x-axis, which is a different
+     statement from a range that was measured and read flat. */
+  const noRider = gateVerdict({ ...base, xAxisHasRange: null });
+  vok('an UNMEASURED rider is UNKNOWN, never the NOT_APPLICABLE a flat range earns', noRider.status === 'UNKNOWN', 'got ' + noRider.status);
+  vok('…and its reason says the rider was not measured, not that the range is flat', /rider was not measured/.test(noRider.reason || '') && !/no usable range/.test(noRider.reason || ''));
+  vok('…and the sign-test numbers still travel with it', noRider.result != null && noRider.result.qualifyingNights === 29);
+  const sampleV = gateVerdict({ ...base, commitReason: '--verdict-sample: a fabricated reading' });
+  vok('a sample names its invocation in commitReason rather than claiming a commit', sampleV.producedBy.commit === null && /verdict-sample/.test(sampleV.producedBy.commitReason));
+
+  /* ∅ THE DESAT CHANNEL: present and quiet, versus never read. */
+  const quiet = desatChannel({ ganglior_events: [], timeseries: { spo2: { values: [95, 96, 97] } } });
+  vok('a measured night with an empty event channel is a real zero', quiet.reason === null && quiet.events.length === 0);
+  const noKey = desatChannel({ timeseries: { spo2: { values: [95, 96] } } });
+  vok('an export with no event channel is refused, never read as zero desats', noKey.events === null && /no event channel/.test(noKey.reason));
+  const noSpo2 = desatChannel({ ganglior_events: [], timeseries: { spo2: { values: [null, null] } } });
+  vok('…and so is a night whose oximeter measured no sample', noSpo2.events === null && /measured no SpO2 sample/.test(noSpo2.reason));
+  const withEvents = desatChannel({
+    ganglior_events: [
+      { impulse: 'desat_event', tMs: 10 },
+      { impulse: 'other', tMs: 20 },
+      { impulse: 'desat_event', tMs: null }
+    ],
+    timeseries: { spo2: { values: [95] } }
+  });
+  vok('the channel keeps only stamped desat events', withEvents.events.length === 1 && withEvents.events[0].tMs === 10);
+  vok('…and reports the covered sample count it read', withEvents.coveredSamples === 1);
+
   vok(
     'every emitted object validates under verdict.js',
-    [noAlpha, clean, given, rejects, noRange, noNights].every((v) => Verdict.validate(v).ok)
+    [noAlpha, clean, given, rejects, noRange, noNights, noRider, sampleV].every((v) => Verdict.validate(v).ok)
   );
 
   const okV = vBad === 0;
@@ -364,7 +418,22 @@ if (argv.includes('--verdict-sample')) {
   /* What `tools/verdict-adoption.mjs --check` RUNS. Representative, using the brief's own 37-night fold
      figures so a reader meets the UNKNOWN beside the numbers that produced it. Above the corpus work, so
      it answers without uploads/trio present. */
-  console.log(JSON.stringify(gateVerdict({ qualifying: 29, favouringDeep: 18, pOneSided: 0.1325, medianRatio: 1.45, xAxisHasRange: true, commit: gitShort() })));
+  /* THE SAMPLE CLAIMS NO CODE IDENTITY. With `gitShort()` the object was indistinguishable from a
+     run that read 29 nights; the figures are the brief's, not a reading, so the commit is null and
+     `commitReason` says which invocation produced it. */
+  console.log(
+    JSON.stringify(
+      gateVerdict({
+        qualifying: 29,
+        favouringDeep: 18,
+        pOneSided: 0.1325,
+        medianRatio: 1.45,
+        xAxisHasRange: true,
+        commit: null,
+        commitReason: "--verdict-sample: the brief's published 37-night figures, not a reading"
+      })
+    )
+  );
   process.exit(0);
 }
 
@@ -433,7 +502,13 @@ for (const night of nightDirs) {
     const durMin = Math.max(0.1, nextTMin - s.tMin);
     return { stage: s.stage, start, end: start + durMin * 60000, durMin, rmssd: rmssdByTMin.get(s.tMin) };
   });
-  const desats = (oxy.ganglior_events || []).filter((e) => e.impulse === 'desat_event' && e.tMs != null);
+  const channel = desatChannel(oxy);
+  if (channel.reason) {
+    nightsSkipped++;
+    skipReasons.push(`${night}: ${channel.reason}`);
+    continue;
+  }
+  const desats = channel.events;
 
   // map each desat onto the epoch whose window contains it (windows are time-ordered → linear scan is fine)
   const hasDesat = new Array(windows.length).fill(false);
@@ -508,6 +583,10 @@ function settleRow(epochs) {
 const settleAll = settleRow(allEpochs);
 const settleExcl = settleRow(allEpochs.filter((e) => !e.hasDesat));
 const settleOnly = settleRow(allEpochs.filter((e) => e.hasDesat));
+/* WHAT THE EXCLUSION REMOVED. With no desat event anywhere the filter keeps every epoch, so the
+   `excl. desat-overlapping` row was byte-identical to `all` and the report read as the settling
+   hypothesis surviving an exclusion that removed nothing. The count travels with the row. */
+const epochsRemoved = allEpochs.length - settleExcl.epochs;
 const gapAll = settleAll.medRmssdDeep != null && settleAll.medRmssdLight != null ? +(settleAll.medRmssdDeep - settleAll.medRmssdLight).toFixed(1) : null;
 const gapExcl = settleExcl.medRmssdDeep != null && settleExcl.medRmssdLight != null ? +(settleExcl.medRmssdDeep - settleExcl.medRmssdLight).toFixed(1) : null;
 
@@ -572,7 +651,21 @@ const ERA = eraCoverage(eraOfNights(DIR, nightsReadList));
    are reported side by side because neither substitutes for the other. */
 const population = populationVerdict(popBefore, snapshotNights(DIR, { re: NIGHT_RULE }), { tool: TOOL, evidence: [TOOL] });
 
+/* THE TOOL'S OWN STATEMENT, ON THE CORPUS PATH. `gateVerdict` was reachable only from `--selftest`
+   and `--verdict-sample`, so the honest UNKNOWN was published only by invocations that read no
+   night, and a real run emitted one object about population MOVEMENT and none about the hypothesis.
+   The rider is `null` when no `--cpap` record was supplied, because this run did not measure it. */
+const gate = gateVerdict({
+  qualifying: qualifying.length,
+  favouringDeep,
+  pOneSided: pSign != null ? +pSign.toFixed(4) : null,
+  medianRatio: ratios.length ? +median(ratios).toFixed(2) : null,
+  xAxisHasRange: doseResponse ? doseResponse.xAxisHasRange : null,
+  commit: gitShort()
+});
+
 const result = {
+  gate,
   population,
   nightsFound: nightDirs.length,
   nightsRead,
@@ -581,7 +674,7 @@ const result = {
   skipReasons,
   rateTable,
   signTest: { nights: qualifying.length, favouringDeep, medianRatio: ratios.length ? +median(ratios).toFixed(2) : null, pOneSided: pSign != null ? +pSign.toFixed(4) : null },
-  settling: { all: { ...settleAll, rmssdGap: gapAll }, excludingDesatOverlap: { ...settleExcl, rmssdGap: gapExcl }, onlyDesatOverlap: settleOnly },
+  settling: { all: { ...settleAll, rmssdGap: gapAll }, excludingDesatOverlap: { ...settleExcl, rmssdGap: gapExcl, epochsRemoved }, onlyDesatOverlap: settleOnly },
   doseResponse
 };
 
@@ -609,6 +702,11 @@ if (AS_JSON) {
   ];
   for (const [label, s, gap] of rows)
     console.log(label.padEnd(24) + String(s.epochs).padEnd(8) + String(s.deepPctOfSleep).padEnd(12) + String(s.medRmssdDeep).padEnd(15) + String(s.medRmssdLight).padEnd(8) + String(gap));
+  console.log(
+    epochsRemoved > 0
+      ? `the exclusion removed ${epochsRemoved} epoch(s) of ${allEpochs.length}`
+      : `⊘ the exclusion removed NO epoch of ${allEpochs.length}: no desat event overlapped a staged epoch, so the second row repeats the first and tests nothing`
+  );
   if (doseResponse) {
     const d = doseResponse;
     console.log(`\n── AHI dose-response (device-scored residual AHI vs Deep % of sleep) ──`);
@@ -619,5 +717,12 @@ if (AS_JSON) {
     console.log(`Spearman r=${d.spearman.r}  p=${d.spearman.p}  (n=${d.spearman.n})`);
   }
   console.log('');
+  console.log(`VERDICT (tepna.verdict/1): ${JSON.stringify(gate)}`);
+  if (!nightsRead) console.log('\nReporting FAILURE: no night was read, so every figure above is null.');
+  console.log('');
 }
-process.exit(0);
+/* THE EXIT CODE CARRIES THE VERDICT. `process.exit(0)` was unconditional, so a run whose every
+   export failed to parse printed a null table and was green — and so was a corpus with no
+   qualifying night. NOT_RUN is the one status that says this run published no readable statement,
+   and 2 is the code this tool already uses for a run it cannot make. */
+process.exit(gate.status === 'NOT_RUN' ? 2 : 0);

@@ -124,12 +124,30 @@ function rng(seed) {
   };
 }
 
+/* ∅ THE DETECTOR'S OWN REFUSAL, READ AS A REFUSAL. Returns the reason a night cannot enter the
+   arm, or `null` when the spectrum answered. Two shapes, both from `computeSpO2FFT`
+   (`oxydex-dsp.js`): a bare `null` for a series whose covered count is under the 512-sample floor,
+   and a record carrying `reason` with `detected: false` under the coverage floor. The reason is the
+   detector's, never borrowed, and the covered population travels with it. A record with no
+   `reason` is an answer, even when `detected` is false. */
+export function spectrumRefusal(spec) {
+  if (spec == null) return 'the spectrum refused this night: the covered sample count is under its own floor';
+  if (typeof spec.reason !== 'string' || spec.reason === '') return null;
+  const n = typeof spec.coveredN === 'number' && typeof spec.spanN === 'number' ? ` (${spec.coveredN} covered of ${spec.spanN})` : '';
+  return `the spectrum refused this night: ${spec.reason}${n}`;
+}
+
 /* The plant: a sinusoid of stated period and amplitude, added to the covered samples only. An
    absent sample stays absent — a plant that fills a gap would measure the filler, not the detector. */
-export function plantCycle(rows, amplitudePct, periodSec) {
+/* THE PERIOD IS IN SECONDS, so the row rate has to enter the formula. The index is a ROW, and the
+   SpO2 series is 1 Hz, which is why `periodSec` read correctly while `hz` did not exist — the two
+   are the same number only at 1 Hz. A caller with a 2 Hz series got a plant of half the stated
+   period, under a name that said seconds. */
+export function plantCycle(rows, amplitudePct, periodSec, hz = 1) {
+  const samplesPerCycle = periodSec * hz;
   return rows.map((r, i) => {
     if (r.spo2 === null || r.spo2 === undefined) return r;
-    return { spo2: r.spo2 + amplitudePct * Math.sin((2 * Math.PI * i) / periodSec) };
+    return { spo2: r.spo2 + amplitudePct * Math.sin((2 * Math.PI * i) / samplesPerCycle) };
   });
 }
 
@@ -295,18 +313,37 @@ export function readNight(uploads, date) {
 /* ── STEPS 2 AND 3 · THE BLIND, AND THE RUN UNDER IT ──────────────────────────────────────────────
    One pass over the nights. The arm labels are permuted by the run seed, every per-night row carries
    an opaque key instead of its date, and the plant assignment comes from the same seed. */
-export function trial({ uploads, nights, seed, detector }) {
-  const read = nights.map((d) => readNight(uploads, d));
+/* `readOne` is the night reader, injectable and last, so a leg can drive the arm with no corpus
+   and no browser. The default is the real one, so a run reads exactly what it read before. */
+export function trial({ uploads, nights, seed, detector, readOne = readNight }) {
+  const read = nights.map((d) => readOne(uploads, d));
   const excluded = read.filter((r) => r.excluded).map((r) => ({ date: r.date, reason: r.excluded }));
   const usable = read.filter((r) => !r.excluded);
   const r = rng(seed);
   const spo2IsX = r() < 0.5;
   const rows = [];
   for (const n of usable) {
+    /* THE DRAW COMES FIRST, and stays first. A refused night below leaves the stream where it was,
+       so one refusal cannot re-roll every later night's plant for the same seed. */
     const planted = r() < STATED.plantShare;
     const real = detector.computeSpO2FFT(n.rows);
+    /* ∅ A REFUSAL IS NOT A NEGATIVE CALL (owner ruling 2026-09-17). The spectrum refuses a night
+       two ways: `null` for a series under its 512-covered floor, and a named `reason` with
+       `detected: false` under the coverage floor. Reading `detected` alone writes both into the
+       table as a night that was read and carried no cycle — it would enter the kappa denominator,
+       and a planted refusal would count as a LOST plant and push `plantFraction` toward SHORTFALL.
+       The night leaves the arm with the detector's OWN reason and its covered population. */
+    const refusal = spectrumRefusal(real);
+    if (refusal) {
+      excluded.push({ date: n.date, reason: refusal });
+      continue;
+    }
     const withPlant = planted ? detector.computeSpO2FFT(plantCycle(n.rows, STATED.plantAmplitudePct, STATED.plantPeriodSec)) : null;
-    const cyc = withPlant && typeof withPlant.peakCycSec === 'number' ? withPlant.peakCycSec : null;
+    /* The planted series is the same night plus a sinusoid, so the spectrum can refuse it only for
+       the same reason it refused the real one — which `refusal` already answered. A refusal here is
+       still not a lost plant: `plantRecovered` reads null, so the night carries no plant verdict. */
+    const plantRefused = planted ? spectrumRefusal(withPlant) : null;
+    const cyc = !plantRefused && withPlant && typeof withPlant.peakCycSec === 'number' ? withPlant.peakCycSec : null;
     rows.push({
       key: createHash('sha256').update(`${n.date}:${seed}`).digest('hex').slice(0, 8),
       date: n.date,
@@ -320,12 +357,15 @@ export function trial({ uploads, nights, seed, detector }) {
       cvhrEvents: n.cvhrEvents,
       cvhrHours: n.cvhrHours,
       planted,
+      plantRefused: plantRefused || null,
       plantCycleSec: cyc,
-      plantRecovered: planted ? !!withPlant.detected && cyc !== null && Math.abs(cyc - STATED.plantPeriodSec) <= STATED.plantToleranceSec : null
+      plantRecovered: planted && !plantRefused ? !!withPlant.detected && cyc !== null && Math.abs(cyc - STATED.plantPeriodSec) <= STATED.plantToleranceSec : null
     });
   }
-  const assigned = rows.filter((x) => x.planted);
+  /* A plant the spectrum refused was never scored, so it is neither assigned nor lost. */
+  const assigned = rows.filter((x) => x.planted && !x.plantRefused);
   const recovered = assigned.filter((x) => x.plantRecovered);
+  const plantsRefused = rows.filter((x) => x.planted && x.plantRefused).length;
   return {
     seed,
     statedHash: statedHash(),
@@ -340,6 +380,7 @@ export function trial({ uploads, nights, seed, detector }) {
     spo2Positives: rows.filter((x) => x.spo2Call).length,
     cvhrPositives: rows.filter((x) => x.cvhrCall).length,
     plantAssigned: assigned.length,
+    plantsRefused,
     plantRecovered: recovered.length,
     plantFraction: assigned.length ? recovered.length / assigned.length : null
   };
@@ -370,6 +411,7 @@ export function verdictFor(res, commit, opts = {}) {
     at: opts.at || new Date().toISOString()
   };
   if (!commit) base.producedBy.commitReason = 'the checkout answered no commit';
+  if (opts.sample) base.producedBy.commitReason = '--verdict-sample: a fabricated row, so no code identity is claimed';
   /* A count this run did not take is `null`, and never 0: a zero here would read as "the arm flagged
      nothing", which is the one statement this object exists to distinguish from "nobody looked". */
   const result = {
@@ -382,6 +424,18 @@ export function verdictFor(res, commit, opts = {}) {
     statedHash: res.statedHash || statedHash(),
     seed: res.seed ?? null
   };
+  /* ∅ A SAMPLE DECIDES NOTHING. The guard chain below is satisfied by any invented scalar, so the
+     sample path used to print a validating PASS for a run that read no night — the one claim this
+     gate exists to make. UNKNOWN carries the whole shape and still cannot be quoted as a result,
+     and the reason says plainly where the numbers came from. */
+  if (opts.sample) {
+    return Verdict.make({
+      ...base,
+      status: 'UNKNOWN',
+      result,
+      reason: 'every number here is fabricated and no night was read: --verdict-sample proves the object shape and decides nothing'
+    });
+  }
   if (!checked) {
     /* NOTHING WAS EXAMINED, so the object says so twice: `result: null`, and an eligible count that
        is exactly what this run managed to classify. A night it never reached is not eligible here —
@@ -449,12 +503,76 @@ function selftest() {
 
   const src = [{ spo2: 95 }, { spo2: null }, { spo2: 96 }, { spo2: 97 }];
   const pl = plantCycle(src, 0.5, 80);
+  /* The period is stated in SECONDS, so a series at another rate moves the plant's row count. */
+  const slow = plantCycle([{ spo2: 95 }, { spo2: 95 }, { spo2: 95 }, { spo2: 95 }], 1, 4, 1);
+  const fast = plantCycle([{ spo2: 95 }, { spo2: 95 }, { spo2: 95 }, { spo2: 95 }], 1, 4, 2);
+  check('a 4 s plant on a 1 Hz series turns over in 4 rows', Math.abs(slow[1].spo2 - 96) < 1e-9);
+  check('…and the SAME 4 s plant on a 2 Hz series turns over in 8, so row 1 is lower', fast[1].spo2 < slow[1].spo2 - 0.2);
+  check('the default rate is 1 Hz, which is what the SpO2 series carries', plantCycle([{ spo2: 95 }, { spo2: 95 }], 1, 4)[1].spo2 === slow[1].spo2);
   check('the plant leaves an absent sample absent', pl[1].spo2 === null);
   check('the plant moves a covered sample', pl[2].spo2 !== src[2].spo2);
   check(
     'the plant never exceeds its stated amplitude',
     pl.every((p, i) => p.spo2 === null || Math.abs(p.spo2 - src[i].spo2) <= 0.5 + 1e-9)
   );
+
+  check('a bare null from the spectrum is a refusal, not a negative call', /under its own floor/.test(spectrumRefusal(null)));
+  check(
+    "a named refusal carries the detector's own reason and its covered population",
+    spectrumRefusal({ detected: false, reason: 'absence-run', coveredN: 400, spanN: 27600 }) === 'the spectrum refused this night: absence-run (400 covered of 27600)'
+  );
+  check('…and never borrows the other reason', !/coverage-below-floor/.test(spectrumRefusal({ detected: false, reason: 'absence-run', coveredN: 1, spanN: 2 })));
+  check('a read night that carried no cycle is an ANSWER, never a refusal', spectrumRefusal({ detected: false, peakCycSec: null, snr: 2 }) === null);
+  check('…and so is a positive one', spectrumRefusal({ detected: true, peakCycSec: 80 }) === null);
+
+  /* THE ARM ITSELF, over a stubbed reader and a stubbed spectrum: one night the spectrum refuses by
+     name, one it answers. The refused night must leave the table, keep the detector's reason, and
+     stay out of every count the verdict reads. */
+  const stubRows = Array.from({ length: 700 }, () => ({ spo2: 95 }));
+  const trialRun = trial({
+    uploads: '(none)',
+    nights: ['2026-06-10', '2026-06-11'],
+    seed: 7,
+    readOne: (_u, d) => ({ date: d, rows: stubRows, cvhrIndex: d === '2026-06-10' ? 9 : 1, cvhrEvents: 3, cvhrHours: 7 }),
+    detector: { computeSpO2FFT: () => ({ detected: true, peakCycSec: 80, snr: 4, rhoLag1: 0.98, rhoBg: 0.9 }) }
+  });
+  check('a stubbed arm reads both nights when the spectrum answers', trialRun.rows.length === 2 && trialRun.excluded.length === 0);
+
+  const refusingRun = trial({
+    uploads: '(none)',
+    nights: ['2026-06-10', '2026-06-11'],
+    seed: 7,
+    readOne: (_u, d) => ({ date: d, rows: [{ spo2: d === '2026-06-10' ? 90 : 95 }], cvhrIndex: d === '2026-06-10' ? 9 : 1, cvhrEvents: 3, cvhrHours: 7 }),
+    detector: {
+      computeSpO2FFT: (rows) =>
+        rows[0].spo2 < 95
+          ? { detected: false, reason: 'coverage-below-floor', coveredN: 40, spanN: 700, peakCycSec: null, snr: null }
+          : { detected: true, peakCycSec: 80, snr: 4, rhoLag1: 0.98, rhoBg: 0.9 }
+    }
+  });
+  check('the night the spectrum refused leaves the arm', refusingRun.rows.length === 1 && refusingRun.rows[0].date === '2026-06-11');
+  check("…carrying the detector's own reason into the exclusion list", refusingRun.excluded.length === 1 && /coverage-below-floor \(40 covered of 700\)/.test(refusingRun.excluded[0].reason));
+  check('…and the eligible count still equals checked plus excluded', refusingRun.eligible === refusingRun.rows.length + refusingRun.excluded.length);
+  check('a refused night votes in neither arm', refusingRun.spo2Positives === 1 && refusingRun.cvhrPositives === 0);
+
+  const nullRun = trial({
+    uploads: '(none)',
+    nights: ['2026-06-10'],
+    seed: 7,
+    readOne: (_u, d) => ({ date: d, rows: [{ spo2: 95 }], cvhrIndex: 9, cvhrEvents: 3, cvhrHours: 7 }),
+    detector: { computeSpO2FFT: () => null }
+  });
+  check('a spectrum that answered null excludes the night rather than throwing', nullRun.rows.length === 0 && nullRun.excluded.length === 1);
+  check('…and the run that examined nothing answers NOT_RUN', verdictFor(nullRun, 'abc1234', { at: '2026-11-26T00:00:00Z' }).status === 'NOT_RUN');
+
+  const vSample = verdictFor(
+    { rows: [{}], excluded: [], eligible: 1, kappa: 0.6, spo2Positives: 1, cvhrPositives: 1, plantAssigned: 1, plantRecovered: 1, plantFraction: 1, seed: 1, statedHash: statedHash() },
+    null,
+    { sample: true }
+  );
+  check('the sample is UNKNOWN, never a quotable PASS', vSample.status === 'UNKNOWN' && Verdict.validate(vSample).ok);
+  check('…its reason says the numbers are fabricated', /fabricated/.test(vSample.reason));
+  check('…and it claims no commit', vSample.producedBy.commit === null && /verdict-sample/.test(vSample.producedBy.commitReason));
 
   check(
     'STATED carries a cut, a band, a plant and a tolerance',
@@ -569,8 +687,8 @@ function main() {
   if (argv.includes('--verdict-sample')) {
     const v = verdictFor(
       { rows: [{}], excluded: [], eligible: 1, kappa: 0.6, spo2Positives: 1, cvhrPositives: 1, plantAssigned: 1, plantRecovered: 1, plantFraction: 1, seed: 1, statedHash: statedHash() },
-      headCommit(),
-      {}
+      null,
+      { sample: true }
     );
     console.log(JSON.stringify(v));
     return;
@@ -613,7 +731,7 @@ function main() {
   }
   for (const e of res.excluded) say(`    ${e.date}  EXCLUDED — ${e.reason}`);
   say(
-    `\n  detector positives ${res.spo2Positives} of ${res.rows.length} · reference positives ${res.cvhrPositives} of ${res.rows.length} · plants back ${res.plantRecovered} of ${res.plantAssigned} · kappa ${res.kappa === null ? 'undefined' : res.kappa.toFixed(4)}`
+    `\n  detector positives ${res.spo2Positives} of ${res.rows.length} · reference positives ${res.cvhrPositives} of ${res.rows.length} · plants back ${res.plantRecovered} of ${res.plantAssigned}${res.plantsRefused ? ` · ${res.plantsRefused} plant(s) on a night the spectrum refused, scored neither way` : ''} · kappa ${res.kappa === null ? 'undefined' : res.kappa.toFixed(4)}`
   );
 
   const v = verdictFor(res, headCommit(), {});
