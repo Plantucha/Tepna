@@ -50086,6 +50086,23 @@
             T.eq('…and its standardisation numbers', KV.compared.standardisation_numbers, (env.stageNet.mu || []).length + (env.stageNet.sd || []).length);
           }
           T.ok('the record does not claim byte equality', KV.compared.weights_bit_equal_as_stored < KV.compared.weights && /not byte-equal/.test(KV.verdict));
+          /* THE STRIP NAMES THE RELEASE (owner, 2026-12-08, relayed by Finch #14321). The strip once
+             printed only the pin of the lab file, which no reader can fetch. It now leads with the
+             release name and the digest of the released file, and both come from this record. */
+          var UR = env.EEGUI;
+          if (UR && UR.modelLine && UR.RELEASED && env.stageNet && env.stageNet.source) {
+            var srcN = { kind: 'model', engine: 'net', id: env.stageNet.id, sha16: env.stageNet.source.sha256_16 };
+            var lineN = UR.modelLine({ stageSource: srcN });
+            T.ok('the strip of the shipped net leads with the Klimbat name', /^Klimbat eeg-small-net · released file /.test(lineN), lineN);
+            T.ok('…and prints the digest of the released file that the record measured', lineN.indexOf('released file ' + KV.release.sha256.slice(0, 16)) > 0, lineN);
+            T.ok('…and still names the id of the shipped file', lineN.indexOf('fitted net ' + KV.shipped.id) > 0, lineN);
+            var entry = UR.RELEASED[env.stageNet.id + '|' + env.stageNet.source.sha256_16];
+            T.ok('the render table holds exactly one entry, the one this record backs', Object.keys(UR.RELEASED).length === 1 && !!entry, Object.keys(UR.RELEASED).join(','));
+            var lineX = UR.modelLine({ stageSource: { kind: 'model', engine: 'net', id: env.stageNet.id, sha16: '0000000000000000' } });
+            T.ok('control · the same id over another lab pin gets no release name', !/Klimbat/.test(lineX) && /· file 0000000000000000$/.test(lineX), lineX);
+          } else {
+            T.skip('the strip names the release', 'env.EEGUI or env.stageNet is absent in this lane');
+          }
         }
       } else {
         T.skip('the page shell was read', 'env.srcHtml carries no EEGDex.src.html in this lane');
