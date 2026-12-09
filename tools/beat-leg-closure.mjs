@@ -26,6 +26,15 @@
  * block-to-block lag change is ~12 ms against an RR of ~1000 — contrast JOINT-UNWRAP-ATTEMPT, where the
  * per-block offsets were themselves imprecise to a large fraction of an RR and no unwrap could work.
  *
+ * ∅ THE WINDOW IS AROUND THE TRACKED REFERENCE, NOT AROUND A FIXED LAG — the two are not the same
+ * thing, and the warning above is about the fixed kind. The nearest candidate used to be taken
+ * unconditionally, so an H10 beat whose Verity partner was absent took the neighbouring beat's lag
+ * and read as a genuine pair (report 495). A partner must now sit within BL_MATCH_TOL_S of the lag
+ * the previous block tracked to, which no accumulated drift can walk out of. The planted
+ * −40…+40 ppm are still recovered to 0.0 ppm, and the matched set is now COUNTED and published:
+ * `matchedBeats`, `unmatchedBeats`, `blocksFormed` and `blocksUsed` ride the record, so the printed
+ * ppm never stands over a population nobody counted.
+ *
  * Usage: node tools/beat-leg-closure.mjs --h10 <ECG.txt> --verity <PPG.txt> [--pred <ppm>] [--max-bound <ppm>]
  *        node tools/beat-leg-closure.mjs --selftest
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
@@ -63,6 +72,17 @@ const require = createRequire(import.meta.url);
    it. Overridable with --max-bound for exactly that reason. */
 export const BL_MAX_BOUND_PPM = 4;
 
+/* THE SAME-BEAT WINDOW. `lagAt` used to take the nearest of three candidates unconditionally, so an
+   H10 beat whose Verity partner is absent (a one-sided dropout) contributed a lag drawn from the
+   NEIGHBOURING beat, and read exactly like a genuine pair (report 495, shape 1). A partner must now
+   sit within this window of the tracked reference. 0.15 s is under half the shortest plausible RR
+   (0.33 s at 180 bpm), so a neighbour cannot enter it, and far wider than beat-to-beat pulse-transit
+   jitter, so no genuine pair leaves. */
+export const BL_MATCH_TOL_S = 0.15;
+
+/* A block whose H10 beats mostly found no partner is not a block this leg measured. */
+export const BL_MIN_MATCH_SHARE = 0.5;
+
 export function legC(H, V, opts = {}) {
   const BLOCK = opts.block || 600;
   if (!H || !V || H.length < 100 || V.length < 100) return { ok: false, reason: 'too few beats' };
@@ -77,12 +97,14 @@ export function legC(H, V, opts = {}) {
     if (hb.length < 200 || vb.length < 200) continue;
     blocks.push({ mid: (bs - t0) / 60, hb, vb });
   }
-  if (blocks.length < 4) return { ok: false, reason: 'blocks ' + blocks.length + ' < 4' };
+  if (blocks.length < 4) return { ok: false, reason: 'blocks formed ' + blocks.length + ' < 4' };
 
   /* Nearest Verity beat to (t + ref) — the search FOLLOWS the reference instead of sitting in a fixed
      window, which is what stops it walking to the adjacent beat as drift accumulates. */
+  const TOL = opts.matchTolS != null ? opts.matchTolS : BL_MATCH_TOL_S;
   const lagAt = (blk, ref) => {
     const out = [];
+    let unmatched = 0;
     for (const t of blk.hb) {
       const want = t + ref;
       let lo = 0,
@@ -98,10 +120,12 @@ export function legC(H, V, opts = {}) {
         const d = blk.vb[j] - t;
         if (best === null || Math.abs(d - ref) < Math.abs(best - ref)) best = d;
       }
-      if (best !== null) out.push(best);
+      /* ∅ A PARTNER OUTSIDE THE WINDOW IS AN ABSENT PARTNER, not a lag. */
+      if (best !== null && Math.abs(best - ref) <= TOL) out.push(best);
+      else unmatched++;
     }
     out.sort((a, b) => a - b);
-    return out.length ? out[out.length >> 1] : null;
+    return { lag: out.length ? out[out.length >> 1] : null, matched: out.length, unmatched };
   };
 
   /* Seed from block 0 — the ONLY place a whole-RR wrap is chosen, made where drift has not accumulated. */
@@ -111,7 +135,7 @@ export function legC(H, V, opts = {}) {
   for (let k = -2; k <= 2; k++) {
     for (let base = -0.5; base <= 1.0; base += 0.05) {
       const ref = base + k * rr;
-      const l = lagAt(blocks[0], ref);
+      const l = lagAt(blocks[0], ref).lag;
       if (l === null) continue;
       if (Math.abs(l - ref) < bestSpread) {
         bestSpread = Math.abs(l - ref);
@@ -123,11 +147,26 @@ export function legC(H, V, opts = {}) {
 
   const pts = [];
   let ref = seed;
+  let matchedBeats = 0;
+  let unmatchedBeats = 0;
+  let blocksUnderShare = 0;
   for (const blk of blocks) {
-    const l = lagAt(blk, ref);
-    if (l === null) continue;
-    pts.push([blk.mid, l]);
-    ref = l; // TRACK — this is the fix
+    const m = lagAt(blk, ref);
+    /* THE MATCHED SET IS THE POPULATION OF THE PPM (report 495, shape 1): it is counted here and
+       published, so the printed figure never stands over a population nobody counted. */
+    if (m.lag === null) {
+      unmatchedBeats += m.unmatched;
+      continue;
+    }
+    if (m.matched < BL_MIN_MATCH_SHARE * blk.hb.length) {
+      blocksUnderShare++;
+      unmatchedBeats += m.unmatched;
+      continue;
+    }
+    matchedBeats += m.matched;
+    unmatchedBeats += m.unmatched;
+    pts.push([blk.mid, m.lag]);
+    ref = m.lag; // TRACK — this is the fix
   }
   const sl = [];
   for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[j][0] - pts[i][0] > 60) sl.push((pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]));
@@ -213,12 +252,48 @@ export function legC(H, V, opts = {}) {
       residualMs,
       snr,
       blocks: pts.length,
+      blocksFormed: blocks.length,
+      blocksUsed: pts.length,
+      blocksUnderMatchShare: blocksUnderShare,
+      matchedBeats,
+      unmatchedBeats,
+      matchTolS: TOL,
       spanMin: span,
       seed,
       pts
     };
   }
-  return { ok: true, ppm, boundPpm, maxBoundPpm: maxBound, slopeSpreadPpm: ppmUncertainty, wanderMs, signalMs, residualMs, snr, spanMin: span, blocks: pts.length, seed, pts };
+  return {
+    ok: true,
+    ppm,
+    boundPpm,
+    maxBoundPpm: maxBound,
+    slopeSpreadPpm: ppmUncertainty,
+    wanderMs,
+    signalMs,
+    residualMs,
+    snr,
+    spanMin: span,
+    blocks: pts.length,
+    blocksFormed: blocks.length,
+    blocksUsed: pts.length,
+    blocksUnderMatchShare: blocksUnderShare,
+    matchedBeats,
+    unmatchedBeats,
+    matchTolS: TOL,
+    seed,
+    pts
+  };
+}
+
+/* THE TWO CLI FIGURES, READ IN ONE PLACE. `Number(raw)` passed NaN into the comparison and into
+   the record, where `JSON.stringify` wrote it as `null` — a malformed input then read as an absent
+   one (report 495, shape 3 and extra 2). Exported so a leg pins this reader, not the call site. */
+export function ppmArg(raw, { name, positive = false, use }) {
+  if (raw == null) return { value: null, reason: null };
+  const v = Number(raw);
+  if (!Number.isFinite(v) || (positive && !(v > 0))) return { value: null, reason: `${name} ${raw} is not a ${positive ? 'positive' : 'finite'} ppm figure, so ${use}` };
+  return { value: v, reason: null };
 }
 
 /* ── THE VERDICT ─ the bar is the BOUND, and FAIL is reachable from nothing ─────────────────────────
@@ -242,7 +317,7 @@ export function legC(H, V, opts = {}) {
    object does not expose the blocks it formed, so a blocks-unit equality cannot be stated honestly
    on the refusal paths. eligible 1, checked 1 on PASS / 0 on any refusal; blocks and beat counts
    ride in `result`. Thin, and stated rather than dressed up. */
-export function blcVerdict({ h10Beats: hb, verityBeats: vb, r, pred, at, commit, commitReason }) {
+export function blcVerdict({ h10Beats: hb, verityBeats: vb, r, pred, validity = null, at, commit, commitReason }) {
   const maxBound = r && Number.isFinite(r.maxBoundPpm) ? r.maxBoundPpm : BL_MAX_BOUND_PPM;
   const base = {
     tool: 'tools/beat-leg-closure.mjs',
@@ -286,6 +361,14 @@ export function blcVerdict({ h10Beats: hb, verityBeats: vb, r, pred, at, commit,
     maxBoundPpm: maxBound,
     slopeSpreadPpm: r.slopeSpreadPpm,
     blocks: r.blocks,
+    blocksFormed: r.blocksFormed,
+    blocksUsed: r.blocksUsed,
+    blocksUnderMatchShare: r.blocksUnderMatchShare,
+    /* THE POPULATION OF THE PPM, published beside it: the matched H10 beats, and the ones whose
+       Verity partner was absent (report 495, shape 1). */
+    matchedBeats: r.matchedBeats,
+    unmatchedBeats: r.unmatchedBeats,
+    matchTolS: r.matchTolS,
     h10Beats: hb,
     verityBeats: vb,
     residualMs: r.residualMs,
@@ -294,7 +377,11 @@ export function blcVerdict({ h10Beats: hb, verityBeats: vb, r, pred, at, commit,
     snr: r.snr,
     spanMin: r.spanMin,
     predictedPpm: pred == null ? null : pred,
-    closureResidualPpm: pred == null ? null : r.ppm - pred
+    closureResidualPpm: pred == null ? null : r.ppm - pred,
+    /* THE SIDECAR TALLY WENT TO STDERR ONLY (report 495, extra 3), so the record a consumer keeps
+       said nothing about validity coverage. `null` when no sidecar was read — never an empty
+       string, which reads as a tally that found nothing wrong. */
+    sidecarValidity: validity || null
   };
   return makeVerdict({ ...base, status: 'PASS', population: { eligible: 1, checked: 1, excluded: 0 }, result });
 }
@@ -338,7 +425,26 @@ export function h10Beats(path, ctx) {
   const pk = ctx.ECGDSP.detectPeaks(i16, ctx.ECGDSP.bandpass(i16, f), f);
   const idx = pk && pk.peaks ? pk.peaks : pk;
   if (!idx || !idx.length) return null;
-  return Array.from(idx).map((i) => ns[Math.min(ns.length - 1, Math.round(i))] / 1e9);
+  return stampsAt(idx, ns, 1e9, 'H10 R-peak');
+}
+
+/* ∅ AN INDEX OFF THE END OF THE SAMPLE AXIS IS NOT THE LAST SAMPLE (report 495, extra 4). Both
+   extractors clamped an out-of-range detected peak to the final stamp, which manufactures a beat at
+   a time nothing was detected at — and a clamped run of them collapses onto one instant. The index
+   is dropped instead, and the count of dropped indices is named on stderr. */
+export function stampsAt(idx, axis, scale, what) {
+  const out = [];
+  let dropped = 0;
+  for (const i of idx) {
+    const k = Math.round(i);
+    if (!Number.isFinite(k) || k < 0 || k >= axis.length) {
+      dropped++;
+      continue;
+    }
+    out.push(axis[k] / scale);
+  }
+  if (dropped > 0) console.error(`  ⚠ ${dropped} ${what} index/indices fell outside the sample axis and were dropped, never clamped to the last stamp`);
+  return out.length ? out : null;
 }
 
 /* `polOut` is LAST and OPTIONAL, because `tools/tch-third-corner.mjs` imports this function and
@@ -382,7 +488,7 @@ export function verityBeats(path, ctx, polOut) {
   const cons = ctx.PPGDSP.consensusBeats(per, ri, rec.fs);
   const idx = cons && (cons.feet && cons.feet.length ? cons.feet : cons.peaks);
   if (!idx || !idx.length) return null;
-  return Array.from(idx).map((i) => dev[Math.min(dev.length - 1, Math.round(i))]);
+  return stampsAt(idx, dev, 1, 'Verity beat');
 }
 
 function selftest() {
@@ -483,6 +589,42 @@ function selftest() {
   vk(vNR.status === 'NOT_RUN' && /H10 ECG/.test(vNR.reason), 'verdict: extraction failure is NOT_RUN naming the file');
   vk(/FAIL is reachable from nothing/.test(vPass.criterion.name), 'verdict: FAIL-unreachable is stated IN the object');
   for (const v of [vPass, vWide, vFew, vSeed, vNR]) vk(v.population.eligible === v.population.checked + v.population.excluded, `verdict: ${v.status} population is an equality`);
+
+  /* ── ∅ THE MATCHED SET, THE ARGUMENTS AND THE CLAMP (report 495) ───────────────────────────── */
+  {
+    /* A ONE-SIDED DROPOUT: every fourth Verity beat is absent. The ppm must still be recovered,
+       and the beats with no partner must be counted rather than given a neighbour's lag. */
+    const H = [],
+      V = [];
+    let t = 0;
+    let k = 0;
+    const P = 20e-6;
+    while (t < 400 * 60) {
+      t += Math.max(0.4, 1.0 * (1 + 0.0522 * norm()));
+      H.push(t);
+      if (k++ % 4 !== 0) V.push((t + 0.25 + 0.02 * norm()) * (1 + P));
+    }
+    const r = legC(H, V, { hrGuess: 60 });
+    vk(r.ok && Math.abs(r.ppm - 20) < 1.5, 'a quarter of the partners absent still recovers the planted 20 ppm');
+    vk(r.ok && r.unmatchedBeats > 0, 'and the beats with no partner are COUNTED, never given a neighbour lag');
+    vk(r.ok && r.matchedBeats > 0 && r.matchedBeats + r.unmatchedBeats >= H.length * 0.5, 'the matched and unmatched counts account for the H10 beats offered');
+    vk(r.ok && r.blocksUsed <= r.blocksFormed, 'blocks formed and blocks used are two named populations');
+    const vm = blcVerdict({ h10Beats: H.length, verityBeats: V.length, r, pred: null, ...VAT });
+    vk(vm.result.matchedBeats === r.matchedBeats && vm.result.unmatchedBeats === r.unmatchedBeats, 'the record publishes the population the ppm stands over');
+    vk(vm.result.sidecarValidity === null, 'an unread sidecar tally is null in the record, never an empty string');
+    const vv = blcVerdict({ h10Beats: H.length, verityBeats: V.length, r, pred: null, validity: 'runs sidecar: 2 of 2 present', ...VAT });
+    vk(vv.result.sidecarValidity === 'runs sidecar: 2 of 2 present', 'and a read tally rides the record, not stderr alone');
+  }
+  vk(ppmArg(null, { name: '--pred', use: 'x' }).value === null && ppmArg(null, { name: '--pred', use: 'x' }).reason === null, 'an absent argument is absent, with no reason');
+  vk(ppmArg('-20.1', { name: '--pred', use: 'x' }).value === -20.1, 'a finite prediction reads as itself');
+  const bad = ppmArg('abc', { name: '--pred', use: 'no closure residual exists' });
+  vk(bad.value === null && /--pred abc is not a finite ppm figure/.test(bad.reason), 'a malformed prediction is refused BY NAME, never NaN in the record');
+  vk(ppmArg('0', { name: '--max-bound', positive: true, use: 'this run has no bar to apply' }).reason !== null, 'a non-positive bar is refused');
+  vk(ppmArg('4', { name: '--max-bound', positive: true, use: 'x' }).value === 4, 'a positive bar reads as itself');
+  vk(stampsAt([0, 1, 2], [10e9, 20e9, 30e9], 1e9, 'test').length === 3, 'every in-range index becomes a stamp');
+  vk(stampsAt([0, 9], [10e9, 20e9], 1e9, 'test').length === 1, 'an index off the end is DROPPED, not clamped to the last stamp');
+  vk(stampsAt([5, 6], [10e9, 20e9], 1e9, 'test') === null, 'and a set with no in-range index is null, never an empty series');
+
   console.log(`\n${fail === 0 ? '✓' : '✗'} selftest — ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }
@@ -537,27 +679,47 @@ if (isCliEntry(import.meta.url)) {
     process.exit(1);
   }
   const hr = 60 / ((H[H.length - 1] - H[0]) / H.length);
-  const mb = arg('--max-bound');
-  const r = legC(H, V, { hrGuess: hr, maxBoundPpm: mb != null ? Number(mb) : undefined });
+  /* ⚠ AN UNREADABLE BAR IS NOT A BAR (report 495, extra 2): `Number(mb)` used to pass NaN into the
+     comparison, where every bound test reads false and the night refuses for the wrong reason. */
+  const mbArg = ppmArg(arg('--max-bound'), { name: '--max-bound', positive: true, use: 'this run has no bar to apply' });
+  if (mbArg.reason) {
+    console.error(mbArg.reason);
+    process.exit(2);
+  }
+  const mb = mbArg.value;
+  /* ⚠ AND A MALFORMED PREDICTION IS NOT A PREDICTION (report 495, shape 3): `Number('abc')` printed
+     `CLOSURE RESIDUAL = NaN ppm`, and JSON wrote that NaN as `null`, so the record read "no
+     prediction was given" for a run that was given a malformed one. */
+  const predArg = ppmArg(arg('--pred'), { name: '--pred', use: 'no closure residual exists' });
+  if (predArg.reason) {
+    console.error(predArg.reason);
+    process.exit(2);
+  }
+  const pred = predArg.value;
+  const r = legC(H, V, { hrGuess: hr, maxBoundPpm: mb != null ? mb : undefined });
   if (!r.ok) {
     /* Exit 1 with the figures on stderr. A refusal must be unmistakable at the CLI too — there is
        deliberately no ppm printed and no fallback path to one. */
     console.error('leg C REFUSED: ' + r.reason);
-    console.log(JSON.stringify(blcVerdict({ h10Beats: H.length, verityBeats: V.length, r, pred: arg('--pred') != null ? Number(arg('--pred')) : null })));
+    console.log(JSON.stringify(blcVerdict({ h10Beats: H.length, verityBeats: V.length, r, pred })));
     process.exit(1);
   }
-  console.log(`H10 ${H.length} beats · Verity ${V.length} beats · ${r.blocks} blocks`);
+  console.log(
+    `H10 ${H.length} beats · Verity ${V.length} beats · ${r.blocksUsed} of ${r.blocksFormed} block(s) used${r.blocksUnderMatchShare ? ` (${r.blocksUnderMatchShare} under the ${BL_MIN_MATCH_SHARE} matched share)` : ''}`
+  );
+  console.log(`  the ppm stands over ${r.matchedBeats} matched beat(s); ${r.unmatchedBeats} H10 beat(s) found no Verity partner within ${(r.matchTolS * 1000).toFixed(0)} ms of the tracked lag`);
   console.log(dissentStampLine(vPol, vPol.signs));
   console.log(`leg C (V−H, device axes, host-independent) = ${r.ppm.toFixed(1)} ± ${r.boundPpm.toFixed(1)} ppm`);
   console.log(
     `  unexplained excursion ${r.residualMs.toFixed(0)} ms over ${r.spanMin.toFixed(0)} min · raw wander ${r.wanderMs.toFixed(0)} ms · signal ${r.signalMs.toFixed(0)} ms · SNR ${r.snr.toFixed(2)}`
   );
   console.log(`  bound is within BL_MAX_BOUND_PPM ${r.maxBoundPpm}; never quote the ppm without it`);
-  const pred = arg('--pred');
   if (pred != null) {
-    const p = Number(pred);
-    console.log(`predicted from host legs                   = ${p.toFixed(1)} ppm`);
-    console.log(`CLOSURE RESIDUAL                           = ${(r.ppm - p).toFixed(1)} ppm`);
+    console.log(`predicted from host legs                   = ${pred.toFixed(1)} ppm`);
+    /* THE RESIDUAL CARRIES THE POPULATION AND THE WIDTH IT WAS MEASURED WITH (report 495, shape 3):
+       the bare figure to 0.1 ppm read as a precise number over nothing. */
+    console.log(`CLOSURE RESIDUAL                           = ${(r.ppm - pred).toFixed(1)} ppm`);
+    console.log(`  over ${r.matchedBeats} matched beat(s) in ${r.blocksUsed} block(s) · leg C bound ±${r.boundPpm.toFixed(1)} ppm · never quote the residual without the bound`);
   }
-  console.log(JSON.stringify(blcVerdict({ h10Beats: H.length, verityBeats: V.length, r, pred: pred != null ? Number(pred) : null })));
+  console.log(JSON.stringify(blcVerdict({ h10Beats: H.length, verityBeats: V.length, r, pred, validity })));
 }

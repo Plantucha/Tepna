@@ -27,7 +27,10 @@
  *              the dispersion after a 2-beat average (alternation collapses; noise halves only).
  *
  * The acceptance thresholds live in the brief's pre-registration block, COMMITTED BEFORE this tool
- * first ran on the corpus — this tool prints Spearman ρ per candidate and takes no verdict itself.
+ * first ran on the corpus — this tool prints Spearman ρ per candidate and takes no view on their
+ * DIRECTION. It does emit one verdict about the table's POPULATION (`sweepVerdict`): how many
+ * nights each ρ was computed over, and whether any ρ exists at all. A run that scored no night
+ * refuses the table and exits 2.
  *
  * Polarity is CONSENSUS-FORCED via applyConsensusPolarity (PPG-FOOT-PLACEMENT §0's wiring half):
  * a no-op on the phone tree (orient is never wrong there), real on the box tree.
@@ -43,7 +46,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dissentStampOf, dissentTallyLine, signsOf } from './consensus-dissent-core.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { NIGHT_RE, coverageIdentity, notANight, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
    Row 2026-10-17-sample-parsers-called-without-their-sidecar: this tool read a night's samples and
@@ -57,6 +60,7 @@ const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const Verdict = createRequire(import.meta.url)('../verdict.js');
 const DexBuild = createRequire(import.meta.url)(path.join(ROOT, 'tools', 'build-core.js'));
 const argv = process.argv.slice(2);
 const arg = (k, d) => {
@@ -123,6 +127,40 @@ export function spearman(x, y) {
   return dx > 0 && dy > 0 ? num / Math.sqrt(dx * dy) : NaN;
 }
 
+/* RANK CORRELATION WITH ITS POPULATION. A printed ρ is a rate, and `spearman` alone reports no
+   denominator, so a ρ over three nights read exactly like a ρ over thirty (report 479.3). It also
+   ranked a non-finite predictor beside a measured one, which is a fabricated rank. A pair is
+   dropped when either value was not measured, the drop is counted, and under three live pairs the
+   correlation is `null` with its own reason — never 0 and never NaN dressed as a figure. */
+export function rankCorrelation(x, y) {
+  const offered = Math.min(x.length, y.length);
+  const xs = [];
+  const ys = [];
+  let dropped = 0;
+  for (let i = 0; i < offered; i++) {
+    if (Number.isFinite(x[i]) && Number.isFinite(y[i])) {
+      xs.push(x[i]);
+      ys.push(y[i]);
+    } else dropped++;
+  }
+  if (xs.length < 3)
+    return {
+      rho: null,
+      n: xs.length,
+      dropped,
+      offered,
+      reason: offered === 0 ? 'no night was scored, so the correlation has no population' : `under 3 night(s) carry both values (${xs.length} of ${offered})`
+    };
+  const rho = spearman(xs, ys);
+  return {
+    rho: Number.isFinite(rho) ? rho : null,
+    n: xs.length,
+    dropped,
+    offered,
+    reason: Number.isFinite(rho) ? null : 'one series has no spread over the scored nights, so a rank correlation is undefined'
+  };
+}
+
 /* Robust additive-noise RMS: MAD of SECOND differences. First differences do NOT work — the
    selftest caught it: a pulse's diastolic decay is most of the beat and near-constant-slope, so the
    median |Δ| reads the CARDIAC slope, not the noise (2.62 on a noiseless synthetic pulse). Second
@@ -169,6 +207,14 @@ export function medianSlope(bp, feet, peaks, fs) {
     if (dv > 0 && dtMs > 0) s.push(dv / dtMs);
   }
   return s.length ? quantile(s, 0.5) : NaN;
+}
+
+/* THE RISE CENSUS. `medianAmp` and `medianSlope` fold `min(feet, peaks)` rises, while the pairing
+   below uses every foot, so two beat sets feed one night's row (report 479, extra 1). This counts
+   the feet that had no peak, so the run can print the gap instead of dropping it in silence. */
+export function riseCensus(feet, peaks) {
+  const used = Math.min(feet.length, peaks.length);
+  return { used, dropped: Math.max(feet.length, peaks.length) - used, feet: feet.length, peaks: peaks.length };
 }
 
 /* Same-beat pairing across two foot trains — nearest within tol, one-to-one, monotone
@@ -359,8 +405,86 @@ function selftest() {
   ok('C1 predictor orders with it', quiet.pairs[0].c1 < loud.pairs[0].c1);
   ok('fewer than 2 usable channels refuses', nightRow([mk(1)]) === null);
 
+  /* ∅ THE POPULATION OF A RATE, AND A SWEEP THAT SCORED NOTHING (reports 479.2 and 479.3) */
+  const rc = rankCorrelation([1, 2, 3, 4, 5], [2, 4, 6, 8, 10]);
+  ok('a rank correlation states the pairs it used', rc.n === 5 && rc.dropped === 0 && Math.abs(rc.rho - 1) < 1e-12);
+  const rcDrop = rankCorrelation([1, NaN, 3, 4, 5], [2, 4, 6, null, 10]);
+  ok('a pair with an unmeasured value is dropped and counted', rcDrop.n === 3 && rcDrop.dropped === 2 && rcDrop.offered === 5);
+  const rcShort = rankCorrelation([1, 2], [2, 4]);
+  ok('under 3 live pairs the correlation is null with a reason', rcShort.rho === null && /under 3 night/.test(rcShort.reason));
+  const rcNone = rankCorrelation([], []);
+  ok('no scored night names itself, never a zero', rcNone.rho === null && rcNone.n === 0 && /no night was scored/.test(rcNone.reason));
+  const rcFlat = rankCorrelation([5, 5, 5, 5], [1, 2, 3, 4]);
+  ok('a flat predictor is undefined, not 0', rcFlat.rho === null && /no spread/.test(rcFlat.reason));
+
+  const emptyTable = [
+    ['C1', rankCorrelation([], [])],
+    ['C2', rankCorrelation([], [])],
+    ['C3', rankCorrelation([], [])],
+    ['C4', rankCorrelation([], [])]
+  ];
+  const vNone = sweepVerdict({ offered: 4, scored: 0, table: emptyTable });
+  ok('a sweep that scored no night is NOT_RUN with a null result', vNone.status === 'NOT_RUN' && vNone.result === null && vNone.population.checked === 0);
+  ok('and the refusal names the offer', /of 4 offered/.test(vNone.reason));
+  const liveTable = [
+    ['C1', rankCorrelation([1, 2, 3, 4], [1, 2, 3, 4])],
+    ['C2', rankCorrelation([1, 2, 3, 4], [4, 3, 2, 1])],
+    ['C3', rankCorrelation([1, 2, 3, 4], [1, 3, 2, 4])],
+    ['C4', rankCorrelation([1, 2, 3, 4], [2, 1, 4, 3])]
+  ];
+  const vAll = sweepVerdict({ offered: 5, scored: 4, table: liveTable });
+  ok('four candidates over four nights PASS with no reason', vAll.status === 'PASS' && vAll.reason === null && vAll.population.eligible === 5);
+  const mixed = [liveTable[0], liveTable[1], ['C3', rankCorrelation([1, 2], [1, 2])], ['C4', rankCorrelation([], [])]];
+  ok('a partly estimated table is SHORTFALL, not PASS', sweepVerdict({ offered: 4, scored: 4, table: mixed }).status === 'SHORTFALL');
+  const blind = [
+    ['C1', rankCorrelation([1, 2], [1, 2])],
+    ['C2', rankCorrelation([1, 2], [1, 2])],
+    ['C3', rankCorrelation([1, 2], [1, 2])],
+    ['C4', rankCorrelation([1, 2], [1, 2])]
+  ];
+  ok('no candidate with a ρ over scored nights is UNKNOWN', sweepVerdict({ offered: 2, scored: 2, table: blind }).status === 'UNKNOWN');
+  ok(
+    'every verdict shape is a valid tepna.verdict/1',
+    [vNone, vAll, sweepVerdict({ offered: 4, scored: 4, table: mixed }), sweepVerdict({ offered: 2, scored: 2, table: blind })].every((v) => Verdict.validate(v).ok)
+  );
+
+  const cen = riseCensus([1, 2, 3, 4], [1, 2, 3]);
+  ok('the rise census counts the feet that had no peak', cen.used === 3 && cen.dropped === 1 && cen.feet === 4);
+  ok('an equal-length pair drops nothing', riseCensus([1, 2], [1, 2]).dropped === 0);
+
   console.log(`\n${fail === 0 ? 'PASS — estimand, plants, predictors and refusals all hold' : `FAIL — ${fail} problem(s)`}`);
   return fail > 0 ? 1 : 0;
+}
+
+/* THE SWEEP'S OWN VERDICT — the population of its candidate table, never the direction of the
+   four hypotheses (those thresholds live in the brief's pre-registration block, and this tool
+   still takes no view on them). The only machine-readable object the corpus path used to emit was
+   the population-MOVEMENT verdict, which reads green over a sweep that scored no night (report
+   479.2). This one states how many nights the table was computed over, and how many candidates
+   carry a ρ at all. */
+export function sweepVerdict({ offered, scored, table, commit = null, commitReason = null, at = null }) {
+  const candidates = table.map(([name, v]) => ({ name, rho: v.rho, n: v.n, dropped: v.dropped, reason: v.reason }));
+  const withRho = candidates.filter((c) => c.rho != null).length;
+  const status = scored === 0 ? 'NOT_RUN' : withRho === table.length ? 'PASS' : withRho === 0 ? 'UNKNOWN' : 'SHORTFALL';
+  const reason =
+    status === 'PASS'
+      ? null
+      : status === 'NOT_RUN'
+        ? `no night was scored of ${offered} offered by the layout, so the candidate table has no population`
+        : `${withRho} of ${table.length} candidate(s) carry a ρ over ${scored} scored night(s); the rest name their own reason`;
+  return {
+    schema: 'tepna.verdict/1',
+    gate: 'ppg-foot-residual-sweep',
+    scope: 'internal',
+    status,
+    population: { checked: scored, eligible: offered, excluded: Math.max(0, offered - scored) },
+    criterion: { name: 'candidates_with_a_population', threshold: table.length, unit: 'candidates', direction: 'gte' },
+    result: status === 'NOT_RUN' ? null : { scoredNights: scored, candidates },
+    reason,
+    evidence: ['tools/ppg-foot-residual-sweep.mjs', 'briefs/PPG-FOOT-PLACEMENT-2026-08-12-BRIEF.md'],
+    producedBy: producedByOf('tools/ppg-foot-residual-sweep.mjs', commit, commitReason),
+    at: at || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+  };
 }
 
 /* ── corpus runner ────────────────────────────────────────────────────────────────────────────── */
@@ -463,6 +587,7 @@ async function main() {
     }
   }
   const rows = [];
+  let withinSeen = 0;
   if (!WITHIN) console.log('night        pair    n    yield    SD      IQR     r1    SD(avg2)   C1(n/s)  ANRmin');
   for (const n of [...perNight.keys()].sort()) {
     if (WITHIN && n !== WITHIN) continue;
@@ -508,9 +633,15 @@ async function main() {
         feetMs: p.feet.map(toMs),
         snr: medianAmp(p.bp, p.feet, p.peaks) / noise, // in-tool ANR — see the C2 header note
         noise,
-        slope: medianSlope(p.bp, p.feet, p.peaks, rec.fs)
+        slope: medianSlope(p.bp, p.feet, p.peaks, rec.fs),
+        rise: riseCensus(p.feet, p.peaks)
       };
     });
+    /* THE TWO BEAT SETS, NAMED. The amplitude and slope statistics fold one rise per foot that has
+       a peak; the pairing below uses every foot. The gap is printed, so a reader never reads the
+       predictors and the estimand as one population. */
+    const riseDropped = chans.reduce((a, c) => a + c.rise.dropped, 0);
+    if (riseDropped > 0) console.log(`${n}  ⚠ ${riseDropped} foot/feet with no peak: the C1 and C2 predictors fold fewer beats than the pairing`);
     if (WITHIN) {
       /* Per-beat upstroke slope per channel, index-parallel with its feet. */
       const slopeOf = (p) => {
@@ -528,6 +659,7 @@ async function main() {
         });
       };
       const slopes = per.map(slopeOf);
+      withinSeen++;
       console.log(`${n} — within-night slope-tertile probe (median |Δfoot| ms per per-beat MIN-slope tertile)`);
       for (let i = 0; i < chans.length; i++)
         for (let j = i + 1; j < chans.length; j++) {
@@ -552,7 +684,7 @@ async function main() {
       console.log(
         `${n}  ${p.pair}  ${String(p.n).padStart(6)}  ${(100 * p.yield).toFixed(0).padStart(4)}%  ${p.sd.toFixed(2).padStart(6)}  ${p.iqr.toFixed(2).padStart(6)}  ${p.r1.toFixed(2).padStart(5)}  ${p.sdAvg2.toFixed(2).padStart(7)}  ${p.c1.toFixed(3).padStart(8)}  ${isFinite(p.snrPair) ? p.snrPair.toFixed(2).padStart(6) : '     —'}`
       );
-    rows.push({ night: n, fs: rec.fs, pol, ...row });
+    rows.push({ night: n, fs: rec.fs, pol, rises: chans.map((c) => c.rise), ...row });
   }
   /* THE POPULATION THIS RUN COVERED, printed before the cross-night figures it qualifies. The
      status labels MOVEMENT of the night population under the run, never coverage. */
@@ -577,43 +709,45 @@ async function main() {
   const validity = validityLine(VALIDITY);
   if (validity) console.log('  ' + validity);
   console.log('POPULATION ' + JSON.stringify(population));
+  /* THE WITHIN-NIGHT PROBE IS ITS OWN ANSWER. Every night but the target is skipped before the
+     row push, so the cross-night table has no population in this mode by construction, and a
+     target the layout never offered is a refusal, not an empty probe. */
+  if (WITHIN) {
+    if (withinSeen === 0) {
+      console.log(`⊘ ${WITHIN} is not among the ${perNight.size} night(s) this layout offers, so the within-night probe read nothing`);
+      process.exit(2);
+    }
+    process.exit(0);
+  }
   /* Cross-night Spearman per pre-registered candidate — worst pair per night, IQR as the estimand
-     (the brief's figure), SD reported beside it. */
+     (the brief's figure), SD reported beside it. THE SCORED NIGHTS ARE THE TABLE'S POPULATION: the
+     four-candidate heading over `n/a` used to print with no night scored at all, which reads as an
+     estimate that was computed and came out undecided (report 479.2). Each ρ now carries the count
+     of nights it was computed over, and a run that scored nothing refuses the table by name. */
+  const CANDIDATES = [
+    ['C1 noise/slope (expect ρ ≥ +0.7)', (p) => p.c1],
+    ['C2 ANRmin (expect ρ ≤ −0.7)', (p) => p.snrPair],
+    ['C3 yield (expect ρ ≤ −0.7)', (p) => p.yield],
+    ['C4 r1 (expect top-half concentration at r1 ≤ −0.3)', (p) => p.r1]
+  ];
   const per = rows.map((r) => r.pairs.reduce((a, b) => (b.iqr > a.iqr ? b : a)));
   const y = per.map((p) => p.iqr);
-  const table = [
-    [
-      'C1 noise/slope (expect ρ ≥ +0.7)',
-      spearman(
-        per.map((p) => p.c1),
-        y
-      )
-    ],
-    [
-      'C2 ANRmin (expect ρ ≤ −0.7)',
-      spearman(
-        per.map((p) => p.snrPair),
-        y
-      )
-    ],
-    [
-      'C3 yield (expect ρ ≤ −0.7)',
-      spearman(
-        per.map((p) => p.yield),
-        y
-      )
-    ],
-    [
-      'C4 r1 (expect top-half concentration at r1 ≤ −0.3)',
-      spearman(
-        per.map((p) => p.r1),
-        y
-      )
-    ]
-  ];
-  console.log(`\nCross-night Spearman vs worst-pair IQR (n=${rows.length} nights):`);
-  for (const [k, v] of table) console.log(`  ${k}: ρ = ${isFinite(v) ? v.toFixed(3) : 'n/a'}`);
+  const table = CANDIDATES.map(([name, of]) => [name, rankCorrelation(per.map(of), y)]);
+  if (!rows.length) {
+    console.log(`\n⊘ no night was scored, so the cross-night candidate table has no population and no ρ is printed`);
+  } else {
+    console.log(`\nCross-night Spearman vs worst-pair IQR (${rows.length} night(s) scored):`);
+    for (const [k, v] of table)
+      console.log(
+        `  ${k}: ρ = ${v.rho == null ? `null — ${v.reason}` : v.rho.toFixed(3)}  (n=${v.n} of ${v.offered} scored night(s)${v.dropped ? `, ${v.dropped} dropped for an unmeasured predictor` : ''})`
+      );
+  }
+  const sweep = sweepVerdict({ offered: perNight.size, scored: rows.length, table });
+  console.log('VERDICT ' + JSON.stringify(sweep));
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  /* A SWEEP THAT SCORED NOTHING IS NOT A GREEN SWEEP (report 479.2): the honest sentence above was
+     printed under exit 0, so a caller could not tell it from a clean run. */
+  process.exit(sweep.status === 'NOT_RUN' ? 2 : 0);
 }
 
 if (isCliEntry(import.meta.url)) await main();
