@@ -132,6 +132,7 @@ export const STEPS = [
   'lint',
   'verify:shellcheck',
   'verify:shellcheck-logic',
+  'verify:pre-statement-stamp-logic',
   'test:par',
   'verify:shard-union',
   'verify:shard-union-logic',

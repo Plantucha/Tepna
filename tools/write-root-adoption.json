@@ -173,6 +173,7 @@
     "tools/pin-coverage.mjs",
     "tools/ppg-foot-residual-sweep.mjs",
     "tools/ppi-jitter-vs-ecg.mjs",
+    "tools/pre-statement-stamp.mjs",
     "tools/probe-equivalence.mjs",
     "tools/qwen-lead-check.mjs",
     "tools/rebase-safe.mjs",

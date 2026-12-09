@@ -114,6 +114,7 @@
     "verify:no-names": "node tools/no-third-party-names.mjs",
     "verify:shellcheck": "node tools/shellcheck-gate.mjs",
     "verify:shellcheck-logic": "node tools/shellcheck-gate.mjs --selftest",
+    "verify:pre-statement-stamp-logic": "node tools/pre-statement-stamp.mjs --selftest",
     "verify:integrator-surface": "node tools/integrator-surface-gate.mjs"
   },
   "engines": {

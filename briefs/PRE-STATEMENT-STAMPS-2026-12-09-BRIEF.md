@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** PROPOSED (deferred 2026-12-09 — builds with the next Tepna pre-statement) · **Created:** 2026-12-09
+**Status:** IN-PROGRESS (tool, README and selftest built 2026-12-09; the first stamped Tepna pre-statement is open) · **Created:** 2026-12-09
 
 # Time stamps that a reader can check, for pre-statements and their results
 
@@ -52,19 +52,19 @@ first file stays.
 
 ## Acceptance
 
-- [ ] `pre-statements/README.md` states the order above, the three stamps, the check commands, and what a
+- [x] `pre-statements/README.md` states the order above, the three stamps, the check commands, and what a
       stamp does not prove.
-- [ ] `tools/pre-statement-stamp.mjs` (or a port of `stamp.py` under `tools/`) with three verbs: `stamp FILE`,
+- [x] `tools/pre-statement-stamp.mjs` (or a port of `stamp.py` under `tools/`) with three verbs: `stamp FILE`,
       `upgrade`, `verify [FILE]`. Run `node tools/name-lease.mjs` on the name first.
-- [ ] `verify` needs no network. It checks each service stamp against the file as committed and prints its
+- [x] `verify` needs no network. It checks each service stamp against the file as committed and prints its
       time. It checks that each `.ots` file proves this file, and says whether it reaches a block.
-- [ ] `verify` emits one `tepna.verdict/1` object, and its registration follows the skill `emit-a-verdict`. A text whose
+- [x] `verify` emits one `tepna.verdict/1` object, and its registration follows the skill `emit-a-verdict`. A text whose
       stamp it cannot read is a refusal, never a pass.
-- [ ] A `--selftest` with committed synthetic input runs offline in `npm run check`.
-- [ ] The `upgrade` commits go out as one batch a day, not one commit for each stamp, so the queue carries
+- [x] A `--selftest` with committed synthetic input runs offline in `npm run check`.
+- [x] The `upgrade` commits go out as one batch a day, not one commit for each stamp, so the queue carries
       one extra PR a day at most.
 - [ ] The first stamped Tepna pre-statement lands through this tool.
-- [ ] `DOCS-INDEX.md` lists the README.
+- [x] `DOCS-INDEX.md` lists the README.
 
 ## Trigger
 

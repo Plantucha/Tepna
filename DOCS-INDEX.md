@@ -785,7 +785,8 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`MUTATION-SCOPED-GENERATION-2026-09-28-BRIEF.md`](briefs/MUTATION-SCOPED-GENERATION-2026-09-28-BRIEF.md) | **A diff-scoped gate should not generate 20,021 mutants to run 242.** | Brief *(PROPOSED 2026-09-28)* |
 | [`TOOL-BUILD-STANDARD-2026-09-13-BRIEF.md`](briefs/TOOL-BUILD-STANDARD-2026-09-13-BRIEF.md) | What any **long-running analysis tool** must do — resumable, killable, observable, heartbeat, capability-tiered dispatch, pool sizing, and a compute strategy that … | Brief *(REFERENCE 2026-09-13)* |
 | [`GEMINI-SECOND-READER-2026-10-05-BRIEF.md`](briefs/GEMINI-SECOND-READER-2026-10-05-BRIEF.md) | **FOUR second-reader providers scored on one truth set after Codex's free tier was exhausted, through ONE tool with provider adapters.** | Brief *(DONE 2026-10-05)* |
-| [`PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md`](briefs/PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md) | **Time stamps that a reader can check, for pre-statements and their results.** Two RFC 3161 services and an OpenTimestamps proof, ported from Klimbat; builds with the next Tepna pre-statement | Brief *(PROPOSED, deferred 2026-12-09)* |
+| [`PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md`](briefs/PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md) | **Time stamps that a reader can check, for pre-statements and their results.** Two RFC 3161 services and an OpenTimestamps proof, ported from Klimbat; builds with the next Tepna pre-statement | Brief *(IN-PROGRESS)* |
+| [`pre-statements/README.md`](pre-statements/README.md) | **Pre-statements and their results.** The order (write, stamp, commit, then read), the three time stamps, the check commands and what a stamp does not prove; tool `tools/pre-statement-stamp.mjs` | Reference |
 
 ---
 
