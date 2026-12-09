@@ -13858,6 +13858,57 @@ _SLOW_CB_LOG_EVERY_S = 0.0  # NOT rate-limited, deliberately: the limiter is wha
 #: flood IS the finding, and `STATUS` carries the aggregate for anyone who wants one line instead.
 
 
+#: How many wrappers `callback_source` unwraps before it refuses. A partial over a bound method is two
+#: deep, and nothing in this tree nests further; a decorator tower or a cycle must END the walk.
+_SRC_UNWRAP_MAX = 4
+
+
+def callback_source(cb) -> tuple[str, int] | None:
+    """The `(file, first line)` of the code a callback runs, or `None` and never a guess.
+
+    🔴 WHY THIS EXISTS. `repr(Handle)` carries ` at <file>:<line>` only when asyncio's own
+    `_get_function_source` answers, and that helper tests `inspect.isfunction` ALONE — measured on
+    CPython 3.13.11. A bound method proxies a perfectly good `__code__`, and asyncio never looks at it,
+    so `_get_function_source(c.meth)` reads `None`. A `partial` over a bound method recurses into the
+    same refusal. Measured on this interpreter: a plain function reads `<Handle plain() at f.py:3>`, a
+    partial over one reads `<Handle plain()() at f.py:3>`, and a bound method reads `<Handle C.meth()>`
+    with no place at all. Night 2026-12-08's worst holder read `<Handle _message_reader()()>`, a
+    partial over a bound method, so the label named a label and never a location (residue
+    `2026-12-07-the-non-edf-loop-stall-residual-names-no-single-holder`).
+
+    So it reads `__code__` DIRECTLY, which answers for a plain function and for a bound method alike,
+    and it unwraps `func` by ATTRIBUTE for a partial — no import, and it holds for any wrapper of that
+    shape. It reads `cr_code` as well, so a coroutine answers for its own `async def` line. §∅: a
+    callback with no code object anywhere — a builtin such as `len` — returns `None`, and the caller
+    renders that as a named absence.
+
+    The walk is a BOUNDED `for`, never a hand-advanced index: under the mutation gate a mutated index
+    runs forever and the gate reports UNDECIDED instead of a kill."""
+    for _ in range(_SRC_UNWRAP_MAX):
+        if cb is None:
+            return None
+        code = getattr(cb, "__code__", None)
+        if code is None:
+            code = getattr(cb, "cr_code", None)
+        if code is not None:
+            return os.path.basename(code.co_filename), code.co_firstlineno
+        nxt = getattr(cb, "func", None)
+        if nxt is None or nxt is cb:
+            return None
+        cb = nxt
+    return None
+
+
+def _source_clause(src: tuple[str, int] | None) -> str:
+    """` at file:line`, or the REASON there is none — never a silent empty tail (§∅).
+
+    A reader of the journal line must tell "this is where it ran" from "nothing in the process can say
+    where it ran". An empty tail reads as the first of those."""
+    if src is None:
+        return " at <unsourced: the callback carries no code object>"
+    return f" at {src[0]}:{src[1]}"
+
+
 def describe_handle(handle) -> str:
     """A readable name for the callback inside an asyncio `Handle`.
 
@@ -13865,6 +13916,11 @@ def describe_handle(handle) -> str:
     It is NOT the right answer for a coroutine step: every awaiting task dispatches through
     `Task.__step`, so a dozen different coroutines would all report the same name. When the callback is
     a bound method of a Task, this names the COROUTINE instead — which is the thing a reader can act on.
+
+    🔴 EVERY LABEL CARRIES A LOCATION OR THE REASON IT CANNOT. `repr` leaves a bound method and a
+    partial over one unsourced, so `callback_source` reads the code object those shapes hide and
+    `_source_clause` appends it. A label with no line costs a reader the whole question: night
+    2026-12-08's worst holder read `<Handle _message_reader()()>`, which names no file.
 
     Falls back to `repr` on anything unexpected rather than raising: this runs inside the dispatch path,
     and an instrument that can throw there takes the loop down with it."""
@@ -13874,8 +13930,14 @@ def describe_handle(handle) -> str:
         if isinstance(owner, asyncio.Task):
             coro = owner.get_coro()
             name = getattr(coro, "__qualname__", None) or getattr(getattr(coro, "cr_code", None), "co_name", None)
-            return f"task:{owner.get_name()}:{name or 'coro'}"
-        return repr(handle)
+            src = callback_source(coro)
+            return f"task:{owner.get_name()}:{name or 'coro'}{_source_clause(src)}"
+        text = repr(handle)
+        src = callback_source(cb)
+        # asyncio placed the same location already, so a second copy would only lengthen the line.
+        if src is not None and f"{src[0]}:{src[1]}" in text:
+            return text
+        return text + _source_clause(src)
     except Exception:  # noqa: BLE001 — naming must never break dispatch; repr is the floor
         return "<unnameable handle>"
 

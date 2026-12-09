@@ -684,7 +684,14 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # `</heap>`, and the slice answers only when it finds the root `<system type="current">`; anything else
     # goes to the same reader whole. test_daemon_mem.py judges both roads. +1, the whole delta.
     # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 364, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 364 → 366 on 2026-12-09 (row 2026-12-07-the-non-edf-loop-stall-residual-names-no-single-holder):
+    # `callback_source` and `_source_clause`. asyncio's `_get_function_source` tests `inspect.isfunction`
+    # ALONE, so a bound method — which proxies a perfectly good `__code__` — reads with no location at all,
+    # and the box's worst holder on 2026-12-08 was a `partial` over one. The first function reads the code
+    # object directly; the second renders it, or renders the reason there is none (§∅).
+    # test_slow_callback_watch.py judges all five callback shapes. +2, the whole delta.
+    # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 366, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

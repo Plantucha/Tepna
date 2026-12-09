@@ -19,6 +19,7 @@
 #   · the OVERHEAD, asserted as a number rather than described in a comment
 #   · the example documents the key OFF and its threshold EQUALS the code default
 import asyncio
+import functools
 import os
 import time
 
@@ -258,3 +259,125 @@ def test_config_example_documents_the_key_OFF_and_its_threshold_matches_the_code
     prose = text[max(0, text.index("slow_callback:") - 2200) : text.index("slow_callback:")]
     assert "ARMS NOTHING" in prose, "the example must say that a flip here reaches no box"
     assert "HEAP PROBE" in prose, "the two-night ordering is the claim most likely to rot"
+
+
+# ─── WHERE the holder ran, not just what it is called ────────────────────────────────────────────────
+#
+# Night 2026-12-08's worst holder read `<Handle _message_reader()()>`. That names a label and no place,
+# because asyncio's `_get_function_source` reads a `__code__` off a plain function and off a `partial`
+# over one, and returns nothing for a BOUND METHOD — the box's holder is a partial over one. The tests
+# below hold the five callback shapes side by side, so a reader can see which of them `repr` sources and
+# which one `callback_source` has to answer for.
+
+
+def _probe_plain():
+    """A module-level callback whose own first line the tests read back from `__code__`."""
+    return None
+
+
+class _Probe:
+    def meth(self):
+        """A bound method — the shape `repr` leaves with no location at all."""
+        return None
+
+
+class _Wrap:
+    """A `partial`-shaped wrapper. `callback_source` walks `func` by ATTRIBUTE, so this stands in for a
+    decorator tower without importing one."""
+
+    def __init__(self, func):
+        self.func = func
+
+
+def _handle(cb):
+    """A `Handle` over `cb`. Naming must not need a RUNNING loop, so this closes the loop first."""
+    loop = asyncio.new_event_loop()
+    try:
+        return asyncio.events.Handle(cb, (), loop)
+    finally:
+        loop.close()
+
+
+def _here(lineno):
+    return f"{os.path.basename(__file__)}:{lineno}"
+
+
+def test_a_PLAIN_callback_keeps_the_ONE_location_asyncio_itself_placed():
+    """asyncio already sourced this shape, so a second copy would only lengthen the journal line."""
+    desc = capture.describe_handle(_handle(_probe_plain))
+    assert _here(_probe_plain.__code__.co_firstlineno) in desc, desc
+    assert desc.count(" at ") == 1, desc
+
+
+def test_a_PARTIAL_over_a_plain_callback_also_carries_exactly_ONE_location():
+    """`_get_function_source` unwraps a partial, so this shape is sourced too and must not double."""
+    desc = capture.describe_handle(_handle(functools.partial(_probe_plain)))
+    assert _here(_probe_plain.__code__.co_firstlineno) in desc, desc
+    assert desc.count(" at ") == 1, desc
+
+
+def test_a_BOUND_METHOD_gains_the_location_repr_leaves_out():
+    """🔴 THE GAP, pinned at both ends: `repr` places nothing, and `describe_handle` places the line.
+
+    The premise sits in the first assertion. A bound method proxies a perfectly good `__code__`, and
+    asyncio's `_get_function_source` tests `inspect.isfunction` alone, so it never reads one."""
+    cb = _Probe().meth
+    assert cb.__code__ is not None, "the shape carries a code object all along"
+    h = _handle(cb)
+    assert " at " not in repr(h), repr(h)
+    desc = capture.describe_handle(h)
+    assert _here(_Probe.meth.__code__.co_firstlineno) in desc, desc
+
+
+def test_a_PARTIAL_over_a_BOUND_METHOD_is_the_BOX_shape_and_gains_its_location():
+    """The 12-08 holder exactly: `<Handle _message_reader()()>`, two wrappers deep and unsourced."""
+    h = _handle(functools.partial(_Probe().meth))
+    assert " at " not in repr(h), repr(h)
+    desc = capture.describe_handle(h)
+    assert _here(_Probe.meth.__code__.co_firstlineno) in desc, desc
+
+
+def test_a_callback_with_NO_code_object_names_the_ABSENCE_rather_than_ending_the_line():
+    """§∅. A builtin carries no code object anywhere, and an empty tail would read as "sourced"."""
+    desc = capture.describe_handle(_handle(len))
+    assert "<unsourced: the callback carries no code object>" in desc, desc
+
+
+def test_a_COROUTINE_step_names_its_coroutine_AND_that_coroutine_s_own_line():
+    """The task branch reads `cr_code` through the same helper, so one absence rule covers both."""
+
+    async def body():
+        async def my_located_coro():
+            await asyncio.sleep(0)
+
+        loop = asyncio.get_running_loop()
+        t = loop.create_task(my_located_coro(), name="probe-task")
+        h = asyncio.events.Handle(getattr(t, "_Task__step", t.get_coro), (), loop)
+        desc = capture.describe_handle(h)
+        await t
+        return desc, my_located_coro.__code__.co_firstlineno
+
+    desc, lineno = _run(body())
+    assert desc.startswith("task:probe-task:"), desc
+    assert "my_located_coro" in desc, desc
+    assert _here(lineno) in desc, desc
+
+
+def test_the_UNWRAP_DEPTH_is_a_STATED_number_and_a_deeper_tower_REFUSES():
+    """A decorator tower is unbounded and this walk is not, so the boundary is a test, not a comment."""
+    assert capture._SRC_UNWRAP_MAX == 4
+    found = capture.callback_source(_Wrap(_Wrap(_Wrap(_probe_plain))))
+    assert found == (os.path.basename(__file__), _probe_plain.__code__.co_firstlineno), found
+    assert capture.callback_source(_Wrap(_Wrap(_Wrap(_Wrap(_probe_plain))))) is None
+
+
+def test_a_SELF_REFERENTIAL_wrapper_ENDS_the_walk():
+    """A cycle must refuse, and it must refuse because the walk SAW the cycle, not because it ran out."""
+    w = _Wrap(None)
+    w.func = w
+    assert capture.callback_source(w) is None
+
+
+def test_callback_source_of_NOTHING_is_None():
+    """A `Handle` whose `_callback` attribute is absent reaches the walk as `None`."""
+    assert capture.callback_source(None) is None
