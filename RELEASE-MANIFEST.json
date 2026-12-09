@@ -2283,6 +2283,32 @@
         "PREPRINTS-IMPROVEMENTS-2026-12-05-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.9.0",
+      "date": "2026-12-09",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "8d76c19e56d5",
+        "OxyDex": "c5330354f0ac",
+        "PulseDex": "8e3001dc9568",
+        "GlucoDex": "e35c372a7b61",
+        "PpgDex": "2540062470c5",
+        "HRVDex": "60d238f49b04",
+        "CPAPDex": "2027064fb675",
+        "Integrator": "f181e49167a8",
+        "MotionDex": "24f469959833",
+        "EEGDex": "14958b48e964"
+      },
+      "briefs": [
+        "PROFILE-DOM-READ-AUDIT-BRIEF.md",
+        "VIGIL-ZONE-TRAVELS-2026-12-04-BRIEF.md",
+        "WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md",
+        "CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md",
+        "PPGDEX-ALGORITHM-DEEP-DIVE-2026-07-21-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
