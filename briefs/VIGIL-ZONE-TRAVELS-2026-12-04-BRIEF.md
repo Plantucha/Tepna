@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-07 · **Created:** 2026-12-04
+**Status:** DONE — 2026-12-09 · **Created:** 2026-12-04
 
 # The capture box records in the local zone of wherever it is
 
@@ -114,6 +114,21 @@ value and a tripwire, not the answer.
       sync read does not run at all. The file also carries `hostZoneStated` and `hostZoneSource`, so
       a consumer reads which arm answered. This closes row
       `2026-12-04-the-stated-capture-zone-reaches-no-deployed-unit`.
-- [ ] `capture-host/check.sh` passes for each unit.
+- [x] `capture-host/check.sh` passes for each unit. Heron ran the script on 2026-12-09 against
+      `9bf4f0a`, in a worktree off that commit. It read `all gates green` at exit 0, over ruff,
+      shellcheck, pytest, unwired, covscope, adoption, mypy-ratchet and format. The pytest step read
+      14554 passed and 3 skipped, at 100.00 percent branch coverage over 35810 statements. The two
+      advisory legs read `mypy=AT_BASELINE` and `devfloors=BELOW_FLOOR`, and the script holds both
+      outside the gate.
+
+## The tests that prove it
+
+VERIFIED-BY capture-host/tests/test_night_zone.py#test_an_OFF_BOX_READER_resolves_the_FOLD_THE_BOX_WROTE_in_any_process_zone
+VERIFIED-BY capture-host/tests/test_writer_utc_offset.py#test_append_start_RECORDS_THE_UTC_OFFSET_at_the_session_instant
+VERIFIED-BY capture-host/tests/test_cpap_clock_companion.py#test_a_night_at_UTC_plus_9_carries_its_measured_zone_and_trips_the_wire
+VERIFIED-BY capture-host/tests/test_cpap_clock_companion.py#test_an_off_grid_difference_refuses_with_its_own_reason_never_the_constant
+VERIFIED-BY capture-host/tests/test_gps_zone.py#test_a_fix_in_japan_sets_tokyo
+VERIFIED-BY capture-host/tests/test_gps_zone.py#test_a_fix_in_europe_sets_the_zone_the_polygon_holds
+VERIFIED-BY capture-host/tests/test_cpap_clock_companion.py#test_the_sync_read_folds_its_rows_in_the_STATED_zone_not_the_boxs_fallback
 
 Fleet-Session: Kestrel
