@@ -65,9 +65,28 @@ const SELFTEST = process.argv.includes('--selftest');
 const say = (line, err) => {
   (err || JSON_OUT ? process.stderr : process.stdout).write(line + '\n');
 };
+/* A FLAG THIS TOOL DOES NOT KNOW IS A REFUSAL, NEVER A WIDER RUN. `analysis-rerun.mjs` passed
+   `--only <page>` at both of its rebuild sites: this tool reads no such flag, so it rebuilt all
+   fourteen pages under a swapped generator, and `stdio: 'ignore'` hid the fourteen. A narrowing
+   that does not narrow is the same defect as a count that counts nothing. */
+const KNOWN_FLAGS = ['--check', '--json', '--selftest', '--tool'];
+const STRAY = process.argv.slice(2).filter((a) => a.startsWith('--') && !KNOWN_FLAGS.includes(a));
+if (STRAY.length && isCliEntry(import.meta.url)) {
+  process.stderr.write('build-analysis: unknown flag(s) ' + STRAY.join(' ') + ' — known: ' + KNOWN_FLAGS.join(' ') + '\n');
+  process.exit(2);
+}
 const ONE = (() => {
   const i = process.argv.indexOf('--tool');
-  return i >= 0 ? process.argv[i + 1] : null;
+  if (i < 0) return null;
+  const v = process.argv[i + 1];
+  if (v === undefined || v.startsWith('--')) {
+    if (isCliEntry(import.meta.url)) {
+      process.stderr.write('build-analysis: --tool takes a page name, and none followed it\n');
+      process.exit(2);
+    }
+    return null;
+  }
+  return v;
 })();
 
 // The tool set (every *-analysis.html served surface). Kept explicit so a stray HTML never
@@ -212,11 +231,24 @@ function inlineScripts(html) {
   return html;
 }
 
+/* A FRESH REGEX PER READ. Both the rewrite below and the audit's L4 leg read this pattern, and a
+   shared /g literal carries `lastIndex` from one reader into the next. */
+export const newWorkerRe = () => /new\s+Worker\(\s*(['"])([\w.-]+\.js)\1\s*\)/g;
+
 // ── rewrite `new Worker('x.js')` → `__mkWorker('x.js')` and collect the worker files ────────
+/* ∅ A FILE THE REWRITE CANNOT RESOLVE IS COUNTED, NEVER LEFT AS IT WAS IN SILENCE (CLAUDE.md §∅).
+   `return full` keeps the literal `new Worker('x.js')` in the artifact, which loads nothing from a
+   download: a file:// page has no origin and no sibling to fetch. Up to 2026-12-09 no leg counted
+   that literal, so the run printed "all self-contained" over a page that carried it. The names go
+   out as `unresolved`, and the audit's L4 leg below reads the artifact itself. */
 function rewriteWorkers(html) {
   const workers = new Set();
-  const out = html.replace(/new\s+Worker\(\s*(['"])([\w.-]+\.js)\1\s*\)/g, (full, q, file) => {
-    if (!exists(file)) return full;
+  const unresolved = new Set();
+  const out = html.replace(newWorkerRe(), (full, q, file) => {
+    if (!exists(file)) {
+      unresolved.add(file);
+      return full;
+    }
     workers.add(file);
     return "__mkWorker('" + file + "')";
   });
@@ -224,17 +256,23 @@ function rewriteWorkers(html) {
   // re-injected shim still covers them (the `new Worker` form is gone after the first bundle).
   let m;
   const re = /__mkWorker\(\s*(['"])([\w.-]+\.js)\1\s*\)/g;
-  while ((m = re.exec(out))) if (exists(m[2])) workers.add(m[2]);
-  return { html: out, workers: [...workers] };
+  while ((m = re.exec(out))) {
+    if (exists(m[2])) workers.add(m[2]);
+    else unresolved.add(m[2]);
+  }
+  return { html: out, workers: [...workers], unresolved: [...unresolved] };
 }
 
-function bundle(html) {
+/* `sink` is optional: a caller that wants to PRINT what the rewrite could not resolve passes an
+   object and reads `sink.unresolved` back. The audit's L4 leg decides; this only names the files. */
+function bundle(html, sink) {
   // strip any prior shim first (idempotent) so we re-inject a fresh one — consume the trailing
   // newline we injected with it, so repeated runs don't accumulate blank lines.
   html = html.replace(new RegExp(escapeRe(SHIM_OPEN) + '[\\s\\S]*?' + SHIM_CLOSE + '\\n?', 'i'), '');
   html = inlineScripts(html);
   const rw = rewriteWorkers(html);
   html = rw.html;
+  if (sink) sink.unresolved = rw.unresolved;
   if (rw.workers.length) {
     // inject the shim right before the FIRST inlined tool script so __mkWorker exists in time
     const shim = shimBlock(rw.workers);
@@ -307,7 +345,7 @@ function inlineBlocks(html) {
   return out;
 }
 
-/** auditArtifact(html, { sizeOf }) → { blocks, sourced, synthetic, moduleTyped, ratios, findings, workerNames, workerKeys } */
+/** auditArtifact(html, { sizeOf }) → { blocks, sourced, synthetic, moduleTyped, ratios, findings, workerNames, workerKeys, workerLiterals } */
 export function auditArtifact(html, opts = {}) {
   const sizeOf = opts.sizeOf || ((f) => (exists(f) ? readFile(f).length : null));
   const sig = html.slice(0, SELF_HEAD_LEN);
@@ -366,7 +404,28 @@ export function auditArtifact(html, opts = {}) {
       }
     }
   }
-  return { blocks: blocks.length, sourced, synthetic, moduleTyped, ratios, findings, workerNames: named.length, workerKeys: keys === null ? null : keys.length };
+  /* L4 — a worker the page still CONSTRUCTS by name. Every leg above reads the MAP, so a literal
+     `new Worker('x.js')` that the rewrite could not resolve passed all three unseen (report 485).
+     The audit reads the artifact, so this leg fires on a served page and on bytes about to ship. */
+  const literal = [...new Set([...html.matchAll(newWorkerRe())].map((m) => m[2]))];
+  for (const w of literal) {
+    findings.push({
+      leg: 'worker-literal',
+      block: '(page)',
+      detail: "the page constructs new Worker('" + w + "') by name — a download has no sibling to load, so the worker never starts"
+    });
+  }
+  return {
+    blocks: blocks.length,
+    sourced,
+    synthetic,
+    moduleTyped,
+    ratios,
+    findings,
+    workerNames: named.length,
+    workerKeys: keys === null ? null : keys.length,
+    workerLiterals: literal.length
+  };
 }
 
 /* ── SELFTEST — the negative control lives here, so the detector is proven on every CI run ───────
@@ -425,25 +484,62 @@ function selftest() {
   ok(legs(A(page(block('t.js', "__mkWorker('w.js');"))), 'worker-map') === 1, 'L3 · a page that names a worker and carries no map is named');
   ok(A(page(block('a.js', 'x'.repeat(900)))).workerKeys === null, 'L3 · a page with no workers reports no map, not an empty one');
 
+  /* L4 — the literal the three map legs above cannot see (report 485). */
+  const lit = A(page(block('t.js', "var w = new Worker('w.js');")));
+  ok(legs(lit, 'worker-literal') === 1, 'L4 · a page that still constructs new Worker by name is named');
+  ok(lit.workerLiterals === 1, 'L4 · and the population counts it');
+  ok(/w\.js/.test(lit.findings.map((f) => f.detail).join(' ')), 'L4 · the finding names the worker file');
+  ok(A(page(shim({ 'w.js': 'x' }) + call)).workerLiterals === 0, 'L4 · a rewritten page carries no literal, so the leg stays silent');
+  ok(A(clean).workerLiterals === 0, 'L4 · a page with no worker at all carries none either');
+
+  /* THE REWRITE'S OWN CENSUS. `rewriteWorkers` reads the real tree, so the legs name a file that
+     exists in it and one that cannot exist — never a value-keyed guess. */
+  const rwAbsent = rewriteWorkers(page(block('t.js', "new Worker('no-such-worker-psx2d.js');")));
+  ok(rwAbsent.unresolved.length === 1 && rwAbsent.unresolved[0] === 'no-such-worker-psx2d.js', 'rewrite · a worker file the tree does not hold is COUNTED, not silently left');
+  ok(rwAbsent.workers.length === 0, 'rewrite · and it never enters the map that cannot serve it');
+  ok(rwAbsent.html.includes("new Worker('no-such-worker-psx2d.js')"), 'rewrite · the literal stays in the page, where the L4 leg reads it');
+  const rwReal = rewriteWorkers(page(block('t.js', "new Worker('cohort-worker.js');")));
+  ok(rwReal.workers.length === 1 && rwReal.unresolved.length === 0, 'rewrite · CONTROL: a worker the tree does hold is rewritten and counts as resolved');
+
   /* The verdict is part of the contract, so build one of each reachable status here. */
-  for (const s of ['PASS', 'FAIL', 'NOT_RUN']) {
+  for (const st of ['PASS', 'FAIL', 'NOT_RUN', 'SHORTFALL']) {
     let built = null;
     try {
       built = verdictOf({
-        status: s,
-        audited: s === 'NOT_RUN' ? [] : ['x.html'],
-        eligible: 1,
-        missing: s === 'NOT_RUN' ? ['x.html'] : [],
-        stale: s === 'FAIL' ? ['x.html'] : [],
-        findings: s === 'FAIL' ? [{ tool: 'x.html', leg: 'self-document', block: 'a.js', detail: 'fixture' }] : [],
+        status: st,
+        audited: st === 'NOT_RUN' ? [] : ['x.html'],
+        eligible: st === 'SHORTFALL' ? 2 : 1,
+        missing: st === 'NOT_RUN' || st === 'SHORTFALL' ? ['y.html'] : [],
+        stale: st === 'FAIL' ? ['x.html'] : [],
+        findings: st === 'FAIL' ? [{ tool: 'x.html', leg: 'self-document', block: 'a.js', detail: 'fixture' }] : [],
         totals: { blocks: 1, sourced: 1, synthetic: 0, moduleTyped: 0 },
         ratios: [0.9]
       });
     } catch (e) {
-      console.error('  ✗ verdict ' + s + ' — ' + String(e.message || e));
+      console.error('  ✗ verdict ' + st + ' — ' + String((e && e.message) || e));
     }
-    ok(built !== null && built.status === s, 'verdict · a ' + s + ' object validates under verdict.js');
+    ok(built !== null && built.status === st, 'verdict · a ' + st + ' object validates under verdict.js');
+    if (built && st === 'SHORTFALL') {
+      ok(built.population.checked + built.population.excluded === built.population.eligible, 'verdict · SHORTFALL keeps checked + excluded = eligible');
+      ok(typeof built.reason === 'string' && built.reason.includes('1 of 2'), 'verdict · and its reason names the population it examined');
+    }
   }
+  /* A ONE-TOOL RUN IS NOT THE GATE, AND THE NAME IS WHERE A READER SEES THAT. */
+  const scoped = (tool) =>
+    verdictOf({
+      status: 'PASS',
+      audited: ['x.html'],
+      eligible: 1,
+      missing: [],
+      stale: [],
+      findings: [],
+      totals: { blocks: 1, sourced: 1, synthetic: 0, moduleTyped: 0 },
+      ratios: [0.9],
+      scope: { tool, registered: 14 }
+    });
+  ok(scoped(null).gate === 'analysis-tool-artifacts', 'scope · a whole-tree run keeps the gate name');
+  ok(scoped('x.html').gate === 'analysis-tool-artifacts-one-tool', 'scope · a --tool run carries its own gate name');
+  ok(scoped('x.html').result.scope.registered === 14, 'scope · and the result says how many pages the gate holds');
 
   console.log(fail ? fail + ' failed of ' + ran : 'all ' + ran + ' selftests passed');
   process.exit(fail ? 1 : 0);
@@ -453,15 +549,18 @@ function selftest() {
 /* ONE object for what `--check` decides, which is two things about the same page set: it is
    REGENERABLE (this generator reproduces the tree) and its blocks are SOUND (the audit above).
    Both are defects of a served page, so both count against one pre-stated threshold of zero. */
-function verdictOf({ status, audited, eligible, missing, stale, findings, totals, ratios }) {
+function verdictOf({ status, audited, eligible, missing, unreadable = [], stale, findings, totals, ratios, scope = {} }) {
   const lo = ratios.length ? Math.min(...ratios) : null;
   const hi = ratios.length ? Math.max(...ratios) : null;
   const r3 = (v) => (v == null ? null : +v.toFixed(3));
   return makeVerdict({
-    gate: 'analysis-tool-artifacts',
+    /* A ONE-TOOL RUN CARRIES ITS OWN GATE NAME. `--tool <page>` narrows the targets, and the verdict
+       used to report `eligible: 1` under the whole gate's name — a reader could not tell one page
+       from fourteen. The name says which run it was, and `result.scope` says what was left out. */
+    gate: scope.tool ? 'analysis-tool-artifacts-one-tool' : 'analysis-tool-artifacts',
     tool: 'tools/build-analysis.mjs',
     status,
-    population: { checked: audited.length, eligible, excluded: missing.length },
+    population: { checked: audited.length, eligible, excluded: missing.length + unreadable.length },
     criterion: {
       name: 'no-served-analysis-page-is-stale-or-carries-a-defective-inline-block',
       threshold: 0,
@@ -479,7 +578,10 @@ function verdictOf({ status, audited, eligible, missing, stale, findings, totals
           moduleTyped: totals.moduleTyped,
           ratioBand: RATIO_BAND,
           ratioMin: r3(lo),
-          ratioMax: r3(hi)
+          ratioMax: r3(hi),
+          scope: { tool: scope.tool || null, registered: scope.registered == null ? null : scope.registered },
+          missing,
+          unreadable
         }
       : null,
     evidence: ['tools/build-analysis.mjs'].concat(audited),
@@ -487,8 +589,10 @@ function verdictOf({ status, audited, eligible, missing, stale, findings, totals
       status === 'PASS'
         ? null
         : status === 'NOT_RUN'
-          ? 'no analysis page was readable — ' + missing.length + ' of ' + eligible + ' missing from the tree'
-          : [stale.length ? stale.length + ' page(s) stale against this generator' : null, findings.length ? findings.length + ' artifact finding(s)' : null].filter(Boolean).join('; '),
+          ? 'no analysis page was readable — ' + missing.length + ' of ' + eligible + ' absent from the tree, ' + unreadable.length + ' threw while inlining'
+          : status === 'SHORTFALL'
+            ? 'the run examined ' + audited.length + ' of ' + eligible + ' page(s) — ' + missing.length + ' absent from the tree, ' + unreadable.length + ' threw while inlining'
+            : [stale.length ? stale.length + ' page(s) stale against this generator' : null, findings.length ? findings.length + ' artifact finding(s)' : null].filter(Boolean).join('; '),
     at: new Date().toISOString()
   });
 }
@@ -500,11 +604,13 @@ const targets = ONE ? [ONE] : TOOLS;
 const stale = [];
 const wrote = [];
 const missing = [];
+const unreadable = [];
 const refused = [];
 const audited = [];
 const findings = [];
 const ratios = [];
 const totals = { blocks: 0, sourced: 0, synthetic: 0, moduleTyped: 0 };
+let wroteRoot = null;
 for (const t of targets) {
   /* A TOOL'S MARKUP HAS A SOURCE FILE WHEN `<tool>.src.html` SITS BESIDE IT (owner, 2026-11-29: "unify
      look of all fused html pages"). Without one, the page is both the source of its markup and a build
@@ -525,7 +631,25 @@ for (const t of targets) {
     continue;
   }
   const orig = exists(t) ? readFile(t) : '';
-  const next = bundle(hasSrc ? readFile(srcName) : orig);
+  /* THE GENERATOR CAN THROW, AND A THROW MUST STILL LEAVE ONE VERDICT. An uncaught throw here killed
+     the run before the `--json` object reached stdout, so a consumer read no verdict at all — the one
+     shape the contract forbids. The page becomes an EXCLUSION with a named finding, and the run
+     reaches its verdict. MEASURED 2026-12-09: `classicify` is regex-only and throws on none of five
+     malformed inputs, so the reachable throw is a read, as a sibling the tree holds and the process
+     cannot open (planted with `chmod 000`: one page excluded, thirteen checked, one verdict). */
+  let next;
+  const sink = {};
+  try {
+    next = bundle(hasSrc ? readFile(srcName) : orig, sink);
+  } catch (e) {
+    unreadable.push(t);
+    findings.push({ tool: t, leg: 'unbundlable', block: '(page)', detail: 'the generator threw while inlining — ' + String((e && e.message) || e).slice(0, 140) });
+    say('  ! ' + t + ' — the generator threw while inlining: ' + String((e && e.message) || e).slice(0, 140), true);
+    continue;
+  }
+  if (sink.unresolved && sink.unresolved.length) {
+    say('  ! ' + t + ' — ' + sink.unresolved.length + ' worker file(s) the rewrite could not resolve: ' + sink.unresolved.join(', '), true);
+  }
   /* The audit judges the ARTIFACT: under --check the bytes the tree holds (what a reader downloads),
      on a write the bytes this run is about to ship. A page that fails its own audit is NEVER
      WRITTEN — the defect this closes was a writer shipping a page it had broken. */
@@ -540,13 +664,29 @@ for (const t of targets) {
     refused.push(t);
     say('  ! refusing to write ' + t + ' — it fails the artifact audit', true);
   } else {
-    writeFileSync(join(writeRootOrDie(import.meta.url), t), next);
+    wroteRoot = writeRootOrDie(import.meta.url);
+    writeFileSync(join(wroteRoot, t), next);
     wrote.push(t);
   }
 }
 
-const status = audited.length === 0 ? 'NOT_RUN' : stale.length + findings.length ? 'FAIL' : 'PASS';
-if (JSON_OUT) process.stdout.write(JSON.stringify(verdictOf({ status, audited, eligible: targets.length, missing, stale, findings, totals, ratios }), null, 1) + '\n');
+/* A PAGE THE RUN COULD NOT EXAMINE IS A SHORTFALL, NEVER A PASS. A tree holding none of the pages
+   gave `NOT_RUN` at exit 0, and a tree holding thirteen of fourteen gave `PASS` with `excluded: 1`
+   at exit 0 — CI read both as a green gate over pages nobody looked at (report 485). */
+const status = audited.length === 0 ? 'NOT_RUN' : stale.length + findings.length ? 'FAIL' : missing.length + unreadable.length ? 'SHORTFALL' : 'PASS';
+const verdict = verdictOf({
+  status,
+  audited,
+  eligible: targets.length,
+  missing,
+  unreadable,
+  stale,
+  findings,
+  totals,
+  ratios,
+  scope: { tool: ONE, registered: TOOLS.length }
+});
+if (JSON_OUT) process.stdout.write(JSON.stringify(verdict, null, 1) + '\n');
 
 if (findings.length) {
   say('ARTIFACT FINDINGS (' + findings.length + '):', true);
@@ -594,9 +734,19 @@ if (CHECK) {
   /* Print the exact stage line for what THIS run wrote — the same contract build-docs.mjs adopted in
      #236. A tool is the only honest place to say which paths it touched; a caller reconstructing that
      list by hand is how files get left unstaged. Explicit paths only, never `git add -A` (§👥.2). */
+  /* AND IT NAMES THE TREE. The paths are repo-relative, and a run from a worktree wrote them into
+     the write root rather than into the reader's own checkout, so a bare `git add` list sent the
+     reader to the wrong tree. */
   if (wrote.length) {
     const q = (p) => (/\s/.test(p) ? `"${p}"` : p);
-    say('\nStage exactly what this run wrote:\n    git add ' + wrote.map(q).sort().join(' '));
+    say('\nStage exactly what this run wrote, in ' + (wroteRoot || '(unknown tree)') + ':\n    git add ' + wrote.map(q).sort().join(' '));
   }
 }
-if (stale.length || findings.length) process.exit(1);
+/* THE EXIT CODE SAYS WHAT THE VERDICT SAYS. 1 is a defect this run found; 2 is a run that could not
+   look at every page it claims (NOT_RUN or SHORTFALL), which the census tools already map that way
+   (`pat-mask-census.mjs`, `wild-anchor-census.mjs`); 0 is a PASS over the whole population. */
+if (verdict.status === 'FAIL') process.exit(1);
+if (verdict.status === 'NOT_RUN' || verdict.status === 'SHORTFALL') {
+  say('⊘ ' + verdict.status + ' — ' + verdict.reason, true);
+  process.exit(2);
+}

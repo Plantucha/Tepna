@@ -48003,7 +48003,7 @@
       T.ok(
         'build-analysis builds a tool from analysis-src/<tool>.html.src when one exists',
         !!src['tools/build-analysis.mjs'] &&
-          /bundle\(hasSrc \? readFile\(srcName\) : orig\)/.test(src['tools/build-analysis.mjs']) &&
+          /bundle\(hasSrc \? readFile\(srcName\) : orig[,)]/.test(src['tools/build-analysis.mjs']) &&
           /'analysis-src\/' \+ t \+ '\.src'/.test(src['tools/build-analysis.mjs']),
         'the source branch is gone'
       );
