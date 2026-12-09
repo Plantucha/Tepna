@@ -198,6 +198,9 @@ jobs:
       - name: verify:shellcheck-logic
         if: ${{ !cancelled() }}
         run: npm run -s verify:shellcheck-logic
+      - name: verify:pre-statement-stamp-logic
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:pre-statement-stamp-logic
       - name: verify:shard-union-logic
         if: ${{ !cancelled() }}
         run: npm run -s verify:shard-union-logic

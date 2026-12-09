@@ -1,0 +1,4 @@
+# Synthetic pre-statement (test input for tools/pre-statement-stamp.mjs)
+
+This text exists only so that the selftest has a file with two committed time stamps.
+It states no read, no figure and no outcome.
