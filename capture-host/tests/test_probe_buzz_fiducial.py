@@ -124,9 +124,20 @@ class _Ring:
     """Answers each 0x05 poll with one raw buffer; motion goes hot after a 0x83 arrives. Records every
     opcode written so the tests can assert exactly which device-state writes happened."""
 
-    def __init__(self, motion_after_buzz=30, answers=True, pleth_before_buzz=_FLAT, pleth_after_buzz=_SPREAD):
+    def __init__(
+        self,
+        motion_after_buzz=30,
+        answers=True,
+        pleth_before_buzz=_FLAT,
+        pleth_after_buzz=_SPREAD,
+        motion_before_buzz=0,
+        corrupt_first=False,
+    ):
         self.buzzed = False
         self.motion_after_buzz = motion_after_buzz
+        self.motion_before_buzz = motion_before_buzz
+        self.corrupt_first = corrupt_first
+        self.corrupted = False
         self.pleth_before_buzz = pleth_before_buzz
         self.pleth_after_buzz = pleth_after_buzz
         self.answers = answers
@@ -162,7 +173,14 @@ class _Ring:
         if op == probe.VIBRATE:
             self.buzzed = True
         elif op == oxyii.OP_RT_PPG and self.answers and self.notify is not None:
-            mo = self.motion_after_buzz if self.buzzed else 0
+            if self.corrupt_first and not self.corrupted:
+                # a complete frame whose CRC byte says it arrived damaged: the reassembler
+                # yields it and `decode` answers None, which the notify filter must survive
+                bad = bytearray(oxyii.encode(oxyii.OP_RT_PPG, _rt_payload(_recs(1, 0)), frame[4]))
+                bad[-1] ^= 0xFF
+                self.corrupted = True
+                self.notify(0, bytes(bad))
+            mo = self.motion_after_buzz if self.buzzed else self.motion_before_buzz
             self.notify(0, oxyii.encode(oxyii.OP_RT_PPG, _rt_payload(_recs(20, mo)), frame[4]))
         elif op == oxyii.OP_SAMPLES_A and self.answers and self.notify is not None:
             body = self.pleth_after_buzz if self.buzzed else self.pleth_before_buzz
@@ -624,3 +642,174 @@ def test_the_cli_offers_the_stream_choices_and_the_pleth_path():
     assert '"--stream", choices=STREAMS' in src
     assert '"--out-pleth"' in src
     assert probe.STREAMS == ("raw", "pleth", "both")
+
+
+# ── the pleth windows: every edge the mutation gate asks about ─────────────────────────────────────
+def test_the_default_pleth_window_is_one_second_wide():
+    """A row 1.5 s out lies outside the default window. The default is part of the criterion, so a
+    wider one would quietly judge a different span of signal."""
+    rows = [(98.5, 80, 0), (99.5, 80, 0), (100.5, 80, 0), (101.5, 80, 0)]
+    rep = locate_pleth_artifact(rows, 100.0)
+    assert (rep["n_before"], rep["n_after"]) == (1, 1)
+
+
+def test_each_pleth_window_edge_falls_on_the_stated_side():
+    """The window is `[buzz - w, buzz)` before and `[buzz, buzz + w)` after. A row at the buzz instant
+    belongs to the after window, and one at `buzz + w` belongs to neither."""
+    rows = [(99.0, 80, 0), (99.5, 80, 0), (100.0, 80, 0), (100.5, 80, 0), (101.0, 80, 0)]
+    rep = locate_pleth_artifact(rows, 100.0)
+    assert (rep["n_before"], rep["n_after"]) == (2, 2)
+
+
+def test_the_spread_reads_the_sample_column_and_the_ratio_stays_finite():
+    """Exact values, so a spread read off the marker column, a square root turned into a halving, or a
+    ratio that gives up and reports infinity each change the numbers rather than the verdict."""
+    rep = locate_pleth_artifact(_pleth_rows((80, 81), (80, 120)), 100.0)
+    assert rep["pleth_std_before"] == 0.5
+    assert rep["pleth_std_after"] == 20.0
+    assert rep["pleth_ratio"] == 40.0
+    assert rep["detected"] is True
+
+
+def test_a_flat_baseline_with_a_tiny_lift_is_infinite_and_still_refused():
+    """Absence of a baseline spread is not a small baseline spread. The ratio reports infinity, and the
+    absolute-lift clause still refuses, because 0.5 of an ADC count is not a buzz."""
+    rep = locate_pleth_artifact(_pleth_rows((80, 80), (80, 81)), 100.0)
+    assert rep["pleth_ratio"] == float("inf")
+    assert rep["detected"] is False
+
+
+def test_a_spread_that_exactly_doubles_with_a_real_lift_is_detected():
+    """The threshold is `>=`, so the exact double counts. Three ADC counts of lift carry it."""
+    rep = locate_pleth_artifact(_pleth_rows((78, 82), (76, 84)), 100.0)
+    assert (rep["pleth_std_before"], rep["pleth_std_after"]) == (2.0, 4.0)
+    assert rep["pleth_ratio"] == 2.0
+    assert rep["detected"] is True
+
+
+def test_a_lift_of_exactly_one_count_is_refused_though_the_spread_doubled():
+    """The lift clause is strict. A spread that doubles from 1.0 to 2.0 lifts by exactly one count, and
+    one count is the noise this probe lives in."""
+    rep = locate_pleth_artifact(_pleth_rows((79, 81), (78, 82)), 100.0)
+    assert rep["pleth_ratio"] == 2.0
+    assert rep["detected"] is False
+
+
+def test_a_lift_between_one_and_two_counts_is_detected():
+    """The floor sits at one count, not two. A 1.5-count lift over a doubled spread is a detection."""
+    rep = locate_pleth_artifact(_pleth_rows((79, 81), (77, 77, 82, 82)), 100.0)
+    assert (rep["pleth_std_before"], rep["pleth_std_after"]) == (1.0, 2.5)
+    assert rep["detected"] is True
+
+
+def test_a_marker_beside_plain_rows_is_counted_once_in_the_full_report():
+    rows = [(99.3, 80, 0), (99.4, 81, 0), (99.5, 156, 1), (100.1, 80, 0), (100.2, 120, 0)]
+    rep = locate_pleth_artifact(rows, 100.0)
+    assert (rep["n_before"], rep["markers_before"]) == (2, 1)
+    assert (rep["n_after"], rep["markers_after"]) == (2, 0)
+
+
+def test_a_refusal_counts_the_markers_it_saw_before_the_buzz():
+    """One side holds rows, the other holds none. The report still names how many of the rows it did
+    see were markers, because that count is what says whether the window was signal or fiducials."""
+    rows = [(99.3, 80, 0), (99.4, 81, 0), (99.5, 156, 1)]
+    rep = locate_pleth_artifact(rows, 100.0)
+    assert rep["detected"] is None
+    assert (rep["n_before"], rep["markers_before"]) == (2, 1)
+    assert (rep["n_after"], rep["markers_after"]) == (0, 0)
+
+
+def test_a_refusal_counts_the_markers_it_saw_after_the_buzz():
+    rows = [(100.1, 80, 0), (100.2, 81, 0), (100.3, 156, 1)]
+    rep = locate_pleth_artifact(rows, 100.0)
+    assert rep["detected"] is None
+    assert (rep["n_after"], rep["markers_after"]) == (2, 1)
+    assert (rep["n_before"], rep["markers_before"]) == (0, 0)
+
+
+# ── the writer's stamp, to the millisecond ─────────────────────────────────────────────────────────
+def test_the_pleth_stamp_reads_the_rows_own_host_second(tmp_path):
+    """The whole stamp, against a host second with an odd integer part and a fraction near one. A stamp
+    taken from the clock of the moment, a fraction scaled by the wrong factor, or a modulus of two
+    instead of one each move these characters."""
+    path = str(tmp_path / "p.txt")
+    write_pleth_file(path, [(1_700_000_001.9991, 80, 0)])
+    assert open(path).read().splitlines()[1] == "2023-11-14T22:13:21.999;0;80;0"
+
+
+# ── the session's own cadence, boundaries and order ────────────────────────────────────────────────
+def test_the_session_sleeps_the_handshake_and_the_poll_cadence(tmp_path, monkeypatch):
+    """Every sleep the run awaits, in order: two handshake settles of 0.3 s, then 0.2 s per poll. The
+    poll cadence sets how finely the arrival clock dates a reply, so it is part of the measurement."""
+    ring = _Ring()
+    _install(monkeypatch, ring)
+    _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt")))
+    assert ring.sleeps == [0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
+
+
+def test_the_buzz_fires_on_the_poll_that_reaches_pre_exactly(tmp_path, monkeypatch, capsys):
+    """`elapsed >= pre`, not `>`. A box that lands exactly on the pre-roll must fire there, or the
+    baseline window grows by one poll and the operator is told a time the ring did not buzz at."""
+    _install(monkeypatch, _Ring())
+    assert _run(probe.main("MAC", 0.5, 2.0, str(tmp_path / "b.txt"))) == 0
+    assert "(0.5s in)" in capsys.readouterr().out
+
+
+def test_the_run_stops_on_the_poll_that_reaches_the_whole_span(tmp_path, monkeypatch, capsys):
+    """`elapsed >= pre + post`, not `>`. Two polls cover a 2 s span here, and a third would hold the
+    ring on the live link past the window the operator asked for."""
+    _install(monkeypatch, _Ring())
+    assert _run(probe.main("MAC", 1.0, 1.0, str(tmp_path / "b.txt"))) == 0
+    assert "streams: raw=40 pleth=None" in capsys.readouterr().out
+
+
+def test_each_capture_line_names_its_count_its_span_and_its_file(tmp_path, monkeypatch, capsys):
+    """The operator reads the span back from the probe. A span printed as a difference rather than a
+    sum would read 1 s off a 3 s capture, and nothing else on the console would contradict it."""
+    _install(monkeypatch, _Ring())
+    out = str(tmp_path / "b.txt")
+    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "both")) == 0
+    txt = capsys.readouterr().out
+    assert f"captured 80 raw samples over 3s → {out}" in txt
+    assert f"captured 80 pleth samples over 3s → {str(tmp_path / 'b_PLETH.txt')}" in txt
+
+
+def test_the_pleth_file_is_written_in_host_time_order(tmp_path, monkeypatch):
+    """Replies arrive in poll order and each back-times into its own span, so the file must ascend on
+    the host clock. A file ordered by sample value would read as a waveform nobody recorded."""
+    _install(monkeypatch, _Ring())
+    assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), False, "pleth")) == 0
+    stamps = [ln.split(";")[0] for ln in open(str(tmp_path / "b_PLETH.txt")).read().splitlines()[1:]]
+    assert len(stamps) == 80
+    assert stamps == sorted(stamps)
+
+
+def test_a_tie_on_the_host_clock_keeps_the_arrival_order(tmp_path, monkeypatch):
+    """Two replies stamped at one instant must stay in the order they arrived. A sort that falls back
+    to the whole record orders them by channel value instead, which puts a later reply first."""
+    ring = _Ring(motion_before_buzz=50, motion_after_buzz=1, pleth_before_buzz=(120,) * 20, pleth_after_buzz=(80,) * 20)
+    _install(monkeypatch, ring)
+    monkeypatch.setattr(probe, "wall", lambda: 1000.5)
+    out = str(tmp_path / "b.txt")
+    assert _run(probe.main("MAC", 1.0, 2.0, out, False, "both")) == 0
+    assert open(out).read().splitlines()[1].endswith(";50")
+    assert open(str(tmp_path / "b_PLETH.txt")).read().splitlines()[1].endswith(";120;0")
+
+
+def test_a_frame_that_decodes_to_nothing_is_skipped(tmp_path, monkeypatch, capsys):
+    """A damaged frame reaches the notify filter as None. The filter reads the opcode only after it has
+    a frame, so the run drops that reply and keeps every good one."""
+    ring = _Ring(corrupt_first=True)
+    _install(monkeypatch, ring)
+    assert _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"))) == 0
+    assert ring.corrupted is True
+    assert "streams: raw=80 pleth=None" in capsys.readouterr().out
+
+
+def test_the_rtc_push_settles_before_the_first_poll(tmp_path, monkeypatch):
+    """The 0xC0 write gets its own 0.3 s settle, like the two handshake writes. Polling the ring while
+    it stores a new RTC would date the first reply against a clock in motion."""
+    ring = _Ring()
+    _install(monkeypatch, ring)
+    _run(probe.main("MAC", 1.0, 2.0, str(tmp_path / "b.txt"), sync=True))
+    assert ring.sleeps == [0.3, 0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
