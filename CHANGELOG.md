@@ -30,6 +30,84 @@ changesets.)
 
 ---
 
+## [3.9.0] — 2026-12-09
+
+### Added
+- OxyDex prints a second ODI-3 and ODI-4 beside the headline, scored on the vendor criterion.
+
+### Changed
+- - Write the capture tree a jitter run walked into every verdict it prints, so a reader re-measures from the verdict.
+- Report how much of each ECGDex effort window was real signal, beside the columns the block filled.
+- Move the HRVDex derived panel into a pure function. A test then reads each of the eleven rows the card prints. (`PROFILE-DOM-READ-AUDIT-BRIEF.md`)
+- Split the streams with no seam sidecar by filename layout, so a foreign export leaves the question.
+- Carry the major-fault and swap counters of the unsampled interval on every stall row, so the journal line says what a blind stall cost.
+
+### Fixed
+- - Hold the hourly deploy while a fold runs, so a pull voids no night stamp.
+- Delete the three unreachable norm-button handlers, so no node writes a population mean into the profile record's manual tier. (`PROFILE-DOM-READ-AUDIT-BRIEF.md`)
+- The PulseDex profile reads the cascade origin, so no derived figure publishes a population mean as the reader's own measurement. (`PROFILE-DOM-READ-AUDIT-BRIEF.md`)
+- - Send the `or_patterns` filter with every coexistence-matrix scan window, so BlueZ accepts it.
+- The EEGDex spindle population publishes `coveredMin` and `stageCoveredMin` beside `eligibleMin`.
+- Fold each CPAP night in the zone that night states, and publish the absence when none does. (`VIGIL-ZONE-TRAVELS-2026-12-04-BRIEF.md`)
+- Scale each CPAP flow and pressure sample once, so a `.part` rewrite no longer re-scales the whole night.
+- Reuse each completed EDF record's bytes across flushes, so the CPAP writer no longer re-CRCs the whole file per record.
+- Read the ResMed AirSense "Arousal" annotation as the device-scored RERA, so `reraIndex` carries the device's RERA count instead of null.
+- The EEGDex summary names the epochs it scored beside TST and SE. The analyzable tile printed the whole-night epoch count, and the efficiency tile printed no count at all. A share over one scored epoch of 960 then read like a share over the night. One builder now draws the three sub-lines for the summary and for the self-ingest review. An uncounted population reads as a dash, because a night that scored nothing has a count of 0 and the two must not read alike.
+- The probe-equivalence gate exits on the verdict it published. It printed `VERDICT {"status":"FAIL"}` and left the status 0. A caller that reads the code alone then read green over a battery that convicted itself. The map is the shared one in `tools/verdict-exit.mjs`, never a ternary in the tool. This tool declares one status of its own. A run that evaluated no declared family adjudicated no mutant, so it earns 1 beside a blind battery.
+- The release PR body now names the changesets the fold consumed, not the set a plan read in another
+- A partial corpus walk now says it is a lower bound. `find -L` exits non-zero on an unreadable
+- Refuse the HRVDex per-night VO2 estimate and fitness band when the age behind them is a population default, the way the profile panel already does. (`PROFILE-DOM-READ-AUDIT-BRIEF.md`)
+- Read the write-root census arms in order, so a reading that quotes no path still owes a guarded site. (`WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md`)
+- Certify an archived file from one settled read, and name the kind of each check.
+- Refuse a battery-study drop rate over no epoch pair. Name the night folders the study could not read. Keep an unattempted arm in the denominator.
+- Refuse the beat-correspondence audit on a recorded clock seam inside the covered stretch.
+- State the beat-correspondence acceptance bar, refuse a matched beat past it, and let an undecided verdict state no rate test.
+- The compute feeder states what each ledger read gave it. An absent done-ledger reads as a first run,
+- The corpus census reads the gaps it records. A subdirectory or a file the walk could not open now
+- Refuse a tier window the tool cannot read, and keep the offered file total apart from the tiered one.
+- Publish the device-witnessed zero RERA index in CPAPDex under a named source.
+- `tools/cpap-corpus.mjs` now reads the measured CPAP clock that the capture box writes beside each card night, `Tepna_CPAPCLOCK.json`. (`CPAP-CLOCK-CONSUMER-2026-11-28-BRIEF.md`)
+- - Count a sweep the crawl's own budget reaps as reaped, never as a throw.
+- Label each per-device σ with the τ of its own readings, and name both causes of an unscored night.
+- Make `estate-drift` name the part of the estate it could not read, rather than report a clean estate over it.
+- Read only the summary tail of glibc's `malloc_info` document. The status tick then builds no element tree.
+- The residue citation gate dropped a date-shaped reading at six places and counted none of them, so
+- The stamp-consumer census counted the files that pass its suffix test and published that count as its
+- Separate a mutation run the harness could not perform from a mutant a test killed, and name the void.
+- The census excludes a judge row whose every child call asks only for its own commit stamp. A --only that resolved to no row refuses. The exit code comes from the shared status map.
+- A re-cut refuses a pin whose bytes it could not parse, because the hand-written notes live only in that file. A digest two revisions hold resolves to neither. The census names each historical yield that carries no denominator.
+- tools/analysis-rerun.mjs returned 0 for any number of failed tools. A run whose only tool captured nothing reported success. An --only value that named no page launched a browser, wrote an empty record and exited 0, and no line named the page it skipped. The exit code now comes from a tepna.verdict/1 object over the published record. Every published entry states that this run compared no paper value against it. The resume path re-runs a checkpoint entry that carries an error, because ck.done records the attempt and not the outcome.
+- The formula constant audit called a constant present when its digits occurred anywhere in the node sources. Measured over the tracked corpus: 3 of 152 present constants match only inside a longer number. All three are citation-card values this audit exists to raise. The presence test now refuses a digit or a dot on either flank. Every present constant carries the file and line it was read at. An out-of-band run published REDESIGN and exited 0; it exits 2 now.
+- The source census of the open python survivors now tells an absent module from one it could not read. A read that throws answers `unreadable`, it names the errno and the file, and it moves the status to UNKNOWN. A census that placed no entry at all reports NOT_RUN with its counts in the reason.
+- The defect benchmark records the commit and the oracle behind each proof, and a reused proof now reads SHORTFALL in place of PASS.
+- Keep a blank `sensor timestamp [ns]` cell out of the `pat-host-offset` anchors. The run now publishes the raw clock step beside the smoothed one, and it exits 2 when it scored no window.
+- Hold the night-rule horizon verdict to the roots it walked, with the horizon probed to the month.
+- The Verity probes publish `start_source` beside the START command. An unanswered settings query now reads `fixed table: the settings query got no reply`, not an empty menu. The survey's unanswered status read stays `None`.
+- Three PPG study tools no longer read an absent measurement as a zero. A refused channel offset, a night with no gain step and a null median each say so. The autogain discriminator reads the blocks beside a step rather than the blocks that carry it. The status it decides now leaves with the process. (`PPGDEX-ALGORITHM-DEEP-DIVE-2026-07-21-BRIEF.md`)
+- Spend the solid-night re-judge budget on the newest undecided night first. A stall row now reaches only a capturing night.
+- - Make a declared `--steps=` subset exit 2, so a subset run never reads as the whole gate.
+- Walk a symlinked corpus root in the seam-sidecar census, count one tree once whatever path names it, then name a root holding no file.
+- - Count the capture streams no seam sidecar annotates, so the census names its own blind spot.
+- Count the sidecar census over the names the box spells, and prove a cited test by its literal.
+- Name the root-stability sentence in nine analysis tools, so no reader takes it for a coverage figure.
+- Keep an absent clock offset apart from a measured zero, with an n and a span on the stitch totals.
+- Hold the multi-night figures to the nights the run folded, and print each spread.
+- Report the night coverage of a reference-validation run beside its epoch count.
+- Return the firmware-reference verdict in the exit code, so a measured FAIL no longer reads as a pass.
+- Hold the firmware-reference verdict to a population the run verified, and keep a corrupt night apart from an absent one.
+- Read the licence-table drift findings in the update-watch status, so a stale table never holds a PASS.
+- The update watch names the source it never read. One unreadable source among six used to give PASS
+- The census states how many night folders it walked of how many it found. A walk narrowed by `--night`
+- Six fleet gates now name an input that they did not read. Before, each one exited 0 or printed a pass.
+- WXT-3 fleet tools now name an input that they did not read.
+- WXT-4 fleet tools now count what they did not examine.
+- WXT-5 clock and offset tools now refuse an input that they cannot read as a measurement.
+- Name every host-zone refusal reason in the CPAPDex companion comments and tests.
+- Hold a hidden claim marker in any paper to the number printed beside it.
+- Mark a paper only on a sourced CLAIM marker, and report every bare marker by name.
+
+---
+
 ## [3.8.0] — 2026-12-07
 
 ### Added
@@ -5568,7 +5646,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/Plantucha/Tepna/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/Plantucha/Tepna/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/Plantucha/Tepna/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/Plantucha/Tepna/compare/v3.5.0...v3.6.0
