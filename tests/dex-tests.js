@@ -2597,6 +2597,17 @@
       T.eq('CZJ-1 · the parser names a reasonless null zone itself, so the companion states its own absence', (comp({ hostZoneMin: null }) || {}).hostZoneReason, 'host-zone-absent');
       var a8c = D.clockAlignment([comp({ hostZoneMin: null })], start);
       T.eq('CZJ-1 · a null zone with no reason still refuses, named host-zone-absent', a8c.reason, 'host-zone-absent');
+      /* CZJ-1 · TZ-4 added a THIRD writer reason on 2026-12-04, and it answers FIRST: a box that states
+         no zone at all. Row `2026-12-08-the-cpapdex-companion-comments-name-two-of-three-host-zone-reasons`
+         measured that no tracked `*.js` file held the name, so the one reason a travelling box produces
+         reached no JS test. These two legs pin it through the parser and through the refusal. */
+      var unstatedC = comp({ hostZoneMin: null, hostZoneStartMin: null, hostZoneEndMin: null, hostZoneReason: 'host-zone-unstated' });
+      T.ok(
+        'CZJ-1 · a box that states no zone is kept under host-zone-unstated',
+        !!unstatedC && unstatedC.hostZoneMin === null && unstatedC.hostZoneReason === 'host-zone-unstated' && unstatedC.hostZoneStartMin === null,
+        JSON.stringify(unstatedC)
+      );
+      T.eq('CZJ-1 · …and the session refuses under that same name', D.clockAlignment([unstatedC], start).reason, 'host-zone-unstated');
       T.eq('CZJ-1 · a MISSING host zone is still malformed', comp({ hostZoneMin: undefined }), null);
       T.eq('CZJ-1 · a non-numeric host zone is still malformed', comp({ hostZoneMin: '-300' }), null);
       var a8d = D.clockAlignment([comp({ offsetSec: null, reason: 'no-anchors-in-window', hostZoneMin: null, hostZoneReason: 'clock-seam' })], start);

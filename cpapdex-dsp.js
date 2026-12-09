@@ -3722,9 +3722,14 @@
   /* A parsed JSON object → the companion, or null when it is not one. Strict on the fields the shift
      reads: a companion whose zones or window are not numbers cannot be placed, so it is refused, never
      guessed. `offsetSec: null` is legal (a night without anchors) and is kept with its reason.
-     CZJ-1 · `hostZoneMin: null` is legal too, since CC-ZONE (#7240): the box zone changed inside the
-     therapy (`clock-seam`) or the end of the therapy is unread (`edf-span-unread`). The companion is
-     kept with `hostZoneReason`, and `clockAlignment` refuses it under that name. A MISSING or
+     CZJ-1 · `hostZoneMin: null` is legal too, since CC-ZONE (#7240). THE WRITER NAMES WHICH ABSENCE
+     IT IS, AND ALL THREE OF ITS NAMES ARE LISTED HERE, in the writer's own precedence order
+     (`cpap_clock_companion.night_companion`): the box states no zone at all (`host-zone-unstated`,
+     added by TZ-4 on 2026-12-04, and it answers FIRST because it is why both ends read null), else the
+     therapy end goes unread (`edf-span-unread`), else the box zone changed inside the therapy
+     (`clock-seam`). A companion that names nothing gets this parser's own `host-zone-absent`, which no
+     writer emits. The companion is kept with `hostZoneReason`, and `clockAlignment` refuses it under
+     that name. A MISSING or
      non-numeric `hostZoneMin` is still malformed: only an explicit null is a measured absence. */
   function parseClockCompanion(obj, name) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
@@ -3798,8 +3803,11 @@
        are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
     if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
     var c = meas[0];
-    /* CZJ-1 · a measured offset without ONE box zone cannot be placed: a zone change inside the therapy
-       is a seam, and a seam refuses under its own name (owner ruling 2026-09-17). */
+    /* CZJ-1 · a measured offset without ONE box zone cannot be placed, and the refusal travels under
+       the name the companion carries, never a borrowed one (owner ruling 2026-09-17). The writer emits
+       three: `host-zone-unstated` (the box states no zone), `edf-span-unread` (the therapy end goes
+       unread) and `clock-seam` (the box zone changed inside the therapy). `host-zone-absent` is this
+       node's own name for a companion that carried none — see `parseClockCompanion` for the order. */
     if (c.hostZoneMin == null) return _ccNone(c.hostZoneReason || 'host-zone-absent', c);
     var held = !!(c.hostSync && c.hostSync.held === true);
     var zoneShiftMin = c.hostZoneMin - c.deviceZoneMin;
