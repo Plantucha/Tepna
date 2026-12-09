@@ -39,6 +39,13 @@
  * each one an HTML comment directly before the digits it binds, and `indexUnbound` reds a marker
  * whose next visible number differs from its value. The suite's resolver holds the value to the record.
  *
+ * A HIDDEN MARKER IS HELD TO ITS NEIGHBOUR IN EVERY PAPER (row
+ * `2026-12-08-paper-claim-markers-no-leg-holds-a-paper-marker-to-its-prose`). A paper prints the
+ * marker itself, so the figure a reader sees IS the marker's value, and the suite's resolver holds
+ * that value to the record. A marker inside an HTML comment prints nothing, so an edited figure
+ * beside it keeps a PASS. `commentMarkerUnbound` applies the index rule to those markers in every
+ * paper. The index keeps one extra leg, because the index prints no marker of its own.
+ *
  * THE LAST TWO ARE DECLARED, AND THE FIRST ONE IS COMPUTED. Residue row
  * `2026-11-29-publishesnumber-counts-markup-digits-so-two-papers-cannot-leave-the-baseline` measured
  * two pages whose every digit token is a section number, a version string, a product name, a licence
@@ -176,28 +183,26 @@ export function publishesNumber(body) {
   return NUMBER_RE.test(s);
 }
 
-/* A marker of the index: one comment, then the digits it binds with no character between them. */
-const INDEX_MARK_RE = /<!--\s*CLAIM\s+([A-Za-z][A-Za-z0-9_]*)\s*=\s*(-?\d+(?:\.\d+)?)\s+FROM\s+\S+\s*-->/g;
-const INDEX_DIGITS_RE = /^(&minus;|[\u2212+-])?(\d[\d,]*(?:\.\d+)?)/;
+/* A HIDDEN marker: one comment, then the digits it binds with no character between them. */
+const HIDDEN_MARK_RE = /<!--\s*CLAIM\s+([A-Za-z][A-Za-z0-9_]*)\s*=\s*(-?\d+(?:\.\d+)?)\s+FROM\s+\S+\s*-->/g;
+const MARK_DIGITS_RE = /^(&minus;|[\u2212+-])?(\d[\d,]*(?:\.\d+)?)/;
 
 /**
- * The index markers that do not bind the number printed after them.
+ * The HIDDEN markers of one page that do not bind the number printed after them.
  *
- * A card marker is a comment, so a reader of the page never sees it. That makes it possible to edit
- * the visible digits and leave the marker, and the resolver would still read the marker as true. So
- * each marker must stand directly before a number equal to its value, and a marker written as visible
- * text is reported too, because the index prints no marker.
+ * A comment marker prints nothing, so a reader of the page never sees it. That makes it possible to
+ * edit the visible digits and leave the marker, and the resolver would still read the marker as true.
+ * So each hidden marker must stand directly before a number equal to its value. Every paper carries
+ * this rule, because a hidden marker hides the same way wherever it sits.
  *
- * @param {string} html the index source
- * @returns {string[]} one line per marker that binds nothing
+ * @param {string} html the page source
+ * @returns {string[]} one line per hidden marker that binds nothing
  */
-export function indexUnbound(html) {
+export function commentMarkerUnbound(html) {
   const src = String(html || '');
   const out = [];
-  let inComment = 0;
-  for (const m of src.matchAll(INDEX_MARK_RE)) {
-    inComment++;
-    const tok = src.slice(m.index + m[0].length).match(INDEX_DIGITS_RE);
+  for (const m of src.matchAll(HIDDEN_MARK_RE)) {
+    const tok = src.slice(m.index + m[0].length).match(MARK_DIGITS_RE);
     if (!tok) {
       out.push(`${m[1]} = ${m[2]} stands before no number`);
       continue;
@@ -205,8 +210,25 @@ export function indexUnbound(html) {
     const seen = Number(tok[2].replace(/,/g, '')) * (tok[1] && tok[1] !== '+' ? -1 : 1);
     if (seen !== Number(m[2])) out.push(`${m[1]} = ${m[2]} stands before ${tok[0]}`);
   }
+  return out;
+}
+
+/**
+ * The index markers that bind nothing, hidden or printed.
+ *
+ * The index prints no marker of its own, so a marker written there as visible text binds nothing a
+ * reader can check, and this leg reports it. A paper prints its markers, so that leg belongs to the
+ * index alone.
+ *
+ * @param {string} html the index source
+ * @returns {string[]} one line per marker that binds nothing
+ */
+export function indexUnbound(html) {
+  const src = String(html || '');
+  const out = commentMarkerUnbound(src);
+  const hidden = [...src.matchAll(new RegExp(HIDDEN_MARK_RE.source, 'g'))].length;
   const all = [...src.matchAll(new RegExp(CLAIM_RE.source, 'g'))].length;
-  if (all !== inComment) out.push(`${all - inComment} marker(s) stand outside a comment, and the index prints no marker`);
+  if (all !== hidden) out.push(`${all - hidden} marker(s) stand outside a comment, and the index prints no marker`);
   return out;
 }
 
@@ -238,7 +260,7 @@ export function declaredExclusion(file, declared) {
  *
  * @param {{file: string, text: string}} paper
  * @param {Record<string, unknown>} [declared] the baseline's declared map
- * @returns {{file: string, excluded: string|null, claims: string[], bareClaims: string[], stamps: number, malformedStamps: string[], marked: boolean, declarationProblem: string|null, declaredRedundant: boolean, indexUnbound: string[]}}
+ * @returns {{file: string, excluded: string|null, claims: string[], bareClaims: string[], stamps: number, malformedStamps: string[], marked: boolean, declarationProblem: string|null, declaredRedundant: boolean, unboundMarkers: string[]}}
  */
 export function scanPaper({ file, text }, declared = {}) {
   const src = String(text || '');
@@ -252,9 +274,9 @@ export function scanPaper({ file, text }, declared = {}) {
     marked: false,
     declarationProblem: null,
     declaredRedundant: false,
-    indexUnbound: /** @type {string[]} */ ([])
+    unboundMarkers: /** @type {string[]} */ ([])
   };
-  if (file === INDEX_PAGE) out.indexUnbound = indexUnbound(src);
+  out.unboundMarkers = file === INDEX_PAGE ? indexUnbound(src) : commentMarkerUnbound(src);
   const decl = declaredExclusion(file, declared);
   if (decl.problem) out.declarationProblem = decl.problem;
   if (decl.reason) {
@@ -554,7 +576,7 @@ export function census(papers, baseline, artifacts = [], records = [], treeHas =
     redundantDeclarations: [],
     unresolvedDeclared: [],
     declaredAlsoBaselined: [],
-    indexUnbound: [],
+    unboundMarkers: [],
     bareClaims: []
   };
   for (const r of EXCLUSION_REASONS) c.byReason[r] = 0;
@@ -574,7 +596,7 @@ export function census(papers, baseline, artifacts = [], records = [], treeHas =
       continue;
     }
     c.checked++;
-    for (const u of s.indexUnbound) c.indexUnbound.push(u);
+    for (const u of s.unboundMarkers) c.unboundMarkers.push(`${s.file} — ${u}`);
     for (const b of s.bareClaims) c.bareClaims.push(`${s.file} — ${b}`);
     c.claims += s.claims.length;
     c.stamps += s.stamps;
@@ -627,7 +649,7 @@ export function censusStatus(c) {
      tree, so a NOT_APPLICABLE over it would report success about a map this run read and found wrong. */
   if ((c.declarationProblems || []).length || (c.unresolvedDeclared || []).length || (c.declaredAlsoBaselined || []).length) return 'FAIL';
   if (!c.checked) return 'NOT_APPLICABLE';
-  if ((c.indexUnbound || []).length || (c.bareClaims || []).length) return 'FAIL';
+  if ((c.unboundMarkers || []).length || (c.bareClaims || []).length) return 'FAIL';
   return c.unbaselined.length || c.unresolvedBaseline.length ? 'FAIL' : 'PASS';
 }
 
@@ -795,7 +817,7 @@ export function selftest() {
   // THE EXCLUSIONS, each against a checked control.
   const IXM = '<!-- CLAIM ixA = -4.2 FROM analysis/a.json#claims/a -->';
   const index = scanPaper(paper(INDEX_PAGE, `<p>Bias ${IXM}&minus;4.20 ms.</p>`));
-  ok(index.excluded === null && index.marked && index.indexUnbound.length === 0, 'the index page is checked, and a marker before its own number binds');
+  ok(index.excluded === null && index.marked && index.unboundMarkers.length === 0, 'the index page is checked, and a marker before its own number binds');
   ok(
     indexUnbound(`<p>${IXM}\u22124.2</p>`).length === 0 && indexUnbound('<p><!-- CLAIM ixN = 1961 FROM analysis/a.json#n -->1,961 epochs</p>').length === 0,
     'a typographic minus and a thousands separator read as the same number'
@@ -805,7 +827,22 @@ export function selftest() {
   ok(indexUnbound(`<p>Bias ${IXM} about &minus;4.2 ms.</p>`).length === 1, 'a marker that stands before no number is reported');
   ok(indexUnbound('<p>CLAIM ixA = 4.2 FROM analysis/a.json#claims/a ms.</p>').length === 1, 'a marker printed as visible text is reported');
   const cIx = census([paper(INDEX_PAGE, `<p>Bias ${IXM}&minus;4.3 ms.</p>`)], {});
-  ok(cIx.indexUnbound.length === 1 && censusStatus(cIx) === 'FAIL', 'an unbound index marker reds the census');
+  ok(cIx.unboundMarkers.length === 1 && censusStatus(cIx) === 'FAIL', 'an unbound index marker reds the census');
+
+  /* ROW 2026-12-08-paper-claim-markers-no-leg-holds-a-paper-marker-to-its-prose. A hidden marker in
+     ANY paper prints nothing, so the figure beside it can move alone and the marker still reads true.
+     The index rule holds in every paper. A paper that PRINTS its marker needs no such leg. */
+  const HID = '<!-- CLAIM pA = 4.2 FROM analysis/a.json#claims/a -->';
+  ok(commentMarkerUnbound(`<p>Bias ${HID}4.2 ms.</p>`).length === 0, 'a hidden marker before its own number binds');
+  const edited = scanPaper(paper('papers/c.html', `<p>Bias ${HID}4.3 ms.</p>`));
+  ok(edited.unboundMarkers.length === 1 && edited.unboundMarkers[0] === 'pA = 4.2 stands before 4.3', 'an edited figure beside a hidden marker in a paper is reported');
+  const cHid = census([paper('papers/c.html', `<p>Bias ${HID}4.3 ms.</p>`)], {});
+  ok(cHid.unboundMarkers.length === 1 && cHid.unboundMarkers[0] === 'papers/c.html \u2014 pA = 4.2 stands before 4.3', 'and the census names the paper each line came from');
+  ok(cHid.unbaselined.length === 0 && censusStatus(cHid) === 'FAIL', 'and the hidden marker alone reds the census');
+  ok(
+    scanPaper(paper('papers/c.html', '<p>Bias CLAIM pA = 4.2 FROM analysis/a.json#claims/a ms.</p>')).unboundMarkers.length === 0,
+    'CONTROL \u00b7 a paper prints its markers, so a visible marker is no finding'
+  );
   ok(censusStatus(census([paper(INDEX_PAGE, '<p>The 23 papers.</p>')], {})) === 'FAIL', 'CONTROL · an index with a number and no marker is a finding like any paper');
   const prose = scanPaper(paper('papers/b.html', '<p>We found no effect at all.</p>'));
   ok(prose.excluded === 'no-published-number', 'a body with no number leaves the checked set');
@@ -1112,7 +1149,7 @@ function main() {
 
   const reasons = [];
   if (c.unbaselined.length) reasons.push(`${c.unbaselined.length} paper(s) state a number outside the baseline`);
-  if (c.indexUnbound.length) reasons.push(`${c.indexUnbound.length} index marker(s) do not bind the number printed after them`);
+  if (c.unboundMarkers.length) reasons.push(`${c.unboundMarkers.length} hidden marker(s) do not bind the number printed after them`);
   if (c.bareClaims.length) reasons.push(`${c.bareClaims.length} claim marker(s) carry no FROM source, so no resolver reads them`);
   if (c.unresolvedBaseline.length) reasons.push(`${c.unresolvedBaseline.length} baseline key(s) name no paper`);
   if (growth.length) reasons.push(`${growth.length} key(s) APPENDED to the baseline — a ratchet may only shrink`);
@@ -1127,7 +1164,7 @@ function main() {
     process.stdout.write(`${JSON.stringify(verdictOf({ c, growth, status, reason: reasons.join('; ') || null, growthExamined, declaredGrowth }), null, 1)}\n`);
   } else {
     for (const f of c.unbaselined) process.stderr.write(`✕ ${f} — a published number binds to nothing: add a CLAIM marker or a TABLE-PROVENANCE stamp\n`);
-    for (const u of c.indexUnbound) process.stderr.write(`✕ ${INDEX_PAGE} — ${u}\n`);
+    for (const u of c.unboundMarkers) process.stderr.write(`✕ ${u}\n`);
     for (const b of c.bareClaims) process.stderr.write(`✕ ${b} — write the marker as CLAIM name = value FROM <artifact>#<key>\n`);
     for (const k of c.unresolvedBaseline) process.stderr.write(`✕ ${BASELINE_PATH} holds "${k}", which names no paper — drop the key\n`);
     for (const g of growth) process.stderr.write(`✕ ${BASELINE_PATH} gained "${g}" — the baseline may only shrink\n`);
