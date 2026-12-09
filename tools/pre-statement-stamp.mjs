@@ -19,7 +19,9 @@
    else, to two RFC 3161 time stamp services (DigiCert, Sectigo) and through the
    `ots` program to the OpenTimestamps calendars. The owner approved this step
    (2026-12-09). `verify` sends nothing. `--bitcoin` sends the block heights that
-   the proofs name, and nothing else, to two public block explorers.
+   the proofs name, and nothing else, to two public block explorers
+   (blockstream.info, mempool.space). The owner approved these two
+   destinations, opt-in only (2026-12-09).
 
    THREE THINGS THIS TOOL MUST NOT DO.
 
