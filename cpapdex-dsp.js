@@ -2556,6 +2556,14 @@
       // this night is demonstrably capable of it — and a zero across the others is then a real
       // measurement, not an absent one. Same rule, more evidence to apply it to.
       reraIndex: eveHours > 0 && nRE > 0 ? +(nRE / eveHours).toFixed(2) : null,
+      /* ∅ Row `2026-12-08-cpapdex-a-device-scored-zero-rera-night-publishes-null`. The `null` above
+         covers two different states, and a reader cannot tell them apart: a night the device scored
+         and found no RERA, and a night nothing can say either way. The reason names which one, and
+         the source names where a published number came from. `attachStrSummary` resolves the third
+         reason below, because only the device's own daily summary can witness that it scores RERA
+         at all — and that witness is a property of the RECORD, never of one day. */
+      reraIndexReason: !(eveHours > 0) ? (eveLanes ? 'no-usage-hours' : 'no-eve-lane') : nRE > 0 ? null : 'rera-capability-unwitnessed',
+      reraIndexSource: eveHours > 0 && nRE > 0 ? 'annotations' : null,
       /* §3a — see the session-level twin. The denominator is the duration ACTUALLY SCORED for
          periodic breathing, not the night's total: null when no session carried a CSL lane,
          and correctly scaled when only some did. `pbObservedHours` is published so a partial
@@ -3901,8 +3909,37 @@
     return { device_csr: deviceCsr, our_pb: pbPct, delta: delta, band: +band.toFixed(2), verdict: verdict };
   }
 
+  /* ── THE DEVICE SCORES RERA, OR NOTHING HERE DOES ──────────────────────────────────────────
+     Row `2026-12-08-cpapdex-a-device-scored-zero-rera-night-publishes-null`. One day of `RIN` at 0
+     cannot tell a scored zero from a card that scores no RERA at all, so the witness is the whole
+     record: any day above 0 proves the channel moves. Measured 2026-12-08 on the card's own daily
+     summary — 53 of 130 day(s) read above 0, range 0.0 to 3.5 — so `RIN` is no constant floor.
+     A reader of a false `0` would call a night clean of an event class nobody scored. */
+  function reraWitnessOf(summary) {
+    if (!summary || !summary.length) return false;
+    for (var i = 0; i < summary.length; i++) {
+      var r = summary[i] && summary[i].deviceRera;
+      if (r != null && isFinite(r) && r > 0) return true;
+    }
+    return false;
+  }
+
+  /* ONE RESOLVER, so the rule cannot drift from the reason the metric published. It moves a night
+     off `null` only on the exact reason it owns: an annotation-derived number stands, and a night
+     that was never scored keeps its own absence. The source says a zero came from the witness and
+     not from a count, because the two are different measurements. */
+  function resolveDeviceRera(night, witnessed) {
+    var m = night && night.metrics;
+    if (!m || m.reraIndex != null || m.reraIndexReason !== 'rera-capability-unwitnessed' || !witnessed) return false;
+    m.reraIndex = 0;
+    m.reraIndexReason = null;
+    m.reraIndexSource = 'device-witnessed-zero';
+    return true;
+  }
+
   function attachStrSummary(nights, summary) {
     if (!nights || !nights.length || !summary || !summary.length) return nights;
+    var reraWitness = reraWitnessOf(summary);
     var byDay = {};
     for (var i = 0; i < summary.length; i++) byDay[Math.floor(summary[i].dateMs / 86400000)] = summary[i];
     for (var n = 0; n < nights.length; n++) {
@@ -3916,6 +3953,8 @@
       night.deviceMode = rec.deviceMode;
       night.deviceModeCode = rec.deviceModeCode;
       night.deviceRera = rec.deviceRera;
+      night.deviceReraWitnessed = reraWitness;
+      resolveDeviceRera(night, reraWitness);
       night.deviceCsr = rec.deviceCsr;
       // item 1 — cross-validate the device's CSR summary against our CSL periodic-breathing %.
       night.deviceCsrCheck = csrPbCrossCheck(night.deviceCsr, night.metrics ? night.metrics.periodicBreathingPct : null);
@@ -3954,6 +3993,8 @@
     buildSessionFromEdf: buildSessionFromEdf,
     parseStrSummary: parseStrSummary,
     attachStrSummary: attachStrSummary,
+    reraWitnessOf: reraWitnessOf,
+    resolveDeviceRera: resolveDeviceRera,
     attachAcqEvidence: attachAcqEvidence,
     applyStrClockOffset: applyStrClockOffset,
     parseClockCompanion: parseClockCompanion,
