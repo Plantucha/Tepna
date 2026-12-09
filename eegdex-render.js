@@ -308,12 +308,30 @@
      An engine the summary does not name reads `model`, never a guess at one of the two. */
   var ENGINE_WORD = { formula: 'fitted formula', net: 'fitted net' };
 
+  /* THE RELEASED NAME OF A SHIPPED MODEL, FIRST ON THE LINE. The digest the strip prints is the pin
+     of the lab file the model was converted from, and no reader can fetch that file. A model that a
+     public release holds is named by its release name and the digest of the released file, so a
+     reader can check the strip against the release. The key is the model id AND the lab pin, so a
+     file that carries the id over other weights gets no release name. The record behind the entry is
+     tests/vectors/eegdex-klimbat-small-net.json: every weight equal after rounding to 6 significant
+     digits. The release manifest of Klimbat v0.1.0 to v0.3.0 states the file digest. */
+  var RELEASED = {
+    'eeg-net-f6g-mix-2026-11-28|e88c37c57400bbe1': { name: 'Klimbat eeg-small-net', fileSha16: '2139b6f9cea09149' }
+  };
+
+  function releasedAs(src) {
+    return (src && src.id && src.sha16 && RELEASED[src.id + '|' + src.sha16]) || null;
+  }
+
   function modelLine(summary) {
     var src = summary && summary.stageSource;
     if (!src) return 'this summary names no stage source';
     if (src.kind === 'given') return 'the stage series was supplied to this node, which measured none of it';
     if (src.kind !== 'model') return 'no model file reached this node' + (src.err && src.err !== 'no model file reached this node' ? ' — ' + src.err : '');
-    return (ENGINE_WORD[src.engine] || 'model') + ' ' + (src.id || 'unnamed') + ' · file ' + (src.sha16 || 'hash absent');
+    var rel = releasedAs(src);
+    var own = (ENGINE_WORD[src.engine] || 'model') + ' ' + (src.id || 'unnamed');
+    if (rel) return rel.name + ' · released file ' + rel.fileSha16 + ' · ' + own + ', its weights rounded to 6 digits';
+    return own + ' · file ' + (src.sha16 || 'hash absent');
   }
 
   function hypnoHtml(summary, truth) {
@@ -1583,6 +1601,7 @@
     SUMMARY_SLOTS: SUMMARY_SLOTS,
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
+    RELEASED: RELEASED,
     hypPer: hypPer,
     hypModal: hypModal,
     archHtml: archHtml,
