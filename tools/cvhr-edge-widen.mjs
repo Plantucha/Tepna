@@ -194,6 +194,58 @@ export function plantedCase(det, { holeSec, stepBpm, period = PERIOD_S }) {
   return out;
 }
 
+/* ⚠️ THE POPULATION IS WHAT THE WALK FOUND, NOT WHAT `--limit` TOOK. The verdict used to publish
+   `eligible: take.length`, so a run over five streams with `--limit 3` read as a complete pass over
+   three. The streams the limit cut are eligible and unexamined, so they are excluded under their own
+   name beside the refusals, and the equality the contract requires still closes. */
+export function streamPopulation(found, taken, scored, refusedCount) {
+  return { checked: scored, eligible: found, excluded: refusedCount + (found - taken) };
+}
+
+/* ═══════════ THE TWO LEGS ARE A POPULATION, AND AN ABSENT LEG IS NOT A ZERO ═══════════ */
+/* ⚠️ A PLANTED CASE CARRIES TWO LEGS, and the ECG one can REFUSE: `plantedCase` returns a `reason`
+   and no `deltaNear`, which these maxima used to read through `r.ecgNear ? … : 0`. A maximum over a
+   manufactured 0 says "this candidate added no event" about a leg that never answered, and the
+   verdict's `neutralises` test is exactly `addedMax[PRIMARY] === 0` — so one refusing leg turns an
+   unexamined case into the PASS it was meant to decide. The legs that answered are the population;
+   a leg that did not is counted and named, never averaged in as agreement.
+
+   The maxima are `null` when NO leg answered, because a maximum over nothing is not a zero either. */
+/* A maximum over no leg prints as `n/a`, never as a padded 0: the two read alike in a column. */
+const fmtMax = (v) => String(v == null ? 'n/a' : v).padStart(3);
+function legsNear(r, cand) {
+  const out = [r.deltaNear[cand.key]];
+  if (r.ecgNear) out.push(r.ecgNear[cand.key]);
+  return out;
+}
+function legsFar(r, cand) {
+  const out = [r.deltaFar[cand.key]];
+  if (r.ecgFar) out.push(r.ecgFar[cand.key]);
+  return out;
+}
+/* The census is over the cases the maxima actually walked — a case the PPG leg itself refused
+   (`!r.delta` / `!r.deltaNear`) contributes neither leg and is counted apart from the ECG ones. */
+export function legCensus(rows) {
+  const reasons = {};
+  let legs = 0,
+    ecgAbsent = 0,
+    caseRefused = 0;
+  for (const r of rows) {
+    if (!r.delta && !r.deltaNear) {
+      caseRefused++;
+      continue;
+    }
+    legs++;
+    if (r.ecgNear) legs++;
+    else {
+      ecgAbsent++;
+      const k = r.ecgReason || 'no reason given';
+      reasons[k] = (reasons[k] || 0) + 1; // absence-ok: a tally seeded at zero for a reason not yet counted, never a measured value
+    }
+  }
+  return { legsExamined: legs, ecgLegsAbsent: ecgAbsent, ecgAbsentReasons: reasons, casesRefused: caseRefused };
+}
+
 export function plantedPhase(P, E) {
   const rows = [];
   for (const holeSec of HOLES_S)
@@ -211,25 +263,25 @@ export function plantedPhase(P, E) {
     far = {},
     cost = {};
   for (const cand of CANDIDATES) {
-    let a = 0,
-      d = 0,
-      f = 0,
-      c = 0;
+    let a = null,
+      d = null,
+      f = null,
+      c = null;
     for (const r of rows) {
       if (!r.delta) continue;
-      for (const v of [r.deltaNear[cand.key], r.ecgNear ? r.ecgNear[cand.key] : 0]) {
-        a = Math.max(a, v);
-        d = Math.min(d, v);
+      for (const v of legsNear(r, cand)) {
+        a = a == null ? v : Math.max(a, v);
+        d = d == null ? v : Math.min(d, v);
       }
-      for (const v of [r.deltaFar[cand.key], r.ecgFar ? r.ecgFar[cand.key] : 0]) f = Math.max(f, Math.abs(v));
-      c = Math.max(c, r.removedFromControl[cand.key]);
+      for (const v of legsFar(r, cand)) f = f == null ? Math.abs(v) : Math.max(f, Math.abs(v));
+      c = c == null ? r.removedFromControl[cand.key] : Math.max(c, r.removedFromControl[cand.key]);
     }
     added[cand.key] = a;
-    asym[cand.key] = -d;
+    asym[cand.key] = d == null ? null : -d;
     far[cand.key] = f;
     cost[cand.key] = c;
   }
-  return { cases: rows.length, rows, addedMax: added, asymMax: asym, farMaxAbs: far, costOnACleanRecordMax: cost };
+  return { cases: rows.length, rows, addedMax: added, asymMax: asym, farMaxAbs: far, costOnACleanRecordMax: cost, ...legCensus(rows) };
 }
 
 /* ═══════════════════ PHASE 1b · THE PLANTER’S PHASE, CONTROLLED FOR ══════════════════ */
@@ -268,19 +320,19 @@ export function plantedMatched(P, E) {
   const added = {},
     asym = {};
   for (const cand of CANDIDATES) {
-    let a = 0,
-      d = 0;
+    let a = null,
+      d = null;
     for (const r of rows) {
       if (!r.deltaNear) continue;
-      for (const v of [r.deltaNear[cand.key], r.ecgNear ? r.ecgNear[cand.key] : 0]) {
-        a = Math.max(a, v);
-        d = Math.min(d, v);
+      for (const v of legsNear(r, cand)) {
+        a = a == null ? v : Math.max(a, v);
+        d = d == null ? v : Math.min(d, v);
       }
     }
     added[cand.key] = a;
-    asym[cand.key] = -d;
+    asym[cand.key] = d == null ? null : -d;
   }
-  return { cases: rows.length, rows, uncontrolled, addedMax: added, asymMax: asym };
+  return { cases: rows.length, rows, uncontrolled, addedMax: added, asymMax: asym, ...legCensus(rows) };
 }
 
 /* ════════════════════════ PHASE 2 · THE HOLE POPULATION AND THE COST ══════════════════════════ */
@@ -478,6 +530,35 @@ function selftest() {
   ok(matchedPeriod(11) === null && matchedPeriod(13) === null && matchedPeriod(47) === null, 'a hole with no divisor in the detector’s band cannot be phase-matched');
   ok(matchedPeriod(15) === 15 && matchedPeriod(75) === 25 && matchedPeriod(105) === 35, 'the matched period divides the hole');
   ok(matchedPeriod(900) === PERIOD_S && matchedPeriod(120) === PERIOD_S, 'and of several divisors the one nearest the planted period wins');
+  /* ── AN ABSENT ECG LEG IS NOT A ZERO ──────────────────────────────────────────────────────────
+     The maxima walk two legs per planted case, and the ECG one can refuse. A refused leg used to
+     enter as `0`, which is the one value that makes `addedMax === 0` read as "the widen neutralised
+     it". These legs plant the refusal by hand, because the real grid refuses on 0 of 93 cases. */
+  const kAll = CANDIDATES[0].key;
+  const both = { delta: { [kAll]: 1 }, deltaNear: { [kAll]: 3 }, deltaFar: { [kAll]: 1 }, ecgNear: { [kAll]: 5 }, ecgFar: { [kAll]: 2 }, ecgReason: null };
+  const ecgOut = { delta: { [kAll]: 1 }, deltaNear: { [kAll]: 3 }, deltaFar: { [kAll]: 1 }, ecgNear: null, ecgFar: null, ecgReason: 'the planter spliced no hole longer than the gap cut' };
+  const noCase = { holeSec: 11, stepBpm: 4, reason: 'the planter spliced no hole longer than the gap cut' };
+  ok(legsNear(both, CANDIDATES[0]).length === 2 && legsNear(ecgOut, CANDIDATES[0]).length === 1, 'an absent ECG leg leaves the near population rather than joining it as a value');
+  ok(legsFar(both, CANDIDATES[0]).length === 2 && legsFar(ecgOut, CANDIDATES[0]).length === 1, 'and the far population the same way');
+  ok(!legsNear(ecgOut, CANDIDATES[0]).includes(0), 'the one leg that answered is what the maximum sees, and no manufactured 0 sits beside it');
+  const censusBoth = legCensus([both, ecgOut, noCase]);
+  ok(censusBoth.legsExamined === 3, 'the census counts the legs that answered, two from one case and one from the next');
+  ok(censusBoth.ecgLegsAbsent === 1, 'and it counts the ECG leg that refused');
+  ok(censusBoth.casesRefused === 1, 'a case the planter itself refused is counted apart, because it offered neither leg');
+  ok(censusBoth.ecgAbsentReasons[ecgOut.ecgReason] === 1, 'the refusal keeps the reason the leg gave, so a reader can see what did not answer');
+  ok(legCensus([ecgOut]).legsExamined === 1 && legCensus([ecgOut]).ecgLegsAbsent === 1, 'CONTROL: one case with one refusing leg reads as one leg read and one absent');
+  ok(legCensus([]).legsExamined === 0 && Object.keys(legCensus([]).ecgAbsentReasons).length === 0, 'CONTROL: an empty grid names no leg and no reason');
+  ok(fmtMax(null).trim() === 'n/a' && fmtMax(0).trim() === '0', 'a maximum over no leg prints as n/a, where a measured zero prints as 0');
+
+  /* ── THE POPULATION IS THE WALK, AND `--limit` IS AN EXCLUSION ────────────────────────────── */
+  const pLim = streamPopulation(5, 3, 2, 1);
+  ok(pLim.eligible === 5, `a run over five streams with --limit 3 is eligible over five (got ${pLim.eligible})`);
+  ok(pLim.checked === 2 && pLim.excluded === 3, 'the limit cut and the refusal are both excluded, under the one count the contract reads');
+  ok(pLim.checked + pLim.excluded === pLim.eligible, 'and the equality the verdict contract requires closes');
+  const pAll = streamPopulation(4, 4, 3, 1);
+  ok(pAll.eligible === 4 && pAll.excluded === 1, 'CONTROL: with no limit the exclusion is the refusals alone');
+  ok(streamPopulation(0, 0, 0, 0).eligible === 0, 'CONTROL: a walk that found nothing is eligible over nothing');
+
   console.log(fail ? `\n✕ ${fail} of ${n} failed` : `\n✓ all ${n} selftests passed`);
   return fail ? 1 : 0;
 }
@@ -514,7 +595,7 @@ async function main() {
   say('  FAR from it: the planter\u2019s own phase shift. COST: events a widen takes from a CLEAN record.');
   for (const c of CANDIDATES)
     say(
-      `    ${c.key.padEnd(8)} added ${String(planted.addedMax[c.key]).padStart(2)}  asym ${String(planted.asymMax[c.key]).padStart(2)}  far ${String(planted.farMaxAbs[c.key]).padStart(2)}  cost ${String(planted.costOnACleanRecordMax[c.key]).padStart(2)}   ${c.what}`
+      `    ${c.key.padEnd(8)} added ${fmtMax(planted.addedMax[c.key])}  asym ${fmtMax(planted.asymMax[c.key])}  far ${fmtMax(planted.farMaxAbs[c.key])}  cost ${fmtMax(planted.costOnACleanRecordMax[c.key])}   ${c.what}`
     );
   /* Every case the primary candidate does not neutralise is named, because a summary maximum says
      how bad and never says where. */
@@ -535,14 +616,36 @@ async function main() {
   say(
     `  ${matched.cases} cases over ${HOLES_S.length - matched.uncontrolled.length} of ${HOLES_S.length} holes; no divisor in the ${BAND_S[0]}–${BAND_S[1]} s band for ${matched.uncontrolled.join(', ') || 'none'}`
   );
-  for (const c of CANDIDATES) say(`    ${c.key.padEnd(8)} added ${String(matched.addedMax[c.key]).padStart(2)}  asym ${String(matched.asymMax[c.key]).padStart(2)}   ${c.what}`);
+  for (const c of CANDIDATES) say(`    ${c.key.padEnd(8)} added ${fmtMax(matched.addedMax[c.key])}  asym ${fmtMax(matched.asymMax[c.key])}   ${c.what}`);
   for (const r of matched.rows)
     if (r.deltaNear && (r.deltaNear[PRIMARY] !== 0 || (r.ecgNear && r.ecgNear[PRIMARY] !== 0)))
       say(
         `    ! hole ${String(r.holeSec).padStart(4)}s period ${r.period} step ${String(r.stepBpm).padStart(3)}  near[${PRIMARY}] ppg ${r.deltaNear[PRIMARY]} ecg ${r.ecgNear ? r.ecgNear[PRIMARY] : 'n/a'}`
       );
+  /* THE TEST IS OVER THE LEGS THAT ANSWERED, AND THE VERDICT SAYS HOW MANY DID NOT. `addedMax` is
+     `null` when no leg answered, which is a refusal and not a zero, so it gets its own status rather
+     than falling into the `=== 0` arm that reads as "the widen neutralised it". */
   const neutralises = matched.addedMax[PRIMARY] === 0;
+  const plantedLegs = 2 * (planted.cases + matched.cases);
+  const plantedLegsRead = planted.legsExamined + matched.legsExamined;
+  const legCensusBoth = {
+    legsExamined: plantedLegsRead,
+    legsOffered: plantedLegs,
+    ecgLegsAbsent: planted.ecgLegsAbsent + matched.ecgLegsAbsent,
+    casesRefused: planted.casesRefused + matched.casesRefused,
+    ecgAbsentReasons: { ...planted.ecgAbsentReasons, ...matched.ecgAbsentReasons }
+  };
   const shippedStillAdds = matched.addedMax.current;
+  say(
+    `  legs · ${legCensusBoth.legsExamined} of ${legCensusBoth.legsOffered} read` +
+      ` · ${legCensusBoth.ecgLegsAbsent} ECG leg(s) refused` +
+      ` · ${legCensusBoth.casesRefused} case(s) the planter refused` +
+      (legCensusBoth.ecgLegsAbsent
+        ? ` · ${Object.entries(legCensusBoth.ecgAbsentReasons)
+            .map(([k, n]) => `${k}: ${n}`)
+            .join(' · ')}`
+        : '')
+  );
 
   if (has('--planted-only')) {
     /* A DIFFERENT GATE, because a verdict's criterion has to match the population it examined. The
@@ -550,8 +653,8 @@ async function main() {
        question is whether anything survives the widen at all. */
     const v = Verdict.make({
       gate: 'cvhr-edge-widen-planted',
-      status: neutralises ? 'PASS' : 'FAIL',
-      population: { checked: planted.cases + matched.cases, eligible: planted.cases + matched.cases, excluded: 0 },
+      status: matched.addedMax[PRIMARY] == null ? 'UNKNOWN' : neutralises ? (plantedLegsRead < plantedLegs ? 'SHORTFALL' : 'PASS') : 'FAIL',
+      population: { checked: plantedLegsRead, eligible: plantedLegs, excluded: plantedLegs - plantedLegsRead },
       criterion: { name: 'planted_events_added_max', threshold: 0, unit: 'events', direction: 'lte' },
       result: {
         plantedAddedMax: planted.addedMax,
@@ -561,12 +664,18 @@ async function main() {
         matchedAddedMax: matched.addedMax,
         matchedAsymMax: matched.asymMax,
         matchedUncontrolledHoles: matched.uncontrolled,
-        shippedRuleStillAdds: shippedStillAdds
+        shippedRuleStillAdds: shippedStillAdds,
+        plantedLegs: legCensusBoth
       },
       evidence: ['tools/cvhr-edge-widen.mjs'],
-      reason: neutralises
-        ? null
-        : `the widen does not neutralise the planted edge term under a phase-matched planter: a hole still adds up to ${matched.addedMax[PRIMARY]} event(s) the control does not have`,
+      reason:
+        matched.addedMax[PRIMARY] == null
+          ? `the phase-matched grid produced no readable leg over ${matched.cases} case(s), so nothing decided whether the widen neutralises the planted edge term`
+          : neutralises && plantedLegsRead < plantedLegs
+            ? `the widen neutralises the planted edge term on every one of ${plantedLegsRead} leg(s) that answered, and ${plantedLegs - plantedLegsRead} of ${plantedLegs} leg(s) did not answer`
+            : neutralises
+              ? null
+              : `the widen does not neutralise the planted edge term under a phase-matched planter: a hole still adds up to ${matched.addedMax[PRIMARY]} event(s) the control does not have`,
       producedBy: PRODUCED_BY
     });
     console.log(JSON.stringify(v, null, 2));
@@ -603,6 +712,15 @@ async function main() {
   const all = saved ? [] : inputs(tree, flat, popBefore.ok ? popBefore.nights : null);
   const limit = saved ? 0 : +arg('--limit', '0') || all.length;
   const take = saved ? (saved.rows || []).concat(saved.refused || []) : all.slice(0, limit);
+  /* ⚠️ THE POPULATION IS WHAT THE WALK FOUND, NOT WHAT `--limit` TOOK. The verdict used to publish
+     `eligible: take.length`, so a run over 5 streams with `--limit 3` read as a complete pass over
+     three — and the only sentence that named the found count went through `say`, which `--json`
+     silences. The streams the limit cut are eligible and unexamined, so they are `excluded` under
+     their own name beside the refusals. A re-aggregation from `--from` has no walk of its own, so
+     its found count is the saved rows it was handed. */
+  const streamsFound = saved ? take.length : all.length;
+  const cutByLimit = streamsFound - take.length;
+
   if (saved) say(`\n▸ phase 2 · cost — re-aggregated from ${from}: ${(saved.rows || []).length} night(s) measured, ${(saved.refused || []).length} refused`);
   else say(`\n▸ phase 2 · cost — ${take.length} optical stream(s) of ${all.length} found`);
   if (!saved && !all.length) {
@@ -675,6 +793,11 @@ async function main() {
   if (!rows.length) {
     status = 'NOT_RUN';
     reason = `every one of ${refused.length} stream(s) refused — no night was measured`;
+  } else if (matched.addedMax[PRIMARY] == null) {
+    /* The cost criterion below is about nights, and it is only meaningful once the planted grid has
+       shown the widen neutralises the artefact. A grid with no readable leg decided neither. */
+    status = 'UNKNOWN';
+    reason = `the phase-matched grid produced no readable leg over ${matched.cases} case(s), so the planted precondition for the cost criterion is undecided`;
   } else if (!neutralises) {
     status = 'FAIL';
     reason = `the widen does not neutralise the planted edge term under a phase-matched planter: a hole still adds up to ${matched.addedMax[PRIMARY]} event(s) the control does not have`;
@@ -696,6 +819,7 @@ async function main() {
     matchedAddedMax: matched.addedMax,
     matchedAsymMax: matched.asymMax,
     matchedUncontrolledHoles: matched.uncontrolled,
+    plantedLegs: legCensusBoth,
     shippedRuleStillAdds: shippedStillAdds,
     nights: rows.length,
     nightsWithHoles,
@@ -704,12 +828,15 @@ async function main() {
     lostPerHole: perHole,
     lostPctOfEvents: share,
     primary: PRIMARY,
-    maskSource: maskTally
+    maskSource: maskTally,
+    streamsFound,
+    streamsTaken: take.length,
+    cutByLimit
   };
   const v = Verdict.make({
     gate: 'cvhr-edge-widen',
     status,
-    population: { checked: rows.length, eligible: take.length, excluded: refused.length },
+    population: streamPopulation(streamsFound, take.length, rows.length, refused.length),
     criterion: { name: 'excluded_events_per_hole_mean', threshold: COST_CEIL, unit: 'events', direction: 'lte' },
     result,
     evidence: ['tools/cvhr-edge-widen.mjs', 'tools/cvhr-gap-edge.mjs'],
