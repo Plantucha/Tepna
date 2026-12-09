@@ -580,6 +580,8 @@
     "nEventsOffMaskOnSessions": 1,
     "residualAHIReason": null,
     "reraIndex": 0.16,
+    "reraIndexReason": null,
+    "reraIndexSource": "annotations",
     "periodicBreathingPct": 0,
     "periodicBreathingPctReason": null,
     "periodicBreathingPctReasonSet": null,

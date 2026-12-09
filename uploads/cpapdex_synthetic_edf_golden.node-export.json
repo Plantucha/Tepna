@@ -99,6 +99,8 @@
     "nEventsOffMaskOnSessions": 1,
     "residualAHIReason": null,
     "reraIndex": null,
+    "reraIndexReason": "rera-capability-unwitnessed",
+    "reraIndexSource": null,
     "periodicBreathingPct": 2.01,
     "periodicBreathingPctReason": null,
     "periodicBreathingPctReasonSet": null,
