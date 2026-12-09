@@ -188,13 +188,32 @@ const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 /* ── real corpus ───────────────────────────────────────────────────────── */
 
 /** Beat times from a node export's timeseries block, on the absolute floating timeline. */
-function loadBeats(path, key) {
-  if (!existsSync(path)) return null;
-  const d = JSON.parse(readFileSync(path, 'utf8'));
+/* 🔴 FOUR DIFFERENT ABSENCES READ AS ONE (Shrike report 474). A missing file and a file carrying an
+   empty timeseries answered alike, an absent `recording.startEpochMs` became absolute zero through
+   `|| 0` — which shifts one half of a pair off its true offset beyond the sweep's reach — and `ms`
+   was never checked, so an export with beat times and no intervals threw out of `mean()` and killed
+   the whole run. Each answer now names itself, and the caller tallies the reasons. */
+export function loadBeatsFrom(path, key, io = {}) {
+  const exists = io.existsSync || existsSync;
+  const read = io.readFileSync || readFileSync;
+  if (!exists(path)) return { beats: null, reason: 'no export file for this half of the pair' };
+  let d;
+  try {
+    d = JSON.parse(read(path, 'utf8'));
+  } catch (e) {
+    return {
+      beats: null,
+      reason: `the export is not readable JSON: ${String((e && e.message) || e)
+        .split('\n')[0]
+        .slice(0, 60)}`
+    };
+  }
   const p = d.timeseries && d.timeseries[key];
-  if (!p || !p.tSec || !p.tSec.length) return null;
-  const t0 = (d.recording && d.recording.startEpochMs) || 0;
-  return { t: p.tSec.map((s) => s * 1000 + t0), ms: p.ms };
+  if (!p || !p.tSec || !p.tSec.length) return { beats: null, reason: `the export carries no \`${key}\` beat timeseries` };
+  if (!Array.isArray(p.ms) || !p.ms.length) return { beats: null, reason: `the \`${key}\` timeseries carries beat times and no intervals` };
+  const t0 = d.recording == null ? null : d.recording.startEpochMs;
+  if (t0 == null) return { beats: null, reason: 'the export carries no recording start, so its beats have no absolute origin' };
+  return { beats: { t: p.tSec.map((s) => s * 1000 + t0), ms: p.ms }, reason: null };
 }
 
 /* Which trains to correlate. `optical` is the pair the brief's CONTROL table used;
@@ -227,13 +246,20 @@ function localCorrespondence(A, B, tol, blockMs, shiftMs) {
   const t1 = A[A.length - 1];
   const fracs = [];
   const pts = [];
+  let noLag = 0;
   for (let bs = t0; bs < t1; bs += blockMs) {
     const wb = A.filter((t) => t >= bs && t < bs + blockMs);
     if (wb.length < 60) continue;
     const fb = b.filter((t) => t >= bs - 4000 && t < bs + blockMs + 4000);
     if (fb.length < 60) continue;
+    /* 🔴 A BLOCK THAT MATCHED NOTHING MEASURED NO LAG (Shrike report 474, read 2026-12-09). `bl`
+       started at 0 and the search only assigns on `c > best`, so a block in which no shift produced
+       a single coincidence was pushed as a measured per-block lag of 0 ms. Zero sits in the middle
+       of the ±3000 ms window, so it read as a block with no relative drift, and every such block
+       then dragged the Theil-Sen drift and the published ppm toward zero. The coincidence FRACTION
+       of such a block is a real measurement and stays; the LAG is absent and travels as nothing. */
     let best = 0;
-    let bl = 0;
+    let bl = null;
     for (let tau = -3000; tau <= 3000; tau += 20) {
       const c = coincidence(wb, fb, tau, tol);
       if (c > best) {
@@ -242,7 +268,8 @@ function localCorrespondence(A, B, tol, blockMs, shiftMs) {
       }
     }
     fracs.push((100 * best) / wb.length);
-    pts.push([(bs - t0) / 60000, bl]);
+    if (bl == null) noLag++;
+    else pts.push([(bs - t0) / 60000, bl]);
   }
   if (!fracs.length) return null;
   const med = (a) => {
@@ -256,7 +283,16 @@ function localCorrespondence(A, B, tol, blockMs, shiftMs) {
       if (dx > 30) sl.push((pts[j][1] - pts[i][1]) / dx);
     }
   const driftMsPerMin = sl.length ? med(sl) : null;
-  return { blocks: fracs.length, median: med(fracs), best: Math.max(...fracs), driftMsPerMin, ppm: driftMsPerMin == null ? null : (driftMsPerMin / 60000) * 1e6 };
+  return {
+    blocks: fracs.length,
+    median: med(fracs),
+    best: Math.max(...fracs),
+    driftMsPerMin,
+    ppm: driftMsPerMin == null ? null : (driftMsPerMin / 60000) * 1e6,
+    lagBlocks: pts.length,
+    blocksNoLag: noLag,
+    slopePairs: sl.length
+  };
 }
 
 /**
@@ -323,14 +359,27 @@ function runDir(dir, which) {
   if (LOCAL) console.log('night          pair            whole-night   per-block   best     ppm   quotable' + (CONTROL ? '     control' : ''));
   else console.log('night          pair            meanRR   @lag0%   peak%   floor%   ratio   teeth   spacing (ms)');
   let seen = 0;
+  const loadSkips = {};
+  const printLoadSkips = () => {
+    const rows = Object.entries(loadSkips).sort((a, b) => b[1] - a[1]);
+    if (!rows.length) return;
+    console.log('  pairs that did not load, by reason:');
+    for (const [why, n] of rows) console.log(`    ${String(n).padStart(4)}  ${why}`);
+  };
   for (const night of nights) {
     const local = [];
     const before = seen;
     for (const key of pairs) {
       const P = PAIRS[key];
-      const A = loadBeats(join(dir, night, `${P.a[0]}_${night}.node-export.json`), P.a[1]);
-      const B = loadBeats(join(dir, night, `${P.b[0]}_${night}.node-export.json`), P.b[1]);
-      if (!A || !B) continue;
+      const ra = loadBeatsFrom(join(dir, night, `${P.a[0]}_${night}.node-export.json`), P.a[1]);
+      const rb = loadBeatsFrom(join(dir, night, `${P.b[0]}_${night}.node-export.json`), P.b[1]);
+      const A = ra.beats;
+      const B = rb.beats;
+      if (!A || !B) {
+        const why = ra.reason || rb.reason;
+        loadSkips[why] = (loadSkips[why] || 0) + 1; // absence-ok: a tally of refusal reasons starts at zero for a reason not yet seen
+        continue;
+      }
       seen++;
       const meanRR = mean(A.ms);
       const s = sweep(A.t, B.t, meanRR, TOL, SPAN_RR);
@@ -352,8 +401,12 @@ function runDir(dir, which) {
         ((100 * s.zero) / A.t.length).toFixed(1).padStart(8),
         ((100 * s.best.n) / A.t.length).toFixed(1).padStart(7),
         ((100 * s.floor) / A.t.length).toFixed(1).padStart(8),
-        (s.best.n / s.floor).toFixed(2).padStart(7),
-        String(s.teeth.length).padStart(7),
+        /* 🔴 A RATIO AGAINST A ZERO FLOOR IS NOT A NUMBER (Shrike report 474, extra). The chance
+           floor is built from the other train's own rate, so an empty or single-beat train gives
+           floor 0 and the printed ratio was `NaN`. It refuses by name instead. */
+        (s.floor > 0 ? (s.best.n / s.floor).toFixed(2) : 'refused').padStart(7),
+        /* A comb with no teeth is a comb test that did not run, which the bare 0 could not say. */
+        (s.teeth.length ? String(s.teeth.length) : '0 (none above chance)').padStart(7),
         '  ' + sp.join(' ')
       );
     }
@@ -374,7 +427,11 @@ function runDir(dir, which) {
   console.log(`  offered but not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
   if (!seen) {
     console.log('\n(no night carried both halves of the requested pair with a beat timeseries)');
-    return;
+    printLoadSkips();
+    /* 🔴 A NON-RESULT REPORTED AS SUCCESS (Shrike report 474). `runDir` returned undefined here and
+       the module ended, so the process exited 0 on the one path where nothing was measured. */
+    console.log('  Reporting FAILURE: nothing was measured.');
+    return false;
   }
   if (LOCAL) {
     /* `tallied` IS THE SUM OF THE THREE BINS ABOVE IT, so "of N night(s)" was a tautology: it could
@@ -400,12 +457,15 @@ function runDir(dir, which) {
     console.log('confounded with relative clock drift, which the ppm column quantifies. Compare each');
     console.log('row against its own CONTROL (partner shifted +1 h, identical per-block search) — the');
     console.log('gain has to survive that, or it is just the extra degrees of freedom.');
-    return;
+    printLoadSkips();
+    return true;
   }
   console.log(`\n${seen} row(s). Read the SPACING column: where it is ≈ meanRR the curve is a comb,`);
   console.log('and the offset is identifiable only modulo one beat. @lag0 is what a nearest-beat');
   console.log('matcher reports as "% corresponding" — it is the comb sampled at zero, nothing more.');
   console.log('A ratio near 1 means no beat sharing at all, and there the peak lag is pure noise.');
+  printLoadSkips();
+  return true;
 }
 
 /* The population verdict ALONE, over a synthetic offer: the per-night exports are gitignored and the
@@ -610,6 +670,46 @@ function selftest() {
     JSON.stringify(sample.population)
   );
 
+  /* ── report 474 · a block that matched nothing, and four absences that read as one ─────── */
+  /* A PAIR WHOSE EVERY BLOCK MATCHES NOTHING. Both trains run at 1000 ms and sit 510 ms apart,
+     while the sweep steps 20 ms and the window is ±1 ms, so no shift the search can take aligns a
+     single beat. The blocks are full, so the thin-block guard does not remove them: this is the
+     empty-coincidence block the old code published as a measured lag of 0 ms. */
+  const evenA = [];
+  for (let i = 0; i < 2400; i++) evenA.push(1e9 + i * 1000);
+  const evenB = evenA.map((x) => x + 510);
+  const none = localCorrespondence(evenA, evenB, 1, 5 * 60 * 1000, 0);
+  ok('a night whose every block matched nothing publishes no drift at all', none && none.ppm === null && none.driftMsPerMin === null, none ? `ppm ${none.ppm}, drift ${none.driftMsPerMin}` : 'null');
+  ok(
+    '…and it counts the blocks that measured no lag',
+    none && none.blocksNoLag === none.blocks && none.lagBlocks === 0,
+    none ? `${none.blocksNoLag} of ${none.blocks} blocks, ${none.lagBlocks} lag point(s)` : 'null'
+  );
+  ok('…while the measured 0 % coincidence is still reported', none && none.median === 0 && none.blocks > 0, none ? `median ${none.median} % over ${none.blocks} block(s)` : 'null');
+  ok('a pair that does share its beats still carries every block as a lag point', loc && loc.blocksNoLag === 0 && loc.lagBlocks === loc.blocks, loc ? `${loc.lagBlocks} of ${loc.blocks}` : 'null');
+  ok('…and its slope pairs are counted beside the drift', loc && loc.slopePairs > 0, loc ? `${loc.slopePairs} pair(s)` : 'null');
+
+  const io = (obj) => ({ existsSync: (f) => f in obj, readFileSync: (f) => obj[f] });
+  const fullExport = JSON.stringify({ recording: { startEpochMs: 1000 }, timeseries: { rr: { tSec: [1, 2], ms: [900, 900] } } });
+  ok(
+    'a complete export loads its beats on the absolute timeline',
+    loadBeatsFrom('a', 'rr', io({ a: fullExport })).beats.t[0] === 2000,
+    String(loadBeatsFrom('a', 'rr', io({ a: fullExport })).beats.t[0])
+  );
+  const absent = loadBeatsFrom('missing', 'rr', io({}));
+  ok('an absent file names itself', absent.beats === null && /no export file/.test(absent.reason), absent.reason);
+  const noSeries = loadBeatsFrom('a', 'rr', io({ a: JSON.stringify({ recording: { startEpochMs: 1 }, timeseries: {} }) }));
+  ok('a present export with no timeseries reads differently from an absent file', noSeries.beats === null && /no `rr` beat timeseries/.test(noSeries.reason), noSeries.reason);
+  const noMs = loadBeatsFrom('a', 'rr', io({ a: JSON.stringify({ recording: { startEpochMs: 1 }, timeseries: { rr: { tSec: [1, 2] } } }) }));
+  ok('beat times with no intervals refuse instead of throwing out of mean()', noMs.beats === null && /no intervals/.test(noMs.reason), noMs.reason);
+  const noStart = loadBeatsFrom('a', 'rr', io({ a: JSON.stringify({ timeseries: { rr: { tSec: [1, 2], ms: [900, 900] } } }) }));
+  ok('an absent recording start refuses rather than becoming absolute zero', noStart.beats === null && /no recording start/.test(noStart.reason), noStart.reason);
+  const badJson = loadBeatsFrom('a', 'rr', io({ a: '{' }));
+  ok('an unreadable export names the parse failure', badJson.beats === null && /not readable JSON/.test(badJson.reason), badJson.reason);
+
+  const emptyFloor = sweep([], [1000, 2000, 3000], 1000, 100, 3, 10);
+  ok('a sweep over no beat leaves a zero chance floor, which the table refuses to divide by', emptyFloor.floor === 0, `floor ${emptyFloor.floor}`);
+
   console.log(`\n${fail === 0 ? '✓' : '✗'} selftest — ${pass} passed, ${fail} failed`);
   return fail === 0;
 }
@@ -633,5 +733,6 @@ if (flag('--selftest')) {
     console.error(`beat-comb-analysis: --pair must be one of ${Object.keys(PAIRS).join(', ')}, all`);
     process.exit(2);
   }
-  runDir(dir, pair);
+  /* The status follows the measurement: a run that loaded no pair exits 1 (report 474). */
+  process.exit(runDir(dir, pair) ? 0 : 1);
 }
