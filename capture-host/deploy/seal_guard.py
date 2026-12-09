@@ -24,6 +24,20 @@ parses. The box-wide notes carry fixed bare names instead: `CLOCKSYNC.csv`, `STA
 06:10 on 2026-12-09, after every device had dropped its link (board 14430). An exclusion that named
 LINK and CLOCK alone would still have refused that morning.
 
+THE POPULATION IS THE NIGHT FOLDERS, which is `nightqc`'s own reach (2026-12-09, board 14462). The
+name rule above comes from `newest_data_mtime`, and that function reads ONE night folder with
+`os.listdir`. This guard walked the whole tree instead, so it judged the trees the box PULLS as well:
+`captures/cpap/` (2313 files), `captures/stored/` (183), `captures/cpap-ble/` (158) and
+`captures/cpap-spool/`. Measured on the box at 10:05 EST: the guard refused on
+`cpap-spool/cpap_spool_ledger.jsonl`. Its tag reads LEDGER, and the spool appends that line only after
+a round COMMITS. So the record of a finished transfer blocked the switch for the whole 15 min.
+
+A PULLED TREE HOLDS A COPY, and the source still holds the data. `nightarchive`'s own header says it
+of `stored/` and `cpap/`: they exist BECAUSE the live link is lossy, and the box reads them from
+device flash and from the card. An interrupted pull costs a retry. A live BLE stream has no source to
+re-read, so only a night folder can lose samples to a restart, and `diskguard.list_nights` is the one
+definition of one.
+
 ONE DELIBERATE DIFFERENCE FROM `nightqc.newest_data_mtime`, and it refuses rather than permits: an
 unreadable tree exits 3, never 0. The old guard sent its errors to /dev/null and read the empty
 result as a quiet box, so a permission fault on the captures tree armed the restart.
@@ -48,6 +62,7 @@ import time
 # imports sit beside the REAL file.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
+import diskguard  # noqa: E402
 import nightqc  # noqa: E402
 
 
@@ -68,22 +83,30 @@ def is_recording_name(fname: str) -> bool:
 def newest_recording(captures_dir: str, within_sec: float, _now=time.time) -> tuple[str, float] | None:
     """The first recording file written inside `within_sec`, with its age, or None if none is.
 
-    Only files at depth 2 or deeper count, which is the reach the shell guard had: a note sitting
-    directly in the captures root belongs to no night. Raises `TreeUnreadable` on any walk error."""
+    Reads the files of each NIGHT folder, which is the reach `nightqc.newest_data_mtime` has. See the
+    module docstring for why a pulled tree is outside that. Raises `TreeUnreadable` when the captures
+    root, or a night folder, or a file refuses to answer."""
     now = _now()
     root = os.path.abspath(captures_dir)
-
-    def boom(err: OSError) -> None:
-        raise TreeUnreadable(f"{getattr(err, 'filename', root)}: {err}")
-
-    for here, _dirs, files in os.walk(root, onerror=boom):
-        if os.path.abspath(here) == root:
-            continue  # depth 1 — the `-mindepth 2` the shell guard used
-        for f in files:
+    try:
+        os.listdir(root)
+    except OSError as e:
+        # The root is read for its READABILITY alone. `diskguard.list_nights` answers [] on an OSError,
+        # and [] here would read as a quiet box and arm the restart.
+        raise TreeUnreadable(f"{root}: {e}") from e
+    for night in diskguard.list_nights(root):
+        d = os.path.join(root, night)
+        try:
+            names = os.listdir(d)
+        except OSError as e:
+            raise TreeUnreadable(f"{d}: {e}") from e
+        for f in names:
             if not is_recording_name(f):
                 continue
-            p = os.path.join(here, f)
+            p = os.path.join(d, f)
             try:
+                if not os.path.isfile(p):
+                    continue  # a DIRECTORY spelled like a stream dates no night, as in `newest_data_mtime`
                 age = now - os.path.getmtime(p)
             except OSError as e:
                 raise TreeUnreadable(f"{p}: {e}") from e
