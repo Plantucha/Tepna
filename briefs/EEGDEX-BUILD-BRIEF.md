@@ -111,6 +111,27 @@ EEGDSP = {
 - **Contact/quality:** Mind Monitor exposes a Horseshoe/HSI contact indicator — gate epochs on it;
   surface `contactPct`. Off-head spans → `null` stage, not fabricated.
 
+### 4a. The scored domain, and the posterior floor (DXS-1a, 2026-12-09)
+
+**The node declares no in-bed window.** The scored domain is the recording the reader hands it. An epoch
+recorded outside the domain the model was fit on still reaches the stager, and the fit answers a
+posterior there as it does anywhere. No quality gate refuses such an epoch, because it is signal:
+`epochBands` refuses a flat or a railed run only.
+
+**`opts.minPosterior` is the floor, and it ships OFF.** Its default is `null`, which refuses
+nothing, so no published figure moves. An epoch whose largest posterior falls under a floor the
+caller sets reads `stage: null` with `absentReason: 'ambiguous-posterior'`. The absence is the
+STAGE: `conf` and `deepScore` survive, because they are the posterior the fit really answered, and
+nulling them would hide the measurement that explains the refusal. A floor that is not `null` must
+be a finite number in (0, 1]; any other value refuses the night as `bad-posterior-floor` rather
+than disabling itself, because a silent fallback to OFF would read as a night nothing refused.
+
+**A low posterior says this model named no class. It never says the wearer left the bed.** The
+out-of-bed detector is DXS-1b, and it waits on a judge set the owner names. The floor VALUE waits
+on the same set and on a stamped pre-statement: turning it on moves SE, Wake % and the total sleep
+time, and `EEGDex Reference.html` states that on each of those figures. The test sets the floor;
+no shipped surface does (Kestrel's routing, board #14347, over the sizing in board #14342).
+
 ---
 
 ## 5. Cohort integration — the synthetic EEG lane

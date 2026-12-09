@@ -890,7 +890,41 @@
       reasons = [],
       stageErr = null,
       fs2 = null;
-    if (opts.stages) {
+    /* ── DXS-1a · THE POSTERIOR FLOOR, AND IT SHIPS OFF ──────────────────────────────────────
+       `opts.minPosterior` is the smallest posterior this node will publish a stage over. Its
+       default is `null`, which is OFF: no night this page scores today moves, because the floor
+       no caller sets refuses nothing. Kestrel's routing (#14347) holds it there until a stamped
+       pre-statement and a judge set the owner names exist, for the reason the sizing gave — the
+       refusal moves SE, Wake % and the total sleep time, and an unjudged value would move them
+       on every reader's night. The test sets the floor; this file never does.
+
+       WHAT THE FLOOR IS FOR. The fit answers a posterior over its own classes for every epoch it
+       scores, including an epoch outside the domain it was fit on. An out-of-bed epoch is still
+       signal, so no quality gate here refuses it, and the argmax of a flat posterior then reads
+       as a measured stage. A floor converts that into `stage: null` with a named reason.
+
+       WHAT IT IS NOT. It is not an out-of-bed detector, and it may not be read as one. A low
+       posterior says this model named no class, never that the subject left the bed. The detector
+       is DXS-1b, and it stays blocked on the same judge set.
+
+       WHY THE POSTERIOR SURVIVES THE REFUSAL. The absence is the STAGE. `conf` and `deepScore`
+       are the posterior the fit really answered, so nulling them would hide the measurement that
+       explains the refusal. A reader sees `stage: null`, `absentReason: 'ambiguous-posterior'`
+       and the posterior that fell short, together.
+
+       AN INVALID FLOOR REFUSES THE NIGHT rather than disabling itself. A silent fallback to OFF
+       would make a caller that asked for a floor read as a night nothing refused, which is the
+       §∅ defect this unit exists to remove. The floor must be a finite number in (0, 1]. */
+    var postFloor = opts.minPosterior == null ? null : opts.minPosterior;
+    var floorBad = postFloor != null && !(typeof postFloor === 'number' && isFinite(postFloor) && postFloor > 0 && postFloor <= 1);
+    if (floorBad) {
+      for (i = 0; i < nEp; i++) {
+        stages.push(null);
+        confs.push(null);
+        deeps.push(null);
+        reasons.push('bad-posterior-floor');
+      }
+    } else if (opts.stages) {
       for (i = 0; i < nEp; i++) {
         var gv = opts.stages[i];
         var gs = gv && typeof gv === 'object' ? gv.stage : gv;
@@ -938,6 +972,19 @@
              "no deep sleep here". */
           deeps.push(ep && kDeep >= 0 && ep.posterior && typeof ep.posterior[kDeep] === 'number' ? +ep.posterior[kDeep].toFixed(4) : null);
           reasons.push(ep && ep.stage == null ? ep.reason : null);
+        }
+        /* THE FLOOR RUNS AFTER THE POSTERIOR, over the fit's answer alone. `opts.stages` is the
+           simulator's plan rather than a measurement, and it carries no posterior of its own, so
+           a floor may not refuse it: a plan that names a class never claimed a probability.
+           An epoch the evaluator already refused keeps the reason it already has. */
+        if (postFloor != null) {
+          for (i = 0; i < nEp; i++) {
+            if (stages[i] == null || confs[i] == null) continue;
+            if (confs[i] < postFloor) {
+              stages[i] = null;
+              reasons[i] = 'ambiguous-posterior';
+            }
+          }
         }
       }
     } else {

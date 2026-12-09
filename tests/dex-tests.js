@@ -71122,6 +71122,147 @@
       T.eq('CONTROL · a rate below the line cannot see it, so the share is null and not 0', D.epochMainsShare(night(0, 0), 0, 30 * 100, 100), null);
       T.eq('CONTROL · a rate that holds both lines measures a share', typeof D.epochMainsShare(night(0, 0), 0, SPE, FS), 'number');
     });
+    /* DXS-1a (Kestrel #14347, sizing #14342) · THE POSTERIOR FLOOR. The fit answers a posterior for
+       every epoch it scores, including an epoch outside the domain it was fit on. An out-of-bed
+       epoch is signal, so no quality gate refuses it, and the argmax of a flat posterior then reads
+       as a measured stage. A floor turns that into `stage: null` with `ambiguous-posterior`.
+
+       THE FLOOR SHIPS OFF. Its default is null, and this group is the only place that sets it, so
+       no published number moves. The floor VALUE waits on a stamped pre-statement and a judge set
+       the owner names, and DXS-1b, the out-of-bed detector, waits on the same set.
+
+       THE FLOOR THIS GROUP SETS IS READ OFF THE NIGHT, never hardcoded. It takes the posteriors the
+       shipped model really answered over the simulator's night and picks a value strictly between
+       the smallest and the largest. Both arms are then asserted non-empty, so neither the refusal
+       nor the control can pass over an empty set. */
+    group('EEGDex DXS-1a — a posterior under the floor refuses the stage and keeps the posterior', 'eegdex-dsp · absence · posterior-floor', function (T) {
+      var D = env.EEGDSP;
+      if (!D || typeof D.analyze !== 'function' || typeof D.genOvernight !== 'function' || !env.stageModel) {
+        T.ok('EEGDSP.analyze, genOvernight and the shipped model are available', false, 'not loaded');
+        return;
+      }
+      var M = env.stageModel;
+      /* 180 epochs clears the 160-epoch whole-night floor both engines defend. */
+      var gen = D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
+      var rec = { eeg: gen.samples || gen.eeg, fs: gen.fs, t0Ms: gen.t0Ms, devMs0: 0 };
+      function run(o) {
+        return D.analyze(rec, o);
+      }
+      var off = run({ model: M });
+      T.ok('the night scored with the floor OFF', !off.err && !!off.hypnogram && off.hypnogram.length > 10, String(off.err || 'no hypnogram'));
+      if (off.err || !off.hypnogram) return;
+
+      var confs = off.hypnogram
+        .map(function (h) {
+          return h.stage != null && typeof h.conf === 'number' ? h.conf : null;
+        })
+        .filter(function (c) {
+          return c != null;
+        });
+      T.ok('the shipped model answered a posterior on the scored epochs', confs.length > 10, 'only ' + confs.length + ' epoch(s) carried a conf');
+      if (confs.length < 11) return;
+      var lo = Math.min.apply(null, confs),
+        hi = Math.max.apply(null, confs);
+      T.ok('ANTI-VACUITY · the posteriors are not all one value, so a floor can separate them', hi > lo, 'every conf read ' + lo);
+      if (!(hi > lo)) return;
+      var floor = (lo + hi) / 2;
+      var belowOff = confs.filter(function (c) {
+        return c < floor;
+      }).length;
+      T.ok('ANTI-VACUITY · the floor has epochs under it', belowOff > 0, 'no epoch sat under the chosen floor');
+      T.ok('ANTI-VACUITY · and epochs at or over it', confs.length - belowOff > 0, 'every epoch sat under the chosen floor');
+
+      // ── THE FLOOR OFF IS THE CONTROL: no epoch carries the new reason ──
+      T.eq('CONTROL · with no floor the new reason never appears', off.absentReasons['ambiguous-posterior'] || 0, 0);
+
+      // ── THE FLOOR ON ──
+      var on = run({ model: M, minPosterior: floor });
+      T.ok('the night still scored with the floor ON', !on.err && !!on.hypnogram, String(on.err || 'no hypnogram'));
+      if (on.err || !on.hypnogram) return;
+      T.eq('every epoch under the floor refuses, and the tally counts exactly those', on.absentReasons['ambiguous-posterior'] || 0, belowOff);
+      var refused = on.hypnogram.filter(function (h) {
+        return h.absentReason === 'ambiguous-posterior';
+      });
+      T.eq(
+        'a refused epoch publishes no stage',
+        refused.filter(function (h) {
+          return h.stage != null;
+        }).length,
+        0
+      );
+      /* THE ABSENCE IS THE STAGE, NOT THE MEASUREMENT. Nulling `conf` would hide the posterior that
+         explains the refusal, and it is a number the fit really answered. */
+      T.eq(
+        '…and it KEEPS the posterior that fell short',
+        refused.filter(function (h) {
+          return typeof h.conf !== 'number';
+        }).length,
+        0
+      );
+      T.eq(
+        '…every kept posterior is really under the floor',
+        refused.filter(function (h) {
+          return !(h.conf < floor);
+        }).length,
+        0
+      );
+      T.eq(
+        '…and it keeps the deep score beside it',
+        refused.filter(function (h) {
+          return h.deepScore === undefined;
+        }).length,
+        0
+      );
+      /* CONTROL · A CLEAN EPOCH STILL SCORES. Kestrel's routing names this as an acceptance item. */
+      var kept = on.hypnogram.filter(function (h) {
+        return h.stage != null;
+      });
+      T.eq('CONTROL · an epoch at or over the floor still scores', kept.length, confs.length - belowOff);
+      T.eq(
+        'CONTROL · …and every one of them reads at or over the floor',
+        kept.filter(function (h) {
+          return !(h.conf >= floor);
+        }).length,
+        0
+      );
+      T.eq(
+        'CONTROL · the floor refuses nothing else: no other reason gained an epoch',
+        Object.keys(on.absentReasons)
+          .filter(function (k) {
+            return k !== 'ambiguous-posterior' && (on.absentReasons[k] || 0) !== (off.absentReasons[k] || 0);
+          })
+          .join(','),
+        ''
+      );
+
+      /* A GIVEN SERIES IS A PLAN, NOT A MEASUREMENT. It carries no posterior of its own, so a floor
+         may not refuse it — a plan that names a class never claimed a probability. */
+      var plan = off.hypnogram.map(function (h) {
+        return h.stage;
+      });
+      var given = run({ stages: plan, minPosterior: floor });
+      T.eq('a given series is never refused by the floor', given.absentReasons['ambiguous-posterior'] || 0, 0);
+
+      /* AN INVALID FLOOR REFUSES THE NIGHT rather than disabling itself. A silent fallback to OFF
+         would make a caller that asked for a floor read as a night nothing refused. */
+      var bad = [0, -0.1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '0.5', true];
+      for (var b = 0; b < bad.length; b++) {
+        var r = run({ model: M, minPosterior: bad[b] });
+        T.eq('an invalid floor refuses the night by name: ' + String(bad[b]), (r.absentReasons || {})['bad-posterior-floor'] || 0, off.hypnogram.length);
+        T.eq(
+          '…and it names no stage anywhere: ' + String(bad[b]),
+          (r.hypnogram || []).filter(function (h) {
+            return h.stage != null;
+          }).length,
+          0
+        );
+      }
+      /* THE EDGES OF THE LEGAL RANGE. A floor of 1 is legal and refuses every posterior under a
+         certainty the fit never reaches; it is not an invalid value. */
+      var atOne = run({ model: M, minPosterior: 1 });
+      T.eq('a floor of 1 is legal, not invalid', (atOne.absentReasons || {})['bad-posterior-floor'] || 0, 0);
+      T.ok('…and it refuses every posterior under 1', (atOne.absentReasons || {})['ambiguous-posterior'] >= belowOff, String((atOne.absentReasons || {})['ambiguous-posterior']));
+    });
     /* RL-2 · row `2026-12-05-two-nodes-promise-a-lossless-re-load-they-never-built`, EEGDex leg. The
        node wrote a `ganglior.node-export` and read none back. `EEGDSP.loadOwnExport` is the CPAPDex
        pattern of SELF-INGEST-FOLLOWUPS-2026-07-03: detect, refuse a foreign node by name, hand the
