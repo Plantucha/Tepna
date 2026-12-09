@@ -232,7 +232,8 @@ def _box(tmp_path, *, journal="seal: ARMED — box vigil, keyId 1", poller=True,
     app = root / "capture-host"
     (app / "deploy").mkdir(parents=True)
     (app / "systemd").mkdir()
-    os.symlink(os.path.join(HERE, "deploy", "seal_config.py"), app / "deploy" / "seal_config.py")
+    for h in ("seal_config.py", "seal_guard.py"):
+        os.symlink(os.path.join(HERE, "deploy", h), app / "deploy" / h)
     for u in ("tepna-seal-audit.service", "tepna-seal-audit.timer"):
         os.symlink(os.path.join(HERE, "systemd", u), app / "systemd" / u)
     (app / "sealbox.py").write_text("# stub\n")
@@ -360,3 +361,140 @@ def test_no_word_from_the_daemon_is_unconfirmed_never_a_pass(tmp_path):
     env, _calls, _cfg = _box(tmp_path, journal="tepna: something else")
     r = _enable(env)
     assert r.returncode == 7 and "UNCONFIRMED" in r.stdout
+
+
+# ── deploy/seal_guard.py — the guard asks about DEVICE DATA ───────────────────────────────────────
+#
+# Board 14422 (muse, from the owner's 05:40 run of 2026-12-09): the night ended 05:08, every device
+# had disconnected, and `find -mindepth 2 -mmin -15` still refused because `rssi_poller` appends a
+# LINK provenance row every 25 to 50 s. These tests pin the three halves of the fix:
+#   · the box's own sidecars never count, and the SET comes from `writers`, not from a copy here;
+#   · doubt refuses — an unparseable name and an unreadable tree both keep the switch shut;
+#   · the recording verdict is exit 4, so a traceback's exit 1 cannot wear its message.
+
+import nightqc  # noqa: E402
+import writers  # noqa: E402
+
+import seal_guard as sg  # noqa: E402
+
+
+def test_every_shared_sidecar_tag_reads_as_not_a_recording():
+    for tag in writers.NOT_DEVICE_DATA_TAGS:
+        assert not sg.is_recording_name(f"Tepna_20261209051321_{tag}.csv"), tag
+    for suf in nightqc._STREAM_SIDECAR_SUFFIXES:
+        name = f"Polar_VeritySense_AAAA_20261209051321_PPG{suf}.txt"
+        assert not sg.is_recording_name(name), name
+
+
+def test_every_fixed_bare_name_the_box_writes_reads_as_not_a_recording():
+    """Board 14430: `CLOCKSYNC.csv` changed at 06:10, after every device had dropped its link.
+
+    A bare name carries no stamp and no stream, so `parse_capture_name` refuses it. That is the
+    whole rule here, and it covers the box-wide notes that no tag list names."""
+    for name in (writers.CLOCKSYNC_NAME, "STALLS.jsonl", "QC-SUMMARY.json", "OXYLIFE.csv", "notes"):
+        assert not sg.is_recording_name(name), name
+
+
+def test_the_writers_own_spelling_of_a_stream_reads_as_a_recording():
+    import datetime
+
+    started = datetime.datetime(2026, 12, 9, 5, 13, 21)
+    name = writers.capture_filename("Polar", "VeritySense", "AAAA", started, "ppg")
+    assert sg.is_recording_name(name), name
+    assert sg.is_recording_name("H10_ECG.txt")
+    assert sg.is_recording_name("Polar_VeritySense_AAAA_20261209051321_PPG.txt")
+
+
+def test_the_0610_writers_of_2026_12_09_leave_the_night_settled(tmp_path):
+    """The morning Wren measured: a fresh CLOCKSYNC row and two RADIOCLOCK rows, no device linked."""
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    (night / writers.CLOCKSYNC_NAME).write_text("host,dev\n")
+    for dev in ("AAAA", "BBBB"):
+        (night / f"Polar_VeritySense_{dev}_20261209051321_RADIOCLOCK.csv").write_text("0\n")
+    old = night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt"
+    old.write_text("x\n")
+    os.utime(old, (1_700_000_000, 1_700_000_000))
+    assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+def test_a_fresh_sidecar_row_leaves_the_night_settled(tmp_path):
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    (night / "Tepna_20261209051321_LINK.csv").write_text("connected=0\n")
+    (night / "STALLS.jsonl").write_text("{}\n")
+    old = night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt"
+    old.write_text("x\n")
+    os.utime(old, (1_700_000_000, 1_700_000_000))
+    assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+def test_a_fresh_stream_file_is_found_with_its_age(tmp_path):
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    fresh = night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt"
+    fresh.write_text("x\n")
+    hit = sg.newest_recording(str(tmp_path), 900.0)
+    assert hit is not None
+    path, age = hit
+    assert path == str(fresh) and 0.0 <= age < 60.0
+
+
+def test_a_file_in_the_captures_root_belongs_to_no_night(tmp_path):
+    (tmp_path / "README.txt").write_text("x\n")
+    assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="as root every directory lists")
+def test_an_unreadable_night_refuses_instead_of_reading_quiet(tmp_path):
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
+    night.chmod(0o000)
+    try:
+        with pytest.raises(sg.TreeUnreadable):
+            sg.newest_recording(str(tmp_path), 900.0)
+    finally:
+        night.chmod(0o755)
+
+
+def test_a_file_that_cannot_be_stat_ed_refuses(tmp_path, monkeypatch):
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
+
+    def boom(_p):
+        raise OSError("EIO")
+
+    monkeypatch.setattr(sg.os.path, "getmtime", boom)
+    with pytest.raises(sg.TreeUnreadable):
+        sg.newest_recording(str(tmp_path), 900.0)
+
+
+def test_main_names_every_verdict_and_keeps_4_for_the_recording(tmp_path, capsys):
+    assert sg.main([]) == 2 and "usage:" in capsys.readouterr().out
+    assert sg.main([str(tmp_path), "soon"]) == 2
+    assert "number of minutes" in capsys.readouterr().out
+
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    (night / "Tepna_20261209051321_LINK.csv").write_text("connected=0\n")
+    assert sg.main([str(tmp_path), "15"]) == 0
+    out = capsys.readouterr().out
+    assert "no DEVICE-CAPTURE file changed in the last 15 min" in out and "LINK" in out
+
+    (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
+    assert sg.main([str(tmp_path), "15"]) == 4, "4, never 1: an uncaught exception already owns 1"
+    assert "RECORDING IN PROGRESS" in capsys.readouterr().out
+
+    assert sg.main([str(tmp_path / "nowhere"), "15"]) == 3
+    assert "CANNOT BE READ" in capsys.readouterr().out
+
+
+def test_a_post_night_LINK_HEARTBEAT_no_longer_blocks_the_switch(tmp_path):
+    env, calls, cfg = _box(tmp_path)
+    (tmp_path / "captures" / "2026-11-29" / "Tepna_20261129051321_LINK.csv").write_text("connected=0\n")
+    r = _enable(env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert yaml.safe_load(cfg.read_text())["seal"]["enabled"] is True
+    assert calls.read_text().count("systemctl restart tepna-capture.service") == 1

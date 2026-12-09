@@ -70,7 +70,7 @@ say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 say "1/6  pre-flight — every input, named when it is absent"
 fail=0
-for p in "$CONFIG" "$PY" "$APP/deploy/seal_config.py" "$APP/sealbox.py" \
+for p in "$CONFIG" "$PY" "$APP/deploy/seal_config.py" "$APP/deploy/seal_guard.py" "$APP/sealbox.py" \
          "$APP/systemd/tepna-seal-audit.service" "$APP/systemd/tepna-seal-audit.timer" "$CAPTURES"; do
   if [ -e "$p" ]; then echo "  ✓ $p"; else echo "  ✗ ABSENT: $p"; fail=1; fi
 done
@@ -81,14 +81,22 @@ else
 fi
 [ "$fail" = 0 ] || { echo "  Nothing was changed."; exit 3; }
 
-say "2/6  the recording guard — no capture file changed in the last ${GUARD_MIN} min"
-busy=$(find "$CAPTURES" -mindepth 2 -type f -mmin "-$GUARD_MIN" -print -quit 2>/dev/null)
-if [ -n "$busy" ]; then
-  echo "  ✗ RECORDING IN PROGRESS — $busy changed within ${GUARD_MIN} min."
-  echo "    A restart now would cost that recording. Nothing was changed. Run it again after the night closes."
+say "2/6  the recording guard — no DEVICE-CAPTURE file changed in the last ${GUARD_MIN} min"
+# The old guard here was `find "$CAPTURES" -mindepth 2 -type f -mmin -15`, which counts ANY file. The
+# box appends a LINK provenance row every 25 to 50 s while a post-night session stays open, so the
+# owner's 05:40 run of 2026-12-09 refused 32 min after the last sample (board 14422). `seal_guard.py`
+# reads the one definition of device data the night's QC and the retention pass share: a name parses
+# as a capture name and no sidecar tag claims it. LINK, CLOCK, RADIOCLOCK and the bare CLOCKSYNC.csv
+# all fail that test (board 14430). An unreadable tree exits non-zero rather than reading as quiet.
+"$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN"; rc=$?
+if [ "$rc" != 0 ]; then
+  if [ "$rc" = 4 ]; then
+    echo "    A restart now would cost that recording. Nothing was changed. Run it again after the night closes."
+  else
+    echo "    The guard could not prove the box is quiet (exit $rc), so nothing was changed."
+  fi
   exit 5
 fi
-echo "  ✓ no capture file changed since $(date -d "-$GUARD_MIN min" '+%H:%M' 2>/dev/null || echo "${GUARD_MIN} min ago")"
 
 say "3/6  seal.enabled: true in $CONFIG"
 if [ "$DRY" = 1 ]; then
