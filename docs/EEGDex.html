@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="14958b48e964" data-compute-hash="6f71975d2aa1">
+<html lang="en" data-manifest-hash="2306724546b1" data-compute-hash="6f71975d2aa1">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-2Lue4YEOn+cNifzjPOFDr9PBYP6IU16ZxhEOanFxepk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4Dk/VnCnqvLqRFAsefvxYVrWZYTPkiqgX37Rj4+R8BY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-2Lue4YEOn+cNifzjPOFDr9PBYP6IU16ZxhEOanFxepk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-EP0IhnKNKrk/1/9n0Vd7qP+f0oH8b/BMOrCdtqisrP4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-UA8acfbKPhhV3JBlmiNVsFnpxvYMPSgnVdL/vRk9zb4=' 'sha256-VyN2Lh4/UcV2nyzlXm/ipV2TwbGPUi+ctbi7MPUnYZ0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.9.0</title>
@@ -15845,12 +15845,30 @@ __exports.EEGDSP = window.EEGDSP;
      An engine the summary does not name reads `model`, never a guess at one of the two. */
   var ENGINE_WORD = { formula: 'fitted formula', net: 'fitted net' };
 
+  /* THE RELEASED NAME OF A SHIPPED MODEL, FIRST ON THE LINE. The digest the strip prints is the pin
+     of the lab file the model was converted from, and no reader can fetch that file. A model that a
+     public release holds is named by its release name and the digest of the released file, so a
+     reader can check the strip against the release. The key is the model id AND the lab pin, so a
+     file that carries the id over other weights gets no release name. The record behind the entry is
+     tests/vectors/eegdex-klimbat-small-net.json: every weight equal after rounding to 6 significant
+     digits. The release manifest of Klimbat v0.1.0 to v0.3.0 states the file digest. */
+  var RELEASED = {
+    'eeg-net-f6g-mix-2026-11-28|e88c37c57400bbe1': { name: 'Klimbat eeg-small-net', fileSha16: '2139b6f9cea09149' }
+  };
+
+  function releasedAs(src) {
+    return (src && src.id && src.sha16 && RELEASED[src.id + '|' + src.sha16]) || null;
+  }
+
   function modelLine(summary) {
     var src = summary && summary.stageSource;
     if (!src) return 'this summary names no stage source';
     if (src.kind === 'given') return 'the stage series was supplied to this node, which measured none of it';
     if (src.kind !== 'model') return 'no model file reached this node' + (src.err && src.err !== 'no model file reached this node' ? ' — ' + src.err : '');
-    return (ENGINE_WORD[src.engine] || 'model') + ' ' + (src.id || 'unnamed') + ' · file ' + (src.sha16 || 'hash absent');
+    var rel = releasedAs(src);
+    var own = (ENGINE_WORD[src.engine] || 'model') + ' ' + (src.id || 'unnamed');
+    if (rel) return rel.name + ' · released file ' + rel.fileSha16 + ' · ' + own + ', its weights rounded to 6 digits';
+    return own + ' · file ' + (src.sha16 || 'hash absent');
   }
 
   function hypnoHtml(summary, truth) {
@@ -17120,6 +17138,7 @@ __exports.EEGDSP = window.EEGDSP;
     SUMMARY_SLOTS: SUMMARY_SLOTS,
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
+    RELEASED: RELEASED,
     hypPer: hypPer,
     hypModal: hypModal,
     archHtml: archHtml,
