@@ -53,7 +53,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
+import { gitCommitOf, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
+import { writeRootOrDie } from './write-root.mjs';
 
 const TOOL = 'tools/lomb-share-profile.mjs';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -149,12 +150,39 @@ export function summarise(rows) {
         /* The SPREAD is this instrument's own resolution. A delta no larger than it is unresolved,
            so the overhead leg below reports the number and says whether the run could see it. */
         spreadMs: spread(r.map((x) => x.totalMs)),
-        sharePctSpread: perRunShares.length > 1 ? spread(perRunShares) : null
+        sharePctSpread: perRunShares.length > 1 ? spread(perRunShares) : null,
+        /* ∅ 467.3 — the transforms the arm's share actually rests on, and the refusals beside them. */
+        spectraMeasured: median(r.map((x) => (x.spectrum ? x.spectrum.measured : null))),
+        spectraRefused: median(r.map((x) => (x.spectrum ? x.spectrum.refused : null))),
+        spectrumReasons: [...new Set(r.flatMap((x) => (x.spectrum ? Object.keys(x.spectrum.reasons) : [])))],
+        specWindows: median(r.map((x) => (x.spectrum ? x.spectrum.windows : null))),
+        specRefusedWindows: median(r.map((x) => (x.spectrum ? x.spectrum.refusedWindows : null)))
       };
     }
     if (Object.keys(per).length) out[node] = per;
   }
   return out;
+}
+
+/**
+ * PURE. The cross-realm equality control. One digest per node is agreement; two is a split.
+ *
+ * The control REFUSES rather than reports: two digests for one node mean the wrapper moved that
+ * node's own numbers, so every share the run measured is a share of a different computation.
+ *
+ * @param {Array<{node: string, digest: string}>} rows the completed arms
+ * @param {string[]} keys the nodes this run asked for
+ * @returns {{digests: Record<string, string[]>, digestSplit: string[]}}
+ */
+export function digestControl(rows, keys) {
+  const digests = {};
+  const digestSplit = [];
+  for (const k of keys) {
+    const set = new Set(rows.filter((x) => x.node === k).map((x) => x.digest));
+    if (set.size) digests[k] = [...set];
+    if (set.size > 1) digestSplit.push(`${k}: ${[...set].join(' vs ')}`);
+  }
+  return { digests, digestSplit };
 }
 
 /** The verdict fields. `meds` from summarise(); `pop` the child-run population. */
@@ -178,17 +206,50 @@ export function decide(meds, pop) {
       instrumentOverheadMs: clean && main ? +(main.totalMs - clean.totalMs).toFixed(1) : null,
       /* A wrapper cost smaller than the arms' own spread is UNRESOLVED, not absent (§∅). */
       instrumentOverheadResolved: clean && main && clean.spreadMs != null && main.spreadMs != null ? Math.abs(main.totalMs - clean.totalMs) > Math.max(main.spreadMs, clean.spreadMs) : null,
+      productPathRuns: main ? main.runs : null,
+      productPathSpectraMeasured: main ? main.spectraMeasured : null,
+      productPathSpectraRefused: main ? main.spectraRefused : null,
+      productPathSpectrumReasons: main ? main.spectrumReasons : null,
+      productPathSpecWindows: main ? main.specWindows : null,
+      productPathSpecRefusedWindows: main ? main.specRefusedWindows : null,
       productPathSharePctSpread: main ? main.sharePctSpread : null,
       productPathSpreadMs: main ? main.spreadMs : null,
       peakRssMB: main ? main.peakRssMB : null
     };
   }
   const ecg = nodes.ecg ? nodes.ecg.productPathSharePct : null;
-  if (pop.checked === 0 || ecg == null) {
+  if (pop.checked === 0) {
     return {
       status: 'NOT_RUN',
       reason: pop.reason || 'no product-path arm completed, so the revisit condition was not examined on either node',
       result: null
+    };
+  }
+  /* ∅ 467.2 — THE REASON NAMES WHAT WAS ABSENT. With `--only ppg` the PPG arms complete and the rows
+     are there, so "no product-path arm completed" was false on a run that measured what it was asked
+     to measure. A run that examined something and still cannot decide is UNKNOWN, and UNKNOWN keeps
+     the result it did measure (verdict.js: only NOT_RUN owes a null one). */
+  if (ecg == null) {
+    const examined = Object.keys(nodes).join(' and ') || 'no node';
+    return {
+      status: 'UNKNOWN',
+      reason: pop.reason || `the run profiled ${examined}, and the revisit condition is pre-stated on the ECG node's product path, which carries no share here`,
+      result: { nodes, criterion: CRITERION }
+    };
+  }
+  /* ∅ 467.3 — a share over a transform that produced nothing decides nothing. `lombCalls` was
+     published here and never read, so a refused spectrum reached the criterion as a cheap hotspot. */
+  const em = nodes.ecg;
+  const noTransform = em.lombCalls === 0 || (em.productPathSpectraMeasured != null && em.productPathSpectraMeasured === 0);
+  if (noTransform) {
+    const why =
+      em.lombCalls === 0
+        ? 'the ECG product path called lombScargle 0 times'
+        : `every spectral block of the ECG product path refused (${(em.productPathSpectrumReasons || []).join('; ') || 'no reason given'})`;
+    return {
+      status: 'UNKNOWN',
+      reason: `${why}, so the ${ecg} % share is the cost of a transform that produced no band, and it cannot decide the revisit condition`,
+      result: { nodes, criterion: CRITERION }
     };
   }
   const met = ecg >= CRITERION.threshold;
@@ -329,6 +390,38 @@ export function realmShim(g) {
   return g;
 }
 
+/* ∅ 467.3 — A TIMED CALL IS NOT A MEASURED TRANSFORM. `lombScargle` refuses under 12 accepted
+   intervals and returns null bands, and a long record with no scored window refuses too. The wrapper
+   still times that refusal and still counts the call, so `lombMs` became a few hundredths of a percent
+   of the compute and the share published a hotspot figure over a transform that produced nothing.
+   The census reads the export's own spectral blocks, which already name their refusal, so the decision
+   below can tell a cheap transform from one that never ran. */
+export function spectrumCensus(out) {
+  const blocks = [];
+  const walk = (o, depth) => {
+    if (!o || typeof o !== 'object' || depth > 6) return;
+    if (!Array.isArray(o) && typeof o.method === 'string' && /lomb/i.test(o.method)) blocks.push(o);
+    for (const v of Array.isArray(o) ? o : Object.values(o)) if (v && typeof v === 'object') walk(v, depth + 1);
+  };
+  walk(out, 0);
+  let measured = 0;
+  let refused = 0;
+  const reasons = {};
+  let windows = null;
+  let refusedWindows = null;
+  for (const b of blocks) {
+    if (Number.isFinite(b.totalPower)) measured++;
+    else {
+      refused++;
+      const k = typeof b.bandsAbsentReason === 'string' && b.bandsAbsentReason ? b.bandsAbsentReason : 'no reason given';
+      reasons[k] = (reasons[k] || 0) + 1; // absence-ok: a tally seeded at zero for a reason not yet counted, never a measured value
+    }
+    if (Number.isFinite(b.windows)) windows = (windows == null ? 0 : windows) + b.windows;
+    if (Number.isFinite(b.refusedWindows)) refusedWindows = (refusedWindows == null ? 0 : refusedWindows) + b.refusedWindows;
+  }
+  return { blocks: blocks.length, measured, refused, reasons, windows, refusedWindows };
+}
+
 /** A small, cheap cross-realm equality read: the top-level finite numbers of the output. */
 export function scalarDigest(out) {
   const pick = [];
@@ -396,6 +489,7 @@ function childRun(key, realm, nightPath) {
       peakRssMB: +(process.resourceUsage().maxRSS / 1024).toFixed(1),
       scalars: dig.n,
       digest: dig.sha,
+      spectrum: spectrumCensus(out),
       bytes: fs.statSync(nightPath).size
     })}\n`
   );
@@ -419,13 +513,12 @@ function main() {
   const runs = Math.max(1, Number(arg('--runs', DEFAULT_RUNS)) || DEFAULT_RUNS);
   const only = arg('--only', null);
   const keys = only ? [only] : Object.keys(NODES);
-  const commit = (() => {
-    try {
-      return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim().slice(0, 8);
-    } catch {
-      return null;
-    }
-  })();
+  /* A null commit owes a reason of its own (verdict.js: `producedBy.commit is null without
+     producedBy.commitReason`). A bare catch returned null and the run then exited 2 on its own
+     object, so the read goes through the shared one that names why. */
+  const head = gitCommitOf(REPO);
+  const commit = head.commit;
+  const commitReason = head.reason;
 
   const nights = {};
   const missing = [];
@@ -470,14 +563,17 @@ function main() {
   };
   const corpusPopulation = populationVerdict(popBefore, snapshotEntries(popRoot, { list: listCaptureFiles, unit: 'records' }), { tool: TOOL, evidence: [TOOL] });
   const d = decide(summarise(rows), pop);
-  const digests = {};
-  for (const k of keys) {
-    const set = new Set(rows.filter((x) => x.node === k).map((x) => x.digest));
-    if (set.size) digests[k] = [...set];
-  }
+  const { digests, digestSplit } = digestControl(rows, keys);
+  /* A node whose digests split did not compute one thing, so no share of it decides anything. */
+  const split = digestSplit.length
+    ? {
+        status: 'UNKNOWN',
+        reason: `the transformed and clean arms produced different output digests (${digestSplit.join('; ')}), so the arms did not compute the same thing and no share of them decides the revisit condition`
+      }
+    : null;
   const v = Verdict.make({
     gate: 'lomb-share-profile',
-    status: d.status,
+    status: split ? split.status : d.status,
     scope: 'internal',
     population: { checked: pop.checked, eligible: pop.eligible, excluded: pop.excluded },
     criterion: {
@@ -487,20 +583,21 @@ function main() {
     },
     /* NOT_RUN carries `result: null` (verdict.js): nothing was examined, so the run wrapper has nothing to report. */
     result:
-      d.status === 'NOT_RUN'
+      (split ? split.status : d.status) === 'NOT_RUN'
         ? null
         : {
             ...d.result,
             runs,
             realms: [...REALMS],
             outputDigests: digests,
+            outputDigestSplit: digestSplit.length ? digestSplit : null,
             corpusPopulation,
             refusals,
             note: "the `clean` arm carries no transform, so `instrumentOverheadPct` is the wrapper's own measured cost rather than an assumption; the `vm` arm is §0's inflation control"
           },
     evidence: [TOOL, 'briefs/PROFILED-HOTSPOTS-CI-AND-DSP-2026-07-12-BRIEF.md', 'ecgdex-dsp.js', 'ppgdex-dsp.js'],
-    reason: d.reason,
-    producedBy: { tool: TOOL, commit }
+    reason: split ? split.reason : d.reason,
+    producedBy: commit == null ? { tool: TOOL, commit: null, commitReason } : { tool: TOOL, commit }
   });
   /* `validate` answers `{ ok, errors, checked }`, so a `.length` read of it is always `undefined`
      and the guard below only fires when written on `ok`. */
@@ -511,12 +608,22 @@ function main() {
   }
   const text = `${JSON.stringify(v, null, 1)}\n`;
   const w = arg('--write', null);
-  if (w) fs.writeFileSync(path.join(REPO, w), text);
+  /* The write belongs to the checkout the caller stands in, which a worktree makes a different tree
+     from this tool's own. `writeRootOrDie` refuses on a disagreement and names both. */
+  if (w) fs.writeFileSync(path.join(writeRootOrDie(import.meta.url), w), text);
   if (has('--json') || w) process.stdout.write(text);
   if (!has('--json')) {
     for (const [k, n] of Object.entries(d.result ? d.result.nodes : {})) {
+      /* ∅ 467.2 — the share is a median over `runs` of ONE night per node, and its own spread is in
+         the same object. The human line published neither, so "18 examined" was the only figure a
+         reader saw for a share measured on two recordings. */
       console.error(
         `${k}: product path ${n.productPathSharePct} % (claimed ${n.claimedPct} %) · vm realm ${n.vmRealmSharePct} % · realm inflation ${n.realmInflation}× · ${n.lombCalls} calls · ${n.productPathTotalMs} ms`
+      );
+      console.error(
+        `  over ${n.productPathRuns == null ? 'n/a' : n.productPathRuns} run(s) of 1 night (${n.night}) · share spread ${n.productPathSharePctSpread == null ? 'n/a (one run)' : `${n.productPathSharePctSpread} pp`}` +
+          ` · spectra ${n.productPathSpectraMeasured == null ? 'n/a' : n.productPathSpectraMeasured} measured, ${n.productPathSpectraRefused == null ? 'n/a' : n.productPathSpectraRefused} refused` +
+          (n.productPathSpectrumReasons && n.productPathSpectrumReasons.length ? ` (${n.productPathSpectrumReasons.join('; ')})` : '')
       );
     }
     console.error(
@@ -590,6 +697,52 @@ function selftest() {
   const nothing = decide({}, { checked: 0, eligible: 6, excluded: 6, reason: 'the corpus holds no night' });
   ok('an unexamined run is NOT_RUN and never a 0 % share', nothing.status === 'NOT_RUN' && nothing.reason === 'the corpus holds no night', nothing.status);
   ok('an unexamined run carries a null result, as verdict.js requires', nothing.result === null, JSON.stringify(nothing.result));
+
+  /* ∅ 467.3 · the share must rest on a transform that produced a band. */
+  const measuredOut = { hrv: { frequency: { method: 'Lomb–Scargle', totalPower: 4200, windows: 7, refusedWindows: 1 } } };
+  const refusedOut = {
+    hrv: { frequency: { method: 'Lomb–Scargle', totalPower: null, bandsAbsentReason: 'fewer than 12 accepted intervals (4) — the series cannot be transformed', windows: 0, refusedWindows: 9 } }
+  };
+  const cm = spectrumCensus(measuredOut);
+  ok('a spectral block with a finite total power counts as measured', cm.measured === 1 && cm.refused === 0, `${cm.measured}/${cm.refused}`);
+  ok('the census carries the window population of the block it read', cm.windows === 7 && cm.refusedWindows === 1, `${cm.windows}/${cm.refusedWindows}`);
+  const cr = spectrumCensus(refusedOut);
+  ok('a refused block counts as refused and keeps its own reason', cr.refused === 1 && Object.keys(cr.reasons)[0].startsWith('fewer than 12'), JSON.stringify(cr.reasons));
+  ok('a census over an export with no spectral block reports 0 blocks, not a measured one', spectrumCensus({ a: 1 }).blocks === 0, spectrumCensus({ a: 1 }).blocks);
+  ok('an absent window count stays null, never 0', spectrumCensus({ hrv: { frequency: { method: 'Lomb-Scargle', totalPower: 10 } } }).windows === null, 'zero');
+
+  const refusedRows = rows.map((r) => (r.realm === 'clean' ? r : { ...r, lombMs: 3, spectrum: spectrumCensus(refusedOut) }));
+  const refusedMeds = summarise(refusedRows);
+  ok(
+    'the arm carries the transforms its share rests on',
+    refusedMeds.ecg.main.spectraMeasured === 0 && refusedMeds.ecg.main.spectraRefused === 1,
+    `${refusedMeds.ecg.main.spectraMeasured}/${refusedMeds.ecg.main.spectraRefused}`
+  );
+  const over = decide(refusedMeds, { checked: 3, eligible: 3, excluded: 0 });
+  ok('a share over a refused transform decides nothing and is never a SHORTFALL', over.status === 'UNKNOWN', over.status);
+  ok('the refusal reason names the band reason the node gave', /fewer than 12 accepted intervals/.test(over.reason), over.reason);
+  ok(
+    'an undecided run keeps the result it did measure',
+    over.result != null && over.result.nodes.ecg.productPathSharePct === 0.29,
+    JSON.stringify(over.result && over.result.nodes.ecg.productPathSharePct)
+  );
+  const uncalled = decide(summarise(rows.map((r) => (r.realm === 'main' ? { ...r, lombCalls: 0, lombMs: 0 } : r))), { checked: 3, eligible: 3, excluded: 0 });
+  ok('a product path that called the transform 0 times decides nothing', uncalled.status === 'UNKNOWN' && /0 times/.test(uncalled.reason), uncalled.status);
+
+  /* ∅ 467.2 · a run that measured one node cannot report that no arm completed. */
+  const ppgOnly = decide(summarise(rows.map((r) => ({ ...r, node: 'ppg' }))), { checked: 3, eligible: 3, excluded: 0 });
+  ok('a run that profiled one node is UNKNOWN, never a NOT_RUN that says no arm completed', ppgOnly.status === 'UNKNOWN', ppgOnly.status);
+  ok('the reason names the node the run did profile', /profiled ppg/.test(ppgOnly.reason) && !/no product-path arm completed/.test(ppgOnly.reason), ppgOnly.reason);
+  ok('the run count rides beside the share', hot.result.nodes.ecg.productPathRuns === 2, hot.result.nodes.ecg.productPathRuns);
+
+  /* The cross-realm control refuses rather than publishing two digests for one node. */
+  const agree = digestControl(rows, ['ecg']);
+  ok('one digest per node is agreement, and nothing is flagged', agree.digestSplit.length === 0 && agree.digests.ecg.length === 1, JSON.stringify(agree.digestSplit));
+  const split = digestControl(
+    rows.map((r) => (r.realm === 'clean' ? { ...r, digest: 'b' } : r)),
+    ['ecg']
+  );
+  ok('two digests for one node are a split the control names', split.digestSplit.length === 1 && /a vs b/.test(split.digestSplit[0]), JSON.stringify(split.digestSplit));
 
   ok('a basename no corpus can hold is not found', findNight('lomb-share-no-such-night.txt') === null, 'found');
 
