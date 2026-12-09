@@ -441,28 +441,53 @@ export function agreementPairs(nights, beats) {
       const rr = (ba.rrMs + bb.rrMs) / 2;
       const dFloor = fb.floorMs - fa.floorMs;
       const dBeat = bb.beatMs - ba.beatMs;
+      const dis = reduceModRR(dFloor - dBeat, rr);
+      /* ⚠️ `reduceModRR` RETURNS null WHERE THE RR IS NOT POSITIVE, and `Math.abs(null)` is 0 — so a
+         pair with NO computable disagreement used to enter the deciding median as perfect agreement.
+         The median of the absolute disagreements is the one figure the criterion turns on, so an
+         incomputable pair leaves it and is named in `excluded` with the quantities it did have. */
+      if (dis == null) {
+        excluded.push({
+          pair: `${a}/${b}`,
+          reason: `no computable disagreement: the mean RR of the two nights is ${rr} ms, and a modulo needs a positive one`,
+          floorMoveMs: dFloor,
+          beatMoveMs: dBeat,
+          rrMs: rr
+        });
+        continue;
+      }
       pairs.push({
         pair: `${a}/${b}`,
         floorMoveMs: dFloor,
         beatMoveMs: dBeat,
         rrMs: rr,
-        disagreementMs: reduceModRR(dFloor - dBeat, rr)
+        disagreementMs: dis
       });
     }
   }
-  return { pairs, excluded };
+  /* THE NIGHT POPULATION THE MEDIAN CAME FROM. The pair population is a pair count, and a reader
+     asking "how many nights did this median come from" could not answer it off this object. */
+  const withBoth = all.filter((d) => fm.has(d) && bm.has(d));
+  return { pairs, excluded, nights: { union: all.length, withFloorOffset: fm.size, withBeatOffset: bm.size, withBoth: withBoth.length } };
 }
 
-export function agreementVerdict({ pairs, excluded }, { tool = 'tools/pat-floor-offset.mjs', evidence = ['tools/pat-floor-offset.mjs'], at = undefined, commit = undefined } = {}) {
-  const abs = pairs.map((p) => Math.abs(p.disagreementMs));
+export function agreementVerdict({ pairs, excluded, nights = null }, { tool = 'tools/pat-floor-offset.mjs', evidence = ['tools/pat-floor-offset.mjs'], at = undefined, commit = undefined } = {}) {
+  /* THE GUARD IS HERE AS WELL AS AT THE SOURCE, because this function is exported and a caller that
+     builds its own pair list must not be able to put an absent disagreement into the median. */
+  const usable = pairs.filter((p) => Number.isFinite(p.disagreementMs));
+  const unusable = pairs.filter((p) => !Number.isFinite(p.disagreementMs)).map((p) => ({ ...p, reason: 'the pair carries no computable disagreement, so it decides nothing about the median' }));
+  const allExcluded = excluded.concat(unusable);
+  const abs = usable.map((p) => Math.abs(p.disagreementMs));
   const med = median(abs);
   let status, reason;
-  if (!pairs.length) {
+  if (!usable.length) {
     status = 'NOT_RUN';
-    reason = 'no night carries both a floor offset and a beat offset, so no pair was examined';
-  } else if (pairs.length < MIN_PAIRS) {
+    reason = pairs.length
+      ? `${pairs.length} pair(s) were offered and none carries a computable disagreement, so the median examined nothing`
+      : 'no night carries both a floor offset and a beat offset, so no pair was examined';
+  } else if (usable.length < MIN_PAIRS) {
     status = 'UNDERPOWERED';
-    reason = `${pairs.length} pair(s) against a floor of ${MIN_PAIRS}; the median disagreement reads ${med.toFixed(1)} ms and decides nothing`;
+    reason = `${usable.length} pair(s) against a floor of ${MIN_PAIRS}; the median disagreement reads ${med.toFixed(1)} ms and decides nothing`;
   } else if (med <= DISAGREE_MAX_MS) {
     status = 'PASS';
     reason = null;
@@ -473,11 +498,11 @@ export function agreementVerdict({ pairs, excluded }, { tool = 'tools/pat-floor-
   return makeVerdict({
     gate: 'pat-floor-offset',
     status,
-    population: { checked: pairs.length, eligible: pairs.length + excluded.length, excluded: excluded.length },
+    population: { checked: usable.length, eligible: usable.length + allExcluded.length, excluded: allExcluded.length },
     criterion: { name: 'floor_beat_disagreement_median_abs', threshold: DISAGREE_MAX_MS, unit: 'ms', direction: 'lte' },
     /* The contract refuses a NOT_RUN that carries a result: nothing was examined, so nothing was
        measured, and an empty pair list is not a measurement of zero. */
-    result: status === 'NOT_RUN' ? null : { medianAbsDisagreementMs: med, pairs, excludedPairs: excluded },
+    result: status === 'NOT_RUN' ? null : { medianAbsDisagreementMs: med, pairs: usable, excludedPairs: allExcluded, nights },
     evidence,
     reason,
     tool,
@@ -594,40 +619,112 @@ export function nightReport(dir) {
     }
   segments.sort((a, b) => b.overlapH - a.overlapH);
   /* A NAMED DISAGREEMENT, not a silent one. */
-  const clock = {
-    aclSpanH: perFile.reduce((a, f) => Math.max(a, f.aclSpanH ?? 0), 0),
+  const clock = clockSummary(perFile);
+  const seams = seamSummary(perFile, keys);
+  return { files: read, rows, used, clock, seams, lines, refusals, segments, segRefusals };
+}
+
+/* ⚠️ THE RUN USED TO FALL OFF THE END OF THE SCRIPT, so a FAIL, an UNDERPOWERED and a NOT_RUN all
+   exited 0 and a CI consumer of a FAIL saw success. The sibling deciders in this tree encode the
+   status: a decided miss is 1, and a run that decided nothing is 2 — distinct, because a caller
+   that cannot tell a miss from a non-run cannot act on either. */
+export function exitFor(status) {
+  if (status === 'PASS' || status === 'NOT_APPLICABLE') return 0;
+  if (status === 'FAIL' || status === 'SHORTFALL') return 1;
+  return 2;
+}
+
+/* The night's clock summary over its sidecars, as its own function so a selftest can hand it a
+   headerless night. A NIGHT WHOSE SIDECARS SHOWED NO HEADER HAS NO SPAN, and the `?? 0` this
+   replaces reported one of 0 h: the maximum is taken over the files that DID name a span. */
+export function clockSummary(perFile) {
+  return {
+    aclSpanH: perFile.reduce((a, f) => (f.aclSpanH != null && (a == null || f.aclSpanH > a) ? f.aclSpanH : a), null),
     civilPairs: perFile.reduce((a, f) => a + f.civilPairs, 0),
     skewMoved: perFile.reduce((a, f) => a + f.civilSkewMoved, 0),
     skewExtremeS: perFile.reduce((a, f) => (Math.abs(f.civilSkewExtremeS) > Math.abs(a) ? f.civilSkewExtremeS : a), 0),
     civilBackSteps: perFile.reduce((a, f) => a + f.civilBackSteps, 0)
   };
-  const seams = seamSummary(perFile, keys);
-  return { files: read, rows, used, clock, seams, lines, refusals, segments, segRefusals };
 }
 
 /* ── THE BEAT SIDE ───────────────────────────────────────────────────────────────────────────────
    `tools/pat-host-offset.mjs --scan --json` writes one FLAT row per (night, window). A night's beat
    offset is the median of its windows, and the half-spread rides along as the scatter a reader needs
    to size the disagreement against. */
-export function readBeats(path) {
-  const j = JSON.parse(readFileSync(path, 'utf8'));
+/* ⚠️ `bestOffsetModRR` IS A PHASE, NOT A LENGTH. The producer wraps it into [0, RR), so two windows
+   of one night that sit either side of the wrap — 10 ms and 990 ms at RR 1000 — have a LINEAR median
+   of 500 ms and a linear spread of 980 ms, where the phase difference between them is 20 ms. The
+   level feeds `dBeat` into `reduceModRR` and on into the deciding median, so a linear statistic over
+   it is a wrong level, not a cosmetic one. This file already owns the right reduction for a
+   DIFFERENCE (`reduceModRR`); these two give the same treatment to the LEVEL.
+
+   The circular median is the candidate phase that minimises the sum of circular distances. Over the
+   windows of one night the count is small, so each observed phase is tried as the candidate — which
+   is the discrete circular median, and it needs no iteration to converge. */
+export function circDist(a, b, rr) {
+  if (!(rr > 0)) return null;
+  const d = Math.abs((((a - b) % rr) + rr) % rr);
+  return Math.min(d, rr - d);
+}
+export function circMedian(xs, rr) {
+  if (!xs.length || !(rr > 0)) return null;
+  let best = null,
+    bestCost = Infinity;
+  for (const c of xs) {
+    let cost = 0;
+    for (const x of xs) cost += circDist(x, c, rr);
+    if (cost < bestCost || (cost === bestCost && best != null && c < best)) {
+      bestCost = cost;
+      best = c;
+    }
+  }
+  return ((best % rr) + rr) % rr;
+}
+/* The scatter is the widest circular distance between any two windows, which is what "how far apart
+   do this night's windows sit" means on a circle. One window has no pair, so the spread is `null`:
+   a single window gives no evidence of scatter, and a `0` there reads as perfect agreement. */
+export function circSpread(xs, rr) {
+  if (xs.length < 2 || !(rr > 0)) return null;
+  let w = 0;
+  for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) w = Math.max(w, circDist(xs[i], xs[j], rr));
+  return w;
+}
+
+export function groupScanRows(rows) {
   const by = new Map();
-  for (const r of j.rows || []) {
-    if (!Number.isFinite(r.bestOffsetModRR) || !Number.isFinite(r.medRRms)) continue;
+  const dropped = new Map();
+  for (const r of rows) {
+    if (!Number.isFinite(r.bestOffsetModRR) || !Number.isFinite(r.medRRms)) {
+      if (r && r.night != null) dropped.set(r.night, (dropped.get(r.night) || 0) + 1); // absence-ok: a tally seeded at zero for a night not yet counted, never a measured value
+      continue;
+    }
     if (!by.has(r.night)) by.set(r.night, { offs: [], rrs: [] });
     const g = by.get(r.night);
     g.offs.push(r.bestOffsetModRR);
     g.rrs.push(r.medRRms);
   }
+  return { by, dropped };
+}
+
+export function readBeats(path) {
+  const j = JSON.parse(readFileSync(path, 'utf8'));
+  const by = new Map();
+  /* A DROPPED WINDOW IS COUNTED, PER NIGHT. The filter below admits a row only where both the offset
+     and the RR are finite, and a night that lost most of its windows used to read as a night that
+     only had few. The count travels on the row so the printer and the JSON both carry it. */
+  const { by: grouped, dropped } = groupScanRows(j.rows || []);
+  for (const [k, v] of grouped) by.set(k, v);
   return [...by.entries()]
-    .map(([night, g]) => ({
-      night,
-      beatMs: median(g.offs),
-      rrMs: median(g.rrs),
-      windows: g.offs.length,
-      spreadMs: g.offs.length > 1 ? Math.max(...g.offs) - Math.min(...g.offs) : 0
-    }))
+    .map(([night, g]) => beatRow(night, g.offs, g.rrs, dropped.get(night) || 0)) // absence-ok: a night the filter never dropped from carries no entry, so zero is the count and not a measurement
     .sort((a, b) => (a.night < b.night ? -1 : 1));
+}
+
+/* The per-night reduction is its own function so a selftest can reach it: the defect this replaces
+   was the CHOICE of statistic at the call site, and a leg over `circMedian` alone would pass over a
+   call site that went back to the linear one. */
+export function beatRow(night, offs, rrs, windowsDropped = 0) {
+  const rr = median(rrs);
+  return { night, beatMs: circMedian(offs, rr), rrMs: rr, windows: offs.length, windowsDropped, spreadMs: circSpread(offs, rr) };
 }
 
 /* ── SELFTEST ────────────────────────────────────────────────────────────────────────────────────
@@ -842,6 +939,84 @@ export function selftest() {
   const s3 = seamSummary([mk(false)], nul);
   ok(s3.marked === false && s3.keysSplitBySeam === 0, `an unstamped night reads false and splits no key (got ${s3.keysSplitBySeam})`);
 
+  /* 13 — AN ABSENT DISAGREEMENT IS NOT PERFECT AGREEMENT. `reduceModRR` refuses a non-positive RR,
+     and `Math.abs(null)` is 0, so such a pair used to enter the deciding median as a 0 ms. */
+  ok(reduceModRR(40, 0) === null, 'a modulo over a zero RR refuses rather than returning a number');
+  const zeroRr = agreementPairs(
+    [
+      { night: 'a', floorMs: 0 },
+      { night: 'b', floorMs: 400 }
+    ],
+    [
+      { night: 'a', beatMs: 0, rrMs: 0 },
+      { night: 'b', beatMs: 0, rrMs: 0 }
+    ]
+  );
+  ok(zeroRr.pairs.length === 0, 'a pair with no computable disagreement never reaches the pair list');
+  ok(zeroRr.excluded.length === 1 && /no computable disagreement/.test(zeroRr.excluded[0].reason), 'it is excluded under a reason that names what was absent');
+  const vz = agreementVerdict(zeroRr);
+  ok(vz.status === 'NOT_RUN' && vz.result === null, 'and the verdict refuses rather than passing on a median of 0 ms');
+  /* The same guard inside the verdict, for a caller that builds its own pair list. */
+  const vHand = agreementVerdict({
+    pairs: [
+      { pair: 'a/b', disagreementMs: null },
+      { pair: 'a/c', disagreementMs: 4 },
+      { pair: 'b/c', disagreementMs: 6 },
+      { pair: 'a/d', disagreementMs: 8 }
+    ],
+    excluded: []
+  });
+  ok(vHand.population.checked === 3 && vHand.population.excluded === 1, 'a hand-built pair list has its absent disagreement excluded, not medianed');
+  ok(vHand.result.medianAbsDisagreementMs === 6, `the median is over the three pairs that answered (got ${vHand.result.medianAbsDisagreementMs})`);
+  ok(vHand.population.checked + vHand.population.excluded === vHand.population.eligible, 'CONTROL: the population still closes');
+  ok(zeroRr.nights.withBoth === 2 && zeroRr.nights.union === 2, 'the night population the median came from travels on the pair object');
+
+  /* 14 — THE BEAT LEVEL IS A PHASE. Two windows either side of the wrap have a linear median of
+     500 ms at RR 1000, where the phase between them is 20 ms. */
+  ok(circDist(10, 990, 1000) === 20, 'the circular distance across the wrap is the short way round');
+  ok(circDist(10, 510, 1000) === 500, 'and the antipode is half a cycle, whichever way it is read');
+  ok(circMedian([10, 990], 1000) === 10 || circMedian([10, 990], 1000) === 990, 'the circular median of a wrapped pair is one of the two, never the 500 ms midpoint');
+  ok(median([10, 990]) === 500, 'CONTROL: the linear median of the same pair is the 500 ms this fix removes');
+  ok(circMedian([100, 110, 120], 1000) === 110, 'CONTROL: away from the wrap the circular median is the ordinary one');
+  ok(circSpread([10, 990], 1000) === 20, 'the circular spread of the wrapped pair is 20 ms, where the linear one reads 980');
+  ok(circSpread([10], 1000) === null, 'one window gives no scatter, so the spread is absent rather than 0 ms');
+  ok(circMedian([], 1000) === null && circMedian([10], 0) === null, 'CONTROL: no window, or no RR, and the level refuses');
+  ok(circDist(10, 990, 0) === null, 'CONTROL: a distance needs a positive cycle');
+
+  /* 15 — THE CALL SITE TAKES THE CIRCULAR STATISTIC, not only the module that owns one. */
+  const wrapRow = beatRow('n1', [10, 990], [1000, 1000], 2);
+  ok(wrapRow.beatMs === 10 || wrapRow.beatMs === 990, `the night's level is one of its windows, not their linear midpoint (got ${wrapRow.beatMs})`);
+  ok(wrapRow.spreadMs === 20, `the night's scatter is the circular one (got ${wrapRow.spreadMs})`);
+  ok(wrapRow.windows === 2 && wrapRow.windowsDropped === 2, 'the row carries the windows it used and the windows the filter dropped');
+  ok(beatRow('n2', [10], [1000]).spreadMs === null, 'a one-window night reports no scatter rather than 0 ms');
+  ok(beatRow('n3', [], []).beatMs === null && beatRow('n3', [], []).rrMs === null, 'CONTROL: a night with no readable window reports no level and no RR');
+
+  /* 16 — THE FILTER THAT DROPS A SCAN ROW SAYS HOW MANY IT DROPPED. A night that lost most of its
+     windows used to read as a night that only had few. */
+  const gs = groupScanRows([
+    { night: 'n1', bestOffsetModRR: 10, medRRms: 1000 },
+    { night: 'n1', bestOffsetModRR: NaN, medRRms: 1000 },
+    { night: 'n1', bestOffsetModRR: 20, medRRms: null },
+    { night: 'n2', bestOffsetModRR: 30, medRRms: 900 }
+  ]);
+  ok(gs.by.get('n1').offs.length === 1, 'the group keeps only the rows whose offset and RR are both finite');
+  ok(gs.dropped.get('n1') === 2, `and it counts the two it dropped (got ${gs.dropped.get('n1')})`);
+  ok(!gs.dropped.has('n2'), 'CONTROL: a night that lost nothing carries no dropped count');
+  ok(groupScanRows([]).by.size === 0 && groupScanRows([]).dropped.size === 0, 'CONTROL: no row, no group and no drop');
+
+  /* 17 — A NIGHT WHOSE SIDECARS NAMED NO SPAN HAS NO SPAN. */
+  const noHdr = [{ aclSpanH: null, civilPairs: 0, civilSkewMoved: 0, civilSkewExtremeS: 0, civilBackSteps: 0 }];
+  ok(clockSummary(noHdr).aclSpanH === null, 'an all-headerless night reports no acl span, where a 0 h reads as a measured one');
+  const oneHdr = noHdr.concat([{ aclSpanH: 7.5, civilPairs: 2, civilSkewMoved: 1, civilSkewExtremeS: -3, civilBackSteps: 1 }]);
+  ok(clockSummary(oneHdr).aclSpanH === 7.5, 'and the span is the widest of the files that did name one');
+  ok(clockSummary(oneHdr).civilPairs === 2 && clockSummary(oneHdr).civilBackSteps === 1, 'CONTROL: the counted fields still sum across the files');
+  ok(clockSummary([]).aclSpanH === null, 'CONTROL: no sidecar at all, and the span is absent');
+
+  /* 18 — THE CORPUS RUN ENCODES ITS STATUS. */
+  ok(exitFor('PASS') === 0 && exitFor('NOT_APPLICABLE') === 0, 'a pass and an inapplicable criterion leave with 0');
+  ok(exitFor('FAIL') === 1 && exitFor('SHORTFALL') === 1, 'a decided miss leaves with 1, where it used to leave with 0');
+  ok(exitFor('UNDERPOWERED') === 2 && exitFor('NOT_RUN') === 2 && exitFor('UNKNOWN') === 2, 'a run that decided nothing leaves with 2, so a caller can tell it from a miss');
+
   console.log(`all ${n} selftests passed`);
   return n;
 }
@@ -917,7 +1092,13 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     }
     if (beats.length) {
       console.log('\nbeat offsets (median over scored windows):');
-      for (const b of beats) console.log(`  ${b.night} beat=${b.beatMs.toFixed(0)} ms RR=${b.rrMs.toFixed(0)} ms windows=${b.windows} spread=${b.spreadMs.toFixed(0)} ms`);
+      /* An absent spread prints as its absence, because `0 ms` reads as windows that agree. */
+      for (const b of beats)
+        console.log(
+          `  ${b.night} beat=${b.beatMs == null ? 'n/a' : b.beatMs.toFixed(0) + ' ms'} RR=${b.rrMs == null ? 'n/a' : b.rrMs.toFixed(0) + ' ms'} windows=${b.windows}` +
+            (b.windowsDropped ? ` (+${b.windowsDropped} dropped for a non-finite offset or RR)` : '') +
+            ` spread=${b.spreadMs == null ? 'n/a — one window gives no scatter' : b.spreadMs.toFixed(0) + ' ms'}`
+        );
     }
     for (const p of agreement.pairs)
       console.log(`\n${p.pair}: floor moved ${p.floorMoveMs.toFixed(2)} ms, beats moved ${p.beatMoveMs.toFixed(0)} ms mod RR ${p.rrMs.toFixed(0)} — disagreement ${p.disagreementMs.toFixed(1)} ms`);
@@ -932,4 +1113,8 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     console.log('POPULATION ' + JSON.stringify(population));
     printVerdict(verdict);
   }
+  /* ⚠️ THE RUN USED TO FALL OFF THE END OF THE SCRIPT, so a FAIL, an UNDERPOWERED and a NOT_RUN all
+     exited 0 and a CI consumer of a FAIL saw success. The sibling deciders in this tree encode the
+     status, and so does this one: a decided miss is 1, a run that decided nothing is 2. */
+  process.exitCode = exitFor(verdict.status);
 }
