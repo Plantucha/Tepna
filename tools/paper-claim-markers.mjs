@@ -135,9 +135,14 @@ const META_RE = /<p class="meta"[^>]*>([\s\S]*?)<\/p>/g;
 const PRODUCER_RE = /(?:Analysis(?:\s+tools?)?|Benchmark harness)\s*:/i;
 const SEPARATOR_RE = /\u00b7|&middot;/;
 const PRODUCER_CODE_RE = /<code>([^<]+)<\/code>/g;
-/* The suite's own CLAIM grammar (`tests/run-tests.mjs`), matching the bare and the sourced form alike:
-   either one gives the number a name a resolver can read, which is what the row counts. */
+/* EVERY marker the page carries, bare or sourced. This half COUNTS nothing on its own: the suite
+   resolves the sourced form alone, so a bare marker is read below as a marker that binds nothing.
+   Row 2026-12-08-paper-claim-markers-a-bare-claim-marker-unmarks-a-paper. */
 const CLAIM_RE = /CLAIM\s+([A-Za-z][A-Za-z0-9_]*)\s*=\s*(-?\d+(?:\.\d+)?)/g;
+/* The RESOLVABLE form, copied term for term from the suite's `CLAIM_FROM` (`tests/run-tests.mjs`).
+   The marker names the committed artifact and the key inside it, so one generic checker reads it. A
+   marker with no `FROM` names no artifact, and no resolver anywhere reads it. */
+const CLAIM_FROM_RE = /CLAIM\s+([A-Za-z][A-Za-z0-9_]*)\s*=\s*(-?\d+(?:\.\d+)?)\s+FROM\s+([^\s#`]+)#([A-Za-z0-9_./-]+)/g;
 const ISO_DATE_RE = /\b\d{4}-\d{2}-\d{2}\b/g;
 const YEAR_RE = /\b(?:19|20)\d{2}\b/g;
 const NUMBER_RE = /\d+(?:\.\d+)?/;
@@ -233,11 +238,22 @@ export function declaredExclusion(file, declared) {
  *
  * @param {{file: string, text: string}} paper
  * @param {Record<string, unknown>} [declared] the baseline's declared map
- * @returns {{file: string, excluded: string|null, claims: string[], stamps: number, malformedStamps: string[], marked: boolean, declarationProblem: string|null, declaredRedundant: boolean, indexUnbound: string[]}}
+ * @returns {{file: string, excluded: string|null, claims: string[], bareClaims: string[], stamps: number, malformedStamps: string[], marked: boolean, declarationProblem: string|null, declaredRedundant: boolean, indexUnbound: string[]}}
  */
 export function scanPaper({ file, text }, declared = {}) {
   const src = String(text || '');
-  const out = { file, excluded: null, claims: [], stamps: 0, malformedStamps: [], marked: false, declarationProblem: null, declaredRedundant: false, indexUnbound: /** @type {string[]} */ ([]) };
+  const out = {
+    file,
+    excluded: null,
+    claims: [],
+    bareClaims: /** @type {string[]} */ ([]),
+    stamps: 0,
+    malformedStamps: [],
+    marked: false,
+    declarationProblem: null,
+    declaredRedundant: false,
+    indexUnbound: /** @type {string[]} */ ([])
+  };
   if (file === INDEX_PAGE) out.indexUnbound = indexUnbound(src);
   const decl = declaredExclusion(file, declared);
   if (decl.problem) out.declarationProblem = decl.problem;
@@ -257,7 +273,13 @@ export function scanPaper({ file, text }, declared = {}) {
     out.excluded = 'no-published-number';
     return out;
   }
-  for (const m of src.matchAll(new RegExp(CLAIM_RE.source, 'g'))) out.claims.push(m[1]);
+  for (const m of src.matchAll(new RegExp(CLAIM_FROM_RE.source, 'g'))) out.claims.push(m[1]);
+  /* A BARE MARKER BINDS NOTHING, so it never marks the paper. It reads like a mark and no resolver
+     resolves it, which is worse than no marker at all, so the census reports it by name. */
+  const sourcedAt = new RegExp(`^${CLAIM_FROM_RE.source}`);
+  for (const m of src.matchAll(new RegExp(CLAIM_RE.source, 'g'))) {
+    if (!sourcedAt.test(src.slice(m.index))) out.bareClaims.push(`${m[1]} = ${m[2]} names no FROM source, so no resolver reads it`);
+  }
   const st = parseStamps(src, file);
   out.stamps = st.stamps.length;
   out.malformedStamps = st.malformed.slice();
@@ -532,7 +554,8 @@ export function census(papers, baseline, artifacts = [], records = [], treeHas =
     redundantDeclarations: [],
     unresolvedDeclared: [],
     declaredAlsoBaselined: [],
-    indexUnbound: []
+    indexUnbound: [],
+    bareClaims: []
   };
   for (const r of EXCLUSION_REASONS) c.byReason[r] = 0;
   const livePapers = new Set(list.map((p) => p.file));
@@ -552,6 +575,7 @@ export function census(papers, baseline, artifacts = [], records = [], treeHas =
     }
     c.checked++;
     for (const u of s.indexUnbound) c.indexUnbound.push(u);
+    for (const b of s.bareClaims) c.bareClaims.push(`${s.file} — ${b}`);
     c.claims += s.claims.length;
     c.stamps += s.stamps;
     for (const m of s.malformedStamps) c.malformedStamps.push(m);
@@ -603,7 +627,7 @@ export function censusStatus(c) {
      tree, so a NOT_APPLICABLE over it would report success about a map this run read and found wrong. */
   if ((c.declarationProblems || []).length || (c.unresolvedDeclared || []).length || (c.declaredAlsoBaselined || []).length) return 'FAIL';
   if (!c.checked) return 'NOT_APPLICABLE';
-  if ((c.indexUnbound || []).length) return 'FAIL';
+  if ((c.indexUnbound || []).length || (c.bareClaims || []).length) return 'FAIL';
   return c.unbaselined.length || c.unresolvedBaseline.length ? 'FAIL' : 'PASS';
 }
 
@@ -647,6 +671,7 @@ export function verdictOf({ c, growth = [], status, reason = null, growthExamine
             papersScanned: c.papers,
             marked: c.marked,
             claimMarkers: c.claims,
+            bareClaimMarkers: (c.bareClaims || []).slice(),
             provenanceStamps: c.stamps,
             malformedStamps: c.malformedStamps.slice(),
             unmarked: c.unmarked.length,
@@ -745,13 +770,22 @@ export function selftest() {
   const stamp = (producer, output) => `<table><tr><td>7</td></tr></table>\n<!-- TABLE-PROVENANCE producer="${producer}" output="${output}" -->`;
 
   // THE TWO OUTCOMES, each against the other as its control.
+  /* ROW 2026-12-08-paper-claim-markers-a-bare-claim-marker-unmarks-a-paper. The suite resolves the
+     sourced form alone, so a bare marker leaves the number bound to nothing. It must NOT mark. */
   const bare = scanPaper(paper('papers/a.html', '<p>The median was 4.2 ms. CLAIM aMedian = 4.2</p>'));
-  ok(bare.marked && bare.claims.length === 1 && bare.excluded === null, 'a CLAIM marker marks the paper');
+  ok(!bare.marked && bare.claims.length === 0 && bare.excluded === null, 'a bare CLAIM marker does not mark the paper');
+  ok(bare.bareClaims.length === 1 && bare.bareClaims[0].startsWith('aMedian = 4.2'), 'and the bare marker is reported by name');
+  const cBare = census([paper('papers/a.html', '<p>The median was 4.2 ms. CLAIM aMedian = 4.2</p>')], {});
+  ok(cBare.bareClaims.length === 1 && censusStatus(cBare) === 'FAIL', 'a bare marker reds the census');
+  ok(
+    census([paper('papers/a.html', '<p>The median was 4.2 ms. CLAIM aMedian = 4.2 FROM analysis/published-numbers/x.json#claims/m</p>')], {}).bareClaims.length === 0,
+    'CONTROL · the same marker with a source is no finding'
+  );
   const none = scanPaper(paper('papers/a.html', '<p>The median was 4.2 ms.</p>'));
   ok(!none.marked && none.claims.length === 0 && none.excluded === null, 'the same prose with no marker reads unmarked');
 
   const sourced = scanPaper(paper('papers/a.html', '<p>CLAIM aNights = 49 FROM analysis/published-numbers/x.json#claims/nights</p>'));
-  ok(sourced.marked && sourced.claims[0] === 'aNights', 'the sourced form marks the paper too');
+  ok(sourced.marked && sourced.claims[0] === 'aNights' && sourced.bareClaims.length === 0, 'the sourced form marks the paper, and reads as no bare marker');
 
   const stamped = scanPaper({ file: 'papers/a.html', text: page(`<p>49 nights.</p>${stamp('tools/x.mjs', 'abc123def456')}`) });
   ok(stamped.marked && stamped.stamps === 1 && stamped.malformedStamps.length === 0, 'a TABLE-PROVENANCE stamp marks the paper');
@@ -800,7 +834,7 @@ export function selftest() {
   ok(scanPaper(paper('papers/t.html', TOOLBODY), { 'papers/t.html': ['not-a-paper'] }).excluded === null, 'an array in place of a declaration excludes nothing either');
 
   // THE TREE FALSIFIES A DECLARATION, and a redundant one is a notice rather than a refusal.
-  const contra = scanPaper(paper('papers/t.html', '<p>4.2 ms. CLAIM tMedian = 4.2</p>'), DECL);
+  const contra = scanPaper(paper('papers/t.html', '<p>4.2 ms. CLAIM tMedian = 4.2 FROM analysis/published-numbers/t.json#claims/m</p>'), DECL);
   ok(contra.excluded === null && contra.marked && !!contra.declarationProblem, 'a declared page that binds a number contradicts its own declaration and stays checked');
   const contraStamp = scanPaper({ file: 'papers/t.html', text: page(`<p>49 nights.</p>${stamp('tools/x.mjs', 'abc123def456')}`) }, DECL);
   ok(contraStamp.excluded === null && !!contraStamp.declarationProblem, 'a resolving stamp falsifies it too');
@@ -808,12 +842,16 @@ export function selftest() {
   ok(redun.excluded === 'declared-not-a-paper' && redun.declaredRedundant, 'a declaration the computed screen already covers excludes, and says it is redundant');
 
   // THE CENSUS over the same declarations.
-  const DP = [paper('papers/t.html', TOOLBODY), paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>'), paper('papers/z.html', '<p>No effect at all.</p>')];
+  const DP = [
+    paper('papers/t.html', TOOLBODY),
+    paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2 FROM analysis/published-numbers/a.json#claims/m</p>'),
+    paper('papers/z.html', '<p>No effect at all.</p>')
+  ];
   const cDec = census(DP, {}, [], [], treeHasDefault, DECL);
   ok(cDec.checked === 1 && cDec.excluded === 2 && cDec.eligible === 3, 'the population arithmetic still holds: checked + excluded = eligible');
   ok(cDec.declaredExclusions === 1 && cDec.byReason['declared-not-a-paper'] === 1 && censusStatus(cDec) === 'PASS', 'the census counts the declared exclusion under its own reason and passes');
   ok(census(DP, {}, [], [], treeHasDefault).declaredExclusions === 0 && censusStatus(census(DP, {}, [], [], treeHasDefault)) === 'FAIL', 'CONTROL · with no declaration the same page is a finding');
-  const cDecGone = census([paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>')], {}, [], [], treeHasDefault, DECL);
+  const cDecGone = census([paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2 FROM analysis/published-numbers/a.json#claims/m</p>')], {}, [], [], treeHasDefault, DECL);
   ok(cDecGone.unresolvedDeclared.length === 1 && censusStatus(cDecGone) === 'FAIL', 'a declared key that names no paper reds');
   const cDecBoth = census([paper('papers/t.html', TOOLBODY)], { 'papers/t.html': BASELINE_REASON }, [], [], treeHasDefault, DECL);
   ok(cDecBoth.declaredAlsoBaselined.length === 1 && cDecBoth.discharged.length === 0 && censusStatus(cDecBoth) === 'FAIL', 'a page both declared and baselined reds, and never reads as discharged');
@@ -835,15 +873,19 @@ export function selftest() {
   ok(!publishesNumber(bodyText('<p>see <code>tools/x.mjs:68</code></p>')), 'an in-repo pointer is not a published number');
 
   // THE RATCHET, both directions.
-  const papers = [paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>'), paper('papers/b.html', '<p>0.91 ICC.</p>'), paper('papers/z.html', '<p>No effect at all.</p>')];
+  const papers = [
+    paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2 FROM analysis/published-numbers/a.json#claims/m</p>'),
+    paper('papers/b.html', '<p>0.91 ICC.</p>'),
+    paper('papers/z.html', '<p>No effect at all.</p>')
+  ];
   const open = census(papers, {});
   ok(open.checked === 2 && open.excluded === 1 && open.eligible === 3, 'the population arithmetic holds: checked + excluded = eligible');
   ok(open.unmarked.length === 1 && open.unbaselined.length === 1 && censusStatus(open) === 'FAIL', 'an unmarked paper outside the baseline reds');
   const held = census(papers, { 'papers/b.html': BASELINE_REASON });
   ok(held.unmarked.length === 1 && held.unbaselined.length === 0 && censusStatus(held) === 'PASS', 'the same paper inside the baseline passes');
-  const fixed = census([paper('papers/b.html', '<p>0.91 ICC. CLAIM bIcc = 0.91</p>')], { 'papers/b.html': BASELINE_REASON });
+  const fixed = census([paper('papers/b.html', '<p>0.91 ICC. CLAIM bIcc = 0.91 FROM analysis/published-numbers/b.json#claims/icc</p>')], { 'papers/b.html': BASELINE_REASON });
   ok(fixed.discharged.length === 1 && fixed.unmarked.length === 0, 'a paper that gained a marker reads discharged');
-  const gone = census([paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2</p>')], { 'papers/zz.html': BASELINE_REASON });
+  const gone = census([paper('papers/a.html', '<p>4.2 ms. CLAIM aMedian = 4.2 FROM analysis/published-numbers/a.json#claims/m</p>')], { 'papers/zz.html': BASELINE_REASON });
   ok(gone.unresolvedBaseline.length === 1 && censusStatus(gone) === 'FAIL', 'a baseline key that names no paper reds');
   ok(baselineGrowth({ 'papers/b.html': 'x' }, { 'papers/b.html': 'x', 'papers/c.html': 'x' }).length === 1, 'an appended key reads as growth');
   ok(baselineGrowth({ 'papers/b.html': 'x', 'papers/c.html': 'x' }, { 'papers/b.html': 'x' }).length === 0, 'a dropped key does not');
@@ -1071,6 +1113,7 @@ function main() {
   const reasons = [];
   if (c.unbaselined.length) reasons.push(`${c.unbaselined.length} paper(s) state a number outside the baseline`);
   if (c.indexUnbound.length) reasons.push(`${c.indexUnbound.length} index marker(s) do not bind the number printed after them`);
+  if (c.bareClaims.length) reasons.push(`${c.bareClaims.length} claim marker(s) carry no FROM source, so no resolver reads them`);
   if (c.unresolvedBaseline.length) reasons.push(`${c.unresolvedBaseline.length} baseline key(s) name no paper`);
   if (growth.length) reasons.push(`${growth.length} key(s) APPENDED to the baseline — a ratchet may only shrink`);
   if (c.declarationProblems.length) reasons.push(`${c.declarationProblems.length} declared exclusion(s) do not hold`);
@@ -1085,6 +1128,7 @@ function main() {
   } else {
     for (const f of c.unbaselined) process.stderr.write(`✕ ${f} — a published number binds to nothing: add a CLAIM marker or a TABLE-PROVENANCE stamp\n`);
     for (const u of c.indexUnbound) process.stderr.write(`✕ ${INDEX_PAGE} — ${u}\n`);
+    for (const b of c.bareClaims) process.stderr.write(`✕ ${b} — write the marker as CLAIM name = value FROM <artifact>#<key>\n`);
     for (const k of c.unresolvedBaseline) process.stderr.write(`✕ ${BASELINE_PATH} holds "${k}", which names no paper — drop the key\n`);
     for (const g of growth) process.stderr.write(`✕ ${BASELINE_PATH} gained "${g}" — the baseline may only shrink\n`);
     for (const m of c.declarationProblems) process.stderr.write(`✕ ${m}\n`);
