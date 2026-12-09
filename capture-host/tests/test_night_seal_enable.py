@@ -372,6 +372,7 @@ def test_no_word_from_the_daemon_is_unconfirmed_never_a_pass(tmp_path):
 #   · doubt refuses — an unparseable name and an unreadable tree both keep the switch shut;
 #   · the recording verdict is exit 4, so a traceback's exit 1 cannot wear its message.
 
+import cpap_spool  # noqa: E402
 import nightqc  # noqa: E402
 import writers  # noqa: E402
 
@@ -443,6 +444,67 @@ def test_a_fresh_stream_file_is_found_with_its_age(tmp_path):
 def test_a_file_in_the_captures_root_belongs_to_no_night(tmp_path):
     (tmp_path / "README.txt").write_text("x\n")
     assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+def test_the_spool_ledger_of_a_committed_round_leaves_the_night_settled(tmp_path):
+    """Measured on the box at 10:05 EST on 2026-12-09: the guard refused on this ONE file.
+
+    `cpap_spool_ledger.jsonl` parses with the tag LEDGER, and `cpap_spool` appends that line only
+    after a round COMMITS. So the record of a finished transfer held the owner's switch shut."""
+    spool = tmp_path / "cpap-spool"
+    (spool / "committed").mkdir(parents=True)
+    (spool / cpap_spool.LEDGER_NAME).write_text('{"status": "NO_MORE_DATA"}\n')
+    (spool / "SPOOL-LAST-RUN-Summary.txt").write_text("ok\n")
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    old = night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt"
+    old.write_text("x\n")
+    os.utime(old, (1_700_000_000, 1_700_000_000))
+    assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+def test_every_tree_the_box_pulls_into_sits_outside_the_question(tmp_path):
+    """A pulled tree holds a copy, and the source still holds the data. An interrupted pull retries.
+
+    Counted on the box: `cpap/` 2313 files, `stored/` 183, `cpap-ble/` 158. Each name below parses
+    with a tag no sidecar list claims, so the walk read all 2654 as live recordings."""
+    for sub, name in (
+        ("cpap", "ResMed_AS11_SN01_20261209_SA2.edf"),
+        ("cpap-ble", "ResMed_AS11_SN01_20261209_013504.bin"),
+        ("stored", "Polar_VeritySense_AAAA_20261209051321_STORED.txt"),
+    ):
+        d = tmp_path / sub
+        d.mkdir()
+        assert sg.is_recording_name(name), name
+        (d / name).write_text("x\n")
+    assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+def test_a_sibling_folder_holding_a_stream_file_is_still_no_night(tmp_path):
+    """`diskguard.list_nights` names a night, and nothing else under the root is one."""
+    d = tmp_path / "incoming"
+    d.mkdir()
+    (d / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
+    assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+def test_a_directory_spelled_like_a_stream_dates_no_night(tmp_path):
+    night = tmp_path / "2026-12-09"
+    (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").mkdir(parents=True)
+    assert sg.newest_recording(str(tmp_path), 900.0) is None
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="as root every directory lists")
+def test_an_unreadable_captures_root_refuses_instead_of_reading_quiet(tmp_path):
+    """`list_nights` answers [] on an OSError, and [] would arm the restart over an unread tree."""
+    root = tmp_path / "captures"
+    (root / "2026-12-09").mkdir(parents=True)
+    root.chmod(0o000)
+    try:
+        with pytest.raises(sg.TreeUnreadable):
+            sg.newest_recording(str(root), 900.0)
+    finally:
+        root.chmod(0o755)
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="as root every directory lists")
