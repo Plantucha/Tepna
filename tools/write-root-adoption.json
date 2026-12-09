@@ -45,6 +45,11 @@
      "wrapper": "writeRootOrDie",
      "reading": "`--pin` writes a tracked work-unit artifact, `tools/physionet-mitdb-manifest.json`; the selftest corpus stays in `mkdtempSync(tmpdir())`, outside every checkout"
     },
+    "tools/lomb-share-profile.mjs": {
+     "since": "2026-12-09",
+     "wrapper": "writeRootOrDie",
+     "reading": "`--write` writes the tracked audit record `audits/LOMB-SHARE-PROFILE-2026-11-10.json`, which a wrong checkout loses; the reads keep their own reach"
+    },
     "tools/make-eeg-stage-net.mjs": {
      "since": "2026-11-29",
      "wrapper": "writeRootOrDie",
