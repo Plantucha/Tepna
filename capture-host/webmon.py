@@ -29,6 +29,7 @@ import muse_athena
 import polar_pmd as pmd  # for SDK_MODE — the feature bit, named once, not spelled "0x9" here
 import polar_psftp
 import storage_targets
+import stitch_31d as _stitch
 import alerts
 import battery_history
 import timeline as _timeline
@@ -580,7 +581,7 @@ def make_app(
         tool_dir = _STITCH_TOOL_DIRS.get(tool)
         if tool_dir is None:
             return web.json_response({"ok": False, "error": "unknown tool"}, status=404)
-        path = os.path.join(cfg.get("root", "/srv/tepna"), "stitched", tool_dir, "RESULT.json")
+        path = os.path.join(_stitch.stitch_dir(cfg.get("root", "/srv/tepna")), tool_dir, "RESULT.json")
         if not os.path.exists(path):
             return web.json_response({"ok": False, "error": "not yet computed"}, status=404)
         return web.FileResponse(path, headers={"Cache-Control": "no-cache, must-revalidate"})
@@ -601,7 +602,7 @@ def make_app(
         tool_dir = _STITCH_TOOL_DIRS.get(tool)
         if tool_dir is None:
             return web.json_response({"ok": False, "error": "unknown tool"}, status=404)
-        path = os.path.join(cfg.get("root", "/srv/tepna"), "stitched", tool_dir, "RUN.json")
+        path = os.path.join(_stitch.stitch_dir(cfg.get("root", "/srv/tepna")), tool_dir, "RUN.json")
         if not os.path.exists(path):
             return web.json_response({"ok": False, "error": "no run recorded"}, status=404)
         return web.FileResponse(path, headers={"Cache-Control": "no-cache, must-revalidate"})

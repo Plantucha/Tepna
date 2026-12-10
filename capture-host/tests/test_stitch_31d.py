@@ -941,3 +941,11 @@ def test_stitch_tool_STRIPS_THE_NEWLINE_ONLY_AND_KEEPS_THE_REST_OF_THE_LINE(tmp_
     with open(out, encoding="utf-8", newline="") as fh:
         text = fh.read()
     assert text == ("Phone timestamp;HR [bpm] ;\t\n2026-10-16T23:10:08.702;90 ;\n2026-10-16T23:10:09.752;91;\t\n")
+
+
+def test_the_derived_trees_path_comes_from_the_root_it_is_given():
+    """ONE source: the writer and the monitor both ask here. A root with a trailing component keeps it,
+    and the subdir name is the one webmon serves under /api/stitched/<tool>."""
+    assert stitch_31d.stitch_dir("/srv/tepna") == "/srv/tepna/stitched"
+    assert stitch_31d.stitch_dir("/mnt/box2") == "/mnt/box2/stitched"
+    assert stitch_31d.STITCHED_SUBDIR == "stitched"

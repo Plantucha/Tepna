@@ -83,6 +83,7 @@ import seal
 import sealbox
 import sealfmt
 import storage_targets
+import stitch_31d
 import verdict
 from telemetry import (
     RING_DOCKED_BATT_STATES,
@@ -10589,6 +10590,14 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                 if archive_enabled
                 else []
             )
+            # THE DERIVED TREE SHARES THE VOLUME AND NO WINDOW PRUNES IT (residue row
+            # 2026-12-10-no-policy-covers-the-derived-stitched-tree). The card named free space, the
+            # nights and the mirror, and never the tree the 31-day stitch rewrites beside them, so 35 GB
+            # of a 233 GB volume read as unexplained loss. Reported, never pruned: a deletion policy
+            # over derived output is the owner's to set.
+            # OFF THE LOOP (§L3): a walk over the stitched tree, on the loop that stamps BLE frames.
+            _derived = await asyncio.to_thread(diskguard.tree_bytes, stitch_31d.stitch_dir(root))
+            rep["derived_gb"] = diskguard.as_gb(_derived)
             rep["retention_held_reason"] = (
                 (
                     f"{len(held)} night(s) past the {keep_nights}-night policy are unmirrored "
