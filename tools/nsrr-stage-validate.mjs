@@ -82,15 +82,25 @@ import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries }
 
 const DexBuild = createRequire(import.meta.url)('./build-core.js');
 
-/* THE SAMPLE PATH LOADS NO STAGER (unit KL-4c-2). The stager is an ES module in a `.js` file, and the
-   package states no module type. Node 20 prints a warning on stderr when it loads such a file. The
-   `--verdict-sample` path must print one object and nothing else, and it scores no record. So that
-   path does not load the stager, and each other path loads it here, before the realm. */
-const SAMPLE_ONLY = isCliEntry(import.meta.url) && process.argv.includes('--verdict-sample');
-const makeStageNight = SAMPLE_ONLY ? null : (await import('../ecgdex-stager.js')).makeStageNight;
+/* THE STAGER LOADS WHERE A RECORD IS SCORED (unit KL-4c-2). The stager is an ES module in a `.js`
+   file, and the package states no module type. Node 20 prints a warning on stderr when it loads such
+   a file. The paths of the CLI that score no record (`--verdict-sample`, a root that offers no record
+   under `--json`) must print one object and nothing else. So the CLI loads the stager only before it
+   scores. A module that imports this scorer (a pool worker, the lab) gets it at import, and then
+   `makeRealm` gives a complete realm with no further call. */
+let _stageNight = null;
+async function loadStageNight() {
+  if (!_stageNight) {
+    const S = await import('../ecgdex-stager.js');
+    _stageNight = S.makeStageNight(JSON.parse(readFileSync(join(ROOT, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8')));
+  }
+  return _stageNight;
+}
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const EPOCH_SEC = 30; // the expert grid
+
+if (!isCliEntry(import.meta.url)) await loadStageNight();
 
 /* ── headless realm ─────────────────────────────────────────────────────────────────────────────
    DOMParser is required by `parseNsrrXml` and Node has none, so the realm gets a minimal XML DOM
@@ -148,8 +158,7 @@ export function makeRealm() {
      time, and a realm without it publishes no stage. This realm loads the feature block and the
      shipped weight file, so the analysis here gives the stage answer that the page gives. */
   if (!ctx.ECGFEAT) vm.runInContext(DexBuild.classicify(readFileSync(join(ROOT, 'ecgdex-stage-features.js'), 'utf8')), ctx, { filename: 'ecgdex-stage-features.js' });
-  if (!makeStageNight) throw new Error('nsrr-stage-validate: the --verdict-sample path loads no stage network, so it builds no realm');
-  ctx.ECGDexStager = { stageNight: makeStageNight(JSON.parse(readFileSync(join(ROOT, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8'))) };
+  if (_stageNight) ctx.ECGDexStager = { stageNight: _stageNight };
   for (const [n, v] of Object.entries({ CpapEdf: ctx.CpapEdf, ECGDSP: ctx.ECGDSP, NSRR: ctx.NSRR })) if (!v) throw new Error('nsrr-stage-validate: ' + n + ' did not load into the headless realm');
   return ctx;
 }
@@ -691,6 +700,7 @@ if (IS_CLI) {
   if (argv.includes('--selftest')) {
     /* 100 MINUTES, NOT 60 (unit KL-4c-2). The node stages a recording of 90 minutes or more, and the
        rule stager that scored a shorter one left. A shorter synthetic night has no stage to join. */
+    ctx.ECGDexStager = { stageNight: await loadStageNight() };
     const syn = syntheticNight(100);
     const out = scoreRecord(ctx, syn.edf, syn.xml);
     if (out.err) {
@@ -836,6 +846,9 @@ if (IS_CLI) {
     }
     process.exit(exitCodeFor(emptyPopulation, 0));
   }
+
+  /* Records are offered, so this run scores: the realm gets the stage network now. */
+  ctx.ECGDexStager = { stageNight: await loadStageNight() };
 
   // pair an .edf with the .xml sharing its stem
   const files = readdirSync(base);
