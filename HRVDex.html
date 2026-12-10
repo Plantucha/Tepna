@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="60d238f49b04" data-compute-hash="a60ae059b5cc">
+<html lang="en" data-manifest-hash="cc2b7848e17f" data-compute-hash="bb06ebe5d26e">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-aUlj77SjK3mSLb9XlXKLC8GhxpOLF+FkkjZqgxNVIIA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-uQ/6UbyNcGfoummmbAAKqcNfSwB9IK4GW/iu6mrfltk=' 'sha256-uaKrVeojVrf3Onp8IwhzrlFqSSampnIXNnPS5LdKy9s=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yKptLd9ODwBeTcyxg6gpr/et6HeAwsa5sEJaIfCLsqc=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jPx8Accg0YKQg0ukLjksFYKmwitPlubYrOwSsxLs9ZU=' 'sha256-jdQRpKb7ycf7ykKJV3sNthdCeBMAdnSe2skFcX2ERF0=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tqIUqzHlft9s0Cwh889MK0N2pkBXXKmOQ7E26sqOgBU=' 'sha256-uQ/6UbyNcGfoummmbAAKqcNfSwB9IK4GW/iu6mrfltk=' 'sha256-uaKrVeojVrf3Onp8IwhzrlFqSSampnIXNnPS5LdKy9s=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yKptLd9ODwBeTcyxg6gpr/et6HeAwsa5sEJaIfCLsqc=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v3.9.0</title>
@@ -12604,6 +12604,10 @@ body.light .topbar::after{ opacity:.25; }
   const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
   /* The four stage buckets an upstream export fills (`ecgdex-dsp.js` `stageMin`). */
   const HRV_STAGE_BUCKETS = ['Wake', 'REM', 'Light', 'Deep'];
+  /* THE THREE-NUMBER FORM. ECGDex publishes light and deep sleep as one count, `NREM`, since
+     2026-12-10 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4c-2). Its `Light` and `Deep`
+     keys stay and hold null on purpose, so the four-bucket sum can never form on that block. */
+  const HRV_STAGE_BUCKETS_NREM = ['Wake', 'REM', 'NREM'];
   /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
      (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
      an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
@@ -12957,7 +12961,11 @@ body.light .topbar::after{ opacity:.25; }
       /* HQ-1 (S2) — A PARTIAL STAGE BLOCK GIVES NO SPAN. An absent bucket read as 0, so a block with
          three buckets summed to a short span, and the span decides the all-night class. The sum is
          time in bed only when each of the four buckets holds a number. */
-      const _buckets = HRV_STAGE_BUCKETS.map((k) => n(_stage[k]));
+      /* A block whose `NREM` holds a number is the three-number form, and time in bed is then
+         Wake + REM + NREM. The rule is the same in both forms: every bucket of the form holds a
+         number, or the block gives no span. */
+      const _keys = n(_stage.NREM) != null ? HRV_STAGE_BUCKETS_NREM : HRV_STAGE_BUCKETS;
+      const _buckets = _keys.map((k) => n(_stage[k]));
       if (_buckets.every((v) => v != null)) {
         const t = _buckets.reduce((a, v) => a + v, 0);
         if (t > 0) spanMin = t;
