@@ -6913,5 +6913,31 @@
       "probe": "The two predicates can only disagree where `abs(norm - 1.0)` EQUALS the tolerance, and `norm` is `sqrt(sq) / 16384.0` where `sq` is a sum of three squares of int16 fields — so `sq` is always a non-negative integer and the reachable domain is enumerable. Scanned every integer `sq` within 1e6 of each boundary on 2026-11-29 (4,000,002 values, three orders of magnitude wider than the band one ULP of `sq` can move the norm across, which is ~2e-9 g): 0 values where `<=` and `<` disagree. Also printed the 5 nearest doubles to each boundary with their `abs(norm - 1.0)`: none equals the tolerance.",
       "why": "MOTION_GRAVITY_TOL_G is 0.02, which is not a dyadic rational: as a double it is the ODD multiple 5764607523034235 x 2**-58. For any `norm` in [0.5, 2] the subtraction `norm - 1.0` is EXACT (Sterbenz), so its result is a multiple of 2**-53 and can never equal an odd multiple of 2**-58; outside [0.5, 2] the difference exceeds 0.5. The boundary case is therefore unreachable in float arithmetic, for every input, and the tolerance itself is the measured number from brief §2.6 rather than something a test may choose."
     }
+  ],
+  "seal_anchor.py": [
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(tmp, \"w\", encoding=\"utf-8\") as fh: | + with open(tmp, \"w\", encoding=None) as fh:",
+      "probe": "Planted both mutants by hand and ran tests/test_seal_anchor.py: 53 passed on each (2026-12-10). `encoding=None` resolves to the locale codec, which is UTF-8 on this box and in CI, so no input distinguishes them here. The explicit encoding is a portability guard for a non-UTF-8 locale, which a test inside this process cannot reproduce.",
+      "why": "The record is ASCII whatever the input: `json.dump` leaves `ensure_ascii` at its default, so every non-ASCII character reaches the file as a `\\uXXXX` escape. The two forms can only differ under a locale codec that is not ASCII-compatible, and the sibling claim on `ble_visibility.py` holds the same line for the same reason."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- with open(tmp, \"w\", encoding=\"utf-8\") as fh: | + with open(tmp, \"w\", ) as fh:",
+      "probe": "Planted both mutants by hand and ran tests/test_seal_anchor.py: 53 passed on each (2026-12-10). An absent `encoding` is the same locale codec that `encoding=None` selects, so this is the entry above with the keyword dropped rather than nulled.",
+      "why": "The record is ASCII whatever the input, as above. Keeping the explicit encoding is right; killing the mutant needs control of the runner's locale, which this suite does not have."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- if shift > 49: | + if shift > 50:",
+      "probe": "Planted the mutant by hand and ran tests/test_seal_anchor.py: 53 passed, including the new 8-byte variable-length integer at the exact edge (2026-12-10). `shift` starts at 0 and the only other write is `shift += 7`, so it takes the values 0, 7, 14 ... 49, 56 and never lands between 49 and 50.",
+      "why": "Both predicates first fire at shift 56, which is the ninth group. The input space is the multiples of 7, so no proof of any length separates 49 from 50. The `>= 49` sibling IS killed, by the test that reads a group at shift 49."
+    },
+    {
+      "class": "no-distinguishing-input",
+      "key": "- out.pop(\"readable\", None) | + out.pop(\"readable\", )",
+      "probe": "Planted the mutant by hand and ran tests/test_seal_anchor.py: 53 passed (2026-12-10). The mutant raises KeyError only where `readable` is absent, and `verify` is the sole producer of this dict.",
+      "why": "Every `verify` return carries `readable` — all five of them, held by the test that reads it on a readable and an unreadable proof. So the default never fires and the `pop` cannot raise. The `pop(None, None)` sibling IS killed, by the test that reads the key back out of the state."
+    }
   ]
 }

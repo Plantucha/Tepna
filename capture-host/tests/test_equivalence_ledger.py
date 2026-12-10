@@ -326,6 +326,10 @@ RATCHET = {
     # anchor table — measured by `tools/probe_radioclock_equiv.py`, which crashed on them where it
     # used to find 0 of 28 runs differing. A killed mutant needs no excuse.
     "radioclock.py": 6,
+    # seal_anchor.py lands at 4 with the anchor sidecar (#7583): two on the explicit
+    # `encoding="utf-8"`, which only a non-UTF-8 locale could separate, one on a shift bound the
+    # step of 7 can never land on, and one on a `pop` default that `verify` makes unreachable.
+    "seal_anchor.py": 4,
     "solid_night.py": 2,
     "solid_night_inputs.py": 34,
     "stallsampler.py": 2,

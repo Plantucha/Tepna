@@ -650,3 +650,18 @@ def test_a_sidecar_that_cannot_be_written_never_costs_a_verified_seal(tmp_path, 
     assert o["status"] == "PASS"
     assert not os.path.exists(os.path.join(ob, "box1-2026-09-19.tepna.anchor.json"))
     assert "the anchor sidecar for 2026-09-19 was not written" in caplog.text
+    assert "no space left on device" in caplog.text  # the reason the system gave, not a blank
+
+
+def test_the_verdict_names_every_file_its_claim_rests_on(tmp_path):
+    """The evidence list is read as PATHS: a consumer matches them against the tree it audits. A
+    mangled path there is a claim about a file that does not exist."""
+    kd, ob, k, store, night = _box(tmp_path)
+    o = _run(tmp_path, ob, k, store, night)
+    _both(o)
+    assert o["evidence"] == [
+        sealbox.TOOL,
+        "capture-host/seal.py",
+        "capture-host/unseal.py",
+        os.path.join(ob, "box1-2026-09-19.tepna"),
+    ]

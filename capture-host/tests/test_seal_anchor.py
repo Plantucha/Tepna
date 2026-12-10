@@ -359,3 +359,157 @@ def test_every_cli_usage_error_exits_two_and_prints_the_usage(tmp_path, capsys):
 def test_the_seals_own_digest_is_streamed_and_matches_hashlib(tmp_path):
     sp = _seal(tmp_path)
     assert A._sha256_file(sp) == SHA
+
+
+# ── (8) the exact edge of every bound, and the bytes each writer leaves ───────────────────────────────
+# A bound tested only from outside says nothing about where it sits: `n > LIMIT` and `n >= LIMIT` agree
+# on every input but one. Each test below drives the ONE input that separates them, so a limit that
+# moves by one is a failure here rather than a refusal an operator meets on a real proof.
+
+
+def test_a_variable_length_integer_of_eight_bytes_is_read_rather_than_refused():
+    longest = _varuint(1 << 49)
+    assert len(longest) == 8  # the last group sits at shift 49, the last shift the format allows
+    with pytest.raises(A.AnchorError, match="proof version 562949953421312 is unknown"):
+        A.parse(A.MAGIC + longest + b"\x08" + DIG)
+
+
+def test_a_calendar_address_of_exactly_the_limit_parses():
+    uri = "a" * A.LIMITS["uri"]
+    out = A.parse(_file(DIG, _pending(uri)))
+    assert out["attestations"] == [{"kind": "pending", "uri": uri}]
+
+
+def test_an_operation_result_of_exactly_the_limit_parses():
+    arg = b"z" * (A.LIMITS["msg"] - len(DIG))
+    out = A.parse(_file(DIG, b"\xf0" + _vb(arg) + _bitcoin(902_000)))
+    assert "is 4096 bytes, not 32" in out["attestations"][0]["defect"]
+
+
+def test_a_tree_of_exactly_the_depth_limit_parses_and_one_step_deeper_is_refused():
+    # Each reversal is one level. An even count returns the message to the file digest, so the
+    # attestation at the bottom commits to the digest itself and the depth is the only variable.
+    out = A.parse(_file(DIG, b"\xf2" * A.LIMITS["depth"] + _bitcoin(903_000)))
+    assert out["attestations"] == [{"kind": "bitcoin", "height": 903_000, "commitment": SHA}]
+    with pytest.raises(A.AnchorError, match="the proof tree is deeper than 256"):
+        A.parse(_file(DIG, b"\xf2" * (A.LIMITS["depth"] + 1) + _bitcoin(903_000)))
+
+
+def test_append_puts_the_argument_after_the_message_and_never_before_it():
+    arg = b"\xcc"
+    out = A.parse(_file(DIG, b"\xf0" + _vb(arg) + b"\x08" + _bitcoin(904_000)))
+    assert out["attestations"][0]["commitment"] == hashlib.sha256(DIG + arg).hexdigest()
+    # The two orders hash to different digests, so the assertion above reads the order and not the bytes.
+    assert hashlib.sha256(arg + DIG).hexdigest() != hashlib.sha256(DIG + arg).hexdigest()
+
+
+def test_a_hash_the_build_lacks_names_the_reason_the_library_gave(monkeypatch):
+    def absent(name):
+        raise ValueError("no such codec " + name)
+
+    monkeypatch.setattr(A.hashlib, "new", absent)
+    with pytest.raises(A.AnchorError, match="absent from this build: no such codec ripemd160"):
+        A.parse(_file(DIG, b"\x03" + _bitcoin(905_000)))
+
+
+def test_the_wrong_digest_reason_quotes_sixteen_hex_characters_and_no_more():
+    other = hashlib.sha256(b"other").digest()
+    out = A.verify(_file(other, _bitcoin(906_000)), SHA)
+    assert other.hex()[:16] + "…" in out["reason"]
+    assert other.hex()[:17] not in out["reason"]
+    assert out["readable"] is True and out["proves"] is False
+
+
+def test_a_proof_this_parser_read_says_so_even_where_it_proves_nothing():
+    good = A.verify(_file(DIG, _bitcoin(907_000)), SHA)
+    assert good["readable"] is True and good["proves"] is True
+    assert A.verify(b"junk", SHA)["readable"] is False
+
+
+def test_the_sidecar_is_sorted_two_space_json_with_a_trailing_newline(tmp_path):
+    import datetime as dt
+
+    sp = _seal(tmp_path)
+    at = dt.datetime(2026, 12, 10, 5, 30, tzinfo=dt.UTC)
+    path = A.write(sp, SHA, proof=None, reason="no-transport-at-close", now=at)
+    obj = A.record(sp, SHA, proof=None, reason="no-transport-at-close", now=at)
+    raw = open(path, encoding="utf-8").read()
+    # The writer's own shape, held against a rendering this test computes: two-space indent, keys
+    # sorted, one trailing newline. A record a human diffs line by line is a record a human can read.
+    assert raw == json.dumps(obj, indent=2, sort_keys=True) + "\n"
+    assert raw.splitlines()[1].startswith('  "') and obj["writtenAt"] == "2026-12-10T05:30:00Z"
+
+
+def test_the_stamp_is_utc_even_where_the_box_runs_fourteen_hours_ahead(tmp_path, monkeypatch):
+    import datetime as dt
+    import time
+
+    monkeypatch.setenv("TZ", "Pacific/Kiritimati")  # UTC+14, so a local hour cannot pass for UTC
+    time.tzset()
+    try:
+        stamp = A.record(_seal(tmp_path), SHA, proof=None, reason="x")["writtenAt"]
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    got = dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.UTC)
+    assert abs((got - dt.datetime.now(dt.UTC)).total_seconds()) < 120
+
+
+def test_a_sidecar_that_does_not_parse_names_the_place_it_failed(tmp_path):
+    sp = _seal(tmp_path)
+    open(sp + ".anchor.json", "w", encoding="utf-8").write("{not json")
+    out = A.read(sp, SHA)
+    assert "line 1 column" in out["reason"] and out["proves"] is False
+
+
+def test_a_sidecar_the_host_wrote_with_a_byte_order_mark_still_reads(tmp_path):
+    sp = _seal(tmp_path)
+    A.write(sp, SHA, proof=_file(DIG, _bitcoin(910_000)), reason=None)
+    raw = open(sp + ".anchor.json", "rb").read()
+    open(sp + ".anchor.json", "wb").write(b"\xef\xbb\xbf" + raw)
+    # The bytes decide. A reader that opened this in text mode would refuse the mark as a parse error.
+    assert A.read(sp, SHA)["state"] == "bitcoin-unchecked"
+
+
+def test_a_vanished_proof_names_the_file_it_looked_for(tmp_path):
+    sp = _seal(tmp_path)
+    A.write(sp, SHA, proof=_file(DIG, _bitcoin(911_000)), reason=None)
+    os.unlink(sp + ".ots")
+    out = A.read(sp, SHA)
+    assert "box1-2026-09-19.tepna.ots" in out["reason"] and out["proves"] is False
+
+
+def test_the_state_the_audit_reads_back_carries_no_readable_flag(tmp_path):
+    sp = _seal(tmp_path)
+    A.write(sp, SHA, proof=_file(DIG, _bitcoin(912_000)), reason=None)
+    out = A.read(sp, SHA)
+    # `readable` answers "did the parser read these bytes", which `read` has already acted on. Leaving
+    # it in the state would hand the audit a second truth to carry about one proof.
+    assert "readable" not in out and out["proves"] is True
+
+
+def test_the_cli_prints_the_state_as_sorted_two_space_json(tmp_path, capsys):
+    sp = _seal(tmp_path)
+    pp = str(tmp_path / "p.ots")
+    open(pp, "wb").write(_file(DIG, _bitcoin(913_000)))
+    assert A.main(["--seal", sp, "--proof", pp]) == 0
+    capsys.readouterr()
+    assert A.main(["--seal", sp]) == 0
+    assert capsys.readouterr().out == json.dumps(A.read(sp, SHA), indent=2, sort_keys=True) + "\n"
+
+
+def test_the_cli_records_the_digest_it_measured_for_the_seal(tmp_path, capsys):
+    sp = _seal(tmp_path)
+    pp = str(tmp_path / "p.ots")
+    open(pp, "wb").write(_file(DIG, _bitcoin(914_000)))
+    assert A.main(["--seal", sp, "--proof", pp]) == 0
+    obj = json.loads(open(sp + ".anchor.json", encoding="utf-8").read())
+    assert obj["sealSha256"] == SHA and obj["state"] == "bitcoin-unchecked"
+    assert "bitcoin-unchecked" in capsys.readouterr().out
+
+
+def test_the_cli_names_the_proof_it_could_not_open(tmp_path, capsys):
+    sp = _seal(tmp_path)
+    assert A.main(["--seal", sp, "--proof", str(tmp_path / "absent.ots")]) == 2
+    out = capsys.readouterr().out
+    assert "the proof does not open" in out and "absent.ots" in out

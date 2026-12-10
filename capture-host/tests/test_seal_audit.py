@@ -522,3 +522,35 @@ def test_every_file_read_is_decoded_from_its_bytes_not_by_the_locale(tmp_path, c
     open(st, "wb").write(bom + raw)
     o, moved = SA.run(cfg)
     assert o["result"]["verified_by_hash"] == 1 and moved == []  # the kept state was read, so nothing is new
+
+
+def test_audit_one_names_the_same_fields_on_every_path_it_can_return(tmp_path, monkeypatch):
+    """`run` and `changes` read these entries by FIELD NAME. A path that renames or drops `how`, `kind`
+    or `reason` turns a consumer's read into a KeyError on the one night it matters, so every return
+    carries the same names. The first path has no sha256 to speak about, so it carries no `anchor`."""
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+    first = {"state", "kind", "sha256", "how", "reason"}
+    rest = first | {"anchor"}
+    gone = SA.audit_one(str(tmp_path / "gone.tepna"), ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert set(gone) == first and gone["kind"] is None and gone["how"] is None
+    byhash = SA.audit_one(sp, ref_sha=SA.sha256_file(sp), known_revision=None, store=store, pin=pin)
+    assert set(byhash) == rest and byhash["how"] == "hash" and byhash["reason"] is None
+    junk = tmp_path / "junk.tepna"
+    junk.write_bytes(b"NOTASEAL")
+    refused = SA.audit_one(str(junk), ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert set(refused) == rest and refused["how"] == "unseal" and refused["kind"] == "magic"
+    nokey = SA.audit_one(sp, ref_sha=None, known_revision=None, store={"keys": {}}, pin=pin)
+    assert set(nokey) == rest and nokey["how"] is None and "keyId" in nokey["reason"]
+
+    def moved_away(path):
+        raise OSError("moved away mid-audit")
+
+    monkeypatch.setattr(unseal, "read_header", moved_away)
+    moved = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert set(moved) == rest and moved["how"] is None and moved["reason"] == "moved away mid-audit"
+    monkeypatch.setattr(unseal, "read_header", lambda path: {"keyId": 1})
+    monkeypatch.setattr(sealbox, "card_key_for", lambda store, k: b"k")
+    monkeypatch.setattr(unseal, "verdict", lambda *a, **k: {"status": "FAIL", "reason": "oxum: a: b"})
+    bad = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert set(bad) == rest and bad["how"] == "unseal" and bad["kind"] == "oxum"
