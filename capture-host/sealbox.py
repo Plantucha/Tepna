@@ -482,11 +482,11 @@ def seal_or_reissue(
 
 
 def _sha256_file(path: str) -> str:
-    h = hashlib.sha256()
+    """The sealed file's own digest, streamed at constant memory. `hashlib.file_digest` owns the read
+    loop: a hand-written sentinel loop turns into a loop that never ends under the mutation gate
+    (UNDECIDED, not killed), so the gate reports no verdict for it."""
     with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+        return hashlib.file_digest(fh, "sha256").hexdigest()
 
 
 # ── THE SEAL RUNS IN A CHILD PROCESS ─────────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ seal-or-reissue decision with its verdict — each outcome planted, each verdict
 of the contract."""
 
 import datetime as dt
+import hashlib
 import json
 import os
 import stat
@@ -665,3 +666,16 @@ def test_the_verdict_names_every_file_its_claim_rests_on(tmp_path):
         "capture-host/unseal.py",
         os.path.join(ob, "box1-2026-09-19.tepna"),
     ]
+
+
+def test_the_sealed_files_digest_streams_and_matches_a_one_shot_hash(tmp_path):
+    """`hashlib.file_digest` owns the read loop, so the helper answers over a file larger than one
+    buffer exactly what a one-shot digest over the same bytes answers. A hand-written sentinel loop
+    reads the same bytes and times the mutation gate out, so the value itself is what this pins."""
+    blob = (b"\x00\x01\xfe\xff" * 7) + os.urandom(3 * (1 << 20) + 17)
+    big = tmp_path / "big.tepna"
+    big.write_bytes(blob)
+    assert sealbox._sha256_file(str(big)) == hashlib.sha256(blob).hexdigest()
+    empty = tmp_path / "empty.tepna"
+    empty.write_bytes(b"")
+    assert sealbox._sha256_file(str(empty)) == hashlib.sha256(b"").hexdigest()
