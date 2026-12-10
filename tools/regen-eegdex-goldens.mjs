@@ -120,10 +120,11 @@ const { EEGDSP, CpapEdf, MuseFrame, DexClock } = realm();
 
 /* THE MODEL THE PAGE ITSELF CARRIES, and the fixture is a known answer OVER IT. It is tracked in
    the repository, so CI reads the same bytes; the first 16 characters of its hash reach the export
-   through `stageSource`, so a fixture scored by another model cannot pass for this one. The one-pass
-   file is the page's default for the reason the brief states: the two-pass file refuses an import
-   shorter than 160 epochs. */
-const MODEL = JSON.parse(fs.readFileSync(path.join(REPO, 'eeg-stage-model-base-2026-11-17.json'), 'utf8'));
+   through `stageSource`, so a fixture scored by another model cannot pass for this one. It is the
+   fitted net, the one stager of the node since 2026-12-10 (KLIMBAT-STAGERS KL-4b). The net refuses
+   an import under 160 epochs, and both committed inputs are shorter. So each fixture holds what the
+   page does with a short recording: every epoch null, with the named reason of the net. */
+const MODEL = JSON.parse(fs.readFileSync(path.join(REPO, 'eeg-stage-net-p88-2026-11-28.json'), 'utf8'));
 
 /* buildNodeExport(compute(ingestEDF(bytes))) off the committed EDF, or null when it is absent.
    `edf` is passed EXPLICITLY: the DSP's default reads a `global.CpapEdf` this realm does not

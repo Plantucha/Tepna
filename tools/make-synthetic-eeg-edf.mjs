@@ -116,7 +116,7 @@ function realm() {
      `genSynthetic` only, which is arithmetic over sines and reads no model. A caller that adds a
      `compute` call to this tool must add `eegdex-stage-features.js`, `stage-formula.js`,
      `eegdex-stage-model.js` and `eegdex-stage-net.js`
-     above the DSP and pass the model file, because `formulaStages` reads both globals at CALL time
+     above the DSP and pass the model file, because `netStages` reads its globals at CALL time
      and refuses BY NAME rather than throwing: a realm without them stages nothing, silently, and a
      fixture minted from it would be a known answer about nothing. */
   // cpapdex-edf.js BEFORE eegdex-dsp.js: the DSP reads its EDF through that reader, by design.

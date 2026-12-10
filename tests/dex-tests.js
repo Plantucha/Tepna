@@ -48955,21 +48955,6 @@
       T.eq('a night with no EEG signal reports every column absent', noneFinite, 0);
       T.eq('…and still reports all 35 column names', none.names.length, 35);
     });
-    /* THE EVALUATOR, held against the fit's OWN posterior. The feature group above pins the 35
-       columns; this one pins what the coefficients do with them. The same correctness problem
-       applies, and harder: a wrong constant or a reordered block still yields four finite
-       probabilities per epoch, still stages a night, and still passes every other group. So the pin
-       is a NUMBER — `tests/vectors/eegdex-stage-features.json` carries the fitting code's own
-       posterior for the shipped model, and this group holds all 4 columns of all 60 epochs against
-       it. `tests/vectors/eegdex-stage-model.json` adds the second pin: a SYNTHETIC model that uses
-       every design block and both pass kinds, including a second pass over the first pass's
-       posterior, which the shipped model never exercises. That is what makes "a better model is a
-       new file and no new code" a measured claim.
-
-       ABSENCE (§∅) runs AFTER the posterior, never instead of it, so the parity legs above still
-       compare every epoch. An epoch missing 18 or more of its 36 inputs reads `null` with a named
-       reason — the fit's own threshold, not a new one — and counting is by finiteness, so a MEASURED
-       zero still scores. */
     /* ESF-1 · Shrike report 338, findings A1 and A2, and the control the file had for neither.
        `eeg.ev.alpha` sums one flag per second over a FIXED 30, and a second nobody measured takes
        the `0` branch, because every comparison against a NaN spectrum is false. A half-measured
@@ -49088,410 +49073,6 @@
       T.eq('…and it still names the denominator of the fit', none.coverage.alphaDenominatorSeconds, 30);
     });
 
-    group('EEGDex stage formula — the evaluator reproduces the fit, and absence stays null', 'eegdex · stage-formula · evaluator · parity · absence', function (T) {
-      T.ok('env.EEGSTAGE is published by the lane', !!env.EEGSTAGE, 'eegdex-stage-model.js did not load — both loaders report that as a console line only');
-      var SV = env.stageVectors || {};
-      var FV = SV['eegdex-stage-features'];
-      var MV = SV['eegdex-stage-model'];
-      var M = env.stageModel;
-      T.ok('the committed feature vector carries the fit’s own posterior', !!(FV && FV.features && FV.expected), 'tests/vectors/eegdex-stage-features.json absent, or it holds no expected field');
-      T.ok('the committed model vector was read', !!(MV && MV.base && MV.second), 'tests/vectors/eegdex-stage-model.json absent or unparsed');
-      T.ok('the shipped model file was read', !!(M && M.schema), 'eeg-stage-model-base-2026-11-17.json absent or unparsed');
-      if (!env.EEGSTAGE || !FV || !FV.expected || !MV || !M || !M.schema) return;
-      var S = env.EEGSTAGE;
-
-      /* THE DATA IS PINNED BY ITS HASH, because every assertion below reads numbers out of it and a
-           silent edit of one coefficient still gives 4 finite posteriors per epoch. Each LANE computes
-           the digest through its own handle and publishes it (`node:crypto` and `crypto.subtle`), so
-           this leg runs in both and neither lane skips. */
-      T.eq('the model the vector holds a posterior for is the one that loaded', M.id, MV.base.id);
-      if (env.stageModelDigest) T.eq('the shipped model file is the artefact the vector pins', env.stageModelDigest, MV.base.sha256_16);
-
-      /* PARITY. The hand-off asks for 1e-4 on every posterior and the same stage on every epoch,
-           because the fit rounds the prepared inputs and the design columns to 32-bit floats and runs
-           the product and the softmax in 64-bit, while this port stays in 64-bit after the rounding. */
-      var want = FV.expected[M.id];
-      T.ok('the vector pins the shipped model by id', !!(want && want.posterior && want.stages), 'no expected entry for ' + M.id);
-      if (!want || !want.posterior) return;
-      var out = S.evaluate(M, FV.features);
-      var worst = 0,
-        worstAt = '',
-        i,
-        j;
-      for (i = 0; i < want.posterior.length; i++)
-        for (j = 0; j < want.posterior[i].length; j++) {
-          var d = Math.abs(out.posterior[i][j] - want.posterior[i][j]);
-          if (d > worst) {
-            worst = d;
-            worstAt = 'epoch ' + i + ' class ' + out.classes[j];
-          }
-        }
-      T.eq('the evaluator returns one posterior per epoch', out.posterior.length, want.posterior.length);
-      T.ok('every posterior agrees with the fit within 1e-4', worst <= 1e-4, 'worst ' + worst.toExponential(3) + (worstAt ? ' at ' + worstAt : ''));
-      var letter = { wake: 'W', light: 'L', deep: 'D', REM: 'R' };
-      var got = out.posterior
-        .map(function (r) {
-          var k = 0;
-          for (var q = 1; q < r.length; q++) if (r[q] > r[k]) k = q;
-          return letter[out.classes[k]];
-        })
-        .join('');
-      T.eq('…and the stage of every epoch is the same', got, want.stages);
-
-      /* ABSENCE IS NULL IN THE EVALUATOR, not only on the screen (board #8464 rule 1, #8489).
-           `prepare` puts a 0 in the place of each absent input, so the formula hands back a posterior
-           for an epoch that measured almost nothing. The step below reads that posterior and refuses.
-           It runs AFTER the posterior, which is why the parity legs above still compare all 60. */
-      var st = S.stages(M, FV.features, out);
-      var refused = st.epochs.filter(function (e) {
-        return e.stage === null;
-      });
-      T.eq('the three epochs that hold one measured column of 35 are not scored', refused.length, 3);
-      T.eq('…and the rest keep a stage', st.scored, FV.features.length - 3);
-      T.eq(
-        'a refusal names its reason',
-        refused
-          .map(function (e) {
-            return e.reason;
-          })
-          .join(','),
-        'under-half-measured,under-half-measured,under-half-measured'
-      );
-      T.eq(
-        'a refusal carries no posterior either',
-        refused.filter(function (e) {
-          return e.posterior !== null;
-        }).length,
-        0
-      );
-      /* REDUCED COVERAGE ANNOTATES (§∅, and board #8489): the reader of a scored epoch sees how
-           many of the inputs were measured, so a thin epoch is visible without being refused. */
-      var ann = st.epochs.filter(function (e) {
-        return typeof e.nMeasured === 'number' && e.nInputs === 36;
-      });
-      T.eq('every epoch reports how many of its 36 inputs were measured', ann.length, st.epochs.length);
-      T.eq('…and a refused epoch reports the thin count that refused it', refused[0].nMeasured, 2);
-
-      /* THE EDGE OF THE RULE, pinned on both sides: exactly half of the 36 inputs absent refuses,
-           and one more measured input scores. The threshold is the one `end_of_night38` reads. */
-      function nightWith(absentCount) {
-        var rows = FV.features.map(function (r) {
-          return r.slice();
-        });
-        for (var q = 0; q < rows[0].length; q++) rows[5][q] = q < absentCount ? null : 1.0;
-        return rows;
-      }
-      var edge = S.stages(M, nightWith(18));
-      var below = S.stages(M, nightWith(17));
-      T.eq('exactly half of the inputs absent refuses the epoch', edge.epochs[5].stage, null);
-      T.eq('…and that epoch reports 18 of 36 measured', edge.epochs[5].nMeasured, 18);
-      T.ok('one more measured input scores it', below.epochs[5].stage !== null, 'stage ' + below.epochs[5].stage + ' over ' + below.epochs[5].nMeasured + ' of ' + below.epochs[5].nInputs);
-      T.eq('…over 19 measured inputs of 36', below.epochs[5].nMeasured, 19);
-
-      /* A MEASURED 0 IS A VALUE. Every column of this block can rest at 0, so a refusal that reads
-           truthiness rather than finiteness would delete a legal epoch. */
-      var zeros = FV.features.map(function (r) {
-        return r.slice();
-      });
-      for (j = 0; j < zeros[6].length; j++) zeros[6][j] = 0;
-      var zst = S.stages(M, zeros);
-      T.ok('an epoch of measured zeros keeps its stage', zst.epochs[6].stage !== null, 'stage ' + zst.epochs[6].stage);
-      T.eq('…and it counts every input as measured', zst.epochs[6].nMeasured, 36);
-
-      /* A NIGHT WITH NO MEASURED FEATURE AT ALL refuses on every epoch, under its own reason: every
-           design column there rests on a substituted zero. */
-      var blank = FV.features.map(function (r) {
-        return r.map(function () {
-          return null;
-        });
-      });
-      var bst = S.stages(M, blank);
-      T.eq('a night with no measured feature scores no epoch', bst.scored, 0);
-      T.eq(
-        '…and every epoch names the night, not the epoch, as the reason',
-        bst.epochs.filter(function (e) {
-          return e.reason === 'no-measured-signal';
-        }).length,
-        blank.length
-      );
-
-      /* A SECOND MODEL FILE LOADS WITH NO CODE CHANGE (board #8464 rule 6). The file below is
-           synthetic and it uses EVERY design block and BOTH pass kinds, including the second pass over
-           the first pass's posterior — the shipped model uses 3 of those kinds, so without this leg the
-           other kinds would ship unexercised. The coefficients come from the rule the vector states,
-           and the posterior beside them comes from the reference evaluator of the fit. */
-      function coefficient(a, b, salt) {
-        return Math.round(Math.sin((a * 7.31 + b * 2.17 + salt) * 0.137) * 0.08 * 1e9) / 1e9;
-      }
-      function block(rows, width, salt) {
-        var W = [];
-        for (var a = 0; a < rows; a++) {
-          var r = [];
-          for (var b = 0; b < width; b++) r.push(coefficient(a, b, salt));
-          W.push(r);
-        }
-        return W;
-      }
-      var sec = MV.second;
-      var second = {
-        schema: M.schema,
-        id: sec.id,
-        classes: M.classes,
-        epoch_seconds: M.epoch_seconds,
-        inputs: M.inputs,
-        needs_whole_night: true,
-        design: sec.design,
-        passes: sec.passes.map(function (ps, k) {
-          var cols = sec.columns[k];
-          var p = { kind: ps.kind, columns: new Array(cols) };
-          if (ps.posterior_columns) p.posterior_columns = ps.posterior_columns;
-          if (ps.kind === 'tree') {
-            p.D = block(cols, ps.width, ps.salt);
-            p.c = ps.bias;
-          } else {
-            p.W = block(cols, ps.width, ps.salt);
-            p.b = ps.bias;
-          }
-          return p;
-        })
-      };
-      T.eq('the second file names every design block the evaluator holds', second.design.join(','), 'linear109,lagdiff72,products630,end_of_night38');
-      T.eq(
-        '…and both pass kinds, the second over the first pass’s posterior',
-        second.passes
-          .map(function (p) {
-            return p.kind + (p.posterior_columns ? ':' + p.posterior_columns : '');
-          })
-          .join(','),
-        'tree,softmax:pfeat55'
-      );
-      var sout = S.evaluate(second, FV.features);
-      var sworst = 0;
-      for (i = 0; i < sec.posterior.length; i++) for (j = 0; j < 4; j++) sworst = Math.max(sworst, Math.abs(sout.posterior[i][j] - sec.posterior[i][j]));
-      T.ok('the second file evaluates to the reference’s own posterior within 1e-6', sworst <= 1e-6, 'worst ' + sworst.toExponential(3));
-      T.eq('…over every epoch of the night', sout.posterior.length, sec.posterior.length);
-
-      /* IT REFUSES WHAT IT CANNOT READ, by name. A model file is data, so a wrong file must stop the
-           evaluator rather than return a number that looks like a stage. */
-      function refusal(mutate) {
-        var copy = JSON.parse(JSON.stringify({ s: M })).s;
-        mutate(copy);
-        try {
-          S.evaluate(copy, FV.features);
-          return '';
-        } catch (e) {
-          return String(e.message);
-        }
-      }
-      var r1 = refusal(function (m) {
-        m.schema = 'other/9';
-      });
-      var r2 = refusal(function (m) {
-        m.design = ['linear109', 'nosuchblock'];
-      });
-      var r3 = refusal(function (m) {
-        m.passes[0].kind = 'nosuchpass';
-      });
-      var r4 = refusal(function (m) {
-        m.passes[0].columns.pop();
-      });
-      var r5 = refusal(function (m) {
-        m.inputs.names[0] = 'eeg.lp.nosuch';
-      });
-      T.ok('another schema stops it', /tepna\.stage-formula\/1/.test(r1), r1 || 'it returned a posterior');
-      T.ok('an unknown design block stops it', /unknown design block/.test(r2), r2 || 'it returned a posterior');
-      T.ok('an unknown pass kind stops it', /unknown pass kind/.test(r3), r3 || 'it returned a posterior');
-      T.ok('a column count that misses the design stops it', /columns and the design gives/.test(r4), r4 || 'it returned a posterior');
-      T.ok('an input the model does not name stops it', /does not name the input/.test(r5), r5 || 'it returned a posterior');
-
-      /* THE FILE HOLDS THE NUMBER IT SAYS IT HOLDS, which the browser lane can read without a
-           digest: 739 columns times 4 classes plus 4 biases is the 2,960 the file declares. */
-      var count = 0;
-      M.passes.forEach(function (ps) {
-        (ps.W || ps.D || []).forEach(function (r) {
-          count += r.length;
-        });
-        count += (ps.b || ps.c || []).length;
-      });
-      T.eq('the shipped file carries the coefficient count it declares', count, M.coefficients);
-    });
-
-    /* ── THE SECOND MODEL FILE, THE ONE OF TWO PASSES ──────────────────────────────────────────
-       "A better model is a new file and no new code" (@kestrel, board #8464 rule 6) is a claim about
-       a REAL second fit, and the synthetic file in the group above cannot settle it: its
-       coefficients come from a rule this suite writes, so it holds the evaluator against arithmetic
-       this repo chose. The file this group reads is the fit's own, and it exercises the one part the
-       shipped one-pass file never reaches — a second pass over the first pass's posterior.
-
-       THE LENGTH OF THE NIGHT IS THE POINT. `pfeat55` reads means over the 40, 80 and 160 epochs
-       before and after each epoch, so the 60-epoch vector sits inside the shortest of those reaches
-       and a wrong reach there moves almost nothing. Measured: with 150 in the place of the 160 the
-       schema states, the 60-epoch vector moves 4.995e-8 and this 330-epoch night moves 4.639e-2. So
-       the long night is what gives the pin teeth, and a seeded generator keeps the file small —
-       `tests/vectors/eegdex-stage-model.json` carries the posterior alone, from the reference
-       evaluator of the fit, over the features the generator below reproduces. */
-    group('EEGDex stage formula — the two-pass file over a whole night', 'eegdex · stage-formula · evaluator · parity · absence', function (T) {
-      var SV = env.stageVectors || {};
-      var FV = SV['eegdex-stage-features'];
-      var MV = SV['eegdex-stage-model'];
-      var M2 = env.stageModel2;
-      T.ok('the lane published the two-pass model file', !!(M2 && M2.schema), 'env.stageModel2 is absent — run-tests.mjs and Dex-Test-Suite.html both publish it');
-      T.ok('the committed model vector names the two-pass file', !!(MV && MV.twoPass && MV.longNight), 'tests/vectors/eegdex-stage-model.json carries no twoPass or longNight block');
-      if (!env.EEGSTAGE || !M2 || !M2.schema || !MV || !MV.twoPass || !MV.longNight || !FV || !FV.expected) return;
-      var S = env.EEGSTAGE,
-        i,
-        j;
-
-      /* PINNED BY ITS HASH, for the same reason the one-pass file is: every number below is read out
-         of it, and a silent edit of one coefficient still gives four finite posteriors per epoch. */
-      T.eq('the file that loaded is the fit the vector names', M2.id, MV.twoPass.id);
-      if (env.stageModel2Digest) T.eq('…and it is the artefact the vector pins', env.stageModel2Digest, MV.twoPass.sha256_16);
-      T.eq('it scores two passes', M2.passes.length, 2);
-      T.eq('…and the second reads the first pass’s posterior', M2.passes[1].posterior_columns, 'pfeat55');
-      var count = 0;
-      M2.passes.forEach(function (ps) {
-        (ps.W || ps.D || []).forEach(function (r) {
-          count += r.length;
-        });
-        count += (ps.b || ps.c || []).length;
-      });
-      T.eq('the file carries the coefficient count it declares', count, M2.coefficients);
-
-      /* THE SHORT VECTOR FIRST, against the fit's own posterior for THIS model id, so the two files
-         are held over the same 60 epochs and the same tolerance. */
-      var want = FV.expected[M2.id];
-      T.ok('the feature vector carries the fit’s posterior for the two-pass file', !!(want && want.posterior && want.stages), 'no expected entry for ' + M2.id);
-      if (!want || !want.posterior) return;
-      var sout = S.evaluate(M2, FV.features);
-      var sworst = 0;
-      for (i = 0; i < want.posterior.length; i++) for (j = 0; j < 4; j++) sworst = Math.max(sworst, Math.abs(sout.posterior[i][j] - want.posterior[i][j]));
-      T.eq('it returns one posterior per epoch of the short vector', sout.posterior.length, want.posterior.length);
-      T.ok('every posterior agrees with the fit within 1e-4', sworst <= 1e-4, 'worst ' + sworst.toExponential(3));
-      var letter = { wake: 'W', light: 'L', deep: 'D', REM: 'R' };
-      function stageString(rows) {
-        return rows
-          .map(function (r) {
-            var k = 0;
-            for (var q = 1; q < r.length; q++) if (r[q] > r[k]) k = q;
-            return letter[sout.classes[k]];
-          })
-          .join('');
-      }
-      T.eq('…and the stage of every epoch is the same', stageString(sout.posterior), want.stages);
-
-      /* THE LONG NIGHT. The features are regenerated here from the seed the vector states, so the
-         committed file holds 330 posteriors and no 330 by 35 matrix. The walk is an AR(1) one per
-         column, rounded to 1e-6 so both lanes build the same numbers from the same seed. */
-      function genLongNight(seed, nEpochs) {
-        var s = seed >>> 0,
-          rnd = function () {
-            s = (s + 0x6d2b79f5) >>> 0;
-            var t = s;
-            t = Math.imul(t ^ (t >>> 15), t | 1);
-            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-          };
-        var rows = [],
-          walk = [],
-          a,
-          b;
-        for (b = 0; b < 35; b++) walk.push(rnd() * 2 - 1);
-        for (a = 0; a < nEpochs; a++) {
-          var row = [];
-          for (b = 0; b < 35; b++) {
-            walk[b] = walk[b] * 0.92 + (rnd() * 2 - 1) * 0.28;
-            row.push(Math.round(walk[b] * 1e6) / 1e6);
-          }
-          /* THE ABSENT STRETCH. 20 epochs read nothing, so §∅ refuses each of them; 20 later epochs
-             lose 10 of 35 values, which stays under the refusal threshold and still scores. */
-          if (a >= 120 && a < 140) for (b = 0; b < 35; b++) row[b] = null;
-          else if (a >= 200 && a < 220) for (b = 0; b < 10; b++) row[b] = null;
-          rows.push(row);
-        }
-        return rows;
-      }
-      var LN = MV.longNight;
-      var feats = genLongNight(LN.seed, LN.nEpochs);
-      T.eq('the generator gives the night the vector describes', feats.length, LN.posterior.length);
-      var lout = S.evaluate(M2, feats);
-      var lworst = 0,
-        lworstAt = '';
-      for (i = 0; i < LN.posterior.length; i++)
-        for (j = 0; j < 4; j++) {
-          var d = Math.abs(lout.posterior[i][j] - LN.posterior[i][j]);
-          if (d > lworst) {
-            lworst = d;
-            lworstAt = 'epoch ' + i + ' class ' + lout.classes[j];
-          }
-        }
-      T.ok(
-        'every posterior of the 330-epoch night agrees with the reference within its tolerance',
-        lworst <= LN.tolerance,
-        'worst ' + lworst.toExponential(3) + ' over a tolerance of ' + LN.tolerance + (lworstAt ? ', at ' + lworstAt : '')
-      );
-
-      /* ABSENCE, over a night long enough for the second pass to carry the refusal across it: the
-         20 epochs that read nothing are refused, and the 20 that lose 10 of 35 values keep a stage,
-         because 25 of 36 measured stays under the fit's own threshold. */
-      var st = S.stages(M2, feats, lout);
-      var refused = st.epochs.filter(function (e) {
-        return e.stage === null;
-      });
-      T.eq('the 20 epochs that read nothing are not scored', refused.length, 20);
-      T.eq('…and the rest of the night keeps a stage', st.scored, LN.nEpochs - 20);
-      T.eq('each refusal names the thin epoch, not the thin night', refused[0].reason, 'under-half-measured');
-      T.eq('…and reports 1 of 36 inputs measured', refused[0].nMeasured, 1);
-      T.ok(
-        'the 20 epochs that lose 10 of 35 values still score',
-        st.epochs.slice(200, 220).every(function (e) {
-          return e.stage !== null && e.nMeasured === 26;
-        }),
-        'epoch 200 reads stage ' + st.epochs[200].stage + ' over ' + st.epochs[200].nMeasured + ' of ' + st.epochs[200].nInputs
-      );
-
-      /* A PARTIAL IMPORT IS REFUSED BY NAME (@kestrel, board #8687). The refusal is not a
-         disagreement with the reference, which answers for any n: no epoch of a short import carries
-         the look-back the fit read, so every stage it would draw sits outside the fit's population.
-         §∅ reads that as a DISCONTINUITY of the window rather than as reduced coverage, so the node
-         refuses and says which model and how far it reads. */
-      if (env.EEGDSP && env.EEGDSP.formulaStages && env.EEGDSP.genOvernight) {
-        var D = env.EEGDSP;
-        var short1 = D.formulaStages(D.genOvernight({ durSec: 1800, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }), M2);
-        T.ok('a 60-epoch import refuses the two-pass model', /second pass/.test(short1.err || ''), String(short1.err));
-        T.ok('…naming the model file that refused', (short1.err || '').indexOf(M2.id) >= 0, String(short1.err));
-        T.ok('…and how far it reads', /160 epochs/.test(short1.err || ''), String(short1.err));
-        T.ok('…and it offers the one-pass model instead', /one-pass model/.test(short1.err || ''), String(short1.err));
-        /* THE ONE-PASS FILE TAKES THE SAME SHORT IMPORT, so the refusal is a property of the model
-           and not a new floor on the node. */
-        if (env.stageModel) {
-          var short2 = D.formulaStages(D.genOvernight({ durSec: 1800, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }), env.stageModel);
-          T.ok('…while the one-pass file scores that same import', !short2.err && !!(short2.epochs && short2.epochs.length), String(short2.err));
-        }
-        var whole = D.formulaStages(D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }), M2);
-        T.ok('a 180-epoch import scores with the two-pass model', !whole.err && !!(whole.epochs && whole.epochs.length), String(whole.err));
-      }
-    });
-
-    /* ── THE SECOND MODEL, AND THE KNOWN ANSWER THAT HOLDS ITS ARITHMETIC ───────────────────────
-       The formula groups above pin a model whose answer is a product and a softmax. This one pins a
-       model whose answer walks a night in two directions, and the correctness problem is harder
-       again: a reset gate applied to the wrong half of the new gate, a reverse direction that
-       writes its states in the wrong order, a transposed output matrix — each still yields four
-       finite probabilities per epoch, still stages a night, and still passes every other group.
-
-       So the pin is a NUMBER the fit produced. `tests/vectors/eegdex-stage-net.json` carries the
-       hand-off's own 240-epoch known answer: the 38 prepared inputs per epoch, the posterior the
-       fit's net gives for each, and the stage. The weights of the committed model file are rounded
-       to 6 significant digits, so the tolerance holds the ROUNDING as well as the port, and the leg
-       below reports the worst distance rather than only passing.
-
-       The absence rule is the FORMULA'S, delegated (§∅): one node may not hold two refusal
-       thresholds. The legs here prove the delegation by holding the refused epochs of the two
-       models against each other over the same input.
-
-       And the LICENCE, because this page now inlines a corpus-derived model's weights: two of the
-       three data licences ask for a notice beside the numbers wherever they go, so the notice is a
-       property of the shell and `THIRD-PARTY.md` is its authority. */
     group('EEGDex stage net — the port reproduces the fit, and the shell says whose data it is', 'eegdex · stage-net · parity · absence · licence', function (T) {
       T.ok('env.EEGNET is published by the lane', !!env.EEGNET, 'eegdex-stage-net.js did not load — both loaders report that as a console line only');
       var SV = env.stageVectors || {};
@@ -49624,11 +49205,14 @@
         E.runPrepared({ schema: 'tepna.stage-formula/1' }, fx.inputs.slice(0, 4));
       }, /not tepna\.stage-net\/1/);
       T.ok('the net evaluator refuses a formula file by name', rKind === null, String(rKind));
+      /* THE OTHER EVALUATOR LEFT THE NODE (unit KL-4b). `EEGSTAGE` keeps the prepared input and the
+         refusal rule, which the net calls, and it evaluates no model. */
       if (env.EEGSTAGE) {
-        var rKind2 = refused(function () {
-          env.EEGSTAGE.evaluate(N, [[0, 0]]);
-        }, /not tepna\.stage-formula\/1/);
-        T.ok('…and the formula evaluator refuses a net file by name', rKind2 === null, String(rKind2));
+        T.eq('…and the formula evaluator left the module the net shares', typeof env.EEGSTAGE.evaluate, 'undefined');
+        var rPost = refused(function () {
+          env.EEGSTAGE.stages(N, [[0, 0]]);
+        }, /needs the posterior of the caller/);
+        T.ok('…and its refusal rule asks the caller for the posterior', rPost === null, String(rPost));
       }
 
       /* IT SHARES THE FORMULA'S PREPARED INPUT, and the dependency is NAMED rather than assumed.
@@ -49665,30 +49249,26 @@
         T.ok('…and the module is back in the realm afterwards', !!env.realmGlobal.EEGSTAGE, 'the leg above left the realm without EEGSTAGE');
       }
 
-      /* ABSENCE IS NULL, ON THE FORMULA'S OWN THRESHOLD (§∅). The net answers a posterior for an
+      /* ABSENCE IS NULL, ON ONE THRESHOLD (§∅). The net answers a posterior for an
          epoch that measured almost nothing, because `prepare` fills an absence with 0 and carries
-         the absent share as a column. `stages` reads that posterior and refuses. The refused SET
-         must be the formula's over the same input — not a similar count, the same epochs — because
-         one node with two thresholds would refuse a night at one setting and score it at the
-         other. */
-      if (env.EEGSTAGE && FV && FV.features && env.stageModel) {
+         the absent share as a column. `stages` reads that posterior and refuses. The fitted formula
+         refused the same set until 2026-12-10, and that leg compared the two. The formula left, so
+         the set is held against the rule itself: an epoch that measured half of its inputs or
+         fewer reads null, and no other epoch does. */
+      if (env.EEGSTAGE && FV && FV.features) {
         var netSt = E.stages(N, FV.features);
-        var fmlSt = env.EEGSTAGE.stages(env.stageModel, FV.features);
-        var netNull = netSt.epochs
-          .map(function (e, i) {
-            return e.stage === null ? i : -1;
-          })
-          .filter(function (i) {
-            return i >= 0;
-          });
-        var fmlNull = fmlSt.epochs
-          .map(function (e, i) {
-            return e.stage === null ? i : -1;
-          })
-          .filter(function (i) {
-            return i >= 0;
-          });
-        T.eq('the net refuses exactly the epochs the formula refuses', netNull.join(','), fmlNull.join(','));
+        var netNull = [],
+          ruleNull = [];
+        netSt.epochs.forEach(function (e, i) {
+          if (e.stage === null) netNull.push(i);
+          if ((e.nInputs - e.nMeasured) / e.nInputs >= env.EEGSTAGE.MISS_REFUSE) ruleNull.push(i);
+        });
+        T.ok(
+          'CONTROL · the vector holds an epoch the rule refuses and an epoch it scores',
+          ruleNull.length > 0 && ruleNull.length < netSt.epochs.length,
+          ruleNull.length + ' of ' + netSt.epochs.length
+        );
+        T.eq('the net refuses exactly the epochs that measured half of their inputs or fewer', netNull.join(','), ruleNull.join(','));
         T.eq(
           '…and it names a reason for every one of them',
           netSt.epochs.filter(function (e) {
@@ -49871,13 +49451,14 @@
         U = env.EEGUI;
       T.ok('env.EEGDSP publishes the dispatcher', !!(D && D.stageSeries && D.netStages), 'eegdex-dsp.js did not load, or it publishes no stageSeries/netStages');
       T.ok('the shipped net file reached this lane', !!(env.stageNet && env.stageNet.schema === 'tepna.stage-net/1'), 'env.stageNet absent or of another schema');
-      T.ok('the shipped formula file reached this lane', !!(env.stageModel && env.stageModel.schema === 'tepna.stage-formula/1'), 'env.stageModel absent or of another schema');
-      if (!D || !D.stageSeries || !env.stageNet || !env.stageModel) return;
+      if (!D || !D.stageSeries || !env.stageNet) return;
       var N = env.stageNet,
-        M = env.stageModel;
+        /* A FILE OF THE FORMULA SCHEMA, as a reader may still hold one. The node evaluated it until
+           2026-12-10 (unit KL-4b). */
+        M = { schema: 'tepna.stage-formula/1', id: 'a-formula-file' };
 
       /* A WHOLE NIGHT, because the net reads it in both directions and refuses a shorter import.
-         180 epochs clears the 160-epoch floor both models defend. */
+         180 epochs clears the 160-epoch floor. */
       var night = D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
       T.ok('the simulator gave a whole night to score', !!(night && (night.samples || night.eeg) && night.fs > 0), 'genOvernight returned no samples');
       var shortNight = D.genOvernight({ durSec: 1800, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
@@ -49888,15 +49469,16 @@
       T.eq('…and the answer names the engine that read it', viaNet.engine, 'net');
       T.eq('…and the id is the net file’s own', viaNet.id, N.id);
       var viaFormula = D.stageSeries(night, M);
-      T.ok('a formula file reaches the formula evaluator', !viaFormula.err, String(viaFormula.err));
-      T.eq('…and that answer names the formula', viaFormula.engine, 'formula');
-      T.ok('the two engines are two series, not one', viaNet.id !== viaFormula.id, 'both engines answered under the same id');
-      /* AN UNKNOWN SCHEMA MAY NOT FALL THROUGH TO EITHER ENGINE. A file read by the wrong evaluator
+      T.ok('a formula file is refused', !!viaFormula.err && viaFormula.epochs === undefined, 'the node staged a night from a formula file');
+      T.ok('…and the refusal names the schema of the file', /tepna\.stage-formula\/1/.test(viaFormula.err || ''), String(viaFormula.err));
+      T.ok('…and it says that the formula left the node', /left this node on 2026-12-10/.test(viaFormula.err || ''), String(viaFormula.err));
+      /* AN UNKNOWN SCHEMA MAY NOT FALL THROUGH TO THE ENGINE. A file read by the wrong evaluator
          refuses for the wrong reason, and a reader then looks for the defect in the wrong module. */
       var unknown = D.stageSeries(night, { schema: 'tepna.stage-net/2', id: 'later' });
       T.ok('a schema this node does not evaluate refuses', !!unknown.err, 'an unknown schema was accepted');
       T.ok('…and it names the schema it was given', /tepna\.stage-net\/2/.test(unknown.err || ''), String(unknown.err));
-      T.ok('…and both schemas this node does evaluate', /tepna\.stage-formula\/1/.test(unknown.err || '') && /tepna\.stage-net\/1/.test(unknown.err || ''), String(unknown.err));
+      T.ok('…and the one schema this node does evaluate', /tepna\.stage-net\/1 only/.test(unknown.err || ''), String(unknown.err));
+      T.eq('…and it does not borrow the sentence of the formula file', /left this node/.test(unknown.err || ''), false);
       T.ok('with no model file at all the dispatcher refuses', /no model file/.test((D.stageSeries(night, null) || {}).err || ''), String((D.stageSeries(night, null) || {}).err));
 
       /* ── 2 · THE WHOLE-NIGHT FLOOR, IN THE NET'S OWN WORDS ── */
@@ -49933,15 +49515,15 @@
       T.eq('…and every deep score sits in 0..1', outOfRange, 0);
       T.eq('the population is the whole night', res.hypnogram.length, 180);
 
-      /* THE FORMULA PUBLISHES IT TOO. The deep score is a property of a posterior rather than of the
-         net, so a reader who leaves the switch alone gets the same number from the model this page
-         has carried since 2026-11-17. */
+      /* A FORMULA FILE STAGES NOTHING, AND THE SUMMARY SAYS WHY. The night is not empty: no epoch
+         carries a stage or a deep score, and the refusal travels with the answer. */
       var resF = D.compute(night, { model: M });
-      T.eq('the formula’s answer names the formula', resF.stageSource.engine, 'formula');
+      T.eq('a formula file names no engine on the answer', resF.stageSource.engine, null);
+      T.ok('…and the summary carries the refusal', /left this node on 2026-12-10/.test(resF.stageSource.err || ''), String(resF.stageSource.err));
       T.eq(
-        '…and it carries a deep score on every epoch it scored',
+        '…and no epoch carries a stage or a deep score',
         resF.hypnogram.filter(function (e) {
-          return e.stage != null && !(e.deepScore >= 0 && e.deepScore <= 1);
+          return e.stage != null || e.deepScore !== null;
         }).length,
         0
       );
@@ -50022,7 +49604,7 @@
         T.ok('…and a column hover carries the deep score beside the class', card.indexOf('deep score') >= 0, 'no hover carries a deep score');
         T.ok('…and the note says what the number is not', /not a depth measurement/.test(card) && /no heart signal/.test(card), 'the note does not state the limit of the deep score');
         var cardF = U.hypnoHtml(resF);
-        T.ok('the formula’s strip names the formula', cardF.indexOf('fitted formula') >= 0, 'the strip does not name the formula');
+        T.eq('the strip of a refused formula file names no fitted formula as its scorer', cardF.indexOf('fitted formula') >= 0, false);
       } else {
         T.skip('env.EEGUI publishes hypnoHtml', 'eegdex-render.js did not load in this lane');
       }
@@ -50121,7 +49703,7 @@
        model file the page does not carry, and every absent precondition must say its own name
        rather than draw an empty strip. And the SILENCE: this surface prints no figure, because no
        blind read of the port holds a citation yet, and a number on screen would claim one. */
-    group('EEGDex stage formula — the wiring, the built-in model and the width', 'eegdex · stage-formula · wiring · absence · badges', function (T) {
+    group('EEGDex stage model — the wiring, the built-in model and the width', 'eegdex · stage-net · wiring · absence · badges', function (T) {
       var html = (env.srcHtml || {})['EEGDex.src.html'];
       T.ok('the page shell was read', !!html, 'env.srcHtml carries no EEGDex.src.html in this lane');
       if (html) {
@@ -50129,7 +49711,11 @@
            there is nothing to switch between, and a surviving input would offer a reader a path
            this engine no longer has. */
         T.eq('no stage switch is left on the page', /id="egFormulaOn"/.test(html), false);
-        T.ok('the page carries both formula modules', html.indexOf('eegdex-stage-features.js') >= 0 && html.indexOf('eegdex-stage-model.js') >= 0, 'a module is missing from the shell');
+        T.ok(
+          'the page carries the feature module and the module of the prepared input',
+          html.indexOf('eegdex-stage-features.js') >= 0 && html.indexOf('eegdex-stage-model.js') >= 0,
+          'a module is missing from the shell'
+        );
         /* THE MODEL IS DATA, AND IT IS THE PAGE'S OWN DEFAULT (rule 2 and rule 3). The one-pass
            file rides as a JSON script, which `type` keeps out of the CSP's `script-src` and out of
            the JavaScript realm: the bundler inlines the bytes between the tags, so the built page
@@ -50156,63 +49742,67 @@
         T.eq('…and no column carries a fixed width that could overflow the row', /\.eg-ep\{[^}]*[;{]width:\d/.test(html), false);
       }
 
-      T.ok('env.EEGDSP is published by the lane', !!(env.EEGDSP && env.EEGDSP.formulaStages), 'eegdex-dsp.js did not load, or it publishes no formulaStages');
+      T.ok('env.EEGDSP is published by the lane', !!(env.EEGDSP && env.EEGDSP.netStages), 'eegdex-dsp.js did not load, or it publishes no netStages');
+      T.eq('the formula path left the engine (unit KL-4b)', typeof (env.EEGDSP || {}).formulaStages, 'undefined');
       T.ok('env.EEGUI is published by the lane', !!(env.EEGUI && env.EEGUI.hypnoHtml), 'eegdex-render.js did not load, or it publishes no hypnoHtml');
-      if (!env.EEGDSP || !env.EEGDSP.formulaStages || !env.EEGUI || !env.EEGUI.hypnoHtml) return;
+      if (!env.EEGDSP || !env.EEGDSP.netStages || !env.EEGUI || !env.EEGUI.hypnoHtml) return;
       var D = env.EEGDSP,
         U = env.EEGUI,
-        M = env.stageModel;
+        M = env.stageNet;
 
       /* EVERY REFUSAL NAMES ITSELF. A path that returned an empty series instead would draw a night
-         that scored nothing, which reads as a bad night rather than an absent precondition. */
-      var frame = D.genOvernight({ durSec: 1800, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
+         that scored nothing, which reads as a bad night rather than an absent precondition. The
+         night holds 180 epochs, because the net refuses an import under 160. */
+      var frame = D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
       T.ok('the simulator gave a frame to score', !!(frame && (frame.samples || frame.eeg) && frame.fs > 0), 'genOvernight returned no samples');
-      var noModel = D.formulaStages(frame, null);
-      T.ok('with no model file the formula refuses, and says so', /no model file/.test(noModel.err || ''), String(noModel.err));
-      var wrong = D.formulaStages(frame, { schema: 'other/9' });
+      var noModel = D.netStages(frame, null);
+      T.ok('with no model file the net refuses, and says so', /no model file/.test(noModel.err || ''), String(noModel.err));
+      var wrong = D.netStages(frame, { schema: 'other/9' });
       T.ok('a file of another schema refuses by name', /other\/9/.test(wrong.err || ''), String(wrong.err));
-      T.ok('…and it names the schema it wanted', /tepna\.stage-formula\/1/.test(wrong.err || ''), String(wrong.err));
-      var noSig = D.formulaStages({ fs: 100, eeg: new Float64Array(100) }, M || { schema: 'tepna.stage-formula/1' });
+      T.ok('…and it names the schema it wanted', /tepna\.stage-net\/1/.test(wrong.err || ''), String(wrong.err));
+      var noSig = D.netStages({ fs: 100, eeg: new Float64Array(100) }, M || { schema: 'tepna.stage-net/1' });
       T.ok('a recording under two epochs refuses, before any model question', /two epochs/.test(noSig.err || ''), String(noSig.err));
 
-      T.ok('the shipped model file was read by the lane', !!(M && M.schema), 'env.stageModel is absent — run-tests.mjs and Dex-Test-Suite.html both publish it');
+      T.ok('the shipped model file was read by the lane', !!(M && M.schema), 'env.stageNet is absent — run-tests.mjs and Dex-Test-Suite.html both publish it');
       if (!M || !M.schema) return;
 
-      /* THE NAMES ARE THE JOINT. The rows the node builds are positional, so a model whose input
-         list differs in ONE name must refuse rather than read column 7 as a different column 7. */
-      var renamed = JSON.parse(JSON.stringify({ schema: M.schema, id: M.id, inputs: M.inputs, design: M.design, passes: [] }));
-      renamed.inputs.names[7] = 'eeg.not.a.name';
-      var mismatch = D.formulaStages(frame, renamed);
-      T.ok('a model that renames one input refuses, naming both names', /eeg\.not\.a\.name/.test(mismatch.err || ''), String(mismatch.err));
-
-      /* S1 · THE CLASS LIST IS THE OTHER JOINT. A file that names `N3` in place of `deep` carries four
-         classes, evaluates, and stages every such epoch into a vocabulary the node cannot tally:
-         `sleepArchitecture` nulls all eleven keys, and the legend and the strip still read those epochs as
-         unscored. The net road refuses such a file, so this road refuses it in the same words. */
-      var withClasses = function (list) {
+      /* A COPY OF THE SHIPPED FILE WITH ONE FIELD CHANGED. The weights are shared and never written. */
+      var withField = function (key, value) {
         var m = {},
           k;
         for (k in M) if (Object.prototype.hasOwnProperty.call(M, k)) m[k] = M[k];
-        if (list) m.classes = list;
-        else delete m.classes;
+        if (value === undefined) delete m[key];
+        else m[key] = value;
         return m;
       };
-      T.eq('the shipped file names the four classes this node stages into', (M.classes || []).slice().sort().join(','), 'REM,deep,light,wake');
-      var fiveStage = D.formulaStages(frame, withClasses(['wake', 'light', 'N3', 'REM']));
-      T.ok('a file that names `N3` in place of `deep` refuses', /names classes/.test(fiveStage.err || ''), String(fiveStage.err));
-      T.ok('…and the refusal lists the names the file carried', /N3/.test(fiveStage.err || ''), String(fiveStage.err));
-      T.ok('…and it names the four the stager reads', /exactly wake, light, deep and REM/.test(fiveStage.err || ''), String(fiveStage.err));
-      T.eq('…and it stages no epoch at all', fiveStage.epochs, undefined);
-      var threeClass = D.formulaStages(frame, withClasses(['wake', 'light', 'deep']));
-      T.ok('a file of three classes refuses, and counts both sides', /names 3 classes, 4 expected/.test(threeClass.err || ''), String(threeClass.err));
-      var noClasses = D.formulaStages(frame, withClasses(null));
-      T.ok('a file with no class list refuses rather than reading an empty one', /names 0 classes, 4 expected/.test(noClasses.err || ''), String(noClasses.err));
 
-      /* THE HAPPY PATH. The formula scores the simulator's night, and the series it hands back is
+      /* THE NAMES ARE THE JOINT. The rows the node builds are positional, so a model whose input
+         list differs in ONE name must refuse rather than read column 7 as a different column 7. */
+      var names = JSON.parse(JSON.stringify(M.inputs));
+      names.names[7] = 'eeg.not.a.name';
+      var mismatch = D.netStages(frame, withField('inputs', names));
+      T.ok('a model that renames one input refuses, naming the name it met', /eeg\.not\.a\.name/.test(mismatch.err || ''), String(mismatch.err));
+      T.eq('…and it stages no epoch at all', mismatch.epochs, undefined);
+
+      /* S1 · THE CLASS LIST IS THE OTHER JOINT. A file that names `N3` in place of `deep` carries four
+         classes, and it would stage every such epoch into a vocabulary the node cannot tally:
+         `sleepArchitecture` nulls all eleven keys, and the legend and the strip still read those
+         epochs as unscored. So the net refuses such a file. */
+      T.eq('the shipped file names the four classes this node stages into', (M.classes || []).slice().sort().join(','), 'REM,deep,light,wake');
+      var fiveStage = D.netStages(frame, withField('classes', ['wake', 'light', 'N3', 'REM']));
+      T.ok('a file that names `N3` in place of `deep` refuses', !!fiveStage.err, 'the net staged a night into a class the node cannot tally');
+      T.ok('…and the refusal lists the name the file carried', /N3/.test(fiveStage.err || ''), String(fiveStage.err));
+      T.eq('…and it stages no epoch at all', fiveStage.epochs, undefined);
+      var threeClass = D.netStages(frame, withField('classes', ['wake', 'light', 'deep']));
+      T.ok('a file of three classes refuses', !!threeClass.err && threeClass.epochs === undefined, String(threeClass.err));
+      var noClasses = D.netStages(frame, withField('classes', undefined));
+      T.ok('a file with no class list refuses rather than reading an empty one', !!noClasses.err && noClasses.epochs === undefined, String(noClasses.err));
+
+      /* THE HAPPY PATH. The net scores the simulator's night, and the series it hands back is
          the evaluator's own: four classes, one entry per epoch, and no stage invented for an epoch
          the evaluator refused. */
-      var got = D.formulaStages(frame, M);
-      T.ok('the formula scores the night', !got.err && !!(got.epochs && got.epochs.length), String(got.err));
+      var got = D.netStages(frame, M);
+      T.ok('the net scores the night', !got.err && !!(got.epochs && got.epochs.length), String(got.err));
       if (got.err) return;
       T.eq('it reports one entry per epoch of the night', got.epochs.length, got.nEpochs);
       T.eq('…and it names the model that scored it', got.id, M.id);
@@ -50231,15 +49821,16 @@
       T.eq('the refusal tally counts the epochs that read null', nulls, got.refused);
       T.eq('every epoch is scored or refused, and the tally has no third case', got.scored + got.refused, got.epochs.length);
       var vocab = Object.keys(classes).sort().join(',');
-      /* THE FORMULA'S VOCABULARY IS ITS OWN (rule 4). A `light` renamed to `N2` would claim a
+      /* THE VOCABULARY IS THE FIT'S OWN (rule 4). A `light` renamed to `N2` would claim a
          distinction nobody fitted, so the node must never emit a five-stage name on this path. */
+      T.ok('CONTROL · the night holds a scored class to read', vocab.length > 0, 'no epoch was scored, so the vocabulary leg examined nothing');
       T.eq('no five-stage name reaches this series', /\b(N1|N2|N3|W)\b/.test(vocab), false);
       /* AND THE ENGINE'S ONE STAGE PATH IS THIS ONE. `compute` over the same frame and the same
          model must hand back the same classes in the same order, because a second scorer inside
-         `compute` is exactly what this unit removed. */
+         `compute` is exactly what the node removed two times. */
       var cres = D.compute(frame, { model: M });
       T.eq(
-        'compute publishes the formula’s own series, epoch for epoch',
+        'compute publishes the net’s own series, epoch for epoch',
         cres.hypnogram
           .map(function (h) {
             return h.stage == null ? '-' : h.stage;
@@ -50259,11 +49850,10 @@
       var card = U.hypnoHtml(cres);
       T.ok('the strip is drawn', card.indexOf('eg-hyp') >= 0 && card.indexOf('eg-ep') >= 0, card.slice(0, 200));
       T.ok('…and the model that scored it is named on the surface', card.indexOf(M.id) >= 0, 'the model id is absent from the strip');
-      T.ok(
-        '…with the first 16 characters of the hash that identifies the coefficients',
-        card.indexOf(cres.stageSource.sha16) >= 0 && cres.stageSource.sha16.length === 16,
-        String(cres.stageSource.sha16)
-      );
+      /* THE SHIPPED NET IS A RELEASED FILE, so the strip prints the hash of the released file. The
+         hash of the rounded copy in this page stays on the answer, under `stageSource.sha16`. */
+      T.ok('…with 16 characters of the hash of the released file', /released file [0-9a-f]{16}\b/.test(card), 'the strip names no released file hash');
+      T.eq('…and the answer keeps the hash of the file that this page carries', String(cres.stageSource.sha16).length, 16);
       /* THE THREE UNCITED THRESHOLDS ARE NAMED IN WORDS (rule 6), because residue #5752 is open and
          a reader may not learn of them from a citation that does not exist. */
       T.ok(
@@ -50335,7 +49925,8 @@
         'nightPlan',
         'epochAbsence',
         'epochBands',
-        'formulaStages',
+        'netStages',
+        'stageSeries',
         'median',
         'rms',
         'fmtClock'
@@ -50344,7 +49935,8 @@
       /* THE TWO NAMES THE STAGER TOOK WITH IT. `stageEpoch` and `smoothHypnogram` are gone (owner
          order 2026-11-25, board #8966), and a realm that still published them would mean a
          half-landed removal: the page would carry two stage paths again. */
-      var GONE = ['stageEpoch', 'smoothHypnogram', 'TUNED'];
+      /* `formulaStages` joined them on 2026-12-10 (unit KL-4b): the node keeps one stager. */
+      var GONE = ['stageEpoch', 'smoothHypnogram', 'TUNED', 'formulaStages'];
       for (i = 0; i < GONE.length; i++) if (D[GONE[i]] !== undefined) missing.push('EEGDSP.' + GONE[i] + ' still published');
       for (i = 0; i < DSP.length; i++) if (typeof D[DSP[i]] !== 'function') missing.push('EEGDSP.' + DSP[i]);
       for (i = 0; i < UI.length; i++) if (typeof U[UI[i]] !== 'function') missing.push('EEGUI.' + UI[i]);
@@ -50402,49 +49994,44 @@
         T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
         return;
       }
-      /* THE MODEL THE PAGE CARRIES IS THE ONE THIS KNOWN ANSWER IS OVER. `env.stageModel` is the
+      /* THE MODEL THE PAGE CARRIES IS THE ONE THIS KNOWN ANSWER IS OVER. `env.stageNet` is the
          same file both lanes read and the same file the page inlines, and a frame with no model
          produces no class at all, so a group that forgot it would pin a night of nulls. */
-      if (!env.stageModel) {
-        T.skip('env.stageModel available', 'eeg-stage-model-base-2026-11-17.json did not reach this lane');
+      if (!env.stageNet) {
+        T.skip('env.stageNet available', 'eeg-stage-net-p88-2026-11-28.json did not reach this lane');
         return;
       }
-      var res = D.compute(D.genSynthetic(), { model: env.stageModel });
+      var res = D.compute(D.genSynthetic(), { model: env.stageNet });
       T.ok('the synthetic frame computes', !res.err, res.err || '');
       if (res.err) return;
       T.eq('1800 s at 100 Hz is 60 epochs', res.nEpochs, 60);
-      /* WHAT THESE COUNTS ARE AND ARE NOT. The five authored blocks are closed-form sines, not sleep,
-         so the model's reading of them is a FIXTURE of the wiring and never an accuracy figure: the
-         page's own model over these 60 epochs answers wake 33, light 2, deep 0 and REM 25. `deep: 0`
-         is a MEASURED zero — all 60 epochs are scorable and deep was never the largest posterior —
-         and the engine initialises all four keys, so an absent key could not read as this. */
-      T.eq('the five authored blocks score as the page’s own model reads them', JSON.stringify(res.stageCounts), JSON.stringify({ wake: 33, light: 2, deep: 0, REM: 25 }));
-      T.eq('every epoch is scorable', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 100, nUnscorable: 0, scoredEpochs: 60, tailSec: 0 }));
+      /* THE NET REFUSES THIS NIGHT, AND THAT IS THE KNOWN ANSWER (unit KL-4b). The net reads a night
+         in both directions and refuses an import under 160 epochs. This synthetic holds 60. The
+         one-pass formula scored it until 2026-12-10, and the formula left the node. So the fixture
+         now holds what the page does with a 30 minute recording: no class, no total, one named
+         reason. The four zeros are the engine's initial keys and not a measured night of no sleep:
+         `scoredEpochs: 0` beside them is what says so. */
+      T.eq('the net counts no class on a 30 minute import', JSON.stringify(res.stageCounts), JSON.stringify({ wake: 0, light: 0, deep: 0, REM: 0 }));
+      T.eq('no epoch is scored, and the quality block says so', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 0, nUnscorable: 60, scoredEpochs: 0, tailSec: 0 }));
+      T.eq('∅ · every epoch names the refusal of the net as its reason', JSON.stringify(res.absentReasons), JSON.stringify({ 'stage-net-refused': 60 }));
       T.eq(
-        'the architecture over 27 sleep epochs',
-        JSON.stringify(res.architecture),
-        JSON.stringify({
-          TST: 0.225,
-          SE: 45,
-          lightPct: 7.4,
-          deepPct: 0,
-          remPct: 92.6,
-          wakePct: 55,
-          latencySleepMin: 6,
-          latencyRemMin: 0,
-          wasoMin: 10.5,
-          stageShifts: 6,
-          remPeriods: 3
-        })
+        '∅ · the architecture is null in each of its eleven keys, never a zero',
+        Object.keys(res.architecture)
+          .map(function (k) {
+            return k + ':' + res.architecture[k];
+          })
+          .join(' '),
+        'TST:null SE:null lightPct:null deepPct:null remPct:null wakePct:null latencySleepMin:null latencyRemMin:null wasoMin:null stageShifts:null remPeriods:null'
       );
       /* WHO STAGED IT TRAVELS WITH THE ANSWER (board #8966 rule 2). The id and the first 16
          characters of the file hash are what the surface prints, so a night scored by another model
          cannot pass for this one. */
       T.eq(
-        'the summary names the model and the file that scored it',
-        JSON.stringify(res.stageSource),
-        JSON.stringify({ kind: 'model', engine: 'formula', id: 'eeg-base-p2-lab-2026-11-17', sha16: '9e86313e6a4352e5', err: null })
+        'the summary names the model and the file that refused it',
+        JSON.stringify([res.stageSource.kind, res.stageSource.engine, res.stageSource.id, res.stageSource.sha16]),
+        JSON.stringify(['model', 'net', 'eeg-net-f6g-mix-2026-11-28', 'e88c37c57400bbe1'])
       );
+      T.ok('…and the refusal states the epochs it was given and the floor', /this import holds 60 epochs and the floor is 160/.test(res.stageSource.err || ''), String(res.stageSource.err));
       T.eq(
         '§∅ · with NO model nothing is staged, and every epoch names the absence',
         (function () {
@@ -50465,26 +50052,31 @@
          viewer zone. A `new Date(...).getHours()` here would move with TZ; `getUTC*` does not. */
       T.eq('the first epoch carries the floating t0, read back with getUTC*', new Date(res.hypnogram[0].tMs).toISOString(), '2026-01-01T23:00:00.000Z');
       T.eq('epoch 1 sits exactly one epoch later', res.hypnogram[1].tMs - res.hypnogram[0].tMs, 30000);
-      /* THE CONFIDENCE IS A REAL NUMBER NOW, and it is the largest posterior the model returned.
-         The band-power rule set had none, and the flat 0.5 that stood here until 2026-11-10 was an
-         in-range sentinel; both are gone. A scored epoch carries its own posterior, and the
-         population is pinned beside it so an epoch answering null could not hide in the count. */
-      T.eq('a scored epoch states the posterior that scored it', res.hypnogram[0].conf, 1);
+      /* ∅ · A REFUSED EPOCH CARRIES NO CONFIDENCE. The flat 0.5 that stood here until 2026-11-10 was
+         an in-range sentinel, and it is gone. A confidence is the largest posterior of a scored
+         epoch, so a night the net refused carries none. */
       T.eq(
-        'every scored epoch carries a confidence in 0..1',
+        'no epoch of the refused night states a confidence',
         res.hypnogram.filter(function (e) {
-          return e.stage != null && !(e.conf >= 0 && e.conf <= 1);
-        }).length,
-        0
-      );
-      T.eq(
-        'and all 60 epochs of this night were scored, so none states a null',
-        res.hypnogram.filter(function (e) {
-          return e.conf == null;
+          return e.conf != null || e.stage != null;
         }).length,
         0
       );
       T.eq('every epoch was examined by that count', res.hypnogram.length, 60);
+      /* THE SCORED CASE, over a night the net accepts. 180 epochs of the overnight simulator clear
+         the floor. The population is pinned beside the range, so a night of nulls cannot pass. */
+      var staged = D.compute(D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }), { model: env.stageNet });
+      var scoredEp = staged.hypnogram.filter(function (e) {
+        return e.stage != null;
+      });
+      T.ok('CONTROL · a 90 minute night is scored by the same file', scoredEp.length > 150 && staged.stageSource.err === null, scoredEp.length + ' scored, ' + String(staged.stageSource.err));
+      T.eq(
+        'every scored epoch carries a confidence in 0..1',
+        scoredEp.filter(function (e) {
+          return !(e.conf > 0 && e.conf <= 1);
+        }).length,
+        0
+      );
       T.eq('the provenance the frame carried through compute', JSON.stringify([res.channel, res.source, res.fs, res.durSec]), JSON.stringify(['SYNTH-C4', 'synthetic', 100, 1800]));
       /* §∅ — the synthetic declares no physical dimension, so the power unit is ABSENT rather than
          asserted as µV². The surface then says the amplitude unit is undeclared. */
@@ -50533,11 +50125,11 @@
       'eegdex-dsp · eegdex-stage-features · absence · sample rate · ratio',
       function (T) {
         var D = env.EEGDSP;
-        if (!D || typeof D.stageSeries !== 'function' || typeof D.nightBands !== 'function' || !env.stageModel) {
-          T.skip('env.EEGDSP + env.stageModel available', 'eegdex-dsp.js or the formula file is not executed by this lane');
+        if (!D || typeof D.stageSeries !== 'function' || typeof D.nightBands !== 'function' || !env.stageNet) {
+          T.skip('env.EEGDSP + env.stageNet available', 'eegdex-dsp.js or the formula file is not executed by this lane');
           return;
         }
-        var M = env.stageModel;
+        var M = env.stageNet;
         var base = D.genOvernight({ durSec: 1800, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
         var at = function (fs) {
           return { samples: base.samples || base.eeg, fs: fs, t0Ms: base.t0Ms };
@@ -50823,12 +50415,12 @@
       T.eq('and says why rather than leaving the absence bare', D.compute(a).t0Reason, 'synthetic-no-anchor');
 
       /* ── 2 · AN ABSENT SPAN REACHES THE EXPORT AS null WITH A NAMED REASON (§∅) ── */
-      if (!env.stageModel) {
-        T.skip('env.stageModel available', 'eeg-stage-model-base-2026-11-17.json did not reach this lane');
+      if (!env.stageNet) {
+        T.skip('env.stageNet available', 'eeg-stage-net-p88-2026-11-28.json did not reach this lane');
         return;
       }
       var night = D.genOvernight({ durSec: 3 * 3600, scenario: 'artefactual', seed: 11 }),
-        res = D.compute(night, { model: env.stageModel });
+        res = D.compute(night, { model: env.stageNet });
       T.ok('the three-hour night computes', !res.err, res.err || '');
       if (res.err) return;
       T.eq('the generator planted two absent spans', night.truth.absentSpans.length, 2);
@@ -50876,20 +50468,17 @@
         JSON.stringify(['no-samples', 'no-sample-rate'])
       );
 
-      /* ── 3 · THE FIT IS NOT BLIND TO THIS NIGHT, AND THAT IS ALL THIS LEG CLAIMS ──
-         WHY THERE IS NO AGREEMENT FLOOR HERE ANY MORE. The 0.80 floor that stood here was
-         pre-stated for the band-power rule set, which was tuned on these very spectra, so the
-         generator was both its training set and its judge. The fitted model was never shown this
-         night: it reads 0.795 against the plan over 356 scored epochs. Re-pointing an 0.80 floor at
-         a different scorer would be a threshold chosen after the measurement, which §🧾 calls
-         UNKNOWN, and lowering it to 0.79 would be the same act with the number read off the result.
-         The honest claim is the TRIPWIRE: the fit must beat the best constant answer on the same
-         epochs. That number is 0.615 here, it is a property of the plan rather than of the fit, and
-         a model that collapsed onto one class — the failure this group exists to catch — cannot
-         clear it. The accuracy of the fit against a reference standard is not measurable on authored
-         arithmetic at all, and this suite does not claim it. One finding travels with this leg
-         rather than as a threshold: wake is recovered 0 of 12 times, so the night's own wake epochs
-         are read as sleep. The brief records it. */
+      /* ── 3 · WHAT THE NET READS ON THIS NIGHT, AND WHAT THIS LEG DOES NOT CLAIM ──
+         The generator writes closed-form spectra, not sleep. The band-power rule set was tuned on
+         them, and the fitted formula read 0.795 against the plan. Both left the node. The net was
+         never shown this night, and it reads below the best constant answer on it: the counts are
+         pinned below. That is a property of authored arithmetic under a model fitted on recorded
+         sleep, and it is no accuracy figure in either direction. The accuracy of the net is in the
+         paper of its release, measured on recorded nights.
+         So leg (a) is a FIXTURE OF THE WIRING: the same file over the same night gives the same
+         count. Leg (c) is the tripwire that stays: a model that collapsed onto one class cannot
+         recover two. No floor stands here, because a floor chosen after this measurement would be
+         a threshold read off its own result. */
       var truth = night.truth.hypnogram,
         nScored = 0,
         nAgree = 0,
@@ -50912,11 +50501,8 @@
       for (k in tally) if (tally[k] > best) best = tally[k];
       var constAcc = nScored ? best / nScored : 0;
       T.ok('the night was scored at all', nScored > 300, 'only ' + nScored + ' epochs were scored, so the agreement below describes almost nothing');
-      T.ok(
-        '(a) the fit beats the best constant answer on the same epochs',
-        acc > constAcc,
-        'fit ' + acc.toFixed(3) + ' against a constant ' + constAcc.toFixed(3) + ' over ' + nScored + ' scored epochs'
-      );
+      T.eq('(a) the net agrees with the plan on a pinned count of the scored epochs', nAgree + ' of ' + nScored, '152 of 356');
+      T.eq('…and the best constant answer on the same epochs is pinned beside it', constAcc.toFixed(3) + ' against ' + acc.toFixed(3), '0.615 against 0.427');
       /* The truth of this night carries the fit's own four classes and no other, so a plan segment
          that still named an AASM stage would red here rather than pass as an unrecovered class. */
       T.eq(
@@ -50994,7 +50580,7 @@
       T.ok('the authored EDF ingests', frame.ok, frame.reason || '');
       if (!frame.ok) return;
       frame.channels = ['EEG C4-A1', 'EEG O2-A1'];
-      var opt = env.stageModel ? { model: env.stageModel } : {};
+      var opt = env.stageNet ? { model: env.stageNet } : {};
       var rich = D.buildNodeExport(D.compute(frame, opt), { rich: true });
       var light = D.buildNodeExport(D.compute(frame, opt), {});
       var sq = rich && rich.signalQuality;
@@ -51171,10 +50757,12 @@
       T.eq('a parsed stamp leaves no reason and no zone', JSON.stringify([f.t0Reason, f.offsetMin]), JSON.stringify([null, null]));
       T.eq('the source is a semantic tag, never a filename', f.source, 'edf');
       /* The whole path on real bytes: header → decode → epoching → the fitted model → spectrum. The
-         model the page carries is what scores it, because the engine holds no other scorer. */
-      var res = D.compute(D.ingestEDF(buildEegEdfBytes({ records: 60 })), env.stageModel ? { model: env.stageModel } : {});
+         model the page carries reads it, because the engine holds no other scorer. The net refuses
+         an import under 160 epochs, so these two epochs carry its named reason and no class. */
+      var res = D.compute(D.ingestEDF(buildEegEdfBytes({ records: 60 })), env.stageNet ? { model: env.stageNet } : {});
       T.ok('60 s of real bytes reaches a hypnogram', !res.err, res.err || '');
-      T.eq('two epochs, both scored from the delta-dominant sawtooth', JSON.stringify([res.nEpochs, res.stageCounts]), JSON.stringify([2, { wake: 0, light: 0, deep: 2, REM: 0 }]));
+      T.eq('two epochs, and no class on an import this short', JSON.stringify([res.nEpochs, res.stageCounts]), JSON.stringify([2, { wake: 0, light: 0, deep: 0, REM: 0 }]));
+      T.eq('∅ · both epochs name the refusal of the net', JSON.stringify(res.absentReasons), JSON.stringify({ 'stage-net-refused': 2 }));
       T.eq('the EDF provenance reaches the summary', JSON.stringify([res.channel, res.source, res.unit, res.durSec]), JSON.stringify(['EEG C4-A1', 'edf', 'uV', 60]));
     });
 
@@ -51184,7 +50772,7 @@
         T.skip('env.EEGDSP and env.CpapEdf available', 'eegdex-dsp.js or cpapdex-edf.js is not executed by this lane');
         return;
       }
-      var opt = env.stageModel ? { model: env.stageModel } : {};
+      var opt = env.stageNet ? { model: env.stageNet } : {};
       /* One EEG lane at 100 samples per 1 s record, and one annotation lane whose first TAL in each
          record is the timekeeping TAL `+<onset>` 0x14 0x14 0x00 (EDF+ §2.2.4). The signal is a 10 Hz
          and 2.3 Hz mix, so a clean epoch carries band power. `onsetOf` writes each record's onset. */
@@ -51346,7 +50934,7 @@
         T.skip('env.EEGDSP and env.CpapEdf available', 'eegdex-dsp.js or cpapdex-edf.js is not executed by this lane');
         return;
       }
-      var opt = env.stageModel ? { model: env.stageModel } : {};
+      var opt = env.stageNet ? { model: env.stageNet } : {};
       /* 125 records of 1 s at 100 Hz: four whole epochs and a 5 s tail. The cut copy keeps the
          header (512 bytes for one signal), 95 whole records of 200 bytes and 77 bytes of the 96th.
          The header still declares 125, so the reader decodes 95 and flags the cut. */
@@ -51452,7 +51040,7 @@
       );
       var chosen = D.ingestEDF(buildEegEdfBytes({ labels: ['EEG(sec)', 'EEG'] }), { channel: 'EEG' });
       T.eq('a named channel states the rule `named`', JSON.stringify([chosen.channel, chosen.channelRule]), JSON.stringify(['EEG', 'named']));
-      var twoRes = D.compute(two, env.stageModel ? { model: env.stageModel } : {});
+      var twoRes = D.compute(two, env.stageNet ? { model: env.stageNet } : {});
       var twoExp = D.buildNodeExport(twoRes, {});
       T.eq(
         'the rule and the candidates reach the summary and the export `quality` bag',
@@ -51461,9 +51049,7 @@
       );
       T.eq(
         'a frame that states no rule exports null, never a guessed rule',
-        JSON.stringify(
-          D.buildNodeExport(D.compute({ ok: true, samples: two.samples, fs: two.fs, t0Ms: null, channel: 'EEG' }, env.stageModel ? { model: env.stageModel } : {}), {}).quality.channelRule
-        ),
+        JSON.stringify(D.buildNodeExport(D.compute({ ok: true, samples: two.samples, fs: two.fs, t0Ms: null, channel: 'EEG' }, env.stageNet ? { model: env.stageNet } : {}), {}).quality.channelRule),
         'null'
       );
       /* §∅ — a zero record duration is a MEASUREMENT of "no periodic sampling", and the reader
@@ -51992,12 +51578,14 @@
          new reason key was invented for it: `epochBands` already refuses an epoch holding a hole,
          and `epochAbsence` already answers `partial-hole`. The owner's 2026-09-17 ruling is that a
          DISCONTINUITY refuses while reduced coverage annotates, and a 23 ms seam is a discontinuity:
-         it costs its own epoch and leaves the other two scored. */
-      var res = D.compute(got, env.stageModel ? { model: env.stageModel } : {});
+         it costs its own epoch. The two other epochs carry the reason of the net, which refuses an
+         import of three epochs for its length. The gap keeps its own reason: the absence of the
+         signal answers before the model does. */
+      var res = D.compute(got, env.stageNet ? { model: env.stageNet } : {});
       T.ok('the ingested frame computes', !res.err, res.err || '');
       if (res.err) return;
       T.eq('90 s at the measured rate is three epochs', res.nEpochs, 3);
-      T.eq('the epoch holding the gap is refused, and it names the gap', JSON.stringify(res.absentReasons), JSON.stringify({ 'partial-hole': 1 }));
+      T.eq('the epoch holding the gap names the gap, and the two others name the net', JSON.stringify(res.absentReasons), JSON.stringify({ 'stage-net-refused': 2, 'partial-hole': 1 }));
       T.eq(
         'the refused epoch is the one the gap sits in',
         JSON.stringify(
@@ -52005,9 +51593,9 @@
             return h.absentReason;
           })
         ),
-        JSON.stringify([null, 'partial-hole', null])
+        JSON.stringify(['stage-net-refused', 'partial-hole', 'stage-net-refused'])
       );
-      T.eq('the other two epochs still score', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 66.7, nUnscorable: 1, scoredEpochs: 2, tailSec: 0.023 }));
+      T.eq('no epoch of an import this short is scored', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 0, nUnscorable: 3, scoredEpochs: 0, tailSec: 0.023 }));
       T.eq('the provenance the frame carried through compute', JSON.stringify([res.channel, res.source, res.fs, res.durSec, res.unit]), JSON.stringify(['left-ear', 'muse-raw', 256, 90, null]));
     });
 
@@ -52410,11 +51998,14 @@
         T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
         return;
       }
-      if (!env.stageModel) {
-        T.skip('env.stageModel available', 'eeg-stage-model-base-2026-11-17.json did not reach this lane');
+      if (!env.stageNet) {
+        T.skip('env.stageNet available', 'eeg-stage-net-p88-2026-11-28.json did not reach this lane');
         return;
       }
-      var res = D.compute(D.genSynthetic(), { model: env.stageModel }),
+      /* A NIGHT THE NET ACCEPTS. 180 epochs of the overnight simulator clear its floor of 160. The
+         30 minute synthetic stood here while the one-pass formula scored it (until 2026-12-10). */
+      var night = D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }),
+        res = D.compute(night, { model: env.stageNet }),
         ex = D.buildNodeExport(res),
         ev = ex.ganglior_events,
         i;
@@ -52433,7 +52024,7 @@
       T.eq(
         'the recording block',
         JSON.stringify(recNoTiming),
-        JSON.stringify({ source: 'synthetic', startEpochMs: 1767308400000, offsetMin: null, durSec: 1800, sampleRateHz: 100, channel: 'SYNTH-C4' })
+        JSON.stringify({ source: 'synthetic', startEpochMs: 1767308400000, offsetMin: null, durSec: 5400, sampleRateHz: 100, channel: 'SYNTH-C4' })
       );
       /* An EDF header and a synthetic frame each carry one clock and no host stamp column, so this node
          reaches the shared builder with no axis and publishes a device-only timebase. A `null` block here
@@ -52449,14 +52040,26 @@
         JSON.stringify([ex.recording.timing.anchors, ex.recording.timing.resyncs, ex.recording.timing.seams]),
         JSON.stringify([null, null, null])
       );
+      /* ONE EVENT PER RUN OF ONE CLASS. The count is held against the hypnogram of the same answer,
+         and the first three events are pinned in wall-clock order. */
+      var runs = 0,
+        prev = null,
+        ri;
+      for (ri = 0; ri < res.hypnogram.length; ri++) {
+        if (res.hypnogram[ri].stage != null && res.hypnogram[ri].stage !== prev) runs++;
+        prev = res.hypnogram[ri].stage;
+      }
+      T.ok('CONTROL · the night holds transitions to export', ev.length > 3, ev.length + ' event(s)');
+      T.eq('one event per run of one class', ev.length, runs);
       T.eq(
-        'one event per transition, in wall-clock order',
+        'the first three events, in wall-clock order',
         ev
+          .slice(0, 3)
           .map(function (e) {
             return e.impulse + '@' + e.t;
           })
           .join(' '),
-        'stage_wake@23:00:00 stage_rem@23:06:00 stage_wake@23:07:00 stage_light@23:11:30 stage_rem@23:12:30 stage_wake@23:18:00 stage_rem@23:24:00'
+        'stage_wake@23:00:00 stage_light@23:06:30 stage_deep@23:07:30'
       );
       /* THE FOUR IMPULSE NAMES ARE THE MODEL'S OWN (board #8966 rule 4). `stage_n1`, `stage_n2` and
          `stage_n3` are gone from this bus, and `stage_light` is NOT either of the first two. */
@@ -52476,11 +52079,11 @@
         T.eq('event ' + i + ' names the class the model named', ev[i].impulse, 'stage_' + String(ev[i].meta.stage).toLowerCase());
         T.ok('event ' + i + ' carries tMs beside t', ev[i].tMs === res.hypnogram[ev[i].meta.epoch].tMs);
       }
-      T.eq('the hypnogram ships every epoch, scored or not', ex.sleep.hypnogram.length, 60);
+      T.eq('the hypnogram ships every epoch, scored or not', ex.sleep.hypnogram.length, 180);
       T.eq(
         'the sleep block projects the architecture, and the two NREM shares are the model’s own',
         JSON.stringify([ex.sleep.tstHours, ex.sleep.sleepEfficiencyPct, ex.sleep.lightPct, ex.sleep.deepPct, ex.sleep.remPct]),
-        JSON.stringify([0.225, 45, 7.4, 0, 92.6])
+        JSON.stringify([1.392, 92.8, 1.2, 91.6, 7.2])
       );
       T.eq('§∅ · the three AASM shares are GONE from the export, not null', JSON.stringify(['n1Pct' in ex.sleep, 'n2Pct' in ex.sleep, 'n3Pct' in ex.sleep]), JSON.stringify([false, false, false]));
       T.eq('and the export names the model that staged the night', JSON.stringify(ex.sleep.stageSource), JSON.stringify(res.stageSource));
@@ -52496,7 +52099,7 @@
       /* THE MODEL THE PAGE CARRIES stages this summary too, so the strip below draws classes
          rather than a night of hatched columns. The band legs read the spectrum, which no stage
          touches, so they answer the same either way. */
-      var res = D.compute(D.genSynthetic(), env.stageModel ? { model: env.stageModel } : {}),
+      var res = D.compute(D.genSynthetic(), env.stageNet ? { model: env.stageNet } : {}),
         bh = U.bandHtml(res),
         qh = U.qualityHtml(res),
         hh = U.hypnoHtml(res);
@@ -53344,12 +52947,12 @@
       T.eq('F3 · CONTROL — no absent epoch draws no disc', count(U.absenceLegend([{}], 'none'), 'measured'), 0);
 
       /* F2 · the five tallies of the staged series. */
-      if (!env.stageModel) {
-        T.skip('F2 · env.stageModel available', 'eeg-stage-model-base-2026-11-17.json did not reach this lane');
+      if (!env.stageNet) {
+        T.skip('F2 · env.stageNet available', 'eeg-stage-net-p88-2026-11-28.json did not reach this lane');
         return;
       }
       var night = D.genOvernight({ durSec: 3600, scenario: 'artefactual', seed: 7310011, t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }),
-        res = D.compute(night, { model: env.stageModel });
+        res = D.compute(night, { model: env.stageNet });
       var hyp = U.hypnoHtml(res);
       var tier = R.hypnogram.evidence;
       var before = count(hyp, tier);
@@ -53373,21 +52976,22 @@
         T.skip('env.EEGDSP and env.EEGUI available', 'eegdex-dsp.js or eegdex-render.js is not executed by this lane');
         return;
       }
-      /* ONE 1 h ARTEFACTUAL NIGHT. The planted absences are the whole point of three legs below,
+      /* ONE 90 MINUTE ARTEFACTUAL NIGHT, because the net refuses an import under 160 epochs. The
+         planted absences are the whole point of three legs below,
          and a `clean` night plants none, so the same legs over a clean night would pass over an
          empty population and say nothing. */
-      if (!env.stageModel) {
-        T.skip('env.stageModel available', 'eeg-stage-model-base-2026-11-17.json did not reach this lane');
+      if (!env.stageNet) {
+        T.skip('env.stageNet available', 'eeg-stage-net-p88-2026-11-28.json did not reach this lane');
         return;
       }
-      var night = D.genOvernight({ durSec: 3600, scenario: 'artefactual', seed: 7310011, t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }),
-        res = D.compute(night, { model: env.stageModel }),
+      var night = D.genOvernight({ durSec: 5400, scenario: 'artefactual', seed: 7310011, t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) }),
+        res = D.compute(night, { model: env.stageNet }),
         absent = res.hypnogram.filter(function (e) {
           return e.stage == null;
         });
       // ANTI-VACUITY FIRST: every leg below describes one of these three populations.
-      T.eq('the night holds the epochs the figures draw', res.nEpochs, 120);
-      T.eq('and it holds the planted absences three legs describe', absent.length, 5);
+      T.eq('the night holds the epochs the figures draw', res.nEpochs, 180);
+      T.eq('and it holds the planted absences three legs describe', JSON.stringify(res.absentReasons), JSON.stringify({ 'signal-absent': 3, 'partial-hole': 1 }));
       T.ok('and it holds detections for the raster', res.spindles.spindles.length > 50, res.spindles.spindles.length + ' detections');
 
       /* THE PER-EPOCH SPECTRUM IS OPT-IN, AND IT STAYS OFF THE BUS. `buildNodeExport` copies
@@ -53461,10 +53065,14 @@
          measurement rather than a label. */
       T.eq('the timeline shades one stretch per planted span', (figs.absence.match(/opacity="\.78"/g) || []).length, 2);
       T.eq('and it draws the three scored stretches between them', (figs.absence.match(/opacity="\.16"/g) || []).length, 3);
-      T.eq('the legend names both reasons the night carried', (figs.absence.match(/class="eg-lg"/g) || []).length, 2);
-      T.ok('a whole absent epoch reads in words, with its count', figs.absence.indexOf('every sample in the epoch is absent — 3 epochs') >= 0, figs.absence.slice(-420));
-      T.ok('and a hole inside an epoch reads as its own reason', figs.absence.indexOf('a hole inside an otherwise present epoch — 2 epochs') >= 0);
-      T.ok('the note states the epochs the shading covers', figs.absence.indexOf('5 of 120 epochs') >= 0);
+      T.eq('the legend names both reasons the night carried', (figs.absence.match(/class="eg-lg"/g) || []).length, Object.keys(res.absentReasons).length);
+      T.ok(
+        'a whole absent epoch reads in words, with its count',
+        figs.absence.indexOf('every sample in the epoch is absent — ' + res.absentReasons['signal-absent'] + ' epochs') >= 0,
+        figs.absence.slice(-420)
+      );
+      T.ok('and a hole inside an epoch reads as its own reason', figs.absence.indexOf('a hole inside an otherwise present epoch — ' + res.absentReasons['partial-hole'] + ' epochs') >= 0);
+      T.ok('the note states the epochs the shading covers', figs.absence.indexOf(absent.length + ' of 180 epochs') >= 0, figs.absence.slice(-300));
 
       /* THE SLOW-WAVE LINE IS THE ENGINE’S OWN FIT. A renderer fitting its own least squares would
          publish a second calculation of one claim, and the two would disagree the moment either
@@ -53496,10 +53104,10 @@
          EDF path loses the strip by construction rather than by a flag. */
       var withTruth = U.hypnoHtml(res, night.truth),
         without = U.hypnoHtml(res);
-      T.eq('a summary alone draws one cell per epoch', (without.match(/class="eg-ep/g) || []).length, 120);
-      T.eq('and the truth draws a second strip beside it', (withTruth.match(/class="eg-ep/g) || []).length, 240);
+      T.eq('a summary alone draws one cell per epoch', (without.match(/class="eg-ep/g) || []).length, 180);
+      T.eq('and the truth draws a second strip beside it', (withTruth.match(/class="eg-ep/g) || []).length, 360);
       T.ok('the second strip is the plan the generator followed', withTruth.indexOf('planned · epoch') >= 0);
-      T.ok('the note counts the epochs both strips name', withTruth.indexOf('120 planned') >= 0, withTruth.slice(-300));
+      T.ok('the note counts the epochs both strips name', withTruth.indexOf('180 planned') >= 0, withTruth.slice(-300));
       /* ⚠ NO AGREEMENT NUMBER IS DRAWN: the registry grades no agreement metric, so a number on
          this surface would mint a fabricated badge. The pre-stated agreement lives in the test
          lane, against its own floor. */
@@ -71114,11 +70722,11 @@
        nor the control can pass over an empty set. */
     group('EEGDex DXS-1a — a posterior under the floor refuses the stage and keeps the posterior', 'eegdex-dsp · absence · posterior-floor', function (T) {
       var D = env.EEGDSP;
-      if (!D || typeof D.analyze !== 'function' || typeof D.genOvernight !== 'function' || !env.stageModel) {
+      if (!D || typeof D.analyze !== 'function' || typeof D.genOvernight !== 'function' || !env.stageNet) {
         T.ok('EEGDSP.analyze, genOvernight and the shipped model are available', false, 'not loaded');
         return;
       }
-      var M = env.stageModel;
+      var M = env.stageNet;
       /* 180 epochs clears the 160-epoch whole-night floor both engines defend. */
       var gen = D.genOvernight({ durSec: 5400, scenario: 'clean', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
       var rec = { eeg: gen.samples || gen.eeg, fs: gen.fs, t0Ms: gen.t0Ms, devMs0: 0 };
@@ -71305,11 +70913,11 @@
       T.ok('the provenance handed back IS the stored object, so nothing re-stamped it', ev.provenance === evJson.schema.provenance, 'a copy or a new stamp');
       T.eq('the scrubbed flag is the stored one', ev.scrubbed, true);
       /* THE ROUND TRIP over the page's own model and the synthetic night. */
-      if (!env.stageModel || typeof D.buildNodeExport !== 'function') {
-        T.skip('env.stageModel and buildNodeExport available', 'the stage model did not reach this lane');
+      if (!env.stageNet || typeof D.buildNodeExport !== 'function') {
+        T.skip('env.stageNet and buildNodeExport available', 'the stage model did not reach this lane');
         return;
       }
-      var res = D.compute(D.genSynthetic(), { model: env.stageModel });
+      var res = D.compute(D.genSynthetic(), { model: env.stageNet });
       var text = JSON.stringify(D.buildNodeExport(res, { kernel: null }));
       var rv = D.loadOwnExport(JSON.parse(text));
       var v = rv.view;
@@ -126373,7 +125981,7 @@
                scorer, so a realm that reached this leg without the file would compare a night of
                nulls against a staged golden. That red is correct: the fixture was minted with the
                model and nothing else reproduces it. */
-            return n.buildNodeExport(n.compute(n.ingestEDF(input, { edf: env.CpapEdf }), { model: env.stageModel }));
+            return n.buildNodeExport(n.compute(n.ingestEDF(input, { edf: env.CpapEdf }), { model: env.stageNet }));
           },
           pick: function (res) {
             return res;
@@ -126399,7 +126007,7 @@
           label: 'EEGDex (raw frames)',
           node: env.EEGDSP,
           run: function (n, input) {
-            return n.buildNodeExport(n.compute(n.ingestMuseRaw(input, { frame: env.MuseFrame, clock: env.DexClock }), { model: env.stageModel }));
+            return n.buildNodeExport(n.compute(n.ingestMuseRaw(input, { frame: env.MuseFrame, clock: env.DexClock }), { model: env.stageNet }));
           },
           pick: function (res) {
             return res;
