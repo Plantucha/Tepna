@@ -4,8 +4,9 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
  * project root, or http://www.apache.org/licenses/LICENSE-2.0
  * ════════════════════════════════════════════════════════════════════════
- * unit-health — the dead-man's switch for the rig's systemd user timers. It names every scheduled job
- * that stopped doing its work, and posts the change to the board.
+ * unit-health — the dead-man's switch for the fleet's systemd user timers, on the rig and on the
+ * capture box. It names every scheduled job that stopped doing its work, and posts the change to the
+ * board.
  *
  *   node tools/unit-health.mjs               # the findings, one line each
  *   node tools/unit-health.mjs --json        # one tepna.verdict/1 on stdout
@@ -61,6 +62,28 @@
  * Every read therefore states the commit it ran from and whether its own rules are the ref's. The note
  * rides in the printed line and in the board post, never in the dedupe key, so a tree that moves
  * re-posts nothing.
+ *
+ * THE BOX LEG (row `2026-12-09-the-user-timer-watch-covers-the-rig-and-never-the-box`). This tool read
+ * the LOCAL user manager only, so the capture box's own user timers sat outside every surface: its
+ * nightly `tepna-sniff.service` failed on 57 days from 2026-10-14 and nothing said so. `systemctl
+ * --failed` on the box reads SYSTEM scope, where the count is 0, so the box's own red list stays clean
+ * while a user unit sits failed; `tools/estate-drift.mjs` reads unit FILES and never a failed RUN. So
+ * the rig reads the box over ssh, read-only, under the same rules. The leg installs nothing on the box
+ * and writes nothing there.
+ *   - ONE `systemctl show` covers every box timer, because a remote call costs a round trip. `Id`
+ *     rides along: `show` prints its blocks in argument order, and a reader that trusts an order
+ *     cannot say WHICH timer a block describes.
+ *   - A unit name repeats across hosts, so a box finding carries its host in the unit
+ *     (`vigil:tepna-sniff.service`). Without that the rig's `tepna-sync-main.timer` and the box's
+ *     share one dedupe key, and one would cancel the other.
+ *   - A LEG THAT DID NOT ANSWER IS NEVER A PASS. An ssh that refuses, a box with no user manager, and
+ *     `TEPNA_UNIT_HEALTH_VIGIL=off` all read SHORTFALL with the host named. The population stays in
+ *     timers, because an unread host contributes an unknown count, and the unread host rides the
+ *     --post key beside the findings: a board that heard "2 findings" must not hear silence when a
+ *     whole host stops answering.
+ *
+ * Env: TEPNA_UNIT_HEALTH_VIGIL=off skips the box leg, TEPNA_UNIT_HEALTH_VIGIL_HOST names the ssh host
+ * (default vigil). The sibling `tools/estate-drift.mjs` reads the same box the same way.
  *
  * --post DEDUPES on the finding set, kept in `<git common dir>/tepna-mutation/unit-health.json`. A
  * job that stays failed posts once; a job that recovers posts its recovery once. Silence on the board
@@ -205,14 +228,17 @@ export function provenanceOf({ commit, commitReason, behind, drifted, refReadabl
   return { producedBy, note };
 }
 
-export function verdictOf({ status, findings, checked, transient, reason, prov }) {
+/** The verdict. `unread` names the hosts this run could not look at: the population stays in TIMERS,
+ *  because an unread host contributes an unknown count, and an empty list is a measured emptiness —
+ *  every leg answered. `evidence` names the reads that actually ran. */
+export function verdictOf({ status, findings, checked, transient, reason, prov, unread = [], evidence = null }) {
   const v = Verdict.make({
     gate: 'unit-health',
     status,
     population: { checked, eligible: checked, excluded: 0 },
     criterion: { name: 'timer-jobs-failed-stopped-overdue-or-never', threshold: 0, unit: 'jobs', direction: 'eq' },
-    result: status === 'NOT_RUN' ? null : { findings, failedTransientScopes: transient },
-    evidence: ['tools/unit-health.mjs', 'systemctl --user list-timers --all --output=json'],
+    result: status === 'NOT_RUN' ? null : { findings, failedTransientScopes: transient, unreadHosts: unread },
+    evidence: evidence ?? ['tools/unit-health.mjs', 'systemctl --user list-timers --all --output=json'],
     reason: reason ?? null,
     producedBy: (prov ?? readProvenance()).producedBy,
     at: new Date().toISOString()
@@ -221,6 +247,50 @@ export function verdictOf({ status, findings, checked, transient, reason, prov }
   if (!check.ok) throw new Error(`unit-health produced an invalid verdict: ${check.errors.join('; ')}`);
   return v;
 }
+
+/** The ssh argv for one read on the box. Pure, and the only place the remote form lives.
+ *  `BatchMode=yes` keeps it non-interactive: a host that wants a passphrase refuses here rather than
+ *  hanging a timer run. A shell runs the remote string, so an argument carrying anything outside the
+ *  safe set is single-quoted. */
+export function sshArgv(host, args) {
+  const remote = ['systemctl', '--user', '--no-pager', ...args].map((a) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`)).join(' ');
+  return ['-F', join(process.env.HOME || '', '.ssh', 'config'), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, remote];
+}
+
+/** The box leg's configuration, read from the environment. Pure. A DECLARED SKIP IS STILL A SMALLER
+ *  POPULATION, so it carries its own reason rather than reading as a host with nothing wrong. */
+export function boxLeg(env) {
+  const host = env.TEPNA_UNIT_HEALTH_VIGIL_HOST || 'vigil';
+  if (env.TEPNA_UNIT_HEALTH_VIGIL === 'off') return { host, skip: true, reason: `${host}: skipped by TEPNA_UNIT_HEALTH_VIGIL=off, so this run read one host of two` };
+  return { host, skip: false, reason: null };
+}
+
+/** `systemctl show a.timer b.timer` output -> one property object per unit, keyed by its `Id`. Pure.
+ *  Blocks are blank-line separated. A block with no `Id` is DROPPED: the caller asks by name, so a
+ *  nameless block cannot be matched to one, and matching it by position would be a guess. */
+export function parseShowBlocks(text) {
+  const out = {};
+  for (const block of text.split(/\n\s*\n/)) {
+    const prop = Object.fromEntries(
+      block
+        .split('\n')
+        .filter((l) => l.includes('='))
+        .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])
+    );
+    if (prop.Id) out[prop.Id] = prop;
+  }
+  return out;
+}
+
+/** Qualify a finding with the host it was read on. Pure. The kind and the detail stay as the rule
+ *  wrote them, so one rule reads the same on both hosts. The host rides in the UNIT, which is what the
+ *  dedupe key and the board line read, and in its own field, which is what the printed line reads: a
+ *  detail naming a bare unit on two machines tells a reader nothing about which one failed. */
+export const onHost = (host, f) => ({ ...f, unit: `${host}:${f.unit}`, host });
+
+/** The --post dedupe key. Pure. An unread host is not a finding: it is a population this run could
+ *  not look at, so it rides the key beside the finding set instead of inside it. */
+export const postKey = (findings, unread) => `${findingKey(findings)}#${[...unread].sort().join('|')}`;
 
 export function selftest() {
   const fail = [];
@@ -320,6 +390,25 @@ export function selftest() {
     refused = true;
   }
   ok(refused, 'a null commit with no reason is refused, so the leg above is not vacuous');
+  const sa = sshArgv('vigil', ['list-timers', '--all', '--output=json']);
+  ok(sa.includes('BatchMode=yes') && sa[sa.length - 1] === 'systemctl --user --no-pager list-timers --all --output=json', 'the box read is one non-interactive ssh carrying the same systemctl line');
+  ok(sshArgv('vigil', ['show', 'a b.timer']).slice(-1)[0].endsWith("'a b.timer'"), 'an argument holding a space is quoted for the remote shell');
+  ok(boxLeg({}).host === 'vigil' && boxLeg({}).skip === false, 'the box leg runs by default against vigil');
+  ok(boxLeg({ TEPNA_UNIT_HEALTH_VIGIL_HOST: 'box2' }).host === 'box2', 'the host override names another box');
+  const off = boxLeg({ TEPNA_UNIT_HEALTH_VIGIL: 'off' });
+  ok(off.skip === true && off.reason.includes('one host of two'), 'a declared skip carries its own reason, so it never reads as a clean host');
+  const blocks = parseShowBlocks('SubState=waiting\nId=b.timer\n\nId=a.timer\nSubState=running\n');
+  ok(blocks['a.timer'].SubState === 'running' && blocks['b.timer'].SubState === 'waiting', 'show blocks are keyed by their own Id, never by position');
+  ok(Object.keys(parseShowBlocks('SubState=waiting\nUnitFileState=enabled\n')).length === 0, 'a block with no Id is dropped rather than matched by a guess');
+  const qualified = onHost('vigil', { unit: 'tepna-sniff.service', kind: 'failed', detail: 'd' });
+  ok(
+    qualified.unit === 'vigil:tepna-sniff.service' && qualified.host === 'vigil' && qualified.kind === 'failed' && qualified.detail === 'd',
+    'a box finding carries its host in the unit and in its own field, and keeps the rule\u2019s own words'
+  );
+  const both = [{ unit: 'tepna-sync-main.timer', kind: 'stopped' }, onHost('vigil', { unit: 'tepna-sync-main.timer', kind: 'stopped' })];
+  ok(findingKey(both).split('|').length === 2, 'one unit name failing on both hosts is two findings, not one');
+  ok(postKey([], ['vigil: unread']) !== postKey([], []), 'a host that stopped answering changes the post key, so the board is told');
+  ok(postKey(both, ['b', 'a']) === postKey(both, ['a', 'b']), 'the post key does not move with the order of the unread hosts');
   const line = fail.length ? `unit-health selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -384,8 +473,11 @@ function readCheckout() {
   };
 }
 
-function sysctl(args) {
-  const r = spawnSync('systemctl', ['--user', '--no-pager', ...args], { encoding: 'utf8', timeout: 20000 });
+/* ONE reader for both hosts: the rig's own user manager, or the box's over ssh. A non-zero exit and a
+   spawn error both read null — the caller says what an unanswered read means, and never calls it a
+   pass. The remote bound is the wider one, because a round trip is in it. */
+function sysctl(args, host = null) {
+  const r = host ? spawnSync('ssh', sshArgv(host, args), { encoding: 'utf8', timeout: 45000 }) : spawnSync('systemctl', ['--user', '--no-pager', ...args], { encoding: 'utf8', timeout: 20000 });
   if (r.error || r.status !== 0) return null;
   return r.stdout;
 }
@@ -393,9 +485,21 @@ function sysctl(args) {
 /* One `show` per timer reads its state and its next elapse together, after `list-timers` (#9641). */
 const SHOW_PROPS = ['UnitFileState', 'InactiveExitTimestampMonotonic', 'ActiveEnterTimestamp', 'SubState', 'NextElapseUSecRealtime', 'NextElapseUSecMonotonic'];
 
-/** Read systemd; null when there is no user manager to read (CI, a container, a fresh clone). */
-function readSystem() {
-  const timersRaw = sysctl(['list-timers', '--all', '--output=json']);
+/* The box leg asks for `Id` as well, and reads every timer in ONE `show` (see the header). */
+export const BOX_SHOW_PROPS = ['Id', ...SHOW_PROPS];
+
+/** Every box timer's properties in ONE remote call, keyed by unit. It takes the timers the caller
+ *  already read, so the leg costs two round trips and not one per timer. No timer means no call:
+ *  `show` with no unit names is an error, never an empty answer. */
+function remoteShows(host, timers) {
+  const units = timers.map((t) => t.unit).filter(Boolean);
+  return units.length ? parseShowBlocks(sysctl(['show', ...units, '-p', BOX_SHOW_PROPS.join(','), '--timestamp=unix'], host) ?? '') : {};
+}
+
+/** Read systemd; null when there is no user manager to read (CI, a container, a fresh clone) or when
+ *  the box did not answer over ssh. `host` null reads this machine. */
+function readSystem(host = null) {
+  const timersRaw = sysctl(['list-timers', '--all', '--output=json'], host);
   if (timersRaw == null) return null;
   let timers;
   try {
@@ -403,7 +507,7 @@ function readSystem() {
   } catch {
     return null;
   }
-  const failedRaw = sysctl(['list-units', '--failed', '--all', '--output=json']) ?? '[]';
+  const failedRaw = sysctl(['list-units', '--failed', '--all', '--output=json'], host) ?? '[]';
   let failedUnits = [];
   try {
     failedUnits = JSON.parse(failedRaw).map((u) => u.unit);
@@ -411,16 +515,19 @@ function readSystem() {
     failedUnits = [];
   }
   const rows = [];
+  const shows = host ? remoteShows(host, timers) : null;
   for (const t of timers) {
     if (!t.unit) continue;
     const svc = t.activates || t.unit.replace(/\.timer$/, '.service');
-    const show = sysctl(['show', t.unit, '-p', SHOW_PROPS.join(','), '--timestamp=unix']) ?? '';
-    const prop = Object.fromEntries(
-      show
-        .split('\n')
-        .filter(Boolean)
-        .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])
-    );
+    const show = shows ? '' : (sysctl(['show', t.unit, '-p', SHOW_PROPS.join(','), '--timestamp=unix']) ?? '');
+    const prop = shows
+      ? (shows[t.unit] ?? {})
+      : Object.fromEntries(
+          show
+            .split('\n')
+            .filter(Boolean)
+            .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])
+        );
     const since = /^@(\d+)/.exec(prop.ActiveEnterTimestamp || '');
     rows.push({
       t,
@@ -451,11 +558,12 @@ function statePath() {
   return resolveStatePath(ROOT, 'unit-health.json');
 }
 
-function post(added, cleared, findings, prov) {
-  const lines = ['Unit health (`tools/unit-health.mjs`, the 15-min timer). The finding set changed on the rig.', ''];
+function post(added, cleared, findings, prov, unread = []) {
+  const lines = ['Unit health (`tools/unit-health.mjs`, the 15-min timer). The finding set changed. A unit prefixed with a host name was read on that box.', ''];
   if (added.length) lines.push('New:', ...added.map((f) => `- \`${f.unit}\` — ${f.kind}: ${f.detail}.`), '');
   if (cleared.length) lines.push('Cleared:', ...cleared.map((f) => `- \`${f.unit}\` — ${f.kind}.`), '');
-  lines.push(`Now: ${findings.length} finding(s). Read the journal with \`journalctl --user -u <unit> -n 20\`.`, '', prov.note);
+  if (unread.length) lines.push('Unread, so this run looked at less than the whole estate:', ...unread.map((u) => `- ${u}`), '');
+  lines.push(`Now: ${findings.length} finding(s). Read the journal with \`journalctl --user -u <unit> -n 20\`, on the box named by the prefix.`, '', prov.note);
   const bin = process.env.AGENT_BOARD_BIN || join(process.env.HOME || '', '.local/bin/agent-board');
   const r = spawnSync(bin, ['--as', 'kestrel', 'post', BOARD_THREAD, '--kind', 'finding', '-'], { input: `${lines.join('\n')}\n`, encoding: 'utf8' });
   return r.status === 0;
@@ -481,36 +589,61 @@ async function main() {
   const now = Date.now() * 1000;
   const timerFindings = sys.rows.map(({ t, s }) => judgeTimer(t, s, now)).filter(Boolean);
   const jobFindings = [...timerFindings, ...orphanFailures(sys.failedUnits, timerFindings)];
+  /* THE BOX LEG. It runs after the local NOT_RUN guard above, so CI and a fresh clone never ssh
+     anywhere. The rules are the same rules; only the reader moves. */
+  const box = boxLeg(process.env);
+  const unread = [];
+  let boxSys = null;
+  if (box.skip) unread.push(box.reason);
+  else {
+    boxSys = readSystem(box.host);
+    if (!boxSys) unread.push(`${box.host}: its user manager did not answer \`systemctl --user list-timers\` over ssh, so its timers went unread`);
+  }
+  const boxRows = boxSys ? boxSys.rows : [];
+  const boxTimerFindings = boxRows.map(({ t, s }) => judgeTimer(t, s, now)).filter(Boolean);
+  const boxFindings = [...boxTimerFindings, ...orphanFailures(boxSys ? boxSys.failedUnits : [], boxTimerFindings)].map((f) => onHost(box.host, f));
   const memory = readMemory();
   const checkout = judgeCheckout(readCheckout(), now / 1000);
-  const findings = [...jobFindings, ...memory, ...(checkout ? [checkout] : [])];
-  const checked = sys.rows.length;
-  const status = checked === 0 ? 'NOT_APPLICABLE' : findings.length ? 'FAIL' : 'PASS';
+  const findings = [...jobFindings, ...boxFindings, ...memory, ...(checkout ? [checkout] : [])];
+  const checked = sys.rows.length + boxRows.length;
+  /* A FINDING OUTRANKS AN UNREAD HOST, and an unread host outranks a pass: a run that could not look
+     everywhere has no business reporting PASS over the part it did see. */
+  const status = checked === 0 ? 'NOT_APPLICABLE' : findings.length ? 'FAIL' : unread.length ? 'SHORTFALL' : 'PASS';
+  const unreadNote = unread.length ? `; ${unread.join('; ')}` : '';
   const reason =
     checked === 0
       ? 'no user timer is loaded'
       : findings.length
-        ? `${jobFindings.length} timer job(s) failed, stopped, overdue or never ran, ${memory.length} fleet memory finding(s), and ${checkout ? 1 : 0} parked or unread checkout`
-        : null;
+        ? `${jobFindings.length + boxFindings.length} timer job(s) failed, stopped, overdue or never ran, ${memory.length} fleet memory finding(s), and ${checkout ? 1 : 0} parked or unread checkout${unreadNote}`
+        : unread.length
+          ? unread.join('; ')
+          : null;
   if (argv.includes('--post')) {
     const p = statePath();
     let prev = [];
+    let prevUnread = [];
     try {
-      prev = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')).findings || [] : [];
+      const held = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {};
+      prev = held.findings || [];
+      prevUnread = held.unread || [];
     } catch {
       prev = [];
+      prevUnread = [];
     }
-    if (findingKey(prev) !== findingKey(findings)) {
+    if (postKey(prev, prevUnread) !== postKey(findings, unread)) {
       const { added, cleared } = diffFindings(prev, findings);
       /* The state moves only when the post landed, so a board that is down re-posts next tick. */
-      if (post(added, cleared, findings, prov)) writeFileSync(p, `${JSON.stringify({ at: new Date().toISOString(), findings }, null, 1)}\n`);
+      if (post(added, cleared, findings, prov, unread)) writeFileSync(p, `${JSON.stringify({ at: new Date().toISOString(), findings, unread }, null, 1)}\n`);
     }
   }
-  const v = verdictOf({ status, findings, checked, transient: sys.transient, reason, prov });
+  const transient = sys.transient + (boxSys ? boxSys.transient : 0);
+  const evidence = ['tools/unit-health.mjs', 'systemctl --user list-timers --all --output=json', ...(boxSys ? [`ssh ${box.host} systemctl --user list-timers --all --output=json`] : [])];
+  const v = verdictOf({ status, findings, checked, transient, reason, prov, unread, evidence });
   if (asJson) process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
   else {
-    console.log(`unit-health · ${checked} timer(s) read · ${findings.length} finding(s) · ${sys.transient} failed transient scope(s) counted apart`);
-    for (const f of findings) console.log(`  ✕ ${f.kind.padEnd(8)} ${f.unit.startsWith('memory:') ? `${f.unit} ` : ''}${f.detail}`);
+    console.log(`unit-health · ${checked} timer(s) read over ${1 + (boxSys ? 1 : 0)} host(s) · ${findings.length} finding(s) · ${transient} failed transient scope(s) counted apart`);
+    for (const f of findings) console.log(`  ✕ ${f.kind.padEnd(8)} ${f.host ? `${f.host}: ` : ''}${f.unit.startsWith('memory:') ? `${f.unit} ` : ''}${f.detail}`);
+    for (const u of unread) console.log(`  ⚠ unread   ${u}`);
     console.log(prov.note);
   }
   process.exit(findings.length ? 1 : 0);
