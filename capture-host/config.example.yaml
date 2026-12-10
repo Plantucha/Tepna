@@ -262,6 +262,11 @@ alerts:
 # <night>/QC-SUMMARY.json and surfaced in status.json as `qc`; read-only, creates no empty folders.
 qc:
   poll_sec: 600
+  # Where the 31-day stitch writes its DERIVED tree. Empty gives <root>/stitched. An absolute path puts
+  # it on another volume, which is why the key exists: the tree held 35 GB of a 233 GB volume beside the
+  # captures, each run rewrites the whole set, and no retention window prunes derived output. A relative
+  # value resolves against <root>, never the daemon's working directory.
+  stitch_dir: ""
   alert_after_sec: 3600   # if a declared stream is STILL empty this long into a night, alert once (needs
                           # alerts.webhook_url). The grace avoids false alarms on a just-started night.
 

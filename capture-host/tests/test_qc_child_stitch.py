@@ -89,3 +89,30 @@ def test_stitch_failure_does_not_break_verdict(tmp_path):
     assert out[0]["solid"]["status"] == "PASS"
     assert out[0]["stitch"]["ok"] is False
     assert "RuntimeError" in out[0]["stitch"]["error"]
+
+
+def test_the_stitch_writes_WHERE_THE_PARENT_SAID_and_not_under_the_nights_own_root(tmp_path):
+    """🔴 THE CHILD TAKES PATHS, NEVER A CONFIG FILE. `qc.stitch_dir` is read in the daemon and the
+    resolved path arrives here as an argument, which is the one promise this module makes about itself.
+    So a parent that names another volume must see the stitch land there, and never under the night."""
+    job = _make_job(tmp_path, "2026-10-16", "PASS")
+    captures = str(tmp_path / "captures")
+    elsewhere = str(tmp_path / "other-volume" / "derived")
+
+    fake_verdict = (
+        {"status": "PASS", "reason": None, "at": "2026-10-17T00:00:00"},
+        {"statement": "s", "solid": 1, "exit": 0},
+    )
+
+    with (
+        mock.patch("qc_child.solid_night.write_night", return_value=fake_verdict),
+        mock.patch("qc_child.stitch_31d.stitch_31d") as m_stitch,
+        mock.patch("qc_child.compose_due", return_value=True),
+    ):
+        out = qc_child.audit_and_compose(
+            [job], devices=[], nights=["2026-10-16"], active=set(), commit=None, stitched_dir=elsewhere
+        )
+
+    m_stitch.assert_called_once_with(captures, elsewhere)
+    assert out[0]["stitch"]["ok"] is True
+    assert not os.path.exists(str(tmp_path / "stitched")), "the default tree must stay untouched"

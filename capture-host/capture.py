@@ -10596,7 +10596,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             # of a 233 GB volume read as unexplained loss. Reported, never pruned: a deletion policy
             # over derived output is the owner's to set.
             # OFF THE LOOP (§L3): a walk over the stitched tree, on the loop that stamps BLE frames.
-            _derived = await asyncio.to_thread(diskguard.tree_bytes, stitch_31d.stitch_dir(root))
+            _derived = await asyncio.to_thread(diskguard.tree_bytes, stitch_31d.stitch_dir_from_cfg(cfg, root))
             rep["derived_gb"] = diskguard.as_gb(_derived)
             rep["retention_held_reason"] = (
                 (
@@ -11899,6 +11899,10 @@ async def loss_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
                     every,
                     active,
                     commit,
+                    # WHERE THE STITCH WRITES, RESOLVED HERE. The child takes paths and plain data, so
+                    # the config read stays in this process; `qc.stitch_dir` lets a box put 35 GB of
+                    # derived output on another volume than its captures.
+                    stitch_31d.stitch_dir_from_cfg(cfg, os.path.dirname(captures)),
                     deps=(loss_audit.write_night, solid_night.write_night),
                     record="loss",
                 ):

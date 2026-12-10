@@ -949,3 +949,47 @@ def test_the_derived_trees_path_comes_from_the_root_it_is_given():
     assert stitch_31d.stitch_dir("/srv/tepna") == "/srv/tepna/stitched"
     assert stitch_31d.stitch_dir("/mnt/box2") == "/mnt/box2/stitched"
     assert stitch_31d.STITCHED_SUBDIR == "stitched"
+
+
+def test_an_ABSOLUTE_stitch_dir_puts_the_DERIVED_tree_on_another_volume():
+    """🔴 THE KEY EXISTS SO THE DERIVED TREE CAN LEAVE THE CAPTURE VOLUME. Row
+    2026-12-10-no-policy-covers-the-derived-stitched-tree measured the tree at 35 GB of a 233 GB volume,
+    beside 79 GB of captures, with every run rewriting the whole set and no retention window naming it.
+    An absolute value stands exactly as the owner wrote it, so none of the root is prepended."""
+    assert stitch_31d.stitch_dir("/srv/tepna", "/mnt/derived/stitched") == "/mnt/derived/stitched"
+    assert stitch_31d.stitch_dir("/srv/tepna", "/mnt/derived") == "/mnt/derived"
+
+
+def test_a_RELATIVE_stitch_dir_resolves_against_the_BOX_ROOT_and_never_the_cwd():
+    """The rule of `capture.resolve_spool_root`, for its measured reason: a relative data path once
+    resolved against a daemon's working directory and wrote real therapy rounds into the /opt checkout,
+    which also stopped every deploy. A daemon's cwd is an accident of its unit file."""
+    assert stitch_31d.stitch_dir("/srv/tepna", "derived/31d") == "/srv/tepna/derived/31d"
+    assert stitch_31d.stitch_dir("/mnt/box2", "stitched2") == "/mnt/box2/stitched2"
+
+
+def test_an_EMPTY_stitch_dir_is_the_DEFAULT_and_not_the_root_itself():
+    """Empty is how every box reads before the owner sets the key, so it must answer what those boxes
+    already ran. An empty value that fell through to `os.path.join(root, "")` would hand the stitcher
+    the capture root and stitch over the nights themselves."""
+    assert stitch_31d.stitch_dir("/srv/tepna", "") == "/srv/tepna/stitched"
+    assert stitch_31d.stitch_dir("/srv/tepna", None) == "/srv/tepna/stitched"
+
+
+def test_the_config_READER_names_the_key_once_and_answers_the_default_without_it():
+    """Three readers ask over one key (`STITCH_DIR_KEY`): the writer in the child, the monitor's
+    `/api/stitched` handlers, and the disk card's derived-tree walk. A config that predates the key, or
+    carries no `qc` mapping, answers the default rather than crashing a poller."""
+    assert stitch_31d.STITCH_DIR_KEY == ("qc", "stitch_dir")
+    assert stitch_31d.stitch_dir_from_cfg({"qc": {"stitch_dir": "/mnt/d"}}, "/srv/tepna") == "/mnt/d"
+    assert stitch_31d.stitch_dir_from_cfg({"qc": {"poll_sec": 600}}, "/srv/tepna") == "/srv/tepna/stitched"
+    assert stitch_31d.stitch_dir_from_cfg({}, "/srv/tepna") == "/srv/tepna/stitched"
+    assert stitch_31d.stitch_dir_from_cfg(None, "/srv/tepna") == "/srv/tepna/stitched"
+    assert stitch_31d.stitch_dir_from_cfg({"qc": None}, "/srv/tepna") == "/srv/tepna/stitched"
+
+
+def test_a_stitch_dir_THAT_IS_NOT_A_STRING_answers_the_default():
+    """A hand-edited YAML gives whatever the parser read. A number or a list here would reach
+    `os.path.isabs` and raise inside a poller, so the reader takes only a string."""
+    for bad in (5, ["/mnt/d"], {"dir": "/mnt/d"}, True):
+        assert stitch_31d.stitch_dir_from_cfg({"qc": {"stitch_dir": bad}}, "/srv/tepna") == "/srv/tepna/stitched"

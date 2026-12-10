@@ -130,7 +130,9 @@ def compose_due(night_dir: str) -> bool:
     return not (os.path.exists(spath) and os.path.getmtime(spath) >= os.path.getmtime(vpath))
 
 
-def audit_and_compose(jobs: list, devices: list, nights: list, active: set, commit: Any) -> list:
+def audit_and_compose(
+    jobs: list, devices: list, nights: list, active: set, commit: Any, stitched_dir: str | None = None
+) -> list:
     """Every SETTLED night's loss audit and SOLID-NIGHT verdict for one poll, in one call.
 
     The parent decides eligibility (settled, data newer than the audit, the re-judge budget) because
@@ -145,7 +147,13 @@ def audit_and_compose(jobs: list, devices: list, nights: list, active: set, comm
       · a verdict that cannot be composed is this night's failure alone (`solid_error`), and the audit
         beside it stands.
     A traceback is returned as TEXT: the parent logs it, and an exception pickled across a spawn
-    boundary can fail to unpickle for reasons that have nothing to do with the night."""
+    boundary can fail to unpickle for reasons that have nothing to do with the night.
+
+    `stitched_dir` is where the 31-day stitch writes, already resolved by the parent from
+    `qc.stitch_dir` (`stitch_31d.stitch_dir_from_cfg`). The parent resolves it because reading a config
+    file here would break this module's one promise: a child takes paths and plain data. `None` keeps
+    the derivation this function has always used, `<root>/stitched` over the night's own path, so a
+    caller that passes nothing stitches where it did before."""
     out: list = []
     for job in jobs:
         nd = job["dir"]
@@ -198,7 +206,7 @@ def audit_and_compose(jobs: list, devices: list, nights: list, active: set, comm
         if obj2["status"] == "PASS":
             try:
                 captures_dir = os.path.dirname(nd)
-                stitched = stitch_31d.stitch_dir(os.path.dirname(captures_dir))
+                stitched = stitched_dir or stitch_31d.stitch_dir(os.path.dirname(captures_dir))
                 manifests = stitch_31d.stitch_31d(captures_dir, stitched)
                 res["stitch"] = {
                     "ok": True,
