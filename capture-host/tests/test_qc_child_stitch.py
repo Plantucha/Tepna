@@ -30,7 +30,9 @@ def _make_job(tmp_path, night, verdict_status):
 
 
 def test_stitch_triggered_on_pass(tmp_path):
-    """A PASS verdict triggers stitch_31d.stitch_31d with the captures dir."""
+    """A PASS verdict triggers stitch_31d.stitch_31d with the captures dir, and with the derived tree
+    of THAT root. The call site held `/srv/tepna/stitched` as a literal, so a box with any other root
+    stitched into one tree while webmon served another."""
     job = _make_job(tmp_path, "2026-10-16", "PASS")
     captures = str(tmp_path / "captures")
 
@@ -47,7 +49,7 @@ def test_stitch_triggered_on_pass(tmp_path):
         out = qc_child.audit_and_compose([job], devices=[], nights=["2026-10-16"], active=set(), commit=None)
 
     assert out[0]["solid"]["status"] == "PASS"
-    m_stitch.assert_called_once_with(captures, "/srv/tepna/stitched")
+    m_stitch.assert_called_once_with(captures, str(tmp_path / "stitched"))
     assert out[0]["stitch"]["ok"] is True
 
 

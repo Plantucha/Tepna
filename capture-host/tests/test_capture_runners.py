@@ -3874,6 +3874,28 @@ def test_storage_poller_updates_status_and_prunes(tmp_path, monkeypatch):
     assert capture.diskguard.list_nights(str(cap)) == ["2026-07-03"]
 
 
+def test_storage_poller_names_the_derived_tree_or_nulls_it(tmp_path, monkeypatch):
+    """The card named free space, the nights and the mirror, and never the tree the 31-day stitch
+    rewrites beside them, so 35 GB of a 233 GB volume read as unexplained loss. An absent tree reads
+    null and never 0.0: no window prunes that tree, so a reader must tell "nothing stitched yet" from
+    "a tree nobody counts"."""
+    _os.makedirs(str(tmp_path / "captures" / "2026-07-03"), exist_ok=True)
+    monkeypatch.setattr(capture, "_now", lambda: __import__("datetime").datetime(2026, 7, 4, 22, 0, 0))
+    cfg = {"storage": {"keep_nights": 0, "min_free_gb": 0, "poll_sec": 300}}
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 1)
+    _run(capture.storage_poller(cfg, str(tmp_path)))
+    assert capture.STATUS["storage"]["derived_gb"] is None  # the stitch has written nothing yet
+    tool = tmp_path / "stitched" / "pat"
+    _os.makedirs(str(tool), exist_ok=True)
+    with open(str(tool / "STITCHED.csv"), "wb") as fh:
+        fh.truncate(1024**3 // 2)  # sparse: `st_size` is what the walk reads
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 1)
+    _run(capture.storage_poller(cfg, str(tmp_path)))
+    assert capture.STATUS["storage"]["derived_gb"] == 0.5
+
+
 def test_storage_poller_alerts_once_when_disk_is_low(tmp_path, monkeypatch, alert_recorder):
     """A low-free-space episode fires exactly one alert (edge-triggered), even across polls."""
     rec = alert_recorder()
