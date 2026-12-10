@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d3d760572ec3" data-compute-hash="c5dbe7065092"><head>
+<html lang="en" data-manifest-hash="5f060bcdeea2" data-compute-hash="b1c590fc73d2"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-D3erVC71C2xETyUdRRKs9A46FJ129uPF+/v78tRwphk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-aUlj77SjK3mSLb9XlXKLC8GhxpOLF+FkkjZqgxNVIIA=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iobFwJ4fHXuO7mTuglJ7IqF1okzloQWYHZoIjdh4eRY=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-D3erVC71C2xETyUdRRKs9A46FJ129uPF+/v78tRwphk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-fGY6cWk5V57qPaOpPjdTFvOYqJOWt34QjTlIwF+PAHM=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -21894,6 +21894,10 @@ __exports.OxyDex = window.OxyDex;
   const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
   /* The four stage buckets an upstream export fills (`ecgdex-dsp.js` `stageMin`). */
   const HRV_STAGE_BUCKETS = ['Wake', 'REM', 'Light', 'Deep'];
+  /* THE THREE-NUMBER FORM. ECGDex publishes light and deep sleep as one count, `NREM`, since
+     2026-12-10 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4c-2). Its `Light` and `Deep`
+     keys stay and hold null on purpose, so the four-bucket sum can never form on that block. */
+  const HRV_STAGE_BUCKETS_NREM = ['Wake', 'REM', 'NREM'];
   /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
      (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
      an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
@@ -22247,7 +22251,11 @@ __exports.OxyDex = window.OxyDex;
       /* HQ-1 (S2) — A PARTIAL STAGE BLOCK GIVES NO SPAN. An absent bucket read as 0, so a block with
          three buckets summed to a short span, and the span decides the all-night class. The sum is
          time in bed only when each of the four buckets holds a number. */
-      const _buckets = HRV_STAGE_BUCKETS.map((k) => n(_stage[k]));
+      /* A block whose `NREM` holds a number is the three-number form, and time in bed is then
+         Wake + REM + NREM. The rule is the same in both forms: every bucket of the form holds a
+         number, or the block gives no span. */
+      const _keys = n(_stage.NREM) != null ? HRV_STAGE_BUCKETS_NREM : HRV_STAGE_BUCKETS;
+      const _buckets = _keys.map((k) => n(_stage[k]));
       if (_buckets.every((v) => v != null)) {
         const t = _buckets.reduce((a, v) => a + v, 0);
         if (t > 0) spanMin = t;
@@ -46101,131 +46109,108 @@ __exports.PpgDex = window.PpgDex;
     return out;
   }
 
-  // Night-relative quantile with an ABSOLUTE FLOOR. A purely relative gate always fires somewhere —
-  // it would MANUFACTURE the stage it is gating on a night that genuinely lacks it — and a purely
-  // absolute one cannot fire at all on a subject whose whole distribution sits below it. Both
-  // failure modes are real: `lfhf > 2.2` (absolute) returned REM = 0 min across a healthy 6.3 h
-  // night whose epoch-median LF/HF was 1.62. So: the night's own percentile, but never below a
-  // physiological floor.
-  function _relGate(vals, p, absFloor) {
-    const v = vals
-      .filter((x) => Number.isFinite(x))
-      .slice()
-      .sort((a, b) => a - b);
-    if (!v.length) return absFloor;
-    const q = v[Math.min(v.length - 1, Math.floor(v.length * p))];
-    return Math.max(q, absFloor);
+  // ════════════════════════════════════════════════════════════════════════
+  //  SLEEP STAGES: THE BUILT-IN STAGE NETWORK IS THIS NODE'S ANSWER (unit KL-4c-2).
+  // ════════════════════════════════════════════════════════════════════════
+  /* The rule stager `stageSleep` left this node on 2026-12-10
+     (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`). `analyze` asks `ecgdex-stager.js` for the night,
+     once, and every surface reads that one answer.
+
+     THE NETWORK IS READ THROUGH A GLOBAL AT CALL TIME, as the morphology module is. This file loads
+     in many realms, and the network needs its module, the feature block and a 2.9 MB weight file.
+     §∅: a realm that does not load them publishes NO stage and names that. No rule runs in its place.
+
+     THE CLASS NAMES OF THE GRID SERIES ARE THE NODE'S OWN (`Wake`, `REM`, `Light`, `Deep`), because the
+     stage events and the readers of `sleepStages` hold that vocabulary. `Light` is not N1 or N2. */
+  const STAGE_CLASS = { wake: 'Wake', rem: 'REM', light: 'Light', deep: 'Deep' };
+  const STAGE_Y = { Wake: 3, REM: 2, Light: 1, Deep: 0 };
+  const ECG_STAGE_GRID_S = 300;
+  const ECG_STAGE_GRID_RULE =
+    'Each 5 min epoch takes the class that most of its 30 s network epochs hold. A tie goes to the class that comes first in the epoch. An epoch with fewer than half of its network epochs scored holds no stage.';
+  const ECG_STAGE_NREM_NOTE = 'Light and Deep hold no value. The deep amount of the stage network is not validated, so the node publishes light and deep sleep as one count, NREM.';
+
+  /** Ask the realm's stage network for the night. `{ answer, reason }`; never throws. */
+  function netStageNight(stageBeats, spanSec) {
+    const S = global.ECGDexStager;
+    if (!S || typeof S.stageNight !== 'function') return { answer: null, reason: 'the stage network (ecgdex-stager.js) is not loaded in this realm' };
+    let out = null;
+    try {
+      out = S.stageNight(stageBeats, spanSec, ECG_STAGE_POLICY, global.ECGFEAT);
+    } catch (e) {
+      return { answer: null, reason: 'the stage network could not be evaluated: ' + ((e && e.message) || String(e)) };
+    }
+    if (!out || out.err || !Array.isArray(out.epochs)) return { answer: null, reason: (out && out.err) || 'the stage network gave no answer' };
+    return { answer: out, reason: null };
   }
 
-  // ════════════════════════════════════════════════════════════════════════
-  //  CARDIORESPIRATORY SLEEP STAGING (HRV + actigraphy, simplified).
-  //  Per-epoch features → Wake / REM / Light(N1-N2) / Deep(N3) with smoothing.
-  //  `motionByTMin` is optional: HRV-only staging stays the fallback for a
-  //  recording with no chest ACC, so this is additive, never a regression.
-  // ════════════════════════════════════════════════════════════════════════
-  function stageSleep(epochs, motionByTMin) {
-    if (!epochs.length) return [];
-    /* The night-relative RMSSD reference. `.filter` is safe HERE and nowhere else in this function:
-       rmAll feeds `median` only and is never indexed alongside `epochs`. An epoch whose pairs were all
-       gapped now reports `rmssd: null`, and letting it into the median would move the REM gate. */
-    const rmAll = epochs.map((e) => e.rmssd).filter((v) => v != null);
-    const hrAll = epochs.map((e) => e.hr);
-    const rmMed = median(rmAll),
-      hrMed = median(hrAll),
-      hrSd = std(hrAll) || 1;
-    // REM's LF/HF gate, night-relative with a floor (see _relGate). 0.65 keeps the candidate pool
-    // near the physiological REM share before the RMSSD half of the conjunction narrows it further.
-    const lfhfGate = _relGate(
-      epochs.map((e) => e.lfhf),
-      0.65,
-      1.0
-    );
-    const mot = (e) => (motionByTMin ? motionByTMin.get(e.tMin.toFixed(1)) : undefined);
-    /* THREE OF THE FOUR STAGE TESTS NEED A NIGHT-RELATIVE RMSSD, AND `null` PASSED THEM.
-       `null < rmMed * 0.85` evaluates as `0 < …`, so an epoch whose pairs were ALL gapped satisfied
-       both suppressed-RMSSD tests: it staged REM above the LF/HF gate and Wake below it, and it
-       could never reach Light or Deep — the absence always produced a stage. Probed on a 20-epoch
-       synthetic: one null epoch above the gate reported 5 min of REM where the same epoch measured
-       at 40 reported Light, and a four-epoch null run below the gate reported 20 min of Wake
-       against four Light in the control. The REM half is the worse of the two, because the smoother
-       below exempts the minority stages by design, so it PROTECTED the fabricated REM epoch while a
-       lone fabricated Wake epoch would have been smoothed away.
-       Without a measured RMSSD, or without a reference to judge it against, none of the three can
-       fire, and the residual `Light` is then a positive claim resting on tests that never ran. Such
-       an epoch REFUSES — a null stage plus the token naming which half was absent. The HR arm of
-       Wake reads `hrZ` only, so an epoch THAT arm decides keeps its stage: a refusal is for an
-       epoch nothing could classify, not for every epoch with a gap in it. */
-    const rmReason = (e) => (rmMed == null ? 'rmssd-reference-absent' : e.rmssd == null ? 'rmssd-absent' : null);
-    const raw = epochs.map((e) => {
-      const hrZ = (e.hr - hrMed) / hrSd;
-      const lfhf = e.lfhf;
-      const m = mot(e);
-      const rmOk = rmReason(e) == null;
-      let stage;
-      /* ORDER MATTERS MORE THAN ANY THRESHOLD HERE (REM-STAGING-REDESIGN §4c).
-         REM and Wake share their HRV signature — elevated HR, suppressed RMSSD — so a Wake branch
-         tested FIRST swallows REM wholesale. Measured against planted truth: 9 of 9 REM epochs were
-         classified Wake, and no threshold change could fix it because the Wake rule fired before the
-         REM rule was ever reached.
-         The discriminator is the SPECTRUM: REM is sympathetically dominant (planted LF/HF 2.43) while
-         deep sleep is not (0.63). That only became usable once the generator's Mayer wave was a real
-         0.1 Hz oscillation instead of a VLF low-pass — before that every stage measured ~0.1 and the
-         gate could not fire at all.
-         Motion is the VETO, not the detector: REM is atonic, so gross movement rules it out, but
-         stillness alone cannot distinguish REM from lying awake perfectly still. */
-      // Gross body movement — awake, whatever the spectrum says. Atonia makes this incompatible with REM.
-      if (m != null && m >= 60) stage = 'Wake';
-      // SPECTRUM-LED REM, ahead of the HRV-only wake heuristic, vetoed by any real movement.
-      // `m == null` (no accelerometer observed this epoch) does NOT veto: absence of an observation is
-      // not evidence of stillness OR of movement, and refusing REM there would reinstate the old
-      // Wake-swallows-REM behaviour on every ACC-less recording.
-      else if (rmOk && lfhf != null && lfhf > lfhfGate && e.rmssd < rmMed * 0.85 && !(m != null && m >= 35)) stage = 'REM';
-      // The two Wake arms were one `||`. Split so the HR arm survives an absent RMSSD — it never
-      // read one. Both still produce Wake, and both still sit AFTER REM, which is the order the
-      // block above protects.
-      else if (hrZ > 1.1) stage = 'Wake';
-      else if (rmOk && e.rmssd < rmMed * 0.45) stage = 'Wake';
-      else if (rmOk && e.rmssd > rmMed * 1.12 && e.hr < hrMed) stage = 'Deep';
-      else if (!rmOk) stage = null;
-      else stage = 'Light';
-      return stage;
-    });
-    // SMOOTH — but never over a minority stage. This was an unconditional despiker (replace any
-    // epoch its two neighbours outvote), and against a series where one class dominates that is not
-    // a denoiser, it is an eraser: Light held 290 of 330 min on the night this was found, so every
-    // isolated REM epoch was overwritten by construction. Measured there: two epochs satisfied the
-    // full REM rule and the smoother deleted both, reporting REM = 0 min.
-    // At a 5-min grid a single epoch IS a legitimate REM or Deep bout (real bouts run 5-25 min), so
-    // the minority stages are exempt; Wake/Light singletons — the genuinely noisy pair — still get
-    // smoothed. (A proper minimum-bout-length rule wants a finer grid; that is separate work.)
-    const order = { Wake: 3, REM: 2, Light: 1, Deep: 0 };
-    const sm = raw.slice();
-    for (let i = 1; i < raw.length - 1; i++) {
-      // A REFUSAL IS NOT A NEIGHBOUR TO VOTE WITH. Two nulls are `===`, so a MEASURED Light or Wake
-      // epoch between two refusals would be overwritten with a refusal — the smoother deleting a
-      // measurement, which is the reverse of its purpose. A refused epoch is itself never a
-      // candidate, because null is neither 'Light' nor 'Wake'.
-      if (raw[i - 1] != null && raw[i - 1] === raw[i + 1] && raw[i] !== raw[i - 1] && (raw[i] === 'Light' || raw[i] === 'Wake')) sm[i] = raw[i - 1];
+  /* THE MINUTES OF THE NIGHT, FROM THE 30 s ANSWER. Light and deep sleep are ONE count: the deep
+     amount of the network is not validated (owner ruling 2026-11-29), so no deep minute count and no
+     deep share leaves this node. The keys `Light` and `Deep` stay and hold null, so a reader that
+     knows the four old buckets meets an absence and not a missing key (board #14625). A refused
+     epoch is unstaged time, never a stage. */
+  function netStageMinutes(ans) {
+    const m = ans.epochSec / 60;
+    const stageMin = { Wake: 0, REM: 0, NREM: 0, Light: null, Deep: null };
+    let unstagedMin = 0;
+    let staged = 0;
+    let firstWhy = null;
+    for (const e of ans.epochs) {
+      if (e.stage === 'wake') stageMin.Wake += m;
+      else if (e.stage === 'rem') stageMin.REM += m;
+      else if (e.stage === 'light' || e.stage === 'deep') stageMin.NREM += m;
+      else {
+        unstagedMin += m;
+        if (firstWhy == null && e.reason) firstWhy = e.reason;
+        continue;
+      }
+      staged++;
     }
-    /* MINIMUM REM BOUT — DESIGNED, MEASURED, AND DELIBERATELY NOT SHIPPED (§4c, the (b) half).
-       The idea is sound: a real REM period runs 5-25 min, so a single isolated epoch is more likely
-       quiet wakefulness, which shares REM's whole signature and which nothing in this stack separates
-       from REM directly. Implemented as "an isolated REM epoch demotes to Light" it is INERT on the
-       synthetic (bouts there are 3, 5 and 3 epochs) — and it took REM from 10 min to ZERO on the real
-       2026-07-27 night, because there the only two candidates are isolated singletons (epoch 11 and
-       epoch 64 of 77).
-       That is not the guard misbehaving, it is the guard having nothing to guard: on real data the REM
-       DETECTOR still under-selects — 26 epochs clear the LF/HF gate, 10 clear the RMSSD gate, and the
-       conjunction of the two yields 2. A bout rule cannot help a detector that never produces a bout,
-       and suppressing the little signal there is would trade a visible under-count for a silent zero.
-       So it waits for the weighted-score detector (brief §3). Recorded here rather than in a branch
-       nobody reads, because the measurement is the reason. */
-    /* `order[null]` is `undefined`, which would ship as an unplotted NaN rather than as an absence.
-       The reason key is added ONLY on a refusal, so a staged epoch does not carry a dangling token. */
-    return epochs.map((e, i) => {
-      const stage = sm[i];
-      const o = { tMin: e.tMin, stage, y: stage == null ? null : order[stage] };
-      if (stage == null) o.stageReason = rmReason(e);
+    /* NO SCORED EPOCH, NO MINUTES (§∅, board #14651). The network can answer and refuse each epoch
+       of the night. Three counts of 0 would then read as a measured night with no wake and no
+       sleep. So the minutes are absent, and the reason names the first refusal. */
+    if (!staged) {
+      return { stageMin: null, unstagedMin, totSleep: null, reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '') };
+    }
+    return { stageMin, unstagedMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
+  }
+
+  /* THE 5 min SERIES, MADE FROM THE 30 s ANSWER (`ECG_STAGE_GRID_RULE`). The stage events, the motion
+     consensus and the readers of `sleepStages` join on the 5 min epoch grid, so the node keeps one
+     series on that grid. §∅: an epoch with no stage carries `stageReason`. */
+  function stagesOnEpochGrid(ans, epochs) {
+    const per = Math.round(ECG_STAGE_GRID_S / ans.epochSec);
+    return epochs.map((e) => {
+      const i0 = Math.max(0, Math.round((e.tMin * 60) / ans.epochSec));
+      const count = {};
+      const first = {};
+      const why = {};
+      let scored = 0;
+      let seen = 0;
+      for (let i = i0; i < i0 + per && i < ans.epochs.length; i++) {
+        const x = ans.epochs[i];
+        seen++;
+        if (x.stage == null || !STAGE_CLASS[x.stage]) {
+          const k = x.reason || 'unstated';
+          why[k] = (why[k] || 0) + 1; // absence-ok: a tally of refusal reasons, a counter starts at zero
+          continue;
+        }
+        scored++;
+        count[x.stage] = (count[x.stage] || 0) + 1; // absence-ok: a tally of epochs per stage, a counter starts at zero
+        if (first[x.stage] == null) first[x.stage] = i;
+      }
+      let best = null;
+      if (scored > 0 && scored * 2 >= per) {
+        for (const k of Object.keys(count)) {
+          if (best == null || count[k] > count[best] || (count[k] === count[best] && first[k] < first[best])) best = k;
+        }
+      }
+      const stage = best == null ? null : STAGE_CLASS[best];
+      const o = { tMin: e.tMin, stage, y: stage == null ? null : STAGE_Y[stage] };
+      if (stage == null) {
+        let top = null;
+        for (const k of Object.keys(why)) if (top == null || why[k] > why[top]) top = k;
+        o.stageReason = top || (seen ? 'fewer than half of the network epochs are scored' : 'the network holds no epoch here');
+      }
       return o;
     });
   }
@@ -46363,8 +46348,8 @@ __exports.PpgDex = window.PpgDex;
   }
 
   /* ── THE REFUSAL POLICY OF THE STAGE NETWORK ────────────────────────────────────────────────────
-     `stageSleep` above is this node's answer. The built-in stage network (`ecgdex-stager.js`) is a
-     second series, and this node rules when one of its epochs names no stage.
+     The built-in stage network (`ecgdex-stager.js`) is this node's stage answer, and this node rules
+     when one of its epochs names no stage.
 
      §∅ — THE REFUSAL POLICY IS THE NODE'S, not the engine's: @kestrel ruled the two thresholds for
      this node (board #10180), and `tests/vectors/ecgdex-stage-model.json` holds the same numbers,
@@ -47475,18 +47460,17 @@ __exports.PpgDex = window.PpgDex;
     /* §∅ — `nnRes.spansGap` was already on hand here and simply not passed; `epochEngine` takes
        the same mask a thousand lines up. */
     const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap);
-    // MOTION BEFORE STAGING (see epochMotion). The chest ACC is parsed and on hand here; computing
-    // it after the stager — as this did — is what left the classifier blind to the one feature that
-    // most improves it.
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
     const _accPl = rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 ? _accPlace(rec.deviceACC, rec.t0Ms, durSec) : null;
-    const _epochMot =
-      rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30
-        ? epochMotion(rec.deviceACC, rec.accFs, rec.t0Ms, durSec, epochs, _accRateSrc(rec.deviceACC))
-        : null;
-    const stages = longRec ? stageSleep(epochs, _epochMot) : [];
+    /* THE STAGE ANSWER, ONCE PER NIGHT (unit KL-4c-2). The span the beats cover sets the epoch count,
+       never the file's nominal duration. `stages` is the 5 min series; the 30 s answer rides the
+       result as `stageNet`. No network in the realm, or a night it refuses whole, leaves `stages`
+       empty and the reason in `stagesReason`. */
+    if (longRec) prog(93, 'Sleep stages (built-in network)…');
+    const _net = longRec ? netStageNight(stageBeats, tt.length ? tt[tt.length - 1] - tt[0] : null) : { answer: null, reason: null };
+    const stages = _net.answer ? stagesOnEpochGrid(_net.answer, epochs) : [];
 
     // ── activity-gated mode (AMBULATORY-MODE-BRIEF §1) ───────────────────────────
     // Consult the activity/gait/ACC evidence ALREADY computed before letting duration/
@@ -47604,19 +47588,11 @@ __exports.PpgDex = window.PpgDex;
     // recording yields events with t:null/tMs:null, matching the export's startEpochMs:null.
     const events = gangliorEvents(cvhr, ambulatory ? [] : stages, rec.t0Ms != null ? rec.t0Ms : null, sqi, times, epochPos, _accEx ? _accEx.movementOnsets : null);
 
-    // sleep stage summary
-    /* A REFUSED EPOCH IS AN UNSTAGED MINUTE, NOT A STAGE. `stageMin[null] += dur` would write an
-       `undefined` key and leave every real bucket intact, so the night's minutes would silently stop
-       summing to its duration. The refused span is counted and PUBLISHED beside the stages: §∅ — a
-       discontinuity refuses, reduced coverage annotates, and this is the annotation. */
-    const stageMin = { Wake: 0, REM: 0, Light: 0, Deep: 0 };
-    let unstagedMin = 0;
-    stages.forEach((s, i) => {
-      const dur = i < stages.length - 1 ? stages[i + 1].tMin - s.tMin : 5;
-      if (s.stage == null) unstagedMin += dur;
-      else stageMin[s.stage] += dur;
-    });
-    const totSleep = stageMin.REM + stageMin.Light + stageMin.Deep;
+    // sleep stage summary — from the 30 s answer, and absent when the night holds no answer
+    const _sm = _net.answer ? netStageMinutes(_net.answer) : null;
+    const stageMin = _sm ? _sm.stageMin : null;
+    const unstagedMin = _sm ? _sm.unstagedMin : null;
+    const totSleep = _sm ? _sm.totSleep : null;
 
     // validity tier
     const durMin = durSec == null ? null : durSec / 60;
@@ -47941,8 +47917,11 @@ __exports.PpgDex = window.PpgDex;
       sidecarEpochEffect,
       stages,
       stageMin,
-      unstagedMin: +unstagedMin.toFixed(0),
-      totSleep: +totSleep.toFixed(0),
+      unstagedMin,
+      totSleep,
+      /* The 30 s answer of the network, and the reason when a long recording holds no stage. */
+      stageNet: _net.answer,
+      stagesReason: longRec ? _net.reason || (_sm ? _sm.reason : null) : null,
       // `denomSec` rides along (F3): this reshape is an ALLOWLIST, so a field detectCVHR returns and
       // the export reads is dead unless it is named here — the analyze-level assertion is what shows it.
       /* `reason` rides along too. A refusal the allowlist drops reaches the reader as a bare `null`,
@@ -49374,7 +49353,13 @@ __exports.PpgDex = window.PpgDex;
       }
     }
 
-    // ── Feature 3: sleep-stage consensus (ACC motion vote vs HRV stages) ──
+    /* THE MOTION INDEX DOES NOT WAIT FOR A STAGE (unit KL-4c-2). It sat inside the consensus block
+       below, which runs only when the night holds stages. The stage answer is now the built-in
+       network's, and a realm that does not load the network holds no stage. A motion observation
+       does not depend on that, so the index is taken here, for every epoch the ACC observed. */
+    if (epochs && epochs.length) motionByTMin = epochMotion(deviceACC, fs, ecgT0Ms, durSec, epochs);
+
+    // ── Feature 3: sleep-stage consensus (ACC motion vote vs the stage series) ──
     let consensus = null;
     if (epochs && epochs.length && stages && stages.length) {
       const stageBy = {};
@@ -49422,10 +49407,6 @@ __exports.PpgDex = window.PpgDex;
          stager having an opinion — gating the two together is what made an available measurement
          look absent. Scale is the night's own median→0, p95→100, same as the vote reads; ρ is a
          correlation, so a per-node scale is what the other two corners use too. */
-      // SINGLE-SOURCED with the stager (epochMotion). This block used to own the only copy of the
-      // computation, which is why it could not be reached before staging; it now consumes the same
-      // helper, so the index the classifier votes on and the index the bus publishes cannot drift.
-      motionByTMin = epochMotion(deviceACC, fs, ecgT0Ms, durSec, epochs);
       for (const m of rawMot) {
         if (m.act == null) continue;
         const hrv = stageBy[m.tMin.toFixed(1)];
@@ -49978,26 +49959,26 @@ __exports.PpgDex = window.PpgDex;
           }
         : r.longRec
           ? (function () {
-              var sm = r.stageMin || {},
-                /* absence-ok: a LOCAL guard denominator only. The `tot > 0` tests below are what
-                   turn an absent total into a null fraction, and the published minute count reads
+              var sm = r.stageMin || null,
+                /* absence-ok: a LOCAL guard denominator only. The `tot > 0` test below is what turns
+                   an absent total into a null fraction, and the published minute count reads
                    `r.totSleep` directly, so this zero can never reach a surface. */
                 tot = r.totSleep || 0; // absence-ok: local guard denominator, never published
-              var remF = tot > 0 && sm.REM != null ? sm.REM / tot : null,
-                deepF = tot > 0 && sm.Deep != null ? sm.Deep / tot : null;
-              // Physiological norms (adult): REM ~0.20–0.25, Deep ~0.13–0.23. Flag out-of-range
-              // single-signal estimates rather than presenting them as measured truth.
+              var remF = sm && tot > 0 && sm.REM != null ? sm.REM / tot : null;
+              // Physiological norm (adult): REM ~0.20–0.25. Flag an out-of-range single-signal
+              // estimate rather than presenting it as measured truth. No deep share exists to flag.
               var flags = [];
               if (remF != null && (remF < 0.1 || remF > 0.35)) flags.push('REM ' + (remF * 100).toFixed(0) + '% outside plausible 13–25%');
-              if (deepF != null && (deepF < 0.05 || deepF > 0.3)) flags.push('Deep ' + (deepF * 100).toFixed(0) + '% outside plausible 13–23%');
+              var net = r.stageNet || null;
               return {
-                /* §∅ 2026-11-25: this published `tot`, so an absent staging total left the export
-                   claiming 0 minutes of sleep over a long recording. The absent total is now null,
-                   and the fractions above already refused. The committed fixture is 59.4 s, so its
-                   sleep section is null and these bytes do not move - a longer input would read it. */
+                /* §∅: a long recording with no stage answer publishes null here and the reason
+                   beside it, never 0 minutes of sleep. */
                 totalSleepMin: r.totSleep ?? null,
-                stageMinutes: r.stageMin,
-                method: 'Cardiorespiratory staging from HRV (LF/HF, rMSSD) + ECG-derived respiration — a single-signal ESTIMATE, not a validated PSG hypnogram.',
+                stageMinutes: sm,
+                stageMinutesNote: sm ? ECG_STAGE_NREM_NOTE : null,
+                stagesReason: r.stagesReason || null,
+                engine: net ? { id: net.id || null, release: net.release || null, epochSec: net.epochSec, gridSec: ECG_STAGE_GRID_S, gridRule: ECG_STAGE_GRID_RULE } : null,
+                method: 'Stages from the built-in stage network over the beat series — a single-signal ESTIMATE, not a validated PSG hypnogram.',
                 confidence: 'low',
                 confidenceNote:
                   'Single autonomic channel cannot resolve true sleep stages reliably; minute counts are directional. Reconcile against another node (see Integrator staging_disagreement) or PSG.',
@@ -50224,7 +50205,10 @@ __exports.PpgDex = window.PpgDex;
     surgeEscalation,
     // Additive (contract rule: new data via a NEW field, never by changing an existing shape) —
     // the staging rules and the motion index are now gateable in their own right.
-    stageSleep,
+    netStageNight,
+    netStageMinutes,
+    stagesOnEpochGrid,
+    ECG_STAGE_GRID_RULE,
     /* The effort series and the refusal policy of the stage network. `ECG_STAGE_POLICY` is exported because the test
        holds it against @kestrel's ruled numbers in `tests/vectors/ecgdex-stage-model.json`, and a
        policy no test can read is a policy nobody checked. */
@@ -54196,7 +54180,7 @@ __exports.PpgDex = window.PpgDex;
       out.sleep = amb
         ? { suppressed: true, suppressedReason: (r.sleepSuppressed && r.sleepSuppressed.suppressedReason) || 'high-activity / ambulatory', stages: null }
         : lng
-          ? { totalSleepMin: nz(r.totSleep), stageMinutes: r.stageMin || null, unstagedMin: nz(r.unstagedMin) }
+          ? { totalSleepMin: nz(r.totSleep), stageMinutes: r.stageMin || null, unstagedMin: nz(r.unstagedMin), stagesReason: r.stagesReason || null }
           : null;
       // ECGDEX AUDIT F — the Integrator's adaptEnvelopeNode('ECGDex') reads json.apnea.cvhrIndex and
       // json.hrvStability.mean_lnRMSSD_slope, but this orchestrate-routed rich export OMITTED both
