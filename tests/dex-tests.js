@@ -159802,7 +159802,7 @@
        the fitting code's own output over a seeded synthetic night (no recording of any person is
        involved — the generator is reproduced below), and regenerating it from this port would
        compare the port with itself. */
-    group('ECGDex stage formula — the 357 feature columns match the fit, cell for cell', 'ecgdex · stage-formula · parity · absence', function (T) {
+    group('ECGDex stage formula — the 357 feature columns match the fit, cell for cell outside the window rule', 'ecgdex · stage-formula · parity · absence', function (T) {
       T.ok('env.ECGFEAT is published by the lane', !!env.ECGFEAT, 'ecgdex-stage-features.js did not load — both loaders report that as a console line only');
       var V = (env.stageVectors || {})['ecgdex-stage-features'];
       T.ok('the committed parity vector was read', !!(V && V.features && V.names), 'tests/vectors/ecgdex-stage-features.json absent or unparsed');
@@ -159928,6 +159928,25 @@
          `null` and a measured 0 as `0`, so this comparison reads finiteness and never truthiness.
          The vector's cells were written through a 32-bit float at 9 digits, which is why the floor is
          1e-6 relative rather than 1e-9. */
+      /* ONE DECLARED EXCEPTION, AND IT IS A COLUMN SET AND NOT A TOLERANCE. The vector holds the
+         fit's cells under the effort block's OLD window rule, which accepted a window up to half
+         absent and replaced each absent sample with a 0. The block now refuses such a window
+         (row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`), so on THIS night —
+         which plants 100 s of absent belt from 3900 s — the 85 windowed effort columns cannot
+         reproduce the vector cell for cell, and the per-night median and IQR of each one moves with
+         them. @finch measured the real fit nights under both rules and found the tables byte-equal
+         with no cell becoming absent (board #14523), and the blind set equal by code read (#14524),
+         so the coefficients still read the numbers they were fitted on.
+         The exception costs this group nothing it can keep: the other 272 columns stay cell for
+         cell, the absence of the 85 is proven to move only where the new rule refuses a window, and
+         the 16 measurable base columns are held against the fit up to the ONE affine map the
+         re-normalisation is allowed to be — which a wrong constant or a reordered operation could
+         not pass. */
+      var RULE_COL = /^resp\..+@(150|300)s($|@±\d+ep$|-ctx30$)/;
+      var ruled = V.names.map(function (nm) {
+        return RULE_COL.test(nm);
+      });
+      var nRuled = ruled.filter(Boolean).length;
       var absentGot = 0,
         absentWant = 0,
         disagree = [],
@@ -159935,6 +159954,10 @@
         worst = 0,
         worstAt = '',
         compared = 0,
+        rAbsentGot = 0,
+        rAbsentWant = 0,
+        rNewlyAbsent = [],
+        flipped = [],
         e,
         j;
       for (e = 0; e < n; e++)
@@ -159943,6 +159966,13 @@
             w = V.features[e][j],
             gAbsent = !isFinite(g),
             wAbsent = w === null;
+          if (!gAbsent && wAbsent && flipped.length < 4) flipped.push(V.names[j] + ' epoch ' + e);
+          if (ruled[j]) {
+            if (gAbsent) rAbsentGot++;
+            if (wAbsent) rAbsentWant++;
+            if (gAbsent && !wAbsent) rNewlyAbsent.push([V.names[j], e]);
+            continue;
+          }
           if (gAbsent) absentGot++;
           if (wAbsent) absentWant++;
           if (gAbsent !== wAbsent) {
@@ -159958,15 +159988,80 @@
             worstAt = V.names[j] + ' epoch ' + e + ': port ' + g + ', fit ' + w;
           }
         }
-      T.eq('every cell the fit calls absent is absent here too, and no other', disagree.join(' · '), '');
-      T.eq('…and the absence count is the fit’s own', absentGot, absentWant);
-      T.eq('…which is the 1,614 cells of the committed vector', absentWant, 1614);
-      T.ok('all 357 columns of all 160 epochs agree within 1e-6 relative', worst <= 1e-6, 'worst ' + worst.toExponential(3) + ' at ' + worstAt);
+      T.eq('the window rule governs 85 of the 357 columns, and the other 272 are held cell for cell', nRuled, 85);
+      T.eq('every cell the fit calls absent is absent here too in those 272, and no other', disagree.join(' · '), '');
+      T.eq('…and their absence count is the fit’s own', absentGot, absentWant);
+      T.eq('…which is the 494 cells of the committed vector they hold', absentWant, 494);
+      T.ok('all 272 columns of all 160 epochs agree within 1e-6 relative', worst <= 1e-6, 'worst ' + worst.toExponential(3) + ' at ' + worstAt);
       T.ok(
         'ANTI-VACUITY · the comparison examined the finite cells, and a measured 0 among them',
-        compared === n * 357 - absentWant && compared > 55000 && zero >= 0,
-        'compared ' + compared + ' of ' + n * 357 + ', measured zeros ' + zero
+        compared === n * (357 - nRuled) - absentWant && compared > 42000 && zero > 0,
+        'compared ' + compared + ' of ' + n * (357 - nRuled) + ', measured zeros ' + zero
       );
+
+      /* ── THE EXCEPTION, COUNTED AND CAUSED ──────────────────────────────────────────────────── */
+      T.eq('the 1,614 absent cells of the committed vector are 494 outside the rule and 1,120 inside it', absentWant + rAbsentWant, 1614);
+      T.eq('§∅ · the new rule refuses 392 more cells, every one of them in a column it governs', rNewlyAbsent.length, 392);
+      T.eq('§∅ · …and the port calls no cell measured that the fit calls absent, in any column', flipped.join(' · '), '');
+      T.eq('…so the port’s own absence count is the 2,006 those two make', absentGot + rAbsentGot, 2006);
+      /* THE CAUSE, NOT THE COUNT. Every base column the rule newly refuses is refused at an epoch
+         the coverage record reports as a refused window — so the absence came from the rule and not
+         from a formula that stopped answering. */
+      var baseNew = 0,
+        uncaused = [];
+      for (var q = 0; q < rNewlyAbsent.length; q++) {
+        var cn = rNewlyAbsent[q][0],
+          ce = rNewlyAbsent[q][1];
+        if (/@±\d+ep$|-ctx30$/.test(cn)) continue; // a context cell: absent only when its whole reach is
+        baseNew++;
+        var cw = cn.indexOf('@150s') > 0 ? 150 : 300;
+        if (!isFinite(got.coverage.resp.absentFrac[cw][ce])) uncaused.push(cn + ' epoch ' + ce);
+      }
+      T.ok('every base column the rule newly refuses is refused where the coverage record says so', baseNew > 0 && uncaused.length === 0, baseNew + ' base cells, uncaused ' + uncaused.join(' · '));
+
+      /* ── AND THE 16 MEASURABLE BASE COLUMNS STILL REPRODUCE THE FIT, UP TO ONE AFFINE MAP ───── */
+      var affine = [],
+        affineCols = 0;
+      for (j = 0; j < V.names.length; j++) {
+        var nm = V.names[j];
+        if (!/^resp\..+@(150|300)s$/.test(nm)) continue;
+        var wsec = nm.indexOf('@150s') > 0 ? 150 : 300,
+          ab = got.coverage.resp.absentFrac[wsec],
+          xs = [],
+          ys = [];
+        for (e = 0; e < n; e++) {
+          if (isFinite(ab[e])) continue; // the rule refused this window: there is nothing to compare
+          var gv = got.X[e * got.k + j],
+            wv = V.features[e][j];
+          if (!isFinite(gv) || wv === null) continue;
+          xs.push(wv);
+          ys.push(gv);
+        }
+        if (xs.length < 10) continue; // `resp.coh.nn@300s` is absent on every night, by design
+        affineCols++;
+        var mx = 0,
+          my = 0;
+        for (e = 0; e < xs.length; e++) {
+          mx += xs[e] / xs.length;
+          my += ys[e] / ys.length;
+        }
+        var sxx = 0,
+          sxy = 0,
+          syy = 0;
+        for (e = 0; e < xs.length; e++) {
+          sxx += (xs[e] - mx) * (xs[e] - mx);
+          sxy += (xs[e] - mx) * (ys[e] - my);
+          syy += (ys[e] - my) * (ys[e] - my);
+        }
+        var aa = sxx ? sxy / sxx : 0,
+          bb = my - aa * mx,
+          sd = Math.sqrt(syy / ys.length) || 1,
+          res = 0;
+        for (e = 0; e < xs.length; e++) res = Math.max(res, Math.abs(ys[e] - (aa * xs[e] + bb)));
+        if (res / sd > 1e-5) affine.push(nm + ' resid/sd ' + (res / sd).toExponential(2) + ' over ' + xs.length + ' epochs');
+      }
+      T.eq('the 16 base effort columns a night can measure are all held', affineCols, 16);
+      T.eq('…and each one reproduces the fit to 1e-5 of its own spread, re-normalisation aside', affine.join(' · '), '');
 
       /* THE FIVE COLUMNS THAT ARE NEVER MEASURED. The fit's effort cache was built without the beat
          series, so `resp.coh.nn@300s` and its four context columns were absent on every fit night.
@@ -160886,8 +160981,8 @@
       T.ok('6 · with no accelerometer the answer names the absent effort block', run.err ? false : run.effort === null, JSON.stringify(run.effort));
       var withEffort = E.ecgFormulaStages(stub, beats160, E.strapEffort(synthAcc(1)), 160 * 30);
       T.ok('6 · with one, the answer names the axis it read', !withEffort.err && withEffort.effort && withEffort.effort.axis === 'y', JSON.stringify(withEffort.effort));
-      /* ECR-A3 · AND HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL. The block fills an absent
-         sample with a 0 inside an accepted window, so a column may be part fill. The share rides on
+      /* ECR-A3 · AND HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL. The block refuses a window
+         that holds one absent sample, and names the share such a window held. The record rides on
          the answer. This strap series is 400 s of a 4800 s night, which windows no epoch at all, so
          every share here is an absence and the group above holds the measured case. */
       T.ok(
@@ -161114,7 +161209,7 @@
        is the SHARE, so a reader of a column could not tell a full window from a half-filled one.
        The block now reports the share beside the columns, the DSP publishes it on its `effort`
        object, and the 357 columns stay bit-identical (the parity group above holds every cell). */
-    group('ECGDex effort coverage — the share of real signal rides out beside the window the block filled (ECR-A3)', 'ecgdex-stage-features · ecgdex-dsp · absence · §∅', function (T) {
+    group('ECGDex effort coverage — one absent sample refuses the window, and the share it held rides out (ECR-A3)', 'ecgdex-stage-features · ecgdex-dsp · absence · §∅', function (T) {
       var F = env.ECGFEAT;
       T.ok('the feature block reached this lane', !!F && !!F.BLOCKS && typeof F.respCoverageSummary === 'function', 'ECGFEAT=' + !!F);
       if (!F || !F.BLOCKS || typeof F.respCoverageSummary !== 'function') return;
@@ -161141,7 +161236,8 @@
       }
       /* Epoch 30 is centred at 915 s, so its 150 s window is 840 s to 990 s and the first absent
          span takes 30 s of it: a share of exactly 0.8. Epoch 51 is centred at 1545 s, so the second
-         span takes 120 s of its 150 s window: a share of 0.2, under the block's half-covered floor. */
+         span takes 120 s of its 150 s window: a share of 0.2. The block refuses BOTH windows now,
+         and each one reports the share it held on `absentFrac`. */
       var holed = block(
           respSig(1800, [
             [900, 930],
@@ -161161,14 +161257,30 @@
       );
       T.ok('1 · the column name this group reads is in the block', idxRate >= 0, 'resp.rate@150s index ' + idxRate);
 
-      /* ── 2 · A PART-FILLED WINDOW KEEPS ITS NUMBER AND NAMES ITS SHARE ──────────────────────── */
-      T.ok('2 · a window a 30 s absence cut reports the share that was real', Math.abs(holed.coverage.finFrac[150][30] - 0.8) < 1e-9, String(holed.coverage.finFrac[150][30]));
-      T.ok('2 · …and the column over that window still carries a number, because the fill ran', Number.isFinite(holed.cols[idxRate][30]), String(holed.cols[idxRate][30]));
-      T.ok('2 · CONTROL · the same epoch of the same night with no absence reads a full share', clean.coverage.finFrac[150][30] === 1, String(clean.coverage.finFrac[150][30]));
+      /* ── 2 · §∅ · A WINDOW ONE ABSENT SAMPLE CUT IS REFUSED, AND IT NAMES THE SHARE IT HELD ─── */
+      T.ok('§∅ 2 · a window a 30 s absence cut publishes no number at all', Number.isNaN(holed.cols[idxRate][30]), String(holed.cols[idxRate][30]));
+      T.ok('§∅ 2 · …and no published share either, because the block published nothing there', Number.isNaN(holed.coverage.finFrac[150][30]), String(holed.coverage.finFrac[150][30]));
+      T.ok('2 · …and the refusal names the share that WAS real, so the loss is readable', Math.abs(holed.coverage.absentFrac[150][30] - 0.8) < 1e-9, String(holed.coverage.absentFrac[150][30]));
+      T.ok(
+        '2 · CONTROL · the same epoch of the same night with no absence publishes its number and a full share',
+        clean.coverage.finFrac[150][30] === 1 && Number.isFinite(clean.cols[idxRate][30]) && Number.isNaN(clean.coverage.absentFrac[150][30]),
+        String(clean.coverage.finFrac[150][30]) + ' / ' + String(clean.coverage.absentFrac[150][30])
+      );
+      T.ok(
+        '§∅ 2 · every published window of the holed night was wholly measured, so no column sits on a fill',
+        Array.from(holed.coverage.finFrac[150]).every(function (v) {
+          return Number.isNaN(v) || v === 1;
+        }) &&
+          Array.from(holed.coverage.finFrac[300]).every(function (v) {
+            return Number.isNaN(v) || v === 1;
+          }),
+        'a published window reports a share under one'
+      );
 
       /* ── 3 · §∅ · A SKIPPED EPOCH MEASURED NO SHARE, SO IT IS NaN AND NEVER 0 ───────────────── */
-      T.ok('§∅ 3 · an epoch under the half-covered floor carries no column', Number.isNaN(holed.cols[idxRate][51]), String(holed.cols[idxRate][51]));
-      T.ok('§∅ 3 · …and no share either: it is NaN, not the 0 a reader would read as pure fill', Number.isNaN(holed.coverage.finFrac[150][51]), String(holed.coverage.finFrac[150][51]));
+      T.ok('§∅ 3 · an epoch a 120 s absence cut carries no column', Number.isNaN(holed.cols[idxRate][51]), String(holed.cols[idxRate][51]));
+      T.ok('§∅ 3 · …and no published share either: it is NaN, not the 0 a reader would read as pure fill', Number.isNaN(holed.coverage.finFrac[150][51]), String(holed.coverage.finFrac[150][51]));
+      T.ok('3 · …and its refusal names the fifth of the window that was real', Math.abs(holed.coverage.absentFrac[150][51] - 0.2) < 1e-9, String(holed.coverage.absentFrac[150][51]));
       T.ok(
         '§∅ 3 · CONTROL · that epoch of the absence-free night IS measured, so the leg above is not vacuous',
         clean.coverage.finFrac[150][51] === 1 && Number.isFinite(clean.cols[idxRate][51]),
@@ -161186,6 +161298,11 @@
         '§∅ 4 · …and every share in it is NaN, because the block windowed no epoch',
         Array.from(shortRun.coverage.finFrac[150]).every(Number.isNaN) && Array.from(shortRun.coverage.finFrac[300]).every(Number.isNaN),
         'a finite share appears in a night the block refused'
+      );
+      T.ok(
+        '§∅ 4 · …and it refused no window for absence either, because it windowed none',
+        Array.from(shortRun.coverage.absentFrac[150]).every(Number.isNaN) && Array.from(shortRun.coverage.absentFrac[300]).every(Number.isNaN),
+        'a refusal share appears in a night the block never windowed'
       );
 
       /* ── 5 · §∅ · AN ABSENT SERIES REPORTS NO SHARE AT ALL ─────────────────────────────────── */
@@ -161215,6 +161332,30 @@
         cleanSum[0].epochsMeasured > 0 && cleanSum[0].epochsWithFill === 0 && cleanSum[0].minFinFrac === 1,
         JSON.stringify(cleanSum[0])
       );
+      /* The refusal count is a count over a population the summary opened, so a 0 here is measured
+         and not an absence — and the night that windowed nothing answers null for it instead. */
+      var handRef = 0,
+        handMax = -Infinity;
+      Float64Array.from(holed.coverage.absentFrac[150]).forEach(function (v) {
+        if (Number.isFinite(v)) {
+          handRef++;
+          if (v > handMax) handMax = v;
+        }
+      });
+      T.ok('6 · the refusals it counts are the refusals the array holds', sum[0].epochsRefusedAbsent === handRef && handRef > 0, sum[0].epochsRefusedAbsent + ' vs ' + handRef);
+      T.ok('6 · …and the largest refused share is the largest the array holds', Math.abs(sum[0].maxRefusedFinFrac - handMax) < 1e-12, sum[0].maxRefusedFinFrac + ' vs ' + handMax);
+      T.ok(
+        '6 · CONTROL · the absence-free night refused no window, and says 0 rather than null',
+        cleanSum[0].epochsRefusedAbsent === 0 && cleanSum[0].maxRefusedFinFrac === null,
+        JSON.stringify(cleanSum[0])
+      );
+      T.ok(
+        '§∅ 6 · …while the night the block never windowed answers null, because it refused nothing it looked at',
+        F.respCoverageSummary(shortRun.coverage).every(function (r) {
+          return r.epochsRefusedAbsent === null && r.maxRefusedFinFrac === null;
+        }),
+        JSON.stringify(F.respCoverageSummary(shortRun.coverage))
+      );
       T.ok(
         '§∅ 6 · a window that measured no epoch answers null for each share, never 0',
         F.respCoverageSummary(shortRun.coverage).every(function (r) {
@@ -161237,7 +161378,7 @@
       T.eq('7 · the line still reads 357 columns, so the record moved no contract', li.names.length, 357);
       T.eq('7 · …and the column count agrees with the names', li.k, 357);
       T.ok('7 · the record reaches the line keyed by its block', !!li.coverage && !!li.coverage.resp, JSON.stringify(li.coverage ? Object.keys(li.coverage) : null));
-      T.ok('7 · …carrying the same share the block measured', Math.abs(li.coverage.resp.finFrac[150][30] - 0.8) < 1e-9, String(li.coverage.resp.finFrac[150][30]));
+      T.ok('7 · …carrying the same refused share the block measured', Math.abs(li.coverage.resp.absentFrac[150][30] - 0.8) < 1e-9, String(li.coverage.resp.absentFrac[150][30]));
       var liNoResp = F.ecgLineInputs({ nEpochs: N, signals: { ecg: null, resp: null } });
       T.eq('§∅ 7 · a line over no effort series carries no effort record', liNoResp.coverage.resp, undefined);
       T.eq('§∅ 7 · …and it is still 357 columns wide', liNoResp.names.length, 357);

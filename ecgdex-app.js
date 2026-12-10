@@ -1397,16 +1397,18 @@ self.onmessage = async (e) => {
     /* NO BREATHING SERIES IS SAID, NOT INFERRED. The formula was fitted with nights that carried no
        effort block, so this is a device without the signal and never a failure — but a reader
        comparing two nights owes the difference. */
-    /* §∅ — HOW MUCH OF EACH WINDOW WAS REAL SIGNAL IS SAID HERE TOO. The effort block accepts a
-       window that is half absent samples and fills each one with a 0, so a column may be part fill.
-       An unrecorded share reads `unrecorded`, and a window that measured no epoch says so. */
+    /* §∅ — HOW MUCH OF EACH WINDOW WAS REAL SIGNAL IS SAID HERE TOO. The effort block refuses a
+       window that holds one absent sample, so this line also says how many windows it refused on
+       that ground. An unrecorded share reads `unrecorded`, and a window that measured no epoch says
+       so. */
     var effCov = (out.effort && out.effort.windowCoverage) || null;
     var effCovTxt = effCov
       ? effCov
           .map(function (r) {
+            var refused = r.epochsRefusedAbsent ? ', ' + r.epochsRefusedAbsent + ' refused for an absent sample' : '';
             return r.epochsMeasured
-              ? r.windowS + ' s: ' + r.epochsMeasured + ' epochs, ' + r.epochsWithFill + ' part fill, median ' + Math.round(100 * r.medianFinFrac) + '% real'
-              : r.windowS + ' s: no epoch measured';
+              ? r.windowS + ' s: ' + r.epochsMeasured + ' epochs, ' + r.epochsWithFill + ' part fill, median ' + Math.round(100 * r.medianFinFrac) + '% real' + refused
+              : r.windowS + ' s: no epoch measured' + refused;
           })
           .join(' · ')
       : 'unrecorded';
@@ -1415,7 +1417,7 @@ self.onmessage = async (e) => {
         escapeHTML(String(out.effort.axis)) +
         '</code> at ' +
         out.effort.fs +
-        ' samples a second. Each window takes up to half absent samples and fills them with zeros, ' +
+        ' samples a second. A window holding one absent sample is refused rather than filled, ' +
         'so the share that was real signal rides here — ' +
         escapeHTML(effCovTxt) +
         '.</div>'
