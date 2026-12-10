@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="05fc8900ac2d" data-compute-hash="b4f12eb636a7">
+<html lang="en" data-manifest-hash="12ce3c8bf7ea" data-compute-hash="5ca8492fd892">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-TQ0YT845jGGtigItPtnqydlfEL2apmNomGxLLz4xckc=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cLFkFb+Bjk2cP5ig7tdkVry7vQP9plLcZJv6cQJKWQM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-uccQIXwzYqRjf67IeZqCNWJeGeZvRmHA3qJrVOQ1uUA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-22Ok/BvC+JY0bJT29N+TzjvhUKDbe0gBu4TIQ1MjH80=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-Io65ejzJ2x1U8qAh8od5UpXFk2ro9Xn7dYg2GZqJui8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.9.0</title>
@@ -10177,78 +10177,36 @@ global.EegRegistry = {
  * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
  * project root, or http://www.apache.org/licenses/LICENSE-2.0
  * ═════════════════════════════════════════════════════════════════════════════
- * EEGDex — the evaluator of the stage formula. `window.EEGSTAGE`.
+ * EEGDex — the prepared input and the refusal rule of the stage model. `window.EEGSTAGE`.
  *
- * ── THE NUMBERS ARE DATA, THE CODE IS NOT ────────────────────────────────────
- * A model file of schema `tepna.stage-formula/1` names its design blocks and
- * its passes; this file holds every block kind and every pass kind that the fit
- * has produced, and it holds no coefficient. So a better model is a NEW FILE
- * and no new code, which a test proves over a small synthetic second file.
- * The model this repository ships uses 3 of those kinds: `linear109`,
- * `products630` and one `softmax` pass over 739 columns.
- *
- * ── THE NUMBER TYPES ARE PART OF THE CONTRACT ────────────────────────────────
- * The prepared inputs and every design column round to 32-BIT floats, and the
- * product with the coefficients and the softmax run in 64-BIT. A port that
- * stays in 64-bit throughout disagrees with the fit's own results, so the
- * `Float32Array` of each block below is load-bearing and never an optimisation.
- * The parity assertion in `tests/dex-tests.js` holds every posterior of the
- * committed vector against the fit's stored result.
- *
- * THE FIT IS NOT IN THIS REPOSITORY, so this file carries no `@port-from`
- * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is
- * the committed vector, which compares the two sides' NUMBERS rather than
- * noticing that a source file moved.
- *
- * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
- * It is not the shipped stager. `eegdex-dsp.js` holds the band-power stager,
- * and that stays the default. This file reads the 35 columns of
- * `eegdex-stage-features.js` and a model file, and it surfaces no number by
- * itself.
+ * ── WHAT THIS FILE IS, AND WHAT LEFT IT ───────────────────────────────────────
+ * This file held the evaluator of the fitted formula, schema `tepna.stage-formula/1`, until
+ * 2026-12-10. The formula left EEGDex on that day (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`,
+ * unit KL-4b), and its design blocks, its passes and `evaluate` left this file with it.
+ * Three things stay, because the evaluator of the net (`eegdex-stage-net.js`) calls them:
+ *   - `rows`, which widens a night of 35 columns with `time_of_night`;
+ *   - `prepare`, which delegates to `stage-formula.js`;
+ *   - `stages`, which reads a posterior that the CALLER gives and applies the refusal rule.
+ * This file evaluates no model and holds no coefficient.
  *
  * ── ABSENCE (§∅) ─────────────────────────────────────────────────────────────
- * The formula tolerates a gap by design: `prepare` puts a 0 in the place of
+ * The prepared input tolerates a gap by design: `prepare` puts a 0 in the place of
  * every absent input and carries the missing share as a column. That keeps the
  * arithmetic finite, and it is exactly the substitution that §∅ forbids a
  * surface to report as a measurement. `stages()` therefore reads the posterior
  * and reports `null` with a named reason where the epoch does not describe a
  * measured stretch of signal. The step runs AFTER the posterior, so the parity
- * assertion still compares every posterior the formula gives.
+ * assertions still compare every posterior the caller gives.
  */
 (function (root) {
   'use strict';
 
   const NB = 35;
   const NAMED = ['eeg.lp.delta', 'eeg.lp.theta', 'eeg.lp.alpha', 'eeg.lp.sigma', 'eeg.lp.beta', 'eeg.hj.mob', 'eeg.sef95', 'eeg.ev.sw', 'eeg.ev.spd', 'eeg.ev.eye', 'eeg.ev.hf', 'eeg.r.delta_beta'];
-  const LAGS = [-2, -1, 1, 2];
   const SCHEMA = 'tepna.stage-formula/1';
-  const f32 = Math.fround;
-
-  function mat(n, m, single) {
-    return { n: n, m: m, d: single ? new Float32Array(n * m) : new Float64Array(n * m) };
-  }
 
   function _isNum(v) {
     return v !== null && v !== undefined && Number.isFinite(v);
-  }
-
-  function hcat(parts) {
-    const n = parts[0].n;
-    let m = 0;
-    for (const P of parts) {
-      if (P.n !== n) throw new Error('a design block has ' + P.n + ' epochs, not ' + n);
-      m += P.m;
-    }
-    const O = mat(n, m, true);
-    for (let i = 0; i < n; i++) {
-      let o = i * m;
-      for (const P of parts) {
-        const b = i * P.m;
-        for (let j = 0; j < P.m; j++) O.d[o + j] = P.d[b + j];
-        o += P.m;
-      }
-    }
-    return O;
   }
 
   // -- the prepared inputs -----------------------------------------------------
@@ -10287,143 +10245,6 @@ global.EegRegistry = {
     return S.prepare(F, bl);
   }
 
-  // -- the design blocks -------------------------------------------------------
-
-  function linear109(A) {
-    const n = A.n;
-    const c = new Float64Array((n + 1) * NB);
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < NB; j++) c[(i + 1) * NB + j] = c[i * NB + j] + A.d[i * A.m + j];
-    }
-    function roll(w) {
-      const h = Math.floor(w / 2);
-      const M = mat(n, NB, false);
-      for (let i = 0; i < n; i++) {
-        const lo = Math.max(i - h, 0);
-        const hi = Math.min(i + h + 1, n);
-        const k = hi - lo;
-        for (let j = 0; j < NB; j++) M.d[i * NB + j] = (c[hi * NB + j] - c[lo * NB + j]) / k;
-      }
-      return M;
-    }
-    const m5 = roll(5);
-    const m21 = roll(21);
-    const x1 = mat(n, 109, true);
-    for (let i = 0; i < n; i++) {
-      const o = i * 109;
-      for (let j = 0; j < A.m; j++) x1.d[o + j] = A.d[i * A.m + j];
-      for (let j = 0; j < NB; j++) x1.d[o + 38 + j] = m5.d[i * NB + j];
-      for (let j = 0; j < NB; j++) x1.d[o + 73 + j] = m21.d[i * NB + j];
-      x1.d[o + 108] = Math.min(i / 120, 10);
-    }
-    return { x1: x1, m5: m5 };
-  }
-
-  function products630(m5) {
-    const n = m5.n;
-    const O = mat(n, 630, true);
-    for (let i = 0; i < n; i++) {
-      let k = i * 630;
-      const b = i * NB;
-      for (let a = 0; a < NB; a++) {
-        for (let d = a; d < NB; d++) O.d[k++] = m5.d[b + a] * m5.d[b + d];
-      }
-    }
-    return O;
-  }
-
-  function lagdiff72(x1, idx) {
-    const n = x1.n;
-    const nc = idx.length;
-    const O = mat(n, 6 * nc, true);
-    const cl = (i) => (i < 0 ? 0 : i > n - 1 ? n - 1 : i);
-    const at = (i, j) => x1.d[i * x1.m + idx[j]];
-    for (let i = 0; i < n; i++) {
-      let p = i * O.m;
-      for (const k of LAGS) {
-        const r = cl(i + k);
-        for (let j = 0; j < nc; j++) O.d[p++] = at(r, j);
-      }
-      const pv = cl(i - 1);
-      const nx = cl(i + 1);
-      for (let j = 0; j < nc; j++) O.d[p++] = f32(at(i, j) - at(pv, j));
-      for (let j = 0; j < nc; j++) O.d[p++] = f32(at(nx, j) - at(i, j));
-    }
-    return O;
-  }
-
-  function _pct(sorted, q) {
-    const R = sorted.length;
-    const pos = (R - 1) * (q / 100);
-    const lo = Math.floor(pos);
-    const hi = Math.min(lo + 1, R - 1);
-    return sorted[lo] + (pos - lo) * (sorted[hi] - sorted[lo]);
-  }
-
-  function _left(sorted, v) {
-    let lo = 0;
-    let hi = sorted.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (sorted[mid] < v) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  }
-
-  function _right(sorted, v) {
-    let lo = 0;
-    let hi = sorted.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (sorted[mid] <= v) lo = mid + 1;
-      else hi = mid;
-    }
-    return lo;
-  }
-
-  function endOfNight38(x1, idx) {
-    const n = x1.n;
-    const O = mat(n, 38, true);
-    const sig = [];
-    for (let i = 0; i < n; i++) if (x1.d[i * x1.m + NB + 1] < 0.5) sig.push(i);
-    if (!sig.length) return O;
-    for (let j = 0; j < idx.length; j++) {
-      const col = NB + 3 + idx[j];
-      const v = new Float64Array(n);
-      for (let i = 0; i < n; i++) v[i] = x1.d[i * x1.m + col];
-      const ref = new Float64Array(sig.length);
-      for (let k = 0; k < sig.length; k++) ref[k] = v[sig[k]];
-      ref.sort();
-      const R = ref.length;
-      const p10 = _pct(ref, 10);
-      const p90 = _pct(ref, 90);
-      for (let i = 0; i < n; i++) {
-        O.d[i * 38 + 3 * j] = (_left(ref, v[i]) + _right(ref, v[i])) / (2 * R);
-        O.d[i * 38 + 3 * j + 1] = v[i] - p10;
-        O.d[i * 38 + 3 * j + 2] = v[i] - p90;
-      }
-    }
-    const dcol = NB + 3 + NB + idx[0];
-    let e = sig[0];
-    let best = -Infinity;
-    for (const i of sig) {
-      const d = x1.d[i * x1.m + dcol];
-      if (d > best) {
-        best = d;
-        e = i;
-      }
-    }
-    for (let i = 0; i < n; i++) {
-      let h = (i - e) / 120;
-      if (h > 10) h = 10;
-      else if (h < -10) h = -10;
-      O.d[i * 38 + 36] = h;
-      O.d[i * 38 + 37] = Math.abs(h);
-    }
-    return O;
-  }
-
   // -- the second pass's posterior columns -------------------------------------
 
   function pfeat55(p) {
@@ -10432,41 +10253,8 @@ global.EegRegistry = {
 
   // -- the passes --------------------------------------------------------------
 
-  function _affine(cols, W, b) {
-    const n = cols.n;
-    const k = b.length;
-    const O = mat(n, k, false);
-    if (W.length !== cols.m) throw new Error('the coefficient block has ' + W.length + ' rows, not ' + cols.m);
-    for (let i = 0; i < n; i++) {
-      const base = i * cols.m;
-      for (let j = 0; j < k; j++) O.d[i * k + j] = b[j];
-      for (let col = 0; col < cols.m; col++) {
-        const x = cols.d[base + col];
-        if (x === 0) continue;
-        const Wr = W[col];
-        for (let j = 0; j < k; j++) O.d[i * k + j] += x * Wr[j];
-      }
-    }
-    return O;
-  }
-
   function softmax(Z) {
     return _engine('softmax').softmax(Z);
-  }
-
-  function _tree(S) {
-    const n = S.n;
-    const O = mat(n, 4, false);
-    for (let i = 0; i < n; i++) {
-      const s0 = 1 / (1 + Math.exp(-S.d[i * 3]));
-      const s1 = 1 / (1 + Math.exp(-S.d[i * 3 + 1]));
-      const s2 = 1 / (1 + Math.exp(-S.d[i * 3 + 2]));
-      O.d[i * 4] = s0;
-      O.d[i * 4 + 1] = (1 - s0) * (1 - s1) * s2;
-      O.d[i * 4 + 2] = (1 - s0) * (1 - s1) * (1 - s2);
-      O.d[i * 4 + 3] = (1 - s0) * s1;
-    }
-    return O;
   }
 
   // -- the evaluator ------------------------------------------------------------
@@ -10482,54 +10270,13 @@ global.EegRegistry = {
     return F;
   }
 
-  function evaluate(model, F) {
-    if (!model || model.schema !== SCHEMA) {
-      throw new Error('the model file reads schema ' + (model && model.schema) + ', not ' + SCHEMA);
-    }
-    const names = model.inputs.names;
-    const idx = NAMED.map((nm) => {
-      const k = names.indexOf(nm);
-      if (k < 0) throw new Error('the model file does not name the input ' + nm);
-      return k;
-    });
-    const rows = _rows(F);
-    const A = prepare(rows);
-    const lin = linear109(A);
-    const parts = model.design.map((blk) => {
-      if (blk === 'linear109') return lin.x1;
-      if (blk === 'products630') return products630(lin.m5);
-      if (blk === 'lagdiff72') return lagdiff72(lin.x1, idx);
-      if (blk === 'end_of_night38') return endOfNight38(lin.x1, idx);
-      throw new Error('unknown design block ' + blk);
-    });
-    const X = parts.length === 1 ? parts[0] : hcat(parts);
-    let p = null;
-    for (const ps of model.passes) {
-      const cols = ps.posterior_columns ? hcat([X, pfeat55(p)]) : X;
-      if (cols.m !== ps.columns.length) {
-        throw new Error('a pass names ' + ps.columns.length + ' columns and the design gives ' + cols.m);
-      }
-      if (ps.kind === 'softmax') p = softmax(_affine(cols, ps.W, ps.b));
-      else if (ps.kind === 'tree') p = _tree(_affine(cols, ps.D, ps.c));
-      else throw new Error('unknown pass kind ' + ps.kind);
-    }
-    const n = p.n;
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const r = [];
-      for (let j = 0; j < 4; j++) r.push(p.d[i * 4 + j]);
-      out.push(r);
-    }
-    return { classes: model.classes.slice(), id: model.id, posterior: out };
-  }
-
   // -- absence (ABSENCE IS NULL, after the posterior) --------------------------
   //
-  // The formula itself tolerates a gap: `prepare` puts 0 in the place of every
+  // The prepared input itself tolerates a gap: `prepare` puts 0 in the place of every
   // absent input and carries the missing share as a column of its own. That
   // keeps the arithmetic finite, and it is exactly the substitution that §∅ of
   // CLAUDE.md forbids a SURFACE to report as a measurement. So this step reads
-  // the posterior the formula gave, and it reports `null` where the epoch does
+  // the posterior the caller gave, and it reports `null` where the epoch does
   // not describe a measured stretch of signal.
   //
   // THE LINE IS THE FORMULA'S OWN. `end_of_night38` holds the night's reference
@@ -10549,8 +10296,11 @@ global.EegRegistry = {
   const MISS_REFUSE = 0.5;
 
   function stages(model, F, post) {
+    /* THE POSTERIOR COMES FROM THE CALLER since 2026-12-10. This file held the evaluator of the
+       fitted formula until then, and a call without a posterior ran it. */
+    if (!post) throw new Error('EEGSTAGE.stages needs the posterior of the caller, and this file evaluates no model');
+    const p = post;
     const rows = _rows(F);
-    const p = post || evaluate(model, rows);
     const classes = p.classes;
     const n = rows.length;
     const nInputs = rows[0].length;
@@ -10593,18 +10343,13 @@ global.EegRegistry = {
   root.EEGSTAGE = {
     SCHEMA: SCHEMA,
     NAMED: NAMED,
-    /* The widening step that `evaluate` runs before `prepare`: a night of 35 columns gains
+    /* The widening step that runs before `prepare`: a night of 35 columns gains
        `time_of_night` as the 36th. EXPORTED for `eegdex-stage-net.js`, which prepares the
        same inputs from the same raw columns and may not hold a second copy of this rule. */
     rows: _rows,
     prepare: prepare,
-    linear109: linear109,
-    products630: products630,
-    lagdiff72: lagdiff72,
-    endOfNight38: endOfNight38,
     pfeat55: pfeat55,
     softmax: softmax,
-    evaluate: evaluate,
     stages: stages,
     MISS_REFUSE: MISS_REFUSE
   };
@@ -12060,23 +11805,22 @@ global.EegRegistry = {
  * unbuildable for want of a headband.
  *
  * ── WHAT STAGING FROM ONE EEG CHANNEL CAN AND CANNOT DO ──────────────────────────────────────
- * THE STAGER IS THE FITTED POLYNOMIAL of `tepna.stage-formula/1`, and it is the only stager this
- * node has (owner order 2026-11-25, board #8966; `briefs/EEGDEX-STAGE-DEFAULT-2026-11-26-BRIEF.md`).
- * The band-power rule set that stood here until that order is GONE. It is not parked and not behind
- * a switch: on the owner's own night it read REM 48.9 %, N1 0 %, wake 0 % and a sleep efficiency of
- * 100 %, which is a stager reporting a night nobody slept.
+ * THE STAGER IS ONE FITTED NET, a file of schema `tepna.stage-net/1`, and it is the only stager
+ * this node has (owner order 2026-12-10, `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md` unit KL-4b).
+ * Two stagers stood here before it, and both are GONE. Neither is parked and neither is behind a
+ * switch.
+ *   - The band-power rule set left on 2026-11-25 (board #8966). On the owner's own night it read a
+ *     sleep efficiency of 100 %, which is a stager reporting a night nobody slept.
+ *   - The fitted polynomial of `tepna.stage-formula/1` left on 2026-12-10. `stageSeries` refuses a
+ *     file of that schema by name.
  *
- * The code holds the block kinds and the pass kinds; every number lives in a model FILE. A better
- * model later is a new file and no new code. The page carries one built-in model, and a model file
- * in the drop replaces it for that night.
+ * The code holds the arithmetic; every number lives in a model FILE. A better model later is a new
+ * file and no new code. The page carries one built-in model, and a net file in the drop replaces
+ * it for that night. `stageSeries` reads the `schema` field INSIDE the file the caller handed in.
  *
- * TWO MODELS NOW, ONE SEAM, AND THE FORMULA IS STILL THE DEFAULT. `tepna.stage-net/1` joined the
- * node as a SECOND model beside the formula (`briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`), and
- * `stageSeries` chooses between the two by the `schema` field INSIDE the file the caller handed in.
- * The band-power rule set is still gone; the net is not it. Neither model is a rule set in code:
- * both read the SAME 35-column block, and the 2026-11-25 order stands, because the one stage source
- * is a FITTED model and not a hand-tuned threshold. The page's switch starts on the formula, so a
- * reader who touches nothing gets exactly the series this node published before the net landed.
+ * THE NET NEEDS A WHOLE NIGHT. It reads the night in both directions, so it refuses an import
+ * under 160 epochs by name. The one-pass formula had no such floor, so a recording under 80
+ * minutes is no longer staged, and each of its epochs names the refusal.
  *
  * ⚠️ FOUR CLASSES, and they are the fit's own: `wake`, `light`, `deep` and `REM`. `light` is NOT N1
  * and NOT N2. The fit named one light-sleep class, so a consumer that reads `light` as either AASM
@@ -12604,7 +12348,7 @@ global.EegRegistry = {
      NO SECOND SMOOTHER IS OURS TO ADD. The fit reads 5-epoch and 21-epoch means of its own inputs,
      so a despiker over its output would smooth a series that is already smoothed, and the ECGDex
      warning about an unconditional despiker deleting every minority-stage singleton applies to any
-     such pass. `formulaStages` below is the one stage path, and `analyze` calls it. */
+     such pass. `stageSeries` below is the one stage path, and `analyze` calls it. */
 
   /* ── analyze ───────────────────────────────────────────────────────────────
      `rec` = { eeg:Float|Array, fs, t0Ms?, devMs0?, hostCorr? }. Samples, not a vendor file: see the
@@ -12750,9 +12494,6 @@ global.EegRegistry = {
      a split this node measured. */
   var ARCH_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct', 'wakePct', 'latencySleepMin', 'latencyRemMin', 'wasoMin', 'stageShifts', 'remPeriods'];
   var REM_GAP_EP = 10; // 5 min at a 30 s epoch
-  /* THE NODE'S WHOLE STAGE VOCABULARY, in the order the fit wrote it. `sleepArchitecture` tallies these four
-     keys and `formulaStages` holds a model file against them. */
-  var STAGE_CLASSES = ['wake', 'light', 'deep', 'REM'];
 
   function isSleepStage(st) {
     return st === 'light' || st === 'deep' || st === 'REM';
@@ -12911,10 +12652,10 @@ global.EegRegistry = {
     for (i = 0; i < nEp; i++) bands.push(epochBands(sig, i * spe, (i + 1) * spe, fs, rng ? { range: rng } : null));
 
     /* ── THE STAGE SERIES ─────────────────────────────────────────────────────────────────────
-       Two seams, and a caller gives at most one. `opts.model` is a parsed model file of EITHER
-       schema this node evaluates — `tepna.stage-formula/1` or `tepna.stage-net/1` — and
-       `stageSeries` reads the file's own `schema` field to choose the engine. The page gives one
-       built-in model on every night, and which one is the reader's switch. `opts.stages` is a
+       Two seams, and a caller gives at most one. `opts.model` is a parsed model file of the ONE
+       schema this node evaluates, `tepna.stage-net/1`, and
+       `stageSeries` reads the file's own `schema` field before it evaluates. The page gives one
+       built-in model on every night. `opts.stages` is a
        series the caller already holds — the simulator's own plan in the spindle and the slow-wave
        groups — and it never comes from a reader.
 
@@ -12977,9 +12718,9 @@ global.EegRegistry = {
       fs2 = stageSeries({ samples: sig, fs: fs, t0Ms: rec.t0Ms }, opts.model);
       if (fs2.err) {
         stageErr = fs2.err;
-        /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` is the formula
-           evaluator's reason, and the net may not borrow it (brief §8): a reader who reads the
-           formula's name over a net's refusal looks for the defect in the wrong module. */
+        /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` was the reason of
+           the formula evaluator, which left on 2026-12-10. The net never borrowed it (brief §8): a
+           reader who reads another engine's name over a refusal looks in the wrong module. */
         /* A preflight refusal that names its own cause keeps it: a rate the block cannot window is
            not a refusal by the model, so it may not borrow the engine's reason. */
         var rWhy = fs2.reason || (opts.model.schema === 'tepna.stage-net/1' ? 'stage-net-refused' : 'stage-model-refused');
@@ -13169,7 +12910,7 @@ global.EegRegistry = {
               /* WHICH OF THE TWO ENGINES READ THE FILE. It comes from the engine that answered, and
                  from the file's own schema when the engine refused before it could answer — never
                  from the page's switch, which is a request and not a record of what ran. */
-              engine: (fs2 && fs2.engine) || (opts.model.schema === 'tepna.stage-net/1' ? 'net' : opts.model.schema === 'tepna.stage-formula/1' ? 'formula' : null),
+              engine: (fs2 && fs2.engine) || (opts.model.schema === 'tepna.stage-net/1' ? 'net' : null),
               id: (fs2 && fs2.id) || opts.model.id || null,
               sha16: (opts.model.source && opts.model.source.sha256_16) || null,
               err: stageErr
@@ -15226,36 +14967,13 @@ global.EegRegistry = {
     };
   }
 
-  /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
-     OFF unless the reader turns it on, and the band-power stager above stays this node's answer
-     (@kestrel, #8464 rule 3). This function is the whole of the formula path inside the engine: it
-     prepares the 35 columns with `EEGFEAT.eegBlockExtract`, evaluates them with `EEGSTAGE`, and
-     hands back the evaluator's own per-epoch answer UNCHANGED.
-
-     IT MAPS NO CLASS ONTO THE BAND-POWER VOCABULARY. The formula names four classes — wake, light,
-     deep and REM — and renaming `light` to `N2` would claim a distinction that nobody fitted. The
-     two hypnograms are two series, never one series from two engines.
-
-     THE MODEL IS DATA AND THE READER SUPPLIES IT (board decision, this PR). No coefficient is
-     inlined into the page: a model file arrives through the same drop zone as the recording, is
-     recognised by its own `schema` field, and this function refuses BY NAME when a precondition is
-     absent. That is also what makes "a second model loads with no code change" true for the reader
-     and not only for the test lane (@kestrel, #8464 rule 6).
-
-     §∅ — an epoch the evaluator refused carries `stage: null` and the evaluator's own reason. This
-     function invents no stage for it and drops no epoch. */
-  /* The reach of the second pass of `tepna.stage-formula/1`: the longest look-back and look-ahead
-     its posterior columns read. It is a property of the schema and not of one model file. */
+  /* The floor of a whole-night model, in epochs. The fitted formula measured it for its second
+     pass, and the formula left this node on 2026-12-10 (KLIMBAT-STAGERS KL-4b). The net keeps the
+     floor, because it reads the night in both directions. */
   var SECOND_PASS_REACH = 160;
 
-  function hasSecondPass(model) {
-    var passes = (model && model.passes) || [],
-      i;
-    for (i = 0; i < passes.length; i++) if (passes[i] && passes[i].posterior_columns) return true;
-    return false;
-  }
-
-  /* THE PRECONDITIONS THE TWO MODELS SHARE, in ONE place. Both read the SAME 35-column block of
+  /* THE PRECONDITIONS OF A MODEL, in ONE place. Two models shared them until 2026-12-10, and the
+     net is the one model now. Both read the SAME 35-column block of
      `eegdex-stage-features.js`, so the signal check, the epoch count, the name check and the row
      build are one step with one wording. A second copy of them would let the net refuse a night
      the formula accepts for a reason neither reader could name.
@@ -15319,81 +15037,8 @@ global.EegRegistry = {
     return { rows: rows, nEp: nEp, coverage: got.coverage };
   }
 
-  function formulaStages(rec, model) {
-    var F = global.EEGFEAT,
-      S = global.EEGSTAGE;
-    if (!F || !S) return { err: 'the stage-formula modules are not loaded' };
-    if (!model) return { err: 'no model file — the formula scores nothing without one' };
-    if (model.schema !== 'tepna.stage-formula/1') {
-      return { err: 'the model file reads schema ' + model.schema + ', not tepna.stage-formula/1' };
-    }
-    /* A SECOND PASS NEEDS THE WHOLE NIGHT. Its posterior columns read up to SECOND_PASS_REACH
-       epochs each way, so on a shorter import NO epoch carries the look-back the fit used: every
-       window is then cut at an end that is not the end of the night. The arithmetic still answers,
-       and it agrees with the reference at 5e-8 over a 60-epoch vector, which is the trap: the
-       answer sits outside the population the coefficients were fitted on. §∅ reads this as a
-       DISCONTINUITY of the window rather than reduced coverage, so it refuses and names the model
-       (@kestrel, board #8687). */
-    var pre = stagePreflight(rec, model, function (nEp) {
-      if (!(nEp < SECOND_PASS_REACH && hasSecondPass(model))) return null;
-      return (
-        'the model ' +
-        (model.id || 'unnamed') +
-        ' scores a second pass that reads up to ' +
-        SECOND_PASS_REACH +
-        ' epochs away, and this import holds ' +
-        nEp +
-        '. Give it the whole night, or score with a one-pass model'
-      );
-    });
-    if (pre.err) return { err: pre.err, reason: pre.reason || null };
-    var rows = pre.rows,
-      nEp = pre.nEp;
-    /* S1 (Shrike report 259, Tern batch 256) · THE COUNT IS NOT THE NAMES, and this road never read the
-       names at all. A file that names `N3` in place of `deep` still carries four classes, still evaluates, and
-       stages 296 of 960 epochs as `N3`. `sleepArchitecture` sees an unkeyed name and nulls all eleven keys with
-       `unknown-stage-name`, so no total lies. The SERIES keeps the name though, so the legend counts 664 of 960
-       and the strip paints those 296 columns as unscored. The net road already refuses such a file
-       (`eegdex-stage-net.js`), so this road refuses it too, and no epoch carries a name the node cannot tally.
-
-       THE RECORD'S OWN PRECONDITIONS ANSWER FIRST. The epoch floor and the input names refuse above this
-       check, so a short or renamed import still names its own cause rather than the class list. */
-    var cls = Array.isArray(model.classes) ? model.classes : [];
-    if (cls.length !== STAGE_CLASSES.length) {
-      return { err: 'the model file names ' + cls.length + ' classes, ' + STAGE_CLASSES.length + ' expected' };
-    }
-    for (var ci = 0; ci < STAGE_CLASSES.length; ci++) {
-      if (cls.indexOf(STAGE_CLASSES[ci]) < 0) {
-        return {
-          err: 'the model file names classes ' + JSON.stringify(cls) + ', and the stager reads exactly wake, light, deep and REM'
-        };
-      }
-    }
-    var out;
-    try {
-      out = S.stages(model, rows);
-    } catch (e) {
-      /* The evaluator's refusals are named, and the message is the reader's. A throw here is a
-         model the page cannot evaluate, never a night it cannot score. */
-      return { err: 'the evaluator refused the model: ' + ((e && e.message) || String(e)) };
-    }
-    return {
-      /* WHICH ENGINE READ THE FILE, on the answer itself. Two models of one node publish one series
-         each, and a reader holding a number from it must be able to tell the fitted formula from the
-         net without inferring it from the model id. */
-      engine: 'formula',
-      id: out.id,
-      classes: out.classes,
-      epochs: out.epochs,
-      scored: out.scored,
-      refused: out.refused,
-      nEpochs: nEp,
-      modelSha16: (model.source && model.source.sha256_16) || null
-    };
-  }
-
-  /* ── THE SECOND MODEL'S PATH ─────────────────────────────────────────────────────────
-     The same shape as `formulaStages` and the same block, over `EEGNET` instead of `EEGSTAGE`. The
+  /* ── THE NET'S PATH, THE ONE STAGE PATH ─────────────────────────────────────────────────────────
+     It prepares the 35 columns with `EEGFEAT.eegBlockExtract` and evaluates them with `EEGNET`. The
      evaluator holds the arithmetic and the file holds every weight, so this function adds no
      number of its own.
 
@@ -15459,15 +15104,21 @@ global.EegRegistry = {
      never a flag beside it: that is what makes "a reader drops another file of the same schema and
      the node recognises it" true (brief §7 item 5).
 
-     AN UNKNOWN SCHEMA REFUSES BY NAME. It does not fall through to the formula: a file of schema
-     `tepna.stage-net/2` read by the formula's evaluator would refuse for the wrong reason, and a
+     AN UNKNOWN SCHEMA REFUSES BY NAME. No evaluator reads a schema that it does not name: a file of schema
+     `tepna.stage-net/2` read by this evaluator would refuse for the wrong reason, and a
      reader would go looking for the wrong defect. */
   function stageSeries(rec, model) {
     if (!model) return { err: 'no model file — nothing stages a night without one' };
     if (model.schema === 'tepna.stage-net/1') return netStages(rec, model);
-    if (model.schema === 'tepna.stage-formula/1') return formulaStages(rec, model);
+    /* THE FORMULA SCHEMA REFUSES BY NAME since 2026-12-10 (KLIMBAT-STAGERS KL-4b). It has a sentence
+       of its own, because a reader who holds a formula file needs to know that the node read the
+       file correctly and no longer evaluates it. */
     return {
-      err: 'the model file reads schema ' + (model.schema || 'none') + ', and this node evaluates tepna.stage-formula/1 and tepna.stage-net/1'
+      err:
+        'the model file reads schema ' +
+        (model.schema || 'none') +
+        ', and this node evaluates tepna.stage-net/1 only' +
+        (model.schema === 'tepna.stage-formula/1' ? '. The fitted formula left this node on 2026-12-10' : '')
     };
   }
 
@@ -15480,13 +15131,10 @@ global.EegRegistry = {
     rms: rms,
     median: median,
     analyze: analyze,
-    /* THE ONE STAGE SOURCE. `analyze` calls it with the model the page carries, or with the model
-       file the reader dropped. `stageEpoch`, `smoothHypnogram` and `TUNED` are GONE from this table
-       with the band-power rule set that held them (board #8966 rule 1). */
-    formulaStages: formulaStages,
-    /* THE SECOND MODEL AND THE SEAM OVER THE TWO. `stageSeries` is what `compute` calls, and it
-       reads the file's own `schema` to choose; the two engine functions stay on the table so a test
-       can hold each one against a file of the other schema. */
+    /* THE ONE STAGE SOURCE. `stageSeries` is what `compute` calls, with the model the page carries
+       or with the net file the reader dropped. `formulaStages` left this table on 2026-12-10 with
+       the fitted formula (KLIMBAT-STAGERS KL-4b). `netStages` stays on the table so that a test can
+       hold it against a file of another schema. */
     netStages: netStages,
     stageSeries: stageSeries,
     /* the app-facing surface: the adapter entry point, the EDF ingest, the night band summary,
@@ -15843,7 +15491,7 @@ __exports.EEGDSP = window.EEGDSP;
      model schemas now, and the two answer differently on the same night, so a reader holding a
      number from this series must be able to see which one produced it without opening the file.
      An engine the summary does not name reads `model`, never a guess at one of the two. */
-  var ENGINE_WORD = { formula: 'fitted formula', net: 'fitted net' };
+  var ENGINE_WORD = { net: 'fitted net' };
 
   /* THE RELEASED NAME OF A SHIPPED MODEL, FIRST ON THE LINE. The digest the strip prints is the pin
      of the lab file the model was converted from, and no reader can fetch that file. A model that a
