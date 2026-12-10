@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** IN-PROGRESS — 2026-12-05 · **Created:** 2026-12-05
+**Status:** IN-PROGRESS — 2026-12-10 · **Created:** 2026-12-05
 
 # Build Brief — the Klimbat stage networks in the Dexes
 
@@ -74,7 +74,10 @@ two are that night with one block blanked, and the rest come from a seeded gener
 1. **Grade `experimental`, not `emerging`.** The blind test of the paper used clinic oximeters and
    scored the nights in padded batches. The page scores one ring night alone. The release states that
    the agreement of nights scored alone is not measured. No measurement supports this use on this
-   device.
+   device. **Changed by KL-4a:** release `v0.4.0` gives the agreement of its oximeter line with each
+   night scored alone, so the page no longer says that this way is not measured. The grade stays
+   `experimental`: a ring has no measurement, and the page carries five of the twenty networks of
+   that line.
 2. **No stage minutes and no stage share.** The section shows a strip and counts epochs. The deep
    amount is not validated, as for the formula.
 3. **One absence policy.** `OXY_STAGE_POLICY` of the node governs the network too. The stager refuses by name a
@@ -84,12 +87,14 @@ two are that night with one block blanked, and the rest come from a seeded gener
    would stop the page for about one second per night. The stager scores one member per tick and
    writes the answer into the night's slot.
 5. **No automatic fallback.** When the network refuses a night, the section says why. The formula
-   stays a reader's choice on its switch.
+   stays a reader's choice on its switch. **Changed by KL-4a:** the formula and its switch left the
+   page. A refused night shows the reason and no other stage source.
 
 ### Open after KL-1
 
-- [ ] The hypnogram export carries the control net and the formula. The built-in network is not in the
-      export yet.
+- [ ] The hypnogram export of OxyDex left with the control net in KL-4a, because it exported that net
+      only. An export of the built-in network is open, and it needs a ruling first: a file with one
+      stage per epoch lets a reader count deep minutes, and decision 2 publishes none.
 - [ ] The agreement of nights scored alone is not measured in the release. A measurement there would
       let the grade move.
 
@@ -173,6 +178,60 @@ the net file.
 2. **The net file did not change.** The page and `THIRD-PARTY.md` name the release beside it.
 3. **The grade stays `experimental`.** No read judged either model on a headband night of this node.
 4. **The fixtures still score with the formula.** Each fixture names the model that scored it.
+
+## KL-4 — one stager per Dex, at the last release
+
+The owner ordered this on 2026-12-10: implement the last Klimbat release in the Dexes, remove each
+obsolete stager, and keep the one that suits the task best. @finch builds it, one pull request per
+Dex (board entry #14561).
+
+| unit | Dex | stays | goes | state |
+|---|---|---|---|---|
+| KL-4a | OxyDex | the oximeter feature network | the fitted stage formula with its switch, and the control net that a reader loaded | built |
+| KL-4b | EEGDex | the small net | the base model and the two-pass formula | open |
+| KL-4c | ECGDex | the strap feature network | the fitted stage formula; the rule stager only after its consumers are read | open |
+
+### What the last release changes
+
+The last release is `v0.4.0`. Its manifest states the same SHA-256 for each of the 110 weight files as
+the manifest of `v0.1.0`: 110 of 110 equal, measured on 2026-12-10. So no weight changes, and the
+parity measurements of KL-1 and KL-2 stand. What changes is the release that each model file and each
+notice names.
+
+- `tools/klimbat-seqnet-convert.mjs` takes a required flag `--release`, and writes it to
+  `source.release`. It refuses a value that is not of the form `v1.2.3`.
+- A model file is made again from the weight files of the release. It differs from the earlier file
+  in `id` and in `source.release` only.
+
+### KL-4a — what shipped
+
+- [x] `oxy-klimbat-feature-net-v0.4.0-f16.json`, 2,900,170 bytes, replaces the `v0.1.0` file. The
+      members are equal to those of the earlier file.
+- [x] `oxydex-stager.js` holds the network only. The control net, the formula wiring, the hypnogram
+      of the control net and their exports left. The strip helper is `stageStripSvg`.
+- [x] The page has no stage switch and no input for a weights file. It loads no formula evaluator and
+      no formula model block.
+- [x] The renderer draws one stage section. The registry holds one stage series, `stageNet`.
+- [x] `oxy-two-pass-f4-dis-2026-11-24.json` and `tests/vectors/oxydex-stage-model.json` left the
+      repository.
+- [x] `tests/oxydex-stager-tests.mjs` keeps the legs of the series contract and of the network, 70
+      checks. The group `OxyDex built-in stage network wiring` of `tests/dex-tests.js` holds that the
+      page has one stage source, with a control, and it now carries the corpus notice legs that the
+      formula group held.
+- [x] `THIRD-PARTY.md` names the network file as the model of the oximetry line, the release `v0.4.0`,
+      and version 5 of the paper.
+
+### Decisions of KL-4a, each open to an overrule
+
+1. **The network stays and the formula goes.** The brief of 2026-12-05 made the network the default,
+   and the formula stayed as a reader's choice. One stager per Dex leaves the default.
+2. **The control net goes.** It needed a weights file that this repository never shipped.
+3. **The hypnogram export of OxyDex goes with the control net.** It exported that net only. See the
+   open item of KL-1.
+4. **`OXY_STAGE_POLICY` stays.** The ruling behind it is about the inputs and not about the engine.
+5. **`stage-formula.js` stays in the repository.** Other Dexes load it until KL-4b and KL-4c.
+6. **The reference of the parity vector stays as written.** The reference posteriors came from the
+   network code of release `v0.1.0`, and the weights are the same bytes.
 
 ## Rules for all three units
 
