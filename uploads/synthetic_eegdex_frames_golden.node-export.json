@@ -41,52 +41,58 @@
       {
         "epoch": 0,
         "tMs": 1767308400000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 1,
         "tMs": 1767308430002,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       }
     ],
-    "absentReasons": {},
-    "scoredEpochs": 2,
+    "absentReasons": {
+      "stage-net-refused": 2
+    },
+    "scoredEpochs": 0,
     "stageCounts": {
-      "wake": 2,
+      "wake": 0,
       "light": 0,
       "deep": 0,
       "REM": 0
     },
-    "tstHours": 0,
-    "sleepEfficiencyPct": 0,
+    "tstHours": null,
+    "sleepEfficiencyPct": null,
     "lightPct": null,
     "deepPct": null,
     "remPct": null,
     "stageSource": {
       "kind": "model",
-      "engine": "formula",
-      "id": "eeg-base-p2-lab-2026-11-17",
-      "sha16": "9e86313e6a4352e5",
-      "err": null
+      "engine": "net",
+      "id": "eeg-net-f6g-mix-2026-11-28",
+      "sha16": "e88c37c57400bbe1",
+      "err": "the net eeg-net-f6g-mix-2026-11-28 reads the night in both directions, so every epoch of a shorter import is read with a look-ahead cut short; this import holds 2 epochs and the floor is 160. Give it the whole night"
     },
-    "wakePct": 100,
+    "wakePct": null,
     "latencySleepMin": null,
     "latencyRemMin": null,
     "wasoMin": null,
-    "stageShifts": 0,
+    "stageShifts": null,
     "remPeriods": null,
     "architectureAbsence": {
-      "lightPct": "no-sleep-epoch",
-      "deepPct": "no-sleep-epoch",
-      "remPct": "no-sleep-epoch",
-      "latencySleepMin": "no-sleep-onset",
-      "latencyRemMin": "no-sleep-onset",
-      "wasoMin": "no-sleep-onset",
-      "remPeriods": "no-rem-epoch"
+      "TST": "no-scored-epoch",
+      "SE": "no-scored-epoch",
+      "lightPct": "no-scored-epoch",
+      "deepPct": "no-scored-epoch",
+      "remPct": "no-scored-epoch",
+      "wakePct": "no-scored-epoch",
+      "latencySleepMin": "no-scored-epoch",
+      "latencyRemMin": "no-scored-epoch",
+      "wasoMin": "no-scored-epoch",
+      "stageShifts": "no-scored-epoch",
+      "remPeriods": "no-scored-epoch"
     },
     "spindleDensity": null,
     "spindlesPerMin": {
@@ -146,8 +152,8 @@
     }
   },
   "quality": {
-    "analyzablePct": 100,
-    "nUnscorable": 0,
+    "analyzablePct": 0,
+    "nUnscorable": 2,
     "nEpochs": 2,
     "tailSec": 0,
     "truncated": false,
@@ -176,17 +182,5 @@
       }
     }
   },
-  "ganglior_events": [
-    {
-      "t": "23:00:00",
-      "tMs": 1767308400000,
-      "impulse": "stage_wake",
-      "node": "EEGDex",
-      "conf": 1,
-      "meta": {
-        "stage": "wake",
-        "epoch": 0
-      }
-    }
-  ]
+  "ganglior_events": []
 }

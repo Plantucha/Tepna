@@ -18,13 +18,13 @@
  * This file evaluates no model and holds no coefficient.
  *
  * ── ABSENCE (§∅) ─────────────────────────────────────────────────────────────
- * The formula tolerates a gap by design: `prepare` puts a 0 in the place of
+ * The prepared input tolerates a gap by design: `prepare` puts a 0 in the place of
  * every absent input and carries the missing share as a column. That keeps the
  * arithmetic finite, and it is exactly the substitution that §∅ forbids a
  * surface to report as a measurement. `stages()` therefore reads the posterior
  * and reports `null` with a named reason where the epoch does not describe a
  * measured stretch of signal. The step runs AFTER the posterior, so the parity
- * assertion still compares every posterior the formula gives.
+ * assertions still compare every posterior the caller gives.
  */
 (function (root) {
   'use strict';
@@ -100,11 +100,11 @@
 
   // -- absence (ABSENCE IS NULL, after the posterior) --------------------------
   //
-  // The formula itself tolerates a gap: `prepare` puts 0 in the place of every
+  // The prepared input itself tolerates a gap: `prepare` puts 0 in the place of every
   // absent input and carries the missing share as a column of its own. That
   // keeps the arithmetic finite, and it is exactly the substitution that §∅ of
   // CLAUDE.md forbids a SURFACE to report as a measurement. So this step reads
-  // the posterior the formula gave, and it reports `null` where the epoch does
+  // the posterior the caller gave, and it reports `null` where the epoch does
   // not describe a measured stretch of signal.
   //
   // THE LINE IS THE FORMULA'S OWN. `end_of_night38` holds the night's reference
@@ -171,7 +171,7 @@
   root.EEGSTAGE = {
     SCHEMA: SCHEMA,
     NAMED: NAMED,
-    /* The widening step that `evaluate` runs before `prepare`: a night of 35 columns gains
+    /* The widening step that runs before `prepare`: a night of 35 columns gains
        `time_of_night` as the 36th. EXPORTED for `eegdex-stage-net.js`, which prepares the
        same inputs from the same raw columns and may not hold a second copy of this rule. */
     rows: _rows,

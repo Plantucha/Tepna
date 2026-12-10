@@ -566,7 +566,7 @@
      NO SECOND SMOOTHER IS OURS TO ADD. The fit reads 5-epoch and 21-epoch means of its own inputs,
      so a despiker over its output would smooth a series that is already smoothed, and the ECGDex
      warning about an unconditional despiker deleting every minority-stage singleton applies to any
-     such pass. `formulaStages` below is the one stage path, and `analyze` calls it. */
+     such pass. `stageSeries` below is the one stage path, and `analyze` calls it. */
 
   /* ── analyze ───────────────────────────────────────────────────────────────
      `rec` = { eeg:Float|Array, fs, t0Ms?, devMs0?, hostCorr? }. Samples, not a vendor file: see the
@@ -870,10 +870,10 @@
     for (i = 0; i < nEp; i++) bands.push(epochBands(sig, i * spe, (i + 1) * spe, fs, rng ? { range: rng } : null));
 
     /* ── THE STAGE SERIES ─────────────────────────────────────────────────────────────────────
-       Two seams, and a caller gives at most one. `opts.model` is a parsed model file of EITHER
-       schema this node evaluates — `tepna.stage-formula/1` or `tepna.stage-net/1` — and
-       `stageSeries` reads the file's own `schema` field to choose the engine. The page gives one
-       built-in model on every night, and which one is the reader's switch. `opts.stages` is a
+       Two seams, and a caller gives at most one. `opts.model` is a parsed model file of the ONE
+       schema this node evaluates, `tepna.stage-net/1`, and
+       `stageSeries` reads the file's own `schema` field before it evaluates. The page gives one
+       built-in model on every night. `opts.stages` is a
        series the caller already holds — the simulator's own plan in the spindle and the slow-wave
        groups — and it never comes from a reader.
 
@@ -936,9 +936,9 @@
       fs2 = stageSeries({ samples: sig, fs: fs, t0Ms: rec.t0Ms }, opts.model);
       if (fs2.err) {
         stageErr = fs2.err;
-        /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` is the formula
-           evaluator's reason, and the net may not borrow it (brief §8): a reader who reads the
-           formula's name over a net's refusal looks for the defect in the wrong module. */
+        /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` was the reason of
+           the formula evaluator, which left on 2026-12-10. The net never borrowed it (brief §8): a
+           reader who reads another engine's name over a refusal looks in the wrong module. */
         /* A preflight refusal that names its own cause keeps it: a rate the block cannot window is
            not a refusal by the model, so it may not borrow the engine's reason. */
         var rWhy = fs2.reason || (opts.model.schema === 'tepna.stage-net/1' ? 'stage-net-refused' : 'stage-model-refused');
@@ -3185,24 +3185,6 @@
     };
   }
 
-  /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
-     OFF unless the reader turns it on, and the band-power stager above stays this node's answer
-     (@kestrel, #8464 rule 3). This function is the whole of the formula path inside the engine: it
-     prepares the 35 columns with `EEGFEAT.eegBlockExtract`, evaluates them with `EEGSTAGE`, and
-     hands back the evaluator's own per-epoch answer UNCHANGED.
-
-     IT MAPS NO CLASS ONTO THE BAND-POWER VOCABULARY. The formula names four classes — wake, light,
-     deep and REM — and renaming `light` to `N2` would claim a distinction that nobody fitted. The
-     two hypnograms are two series, never one series from two engines.
-
-     THE MODEL IS DATA AND THE READER SUPPLIES IT (board decision, this PR). No coefficient is
-     inlined into the page: a model file arrives through the same drop zone as the recording, is
-     recognised by its own `schema` field, and this function refuses BY NAME when a precondition is
-     absent. That is also what makes "a second model loads with no code change" true for the reader
-     and not only for the test lane (@kestrel, #8464 rule 6).
-
-     §∅ — an epoch the evaluator refused carries `stage: null` and the evaluator's own reason. This
-     function invents no stage for it and drops no epoch. */
   /* The floor of a whole-night model, in epochs. The fitted formula measured it for its second
      pass, and the formula left this node on 2026-12-10 (KLIMBAT-STAGERS KL-4b). The net keeps the
      floor, because it reads the night in both directions. */
@@ -3273,8 +3255,8 @@
     return { rows: rows, nEp: nEp, coverage: got.coverage };
   }
 
-  /* ── THE SECOND MODEL'S PATH ─────────────────────────────────────────────────────────
-     The same shape as `formulaStages` and the same block, over `EEGNET` instead of `EEGSTAGE`. The
+  /* ── THE NET'S PATH, THE ONE STAGE PATH ─────────────────────────────────────────────────────────
+     It prepares the 35 columns with `EEGFEAT.eegBlockExtract` and evaluates them with `EEGNET`. The
      evaluator holds the arithmetic and the file holds every weight, so this function adds no
      number of its own.
 
@@ -3340,8 +3322,8 @@
      never a flag beside it: that is what makes "a reader drops another file of the same schema and
      the node recognises it" true (brief §7 item 5).
 
-     AN UNKNOWN SCHEMA REFUSES BY NAME. It does not fall through to the formula: a file of schema
-     `tepna.stage-net/2` read by the formula's evaluator would refuse for the wrong reason, and a
+     AN UNKNOWN SCHEMA REFUSES BY NAME. No evaluator reads a schema that it does not name: a file of schema
+     `tepna.stage-net/2` read by this evaluator would refuse for the wrong reason, and a
      reader would go looking for the wrong defect. */
   function stageSeries(rec, model) {
     if (!model) return { err: 'no model file — nothing stages a night without one' };
