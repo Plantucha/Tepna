@@ -30,11 +30,10 @@
  * Regenerating that vector from this port would compare the port with itself.
  *
  * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
- * It is not the stager. `ecgdex-dsp.js` holds the rule stager that ECGDex SHIPS,
- * and that stays the default. This file is the first of three parts of a second,
- * switched-off path: the feature blocks here, the coefficient evaluation next,
- * the node wiring behind an off switch last. It reads no label, decides no
- * stage, and surfaces no number.
+ * It is not the stager. `ecgdex-stager.js` holds the built-in network, which is
+ * the stage answer of ECGDex since 2026-12-10. This file makes the feature blocks
+ * that the network reads. It reads no label, decides no stage, and surfaces no
+ * number.
  *
  * ── FIVE COLUMNS ARE NEVER MEASURED, ON PURPOSE ──────────────────────────────
  * `resp.coh.nn@300s` and its four context columns (341 to 345) are absent on

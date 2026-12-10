@@ -1404,18 +1404,11 @@
       "doseBasis": "confirmed desat",
       "doseDenominator": 4,
       "nadirDepthByStage": {
-        "Deep": {
-          "count": 1,
-          "measured": 1,
-          "deepestPct": 9,
-          "meanPct": 9,
-          "unstaged": false
-        },
         "Light": {
-          "count": 3,
-          "measured": 3,
+          "count": 4,
+          "measured": 4,
           "deepestPct": 9,
-          "meanPct": 8.3,
+          "meanPct": 8.5,
           "unstaged": false
         }
       },

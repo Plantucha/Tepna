@@ -451,6 +451,10 @@
   const HRV_SEAM_KEEP_FIELDS = ['_spanMin', '_beats'];
   /* The four stage buckets an upstream export fills (`ecgdex-dsp.js` `stageMin`). */
   const HRV_STAGE_BUCKETS = ['Wake', 'REM', 'Light', 'Deep'];
+  /* THE THREE-NUMBER FORM. ECGDex publishes light and deep sleep as one count, `NREM`, since
+     2026-12-10 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4c-2). Its `Light` and `Deep`
+     keys stay and hold null on purpose, so the four-bucket sum can never form on that block. */
+  const HRV_STAGE_BUCKETS_NREM = ['Wake', 'REM', 'NREM'];
   /* THE BEAT FLOOR (HI-2). ECGDex refuses an HRV window with fewer than 20 scorable beats
      (`ecgdex-dsp.js`, the epoch statistics), and its whole-record figure has no floor of its own. So
      an envelope that states fewer beats than this refuses every value under `too-few-beats`. */
@@ -804,7 +808,11 @@
       /* HQ-1 (S2) — A PARTIAL STAGE BLOCK GIVES NO SPAN. An absent bucket read as 0, so a block with
          three buckets summed to a short span, and the span decides the all-night class. The sum is
          time in bed only when each of the four buckets holds a number. */
-      const _buckets = HRV_STAGE_BUCKETS.map((k) => n(_stage[k]));
+      /* A block whose `NREM` holds a number is the three-number form, and time in bed is then
+         Wake + REM + NREM. The rule is the same in both forms: every bucket of the form holds a
+         number, or the block gives no span. */
+      const _keys = n(_stage.NREM) != null ? HRV_STAGE_BUCKETS_NREM : HRV_STAGE_BUCKETS;
+      const _buckets = _keys.map((k) => n(_stage[k]));
       if (_buckets.every((v) => v != null)) {
         const t = _buckets.reduce((a, v) => a + v, 0);
         if (t > 0) spanMin = t;

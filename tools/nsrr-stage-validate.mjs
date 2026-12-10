@@ -26,7 +26,7 @@
  * `--selftest` does exactly that: it synthesises an EDF + a profusion annotation XML in memory, with
  * an RR structure that plants a known REM-like signature, and drives the whole chain —
  *     EDF bytes → CpapEdf.readEDF → ECG channel → ECGDSP.analyze (Pan-Tompkins, epochs)
- *              → ECGDSP.stageSleep → join to expert 30 s labels → recall / precision / confusion
+ *              → the stage series of ECGDSP.analyze → join to expert 30 s labels → recall / precision / confusion
  * — end to end. A green self-test means every link works and the join is arithmetically right.
  *
  * ⚠️ **A GREEN SELF-TEST IS NOT A VALIDATION RESULT.** The synthetic record is scored by the same
@@ -77,6 +77,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, basename } from 'node:path';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
+import { makeStageNight } from '../ecgdex-stager.js';
 import { printVerdict } from './verdict-emit.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 
@@ -137,6 +138,11 @@ export function makeRealm() {
     if (!existsSync(p)) throw new Error('module not found: ' + f);
     vm.runInContext(DexBuild.classicify(readFileSync(p, 'utf8')), ctx, { filename: f });
   }
+  /* THE STAGE NETWORK OF THE NODE (unit KL-4c-2). `ECGDSP.analyze` reads it through a global at call
+     time, and a realm without it publishes no stage. This realm loads the feature block and the
+     shipped weight file, so the analysis here gives the stage answer that the page gives. */
+  if (!ctx.ECGFEAT) vm.runInContext(DexBuild.classicify(readFileSync(join(ROOT, 'ecgdex-stage-features.js'), 'utf8')), ctx, { filename: 'ecgdex-stage-features.js' });
+  ctx.ECGDexStager = { stageNight: makeStageNight(JSON.parse(readFileSync(join(ROOT, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8'))) };
   for (const [n, v] of Object.entries({ CpapEdf: ctx.CpapEdf, ECGDSP: ctx.ECGDSP, NSRR: ctx.NSRR })) if (!v) throw new Error('nsrr-stage-validate: ' + n + ' did not load into the headless realm');
   return ctx;
 }
@@ -184,8 +190,8 @@ function edfToEcgRec(edf) {
 }
 
 /* ⚠️ A DETECTED STAGE IS AN OBJECT, NOT A STRING — and that silently zeroed every number this tool
-   ever produced. `ECGDSP.stageSleep` returns `{ tMin, stage, y }`, and `scoreRecord` selects between
-   `res.stages` and a direct `stageSleep` call — BOTH of which are that shape, so there was no
+   ever produced. The stage series of ECGDex holds `{ tMin, stage, y }` objects, and `scoreRecord` reads
+   `res.stages`, which is that shape, so there was no
    string branch to fall back to. Used as a label, the object stringifies to `[object Object]`, which
    never equals 'REM': recall was STRUCTURALLY 0 and the confusion table keyed every expert stage to
    a single `[object Object]` column.
@@ -603,7 +609,10 @@ export function scoreRecord(ctx, edfBuffer, xmlText) {
   }
   const epochs = res.epochs || [];
   if (!epochs.length) return { err: 'stager produced no epochs' };
-  const stages = res.stages && res.stages.length ? res.stages : ECGDSP.stageSleep(epochs, null);
+  /* THE STAGE ANSWER THAT SHIPS, OR NOTHING (unit KL-4c-2). The rule stager that this line fell back
+     to left the node. A record with no stage answer is not scored, and it names the reason. */
+  if (!res.stages || !res.stages.length) return { err: 'no stages: ' + (res.stagesReason || 'the node stages no recording this short') };
+  const stages = res.stages;
   const epochMin = epochs.length > 1 ? epochs[1].tMin - epochs[0].tMin : 5;
   const pairs = joinToExpert(epochs, stages, ann.epochs, conv.rec.t0Ms, epochMin, 0.5);
   if (!pairs.length) return { err: 'no detector epoch had ≥50 % expert coverage — grids do not overlap' };
@@ -673,7 +682,9 @@ if (IS_CLI) {
   const ctx = makeRealm();
 
   if (argv.includes('--selftest')) {
-    const syn = syntheticNight(60);
+    /* 100 MINUTES, NOT 60 (unit KL-4c-2). The node stages a recording of 90 minutes or more, and the
+       rule stager that scored a shorter one left. A shorter synthetic night has no stage to join. */
+    const syn = syntheticNight(100);
     const out = scoreRecord(ctx, syn.edf, syn.xml);
     if (out.err) {
       console.error('SELFTEST FAILED: ' + out.err);
@@ -699,7 +710,7 @@ if (IS_CLI) {
         console.log(`  ${name}  ✕  ${detail}`);
       }
     };
-    A('stageLabel: unwraps stageSleep objects  ', stageLabel({ tMin: 0, stage: 'REM', y: 4 }) === 'REM');
+    A('stageLabel: unwraps stage series objects', stageLabel({ tMin: 0, stage: 'REM', y: 4 }) === 'REM');
     A('stageLabel: passes a bare string through', stageLabel('REM') === 'REM');
     A('stageLabel: refuses a shapeless value   ', stageLabel({ nope: 1 }) === null && stageLabel(null) === null);
 
@@ -708,7 +719,7 @@ if (IS_CLI) {
     const truth = ['REM', 'N2', 'REM', 'Wake'];
     const exp = [];
     for (const t of truth) for (let k = 0; k < 10; k++) exp.push(t);
-    // detected supplied as stageSleep's OBJECT shape — the exact shape that silently failed
+    // detected supplied in the OBJECT shape of the stage series — the exact shape that silently failed
     const detObj = truth.map((s, i) => ({ tMin: i * 5, stage: s, y: 0 }));
     const pPerfect = joinToExpert(dEp, detObj, exp, 0, 5, 0.5);
     A(

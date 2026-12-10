@@ -3674,6 +3674,16 @@ async function main() {
     console.error(paint('  ! residue-ids failed to load: ' + e.message, C.yellow));
   }
 
+  /* THE ECG STAGE NETWORK IN THE SHARED REALM (unit KL-4c-2). `ECGDSP.analyze` reads it through a
+     global at call time. Without it every long recording of the suite would hold no stage, and the
+     groups that read stages would test the absence path only. The browser lane installs the same. */
+  try {
+    const _S = await import(new URL('../ecgdex-stager.js', import.meta.url).href);
+    ctx.ECGDexStager = { stageNight: _S.makeStageNight(JSON.parse(readFileSync(join(ROOT, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8'))) };
+  } catch (e) {
+    console.error(paint('  ! the ECG stage network failed to load: ' + e.message, C.yellow));
+  }
+
   let NsrrStage = null;
   try {
     NsrrStage = await import(new URL('../tools/nsrr-stage-validate.mjs', import.meta.url).href);

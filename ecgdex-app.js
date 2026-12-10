@@ -1220,7 +1220,7 @@ self.onmessage = async (e) => {
   function _hypnoControls(host, hasStart) {
     const note = document.createElement('div');
     note.className = 'q-note hx-note';
-    note.textContent = 'No per-epoch confidence: the rule set gives a stage, not a probability.';
+    note.textContent = 'The export holds the 30 s epochs of the stage network. An epoch that the network did not score is empty, and the export carries no per-epoch confidence.';
     const row = document.createElement('div');
     row.className = 'hx-row';
     const btn = (fmt, label) => {
@@ -1254,35 +1254,21 @@ self.onmessage = async (e) => {
     return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
   }
 
-  /* ── THE BUILT-IN STAGE NETWORK'S CARD ─────────────────────────────────────────────────────────
-     A SECOND stage series beside the rule stager, and it needs no switch: the page scores each night recording with the
-     Klimbat strap feature network that it inlines (`ecgdex-stager.js`, unit KL-2 of
-     `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`). The rule stager's card stays this node's answer
-     and keeps its minutes. This card draws a strip and publishes NO stage amount.
+  /* ── THE STAGE CARD DRAWS THE NETWORK'S ANSWER ────────────────────────────────────────────────
+     `DSP.analyze` asks the built-in stage network for the night and keeps the 30 s answer on the
+     result as `stageNet` (unit KL-4c-2 of `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`). This
+     function draws that answer: the model line, the strip, the tally and the limits. It scores
+     nothing, and it queues nothing.
 
-     THE RENDER NEVER WAITS FOR THE SCORE. Five members over a night cost seconds, so the card asks
-     the stager's queue for the night and draws a "scoring" line; the queue calls back and the card
-     redraws from the cached answer. The answer is keyed on the analysis object and is not written
-     onto it, so no export reads it.
-
-     THE REFUSAL POLICY IS THE NODE'S ONE RULING, `DSP.ECG_STAGE_POLICY`, handed to the stager, so
-     no surface refuses an epoch under a second rule. */
-  var EC_NET_SHOWN = null;
-
-  function _stageNetInner(r) {
-    var S = window.ECGDexStager;
-    if (!S) {
-      return '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">No hypnogram</span> not scored — the stage network module (ecgdex-stager.js) did not load.</div>';
-    }
-    var out = S.netPeek(r);
-    if (!out) return '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">Scoring</span> scoring this night with the built-in network…</div>';
-    if (out.err) return '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">No hypnogram</span> not scored — ' + escapeHTML(String(out.err)) + '.</div>';
+     THE REFUSAL POLICY IS THE NODE'S ONE RULING, `DSP.ECG_STAGE_POLICY`, which the analysis hands
+     to the stager, so no surface refuses an epoch under a second rule. */
+  function _stageStrip(out) {
     var mins = out.epochSec / 60;
     var series = out.epochs.map(function (e, i) {
       return { tMin: i * mins, stage: _stageCase(e.stage), y: null, stageReason: e.reason || undefined };
     });
-    /* 🎫 THE BADGE SITS ON THE SERIES (CLAUDE.md §🎫). The strip is the one thing this card
-       surfaces, so the disc goes on its heading line, and the grade is the registry's. */
+    /* 🎫 THE BADGE SITS ON THE SERIES (CLAUDE.md §🎫). The disc goes on the heading line of the
+       strip, and the grade is the registry's. */
     var head =
       '<div class="q-note" style="margin:6px 0">' +
       evBadge('stageNet') +
@@ -1315,31 +1301,6 @@ self.onmessage = async (e) => {
     return head + UI.hypnogram(series, mins) + tally + limits;
   }
 
-  function renderStageNet(r) {
-    var card = $('ecNetCard'),
-      body = $('ecNetBody');
-    if (!card || !body) return;
-    /* THE CARD FOLLOWS THE RULE STAGER'S OWN GATE, as the formula's card does. A recording the node
-       will not stage at all is not a recording the network should stage. */
-    if (!r || !r.longRec || r.ambulatory) {
-      EC_NET_SHOWN = null;
-      card.style.display = 'none';
-      return;
-    }
-    card.style.display = 'block';
-    EC_NET_SHOWN = r;
-    var S = window.ECGDexStager;
-    if (S && !S.netPeek(r)) {
-      /* The span the beats cover sets the epoch count, never the file's nominal duration. */
-      var span = r.tt && r.tt.length ? r.tt[r.tt.length - 1] - r.tt[0] : null;
-      S.netQueue(r, { beats: r.stageBeats || null, spanSec: span, policy: DSP.ECG_STAGE_POLICY }, function () {
-        /* A LATE ANSWER IS WRITTEN ONLY FOR THE NIGHT STILL ON SCREEN. */
-        if (EC_NET_SHOWN === r) body.innerHTML = _stageNetInner(r);
-      });
-    }
-    body.innerHTML = _stageNetInner(r);
-  }
-
   function renderSleep(r) {
     if (r.longRec && r.ambulatory) {
       $('hypnoBody').innerHTML =
@@ -1348,40 +1309,31 @@ self.onmessage = async (e) => {
         '. A hypnogram is not published for an ambulatory recording (a walk is not a sleep study).</div>';
       $('sleepStats').innerHTML = '';
       $('hypnoCard').style.display = 'block';
-    } else if (r.longRec && r.stages.length) {
-      // The epoch width the staging code used, named here rather than derived from the list: a
-      // refused window leaves a hole, and the renderer clamps each band to one epoch (§∅).
-      // The same 300 s grid is stated in `hypnoExport` below.
-      $('hypnoBody').innerHTML = UI.hypnogram(r.stages, 300 / 60);
+    } else if (r.longRec && r.stageNet && r.stageMin) {
+      $('hypnoBody').innerHTML = _stageStrip(r.stageNet);
       _hypnoControls($('hypnoBody'), r.t0Ms != null);
       const sm = r.stageMin;
-      /* 🎫 EVERY SURFACED NUMBER CARRIES A BADGE (CLAUDE.md §🎫). These four chips each print a stage
-         minute count, and the template badged none of them. The disc goes inline before the label,
-         which is the dense-text placement the ladder allows. `Light` and `Wake` earned registry
-         entries in the same change, so no chip mints the `experimental` fallback.
+      /* 🎫 EVERY SURFACED NUMBER CARRIES A BADGE (CLAUDE.md §🎫). The badge reads the registry ID,
+         not the chip label, so each id is a declared binding of this node body.
 
-         The badge reads the registry ID, not the chip label. Two reasons. The label alias map
-         carries `deep` and `rem` alone, so `Light` and `Wake` would lean on the entry-label index
-         instead. And the id-binding gate counts an id EMITTED by name in a node body as a declared
-         binding, so this map is where all four stage ids stop being unadjudicated.
-         Row 2026-11-24-ecgdex-stage-chips-surface-minutes-with-no-badge. */
-      const stageEvId = { Deep: 'deepMin', Light: 'lightMin', REM: 'remMin', Wake: 'wakeMin' };
-      $('sleepStats').innerHTML = ['Deep', 'Light', 'REM', 'Wake']
+         LIGHT AND DEEP SLEEP ARE ONE CHIP. The deep amount of the network is not validated (owner
+         ruling 2026-11-29), so this card prints no deep minute count and no deep share. The strip
+         above shows where the network places deep sleep. */
+      const stageEvId = { NREM: 'nremMin', REM: 'remMin', Wake: 'wakeMin' };
+      const stageLabel = { NREM: 'Light + Deep', REM: 'REM', Wake: 'Wake' };
+      $('sleepStats').innerHTML = ['NREM', 'REM', 'Wake']
         .map((st) => {
-          const col = { Deep: UI.COLORS.blue, Light: UI.COLORS.teal, REM: UI.COLORS.purple, Wake: UI.COLORS.amber }[st];
+          const col = { NREM: UI.COLORS.teal, REM: UI.COLORS.purple, Wake: UI.COLORS.amber }[st];
           const pct = r.totSleep ? (st === 'Wake' ? '' : ' · ' + ((sm[st] / r.totSleep) * 100).toFixed(0) + '%') : '';
-          return `<div class="sl-stat"><span class="sl-dot" style="background:${col}"></span>${evBadge(stageEvId[st])}${st} <b>${sm[st].toFixed(0)}m</b><span class="sl-pct">${pct}</span></div>`;
+          return `<div class="sl-stat"><span class="sl-dot" style="background:${col}"></span>${evBadge(stageEvId[st])}${stageLabel[st]} <b>${sm[st].toFixed(0)}m</b><span class="sl-pct">${pct}</span></div>`;
         })
         .join('');
-      /* The four stage chips sum to the staged span, not to the night. An unstaged span used to
-         leave the arithmetic short with nothing on the card saying why, so the reader attributed the
-         shortfall to rounding. It is named here, beside the chips it is absent from. */
-      /* Built from nodes, not from an innerHTML template. xss-sink-gate flags every added
-         innerHTML line whose interpolation it cannot parse, and it is right to: the escape it
-         asks for would not protect the style attribute this chip needs anyway. */
-      /* Each share is rounded to a whole percent on its own, so Deep + Light + REM can read 101. */
+      /* The chips sum to the scored span, not to the night. The span that the network did not score
+         is named here, beside the chips it is absent from. Built from nodes, not from an innerHTML
+         template (xss-sink-gate). */
+      /* Each share is rounded to a whole percent on its own, so the two can read 101. */
       if (r.totSleep) {
-        const roundedSum = ['Deep', 'Light', 'REM'].reduce((t, st) => t + Math.round((sm[st] / r.totSleep) * 100), 0);
+        const roundedSum = ['NREM', 'REM'].reduce((t, st) => t + Math.round((sm[st] / r.totSleep) * 100), 0);
         if (roundedSum !== 100) {
           const note = document.createElement('div');
           note.className = 'sl-stat';
@@ -1402,16 +1354,25 @@ self.onmessage = async (e) => {
         amt.textContent = `${r.unstagedMin.toFixed(0)}m`;
         const why = document.createElement('span');
         why.className = 'sl-pct';
-        why.textContent = ' · no RMSSD to stage on';
+        why.textContent = ' · the network scored no stage here';
         chip.append(dot, 'Unstaged ', amt, why);
         $('sleepStats').append(chip);
       }
       $('hypnoCard').style.display = 'block';
+    } else if (r.longRec) {
+      /* §∅ — A LONG RECORDING WITH NO STAGE ANSWER SAYS SO, with the reason the analysis kept. An
+         empty card would read as a night with no sleep. Built from nodes: the reason is text. */
+      const note = document.createElement('div');
+      note.className = 'q-note';
+      note.style.margin = '6px 0';
+      const pill = document.createElement('span');
+      pill.className = 'pill pill-gray';
+      pill.textContent = 'No hypnogram';
+      note.append(pill, ' not scored — ' + String(r.stagesReason || 'the analysis kept no reason') + '.');
+      $('hypnoBody').replaceChildren(note);
+      $('sleepStats').innerHTML = '';
+      $('hypnoCard').style.display = 'block';
     } else $('hypnoCard').style.display = 'none';
-
-    /* The built-in network's own card, after the rule stager's. It needs no switch, and it never
-       writes into `hypnoCard`. */
-    renderStageNet(r);
 
     // Dynamic HRV stability (Li & Kiyono 2026)
     const hs = r.hrvStab;
@@ -1930,7 +1891,7 @@ self.onmessage = async (e) => {
     const co = ex.consensus;
     let body;
     if (!co) {
-      body = `<div class="q-note"><span class="pill pill-gray">No HRV staging available</span> Sleep-stage consensus needs the HRV + EDR hypnogram, which unlocks on overnight (≥ 90 min) recordings.</div>`;
+      body = `<div class="q-note"><span class="pill pill-gray">No HRV staging available</span> Sleep-stage consensus needs the stage series of the built-in network, which unlocks on overnight (≥ 90 min) recordings.</div>`;
     } else {
       const pill =
         co.rate >= 85
@@ -2258,9 +2219,9 @@ self.onmessage = async (e) => {
             /* §10 retirement, second copy: no AHI target or ladder on a CVHR index (residue 2026-11-08). */
             ['CVHR index', r.cvhr ? r.cvhr.index : '—', '/h', '—', 'neutral', 'Cyclic variation of HR — an autonomic signature, not an apnea count'],
             ['CVHR events', r.cvhr ? r.cvhr.events.length : '—', 'count', '—', 'neutral', 'autonomic_surge events emitted'],
-            ['Total sleep', r.totSleep, 'min', '—', 'neutral', 'Light+Deep+REM (cardioresp staging)'],
-            ['Deep', r.stageMin.Deep.toFixed(0), 'min', '—', 'neutral', 'High vagal tone epochs'],
-            ['REM', r.stageMin.REM.toFixed(0), 'min', '—', 'neutral', 'High LF/HF, irregular']
+            ['Total sleep', r.totSleep == null ? '—' : r.totSleep.toFixed(0), 'min', '—', 'neutral', 'REM + NREM (built-in stage network)'],
+            ['NREM', r.stageMin && r.stageMin.NREM != null ? r.stageMin.NREM.toFixed(0) : '—', 'min', '—', 'neutral', 'Light and deep sleep as one count'],
+            ['REM', r.stageMin && r.stageMin.REM != null ? r.stageMin.REM.toFixed(0) : '—', 'min', '—', 'neutral', 'Built-in stage network']
           ]
         : []),
       ...(r.hrvStab
@@ -3174,7 +3135,6 @@ self.onmessage = async (e) => {
     RESULT = null;
     /* The network's answers are keyed weakly on the result, so they go with it; the slot is cleared
        so a late answer of the old night finds no card to write. */
-    EC_NET_SHOWN = null;
     DEVICE_RR = null;
     DEVICE_HR = null;
     DEVICE_ACC = null;
@@ -3418,16 +3378,21 @@ self.onmessage = async (e) => {
       ecgProfileToggle: function () {
         ecgProfileToggle();
       },
-      // Hypnogram export (hypno-export.js): the 5 min rule-set epochs, refused windows left empty.
+      // Hypnogram export (hypno-export.js): the 30 s epochs of the stage network, unscored epochs left empty.
       hypnoExport: function (el) {
         const hx = window.HypnoExport;
-        if (!RESULT || !RESULT.stages || !RESULT.stages.length || !hx) return;
+        const net = RESULT && RESULT.stageNet;
+        if (!net || !net.epochs || !net.epochs.length || !hx) return;
         try {
-          const h = hx.fromEpochList(RESULT.stages, {
-            startMs: RESULT.t0Ms,
-            epochSec: 300,
-            source: { node: 'ECGDex', method: 'HRV rule set (estimate, not a validated hypnogram)' }
-          });
+          const mins = net.epochSec / 60;
+          const h = hx.fromEpochList(
+            net.epochs.map((e, i) => ({ tMin: i * mins, stage: _stageCase(e.stage) })),
+            {
+              startMs: RESULT.t0Ms,
+              epochSec: net.epochSec,
+              source: { node: 'ECGDex', method: 'Built-in stage network ' + String(net.id || 'unnamed') + ' (estimate, not a validated hypnogram)' }
+            }
+          );
           const csv = el.dataset.fmt === 'csv';
           dl(
             csv ? hx.toViewerCsv(h) : JSON.stringify(hx.toJson(h), null, 2),
