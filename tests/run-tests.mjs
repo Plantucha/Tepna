@@ -3749,53 +3749,6 @@ async function main() {
     nodePath: _nodePath.default || _nodePath,
     wtDone: _wtDone,
     nodeSpawnSync: spawnSync,
-    /* THE ECG LINE'S MODEL FILE. A separate handle again, and for a sharper reason than the two
-       above: it is the first file of this schema that names `inputs.blocks`, so the groups hold it
-       against the EEG files to prove that the engine reads the blocks from the FILE and keeps the
-       fixed block of 35 for a file without them (Kestrel, board #10180 item 2). Each lane computes
-       its own digest, and `tests/vectors/ecgdex-stage-model.json` carries the pin. */
-    ecgStageModelDigest: (() => {
-      try {
-        return _nodeCrypto
-          .createHash('sha256')
-          .update(_nodeFs.readFileSync(join(ROOT, 'ecg-two-pass-f4-lab-2026-11-24.json')))
-          .digest('hex')
-          .slice(0, 16);
-      } catch {
-        return null;
-      }
-    })(),
-    ecgStageModel: (() => {
-      try {
-        return JSON.parse(_readOpt('ecg-two-pass-f4-lab-2026-11-24.json'));
-      } catch {
-        return null;
-      }
-    })(),
-    /* THE SECOND ECG FILE — the fit the heart line adopted on 2026-11-29, and the file `ECGDex.html`
-       inlines since 2026-11-30. Its own handle, because the handle above still reads the EARLIER fit,
-       which stays committed and which no bundle inlines now. Its first pass asks the engine for the
-       kind `lowrank-softmax`, which the earlier fit does not, so this is the only file in the
-       repository that scores that kind. The pin for it is `lowrank` in
-       `tests/vectors/ecgdex-stage-model.json`, and `inlined` there names it as the shell's own. */
-    ecgLowrankStageModelDigest: (() => {
-      try {
-        return _nodeCrypto
-          .createHash('sha256')
-          .update(_nodeFs.readFileSync(join(ROOT, 'ecg-two-pass-f8o8-lab-2026-11-29.json')))
-          .digest('hex')
-          .slice(0, 16);
-      } catch {
-        return null;
-      }
-    })(),
-    ecgLowrankStageModel: (() => {
-      try {
-        return JSON.parse(_readOpt('ecg-two-pass-f8o8-lab-2026-11-29.json'));
-      } catch {
-        return null;
-      }
-    })(),
     /* THE BUILT-IN NETWORK's file (KLIMBAT-STAGERS, unit KL-1), WITHOUT its weights: the wiring
        group reads what the file SAYS about itself (source, licence, fit corpora), and the numbers
        are held by `tests/oxydex-stager-tests.mjs` against the release's own posteriors. */
@@ -3812,7 +3765,7 @@ async function main() {
        `tests/ecgdex-stager-tests.mjs` holds the numbers against the release's own posteriors. */
     ecgNetModel: (() => {
       try {
-        const j = JSON.parse(_readOpt('ecg-klimbat-feature-net-v0.1.0-f16.json'));
+        const j = JSON.parse(_readOpt('ecg-klimbat-feature-net-v0.4.0-f16.json'));
         return { ...j, members: (j.members || []).map((mm) => ({ file: mm.file, sha256: mm.sha256 })) };
       } catch {
         return null;

@@ -691,30 +691,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="sleep-stats" id="sleepStats"></div>
     </div>
 
-    <!-- THE FITTED STAGE FORMULA — a SECOND stage source, and the switch starts OFF. The card above
-         is this node's answer, and the `off` option below is the one marked `selected`, so a reader
-         who never touches the control sees only that answer. Four classes at 30 s epochs against the
-         rule stager's 300 s: two series, and neither is drawn into the other's card. -->
-    <div class="card" id="ecStageCard" style="display:none">
-      <div class="card-h">Fitted Stage Formula <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">30 s epochs · scored after the night · research aid</span></div>
-      <div style="margin:4px 0 2px">
-        <label for="ecStageOn" style="font-size:12px;color:var(--text3)">Second stage source
-          <select id="ecStageOn">
-            <option value="off" selected>off — rule stager only</option>
-            <option value="formula">add the fitted formula</option>
-          </select>
-        </label>
-      </div>
-      <div id="ecStageBody"></div>
-    </div>
-
-    <!-- THE BUILT-IN STAGE NETWORK — a THIRD stage series, and it needs no switch. The page scores
-         each night recording with the Klimbat strap feature network (release v0.1.0, five members
+    <!-- THE BUILT-IN STAGE NETWORK — a SECOND stage series, and it needs no switch. The page scores
+         each night recording with the Klimbat strap feature network (release v0.4.0, five members
          averaged, weights CC BY 4.0) from the beat series alone. The rule stager's card above stays
          this node's answer and its minutes; this card publishes a strip and no stage amount. Four
          classes at 30 s epochs, and no class is renamed into the rule stager's vocabulary. -->
     <div class="card" id="ecNetCard" style="display:none">
-      <div class="card-h">Built-in Stage Network <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">Klimbat strap feature network v0.1.0 · 30 s epochs · scored after the night · research aid</span></div>
+      <div class="card-h">Built-in Stage Network <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">Klimbat strap feature network v0.4.0 · 30 s epochs · scored after the night · research aid</span></div>
       <div id="ecNetBody"></div>
     </div>
 
@@ -787,7 +770,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
 
 <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. This page
-     inlines `ecg-two-pass-f8o8-lab-2026-11-29.json`, whose coefficients were fitted on twelve open
+     inlines `ecg-klimbat-feature-net-v0.4.0-f16.json`, whose weights were fitted on twelve open
      sleep corpora, and two of the four licences ask for a notice wherever the fitted numbers go:
      CC BY 4.0 §3(a)(1) names six elements, and ODC-By 1.0 §4.3 asks for its own sentence, which
      this notice gives verbatim. A reader keeps this ONE file and never the repository, so
@@ -800,7 +783,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      authority. MIT and CC0 1.0 ask for no notice of this kind and their sets are named anyway: a
      notice that lists only the sets that compel one tells the reader less than the truth. -->
 <p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
-  <b>The built-in stage network is the Klimbat strap feature network, release v0.1.0.</b>
+  <b>The built-in stage network is the Klimbat strap feature network, release v0.4.0.</b>
   &copy; 2026 Michal Planicka, used under
   <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
   Changed for this page: each weight is rounded to half precision, and nothing was fitted again.
@@ -808,16 +791,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   network, a chest-strap version and a closed-form stager.</i> The network offers no warranty of
   any kind.
   <br />
-  <b>The fitted stage formula and the built-in stage network are fitted on open sleep data, and this
+  <b>The built-in stage network is fitted on open sleep data, and this
   page carries only fitted numbers.</b> No recording, and no sample of one, is in this page. The
-  coefficients and the weights were computed FROM the contents of the data sets below; no data set
-  was changed and none is redistributed. The network was fitted on every set below except the
-  apnoea cohort of the Dreem Open Datasets.
-  © 2026 Michal Planicka for the fitted numbers: the formula's under Apache-2.0, the network's
-  under CC BY 4.0. Each set is offered by its own creators with no warranty of any kind, and this
+  weights were computed FROM the contents of the data sets below; no data set
+  was changed and none is redistributed.
+  © 2026 Michal Planicka for the fitted numbers, under CC BY 4.0. Each set is offered by its own creators with no warranty of any kind, and this
   page passes that on.
   <br />
-  <b>MIT License</b> — Dreem Open Datasets, the healthy cohort and the apnoea cohort.
+  <b>MIT License</b> — Dreem Open Datasets, the healthy cohort.
   <br />
   <b>CC BY 4.0</b> — COVISLEEP, a sleep data set for the effect of long COVID on chronic insomnia;
   Mobile Sleep Lab; Aalborg University Wearable Sleep Study; Haaglanden Medisch Centrum sleep
@@ -873,26 +854,19 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      stayed single-recording. Order matters: dex-patient-gen.js reads window.SYNTH. -->
 <script src="synth-gen.js"></script>
 <script src="dex-patient-gen.js"></script>
-<!-- The stage formula's two modules. `ecgdex-stage-features.js` prepares the 357 columns of one
-     night, and `stage-formula.js` is the node-agnostic evaluator of the `tepna.stage-formula/1`
-     schema: the code knows the block kinds and the pass kinds, and the numbers live in a model file.
-     Both resolve through a global at call time, so the DSP needs them loaded and not imported. -->
+<!-- The feature block of the stage network. `ecgdex-stage-features.js` prepares the columns of one
+     night, and `ecgdex-stager.js` reads them through a global at call time. The fitted formula and
+     its evaluator `stage-formula.js` left this page on 2026-12-10 (KLIMBAT-STAGERS unit KL-4c-1). -->
 <script src="ecgdex-stage-features.js"></script>
-<script src="stage-formula.js"></script>
-<!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE. `type` is not JavaScript, so the browser parses
-     nothing here and the CSP's `script-src` never applies to it; the app reads the element's text and
-     calls JSON.parse itself. The bundler's inline step keeps the open tag, so `type` and `id` survive
-     the inline and the bytes join the manifest — a change to this file therefore moves `manifestHash`
-     and `computeHash` like any other inlined asset. The attribution notice the licences require sits
-     in `THIRD-PARTY.md`, and it is owed from this pull request, because this is where the fitted file
-     enters a bundle. -->
-<script type="application/json" id="ecBuiltinModel" src="ecg-two-pass-f8o8-lab-2026-11-29.json"></script>
-<!-- THE BUILT-IN NETWORK, AS DATA TOO: the Klimbat strap feature network (release v0.1.0, five
-     members, weights CC BY 4.0) in the `tepna-seqnet/2` format. `ecgdex-stager.js` parses it on the
-     first night it scores and never at page load, and `tools/seqnet-infer.mjs` is the forward pass
-     it imports. The attribution notice above the licence ribbon travels with these bytes. -->
+<!-- THE BUILT-IN NETWORK, AS DATA AND NOT AS CODE: the Klimbat strap feature network (release
+     v0.4.0, five members, weights CC BY 4.0) in the `tepna-seqnet/2` format. `type` is not
+     JavaScript, so the browser parses nothing here and the CSP's `script-src` never applies to it.
+     The bundler's inline step keeps the open tag, so `type` and `id` survive the inline and the
+     bytes join the manifest. `ecgdex-stager.js` parses the block on the first night it scores and
+     never at page load, and `tools/seqnet-infer.mjs` is the forward pass it imports. The
+     attribution notice above the licence ribbon travels with these bytes. -->
 <script type="module" src="tools/seqnet-infer.mjs"></script>
-<script type="application/json" id="ecBuiltinNet" src="ecg-klimbat-feature-net-v0.1.0-f16.json"></script>
+<script type="application/json" id="ecBuiltinNet" src="ecg-klimbat-feature-net-v0.4.0-f16.json"></script>
 <script type="module" src="ecgdex-stager.js"></script>
 <script type="module" src="ecgdex-dsp.js"></script>
 <script type="module" src="ecgdex-render.js"></script>

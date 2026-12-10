@@ -1,7 +1,7 @@
 // Tepna — tests/ecgdex-stager-tests.mjs
 // Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 /* The built-in stage network of ECGDex (ecgdex-stager.js) and its shipped file
-   (ecg-klimbat-feature-net-v0.1.0-f16.json), held four ways:
+   (ecg-klimbat-feature-net-v0.4.0-f16.json), held four ways:
 
    1. THE FILE IS THE PINNED ONE, and it names its five release weight files by checksum.
    2. PARITY. The page's half-precision file against the mean posterior that the release's own
@@ -45,7 +45,7 @@ ok(
   'the file names its five release weight files, each with the checksum of the release manifest'
 );
 ok(
-  file.source.licence === 'CC-BY-4.0' && file.source.project === 'Klimbat' && file.source.release === 'v0.1.0' && file.source.member === 'strap/feature-net',
+  file.source.licence === 'CC-BY-4.0' && file.source.project === 'Klimbat' && file.source.release === 'v0.4.0' && file.source.member === 'strap/feature-net',
   `the file states its source and licence: ${JSON.stringify(file.source).slice(0, 110)}`
 );
 ok(K_IN === 261 && JSON.stringify(file.inputs.names) === JSON.stringify(NAMES), 'the network reads the first 261 columns of the committed vector, by the same names in the same order');
@@ -250,12 +250,12 @@ const refCase = pin.parity.cases.synthetic_full;
   ok(new Set(scored.map((e) => e.stage)).size >= 2, `CONTROL · the night takes more than one stage (${[...new Set(scored.map((e) => e.stage))].join()}), so "same stage" is not a constant`);
 }
 ok(
-  ans.release === 'Klimbat v0.1.0' && ans.licence === 'CC-BY-4.0' && ans.limits === ECG_NET_LIMITS && ans.storage === 'f16',
+  ans.release === 'Klimbat v0.4.0' && ans.licence === 'CC-BY-4.0' && ans.limits === ECG_NET_LIMITS && ans.storage === 'f16',
   `the answer names the release and the licence, and carries the limits: ${ans.release} ${ans.licence}`
 );
 ok(!('stageMin' in ans) && !('deepMin' in ans) && !Object.keys(ans).some((k) => /min|share|pct/i.test(k)), 'the answer publishes no stage amount');
 for (const phrase of [
-  'Klimbat strap feature network, release v0.1.0',
+  'Klimbat strap feature network, release v0.4.0',
   'waveform networks',
   'feature networks only',
   'padded batches',

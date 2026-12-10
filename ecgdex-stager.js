@@ -9,8 +9,8 @@
  * mean of their posteriors → the class with the largest mean. One answer per 30 s epoch, four
  * classes: wake, light, deep, REM.
  *
- * THE WEIGHTS SHIP. They are the member `strap/feature-net` of Klimbat release v0.1.0 (CC BY 4.0), in
- * the `tepna-seqnet/2` file `ecg-klimbat-feature-net-v0.1.0-f16.json`, which the page inlines as a
+ * THE WEIGHTS SHIP. They are the member `strap/feature-net` of Klimbat release v0.4.0 (CC BY 4.0), in
+ * the `tepna-seqnet/2` file `ecg-klimbat-feature-net-v0.4.0-f16.json`, which the page inlines as a
  * data block. `tools/klimbat-seqnet-convert.mjs` made the file and checked each weight file against
  * the release manifest. The page stores half precision; `tests/ecgdex-stager-tests.mjs` holds that
  * file against posteriors of the unrounded weights.
@@ -55,7 +55,7 @@ const CLIP = 8;
 /* THE LIMITS RIDE ON THE ANSWER, so the page holds no second copy. Sentences 2 to 4 are the ones a
    reader cannot guess, and each is a statement of the release itself. */
 const ECG_NET_LIMITS = [
-  'The weights are the Klimbat strap feature network, release v0.1.0, five members averaged. They were fitted on the beat series of sleep-laboratory electrocardiogram leads of open corpora.',
+  'The weights are the Klimbat strap feature network, release v0.4.0, five members averaged. They were fitted on the beat series of sleep-laboratory electrocardiogram leads of open corpora.',
   'The published agreement of the strap line was measured for these networks averaged with the electrocardiogram waveform networks. This page carries the feature networks only. The paper gives them alone a lower figure, on an earlier fit.',
   'The published agreement was measured with the nights scored in padded batches. This page scores one night alone, and the agreement of that way is not measured.',
   'The published test used sleep-laboratory leads. A chest strap is another device, and its agreement is not measured here.',

@@ -927,7 +927,7 @@ self.onmessage = async (e) => {
       });
       t.style.display = anyVisible ? 'block' : 'none';
     };
-    band('slDyn', ['cvhrCard', 'crcCard', 'hypnoCard', 'ecStageCard', 'stabilityCard']);
+    band('slDyn', ['cvhrCard', 'crcCard', 'hypnoCard', 'stabilityCard']);
     band('slXchk', ['valCard', 'hrCard', 'accCard']);
   }
 
@@ -1244,59 +1244,8 @@ self.onmessage = async (e) => {
     host.appendChild(row);
   }
 
-  /* ── THE FITTED STAGE FORMULA, OFF BY DEFAULT ───────────────────────────────────────────────────
-     A SECOND stage source. The rule stager above stays this node's answer, and this switch starts in
-     the position that shows only that answer (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §1). A
-     reader who wants the formula turns it on for the night in front of them, and nothing persists
-     the choice: a stored preference would make the default a property of the browser rather than of
-     the node.
-
-     THE TWO SERIES ARE TWO SERIES. They share the four class names because both engines answer in
-     them, and they share nothing else: the rule stager works at 300 s epochs from RR + EDR, and the
-     formula at 30 s from 357 fitted columns. Neither is drawn into the other's card. */
-  var EC_MODEL = null,
-    EC_MODEL_WHY = null,
-    EC_STAGE_ON = false,
-    EC_STAGE_CACHE = null;
-
-  /* THE PAGE'S OWN MODEL, READ FROM A DATA BLOCK AND NEVER FROM CODE. The element's type is not
-     JavaScript, so nothing in it was ever evaluated; this function is the only thing that parses it,
-     and a block that is absent or unparseable leaves the model null with a stated reason rather than
-     a half-read model.
-
-     IN THE DEVELOPMENT `.src.html` FORM THE BLOCK IS EMPTY. A `type="application/json"` script's
-     `src` is not fetched by the browser, and this node's CSP sets `connect-src 'none'`, so the
-     unbundled page carries no model and says so. The bundler inlines the file's bytes, so the built
-     page and the served copy carry it. */
-  function loadStageModel() {
-    var el = $('ecBuiltinModel'),
-      txt = el ? String(el.textContent || '').trim() : '';
-    if (!el) {
-      EC_MODEL_WHY = 'this page carries no built-in stage model block';
-      return;
-    }
-    if (!txt) {
-      EC_MODEL_WHY = 'the built-in stage model block is empty — this is the unbundled development page';
-      return;
-    }
-    var m = null;
-    try {
-      m = JSON.parse(txt);
-    } catch (e) {
-      EC_MODEL_WHY = 'the built-in stage model block is not readable JSON: ' + ((e && e.message) || String(e));
-      return;
-    }
-    var want = (window.DexStageFormula && window.DexStageFormula.SCHEMA) || 'tepna.stage-formula/1';
-    if (!m || m.schema !== want) {
-      EC_MODEL_WHY = 'the built-in stage model block reads schema ' + ((m && m.schema) || 'none') + ', not ' + want;
-      return;
-    }
-    EC_MODEL = m;
-    EC_MODEL_WHY = null;
-  }
-
-  /* THE FORMULA'S CLASS NAMES, IN THE CASE THE RENDERER DRAWS. This is a letter case and NOT a
-     remap: the formula's four classes are wake, light, deep and REM, and the renderer's four rows
+  /* THE NETWORK'S CLASS NAMES, IN THE CASE THE RENDERER DRAWS. This is a letter case and NOT a
+     remap: the network's four classes are wake, light, deep and REM, and the renderer's four rows
      carry the same four. No class is renamed into a distinction nobody fitted. */
   function _stageCase(c) {
     if (c == null) return null;
@@ -1305,130 +1254,8 @@ self.onmessage = async (e) => {
     return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
   }
 
-  /* ONE EVALUATION PER NIGHT, kept against the analysis it read. Flipping the switch twice must not
-     score the night twice, and a new recording must not show the old night's hypnogram. */
-  function _formulaFor(r) {
-    if (EC_STAGE_CACHE && EC_STAGE_CACHE.r === r) return EC_STAGE_CACHE.out;
-    var resp = DSP.strapEffort(DEVICE_ACC, ACC_FS);
-    var span = r && r.tt && r.tt.length ? r.tt[r.tt.length - 1] - r.tt[0] : null;
-    var out = DSP.ecgFormulaStages(EC_MODEL, r ? r.stageBeats : null, resp, span);
-    EC_STAGE_CACHE = { r: r, out: out };
-    return out;
-  }
-
-  /* THE LIMITS, IN THE APP TEXT AND NOT ONLY IN A BRIEF (hand-off `SPEC.md` §4). Every sentence here
-     is a limit a reader needs before they read the strip, and the deep line is the owner's ruling of
-     2026-11-29 carried verbatim into the surface. */
-  var EC_STAGE_LIMITS = [
-    'The coefficients were fitted on sleep-laboratory electrocardiogram leads and sleep-laboratory breathing belts of open corpora.',
-    'The chest strap breathing series comes from the strap accelerometer. It is the same kind of signal as a belt, and it carries no scored validation.',
-    'A heart signal separates the stages less well than an electroencephalogram.',
-    'It scores after the night and not during it.',
-    'Deep amount not validated. The strip shows where the formula places deep sleep, and this node publishes no deep minute count and no deep share.',
-    'A research aid, and not a diagnosis.'
-  ];
-
-  function renderStageFormula(r) {
-    var card = $('ecStageCard'),
-      body = $('ecStageBody');
-    if (!card || !body) return;
-    /* THE CARD FOLLOWS THE RULE STAGER'S OWN GATE. A recording the node will not stage at all is not
-       a recording the formula should offer to stage. */
-    if (!r || !r.longRec || r.ambulatory) {
-      card.style.display = 'none';
-      return;
-    }
-    card.style.display = 'block';
-    if (!EC_STAGE_ON) {
-      body.innerHTML =
-        '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">Off</span> ' +
-        'The rule stager above is this node’s answer. Turn the switch on to add the fitted formula as a second series.</div>';
-      return;
-    }
-    var out = _formulaFor(r);
-    if (!out || out.err) {
-      /* §∅ — A REASON, NEVER AN EMPTY STRIP. Every refusal the path can reach is named, and the
-         absent built-in model names itself through `EC_MODEL_WHY`. */
-      var why = out && out.err ? out.err : 'the formula path answered nothing';
-      if (!EC_MODEL && EC_MODEL_WHY) why = EC_MODEL_WHY;
-      body.innerHTML = '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">No hypnogram</span> ' + escapeHTML(why) + '.</div>';
-      return;
-    }
-    var mins = out.epochSec / 60;
-    var series = out.epochs.map(function (e, i) {
-      return { tMin: i * mins, stage: _stageCase(e.stage), y: null, stageReason: e.reason || undefined };
-    });
-    /* 🎫 THE BADGE SITS ON THE SERIES, not on the caption (CLAUDE.md §🎫, owner 2026-08-16). The
-       strip is the one thing this card surfaces, so the disc goes on its heading line. */
-    var head =
-      '<div class="q-note" style="margin:6px 0">' +
-      evBadge('stageFormula') +
-      'model <code>' +
-      escapeHTML(String(out.id || 'unnamed')) +
-      '</code> · file hash <code>' +
-      escapeHTML(String(out.modelSha16 || 'unstated')) +
-      '</code> · ' +
-      out.epochSec +
-      ' s epochs</div>';
-    /* THE REFUSAL TALLY IS THE COUNT OF EPOCHS THAT READ NULL, and it is stated because the strip
-       draws a gap for each one and a gap with no number beside it reads as a rendering fault. */
-    var tally =
-      '<div class="q-note" style="margin:6px 0">' +
-      out.scored +
-      ' of ' +
-      out.nEpochs +
-      ' epochs scored · ' +
-      out.refused +
-      ' not scored' +
-      (out.refused
-        ? ' (' +
-          escapeHTML(
-            String(
-              (
-                out.epochs.find(function (e) {
-                  return e.reason;
-                }) || {}
-              ).reason || 'unstated'
-            )
-          ) +
-          ')'
-        : '') +
-      '</div>';
-    /* NO BREATHING SERIES IS SAID, NOT INFERRED. The formula was fitted with nights that carried no
-       effort block, so this is a device without the signal and never a failure — but a reader
-       comparing two nights owes the difference. */
-    /* §∅ — HOW MUCH OF EACH WINDOW WAS REAL SIGNAL IS SAID HERE TOO. The effort block refuses a
-       window that holds one absent sample, so this line also says how many windows it refused on
-       that ground. An unrecorded share reads `unrecorded`, and a window that measured no epoch says
-       so. */
-    var effCov = (out.effort && out.effort.windowCoverage) || null;
-    var effCovTxt = effCov
-      ? effCov
-          .map(function (r) {
-            var refused = r.epochsRefusedAbsent ? ', ' + r.epochsRefusedAbsent + ' refused for an absent sample' : '';
-            return r.epochsMeasured
-              ? r.windowS + ' s: ' + r.epochsMeasured + ' epochs, ' + r.epochsWithFill + ' part fill, median ' + Math.round(100 * r.medianFinFrac) + '% real' + refused
-              : r.windowS + ' s: no epoch measured' + refused;
-          })
-          .join(' · ')
-      : 'unrecorded';
-    var effort = out.effort
-      ? '<div class="q-note" style="margin:6px 0">breathing series from the strap accelerometer, axis <code>' +
-        escapeHTML(String(out.effort.axis)) +
-        '</code> at ' +
-        out.effort.fs +
-        ' samples a second. A window holding one absent sample is refused rather than filled, ' +
-        'so the share that was real signal rides here — ' +
-        escapeHTML(effCovTxt) +
-        '.</div>'
-      : '<div class="q-note" style="margin:6px 0"><span class="pill pill-gray">No breathing series</span> ' +
-        'this recording carries no chest accelerometer, so the effort columns are absent and the formula scored the beat columns alone.</div>';
-    var limits = '<div class="q-note" style="margin:8px 0 0">' + EC_STAGE_LIMITS.map(escapeHTML).join(' ') + '</div>';
-    body.innerHTML = head + UI.hypnogram(series, mins) + tally + effort + limits;
-  }
-
   /* ── THE BUILT-IN STAGE NETWORK'S CARD ─────────────────────────────────────────────────────────
-     A THIRD stage series, and it needs no switch: the page scores each night recording with the
+     A SECOND stage series beside the rule stager, and it needs no switch: the page scores each night recording with the
      Klimbat strap feature network that it inlines (`ecgdex-stager.js`, unit KL-2 of
      `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`). The rule stager's card stays this node's answer
      and keeps its minutes. This card draws a strip and publishes NO stage amount.
@@ -1439,7 +1266,7 @@ self.onmessage = async (e) => {
      onto it, so no export reads it.
 
      THE REFUSAL POLICY IS THE NODE'S ONE RULING, `DSP.ECG_STAGE_POLICY`, handed to the stager, so
-     the network and the formula cannot refuse an epoch under two rules. */
+     no surface refuses an epoch under a second rule. */
   var EC_NET_SHOWN = null;
 
   function _stageNetInner(r) {
@@ -1582,10 +1409,8 @@ self.onmessage = async (e) => {
       $('hypnoCard').style.display = 'block';
     } else $('hypnoCard').style.display = 'none';
 
-    /* The fitted formula's own card, after the rule stager's. It reads the same analysis and draws
-       its own strip; it never writes into `hypnoCard`. */
-    renderStageFormula(r);
-    /* The built-in network's own card, after both. It needs no switch. */
+    /* The built-in network's own card, after the rule stager's. It needs no switch, and it never
+       writes into `hypnoCard`. */
     renderStageNet(r);
 
     // Dynamic HRV stability (Li & Kiyono 2026)
@@ -3347,9 +3172,6 @@ self.onmessage = async (e) => {
   function resetAll() {
     document.body.classList.remove('has-data');
     RESULT = null;
-    /* The formula's cache keys on the result object, so a new night misses it anyway; cleared here
-       so the old night's 357-column evaluation does not outlive the result it described. */
-    EC_STAGE_CACHE = null;
     /* The network's answers are keyed weakly on the result, so they go with it; the slot is cleared
        so a late answer of the old night finds no card to write. */
     EC_NET_SHOWN = null;
@@ -3380,7 +3202,6 @@ self.onmessage = async (e) => {
       'morphSection',
       'slDyn',
       'hypnoCard',
-      'ecStageCard',
       'stabilityCard',
       'cvhrCard',
       'crcCard',
@@ -3534,17 +3355,6 @@ self.onmessage = async (e) => {
       if (SCOPE) SCOPE.setSpanSec(parseFloat(e.target.value));
     });
 
-    /* THE FITTED FORMULA'S SWITCH. It starts in the markup's own selected option, which is `off`, so
-       a reader who never touches it sees the rule stager alone. The listener redraws the one card
-       and never the page: the rule stager's answer does not depend on this control. */
-    loadStageModel();
-    if ($('ecStageOn')) {
-      $('ecStageOn').addEventListener('change', (e) => {
-        EC_STAGE_ON = e.target.value === 'formula';
-        if (RESULT) renderStageFormula(RESULT);
-      });
-    }
-
     // exports
     $('btnRR').addEventListener('click', exportRR);
     $('btnHRV').addEventListener('click', exportWelltoryCSV);
@@ -3589,7 +3399,6 @@ self.onmessage = async (e) => {
       'morphSection',
       'slDyn',
       'hypnoCard',
-      'ecStageCard',
       'slXchk',
       'valCard',
       'hrCard',
