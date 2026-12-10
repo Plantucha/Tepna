@@ -20,8 +20,13 @@
  * declaration and `tools/port-parity.mjs` reads nothing about it. The pin is the
  * committed vector instead: `tests/vectors/ecgdex-stage-features.json` holds the
  * fitting code's own output over a seeded synthetic night, and the parity group
- * in `tests/dex-tests.js` holds all 57,120 cells against it — every cell within
- * 1e-6 relative, and absent in exactly the 1,614 places the file is absent.
+ * in `tests/dex-tests.js` holds all 57,120 cells against it. 272 of the 357
+ * columns match cell for cell within 1e-6 relative and are absent in exactly
+ * the 494 places the file is absent. The 85 windowed effort columns carry ONE
+ * declared exception: the vector holds them under the old window rule, which
+ * filled an absent sample with a 0, so on a night with absent belt they differ
+ * by the 392 cells the current rule refuses and by the re-normalisation those
+ * refusals move. The group holds them to the one affine map that is allowed.
  * Regenerating that vector from this port would compare the port with itself.
  *
  * ── WHAT THIS FILE IS NOT ────────────────────────────────────────────────────
@@ -58,14 +63,16 @@
  * finiteness and never truthiness. The conversion of NaN to the suite's `null`
  * happens one layer out, where the contract is JSON.
  *
- * ── THE EFFORT WINDOW CARRIES ITS OWN COVERAGE ────────────────────────────
- * An effort window of at least half real samples is accepted, and every absent
- * sample inside it becomes a 0 before the periodogram. The fit read the series
- * that way, so the arithmetic stays and the column keeps its value. The SHARE of
- * real samples now rides out beside the columns, in the `coverage` field of
- * `respExtract`, `nightFeatures` and `ecgLineInputs`. A reader of one of those
- * columns reads how much of its window was fill. A skipped epoch keeps NaN
- * there, because it measured no share at all.
+ * ── ONE ABSENT SAMPLE REFUSES THE EFFORT WINDOW ───────────────────────────
+ * An effort window is published only when every sample in it was measured. The
+ * block used to accept a window of at least half real samples and turn each
+ * absent sample into a 0 before the periodogram, which reads as a flat belt and
+ * not an absent one (row
+ * `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`). The share a
+ * refused window held rides out beside the columns, in the `coverage` field of
+ * `respExtract`, `nightFeatures` and `ecgLineInputs`: `finFrac` for a published
+ * window and `absentFrac` for a refused one. An epoch the block never windowed
+ * keeps NaN in both, because it measured no share at all.
  */
 
 (function (root) {
@@ -522,9 +529,14 @@
     const ev = add('drops@10m'),
       frac = add('drop.frac@10m');
     /* Built before the two refusals below, so a present but unusable series answers an all-NaN share
-       rather than no record at all. A share of 0 would read as a window of pure fill (§∅). */
-    const coverage = { winS: RESP_WINS.map((h) => 2 * h), finFrac: {} };
-    for (const h of RESP_WINS) coverage.finFrac[2 * h] = new Float64Array(n).fill(NaN);
+       rather than no record at all. A share of 0 would read as a window of pure fill (§∅).
+       `finFrac` holds the share of a window the block PUBLISHED, and `absentFrac` the share of a
+       window the block refused because a sample in it was not measured. */
+    const coverage = { winS: RESP_WINS.map((h) => 2 * h), finFrac: {}, absentFrac: {} };
+    for (const h of RESP_WINS) {
+      coverage.finFrac[2 * h] = new Float64Array(n).fill(NaN);
+      coverage.absentFrac[2 * h] = new Float64Array(n).fill(NaN);
+    }
     if (s.data.length < s.fs * 600) return { names, cols, coverage }; // present but too short: NaN columns, never zeros
     const x2 = to2Hz(s.data, s.fs),
       base = runningMean(x2, 20), // 10 s: removes posture drift and belt wander
@@ -538,16 +550,26 @@
     const beats = night.signals.ecg; // { t, nn, ok, amp } when an ECG block was requested
     for (const h of RESP_WINS) {
       const { rate, bp, pkr, sent, ticv, acv, tirate, lag1, coh } = H[h];
-      const covF = coverage.finFrac[2 * h];
+      const covF = coverage.finFrac[2 * h],
+        covA = coverage.absentFrac[2 * h];
       for (let i = 0; i < n; i++) {
         const c = i * EPOCH_S + EPOCH_S / 2,
           a = Math.max(0, (c - h) * 2),
           b = Math.min(z.length, (c + h) * 2),
           seg = z.subarray(a, b);
         const fin = finFrac(seg);
-        if (b - a < 4 * h || fin < 0.5) continue;
-        covF[i] = fin; // the share of this window that was real signal, before the fill below
-        const segF = Float64Array.from(seg, (v) => (Number.isFinite(v) ? v : 0));
+        if (b - a < 4 * h) continue; // the window itself runs off the end of the series
+        /* §∅ — ONE ABSENT SAMPLE REFUSES THE WINDOW. The block used to accept a window that was half
+           absent and replace each absent sample with a 0, which reads as a flat belt and not an
+           absent one. The share of a refused window rides out on `absentFrac`, so a reader sees how
+           much of it was real rather than only that it is gone (row
+           `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`). */
+        if (fin < 1) {
+          covA[i] = fin;
+          continue;
+        }
+        covF[i] = fin; // the share of this window that was real signal: 1, by the refusal above
+        const segF = Float64Array.from(seg); // a copy, because a helper below may detrend in place
         bp[i] = bandPowerT(segF, 0.1 / 2, 0.5 / 2);
         const pk = peakHz(segF, 0.1, 0.5);
         rate[i] = pk * 60;
@@ -613,13 +635,18 @@
 
   /* One row per effort window: how many epochs it measured, and how much real signal those windows held.
    An absent record answers null, and a window that measured nothing answers null for each share. A block
-   that never ran measured no share, so neither case may read as a 0 (§∅). */
+   that never ran measured no share, so neither case may read as a 0 (§∅). `epochsWithFill` reads 0 on
+   every night the rule above windows, because a window with one absent sample is refused and never
+   filled. `epochsRefusedAbsent` counts those refusals, and answers null when the block windowed
+   nothing at all. */
   function respCoverageSummary(cov) {
     if (!cov || !cov.finFrac || !cov.winS) return null;
     const out = [];
     for (const w of cov.winS) {
       const a = cov.finFrac[w],
         v = a ? finite(Array.from(a)).sort((p, q) => p - q) : [];
+      const ab = cov.absentFrac ? cov.absentFrac[w] : null,
+        r = ab ? finite(Array.from(ab)).sort((p, q) => p - q) : [];
       let filled = 0;
       for (const x of v) if (x < 1) filled++;
       out.push({
@@ -627,7 +654,9 @@
         epochsMeasured: v.length,
         epochsWithFill: v.length ? filled : null,
         minFinFrac: v.length ? v[0] : null,
-        medianFinFrac: v.length ? quantile(v, 0.5) : null
+        medianFinFrac: v.length ? quantile(v, 0.5) : null,
+        epochsRefusedAbsent: ab && (v.length || r.length) ? r.length : null,
+        maxRefusedFinFrac: r.length ? r[r.length - 1] : null
       });
     }
     return out;
