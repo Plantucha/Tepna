@@ -1240,8 +1240,17 @@ self.onmessage = async (e) => {
       s.textContent = 'CSV needs the recording start time';
       row.appendChild(s);
     }
-    host.appendChild(note);
-    host.appendChild(row);
+    /* The buttons sit under the strip. The export note is part of the description, so it goes in the
+       block that opens on hover or focus, when the strip drew one. */
+    const info = host.querySelector('.hx-info');
+    const pop = host.querySelector('.hx-pop');
+    if (info && pop) {
+      host.insertBefore(row, info);
+      pop.appendChild(note);
+    } else {
+      host.appendChild(note);
+      host.appendChild(row);
+    }
   }
 
   /* THE NETWORK'S CLASS NAMES, IN THE CASE THE RENDERER DRAWS. This is a letter case and NOT a
@@ -1271,7 +1280,6 @@ self.onmessage = async (e) => {
        strip, and the grade is the registry's. */
     var head =
       '<div class="q-note" style="margin:6px 0">' +
-      evBadge('stageNet') +
       'model <code>' +
       escapeHTML(String(out.id || 'unnamed')) +
       '</code> · ' +
@@ -1298,7 +1306,22 @@ self.onmessage = async (e) => {
       '</div>';
     /* THE LIMITS ARE THE ANSWER'S OWN, so this file holds no second copy of a sentence. */
     var limits = '<div class="q-note" style="margin:8px 0 0">' + (out.limits || []).map(escapeHTML).join(' ') + '</div>';
-    return head + UI.hypnogram(series, mins) + tally + limits;
+    /* THE DESCRIPTION OPENS ON HOVER OR FOCUS (unit KL-4c-3, owner 2026-12-10). The card shows the
+       strip, the export buttons and the legend. The model line, the epoch tally and the limits stay
+       in the page, in a block that opens when the pointer is on its heading or when the heading
+       has the keyboard focus (a tap gives it on a touch screen). A printed page shows the block.
+       The badge stays in view, on the heading of that block (CLAUDE.md §🎫). */
+    var about =
+      '<div class="hx-info" tabindex="0">' +
+      '<div class="q-note hx-info-h">' +
+      evBadge('stageNet') +
+      '\u24D8 Model, scored epochs and limits <span class="hx-info-how">· point here or tap</span></div>' +
+      '<div class="hx-pop">' +
+      head +
+      tally +
+      limits +
+      '</div></div>';
+    return UI.hypnogram(series, mins) + about;
   }
 
   function renderSleep(r) {
