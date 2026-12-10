@@ -5374,7 +5374,21 @@ async def run_polar(dev: dict, root: str):
                                         name,
                                         used_fs,
                                     )
-                                stream_scale[meas] = pmd.axis_scale(meas, settings)  # device-reported range/resolution
+                                # THE FACTOR'S ORIGIN REACHES THE JOURNAL, never the factor alone. A
+                                # scaled column records no scale, and the stored corpus holds GYRO files
+                                # at both 61.035 and 7.629 mdps per LSB, so a reader cannot tell a
+                                # device-reported range from this module's fixed guess. A guess of 2000
+                                # over a 250 dps session is wrong by eight, and no byte of the file says
+                                # so. The line is unconditional: a native stream reports 1 and says it is
+                                # native, which is the one reading nobody has to re-derive later.
+                                stream_scale[meas], scale_source = pmd.axis_scale_source(meas, settings)
+                                log.info(
+                                    "%s: %s raw-to-physical factor %.6g per LSB — %s",
+                                    name,
+                                    pmd.MEAS_NAME.get(meas, hex(meas)),
+                                    stream_scale[meas],
+                                    scale_source,
+                                )
                                 _register(meas, used_fs)
                                 # `charging_why` TRAVELS WITH `charging`, ALWAYS. A START that cleared the
                                 # flag and left the reason behind published a record that contradicted

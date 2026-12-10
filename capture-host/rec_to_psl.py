@@ -169,7 +169,10 @@ def convert(path: str, tz_offset_min: int = 0) -> dict:
     meas = frames[0][1]
     out["meas"] = pmd.MEAS_NAME.get(meas, hex(meas))
     fs = hdr["fs"] or pmd.SAMPLE_HZ.get(meas)
-    scale = pmd.axis_scale(meas, hdr["settings"])
+    # The REPORT carries where the factor came from, beside the factor. This tool is how a stored `.rec`
+    # becomes PSL rows, so it is the one place a later byte-diff can read our rule and the range it used.
+    scale, out["scale_source"] = pmd.axis_scale_source(meas, hdr["settings"])
+    out["scale"] = scale
     shift = _dt.timedelta(minutes=tz_offset_min)
     prev_ns, truncated = None, 0
     for k, (off, _m, ns) in enumerate(frames):

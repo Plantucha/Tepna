@@ -466,6 +466,20 @@ def test_R2_the_gyro_scale_comes_from_the_header_range_and_resolution(tmp_path):
     assert res2["rows"][0][2][0] == 2000 * 16384 / 32768
 
 
+def test_R2b_the_report_names_the_FACTOR_and_WHERE_IT_CAME_FROM(tmp_path):
+    """This tool is how a stored `.rec` becomes PSL rows, so it is where a later byte-diff reads our
+    rule and the range it used. The factor alone cannot say whether the device reported that range."""
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    hdr = _header(rate=52, res=16, ch=3) + bytes([0x02, 0x01]) + struct.pack("<H", 500)
+    res = r2p.convert(_write(tmp_path, hdr + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G3.REC"))
+    assert res["scale"] == 500 / 32768
+    assert res["scale_source"] == "device-reported: range=500 dps, resolution=16 bits"
+    bare = _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5)
+    res2 = r2p.convert(_write(tmp_path, bare, "G4.REC"))
+    assert res2["scale"] == 2000 / 32768
+    assert "fixed table for range" in res2["scale_source"], res2["scale_source"]
+
+
 def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_order(tmp_path):
     res = r2p.convert(_write(tmp_path, _build(nframes=1)))
     dest = str(tmp_path / "o.txt")
