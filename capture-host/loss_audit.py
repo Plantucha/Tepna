@@ -51,6 +51,7 @@ import nightqc
 import nights_index as _ni
 import oxyii as _ox
 import probe_night as _probe
+import stallsampler as _stall
 import verdict as _verdict
 import writers as _w
 
@@ -357,6 +358,18 @@ def callback_watch(lines) -> dict:
     return {"armed": None, "events": None, "reason": STALL_UNREAD_REASON}
 
 
+# A STACK SAMPLED LATE NAMES A DIFFERENT MOMENT. The watch ticks every `SAMPLE_INTERVAL_S`, and it opens
+# an episode on the first tick at or over the bar, so a healthy episode's stack lands within about one
+# tick of the bar. A stall that holds the GIL leaves no tick inside itself: the sampler thread cannot
+# run, and the stack it finally takes names where the main thread sat when the GIL CAME BACK. Residue
+# `2026-12-08-the-1536-ms-stall-is-a-swap-in-under-a-gil-holding-walk` measured one: a first sample
+# 1036.5 ms past a 500 ms bar with `samples: 1`, under a swap-in episode that moved 79 percent of the
+# resident set out of memory. Two missed ticks is the line, and the same row measured the population it
+# separates: 2 of 835 rows over 6 nights land more than 200 ms past the bar, against a median of 48.4 ms
+# and a p99 of 104.2 ms. The bar is PRE-STATED here, never derived from the night it judges.
+LATE_STACK_BAR_MS = 2 * _stall.SAMPLE_INTERVAL_S * 1000.0
+
+
 def stall_rows_keys() -> tuple[str, ...]:
     """The key set `stall_rows` carries on EVERY path — the absent-file path included, so a consumer
     never meets a KeyError on a night when the sampler was off."""
@@ -369,7 +382,26 @@ def stall_rows_keys() -> tuple[str, ...]:
         "rows_without_stacks",
         "capped",
         "dropped_past_cap",
+        "late_stack_threads",
+        "rows_with_a_late_stack",
+        "rows_with_an_ungraded_stack",
+        "late_stack_bar_ms",
     )
+
+
+def _stack_lateness_ms(row: dict) -> float | None:
+    """How far past the bar this episode's stack landed, or None when the row cannot say.
+
+    ∅ ABSENCE IS NULL: a 0 here means the stack landed ON the bar, which is the healthy case, so a row
+    that carries no `sampled_at_lag_ms` must never read as one. The sampler added that field after the
+    build that vigil runs, so an older night answers None and the caller counts it as ungraded."""
+    at = row.get("sampled_at_lag_ms")
+    bar = row.get("threshold_ms")
+    if not isinstance(at, (int, float)) or not isinstance(bar, (int, float)):
+        return None
+    if isinstance(at, bool) or isinstance(bar, bool):
+        return None
+    return float(at) - float(bar)
 
 
 def stall_rows(night_dir: str) -> dict:
@@ -403,18 +435,33 @@ def stall_rows(night_dir: str) -> dict:
     # A tally, never an absence reading: `Counter` keeps the zero default out of the code the
     # astgrep rule reads, and a thread with no stall simply has no key.
     threads: collections.Counter[str] = collections.Counter()
+    late_threads: collections.Counter[str] = collections.Counter()
     stackless = 0
+    late = 0
+    ungraded = 0
     worst = 0.0
     for r in rows:
         stacks = r.get("stacks")
+        over = _stack_lateness_ms(r)
+        if over is None:
+            ungraded += 1
         if not stacks:
             stackless += 1
         else:
+            # THE LATE STACKS GO IN THEIR OWN TALLY. Folding one into `threads` publishes the frame the
+            # loop reached AFTER the stall as the frame that held it, which is the one reading a stall
+            # report must never offer. An UNGRADED row keeps the old home: a build that writes no
+            # `sampled_at_lag_ms` leaves the grade unreadable, and that is reduced coverage of the
+            # grading rather than a measured discontinuity, so `rows_with_an_ungraded_stack` says how
+            # much of `threads` carries no grade.
+            into = late_threads if over is not None and over > LATE_STACK_BAR_MS else threads
             for v in stacks.values():
                 if isinstance(v, dict):
                     frames = v.get("frames") or []
                     key = f"{v.get('thread')}:{frames[0]}" if frames else str(v.get("thread"))
-                    threads[key] += 1
+                    into[key] += 1
+        if over is not None and over > LATE_STACK_BAR_MS:
+            late += 1
         lag = r.get("lag_ms")
         if isinstance(lag, (int, float)):
             worst = max(worst, float(lag))
@@ -427,6 +474,10 @@ def stall_rows(night_dir: str) -> dict:
         "rows_without_stacks": stackless,
         "capped": any(bool(r.get("capped")) for r in rows),
         "dropped_past_cap": max((int(r.get("dropped_before") or 0) for r in rows), default=0),
+        "late_stack_threads": dict(late_threads),
+        "rows_with_a_late_stack": late,
+        "rows_with_an_ungraded_stack": ungraded,
+        "late_stack_bar_ms": LATE_STACK_BAR_MS,
     }
 
 
