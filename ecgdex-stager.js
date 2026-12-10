@@ -16,12 +16,12 @@
  * file against posteriors of the unrounded weights.
  *
  * THE NETWORK READS NO BREATHING SERIES. The strap member was fitted without a belt block, so the
- * strap accelerometer is no input here. The fitted formula of this node does read it; the two are
- * two sources with two input sets.
+ * strap accelerometer is no input here.
  *
- * IT IS A THIRD SERIES, AND IT RENAMES NO CLASS. The rule stager (`ECGDSP.stageSleep`, 300 s epochs)
- * and the fitted formula (30 s, behind its switch) stay as they are. This module maps no class onto
- * the rule stager's vocabulary: `light` is not N1 or N2.
+ * IT IS THE STAGE ANSWER OF THIS NODE, AND IT RENAMES NO CLASS. The rule stager and the fitted
+ * formula left ECGDex on 2026-12-10 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, units KL-4c-1 and
+ * KL-4c-2). `ECGDSP.analyze` asks this module for the night through `stageNight`, and a realm that
+ * does not load this module publishes no stage and names that. `light` is not N1 or N2.
  *
  * EACH EPOCH RECORD NAMES ITS OWN POPULATION (Shrike report 342). `nMeasured` and `nInputs` count
  * the ruled block's measured columns in that epoch against the whole ruled block, and the answer
@@ -30,9 +30,9 @@
  * scope. A policy prefix the layout does not produce refuses the night by name: the rule weighs no
  * column, and a rule that cannot run publishes no stage.
  *
- * THE REFUSAL POLICY IS THE NODE'S AND IT IS HANDED IN. `ECGDSP.ECG_STAGE_POLICY` is the ruling the
- * formula path already obeys (board #10180). The caller passes that object, so the two engines
- * cannot refuse under two rules, and this file holds no second copy of a threshold. §∅: a refused
+ * THE REFUSAL POLICY IS THE NODE'S AND IT IS HANDED IN. `ECGDSP.ECG_STAGE_POLICY` is the ruling of
+ * the node (board #10180). The caller passes that object, so this file holds no second copy of a
+ * threshold. §∅: a refused
  * epoch carries `stage: null` and its reason; the network still READ that epoch, with `miss` and the
  * presence flags as it was fitted.
  *
@@ -60,7 +60,7 @@ const ECG_NET_LIMITS = [
   'The published agreement was measured with the nights scored in padded batches. This page scores one night alone, and the agreement of that way is not measured.',
   'The published test used sleep-laboratory leads. A chest strap is another device, and its agreement is not measured here.',
   'A heart signal separates the stages less well than an electroencephalogram.',
-  'It scores after the night and not during it.',
+  'It scores the whole night at once, after the recording.',
   'Deep amount not validated. The strip shows where the network places deep sleep, and this node publishes no deep minute count and no deep share.',
   'The network reads no breathing series.',
   'A research aid, and not a diagnosis.'
@@ -307,70 +307,44 @@ function readBuiltinNet(doc) {
   }
 }
 
-/* ── THE PAGE'S QUEUE: ONE MEMBER A TICK, ONE NIGHT AT A TIME ─────────────────────────────────────
-   One member over a whole night costs a fraction of a second, and scoring inside the render would
-   hold the page for five of them. The page asks for a night and draws a "scoring" line; this queue
-   runs one member a tick and calls back when the answer is cached. The 2.9 MB block is parsed ONCE,
-   on the first job and never at page load.
+/* ── THE NIGHT ENTRY: ONE CALL, ONE ANSWER ────────────────────────────────────────────────────────
+   `ECGDSP.analyze` calls `stageNight` once per night, inside the analysis, and keeps the answer on
+   its result. The entry is synchronous: five members over a night cost seconds, and the analysis
+   already reports its progress. The 2.9 MB block is parsed ONCE, on the first night and never at
+   page load.
 
-   THE CACHE IS KEYED ON THE ANALYSIS OBJECT, in a WeakMap, so the answer never rides on an object
-   the export reads, a second render scores nothing twice, and a new recording cannot show the old
-   night's strip. */
-const NET_QUEUE = { built: null, jobs: [], running: false, answers: new WeakMap() };
-function netPeek(key) {
-  return key ? NET_QUEUE.answers.get(key) || null : null;
+   `F` is the caller's feature module. The caller hands it in, because a test realm holds its own
+   `ECGFEAT` and this module's global is another object there. */
+const BUILTIN = { built: null };
+function stageNight(beats, spanSec, policy, F) {
+  if (!BUILTIN.built) BUILTIN.built = readBuiltinNet(typeof document !== 'undefined' ? document : null);
+  if (!BUILTIN.built.net) return { err: BUILTIN.built.why };
+  return ecgNetStages(BUILTIN.built.net, beats, spanSec, policy, F);
 }
-/** `key` = the analysis object; `night` = `{ beats, spanSec, policy }`; `done` is called once the answer is cached. */
-function netQueue(key, night, done, doc, defer) {
-  if (!key) return;
-  if (NET_QUEUE.answers.has(key)) {
-    if (done) done();
-    return;
-  }
-  const d = doc || (typeof document !== 'undefined' ? document : null);
-  const later = defer || ((fn) => setTimeout(fn, 0));
-  const have = NET_QUEUE.jobs.find((j) => j.key === key);
-  if (have) {
-    have.done = done || have.done; // the LATEST render owns the slot
-    return;
-  }
-  NET_QUEUE.jobs.push({ key, night: night || {}, done: done || null, job: null });
-  if (NET_QUEUE.running) return;
-  NET_QUEUE.running = true;
-  const settle = (entry, answer) => {
-    NET_QUEUE.answers.set(entry.key, answer);
-    NET_QUEUE.jobs.shift();
-    try {
-      if (entry.done) entry.done();
-    } catch (_e) {
-      /* the slot is redrawn from the cache on the next render */
-    }
-  };
-  const tick = () => {
-    const entry = NET_QUEUE.jobs[0];
-    if (!entry) {
-      NET_QUEUE.running = false;
-      return;
-    }
-    try {
-      if (!NET_QUEUE.built) NET_QUEUE.built = readBuiltinNet(d);
-      if (!NET_QUEUE.built.net) settle(entry, { err: NET_QUEUE.built.why });
-      else if (!entry.job) {
-        const o = netOpen(NET_QUEUE.built.net, entry.night.beats, entry.night.spanSec, entry.night.policy);
-        if (o.answer) settle(entry, o.answer);
-        else entry.job = o.job;
-      } else if (!netStep(entry.job)) settle(entry, netFinish(entry.job));
-    } catch (e) {
-      settle(entry, { err: 'the network could not be evaluated: ' + ((e && e.message) || String(e)) });
-    }
-    later(tick);
-  };
-  later(tick);
+/** The same entry over a model file the caller read: for a realm with no document. Throws on a file `parseNet` refuses. */
+function makeStageNight(json) {
+  const parsed = parseNet(json);
+  return (beats, spanSec, policy, F) => ecgNetStages(parsed, beats, spanSec, policy, F);
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const w = /** @type {any} */ (window);
-  w.ECGDexStager = { parseNet, ecgNetStages, readBuiltinNet, netPeek, netQueue, ECG_NET_LIMITS, ECG_NET_EPOCH_S };
+  w.ECGDexStager = { parseNet, ecgNetStages, readBuiltinNet, stageNight, ECG_NET_LIMITS, ECG_NET_EPOCH_S };
 }
 
-export { ECG_NET_FORMAT, ECG_NET_EPOCH_S, ECG_NET_BLOCKS, ECG_NET_LIMITS, parseNet, tensoriseByNames, netMeanPosterior, netOpen, netStep, netFinish, ecgNetStages, readBuiltinNet, netPeek, netQueue };
+export {
+  ECG_NET_FORMAT,
+  ECG_NET_EPOCH_S,
+  ECG_NET_BLOCKS,
+  ECG_NET_LIMITS,
+  parseNet,
+  tensoriseByNames,
+  netMeanPosterior,
+  netOpen,
+  netStep,
+  netFinish,
+  ecgNetStages,
+  readBuiltinNet,
+  stageNight,
+  makeStageNight
+};

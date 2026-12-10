@@ -191,7 +191,7 @@ Dex (board entry #14561).
 | KL-4b-1 | EEGDex, the page | the small net | the engine switch, the inlined formula block, and a dropped formula file | built |
 | KL-4b-2 | EEGDex, the engine | the small net | the formula path of the DSP, the base model, the two-pass formula, their tests and tools | built |
 | KL-4c-1 | ECGDex, the fitted models | the strap feature network at release v0.4.0 | the fitted stage formula, its two model files, its card and its tests | built |
-| KL-4c-2 | ECGDex, the rule stager | not decided: the rule stager is the answer of the node today | the rule stager, only after a posted proposal | open |
+| KL-4c-2 | ECGDex, the rule stager | the strap feature network, now the stage answer of the node | the rule stager, the second card with its queue, and the wrist agreement tool | built |
 
 ### What the last release changes
 
@@ -315,12 +315,60 @@ Decisions (board #14593):
 
 ### Open after KL-4c-1
 
-- [ ] KL-4c-2. The rule stager `stageSleep` is the answer of the node. It feeds the hypnogram card,
-      the stage minute chips, `sleepStages` in the node-export, `hypno-export.js` and two tools.
-      The network scores after the analysis, and it publishes a strip and no stage amount. A
-      proposal on the board comes before any change.
+- [x] KL-4c-2 is built (below). Before it, the rule stager `stageSleep` was the answer of the node,
+      and the network published a strip and no stage amount.
 - [ ] `ECGDSP.strapEffort` has no reader on the page now, because the network reads the beat block
       alone. A later unit decides if the chest effort series stays.
+
+### KL-4c-2 — what shipped
+
+The proposal is board entry #14617. The design changed after a count of the readers (decision
+#14624), and @kestrel amended the stage minutes (#14625).
+
+- [x] The rule stager `stageSleep` and its gate helper left `ecgdex-dsp.js`. The built-in network
+      is the stage answer of ECGDex.
+- [x] The analysis asks the stager of its own realm at the call: `ECGDexStager.stageNight`. A realm
+      with no stager publishes no stage and gives the reason in `stagesReason`. So the weight file
+      of 2.9 MB enters ECGDex only.
+- [x] The 30 s answer of the network is on the result as `stageNet`. The 5 min series `stages` comes
+      from it by one stated majority rule, `ECG_STAGE_GRID_RULE`. The stage events, the motion
+      consensus and each reader of `sleepStages` keep their grid.
+- [x] The stage minutes are Wake, REM and NREM. The keys `Light` and `Deep` stay and hold null. The
+      owner ruled on 2026-11-29 that the deep amount of the network is not validated.
+- [x] The page has one stage card. The second card and its queue left. The strip shows the 30 s
+      epochs, three chips show the minutes, and the hypnogram export carries the 30 s epochs.
+- [x] In the registry, `deepMin` and `lightMin` left and `nremMin` came. The stage minute entries
+      carry the `experimental` grade of the network series.
+- [x] HRVDex reads the three-number stage block for the span of a row.
+- [x] Each tool realm that needs a stage builds the stager from the file with `makeStageNight`: the
+      two fixture generators, `nsrr-stage-validate.mjs`, the test runner and the browser suite.
+- [x] `tools/wrist-stage-agreement.mjs` left with its verdict row. It ran the rule stager only. Its
+      study is done, and its brief holds the result.
+- [x] `ECGDex Reference.html` describes the network and the one count for light and deep sleep.
+
+### KL-4c-2 — what a reader loses, by name
+
+1. **The Integrator gets no deep share from the ECG leg.** `deepFraction` is null for an ECGDex
+   night. The REM share stays.
+2. **OverDex, the Data Unifier and the cohort worker hold no ECG stage.** They run the ECGDex engine
+   in a realm with no stager, so the stage minutes are null and `stagesReason` gives the reason.
+   Rejected: the weight file in each of those bundles.
+3. **The synthetic-night bars of the rule stager left the suite.** The agreement bar of the motion
+   consensus and the two recall legs of planted REM held the rule stager on a seeded synthetic
+   night. The network was not fitted to read that night, so a bar on it holds the generator and
+   not the node. `tests/ecgdex-stager-tests.mjs` holds the network against the posteriors of the
+   release.
+4. **The ECGDex groups of the suite run longer.** Each long synthetic night now runs five network
+   members.
+
+### Open after KL-4c-2
+
+- [ ] `integrator-render.js` and `overdex-app.js` grade `staging_disagreement` as `heuristic` and
+      cite `deepMin` and `remMin` of ECGDex for that. ECGDex now grades its stage minutes
+      `experimental`, and `deepMin` is gone. A later unit reads that tier again. This unit moved no
+      grade of another node.
+- [ ] A later unit decides if the cohort worker, OverDex and the Data Unifier load the stager.
+- [ ] The head comment of `hypno-export.js` still names the rule set of ECGDex.
 
 ## Rules for all three units
 

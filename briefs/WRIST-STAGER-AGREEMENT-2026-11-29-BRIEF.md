@@ -6,6 +6,11 @@
 
 **Status:** DONE — 2026-11-29 · **Created:** 2026-11-29
 
+**Closing note, 2026-12-10:** `tools/wrist-stage-agreement.mjs` left the repository in unit KL-4c-2 of
+`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`. The tool ran the rule stager `ECGDSP.stageSleep` only, and that
+stager left ECGDex on the same day. §7 and §8 hold the result of the study. The tool is in the
+history of the repository.
+
 **Supersedes:** nothing. Discharges the one remainder of
 `MULTI-SENSOR-DERIVATIONS-FOLLOWUPS-2026-07-18-BRIEF.md` §6 — the wrist leg of §2.1.
 

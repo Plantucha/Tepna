@@ -9,14 +9,14 @@
       JS port, the conversion and the rounding. A file that fails it goes back to 32-bit storage.
    3. THE WIRING, FROM THE SERIES. The vector's seeded night is regenerated here, its BEATS go in,
       and every published epoch must take the reference's stage.
-   4. §∅ — each refusal by name, on both sides of each rule, and the queue the page drives.
+   4. §∅ — each refusal by name, on both sides of each rule, and the two doors the node calls.
 
    No recording is involved: every input is a seeded synthetic series. */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 /* The feature block is a classic script that assigns `ECGFEAT` to the global: a side-effect import. */
 import '../ecgdex-stage-features.js';
-import { ECG_NET_BLOCKS, ECG_NET_EPOCH_S, ECG_NET_LIMITS, ecgNetStages, netMeanPosterior, netPeek, netQueue, parseNet, readBuiltinNet, tensoriseByNames } from '../ecgdex-stager.js';
+import { ECG_NET_BLOCKS, ECG_NET_EPOCH_S, ECG_NET_LIMITS, ecgNetStages, makeStageNight, netMeanPosterior, parseNet, readBuiltinNet, stageNight, tensoriseByNames } from '../ecgdex-stager.js';
 
 let pass = 0;
 const fails = [];
@@ -346,7 +346,9 @@ for (const phrase of [
   bad({ classes: ['wake', 'sleep'] }, /class list/, 'a class list of another length is refused');
 }
 
-/* ── THE PAGE'S QUEUE ──────────────────────────────────────────────────────────────────────────── */
+/* ── THE TWO DOORS THE NODE CALLS ──────────────────────────────────────────────────────────────────
+   `stageNight` is the door of the page: it reads the network block of the document once. A tool
+   realm has no document, so it builds its door from the file with `makeStageNight`. */
 {
   const text = bytes.toString('utf8');
   const doc = (t) => ({ getElementById: (id) => (id === 'ecBuiltinNet' && t != null ? { textContent: t } : null) });
@@ -354,27 +356,26 @@ for (const phrase of [
   ok(/unbundled development page/.test(readBuiltinNet(doc('  ')).why), 'an empty block → the reason names the unbundled page');
   ok(/not readable JSON/.test(readBuiltinNet(doc('{')).why), 'a broken block → the reason says so');
   ok(/was refused: not a tepna-seqnet\/2/.test(readBuiltinNet(doc('{"format":"x"}')).why), 'another format in the block → the reason says so');
-  const pending = [];
-  const defer = (fn) => pending.push(fn);
-  const key = { r: 1 };
-  let calls = 0;
-  ok(netPeek(key) === null && netPeek(null) === null, 'nothing is cached before the night is asked for');
-  netQueue(key, { beats, spanSec: span, policy: POLICY }, () => calls++, doc(text), defer);
-  netQueue(key, { beats, spanSec: span, policy: POLICY }, () => calls++, doc(text), defer);
-  ok(pending.length === 1 && netPeek(key) === null, 'two renders of one night queue ONE job, and nothing runs inside the call');
-  let ticks = 0;
-  while (pending.length && ticks < 50) {
-    pending.shift()();
-    ticks++;
+  ok(!!readBuiltinNet(doc(text)).net && !readBuiltinNet(doc(text)).why, 'CONTROL · the real file in the block is read, with no reason');
+  const door = makeStageNight(file);
+  const viaDoor = door(beats, span, POLICY);
+  ok(
+    !viaDoor.err && viaDoor.scored === ans.scored && JSON.stringify(viaDoor.epochs.map((e) => e.stage)) === JSON.stringify(ans.epochs.map((e) => e.stage)),
+    'the door built from the file gives the one-call answer, epoch for epoch'
+  );
+  let refusedAt = null;
+  try {
+    makeStageNight({ format: 'x' });
+  } catch (e) {
+    refusedAt = e;
   }
-  const cached = netPeek(key);
-  ok(calls === 1 && cached && !cached.err && cached.scored === ans.scored, `the queue settles once and calls the latest render back (${ticks} ticks, ${calls} call)`);
-  ok(ticks === 7, `one tick opens the night, five run one member each, one finds the queue empty: ${ticks}`);
-  ok(JSON.stringify(cached.epochs.map((e) => e.stage)) === JSON.stringify(ans.epochs.map((e) => e.stage)), 'the queued answer is the one-call answer, epoch for epoch');
-  ok(!('_stageNet' in key) && Object.keys(key).join() === 'r', 'the answer does not ride on the analysis object, so no export reads it');
-  let again = 0;
-  netQueue(key, null, () => again++, doc(text), defer);
-  ok(again === 1 && pending.length === 0, 'a cached night scores nothing twice');
+  ok(refusedAt && /not a tepna-seqnet\/2/.test(String(refusedAt.message)), 'a door over another format is refused when the realm is built, not at the first night');
+  const none = stageNight(beats, span, POLICY);
+  ok(
+    !!none && typeof none.err === 'string' && /carries no built-in stage network block/.test(none.err) && !('epochs' in none),
+    `the door of the page, in a realm with no page, names the reason and gives no stage: ${none && none.err}`
+  );
+  ok(stageNight(beats, span, POLICY).err === none.err, 'the absent block is read once, and the next night gets the same reason');
 }
 
 /* ── EGS-1 · THE POPULATION BESIDE EACH ANSWER (Shrike report 342) ──────────────────────────────

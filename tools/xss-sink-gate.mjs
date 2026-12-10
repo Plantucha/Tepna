@@ -385,6 +385,12 @@ export const ALLOW = [
     match: 'd.innerHTML = D.groups.map(',
     reason:
       'the one sink for the derived profile panel, read when HPD-1 moved the eleven rows into the pure hrvDerivedRows and left the render here. The two builders, grp and di, assemble markup, so the sink cannot escape its argument. Every value the rows interpolate is a number or a literal of this file. The eleven labels and the three group labels are literals. Each value cell is Number.toFixed output, an integer, the toFixed string bap_full, or the em dash. Each formula cell is a literal sentence, the literal _ab text over a literal field name, a decade or sex label chosen from literals, or a profile number. getProfile builds age, weight, height, sbp, dbp and vo2gt through its own n() and parseFloat, so each one is a number. bmiCat is one of four literal band names and vo2CatStr is one of calcVo2Cat own band names or its literal prompt. p.sex is a comparison key and never reaches the markup, so no filename and no other input string reaches the call.'
+  },
+  {
+    file: 'ecgdex-app.js',
+    match: "$('hypnoBody').innerHTML = _stageStrip(r.stageNet)",
+    reason:
+      'the one stage card of ECGDex, read in unit KL-4c-2 when the second card left. _stageStrip (this file) sends each string of the network answer through escapeHTML: the model id, the release, the licence, the first refusal reason and each limit sentence. The other values it writes are counts and the epoch length, which the stager computes as numbers. The strip is UI.hypnogram over stage names that _stageCase maps to a fixed set, and the badge is evBadge of a registry id.'
   }
 ];
 
