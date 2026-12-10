@@ -38,6 +38,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 import seal as _seal
+import seal_anchor as _anchor
 import sealfmt as F
 import unseal as _unseal
 import verdict as _verdict
@@ -443,6 +444,7 @@ def seal_or_reissue(
         if target != final and os.path.exists(target):
             os.unlink(target)
         return _verdict.unknown(gate=GATE, criterion=CRITERION, evidence=evidence, tool=TOOL, exc=exc)
+    seal_sha = _sha256_file(target)
     result = {
         "revision": revision,
         "keyId": key_id,
@@ -450,7 +452,7 @@ def seal_or_reissue(
         "bytes": n_bytes,
         "fingerprint": fp,
         "reader": check.get("status"),
-        "sha256": _sha256_file(target),
+        "sha256": seal_sha,
     }
     if check.get("status") != "PASS":
         if target != final:
@@ -460,6 +462,14 @@ def seal_or_reissue(
         return _emit("FAIL", result, f"the written seal did not verify: {check.get('reason')}")
     if target != final:
         os.replace(target, final)  # the previous revision is replaced only by a verified successor
+    # THE ANCHOR SIDECAR, written beside the seal and never into it (`seal_anchor.py` says why the
+    # header's `anchor` field cannot hold one). The box has no outbound network at close, so the record
+    # names that absence rather than leaving a reader to read `null` as "nobody tried" (§∅). A re-issue
+    # rewrites it, and drops any proof adopted for the revision this one replaced.
+    try:
+        _anchor.write(final, seal_sha, proof=None, reason="no-transport-at-close")
+    except OSError as exc:  # noqa: BLE001 — the seal itself is written and verified; this is a record
+        log.warning("seal: the anchor sidecar for %s was not written (%s)", night, exc)
     log.info(
         "seal: %s revision %d written (%d files, %d bytes, keyId %d) — verified",
         night,

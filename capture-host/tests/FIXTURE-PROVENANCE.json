@@ -236,6 +236,12 @@
       "source": "stamps and bytes built in the test; no provenance claim in the file",
       "sha256": null
     },
+    "test_cpap_clock_companion.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "anchors, EDF names and host clock rows built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_cpap_continuity.py": {
       "class": "authored",
       "kind": "constructed-stamps",
@@ -258,12 +264,6 @@
       "class": "authored",
       "kind": "constructed-stamps",
       "source": "stamps and bytes built in the test; no provenance claim in the file",
-      "sha256": null
-    },
-    "test_cpap_clock_companion.py": {
-      "class": "authored",
-      "kind": "constructed-stamps",
-      "source": "anchors, EDF names and host clock rows built in the test; no provenance claim in the file",
       "sha256": null
     },
     "test_cpap_inventory.py": {
@@ -434,12 +434,6 @@
       "source": "stamps and bytes built in the test; no provenance claim in the file",
       "sha256": null
     },
-    "test_monitor_ring_clock_pill.py": {
-      "class": "authored",
-      "kind": "constructed-stamps",
-      "source": "stamps and bytes built in the test; no provenance claim in the file",
-      "sha256": null
-    },
     "test_monitor_coverage_text.py": {
       "class": "authored",
       "kind": "constructed-stamps",
@@ -453,6 +447,12 @@
       "sha256": null
     },
     "test_monitor_probe_night.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "stamps and bytes built in the test; no provenance claim in the file",
+      "sha256": null
+    },
+    "test_monitor_ring_clock_pill.py": {
       "class": "authored",
       "kind": "constructed-stamps",
       "source": "stamps and bytes built in the test; no provenance claim in the file",
@@ -680,6 +680,12 @@
       "source": "stamps and bytes built in the test; no provenance claim in the file",
       "sha256": null
     },
+    "test_qc_child_stitch.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "stamps and bytes built in the test; no provenance claim in the file",
+      "sha256": null
+    },
     "test_qc_report_dir.py": {
       "class": "authored",
       "kind": "constructed-stamps",
@@ -714,6 +720,12 @@
       "class": "authored",
       "kind": "constructed-stamps",
       "source": "stamps and bytes built in the test; no provenance claim in the file",
+      "sha256": null
+    },
+    "test_seal_anchor.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "OpenTimestamps proof bytes built in the test (the format magic, a sha256 of a test string, synthetic calendar addresses and block heights); no provenance claim in the file",
       "sha256": null
     },
     "test_seal_poller.py": {
@@ -762,6 +774,12 @@
       "class": "authored",
       "kind": "constructed-stamps",
       "source": "monotonic clock values and thread stacks built in the test (an injected clock walks the episodes, a parked worker thread supplies real frames); no provenance claim in the file",
+      "sha256": null
+    },
+    "test_stitch_31d.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "stamps and bytes built in the test; no provenance claim in the file",
       "sha256": null
     },
     "test_storage_targets.py": {
@@ -985,18 +1003,6 @@
       "kind": "device-protocol",
       "source": "probe output, Verity Sense 24:AC:AC:0C:30:1E, probed_at 2026-08-10 (the file's own fields)",
       "sha256": "6cee78e6d1e140f69345175ee2413b40450fe1b73fe983053948c232cb285966"
-    },
-    "test_qc_child_stitch.py": {
-      "class": "authored",
-      "kind": "constructed-stamps",
-      "source": "stamps and bytes built in the test; no provenance claim in the file",
-      "sha256": null
-    },
-    "test_stitch_31d.py": {
-      "class": "authored",
-      "kind": "constructed-stamps",
-      "source": "stamps and bytes built in the test; no provenance claim in the file",
-      "sha256": null
     }
   }
 }

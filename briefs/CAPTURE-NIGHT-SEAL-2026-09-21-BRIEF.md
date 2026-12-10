@@ -69,9 +69,14 @@ File name: `<boxId>-<YYYY-MM-DD>.tepna` (e.g. `S8AW2100-2026-09-20.tepna`). Layo
 - **`keyId` versions the card key**; a rotated card leaves old nights readable under their own version.
   **`recipients[]` is an envelope** — v1 ships with the card key only; a clinic public key (ECDH P-256 wrapped
   data key) slots in later with no format break (§9). `tepna-seal/1` is FROZEN once shipped; changes bump it.
-- **`anchor`** is an RFC 3161 timestamp token or an OpenTimestamps proof over the signature, obtained only
-  when the box happens to have outbound network at close; `null` otherwise — recorded, never fabricated,
-  never a blocker. It is the one thing a compromised box cannot forge retroactively.
+- **`anchor`** ⚠️ **CORRECTED 2026-12-10 (Heron, rig): the header field cannot hold a proof, and it now
+  reads reserved and always `null`.** `anchor` is a canonical header key, so it sits inside the signature
+  and inside the GCM AAD, and `seal()` receives it before the signature exists. A proof over the signature
+  would have to precede the signature it covers, and a sealed file is re-issued whole rather than patched.
+  The proof lives beside the seal instead — `<seal>.ots` plus `<seal>.anchor.json` (`tepna.seal-anchor/1`),
+  over the sha256 of the whole sealed file. `capture-host/seal_anchor.py` parses, verifies and records it;
+  `docs/NIGHT-SEAL-FORMAT.md` §8 gives the shape. Phase E keeps only the calendar client, which fetches a
+  proof from the box itself. A proof is still the one thing a compromised box cannot forge retroactively.
 
 ## 3 · The patient card — pairing without a password
 

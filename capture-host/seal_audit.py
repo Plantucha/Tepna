@@ -40,6 +40,7 @@ import json
 import os
 import sys as _sys
 
+import seal_anchor as _anchor
 import verdict as _verdict
 
 TOOL = "capture-host/seal_audit.py"
@@ -112,7 +113,9 @@ def audit_one(path: str, *, ref_sha: str | None, known_revision: int | None, sto
         sha = sha256_file(path)
     except OSError as e:
         return {"state": "unreadable", "kind": None, "sha256": None, "how": None, "reason": str(e)}
-    entry = {"sha256": sha, "kind": None, "reason": None}
+    # The anchor state is RE-DERIVED from the bytes beside the seal, never read back from the
+    # sidecar's stored verdict: a proof adopted for an earlier revision must not read as current.
+    entry = {"sha256": sha, "kind": None, "reason": None, "anchor": _anchor.read(path, sha)}
     if ref_sha is not None and sha == ref_sha:
         return {**entry, "state": "verified", "how": "hash"}
     try:
@@ -161,8 +164,9 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
 
 
 def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
-    """What moved since the last run: a seal that appeared, vanished, or changed state, kind or bytes.
-    `how` is not a change — a verify by hash and a verify by reader are the same state."""
+    """What moved since the last run: a seal that appeared, vanished, or changed state, kind, bytes or
+    anchor state. `how` is not a change — a verify by hash and a verify by reader are the same state.
+    A seal that gains a third-party proof has moved, so the anchor state joins the comparison."""
     out: list[dict] = []
     for p in sorted(set(cur) - set(prev)):
         out.append({"seal": p, "event": "new", "state": cur[p]["state"], "kind": cur[p].get("kind")})
@@ -170,7 +174,14 @@ def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
         out.append({"seal": p, "event": "gone", "was": prev[p].get("state")})
     for p in sorted(set(prev) & set(cur)):
         a, b = prev[p], cur[p]
-        if (a.get("state"), a.get("kind"), a.get("sha256")) != (b["state"], b.get("kind"), b.get("sha256")):
+        was_anchor = (a.get("anchor") or {}).get("state")
+        now_anchor = (b.get("anchor") or {}).get("state")
+        if (a.get("state"), a.get("kind"), a.get("sha256"), was_anchor) != (
+            b["state"],
+            b.get("kind"),
+            b.get("sha256"),
+            now_anchor,
+        ):
             out.append(
                 {
                     "seal": p,
@@ -179,6 +190,7 @@ def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
                     "state": b["state"],
                     "kind": b.get("kind"),
                     "bytes_changed": a.get("sha256") != b.get("sha256"),
+                    "anchor": now_anchor,
                 }
             )
     return out
