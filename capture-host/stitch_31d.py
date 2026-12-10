@@ -43,17 +43,24 @@ def stitch_dir(root: str, configured: "str | None" = None) -> str:
     """The derived 31-day tree for a box whose data root is `root`.
 
     `configured` is the `qc.stitch_dir` value. Empty or absent gives `<root>/stitched`, which is what
-    every box ran before the key existed. An ABSOLUTE value stands, and that is the whole point of the
-    key: this tree held 35 GB of a 233 GB volume beside 79 GB of captures (row
+    every box ran before the key existed. An ABSOLUTE value stands, because `os.path.join` drops the
+    root in front of an absolute second part. That is the whole point of the key: this tree held 35 GB
+    of a 233 GB volume beside 79 GB of captures (row
     2026-12-10-no-policy-covers-the-derived-stitched-tree), and derived output can sit on another disk.
 
     A RELATIVE value resolves against the BOX ROOT, never the process cwd — the rule of
     `capture.resolve_spool_root`, for its measured reason: a relative data path once resolved against a
     daemon's working directory and wrote real therapy rounds into the /opt checkout. A daemon's cwd is
-    an accident of its unit file, so no data path may read it."""
+    an accident of its unit file, so no data path may read it.
+
+    🔴 AN EXPLICIT `os.path.isabs` BRANCH HERE WAS UNKILLABLE, and the diff-scoped mutation gate named
+    it on PR 7610 as `x_stitch_dir__mutmut_6`. The join answers an absolute `configured` with
+    `configured` itself, so the branch chose between one value and the same value. The three sibling
+    resolvers in `capture.py` carry that shape too; they sit outside this diff, so no mutant judged
+    them. The test below pins the absolute case on the join rather than on a branch."""
     if not configured:
         return os.path.join(root, STITCHED_SUBDIR)
-    return configured if os.path.isabs(configured) else os.path.join(root, configured)
+    return os.path.join(root, configured)
 
 
 def stitch_dir_from_cfg(cfg: "dict | None", root: str) -> str:
