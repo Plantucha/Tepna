@@ -35,6 +35,8 @@ def _row(**kw):
         "lag_ms": 1500.0,
         "samples": 3,
         "threshold_ms": 500.0,
+        #: 48.4 ms past the bar, the MEDIAN first-sample lateness over 835 real rows: the healthy case.
+        "sampled_at_lag_ms": 548.4,
         "capped": False,
         "dropped_before": 0,
         "stacks": {"1": {"thread": "MainThread", "frames": ["nightqc.summarize:41"]}},
@@ -101,8 +103,29 @@ def test_DRIFT_the_samplers_OWN_row_is_what_this_reader_summarises(tmp_path):
     # `thread_stacks` excludes its OWN thread, and here that is the caller — so whether this row carries
     # stacks depends on what else was running. Both outcomes are asserted rather than assumed, because
     # the guard is about the ROW surviving the reader, not about this process's thread list.
+    # THE GRADE IS PART OF THE SHAPE. This episode opens 990 ms past a 10 ms bar, which is nine missed
+    # ticks, so the reader keeps its stack out of `threads` and names it under `late_stack_threads`.
+    # That is the reader working: a stack this late names where the thread sat when the GIL came back.
+    assert got["rows_with_a_late_stack"] == 1 and got["rows_with_an_ungraded_stack"] == 0, got
     if row["stacks"]:
-        assert got["threads"], got
+        assert got["late_stack_threads"] and got["threads"] == {}, got
+    else:
+        assert got["rows_without_stacks"] == 1 and got["threads"] == {}, got
+
+
+def test_DRIFT_a_real_row_that_opened_ON_TIME_still_names_the_holder(tmp_path):
+    """The other half of the same guard, and the case every healthy night takes. A bar of 900 ms over a
+    1000 ms lag opens the episode 100 ms past it, which is one tick, so the stack names the holder."""
+    s = stallsampler.StallSampler(threshold_ms=900.0)
+    assert s.tick(1.0, 0.0) is None
+    row = s.tick(1.0, 1.0)
+    assert row is not None and row["sampled_at_lag_ms"] - row["threshold_ms"] == 100.0
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, row)
+    got = loss_audit.stall_rows(night)
+    assert got["rows_with_a_late_stack"] == 0 and got["rows_with_an_ungraded_stack"] == 0, got
+    if row["stacks"]:
+        assert got["threads"] and got["late_stack_threads"] == {}, got
     else:
         assert got["rows_without_stacks"] == 1 and got["threads"] == {}, got
 
@@ -393,3 +416,94 @@ def test_the_sampler_file_read_NAMES_its_encoding(tmp_path):
         cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     )
     assert r.returncode == 0, r.stderr[-600:]
+
+
+def test_a_stack_that_landed_past_the_bar_is_tallied_APART_and_never_as_the_holder(tmp_path):
+    """The defect this separates. A stall that holds the GIL leaves no tick inside itself, so the stack
+    the sampler finally takes names where the main thread sat when the GIL came back. Folding that frame
+    into `threads` publishes it as the frame that HELD the loop, which is the one reading a stall report
+    must never offer."""
+    night = str(tmp_path / "2026-12-07")
+    _jsonl(night, _row(sampled_at_lag_ms=1536.5, threshold_ms=500.0, samples=1))
+    got = loss_audit.stall_rows(night)
+    assert got["threads"] == {}, "the late frame is not the holder"
+    assert got["late_stack_threads"] == {"MainThread:nightqc.summarize:41": 1}, got
+    assert got["rows_with_a_late_stack"] == 1, got
+    assert got["rows_with_an_ungraded_stack"] == 0, "the row carries both fields, so it IS graded"
+
+
+def test_a_stack_exactly_ON_the_bar_still_names_the_holder(tmp_path):
+    """Two missed ticks is the line, and the line itself belongs to the healthy side: the watch opens an
+    episode on the first tick at or over the threshold, so one tick of slack is the normal case."""
+    night = str(tmp_path / "2026-12-07")
+    _jsonl(night, _row(sampled_at_lag_ms=700.0, threshold_ms=500.0))
+    got = loss_audit.stall_rows(night)
+    assert got["late_stack_bar_ms"] == 200.0, "two ticks of the sampler's own interval"
+    assert got["threads"] == {"MainThread:nightqc.summarize:41": 1}, got
+    assert got["late_stack_threads"] == {} and got["rows_with_a_late_stack"] == 0, got
+
+
+def test_the_bar_comes_from_the_samplers_OWN_interval_and_never_a_literal(tmp_path):
+    """One source for the tick: a sampler that samples faster grades fewer stacks as late, and a bar
+    typed here would keep the old number after that change."""
+    assert loss_audit.LATE_STACK_BAR_MS == 2 * stallsampler.SAMPLE_INTERVAL_S * 1000.0
+    assert loss_audit.LATE_STACK_BAR_MS == 200.0, "the deployed interval of 0.1 s"
+
+
+def test_a_row_with_NO_sampled_lag_reads_UNGRADED_and_keeps_its_old_home(tmp_path):
+    """§∅. The sampler added `sampled_at_lag_ms` after the build the box runs, so an older night cannot
+    say when its stack landed. An unreadable grade is reduced coverage of the GRADING, not a measured
+    discontinuity, so the stack stays in `threads` and the count says how much of it carries no grade.
+    Two rows, so a mutant that writes the count instead of adding to it reads one."""
+    night = str(tmp_path / "2026-09-25")
+    r = _row()
+    r.pop("sampled_at_lag_ms", None)
+    _jsonl(night, r, dict(r))
+    got = loss_audit.stall_rows(night)
+    assert got["rows_with_an_ungraded_stack"] == 2, got
+    assert got["threads"] == {"MainThread:nightqc.summarize:41": 2}, got
+    assert got["late_stack_threads"] == {} and got["rows_with_a_late_stack"] == 0, got
+
+
+def test_a_row_whose_sampled_lag_is_a_BOOLEAN_reads_UNGRADED(tmp_path):
+    """A bool is an int in Python, so `true` would read as a lateness of one millisecond and grade the
+    row healthy. The file comes off disk, where a torn or foreign row is already expected."""
+    night = str(tmp_path / "2026-09-25")
+    _jsonl(night, _row(sampled_at_lag_ms=True), _row(threshold_ms=False))
+    got = loss_audit.stall_rows(night)
+    assert got["rows_with_an_ungraded_stack"] == 2, got
+    assert got["threads"] == {"MainThread:nightqc.summarize:41": 2}, got
+
+
+def test_a_LATE_row_with_no_stack_counts_in_BOTH_censuses_and_in_neither_tally(tmp_path):
+    """The two readings are independent: lateness comes off the lag fields and the stack census off
+    `stacks`. A late row with nothing to name still says the sampler was blind. Two of each, so a
+    mutant that assigns a count rather than adding to it reads one."""
+    night = str(tmp_path / "2026-12-07")
+    _jsonl(
+        night,
+        _row(stacks=None, sampled_at_lag_ms=2000.0, threshold_ms=500.0),
+        _row(stacks={}, sampled_at_lag_ms=2000.0, threshold_ms=500.0),
+    )
+    got = loss_audit.stall_rows(night)
+    assert got["rows_without_stacks"] == 2 and got["rows_with_a_late_stack"] == 2, got
+    assert got["threads"] == {} and got["late_stack_threads"] == {}, got
+
+
+def test_one_night_of_MIXED_rows_splits_into_three_named_populations(tmp_path):
+    """The arithmetic a reader checks: every row lands in exactly one grade, and the graded late set is
+    the only one kept out of `threads`."""
+    night = str(tmp_path / "2026-12-07")
+    ungraded = _row()
+    ungraded.pop("sampled_at_lag_ms", None)
+    _jsonl(
+        night,
+        _row(sampled_at_lag_ms=540.0, threshold_ms=500.0),
+        _row(sampled_at_lag_ms=1536.5, threshold_ms=500.0),
+        ungraded,
+    )
+    got = loss_audit.stall_rows(night)
+    assert got["rows"] == 3, got
+    assert got["rows_with_a_late_stack"] == 1 and got["rows_with_an_ungraded_stack"] == 1, got
+    assert got["threads"] == {"MainThread:nightqc.summarize:41": 2}, "the healthy one and the ungraded"
+    assert got["late_stack_threads"] == {"MainThread:nightqc.summarize:41": 1}, got
