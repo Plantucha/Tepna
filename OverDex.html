@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c0a2a4b5ad62" data-compute-hash="2ba253d9d4f3"><head>
+<html lang="en" data-manifest-hash="e686efe1e483" data-compute-hash="8f485c4e8afe"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5XBcqznNauInVvVhAm8jmOHkd5Q5bgDxONszax//7Oo=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-D3erVC71C2xETyUdRRKs9A46FJ129uPF+/v78tRwphk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JDa02iZtqoiCB1hBPrIPTX3NcaTmTVw3KWQBmG1JovU=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-aUlj77SjK3mSLb9XlXKLC8GhxpOLF+FkkjZqgxNVIIA=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-y1qeBDuINIxMHMB2Ait4ZovH0+NItApK5gzwb0KwSXg=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5XBcqznNauInVvVhAm8jmOHkd5Q5bgDxONszax//7Oo=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-D3erVC71C2xETyUdRRKs9A46FJ129uPF+/v78tRwphk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JDa02iZtqoiCB1hBPrIPTX3NcaTmTVw3KWQBmG1JovU=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-aUlj77SjK3mSLb9XlXKLC8GhxpOLF+FkkjZqgxNVIIA=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iobFwJ4fHXuO7mTuglJ7IqF1okzloQWYHZoIjdh4eRY=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -58368,119 +58368,24 @@ __exports.PpgDex = window.PpgDex;
     };
   }
 
-  /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
-     OFF unless the reader turns it on. `stageSleep` above stays this node's answer, and this work
-     does not move that ceiling (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §1, and the hand-off's
-     own `SPEC.md` §2 item 3). This function is the whole of the formula path inside the engine: it
-     builds the 357 columns with `ECGFEAT.ecgLineInputs`, evaluates them with `DexStageFormula`, and
-     hands back the evaluator's per-epoch answer UNCHANGED.
+  /* ── THE REFUSAL POLICY OF THE STAGE NETWORK ────────────────────────────────────────────────────
+     `stageSleep` above is this node's answer. The built-in stage network (`ecgdex-stager.js`) is a
+     second series, and this node rules when one of its epochs names no stage.
 
-     IT MAPS NO CLASS ONTO THE RULE STAGER'S VOCABULARY. The formula names four classes — wake,
-     light, deep and REM — and renaming `light` to `N2` would claim a distinction that nobody
-     fitted. The two hypnograms are two series, never one series from two engines. They do not even
-     share an epoch width: the rule stager works at 300 s and the formula at 30 s.
+     §∅ — THE REFUSAL POLICY IS THE NODE'S, not the engine's: @kestrel ruled the two thresholds for
+     this node (board #10180), and `tests/vectors/ecgdex-stage-model.json` holds the same numbers,
+     so the test reads the ruling and not a retyped copy of it.
 
-     THE MODEL IS DATA. The page carries one model file as an inlined JSON block, and a reader may
-     drop another one of the same schema; no coefficient is written in code, so a better model later
-     is a new file and no new code.
-
-     §∅ — an epoch the evaluator refused carries `stage: null` and the evaluator's own reason. This
-     function invents no stage for it and drops no epoch. THE REFUSAL POLICY IS THE NODE'S, not the
-     engine's: @kestrel ruled the two thresholds for this node (board #10180), and
-     `tests/vectors/ecgdex-stage-model.json` holds the same numbers, so the test reads the ruling and
-     not a retyped copy of it. */
+     The fitted formula that this policy first served left this node on 2026-12-10
+     (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4c-1). No formula path is parked here. */
   const ECG_STAGE_EPOCH_S = 30;
   const ECG_STAGE_POLICY = {
     /* Half or more of the 155 `ecg.` columns unmeasured and the epoch names no stage. */
     epoch: { prefix: 'ecg.', threshold: 0.5, reason: 'ecg-unmeasured' },
     /* A night with no beat block at all names the night. An ABSENT EFFORT BLOCK IS NOT HERE ON
-       PURPOSE: that is a device without the signal, and the formula was fitted with such nights. */
+       PURPOSE: that is a device without the signal, and the network reads the beat block alone. */
     night: [{ prefix: 'ecg.', reason: 'no-beat-block' }]
   };
-
-  /* `beats` is `analyze().stageBeats`; `resp` is `strapEffort(...)` or null. `spanSec` is the span
-     the beats cover, which is what sets the epoch count — never the file's nominal duration, because
-     a truncated import holds fewer epochs than its header claims. */
-  function ecgFormulaStages(model, beats, resp, spanSec) {
-    /* RESOLVED AT CALL TIME AND GUARDED. Neither module is a spine file, and a bare reference to one
-       the page did not load is a `ReferenceError` at evaluation rather than a refusal a reader can
-       read. The guard is NOT a silent disablement: both arms below refuse by name. */
-    const S = typeof DexStageFormula !== 'undefined' ? DexStageFormula : null,
-      F = typeof ECGFEAT !== 'undefined' ? ECGFEAT : null;
-    /* EVERY PRECONDITION REFUSES BY NAME. A reader who sees no hypnogram reads why, and no branch
-       answers an empty series. */
-    if (!S) return { err: 'the stage evaluator (stage-formula.js) did not load' };
-    if (!F) return { err: 'the stage feature block (ecgdex-stage-features.js) did not load' };
-    if (!model) return { err: 'no stage model file: give the page one, or the page carries none' };
-    if (model.schema !== S.SCHEMA) return { err: 'the file is not a ' + S.SCHEMA + ' model (its schema reads ' + (model.schema || 'nothing') + ')' };
-    if (!beats || !beats.t || !beats.t.length) return { err: 'the night holds no beat series to score' };
-    if (!(spanSec > 0)) return { err: 'the beats carry no measured span, so the epoch count is unknown' };
-    const nEpochs = Math.floor(spanSec / ECG_STAGE_EPOCH_S);
-    if (nEpochs < 1) return { err: 'the recording is shorter than one ' + ECG_STAGE_EPOCH_S + ' s epoch' };
-    if (S.hasSecondPass(model) && nEpochs < S.SECOND_PASS_REACH) {
-      return {
-        err:
-          'the model ' +
-          (model.id || 'unnamed') +
-          ' scores a second pass that reads up to ' +
-          S.SECOND_PASS_REACH +
-          ' epochs away, and this recording holds ' +
-          nEpochs +
-          '. Give it the whole night, or score with a one-pass model'
-      };
-    }
-    let X;
-    try {
-      X = F.ecgLineInputs({ nEpochs: nEpochs, signals: { ecg: beats, resp: resp || null } });
-    } catch (e) {
-      return { err: 'the feature block refused the night: ' + ((e && e.message) || String(e)) };
-    }
-    if (!X || X.k !== (model.inputs && model.inputs.names ? model.inputs.names.length : -1)) {
-      /* §∅ — A COUNT THAT WAS NEVER TAKEN IS NOT A COUNT OF ZERO, not even inside a refusal
-         message. A block that returned nothing has no column count, and a design that names no
-         inputs has no length; `|| 0` would tell the reader "it built 0 columns" when the truth is
-         that it built none that this code could read. Both arms therefore say `absent`. */
-      const built = X && Number.isFinite(X.k) ? X.k : 'absent',
-        wanted = model.inputs && model.inputs.names ? model.inputs.names.length : 'absent';
-      return { err: 'the block built ' + built + ' columns and the model reads ' + wanted };
-    }
-    let out;
-    try {
-      out = S.stages(model, X, ECG_STAGE_POLICY);
-    } catch (e) {
-      /* The evaluator's refusals are named, and the message is the reader's. A throw here is a model
-         the page cannot evaluate, never a night it cannot score. */
-      return { err: 'the evaluator refused the model: ' + ((e && e.message) || String(e)) };
-    }
-    return {
-      /* WHICH ENGINE READ THE FILE, on the answer itself, exactly as EEGDex publishes it. */
-      engine: 'formula',
-      id: out.id,
-      classes: out.classes,
-      epochs: out.epochs,
-      scored: out.scored,
-      refused: out.refused,
-      nEpochs: nEpochs,
-      epochSec: ECG_STAGE_EPOCH_S,
-      /* Whether the effort block carried anything, so a surface can say "no breathing series" rather
-         than leave a reader to infer it from a slightly worse hypnogram. */
-      /* §∅ — AND HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL. A window with one absent sample is
-         refused rather than filled, so every column the block publishes sits on a wholly measured
-         window. `windowCoverage` names the epochs it measured and the windows it refused for an
-         absent sample, with the share those refused windows held. An absent block answers null, and
-         so does a window that measured no epoch. */
-      effort: resp
-        ? {
-            axis: resp.axis,
-            fs: resp.fs,
-            bins: resp.bins,
-            binsMeasured: resp.binsMeasured,
-            windowCoverage: F.respCoverageSummary(X.coverage ? X.coverage.resp : null)
-          }
-        : null,
-      modelSha16: (model.source && model.source.sha256_16) || null
-    };
-  }
 
   // ════════════════════════════════════════════════════════════════════════
   //  GANGLIOR EVENTS — emit canonical bus events.
@@ -62326,11 +62231,10 @@ __exports.PpgDex = window.PpgDex;
     // Additive (contract rule: new data via a NEW field, never by changing an existing shape) —
     // the staging rules and the motion index are now gateable in their own right.
     stageSleep,
-    /* The formula path and its two inputs' builder. `ECG_STAGE_POLICY` is exported because the test
+    /* The effort series and the refusal policy of the stage network. `ECG_STAGE_POLICY` is exported because the test
        holds it against @kestrel's ruled numbers in `tests/vectors/ecgdex-stage-model.json`, and a
        policy no test can read is a policy nobody checked. */
     strapEffort,
-    ecgFormulaStages,
     ECG_STAGE_POLICY,
     ECG_STAGE_EPOCH_S,
     /* Additive, same reason the three above give: the stage emitter was PSEUDO-TESTED — reachable
