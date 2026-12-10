@@ -397,33 +397,29 @@ release, the licence with its link, the paper and the change.
 
 ## The data sets behind the ECG stage model
 
-`ecgdex-stage-features.js` computes the 357 columns that the coefficients of the ECG stage model of
-ECGDex describe. The coefficients themselves are in this repository, in two files of one line.
-`ECGDex.html` inlines `ecg-two-pass-f8o8-lab-2026-11-29.json`. It inlined
-`ecg-two-pass-f4-lab-2026-11-24.json` until 2026-11-30. Each file holds fitted numbers and no
-recording: no file of this line holds a sample of any recording, and no bundle fetches one.
+`ecgdex-stage-features.js` computes the columns that the built-in stage network of ECGDex reads.
+The weights are in this repository, in `ecg-klimbat-feature-net-v0.4.0-f16.json`, and `ECGDex.html`
+inlines that file. Two files of a fitted formula of the same line stood beside it until 2026-12-10,
+and they left the repository on that day. No file of this line holds a sample of any recording, and
+no bundle fetches one.
 
-**A bundle owes the attribution notice when the model file enters it**, and the first such pull
-request landed on 2026-11-29. Since 2026-11-30 the inlined file is
-`ecg-two-pass-f8o8-lab-2026-11-29.json`. Two of the licences below ask for attribution as a
-condition, so **the page carries the notice**, above the licence ribbon: it names each of the 12
-corpora below, it groups them under the 4 licences, and it gives the 2 licence texts that ask for a
-notice. Each corpus name on that page is the string of the tables above and below, byte for byte,
-and the group `ECGDex stage formula wiring` of `tests/dex-tests.js` DERIVES the 12 names from this
-file rather than holding a list of its own. It reads the 13 fit names of the table below, then maps
-each name to the corpus cell of its own row — because 7 of the names sit in the EEG section's rows
-and the last row below points at them. So a renamed row reds the gate instead of drifting away from
-the page.
+**A bundle owes the attribution notice when a model file enters it**, and the first such pull
+request landed on 2026-11-29. Two of the licences below ask for attribution as a condition, so
+**the page carries the notice**, above the licence ribbon: it names each of the 12 corpora below,
+it groups them under the 4 licences, and it gives the 2 licence texts that ask for a notice. Each
+corpus name on that page is the string of the tables above and below, byte for byte, and the group
+`ECGDex built-in stage network wiring` of `tests/dex-tests.js` DERIVES the 12 names rather than
+holding a list of its own. It reads the 12 fit names of the network file, then maps each name to
+the corpus cell of its own row. Seven of the names sit in the rows of the EEG section, and the last
+row below points at them. So a renamed row reds the gate instead of drifting away from the page.
 
-**The notice did not change when the inlined file changed, and no duty moved with it.** The two
-files hold the same `fit.names`: the same 13 names, byte for byte. So the 12 corpora and the 4
-licences are the same 12 and the same 4, and the tables below need no row for either file alone.
-`ecg-two-pass-f4-lab-2026-11-24.json` stays in the repository as the earlier fit of the same line.
-No bundle inlines it now, so it adds no attribution duty of its own to any page.
+**The notice lost one cohort on 2026-12-10.** The fit of the formula read 13 names. The fit of the
+network reads 12 of them: every name except `dodo`, the apnoea cohort of the Dreem Open Datasets.
+The record of the Dreem Open Datasets stays in the table, because the healthy cohort `dodh` is in
+the same record. So the 12 names still reach 12 corpora and 4 licences.
 
-The fit names 13 cohorts, and they reach 12 corpora: two of the names are two cohorts of one record.
-Seven of the names also fed the EEG models, so the section above already carries their rows; the
-table below gives the five records that are new to this file, and names the seven.
+Seven of the names also fed the EEG models, so the section above already carries their rows. The
+table below gives the five records that are new to this file, and it names the seven.
 
 Each row gives the identifier, the version and the licence that this project read AT THE SOURCE on
 the date the row states. No cell comes from a second-hand inventory. As in the section above, the
@@ -432,15 +428,12 @@ resolves at DataCite and the repo's DOI ledger cannot verify one.
 
 | fit names | corpus | identifier and version | licence (read at the source) | what I read, and when |
 |---|---|---|---|---|
-| `dodh` · `dodo` | Dreem Open Datasets, the healthy cohort and the apnoea cohort | Zenodo record `15900394`, version v1 | MIT License | the record's own metadata, 2026-11-29 |
+| `dodh` | Dreem Open Datasets, the healthy cohort | Zenodo record `15900394`, version v1 | MIT License | the record's own metadata, 2026-11-29 |
 | `slpdb` | MIT-BIH Polysomnographic Database | PhysioNet `slpdb`, version 1.0.0 | Open Data Commons Attribution License v1.0 | the project page, 2026-11-29 |
 | `covisleep` | COVISLEEP, a sleep data set for the effect of long COVID on chronic insomnia | Zenodo record `10527276`; the record states "First Upload" and no version number | CC BY 4.0 | the record's own metadata, 2026-11-29 |
 | `msl` | Mobile Sleep Lab | Zenodo record `14020530`, version v2 | CC BY 4.0 | the record's own metadata, 2026-11-29 |
 | `aauwss` | Aalborg University Wearable Sleep Study | Zenodo record `16919071`, version 1.1 | CC BY 4.0 | the record's own metadata, 2026-11-29 |
 | `hmc` · `ucddb` · `capslpdb` · `isleeps` · `isleeps2` · `anphy` · `surrey` | the seven corpora the EEG section above names | as that section states | CC BY 4.0 · Open Data Commons Attribution License v1.0 · CC0 1.0 | as that section states, 2026-11-24 |
-
-`dodh` and `dodo` are the two cohorts of ONE Zenodo record, which holds both. One row therefore
-carries two fit names, as `boashb` and `boaspsg` share a row above.
 
 **No licence of the 12 corpora blocks a fitted model from entering a bundle.** No row is
 non-commercial, no row is share-alike, and no row asks for a signed agreement. MIT is the one
@@ -527,20 +520,23 @@ the licence with its link, the paper and the change.
 
 ## The Klimbat stage network in ECGDex
 
-`ECGDex.html` inlines `ecg-klimbat-feature-net-v0.1.0-f16.json` since 2026-12-05. The file is the
-strap feature network of the Klimbat project, release `v0.1.0`: five fitted members, which the page
-averages. The file holds fitted weights and no recording.
+`ECGDex.html` inlines `ecg-klimbat-feature-net-v0.4.0-f16.json`. The file is the strap feature
+network of the Klimbat project, release `v0.4.0`: five fitted members, which the page averages. The
+file holds fitted weights and no recording. The page has carried this network since 2026-12-05, then
+from release `v0.1.0`. The manifest of release `v0.4.0` states the same SHA-256 for each of the five
+weight files, so the weights did not change and the file names the newer release. Since 2026-12-10
+the network is the one fitted stage model of the page.
 
 | artefact | source | identifier and version | licence | what this project did |
 |---|---|---|---|---|
-| `ecg-klimbat-feature-net-v0.1.0-f16.json` | Klimbat, the member `strap/feature-net`, five weight files | release `v0.1.0`; the file states the SHA-256 of each weight file, as the release manifest gives it | CC BY 4.0, © 2026 Michal Planicka | `tools/klimbat-seqnet-convert.mjs` checked each checksum, then stored each weight in half precision. Nothing was fitted again. |
+| `ecg-klimbat-feature-net-v0.4.0-f16.json` | Klimbat, the member `strap/feature-net`, five weight files | release `v0.4.0`; the file states the SHA-256 of each weight file, as the release manifest gives it | CC BY 4.0, © 2026 Michal Planicka | `tools/klimbat-seqnet-convert.mjs` checked each checksum, then stored each weight in half precision. Nothing was fitted again. |
 
 **The paper.** Planicka M. (2026). *Klimbat Heart: sleep staging from one ECG lead, fitted on open data only:
-a network, a chest-strap version and a closed-form stager.* Klimbat release `v0.1.0`. Zenodo, preprint,
-version 1. doi:10.5281/zenodo.24862580.
+a network, a chest-strap version and a closed-form stager.* Klimbat release `v0.4.0`. Zenodo, preprint,
+version 5. doi:10.5281/zenodo.25029908.
 
 **The release.** Planicka M. (2026). *Klimbat: small sleep stagers from open data (code, formulas and network
-weights)*, version 0.1.0. Zenodo, software. doi:10.5281/zenodo.24862630.
+weights)*, version 0.4.0. Zenodo, software. doi:10.5281/zenodo.25029926.
 
 **The change is stated, as CC BY 4.0 §3(a)(1)(B) asks.** The release stores 32-bit weights. The page
 stores each weight as the nearest half-precision number, which halves the file. The largest rounding
@@ -548,11 +544,10 @@ step is 4.9e-4 on one weight. `tests/ecgdex-stager-tests.mjs` holds the rounded 
 posteriors of the unrounded weights: the mean posterior stays within 2e-4 and no epoch changes its
 stage, on 680 epochs of four synthetic tables.
 
-**The fit corpora are twelve of the thirteen of the ECG section above.** The file names them in
-`source.fit_corpora`: every set of the formula's fit except `dodo`, the apnoea cohort of the Dreem
-Open Datasets. The group `ECGDex built-in stage network wiring` of `tests/dex-tests.js` holds that
-relation. So the corpus notice of the page answers for both artefacts, and this section adds no
-licence to the set above.
+**The fit corpora are the twelve of the ECG section above.** The file names them in
+`source.fit_corpora`, and the group `ECGDex built-in stage network wiring` of `tests/dex-tests.js`
+maps each of the twelve to its row. So the corpus notice of the page answers for this artefact, and
+this section adds no licence to the set above.
 
 **The notice travels with the bundle.** The footer of `ECGDex.html` names the network, the release,
 the licence with its link, the paper and the change.

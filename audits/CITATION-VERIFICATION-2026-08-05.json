@@ -1018,6 +1018,13 @@
       "verifiedOn": "2026-12-10",
       "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-09)"
     },
+    "10.5281/zenodo.25029908": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (preprint, Klimbat Heart, version 5)",
+      "verifiedOn": "2026-12-10",
+      "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-09)"
+    },
     "10.5281/zenodo.25029926": {
       "firstAuthor": "Planicka",
       "year": "2026",

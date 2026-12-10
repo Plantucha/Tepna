@@ -3352,119 +3352,24 @@
     };
   }
 
-  /* ── THE STAGE FORMULA, A SECOND STAGE SOURCE ───────────────────────────────────────────────────
-     OFF unless the reader turns it on. `stageSleep` above stays this node's answer, and this work
-     does not move that ceiling (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §1, and the hand-off's
-     own `SPEC.md` §2 item 3). This function is the whole of the formula path inside the engine: it
-     builds the 357 columns with `ECGFEAT.ecgLineInputs`, evaluates them with `DexStageFormula`, and
-     hands back the evaluator's per-epoch answer UNCHANGED.
+  /* ── THE REFUSAL POLICY OF THE STAGE NETWORK ────────────────────────────────────────────────────
+     `stageSleep` above is this node's answer. The built-in stage network (`ecgdex-stager.js`) is a
+     second series, and this node rules when one of its epochs names no stage.
 
-     IT MAPS NO CLASS ONTO THE RULE STAGER'S VOCABULARY. The formula names four classes — wake,
-     light, deep and REM — and renaming `light` to `N2` would claim a distinction that nobody
-     fitted. The two hypnograms are two series, never one series from two engines. They do not even
-     share an epoch width: the rule stager works at 300 s and the formula at 30 s.
+     §∅ — THE REFUSAL POLICY IS THE NODE'S, not the engine's: @kestrel ruled the two thresholds for
+     this node (board #10180), and `tests/vectors/ecgdex-stage-model.json` holds the same numbers,
+     so the test reads the ruling and not a retyped copy of it.
 
-     THE MODEL IS DATA. The page carries one model file as an inlined JSON block, and a reader may
-     drop another one of the same schema; no coefficient is written in code, so a better model later
-     is a new file and no new code.
-
-     §∅ — an epoch the evaluator refused carries `stage: null` and the evaluator's own reason. This
-     function invents no stage for it and drops no epoch. THE REFUSAL POLICY IS THE NODE'S, not the
-     engine's: @kestrel ruled the two thresholds for this node (board #10180), and
-     `tests/vectors/ecgdex-stage-model.json` holds the same numbers, so the test reads the ruling and
-     not a retyped copy of it. */
+     The fitted formula that this policy first served left this node on 2026-12-10
+     (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4c-1). No formula path is parked here. */
   const ECG_STAGE_EPOCH_S = 30;
   const ECG_STAGE_POLICY = {
     /* Half or more of the 155 `ecg.` columns unmeasured and the epoch names no stage. */
     epoch: { prefix: 'ecg.', threshold: 0.5, reason: 'ecg-unmeasured' },
     /* A night with no beat block at all names the night. An ABSENT EFFORT BLOCK IS NOT HERE ON
-       PURPOSE: that is a device without the signal, and the formula was fitted with such nights. */
+       PURPOSE: that is a device without the signal, and the network reads the beat block alone. */
     night: [{ prefix: 'ecg.', reason: 'no-beat-block' }]
   };
-
-  /* `beats` is `analyze().stageBeats`; `resp` is `strapEffort(...)` or null. `spanSec` is the span
-     the beats cover, which is what sets the epoch count — never the file's nominal duration, because
-     a truncated import holds fewer epochs than its header claims. */
-  function ecgFormulaStages(model, beats, resp, spanSec) {
-    /* RESOLVED AT CALL TIME AND GUARDED. Neither module is a spine file, and a bare reference to one
-       the page did not load is a `ReferenceError` at evaluation rather than a refusal a reader can
-       read. The guard is NOT a silent disablement: both arms below refuse by name. */
-    const S = typeof DexStageFormula !== 'undefined' ? DexStageFormula : null,
-      F = typeof ECGFEAT !== 'undefined' ? ECGFEAT : null;
-    /* EVERY PRECONDITION REFUSES BY NAME. A reader who sees no hypnogram reads why, and no branch
-       answers an empty series. */
-    if (!S) return { err: 'the stage evaluator (stage-formula.js) did not load' };
-    if (!F) return { err: 'the stage feature block (ecgdex-stage-features.js) did not load' };
-    if (!model) return { err: 'no stage model file: give the page one, or the page carries none' };
-    if (model.schema !== S.SCHEMA) return { err: 'the file is not a ' + S.SCHEMA + ' model (its schema reads ' + (model.schema || 'nothing') + ')' };
-    if (!beats || !beats.t || !beats.t.length) return { err: 'the night holds no beat series to score' };
-    if (!(spanSec > 0)) return { err: 'the beats carry no measured span, so the epoch count is unknown' };
-    const nEpochs = Math.floor(spanSec / ECG_STAGE_EPOCH_S);
-    if (nEpochs < 1) return { err: 'the recording is shorter than one ' + ECG_STAGE_EPOCH_S + ' s epoch' };
-    if (S.hasSecondPass(model) && nEpochs < S.SECOND_PASS_REACH) {
-      return {
-        err:
-          'the model ' +
-          (model.id || 'unnamed') +
-          ' scores a second pass that reads up to ' +
-          S.SECOND_PASS_REACH +
-          ' epochs away, and this recording holds ' +
-          nEpochs +
-          '. Give it the whole night, or score with a one-pass model'
-      };
-    }
-    let X;
-    try {
-      X = F.ecgLineInputs({ nEpochs: nEpochs, signals: { ecg: beats, resp: resp || null } });
-    } catch (e) {
-      return { err: 'the feature block refused the night: ' + ((e && e.message) || String(e)) };
-    }
-    if (!X || X.k !== (model.inputs && model.inputs.names ? model.inputs.names.length : -1)) {
-      /* §∅ — A COUNT THAT WAS NEVER TAKEN IS NOT A COUNT OF ZERO, not even inside a refusal
-         message. A block that returned nothing has no column count, and a design that names no
-         inputs has no length; `|| 0` would tell the reader "it built 0 columns" when the truth is
-         that it built none that this code could read. Both arms therefore say `absent`. */
-      const built = X && Number.isFinite(X.k) ? X.k : 'absent',
-        wanted = model.inputs && model.inputs.names ? model.inputs.names.length : 'absent';
-      return { err: 'the block built ' + built + ' columns and the model reads ' + wanted };
-    }
-    let out;
-    try {
-      out = S.stages(model, X, ECG_STAGE_POLICY);
-    } catch (e) {
-      /* The evaluator's refusals are named, and the message is the reader's. A throw here is a model
-         the page cannot evaluate, never a night it cannot score. */
-      return { err: 'the evaluator refused the model: ' + ((e && e.message) || String(e)) };
-    }
-    return {
-      /* WHICH ENGINE READ THE FILE, on the answer itself, exactly as EEGDex publishes it. */
-      engine: 'formula',
-      id: out.id,
-      classes: out.classes,
-      epochs: out.epochs,
-      scored: out.scored,
-      refused: out.refused,
-      nEpochs: nEpochs,
-      epochSec: ECG_STAGE_EPOCH_S,
-      /* Whether the effort block carried anything, so a surface can say "no breathing series" rather
-         than leave a reader to infer it from a slightly worse hypnogram. */
-      /* §∅ — AND HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL. A window with one absent sample is
-         refused rather than filled, so every column the block publishes sits on a wholly measured
-         window. `windowCoverage` names the epochs it measured and the windows it refused for an
-         absent sample, with the share those refused windows held. An absent block answers null, and
-         so does a window that measured no epoch. */
-      effort: resp
-        ? {
-            axis: resp.axis,
-            fs: resp.fs,
-            bins: resp.bins,
-            binsMeasured: resp.binsMeasured,
-            windowCoverage: F.respCoverageSummary(X.coverage ? X.coverage.resp : null)
-          }
-        : null,
-      modelSha16: (model.source && model.source.sha256_16) || null
-    };
-  }
 
   // ════════════════════════════════════════════════════════════════════════
   //  GANGLIOR EVENTS — emit canonical bus events.
@@ -7310,11 +7215,10 @@
     // Additive (contract rule: new data via a NEW field, never by changing an existing shape) —
     // the staging rules and the motion index are now gateable in their own right.
     stageSleep,
-    /* The formula path and its two inputs' builder. `ECG_STAGE_POLICY` is exported because the test
+    /* The effort series and the refusal policy of the stage network. `ECG_STAGE_POLICY` is exported because the test
        holds it against @kestrel's ruled numbers in `tests/vectors/ecgdex-stage-model.json`, and a
        policy no test can read is a policy nobody checked. */
     strapEffort,
-    ecgFormulaStages,
     ECG_STAGE_POLICY,
     ECG_STAGE_EPOCH_S,
     /* Additive, same reason the three above give: the stage emitter was PSEUDO-TESTED — reachable

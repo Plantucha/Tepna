@@ -190,7 +190,8 @@ Dex (board entry #14561).
 | KL-4a | OxyDex | the oximeter feature network | the fitted stage formula with its switch, and the control net that a reader loaded | built |
 | KL-4b-1 | EEGDex, the page | the small net | the engine switch, the inlined formula block, and a dropped formula file | built |
 | KL-4b-2 | EEGDex, the engine | the small net | the formula path of the DSP, the base model, the two-pass formula, their tests and tools | built |
-| KL-4c | ECGDex | the strap feature network | the fitted stage formula; the rule stager only after its consumers are read | open |
+| KL-4c-1 | ECGDex, the fitted models | the strap feature network at release v0.4.0 | the fitted stage formula, its two model files, its card and its tests | built |
+| KL-4c-2 | ECGDex, the rule stager | not decided: the rule stager is the answer of the node today | the rule stager, only after a posted proposal | open |
 
 ### What the last release changes
 
@@ -297,6 +298,29 @@ Decisions (board #14593):
       short recording is a new unit, and no unit of this brief holds it.
 - [ ] `EEGDex.src.html` still loads `stage-formula.js`. It leaves that page when the prepared input
       has a home outside the formula engine. KL-4c decides that for ECGDex first.
+
+### KL-4c-1 — what shipped
+
+- [x] The fitted stage formula left ECGDex: the card with its switch, the model block, the app code
+      and `ecgFormulaStages` in the DSP.
+- [x] The two formula model files left the repository. The parity group and the wiring group of the
+      formula left the suite.
+- [x] The built-in network file names release v0.4.0. The weights did not change: the converted
+      file differs from the v0.1.0 file in the id and the release tag only.
+- [x] ECGDex loads `stage-formula.js` no more. The file stays, because `eegdex-stage-model.js`
+      delegates the prepared input to it.
+- [x] The corpus notice of the page names the twelve corpora of the network. The apnoea cohort of
+      one record left the notice, because only the formula read it.
+- [x] The refusal policy stays in the DSP, and the network takes it from there.
+
+### Open after KL-4c-1
+
+- [ ] KL-4c-2. The rule stager `stageSleep` is the answer of the node. It feeds the hypnogram card,
+      the stage minute chips, `sleepStages` in the node-export, `hypno-export.js` and two tools.
+      The network scores after the analysis, and it publishes a strip and no stage amount. A
+      proposal on the board comes before any change.
+- [ ] `ECGDSP.strapEffort` has no reader on the page now, because the network reads the beat block
+      alone. A later unit decides if the chest effort series stays.
 
 ## Rules for all three units
 
