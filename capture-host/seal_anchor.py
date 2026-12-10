@@ -377,13 +377,13 @@ def read(seal_path: str, seal_sha: str) -> dict[str, Any] | None:
 
 
 def _sha256_file(path: str) -> str:
-    """The seal's own digest, streamed. `seal_audit.sha256_file` is the sibling; neither imports the
-    other, because the audit imports THIS module and a cycle would break both."""
-    h = hashlib.sha256()
+    """The seal's own digest, streamed at constant memory. `hashlib.file_digest` owns the read loop,
+    because a hand-written sentinel loop becomes a loop that never ends under the mutation gate: two
+    mutants of the sentinel form this call replaced read UNDECIDED, which is unmeasured and not killed (measured on this
+    file, 2026-12-10). `seal_audit.sha256_file` carries the same note and the same call; neither module
+    imports the other, because the audit imports THIS one and a cycle would break both."""
     with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+        return hashlib.file_digest(fh, "sha256").hexdigest()
 
 
 def main(argv: list[str]) -> int:
