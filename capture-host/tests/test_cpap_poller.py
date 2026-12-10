@@ -9,6 +9,7 @@ import asyncio
 import datetime as dt
 import os
 import sys
+import threading
 
 import pytest
 
@@ -717,6 +718,46 @@ def test_the_completion_hook_sees_every_outcome_including_the_error_path(tmp_pat
         assert seen, f"the hook never fired on the {want} path"
         assert seen[-1]["state"] == want
         capture._STOP.clear()
+
+
+def test_the_completion_hook_RUNS_OFF_THE_LOOPS_OWN_THREAD(tmp_path, monkeypatch):
+    """The consumer walks the card mirror and reads whole files, so it must not hold the loop.
+
+    Measured on the capture box: the stall sampler filed a 537.7 ms and a 586.2 ms stall on two
+    nights, and both stacks named `write_companions` under THIS hook (residue row
+    `2026-12-10-the-cpap-companion-write-holds-the-loop-over-the-sampler-bar`). The thread ident
+    IS the promise: a consumer on the loop's own thread blocks every other callback for as long
+    as it reads, and the only instrument that names the location is the sampler at 500 ms.
+    """
+    here = threading.get_ident()
+    seen = []
+
+    root = tmp_path / "run"
+    root.mkdir()
+    spy = _Spy()
+    spy.install(monkeypatch, harvest=None)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 2)
+    _run(
+        capture._cpap_loop(
+            13,
+            "prof",
+            "http://card",
+            str(root),
+            900,
+            30,
+            2,
+            lambda **kw: capture.STATUS.setdefault("cpap", {}).update(kw),
+            None,
+            str(root),
+            None,
+            end_debounce_s=600.0,
+            on_complete=lambda _res: seen.append(threading.get_ident()),
+        )
+    )
+    capture._STOP.clear()
+    assert seen, "the hook never fired, so the thread claim rests on nothing"
+    assert seen[0] != here, "the consumer ran on the loop's own thread"
 
 
 def test_NO_HOOK_ATTACHED_is_a_supported_state_not_an_incidental_one(tmp_path, monkeypatch):

@@ -13349,13 +13349,17 @@ async def _cpap_loop(
     # without the brief would have wired it.
     end_source = "standby_hysteresis"
 
-    def _fire(result):
+    async def _fire(result):
         """Hand one harvest OUTCOME to the completion consumer. Never raises: the hook is a consumer,
         not a participant, and the files are already on disk by the time it runs."""
         if on_complete is None:
             return
         try:
-            on_complete(result)
+            # OFF THE LOOP. The consumer walks the card mirror and reads whole files, so it
+            # held the loop for 537.7 ms and 586.2 ms on two nights — the stall sampler filed both
+            # (row 2026-12-10-the-cpap-companion-write-holds-the-loop-over-the-sampler-bar). A
+            # thread keeps the ORDER (this coroutine still waits) and frees the loop meanwhile.
+            await asyncio.to_thread(on_complete, result)
         except Exception:  # noqa: BLE001
             log.exception("cpap on_complete hook failed; the harvest itself is unaffected")
 
@@ -13502,7 +13506,7 @@ async def _cpap_loop(
                     profile,
                     guard,
                 )
-                _fire(
+                await _fire(
                     {
                         "state": "error",
                         "detail": f"Wi-Fi profile {profile!r} would not come up safely",
@@ -13555,7 +13559,7 @@ async def _cpap_loop(
             # The card was NOT consulted — `ez.listing()` raised before the walk could complete, so
             # there is no `res` and `barren` was never evaluated. A completed walk that found nothing
             # and a walk that never happened are different facts to a reconciliation.
-            _fire(
+            await _fire(
                 {
                     "state": "error",
                     "detail": repr(e)[:200],
@@ -13666,7 +13670,7 @@ async def _cpap_loop(
         # night goes missing, while believing it heard about all of them. Caught by this hook's own
         # test, which is the only reason the claim did not ship. It is the same shape as the defect
         # that branch records: a promise kept in prose, honoured on one branch of two.
-        _fire(
+        await _fire(
             dict(
                 res,
                 consulted=True,
