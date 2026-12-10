@@ -167,7 +167,10 @@ def convert(path: str, tz_offset_min: int = 0) -> dict:
         out["warnings"].append("no PMD frames found — header stamp unreadable or file truncated")
         return out
     meas = frames[0][1]
-    out["meas"] = pmd.MEAS_NAME.get(meas, hex(meas))
+    # `find_frames` only ever reports a meas it took from `MEAS_NAME`, so there is no unknown id to name
+    # here. A `.get` default dressed the impossible case in a hex string no consumer reads; a KeyError
+    # would at least be the truth. The diff-scoped mutation gate named the dead default on PR 7613.
+    out["meas"] = pmd.MEAS_NAME[meas]
     fs = hdr["fs"] or pmd.SAMPLE_HZ.get(meas)
     # The REPORT carries where the factor came from, beside the factor. This tool is how a stored `.rec`
     # becomes PSL rows, so it is the one place a later byte-diff can read our rule and the range it used.
