@@ -188,7 +188,8 @@ Dex (board entry #14561).
 | unit | Dex | stays | goes | state |
 |---|---|---|---|---|
 | KL-4a | OxyDex | the oximeter feature network | the fitted stage formula with its switch, and the control net that a reader loaded | built |
-| KL-4b | EEGDex | the small net | the base model and the two-pass formula | open |
+| KL-4b-1 | EEGDex, the page | the small net | the engine switch, the inlined formula block, and a dropped formula file | built |
+| KL-4b-2 | EEGDex, the engine | the small net | the formula path of the DSP, the base model, the two-pass formula, their tests and tools | open |
 | KL-4c | ECGDex | the strap feature network | the fitted stage formula; the rule stager only after its consumers are read | open |
 
 ### What the last release changes
@@ -232,6 +233,36 @@ notice names.
 5. **`stage-formula.js` stays in the repository.** Other Dexes load it until KL-4b and KL-4c.
 6. **The reference of the parity vector stays as written.** The reference posteriors came from the
    network code of release `v0.1.0`, and the weights are the same bytes.
+
+### KL-4b — why two pull requests
+
+The net is not separable from the modules of the formula, measured on 2026-12-10:
+
+- `eegdex-stage-net.js` calls `prepare`, `stages` and `rows` of `eegdex-stage-model.js`.
+- 27 groups of `tests/dex-tests.js` name the formula.
+- 4 tools read a formula file.
+
+So KL-4b-1 changes what a reader meets, and KL-4b-2 changes the engine. Rejected: one pull request
+for both, because it is too wide to review and the goldens move in it. Rejected: the page only,
+because the formula would stay in the engine.
+
+### KL-4b-1 — what shipped
+
+- [x] `EEGDex.src.html` has no engine control and no formula model block. The note says that one
+      fitted model ships in the page, and it names release `v0.4.0`.
+- [x] `eegdex-app.js` holds one built-in model. A dropped net file still wins for its night. The page
+      refuses a dropped file of the formula schema by name, and the refusal says that the formula left.
+- [x] The net file did not change. The manifest of release `v0.4.0` states the same SHA-256 for the
+      weight file of `eeg/small-net` as the manifest of `v0.1.0`.
+- [x] `THIRD-PARTY.md` and the citation ledger name release `v0.4.0` and version 5 of the paper.
+- [x] Tests: the page has no engine control and no formula block, with a control that the scan finds
+      the block of the net. The app harness holds the refusal of a formula file.
+
+### Open after KL-4b-1
+
+- [ ] KL-4b-2. The page still loads `stage-formula.js` and `eegdex-stage-model.js`, because the
+      evaluator of the net calls three functions of the second. The DSP still evaluates a formula
+      file that a tool hands it. Decision 4 of KL-3 still holds: the fixtures score with the formula.
 
 ## Rules for all three units
 
