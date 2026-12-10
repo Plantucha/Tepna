@@ -17,9 +17,10 @@ the choice, the rejected options, the measurements and the decisions.
 3. **KL-3 EEGDex.** Built. The page loads with the fitted net, which is the Klimbat `eeg/small-net`
    at its declared rounding. Branch `claude/kl3-ptr`, worktree `wt-kl3-ptr`.
 
-4. **KL-4 (Finch, 2026-12-10).** One stager per Dex, at release `v0.4.0`. KL-4a OxyDex is built:
-   branch `claude/kl4a-oxy-one-stager-fnc`, worktree `wt-kl4a-fnc`, trailer `Fleet-Session: Finch`.
-   KL-4b EEGDex and KL-4c ECGDex are open. The plan is board entry #14561.
+4. **KL-4 (Finch, 2026-12-10).** One stager per Dex, at release `v0.4.0`. KL-4a OxyDex merged.
+   KL-4b-1, the EEGDex page, is built: branch `claude/kl4b-eeg-one-stager-fnc`, worktree
+   `wt-kl4b-fnc`, trailer `Fleet-Session: Finch`. KL-4b-2, the EEGDex engine, and KL-4c ECGDex are
+   open. The plan is board entry #14561, and the split of KL-4b is board entry #14576.
 
 ## Rules
 
@@ -33,9 +34,9 @@ the choice, the rejected options, the measurements and the decisions.
 
 ## Stopping point
 
-KL-1 and KL-2 merged. KL-3 is built and gated. Next step: land its draft PR through the queue, then
-remove the worktree. No unit of the brief is open after that. The open items of each unit are in the
-brief.
+KL-1, KL-2, KL-3 and KL-4a merged. KL-4b-1 is built and gated. Next step: land its draft PR through
+the queue, then remove the worktree. Then build KL-4b-2 and KL-4c. The open items of each unit are in
+the brief.
 
 ## Open questions
 

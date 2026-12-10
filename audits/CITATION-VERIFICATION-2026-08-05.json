@@ -1024,6 +1024,13 @@
       "container": "Zenodo (software, Klimbat release v0.4.0)",
       "verifiedOn": "2026-12-10",
       "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-09)"
+    },
+    "10.5281/zenodo.25029887": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (preprint, Klimbat EEG, version 5)",
+      "verifiedOn": "2026-12-10",
+      "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-09)"
     }
   },
   "_aliasPolicy": "authorAliases: additional spellings that are CORRECT for this DOI. Needed because a Crossref surname can be a corporate name, a differently-spaced surname, or absent entirely; without them a correct citation reds and the noise buries a real finding (CITATION-ATTRIBUTION-FOLLOWUPS §3, constraint 1). EVERY entry carrying authorAliases MUST also carry aliasSource, because the two kinds are not the same evidential class: \"crossref-variant\" = the alias is a spelling or short form of the author Crossref actually recorded, so the check still rests on Crossref; \"from-paper\" = Crossref carries NO author for this record and the name was read off the paper itself, which is mildly circular (the citation being checked supplied the answer) and is therefore marked rather than hidden. Gate-enforced by tests/dex-tests.js group citation-ledger.",

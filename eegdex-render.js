@@ -314,7 +314,7 @@
      reader can check the strip against the release. The key is the model id AND the lab pin, so a
      file that carries the id over other weights gets no release name. The record behind the entry is
      tests/vectors/eegdex-klimbat-small-net.json: every weight equal after rounding to 6 significant
-     digits. The release manifest of Klimbat v0.1.0 to v0.3.0 states the file digest. */
+     digits. The release manifest of Klimbat v0.1.0 to v0.4.0 states the file digest. */
   var RELEASED = {
     'eeg-net-f6g-mix-2026-11-28|e88c37c57400bbe1': { name: 'Klimbat eeg-small-net', fileSha16: '2139b6f9cea09149' }
   };

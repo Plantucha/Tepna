@@ -372,19 +372,20 @@ model files.
 ## The Klimbat small network in EEGDex
 
 `EEGDex.html` inlines `eeg-stage-net-p88-2026-11-28.json` since 2026-11-28, and it loads with that
-net since 2026-12-05. The Klimbat project offers the same network in its release `v0.1.0`, as the
-member `eeg/small-net`.
+net since 2026-12-05. Since 2026-12-10 the net is the one stage model of the page. The Klimbat project
+offers the same network in its release `v0.4.0`, as the member `eeg/small-net`. The manifest of that
+release states the same SHA-256 for the weight file as the manifest of release `v0.1.0`.
 
 | artefact | source | identifier and version | licence | what this project did |
 |---|---|---|---|---|
-| `eeg-stage-net-p88-2026-11-28.json` | Klimbat, the member `eeg/small-net`, one weight file of three nets | release `v0.1.0`; `tests/vectors/eegdex-klimbat-small-net.json` states the SHA-256 of the weight file, as the release manifest gives it | CC BY 4.0 in the release, © 2026 Michal Planicka; Apache-2.0 in this repository, from the same author | It compared the two files, number for number, and it changed no byte of the file in this repository. |
+| `eeg-stage-net-p88-2026-11-28.json` | Klimbat, the member `eeg/small-net`, one weight file of three nets | release `v0.4.0`; `tests/vectors/eegdex-klimbat-small-net.json` states the SHA-256 of the weight file, as the release manifest gives it | CC BY 4.0 in the release, © 2026 Michal Planicka; Apache-2.0 in this repository, from the same author | It compared the two files, number for number, and it changed no byte of the file in this repository. |
 
 **The paper.** Planicka M. (2026). *Klimbat EEG: sleep staging from one EEG channel, fitted on open data
 only: a small network, a stager that is a coefficient table, and what an unseen clinic calls deep
-sleep.* Klimbat release `v0.1.0`. Zenodo, preprint, version 1. doi:10.5281/zenodo.24862551.
+sleep.* Klimbat release `v0.4.0`. Zenodo, preprint, version 5. doi:10.5281/zenodo.25029887.
 
 **The release.** Planicka M. (2026). *Klimbat: small sleep stagers from open data (code, formulas and network
-weights)*, version 0.1.0. Zenodo, software. doi:10.5281/zenodo.24862630.
+weights)*, version 0.4.0. Zenodo, software. doi:10.5281/zenodo.25029926.
 
 **The comparison, measured on 2026-12-05.** Each file holds 32 tensors, and every shape is equal.
 The 76 standardisation numbers are bit-equal. 13,956 of 13,956 weights equal the release weight
