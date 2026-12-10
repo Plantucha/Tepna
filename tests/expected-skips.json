@@ -106,7 +106,6 @@
       "OxyDex ceiling — no ceiling until the window after a gap holds 60 measured samples :: env.computeCeilingBaselineArr available",
       "OxyDex profile · an unentered setting or unmeasured term is not a number :: oxydex-profile co-loaded with its realm accessor",
       "OxyDex spike timeline — the desaturation dots read the STAMPED events (§∅) :: render-harness spikeTimeline wired (env.OxySpikeTimeline)",
-      "OxyDex stage formula — the evaluator reproduces the fit, and absence stays null :: the feature columns are main’s own",
       "PAT ECG axis — every caller DECLARES which axis it times R peaks on (2026-11-25) :: tool texts readable from source",
       "PAT ECG axis — how many tools still time R peaks on a private whole-file fs (2026-09-26) :: tool texts readable from source",
       "PAT ECG counter axis — a whole-file fs is not the H10 sample clock (2026-09-26) :: PatStrict/ECGDSP not in env (browser lane — .mjs tool)",
