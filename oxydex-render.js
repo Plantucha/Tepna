@@ -3344,47 +3344,14 @@ function _oxyBadgeById(id) {
   var d = window.MetricRegistry.entry(window.OXY_REGISTRY, id);
   return window.MetricRegistry.badge(d.evidence, d.cite);
 }
-/* The fitted stage formula's section. Empty string while the switch is off, which is every render
-   until a reader chooses the non-default option; the stager module computes the answer once per
-   night and caches it there. Every refusal names itself, so a reader who sees no strip reads why. */
-function oxyStageFormulaSection(n) {
-  if (typeof window === 'undefined' || !window._oxyStageFormulaOn || !window.OxyDexStager) return '';
-  var out = null;
-  try {
-    out = window.OxyDexStager.formulaForNight(n);
-  } catch (e) {
-    out = { err: (e && e.message) || String(e) };
-  }
-  if (!out) return '';
-  var h = '<div class="sec-section" data-tier="secondary"><div class="sec-label">Fitted Stage Formula ' + '<span class="cite-note">(30 s epochs · scored after the night · research aid)</span></div>';
-  if (out.err) {
-    return h + '<div class="cite-note">not scored — ' + escHTML(out.err) + '</div></div>';
-  }
-  /* §🎫 — THE BADGE SITS ON THE SERIES. `stageFormula` is the registry id, and the grade is the
-     node's own fact in oxydex-registry.js. */
-  h +=
-    '<div class="cite-note">' +
-    _oxyBadgeById('stageFormula') +
-    'model <code>' +
-    escHTML(String(out.id || 'unnamed')) +
-    '</code>' +
-    (out.modelSha16 ? ' · file ' + escHTML(String(out.modelSha16)) : '') +
-    '</div>';
-  h += window.OxyDexStager.formulaSvg(out.epochs, out.classes, 640, 56);
-  /* THE TALLY IS EPOCHS AND NEVER MINUTES, and a refusal names its first reason rather than leaving
-     a reader to infer one from a shorter strip. */
-  var firstReason = null;
-  for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
-  h += '<div class="cite-note">' + out.scored + ' of ' + out.nEpochs + ' epochs scored · ' + out.refused + ' refused' + (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') + '</div>';
-  h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
-  return h + '</div>';
-}
-/* THE BUILT-IN NETWORK'S SECTION — the node's default stage source
-   (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-1). The stager scores a night in the
-   background, one member a tick, so this function never runs the network: it draws what the night
-   already holds, or a line that says the night is being scored, and the stager calls back to
-   redraw this one slot. NO STAGE MINUTES and no stage share, for the reason the formula's section
-   gives: the deep amount is not validated on this device. */
+/* THE BUILT-IN NETWORK'S SECTION — the node's one stage source
+   (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, units KL-1 and KL-4a). The stager scores a night in
+   the background, one member a tick, so this function never runs the network: it draws what the
+   night already holds, or a line that says the night is being scored, and the stager calls back to
+   redraw this one slot. Every refusal names itself, so a reader who sees no strip reads why.
+   NO STAGE MINUTES and no stage share (@kestrel, board #10184 item 3): the deep amount is not
+   validated on this device, so the strip shows WHERE the network places each class and the tally
+   counts EPOCHS. */
 function oxyStageNetInner(n) {
   var out = window.OxyDexStager.netPeek(n);
   var h = '<div class="sec-label">Sleep Stages — built-in network ' + '<span class="cite-note">(30 s epochs · scored after the night · research aid)</span></div>';
@@ -3400,7 +3367,7 @@ function oxyStageNetInner(n) {
     (out.release ? ' · ' + escHTML(String(out.release)) : '') +
     (out.licence ? ' · weights ' + escHTML(String(out.licence)) : '') +
     '</div>';
-  h += window.OxyDexStager.formulaSvg(out.epochs, out.classes, 640, 56, 'built-in stage network strip');
+  h += window.OxyDexStager.stageStripSvg(out.epochs, out.classes, 640, 56, 'built-in stage network strip');
   var firstReason = null;
   for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
   h += '<div class="cite-note">' + out.scored + ' of ' + out.nEpochs + ' epochs scored · ' + out.refused + ' refused' + (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') + '</div>';
@@ -3996,109 +3963,11 @@ function nightDetail(n, idx) {
       '</div>';
     html += '</div>'; // /.sec-section secondary
   }
-  /* ── THE BUILT-IN NETWORK, THE DEFAULT STAGE SOURCE ───────────────────────────────────────────
-     Drawn for every night with no action from the reader. The two sections below are unchanged: the
-     control net appears once a reader loads a weights file, and the fitted formula once they choose
-     it on the switch. Three sources, three sections, and none is drawn into another's. */
+  /* ── THE BUILT-IN NETWORK, THE ONE STAGE SOURCE ───────────────────────────────────────────────
+     Drawn for every night with no action from the reader. This node carried two more sources until
+     unit KL-4a (a loaded control net and a fitted formula behind a switch); both are gone, so one
+     section answers the stage question and no second strip can disagree with it. */
   html += oxyStageNetSection(n, idx);
-  // Sleep Stages — the control stager (oxydex-stager.js): shown only once a weights file is loaded.
-  // The label says what it is; the file's own provenance (tag, fold, inner-validation κ) rides the card.
-  if (n.stager && n.stager.stages && n.stager.stages.length) {
-    var st = n.stager,
-      sm = st.minutes || {},
-      sModel = st.model || {};
-    var sProv = (sModel.tag || 'weights') + (sModel.fold != null ? ' · fold ' + sModel.fold : '') + (sModel.random ? ' · RANDOM weights' : '');
-    /* M6 (qwen lead triage) — THE κ IS A MEASUREMENT AND IT CARRIES A BADGE. The words "control
-       model — not shipped" are prose: they say where the number came from, and they say nothing
-       about how far a reader may trust it, which is what the ladder states. The badge beside the
-       confidence note below renders only when both `st.confidence` and HypnoExport are present, so
-       on a weights file that carries a κ and no per-epoch posterior this line was the one number
-       on the card with no grade at all. `experimental` is what every stager entry in
-       oxydex-registry.js already declares, and the cite says what the κ measured. The tag and the
-       fold index stay bare: they name WHICH file and WHICH split, as `date` and `source` do, and
-       the ratified meta list keeps that kind of token unbadged. */
-    var sKappa =
-      sModel.innerValKappa == null
-        ? ''
-        : ' · ' +
-          _ntBadge(
-            'experimental',
-            'Inner-validation Cohen κ as the loaded weights file reports it — the control net graded itself on a held-out fold of its own fitting data. Nothing here re-measured it, and no scorer scored this night.'
-          ) +
-          'inner-val κ ' +
-          Number(sModel.innerValKappa).toFixed(3);
-    html += '<div class="sec-section" data-tier="secondary">';
-    html += '<div class="sec-label">Sleep Stages <span class="cite-note">(control model — not shipped · ' + escHTML(sProv) + sKappa + ' · motion absent)</span></div>';
-    html += typeof window !== 'undefined' && window.OxyDexStager ? window.OxyDexStager.hypnogramSvg(st.stages, 640, 56) : '';
-    // Per-epoch confidence (hypno-export.js): the posterior of the stage each bar shows — darker = surer.
-    if (st.confidence && st.meanConfidence != null && typeof window !== 'undefined' && window.HypnoExport) {
-      html += window.HypnoExport.confidenceSvg(st.confidence, 640, 10);
-      html +=
-        '<div class="cite-note hx-note">' +
-        _ntBadge('experimental', '') +
-        " Confidence (the model's probability for the stage shown): mean " +
-        Math.round(st.meanConfidence * 100) +
-        ' % · ' +
-        st.lowConfidencePct.toFixed(1) +
-        ' % of epochs below ' +
-        Math.round(window.HypnoExport.LOW_CONFIDENCE * 100) +
-        ' % · not calibrated against a scorer</div>';
-    }
-    html +=
-      '<div class="hx-row"><button type="button" class="hx-btn" data-act="hypnoExport" data-fmt="json" data-night="' +
-      escHTML(n.key || '') +
-      '">⬇ Hypnogram (JSON)</button>' +
-      (n.t0Ms != null
-        ? '<button type="button" class="hx-btn" data-act="hypnoExport" data-fmt="csv" data-night="' + escHTML(n.key || '') + '">⬇ CSV for a CPAP viewer</button>'
-        : '<span class="cite-note">CSV needs the recording start time</span>') +
-      '</div>';
-    html +=
-      '<div class="grid">' +
-      metric('Wake', sm.wake != null ? Math.round(sm.wake) : '—', 'min', '', 'secondary', 'data-key="d_stager_wake"') +
-      metric('Light', sm.light != null ? Math.round(sm.light) : '—', 'min', '', 'secondary', 'data-key="d_stager_light"') +
-      metric('Deep', sm.deep != null ? Math.round(sm.deep) : '—', 'min', '', 'secondary', 'data-key="d_stager_deep"') +
-      metric('REM', sm.rem != null ? Math.round(sm.rem) : '—', 'min', '', 'secondary', 'data-key="d_stager_rem"') +
-      metric('Epochs', st.nEpochs, '× 30 s', '', 'secondary', 'data-key="d_stager_epochs"') +
-      '</div>';
-    /* THE FOUR MINUTE FIGURES NAME THEIR POPULATION (Shrike report 365). The decoder answers every
-       epoch, so the minutes count every epoch; the node's own epoch rule would publish fewer. The
-       two non-control sections print the same tally, and this card printed none. */
-    if (st.scored != null)
-      html +=
-        '<div class="cite-note">' +
-        st.scored +
-        ' of ' +
-        st.nEpochs +
-        ' epochs scored · ' +
-        st.refused +
-        ' refused' +
-        (st.refused && st.refusedReason ? ' (' + escHTML(st.refusedReason) + ')' : '') +
-        ' · the minutes count every decoded epoch</div>';
-    html += '</div>'; // /.sec-section secondary
-  } else if (n.stager && n.stager.refusedReason && n.stager.minutesBasis === 'refused') {
-    /* A NIGHT RULE OF THE NODE REFUSED THE WHOLE NIGHT, and the card says which rule. Without this
-       branch the refusal drew no section at all, and an absent card states nothing. */
-    html +=
-      '<div class="sec-section" data-tier="secondary"><div class="sec-label">Sleep Stages <span class="cite-note">not staged — ' +
-      escHTML(n.stager.refusedReason) +
-      ' (' +
-      n.stager.nEpochs +
-      ' epochs refused)</span></div></div>';
-  } else if (n.stagerError) {
-    html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Sleep Stages <span class="cite-note">not staged — ' + escHTML(n.stagerError) + '</span></div></div>';
-  }
-  /* ── THE FITTED STAGE FORMULA, OFF BY DEFAULT ─────────────────────────────────────────────────
-     A SECOND stage source (oxydex-stager.js; `briefs/OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF.md` §3b).
-     The control-net section above is unaffected by this one: a reader who never touches the switch
-     in the stager zone renders nothing here, because `_oxyStageFormulaOn` is false until the markup's
-     own non-default option is chosen. The two hypnograms are two series and neither is drawn into
-     the other's section.
-
-     NO STAGE MINUTES (@kestrel, board #10184 item 3). The strip shows WHERE the formula places each
-     class and the tally counts EPOCHS; no surface here carries a stage minute count or a stage
-     share. The control-net section above does publish stage minutes and is not what that rule
-     governs. */
-  html += oxyStageFormulaSection(n);
   /* GATE THE SECTION ON THE SECTION, THE TILE ON THE TILE (DEEP-AUDIT-V §2.3 F22).
      This was `if (n.cross && n.cross.crcIdx != null)`, which was harmless only because the DSP could
      never emit a null `crcIdx` — it emitted an un-computed 0 instead. Now that it correctly emits null

@@ -9,7 +9,11 @@
  *
  * Usage:
  *   node tools/klimbat-seqnet-convert.mjs --weights <folder with MANIFEST.json> --member oximeter/feature-net \
- *        --id <model id> --storage f16|f32 --out <file.json>
+ *        --id <model id> --storage f16|f32 --release v0.4.0 --out <file.json>
+ *
+ * `--release` is the tag of the Klimbat release whose `MANIFEST.json` the folder holds. The tool cannot
+ * read the tag from the manifest, which does not state it, so the caller states it and the file
+ * carries it. Two releases with the same weight files give two files that differ in that tag only.
  *
  * It CHECKS BEFORE IT WRITES, and refuses on the first miss:
  *   - the SHA-256 of `config.json` and of every weight file against `MANIFEST.json`;
@@ -41,7 +45,7 @@ function fail(msg) {
    `tests/dex-tests.js` reads the names from this source. */
 const argv = process.argv.slice(2);
 const IS_CLI = isCliEntry(import.meta.url);
-if (IS_CLI) refuseUnknownArgvOrExit(argv, { valued: ['--weights', '--member', '--id', '--storage', '--out'] }, { tool: 'klimbat-seqnet-convert' });
+if (IS_CLI) refuseUnknownArgvOrExit(argv, { valued: ['--weights', '--member', '--id', '--storage', '--release', '--out'] }, { tool: 'klimbat-seqnet-convert' });
 function arg(flag) {
   const i = argv.indexOf(flag);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : null;
@@ -103,6 +107,8 @@ const member = arg('--member');
 const storage = arg('--storage');
 const outPath = arg('--out');
 const id = arg('--id');
+const release = arg('--release');
+if (IS_CLI && !/^v\d+\.\d+\.\d+$/.test(release || '')) fail('give --release as the tag of the Klimbat release, for example v0.4.0');
 if (!weightsDir || !member || !outPath || !id || (storage !== 'f16' && storage !== 'f32')) {
   fail('usage: --weights <folder with MANIFEST.json> --member <line/member> --id <model id> --storage f16|f32 --out <file.json>');
 }
@@ -185,7 +191,7 @@ const model = {
       : 'each weight is the 32-bit float of the release file, little-endian, base64',
   source: {
     project: 'Klimbat',
-    release: 'v0.1.0',
+    release,
     member,
     manifest_format: manifest.format,
     config_sha256: cfgRow.sha256,

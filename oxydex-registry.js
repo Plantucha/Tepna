@@ -395,52 +395,21 @@
     },
     ultradianCycles: { label: 'Ultradian Cycles', unit: 'count', goodDirection: 'up', depth: 'advanced', evidence: 'heuristic', cite: 'Count of detected ultradian cycles — the detector is ours' },
     ultradianValleys: { label: 'HR Valleys', unit: 'count', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Valley count from the same detector' },
-    /* Sleep stages from the control net (oxydex-stager.js, unit 2b): the net is a user-loaded, un-shipped
-       artefact, so every tile is `experimental` — the number is the model's, graded by its own file's provenance. */
-    stagerWake: {
-      label: 'Wake',
-      unit: 'min',
-      goodDirection: 'down',
-      depth: 'advanced',
-      evidence: 'experimental',
-      cite: 'Minutes staged Wake by the loaded control net (stage-lab seqnet; weights user-loaded, not shipped)'
-    },
-    stagerLight: { label: 'Light', unit: 'min', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Minutes staged Light (N1+N2) by the loaded control net' },
-    stagerDeep: { label: 'Deep', unit: 'min', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Minutes staged Deep (N3) by the loaded control net' },
-    stagerRem: { label: 'REM', unit: 'min', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Minutes staged REM by the loaded control net' },
-    stagerEpochs: {
-      label: 'Epochs',
-      unit: 'count',
-      goodDirection: 'up',
-      depth: 'advanced',
-      evidence: 'measured',
-      cite: 'Whole 30 s epochs the night offered the stager — a count, not a model output'
-    },
-    /* The FITTED STAGE FORMULA's own series (oxydex-stager.js; OXYDEX-STAGE-FORMULA-2026-11-29-BRIEF).
-       ONE entry, because the surface publishes ONE series: a class a 30 s epoch. There is deliberately
-       no `stageFormulaDeep` and no minute tile of any class — @kestrel ruled (board #10184 item 3)
-       that this node publishes no deep minute count and no deep share, so a registry row for one
-       would be a row for a number no surface may carry. `experimental` is the grade: the coefficients
-       are fitted on open corpora and nothing in this repository re-measured them on a ring night. */
-    stageFormula: {
-      label: 'Fitted Stage Formula',
-      unit: 'class',
-      goodDirection: 'none',
-      depth: 'research',
-      evidence: 'experimental',
-      cite: 'Four classes a 30 s epoch from a fitted oximetry stage formula (tepna.stage-formula/1), scored after the night from the SpO2 and pulse series'
-    },
-    /* The BUILT-IN NETWORK's series (oxydex-stager.js; KLIMBAT-STAGERS-2026-12-05-BRIEF, unit KL-1).
-       ONE entry and no minute tile, as for the formula above. `experimental`, and not `emerging`: the
-       release measured this network blind on clinic oximeters with the nights scored in padded
-       batches, and this page scores a ring night alone. Neither difference has a measured score. */
+    /* The BUILT-IN NETWORK's series (oxydex-stager.js; KLIMBAT-STAGERS-2026-12-05-BRIEF, units KL-1
+       and KL-4a). It is the node's ONE stage source: the rows of the loaded control net and of the
+       fitted formula left with those two stagers. ONE entry, because the surface publishes ONE series:
+       a class a 30 s epoch. There is deliberately no minute tile of any class — @kestrel ruled (board
+       #10184 item 3) that this node publishes no deep minute count and no deep share, so a registry
+       row for one would be a row for a number no surface may carry. `experimental`, and not
+       `emerging`: the release measured its oximeter line blind on clinic oximeters, this page carries
+       one part of that line, and a ring is another device. Neither difference has a measured score. */
     stageNet: {
       label: 'Built-in Stage Network',
       unit: 'class',
       goodDirection: 'none',
       depth: 'research',
       evidence: 'experimental',
-      cite: 'Four classes a 30 s epoch from the Klimbat oximeter feature network (release v0.1.0, five members averaged), scored after the night from the SpO2 and pulse series. Planicka M. Klimbat Oximeter: sleep staging from a finger oximeter with models fitted on openly licensed data only.'
+      cite: 'Four classes a 30 s epoch from the Klimbat oximeter feature network (release v0.4.0, five members averaged), scored after the night from the SpO2 and pulse series. Planicka M. Klimbat Oximeter: sleep staging from a finger oximeter with models fitted on openly licensed data only.'
     },
     crcIdx: { label: 'CRC Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Cardio-respiratory coupling index, bespoke' },
     /* OXYDEX-FFT-CYCLE-NULL §6 — `computeSpO2FFT`'s two published fields. Both reach the user (the CSV
