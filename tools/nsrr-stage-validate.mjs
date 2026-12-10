@@ -77,11 +77,17 @@ import { createRequire } from 'node:module';
 import { dirname, join, basename } from 'node:path';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
-import { makeStageNight } from '../ecgdex-stager.js';
 import { printVerdict } from './verdict-emit.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 
 const DexBuild = createRequire(import.meta.url)('./build-core.js');
+
+/* THE SAMPLE PATH LOADS NO STAGER (unit KL-4c-2). The stager is an ES module in a `.js` file, and the
+   package states no module type. Node 20 prints a warning on stderr when it loads such a file. The
+   `--verdict-sample` path must print one object and nothing else, and it scores no record. So that
+   path does not load the stager, and each other path loads it here, before the realm. */
+const SAMPLE_ONLY = isCliEntry(import.meta.url) && process.argv.includes('--verdict-sample');
+const makeStageNight = SAMPLE_ONLY ? null : (await import('../ecgdex-stager.js')).makeStageNight;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const EPOCH_SEC = 30; // the expert grid
@@ -142,6 +148,7 @@ export function makeRealm() {
      time, and a realm without it publishes no stage. This realm loads the feature block and the
      shipped weight file, so the analysis here gives the stage answer that the page gives. */
   if (!ctx.ECGFEAT) vm.runInContext(DexBuild.classicify(readFileSync(join(ROOT, 'ecgdex-stage-features.js'), 'utf8')), ctx, { filename: 'ecgdex-stage-features.js' });
+  if (!makeStageNight) throw new Error('nsrr-stage-validate: the --verdict-sample path loads no stage network, so it builds no realm');
   ctx.ECGDexStager = { stageNight: makeStageNight(JSON.parse(readFileSync(join(ROOT, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8'))) };
   for (const [n, v] of Object.entries({ CpapEdf: ctx.CpapEdf, ECGDSP: ctx.ECGDSP, NSRR: ctx.NSRR })) if (!v) throw new Error('nsrr-stage-validate: ' + n + ' did not load into the headless realm');
   return ctx;
