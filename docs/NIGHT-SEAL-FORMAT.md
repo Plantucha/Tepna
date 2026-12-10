@@ -64,8 +64,11 @@ at the signature. It costs nothing and removes a class of header-swap experiment
   reads `null` and never `"no"` (§∅ applies to consent). Mirrored from `bag-info.txt`.
 - `revision` — the re-issue counter (brief §4). In the clear so a stale re-issue presented after a newer
   one is refused (`revision`) before decryption. A seal is never patched; it is re-issued whole.
-- `anchor` — an RFC 3161 token or OpenTimestamps proof over the signature when the box happened to be
-  online at close; `null` otherwise. Recorded, never fabricated, never a blocker.
+- `anchor` — **reserved, and always `null`.** Earlier text here promised "an RFC 3161 token or
+  OpenTimestamps proof over the signature". The format refuses that: `anchor` is a canonical header key,
+  so it sits inside the ECDSA signature and inside the GCM AAD, and `seal()` receives it before the
+  signature exists. One pass cannot close that circle, and a sealed file is re-issued whole rather than
+  patched. The time proof lives beside the seal instead — §8.
 
 ## 3 · Keys
 
@@ -136,5 +139,34 @@ both from `os.urandom`. We commit the test material on purpose, and it is worthl
 
 Seal at night close, the atomic outbox write on the box, revision re-issue, the card PDF and the consent
 question at setup, key generation at first boot — phase B (Wren, deploy owner-authorized). The browser
-reader — phase C. The `anchor` acquisition — phase E. This page freezes the bytes those phases produce and
-read.
+reader — phase C. The anchor ACQUISITION — phase E: the calendar client that fetches a proof from the box
+itself. The sidecar format and the adoption path below already ship. This page freezes the bytes those
+phases produce and read.
+
+## 8 · The anchor sidecar — `tepna.seal-anchor/1`
+
+The third-party time proof lives beside the seal, in two files that the seal itself never mentions:
+
+| file | holds |
+|---|---|
+| `<seal>.ots` | the OpenTimestamps proof, raw bytes. Absent until a calendar answers |
+| `<seal>.anchor.json` | the record: what was asked, what came back, what the parse found |
+
+The proof commits to **the sha256 of the whole sealed file** — header, signature and ciphertext together.
+`sealbox.seal_or_reissue` already records that hash in `<seal>.verdict.json`, so the anchor and the audit
+speak about one number. A re-issue rewrites the sidecar and removes any proof adopted for the revision it
+replaces: that proof describes other bytes.
+
+`capture-host/seal_anchor.py` holds the whole path. It parses a proof against the same tags, limits and
+refusals as `tools/pre-statement-stamp.mjs`, and it needs no new package.
+
+- `seal_anchor.py --seal <path.tepna> --proof <path.ots>` adopts a proof an operator fetched elsewhere.
+  It verifies the proof against the seal's own digest first, and it refuses a proof of another file.
+- `seal_anchor.py --seal <path.tepna>` prints the state and writes nothing.
+- The nightly audit re-derives the state from the bytes on disk every run. It never reads the stored
+  verdict back, so a proof adopted for an earlier revision never reads as current.
+
+**§∅ applies.** `attestations: []` means a reader parsed a proof and found none. `null` means nobody read
+a proof, and `reason` then names why — `no-transport-at-close` for a box with no outbound network. A
+claimed Bitcoin height reads `bitcoin-unchecked` until two block explorers agree on the header. This
+module opens no socket, so it never makes that claim.

@@ -137,7 +137,15 @@ def test_a_flipped_byte_is_refused_by_the_reader_and_reported_once(tmp_path):
     kind = o["result"]["refused"][os.path.basename(sp)]
     assert kind in unseal.KINDS and kind in o["reason"]
     assert moved == [
-        {"seal": sp, "event": "changed", "was": "verified", "state": "refused", "kind": kind, "bytes_changed": True}
+        {
+            "seal": sp,
+            "event": "changed",
+            "was": "verified",
+            "state": "refused",
+            "kind": kind,
+            "bytes_changed": True,
+            "anchor": None,
+        }
     ]
     o3, moved3 = SA.run(cfg)
     assert o3["status"] == "FAIL" and moved3 == [] and len(_log(cfg)) == 2  # still refused: no new state
@@ -445,6 +453,50 @@ def test_changes_name_the_kind_and_whether_the_bytes_moved():
     v = {"state": "verified", "kind": None, "sha256": "aa"}
     assert SA.changes({"p": v}, {"p": r})[0]["bytes_changed"] is False
     assert SA.changes({"p": v}, {"p": {**r, "sha256": "bb"}})[0]["bytes_changed"] is True
+
+
+def test_a_seal_that_gains_a_proof_has_moved_even_when_its_bytes_did_not(tmp_path):
+    """The anchor state joins the comparison: a seal that gains a third-party proof is news, and a
+    quiet night with the same proof is not. An entry written before this field reads `None`."""
+    v = {"state": "verified", "kind": None, "sha256": "aa", "anchor": None}
+    w = {"state": "verified", "kind": None, "sha256": "aa", "anchor": {"state": "pending"}}
+    assert SA.changes({"p": v}, {"p": v}) == []
+    assert SA.changes({"p": w}, {"p": w}) == []
+    moved = SA.changes({"p": v}, {"p": w})
+    assert moved == [
+        {
+            "seal": "p",
+            "event": "changed",
+            "was": "verified",
+            "state": "verified",
+            "kind": None,
+            "bytes_changed": False,
+            "anchor": "pending",
+        }
+    ]
+
+
+def test_the_audit_re_derives_the_anchor_state_from_the_bytes_beside_each_seal(tmp_path):
+    """`sealbox` writes the sidecar at the seal, recording that the box had no outbound network. The
+    audit reads the bytes, never the stored verdict, so an adopted proof shows up on the next run."""
+    import seal_anchor
+
+    from tests.test_seal_anchor import _file, _pending
+
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+    e = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert e["anchor"]["state"] is None and e["anchor"]["reason"] == "no-transport-at-close"
+
+    sha = SA.sha256_file(sp)
+    seal_anchor.write(sp, sha, proof=_file(bytes.fromhex(sha), _pending("https://a.pool.example/")), reason=None)
+    e = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert e["anchor"]["state"] == "pending" and e["anchor"]["proves"] is True
+
+    os.unlink(sp + ".anchor.json")
+    os.unlink(sp + ".ots")
+    e = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert e["anchor"] is None  # no sidecar at all is an absence, never a state
 
 
 def test_verdict_of_carries_the_commit():
