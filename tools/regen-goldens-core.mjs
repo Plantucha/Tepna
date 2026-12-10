@@ -255,9 +255,15 @@ export function makeRerecord({ repo, node, bundle, fixturesDir, corpusDir, Manif
   /* An input may be a COMMITTED artifact of this checkout rather than a redirected recording — a
      synthetic ECG node-export paired with a synthetic night, for one. The corpus is still asked
      first, so no existing input hash moves; only a file the corpus does not hold falls back here. */
+  /* THE CHECKOUT'S OWN COPY WINS. In a worktree the corpus is the `uploads/` of the primary checkout,
+     and a committed input is in both places. When the branch regenerates that input, the two copies
+     differ. The gate hashes the copy of this checkout, and this function hashed the copy of the
+     primary checkout. So the ledger kept the old hash and GATE B read input-drift with no way to
+     repair it from the worktree (found in KL-4c-2). A raw recording is in the corpus only, so its
+     hash does not move. In the primary checkout the two directories are the same directory. */
   const inPath = (file) => {
-    const c = path.join(corpusDir, file);
-    return fs.existsSync(c) ? c : path.join(fixturesDir, file);
+    const here = path.join(fixturesDir, file);
+    return fs.existsSync(here) ? here : path.join(corpusDir, file);
   };
   const sha16In = (file) => ManifestGate.sha16(new Uint8Array(fs.readFileSync(inPath(file))));
   return async function rerecord(fixtureName, fixture) {

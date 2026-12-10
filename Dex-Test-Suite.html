@@ -541,6 +541,9 @@ async function main(){
   /* ECGDex's built-in network file, without its weights, for the same reason (unit KL-2). */
   const ecgNetModel = await (async () => {
     const j = await fetchJSON('ecg-klimbat-feature-net-v0.4.0-f16.json');
+    /* THE NETWORK ITSELF, for the analysis (unit KL-4c-2). `ECGDSP.analyze` reads it through a global
+       at call time, and the Node lane installs the same entry. */
+    if (j) { try { const S = await import('./ecgdex-stager.js'); window.ECGDexStager = { stageNight: S.makeStageNight(j) }; } catch (e) { /* the groups name the absent network */ } }
     return j ? { ...j, members: (j.members || []).map(mm => ({ file: mm.file, sha256: mm.sha256 })) } : null;
   })();
   /* THE NET'S MODEL FILE, the third shipped artefact and the second KIND of model, read by this

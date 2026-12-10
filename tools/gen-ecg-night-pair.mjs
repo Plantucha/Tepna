@@ -36,6 +36,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { VOLATILE } from './regen-goldens-core.mjs';
+import { makeStageNight } from '../ecgdex-stager.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(REPO, 'uploads', 'synthetic_ecg_night.node-export.json');
@@ -172,6 +173,14 @@ function realm() {
   ctx.__DEX_NAMESPACED__ = true;
   // clock.js BEFORE ecgdex-dsp.js — the DSP aliases DexClock.parseTimestamp at load.
   for (const f of ECG_REALM) vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, f), 'utf8')), ctx, { filename: f });
+  /* sq-table.js IS NOT IN `ECG_REALM`, and the export builder reads it at the call. Without it this
+     tool threw at `ecgSignalQuality` and could not write its fixture (found in unit KL-4c-2). */
+  if (!ctx.SQTable && !ECG_REALM.includes('sq-table.js')) vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, 'sq-table.js'), 'utf8')), ctx, { filename: 'sq-table.js' });
+  /* THE STAGE NETWORK OF THE NODE (unit KL-4c-2). `ECGDSP.analyze` reads it through a global at call
+     time, and a realm without it publishes no stage. This realm loads the feature block and the
+     shipped weight file, so the analysis here gives the stage answer that the page gives. */
+  if (!ctx.ECGFEAT) vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, 'ecgdex-stage-features.js'), 'utf8')), ctx, { filename: 'ecgdex-stage-features.js' });
+  ctx.ECGDexStager = { stageNight: makeStageNight(JSON.parse(fs.readFileSync(path.join(REPO, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8'))) };
   return ctx;
 }
 
@@ -195,7 +204,10 @@ const oldJson = oldText ? JSON.parse(oldText) : null;
 const same = oldJson ? JSON.stringify(stripVolatile(oldJson)) === JSON.stringify(stripVolatile(exp)) : false;
 // keep the committed mint stamp when nothing else moved
 if (same && oldJson && oldJson.generated) exp.generated = oldJson.generated;
-const json = JSON.stringify(exp, null, 2) + '\n';
+/* A RERUN THAT MOVES NOTHING KEEPS THE COMMITTED BYTES. The mint stamp is `schema.generated`, and
+   the line above keeps a top-level `generated` only. So each run wrote a new stamp, the file took a
+   new hash, and the ledger of the fixture that reads this file could not hold (found in KL-4c-2). */
+const json = same && oldText ? oldText : JSON.stringify(exp, null, 2) + '\n';
 const old = same ? json : oldText;
 console.log(`▸ generated ${s.samples} samples over ${ECG.durSec} s · ${s.beats} beats`);
 console.log(

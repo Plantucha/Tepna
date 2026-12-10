@@ -37,6 +37,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { makeRerecord, resolveCorpus, runRegen } from './regen-goldens-core.mjs';
+import { makeStageNight } from '../ecgdex-stager.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Committed fixtures are TRACKED artifacts of this checkout — never redirected (see resolveCorpus).
@@ -110,6 +111,11 @@ function realm() {
   // AFTER the DSP so ECGDSP.analyze finds global.ECGMorph (morph-active, matching the equiv gate).
   for (const f of ['kernel-constants.js', 'clock.js', 'sq-table.js', 'signal-frame.js', 'dex-export.js', 'metric-registry.js', 'ecgdex-registry.js', 'ecgdex-dsp.js', 'ecgdex-morph.js'])
     vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, f), 'utf8')), ctx, { filename: f });
+  /* THE STAGE NETWORK OF THE NODE (unit KL-4c-2). `ECGDSP.analyze` reads it through a global at call
+     time, and a realm without it publishes no stage. This realm loads the feature block and the
+     shipped weight file, so the analysis here gives the stage answer that the page gives. */
+  if (!ctx.ECGFEAT) vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, 'ecgdex-stage-features.js'), 'utf8')), ctx, { filename: 'ecgdex-stage-features.js' });
+  ctx.ECGDexStager = { stageNight: makeStageNight(JSON.parse(fs.readFileSync(path.join(REPO, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8'))) };
   return ctx;
 }
 

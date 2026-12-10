@@ -525,7 +525,7 @@ network of the Klimbat project, release `v0.4.0`: five fitted members, which the
 file holds fitted weights and no recording. The page has carried this network since 2026-12-05, then
 from release `v0.1.0`. The manifest of release `v0.4.0` states the same SHA-256 for each of the five
 weight files, so the weights did not change and the file names the newer release. Since 2026-12-10
-the network is the one fitted stage model of the page.
+the network is the one stage answer of the page: the rule stager left the engine on that day.
 
 | artefact | source | identifier and version | licence | what this project did |
 |---|---|---|---|---|

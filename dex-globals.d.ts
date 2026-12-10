@@ -20,6 +20,7 @@
 declare var DexClock: any; // clock.js — the Clock-Contract parser (parseTimestamp, fmt*, …)
 declare var DexStageFormula: any; // stage-formula.js — the node-agnostic `tepna.stage-formula/1` evaluator
 declare var ECGFEAT: any; // ecgdex-stage-features.js — the ECG stage formula's 357-column feature block
+declare var ECGDexStager: any; // ecgdex-stager.js — the built-in stage network; ecgdex-dsp.js reads it at call time
 declare var SQTable: any; // sq-table.js — the shared signal-quality table (sqCell, sqLedgerRow, makeTable, …)
 declare var DexSeam: any; // clock-seam.js — the clock-seam tripwire (seamScan, windowVerdict, …)
 declare var DexExport: any; // dex-export.js — the shared node-export builder

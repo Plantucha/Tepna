@@ -457,17 +457,42 @@
     expRmssd: { label: 'Expected rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'heuristic', cite: 'Age-typical rMSSD for comparison — population norm' },
     vo2base: { label: 'VO₂max base', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Uth–Sørensen HRmax/HRrest estimate — population proxy, not CPET' },
     vo2adj: { label: 'VO₂max adj', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV-adjusted VO₂max estimate — population proxy, not CPET' },
-    totSleep: { label: 'Total sleep', unit: 'min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Cardiorespiratory sleep estimate — not EEG-validated staging' },
-    deepMin: { label: 'Deep', unit: 'min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Estimated deep-sleep minutes — HR-pattern heuristic, not EEG' },
-    remMin: { label: 'REM', unit: 'min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Estimated REM minutes — HR-pattern heuristic, not EEG' },
-    /* The sleep-stats chips surface FOUR stage minute counts, and only Deep and REM carried an
-       entry. The other two therefore fell through `badgeForLabel`, which grades an unresolvable
-       label `experimental` on purpose (owner, 2026-08-16) — a tier the staging never earned. Both
-       come off the same HR-pattern epoch engine as Deep and REM, so they carry that engine's
-       grade. Row 2026-11-24-ecgdex-stage-chips-surface-minutes-with-no-badge. */
-    lightMin: { label: 'Light', unit: 'min', goodDirection: 'neutral', depth: 'research', evidence: 'heuristic', cite: 'Estimated light-sleep minutes — HR-pattern heuristic, not EEG' },
-    wakeMin: { label: 'Wake', unit: 'min', goodDirection: 'down', depth: 'research', evidence: 'heuristic', cite: 'Estimated wake minutes inside the staged span — HR-pattern heuristic, not EEG' },
-    /* THE BUILT-IN STAGE NETWORK'S SERIES — a SECOND stage source, drawn without a switch
+    totSleep: {
+      label: 'Total sleep',
+      unit: 'min',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'REM plus NREM minutes of the built-in stage network — an estimate from the beat series, not EEG staging'
+    },
+    remMin: {
+      label: 'REM',
+      unit: 'min',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'REM minutes of the built-in stage network — an estimate from the beat series, not EEG'
+    },
+    /* THE STAGE CHIPS READ THE BUILT-IN STAGE NETWORK, so each carries that series' grade. Light and
+       deep sleep are ONE count: the deep amount of the network is not validated (owner ruling
+       2026-11-29), and this node has no deep minute entry and no light minute entry. */
+    nremMin: {
+      label: 'Light + Deep',
+      unit: 'min',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Light and deep sleep minutes of the built-in stage network as one count — the deep amount is not validated'
+    },
+    wakeMin: {
+      label: 'Wake',
+      unit: 'min',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Wake minutes of the built-in stage network inside the scored span — an estimate from the beat series, not EEG'
+    },
+    /* THE BUILT-IN STAGE NETWORK'S SERIES — the stage answer of this node
        (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-2). `experimental`, and not higher: the
        release measured the strap line blind with these networks AVERAGED WITH the waveform networks,
        on sleep-laboratory leads, with the nights scored in padded batches. This page carries the
@@ -604,7 +629,8 @@
     'vo₂max adj': 'vo2adj',
     'vo₂max est': 'vo2adj',
     'total sleep': 'totSleep',
-    deep: 'deepMin',
+    nrem: 'nremMin',
+    'light + deep': 'nremMin',
     rem: 'remMin',
     'total steps': 'steps',
     steps: 'steps',

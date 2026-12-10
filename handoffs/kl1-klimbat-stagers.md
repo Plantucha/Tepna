@@ -19,9 +19,10 @@ the choice, the rejected options, the measurements and the decisions.
 
 4. **KL-4 (Finch, 2026-12-10).** One stager per Dex, at release `v0.4.0`. KL-4a OxyDex merged.
    KL-4b-1 and KL-4b-2, the EEGDex page and engine, merged. KL-4c-1, the fitted models of ECGDex,
-   is built: branch `claude/kl4c-ecg-one-stager-fnc`, worktree `wt-kl4c-fnc`, trailer
-   `Fleet-Session: Finch`. KL-4c-2, the rule stager of ECGDex, is open. The plan is board entry
-   #14561, and the split of KL-4c is board entry #14602.
+   merged. KL-4c-2, the rule stager of ECGDex, is built: branch `claude/kl4c2-ecg-net-answer-fnc`,
+   worktree `wt-kl4c2-fnc`, trailer `Fleet-Session: Finch`. The built-in network is now the stage
+   answer of ECGDex. The plan is board entry #14561, and the design of KL-4c-2 is board entries
+   #14624 and #14625.
 
 ## Rules
 
@@ -35,8 +36,8 @@ the choice, the rejected options, the measurements and the decisions.
 
 ## Stopping point
 
-KL-1, KL-2, KL-3, KL-4a, KL-4b-1 and KL-4b-2 merged. KL-4c-1 is built and gated. Next step: land
-its draft PR through the queue, then remove the worktree. Then post the proposal for KL-4c-2. The
+KL-1, KL-2, KL-3, KL-4a, KL-4b-1, KL-4b-2 and KL-4c-1 merged. KL-4c-2 is built and gated. Next
+step: land its draft PR through the queue, then remove the worktree. KL-4 is then complete. The
 open items of each unit are in the brief.
 
 ## Open questions
