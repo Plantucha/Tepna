@@ -159065,6 +159065,13 @@
       T.eq('1 · light and deep epochs are one count, and Light and Deep stay as keys that hold null', JSON.stringify(m.stageMin), '{"Wake":1,"REM":0.5,"NREM":1.5,"Light":null,"Deep":null}');
       T.eq('1 · a refused epoch is unstaged time, never a stage', m.unstagedMin, 1);
       T.eq('1 · total sleep is REM + NREM: Wake and unstaged time are not sleep', m.totSleep, 2);
+      /* A NIGHT THE NETWORK ANSWERS AND SCORES NOWHERE (board #14651). Three zeros would read as a
+         measured night with no wake and no sleep. */
+      var none = D.netStageMinutes(ans(times(NO, 8)));
+      T.ok('1 · a night with no scored epoch publishes no minutes, never three zeros', none.stageMin === null && none.totSleep === null, JSON.stringify(none));
+      T.eq('1 · …the span of that night is unstaged time', none.unstagedMin, 4);
+      T.ok('1 · …and the reason says that no epoch has a stage', /scored no epoch/.test(String(none.reason)), String(none.reason));
+      T.eq('1 · a night with one scored epoch or more gives no such reason', m.reason, null);
       var allDeep = D.netStageMinutes(ans(times('deep', 10))).stageMin;
       T.ok('1 · a span of deep epochs alone still publishes no deep count', allDeep.Deep === null && allDeep.Light === null && allDeep.NREM === 5, JSON.stringify(allDeep));
 

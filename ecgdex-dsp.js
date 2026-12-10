@@ -3134,13 +3134,26 @@
     const m = ans.epochSec / 60;
     const stageMin = { Wake: 0, REM: 0, NREM: 0, Light: null, Deep: null };
     let unstagedMin = 0;
+    let staged = 0;
+    let firstWhy = null;
     for (const e of ans.epochs) {
       if (e.stage === 'wake') stageMin.Wake += m;
       else if (e.stage === 'rem') stageMin.REM += m;
       else if (e.stage === 'light' || e.stage === 'deep') stageMin.NREM += m;
-      else unstagedMin += m;
+      else {
+        unstagedMin += m;
+        if (firstWhy == null && e.reason) firstWhy = e.reason;
+        continue;
+      }
+      staged++;
     }
-    return { stageMin, unstagedMin, totSleep: stageMin.REM + stageMin.NREM };
+    /* NO SCORED EPOCH, NO MINUTES (§∅, board #14651). The network can answer and refuse each epoch
+       of the night. Three counts of 0 would then read as a measured night with no wake and no
+       sleep. So the minutes are absent, and the reason names the first refusal. */
+    if (!staged) {
+      return { stageMin: null, unstagedMin, totSleep: null, reason: 'the stage network scored no epoch of this night' + (firstWhy ? ' (' + firstWhy + ')' : '') };
+    }
+    return { stageMin, unstagedMin, totSleep: stageMin.REM + stageMin.NREM, reason: null };
   }
 
   /* THE 5 min SERIES, MADE FROM THE 30 s ANSWER (`ECG_STAGE_GRID_RULE`). The stage events, the motion
@@ -4890,7 +4903,7 @@
       totSleep,
       /* The 30 s answer of the network, and the reason when a long recording holds no stage. */
       stageNet: _net.answer,
-      stagesReason: longRec ? _net.reason : null,
+      stagesReason: longRec ? _net.reason || (_sm ? _sm.reason : null) : null,
       // `denomSec` rides along (F3): this reshape is an ALLOWLIST, so a field detectCVHR returns and
       // the export reads is dead unless it is named here — the analyze-level assertion is what shows it.
       /* `reason` rides along too. A refusal the allowlist drops reaches the reader as a bare `null`,
