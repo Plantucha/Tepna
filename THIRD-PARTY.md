@@ -268,17 +268,15 @@ this page.
 
 ## The data sets behind the EEG stage models
 
-Three model files carry the fitted numbers of the EEG stage models of EEGDex.
-`eeg-stage-model-base-2026-11-17.json` scores one pass and
-`eeg-stage-model-two-pass-2026-11-24.json` scores two. Both hold the
-coefficients of the formula, and `eegdex-stage-model.js` evaluates them.
+One model file carries the fitted numbers of the EEG stage model of EEGDex.
 `eeg-stage-net-p88-2026-11-28.json` holds the weights of the small net, and
-`eegdex-stage-net.js` evaluates it. All three fits read the SAME 8 public sleep
-corpora, under the same 14 fit names, so this one section answers for all three
-files. No file holds a sample of any recording, and no bundle fetches one.
+`eegdex-stage-net.js` evaluates it. Two files of a fitted formula stood beside
+it until 2026-12-10, and they left the repository on that day. The fit of the
+net read 8 public sleep corpora, under 14 fit names. No file holds a sample of
+any recording, and no bundle fetches one.
 
 Two of the three licences below ask for attribution as a condition. CC0 asks
-for none. This section names every corpus of the three fits, because the
+for none. This section names every corpus of the fit, because the
 project gives the credit to all of them.
 
 Each row gives the identifier, the version and the licence that this project
@@ -309,12 +307,8 @@ A suffix on a fit name gives another view of the same night, never other data.
 `boashb` and `boaspsg` are the headband recording and the laboratory recording
 of the same subjects.
 
-The two files differ in the TARGET of the fit, and not in the data each one
-read. The one-pass file names its target as the expert stage labels of the open
-corpora above. The two-pass file names a target that mixes those same expert
-labels with the posterior of another net, which read the same corpora. So
-the attribution of this section covers both, and no corpus outside the table
-reached either file.
+The two formula files that left on 2026-12-10 read these same corpora. So no
+corpus outside the table reached a file that this repository carried.
 
 Every licence above sits inside the set that this project accepts: CC0, CC BY
 4.0 or the Open Data Commons Attribution License. No corpus asks for
@@ -351,8 +345,8 @@ A `Foo.html` of this project is ONE file, and a reader keeps that file alone.
 This page stays in the repository, so it does not reach the reader of the
 bundle. A bundle that inlines a fitted model therefore carries its own notice.
 
-`EEGDex.html` inlines `eeg-stage-model-base-2026-11-17.json`, and from
-2026-11-28 it inlines `eeg-stage-net-p88-2026-11-28.json` beside it. **The page
+`EEGDex.html` inlines `eeg-stage-net-p88-2026-11-28.json` since 2026-11-28. It
+inlined a formula file beside it until 2026-12-10. **The page
 now carries the notice**, in the model section under the intended-use stamp: it
 names each of the 8 corpora below, it groups them under the 3 licences, and it
 gives the 2 licence texts that ask for a notice. Each corpus name on that page
@@ -366,8 +360,8 @@ built page for `BOAS`, `ds005555`, `cEEGrid`, `iSLEEPS`, `ANPHY`, `Haaglanden`,
 `CC BY`, `CC0` and `ODC` returned 8 counts of 0, and the two hits for `ucddb`
 and `capslpdb` were the `fit.names` string of the model file, which is an
 identifier and not a notice. `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md`
-carried the fix as acceptance item 7, and the one notice answers for all three
-model files.
+carried the fix as acceptance item 7. The one notice answered for three model
+files then, and it answers for the net now.
 
 ## The Klimbat small network in EEGDex
 

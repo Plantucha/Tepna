@@ -41,478 +41,492 @@
       {
         "epoch": 0,
         "tMs": 1767308400000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 1,
         "tMs": 1767308430000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 2,
         "tMs": 1767308460000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 3,
         "tMs": 1767308490000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 4,
         "tMs": 1767308520000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 5,
         "tMs": 1767308550000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 6,
         "tMs": 1767308580000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 7,
         "tMs": 1767308610000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 8,
         "tMs": 1767308640000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 9,
         "tMs": 1767308670000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 10,
         "tMs": 1767308700000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 11,
         "tMs": 1767308730000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 12,
         "tMs": 1767308760000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 13,
         "tMs": 1767308790000,
-        "stage": "REM",
-        "deepScore": 0.0005,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 14,
         "tMs": 1767308820000,
-        "stage": "wake",
-        "deepScore": 0.0072,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 15,
         "tMs": 1767308850000,
-        "stage": "wake",
-        "deepScore": 0.005,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 16,
         "tMs": 1767308880000,
-        "stage": "wake",
-        "deepScore": 0.0037,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 17,
         "tMs": 1767308910000,
-        "stage": "wake",
-        "deepScore": 0.0043,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 18,
         "tMs": 1767308940000,
-        "stage": "wake",
-        "deepScore": 0.005,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 19,
         "tMs": 1767308970000,
-        "stage": "wake",
-        "deepScore": 0.0042,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 20,
         "tMs": 1767309000000,
-        "stage": "wake",
-        "deepScore": 0.0045,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 21,
         "tMs": 1767309030000,
-        "stage": "wake",
-        "deepScore": 0.003,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 22,
         "tMs": 1767309060000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 23,
         "tMs": 1767309090000,
-        "stage": "light",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 24,
         "tMs": 1767309120000,
-        "stage": "light",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 25,
         "tMs": 1767309150000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 26,
         "tMs": 1767309180000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 27,
         "tMs": 1767309210000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 28,
         "tMs": 1767309240000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 29,
         "tMs": 1767309270000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 30,
         "tMs": 1767309300000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 31,
         "tMs": 1767309330000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 32,
         "tMs": 1767309360000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 33,
         "tMs": 1767309390000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 34,
         "tMs": 1767309420000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 35,
         "tMs": 1767309450000,
-        "stage": "REM",
-        "deepScore": 0.477,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 36,
         "tMs": 1767309480000,
-        "stage": "wake",
-        "deepScore": 0.0229,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 37,
         "tMs": 1767309510000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 38,
         "tMs": 1767309540000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 39,
         "tMs": 1767309570000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 40,
         "tMs": 1767309600000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 41,
         "tMs": 1767309630000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 42,
         "tMs": 1767309660000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 43,
         "tMs": 1767309690000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 44,
         "tMs": 1767309720000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 45,
         "tMs": 1767309750000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 46,
         "tMs": 1767309780000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 47,
         "tMs": 1767309810000,
-        "stage": "wake",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 48,
         "tMs": 1767309840000,
-        "stage": "REM",
-        "deepScore": 0.0002,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 49,
         "tMs": 1767309870000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 50,
         "tMs": 1767309900000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 51,
         "tMs": 1767309930000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 52,
         "tMs": 1767309960000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 53,
         "tMs": 1767309990000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 54,
         "tMs": 1767310020000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 55,
         "tMs": 1767310050000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 56,
         "tMs": 1767310080000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 57,
         "tMs": 1767310110000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 58,
         "tMs": 1767310140000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       },
       {
         "epoch": 59,
         "tMs": 1767310170000,
-        "stage": "REM",
-        "deepScore": 0,
-        "absentReason": null
+        "stage": null,
+        "deepScore": null,
+        "absentReason": "stage-net-refused"
       }
     ],
-    "absentReasons": {},
-    "scoredEpochs": 60,
-    "stageCounts": {
-      "wake": 33,
-      "light": 2,
-      "deep": 0,
-      "REM": 25
+    "absentReasons": {
+      "stage-net-refused": 60
     },
-    "tstHours": 0.225,
-    "sleepEfficiencyPct": 45,
-    "lightPct": 7.4,
-    "deepPct": 0,
-    "remPct": 92.6,
+    "scoredEpochs": 0,
+    "stageCounts": {
+      "wake": 0,
+      "light": 0,
+      "deep": 0,
+      "REM": 0
+    },
+    "tstHours": null,
+    "sleepEfficiencyPct": null,
+    "lightPct": null,
+    "deepPct": null,
+    "remPct": null,
     "stageSource": {
       "kind": "model",
-      "engine": "formula",
-      "id": "eeg-base-p2-lab-2026-11-17",
-      "sha16": "9e86313e6a4352e5",
-      "err": null
+      "engine": "net",
+      "id": "eeg-net-f6g-mix-2026-11-28",
+      "sha16": "e88c37c57400bbe1",
+      "err": "the net eeg-net-f6g-mix-2026-11-28 reads the night in both directions, so every epoch of a shorter import is read with a look-ahead cut short; this import holds 60 epochs and the floor is 160. Give it the whole night"
     },
-    "wakePct": 55,
-    "latencySleepMin": 6,
-    "latencyRemMin": 0,
-    "wasoMin": 10.5,
-    "stageShifts": 6,
-    "remPeriods": 3,
-    "architectureAbsence": {},
-    "spindleDensity": 0,
+    "wakePct": null,
+    "latencySleepMin": null,
+    "latencyRemMin": null,
+    "wasoMin": null,
+    "stageShifts": null,
+    "remPeriods": null,
+    "architectureAbsence": {
+      "TST": "no-scored-epoch",
+      "SE": "no-scored-epoch",
+      "lightPct": "no-scored-epoch",
+      "deepPct": "no-scored-epoch",
+      "remPct": "no-scored-epoch",
+      "wakePct": "no-scored-epoch",
+      "latencySleepMin": "no-scored-epoch",
+      "latencyRemMin": "no-scored-epoch",
+      "wasoMin": "no-scored-epoch",
+      "stageShifts": "no-scored-epoch",
+      "remPeriods": "no-scored-epoch"
+    },
+    "spindleDensity": null,
     "spindlesPerMin": {
-      "light": 0,
+      "light": null,
       "deep": null
     },
-    "spindleReason": null,
+    "spindleReason": "no-staged-nrem-epoch",
     "spindlePopulation": {
-      "eligibleEpochs": 2,
-      "eligibleMin": 1,
-      "coveredMin": 1,
+      "eligibleEpochs": 0,
+      "eligibleMin": 0,
+      "coveredMin": 0,
       "stageCoveredMin": {
-        "light": 1,
+        "light": 0,
         "deep": 0
       },
       "stageEpochs": {
-        "light": 2,
+        "light": 0,
         "deep": 0
       },
       "excludedByHole": 0,
       "detections": 0,
-      "stagedEpochs": 2,
+      "stagedEpochs": 0,
       "shortEpochs": 0,
       "noBaselineEpochs": 0,
       "runBaselineEpochs": 0
     },
     "swaDecayPctPerPeriod": null,
-    "swaReason": "under-two-nrem-stretches",
+    "swaReason": "no-sleep-onset",
     "swaPeriods": [],
     "bands": {
       "totalPower": 21.261,
@@ -544,8 +558,8 @@
     }
   },
   "quality": {
-    "analyzablePct": 100,
-    "nUnscorable": 0,
+    "analyzablePct": 0,
+    "nUnscorable": 60,
     "nEpochs": 60,
     "tailSec": 0,
     "truncated": false,
@@ -571,83 +585,5 @@
       }
     }
   },
-  "ganglior_events": [
-    {
-      "t": "23:00:00",
-      "tMs": 1767308400000,
-      "impulse": "stage_wake",
-      "node": "EEGDex",
-      "conf": 1,
-      "meta": {
-        "stage": "wake",
-        "epoch": 0
-      }
-    },
-    {
-      "t": "23:06:00",
-      "tMs": 1767308760000,
-      "impulse": "stage_rem",
-      "node": "EEGDex",
-      "conf": 0.9997,
-      "meta": {
-        "stage": "REM",
-        "epoch": 12
-      }
-    },
-    {
-      "t": "23:07:00",
-      "tMs": 1767308820000,
-      "impulse": "stage_wake",
-      "node": "EEGDex",
-      "conf": 0.9884,
-      "meta": {
-        "stage": "wake",
-        "epoch": 14
-      }
-    },
-    {
-      "t": "23:11:30",
-      "tMs": 1767309090000,
-      "impulse": "stage_light",
-      "node": "EEGDex",
-      "conf": 0.8085,
-      "meta": {
-        "stage": "light",
-        "epoch": 23
-      }
-    },
-    {
-      "t": "23:12:30",
-      "tMs": 1767309150000,
-      "impulse": "stage_rem",
-      "node": "EEGDex",
-      "conf": 0.9884,
-      "meta": {
-        "stage": "REM",
-        "epoch": 25
-      }
-    },
-    {
-      "t": "23:18:00",
-      "tMs": 1767309480000,
-      "impulse": "stage_wake",
-      "node": "EEGDex",
-      "conf": 0.9771,
-      "meta": {
-        "stage": "wake",
-        "epoch": 36
-      }
-    },
-    {
-      "t": "23:24:00",
-      "tMs": 1767309840000,
-      "impulse": "stage_rem",
-      "node": "EEGDex",
-      "conf": 0.6269,
-      "meta": {
-        "stage": "REM",
-        "epoch": 48
-      }
-    }
-  ]
+  "ganglior_events": []
 }

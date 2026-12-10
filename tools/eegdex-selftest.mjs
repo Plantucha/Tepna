@@ -34,9 +34,10 @@ vm.createContext(ctx);
 for (const f of ['eegdex-stage-features.js', 'stage-formula.js', 'eegdex-stage-model.js', 'eegdex-stage-net.js', 'eegdex-dsp.js'])
   vm.runInContext(DexBuild.classicify(readFileSync(join(ROOT, f), 'utf8')), ctx, { filename: f });
 const D = ctx.EEGDSP;
-/* The model the page itself carries, read from the repository root. It is the one-pass file: the
-   two-pass file refuses an import under 160 epochs, and the planted nights here are shorter. */
-const MODEL = JSON.parse(readFileSync(join(ROOT, 'eeg-stage-model-base-2026-11-17.json'), 'utf8'));
+/* The model the page itself carries, read from the repository root. It is the fitted net, the one
+   stager of the node since 2026-12-10. The net refuses an import under 160 epochs, so the planted
+   night below holds 180. */
+const MODEL = JSON.parse(readFileSync(join(ROOT, 'eeg-stage-net-p88-2026-11-28.json'), 'utf8'));
 
 /* a pure sine at `hz`, so a band's power must land in that band and nowhere else */
 function sine(hz, fs, sec, amp = 20) {
@@ -92,7 +93,7 @@ A(
   !!(ctx.EEGFEAT && ctx.EEGSTAGE && ctx.EEGNET),
   'eegdex-stage-features.js, eegdex-stage-model.js or eegdex-stage-net.js did not load, so every epoch would read null'
 );
-A('the model file reads the formula schema', MODEL.schema === 'tepna.stage-formula/1', String(MODEL.schema));
+A('the model file reads the net schema', MODEL.schema === 'tepna.stage-net/1', String(MODEL.schema));
 
 /* ── THE ONE STAGE PATH ────────────────────────────────────────────────────────────────────────
    `stageEpoch`, `smoothHypnogram` and the fitted `TUNED` block are GONE (owner order 2026-11-25,
@@ -102,16 +103,17 @@ A('the model file reads the formula schema', MODEL.schema === 'tepna.stage-formu
    and never how well it stages a person. */
 const CLASSES = ['wake', 'light', 'deep', 'REM'];
 
-/* analyze() end to end on a planted night: 20 min delta, then 20 min beta */
-const night = new Float64Array(fs * 2400);
+/* analyze() end to end on a planted night: 45 min delta, then 45 min beta */
+const night = new Float64Array(fs * 5400);
 {
-  const d = sine(2, fs, 1200),
-    b = sine(22, fs, 1200);
+  const d = sine(2, fs, 2700),
+    b = sine(22, fs, 2700);
   night.set(d, 0);
-  night.set(b, fs * 1200);
+  night.set(b, fs * 2700);
 }
 const out = D.analyze({ eeg: night, fs }, { model: MODEL });
-A('analyze: produces one epoch per 30 s', out.nEpochs === 80, String(out.nEpochs));
+A('analyze: produces one epoch per 30 s', out.nEpochs === 180, String(out.nEpochs));
+A('analyze: the net scored this night, so the legs below read a series', out.hypnogram.filter((h) => h.stage !== null).length > 0, JSON.stringify(out.stageSource));
 A(
   'analyze: every epoch reads one of the four classes, or null',
   out.hypnogram.every((h) => h.stage === null || CLASSES.indexOf(h.stage) >= 0),
@@ -128,9 +130,9 @@ A(
 );
 A('analyze: the summary names the model that scored it', out.stageSource && out.stageSource.kind === 'model' && out.stageSource.id === (MODEL.id || null), JSON.stringify(out.stageSource));
 A(
-  'analyze: the series equals formulaStages over the same frame',
+  'analyze: the series equals netStages over the same frame',
   (() => {
-    const f = D.formulaStages({ samples: night, fs }, MODEL);
+    const f = D.netStages({ samples: night, fs }, MODEL);
     if (f.err || !f.epochs) return false;
     return out.hypnogram.every((h, k) => (f.epochs[k] ? f.epochs[k].stage : null) === h.stage);
   })(),
@@ -159,7 +161,7 @@ A(
 A(
   'analyze: §∅ — an all-flat recording yields no stages and a null architecture',
   (() => {
-    const o = D.analyze({ eeg: new Float64Array(fs * 300), fs }, { model: MODEL });
+    const o = D.analyze({ eeg: new Float64Array(fs * 5400), fs }, { model: MODEL });
     return o.quality.analyzablePct === 0 && o.architecture.TST === null;
   })()
 );
@@ -171,16 +173,16 @@ A(
   'analyze: a given series is used verbatim, and the source says the node measured none of it',
   (() => {
     const given = [];
-    for (let k = 0; k < 80; k++) given.push(k < 40 ? 'deep' : 'light');
+    for (let k = 0; k < 180; k++) given.push(k < 90 ? 'deep' : 'light');
     const o = D.analyze({ eeg: night, fs }, { stages: given });
-    return o.stageSource.kind === 'given' && o.hypnogram[0].stage === 'deep' && o.hypnogram[79].stage === 'light';
+    return o.stageSource.kind === 'given' && o.hypnogram[0].stage === 'deep' && o.hypnogram[179].stage === 'light';
   })()
 );
 A(
   '§∅: a given series SHORTER than the night leaves the rest absent, with its own reason',
   (() => {
     const o = D.analyze({ eeg: night, fs }, { stages: ['deep'] });
-    return o.hypnogram[0].stage === 'deep' && o.hypnogram[79].stage === null && o.hypnogram[79].absentReason === 'not-in-given-series';
+    return o.hypnogram[0].stage === 'deep' && o.hypnogram[179].stage === null && o.hypnogram[179].absentReason === 'not-in-given-series';
   })()
 );
 
