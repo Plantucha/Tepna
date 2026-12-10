@@ -28,39 +28,20 @@ import { EEGUI } from './eegdex-render.js';
      `FRAME` is the last ingested frame, held because a model file dropped after the recording must
      be able to re-score the night already on screen without asking for the recording again.
 
-     TWO MODELS, AND THE READER'S WINS. `BUILTIN` is the one-pass model the page carries as data in
-     its own JSON block; `MODEL` is a file the reader dropped. `activeModel()` prefers the drop, for
-     that night, and the hypnogram names whichever one scored it.
+     ONE BUILT-IN MODEL, AND THE READER'S WINS. `BUILTIN_NET` is the fitted net the page carries as
+     data in its own JSON block; `MODEL` is a net file the reader dropped. `activeModel()` prefers
+     the drop, for that night, and the hypnogram names whichever one scored it.
 
-     AND NOW TWO BUILT-IN MODELS, UNDER ONE SWITCH THAT STARTS ON THE NET.
-     `briefs/EEGDEX-STAGE-NET-2026-11-28-BRIEF.md` adds `tepna.stage-net/1` beside the formula, and
-     the page carries both files as data. `ENGINE` is the reader's choice between the two.
-
-     IT STARTS AT `net` SINCE 2026-12-05 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-3).
-     Until then it started at `formula` (the net brief's §7 item 5). The net file of this page holds
-     the weights of the small network of Klimbat release v0.1.0, at the rounding the file declares,
-     and the Klimbat EEG paper measured that network above its formula on clinic nights that neither
-     fit read. So a reader who touches nothing gets the model that has the better published score.
-     The formula stays one setting away, and a failed net block still shows the NET's reason: the
-     page never scores a night with the other engine behind the reader's back.
-
-     DECISION (@magpie, CLAUDE.md §7 — the open question of the brief's §10): ONE control with TWO
-     settings, and not two controls and not three settings. The formula's own switch was REMOVED by
-     the owner order of 2026-11-25 (board #8966), which made the fitted model the one stage source,
-     so there is no second switch left for this one to merge with. A reader's dropped file is NOT a
-     third setting: it wins for its night as it always did, and it MOVES the control to its own
-     schema, so the control never names an engine that did not score the night on screen.
-     · Rejected: a second switch beside the first. There is no first.
-     · Rejected: three settings (formula · net · dropped file). "Dropped file" is not a model the
-       reader can choose — it exists only once a file is in the drop — so it would be a setting that
-       is unreachable most of the time and self-selecting the rest. */
+     ONE STAGER SINCE 2026-12-10 (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4b). The page
+     carried a fitted formula beside the net, under one control with two settings. The owner
+     ordered one stager per Dex, so the control, the formula block and the choice between two
+     engines left this file. The net file holds the weights of the small network of Klimbat
+     release v0.4.0, at the rounding the file declares. A dropped file of the formula schema is
+     refused by name: the page never scores a night with a model it no longer offers. */
   var FRAME = null;
   var MODEL = null;
-  var BUILTIN = null;
-  var BUILTIN_WHY = null;
   var BUILTIN_NET = null;
   var BUILTIN_NET_WHY = null;
-  var ENGINE = 'net';
 
   /* THE PAGE'S OWN MODEL, READ FROM A DATA BLOCK AND NEVER FROM CODE. The element's type is not
      JavaScript, so nothing in it was ever evaluated; this function is the only thing that parses
@@ -88,41 +69,23 @@ import { EEGUI } from './eegdex-render.js';
     return { model: m };
   }
 
-  /* BOTH BLOCKS ARE READ ON LOAD, and each one's absence is its OWN reason. One function over two
-     blocks, because a second copy of the parse would let one block gain a check the other lacks. A
-     block that fails leaves its model null with a stated reason, and the switch then says so rather
-     than scoring the night with the other engine behind the reader's back. */
+  /* THE BLOCK IS READ ON LOAD, and its absence is a stated reason. A block that fails leaves the
+     model null, and the status line then says why no epoch carries a class. */
   function loadBuiltin() {
-    var f = readBlock('egBuiltinModel', 'tepna.stage-formula/1', 'model');
-    BUILTIN = f.model || null;
-    BUILTIN_WHY = f.why || null;
     var n = readBlock('egBuiltinNet', 'tepna.stage-net/1', 'net');
     BUILTIN_NET = n.model || null;
     BUILTIN_NET_WHY = n.why || null;
   }
 
-  /* THE READER'S DROPPED FILE WINS, and the switch chooses between the page's two own models. */
+  /* THE READER'S DROPPED FILE WINS over the page's own net. */
   function activeModel() {
-    return MODEL || (ENGINE === 'net' ? BUILTIN_NET : BUILTIN);
+    return MODEL || BUILTIN_NET;
   }
 
-  /* WHY THE ACTIVE MODEL IS ABSENT, when it is. The reason belongs to the engine the switch names,
-     so a reader who turned the net on and sees no hypnogram reads the NET's reason. */
+  /* WHY THE ACTIVE MODEL IS ABSENT, when it is. */
   function activeWhy() {
     if (MODEL) return null;
-    return (ENGINE === 'net' ? BUILTIN_NET_WHY : BUILTIN_WHY) || null;
-  }
-
-  function engineWord(e) {
-    return e === 'net' ? 'the fitted net' : 'the fitted formula';
-  }
-
-  /* THE CONTROL FOLLOWS THE ENGINE, never the other way round, so the two cannot disagree. A
-     dropped model file calls this with its own schema's engine. */
-  function setEngine(e) {
-    ENGINE = e === 'net' ? 'net' : 'formula';
-    var sel = $('egEngine');
-    if (sel && sel.value !== ENGINE) sel.value = ENGINE;
+    return BUILTIN_NET_WHY || null;
   }
 
   /* EDF is BINARY. A text read would corrupt every sample it decoded, so this node reads the buffer
@@ -164,9 +127,8 @@ import { EEGUI } from './eegdex-render.js';
       } catch (e) {
         return { ok: false, why: file.name + ' — not readable JSON: ' + ((e && e.message) || String(e)) };
       }
-      /* EITHER SCHEMA THIS NODE EVALUATES, and the file's own `schema` field says which — never the
-         filename, and never the switch (brief §7 item 5). A file of a schema this node does not
-         evaluate is named and dropped, and it never reaches the EDF reader. */
+      /* THE FILE'S OWN `schema` FIELD DECIDES, never the filename. A file of a schema this page
+         does not evaluate is named and dropped, and it never reaches the EDF reader. */
       /* SELF-INGEST: a `ganglior.node-export` is not a model. The envelope's `schema` is an OBJECT
          with a `name`, so the same field that picks an engine also tells an export apart, and the
          DSP's own loader decides whether it is this node's. A foreign export is refused there with
@@ -176,18 +138,21 @@ import { EEGUI } from './eegdex-render.js';
         var rv = EEGDSP.loadOwnExport(m);
         return rv.ok ? { ok: true, review: rv, why: file.name + ' — EEGDex export shown as stored, not recomputed' } : { ok: false, why: file.name + ' — ' + rv.message };
       }
-      var eng = m && m.schema === 'tepna.stage-net/1' ? 'net' : m && m.schema === 'tepna.stage-formula/1' ? 'formula' : null;
-      if (!eng) {
+      /* ONE SCHEMA SINCE UNIT KL-4b. A file of the formula schema is named and refused: the page
+         scored with one until 2026-12-10, so the refusal says that it left. */
+      if (!(m && m.schema === 'tepna.stage-net/1')) {
         return {
           ok: false,
-          why: file.name + ' — reads schema ' + (m && m.schema ? m.schema : 'none') + ', and this page evaluates tepna.stage-formula/1 and tepna.stage-net/1'
+          why:
+            file.name +
+            ' — reads schema ' +
+            (m && m.schema ? m.schema : 'none') +
+            ', and this page evaluates tepna.stage-net/1 only' +
+            (m && m.schema === 'tepna.stage-formula/1' ? '. The fitted formula left this page on 2026-12-10' : '')
         };
       }
       MODEL = m;
-      /* THE CONTROL MOVES TO THE DROPPED FILE'S OWN ENGINE, so it names what scored the night
-         rather than what the reader last asked for. */
-      setEngine(eng);
-      return { ok: true, why: file.name + ' — ' + engineWord(eng) + ' ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
+      return { ok: true, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
     });
   }
 
@@ -520,30 +485,6 @@ import { EEGUI } from './eegdex-render.js';
         e.preventDefault();
         zone.classList.remove('eg-over');
         ingestFiles(e.dataTransfer.files);
-      });
-    }
-    /* THE SWITCH BETWEEN THE PAGE'S TWO MODELS. Changing it RE-SCORES the night already on screen
-       rather than asking for the recording again, because `FRAME` is held; with no frame yet the
-       status line is the whole answer. A reader's dropped model still wins, so the switch says so
-       instead of silently doing nothing. */
-    var engSel = $('egEngine');
-    if (engSel) {
-      engSel.value = ENGINE;
-      engSel.addEventListener('change', function () {
-        setEngine(engSel.value);
-        if (MODEL) {
-          setStatus('The model file you dropped scores this night, so the switch takes effect on the next night with no model in the drop.');
-          return;
-        }
-        /* `rescore` reads `activeModel()` and `compute` reports an absent model as every epoch
-           absent with `no-stage-model`, so an engine that did not reach the page needs no second
-           render path here — only its own reason on the status line. */
-        rescore();
-        if (!activeModel()) {
-          setStatus(engineWord(ENGINE) + ' did not reach this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
-          return;
-        }
-        setStatus(FRAME ? 'Re-scored this night with ' + engineWord(ENGINE) + '.' : 'The next night is scored with ' + engineWord(ENGINE) + '.');
       });
     }
     if ($('egDemo')) $('egDemo').addEventListener('click', runDemo);

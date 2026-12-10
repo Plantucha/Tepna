@@ -119,23 +119,11 @@
       </label>
       <div class="controls" style="margin-top:12px">
         <button class="btn" type="button" id="egDemo">▶ Demo</button>
-        <!-- ONE CONTROL, TWO SETTINGS, AND IT STARTS ON THE FORMULA (brief
-             `EEGDEX-STAGE-NET-2026-11-28` §7 item 5). The page carries TWO fitted models as data,
-             and this chooses which of them scores the night; the band-power rule set the owner
-             order of 2026-11-25 removed is not one of them and never returns. The net is the
-             `selected` option since 2026-12-05 (`KLIMBAT-STAGERS-2026-12-05`, unit KL-3): its
-             weights are the small network of Klimbat release v0.1.0, and the paper of that release
-             measured it above its formula. The formula is the second option. A model file in the drop still wins for its own night, and
-             `eegdex-app.js` then MOVES this control to that file's schema, so it never names an
-             engine that did not score what is on screen. -->
-        <label for="egEngine">Stage model
-          <select id="egEngine">
-            <option value="net" selected>the fitted net</option>
-            <option value="formula">the fitted formula</option>
-          </select>
-        </label>
       </div>
-      <p class="chart-note">Two fitted models ship in this page and the switch above chooses between them: a polynomial formula and a small recurrent net, both over the same 35 measurements per 30 s epoch. They are two separate fits and they disagree on some epochs. The page loads with the net: it is the small network of Klimbat release v0.1.0, and the paper of that release measured it above its formula on clinic nights that neither fit read. Read the paper for the figures. Neither model has been judged on the device that made your recording. Drop a stage model file of your own beside the recording to score that night with it instead — the file's own <code>schema</code> field picks the engine that reads it, and the hypnogram names whichever model scored the night.</p>
+      <!-- ONE STAGER (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, unit KL-4b). The page carried a
+           fitted formula beside the net, under a control with two settings. The owner order of
+           2026-12-10 keeps one stager per Dex, so the control and the formula block left. -->
+      <p class="chart-note">One fitted model ships in this page: a small recurrent net over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
       <p class="chart-note" id="egStatus"></p>
     </div>
 
@@ -201,7 +189,7 @@
       Each set is offered by its own creators with no warranty of any kind, and this page passes
       that on.
       <br />
-      <b>The fitted net is the small network of Klimbat, release v0.1.0</b> (the member
+      <b>The fitted net is the small network of Klimbat, release v0.4.0</b> (the member
       <code>eeg/small-net</code>). That release offers the same weights, © 2026 Michal Planicka, under
       <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
       Changed for this page: each weight is rounded to 6 significant digits, and nothing was fitted
@@ -248,8 +236,10 @@
 <script src="cpapdex-edf.js"></script>
 <script src="clock.js"></script>
 <script src="muse-frame.js"></script>
-<!-- The stage model's two modules: the feature block that prepares the 35 columns and the
-     evaluator that reads a model file's coefficients. They are the node's one stage path. -->
+<!-- The feature block that prepares the 35 columns, and the two modules of the formula
+     evaluator. The page scores with the net only (unit KL-4b). The net's evaluator still calls the
+     input preparation and the decision rule of `eegdex-stage-model.js`, so these stay loaded until
+     unit KL-4b-2 moves those two functions. -->
 <script src="eegdex-stage-features.js"></script>
 <script src="stage-formula.js"></script>
 <script src="eegdex-stage-model.js"></script>
@@ -265,10 +255,8 @@
      the app reads the element's text and calls JSON.parse itself. The bundler's inline step keeps
      the open tag, so `type` and `id` survive the inline and the bytes join the manifest — a change
      to this file therefore moves `manifestHash` and `computeHash` like any other inlined asset.
-     IT IS THE ONE-PASS FILE ON PURPOSE: the two-pass file reads up to 160 epochs away and refuses
-     an import shorter than that, so a 40-minute headband night would show no hypnogram at all. -->
-<script type="application/json" id="egBuiltinModel" src="eeg-stage-model-base-2026-11-17.json"></script>
-<!-- THE BUILT-IN NET, on the same terms as the model block above: data and not code, inlined at
+     THE PAGE CARRIES ONE MODEL BLOCK since unit KL-4b: the block of the fitted formula left. -->
+<!-- THE BUILT-IN NET, on the terms stated above: data and not code, inlined at
      author time, so the page reads no network for it (§📚 rule 1). Its 3 nets hold 4,652 weights
      each, 13,956 in all, and every one of them carries 6 significant digits, which
      `tools/make-eeg-stage-net.mjs` writes and no hand edit touches: the

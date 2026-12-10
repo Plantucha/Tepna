@@ -3136,13 +3136,12 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN = null, BUILTIN_NET = null, BUILTIN_WHY = null, BUILTIN_NET_WHY = null, ENGINE = "formula";\n' +
-        ['activeModel', 'engineWord', 'setEngine', 'takeModel', 'rescore', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus'].map(sl).join('\n') +
-        '\nreturn {ingest:ingestFiles,show:showFrame,sq:renderSqTable,engine:function(){return ENGINE;},builtin:function(b){BUILTIN=b;}};';
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null;\n' +
+        ['activeModel', 'takeModel', 'rescore', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        '\nreturn {ingest:ingestFiles,show:showFrame,sq:renderSqTable,builtin:function(b){BUILTIN_NET=b;}};';
       function mk(texts, computeFn) {
         var st = { els: {}, computed: [], bufRead: [], statuses: [] };
         st.els = {
-          egEngine: { value: 'formula' },
           egExport: { disabled: null },
           exportBar: { classList: { toggle: function () {} } },
           egStatus: {},
@@ -3184,7 +3183,7 @@
       }
 
       /* A8 · :100 — the reader's dropped model wins over the page's built-in one. */
-      var own = { schema: 'tepna.stage-formula/1', id: 'mine' };
+      var own = { schema: 'tepna.stage-net/1', id: 'mine' };
       var s8 = mk({ 'm.json': JSON.stringify(own) });
       s8.F.builtin({ id: 'page' });
       s8.F.show({ ok: true, channel: 'F7' }, 'night');
@@ -3193,15 +3192,20 @@
       s8.F.show({ ok: true, channel: 'F7' }, 'night');
       T.eq('A8 · after a model drop the dropped model scores the night', s8.computed[s8.computed.length - 1] && s8.computed[s8.computed.length - 1].id, 'mine');
 
-      /* A2 · :164 — each schema is read as ITSELF. */
+      /* A2 — each schema is read as ITSELF. Since unit KL-4b the page evaluates the net schema
+         only: a net file is taken, and a formula file is refused by name and scores nothing. */
       var s2 = mk({ 'n.json': JSON.stringify({ schema: 'tepna.stage-net/1', id: 'nn' }), 'f.json': JSON.stringify({ schema: 'tepna.stage-formula/1', id: 'ff' }) });
       s2.F.ingest([{ name: 'n.json' }]);
-      T.eq('A2 · a stage-net file moves the engine to net', s2.F.engine(), 'net');
-      T.ok('A2 · and the status names the fitted net', /the fitted net nn loaded/.test(s2.status()), s2.status());
-      T.eq('A2 · the control follows', s2.els.egEngine.value, 'net');
+      T.ok('A2 · a stage-net file is taken, and the status names the fitted net', /the fitted net nn loaded/.test(s2.status()), s2.status());
       s2.F.ingest([{ name: 'f.json' }]);
-      T.eq('A2 · a stage-formula file moves it back to formula', s2.F.engine(), 'formula');
-      T.ok('A2 · and the status names the fitted formula', /the fitted formula ff loaded/.test(s2.status()), s2.status());
+      T.ok(
+        'A2 · a stage-formula file is refused, and the status names its schema and the one this page reads',
+        /f\.json — reads schema tepna\.stage-formula\/1, and this page evaluates tepna\.stage-net\/1 only/.test(s2.status()),
+        s2.status()
+      );
+      T.ok('A2 · …and it says that the formula left the page', /The fitted formula left this page/.test(s2.status()), s2.status());
+      s2.F.show({ ok: true, channel: 'F7' }, 'night');
+      T.eq('A2 · the refused file scores nothing: the net file still scores the night', s2.computed[s2.computed.length - 1] && s2.computed[s2.computed.length - 1].id, 'nn');
 
       /* A3 · :201 — a model file in the drop never reaches the EDF reader. */
       var s3 = mk({ 'm.json': JSON.stringify(own) });
@@ -3238,8 +3242,8 @@
       );
 
       /* A1 · :79 and A7 · :117 — EQUIVALENT (no input separates): A1 guards a hand-edited page, since the
-         bundler writes both blocks from the files the page ships; A7's two callers pass only the two
-         tokens, and `activeModel`/`engineWord` read anything else as the formula. A5 · :401 needs a page
+         bundler writes both blocks from the files the page ships; A7 left with the engine
+         switch in unit KL-4b. A5 · :401 needs a page
          where dex-export.js did not load: a broken build, not a droppable input. */
     });
     group('Data Unifier app mutation-kill — A2 A3 A6 A7 A8 of the 2026-12-01 app sweep (A1 A4 A5 unreachable, not pinned)', 'data-unifier-app · mutation-kill · absence-clock', function (T) {
@@ -50025,41 +50029,28 @@
 
       var html = (env.srcHtml || {})['EEGDex.src.html'];
       if (html) {
-        var sel = html.match(/<select id="egEngine">[\s\S]*?<\/select>/);
-        T.ok('the shell carries one control for the two models', !!sel, 'no select with id egEngine');
-        if (sel) {
-          var opts = sel[0];
-          /* THE DEFAULT MOVED ON 2026-12-05 (KLIMBAT-STAGERS, unit KL-3): the net is the option the
-             page loads with. The app's own start value is held beside it, because the control
-             follows `ENGINE` and a page whose two defaults differ scores with one and names the
-             other. */
-          T.ok('…and the net is the option the page loads with', /<option value="net" selected>/.test(opts), 'the net option is not selected');
-          T.ok('…so the formula is one setting away', /<option value="formula">/.test(opts) && !/<option value="formula" selected>/.test(opts), 'the formula option carries selected');
-          T.eq('…and exactly one option carries selected', (opts.match(/ selected>/g) || []).length, 1);
-          T.ok('…and the net option is offered first', opts.indexOf('value="net"') < opts.indexOf('value="formula"'), 'the formula is offered before the net');
-          var appSrc = (env.sources || {})['eegdex-app.js'];
-          if (appSrc) {
-            T.ok('…and the app starts on the same engine as the control', /\n  var ENGINE = 'net';\n/.test(appSrc), 'eegdex-app.js does not start ENGINE at net');
-            T.ok('CONTROL · the app holds one start value for ENGINE', (appSrc.match(/\n  var ENGINE = /g) || []).length === 1);
-          } else {
-            T.skip('the app’s start engine was read', 'eegdex-app.js did not reach this lane');
-          }
+        /* ONE STAGER (KLIMBAT-STAGERS, unit KL-4b). The shell carried one control with two settings
+           and two model blocks. The control and the formula block left, and a leg that only asked
+           for the net would pass with both still in place. */
+        T.eq('the shell carries no engine control', /id="egEngine"/.test(html), false);
+        T.eq('…and no built-in formula block', /id="egBuiltinModel"/.test(html), false);
+        T.ok('CONTROL · the scan can find a model block: the net’s own is there', /id="egBuiltinNet"/.test(html));
+        var appSrc = (env.sources || {})['eegdex-app.js'];
+        if (appSrc) {
+          T.eq('…and the app holds no engine choice', /\n  var ENGINE = /.test(appSrc) || /setEngine/.test(appSrc), false);
+          T.ok('…and it names the one schema it evaluates when it refuses a file', appSrc.indexOf('and this page evaluates tepna.stage-net/1 only') > 0);
+        } else {
+          T.skip('the app’s model choice was read', 'eegdex-app.js did not reach this lane');
         }
-        T.eq('there is ONE control and not two', (html.match(/id="egEngine"/g) || []).length, 1);
         T.eq('…and the switch the owner removed in 2026-11 stays removed', /id="egFormulaOn"/.test(html), false);
-        T.ok('the note tells a reader that two fitted models ship in the page', /Two fitted models ship in this page/.test(html), 'the input card does not say the page carries two models');
-        /* THE NOTE NOW RANKS THE TWO, and it says on whose measurement: the paper of the release.
-           It repeats no figure, and it still says that no read judged either model on the reader's
-           device. */
+        T.ok('the note tells a reader that one fitted model ships in the page', /One fitted model ships in this page/.test(html), 'the input card does not say the page carries one model');
+        /* THE NOTE NAMES THE RELEASE AND SENDS THE READER TO ITS PAPER. It repeats no figure, and it
+           still says that no read judged the model on the reader's device. */
         var flatE = html.replace(/\s+/g, ' ');
-        T.ok('…and says why the page loads with the net', /The page loads with the net: it is the small network of Klimbat release v0\.1\.0/.test(flatE), 'the note does not name the release');
-        T.ok('…on the measurement of the paper, with no figure of its own', /measured it above its formula on clinic nights that neither fit read\. Read the paper for the figures\./.test(flatE));
-        T.ok(
-          '…and that no read judged either model on the reader’s device',
-          /Neither model has been judged on the device that made your recording/.test(flatE),
-          'the note claims a device measurement'
-        );
-        T.ok('the notice names the member and the release', /small network of Klimbat, release v0\.1\.0<\/b> \(the member <code>eeg\/small-net<\/code>\)/.test(flatE));
+        T.ok('…and names the release of the net', /It is the small network of Klimbat release v0\.4\.0\./.test(flatE), 'the note does not name the release');
+        T.ok('…and sends the reader to the paper, with no figure of its own', /Read the paper of that release for its measured agreement\./.test(flatE));
+        T.ok('…and that no read judged the model on the reader’s device', /The model has not been judged on the device that made your recording/.test(flatE), 'the note claims a device measurement');
+        T.ok('the notice names the member and the release', /small network of Klimbat, release v0\.4\.0<\/b> \(the member <code>eeg\/small-net<\/code>\)/.test(flatE));
         T.ok('…the licence of the release, with its link', /eeg\/small-net[\s\S]{0,260}creativecommons\.org\/licenses\/by\/4\.0\//.test(flatE));
         T.ok('…the paper by its title', flatE.indexOf('Klimbat EEG: sleep staging from one EEG channel, fitted on open data only') > 0);
         T.ok('…and the one change this page made to the weights', /each weight is rounded to 6 significant digits/.test(flatE));
@@ -50108,14 +50099,15 @@
         T.skip('the page shell was read', 'env.srcHtml carries no EEGDex.src.html in this lane');
       }
 
-      /* THE APP READS BOTH BLOCKS AND PREFERS NEITHER. The switch is the reader's, so the app may
-         not pick an engine of its own; and the drop must move the control to the dropped file's
-         schema, or the control would name an engine that did not score what is on screen. */
+      /* THE APP READS ONE BLOCK AND OFFERS NO CHOICE (unit KL-4b). It read two blocks and held a
+         switch between them. A leg that only asked for the net block would pass with the formula
+         block still read, so each removal is held by name, beside a control. */
       var app = (env.sources || {})['eegdex-app.js'] || (env.docs || {})['eegdex-app.js'] || null;
       if (app) {
-        T.ok('the app reads the net block as well as the model block', app.indexOf("'egBuiltinNet'") >= 0 && app.indexOf("'egBuiltinModel'") >= 0, 'the app reads only one built-in block');
-        T.ok('…and the switch starts on the net, since KLIMBAT-STAGERS KL-3', /var ENGINE = 'net'/.test(app) && !/var ENGINE = 'formula'/.test(app), 'ENGINE does not start at net');
-        T.ok('…and a dropped file moves the control to its own engine', /setEngine\(eng\)/.test(app), 'takeModel does not move the control');
+        T.ok('the app reads the net block', app.indexOf("'egBuiltinNet'") >= 0, 'the app reads no built-in net block');
+        T.eq('…and no formula block', app.indexOf("'egBuiltinModel'") >= 0, false);
+        T.eq('…and it holds no engine switch', /var ENGINE = /.test(app) || /setEngine\(/.test(app), false);
+        T.ok('CONTROL · the scan reads the app: its one model choice is there', /return MODEL \|\| BUILTIN_NET;/.test(app), 'activeModel does not prefer the dropped file over the built-in net');
       } else {
         T.skip('eegdex-app.js was read as a source', 'neither env.sources nor env.docs carries it in this lane');
       }
@@ -50142,12 +50134,11 @@
            file rides as a JSON script, which `type` keeps out of the CSP's `script-src` and out of
            the JavaScript realm: the bundler inlines the bytes between the tags, so the built page
            carries them and the unbundled shell carries only the `src` nobody fetches. */
-        var tag = html.match(/<script type="application\/json" id="egBuiltinModel"[^>]*>/);
-        T.ok('the page inlines a built-in model as JSON data', !!tag, 'no application/json script with id egBuiltinModel');
-        T.ok('…and the file it names is the one-pass model', !!tag && tag[0].indexOf('eeg-stage-model-base-2026-11-17.json') >= 0, String(tag && tag[0]));
-        /* THE TWO-PASS FILE IS NOT THE DEFAULT, and the reason is a measured refusal: it needs 160
-           epochs, so a short recording would reach a reader as a night with no hypnogram at all. */
-        T.eq('…and the two-pass file is not inlined as the default', /eeg-stage-model-two-pass[^"]*\.json"/.test(html), false);
+        var tag = html.match(/<script type="application\/json" id="egBuiltinNet"[^>]*>/);
+        T.ok('the page inlines its built-in model as JSON data', !!tag, 'no application/json script with id egBuiltinNet');
+        T.ok('…and the file it names is the fitted net', !!tag && tag[0].indexOf('eeg-stage-net-p88-2026-11-28.json') >= 0, String(tag && tag[0]));
+        /* NO FORMULA FILE IS INLINED since unit KL-4b: the page keeps one stager. */
+        T.eq('…and no formula file is inlined', /eeg-stage-model-[^"]*\.json"/.test(html), false);
         /* THE WIDTH DEFECT, IN CSS (rule 9). The owner's screenshot showed the strip running past
            the right edge of its card. A column that may not shrink is what did that, so the three
            declarations below are the fix and each one is load-bearing: the columns share the width
@@ -52627,8 +52618,8 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN = null, BUILTIN_NET = null, BUILTIN_WHY = null, BUILTIN_NET_WHY = null, ENGINE = "formula";\n' +
-        ['activeModel', 'engineWord', 'rescore', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null;\n' +
+        ['activeModel', 'rescore', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
