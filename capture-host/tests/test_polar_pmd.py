@@ -281,6 +281,66 @@ def test_axis_scale_prefers_the_device_reported_range_over_the_default():
     assert pmd.axis_scale(pmd.GYRO, {0x01: [12], 0x02: [2000]}) == 2000 / 2048  # resolution honoured
 
 
+def test_the_SOURCE_says_the_DEVICE_reported_the_range_and_names_both_numbers():
+    """A scaled column records no scale. The source is how a later reader learns which range and
+    resolution produced the dps it is holding, and who said so."""
+    assert pmd.axis_scale_source(pmd.GYRO, {0x01: [16], 0x02: [1000]}) == (
+        1000 / 32768,
+        "device-reported: range=1000 dps, resolution=16 bits",
+    )
+    assert pmd.axis_scale_source(pmd.MAG, {0x01: [16], 0x02: [16]}) == (
+        16 / 32768,
+        "device-reported: range=16 gauss, resolution=16 bits",
+    )
+
+
+def test_an_UNANSWERED_settings_query_reads_as_a_GUESS_and_never_as_a_device_reading():
+    """∅ The same lesson `start_for_reply` carries: a query the device never answered parses to `{}`,
+    and the factor that follows is this module's, not the device's."""
+    guess = "fixed table for range and resolution — the settings reply named none; range=2000 dps, resolution=16 bits"
+    for settings in ({}, None, {0x02: [0], 0x01: [0]}, {0x04: [3]}):
+        factor, why = pmd.axis_scale_source(pmd.GYRO, settings)
+        assert factor == 2000 / 32768, settings
+        assert why == guess, settings
+        assert "device-reported" not in why, settings
+
+
+def test_a_PARTIAL_settings_reply_names_only_the_HALF_the_fixed_table_filled():
+    assert pmd.axis_scale_source(pmd.GYRO, {0x02: [250]}) == (
+        250 / 32768,
+        "fixed table for resolution — the settings reply named none; range=250 dps, resolution=16 bits",
+    )
+    assert pmd.axis_scale_source(pmd.GYRO, {0x01: [12]}) == (
+        2000 / 2048,
+        "fixed table for range — the settings reply named none; range=2000 dps, resolution=12 bits",
+    )
+
+
+def test_a_NATIVE_stream_scales_by_ONE_and_says_so_rather_than_naming_a_range():
+    for meas in (pmd.ACC, pmd.ECG, pmd.PPG, pmd.PPI):
+        assert pmd.axis_scale_source(meas) == (1.0, pmd.SCALE_NATIVE)
+        assert pmd.axis_scale_source(meas, {0x01: [16], 0x02: [1000]}) == (1.0, pmd.SCALE_NATIVE)
+    assert pmd.SCALE_NATIVE == "native: Polar delivers this stream in physical units"
+    assert "range" not in pmd.SCALE_NATIVE
+
+
+def test_a_GUESSED_2000_dps_RANGE_misreads_a_250_dps_session_by_EIGHT():
+    """Why the second value exists. The stored corpus carries GYRO files at both 61.035 and 7.629 mdps
+    per LSB, so both ranges occur, and the fixed table's guess is not a safe stand-in for either."""
+    guessed, why_guessed = pmd.axis_scale_source(pmd.GYRO, {})
+    reported, why_reported = pmd.axis_scale_source(pmd.GYRO, {0x01: [16], 0x02: [250]})
+    assert guessed / reported == 8.0
+    assert round(guessed * 1000, 3) == 61.035 and round(reported * 1000, 3) == 7.629
+    assert why_guessed != why_reported
+
+
+def test_axis_scale_returns_THE_FACTOR_OF_THE_SOURCE_FORM_for_every_settings_shape():
+    """The thin form stays exactly the old answer, so no existing caller moved."""
+    for meas in (pmd.GYRO, pmd.MAG, pmd.ACC, pmd.ECG):
+        for settings in (None, {}, {0x01: [16], 0x02: [500]}, {0x02: [1000]}, {0x01: [12]}):
+            assert pmd.axis_scale(meas, settings) == pmd.axis_scale_source(meas, settings)[0]
+
+
 def test_ppi_values_are_never_scaled():
     """PPI's tuple is (hr, pp_ms, err_ms, flags) — counts and milliseconds, not axis readings. A scale
     factor applied here would corrupt beat intervals into nonsense."""

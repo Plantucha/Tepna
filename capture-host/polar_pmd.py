@@ -585,6 +585,14 @@ class Sample:
 # pass through untouched.
 DEFAULT_RANGE = {GYRO: 2000, MAG: 50}  # dps / gauss — the Verity's own offer; used when settings are absent
 DEFAULT_RESOLUTION_BITS = 16
+SCALE_UNIT = {GYRO: "dps", MAG: "gauss"}  # the physical unit one scaled LSB carries, for the source string
+
+# ∅ A FACTOR THIS TABLE GUESSED IS NOT A FACTOR THE DEVICE REPORTED, and a `[dps]` column records
+# neither. The stored corpus carries GYRO files at BOTH 61.035 and 7.629 mdps per LSB (420 and 275 of
+# 695 judged box files, row 2026-12-09-no-polar-range-over-2-to-the-15-explains-the-vendor-gyro-step),
+# so two ranges really do occur and a guess of 2000 over a 250 dps session is wrong by eight. The same
+# lesson as `start_for_reply` above: an unanswered settings query is not an empty menu.
+SCALE_NATIVE = "native: Polar delivers this stream in physical units"
 
 
 def start_for_reply(meas: int, reply: bytes | None) -> tuple[bytes | None, str]:
@@ -607,16 +615,43 @@ def start_for_reply(meas: int, reply: bytes | None) -> tuple[bytes | None, str]:
     return built, "negotiated from the settings the device answered"
 
 
-def axis_scale(meas: int, settings: dict[int, list[int]] | None = None) -> float:
-    """Factor converting one raw PMD integer to the stream's physical unit — dps for GYRO, gauss for MAG,
+def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -> tuple[float, str]:
+    """`(factor, where the factor came from)` for one PMD stream.
+
+    The factor converts one raw PMD integer to the stream's physical unit — dps for GYRO, gauss for MAG,
     1.0 for every stream Polar already delivers in physical units. `settings` is a
-    parse_settings_response() dict; falls back to DEFAULT_RANGE when the device reported none."""
+    parse_settings_response() dict; the fixed table above stands in for anything the device left out.
+
+    THE SECOND VALUE IS THE POINT. Our rule is `range / 2^(bits-1)`, and the vendor's own exports of this
+    device model quantize at 8.570 mdps per LSB, which no Polar range divides into by that rule. Only one
+    publisher can be right, and the question stays open because no stored day carries both forms. A
+    reader of a scaled column can at least learn which range and resolution produced it, and whether the
+    device said so or this module guessed — which is what the open row asks for first."""
     if meas not in DEFAULT_RANGE:
-        return 1.0
+        return 1.0, SCALE_NATIVE
     s = settings or {}
-    rng = (s.get(0x02) or [DEFAULT_RANGE[meas]])[0] or DEFAULT_RANGE[meas]
-    bits = (s.get(0x01) or [DEFAULT_RESOLUTION_BITS])[0] or DEFAULT_RESOLUTION_BITS
-    return rng / float(1 << (bits - 1))
+    rng = (s.get(0x02) or [0])[0]
+    bits = (s.get(0x01) or [0])[0]
+    guessed = []
+    if not rng:
+        rng = DEFAULT_RANGE[meas]
+        guessed.append("range")
+    if not bits:
+        bits = DEFAULT_RESOLUTION_BITS
+        guessed.append("resolution")
+    factor = rng / float(1 << (bits - 1))
+    read = f"range={rng} {SCALE_UNIT[meas]}, resolution={bits} bits"
+    if guessed:
+        return factor, f"fixed table for {' and '.join(guessed)} — the settings reply named none; {read}"
+    return factor, f"device-reported: {read}"
+
+
+def axis_scale(meas: int, settings: dict[int, list[int]] | None = None) -> float:
+    """The factor of `axis_scale_source`, for a caller that only multiplies by it.
+
+    Prefer `axis_scale_source` wherever the factor reaches a log, a record or a reader: this form cannot
+    say whether the device reported the range or whether the fixed table guessed it."""
+    return axis_scale_source(meas, settings)[0]
 
 
 def _i24(b: bytes, o: int) -> int:
