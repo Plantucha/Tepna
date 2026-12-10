@@ -3842,35 +3842,12 @@ async function main() {
         return null;
       }
     })(),
-    /* THE OXIMETRY LINE'S MODEL FILE — the second file of this schema that names `inputs.blocks`,
-       and the one that tests the ruling: @finch's hand-off (board #10183) said this file would need
-       no engine code once the evaluator read the blocks from the FILE. Its own handle, so the group
-       runs the engine ON MAIN over these coefficients instead of reading that claim. Each lane
-       computes its own digest, and `tests/vectors/oxydex-stage-model.json` carries the pin. */
-    oxyStageModelDigest: (() => {
-      try {
-        return _nodeCrypto
-          .createHash('sha256')
-          .update(_nodeFs.readFileSync(join(ROOT, 'oxy-two-pass-f4-dis-2026-11-24.json')))
-          .digest('hex')
-          .slice(0, 16);
-      } catch {
-        return null;
-      }
-    })(),
-    oxyStageModel: (() => {
-      try {
-        return JSON.parse(_readOpt('oxy-two-pass-f4-dis-2026-11-24.json'));
-      } catch {
-        return null;
-      }
-    })(),
     /* THE BUILT-IN NETWORK's file (KLIMBAT-STAGERS, unit KL-1), WITHOUT its weights: the wiring
        group reads what the file SAYS about itself (source, licence, fit corpora), and the numbers
        are held by `tests/oxydex-stager-tests.mjs` against the release's own posteriors. */
     oxyNetModel: (() => {
       try {
-        const j = JSON.parse(_readOpt('oxy-klimbat-feature-net-v0.1.0-f16.json'));
+        const j = JSON.parse(_readOpt('oxy-klimbat-feature-net-v0.4.0-f16.json'));
         return { ...j, members: (j.members || []).map((mm) => ({ file: mm.file, sha256: mm.sha256 })) };
       } catch {
         return null;

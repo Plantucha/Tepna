@@ -3547,10 +3547,6 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 .efz-chip-note { font-size:10.5px; color:var(--text3); line-height:1.45; }
 .efz-stagewrap { border-top:1px solid rgba(255,255,255,.05); padding-top:12px; margin-top:12px; }
 .efz-stagehd { font-size:10.5px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.05em; margin-bottom:9px; }
-.hx-row { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 2px; }
-.hx-btn { font:inherit; font-size:12px; padding:4px 10px; border:1px solid var(--border, #8884); border-radius:6px; background:transparent; color:inherit; cursor:pointer; }
-.hx-btn:hover { background:var(--bg3, #8882); }
-.hx-note { margin-top:4px; }
 .efz-stagerow { display:grid; grid-template-columns:64px 1fr auto; align-items:center; gap:11px; padding:4px 0; }
 .efz-stagename { font-size:11.5px; font-weight:700; color:var(--text); }
 .efz-stagebar { height:7px; border-radius:999px; background:rgba(255,255,255,.05); overflow:hidden; }
@@ -3753,29 +3749,11 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
   </div>
 </div>
 
-<!-- Sleep stager (oxydex-stager.js). The DEFAULT is the built-in network: the Klimbat oximeter
-     feature network, carried in this page as a data block and scored for every loaded night. A reader
-     may also load a tepna-seqnet/1 weights file of their own; that net is a CONTROL model and not a
-     shipped artefact. -->
+<!-- Sleep stager (oxydex-stager.js). ONE stager: the built-in network, which is the Klimbat oximeter
+     feature network, carried in this page as a data block and scored for every loaded night. The
+     zone holds no control, because nothing is left to choose (unit KL-4a). -->
 <div id="stagerZone" class="ecg-xcheck">
-  <div class="ecg-xcheck-h">🛏 Sleep stages <span>the built-in network stages every loaded night from SpO₂ and pulse · optional: load a tepna-seqnet weights file of your own · that one is a control model — not shipped</span></div>
-  <div class="ecg-xcheck-row">
-    <label for="stagerWeightsInput" class="ecg-xcheck-btn">+ Load stager weights</label>
-    <input type="file" id="stagerWeightsInput" accept=".json" style="display:none">
-    <span class="ecg-xcheck-status" id="stagerStatus">No weights loaded</span>
-  </div>
-  <!-- THE FITTED STAGE FORMULA — a SECOND stage source, and the switch starts OFF. The built-in
-       network is this node's answer, and the `off` option below is the one marked `selected`, so a
-       reader who never touches this control sees the network alone. The engines read different
-       files and no answer is drawn into another's section. -->
-  <div class="ecg-xcheck-row">
-    <label for="oxStageOn" style="font-size:12px;color:var(--text3)">Second stage source
-      <select id="oxStageOn">
-        <option value="off" selected>off — the built-in network only</option>
-        <option value="formula">add the fitted formula</option>
-      </select>
-    </label>
-  </div>
+  <div class="ecg-xcheck-h">🛏 Sleep stages <span>the built-in network stages every loaded night from SpO₂ and pulse · no file to load and no switch</span></div>
 </div>
 
 <div id="userProfilePanel" role="complementary" aria-label="User Profile configuration panel" class="hidden">
@@ -3809,32 +3787,31 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 
 
 <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. This page
-     inlines `oxy-two-pass-f4-dis-2026-11-24.json`, whose coefficients were fitted on six open sleep
+     inlines `oxy-klimbat-feature-net-v0.4.0-f16.json`, whose weights were fitted on six open sleep
      corpora, and two of the three licences ask for a notice wherever the fitted numbers go: CC BY
      4.0 §3(a)(1) names six elements, and ODC-By 1.0 §4.3 asks for its own sentence, which this
      notice gives verbatim. A reader keeps this ONE file and never the repository, so
      `THIRD-PARTY.md` cannot answer for the page. The ECG and EEG shells carry the same notice for
      their own model files, and this one follows them part for part.
 
-     EVERY CORPUS NAME HERE IS THE TABLE'S OWN STRING, byte for byte, and the group `OxyDex stage
-     formula wiring` of `tests/dex-tests.js` DERIVES the six names from the model file's own
-     `fit.names`, maps each one to a row of `THIRD-PARTY.md` and holds that row's corpus string
+     EVERY CORPUS NAME HERE IS THE TABLE'S OWN STRING, byte for byte, and the group `OxyDex built-in
+     stage network wiring` of `tests/dex-tests.js` holds each row's corpus string of `THIRD-PARTY.md`
      against this shell. So the names cannot drift apart and the table stays the single authority.
      CC0 1.0 asks for no notice of this kind and its set is named anyway: a notice that lists only
      the sets that compel one tells the reader less than the truth. -->
 <p class="chart-note" style="max-width:1100px;margin:0 auto 18px">
-  <b>The built-in stage network is the Klimbat oximeter feature network, release v0.1.0.</b>
+  <b>The built-in stage network is the Klimbat oximeter feature network, release v0.4.0.</b>
+  Its weights did not change since release v0.1.0.
   &copy; 2026 Michal Planicka, used under
   <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer">CC BY 4.0</a>.
   Changed for this page: each weight is rounded to half precision, and nothing was fitted again.
   Planicka M. <i>Klimbat Oximeter: sleep staging from a finger oximeter with models fitted on openly
   licensed data only.</i> The network offers no warranty of any kind.
   <br />
-  <b>The fitted stage formula and the built-in stage network are fitted on open sleep data, and this
-  page carries only fitted numbers.</b> No recording, and no sample of one, is in this page. The coefficients and the weights were computed
+  <b>The built-in stage network is fitted on open sleep data, and this
+  page carries only fitted numbers.</b> No recording, and no sample of one, is in this page. The weights were computed
   FROM the contents of the data sets below; no data set was changed and none is redistributed.
-  &copy; 2026 Michal Planicka for the fitted numbers: the formula's under Apache-2.0, the network's
-  under CC BY 4.0. Each set is offered by its own
+  &copy; 2026 Michal Planicka for the fitted numbers, under CC BY 4.0. Each set is offered by its own
   creators with no warranty of any kind, and this page passes that on.
   <br />
   <b>CC BY 4.0</b> &mdash; COVISLEEP, a sleep data set for the effect of long COVID on chronic
@@ -3902,23 +3879,15 @@ body.light .oxy-projcard { background:#fff; border-color:rgba(0,0,0,.07); }
 <script src="dex-patient-gen.js"></script>
 <script type="module" src="tools/stage-lab-core.mjs"></script>
 <script type="module" src="tools/seqnet-infer.mjs"></script>
-<script type="module" src="hypno-export.js"></script>
-<!-- The node-agnostic evaluator of the `tepna.stage-formula/1` schema: the code knows the block
-     kinds and the pass kinds, and every number lives in a model file. It resolves through a global
-     at call time, so the stager needs it LOADED and not imported. -->
-<script src="stage-formula.js"></script>
-<!-- THE BUILT-IN MODEL, AS DATA AND NOT AS CODE. `type` is not JavaScript, so the browser parses
-     nothing here and the CSP's `script-src` never applies to it; `oxydex-stager.js` reads the
-     element's text and calls JSON.parse itself. The bundler's inline step keeps the open tag, so
-     `type` and `id` survive the inline and the bytes join the manifest — a change to this file
-     therefore moves `manifestHash` and `computeHash` like any other inlined asset, and the
-     attribution notice above the licence ribbon is owed from the pull request that inlines it. -->
-<script type="application/json" id="oxBuiltinModel" src="oxy-two-pass-f4-dis-2026-11-24.json"></script>
-<!-- THE BUILT-IN NETWORK, AS DATA TOO: the Klimbat oximeter feature network (release v0.1.0, five
-     members, weights CC BY 4.0) in the `tepna-seqnet/2` format. `oxydex-stager.js` parses it on the
-     first night it scores and never at page load. The attribution notice above the licence ribbon
-     travels with these bytes. -->
-<script type="application/json" id="oxBuiltinNet" src="oxy-klimbat-feature-net-v0.1.0-f16.json"></script>
+<!-- THE BUILT-IN NETWORK, AS DATA AND NOT AS CODE: the Klimbat oximeter feature network (the weights
+     of release v0.4.0, unchanged since v0.1.0; five members, CC BY 4.0) in the `tepna-seqnet/2`
+     format. `type` is not JavaScript, so the browser parses nothing here and the CSP's `script-src`
+     never applies to it; `oxydex-stager.js` reads the element's text, calls JSON.parse itself on
+     the first night it scores, and never at page load. The bundler's inline step keeps the open
+     tag, so `type` and `id` survive the inline and the bytes join the manifest — a change to this
+     file therefore moves `manifestHash` and `computeHash` like any other inlined asset. The
+     attribution notice above the licence ribbon travels with these bytes. -->
+<script type="application/json" id="oxBuiltinNet" src="oxy-klimbat-feature-net-v0.4.0-f16.json"></script>
 <script type="module" src="oxydex-stager.js"></script>
 <script type="module" src="oxydex-app.js"></script>
 </div><!-- /.main-wrap -->

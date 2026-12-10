@@ -17,6 +17,10 @@ the choice, the rejected options, the measurements and the decisions.
 3. **KL-3 EEGDex.** Built. The page loads with the fitted net, which is the Klimbat `eeg/small-net`
    at its declared rounding. Branch `claude/kl3-ptr`, worktree `wt-kl3-ptr`.
 
+4. **KL-4 (Finch, 2026-12-10).** One stager per Dex, at release `v0.4.0`. KL-4a OxyDex is built:
+   branch `claude/kl4a-oxy-one-stager-fnc`, worktree `wt-kl4a-fnc`, trailer `Fleet-Session: Finch`.
+   KL-4b EEGDex and KL-4c ECGDex are open. The plan is board entry #14561.
+
 ## Rules
 
 1. Rule 0 first: `node tools/doc-search.mjs --read "klimbat stager in the dex bundle, model file schema"`.
@@ -24,7 +28,7 @@ the choice, the rejected options, the measurements and the decisions.
    board post.
 3. Check each SHA-256 against the release manifest. `tools/klimbat-seqnet-convert.mjs` does it.
 4. No lab figure, lab path or night id in a PR text. Cite each Klimbat paper by its title and the
-   release tag `v0.1.0`.
+   release tag of the model file (`v0.4.0` from KL-4 on).
 5. A code PR carries no build output. Build and gate locally, then restore each bundle.
 
 ## Stopping point
@@ -37,5 +41,6 @@ brief.
 
 1. `tools/fleet-names.mjs` on main does not hold `petrel` or `ptr`. `board-note` refuses the name.
    `agent-board post` accepts it.
-2. The hypnogram export does not carry the built-in network yet.
+2. The hypnogram export does not carry the built-in network. In OxyDex the export left in KL-4a; the
+   brief holds why.
 3. `parseNet` and `tensoriseByNames` are in both stagers. One shared module is an open item of the brief.

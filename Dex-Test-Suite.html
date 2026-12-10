@@ -532,7 +532,6 @@ async function main(){
     'ecgdex-stage-features': await fetchJSON('tests/vectors/ecgdex-stage-features.json'),
     'ecgdex-stage-model': await fetchJSON('tests/vectors/ecgdex-stage-model.json'),
     'oxydex-stage-features': await fetchJSON('tests/vectors/oxydex-stage-features.json'),
-    'oxydex-stage-model': await fetchJSON('tests/vectors/oxydex-stage-model.json'),
   };
   /* The SHIPPED model, read as data rather than as a fixture or a source: it holds the fit's
      coefficients, and the parity group evaluates it. This lane publishes no `nodeCrypto`, so the
@@ -612,34 +611,16 @@ async function main(){
       return null;
     }
   })();
-  /* THE OXIMETRY LINE'S MODEL FILE, read by this lane through the same two steps. It is the second
-     file of this schema that names `inputs.blocks`, and the group runs the engine on main over its
-     coefficients — the hand-off's claim that it needs no engine code is what that group measures. */
-  const oxyStageModel = await fetchJSON('oxy-two-pass-f4-dis-2026-11-24.json');
   /* The built-in network's file, without its weights: the wiring group reads what the file says
      about itself, and the Node lane `tests/oxydex-stager-tests.mjs` holds the numbers. */
   const oxyNetModel = await (async () => {
-    const j = await fetchJSON('oxy-klimbat-feature-net-v0.1.0-f16.json');
+    const j = await fetchJSON('oxy-klimbat-feature-net-v0.4.0-f16.json');
     return j ? { ...j, members: (j.members || []).map(mm => ({ file: mm.file, sha256: mm.sha256 })) } : null;
   })();
   /* ECGDex's built-in network file, without its weights, for the same reason (unit KL-2). */
   const ecgNetModel = await (async () => {
     const j = await fetchJSON('ecg-klimbat-feature-net-v0.1.0-f16.json');
     return j ? { ...j, members: (j.members || []).map(mm => ({ file: mm.file, sha256: mm.sha256 })) } : null;
-  })();
-  const oxyStageModelDigest = await (async () => {
-    try {
-      const r = await fetch('oxy-two-pass-f4-dis-2026-11-24.json');
-      const b = await r.arrayBuffer();
-      const d = await crypto.subtle.digest('SHA-256', b);
-      return Array.from(new Uint8Array(d))
-        .map(x => x.toString(16).padStart(2, '0'))
-        .join('')
-        .slice(0, 16);
-    } catch (e) {
-      console.warn('oximetry stage model digest unavailable: ' + (e && e.message));
-      return null;
-    }
   })();
   /* THE NET'S MODEL FILE, the third shipped artefact and the second KIND of model, read by this
      lane through the same two steps. The net's parity group runs the hand-off's own known answer,
@@ -1245,7 +1226,6 @@ async function main(){
     fixtures, sources, equiv, odiPilot, stageVectors, stageModel, stageModelDigest, stageModel2, stageModel2Digest, stageNet, stageNetDigest,
     ecgStageModel, ecgStageModelDigest,
     ecgLowrankStageModel, ecgLowrankStageModelDigest,
-    oxyStageModel, oxyStageModelDigest,
     oxyNetModel,
     ecgNetModel,
     // published so `adapter sources reach BOTH lanes` can tell an EMPTY adapter manifest from a
