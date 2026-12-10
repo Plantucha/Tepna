@@ -618,3 +618,50 @@ def test_an_unreadable_seal_names_the_EXCEPTION_it_raised(tmp_path):
     p.write_bytes(b"garbage")
     why = sealbox.existing_header(str(p))["_unreadable"]
     assert why.startswith("SealRefused: magic"), why
+
+
+# ── the anchor sidecar at the seal write ──────────────────────────────────────────────────────────────
+
+
+def test_the_seal_write_records_that_no_proof_was_fetched_and_names_why(tmp_path):
+    """The header's `anchor` field cannot hold a proof (`seal_anchor.py` says why), so the record goes
+    beside the seal. A box with no outbound network writes the ABSENCE with a reason, never a blank."""
+    kd, ob, k, store, night = _box(tmp_path)
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS"
+    final = os.path.join(ob, "box1-2026-09-19.tepna")
+    obj = json.loads(open(final + ".anchor.json", encoding="utf-8").read())
+    assert obj["schema"] == "tepna.seal-anchor/1" and obj["proof"] is None
+    assert obj["reason"] == "no-transport-at-close" and obj["state"] is None
+    assert obj["sealSha256"] == o["result"]["sha256"]  # the anchor and the audit speak about one number
+
+
+def test_a_sidecar_that_cannot_be_written_never_costs_a_verified_seal(tmp_path, monkeypatch, caplog):
+    """The sidecar is a record, not a participant. A full disk under it leaves the seal PASS and says so."""
+    kd, ob, k, store, night = _box(tmp_path)
+
+    def refuse(*a, **kw):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(sealbox._anchor, "write", refuse)
+    with caplog.at_level("WARNING"):
+        o = _run(tmp_path, ob, k, store, night)
+    _both(o)
+    assert o["status"] == "PASS"
+    assert not os.path.exists(os.path.join(ob, "box1-2026-09-19.tepna.anchor.json"))
+    assert "the anchor sidecar for 2026-09-19 was not written" in caplog.text
+    assert "no space left on device" in caplog.text  # the reason the system gave, not a blank
+
+
+def test_the_verdict_names_every_file_its_claim_rests_on(tmp_path):
+    """The evidence list is read as PATHS: a consumer matches them against the tree it audits. A
+    mangled path there is a claim about a file that does not exist."""
+    kd, ob, k, store, night = _box(tmp_path)
+    o = _run(tmp_path, ob, k, store, night)
+    _both(o)
+    assert o["evidence"] == [
+        sealbox.TOOL,
+        "capture-host/seal.py",
+        "capture-host/unseal.py",
+        os.path.join(ob, "box1-2026-09-19.tepna"),
+    ]
