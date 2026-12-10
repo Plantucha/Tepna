@@ -360,44 +360,44 @@ def test_disk_report_low_flag_thresholds(tmp_path, monkeypatch):
 
 
 def _sparse(path, size):
-    """A file of `size` bytes with no blocks behind it. `st_size` is what `tree_gb` reads, and a real
+    """A file of `size` bytes with no blocks behind it. `st_size` is what the walk reads, and a real
     gibibyte of writes in a unit test costs the box the bytes it is measuring."""
     with open(path, "wb") as fh:
         fh.truncate(size)
 
 
-def test_tree_gb_is_null_for_an_absent_tree_and_a_number_for_an_empty_one(tmp_path):
-    """∅ ABSENCE IS NULL. An absent tree holds no measurement, and 0.0 is the honest answer for a tree
-    that exists and is empty. A consumer reading 0.0 for both cannot tell them apart, which is the
-    whole defect this guards: the stitched tree was 35 GB that no surface named."""
-    assert diskguard.tree_gb(str(tmp_path / "never-written")) is None
+def test_tree_bytes_is_null_for_an_absent_tree_and_zero_for_an_empty_one(tmp_path):
+    """∅ ABSENCE IS NULL. An absent tree holds no measurement, and 0 is the honest answer for a tree
+    that exists and is empty. A consumer reading 0 for both cannot tell them apart, which is the whole
+    defect this guards: the derived tree was tens of gigabytes that no surface named."""
+    assert diskguard.tree_bytes(str(tmp_path / "never-written")) is None
     empty = tmp_path / "stitched"
     empty.mkdir()
-    assert diskguard.tree_gb(str(empty)) == 0.0
-    # A file is not a tree: `tree_gb` answers about a directory, so a plain path reads as absent.
+    assert diskguard.tree_bytes(str(empty)) == 0
+    # A file is not a tree: this answers about a directory, so a plain path reads as absent.
     f = tmp_path / "a-file"
     f.write_bytes(b"x")
-    assert diskguard.tree_gb(str(f)) is None
+    assert diskguard.tree_bytes(str(f)) is None
 
 
-def test_tree_gb_sums_every_file_under_the_tree(tmp_path):
-    """The sum crosses subdirectories, because the stitch writes one directory per fused tool."""
+def test_tree_bytes_sums_every_byte_under_the_tree(tmp_path):
+    """Mutant: `total = 1` starts the sum off by one byte, which a rounded gibibyte hides completely.
+    The sum is in BYTES and the assertion is exact, so one byte of drift reds. The walk crosses
+    subdirectories, because the stitch writes one directory per fused tool."""
     root = tmp_path / "stitched"
     (root / "pat").mkdir(parents=True)
     (root / "3corner").mkdir(parents=True)
-    _sparse(root / "pat" / "STITCHED.csv", 3 * _GiB // 4)
-    _sparse(root / "3corner" / "STITCHED.csv", _GiB // 4)
+    _sparse(root / "pat" / "STITCHED.csv", 777_777_777)
+    _sparse(root / "3corner" / "STITCHED.csv", 123_456)
     (root / "MANIFEST.json").write_bytes(b"{}")
-    assert diskguard.tree_gb(str(root)) == 1.0
+    assert diskguard.tree_bytes(str(root)) == 777_777_777 + 123_456 + 2
 
 
-def test_tree_gb_skips_an_entry_it_cannot_read(tmp_path, monkeypatch):
-    """A size report on the capture loop reports. A file deleted between the walk and the stat is
-    absent, so the walk drops it and keeps the rest of the sum."""
-    root = tmp_path / "stitched"
-    root.mkdir()
-    (root / "gone").write_bytes(b"a" * 1024)
-    (root / "here").write_bytes(b"b" * 2048)
+def test_tree_bytes_keeps_counting_after_an_entry_it_cannot_read(tmp_path, monkeypatch):
+    """Mutant: `break` for `continue` drops every entry AFTER the unreadable one, and a real directory
+    hands its names back in an arbitrary order, so a two-file tree passes that mutant half the time.
+    The walk is stubbed here to fix the order, which makes the distinction deterministic."""
+    root = str(tmp_path / "stitched")
     real = os.lstat
 
     def flaky(path, *a, **kw):
@@ -405,17 +405,30 @@ def test_tree_gb_skips_an_entry_it_cannot_read(tmp_path, monkeypatch):
             raise OSError("no such file or directory")
         return real(path, *a, **kw)
 
+    os.makedirs(root)
+    with open(os.path.join(root, "after"), "wb") as fh:
+        fh.write(b"b" * 2048)
+    monkeypatch.setattr(diskguard.os, "walk", lambda p, **kw: iter([(root, [], ["gone", "after"])]))
     monkeypatch.setattr(diskguard.os, "lstat", flaky)
-    assert diskguard.tree_gb(str(root)) == round(2048 / _GiB, 2)
+    assert diskguard.tree_bytes(root) == 2048
 
 
-def test_tree_gb_counts_a_link_as_a_link_and_never_follows_it(tmp_path):
-    """A link out of the tree would double-count the volume, or walk into a loop. `lstat` reads the
-    link itself, and `os.walk` is told not to descend."""
+def test_tree_bytes_counts_a_link_as_a_link_and_never_follows_it(tmp_path):
+    """A link out of the tree would count another volume's bytes, or walk a loop. `os.walk` does not
+    descend into links by default, and `lstat` reads the link itself rather than its target."""
     outside = tmp_path / "outside"
     outside.mkdir()
     _sparse(outside / "big", 2 * _GiB)
     root = tmp_path / "stitched"
     root.mkdir()
     os.symlink(str(outside), str(root / "link"))
-    assert diskguard.tree_gb(str(root)) == 0.0
+    assert diskguard.tree_bytes(str(root)) == 0
+
+
+def test_as_gb_rounds_for_display_and_passes_absence_through():
+    """Mutant: a third decimal reads 1.234 where the card shows 1.23. The value below is chosen so the
+    two disagree. None in, None out: an absent measurement never becomes a number."""
+    assert diskguard.as_gb(None) is None
+    assert diskguard.as_gb(0) == 0.0
+    assert diskguard.as_gb(1_325_598_474) == 1.23  # 1.2345 GiB — a third decimal would read 1.234
+    assert diskguard.as_gb(2 * _GiB) == 2.0

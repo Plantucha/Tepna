@@ -51,24 +51,39 @@ def disk_report(path: str, min_free_gb: float = 0.0) -> dict:
     }
 
 
-def tree_gb(path: str) -> float | None:
-    """Gibibytes held under `path`, or None when no such tree exists.
+def tree_bytes(path: str) -> int | None:
+    """Bytes held under `path`, or None when no such tree exists.
 
-    ∅ ABSENCE IS NULL: 0.0 is the legal answer for a tree that EXISTS and is empty, so a consumer that
-    reads 0.0 for an absent tree cannot tell "nothing there" from "not there". Links are counted as
-    links and never followed, so a link out of the tree adds only its own entry. An entry that cannot be
-    read is skipped: a size report on the capture loop reports, and never raises.
+    ∅ ABSENCE IS NULL: 0 is the legal answer for a tree that EXISTS and is empty, so a consumer reading
+    0 for an absent tree cannot tell "nothing there" from "not there". That is the whole defect this
+    measures: the derived 31-day tree was tens of gigabytes that no surface named.
+
+    BYTES, not gibibytes. A rounded gibibyte hides every difference under ~5 MB, so a reader cannot see
+    a small tree change at all and a test cannot pin one. `as_gb` rounds at the display boundary.
+
+    `os.walk` does not follow symbolic links, and that default is load-bearing: a link out of the tree
+    would count another volume's bytes here, or walk a loop. `lstat` reads the link itself. An entry
+    that cannot be read drops out of the sum, because a size report on the capture loop reports and
+    never raises.
     """
     if not os.path.isdir(path):
         return None
     total = 0
-    for dirpath, _dirnames, filenames in os.walk(path, followlinks=False):
+    for dirpath, _dirnames, filenames in os.walk(path):
         for name in filenames:
             try:
                 total += os.lstat(os.path.join(dirpath, name)).st_size
             except OSError:
-                continue  # a file deleted mid-walk is absent, not an error worth raising here
-    return round(total / _GiB, 2)
+                continue  # one unreadable entry drops out; every later entry still counts
+    return total
+
+
+def as_gb(nbytes: int | None) -> float | None:
+    """Gibibytes for display, to two decimals. None in, None out: an absent measurement never becomes a
+    number, which is the same contract `disk_report`'s `free_pct` keeps for an unknown total."""
+    if nbytes is None:
+        return None
+    return round(nbytes / _GiB, 2)
 
 
 def list_nights(captures_dir: str) -> list[str]:

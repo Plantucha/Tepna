@@ -10596,7 +10596,8 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             # of a 233 GB volume read as unexplained loss. Reported, never pruned: a deletion policy
             # over derived output is the owner's to set.
             # OFF THE LOOP (§L3): a walk over the stitched tree, on the loop that stamps BLE frames.
-            rep["derived_gb"] = await asyncio.to_thread(diskguard.tree_gb, stitch_31d.stitch_dir(root))
+            _derived = await asyncio.to_thread(diskguard.tree_bytes, stitch_31d.stitch_dir(root))
+            rep["derived_gb"] = diskguard.as_gb(_derived)
             rep["retention_held_reason"] = (
                 (
                     f"{len(held)} night(s) past the {keep_nights}-night policy are unmirrored "
