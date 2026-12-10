@@ -306,7 +306,7 @@
      model schemas now, and the two answer differently on the same night, so a reader holding a
      number from this series must be able to see which one produced it without opening the file.
      An engine the summary does not name reads `model`, never a guess at one of the two. */
-  var ENGINE_WORD = { formula: 'fitted formula', net: 'fitted net' };
+  var ENGINE_WORD = { net: 'fitted net' };
 
   /* THE RELEASED NAME OF A SHIPPED MODEL, FIRST ON THE LINE. The digest the strip prints is the pin
      of the lab file the model was converted from, and no reader can fetch that file. A model that a

@@ -189,7 +189,7 @@ Dex (board entry #14561).
 |---|---|---|---|---|
 | KL-4a | OxyDex | the oximeter feature network | the fitted stage formula with its switch, and the control net that a reader loaded | built |
 | KL-4b-1 | EEGDex, the page | the small net | the engine switch, the inlined formula block, and a dropped formula file | built |
-| KL-4b-2 | EEGDex, the engine | the small net | the formula path of the DSP, the base model, the two-pass formula, their tests and tools | open |
+| KL-4b-2 | EEGDex, the engine | the small net | the formula path of the DSP, the base model, the two-pass formula, their tests and tools | built |
 | KL-4c | ECGDex | the strap feature network | the fitted stage formula; the rule stager only after its consumers are read | open |
 
 ### What the last release changes
@@ -258,11 +258,45 @@ because the formula would stay in the engine.
 - [x] Tests: the page has no engine control and no formula block, with a control that the scan finds
       the block of the net. The app harness holds the refusal of a formula file.
 
-### Open after KL-4b-1
+### KL-4b-2 — what shipped
 
-- [ ] KL-4b-2. The page still loads `stage-formula.js` and `eegdex-stage-model.js`, because the
-      evaluator of the net calls three functions of the second. The DSP still evaluates a formula
-      file that a tool hands it. Decision 4 of KL-3 still holds: the fixtures score with the formula.
+- [x] `eegdex-dsp.js` holds one stage path. `formulaStages` left it, and `stageSeries` refuses a
+      file of the formula schema by name.
+- [x] `eegdex-stage-model.js` evaluates no model. It keeps the prepared input and the refusal rule,
+      because the evaluator of the net calls them.
+- [x] The two formula model files and their test vector left the repository. The two parity groups
+      of the formula left the suite.
+- [x] `stage-formula.js` stays. ECGDex reads it until KL-4c, and `eegdex-stage-model.js` delegates
+      the prepared input to it.
+- [x] The two EEGDex fixtures score with the net. The regen tool and the selftest read the net.
+
+### KL-4b-2 — measured, and what follows
+
+The net refuses each import under 160 epochs, because it reads the night in both directions. The
+one-pass formula had no such floor.
+
+- The built-in synthetic holds 60 epochs. The net refuses all 60 with the reason `stage-net-refused`.
+- The overnight simulator at 5400 s holds 180 epochs, and the net scores it.
+
+Decisions (board #14593):
+
+1. The two short fixtures score again with the net. They hold what the page does with a short
+   recording: each epoch null, with the named reason. Rejected: a longer committed input, which is a
+   new 2 MB input for no new evidence. Rejected: the formula in the engine for the tests only,
+   because the obsolete stager then stays in the code.
+2. Each assertion that needs a staged night moved to the overnight simulator at 5400 s.
+3. One leg of the simulator group changed its claim. It held that the fit beats the best constant
+   answer against the plan of the simulator. The net does not: it agrees on 152 of 356 scored
+   epochs, and the best constant answer agrees on 0.615 of them. The simulator writes closed-form
+   spectra and not sleep, so this is no accuracy figure in either direction. The leg now pins the
+   count as a fixture of the wiring, and the leg that needs two recovered classes stays.
+
+### Open after KL-4b-2
+
+- [ ] The page stages no recording under 80 minutes since KL-4b-1. The owner knows. A stager for a
+      short recording is a new unit, and no unit of this brief holds it.
+- [ ] `EEGDex.src.html` still loads `stage-formula.js`. It leaves that page when the prepared input
+      has a home outside the formula engine. KL-4c decides that for ECGDex first.
 
 ## Rules for all three units
 
