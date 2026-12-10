@@ -51,6 +51,26 @@ def disk_report(path: str, min_free_gb: float = 0.0) -> dict:
     }
 
 
+def tree_gb(path: str) -> float | None:
+    """Gibibytes held under `path`, or None when no such tree exists.
+
+    ∅ ABSENCE IS NULL: 0.0 is the legal answer for a tree that EXISTS and is empty, so a consumer that
+    reads 0.0 for an absent tree cannot tell "nothing there" from "not there". Links are counted as
+    links and never followed, so a link out of the tree adds only its own entry. An entry that cannot be
+    read is skipped: a size report on the capture loop reports, and never raises.
+    """
+    if not os.path.isdir(path):
+        return None
+    total = 0
+    for dirpath, _dirnames, filenames in os.walk(path, followlinks=False):
+        for name in filenames:
+            try:
+                total += os.lstat(os.path.join(dirpath, name)).st_size
+            except OSError:
+                continue  # a file deleted mid-walk is absent, not an error worth raising here
+    return round(total / _GiB, 2)
+
+
 def list_nights(captures_dir: str) -> list[str]:
     """Sorted (oldest first) YYYY-MM-DD night directory names under `captures_dir`. [] if absent."""
     try:

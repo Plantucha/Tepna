@@ -27,6 +27,18 @@ TOOL = "capture-host/stitch_31d.py"
 VERDICT_NAME = "SOLID-VERDICT.json"
 MANIFEST_NAME = "MANIFEST.json"
 VERDICT_OUT_NAME = "STITCH-VERDICT.json"
+
+# ONE SOURCE FOR THE DERIVED TREE'S PATH. The writer (`qc_child`) held `/srv/tepna/stitched` as a
+# literal while the monitor (`webmon`) built `<root>/stitched` from the config, so a box with a
+# non-default `root` stitched into one tree and served another. Both now ask here.
+STITCHED_SUBDIR = "stitched"
+
+
+def stitch_dir(root: str) -> str:
+    """The derived 31-day tree for a box whose data root is `root`."""
+    return os.path.join(root, STITCHED_SUBDIR)
+
+
 GAP_MARKER = "#GAP"
 
 #: Fused tools and their input file glob patterns (from nights_index.DERIVED,

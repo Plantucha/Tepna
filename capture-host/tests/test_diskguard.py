@@ -357,3 +357,65 @@ def test_disk_report_low_flag_thresholds(tmp_path, monkeypatch):
     assert diskguard.disk_report(str(tmp_path), min_free_gb=0.75)["low"] is True  # a sub-GB floor binds
     _fake_usage(monkeypatch, 100 * _GiB, 2 * _GiB)
     assert diskguard.disk_report(str(tmp_path), min_free_gb=2.0)["low"] is False  # exactly on the floor
+
+
+def _sparse(path, size):
+    """A file of `size` bytes with no blocks behind it. `st_size` is what `tree_gb` reads, and a real
+    gibibyte of writes in a unit test costs the box the bytes it is measuring."""
+    with open(path, "wb") as fh:
+        fh.truncate(size)
+
+
+def test_tree_gb_is_null_for_an_absent_tree_and_a_number_for_an_empty_one(tmp_path):
+    """∅ ABSENCE IS NULL. An absent tree holds no measurement, and 0.0 is the honest answer for a tree
+    that exists and is empty. A consumer reading 0.0 for both cannot tell them apart, which is the
+    whole defect this guards: the stitched tree was 35 GB that no surface named."""
+    assert diskguard.tree_gb(str(tmp_path / "never-written")) is None
+    empty = tmp_path / "stitched"
+    empty.mkdir()
+    assert diskguard.tree_gb(str(empty)) == 0.0
+    # A file is not a tree: `tree_gb` answers about a directory, so a plain path reads as absent.
+    f = tmp_path / "a-file"
+    f.write_bytes(b"x")
+    assert diskguard.tree_gb(str(f)) is None
+
+
+def test_tree_gb_sums_every_file_under_the_tree(tmp_path):
+    """The sum crosses subdirectories, because the stitch writes one directory per fused tool."""
+    root = tmp_path / "stitched"
+    (root / "pat").mkdir(parents=True)
+    (root / "3corner").mkdir(parents=True)
+    _sparse(root / "pat" / "STITCHED.csv", 3 * _GiB // 4)
+    _sparse(root / "3corner" / "STITCHED.csv", _GiB // 4)
+    (root / "MANIFEST.json").write_bytes(b"{}")
+    assert diskguard.tree_gb(str(root)) == 1.0
+
+
+def test_tree_gb_skips_an_entry_it_cannot_read(tmp_path, monkeypatch):
+    """A size report on the capture loop reports. A file deleted between the walk and the stat is
+    absent, so the walk drops it and keeps the rest of the sum."""
+    root = tmp_path / "stitched"
+    root.mkdir()
+    (root / "gone").write_bytes(b"a" * 1024)
+    (root / "here").write_bytes(b"b" * 2048)
+    real = os.lstat
+
+    def flaky(path, *a, **kw):
+        if str(path).endswith("gone"):
+            raise OSError("no such file or directory")
+        return real(path, *a, **kw)
+
+    monkeypatch.setattr(diskguard.os, "lstat", flaky)
+    assert diskguard.tree_gb(str(root)) == round(2048 / _GiB, 2)
+
+
+def test_tree_gb_counts_a_link_as_a_link_and_never_follows_it(tmp_path):
+    """A link out of the tree would double-count the volume, or walk into a loop. `lstat` reads the
+    link itself, and `os.walk` is told not to descend."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _sparse(outside / "big", 2 * _GiB)
+    root = tmp_path / "stitched"
+    root.mkdir()
+    os.symlink(str(outside), str(root / "link"))
+    assert diskguard.tree_gb(str(root)) == 0.0

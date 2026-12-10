@@ -198,7 +198,8 @@ def audit_and_compose(jobs: list, devices: list, nights: list, active: set, comm
         if obj2["status"] == "PASS":
             try:
                 captures_dir = os.path.dirname(nd)
-                manifests = stitch_31d.stitch_31d(captures_dir, "/srv/tepna/stitched")
+                stitched = stitch_31d.stitch_dir(os.path.dirname(captures_dir))
+                manifests = stitch_31d.stitch_31d(captures_dir, stitched)
                 res["stitch"] = {
                     "ok": True,
                     "tools": sorted(manifests.keys()),
