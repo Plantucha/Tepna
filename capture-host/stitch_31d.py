@@ -33,10 +33,38 @@ VERDICT_OUT_NAME = "STITCH-VERDICT.json"
 # non-default `root` stitched into one tree and served another. Both now ask here.
 STITCHED_SUBDIR = "stitched"
 
+#: The config key that moves the derived tree, as a path from the config root. Named ONCE: the writer,
+#: the monitor and the disk card all read it, and a key name copied into three modules is the same
+#: drift the comment above records.
+STITCH_DIR_KEY = ("qc", "stitch_dir")
 
-def stitch_dir(root: str) -> str:
-    """The derived 31-day tree for a box whose data root is `root`."""
-    return os.path.join(root, STITCHED_SUBDIR)
+
+def stitch_dir(root: str, configured: "str | None" = None) -> str:
+    """The derived 31-day tree for a box whose data root is `root`.
+
+    `configured` is the `qc.stitch_dir` value. Empty or absent gives `<root>/stitched`, which is what
+    every box ran before the key existed. An ABSOLUTE value stands, and that is the whole point of the
+    key: this tree held 35 GB of a 233 GB volume beside 79 GB of captures (row
+    2026-12-10-no-policy-covers-the-derived-stitched-tree), and derived output can sit on another disk.
+
+    A RELATIVE value resolves against the BOX ROOT, never the process cwd — the rule of
+    `capture.resolve_spool_root`, for its measured reason: a relative data path once resolved against a
+    daemon's working directory and wrote real therapy rounds into the /opt checkout. A daemon's cwd is
+    an accident of its unit file, so no data path may read it."""
+    if not configured:
+        return os.path.join(root, STITCHED_SUBDIR)
+    return configured if os.path.isabs(configured) else os.path.join(root, configured)
+
+
+def stitch_dir_from_cfg(cfg: "dict | None", root: str) -> str:
+    """`stitch_dir` with `configured` read out of the capture config, over `STITCH_DIR_KEY`.
+
+    A config that is absent, or that carries no `qc` mapping, or whose `qc.stitch_dir` is not a string,
+    answers the default — never a crash on a box whose config predates the key."""
+    section: Any = cfg
+    for part in STITCH_DIR_KEY:
+        section = section.get(part) if isinstance(section, dict) else None
+    return stitch_dir(root, section if isinstance(section, str) else None)
 
 
 GAP_MARKER = "#GAP"

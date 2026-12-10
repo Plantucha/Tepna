@@ -779,3 +779,43 @@ def test_a_rejected_name_listed_first_does_not_hide_a_kept_name_after_it(tmp_pat
     for order in ([out, inn], [inn, out]):
         monkeypatch.setattr(nightqc.os, "listdir", lambda p, o=order: o if p == str(d) else real(p))
         assert nightqc.newest_data_mtime(str(d), keep=lambda n: n == inn) == t_in, order
+
+
+def _offload_args(monkeypatch, tmp_path, cfg_extra):
+    """One poll over one settled night, with the batch RECORDED instead of spawned.
+
+    The child is what writes the stitch, so what the parent hands it is the whole contract under test.
+    A spawn here would also cost a process per assertion."""
+    _night(tmp_path, "2026-09-18")
+    monkeypatch.setattr(capture, "STATUS", {})
+    monkeypatch.setattr(capture.diskguard, "active_nights", lambda c, s: set())
+    seen = []
+
+    async def record(fn, *args, **kw):
+        seen.append((fn, args))
+        return []
+
+    monkeypatch.setattr(capture, "_qc_offload", record)
+    capture._STOP = asyncio.Event()
+    _stop_after(monkeypatch, 1)
+    _run(capture.loss_poller({"loss_audit": {"poll_sec": 1}, "devices": [], **cfg_extra}, str(tmp_path)))
+    capture._STOP.clear()
+    batch = [a for fn, a in seen if fn is capture.qc_child.audit_and_compose]
+    assert len(batch) == 1, seen
+    return batch[0]
+
+
+def test_the_stitch_DIRECTORY_comes_from_the_CONFIG_and_this_process_resolves_it(tmp_path, monkeypatch):
+    """🔴 THE CONFIG READ STAYS IN THE DAEMON. `qc.stitch_dir` lets a box put 35 GB of derived output on
+    another volume than its captures (row 2026-12-10-no-policy-covers-the-derived-stitched-tree), and
+    the value reaches the stitcher as the LAST argument of the batch. Resolving it in the child instead
+    would make a spawned child read a config file, which `qc_child` promises it never does."""
+    args = _offload_args(monkeypatch, tmp_path, {"qc": {"stitch_dir": "/mnt/derived/31d"}})
+    assert args[-1] == "/mnt/derived/31d"
+
+
+def test_a_box_that_NAMES_NO_stitch_dir_still_stitches_under_its_own_root(tmp_path, monkeypatch):
+    """Every box ran `<root>/stitched` before the key existed, and a key the owner has not set must not
+    move a tree. The root here is the poller's own argument, never `/srv/tepna`."""
+    args = _offload_args(monkeypatch, tmp_path, {})
+    assert args[-1] == os.path.join(str(tmp_path), "stitched")
