@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b8ec8d31031a" data-compute-hash="aa3b4dcb88c6">
+<html lang="en" data-manifest-hash="3ba8e9dd5b48" data-compute-hash="c6e54369e1e4">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CDpo2kgaTm4bzPpy6lQ/r6NqSLiVWqjW1WdBAfhj2ck=' 'sha256-Cg01tZEFNtjy8ryAsD2ZBZNhWODJs4ZVE7HsBi9ThdI=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGY6cWk5V57qPaOpPjdTFvOYqJOWt34QjTlIwF+PAHM=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tnXG/7VyelbvwCqXp0zMt40w9/QMX7DHzNiWZe7ytNc=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CDpo2kgaTm4bzPpy6lQ/r6NqSLiVWqjW1WdBAfhj2ck=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-ow2QP6Wgcn5JUDmRqatRkfDVX1x7ZkHkB2zF0YZi9Vc=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tnXG/7VyelbvwCqXp0zMt40w9/QMX7DHzNiWZe7ytNc=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.9.0</title>
@@ -14049,7 +14049,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      · 5-min epoch engine + aggregation
      · CVHR (cyclic variation of HR — apnea autonomic signature)
      · EDR (ECG-derived respiration) via R-peak amplitude modulation
-     · cardiorespiratory sleep staging (HRV + EDR)
+     · the stage answer of the built-in stage network (ecgdex-stager.js, read through a global)
      · Ganglior event emission (conf = SQI)
    No external libraries. Exposes a single global: window.ECGDSP
    ════════════════════════════════════════════════════════════════════════ */
@@ -26410,8 +26410,9 @@ __exports.ECGUI = window.ECGUI;
  * CONFIDENCE IS WHAT THE STAGER KNOWS, NEVER A DECORATION. A model with posteriors (OxyDex's net)
  * reports, per epoch, the posterior probability of the stage it SHOWS (the decoded path's stage, not
  * the arg-max — after decoding they can differ, and the number must describe the bar it sits under).
- * A stager without posteriors (ECGDex's rule set) reports `confidence: null`, and the card says so; a
- * constant would be a fabricated certainty.
+ * An epoch list that carries no posterior reports `confidence: null`, and the card says so; a constant
+ * would be a fabricated certainty. ECGDex exports the epochs of its stage network through
+ * `fromEpochList`, which is that case.
  *
  * THE TWO FILES.
  *   · `tepna.hypnogram/1` JSON — lossless: the stages at their own epoch, the confidence, the source.

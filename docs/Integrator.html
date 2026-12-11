@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f181e49167a8" data-compute-hash="caab200b85e2"><head>
+<html lang="en" data-manifest-hash="ad2f8cb7a4de" data-compute-hash="9bab89d339f1"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5XBcqznNauInVvVhAm8jmOHkd5Q5bgDxONszax//7Oo=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-wNFVM0XuYGXmdqObUaLZi+b5j7i4u70M4buOJpotP84=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-VDoxmtO55ZkYQh2RBkB0ausYcqUwtAdnRRNHqjZ/SR0=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGkqo1InzXusfon2RDMp9a98flNCFaw3TSbxCC/xJUA=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-rsjhl0vyDj1BrdGcG19sYZUFx5RWc5aQ+rQFI/SNYiY=' 'sha256-sF0ZpHpep1rpKknipugPL84qPQQLf6Gvvie/piJUtAQ=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.9.0</title>
@@ -8500,7 +8500,7 @@ function adaptEnvelopeNode(json, node, filename) {
          divides by RECORDING. Naming the basis is what lets fuseStagingConsensus refuse to compare
          across them instead of silently treating the two as commensurate. */
       summary.remFractionBasis = 'sleep';
-      summary.stagingMethod = 'ECG cardiorespiratory (HRV + EDR), single-signal estimate';
+      summary.stagingMethod = 'ECG stage network over the beat series, single-signal estimate';
       /* SWREC (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) — the sleep/wake quantity
          this leg PUBLISHES, carried so the fusion layer can print it beside OxyDex's own. Wake
          minutes sit inside the STAGED span, which is not the recording span OxyDex divides by, so
@@ -8514,7 +8514,7 @@ function adaptEnvelopeNode(json, node, filename) {
         summary.sleepWakeValue = _sm.Wake;
         summary.sleepWakeUnit = 'min';
         summary.sleepWakeBasis = 'staged-span';
-        summary.sleepWakeMethod = 'ECG cardiorespiratory staging (HRV + EDR), single-signal estimate';
+        summary.sleepWakeMethod = 'ECG stage network over the beat series, single-signal estimate';
       }
     }
   }
@@ -13104,7 +13104,7 @@ function fuseStagingConsensus(recs, remGapThresh) {
 /* ════ SLEEP/WAKE RECONCILIATION (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) ══
    Two nodes publish a sleep/wake number for the same night, and they do not denominate alike:
      · OxyDex  — the motion-quiet SHARE of the RECORDING (`sleepQuality.sleepEff`) ..... tier EMERGING
-     · ECGDex  — WAKE MINUTES inside the STAGED span (`sleep.stageMinutes.Wake`) ....... tier HEURISTIC
+     · ECGDex  — WAKE MINUTES inside the STAGED span (`sleep.stageMinutes.Wake`) ....... tier EXPERIMENTAL
    A vigil audit of one night read 95 ECGDex wake minutes beside 99.7 % OxyDex efficiency, and no
    surface named the pair at all: the Integrator read neither quantity, though both arrived on the bus.
    This block names both and computes NO gap, NO difference and NO threshold. The §C2 measurement in
@@ -20749,13 +20749,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     /* AUDIT-FOLLOWUPS §4.3-sibling (§4.4): `staging_disagreement` is emitted by integrator-dsp.js:5913
        and was the ONE finding type absent from TYPE_EV, so evBadge() fell through its `!key` guard and
        returned '' — the card rendered with NO badge at all, silently, against the §🎫 mandate.
-       The tier is INHERITED, not assigned here: ECGDex owns the staging proxies this compares
-       (`deepMin` / `remMin`, both `heuristic` in ECG_REGISTRY), and a disagreement BETWEEN two
-       heuristic estimators cannot be stronger evidence than its own inputs. Per §🎫 the tier is a NODE
-       fact — if ECGDex ever re-grades its stager, this must follow it, not drift on its own. */
+       The tier is INHERITED, not assigned here. The finding compares the REM share of two legs:
+       ECGDex `remMin` (`experimental` in ECG_REGISTRY: the built-in stage network, the stage answer
+       of that node since KL-4c-2) and OxyDex `remProxy` (`heuristic` in OXY_REGISTRY). A disagreement
+       cannot be stronger evidence than its WEAKER input, so the tier is `heuristic` for as long as
+       the oximetry proxy is. Per §🎫 the tier is a NODE fact. The legs 'KL-4d-1' in the group
+       'Every fusion finding type resolves to an evidence grade' read both registries and red when
+       a node re-grades and this entry does not follow. */
     staging_disagreement: {
       evidence: 'heuristic',
-      cite: 'Disagreement between per-node sleep-stage PROXIES (HR/HRV-derived, not EEG). Inherits the heuristic tier of the estimators it compares (ECGDex deepMin/remMin). A flag that two proxies disagree — never evidence that either is right, and not a staging claim.'
+      cite: 'Disagreement between per-node sleep-stage ESTIMATES (from the heart beat or from oximetry, not EEG). Inherits the weaker tier of the two it compares: the REM minutes of the ECGDex stage network (experimental) and the OxyDex REM proxy (heuristic). A flag that two estimates disagree — never evidence that either is right, and not a staging claim.'
     },
     /* THE SAME ESTIMATOR, ONE TIER DOWN, when a corner declares no per-sample device timing.
        Not a second method — `tch_error`'s own cite still applies. What is missing is the PREMISE:
@@ -20786,11 +20789,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     },
     /* SWREC — the tier is INHERITED, exactly as `staging_disagreement` above. OxyDex grades its
        motion-derived `sleepEff` as `emerging` (oxydex-registry.js) and ECGDex grades its stage
-       minutes as `heuristic` (ecgdex-registry.js), so a flag that the two do not reconcile cannot
-       be stronger evidence than its weaker input. Per §🎫 the tier is a NODE fact — if either node
-       re-grades, this follows it. */
+       minutes as `experimental` (ecgdex-registry.js, `wakeMin`), so a flag that the two do not
+       reconcile cannot be stronger evidence than its weaker input. Per §🎫 the tier is a NODE fact —
+       if either node re-grades, this follows it. It followed once: the entry read `heuristic` while
+       the rule stager of ECGDex counted the wake minutes, and that stager left in KL-4c-2. */
     sleep_wake_unreconciled: {
-      evidence: 'heuristic',
+      evidence: 'experimental',
       cite: 'Two sleep/wake numbers for one night on different clocks — OxyDex counts the motion-quiet share of the RECORDING, ECGDex counts wake minutes inside the STAGED span. Both are reported with their basis; no gap is computed, because converting one onto the other misses ECGDex total sleep time by a median 58 min over 76 nights. A reconciliation flag, never a wake measurement.'
     }
   };

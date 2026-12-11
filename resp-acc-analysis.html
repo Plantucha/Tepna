@@ -2088,7 +2088,7 @@ function adaptEnvelopeNode(json, node, filename) {
          divides by RECORDING. Naming the basis is what lets fuseStagingConsensus refuse to compare
          across them instead of silently treating the two as commensurate. */
       summary.remFractionBasis = 'sleep';
-      summary.stagingMethod = 'ECG cardiorespiratory (HRV + EDR), single-signal estimate';
+      summary.stagingMethod = 'ECG stage network over the beat series, single-signal estimate';
       /* SWREC (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) — the sleep/wake quantity
          this leg PUBLISHES, carried so the fusion layer can print it beside OxyDex's own. Wake
          minutes sit inside the STAGED span, which is not the recording span OxyDex divides by, so
@@ -2102,7 +2102,7 @@ function adaptEnvelopeNode(json, node, filename) {
         summary.sleepWakeValue = _sm.Wake;
         summary.sleepWakeUnit = 'min';
         summary.sleepWakeBasis = 'staged-span';
-        summary.sleepWakeMethod = 'ECG cardiorespiratory staging (HRV + EDR), single-signal estimate';
+        summary.sleepWakeMethod = 'ECG stage network over the beat series, single-signal estimate';
       }
     }
   }
@@ -6692,7 +6692,7 @@ function fuseStagingConsensus(recs, remGapThresh) {
 /* ════ SLEEP/WAKE RECONCILIATION (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) ══
    Two nodes publish a sleep/wake number for the same night, and they do not denominate alike:
      · OxyDex  — the motion-quiet SHARE of the RECORDING (`sleepQuality.sleepEff`) ..... tier EMERGING
-     · ECGDex  — WAKE MINUTES inside the STAGED span (`sleep.stageMinutes.Wake`) ....... tier HEURISTIC
+     · ECGDex  — WAKE MINUTES inside the STAGED span (`sleep.stageMinutes.Wake`) ....... tier EXPERIMENTAL
    A vigil audit of one night read 95 ECGDex wake minutes beside 99.7 % OxyDex efficiency, and no
    surface named the pair at all: the Integrator read neither quantity, though both arrived on the bus.
    This block names both and computes NO gap, NO difference and NO threshold. The §C2 measurement in
