@@ -10,6 +10,7 @@ import asyncio
 
 import capture
 import link_rssi
+from _srcscan import module_source
 
 
 def _run(coro):
@@ -431,3 +432,128 @@ def test_an_unconfigured_resolver_answers_none_without_asking_anything(monkeypat
     monkeypatch.setattr(link_rssi, "resolve_hci", never)
     assert _run(capture.resolve_adapter(None)) is None
     assert _run(capture.resolve_adapter(None, fallback=None)) is None
+
+
+# ── ONE DEVICE, ONE RADIO (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §5, items 1 and 2) ──────────────────
+#
+# Per-device `adapter:` was PARSED before this block, and only inside `instance_devices` — the
+# per-adapter partition machinery the owner withdrew on 2026-11-29. So the key existed in the config
+# reference and reached no connect: every bonding and connect site in every device task read the
+# process-wide `ADAPTER`, and a device pinned to the Sena bonded on the UB500 with nothing naming it.
+# `device_adapter(dev)` is the one answer now, and the nine sites all ask it.
+#
+# BYTE-IDENTICAL for a config that pins nothing per device: an unpinned device resolves to exactly
+# `ADAPTER`, and both connect helpers default their new argument to None, which `adapter_kw` maps to
+# the same pin. The last test here is the gate over the sites, so the brief's "gate-asserted, not
+# asserted in prose" holds against a later edit that reaches for the global again.
+
+_DEV_PIN = "00:01:95:CC:53:02"
+
+
+def test_a_device_with_no_adapter_key_inherits_the_process_pin(monkeypatch):
+    """Item 1's inheritance, on the CONNECT path rather than the partition. An absent key, an absent
+    device block and a device dict of None all read the same pin."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+    monkeypatch.setattr(capture, "_CFG", {"adapter": _PIN_MAC, "adapters": {"sena": _DEV_PIN}})
+    assert capture.device_adapter({"name": "h10", "address": "H10"}) == _PIN_MAC
+    assert capture.device_adapter({}) == _PIN_MAC
+    assert capture.device_adapter(None) == _PIN_MAC
+
+
+def test_a_failover_repoint_moves_every_inheriting_device(monkeypatch):
+    """WHY the inheritance reads the live global and never `cfg["adapter"]`: `_set_active_adapter` is
+    the failover itself, and a device that inherits has to follow it onto the spare. A resolver keyed on
+    the config would hold every unpinned device on a radio the process had already abandoned."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+    monkeypatch.setattr(capture, "_CFG", {"adapter": _PIN_MAC})
+    dev = {"name": "verity", "address": "VERITY-01"}
+    assert capture.device_adapter(dev) == _PIN_MAC
+    capture._set_active_adapter(_DEV_PIN)
+    assert capture.device_adapter(dev) == _DEV_PIN
+
+
+def test_a_per_device_pin_wins_over_the_process_pin(monkeypatch):
+    """Item 1's explicit pin. A MAC passes through `resolve_adapter_name`, and a NAME resolves through
+    the `adapters:` map, so the config and the systemd unit read the same way here too."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+    monkeypatch.setattr(capture, "_CFG", {"adapter": _PIN_MAC, "adapters": {"sena": _DEV_PIN}})
+    assert capture.device_adapter({"name": "h10", "adapter": _DEV_PIN}) == _DEV_PIN
+    assert capture.device_adapter({"name": "h10", "adapter": "sena"}) == _DEV_PIN
+
+
+def test_an_explicit_cfg_argument_beats_the_module_global(monkeypatch):
+    """The function stays PURE for a caller that holds its own config — `main()` sets `_CFG`, and a test
+    or a tool must not have to."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+    monkeypatch.setattr(capture, "_CFG", {"adapters": {"sena": _PIN_MAC}})
+    other = {"adapters": {"sena": _DEV_PIN}}
+    assert capture.device_adapter({"adapter": "sena"}, other) == _DEV_PIN
+
+
+def test_a_blank_per_device_adapter_inherits_rather_than_refusing(monkeypatch, caplog):
+    """`adapter: ` in YAML reads as an empty string, and `adapter: ""` is how an operator un-pins one
+    device. Both mean "no pin here", so both inherit. Reading a blank as a SPEC would warn on every
+    connect of a device nobody pinned."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+    monkeypatch.setattr(capture, "_CFG", {"adapter": _PIN_MAC})
+
+    with caplog.at_level("WARNING"):
+        assert capture.device_adapter({"adapter": ""}) == _PIN_MAC
+        assert capture.device_adapter({"adapter": "   "}) == _PIN_MAC
+        assert capture.device_adapter({"adapter": None}) == _PIN_MAC
+
+    assert [r.getMessage() for r in caplog.records] == []
+
+
+def test_an_unresolvable_per_device_spec_KEEPS_the_pin_and_names_the_device(monkeypatch, caplog):
+    """The pin is a PREFERENCE (owner decision 2026-08-26). A typo'd name must not drop the device onto
+    the BlueZ default radio that cannot hear it, and it must not stop the capture either — so the device
+    keeps the process pin and the journal carries the device, the spec and the pin it kept.
+
+    A non-string spec takes the same road: `adapter: 3` is a config error, not an address."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+    monkeypatch.setattr(capture, "_CFG", {"adapter": _PIN_MAC, "adapters": {"sena": _DEV_PIN}})
+
+    with caplog.at_level("WARNING"):
+        assert capture.device_adapter({"name": "h10", "adapter": "snea"}) == _PIN_MAC
+        assert capture.device_adapter({"address": "VERITY-01", "adapter": 3}) == _PIN_MAC
+
+    said = [r.getMessage() for r in caplog.records]
+    assert any("device h10 pins adapter 'snea'" in m and _PIN_MAC in m for m in said), said
+    assert any("device VERITY-01 pins adapter 3" in m for m in said), said
+
+
+def test_the_connect_helpers_default_to_the_process_pin():
+    """The byte-identical half of item 1, read off the signatures: both helpers grew an argument whose
+    default is None, and `adapter_kw(None)` resolves the process pin (the four tests at the top of this
+    file). So a caller outside a device task connects exactly where it connected before."""
+    import inspect
+
+    for fn in (capture._connect, capture._connect_scan):
+        assert inspect.signature(fn).parameters["adapter"].default is None, fn.__name__
+
+
+def test_every_bonding_and_connect_site_in_a_device_task_asks_device_adapter():
+    """GATE-ASSERTED, not asserted in prose (item 1's own words). Nine sites in the device tasks used to
+    read the process-wide `ADAPTER`. A later edit that reaches for the global again reds here, which is
+    the only way this rule survives a reader who has not read the brief.
+
+    Counts are part of the assertion: a site that DISAPPEARS is as wrong as one that keeps the global,
+    and `all()` over an empty list passes."""
+    lines = module_source("capture.py").splitlines()
+
+    bonds = [
+        (i, ln)
+        for i, ln in enumerate(lines, 1)
+        if "bonding.ensure_bonded(addr," in ln or "bonding.is_bonded(addr," in ln
+    ]
+    assert len(bonds) == 5, [i for i, _ in bonds]
+    assert [i for i, ln in bonds if "device_adapter(dev)" not in ln] == []
+
+    conns = [
+        (i, ln)
+        for i, ln in enumerate(lines, 1)
+        if "async with _connect(addr" in ln or "async with _connect_scan(addr" in ln
+    ]
+    assert len(conns) == 4, [i for i, _ in conns]
+    assert [i for i, ln in conns if "adapter=device_adapter(dev)" not in ln] == []

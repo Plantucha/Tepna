@@ -165,7 +165,7 @@ def test_the_rebond_is_wired_before_connect():
     src = module_source("capture.py")
     loop = src.index("    while not _STOP.is_set():", src.index("async def run_polar"))
     call = src.index("if rebond_due(", loop)
-    connect = src.index("async with _connect(addr)", loop)
+    connect = src.index("async with _connect(addr", loop)
     assert call < connect, "re-bonding must precede the connection, not run inside the session"
 
 

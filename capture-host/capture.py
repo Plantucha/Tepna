@@ -1942,6 +1942,42 @@ def resolve_adapter_name(cfg: dict | None, spec: str | None) -> str | None:
     return spec if _looks_like_mac(spec) else None
 
 
+def device_adapter(dev: dict | None, cfg: dict | None = None) -> str | None:
+    """THE adapter ONE device bonds and connects on (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §5, items 1
+    and 2).
+
+    A device's own `adapter:` wins. Absent, the device INHERITS the process-wide pin `ADAPTER`, so a
+    config that pins nothing per device behaves exactly as it did before this function existed. The
+    inheritance reads the LIVE global rather than `cfg["adapter"]` on purpose: `_set_active_adapter`
+    repoints `ADAPTER` on a failover, and every inheriting device has to follow that move.
+
+    A NAME resolves through the config's `adapters:` map, exactly as `instance_devices` resolves one, so
+    the config and the systemd unit read the same way everywhere.
+
+    An UNRESOLVABLE spec keeps the process pin and WARNS, naming the device and the spec. The pin is a
+    PREFERENCE (owner decision 2026-08-26), so a typo must neither drop the device onto the BlueZ
+    default radio that cannot hear it, nor stop the capture.
+
+    CALL IT AT THE SITE, never once per task: `ADAPTER` moves under a failover, and the old code read
+    the global fresh at every bonding and connect site. Caching the answer would freeze a device on a
+    radio the process has already abandoned."""
+    raw = (dev or {}).get("adapter")
+    spec = raw.strip() if isinstance(raw, str) else raw
+    if not spec:
+        return ADAPTER
+    mac = resolve_adapter_name(cfg if cfg is not None else _CFG, spec)
+    if not mac:
+        log.warning(
+            "device %s pins adapter %r, which no `adapters:` entry names and which is no MAC — "
+            "keeping the process pin %s",
+            (dev or {}).get("name") or (dev or {}).get("address"),
+            spec,
+            ADAPTER,
+        )
+        return ADAPTER
+    return mac
+
+
 def instance_devices(cfg: dict | None, instance: str | None) -> list:
     """The devices THIS instance is responsible for — the partition key of the per-adapter daemon split.
 
@@ -2434,10 +2470,10 @@ async def _safe_disconnect(client) -> None:
 
 
 @contextlib.asynccontextmanager
-async def _connect(addr: str):
+async def _connect(addr: str, adapter: str | None = None):
     from bleak import BleakClient as _BC
 
-    client = _BC(addr, **(await adapter_kw()))
+    client = _BC(addr, **(await adapter_kw(adapter)))
     # BOUND THE CONNECT — AND HOLD THE GLOBAL LOCK NO LONGER THAN THAT. A wedged BlueZ leaves the D-Bus
     # call outstanding indefinitely (this box's signature failure), and every connect in the process is
     # serialized behind _CONNECT_LOCK — so ONE hung connect, on ANY device, silently freezes every other
@@ -2516,13 +2552,13 @@ def _passive_scan_kw(akw: dict) -> dict:
 
 
 @contextlib.asynccontextmanager
-async def _connect_scan(addr: str, timeout: float = 15.0):
+async def _connect_scan(addr: str, timeout: float = 15.0, adapter: str | None = None):
     global _O2_PASSIVE_SCAN
     from bleak import BleakClient as _BC, BleakScanner as _BS
     from bleak.exc import BleakDeviceNotFoundError as _NotFound, BleakError as _BErr
     import oxy_presence
 
-    akw = await adapter_kw()  # pin scan AND connect to the configured radio
+    akw = await adapter_kw(adapter)  # pin scan AND connect to THIS DEVICE's radio (device_adapter)
 
     def _match(d, adv):
         return oxy_presence.is_expected_ring(d.address, addr)  # address only — see the block above
@@ -4155,7 +4191,7 @@ async def run_polar(dev: dict, root: str):
     # "bond failed" for a device that was about to work perfectly well.
     if needs_pmd:
         try:
-            if not await bonding.ensure_bonded(addr, ADAPTER):
+            if not await bonding.ensure_bonded(addr, device_adapter(dev)):
                 _set(name, last_error="bond failed — pair the sensor from the monitor page")
                 log.warning("%s not bonded; PMD will likely drop until bonded", name)
         except Exception as e:
@@ -4255,7 +4291,7 @@ async def run_polar(dev: dict, root: str):
             try:
                 if rebond_due(
                     needs_pmd,
-                    await bonding.is_bonded(addr, ADAPTER),
+                    await bonding.is_bonded(addr, device_adapter(dev)),
                     iteration,
                     rebond_attempts,
                     _REBOND_EVERY,
@@ -4266,7 +4302,7 @@ async def run_polar(dev: dict, root: str):
                     log.warning(
                         "%s: BlueZ reports no bond — re-pairing (attempt %d/%d)", name, rebond_attempts, _REBOND_LIMIT
                     )
-                    if await bonding.ensure_bonded(addr, ADAPTER, force=True):
+                    if await bonding.ensure_bonded(addr, device_adapter(dev), force=True):
                         log.info("%s: re-bonded — PMD should hold again", name)
                         rebond_attempts = 0  # it took; a LATER loss gets the full budget again
                     else:
@@ -4335,7 +4371,7 @@ async def run_polar(dev: dict, root: str):
         # the connected session — an UnboundLocalError on every device that never reached the PMD path.)
         try:
             _set(name, connected=False, address=addr, last_error=None)
-            async with _connect(addr) as client:
+            async with _connect(addr, adapter=device_adapter(dev)) as client:
                 _set(name, connected=True)
                 _OPT_QUIET.discard(addr)
                 log.info("%s connected", name)
@@ -5679,7 +5715,7 @@ async def run_polar(dev: dict, root: str):
                     )
                     _set(name, last_error="re-pairing — the sensor appears to have forgotten this host")
                     try:
-                        ok = await bonding.ensure_bonded(addr, ADAPTER, force=True)
+                        ok = await bonding.ensure_bonded(addr, device_adapter(dev), force=True)
                         log.info("%s: forced re-pair %s", name, "succeeded" if ok else "FAILED")
                     except Exception as be:
                         log.warning("%s: forced re-pair error: %r", name, be)
@@ -5797,7 +5833,7 @@ async def run_muse_athena(dev: dict, root: str):
         stalled = False
         try:
             _set(name, connected=False, address=addr, last_error=None)
-            async with _connect(addr) as client:
+            async with _connect(addr, adapter=device_adapter(dev)) as client:
                 _set(name, connected=True, preset=preset)
                 eeg_key = _live_key("eeg", _dev_tag(dev))
                 BUS.register(
@@ -6122,7 +6158,7 @@ async def run_viatom(dev: dict, root: str):
     backoff: float = 5
     attempt = 0  # error-backoff waits since the last viable session (STATUS `retry`)
     try:
-        if not await bonding.ensure_bonded(addr, ADAPTER):
+        if not await bonding.ensure_bonded(addr, device_adapter(dev)):
             _set(name, last_error="bond failed — pair the ring from the monitor page (wear it first)")
     except Exception as e:
         _set(name, last_error=f"bond error: {e!r}")
@@ -6149,7 +6185,7 @@ async def run_viatom(dev: dict, root: str):
         stalled = False
         try:
             _set(name, connected=False, address=addr, last_error=None)
-            async with _connect(addr) as client:
+            async with _connect(addr, adapter=device_adapter(dev)) as client:
                 # backoff is deliberately NOT reset here. `connect()` returning is not evidence of a
                 # USABLE link — the ring's dominant overnight failure is `failed to discover services,
                 # device disconnected`, which lands a moment AFTER this line. Resetting on connect meant
@@ -7571,7 +7607,7 @@ async def run_oxyii(dev: dict, root: str):
         try:
             _set(name, connected=False, address=addr, last_error=None)
             _oxy_emit(_oxylc, _oxywr["w"], name, oxy_lifecycle.OxyState.CONNECTING, "scan + connect")
-            async with _connect_scan(addr) as client:
+            async with _connect_scan(addr, adapter=device_adapter(dev)) as client:
                 # NB: backoff is NOT reset here. A bare connect is not a viable session — the O2Ring's
                 # signature failure (E3) is a connect that SUCCEEDS then drops during service discovery
                 # ("failed to discover services, device disconnected", 38× in one night). Resetting on
