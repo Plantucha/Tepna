@@ -10,7 +10,8 @@
 # WIRE FORMAT (bluetooth_protocol.md §Encrypted payload format), HARDWARE-CONFIRMED end-to-end:
 #   [iv:16][ AES-256-CBC( [payload_len:2 LE][json][zero-pad to a 16-byte boundary] ) ]
 #   LENGTH-PREFIXED zero-pad — NOT PKCS#7. The 2-byte little-endian length is what `unseal` trusts to
-#   strip the pad, so a decrypted block's trailing zeros are never guessed at.
+#   strip the pad, so a decrypted block's trailing zeros are never guessed at. A prefix WIDER than the
+#   decrypted bytes is impossible on this wire, and `unseal` refuses it rather than clamp the slice.
 #
 # READ-ONLY by construction like the rest of the AS11 layer: this only enciphers/deciphers payloads the
 # protocol builders produce; it originates no RPC and knows nothing about therapy state.
@@ -30,8 +31,9 @@ def make_cipher(session_key: bytes, *, iv_source=os.urandom):
     `seal(payload:bytes) -> wire:bytes` prepends a fresh random IV to AES-256-CBC of
     `len(payload) as 2 LE bytes || payload || zero-pad`. `unseal(wire:bytes) -> payload:bytes` reverses
     it, trusting the length prefix to strip the pad (so a payload whose own last bytes are 0x00 round-
-    trips exactly). `iv_source` is injectable ONLY so a test can pin a deterministic IV; it defaults to
-    os.urandom and production must never override it — a predictable IV defeats CBC."""
+    trips exactly) and REFUSING a prefix wider than the decrypted bytes. `iv_source` is injectable ONLY
+    so a test can pin a deterministic IV; it defaults to os.urandom and production must never override
+    it — a predictable IV defeats CBC."""
     if len(session_key) != _KEY_LEN:
         raise ValueError("AS11 session key must be 32 bytes (AES-256)")
 
@@ -47,7 +49,19 @@ def make_cipher(session_key: bytes, *, iv_source=os.urandom):
         iv, ct = wire[:_BLOCK], wire[_BLOCK:]
         dec = Cipher(algorithms.AES(session_key), modes.CBC(iv)).decryptor()
         pt = dec.update(ct) + dec.finalize()
+        # A LENGTH CLAIM WIDER THAN THE PLAINTEXT IS AN IMPOSSIBLE FRAME. The cipher carries no MAC, so
+        # a torn frame arrives here with a garbled prefix, and `pt[2 : 2 + n]` CLAMPS the slice without
+        # a word — handing the consumer a payload this path invented for a frame it could not read (§∅).
+        # Measured 2026-12-11: one flipped IV bit moved the prefix one byte above the payload present,
+        # the clamp returned the WHOLE payload, and the torn frame read as authentic. Refuse instead.
+        # The opposite tamper (a prefix BELOW the real length) still reaches `json.loads` as truncated
+        # JSON, which refuses on its own; both refusals are a `ValueError`, so one caller guard covers
+        # the pair. Tamper detection as such stays outside this layer — CBC without a MAC cannot offer
+        # it — and this guard only refuses what the wire format itself calls impossible.
+        avail = max(len(pt) - 2, 0)
         n = int.from_bytes(pt[:2], "little")
+        if n > avail:
+            raise ValueError(f"AS11 frame claims {n} payload bytes, {avail} present")
         return pt[2 : 2 + n]
 
     return seal, unseal
