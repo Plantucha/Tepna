@@ -1874,23 +1874,51 @@ async def adapter_kw(spec: str | None = None) -> dict:
     return {"bluez": {"adapter": hci}} if hci else {}
 
 
-async def adapter_hci(spec: str | None = None) -> str | None:
-    """The configured adapter resolved to its CURRENT `hciN` name, or None when unconfigured/unresolvable
-    (callers then fall back to the BlueZ default rather than failing hard). Kept separate from
-    adapter_kw() because the PS-FTP path takes a bare name, not bleak kwargs."""
-    mac = spec or ADAPTER
-    if not mac:
+async def resolve_adapter(
+    spec: str | None, *, fallback: str | None = None, label: str = "configured adapter"
+) -> str | None:
+    """THE adapter resolver — one for every path (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §5, item 1).
+
+    An adapter SPEC -> the `hciN` name bleak and PS-FTP both want, or None for "let BlueZ choose".
+    `spec` may be a MAC, an `hciN` name already, or None. `fallback` supplies the process-wide pin for
+    the wearable path, which inherits the global `adapter:`; the CPAP path passes its own config key and
+    inherits nothing, which is the one asymmetry that survives this merge.
+
+    WHY ONE: the wearable path and the CPAP path each grew their own resolver, and the two disagreed
+    about an `hciN` name. The CPAP path accepted it. The wearable path handed it to `resolve_hci`,
+    which keys on BD_ADDR, got None, and degraded to the BlueZ default while logging "not found" — so
+    an operator who wrote `adapter: hci1` read a message about an absent radio. One resolver cannot
+    hold two answers to one question.
+
+    THE PIN IS A PREFERENCE, NOT AN ABSOLUTE (owner decision 2026-08-26). A pinned radio that is absent
+    degrades to the BlueZ default rather than refusing to capture — losing a night to a pin obeyed too
+    literally is worse than a night captured on the wrong radio. But it is LOUD: an absent radio
+    silently masquerading as a working pin is how a device ends up on the onboard controller that
+    cannot hear it, with no error naming the cause.
+
+    A MAC is resolved on EVERY call with `refresh=True`, never cached, because hci indices RE-ENUMERATE:
+    on 2026-07-18 a controller power-cycle swapped hci0/hci2 and the BlueZ default became the onboard
+    radio. `_looks_like_mac` is defined further down this module and resolves at call time."""
+    sp = spec or fallback
+    if not sp:
         return None
-    hci = await link_rssi.resolve_hci(mac, refresh=True)
+    if not _looks_like_mac(sp):
+        return sp  # already an hciN name — both bleak and PS-FTP take it verbatim
+    hci = await link_rssi.resolve_hci(sp, refresh=True)
     if not hci:
-        # THE PIN IS A PREFERENCE, NOT AN ABSOLUTE (owner decision 2026-08-26). A pinned radio that is
-        # absent degrades to the BlueZ default rather than refusing to capture — losing a night to a pin
-        # obeyed too literally is worse than a night captured on the wrong radio. But it is LOUD: an
-        # absent radio silently masquerading as a working pin is how a device ends up on the onboard
-        # controller that cannot hear it, with no error naming the cause.
-        log.warning("configured adapter %s not found — falling back to the BlueZ default", mac)
+        log.warning("%s %s not found — falling back to the BlueZ default", label, sp)
         return None
     return hci
+
+
+async def adapter_hci(spec: str | None = None) -> str | None:
+    """The WEARABLE paths' adapter, resolved to its CURRENT `hciN` name, or None when
+    unconfigured/unresolvable (callers then fall back to the BlueZ default rather than failing hard).
+    Kept separate from adapter_kw() because the PS-FTP path takes a bare name, not bleak kwargs.
+
+    One line of its own: the global `adapter:` is the fallback. Every rule lives in
+    `resolve_adapter()`."""
+    return await resolve_adapter(spec, fallback=ADAPTER)
 
 
 def resolve_adapter_name(cfg: dict | None, spec: str | None) -> str | None:
@@ -16781,13 +16809,11 @@ async def _resolve_cpap_adapter(spec):
     Resolved on EVERY connect with `refresh=True` — never cached — so a renumber (or a controller
     power-cycle) self-heals at the next reconnect with no restart and no terminal. If the MAC is not
     present the caller gets None, i.e. BlueZ's default adapter, and the reason is logged: an ABSENT
-    radio must not silently masquerade as a working pin."""
-    if not _looks_like_mac(spec):
-        return spec  # already an hciN name (or None) — unchanged
-    hci = await link_rssi.resolve_hci(spec, refresh=True)
-    if hci is None:
-        log.warning("CPAP adapter %s is not present on this box — falling back to the BlueZ default", spec)
-    return hci
+    radio must not silently masquerade as a working pin.
+
+    One line of its own since PER-DEVICE-ADAPTER-PINNING §5 item 1: every rule lives in
+    `resolve_adapter()`, and this path inherits no global pin because it carries its own config key."""
+    return await resolve_adapter(spec, label="CPAP adapter")
 
 
 async def _cpap_connect_any_adapter(

@@ -691,7 +691,13 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # object directly; the second renders it, or renders the reason there is none (§∅).
     # test_slow_callback_watch.py judges all five callback shapes. +2, the whole delta.
     # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 366, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 366 → 367 on 2026-12-11 (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §5, item 1): `resolve_adapter`,
+    # the one adapter resolver. `adapter_hci` and `_resolve_cpap_adapter` stay as the two call shapes and
+    # now hold no rules, so the count rises by the shared body rather than by a path. The two of them
+    # disagreed about a bare `hciN` name, which is the defect one resolver removes; tests/test_adapter_pin.py
+    # judges every road, including the call list of both wrappers. +1, the whole delta.
+    # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 367, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

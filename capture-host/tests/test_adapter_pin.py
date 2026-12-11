@@ -318,3 +318,116 @@ def test_adapter_usb_id_derives_from_sysfs_and_returns_none_when_absent(tmp_path
     (root / "hci9" / "device").symlink_to(devdir)
     assert capture.adapter_usb_id("hci9", sysfs_root=str(root)) == "3-7"
     assert capture.adapter_usb_id("hci404", sysfs_root=str(root)) is None
+
+
+# ── ONE RESOLVER, NOT TWO (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §5, item 1) ─────────────────────
+#
+# The wearable path and the CPAP path each grew a MAC->hciN resolver, and the two DISAGREED about an
+# `hciN` name: the CPAP path passed it through, the wearable path handed it to `resolve_hci` (which
+# keys on BD_ADDR), got None, and degraded to the BlueZ default while logging "not found". These
+# tests pin the merge: both wrappers delegate, the answer no longer depends on which path asks, and
+# the one surviving asymmetry — who inherits the global `adapter:` — is asserted rather than implied.
+
+_PIN_MAC = "AC:A7:F1:29:9D:1D"
+
+
+def _spy_resolver(monkeypatch):
+    """Replace `capture.resolve_adapter` and return the list of calls it saw."""
+    seen = []
+
+    async def spy(spec, *, fallback=None, label="configured adapter"):
+        seen.append({"spec": spec, "fallback": fallback, "label": label})
+        return "hciSPY"
+
+    monkeypatch.setattr(capture, "resolve_adapter", spy)
+    return seen
+
+
+def test_both_adapter_paths_DELEGATE_to_the_one_resolver(monkeypatch):
+    """Assert the CALL LIST, not the return value: a wrapper that re-implements the rules would still
+    return the right hciN here, and that is exactly the duplication this item removes."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+    seen = _spy_resolver(monkeypatch)
+
+    assert _run(capture.adapter_hci()) == "hciSPY"
+    assert _run(capture._resolve_cpap_adapter("hci1")) == "hciSPY"
+
+    assert seen == [
+        {"spec": None, "fallback": _PIN_MAC, "label": "configured adapter"},
+        {"spec": "hci1", "fallback": None, "label": "CPAP adapter"},
+    ], "both paths must reach `resolve_adapter`, and each must carry its own fallback and label"
+
+
+def test_the_wearable_path_inherits_the_global_pin_and_the_cpap_path_does_not(monkeypatch):
+    """The one asymmetry that survives the merge. The CPAP carries its own config key, so inheriting
+    the wearable pin would move the CPAP onto a radio nobody asked it to use."""
+    monkeypatch.setattr(capture, "ADAPTER", _PIN_MAC)
+
+    async def fake(mac, refresh=False):
+        assert mac == _PIN_MAC, "only the wearable path may reach resolve_hci with the global pin"
+        return "hci2"
+
+    monkeypatch.setattr(link_rssi, "resolve_hci", fake)
+    assert _run(capture.adapter_hci()) == "hci2"
+    assert _run(capture._resolve_cpap_adapter(None)) is None
+
+
+def test_a_bare_hci_NAME_passes_through_on_BOTH_paths(monkeypatch):
+    """The disagreement this item removes. `resolve_hci` keys on BD_ADDR, so it must never see a name."""
+
+    async def never(mac, refresh=False):
+        raise AssertionError(f"resolve_hci must not be asked about the name {mac!r}")
+
+    monkeypatch.setattr(link_rssi, "resolve_hci", never)
+    monkeypatch.setattr(capture, "ADAPTER", None)
+
+    assert _run(capture.adapter_hci("hci1")) == "hci1"
+    assert _run(capture._resolve_cpap_adapter("hci1")) == "hci1"
+    monkeypatch.setattr(capture, "ADAPTER", "hci3")
+    assert _run(capture.adapter_hci()) == "hci3", "an hciN global is honoured, not reported absent"
+
+
+def test_a_mac_resolves_IDENTICALLY_on_both_paths(monkeypatch):
+    """An existing MAC-valued config keeps its behaviour, which is the byte-identical half of §5."""
+    asked = []
+
+    async def fake(mac, refresh=False):
+        asked.append((mac, refresh))
+        return "hci2"
+
+    monkeypatch.setattr(link_rssi, "resolve_hci", fake)
+    monkeypatch.setattr(capture, "ADAPTER", None)
+
+    assert _run(capture.adapter_hci(_PIN_MAC)) == "hci2"
+    assert _run(capture._resolve_cpap_adapter(_PIN_MAC)) == "hci2"
+    assert asked == [(_PIN_MAC, True), (_PIN_MAC, True)], "never cached — hci indices re-enumerate"
+
+
+def test_an_absent_mac_degrades_loudly_and_NAMES_the_asking_path(monkeypatch, caplog):
+    """The pin is a preference, so an absent radio degrades. The label is what lets a reader tell the
+    CPAP's own pin from the wearable one in a journal that carries both."""
+
+    async def gone(mac, refresh=False):
+        return None
+
+    monkeypatch.setattr(link_rssi, "resolve_hci", gone)
+    monkeypatch.setattr(capture, "ADAPTER", None)
+
+    with caplog.at_level("WARNING"):
+        assert _run(capture.adapter_hci(_PIN_MAC)) is None
+        assert _run(capture._resolve_cpap_adapter(_PIN_MAC)) is None
+
+    said = [r.getMessage() for r in caplog.records]
+    assert any(m.startswith(f"configured adapter {_PIN_MAC} not found") for m in said), said
+    assert any(m.startswith(f"CPAP adapter {_PIN_MAC} not found") for m in said), said
+
+
+def test_an_unconfigured_resolver_answers_none_without_asking_anything(monkeypatch):
+    """None means "let BlueZ choose", and it costs no subprocess."""
+
+    async def never(mac, refresh=False):
+        raise AssertionError("resolve_hci must not be called with nothing configured")
+
+    monkeypatch.setattr(link_rssi, "resolve_hci", never)
+    assert _run(capture.resolve_adapter(None)) is None
+    assert _run(capture.resolve_adapter(None, fallback=None)) is None
