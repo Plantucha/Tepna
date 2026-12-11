@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1571704c8d27" data-compute-hash="aa3b4dcb88c6">
+<html lang="en" data-manifest-hash="b8ec8d31031a" data-compute-hash="aa3b4dcb88c6">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-Cg01tZEFNtjy8ryAsD2ZBZNhWODJs4ZVE7HsBi9ThdI=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGY6cWk5V57qPaOpPjdTFvOYqJOWt34QjTlIwF+PAHM=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tnXG/7VyelbvwCqXp0zMt40w9/QMX7DHzNiWZe7ytNc=' 'sha256-uE5glUKolmz2NJJn0HeO7vlnXdR5RnlgJAOzBrGDxE0=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-CDpo2kgaTm4bzPpy6lQ/r6NqSLiVWqjW1WdBAfhj2ck=' 'sha256-Cg01tZEFNtjy8ryAsD2ZBZNhWODJs4ZVE7HsBi9ThdI=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGY6cWk5V57qPaOpPjdTFvOYqJOWt34QjTlIwF+PAHM=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-tnXG/7VyelbvwCqXp0zMt40w9/QMX7DHzNiWZe7ytNc=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.9.0</title>
@@ -3020,6 +3020,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .hx-btn { font:inherit; font-size:12px; padding:4px 10px; border:1px solid var(--border, #8884); border-radius:6px; background:transparent; color:inherit; cursor:pointer; }
 .hx-btn:hover { background:var(--bg3, #8882); }
 .hx-note { margin-top:4px; }
+.hx-info { margin-top:8px; outline:none; }
+.hx-info-h { cursor:help; display:inline-block; }
+.hx-info-how { opacity:.7; }
+.hx-info:focus-visible .hx-info-h { outline:1px dashed var(--text3); outline-offset:3px; }
+.hx-pop { display:none; margin-top:4px; padding:8px 10px; border:1px solid var(--border, #8884); border-radius:6px; }
+.hx-info:hover .hx-pop, .hx-info:focus .hx-pop, .hx-info:focus-within .hx-pop { display:block; }
+@media print { .hx-pop { display:block; } .hx-info-how { display:none; } }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -31220,8 +31227,17 @@ self.onmessage = async (e) => {
       s.textContent = 'CSV needs the recording start time';
       row.appendChild(s);
     }
-    host.appendChild(note);
-    host.appendChild(row);
+    /* The buttons sit under the strip. The export note is part of the description, so it goes in the
+       block that opens on hover or focus, when the strip drew one. */
+    const info = host.querySelector('.hx-info');
+    const pop = host.querySelector('.hx-pop');
+    if (info && pop) {
+      host.insertBefore(row, info);
+      pop.appendChild(note);
+    } else {
+      host.appendChild(note);
+      host.appendChild(row);
+    }
   }
 
   /* THE NETWORK'S CLASS NAMES, IN THE CASE THE RENDERER DRAWS. This is a letter case and NOT a
@@ -31251,7 +31267,6 @@ self.onmessage = async (e) => {
        strip, and the grade is the registry's. */
     var head =
       '<div class="q-note" style="margin:6px 0">' +
-      evBadge('stageNet') +
       'model <code>' +
       escapeHTML(String(out.id || 'unnamed')) +
       '</code> · ' +
@@ -31278,7 +31293,22 @@ self.onmessage = async (e) => {
       '</div>';
     /* THE LIMITS ARE THE ANSWER'S OWN, so this file holds no second copy of a sentence. */
     var limits = '<div class="q-note" style="margin:8px 0 0">' + (out.limits || []).map(escapeHTML).join(' ') + '</div>';
-    return head + UI.hypnogram(series, mins) + tally + limits;
+    /* THE DESCRIPTION OPENS ON HOVER OR FOCUS (unit KL-4c-3, owner 2026-12-10). The card shows the
+       strip, the export buttons and the legend. The model line, the epoch tally and the limits stay
+       in the page, in a block that opens when the pointer is on its heading or when the heading
+       has the keyboard focus (a tap gives it on a touch screen). A printed page shows the block.
+       The badge stays in view, on the heading of that block (CLAUDE.md §🎫). */
+    var about =
+      '<div class="hx-info" tabindex="0">' +
+      '<div class="q-note hx-info-h">' +
+      evBadge('stageNet') +
+      '\u24D8 Model, scored epochs and limits <span class="hx-info-how">· point here or tap</span></div>' +
+      '<div class="hx-pop">' +
+      head +
+      tally +
+      limits +
+      '</div></div>';
+    return UI.hypnogram(series, mins) + about;
   }
 
   function renderSleep(r) {
