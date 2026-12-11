@@ -9,6 +9,7 @@ characteristics, vendor service absent entirely. A two-UUID heuristic cannot see
 by luck. Every plant below is that tree in a different disguise.
 """
 
+import builtins
 import json
 import os
 import sys
@@ -714,3 +715,61 @@ def test_a_unit_that_published_NO_DATABASE_HASH_is_VISIBLE_in_the_snapshot(tmp_p
     assert snap[ADDR] == {"db_hash": None, "chars": 2, "source": "connect-snapshot"}
     assert gattmap.store_state() == "loaded"
     assert [a for a, u in snap.items() if u["db_hash"] is None] == [ADDR]
+
+
+# ── THE LOADER'S OWN CONTRACT — survivors of the diff-scoped gate on PR 7617 ─────────────────────────
+def test_the_STORE_is_read_as_UTF8_whatever_the_box_locale_says(tmp_path, monkeypatch):
+    """A stored `source` or UUID can hold a non-ASCII character, and `encoding=None` hands the decode
+    to the box locale. The CALL is the observable: a box in any locale must read the same bytes, and a
+    run on a UTF-8 box cannot tell the two apart from the value alone."""
+    p = tmp_path / "gattmap.json"
+    p.write_text(
+        json.dumps({ADDR: {"db_hash": H, "chars": TABLE, "source": "pröbe"}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    seen = {}
+    real = builtins.open
+
+    def spy(target, *a, **kw):
+        if str(target).endswith("gattmap.json"):
+            seen.update(kw)
+        return real(target, *a, **kw)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    gattmap.configure(str(p))
+    monkeypatch.undo()
+    assert seen.get("encoding") == "utf-8", "the store decodes the same on a box with any locale"
+    assert gattmap.snapshot()[ADDR]["source"] == "pröbe"
+
+
+def test_a_REFUSED_row_does_not_END_the_load_of_the_rows_behind_it(tmp_path):
+    """`continue` skips one record. `break` would drop every record behind the first refused one, and
+    this is ONE file for every unit the box ever saw — so the loss would grow with the fleet.
+
+    The `source` of the good row rides through the same assertion: the loader rebuilds each record
+    from named keys, so a key read wrong there replaces the recorded source with the `loaded` default."""
+    p = tmp_path / "gattmap.json"
+    p.write_text(
+        json.dumps(
+            {
+                "AA:BB:CC:DD:EE:01": "not-a-dict",
+                "AA:BB:CC:DD:EE:02": {"db_hash": H, "chars": {}},
+                ADDR: {"db_hash": H, "chars": TABLE, "source": "probe"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    gattmap.configure(str(p))
+    snap = gattmap.snapshot()
+    assert list(snap) == [ADDR], "both refused rows are absent, and the good row behind them is not"
+    assert snap[ADDR] == {"db_hash": H, "chars": 2, "source": "probe"}
+
+
+def test_reset_returns_the_PATH_to_ABSENT_and_never_to_an_EMPTY_STRING(tmp_path):
+    """∅ An empty string is a present-but-empty value standing in for absence. Every reader here tests
+    the path for truth, so the two behave alike today, and that is exactly why the shape needs a pin: a
+    later reader that joins or logs the path would print `""` as a real one."""
+    gattmap.configure(str(tmp_path / "gattmap.json"))
+    gattmap.reset()
+    assert gattmap._PATH is None
+    assert gattmap.store_state() == "unconfigured"
