@@ -349,6 +349,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .hx-btn { font:inherit; font-size:12px; padding:4px 10px; border:1px solid var(--border, #8884); border-radius:6px; background:transparent; color:inherit; cursor:pointer; }
 .hx-btn:hover { background:var(--bg3, #8882); }
 .hx-note { margin-top:4px; }
+.hx-info { margin-top:8px; outline:none; }
+.hx-info-h { cursor:help; display:inline-block; }
+.hx-info-how { opacity:.7; }
+.hx-info:focus-visible .hx-info-h { outline:1px dashed var(--text3); outline-offset:3px; }
+.hx-pop { display:none; margin-top:4px; padding:8px 10px; border:1px solid var(--border, #8884); border-radius:6px; }
+.hx-info:hover .hx-pop, .hx-info:focus .hx-pop, .hx-info:focus-within .hx-pop { display:block; }
+@media print { .hx-pop { display:block; } .hx-info-how { display:none; } }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
