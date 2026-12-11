@@ -329,13 +329,19 @@ def make_app(
     ring_buzz=None,
     cpap_pair=None,
     cpap_stream=None,
+    build=None,
 ) -> web.Application:
     # 🔴 PROBED ONCE, HERE, BECAUSE THIS IS DAEMON STARTUP.
     # Reading it per-request would report the sha on DISK, which after a deploy is the new code while
     # this process is still serving the old — the "is X deployed?" question answering itself wrongly.
     # Measured on vigil 2026-08-30: the checkout sat at 2618f8f9 while the running process had started
     # 30 minutes earlier on da2c55b6. Held in memory, this reports what is RUNNING.
-    _build = build_id.probe(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    # …AND OFF THE EVENT LOOP WHEN THE CALLER CAN DO THAT. The probe spawns two `git` children, and
+    # this factory runs inside the daemon's own `main()`, so the cost landed on the loop as a stall
+    # (measured 567 ms on the box, 2026-12-11). The daemon awaits one `asyncio.to_thread` probe and
+    # hands the dict in. A caller that passes nothing keeps probing here, which every direct test
+    # and every other entry point relies on.
+    _build = build if build is not None else build_id.probe(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     # Optional shared-secret gate on the CONTROL surface. When web.token is set, every POST (bond / forget
     # / remember / pull / settings / clock — all the state-changing verbs) needs the token; GET reads stay
     # open so the monitor can still display without it. Default OFF (no token → current wide-open behaviour;
