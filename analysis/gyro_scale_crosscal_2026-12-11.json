@@ -1,0 +1,147 @@
+{
+  "root": "/srv/data/tepna-corpus/uploads",
+  "limit": null,
+  "maxRows": 20000,
+  "sessions": 708,
+  "table": {
+    "vendor-8.5695mdps": {
+      "eligible": 11,
+      "underpowered": 8,
+      "hiPairs": 101,
+      "scored": 3,
+      "medianSlope": 2.2137653745030885,
+      "medianNoiseFloorDps": 1.8625829078329241,
+      "medianFitScale": 1.2641975086478974,
+      "boundSessions": 0,
+      "medianBoundRatio": null,
+      "fitSessions": 3,
+      "grade": "FAIL"
+    },
+    "rule-2000dps": {
+      "eligible": 420,
+      "underpowered": 253,
+      "hiPairs": 4402,
+      "scored": 167,
+      "medianSlope": 4.639900904022095,
+      "medianNoiseFloorDps": 4.235707917217007,
+      "medianFitScale": 2.3367086836568385,
+      "boundSessions": 2,
+      "medianBoundRatio": 1.053560536224413,
+      "fitSessions": 167,
+      "grade": "FAIL"
+    },
+    "rule-250dps": {
+      "eligible": 275,
+      "underpowered": 24,
+      "hiPairs": 374,
+      "scored": 251,
+      "medianSlope": 7.1630662171765005,
+      "medianNoiseFloorDps": 11.715817979209252,
+      "medianFitScale": 2.771266510339209,
+      "boundSessions": 0,
+      "medianBoundRatio": null,
+      "fitSessions": 143,
+      "grade": "FAIL"
+    },
+    "step-unknown": {
+      "eligible": 2,
+      "underpowered": 2,
+      "hiPairs": 0,
+      "scored": 0,
+      "medianSlope": null,
+      "medianNoiseFloorDps": null,
+      "medianFitScale": null,
+      "boundSessions": 0,
+      "medianBoundRatio": null,
+      "fitSessions": 0,
+      "grade": "NOT_RUN"
+    }
+  },
+  "verdict": {
+    "schema": "tepna.verdict/1",
+    "gate": "gyro-scale-oracle",
+    "status": "UNKNOWN",
+    "scope": "internal",
+    "population": {
+      "checked": 421,
+      "eligible": 708,
+      "excluded": 287
+    },
+    "criterion": {
+      "name": "acc_cross_cal_slope_abs_dev",
+      "threshold": 0.05,
+      "unit": "ratio",
+      "direction": "lte"
+    },
+    "result": {
+      "winner": null,
+      "classes": {
+        "vendor-8.5695mdps": {
+          "eligible": 11,
+          "underpowered": 8,
+          "hiPairs": 101,
+          "scored": 3,
+          "medianSlope": 2.2137653745030885,
+          "medianNoiseFloorDps": 1.8625829078329241,
+          "medianFitScale": 1.2641975086478974,
+          "boundSessions": 0,
+          "medianBoundRatio": null,
+          "fitSessions": 3,
+          "grade": "FAIL"
+        },
+        "rule-2000dps": {
+          "eligible": 420,
+          "underpowered": 253,
+          "hiPairs": 4402,
+          "scored": 167,
+          "medianSlope": 4.639900904022095,
+          "medianNoiseFloorDps": 4.235707917217007,
+          "medianFitScale": 2.3367086836568385,
+          "boundSessions": 2,
+          "medianBoundRatio": 1.053560536224413,
+          "fitSessions": 167,
+          "grade": "FAIL"
+        },
+        "rule-250dps": {
+          "eligible": 275,
+          "underpowered": 24,
+          "hiPairs": 374,
+          "scored": 251,
+          "medianSlope": 7.1630662171765005,
+          "medianNoiseFloorDps": 11.715817979209252,
+          "medianFitScale": 2.771266510339209,
+          "boundSessions": 0,
+          "medianBoundRatio": null,
+          "fitSessions": 143,
+          "grade": "FAIL"
+        },
+        "step-unknown": {
+          "eligible": 2,
+          "underpowered": 2,
+          "hiPairs": 0,
+          "scored": 0,
+          "medianSlope": null,
+          "medianNoiseFloorDps": null,
+          "medianFitScale": null,
+          "boundSessions": 0,
+          "medianBoundRatio": null,
+          "fitSessions": 0,
+          "grade": "NOT_RUN"
+        }
+      },
+      "minPairs": 200,
+      "failDev": 0.1
+    },
+    "evidence": [
+      "tools/gyro-scale-oracle.mjs",
+      "briefs/GYRO-SCALE-CROSS-CALIBRATION-2026-12-11-BRIEF.md",
+      "/srv/data/tepna-corpus/uploads"
+    ],
+    "reason": "no class median lands within 0.05 of 1 — the scale rule stays as it is",
+    "producedBy": {
+      "tool": "tools/gyro-scale-oracle.mjs",
+      "commit": "8ed548528"
+    },
+    "at": "2026-12-11T13:18:35Z"
+  }
+}

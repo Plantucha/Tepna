@@ -1739,6 +1739,18 @@
    },
    "note": "RE-BINNED 2026-10-11 from word-only/exempt (\"verdict words appear only in comments\"), which this tool's change made false: it now emits one tepna.verdict/1 over the directories it was asked to scan. The defect behind the change is that an unreadable directory printed ERROR: and the process still exited 0, so a caller checking $? was told the scan succeeded; NOT_RUN now says nothing was examined and the exit code is 2. \u26a0\ufe0f The gate did NOT catch the stale row on its own - it stayed green with a word-only producer emitting a decision, so this re-bin was hand-found while adding the verdict, not reported."
   },
+  "tools/gyro-scale-oracle.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/gyro-scale-oracle.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "the gyro scale oracle decides which publisher puts the right dps on one raw Polar gyro count, per step class over the paired corpus, against the pre-stated bar in briefs/GYRO-SCALE-CROSS-CALIBRATION-2026-12-11-BRIEF.md section 2"
+  },
   "tools/guide-anchor-audit.mjs": {
    "bin": "word-only",
    "status": "exempt",
