@@ -45,7 +45,7 @@ const T0 = Date.UTC(2026, 10, 2, 23, 0, 0); // floating 2026-11-02 23:00:00
   );
   ok(h.stages.length === 4 && h.stages[2] === null && h.stages[3] === 'REM', 'the missing 20-min window stays null');
   ok(h.startMs === T0 + 10 * 60000, 'the anchor moves to the first epoch');
-  ok(h.confidence === null, 'the rule set carries no confidence');
+  ok(h.confidence === null, 'an epoch list carries no confidence');
   ok(fromEpochList([], { startMs: T0 }).stages.length === 0, 'an empty list is an empty night');
 }
 

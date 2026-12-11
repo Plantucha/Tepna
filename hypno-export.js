@@ -14,8 +14,9 @@
  * CONFIDENCE IS WHAT THE STAGER KNOWS, NEVER A DECORATION. A model with posteriors (OxyDex's net)
  * reports, per epoch, the posterior probability of the stage it SHOWS (the decoded path's stage, not
  * the arg-max — after decoding they can differ, and the number must describe the bar it sits under).
- * A stager without posteriors (ECGDex's rule set) reports `confidence: null`, and the card says so; a
- * constant would be a fabricated certainty.
+ * An epoch list that carries no posterior reports `confidence: null`, and the card says so; a constant
+ * would be a fabricated certainty. ECGDex exports the epochs of its stage network through
+ * `fromEpochList`, which is that case.
  *
  * THE TWO FILES.
  *   · `tepna.hypnogram/1` JSON — lossless: the stages at their own epoch, the confidence, the source.

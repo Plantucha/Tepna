@@ -192,6 +192,7 @@ Dex (board entry #14561).
 | KL-4b-2 | EEGDex, the engine | the small net | the formula path of the DSP, the base model, the two-pass formula, their tests and tools | built |
 | KL-4c-1 | ECGDex, the fitted models | the strap feature network at release v0.4.0 | the fitted stage formula, its two model files, its card and its tests | built |
 | KL-4c-2 | ECGDex, the rule stager | the strap feature network, now the stage answer of the node | the rule stager, the second card with its queue, and the wrist agreement tool | built |
+| KL-4d-1 | the Integrator and OverDex, two fusion findings | a grade that each finding takes from the weaker of its two inputs | the wording of the rule stager in two cites, two method lines and two head comments | built |
 
 ### What the last release changes
 
@@ -363,12 +364,39 @@ The proposal is board entry #14617. The design changed after a count of the read
 
 ### Open after KL-4c-2
 
-- [ ] `integrator-render.js` and `overdex-app.js` grade `staging_disagreement` as `heuristic` and
-      cite `deepMin` and `remMin` of ECGDex for that. ECGDex now grades its stage minutes
-      `experimental`, and `deepMin` is gone. A later unit reads that tier again. This unit moved no
-      grade of another node.
+- [x] `integrator-render.js` and `overdex-app.js` graded `staging_disagreement` as `heuristic` and
+      cited `deepMin` and `remMin` of ECGDex for that. KL-4d-1 read that tier again (below).
 - [ ] A later unit decides if the cohort worker, OverDex and the Data Unifier load the stager.
-- [ ] The head comment of `hypno-export.js` still names the rule set of ECGDex.
+- [x] The head comment of `hypno-export.js` named the rule set of ECGDex. KL-4d-1 changed it.
+
+### KL-4d-1 — what shipped
+
+Two fusion findings have no grade of their own. Each takes the weaker grade of the two node
+metrics that it compares. Both entries are from the time when the rule stager of ECGDex graded
+its stage minutes `heuristic`.
+
+| finding | inputs and their grades | grade before | grade now |
+|---|---|---|---|
+| `staging_disagreement` | ECGDex `remMin` (`experimental`), OxyDex `remProxy` (`heuristic`) | `heuristic` | `heuristic` |
+| `sleep_wake_unreconciled` | OxyDex `sleepEff` (`emerging`), ECGDex `wakeMin` (`experimental`) | `heuristic` | `experimental` |
+
+- [x] `staging_disagreement` keeps its grade, because the oximetry REM estimate is the weaker input. Its
+      cite named `deepMin`, which ECGDex does not have. The cite now names the two inputs and
+      their grades.
+- [x] `sleep_wake_unreconciled` moves to `experimental`. The entry said that it follows a node
+      that grades again, and ECGDex graded again in KL-4c-2.
+- [x] OverDex carries the same two entries, word for word.
+- [x] The two method lines of the ECGDex leg in `integrator-dsp.js` name the stage network. They
+      named the method of the rule stager.
+- [x] The head comments of `hypno-export.js` and `ecgdex-dsp.js` name the stage network.
+- [x] New test legs read `ECG_REGISTRY` and `OXY_REGISTRY` and calculate the grade that each
+      finding must have. A node that grades again turns the legs red until the entry follows.
+
+### Open after KL-4d-1
+
+- [ ] The Data Unifier, OverDex and the cohort worker run `ecgdex-dsp.js` with no stager in the
+      realm. An ECG night that those pages score has no stage answer, so the two findings above
+      get no ECGDex leg there. KL-4d-2 decides which of the three load the stager.
 
 ## Rules for all three units
 
