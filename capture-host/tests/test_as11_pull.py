@@ -85,6 +85,23 @@ def test_read_json_encrypted_without_cipher_is_an_error():
         _run(P._read_json(dev.recv_frame, None))
 
 
+def test_read_json_PROPAGATES_a_cipher_that_cannot_decrypt_the_frame():
+    """The test above covers an ABSENT cipher. This one covers a PRESENT cipher that cannot read the
+    frame — the torn-frame case — and the duty of this layer is to propagate, never to swallow.
+
+    The real AES-CBC refusals ride tampered wire bytes in `test_as11_cipher.py`; every one of them is a
+    `ValueError` subclass, so a stand-in that raises the same type exercises this leg with no crypto
+    dependency. An `unseal` that returned `b""` instead would make the frame read as empty, which is
+    exactly the outcome the pull brief forbids."""
+
+    def torn_unseal(wire):
+        raise ValueError("AS11 frame claims 2185 payload bytes, 174 present")
+
+    dev = FakeAS11([_enc({"id": 3})])
+    with pytest.raises(ValueError, match="2185 payload bytes"):
+        _run(P._read_json(dev.recv_frame, torn_unseal))
+
+
 # ── _await_result ────────────────────────────────────────────────────────────
 def test_await_result_skips_heartbeat_then_returns():
     dev = FakeAS11([_plain({"jsonrpc": "2.0", "method": "HeartBeat"}), _plain({"id": 9, "result": {"v": 1}})])
