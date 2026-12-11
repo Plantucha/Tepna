@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="263ea11d7049" data-compute-hash="eff1fc6ce9a8"><head>
+<html lang="en" data-manifest-hash="cc0533b27d74" data-compute-hash="4ecfe701e324"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5XBcqznNauInVvVhAm8jmOHkd5Q5bgDxONszax//7Oo=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-D3erVC71C2xETyUdRRKs9A46FJ129uPF+/v78tRwphk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-JDa02iZtqoiCB1hBPrIPTX3NcaTmTVw3KWQBmG1JovU=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-fGY6cWk5V57qPaOpPjdTFvOYqJOWt34QjTlIwF+PAHM=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-BQG9zpGNwzCwE3lFPI6oRoINq4bw2bjIJQqWqCEMzvE=' 'sha256-D3erVC71C2xETyUdRRKs9A46FJ129uPF+/v78tRwphk=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PPTQ1EQS65w3TLkC6vv039EJQZPCGJDyliqPzkXRI+8=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-mXoAQZ0diITSy9aWjO0cPshXSjKVvGtOs9O2Ep0OlKk=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-ow2QP6Wgcn5JUDmRqatRkfDVX1x7ZkHkB2zF0YZi9Vc=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-rsjhl0vyDj1BrdGcG19sYZUFx5RWc5aQ+rQFI/SNYiY=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -6594,7 +6594,7 @@ function adaptEnvelopeNode(json, node, filename) {
          divides by RECORDING. Naming the basis is what lets fuseStagingConsensus refuse to compare
          across them instead of silently treating the two as commensurate. */
       summary.remFractionBasis = 'sleep';
-      summary.stagingMethod = 'ECG cardiorespiratory (HRV + EDR), single-signal estimate';
+      summary.stagingMethod = 'ECG stage network over the beat series, single-signal estimate';
       /* SWREC (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) — the sleep/wake quantity
          this leg PUBLISHES, carried so the fusion layer can print it beside OxyDex's own. Wake
          minutes sit inside the STAGED span, which is not the recording span OxyDex divides by, so
@@ -6608,7 +6608,7 @@ function adaptEnvelopeNode(json, node, filename) {
         summary.sleepWakeValue = _sm.Wake;
         summary.sleepWakeUnit = 'min';
         summary.sleepWakeBasis = 'staged-span';
-        summary.sleepWakeMethod = 'ECG cardiorespiratory staging (HRV + EDR), single-signal estimate';
+        summary.sleepWakeMethod = 'ECG stage network over the beat series, single-signal estimate';
       }
     }
   }
@@ -11198,7 +11198,7 @@ function fuseStagingConsensus(recs, remGapThresh) {
 /* ════ SLEEP/WAKE RECONCILIATION (residue 2026-11-11-sleep-wake-vs-efficiency-unreconciled) ══
    Two nodes publish a sleep/wake number for the same night, and they do not denominate alike:
      · OxyDex  — the motion-quiet SHARE of the RECORDING (`sleepQuality.sleepEff`) ..... tier EMERGING
-     · ECGDex  — WAKE MINUTES inside the STAGED span (`sleep.stageMinutes.Wake`) ....... tier HEURISTIC
+     · ECGDex  — WAKE MINUTES inside the STAGED span (`sleep.stageMinutes.Wake`) ....... tier EXPERIMENTAL
    A vigil audit of one night read 95 ECGDex wake minutes beside 99.7 % OxyDex efficiency, and no
    surface named the pair at all: the Integrator read neither quantity, though both arrived on the bus.
    This block names both and computes NO gap, NO difference and NO threshold. The §C2 measurement in
@@ -55037,7 +55037,7 @@ __exports.PpgDex = window.PpgDex;
      · 5-min epoch engine + aggregation
      · CVHR (cyclic variation of HR — apnea autonomic signature)
      · EDR (ECG-derived respiration) via R-peak amplitude modulation
-     · cardiorespiratory sleep staging (HRV + EDR)
+     · the stage answer of the built-in stage network (ecgdex-stager.js, read through a global)
      · Ganglior event emission (conf = SQI)
    No external libraries. Exposes a single global: window.ECGDSP
    ════════════════════════════════════════════════════════════════════════ */
@@ -79193,10 +79193,10 @@ __exports.CPAPDex = window.CPAPDex;
       },
       staging_disagreement: {
         ev: 'heuristic',
-        cite: 'Disagreement between per-node sleep-stage PROXIES (HR/HRV-derived, not EEG). Inherits the heuristic tier of the estimators it compares (ECGDex deepMin/remMin). A flag that two proxies disagree — never evidence that either is right, and not a staging claim.'
+        cite: 'Disagreement between per-node sleep-stage ESTIMATES (from the heart beat or from oximetry, not EEG). Inherits the weaker tier of the two it compares: the REM minutes of the ECGDex stage network (experimental) and the OxyDex REM proxy (heuristic). A flag that two estimates disagree — never evidence that either is right, and not a staging claim.'
       },
       sleep_wake_unreconciled: {
-        ev: 'heuristic',
+        ev: 'experimental',
         cite: 'Two sleep/wake numbers for one night on different clocks — OxyDex counts the motion-quiet share of the RECORDING, ECGDex counts wake minutes inside the STAGED span. Both are reported with their basis; no gap is computed, because converting one onto the other misses ECGDex total sleep time by a median 58 min over 76 nights. A reconciliation flag, never a wake measurement.'
       }
     };
