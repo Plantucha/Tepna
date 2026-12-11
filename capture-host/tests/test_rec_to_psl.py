@@ -466,6 +466,77 @@ def test_R2_the_gyro_scale_comes_from_the_header_range_and_resolution(tmp_path):
     assert res2["rows"][0][2][0] == 2000 * 16384 / 32768
 
 
+def test_R2b_the_report_names_the_FACTOR_and_WHERE_IT_CAME_FROM(tmp_path):
+    """This tool is how a stored `.rec` becomes PSL rows, so it is where a later byte-diff reads our
+    rule and the range it used. The factor alone cannot say whether the device reported that range."""
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    hdr = _header(rate=52, res=16, ch=3) + bytes([0x02, 0x01]) + struct.pack("<H", 500)
+    res = r2p.convert(_write(tmp_path, hdr + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G3.REC"))
+    assert res["scale"] == 500 / 32768
+    assert res["scale_source"] == "device-reported: range=500 dps, resolution=16 bits"
+    bare = _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5)
+    res2 = r2p.convert(_write(tmp_path, bare, "G4.REC"))
+    assert res2["scale"] == 2000 / 32768
+    assert "fixed table for range" in res2["scale_source"], res2["scale_source"]
+
+
+def _decoder_spy(monkeypatch, *, refusals=0, samples=()):
+    """Record every `decode_frame` call `convert` makes, and answer as the test asks.
+
+    THE CALL LIST IS THE OBSERVABLE. `convert` hands the decoder a host stamp it then drops, and the
+    sweep over trailing bytes shows up nowhere in the rows, so the only honest place to pin either is
+    the boundary where they leave this function."""
+    seen = []
+
+    def fake(payload, arrival, fs=None, prev_last_ns=None, scale=None):
+        seen.append({"len": len(payload), "arrival": arrival, "fs": fs, "prev": prev_last_ns, "scale": scale})
+        if len(seen) <= refusals:
+            raise ValueError("planted refusal")
+        return pmd.ACC, list(samples)
+
+    monkeypatch.setattr(r2p.pmd, "decode_frame", fake)
+    return seen
+
+
+def test_R2c_the_FRAMES_OWN_STAMP_and_the_FALLBACK_RATE_reach_the_decoder(tmp_path, monkeypatch):
+    """A `.rec` has no host clock: the device recorded it alone. So the stamp the decoder gets is the
+    frame's own device time, shifted into the zone the caller named, and a header that states no rate
+    falls back to the stream's nominal one rather than to no rate at all."""
+    t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
+    ns = _ns(t0)
+    data = _header(rate=0, res=16, ch=3) + _acc_frame(ns)
+    seen = _decoder_spy(monkeypatch)
+    r2p.convert(_write(tmp_path, data, "A1.REC"), tz_offset_min=90)
+    assert len(seen) == 1, seen
+    assert seen[0]["arrival"] == POLAR_EPOCH + _dt.timedelta(microseconds=ns / 1000) + _dt.timedelta(minutes=90)
+    assert seen[0]["fs"] == pmd.SAMPLE_HZ[pmd.ACC], "no rate in the header → the stream's nominal rate"
+    assert seen[0]["scale"] == 1.0, "ACC is native mg and must reach the decoder unscaled"
+
+
+def test_R2d_the_RECORD_BOUNDARY_SWEEP_tries_every_trim_in_order(tmp_path, monkeypatch):
+    """A record is longer than its frame, and only a delta frame objects to the trailing bytes. The
+    natural boundary goes first, then one byte at a time: a sweep that skipped a trim would read a real
+    record as a refusal, and the warning would blame the data."""
+    data = _build(nframes=1)
+    seen = _decoder_spy(monkeypatch, refusals=9)
+    out = r2p.convert(_write(tmp_path, data, "A2.REC"))
+    widest = seen[0]["len"]
+    assert [c["len"] for c in seen] == [widest, widest - 1, widest - 2, widest - 3]
+    assert out["rows"] == [] and len(out["warnings"]) == 1
+    assert "planted refusal" in out["warnings"][0], out["warnings"]
+
+
+def test_R2e_EVERY_frame_that_decoded_to_nothing_is_counted_and_never_just_one(tmp_path, monkeypatch):
+    """A part-decoded frame is a gap, so the count is what a reader needs. A counter that latched at one
+    would report three lost frames as one, and the night would read as nearly whole."""
+    data = _build(nframes=3)
+    seen = _decoder_spy(monkeypatch, samples=())
+    out = r2p.convert(_write(tmp_path, data, "A3.REC"))
+    assert len(seen) == 3, seen
+    assert out["rows"] == []
+    assert out["warnings"] == ["3 frame(s) decoded to nothing (treated as gaps, not filled)"]
+
+
 def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_order(tmp_path):
     res = r2p.convert(_write(tmp_path, _build(nframes=1)))
     dest = str(tmp_path / "o.txt")
