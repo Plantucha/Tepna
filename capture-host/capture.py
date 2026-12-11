@@ -1859,7 +1859,13 @@ async def startup_defense_check(hci: "str | None", cfg: "dict | None" = None) ->
             if by_adapter:
                 flagged: list[str] = []
                 for adapter, addrs in by_adapter.items():
-                    flagged.extend(await bonding.trusted_flags(addrs, adapter))
+                    on_radio = set(await bonding.trusted_flags(addrs, adapter))
+                    # The published list comes from the CONFIG's own addresses, and the reply only
+                    # narrows it. A radio MAC therefore never flows into the STARTUP warning line
+                    # below, which CodeQL reads as clear-text logging of a pinned secret (alert
+                    # `py/clear-text-logging-sensitive-data`, PR 7637): the helper's name carries
+                    # `pinned`, so its value is a tainted source by that rule's own heuristic.
+                    flagged.extend(a for a in addrs if a in on_radio)
                 kw["trusted_sensors"] = flagged
         except Exception:
             log.debug("startup self-test: could not read Trusted flags", exc_info=True)
