@@ -3968,6 +3968,70 @@ def test_the_disk_low_alert_names_the_HELD_BACKUP_when_that_is_the_real_cause(tm
     assert "will NOT free space" in body, "raising keep_nights is the one action that cannot help"
 
 
+def test_the_disk_low_alert_names_the_DERIVED_TREE_that_no_window_prunes(tmp_path, monkeypatch, alert_recorder):
+    """Residue row 2026-12-10-no-policy-covers-the-derived-stitched-tree measured 35 GB of stitch
+    output on a 233 GB volume, and the low-disk alert offered two actions, neither of which names it.
+    So 15 percent of the volume read as unexplained loss, and the two actions on offer could not
+    recover it. STATUS already carries `derived_gb` — the operator woken by the alert does not read
+    STATUS. The clause states the number and the path, and it promises no prune: a deletion policy
+    over derived output is the owner's to set."""
+    monkeypatch.setattr(
+        capture.diskguard, "disk_report", lambda *_a, **_k: {"low": True, "free_gb": 1.0, "free_pct": 2.0}
+    )
+    tree = tmp_path / "stitched" / "pat"
+    _os.makedirs(str(tree), exist_ok=True)
+    with open(str(tree / "STITCHED.csv"), "wb") as fh:
+        fh.truncate(1024**3 // 2)  # sparse: `st_size` is what the walk reads
+    rec = alert_recorder()
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 1)
+    cfg = {"storage": {"keep_nights": 0, "min_free_gb": 1e9, "poll_sec": 1}}
+    _run(capture.storage_poller(cfg, str(tmp_path), rec))
+    body = rec.messages[0]
+    assert "0.5 GB sits in the derived stitch tree" in body, f"got {body!r}"
+    assert str(tmp_path / "stitched") in body, "a number with no path names no tree to look at"
+    assert "no retention window prunes it" in body, "the clause must not read as a prune on offer"
+
+
+def test_the_disk_low_alert_says_the_derived_tree_DID_NOT_READ_rather_than_naming_zero(
+    tmp_path, monkeypatch, alert_recorder
+):
+    """∅ THREE CASES, NOT TWO. An unread tree is the case the operator needs most, because the
+    unexplained share of the volume could be hiding there. Reporting it as 0 GB, or dropping the
+    clause as if the tree were empty, both state a measurement nobody took."""
+    monkeypatch.setattr(
+        capture.diskguard, "disk_report", lambda *_a, **_k: {"low": True, "free_gb": 1.0, "free_pct": 2.0}
+    )
+    rec = alert_recorder()
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 1)
+    cfg = {"storage": {"keep_nights": 0, "min_free_gb": 1e9, "poll_sec": 1}}
+    _run(capture.storage_poller(cfg, str(tmp_path), rec))  # no `stitched` tree exists under the root
+    body = rec.messages[0]
+    assert capture.STATUS["storage"]["derived_gb"] is None
+    assert "did not read" in body, f"an unread tree must say so — got {body!r}"
+    assert "its share of the volume is unknown" in body, "an unread tree carries no number"
+    assert "0 GB sits in the derived stitch tree" not in body, "absence is never a number"
+
+
+def test_the_disk_low_alert_adds_no_derived_clause_for_a_TREE_THAT_IS_EMPTY(tmp_path, monkeypatch, alert_recorder):
+    """A real 0.0 explains no space at all, so it earns no clause. The alert is read under pressure,
+    and a line stating that zero gigabytes sit somewhere spends the reader's attention on nothing."""
+    monkeypatch.setattr(
+        capture.diskguard, "disk_report", lambda *_a, **_k: {"low": True, "free_gb": 1.0, "free_pct": 2.0}
+    )
+    _os.makedirs(str(tmp_path / "stitched"), exist_ok=True)  # exists and is empty: 0 bytes, not None
+    rec = alert_recorder()
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 1)
+    cfg = {"storage": {"keep_nights": 0, "min_free_gb": 1e9, "poll_sec": 1}}
+    _run(capture.storage_poller(cfg, str(tmp_path), rec))
+    body = rec.messages[0]
+    assert capture.STATUS["storage"]["derived_gb"] == 0.0
+    assert "derived stitch tree" not in body, f"an empty tree explains nothing — got {body!r}"
+    assert "free space or raise keep_nights" in body, "the actionable advice must survive"
+
+
 def test_storage_poller_swallows_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(
         capture.diskguard, "disk_report", lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("statvfs boom"))
