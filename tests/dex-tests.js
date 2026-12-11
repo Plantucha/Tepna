@@ -64171,18 +64171,28 @@
       );
       T.ok('KL-4d-1 · ECGDex has no deep-minute entry to inherit from', ER4.deepMin === undefined);
       [
-        ['staging_disagreement', weaker4(in4.remMin, in4.remProxy)],
-        ['sleep_wake_unreconciled', weaker4(in4.sleepEff, in4.wakeMin)]
+        ['staging_disagreement', weaker4(in4.remMin, in4.remProxy), 'takes the weaker grade of its inputs'],
+        /* KL-5a · THE OWNER RULED THIS ONE (2026-12-11). The flag measures nothing, so it reads
+           `heuristic`, one step under the weaker input. The leg after the loop holds that a ruled
+           tier is never stronger than that input. */
+        ['sleep_wake_unreconciled', 'heuristic', 'holds the tier the owner ruled']
       ].forEach(function (row) {
         var r4 = entry4(rnd, row[0], 'evidence'),
           o4 = entry4(ow4, row[0], 'ev');
         T.ok('KL-4d-1 · ' + row[0] + ' parses in both files', !!r4 && !!o4, 'render ' + !!r4 + ' · overdex ' + !!o4);
         if (!r4 || !o4) return;
-        T.eq('KL-4d-1 · ' + row[0] + ' takes the weaker grade of its inputs in the Integrator', r4.tier, row[1]);
+        T.eq('KL-4d-1 · ' + row[0] + ' ' + row[2] + ' in the Integrator', r4.tier, row[1]);
         T.eq('KL-4d-1 · …and OverDex carries the same grade', o4.tier, row[1]);
         T.eq('KL-4d-1 · …with the same cite, word for word', o4.cite, r4.cite);
         T.ok('KL-4d-1 · …and the cite names no deep-minute metric', !/deepMin/.test(r4.cite));
       });
+      var floor5 = weaker4(in4.sleepEff, in4.wakeMin);
+      T.ok('KL-5a · the ruled tier of sleep_wake_unreconciled is not stronger than its weaker input', TIERS.indexOf('heuristic') >= TIERS.indexOf(floor5), 'weaker input: ' + floor5);
+      T.ok(
+        'KL-5a · CONTROL · a tier above that input would fail the same comparison',
+        TIERS.indexOf('emerging') < TIERS.indexOf(floor5) || floor5 === 'emerging' || floor5 === 'validated' || floor5 === 'measured',
+        'weaker input: ' + floor5
+      );
       var st4 = entry4(rnd, 'staging_disagreement', 'evidence');
       T.ok(
         'KL-4d-1 · the staging cite states the grade of each input as its registry does',
@@ -160300,7 +160310,16 @@
           '1 · the network has no card of its own: its answer is the sleep card',
           html.indexOf('ecNetCard') < 0 && html.indexOf('ecNetBody') < 0 && html.indexOf('id="hypnoCard"') > 0 && html.indexOf('id="hypnoBody"') > 0
         );
-        T.ok('1 · …and that card names the network and its epoch', html.indexOf('Klimbat strap feature network v0.4.0 · 30 s epochs') > 0);
+        /* THE HEADING IS THE NAME ALONE (unit KL-5a, owner 2026-12-11). The model, its release and its
+           epoch are in the block that opens on hover or focus, and the notice at the foot of the page
+           names the network. */
+        T.ok('1 · …and the heading of that card is its name alone', html.indexOf('<div class="card-h">Sleep Stages</div>') > 0);
+        T.ok('1 · …with no model name and no epoch length beside it', html.indexOf('Klimbat strap feature network v0.4.0 · 30 s epochs') < 0 && html.indexOf('scored inside the analysis') < 0);
+        T.ok(
+          '1 · …because the block that opens holds the model, the release and the epoch',
+          app.indexOf("escapeHTML(String(out.id || 'unnamed'))") > 0 && app.indexOf("escapeHTML(String(out.release || 'release unstated'))") > 0 && app.indexOf("' s epochs</div>'") > 0
+        );
+        T.ok('1 · CONTROL · the heading scan can find a heading with a note beside it', /<div class="card-h">Cardiorespiratory Coupling <span/.test(html));
 
         /* ── 2 · NO SWITCH, AND THE RENDER NEVER WAITS FOR THE SCORE ──────────────────────────────── */
         var dsp = (env.sources || {})['ecgdex-dsp.js'] || '';

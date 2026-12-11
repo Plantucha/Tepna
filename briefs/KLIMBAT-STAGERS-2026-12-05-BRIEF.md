@@ -194,6 +194,7 @@ Dex (board entry #14561).
 | KL-4c-2 | ECGDex, the rule stager | the strap feature network, now the stage answer of the node | the rule stager, the second card with its queue, and the wrist agreement tool | built |
 | KL-4d-1 | the Integrator and OverDex, two fusion findings | a grade that each finding takes from the weaker of its two inputs | the wording of the rule stager in two cites, two method lines and two head comments | built |
 | KL-4d-2 | the Integrator, OverDex and the Data Unifier, an ECG night with no stage answer | a line that names the record, the reason and the remedy | nothing | built |
+| KL-5a | the sleep card of ECGDex, and the sleep and wake flag of the Integrator and OverDex | the top line of the card is the name alone; the flag reads `heuristic` | the note in the top line of the card | built |
 
 ### What the last release changes
 
@@ -425,6 +426,20 @@ The cohort worker needs no change. Its ECG lane scores one window of about 9 min
 ### Open after KL-4d-2
 
 - No item is open from this unit.
+
+## KL-5a — two rulings of the owner (2026-12-11)
+
+The owner gave two answers on 2026-12-11. This unit applies them.
+
+- [x] The top line of the sleep card of ECGDex is the name alone. The note beside it named the
+      model, the release and the epoch length. The block that opens on hover or focus holds those
+      three items, and the notice at the foot of the page names the network.
+- [x] `sleep_wake_unreconciled` reads `heuristic` again in the Integrator and in OverDex. KL-4d-1
+      set it to `experimental`, the weaker grade of its two inputs. The owner ruled that the flag
+      measures nothing: it says only that two numbers on two clocks were not compared.
+- [x] A test holds the ruled grade. A second test holds that the ruled grade is never stronger
+      than the weaker input, so a node that grades down later reds the entry.
+- [x] `staging_disagreement` does not change. It takes the weaker grade of its two inputs.
 
 ## Rules for all three units
 
