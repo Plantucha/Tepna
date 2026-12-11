@@ -233,10 +233,10 @@ def test_startup_defense_check_reads_trusted_flags_for_the_configured_sensors(tm
     ctrl = tmp_path / "control"
     ctrl.write_text("on\n")
     monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
-    seen = {}
+    calls = []
 
     async def fake(addrs, adapter=None):
-        seen["addrs"], seen["adapter"] = list(addrs), adapter
+        calls.append((list(addrs), adapter))
         return ["D1:98:62:7C:92:B3"]
 
     monkeypatch.setattr(capture.bonding, "trusted_flags", fake)
@@ -246,7 +246,47 @@ def test_startup_defense_check_reads_trusted_flags_for_the_configured_sensors(tm
     }
     with caplog.at_level("WARNING"):
         asyncio.run(capture.startup_defense_check("hci0", cfg))
-    assert seen == {"addrs": ["D1:98:62:7C:92:B3", "24:AC:AC:02:84:96"], "adapter": "00:01:95:CC:53:02"}
+    # ONE call, because every device here inherits the config-level radio. The call LIST is the
+    # assertion rather than the flags returned: a per-radio grouping that collapsed to one global call
+    # would return the same flags.
+    assert calls == [(["D1:98:62:7C:92:B3", "24:AC:AC:02:84:96"], "00:01:95:CC:53:02")]
+    assert any("D1:98:62:7C:92:B3 is Trusted" in r.getMessage() for r in caplog.records)
+
+
+def test_startup_defense_check_reads_a_pinned_sensor_on_its_own_radio(tmp_path, monkeypatch, caplog):
+    """A per-device pin moves the flag read with it, so the tripwire calls once per radio.
+
+    Measured on this box: the same device reads Trusted no on one radio and yes on the other. So a
+    read on the config-level radio answers about a radio the pinned sensor never connects on.
+    DISCRIMINATING: the pinned address has to sit in its OWN call, and the device whose spec resolves
+    to nothing has to group with the config-level radio rather than the BlueZ default."""
+    ctrl = tmp_path / "control"
+    ctrl.write_text("on\n")
+    monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
+    mac_a = "00:01:95:CC:53:02"
+    mac_b = "AC:A7:F1:29:9D:1D"
+    calls = []
+
+    async def fake(addrs, adapter=None):
+        calls.append((list(addrs), adapter))
+        return ["D1:98:62:7C:92:B3"] if adapter == mac_b else []
+
+    monkeypatch.setattr(capture.bonding, "trusted_flags", fake)
+    cfg = {
+        "adapter": mac_a,
+        "adapters": {"sena": mac_a, "ub500": mac_b},
+        "devices": [
+            {"address": "24:AC:AC:02:84:96"},
+            {"address": "D1:98:62:7C:92:B3", "adapter": "ub500"},
+            {"address": "AA:AA:AA:AA:AA:AA", "adapter": "typo"},
+        ],
+    }
+    with caplog.at_level("WARNING"):
+        asyncio.run(capture.startup_defense_check("hci0", cfg))
+    assert calls == [
+        (["24:AC:AC:02:84:96", "AA:AA:AA:AA:AA:AA"], mac_a),
+        (["D1:98:62:7C:92:B3"], mac_b),
+    ]
     assert any("D1:98:62:7C:92:B3 is Trusted" in r.getMessage() for r in caplog.records)
 
 
