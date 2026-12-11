@@ -952,7 +952,7 @@
         cite: 'Disagreement between per-node sleep-stage ESTIMATES (from the heart beat or from oximetry, not EEG). Inherits the weaker tier of the two it compares: the REM minutes of the ECGDex stage network (experimental) and the OxyDex REM proxy (heuristic). A flag that two estimates disagree — never evidence that either is right, and not a staging claim.'
       },
       sleep_wake_unreconciled: {
-        ev: 'experimental',
+        ev: 'heuristic',
         cite: 'Two sleep/wake numbers for one night on different clocks — OxyDex counts the motion-quiet share of the RECORDING, ECGDex counts wake minutes inside the STAGED span. Both are reported with their basis; no gap is computed, because converting one onto the other misses ECGDex total sleep time by a median 58 min over 76 nights. A reconciliation flag, never a wake measurement.'
       }
     };
