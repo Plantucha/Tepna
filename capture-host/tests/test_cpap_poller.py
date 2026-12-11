@@ -760,6 +760,55 @@ def test_the_completion_hook_RUNS_OFF_THE_LOOPS_OWN_THREAD(tmp_path, monkeypatch
     assert seen[0] != here, "the consumer ran on the loop's own thread"
 
 
+def test_the_BOOT_SEED_RUNS_OFF_THE_LOOPS_OWN_THREAD(tmp_path, monkeypatch):
+    """The seed reads the whole session journal and splits every line, so it must not hold the loop.
+
+    Measured on the capture box: the stall sampler filed a 502.7 ms stall at a daemon start on
+    2026-12-11, and its MainThread stack named `journal_rows` under `_cpap_boot_watch` under this
+    call (residue row
+    `2026-12-11-the-cpap-boot-watch-parses-the-session-journal-on-the-loop`). The journal measured
+    14,589,237 bytes over 184,750 lines, and the poll appends to it, so the cost rises every night.
+    The thread ident IS the promise: a seed on the loop's own thread blocks every other callback
+    for as long as it reads.
+    """
+    here = threading.get_ident()
+    seen = []
+
+    root = tmp_path / "run"
+    root.mkdir()
+    spy = _Spy()
+    spy.install(monkeypatch, harvest=None)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+
+    real_seed = capture._cpap_boot_watch
+
+    def _seed(seed_root):
+        seen.append(threading.get_ident())
+        return real_seed(seed_root)
+
+    monkeypatch.setattr(capture, "_cpap_boot_watch", _seed)
+    _stop_after(monkeypatch, 2)
+    _run(
+        capture._cpap_loop(
+            13,
+            "prof",
+            "http://card",
+            str(root),
+            900,
+            30,
+            2,
+            lambda **kw: capture.STATUS.setdefault("cpap", {}).update(kw),
+            None,
+            str(root),
+            None,
+            end_debounce_s=600.0,
+        )
+    )
+    capture._STOP.clear()
+    assert seen, "the seed never ran, so the thread claim rests on nothing"
+    assert seen[0] != here, "the boot seed ran on the loop's own thread"
+
+
 def test_NO_HOOK_ATTACHED_is_a_supported_state_not_an_incidental_one(tmp_path, monkeypatch):
     """`_cpap_loop`'s `on_complete` defaults to None, and a completed harvest must simply not call it.
 

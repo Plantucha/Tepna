@@ -13574,7 +13574,12 @@ async def _cpap_loop(
     # the detector never saw — box asleep, detector disabled, or the live stream running through the
     # end of the session, during which the shadow poll defers entirely — must still harvest that day.
     # So this can only make a harvest EARLIER, never replace it.
-    watch = _cpap_boot_watch(root)
+    # OFF THE LOOP. The seed reads the whole session journal and splits every line: the file
+    # measured 14,589,237 bytes over 184,750 lines on 2026-12-11, and the poll appends to it.
+    # It held the loop for 502.7 ms at a daemon start, and the stall sampler filed that record
+    # (row 2026-12-11-the-cpap-boot-watch-parses-the-session-journal-on-the-loop). A thread keeps
+    # the ORDER — this coroutine still waits for the seed before it polls — and frees the loop.
+    watch = await asyncio.to_thread(_cpap_boot_watch, root)
     # A job left unfinished by a restart, re-queued. `None` means nothing is owed from before this
     # process started — NOT that the last end was harvested; `_cpap_boot_job` logs which it found.
     job = _cpap_boot_job(root)
