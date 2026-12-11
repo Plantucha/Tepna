@@ -1841,14 +1841,26 @@ async def startup_defense_check(hci: "str | None", cfg: "dict | None" = None) ->
                 kw["archive_dest_ready"] = os.path.ismount(str(dest))
             except Exception:
                 kw["archive_dest_ready"] = None
-        # §B2 tripwire — read each configured sensor's Trusted flag off the capture adapter. Bounded
+        # §B2 tripwire — read each configured sensor's Trusted flag off the radio THAT sensor uses. Bounded
         # (each info read has bonding's own 8 s timeout) and never raises; an unreadable flag is
         # absent, not "trusted" (trusted_flags' contract), so this can only under-warn — the same
         # honest-absence shape as `autosuspend`/`capeff` above.
         try:
-            addrs = [d.get("address") for d in (cfg.get("devices") or []) if d.get("address")]
-            if addrs:
-                kw["trusted_sensors"] = await bonding.trusted_flags(addrs, cfg.get("adapter"))
+            # ONE call per distinct radio, because the flag is per adapter and a pinned sensor reads on
+            # the radio its own key names (§3.4). `device_adapter_pinned` answers with the device's own
+            # MAC, or the config-level pin when config pins the device none. An unresolvable spec reads
+            # None there, and such a device still runs on the config-level pin, so it groups with it —
+            # never on the BlueZ default controller, which is a radio no sensor here connects on.
+            by_adapter: dict[str | None, list[str]] = {}
+            for d in cfg.get("devices") or []:
+                address = (d or {}).get("address")
+                if address:
+                    by_adapter.setdefault(device_adapter_pinned(d, cfg) or cfg.get("adapter"), []).append(address)
+            if by_adapter:
+                flagged: list[str] = []
+                for adapter, addrs in by_adapter.items():
+                    flagged.extend(await bonding.trusted_flags(addrs, adapter))
+                kw["trusted_sensors"] = flagged
         except Exception:
             log.debug("startup self-test: could not read Trusted flags", exc_info=True)
         # §3.4 — a bond is PER ADAPTER, so a pinned device may hold no key on its pinned radio.
