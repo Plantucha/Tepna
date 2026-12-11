@@ -1751,6 +1751,18 @@
    },
    "note": "the gyro scale oracle decides which publisher puts the right dps on one raw Polar gyro count, per step class over the paired corpus, against the pre-stated bar in briefs/GYRO-SCALE-CROSS-CALIBRATION-2026-12-11-BRIEF.md section 2"
   },
+  "tools/mask-foot-paired-bar.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/mask-foot-paired-bar.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "the paired marker-mask bar decides whether the held leg times the ring's beats nearer the night's median R-to-foot lag, by an exact two-sided sign test over the feet both legs found, against the pre-stated bar in briefs/PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md section 3.3"
+  },
   "tools/mask-h10-offset-bar.mjs": {
    "bin": "decides",
    "status": "adopted",

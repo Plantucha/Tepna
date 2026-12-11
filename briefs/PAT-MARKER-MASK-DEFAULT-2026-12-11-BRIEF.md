@@ -188,6 +188,37 @@ Section 3 compared two distributions, and 1 percent of the feet cannot move eith
 - The RR guard, the 500-pair floor and the counter axis all stand unchanged.
 - Report the night count the run read, and never a count from this brief.
 
+## 3.4 · What the paired bar read, over 102 nights
+
+**The paired bar resolves what the night IQR could not, and it does not favour the hold.** The run
+walked 102 directories and scored 95 nights, over 499 hours of paired overlap. It reads FAIL: the hold
+wins 3 nights, the raw leg wins 19, and 73 tie. Section 3's bar read 94 ties of 95, so the paired form
+moves 22 nights off the tie at p under 0.001.
+
+**The mask shifts almost every foot, by a near-constant amount.** The run matched 1593595 feet, and
+1592282 of them changed place — a share of 0.9992. Each night's median signed change sits between
+-0.73 and -0.52 ms, and the corpus median is -0.68 ms. So the hold times each foot about two thirds of
+a millisecond earlier, against a median R-to-foot lag of 482 ms. That shift is 0.14 percent of the lag.
+
+**A near-constant shift cannot sharpen a lag set, and the sign test prices it as a small cost.** The
+toward share is 0.4929 over 1592281 moved feet, and the night shares run from 0.4478 to 0.5195. No
+night re-times its beats toward its own median lag, so the 19 raw-favouring nights read the shift
+itself and not a repair.
+
+**The one-leg arm points the other way, and it points hard.** The hold found 19616 feet the raw leg
+missed, and 5172 of those sit inside the night's central half — 26.4 percent. The raw leg found 19575
+feet the hold missed, and 3286 sit inside it — 16.8 percent. On 76 of the 92 nights that hold both
+kinds, the held-only feet read more credible.
+
+**The seven unscored nights each name their reason.** Four fell to the RR guard, two hold no ring PPG
+export beside an H10 export, and one overlapped under the 20-minute floor. The gate verdict carries
+every night row, so a reader can re-read any single night.
+
+**So the stability bar answers at last, and it prices the repair at 0.68 ms per foot.** The
+recommendation of section 4 stands, because the ring manufactures the marker rows itself. The bar adds
+two facts for the owner. The hold costs 0.14 percent of the lag on the matched feet, and it finds the
+better extra feet.
+
 ## 4 · The recommendation and the one owner question
 
 **Recommendation: mask by default, and keep `holdGaps: false` as the explicit opt-out.** The node
@@ -204,4 +235,4 @@ the provenance run of section 3.
 - [x] The run reports the offset IQR per night and per leg, with `null` under 500 pairs.
 - [ ] The owner answers section 4, and the answer lands in this brief.
 - [ ] Row `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` closes on that answer.
-- [ ] Section 3.3's paired bar lands, and it reads the corpus.
+- [x] Section 3.3's paired bar lands, and it reads the corpus.
