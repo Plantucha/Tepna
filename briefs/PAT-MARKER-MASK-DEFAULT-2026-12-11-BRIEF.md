@@ -69,6 +69,10 @@ an independent fiducial, and the hold cannot reach it.
 - The run PASSES the flip when the held leg wins at least two thirds of the scored nights.
 - The run SHORTFALLS on a bare majority, and it FAILS below a majority.
 - Report the night count the run read, and never a count from this brief.
+- Time each R-peak on the device counter axis, and never on `t0 + i/fs`.
+- `tools/beat-correspondence.mjs` carries that axis today, through `--ecg-axis counter`.
+- Row `2026-09-26-pat-ecg-index-axis-is-not-the-h10-sample-clock` holds why an index axis walks.
+- An index-timed run reads that walk, and its IQR then says nothing about the hold.
 
 **The flip stays the owner's call whatever the run reads.** This bar decides only whether the
 evidence supports the recommendation below.
