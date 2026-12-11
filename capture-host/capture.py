@@ -10836,6 +10836,26 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                     if held
                     else " Captures may soon fail — free space or raise keep_nights."
                 )
+                # NAME THE DERIVED TREE IN THE ALERT (residue row
+                # 2026-12-10-no-policy-covers-the-derived-stitched-tree). The row measured 35 GB of
+                # stitch output on a 233 GB volume that no window prunes, and the alert above offers
+                # the operator two actions, neither of which names it. So an operator reads 15 percent
+                # of the volume as unexplained loss. The clause states the number and the path, and it
+                # promises no prune: a deletion policy over derived output is the owner's to set.
+                # ∅ THREE CASES, NOT TWO. `None` is "the walk did not read the tree", which the
+                # operator needs more than a number, because that 15 percent could hide there. A real
+                # 0.0 explains no space at all, so it earns no clause.
+                _stitched_at = stitch_31d.stitch_dir_from_cfg(cfg, root)
+                if rep["derived_gb"] is None:
+                    extra += (
+                        f" The derived stitch tree ({_stitched_at}) did not read, so its share of the"
+                        " volume is unknown; no retention window prunes it."
+                    )
+                elif rep["derived_gb"] > 0:
+                    extra += (
+                        f" {rep['derived_gb']} GB sits in the derived stitch tree ({_stitched_at}),"
+                        " which the next stitch rewrites; no retention window prunes it."
+                    )
                 # THE JOURNAL LINE IS OUTSIDE THE NOTIFIER BRANCH (CAPTURE-HOST-DEEP-AUDIT §C2). There
                 # was NO log call for the low-free-space condition anywhere in this file, so on a box
                 # with no webhook the edge was recorded only in `status.json` and `/api/storage` — both
