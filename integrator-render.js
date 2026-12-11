@@ -269,14 +269,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       evidence: 'experimental',
       cite: 'Cross-signal corroboration of periodic breathing / Cheyne–Stokes — SpO₂ oscillation (OxyDex), device flow (CPAPDex), and/or cardiac CVHR (ECGDex). Tier-weighted, down-weighted; a corroboration signal, not a scored CSR index.'
     },
-    /* SWREC — the tier is INHERITED, exactly as `staging_disagreement` above. OxyDex grades its
+    /* SWREC — THE TIER IS A RULING OF THE OWNER (2026-12-11), NOT AN INHERITED ONE. OxyDex grades its
        motion-derived `sleepEff` as `emerging` (oxydex-registry.js) and ECGDex grades its stage
-       minutes as `experimental` (ecgdex-registry.js, `wakeMin`), so a flag that the two do not
-       reconcile cannot be stronger evidence than its weaker input. Per §🎫 the tier is a NODE fact —
-       if either node re-grades, this follows it. It followed once: the entry read `heuristic` while
-       the rule stager of ECGDex counted the wake minutes, and that stager left in KL-4c-2. */
+       minutes as `experimental` (ecgdex-registry.js, `wakeMin`). The weaker of the two is
+       `experimental`, and the entry read so for one day (KL-4d-1). The owner put it back to
+       `heuristic`: the flag measures nothing, it only says that two numbers on two clocks were
+       not compared. A test holds the ruled tier, and holds that it is never STRONGER than the
+       weaker input. */
     sleep_wake_unreconciled: {
-      evidence: 'experimental',
+      evidence: 'heuristic',
       cite: 'Two sleep/wake numbers for one night on different clocks — OxyDex counts the motion-quiet share of the RECORDING, ECGDex counts wake minutes inside the STAGED span. Both are reported with their basis; no gap is computed, because converting one onto the other misses ECGDex total sleep time by a median 58 min over 76 nights. A reconciliation flag, never a wake measurement.'
     }
   };
