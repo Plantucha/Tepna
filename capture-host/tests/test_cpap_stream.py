@@ -2485,6 +2485,43 @@ def test_ORACLE_a_recorded_device_waits_on_the_WHOLE_table(monkeypatch):
     assert set(seen["uuids"]) >= {_GATT_RX_UUID, _GATT_TX_UUID, extra}
 
 
+def test_ORACLE_a_MID_PUBLISH_record_never_SHRINKS_the_wait_below_todays_two_uuids(monkeypatch):
+    """GATT-HANDLE-MAP-2026-09-17 §4, the mid-publish plant, END TO END through the caller.
+
+    `record()` takes whatever tree the connect-time snapshot saw, so a record written mid-publish can
+    itself be SHORT of a named characteristic. The map must never make the wait narrower than the path
+    it landed behind: `_want` starts as the two named UUIDs and the hint only UNIONS into it.
+
+    The unit half of this item lives in `tests/test_gattmap.py` — `missing()` names a partial tree.
+    That accessor has no caller on the shipped path, so the refusal it offers cannot reach a connect
+    (see the brief's own census). This test pins what the caller DOES do, which is the half that
+    protects a night: a hint of {RX, extra} still waits on TX.
+
+    Without it a mutant that assigns `tuple(sorted(_hint))` in place of the union survives the whole
+    suite — measured 2026-12-11 over 272 tests, all green under that plant."""
+    import capture
+    import bleak
+    import gattmap
+
+    gattmap.reset()
+    extra = "0000fd56-0000-1000-8000-00805f9b34fb"
+    # The 2026-09-09 shape, recorded: RX and one later characteristic present, TX still in flight.
+    gattmap.record("04:CD:15:3A:0B:BD", "abcd", {_GATT_RX_UUID: 0x11, extra: 0x20}, source="test")
+    assert gattmap.wait_hint("04:CD:15:3A:0B:BD") == {_GATT_RX_UUID, extra}, "the hint is short"
+    _FakeBleak.instances.clear()
+    monkeypatch.setattr(bleak, "BleakClient", _FakeBleak)
+    seen = _settle_args(monkeypatch, capture)
+
+    async def go():
+        _w, _r, disconnect = await capture._cpap_ble_connect("04:CD:15:3A:0B:BD", "hci2")
+        await disconnect()
+
+    _run(go())
+    gattmap.reset()
+    assert _GATT_TX_UUID in seen["uuids"], "a short record must NOT drop the named TX characteristic"
+    assert set(seen["uuids"]) == {_GATT_RX_UUID, _GATT_TX_UUID, extra}
+
+
 class _RawStub:
     """The least a sink needs to count as THE raw record for `_emit_acq_evidence`: `acq_facts()`."""
 
