@@ -697,7 +697,14 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # disagreed about a bare `hciN` name, which is the defect one resolver removes; tests/test_adapter_pin.py
     # judges every road, including the call list of both wrappers. +1, the whole delta.
     # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 367, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 367 → 368 on 2026-12-11 (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §5, items 1 and 2):
+    # `device_adapter`, the adapter ONE device bonds and connects on. Per-device `adapter:` was parsed
+    # only inside `instance_devices`, the withdrawn partition machinery, so the key reached no connect and
+    # every device task read the process-wide `ADAPTER`. Nine sites now ask the new function instead, so
+    # the count rises by the answer rather than by a site; tests/test_adapter_pin.py judges inheritance,
+    # a failover repoint, an explicit pin, an unresolvable spec and the nine sites. +1, the whole delta.
+    # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 368, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

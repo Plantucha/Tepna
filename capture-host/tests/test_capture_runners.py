@@ -1162,7 +1162,7 @@ def test_connect_context_manager(monkeypatch):
 
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -1185,7 +1185,7 @@ def test_connect_scan_raises_when_the_device_is_not_found(monkeypatch):
 
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", find)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -1223,7 +1223,7 @@ def test_connect_scan_connects_a_found_device(monkeypatch):
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", find)
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -1277,7 +1277,7 @@ def test_connect_scan_falls_back_to_active_when_bluez_refuses_passive(monkeypatc
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", _passive_refuser(_Dev(), calls))
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -1315,7 +1315,7 @@ def test_connect_scan_skips_passive_once_the_stack_has_refused_it(monkeypatch):
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", _passive_refuser(_Dev(), calls))
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -1343,7 +1343,7 @@ def test_connect_scan_propagates_a_real_scan_error(monkeypatch):
     monkeypatch.setattr(capture, "_O2_PASSIVE_SCAN", True)
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", find)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -1816,7 +1816,7 @@ def test_connect_swallows_a_disconnect_error_in_teardown(monkeypatch):
 
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -2932,7 +2932,7 @@ def test_connect_scan_swallows_a_disconnect_error(monkeypatch):
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", find)
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -4617,7 +4617,7 @@ def test_connect_timeout_disconnects_the_half_open_link(monkeypatch):
 
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -4655,7 +4655,7 @@ def test_connect_scan_timeout_disconnects_the_half_open_link(monkeypatch):
     monkeypatch.setattr(bleak, "BleakClient", _BC)
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", staticmethod(find))
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -5387,7 +5387,7 @@ def test_connect_timeout_error_says_what_it_means(monkeypatch):
 
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -5423,7 +5423,7 @@ def test_connect_non_timeout_failure_also_tears_down(monkeypatch):
 
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -5459,7 +5459,7 @@ def test_connect_scan_non_timeout_failure_also_tears_down(monkeypatch):
     monkeypatch.setattr(bleak, "BleakClient", _BC)
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", staticmethod(find))
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -5493,7 +5493,7 @@ def test_connect_scan_timeout_error_says_what_it_means(monkeypatch):
     monkeypatch.setattr(bleak, "BleakClient", _BC)
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", staticmethod(find))
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)

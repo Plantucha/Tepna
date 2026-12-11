@@ -111,7 +111,7 @@ def test_connect_scan_sends_or_patterns_and_names_the_refusal_class_when_downgra
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", _refuser(_Dev(), calls, message))
     monkeypatch.setattr(bleak, "BleakClient", _BC)
 
-    async def pinned():
+    async def pinned(spec=None):
         return {"bluez": {"adapter": "hci1"}}
 
     monkeypatch.setattr(capture, "adapter_kw", pinned)
@@ -142,7 +142,7 @@ def test_connect_scan_still_raises_a_non_passive_error(monkeypatch):
         _refuser(None, calls, "org.bluez.Error.InProgress: Operation already in progress"),
     )
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)
@@ -179,7 +179,7 @@ def _observer_factory(monkeypatch, message):
 
     monkeypatch.setattr(bleak.BleakScanner, "discover", discover)
 
-    async def pinned():
+    async def pinned(spec=None):
         return {"bluez": {"adapter": "hci1"}}
 
     monkeypatch.setattr(capture, "adapter_kw", pinned)

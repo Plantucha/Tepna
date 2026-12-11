@@ -213,7 +213,7 @@ def test_the_scan_filter_matches_on_address_only_and_refuses_a_ring_named_strang
 
     monkeypatch.setattr(bleak.BleakScanner, "find_device_by_filter", find)
 
-    async def no_kw():
+    async def no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", no_kw)

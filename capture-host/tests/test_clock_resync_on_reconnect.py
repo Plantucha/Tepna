@@ -275,7 +275,7 @@ def test_the_resync_is_wired_into_the_reconnect_loop():
     assert "if clock_sync_due(" in src, "clock_sync_due must gate a real call site"
     loop = src.index("    while not _STOP.is_set():", src.index("async def run_polar"))
     call = src.index("if clock_sync_due(", loop)
-    connect = src.index("async with _connect(addr)", loop)
+    connect = src.index("async with _connect(addr", loop)
     assert call < connect, "the re-sync must happen before the link is established, not inside the session"
 
 

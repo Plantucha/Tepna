@@ -651,7 +651,7 @@ def test_the_SCAN_runs_under_the_adapter_lock(monkeypatch):
     monkeypatch.setitem(sys.modules, "bleak", fake)
     monkeypatch.setitem(sys.modules, "bleak.exc", exc)
 
-    async def _no_kw():
+    async def _no_kw(spec=None):
         return {}
 
     monkeypatch.setattr(capture, "adapter_kw", _no_kw)
