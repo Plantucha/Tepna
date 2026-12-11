@@ -74,9 +74,9 @@ PullSpoolFragments, SubscribeEvent). No state/therapy-changing method (`Set`, `S
       (`test_round_raises_on_data_unavailable`). I found no test that feeds a frame the cipher cannot decrypt and asserts an
       error, only `test_read_json_encrypted_without_cipher_is_an_error`, which covers an absent cipher. Pin the corrupt-frame
       case, then tick.
-      ✅ **met 2026-12-11 (Heron) — the fifth clause holds.** `test_as11_cipher.py` pins the real cipher twice:
-      `test_unseal_refuses_a_length_prefix_wider_than_the_plaintext` and
-      `test_a_TAMPERED_frame_surfaces_an_error_through_as11_pull_and_yields_NO_batch`.
+      ✅ **met 2026-12-11 (Heron) — the fifth clause holds.** `test_as11_cipher.py` pins the real cipher three ways:
+      `test_unseal_refuses_a_length_prefix_wider_than_the_plaintext`, `test_unseal_refuses_a_frame_truncated_to_its_IV`
+      and `test_a_TAMPERED_frame_surfaces_an_error_through_as11_pull_and_yields_NO_batch`.
       `test_as11_pull.py::test_read_json_PROPAGATES_a_cipher_that_cannot_decrypt_the_frame` holds this layer's own duty.
       Every tamper raises a `ValueError` subclass, and no batch reaches the consumer. The unit also closed the hole those
       tests found: `unseal` trusted the length prefix. An impossible claim clamped the slice, so a block-aligned frame read

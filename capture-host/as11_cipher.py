@@ -49,7 +49,7 @@ def make_cipher(session_key: bytes, *, iv_source=os.urandom):
         iv, ct = wire[:_BLOCK], wire[_BLOCK:]
         dec = Cipher(algorithms.AES(session_key), modes.CBC(iv)).decryptor()
         pt = dec.update(ct) + dec.finalize()
-        # A LENGTH CLAIM WIDER THAN THE PLAINTEXT IS AN IMPOSSIBLE FRAME. The cipher carries no MAC, so
+        # A LENGTH CLAIM THE PLAINTEXT CANNOT HOLD IS AN IMPOSSIBLE FRAME. The cipher carries no MAC, so
         # a torn frame arrives here with a garbled prefix, and `pt[2 : 2 + n]` CLAMPS the slice without
         # a word — handing the consumer a payload this path invented for a frame it could not read (§∅).
         # Measured 2026-12-11: one flipped IV bit moved the prefix one byte above the payload present,
@@ -58,10 +58,13 @@ def make_cipher(session_key: bytes, *, iv_source=os.urandom):
         # JSON, which refuses on its own; both refusals are a `ValueError`, so one caller guard covers
         # the pair. Tamper detection as such stays outside this layer — CBC without a MAC cannot offer
         # it — and this guard only refuses what the wire format itself calls impossible.
-        avail = max(len(pt) - 2, 0)
+        #
+        # ONE COMPARISON, against the WHOLE decrypted length, so every mutant of this line is reachable.
+        # A `max(len(pt) - 2, 0)` floor read the same for every input CBC can produce (`len(pt)` is a
+        # multiple of the block size), so CI's mutation gate named its `0` a survivor — #7625.
         n = int.from_bytes(pt[:2], "little")
-        if n > avail:
-            raise ValueError(f"AS11 frame claims {n} payload bytes, {avail} present")
+        if len(pt) < 2 + n:
+            raise ValueError(f"AS11 frame claims {n} payload bytes, and {len(pt)} decrypted bytes cannot hold them")
         return pt[2 : 2 + n]
 
     return seal, unseal

@@ -155,7 +155,7 @@ def test_unseal_refuses_a_length_prefix_wider_than_the_plaintext():
     with pytest.raises(ValueError) as exc:
         unseal(bytes(wire))
     # The WHOLE sentence, for the reason the key-length refusal above states: an operator reads it.
-    assert str(exc.value) == "AS11 frame claims 79 payload bytes, 78 present"
+    assert str(exc.value) == "AS11 frame claims 79 payload bytes, and 80 decrypted bytes cannot hold them"
 
 
 def test_a_TAMPERED_frame_surfaces_an_error_through_as11_pull_and_yields_NO_batch():
@@ -206,3 +206,14 @@ def test_a_TAMPERED_frame_surfaces_an_error_through_as11_pull_and_yields_NO_batc
         with pytest.raises(ValueError, match=reason):
             asyncio.run(go())
         assert out == []  # and nothing was yielded before the refusal
+
+
+def test_unseal_refuses_a_frame_truncated_to_its_IV():
+    """A wire carrying the IV and nothing else decrypts to zero bytes, so it holds no length prefix at
+    all. Before this guard it read as an EMPTY PAYLOAD, which §∅ forbids: a frame we could not read is
+    not a frame that carried nothing. The consumer saw `b""` and refused the empty JSON, one layer late."""
+    seal, unseal = C.make_cipher(KEY, iv_source=lambda n: _FIXED_IV[:n])
+    assert unseal(seal(b"")) == b""  # the control: a REAL empty payload still round-trips
+    with pytest.raises(ValueError) as exc:
+        unseal(bytes(_FIXED_IV))
+    assert str(exc.value) == "AS11 frame claims 0 payload bytes, and 0 decrypted bytes cannot hold them"
