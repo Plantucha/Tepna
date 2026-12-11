@@ -21,6 +21,7 @@ from aiohttp import web
 import yaml
 import bonding
 import daemon_control
+import gattmap
 import clockcfg
 import offline_lock
 import loss_audit
@@ -759,6 +760,16 @@ def make_app(
                 # false, or the arming not yet done — and `{armed: false, error}` when sealbox refused.
                 "seal": status.get("seal"),
                 "solid": status.get("solid"),
+                # THE GATT TABLE THIS BOX RECORDED, and which fact an empty one stands for. `gattmap`
+                # holds the per-unit attribute table keyed on the peripheral's own Database Hash, and
+                # this module held no reference to it at all, so an operator met nothing here: a unit
+                # that publishes NO hash falls back to the UUID path invisibly, and a wrong handle is
+                # silent (GATT-HANDLE-MAP §1.1).
+                #
+                # ∅ `store` NAMES WHAT AN EMPTY `units` MEANS. The loader clears the map on any
+                # exception, by design, so a corrupt store answers `{}` exactly as a fresh box does.
+                # A per-unit `db_hash` of `null` is the device's own silence, never a hash of zero.
+                "gatt": {"store": gattmap.store_state(), "units": gattmap.snapshot()},
             }
         )
 

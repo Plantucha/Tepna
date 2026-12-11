@@ -3450,7 +3450,7 @@ async function loadState(){
   const na=$('#navActiveN'); na.style.display = active?'inline-block':'none'; na.textContent = active;
   const nd=$('#navDevN'); nd.style.display = conn?'inline-block':'none'; nd.textContent = conn;
   renderSideStats();          // sidebar counters: every view, not just Overview
-  renderBoxHealth(s.storage, s.qc, s.host, s.alerts, s.host_clock, s.cpap, s.cpap_live, s.heartbeat_ms);
+  renderBoxHealth(s.storage, s.qc, s.host, s.alerts, s.host_clock, s.cpap, s.cpap_live, s.heartbeat_ms, s.gatt);
   renderStoragePill(s.storage);   // sidebar: visible in every view
   renderAutopull(s.autopull);
   renderRadioDistress(s.radio_distress, s.radio_distress_adapter, s.radio_switches);
@@ -4513,7 +4513,7 @@ function agoSecs(s){
 // Box health strip (Overview): disk + tonight's capture QC, published by the guardrail pollers into
 // /api/state. Each block appears only once its poller has run (null before then); border-left signals ok
 // (teal) vs a warning (amber) — a low disk, or a night with a missing stream.
-function renderBoxHealth(storage, qc, host, alerts, clk, cpap, cpapLive, heartbeatMs){
+function renderBoxHealth(storage, qc, host, alerts, clk, cpap, cpapLive, heartbeatMs, gatt){
   const el = $('#boxHealth'), title = $('#boxHealthTitle');
   if(!el) return;
   const cards = [];
@@ -4726,6 +4726,33 @@ function renderBoxHealth(storage, qc, host, alerts, clk, cpap, cpapLive, heartbe
       <div class="lab">CPAP</div>
       <div class="val" style="font-size:15px">${esc(word)}</div>
       <div class="sub">${esc(csub)}</div>${cLive}${cFault}</div>`);
+  }
+  // ── RECORDED GATT TABLE ──────────────────────────────────────────────────
+  // THE UNIT WITHOUT A DATABASE HASH IS THE ONE THIS CARD EXISTS FOR. `gattmap` records each
+  // peripheral's attribute table keyed on the hash that peripheral publishes, and a unit publishing
+  // none falls back to the UUID path — correct, and until now invisible, so a wrong handle had no
+  // surface here at all (GATT-HANDLE-MAP §1.1: never silently).
+  //
+  // ∅ `store` SAYS WHY `units` IS EMPTY, which is why an empty map is not a zero count. The loader
+  // clears the map on any exception, so `unreadable` and a fresh `absent` box both hold no unit. The
+  // card prints the word rather than leaving the count to imply one.
+  if(gatt){
+    const units = gatt.units || {};
+    const addrs = Object.keys(units).sort();
+    const noHash = addrs.filter(a => units[a] && units[a].db_hash == null).length;
+    const store = String(gatt.store || 'unconfigured');
+    const colour = store === 'unreadable' ? 'var(--status-bad)'
+      : (store === 'loaded' ? (noHash ? 'var(--status-caution)' : 'var(--status-ok)') : 'var(--border2)');
+    const rows = addrs.map(a => {
+      const u = units[a] || {}, h = u.db_hash;
+      const hash = h == null ? '<span class="bad">no hash</span>' : esc(String(h).slice(0,8)) + '…';
+      return `<div class="sub">${esc(a)} · ${Number(u.chars)||0} chars · ${hash}</div>`;
+    }).join('');
+    const count = addrs.length ? `${addrs.length} unit${addrs.length===1?'':'s'}` : 'no unit recorded';
+    cards.push(`<div class="ov-stat" style="border-left-color:${colour}">
+      <div class="lab">GATT table</div>
+      <div class="val" style="font-size:15px">${esc(count)}</div>
+      <div class="sub">store: ${esc(store)}${noHash?` · ${noHash} without a hash`:''}</div>${rows}</div>`);
   }
   el.innerHTML = cards.join('');
   el.style.display = cards.length ? '' : 'none';

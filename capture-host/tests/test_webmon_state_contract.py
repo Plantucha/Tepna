@@ -421,6 +421,9 @@ def test_the_top_level_blocks_are_projected_verbatim(tmp_path):
         # not a relaxed contract. The two answer different questions: `cpap` counts
         # harvested FILES on a daily timer, `cpap_live` reads the AS11 shadow
         # detector and is aged at SERVE time.
+        # The recorded GATT table, with the one word that says which fact an empty
+        # unit map stands for. Declared here rather than by relaxing the assertion.
+        "gatt",
         "archive",
         "cpap",
         "cpap_live",
@@ -661,3 +664,41 @@ def test_a_broken_live_view_omits_the_block_rather_than_taking_the_endpoint_down
     # first version of this assertion compared it against the raw `{}` and failed, which was the test
     # being wrong rather than the code. What matters here is only that the endpoint still SERVED.
     assert isinstance(body["devices"], list) and "streams" in body, "the rest of the endpoint must still serve"
+
+
+def test_the_GATT_block_names_the_STORE_and_the_UNIT_THAT_PUBLISHED_NO_HASH(tmp_path):
+    """`gattmap` recorded the per-unit attribute table and this module referenced it nowhere, so an
+    operator met nothing here: a unit that publishes no Database Hash falls back to the UUID path
+    invisibly, which is the shape a wrong handle presents as (GATT-HANDLE-MAP §1.1).
+
+    The `store` word rides beside the unit map because the map reads `{}` for four different facts,
+    one of them a store too corrupt to read."""
+    import gattmap  # noqa: PLC0415 - module-level state; keep it out of this file's other tests
+
+    gattmap.reset()
+    try:
+        gattmap.configure(str(tmp_path / "gattmap.json"))
+        gattmap.record(
+            "AA:BB:CC:DD:EE:FF",
+            None,
+            {"0000fd56-0000-1000-8000-00805f9b34fb": 0x10},
+            source="probe",
+        )
+        cfg = {"root": str(tmp_path), "clock": {"sudo": False}, "devices": [dict(DEV)]}
+        app = webmon.make_app(
+            telemetry.TelemetryBus(),
+            cfg,
+            str(tmp_path / "config.yaml"),
+            "AA:AA:AA:AA:AA:AA",
+            {"devices": {}},
+            None,
+        )
+
+        async def go(c):
+            return await (await c.get("/api/state")).json()
+
+        body = _serve(app, go)
+        assert body["gatt"]["store"] == "loaded"
+        assert body["gatt"]["units"] == {"AA:BB:CC:DD:EE:FF": {"db_hash": None, "chars": 1, "source": "probe"}}
+    finally:
+        gattmap.reset()

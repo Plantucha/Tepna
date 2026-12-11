@@ -314,4 +314,56 @@ def test_a_complete_night_after_its_band_reads_between_not_complete():
 
 def test_the_page_passes_the_box_heartbeat_to_the_tile():
     src = open(MON, encoding="utf-8").read()
-    assert "s.cpap_live, s.heartbeat_ms);" in src
+    # The GATT block joined the same call, so this pin names both. A ninth argument is the
+    # back-compatible shape: new params last, and the tile reads `gatt` as null on a daemon
+    # that predates the block (GATT-HANDLE-MAP §1.1).
+    assert "s.cpap_live, s.heartbeat_ms, s.gatt);" in src
+
+
+# ── the GATT tile (GATT-HANDLE-MAP §1.1 — visibly, never silently) ───────────────────────────────────
+def _gatt_tile(gatt):
+    return _render("null, null, null, null, null, null, null, null, " + json.dumps(gatt))
+
+
+def test_no_gatt_block_renders_NO_gatt_tile():
+    """A daemon that predates the block sends nothing, and an always-visible empty card would teach the
+    reader that the box recorded no table. Absence of the block is absence of the card."""
+    assert "GATT table" not in _gatt_tile(None)
+
+
+def test_a_unit_with_NO_DATABASE_HASH_reads_NO_HASH_and_joins_a_COUNT():
+    """The fallback to the UUID path is correct and silent, so the card is the only place it shows."""
+    html = _gatt_tile(
+        {
+            "store": "loaded",
+            "units": {
+                "AA:BB:CC:DD:EE:FF": {"db_hash": None, "chars": 24, "source": "connect-snapshot"},
+                "11:22:33:44:55:66": {"db_hash": "a1b2c3d4e5f60718", "chars": 31, "source": "probe"},
+            },
+        }
+    )
+    assert "GATT table" in html
+    assert "2 units" in html
+    assert "1 without a hash" in html
+    assert "no hash" in html
+    assert "a1b2c3d4" in html and "a1b2c3d4e5f60718" not in html, "the hash is a prefix, never a wall"
+    assert "24 chars" in html and "31 chars" in html
+
+
+def test_an_UNREADABLE_store_does_not_read_as_a_FRESH_BOX():
+    """∅ The loader clears the map on any corrupt payload, so both hold no unit. The word is the only
+    thing that separates them, and a count alone would report the same number for each."""
+    rotten = _gatt_tile({"store": "unreadable", "units": {}})
+    assert "store: unreadable" in rotten
+    assert "no unit recorded" in rotten
+    fresh = _gatt_tile({"store": "absent", "units": {}})
+    assert "store: absent" in fresh
+    assert "unreadable" not in fresh
+
+
+def test_a_unit_address_reaching_the_card_is_ENTITY_ENCODED():
+    """Same stored-path discipline as the CPAP tile: the address rides from the daemon's store into
+    innerHTML, so it goes through `esc` before it gets there."""
+    html = _gatt_tile({"store": "loaded", "units": {PAYLOAD: {"db_hash": None, "chars": 1, "source": "x"}}})
+    assert PAYLOAD not in html
+    assert "&lt;img" in html

@@ -661,3 +661,56 @@ def test_the_rolling_change_is_LOGGED_on_basis_change_and_not_once_per_reconnect
         assert capture._clock_gate("dev", ADDR, True) is False  # measurement outranks the label
         assert sum("clock-sync gate" in r.message for r in caplog.records) == 2
     capture._CLOCK_CAP_BASIS.pop("dev", None)
+
+
+# ── WHY THE MAP IS EMPTY — the word beside the count (GATT-HANDLE-MAP §1.1) ─────────────────────────
+def test_the_STORE_WORD_separates_the_four_facts_an_empty_map_reports_identically(tmp_path):
+    """`snapshot() == {}` is the answer for all four, so the count cannot be the surface.
+
+    The corrupt store is the one that matters: the loader clears the map on any exception by design,
+    so without this word a box whose store rotted reads exactly like a box that recorded nothing."""
+    assert gattmap.store_state() == "unconfigured"
+    gattmap.configure(None)
+    assert gattmap.store_state() == "unconfigured"
+    gattmap.configure(str(tmp_path / "nope.json"))
+    assert gattmap.store_state() == "absent"
+    clean = tmp_path / "clean.json"
+    clean.write_text(json.dumps({ADDR: {"db_hash": H, "chars": {}}}), encoding="utf-8")
+    gattmap.configure(str(clean))
+    assert gattmap.snapshot() == {}
+    assert gattmap.store_state() == "empty"
+    rotten = tmp_path / "rotten.json"
+    rotten.write_text("{not json", encoding="utf-8")
+    gattmap.configure(str(rotten))
+    assert gattmap.snapshot() == {}
+    assert gattmap.store_state() == "unreadable"
+
+
+def test_a_payload_that_PARSED_and_is_not_a_map_of_units_reads_UNREADABLE_not_EMPTY(tmp_path):
+    """A JSON list is a corrupt store. Calling it `empty` would promise a clean read of nothing."""
+    p = tmp_path / "gattmap.json"
+    p.write_text(json.dumps(["not", "a", "map"]), encoding="utf-8")
+    gattmap.configure(str(p))
+    assert gattmap.snapshot() == {}
+    assert gattmap.store_state() == "unreadable"
+
+
+def test_the_WORD_speaks_for_an_EMPTY_map_only_and_one_recorded_unit_outranks_it(tmp_path):
+    """A box with no file yet reads `absent`, and the first record makes the map itself the answer."""
+    gattmap.configure(str(tmp_path / "gattmap.json"))
+    assert gattmap.store_state() == "absent"
+    gattmap.record(ADDR, H, TABLE, source="probe")
+    assert gattmap.store_state() == "loaded"
+    gattmap.reset()
+    assert gattmap.store_state() == "unconfigured"
+
+
+def test_a_unit_that_published_NO_DATABASE_HASH_is_VISIBLE_in_the_snapshot(tmp_path):
+    """§1.1: the fallback to the UUID path must be visible, never silent. The hash cell holds `None`,
+    the device's own silence, and the count beside it is a real count over a real table."""
+    gattmap.configure(str(tmp_path / "gattmap.json"))
+    gattmap.record(ADDR, None, TABLE, source="connect-snapshot")
+    snap = gattmap.snapshot()
+    assert snap[ADDR] == {"db_hash": None, "chars": 2, "source": "connect-snapshot"}
+    assert gattmap.store_state() == "loaded"
+    assert [a for a, u in snap.items() if u["db_hash"] is None] == [ADDR]
