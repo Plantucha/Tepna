@@ -175,9 +175,10 @@ ALLOW_MODULES = {
     ),
     "adapter_pool": (
         "swappability's per-device reassignment core. ASPIRATIONAL for the same architecture reason "
-        "its individual functions already carry: the daemon repoints ONE global ADAPTER pin, so a "
-        "{device: adapter} map has no consumer and cannot have one without per-device pinning. Kept "
-        "for the design it encodes; DELETE with this entry if per-device pinning is not taken up"
+        "its individual functions already carry, narrowed by #7628: the pins ARE per device now, and "
+        "device_adapter is the consumer shape this map wanted, but every pin comes from that device's "
+        "STATIC adapter: key, so a RUNTIME {device: adapter} map still has nowhere to live. Kept for "
+        "the design it encodes; DELETE with this entry if runtime reassignment is not taken up"
     ),
 }
 
@@ -228,21 +229,25 @@ ALLOW_FUNCS = {
     #   1. The headline requirement is ALREADY MET. `failover_target(pin, await list_adapters())`
     #      enumerates controllers at failover time, so a newly plugged radio already joins the pool.
     #      A watch would have been machinery for a capability that exists.
-    #   2. These three return a PER-DEVICE `{device: adapter}` mapping, and the daemon is SINGLE-PIN:
-    #      `ADAPTER` is a process global and `_set_active_adapter` repoints it once for every device.
-    #      There is no per-device adapter anywhere to consume the mapping. Nothing short of converting
-    #      every connect path to per-device pinning can wire these, which is a large change nobody has
-    #      asked for.
+    #   2. These three return a PER-DEVICE `{device: adapter}` mapping, and the daemon held ONE pin:
+    #      `ADAPTER` was a process global and `_set_active_adapter` repointed it for every device.
+    #      ⚠️ NARROWED 2026-12-11: that reading is out of date. #7627 gave the daemon one MAC-to-`hciN`
+    #      resolver, #7628 made all nine bond and connect sites ask `device_adapter(dev)`, and #7629
+    #      publishes the pin per device. The consumer shape the mapping wanted therefore EXISTS, and it
+    #      is `device_adapter` itself. What the daemon still lacks is a RUNTIME map: every pin comes
+    #      from that device's own static `adapter:` key in config, and nothing stores an override a
+    #      plug-in or an unplug could write.
     #
-    # So they are ASPIRATIONAL, not pending: correct, tested, and describing an architecture this
-    # daemon does not have. They are kept rather than deleted because the reasoning they encode (sticky
-    # assignment; the idle-vs-loaded `movable` tie-break; never stranding a device on a departed radio)
-    # is the expensive part and would have to be rediscovered. If per-device pinning is still not on
-    # the roadmap when someone next reads this, DELETE them and these entries together — dead code
-    # behind an allowlist is worse than no code, and an aspiration that never arrives is dead code.
-    "apply_added": "adapter_pool — per-device reassignment on plug-in. ASPIRATIONAL: needs per-device adapter pinning, which the single-pin daemon does not have and nobody has asked for. Delete with its siblings if that never arrives",
-    "apply_removed": "adapter_pool — per-device reassignment on unplug. ASPIRATIONAL, same reason as apply_added: the daemon repoints ONE global pin, so a {device: adapter} map has no consumer",
-    "rebalance_reason": "adapter_pool — the human-readable WHY behind a per-device reassignment. ASPIRATIONAL: it describes moves that only a per-device architecture can make",
+    # So they stay ASPIRATIONAL, for a NARROWER reason than before: correct, tested, and waiting on a
+    # runtime override store rather than on the whole per-device architecture. Wiring them means giving
+    # `device_adapter` a mutable per-device map to read ahead of the config key, and writing that map
+    # from the plug-in and unplug paths. They are kept rather than deleted because the reasoning they
+    # encode (sticky assignment; the idle-vs-loaded `movable` tie-break; never stranding a device on a
+    # departed radio) is the expensive part and would have to be rediscovered. Validating a live
+    # reassignment needs the capture box, so the call to wire them or delete them is the owner's.
+    "apply_added": "adapter_pool — per-device reassignment on plug-in. ASPIRATIONAL, narrowed by #7628: the pins are per device now, but nothing stores a RUNTIME {device: adapter} override for a plug-in to write. Delete with its siblings if that never arrives",
+    "apply_removed": "adapter_pool — per-device reassignment on unplug. ASPIRATIONAL, same reason as apply_added: device_adapter reads one STATIC config key per device, so a runtime {device: adapter} map still has nowhere to live",
+    "rebalance_reason": "adapter_pool — the human-readable WHY behind a per-device reassignment. ASPIRATIONAL: it describes moves only a RUNTIME reassignment can make, and the daemon reassigns no device at runtime",
     "night_profile": "adapter_ab is an offline analysis tool, not daemon code",
     # ── SA2 writer + dictionary comparator (2026-09-04). PENDING, and the consumer is NAMED.
     # cpap_edf_writer.EdfSink writes BRP from the live BLE stream; the O2Ring produces 1 Hz SpO2

@@ -20,6 +20,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import re  # noqa: E402
 
 import pytest  # noqa: E402
+from _srcscan import module_source  # noqa: E402
+
 import find_unwired  # noqa: E402
 
 
@@ -1278,3 +1280,51 @@ def test_an_ALLOWED_divergent_row_PRINTS_its_reason(monkeypatch, capsys):
     assert "reason: a human read both sites" in out, "an excused divergence must print its reason"
     assert "1 flagged" not in out and "0 flagged, 1 allowed" in out, "and it counts as allowed, never flagged"
     assert rc == 0, "scan 7 is advisory — a bare run exits 0"
+
+
+# ── the adapter_pool reasons must track the architecture they cite ──────────────────────────────────
+# Four allowlist reasons justify `adapter_pool` by the state of the daemon's adapter pinning. That
+# state MOVED (#7627, #7628, #7629), and the reasons went on claiming per-device pinning did not
+# exist. An allowlist reason is the only record of WHY dead code stays, so a stale one hides the
+# decision it exists to carry. This pins the reasons to the code they cite, in both directions.
+RETIRED_PER_DEVICE_CLAIMS = (
+    "which the single-pin daemon does not have",
+    "the daemon repoints ONE global pin",
+    "cannot have one without per-device pinning",
+    "only a per-device architecture can make",
+    "has no consumer",
+)
+ADAPTER_POOL_FUNCS = ("apply_added", "apply_removed", "rebalance_reason")
+
+
+def _adapter_pool_reasons():
+    return {
+        "ALLOW_MODULES[adapter_pool]": find_unwired.ALLOW_MODULES["adapter_pool"],
+        **{f"ALLOW_FUNCS[{k}]": find_unwired.ALLOW_FUNCS[k] for k in ADAPTER_POOL_FUNCS},
+    }
+
+
+def test_the_adapter_pool_reasons_name_the_gap_that_is_ACTUALLY_open():
+    """Per-device pinning landed, so a reason resting on its absence is false.
+
+    `capture.device_adapter` answers which radio ONE device uses, and nine bond and connect sites ask
+    it. The gap `adapter_pool` still waits on is NARROWER: no runtime `{device: adapter}` store exists
+    for a plug-in or an unplug to write. Each reason must say that, because a reader who takes the old
+    wording at face value deletes a module over a blocker that cleared.
+    """
+    src = module_source("capture.py")
+    assert "def device_adapter(" in src, "device_adapter vanished — re-read these four reasons first"
+    for where, reason in _adapter_pool_reasons().items():
+        assert "RUNTIME" in reason.upper(), f"{where} does not name the runtime gap: {reason}"
+        for phrase in RETIRED_PER_DEVICE_CLAIMS:
+            assert phrase not in reason, f"{where} still rests on a cleared blocker: {phrase!r}"
+
+
+def test_every_adapter_pool_reason_still_points_at_its_own_module():
+    """A reason that names no module cannot be audited against one.
+
+    The keys are bare function names, so `apply_added` could belong to anything; the reason text is
+    the only thing tying it to `adapter_pool`. See the bare-name masking note above scan 6.
+    """
+    for k in ADAPTER_POOL_FUNCS:
+        assert "adapter_pool" in find_unwired.ALLOW_FUNCS[k], k
