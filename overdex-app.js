@@ -827,7 +827,7 @@
             '</span> → <b>' +
             esc(it.node) +
             '</b>' +
-            (it.runNote ? ' <span class="warn">· ' + esc(it.runNote) + '</span>' : it.computed ? ' <span class="ok">· ' + _computedDetail(it.computed) + '</span>' : '') +
+            (it.runNote ? ' <span class="warn">· ' + esc(it.runNote) + '</span>' : it.computed ? ' <span class="ok">· ' + esc(_computedDetail(it.computed)) + '</span>' : '') +
             (it.frame && it.frame.provenance && it.frame.provenance.warnings && it.frame.provenance.warnings.length
               ? ' <span class="warn">· ' + esc(it.frame.provenance.warnings.join(' · ')) + '</span>'
               : '');
@@ -1070,6 +1070,12 @@
        in the no-findings branch only, so a night WITH findings hid the nodes that overlapped
        nothing. A reader read the findings as the whole bus. */
     var exclLine = w && w.nodesExcluded && w.nodesExcluded.length ? 'Excluded (overlap nothing): ' + esc(w.nodesExcluded.join(', ')) + '.' : '';
+    /* KL-4d-2 — this page runs `ecgdex-dsp.js` without the stage network (a 2.9 MB model file that
+       only the ECGDex page inlines), so a long ECG night scored here has no stage answer. The line
+       names the record, the reason and the remedy on every night, with findings or without. */
+    (w && w.nodesStagingAbsent ? w.nodesStagingAbsent : []).forEach(function (u) {
+      exclLine += (exclLine ? ' ' : '') + 'Sleep stages not scored: ' + esc(u.node) + ' — ' + esc(u.reason) + (u.hint ? ' (' + esc(u.hint) + ')' : '') + '.';
+    });
 
     // findings
     if (fusion.findings.length) {

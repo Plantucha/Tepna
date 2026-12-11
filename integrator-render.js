@@ -515,6 +515,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       excl += unkNames.length
         ? '<div class="hero-sub" style="opacity:.7">Overlap unknown (end-unknown): ' + esc(unkNames.join(', ')) + ' — the input declared no end, so no overlap was measured either way.</div>'
         : '';
+      /* KL-4d-2 — an ECG record with no stage answer adds no leg to the two stage comparisons. The
+         hero names the record and the reason that the node kept, so a missing comparison is not
+         read as agreement. */
+      excl += (w.nodesStagingAbsent || [])
+        .map(function (u) {
+          return '<div class="hero-sub" style="opacity:.7">Sleep stages not scored: ' + esc(u.node) + ' — ' + esc(u.reason) + (u.hint ? ' (' + esc(u.hint) + ')' : '') + '.</div>';
+        })
+        .join('');
       box.innerHTML =
         '<div class="hero-card hero-ok">' +
         '<div class="hero-eyebrow">Shared timeline established</div>' +

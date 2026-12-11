@@ -545,6 +545,12 @@ function adaptEnvelopeNode(json, node, filename) {
         summary.sleepWakeBasis = 'staged-span';
         summary.sleepWakeMethod = 'ECG stage network over the beat series, single-signal estimate';
       }
+    } else if (!_sleepSuppressed && json.sleep && json.sleep.stagesReason) {
+      /* KL-4d-2 — a long recording that holds no stage answer says why (`sleep.stagesReason`). The
+         leg above then adds no fraction, and until this line nothing downstream could tell that
+         case from an export that predates staging. The reason travels as text; it is never a
+         number and it enters no fusion. */
+      summary.stagingAbsentReason = String(json.sleep.stagesReason);
     }
   }
   if (node === 'GlucoDex') {
@@ -8825,6 +8831,19 @@ function runFusion(recs, opts) {
       });
     })
     .map(_label);
+  /* KL-4d-2 — ECG records with no stage answer, each with the reason the node kept. Always an array:
+     an empty one says that no record declared such a reason. OverDex and the Data Unifier run
+     `ecgdex-dsp.js` without the stage network (a 2.9 MB model file that only the ECGDex page
+     inlines), so every long ECG night that they score arrives here. `hint` names the remedy for
+     that one reason. */
+  var nodesStagingAbsent = recs
+    .filter(function (r) {
+      return !!(r.summary && r.summary.stagingAbsentReason);
+    })
+    .map(function (r) {
+      var why = String(r.summary.stagingAbsentReason);
+      return { node: _label(r), reason: why, hint: /is not loaded in this realm/.test(why) ? 'open the recording on the ECGDex page, which holds the stage network' : null };
+    });
 
   var apnea = anyOverlap ? fuseApneaEvents(recs, dtMs, gate) : null;
   var positional = apnea ? labelPositionalApnea(recs, apnea) : null;
@@ -9020,7 +9039,9 @@ function runFusion(recs, opts) {
       nodesExcluded: nodesExcluded,
       // M1 — dated records whose end the input never declared, each with its reason. Always an array:
       // an empty one says every dated record carried a window.
-      nodesEndUnknown: nodesEndUnknown
+      nodesEndUnknown: nodesEndUnknown,
+      // KL-4d-2 — ECG records with no stage answer, each with its reason. Always an array.
+      nodesStagingAbsent: nodesStagingAbsent
     },
     matchWindow: { leadMaxSec: gate.leadMaxSec, trailMaxSec: gate.trailMaxSec, directionalWindowSec: gate.leadMaxSec + gate.trailMaxSec, unionPrefilterSec: dtMs / 1000 },
     anyOverlap: anyOverlap,
@@ -9144,7 +9165,8 @@ function buildFusionExport(recs, fusion) {
       samePairsExcluded: fusion.window.samePairsExcluded,
       nodesExcluded: fusion.window.nodesExcluded,
       // M1 — the hand-picked projection reaches no consumer unless the key is named here.
-      nodesEndUnknown: fusion.window.nodesEndUnknown
+      nodesEndUnknown: fusion.window.nodesEndUnknown,
+      nodesStagingAbsent: fusion.window.nodesStagingAbsent
     },
     matchWindow: fusion.matchWindow,
     nodes: fusion.nodes,
