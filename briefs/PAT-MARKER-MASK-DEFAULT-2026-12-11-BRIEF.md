@@ -41,16 +41,34 @@ everywhere else in this repo.
 ## 3 · The pre-stated bar for the next attempt
 
 **The tool header demands a new pre-statement before any new attempt at the default, and this is it.**
-The measurement below is new, and the census does not report it today: the PROVENANCE of each moved
-foot, not the size of its move.
+A geometric bar cannot name the cause, and one probe measured why.
 
-- For each judged ring recording, count the moved feet whose own foot sample falls inside `rec.gap`.
-- Report that count beside the moved total, and report `null` where `parsePPG` published no mask.
-- A recording whose moved feet sit on marker rows reads `marker-dependent`, and the masked set wins.
-- A recording whose moved feet sit on real samples reads `mask-sensitive`, and it owes a second look.
-- The run PASSES the default flip when `marker-dependent` covers at least 95 percent of the 338.
-- The run SHORTFALLS between 80 and 95 percent, and it FAILS below 80 percent.
-- The population is every judged ring recording in the full walk, never the sample of 24.
+- A read of `rec.gap` at a foot index must round it, because `refineFeet` returns a fraction.
+- An unrounded read refuses every beat, and `tools/pat-fiducial.mjs` records that same cost.
+- On one synthetic finger recording, 9 of 100 rounded feet sat on a marked sample.
+- The marked share there is 2.5 percent, so 9 of 100 reads as chance.
+- The window from the previous foot to the next foot held a marked sample for 98 of 98 feet.
+- One candidate bar reads noise, and the other saturates.
+
+**The ring's markers are its own beat annotations, so they cannot referee the two legs.**
+`markO2BeatMarkers` publishes one marked row per detected beat, as `beats`. That spike sits at the
+beat, and it pulls the raw detector toward itself. Agreement with the ring's own markers therefore
+favours the raw leg by construction.
+
+**The bar is agreement with the H10 ECG, on the nights that carry both devices.** The ECG R-peak is
+an independent fiducial, and the hold cannot reach it.
+
+- Read the ring's feet under both legs, for every night that carries a ring export and an H10 export.
+- Pair each foot to the preceding R-peak.
+- Keep a pair whose offset falls between 100 and 400 ms.
+- Report the offset median and IQR per night, per leg, beside the paired count.
+- A constant offset carries the pulse transit, so the IQR decides and the median does not.
+- The held leg WINS a night when its IQR falls below the raw leg's by one sample period or more.
+- Report `null` for a night that pairs under 500 beats.
+- Hold that night out of the share.
+- The run PASSES the flip when the held leg wins at least two thirds of the scored nights.
+- The run SHORTFALLS on a bare majority, and it FAILS below a majority.
+- Report the night count the run read, and never a count from this brief.
 
 **The flip stays the owner's call whatever the run reads.** This bar decides only whether the
 evidence supports the recommendation below.
@@ -68,6 +86,6 @@ the provenance run of section 3.
 ## 5 · Acceptance
 
 - [ ] Section 3's bar lands before any census run that re-asks the default.
-- [ ] The census reports the moved-foot provenance per recording, with `null` where no mask exists.
+- [ ] The run reports the offset IQR per night and per leg, with `null` under 500 pairs.
 - [ ] The owner answers section 4, and the answer lands in this brief.
 - [ ] Row `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` closes on that answer.
