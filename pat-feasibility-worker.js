@@ -402,16 +402,20 @@ function ppgFootTimes(text, runsText, opts) {
      channel, so a blanking run the file itself marks invalid reads here as a plausible diastole.
      Wren measured the move on 2026-09-26: the finger feet shift by a constant -0.74..-0.49 ms per
      night on 68 of 70 ring nights, and on 6 older nights 2.0-3.3 % of feet move past 40 ms.
-     THE MASK IS OPT-IN. A truthy `opts.holdGaps` runs the node's rule: hold, then drop every foot
-     that touches a marker (`PPGDSP.gapBeats`, below). The mask is the node's own `rec.gap`, so the
-     PAT tools and PpgDex agree on which rows are absent when a caller asks for it. Absent or false,
-     the leg is RAW and runs as it did before 2026-11-30.
-     #6366 (decision #10512) made the mask the default on 2026-11-30. The full corpus census then
-     walked 3,893 recordings and moved 338 of 869 judged ring recordings past the bar Wren
-     pre-stated on 2026-09-26, so decision #10704 (Kestrel, 2026-12-01) put the default back. A new
-     attempt to make it the default needs a new pre-statement, and the full census is its gate.
+     THE MASK IS THE DEFAULT. The leg runs the node's rule: hold, then drop every foot that touches
+     a marker (`PPGDSP.gapBeats`, below). The mask is the node's own `rec.gap`, so the PAT tools and
+     PpgDex agree on which rows are absent. An explicit `opts.holdGaps === false` is the OPT-OUT,
+     and it runs the RAW leg for a caller that studies the marker rows themselves.
+     #6366 (decision #10512) made the mask the default on 2026-11-30, and decision #10704 (Kestrel,
+     2026-12-01) put it back behind the switch after a movement bar moved 338 of 869 judged ring
+     recordings past the bar Wren pre-stated on 2026-09-26. Brief
+     `PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md` §3.3 then pre-stated a paired bar against the H10
+     R-peak and §3.4 ran it over 102 nights: the hold moves a matched foot -0.68 ms at the median,
+     0.14 % of the 482 ms median R-to-foot lag, and it finds the better extra feet. A movement bar
+     cannot referee a correctness question, so decision #14808 (Heron, 2026-12-11) takes the flip —
+     the ring writes the marker rows itself, so a foot on one reports a sample nothing measured.
      `tools/pat-mask-census.mjs` calls both legs over this shipped function. */
-  var _hold = !!(opts && opts.holdGaps);
+  var _hold = !(opts && opts.holdGaps === false);
   var chIn =
     _hold && rec.gap
       ? rec.ch.map(function (c) {

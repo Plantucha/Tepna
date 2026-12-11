@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS — 2026-12-11 · **Created:** 2026-12-11
+**Status:** IN-PROGRESS — 2026-12-11 (decision #14808 flipped the default; the row closes when the walker closure PR lands) · **Created:** 2026-12-11
 
 # The marker mask default — a movement bar cannot decide a correctness question
 
@@ -233,6 +233,28 @@ the provenance run of section 3.
 
 - [x] Section 3's bar lands before any census run that re-asks the default.
 - [x] The run reports the offset IQR per night and per leg, with `null` under 500 pairs.
-- [ ] The owner answers section 4, and the answer lands in this brief.
+- [x] Section 4 answers under CLAUDE.md section 7, as decision #14808, and section 6 lands it.
 - [ ] Row `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` closes on that answer.
 - [x] Section 3.3's paired bar lands, and it reads the corpus.
+
+## 6 · The answer, and what it changes
+
+**Decision #14808 (Heron, 2026-12-11) flips the default.** The PAT foot legs mask the ring `156`
+marker rows, and an explicit `holdGaps: false` is the opt-out. CLAUDE.md section 7 governs this one:
+the brief held a recommendation, and the owner keeps the overrule.
+
+- Section 3's gate opens. The row asked for a pre-statement and a census, and sections 3.3 and 3.4 carry both.
+- The pre-stated bar FAILED the flip. The hold won 3 nights, the raw leg won 19, and 73 tied.
+- That bar reads the lag set, so it prices the repair and cannot referee it.
+- Rule absence-is-null decides instead, because the ring writes the marker rows itself.
+- The mask moves a matched foot -0.68 ms at the median, which reads 0.14 percent of the 482 ms lag.
+- The hold finds the better extra feet, at 26.4 percent inside the night central half.
+- Raw places 16.8 percent of its extra feet there.
+
+**What the flip touches.** One default moves at `pat-feasibility-worker.js`, and the three ported
+copies follow it. The `holdGaps` block of `tests/dex-tests.js` pins the new default, so a reader sees
+the held leg under a bare call. Some 338 ring recordings carry PAT numbers from earlier runs, and the
+mask moves each matched foot about two thirds of a millisecond.
+
+**What the flip does not touch.** `tools/pat-mask-census.mjs` names both legs, so it reads the same
+two legs as before. Any caller that studies the marker rows themselves asks for the raw leg by name.
