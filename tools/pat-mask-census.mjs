@@ -67,6 +67,12 @@ const TOOL = 'tools/pat-mask-census.mjs';
    that produced the row, and this census adopts them unchanged so the two runs are comparable. A
    threshold derived from the data it judges is `UNKNOWN` by §🧾, which is why none of these moves. */
 export const PAIR_TOL_MS = 40;
+/* ∅ PAIR_TOL_MS CARRIES TWO ROLES, and only one of them a run can measure. It is the pairing
+   window, and it is also the fourth number Wren pre-stated on 2026-09-26 as "feet past 40 ms". A
+   shift that survived the pairing is bounded by the pairing, so the second role reads `null` with
+   this reason rather than a 0 (§∅). A new pre-statement that wants the second number needs a
+   window of its own, and that window is the PAT program's to state. */
+export const BEYOND_TOL_REASON = `a paired shift cannot exceed the ${PAIR_TOL_MS} ms window that paired it, so a foot past it leaves as one lost plus one gained`;
 export const BAR_MEDIAN_MS = 5;
 export const BAR_IQR_MS = 10;
 export const BAR_LOST_GAINED_PCT = 2;
@@ -163,7 +169,15 @@ export function maskOne(worker, text) {
   const q1 = quantileOf(shifts, 0.25);
   const q3 = quantileOf(shifts, 0.75);
   const iqr = q1 === null || q3 === null ? null : q3 - q1;
-  const beyond = shifts.filter((s) => Math.abs(s) > PAIR_TOL_MS).length;
+  /* ∅ A PAIRED SHIFT CANNOT EXCEED THE WINDOW THAT PAIRED IT, so this count was a manufactured
+     zero. `pairFeet` pairs two feet only where their index distance is at most `tolSamples`, which
+     is `PAIR_TOL_MS` in samples, so every shift above reads at most `PAIR_TOL_MS` and a count of
+     shifts past it reads 0 at every rate and on every recording. Wren pre-stated "feet past 40 ms"
+     on 2026-09-26 as a FOURTH number, and this pairing cannot express it: a foot that moved further
+     leaves as one `lost` plus one `gained`, where the share leg already counts it. So the count
+     reads `null` beside its reason, never a 0 a reader takes for evidence (§∅). The full walk of
+     2026-12-01 printed `0 past 40 ms` on all 869 judged recordings, and row
+     `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` quotes that 0. */
   /* ∅ The denominator is the RAW foot count, because the question is how far the published set moves
      and the raw leg is what is published today. A share over 0 feet is `null` with a reason. */
   const lostGainedPct = raw.n ? ((lost + gained) / raw.n) * 100 : null;
@@ -182,11 +196,12 @@ export function maskOne(worker, text) {
     lostGainedPct,
     shiftMedianMs: med,
     shiftIqrMs: iqr,
-    feetBeyondTol: beyond,
+    feetBeyondTol: null, // absence-ok: the pairing window bounds it, so no run can measure it
+    feetBeyondTolReason: BEYOND_TOL_REASON,
     /* `movesBar` is the pre-stated verdict for ONE recording; `moves` is the weaker fact that any
        number changed at all. A census that reported only the second would call a 0.5 ms constant
        shift a move, which the row already measured as harmless for timing. */
-    moves: raw.n !== held.n || beyond > 0 || lost > 0 || gained > 0,
+    moves: raw.n !== held.n || lost > 0 || gained > 0,
     movesBar: bar
   };
 }
@@ -369,6 +384,27 @@ export async function selftest() {
   ok('∅ two empty sets pair into nothing, and fabricate no member', empty.pairs.length === 0 && empty.lost === 0 && empty.gained === 0);
   ok('∅ an empty left set reports every right foot as gained', pairFeet([], [1, 2, 3], TOL).gained === 3);
 
+  /* 🔴 THE FOURTH PRE-STATED NUMBER CANNOT COME OUT OF THIS PAIRING, and the old field
+     printed 0 for it on every recording. This leg walks every rate from 1 to 500 Hz and every
+     index distance the pairing accepts, and counts the combinations whose paired shift passes the
+     window. A 0 here is the proof that the field could never read anything else. */
+  let pairable = 0;
+  let pastWindow = 0;
+  for (let fs = 1; fs <= 500; fs++) {
+    const tol = (PAIR_TOL_MS / 1000) * fs;
+    for (let d = 0; d <= Math.ceil(tol) + 1; d++) {
+      if (Math.abs(d) > tol) continue;
+      pairable++;
+      if (Math.abs((d / fs) * 1000) > PAIR_TOL_MS) pastWindow++;
+    }
+  }
+  ok(
+    'no distance the pairing accepts yields a shift past the window, at any rate from 1 to 500 Hz',
+    pairable > 5000 && pastWindow === 0,
+    `${pairable} pairable combination(s), ${pastWindow} past the window`
+  );
+  ok('∅ so the reason the null carries names the window that bounds it', /cannot exceed the 40 ms window/.test(BEYOND_TOL_REASON));
+
   ok('the median of an odd set is its middle', medianOf([3, 1, 2]) === 2);
   ok('the median of an even set is the mean of the two middles', medianOf([1, 2, 3, 4]) === 2.5);
   ok('∅ the median of nothing is null, never 0', medianOf([]) === null);
@@ -477,6 +513,8 @@ export async function selftest() {
     const clean = maskOne(worker, syntheticFingerPpg({ markerEvery: 0 }));
     ok('a finger record carrying no marker is REACHABLE with a measured zero', clean.reachable === true && clean.gapSamples === 0);
     ok('and holding nothing moves no foot', clean.feetRaw === clean.feetHeld && clean.lost === 0 && clean.gained === 0);
+    ok('∅ and the count of feet past the window is null on a real row, never a measured 0', clean.feetBeyondTol === null);
+    ok('∅ and that null travels with its reason', /one lost plus one gained/.test(clean.feetBeyondTolReason || ''));
 
     /* ∅ CONTROL · THE WRIST LAYOUT IS EXCLUDED BY THE DSP'S OWN SITE RULE, not by a filename. */
     const wrist = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
@@ -536,6 +574,9 @@ async function main() {
   let unreachable = 0;
   let worker = null;
   if (sample.length) worker = await loadWorker();
+  /* The reason prints ONCE, because it holds for every row: a reader who meets `null` in a row
+     needs it, and 869 copies of it hide the rows. */
+  if (sample.length) console.log(`  ∅ every row reads "past ${PAIR_TOL_MS} ms: null" — ${BEYOND_TOL_REASON}`);
   for (const p of sample) {
     const rec = maskRecord(p);
     let text = null;
@@ -569,7 +610,7 @@ async function main() {
     rows.push({ rec, ...row });
     const mark = row.movesBar === true ? '△' : row.movesBar === false ? '=' : '?';
     console.log(
-      `  ${mark} ${rec} — ${row.gapSamples} marker sample(s) held · feet ${row.feetRaw} raw · ${row.feetHeld} held · shift median ${fmt2(row.shiftMedianMs)} ms · IQR ${fmt2(row.shiftIqrMs)} ms · ${row.lost} lost · ${row.gained} gained (${fmt2(row.lostGainedPct)} %) · ${row.feetBeyondTol} past ${PAIR_TOL_MS} ms${row.movesBar === null ? ` · BAR UNJUDGED: ${row.paired} foot pair(s) survived the ${PAIR_TOL_MS} ms tolerance and no evaluable leg breached the bar` : ''}`
+      `  ${mark} ${rec} — ${row.gapSamples} marker sample(s) held · feet ${row.feetRaw} raw · ${row.feetHeld} held · shift median ${fmt2(row.shiftMedianMs)} ms · IQR ${fmt2(row.shiftIqrMs)} ms · ${row.lost} lost · ${row.gained} gained (${fmt2(row.lostGainedPct)} %) · past ${PAIR_TOL_MS} ms: null${row.movesBar === null ? ` · BAR UNJUDGED: ${row.paired} foot pair(s) survived the ${PAIR_TOL_MS} ms tolerance and no evaluable leg breached the bar` : ''}`
     );
   }
   const verdict = buildVerdict({ rows, refused, unreachable, eligible: all.length, scanned: paired.scanned, treeReason: paired.reason });
