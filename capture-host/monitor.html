@@ -1154,6 +1154,25 @@ function presenceChip(d){
     .filter(Boolean).join(' — ');
   return '<span class="dbadge '+cls+'" title="'+esc(tip)+'">'+esc(txt)+'</span>';
 }
+// PER-DEVICE-ADAPTER-PINNING §3.5 — WHICH RADIO this device is actually on. The sidebar already
+// states the process pin, so a device on that radio draws nothing: a chip on every card teaches an
+// operator to stop seeing it. This one appears exactly where the sidebar misleads — a per-device pin,
+// a failover override, or an `adapter:` spec that matched no `adapters:` entry. The two facts are
+// different whenever an override is live, and one number for both hides it, so the title names both.
+// `pin` overrides the page's process-wide MAC, so the function is testable on its own; absent, it
+// reads the page global. The `typeof` guard is not defensive clutter: the browser-lane card tests
+// evaluate `renderRemembered` with the page's `const` declarations out of scope, so an unguarded read
+// would throw where a chip must simply draw nothing.
+function radioChip(d, pin){
+  const page = typeof pin === 'string' ? pin : (typeof ADAPTER_MAC === 'string' ? ADAPTER_MAC : '');
+  const spec = (d && d.adapter_pin_spec) || '';
+  if(spec) return '<span class="dbadge warn" title="config names '+esc(spec)+' and no adapters: entry matches it">radio unresolved</span>';
+  const eff = (d && d.adapter_effective) || '', asked = (d && d.adapter_pinned) || '';
+  if(!eff || (eff === page && (!asked || asked === eff))) return '';
+  const over = !!asked && asked !== eff;
+  const tip = over ? ('on '+eff+' \u2014 config asked for '+asked) : ('on '+eff);
+  return '<span class="dbadge '+(over?'warn':'')+'" title="'+esc(tip)+'">radio '+esc(eff.slice(-5))+'</span>';
+}
 function witnessChip(d){
   if(!d.presence_witness) return '';
   const done = /^complete/.test(d.presence_witness);
@@ -3530,7 +3549,7 @@ function renderRemembered(devs, settingsList){
   el.innerHTML = devs.map(d=>`
     <div class="dev">
       <div class="meta">
-        <div class="name">${esc(d.name)} ${d.connected?'<span class="dbadge on">live</span>':'<span class="dbadge warn">idle</span>'} ${chargeChip(d)} ${wornChip(d)} ${rateChip(d)} ${battChip(d.battery, d.battery_mv)} ${d.connected?(dh=>rssiChip(d.rssi,dh.health,dh.title))(deviceHealth(d)):''} ${clkChip(d)} ${oxyLifeChip(d)} ${oxyRecChip(d)} ${oxyStormChip(d)} ${presenceChip(d)} ${witnessChip(d)}</div>
+        <div class="name">${esc(d.name)} ${d.connected?'<span class="dbadge on">live</span>':'<span class="dbadge warn">idle</span>'} ${chargeChip(d)} ${wornChip(d)} ${rateChip(d)} ${battChip(d.battery, d.battery_mv)} ${d.connected?(dh=>rssiChip(d.rssi,dh.health,dh.title))(deviceHealth(d)):''} ${clkChip(d)} ${oxyLifeChip(d)} ${oxyRecChip(d)} ${oxyStormChip(d)} ${presenceChip(d)} ${witnessChip(d)} ${radioChip(d)}</div>
         <div class="sub">${esc(d.address||'')}${(d.rssi!=null&&isFinite(d.rssi))?(' · '+d.rssi+' dBm'):''} · ${(d.streams||[]).join(', ')}${lastSampleText(d)}${d.clock_synced?(' · clock '+esc(String(d.clock_synced).slice(11,19))):''}${(d.link_epoch>1)?(' · '+d.link_epoch+' reconnects'):''}${(d.last_error && !d.charging)?(' · '+esc(d.last_error)):''}</div>
       </div>
       <button class="btn" onclick='syncTime(${esc(JSON.stringify(d.address))}, this)' title="Set this device's INTERNAL clock from the host (it stamps every sample with device time). Pauses that device's capture for a few seconds.">🕐 Sync time</button>

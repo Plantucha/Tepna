@@ -704,7 +704,17 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # the count rises by the answer rather than by a site; tests/test_adapter_pin.py judges inheritance,
     # a failover repoint, an explicit pin, an unresolvable spec and the nine sites. +1, the whole delta.
     # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 368, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 368 → 373 on 2026-12-11 (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §3.5 and §3.4): the two surfaces a
+    # per-device pin owes. `device_adapter_pinned` answers which radio CONFIG asked for, the companion of
+    # `device_adapter`'s "which one is it on now", and the pair exists because a failover moves one and
+    # not the other. `device_adapter_pin_spec` names a spec that resolved to nothing, so a typo in
+    # `adapters:` cannot read as a deliberate inherit. `device_bonds` holds the warning population, since
+    # a device that never bonds reads unbonded forever. `publish_device_adapters` writes both facts into
+    # STATUS at startup and after every failover. `warn_unbonded_pins` names a pinned device holding no
+    # bond on its pinned radio, the re-bond cost §3.4 asks the daemon to say out loud.
+    # tests/test_device_adapter_status.py and tests/test_monitor_radio_chip.py judge all five. +5, the
+    # whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 373, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

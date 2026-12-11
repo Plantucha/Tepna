@@ -267,6 +267,30 @@ def test_startup_defense_check_survives_a_trusted_flags_failure(tmp_path, monkey
     assert not any("Trusted" in r.getMessage() for r in caplog.records)
 
 
+def test_startup_defense_check_survives_an_unbonded_pin_read_failure(tmp_path, monkeypatch, caplog):
+    """The §3.4 re-bond tripwire sits in the same boot path, and it must not keep capture from starting.
+
+    `warn_unbonded_pins` reads bluetoothctl per pinned device. An exception there is silence, the same
+    honest-absence shape as the Trusted-flag read above: the tripwire can only under-warn.
+    """
+    ctrl = tmp_path / "control"
+    ctrl.write_text("on\n")
+    monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: str(ctrl))
+
+    async def boom(address, adapter_mac=None):
+        raise RuntimeError("no bluetoothctl here")
+
+    monkeypatch.setattr(capture.bonding, "is_bonded", boom)
+    cfg = {
+        "adapter": "AC:A7:F1:29:9D:1D",
+        "adapters": {"sena": "00:01:95:CC:53:02"},
+        "devices": [{"name": "H10", "address": "AA:BB:CC:DD:EE:01", "adapter": "sena"}],
+    }
+    with caplog.at_level("WARNING"):
+        asyncio.run(capture.startup_defense_check("hci0", cfg))
+    assert not any("re-bond" in r.getMessage() for r in caplog.records)
+
+
 def test_usb_path_set_but_ABSENT_from_the_bus_is_reported():
     """THE THIRD WAY THE LAST RUNG CAN BE INOPERABLE, and the one that was live.
 

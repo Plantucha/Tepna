@@ -396,6 +396,13 @@ def make_app(
                         )
                     },
                     "connected": bool(st.get("connected")),
+                    # WHICH RADIO config asked for, and which one the device is on now
+                    # (PER-DEVICE-ADAPTER-PINNING §3.5). The two differ under a failover and under a
+                    # per-device pin, and one number for both hides the override. Null means config
+                    # pins none; `adapter_pin_spec` carries a spec that resolved to nothing.
+                    "adapter_pinned": st.get("adapter_pinned"),
+                    "adapter_effective": st.get("adapter_effective"),
+                    "adapter_pin_spec": st.get("adapter_pin_spec"),
                     "battery": st.get("battery"),
                     # The last low-battery alert this daemon DELIVERED ({pct, threshold, at}), or None.
                     "battery_alert": st.get("battery_alert"),
