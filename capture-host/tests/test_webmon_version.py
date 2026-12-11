@@ -31,6 +31,23 @@ def test_THE_ENDPOINT_REPORTS_A_SHA_AND_A_START_TIME(tmp_path, monkeypatch):
     assert body == {"git": "a1b2c3d", "dirty": False, "started": 1000.0}
 
 
+def test_A_BUILD_HANDED_IN_SKIPS_THE_PROBE_AND_SPAWNS_NO_GIT(tmp_path, monkeypatch):
+    """The companion to the hoist in `capture.py`. This factory runs inside the daemon's own `main()`,
+    so a probe here spawns two `git` children on the event loop — 567 ms of loop hold, measured on the
+    box 2026-12-11 at the unit's own start second. The daemon awaits one `asyncio.to_thread` probe and
+    hands the dict in, and a probe at construction would undo that, so the skip needs a pin. The
+    endpoint must still report the handed-in answer, nulls and all."""
+
+    def _never(_d, **_k):
+        raise AssertionError("make_app probed git although the caller handed a build in")
+
+    monkeypatch.setattr(build_id, "probe", _never)
+    app, *_ = _mk(tmp_path, build={"git": "feedfac", "dirty": None, "started": 42.0})
+    st, body = _get(app)
+    assert st == 200
+    assert body == {"git": "feedfac", "dirty": None, "started": 42.0}
+
+
 def test_THE_SHA_IS_READ_AT_STARTUP_NOT_PER_REQUEST(tmp_path, monkeypatch):
     """🔴 The property the whole feature rests on.
 

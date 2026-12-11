@@ -3644,6 +3644,30 @@ def _main_with_cfg(tmp_path, monkeypatch, cfg, extra_stubs=()):
     _a.run(run())
 
 
+def test_the_startup_build_probe_runs_OFF_the_event_loop(tmp_path, monkeypatch):
+    """`build_id.probe` spawns two `git` children over the deployed tree, and `main()` used to call it
+    twice on the event loop: once here, once inside `webmon.make_app`. The box's stall sampler filed a
+    567 ms loop stall at 2026-12-11T08:57:30, the unit's own start second, with `select` under
+    `_communicate`, `communicate`, `run`, `_git` and `probe` on MainThread. That row was 1 of the 5
+    over-bar stalls four nights filed, and this process inflicted it on itself. So the probe runs in a
+    worker thread, and it runs ONCE: the thread name is the assertion, because a call that moved back
+    onto the loop keeps every other value identical."""
+    import threading as _threading
+
+    threads = []
+
+    def _probe(_d, **_k):
+        threads.append(_threading.current_thread().name)
+        return {"git": "a1b2c3d", "dirty": False, "started": 1000.0}
+
+    monkeypatch.setattr(capture.build_id, "probe", _probe)
+    cfg = {"root": str(tmp_path), "web": {"enabled": False}, "devices": []}
+    _main_with_cfg(tmp_path, monkeypatch, cfg)
+    assert len(threads) == 1, f"one probe per start, not {len(threads)}"
+    assert threads[0] != "MainThread", f"the probe must not hold the loop — it ran on {threads[0]!r}"
+    capture._STOP.clear()
+
+
 def test_main_applies_overrides_and_migrates_wellue_ppg(tmp_path, monkeypatch):
     """main() adds the implicit 'ppg' stream to a Wellue device (1479-1482) and applies the o2ring/power
     config overrides (1491, 1495, 1497), then dispatches run_oxyii for it (1524-1526)."""
