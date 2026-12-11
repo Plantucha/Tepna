@@ -67336,13 +67336,17 @@
         T.ok('…and by a bounded amount — a refinement, not a relocation', maxD < 200, 'max ' + maxD.toFixed(1) + ' ms');
       }
 
-      /* ── PPG LEG · THE SENTINEL MASK IS OPT-IN, AND ITS SIZE IS PUBLISHED EITHER WAY ─────────
+      /* ── PPG LEG · THE SENTINEL MASK IS THE DEFAULT, AND ITS SIZE IS PUBLISHED EITHER WAY ─────
          Row 2026-09-26-pat-finger-feet-detected-on-unmasked-156-rows. The node's `analyze` holds the
          O2Ring `156` markers over before it detects and drops every beat whose foot touches one
-         (`gapBeats`). `opts.holdGaps === true` runs both steps in this leg. The DEFAULT is the raw
-         leg again: #6366 made the mask the default (decision #10512), and the full corpus census
-         then moved 338 of 869 ring recordings past the bar Wren pre-stated on 2026-09-26, so
-         decision #10704 (Kestrel, 2026-12-01) put it back behind the switch.
+         (`gapBeats`). This leg runs both steps by DEFAULT, and `opts.holdGaps === false` is the
+         opt-out. #6366 made the mask the default (decision #10512), a movement bar then moved 338 of
+         869 ring recordings past the bar Wren pre-stated on 2026-09-26, and decision #10704
+         (Kestrel, 2026-12-01) put it back behind the switch. Brief
+         PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md §3.3 pre-stated a paired bar against the H10
+         R-peak, §3.4 ran it over 95 scored nights, and decision #14808 (Heron, 2026-12-11) takes the
+         flip: a movement bar cannot referee a correctness question, and the ring writes the marker
+         rows itself, so a foot on one reports a sample nothing measured.
          Driven from the COMMITTED finger twin rather than a record built here, for the reason the
          block below gives: an input built inside a test drifts with the test. That twin carries
          marker rows, and `PPGDSP` is asked for the mask independently, so every number this leg
@@ -67365,12 +67369,13 @@
         var fDef = legs.ppg(eqFin.input);
         var fOff = legs.ppg(eqFin.input, null, { holdGaps: false });
         var fOn = legs.ppg(eqFin.input, null, { holdGaps: true });
-        T.eq('the DEFAULT path holds NOTHING (decision #10704: the mask is opt-in)', fDef.gapSamplesHeld, null);
-        T.eq('…and an explicit false is the same path', fOff.n, fDef.n);
-        T.eq('∅ the default ran no drop, so its count is null and not 0', fDef.gapFeetDropped, null);
-        T.eq('the opt-in leg (holdGaps:true) holds every marked sample over', fOn.gapSamplesHeld, gapN);
-        T.eq('the opt-in leg publishes NO foot that touches a marker', touches(fOn.feetIdx), 0);
-        T.ok('and it reports a MEASURED drop count, 0 included', typeof fOn.gapFeetDropped === 'number' && fOn.gapFeetDropped >= 0, String(fOn.gapFeetDropped));
+        T.eq('the DEFAULT path HOLDS every marked sample (decision #14808: the mask is the default)', fDef.gapSamplesHeld, gapN);
+        T.eq('…and the DEFAULT publishes NO foot that touches a marker', touches(fDef.feetIdx), 0);
+        T.ok('…and the default reports a MEASURED drop count, 0 included', typeof fDef.gapFeetDropped === 'number' && fDef.gapFeetDropped >= 0, String(fDef.gapFeetDropped));
+        T.eq('an explicit true is the same path as the default', fOn.n, fDef.n);
+        T.eq('the OPT-OUT (holdGaps:false) holds NOTHING', fOff.gapSamplesHeld, null);
+        T.eq('∅ the opt-out ran no drop, so its count is null and not 0', fOff.gapFeetDropped, null);
+        T.ok('…and the opt-out leg still detects feet, so the switch gates the mask alone', typeof fOff.n === 'number' && fOff.n > 0, String(fOff.n));
         /* ── THE PLANT · the twin's 4 markers sit on no foot, so the drop above runs over nothing.
            So a marker is written ON every fifth RAW foot of the same twin: the row at that sample
            index (+1 for the header) carries the device's `156`. The twin's feet sit near 148 (the
@@ -67401,18 +67406,18 @@
           return recP2.gap && recP2.gap[ix];
         }).length;
         T.ok('ANTI-VACUITY · the DSP marks the planted rows as markers', nMarked > 0 && nMarked === planted.length, nMarked + ' of ' + planted.length);
-        var gOff = legs.ppg(plantText);
-        var gDef = legs.ppg(plantText, null, { holdGaps: true });
+        var gOff = legs.ppg(plantText, null, { holdGaps: false });
+        var gDef = legs.ppg(plantText);
         var touchesP = function (feetIdx) {
           var hit = 0;
           for (var fk = 0; fk < feetIdx.length; fk++) if (P.gapBeats([feetIdx[fk]], [feetIdx[fk]], recP2.gap).size) hit++;
           return hit;
         };
         var rawTouch = touchesP(gOff.feetIdx);
-        T.ok('ANTI-VACUITY · the DEFAULT (raw) leg places feet on the planted markers', rawTouch > 0, rawTouch + ' of ' + gOff.n + ' raw feet');
-        T.eq('∅ …and the default runs no drop over them', gOff.gapFeetDropped, null);
-        T.eq('the opt-in leg publishes NO foot that touches a planted marker', touchesP(gDef.feetIdx), 0);
-        T.ok('and its drop count says it dropped some', gDef.gapFeetDropped > 0, String(gDef.gapFeetDropped));
+        T.ok('ANTI-VACUITY · the OPT-OUT (raw) leg places feet on the planted markers', rawTouch > 0, rawTouch + ' of ' + gOff.n + ' raw feet');
+        T.eq('∅ …and the opt-out runs no drop over them', gOff.gapFeetDropped, null);
+        T.eq('the DEFAULT leg publishes NO foot that touches a planted marker', touchesP(gDef.feetIdx), 0);
+        T.ok('and the default drop count says it dropped some', gDef.gapFeetDropped > 0, String(gDef.gapFeetDropped));
         T.eq('the published count is the feet it kept', gDef.n, gDef.feetIdx.length);
         /* ∅ THE EXPOSURE IS SIZED ON EVERY PATH. A number beside a `null` says the raw leg ran;
            both `null` says `parsePPG` published no mask and nobody looked. */

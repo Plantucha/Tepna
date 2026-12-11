@@ -337,8 +337,14 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
   };
 }
 /* ── @port-from pat-feasibility-worker.js#ppgFootTimes ─────────────────────────────
-   @port-sha d4aae06d1249
-   PORTED 2026-12-01 for decision #10704 (Kestrel). The worker's mask is OPT-IN again: a truthy
+   @port-sha 82a2bf417c09
+   RECONCILED 2026-12-11 against that source text, for decision #14808 (Heron). The worker's mask is
+   the DEFAULT now, and an explicit `opts.holdGaps === false` is the opt-out. Brief
+   `PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md` §3.3 pre-stated a paired bar against the H10 R-peak
+   and §3.4 ran it over 95 scored nights, which prices the hold at -0.68 ms per matched foot. A
+   movement bar cannot referee a correctness question, and the ring writes the marker rows itself.
+   This copy carries the same default, so the copies hold one rule.
+   PORTED 2026-12-01 for decision #10704 (Kestrel). The worker's mask read OPT-IN then: a truthy
    `opts.holdGaps` holds the O2Ring marker rows over before `detectChannel` and drops every foot
    that touches one (`PPGDSP.gapBeats`). Absent, the leg is RAW, as it was before 2026-11-30. #6366
    (decision #10512) had made the mask the default; the full corpus census then moved 338 of 869
@@ -444,7 +450,7 @@ function ppgFootTimes(text, runsText, opts) {
   if (rec.t0Ms == null) throw new Error('PPG file carried no phone timestamp.');
   /* With `opts.holdGaps` the marker rows are held over before ANY detection, the polarity
      re-detection included, so the consensus never mixes a raw channel with a held one. */
-  const hold = !!(opts && opts.holdGaps);
+  const hold = !(opts && opts.holdGaps === false);
   const chIn = hold && rec.gap ? rec.ch.map((c) => holdOverGaps(c, rec.gap)) : rec.ch;
   const per = chIn.map((c) => PPGDSP.detectChannel(c, rec.fs));
   /* CONSENSUS POLARITY — the node's `analyze` applies this and THIS TOOL CHAIN DID NOT, so every PAT
