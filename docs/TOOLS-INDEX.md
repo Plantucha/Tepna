@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**396 tools** · 395 with a purpose line · **1 without**
+**395 tools** · 394 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -137,7 +137,6 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`guarantees.mjs`](../tools/guarantees.mjs) | GUARANTEE CENSUS — find the promises the comments make, and ask which of them nothing checks. |
 | [`guide-anchor-audit.mjs`](../tools/guide-anchor-audit.mjs) | REFERENCE-GUIDE-AUDIT dimension 5, mechanised — the third sibling of `severity-ladder-audit.mjs` (dim 3) and `formula-constant-audit.mjs` (dim 2). |
 | [`guide-directive-audit.mjs`](../tools/guide-directive-audit.mjs) | Dimension 3 asks that every normative band be either (a) a published/consensus target, cited, or (b) explicitly marked relative via `no-norm-note` - no fabricated clinical cut-points. |
-| [`gyro-scale-oracle.mjs`](../tools/gyro-scale-oracle.mjs) | WHICH publisher puts the right dps on one raw Polar gyro count? |
 | [`h10-confidence-join-census.mjs`](../tools/h10-confidence-join-census.mjs) | H10 CONFIDENCE-JOIN CENSUS — what `conf.h10` reads before and after the absence guard. |
 | [`h10-session-rate.mjs`](../tools/h10-session-rate.mjs) | what moves the ECG sample rate between sessions of ONE chest strap |
 | [`handoff-lint.mjs`](../tools/handoff-lint.mjs) | a handoff holds every field, checked node tools/handoff-lint.mjs handoffs/<unit>.md # exit 1 on an absent field node tools/handoff-lint.mjs --all # every handoffs/*.md node… |
