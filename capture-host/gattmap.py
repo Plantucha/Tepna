@@ -60,6 +60,10 @@ _LOCK = threading.RLock()
 # ADDR -> {"db_hash": str|None, "chars": {uuid: handle}, "source": str}
 _MAPS: dict[str, dict] = {}
 _PATH: str | None = None
+# WHY THE MAP IS EMPTY, when it is. `store_state()` answers `"loaded"` for as long as one unit stands,
+# so this word only ever explains an EMPTY map — four different facts that `snapshot()` alone reports
+# identically, one of them a store too corrupt to read. See `store_state()`.
+_STORE: str = "unconfigured"
 
 
 def _norm(addr) -> str:
@@ -86,10 +90,11 @@ def configure(path: str | None) -> None:
 
     The daemon restarts on every deploy, so an in-memory-only map would re-discover every device every
     deploy and never accumulate — the same reasoning `devcaps.configure` records."""
-    global _PATH
+    global _PATH, _STORE
     with _LOCK:
         _PATH = path
         _MAPS.clear()
+        _STORE = "absent" if path else "unconfigured"
         if not path or not os.path.exists(path):
             return
         try:
@@ -124,8 +129,15 @@ def configure(path: str | None) -> None:
                     if isinstance(stamp, int) and not isinstance(stamp, bool):
                         loaded_rec["recorded_at"] = stamp
                     _MAPS[_norm(a)] = loaded_rec
+                # A CLEAN READ. The word speaks for an empty map only, so it says `empty` even when
+                # units loaded; `store_state()` reads the map first and answers `loaded` for those.
+                _STORE = "empty"
+            else:
+                # It parsed, and it is not a map of units. That is a corrupt store, not an empty one.
+                _STORE = "unreadable"
         except Exception:  # noqa: BLE001 - a corrupt record must not stop a night's capture
             _MAPS.clear()
+            _STORE = "unreadable"
 
 
 def _flush() -> None:
@@ -269,9 +281,26 @@ def snapshot() -> dict:
         return out
 
 
+def store_state() -> str:
+    """WHICH of five facts an empty `snapshot()` stands for.
+
+    One of `"unconfigured"` — nothing pointed this module at a file; `"absent"` — a fresh box, the file
+    is not there yet; `"empty"` — the file read clean and held no record this module keeps;
+    `"unreadable"` — the loader refused the payload; or `"loaded"`.
+
+    ∅ THE WORD IS THE POINT, never the count. `snapshot()` answers `{}` for the first four, so a
+    reader of the count alone cannot tell a box that recorded nothing from a store too corrupt to read.
+    The loader clears the map on any exception by design, because a corrupt record must not stop a
+    night's capture, and that design is what makes the two states identical downstream. This word is
+    the out-of-band validity flag beside the table."""
+    with _LOCK:
+        return "loaded" if _MAPS else _STORE
+
+
 def reset() -> None:
     """Tests only."""
-    global _PATH
+    global _PATH, _STORE
     with _LOCK:
         _MAPS.clear()
         _PATH = None
+        _STORE = "unconfigured"
