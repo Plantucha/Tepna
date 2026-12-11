@@ -1,6 +1,6 @@
 {
   "root": "/srv/data/tepna-corpus/uploads",
-  "limit": 0,
+  "limit": null,
   "maxRows": 20000,
   "sessions": 708,
   "table": {
@@ -140,8 +140,8 @@
     "reason": "no class median lands within 0.05 of 1 — the scale rule stays as it is",
     "producedBy": {
       "tool": "tools/gyro-scale-oracle.mjs",
-      "commit": "225d2b194"
+      "commit": "8ed548528"
     },
-    "at": "2026-12-11T12:45:26Z"
+    "at": "2026-12-11T13:18:35Z"
   }
 }
