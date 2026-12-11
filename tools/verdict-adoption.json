@@ -1751,6 +1751,18 @@
    },
    "note": "the gyro scale oracle decides which publisher puts the right dps on one raw Polar gyro count, per step class over the paired corpus, against the pre-stated bar in briefs/GYRO-SCALE-CROSS-CALIBRATION-2026-12-11-BRIEF.md section 2"
   },
+  "tools/mask-h10-offset-bar.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/mask-h10-offset-bar.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "the marker-mask bar decides whether the held leg times the ring's beats more consistently than the raw leg, scored per night on the foot-to-R offset IQR against the H10 on its device counter axis, against the pre-stated bar in briefs/PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md section 3"
+  },
   "tools/guide-anchor-audit.mjs": {
    "bin": "word-only",
    "status": "exempt",

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** PROPOSED · **Created:** 2026-12-11
+**Status:** IN-PROGRESS — 2026-12-11 · **Created:** 2026-12-11
 
 # The marker mask default — a movement bar cannot decide a correctness question
 
@@ -61,6 +61,7 @@ an independent fiducial, and the hold cannot reach it.
 - Read the ring's feet under both legs, for every night that carries a ring export and an H10 export.
 - Pair each foot to the preceding R-peak.
 - Keep a pair whose offset falls between 100 and 400 ms.
+- Section 3.1 supersedes that one window, because the window measured out.
 - Report the offset median and IQR per night, per leg, beside the paired count.
 - A constant offset carries the pulse transit, so the IQR decides and the median does not.
 - The held leg WINS a night when its IQR falls below the raw leg's by one sample period or more.
@@ -68,6 +69,7 @@ an independent fiducial, and the hold cannot reach it.
 - Hold that night out of the share.
 - The run PASSES the flip when the held leg wins at least two thirds of the scored nights.
 - The run SHORTFALLS on a bare majority, and it FAILS below a majority.
+- Section 3.2 supersedes the per-night margin, because the margin is coarser than the effect.
 - Report the night count the run read, and never a count from this brief.
 - Time each R-peak on the device counter axis, and never on `t0 + i/fs`.
 - `tools/beat-correspondence.mjs` carries that axis today, through `--ecg-axis counter`.
@@ -76,6 +78,115 @@ an independent fiducial, and the hold cannot reach it.
 
 **The flip stays the owner's call whatever the run reads.** This bar decides only whether the
 evidence supports the recommendation below.
+
+## 3.1 · The 100 to 400 ms window measured out, and the bar reads the whole lag set
+
+**Section 3 pre-stated a 100 to 400 ms acceptance window, and one night refutes it.**
+The window sits below the real foot-to-R lag on this corpus, so it keeps only a tail.
+
+- One probe read 13157 R-peaks and 13035 paired feet on the night of 2026-08-14.
+- The unwindowed lag there reads a median of 598 ms, with quartiles at 565 and 631 ms.
+- The night's median RR interval is 1146 ms, so the whole lag distribution sits above 400 ms.
+- The window kept 1657 of those 13035 pairs, and it cut all three quartiles out.
+- An earlier windowed run read an IQR of 156 ms inside that 300 ms window.
+- A bar whose keep rule cuts the measurement cannot grade the hold.
+
+**The bar now scores the unwindowed lag set.** The lag to the preceding R-peak already sits
+inside that night's own RR interval, so the window bought nothing. No constant in the bar comes
+from the night it grades.
+
+- Every other rule of section 3 stands.
+- The IQR decides, one sample period sets the margin, and 500 pairs sets the floor.
+- The 100 to 400 ms pair survives as a diagnostic share, under `diagWindowMs`.
+- A reader can therefore weigh how much of each night the superseded window would hold.
+
+## 3.2 · The corpus run, and why a night-level IQR cannot resolve the mask
+
+**The bar ran over the whole upload tree, and it resolved nothing.** The run walked 102 directories
+that hold both a ring export and an H10 export, and it paired 1658043 beats.
+
+- The first run tied 94 of 99 scored nights.
+- The raw leg took 4 of them, and the held leg took 1.
+- The median absolute IQR difference across those nights reads 0.19 ms.
+- Nights inside a 2 ms difference hold 91.9 percent of the set.
+- The pre-stated margin is one sample period, near 7.94 ms at 126 Hz.
+
+**Every night that did not tie carries an impossible IQR.** The five read 728, 2143, 41729, 50480
+and 84856 ms, against a median RR near one second. `lagsToPrecedingR` bounds each lag by one RR
+interval wherever the R train covers the foot. A gap in that train produces those numbers, so the
+five nights that decided the bar decided it on a broken pairing.
+
+- The tool now refuses a night whose either leg passes the night's own median RR.
+- The guard reads no winner and it treats both legs alike, so it cannot favour one.
+- The first run also reported `eligible` 99 with `excluded` 0, over 102 qualifying directories.
+- An unreachable night now rides in the population, as an excluded row carrying its reason.
+
+**The mask moves the feet an order of magnitude less than the margin.** One probe measured both
+numbers on the night of 2026-08-14.
+
+- The legs differ on 146 of 13035 feet, which reads 1.12 percent.
+- A matched foot moves 0.67 ms at the median, against that 7.94 ms margin.
+- The raw lag IQR there reads 65.98 ms, so 1 percent of the feet cannot shift it one sample.
+- A relocation probe puts the floor on it: 100 relocated lags move the IQR 5.3 ms.
+- The same probe relocates 200 lags, and the IQR then moves 14.8 ms.
+- So the bar needs a change across near 1.5 percent of the feet before it reads one.
+- A run of nothing but ties therefore reads `UNDERPOWERED`, and never `FAIL`.
+
+**The first foot-diff measure counted its own grid.** It keyed each foot to a half-sample bucket,
+and it read 34.9 percent of feet as different where the true figure is 1.12 percent. A shift under
+one millisecond crosses a bucket edge for the feet that sit near one. The helper now matches each
+foot to its nearest foot in the other leg.
+
+**The final run reads FAIL, and the held leg never won a night.** The run read 102 candidate nights
+from this branch, before the merge, and it scored 95 of them.
+
+- The guards dropped 7 nights: two hold no pairing, one overlapped 12 min, and four broke the RR bound.
+- The four RR refusals name their own median RR, at 1000, 1030, 1085 and 1184 ms.
+- The scored nights tied 94 times, the raw leg took 1, and the held leg took 0.
+- The run paired 1612911 beats, at a median of 18862 per night.
+- A matched foot moves 0.69 ms at the median, across a 0.52 to 0.73 ms range.
+- The legs differ on 1.68 percent of feet at the median, inside a 0 to 10.4 percent range.
+- The raw lag IQR reads 38.2 ms at the median, and 9.3 to 728 ms across the nights.
+- The nightly median RR reads 1131 ms, so the 728 ms IQR night sits just inside the bound.
+
+**An earlier draft read a tie sweep as `UNDERPOWERED`, and this run refutes that rule.** One night of
+95 went to the raw leg, so that single night would have flipped the status. The criterion is
+one-sided: it asks whether the hold wins two thirds, and a held share of 0 answers it. So the status
+reads FAIL, the reason carries the tie count, and section 3.3 holds the instrument that can resolve
+the effect.
+
+**The night IQR carries a sawtooth, and the fleet measured that years of nights ago.** Brief
+`PAT-SAWTOOTH-ANSWERS-THE-130MS-2026-08-10-BRIEF.md` reads the ECG-to-foot offset as a sawtooth of
+peak-to-peak near one RR interval, 821 to 1162 ms over 10 box nights.
+
+- That ramp fills any fixed window evenly, which is why section 3's window read as noise.
+- The ramp also sets the night IQR, so a 0.67 ms foot shift cannot show through it.
+- A paired difference on one beat cancels the ramp, because both legs read that same beat.
+- Memory note `pat-sd-is-the-window` holds the same measurement, and section 3.3 acts on it.
+
+**The fleet's own censuses asked three things of the instrument, and each one is a published set.**
+A new tool joins those sets, or the gate reds.
+
+- The corpus census asks for a population report, so the tool snapshots the offer twice.
+- The PAT census asks which axis times the R peaks, so the tool pins the counter axis.
+- The filename census reads the writer, so the ring pattern names `_PPG.txt` alone.
+- The adoption ledger holds the one `git rev-parse` child, which stamps both verdicts.
+
+## 3.3 · The pre-stated bar for the next attempt, and it compares the legs beat by beat
+
+**The two legs share nearly every beat, so a paired test holds the power two IQRs throw away.**
+Section 3 compared two distributions, and 1 percent of the feet cannot move either one.
+
+- Match each held foot to a raw foot inside half a sample period.
+- Take the signed change of the lag to the preceding R-peak, per matched foot.
+- Count the matched feet whose lag moves toward the night's median lag.
+- A night favours the hold when that share passes a half, at a two-sided binomial p under 0.001.
+- Report the matched count, the share and the median signed change, per night.
+- Weigh the one-leg feet apart, on the distance from each foot's lag to the night's median lag.
+- A held-only foot reads as credible inside the night's central half of the lags.
+- The corpus bar stays two thirds of the scored nights, as section 3 pre-stated.
+- The RR guard, the 500-pair floor and the counter axis all stand unchanged.
+- Report the night count the run read, and never a count from this brief.
 
 ## 4 · The recommendation and the one owner question
 
@@ -89,7 +200,8 @@ the provenance run of section 3.
 
 ## 5 · Acceptance
 
-- [ ] Section 3's bar lands before any census run that re-asks the default.
-- [ ] The run reports the offset IQR per night and per leg, with `null` under 500 pairs.
+- [x] Section 3's bar lands before any census run that re-asks the default.
+- [x] The run reports the offset IQR per night and per leg, with `null` under 500 pairs.
 - [ ] The owner answers section 4, and the answer lands in this brief.
 - [ ] Row `2026-12-01-the-pat-marker-mask-is-opt-in-after-the-full-census-failed` closes on that answer.
+- [ ] Section 3.3's paired bar lands, and it reads the corpus.
