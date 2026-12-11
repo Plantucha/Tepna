@@ -160234,6 +160234,15 @@
         T.ok('3 · …and no stage share', !/\* 100|toFixed\(0\) \+ '%'/.test(bodyTxt));
         T.ok('3 · it counts epochs instead, and names them', bodyTxt.indexOf('epochs scored') > 0);
         T.ok('3 · it states the limits the answer carries rather than a list of its own', bodyTxt.indexOf('out.limits') > 0);
+        /* THE DESCRIPTION OPENS ON HOVER OR FOCUS (unit KL-4c-3). The text stays in the page: a block
+           that is absent from the page would hide the limits from a printed copy and from a reader
+           with no pointer. */
+        T.ok('3 · the model line, the tally and the limits sit in one block of the strip', /'<div class="hx-pop">' \+\s+head \+\s+tally \+\s+limits \+/.test(bodyTxt), bodyTxt.slice(-420));
+        T.ok('3 · …and the strip itself comes first', /return UI\.hypnogram\(series, mins\) \+ about;/.test(bodyTxt));
+        T.ok('3 · the heading of that block takes the keyboard focus and holds the badge', /class="hx-info" tabindex="0"/.test(bodyTxt) && /hx-info-h">' \+\s+evBadge\('stageNet'\)/.test(bodyTxt));
+        T.ok('3 · the page closes the block by default', /\.hx-pop \{ display:none;/.test(html));
+        T.ok('3 · …opens it for the pointer and for the focus', /\.hx-info:hover \.hx-pop, \.hx-info:focus \.hx-pop, \.hx-info:focus-within \.hx-pop \{ display:block; \}/.test(html));
+        T.ok('3 · …and a printed page shows it', /@media print \{ \.hx-pop \{ display:block; \}/.test(html));
         T.ok('3 · the render writes nothing onto the analysis result', !/\br\.[A-Za-z_]+\s*=[^=]/.test(secTxt) && !/\br\.[A-Za-z_]+\s*=[^=]/.test(bodyTxt));
         T.ok(
           '3 · the chips hold light and deep sleep as one count, and the registry holds no deep or light count',
