@@ -231,13 +231,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     /* AUDIT-FOLLOWUPS §4.3-sibling (§4.4): `staging_disagreement` is emitted by integrator-dsp.js:5913
        and was the ONE finding type absent from TYPE_EV, so evBadge() fell through its `!key` guard and
        returned '' — the card rendered with NO badge at all, silently, against the §🎫 mandate.
-       The tier is INHERITED, not assigned here: ECGDex owns the staging proxies this compares
-       (`deepMin` / `remMin`, both `heuristic` in ECG_REGISTRY), and a disagreement BETWEEN two
-       heuristic estimators cannot be stronger evidence than its own inputs. Per §🎫 the tier is a NODE
-       fact — if ECGDex ever re-grades its stager, this must follow it, not drift on its own. */
+       The tier is INHERITED, not assigned here. The finding compares the REM share of two legs:
+       ECGDex `remMin` (`experimental` in ECG_REGISTRY: the built-in stage network, the stage answer
+       of that node since KL-4c-2) and OxyDex `remProxy` (`heuristic` in OXY_REGISTRY). A disagreement
+       cannot be stronger evidence than its WEAKER input, so the tier is `heuristic` for as long as
+       the oximetry proxy is. Per §🎫 the tier is a NODE fact. The legs 'KL-4d-1' in the group
+       'Every fusion finding type resolves to an evidence grade' read both registries and red when
+       a node re-grades and this entry does not follow. */
     staging_disagreement: {
       evidence: 'heuristic',
-      cite: 'Disagreement between per-node sleep-stage PROXIES (HR/HRV-derived, not EEG). Inherits the heuristic tier of the estimators it compares (ECGDex deepMin/remMin). A flag that two proxies disagree — never evidence that either is right, and not a staging claim.'
+      cite: 'Disagreement between per-node sleep-stage ESTIMATES (from the heart beat or from oximetry, not EEG). Inherits the weaker tier of the two it compares: the REM minutes of the ECGDex stage network (experimental) and the OxyDex REM proxy (heuristic). A flag that two estimates disagree — never evidence that either is right, and not a staging claim.'
     },
     /* THE SAME ESTIMATOR, ONE TIER DOWN, when a corner declares no per-sample device timing.
        Not a second method — `tch_error`'s own cite still applies. What is missing is the PREMISE:
@@ -268,11 +271,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     },
     /* SWREC — the tier is INHERITED, exactly as `staging_disagreement` above. OxyDex grades its
        motion-derived `sleepEff` as `emerging` (oxydex-registry.js) and ECGDex grades its stage
-       minutes as `heuristic` (ecgdex-registry.js), so a flag that the two do not reconcile cannot
-       be stronger evidence than its weaker input. Per §🎫 the tier is a NODE fact — if either node
-       re-grades, this follows it. */
+       minutes as `experimental` (ecgdex-registry.js, `wakeMin`), so a flag that the two do not
+       reconcile cannot be stronger evidence than its weaker input. Per §🎫 the tier is a NODE fact —
+       if either node re-grades, this follows it. It followed once: the entry read `heuristic` while
+       the rule stager of ECGDex counted the wake minutes, and that stager left in KL-4c-2. */
     sleep_wake_unreconciled: {
-      evidence: 'heuristic',
+      evidence: 'experimental',
       cite: 'Two sleep/wake numbers for one night on different clocks — OxyDex counts the motion-quiet share of the RECORDING, ECGDex counts wake minutes inside the STAGED span. Both are reported with their basis; no gap is computed, because converting one onto the other misses ECGDex total sleep time by a median 58 min over 76 nights. A reconciliation flag, never a wake measurement.'
     }
   };
