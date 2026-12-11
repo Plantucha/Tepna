@@ -1851,6 +1851,11 @@ async def startup_defense_check(hci: "str | None", cfg: "dict | None" = None) ->
                 kw["trusted_sensors"] = await bonding.trusted_flags(addrs, cfg.get("adapter"))
         except Exception:
             log.debug("startup self-test: could not read Trusted flags", exc_info=True)
+        # §3.4 — a bond is PER ADAPTER, so a pinned device may hold no key on its pinned radio.
+        try:
+            await warn_unbonded_pins(cfg)
+        except Exception:
+            log.debug("startup self-test: could not read bond state per pinned adapter", exc_info=True)
     for w in defense_warnings(autosuspend, capeff, **kw):
         log.warning("STARTUP: %s", w)
 
@@ -1976,6 +1981,118 @@ def device_adapter(dev: dict | None, cfg: dict | None = None) -> str | None:
         )
         return ADAPTER
     return mac
+
+
+def device_adapter_pinned(dev: dict | None, cfg: dict | None = None) -> str | None:
+    """The radio CONFIG ASKS this device to use, as a MAC, or None when config pins none
+    (PER-DEVICE-ADAPTER-PINNING-2026-08-26 §3.5).
+
+    This is the COMPANION of `device_adapter`, and the pair exists because the two facts diverge
+    exactly when it matters. `device_adapter` answers "which radio is it on NOW", which a failover
+    moves. This one answers "which radio did the operator ask for", which a failover must not move.
+    A surface that publishes one number for both hides every override.
+
+    A device's own `adapter:` wins, resolved through the `adapters:` map. Absent, the device inherits
+    the config-level `adapter:`, which is the MAC `main` loads into `ADAPTER` at startup.
+
+    An UNRESOLVABLE per-device spec reports None rather than the config-level MAC. Config named a
+    radio, so reporting the global one would state a pin the operator never wrote. The absence is the
+    honest answer, and `device_adapter_pin_spec` carries the spec that failed beside it."""
+    raw = (dev or {}).get("adapter")
+    spec = raw.strip() if isinstance(raw, str) else raw
+    c = cfg if cfg is not None else _CFG
+    if not spec:
+        return (c or {}).get("adapter")
+    return resolve_adapter_name(c, spec)
+
+
+def device_adapter_pin_spec(dev: dict | None, cfg: dict | None = None) -> str | None:
+    """The per-device `adapter:` spec that resolved to NOTHING, or None when the pin is sound.
+
+    Reported beside a null `adapter_pinned` so the monitor can say "config named a radio and nothing
+    matches it" instead of "config named no radio". The two readings call for opposite repairs: the
+    first is a typo in `adapters:`, the second is a deliberate inherit."""
+    raw = (dev or {}).get("adapter")
+    spec = raw.strip() if isinstance(raw, str) else raw
+    if not spec:
+        return None
+    if resolve_adapter_name(cfg if cfg is not None else _CFG, spec):
+        return None
+    return spec if isinstance(spec, str) else repr(spec)
+
+
+def device_bonds(dev: dict | None) -> bool:
+    """Whether this device's runner BONDS at all — the population of the re-bond warning (§3.4).
+
+    Bonds are per adapter, so moving a device to another radio forces a re-bond there. That cost is
+    worth a startup line, and only for a device that bonds. The O2Ring on the OxyII protocol rejects
+    Just-Works pairing and streams unbonded (§3.4), and the Muse recorder bonds nowhere, so a bond
+    question over either reads False forever and says nothing about a pin.
+
+    This MIRRORS `main`'s runner dispatch, and a source scan in `tests/test_device_adapter_status.py`
+    reds when that dispatch gains a runner, so a new device kind cannot join the fleet with this
+    predicate left behind."""
+    d = dev or {}
+    vendor = d.get("vendor")
+    if vendor == "Muse":
+        return False
+    if vendor in ("Wellue", "Viatom"):
+        return d.get("protocol") == "legacy"  # run_viatom bonds; run_oxyii streams unbonded
+    return True  # run_polar — the five bonding sites
+
+
+def publish_device_adapters(cfg: dict | None = None) -> None:
+    """Publish both adapter facts per device into STATUS, for the monitor (§3.5).
+
+    Call it at startup AND after every `_set_active_adapter`, because a failover changes the effective
+    radio of every inheriting device at once. A field written only at startup would read the
+    pre-failover radio all night, which is the exact conflation §3.5 names."""
+    c = cfg if cfg is not None else _CFG
+    for dev in (c or {}).get("devices") or []:
+        name = (dev or {}).get("name")
+        if not name:
+            continue
+        _set(
+            name,
+            adapter_pinned=device_adapter_pinned(dev, c),
+            adapter_effective=device_adapter(dev, c),
+            adapter_pin_spec=device_adapter_pin_spec(dev, c),
+        )
+
+
+async def warn_unbonded_pins(cfg: dict | None = None) -> list:
+    """Name every PINNED device that holds no bond on the radio its own key names (§3.4).
+
+    Bonds live per adapter. So a per-device pin can move a strap to a radio where no key is stored,
+    and a Polar drops discovery on an unauthenticated link — the strap then keeps dropping until a
+    re-bond lands on that radio. The cost is real and it was invisible, so the daemon says it once at
+    startup rather than leaving an operator to read it out of a night of reconnects.
+
+    The population is narrow on purpose: a device with its own resolvable `adapter:`, carrying an
+    address, whose runner bonds at all (`device_bonds`). A global pin moves nothing, and a device that
+    never bonds reads unbonded forever.
+
+    An unreadable answer warns about NOTHING. `is_bonded` returns None when bluetoothctl did not
+    answer, so this can only under-warn, which is the same honest-absence shape as the Trusted-flag
+    tripwire beside it. Returns the names it warned about, for the test and for the caller."""
+    c = cfg if cfg is not None else _CFG
+    named = []
+    # The local reads `address` rather than the device tasks' own name, deliberately. The gate in
+    # tests/test_adapter_pin.py counts the bond-call lines of the nine DEVICE-TASK sites by that name,
+    # and this call is a startup read, outside the population that gate governs.
+    for d in (c or {}).get("devices") or []:
+        address = (d or {}).get("address")
+        pin = device_adapter_pinned(d, c)
+        if not address or not pin or not (d or {}).get("adapter") or not device_bonds(d):
+            continue
+        if await bonding.is_bonded(address, pin) is False:
+            named.append((d or {}).get("name") or address)
+            log.warning(
+                "STARTUP: device %s pins adapter %s and holds no bond there — the first connect pays a re-bond",
+                named[-1],
+                pin,
+            )
+    return named
 
 
 def instance_devices(cfg: dict | None, instance: str | None) -> list:
@@ -2443,6 +2560,9 @@ def _set_active_adapter(mac: str) -> None:
     reconnect, so this one assignment moves capture onto `mac` — the failover mechanism itself."""
     global ADAPTER
     ADAPTER = mac
+    # Every inheriting device just moved radio, so republish the surface (§3.5). Without this the
+    # monitor keeps rendering the pre-failover radio all night, the conflation §3.5 forbids.
+    publish_device_adapters()
 
 
 def _connect_timeout(addr: str) -> TimeoutError:
@@ -17761,6 +17881,7 @@ async def main():
     def _forget(address: str):
         unregister_runner(device_tasks, tasks, STATUS.get("devices", {}), address)
 
+    publish_device_adapters(cfg)  # which radio each device asks for, and which one it is on (§3.5)
     for dev in cfg.get("devices", []):
         _spawn(dev)
 

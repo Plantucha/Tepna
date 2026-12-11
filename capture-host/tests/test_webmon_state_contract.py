@@ -105,6 +105,11 @@ DEVICE_KEYS = {
     "address",
     "streams",
     "connected",
+    # PER-DEVICE-ADAPTER-PINNING §3.5 — which radio config asked for, which one the device is on, and
+    # the spec that resolved to nothing. Null for every device until a config pins one.
+    "adapter_pinned",
+    "adapter_effective",
+    "adapter_pin_spec",
     "battery",
     "rssi",
     "clock_synced",
