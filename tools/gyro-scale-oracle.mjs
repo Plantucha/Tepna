@@ -101,9 +101,7 @@ export function medianDiff(ts) {
 /** The smallest positive difference between DISTINCT magnitudes — the file's own quantization step.
  *  Rounded to 9 decimals first, because the publishers print float32 text. */
 export function quantumOf(vals) {
-  const s = [...new Set(vals.filter((v) => v !== 0 && Number.isFinite(v)).map((v) => Math.round(Math.abs(v) * 1e9) / 1e9))].sort(
-    (a, b) => a - b
-  );
+  const s = [...new Set(vals.filter((v) => v !== 0 && Number.isFinite(v)).map((v) => Math.round(Math.abs(v) * 1e9) / 1e9))].sort((a, b) => a - b);
   let best = null;
   for (let i = 1; i < s.length; i += 1) {
     const d = s[i] - s[i - 1];
@@ -234,13 +232,7 @@ export function fitSq(points) {
 
 /* ── The session statistic ─────────────────────────────────────────────────────────────────────── */
 export function sessionSlope(acc, gyr, opts = {}) {
-  const {
-    magTol = MAG_TOL,
-    floor = RATE_FLOOR_DPS,
-    slack = PERIOD_SLACK,
-    smooth = SMOOTH,
-    noiseCeil = NOISE_CEIL_DPS
-  } = opts;
+  const { magTol = MAG_TOL, floor = RATE_FLOOR_DPS, slack = PERIOD_SLACK, smooth = SMOOTH, noiseCeil = NOISE_CEIL_DPS } = opts;
   const out = { pairs: 0, slope: null, noiseFloorDps: null, noisePairs: 0, fitScale: null, fitNoiseDps: null, fitPoints: 0, hiPairs: 0, hiRatio: null, reason: null };
   if (acc.t.length < smooth + 2 || gyr.t.length < 2) {
     out.reason = 'too few rows to pair';
@@ -356,10 +348,16 @@ export function pairSessions(root, { depth = 4, includeSynthetic = false } = {})
 export function classTable(sessions) {
   const table = {};
   for (const s of sessions) {
-    const row = (table[s.class] = table[s.class] || { eligible: 0, underpowered: 0, slopes: [], noise: [], fits: [], hiRatios: [], hiPairs: 0 });
+    if (!table[s.class]) {
+      table[s.class] = { eligible: 0, underpowered: 0, slopes: [], noise: [], fits: [], hiRatios: [], hiPairs: 0 };
+    }
+    const row = table[s.class];
     row.eligible += 1;
-    row.hiPairs += s.hiPairs || 0;
-    if ((s.hiPairs || 0) >= MIN_HI_PAIRS && s.hiRatio !== null && s.hiRatio !== undefined) row.hiRatios.push(s.hiRatio);
+    /* ∅ A session that never counted high-rate pairs reads null, never zero: it adds nothing to
+       the class total and it clears no bound. */
+    const hi = typeof s.hiPairs === 'number' ? s.hiPairs : null;
+    if (hi !== null) row.hiPairs += hi;
+    if (hi !== null && hi >= MIN_HI_PAIRS && s.hiRatio !== null && s.hiRatio !== undefined) row.hiRatios.push(s.hiRatio);
     if (s.pairs >= MIN_PAIRS && s.slope !== null) {
       row.slopes.push(s.slope);
       if (s.noiseFloorDps !== null) row.noise.push(s.noiseFloorDps);
@@ -374,14 +372,7 @@ export function classTable(sessions) {
     row.boundSessions = row.hiRatios.length;
     row.medianBoundRatio = median(row.hiRatios); // the next bar (brief section 4), never this grade
     row.fitSessions = row.fits.length;
-    row.grade =
-      row.medianSlope === null
-        ? 'NOT_RUN'
-        : Math.abs(row.medianSlope - 1) <= PASS_DEV
-          ? 'PASS'
-          : Math.abs(row.medianSlope - 1) > FAIL_DEV
-            ? 'FAIL'
-            : 'SHORTFALL';
+    row.grade = row.medianSlope === null ? 'NOT_RUN' : Math.abs(row.medianSlope - 1) <= PASS_DEV ? 'PASS' : Math.abs(row.medianSlope - 1) > FAIL_DEV ? 'FAIL' : 'SHORTFALL';
     delete row.slopes;
     delete row.noise;
     delete row.fits;
@@ -470,7 +461,10 @@ export function synthSession({ W = 90, W1 = null, tilt = 45, seconds = 20, fs = 
   const gyr = { t: [], v: [], dropped: 0, reason: null };
   const th = (tilt * Math.PI) / 180;
   let seed = 11;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 2;
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return (seed / 0x7fffffff - 0.5) * 2;
+  };
   const n = Math.round(seconds * fs);
   for (let i = 0; i < n; i += 1) {
     const sec = i / fs;
@@ -478,11 +472,7 @@ export function synthSession({ W = 90, W1 = null, tilt = 45, seconds = 20, fs = 
     const rate = W + ((wEnd - W) * sec) / seconds;
     const a = (-(W * sec + ((wEnd - W) * sec * sec) / (2 * seconds)) * Math.PI) / 180;
     acc.t.push(tUs);
-    acc.v.push([
-      mg * Math.sin(th) * Math.cos(a) + accNoise * rnd(),
-      mg * Math.sin(th) * Math.sin(a) + accNoise * rnd(),
-      mg * Math.cos(th) + accNoise * rnd()
-    ]);
+    acc.v.push([mg * Math.sin(th) * Math.cos(a) + accNoise * rnd(), mg * Math.sin(th) * Math.sin(a) + accNoise * rnd(), mg * Math.cos(th) + accNoise * rnd()]);
     gyr.t.push(tUs);
     gyr.v.push([0, 0, rate * gyroGain]);
   }
@@ -516,10 +506,59 @@ export function selftest() {
   ok(streamKey('Polar_X_1_2_GYRO.txt').stream === 'GYRO', 'streamKey reads the stream token');
   ok(streamKey('Polar_X_1_2_GYRO.txt').prefix === 'Polar_X_1_2', 'streamKey reads the recording prefix');
   ok(streamKey('notes.md') === null, 'a non-stream filename yields no key');
-  ok(interpAt({ t: [0, 1000], v: [[0, 0, 0], [0, 0, 10]] }, 500, 2000)[2] === 5, 'interpAt interpolates the midpoint');
-  ok(interpAt({ t: [0, 1000], v: [[0, 0, 0], [0, 0, 10]] }, 500, 100) === null, 'interpAt refuses across a gap wider than the slack');
-  ok(interpAt({ t: [0, 1000], v: [[0, 0, 0], [0, 0, 10]] }, 5000, 2000) === null, 'interpAt refuses outside the stream');
-  ok(smoothUnits([[1, 0, 0], [1, 0, 0], [1, 0, 0]], 3)[0] === null, 'an edge sample has no centered window');
+  ok(
+    interpAt(
+      {
+        t: [0, 1000],
+        v: [
+          [0, 0, 0],
+          [0, 0, 10]
+        ]
+      },
+      500,
+      2000
+    )[2] === 5,
+    'interpAt interpolates the midpoint'
+  );
+  ok(
+    interpAt(
+      {
+        t: [0, 1000],
+        v: [
+          [0, 0, 0],
+          [0, 0, 10]
+        ]
+      },
+      500,
+      100
+    ) === null,
+    'interpAt refuses across a gap wider than the slack'
+  );
+  ok(
+    interpAt(
+      {
+        t: [0, 1000],
+        v: [
+          [0, 0, 0],
+          [0, 0, 10]
+        ]
+      },
+      5000,
+      2000
+    ) === null,
+    'interpAt refuses outside the stream'
+  );
+  ok(
+    smoothUnits(
+      [
+        [1, 0, 0],
+        [1, 0, 0],
+        [1, 0, 0]
+      ],
+      3
+    )[0] === null,
+    'an edge sample has no centered window'
+  );
 
   /* A CORRECT PUBLISHER READS SLOPE 1 — the planted rate is 90 dps at a 45 degree tilt. */
   const clean = synthSession({});
@@ -571,10 +610,7 @@ export function selftest() {
   ok(runVerdict(sampleSessions()).status === 'PASS', `the sample decides — got ${runVerdict(sampleSessions()).status}`);
   ok(runVerdict([]).status === 'NOT_RUN', 'an empty corpus examined nothing');
   ok(runVerdict([]).result === null, '§∅ NOT_RUN carries result null');
-  ok(
-    runVerdict([{ class: 'rule-250dps', slope: null, pairs: 3, noiseFloorDps: null }]).status === 'UNDERPOWERED',
-    'a corpus of underpowered sessions is UNDERPOWERED, never PASS'
-  );
+  ok(runVerdict([{ class: 'rule-250dps', slope: null, pairs: 3, noiseFloorDps: null }]).status === 'UNDERPOWERED', 'a corpus of underpowered sessions is UNDERPOWERED, never PASS');
   const vU = runVerdict([
     { class: 'rule-250dps', slope: 1.01, pairs: 900, noiseFloorDps: 1 },
     { class: 'vendor-8.5695mdps', slope: 0.99, pairs: 900, noiseFloorDps: 1 }
@@ -591,17 +627,55 @@ export function selftest() {
 
   /* THE FIT SEPARATES NOISE FROM SCALE where the ratio median cannot. */
   ok(fitSq([]).scale === null, '\u2205 a fit over nothing is null, never 1');
-  ok(fitSq([[1, 1], [1, 1], [1, 1]]).scale === null, 'a fit with no spread in x refuses');
-  ok(near(fitSq([[1, 4], [4, 16], [9, 36]]).scale, 2, 1e-9), `a clean line reads its own scale \u2014 got ${fitSq([[1, 4], [4, 16], [9, 36]]).scale}`);
-  ok(near(fitSq([[0, 25], [100, 125], [400, 425]]).noiseDps, 5, 1e-9), `the intercept reads the noise rate \u2014 got ${fitSq([[0, 25], [100, 125], [400, 425]]).noiseDps}`);
+  ok(
+    fitSq([
+      [1, 1],
+      [1, 1],
+      [1, 1]
+    ]).scale === null,
+    'a fit with no spread in x refuses'
+  );
+  ok(
+    near(
+      fitSq([
+        [1, 4],
+        [4, 16],
+        [9, 36]
+      ]).scale,
+      2,
+      1e-9
+    ),
+    `a clean line reads its own scale \u2014 got ${
+      fitSq([
+        [1, 4],
+        [4, 16],
+        [9, 36]
+      ]).scale
+    }`
+  );
+  ok(
+    near(
+      fitSq([
+        [0, 25],
+        [100, 125],
+        [400, 425]
+      ]).noiseDps,
+      5,
+      1e-9
+    ),
+    `the intercept reads the noise rate \u2014 got ${
+      fitSq([
+        [0, 25],
+        [100, 125],
+        [400, 425]
+      ]).noiseDps
+    }`
+  );
   const noisy = synthSession({ W: 10, W1: 200, seconds: 60, accNoise: 12 });
   const rN = sessionSlope(noisy.acc, noisy.gyr);
   ok(rN.slope !== null && rN.slope > 1, `unit-vector noise inflates the ratio median \u2014 got ${rN.slope}`);
   ok(near(rN.fitScale, 1, 0.03), `the fit recovers the true scale under that noise \u2014 got ${rN.fitScale}`);
-  ok(
-    Math.abs(rN.fitScale - 1) < Math.abs(rN.slope - 1),
-    `the fit sits closer to the truth than the ratio median \u2014 got ${rN.fitScale} against ${rN.slope}`
-  );
+  ok(Math.abs(rN.fitScale - 1) < Math.abs(rN.slope - 1), `the fit sits closer to the truth than the ratio median \u2014 got ${rN.fitScale} against ${rN.slope}`);
   ok(rN.fitNoiseDps > 0, `the fit reports the noise it removed \u2014 got ${rN.fitNoiseDps}`);
   const noisyBig = synthSession({ W: 10, W1: 200, seconds: 60, accNoise: 12, gyroGain: 1.1233 });
   ok(near(sessionSlope(noisyBig.acc, noisyBig.gyr).fitScale, 1 / 1.1233, 0.03), 'the fit recovers a planted factor under noise');
@@ -646,12 +720,11 @@ async function main() {
   };
   const dir = arg('--dir', null);
   if (!dir) {
-    console.error(
-      'usage: node tools/gyro-scale-oracle.mjs --selftest | --verdict-sample | --dir <corpus root> [--limit 40] [--max-rows 20000] [--json out]'
-    );
+    console.error('usage: node tools/gyro-scale-oracle.mjs --selftest | --verdict-sample | --dir <corpus root> [--limit 40] [--max-rows 20000] [--json out]');
     process.exit(2);
   }
-  const limit = Number(arg('--limit', '0')) || 0;
+  const limitRaw = arg('--limit', null);
+  const limit = limitRaw === null ? null : Number(limitRaw); // ∅ an absent cap reads null, not zero
   const maxRows = Number(arg('--max-rows', '20000')) || 20000;
   const outPath = arg('--json', null);
   const { paired, gyrOnly, skippedSynthetic } = pairSessions(dir);
@@ -669,8 +742,8 @@ async function main() {
       continue;
     }
     const cls = classify(quantumOf(gyr.v.flat()));
-    const seen = perClass.get(cls) || 0;
-    if (limit && seen >= limit) continue; // a bounded run, declared in the report
+    const seen = perClass.get(cls) ?? 0; // absence-ok: a class this run has not reached was seen zero times
+    if (limit !== null && seen >= limit) continue; // a bounded run, declared in the report
     perClass.set(cls, seen + 1);
     const r = cls === 'step-unknown' ? { pairs: 0, slope: null, noiseFloorDps: null, reason: 'step-unknown' } : sessionSlope(acc, gyr);
     sessions.push({
