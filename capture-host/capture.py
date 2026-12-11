@@ -17930,6 +17930,15 @@ async def main():
             raise RuntimeError("no O2Ring / Wellue device configured")
         return await pull_oxyii_session(dev, root, which)
 
+    # ONE BUILD PROBE, AND OFF THE LOOP. `build_id.probe` spawns two `git` children over the
+    # deployed tree (`rev-parse --short HEAD`, then `status --porcelain`), and both readers used to
+    # call it on the event loop: this function below, and `webmon.make_app`. Measured on the box
+    # 2026-12-11: the stall sampler filed a 567 ms loop stall at 08:57:30, the unit's own start
+    # second, with `select` under `_communicate`, `communicate`, `run`, `_git` and `probe` on
+    # MainThread. That row was 1 of the 5 over-bar stalls the box filed over four nights, and this
+    # process inflicted it on itself. One awaited probe now serves both readers, so the monitor
+    # still reports what is RUNNING rather than what sits on disk.
+    _bid = await asyncio.to_thread(build_id.probe, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     # Monitor + control web surface (HEALTH-BOX-VISION §4 hero live-view). On by default; bind LAN only.
     web_runner = None
     wcfg = cfg.get("web", {}) or {}
@@ -17976,6 +17985,7 @@ async def main():
                 # the auto-start loop created, and with the loop unarmed there is none.
                 cpap_stream=_cpap_autostart_wrap_op(_cpap_ctl.op, root),
                 cpap_pair=_cpap_pairer.op,
+                build=_bid,  # probed once, off the loop, above
             ),
             host,
             port,
@@ -18003,7 +18013,6 @@ async def main():
     # rotates (residue 2026-09-10-daemon-restarts-are-idle-gated). `started_at` above makes THIS start
     # visible; the sidecar makes the night's starts COUNTABLE afterwards, which is what the count was
     # being re-derived from `journalctl` for.
-    _bid = build_id.probe(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     append_daemon_start(root, _now(), pid=os.getpid(), git=_bid.get("git"), dirty=_bid.get("dirty"), adapter=ADAPTER)
     # WHY THIS START HAPPENED (`alerts.start_reason`): compare the previous run's record with this run.
     run_path = os.path.join(root, "captures", alerts.RUN_RECORD_NAME)
