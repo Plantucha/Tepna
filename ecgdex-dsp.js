@@ -13,7 +13,7 @@
      · 5-min epoch engine + aggregation
      · CVHR (cyclic variation of HR — apnea autonomic signature)
      · EDR (ECG-derived respiration) via R-peak amplitude modulation
-     · cardiorespiratory sleep staging (HRV + EDR)
+     · the stage answer of the built-in stage network (ecgdex-stager.js, read through a global)
      · Ganglior event emission (conf = SQI)
    No external libraries. Exposes a single global: window.ECGDSP
    ════════════════════════════════════════════════════════════════════════ */

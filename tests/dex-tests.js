@@ -64089,6 +64089,65 @@
         T.ok('  …and "' + key + '" carries a grade in FINDING_EVIDENCE', !!tier, 'mapped to a key with no entry ⇒ still no badge');
         if (tier) T.ok('  …with a canonical tier', TIERS.indexOf(tier) >= 0, 'got ' + tier + ' — retired vocabulary is forbidden (§🎫)');
       });
+
+      /* ── KL-4d-1 · AN INHERITED TIER IS READ FROM THE NODE REGISTRIES, NOT COPIED ONCE ──
+         `staging_disagreement` and `sleep_wake_unreconciled` state no judgement of their own: each
+         takes the WEAKER grade of the two node metrics it sets side by side. The entries were
+         written when the rule stager of ECGDex graded its stage minutes `heuristic`. That stager
+         left in KL-4c-2, the minutes became `experimental`, and both entries went on citing a
+         metric (`deepMin`) that no longer existed. These legs derive the expected tier from the
+         registries, so a node that re-grades reds the entry that did not follow. */
+      var ER4 = env.ECG_REGISTRY,
+        OR4 = env.OXY_REGISTRY,
+        ow4 = src['overdex-app.js'] || '';
+      if (!ER4 || !OR4 || ow4.length < 5000) {
+        T.skip('KL-4d-1 · ECG_REGISTRY + OXY_REGISTRY + overdex-app.js in env', 'not wired in this lane');
+        return;
+      }
+      var weaker4 = function (a, b) {
+        return TIERS.indexOf(a) >= TIERS.indexOf(b) ? a : b;
+      };
+      var entry4 = function (text, key, word) {
+        var m = new RegExp(key + ':\\s*\\{\\s*' + word + ":\\s*'(\\w+)',\\s*cite:\\s*'([^']*)'").exec(text);
+        return m ? { tier: m[1], cite: m[2] } : null;
+      };
+      var in4 = {
+        remMin: ER4.remMin && ER4.remMin.evidence,
+        wakeMin: ER4.wakeMin && ER4.wakeMin.evidence,
+        remProxy: OR4.remProxy && OR4.remProxy.evidence,
+        sleepEff: OR4.sleepEff && OR4.sleepEff.evidence
+      };
+      T.ok(
+        'KL-4d-1 · the four node metrics the two findings compare are graded (non-vacuous)',
+        Object.keys(in4).every(function (k) {
+          return TIERS.indexOf(in4[k]) >= 0;
+        }),
+        JSON.stringify(in4)
+      );
+      T.ok('KL-4d-1 · ECGDex has no deep-minute entry to inherit from', ER4.deepMin === undefined);
+      [
+        ['staging_disagreement', weaker4(in4.remMin, in4.remProxy)],
+        ['sleep_wake_unreconciled', weaker4(in4.sleepEff, in4.wakeMin)]
+      ].forEach(function (row) {
+        var r4 = entry4(rnd, row[0], 'evidence'),
+          o4 = entry4(ow4, row[0], 'ev');
+        T.ok('KL-4d-1 · ' + row[0] + ' parses in both files', !!r4 && !!o4, 'render ' + !!r4 + ' · overdex ' + !!o4);
+        if (!r4 || !o4) return;
+        T.eq('KL-4d-1 · ' + row[0] + ' takes the weaker grade of its inputs in the Integrator', r4.tier, row[1]);
+        T.eq('KL-4d-1 · …and OverDex carries the same grade', o4.tier, row[1]);
+        T.eq('KL-4d-1 · …with the same cite, word for word', o4.cite, r4.cite);
+        T.ok('KL-4d-1 · …and the cite names no deep-minute metric', !/deepMin/.test(r4.cite));
+      });
+      var st4 = entry4(rnd, 'staging_disagreement', 'evidence');
+      T.ok(
+        'KL-4d-1 · the staging cite states the grade of each input as its registry does',
+        !!st4 && st4.cite.indexOf('stage network (' + in4.remMin + ')') >= 0 && st4.cite.indexOf('REM proxy (' + in4.remProxy + ')') >= 0,
+        st4 ? st4.cite.slice(0, 220) : 'no entry'
+      );
+      T.ok(
+        'KL-4d-1 · no method line of the ECGDex leg names the removed rule stager',
+        !/Method = 'ECG cardiorespiratory/.test(dsp) && (dsp.match(/Method = 'ECG stage network over the beat series/g) || []).length === 2
+      );
     });
 
     group('ECGDex respRate aggregation (median, not HF-peak)', 'ecgdex-dsp', function (T) {
