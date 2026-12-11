@@ -523,7 +523,10 @@
       return nEv + ' events · raw wrist-PPG';
     }
     if (node === 'ECGDex') {
-      return nEv + ' events · raw ECG';
+      /* KL-4d-2 — the pages that use this line score ECG without the stage network, so the one-line
+         summary names a missing stage answer and its reason. */
+      var _sr = exp.sleep && !exp.sleep.suppressed && exp.sleep.stagesReason ? ' · sleep stages not scored: ' + exp.sleep.stagesReason : '';
+      return nEv + ' events · raw ECG' + _sr;
     }
     if (node === 'MotionDex') {
       return nEv + ' posture changes · accelerometer';

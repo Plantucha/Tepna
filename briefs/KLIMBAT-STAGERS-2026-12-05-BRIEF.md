@@ -193,6 +193,7 @@ Dex (board entry #14561).
 | KL-4c-1 | ECGDex, the fitted models | the strap feature network at release v0.4.0 | the fitted stage formula, its two model files, its card and its tests | built |
 | KL-4c-2 | ECGDex, the rule stager | the strap feature network, now the stage answer of the node | the rule stager, the second card with its queue, and the wrist agreement tool | built |
 | KL-4d-1 | the Integrator and OverDex, two fusion findings | a grade that each finding takes from the weaker of its two inputs | the wording of the rule stager in two cites, two method lines and two head comments | built |
+| KL-4d-2 | the Integrator, OverDex and the Data Unifier, an ECG night with no stage answer | a line that names the record, the reason and the remedy | nothing | built |
 
 ### What the last release changes
 
@@ -394,9 +395,36 @@ its stage minutes `heuristic`.
 
 ### Open after KL-4d-1
 
-- [ ] The Data Unifier, OverDex and the cohort worker run `ecgdex-dsp.js` with no stager in the
+- [x] The Data Unifier, OverDex and the cohort worker run `ecgdex-dsp.js` with no stager in the
       realm. An ECG night that those pages score has no stage answer, so the two findings above
       get no ECGDex leg there. KL-4d-2 decides which of the three load the stager.
+
+### KL-4d-2 — what shipped
+
+Decision: OverDex and the Data Unifier do not load the stage network. The model file is 2.9 MB.
+It would add about 60 % to the OverDex page and about 75 % to the Data Unifier page. The ECGDex
+page holds the network, and its export carries the stage answer to the Integrator. Rejected: load
+the network in the two pages.
+
+The cohort worker needs no change. Its ECG lane scores one window of about 9 minutes, and
+`ecgdex-dsp.js` gives a stage answer for a long recording only.
+
+- [x] The ECGDex leg of `integrator-dsp.js` keeps `sleep.stagesReason` as `stagingAbsentReason`
+      when a record has no stage answer.
+- [x] The fusion result lists those records in `window.nodesStagingAbsent`, each with its reason.
+      The list is always there. An empty list means that no record gave such a reason. The export
+      projection carries the list.
+- [x] An entry whose reason is the absent stager module also carries a remedy: open the recording
+      on the ECGDex page.
+- [x] OverDex prints one line for each entry on each night: the record, the reason and the remedy.
+      The Integrator prints the same line when the records share a window.
+- [x] The one-line ECG summary of `signal-orchestrate.js` names the reason. OverDex and the Data
+      Unifier show that line.
+- [x] OverDex escapes that summary line before it prints it.
+
+### Open after KL-4d-2
+
+- No item is open from this unit.
 
 ## Rules for all three units
 

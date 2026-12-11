@@ -19549,6 +19549,51 @@
       T.ok('M1 · …and names the reason to the reader', /Overlap unknown \(end-unknown\)/.test(rsrc), 'the reason string is absent');
       T.ok('M1 · the pair card prints "end unknown" for the missing bound, not a question mark', /'end unknown'/.test(rsrc), 'the pair card still prints ?');
 
+      /* ── KL-4d-2 · an ECG record with no stage answer names its reason ───────────────────────── */
+      (function () {
+        var WHY = 'the stage network (ecgdex-stager.js) is not loaded in this realm';
+        var mkEcg = function (sleep) {
+          return A(
+            {
+              schema: { node: 'ECGDex' },
+              recording: { startEpochMs: D1, durationMin: 480 },
+              quality: { analyzablePct: 95 },
+              hrv: { time: { rmssd: 40, sdnn: 58 } },
+              sleep: sleep,
+              ganglior_events: ev('ECGDex', D1)
+            },
+            'ECGDex',
+            'e2.json'
+          )[0];
+        };
+        var ecgNo = mkEcg({ totalSleepMin: 0, stageMinutes: null, unstagedMin: 0, stagesReason: WHY });
+        T.eq('KL-4d-2 · the adapter keeps the reason of a record with no stage answer', ecgNo.summary.stagingAbsentReason, WHY);
+        T.eq('KL-4d-2 · …and that record adds no REM fraction, never a 0', ecgNo.summary.remFraction == null, true);
+        var ecgYes = mkEcg({ totalSleepMin: 400, stageMinutes: { Wake: 30, Light: 250, Deep: 60, REM: 90 }, unstagedMin: 0, stagesReason: null });
+        T.eq('KL-4d-2 CONTROL · a scored record gains no reason key', ecgYes.summary.stagingAbsentReason, undefined);
+        T.eq('KL-4d-2 CONTROL · …and keeps its REM fraction', ecgYes.summary.remFraction, 0.225);
+        var ecgAmb = mkEcg({ suppressed: true, suppressedReason: 'high-activity / ambulatory', stages: null, stagesReason: WHY });
+        T.eq('KL-4d-2 CONTROL · a suppressed (ambulatory) record keeps its own reason and gains none here', ecgAmb.summary.stagingAbsentReason, undefined);
+        var fusNo = I.runFusion([noEnd, ecgNo], {});
+        var abs = (fusNo.window && fusNo.window.nodesStagingAbsent) || [];
+        T.eq('KL-4d-2 · the fusion lists the record, and lists one', abs.length, 1);
+        T.eq('KL-4d-2 · …under the reason that the node kept', abs[0] && abs[0].reason, WHY);
+        T.ok('KL-4d-2 · …and the entry names the node', !!(abs[0] && /^ECGDex/.test(abs[0].node)), JSON.stringify(abs[0]));
+        T.ok('KL-4d-2 · the absent-module reason carries the remedy', !!(abs[0] && /ECGDex page/.test(String(abs[0].hint))), JSON.stringify(abs[0]));
+        T.eq('KL-4d-2 CONTROL · a fusion of scored records carries an empty list, never no key', JSON.stringify(I.runFusion([noEnd, ecgYes], {}).window.nodesStagingAbsent), '[]');
+        var other = mkEcg({ totalSleepMin: 0, stageMinutes: null, unstagedMin: 0, stagesReason: 'another reason' });
+        T.eq('KL-4d-2 CONTROL · another reason carries no remedy', I.runFusion([noEnd, other], {}).window.nodesStagingAbsent[0].hint, null);
+        T.eq('KL-4d-2 · the export projection carries the list', (I.buildFusionExport([noEnd, ecgNo], fusNo).window.nodesStagingAbsent || []).length, 1);
+        var S = env.sources || {};
+        T.ok(
+          'KL-4d-2 · the Integrator hero reads the list and names it',
+          /nodesStagingAbsent/.test(S['integrator-render.js'] || '') && /Sleep stages not scored: /.test(S['integrator-render.js'] || '')
+        );
+        T.ok('KL-4d-2 · OverDex reads the list and names it', /nodesStagingAbsent/.test(S['overdex-app.js'] || '') && /Sleep stages not scored: /.test(S['overdex-app.js'] || ''));
+        T.ok('KL-4d-2 · the one-line ECG summary of the orchestrator names the reason', /sleep stages not scored: /.test(S['signal-orchestrate.js'] || ''));
+        T.ok('KL-4d-2 · the remedy anchors on text that ecgdex-dsp.js writes', (S['ecgdex-dsp.js'] || '').indexOf(WHY) > 0);
+      })();
+
       /* ── M2 · two sibling fusions must not join two nights ───────────────────────────────────── */
       var finger = function (t0, opt) {
         opt = opt || {};

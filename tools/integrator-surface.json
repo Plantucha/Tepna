@@ -1154,7 +1154,8 @@
     "pairwiseSumMin": "export-only",
     "samePairsExcluded": "export-only",
     "nodesExcluded": "card",
-    "nodesEndUnknown": "card"
+    "nodesEndUnknown": "card",
+    "nodesStagingAbsent": "card"
    },
    "notes": {
     "startMs": "card — integrator-app.js:364 and :405 anchor the export filename to the fusion window start through `exportName()`, and overdex-app.js:898 does the same. A missing start yields `undated` rather than a fabricated date.",
@@ -1170,7 +1171,8 @@
     "pairwiseSumMin": "export-only — the pre-merge sum, kept beside the union so an offline reader can see how much double counting the merge removed. No realm draws it.",
     "samePairsExcluded": "export-only — the count of same-node pairs the overlap arithmetic dropped. It qualifies the number for an auditor and reaches no surface.",
     "nodesExcluded": "card — integrator-render.js:430 and overdex-app.js:826 both name the excluded nodes, so a node with no temporal overlap is reported and not silently dropped. ID-1: a record whose only cross-node partner has an unknown window is no longer listed here, because nobody measured that overlap either.",
-    "nodesEndUnknown": "card — ID-1. Each dated record whose end is undeclared, as `{ node, reason }` with reason `end-unknown`. integrator-render.js reads `w.nodesEndUnknown` in both hero arms, so the reader states the unknown window instead of calling it a measured absence of overlap. Empty array when every dated record has a window, and such a record never appears in `nodesExcluded`."
+    "nodesEndUnknown": "card — ID-1. Each dated record whose end is undeclared, as `{ node, reason }` with reason `end-unknown`. integrator-render.js reads `w.nodesEndUnknown` in both hero arms, so the reader states the unknown window instead of calling it a measured absence of overlap. Empty array when every dated record has a window, and such a record never appears in `nodesExcluded`.",
+    "nodesStagingAbsent": "card — KL-4d-2. Each ECG record with no stage answer, as `{ node, reason, hint }`. The reason is the text that the node kept in `sleep.stagesReason`. integrator-render.js reads `w.nodesStagingAbsent` in the hero of a shared timeline, and overdex-app.js prints one line for each entry on each night. An empty array says that no record gave such a reason."
    },
    "depthNote": "The two routes are the reason this subtree needed a reader change. `inlineShape` took a second anchor as ambiguity and returned null, so a real export difference sat behind a tool limit. Every anchor is now a shape, the union is the surface, and `partialKind: 'export-route'` names the mechanism — the same meaning `partial` already carried over several element build routes. `start` and `end` are the only partial keys, and both are projection-computed."
   }
