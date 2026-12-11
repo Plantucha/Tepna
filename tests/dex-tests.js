@@ -138333,6 +138333,7 @@
       var OWNER = 'tools/pat-matchrate-strict.mjs';
       var FLAG = ['beat-correspondence.mjs', 'pat-drift-attribution.mjs', 'pat-hrv-windows.mjs', 'pat-literature-spec.mjs', 'pat-three-corner.mjs', 'pat-window-oracle.mjs', 'pat-window-scaling.mjs'];
       var PINNED = [
+        'mask-h10-offset-bar.mjs',
         'o2ring-finger-roundtrip.mjs',
         'o2ring-finger-validate-batch.mjs',
         'pat-ecg-axis-residual.mjs',
