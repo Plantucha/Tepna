@@ -18,7 +18,7 @@
  * on files that had just been written.
  *
  * ── WHY NOT THE TWO OBVIOUS CHECKS ───────────────────────────────────────────────────────────
- * BOTH FAIL HERE, in opposite directions, and each looks authoritative:
+ * BOTH BAD_READ HERE, in opposite directions, and each looks authoritative:
  *
  * · `git cherry origin/main <branch>` compares PATCH-IDs. A squash merge collapses N commits into
  *   one, so NO individual patch-id survives — it marks every commit `+` (missing upstream) even for a
@@ -56,7 +56,8 @@
  *   node tools/check-stranded.mjs --json
  *   node tools/check-stranded.mjs --selftest
  *
- * Exit 0 = nothing stranded · 1 = stranded paths found · 2 = could not determine.
+ * Exit 0 = nothing stranded, or no merged PR to check · 1 = stranded paths found · 2 = could not
+ *   determine: gh could not answer, the fetch failed, or any git read failed (an `unreadable` row).
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -137,9 +138,99 @@ const git = (args, d = null) => {
     return d;
   }
 };
-/* `git rev-parse <rev>:<path>` prints the BLOB id, or fails when the path is absent at that rev.
-   Absence is a real state here, not an error — hence the null. */
-const blob = (rev, path) => git(['rev-parse', `${rev}:${path}`], null);
+/* ── ABSENT IS NOT UNREADABLE (Shrike report 504) ─────────────────────────────────────────────
+   `git()` above returns the caller's default on ANY failure, so "the ref holds nothing here" and
+   "the ref could not be read" were one value. A failed diff then gave zero paths and the clean line
+   at exit 0; a failed read of main's blob turned every added line "absent" and the row STRANDED;
+   two failed blob reads were equal nulls and the row LANDED. The readers below answer
+   `{ ok, … }`, and a failed read is a row verdict of its own, `unreadable`, which exits 2. */
+/* MAX_BUFFER: Node's default is 1 MiB, and `git show origin/main:tests/dex-tests.js` is several
+   times that. Measured on PR 7708: the read failed with ENOBUFS, and the old `git()` turned that
+   into an empty main copy, so the row would have read STRANDED. 256 MiB is a ceiling, not an
+   allocation; a larger blob still fails, and the row then says `unreadable`. */
+const MAX_BUFFER = 256 * 1024 * 1024;
+const gitRun = (args) => {
+  try {
+    return { ok: true, out: execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: MAX_BUFFER }).trim() };
+  } catch (e) {
+    return {
+      ok: false,
+      err: String((e && e.stderr) || (e && e.message) || e)
+        .trim()
+        .split('\n')[0]
+    };
+  }
+};
+
+/* `git ls-tree <rev> -- <path>` SUCCEEDS with empty output when the path is absent at that rev, and
+   FAILS only when the rev itself cannot be read — the one distinction `rev-parse <rev>:<path>` erases. */
+export function parseLsTree(out) {
+  const line = String(out || '')
+    .split('\n')
+    .find((l) => l.trim());
+  if (!line) return null;
+  const m = /^\d+ (\w+) ([0-9a-f]{7,64})\t/.exec(line);
+  return m ? m[2] : undefined;
+}
+const blobOf = (rev, path) => {
+  const r = gitRun(['ls-tree', rev, '--', path]);
+  if (!r.ok) return { ok: false, err: r.err };
+  const oid = parseLsTree(r.out);
+  return oid === undefined ? { ok: false, err: 'unparseable ls-tree line' } : { ok: true, oid };
+};
+const showOf = (rev, path) => {
+  const r = gitRun(['show', `${rev}:${path}`]);
+  return r.ok ? { ok: true, text: r.out } : { ok: false, err: r.err };
+};
+
+/* ONE ROW, FROM INJECTED READERS, so the selftest drives the call site and not only the helpers.
+   `read.blob(rev, path)` → `{ ok, oid }` and `read.show(rev, path)` / `read.diff(path)` →
+   `{ ok, text }`. Any failed read makes the row `unreadable` with the read it could not make. */
+export function examineRow(path, base, branch, read) {
+  const b = read.blob(base, path),
+    m = read.blob('origin/main', path),
+    h = read.blob(branch, path);
+  for (const [name, r] of [
+    ['merge-base', b],
+    ['origin/main', m],
+    ['branch', h]
+  ]) {
+    if (!r.ok) return { path, verdict: 'unreadable', reason: 'could not read the ' + name + ' blob: ' + (r.err || 'read failed') };
+  }
+  const row = { path, verdict: classifyPath({ base: b.oid, main: m.oid, branch: h.oid }) };
+  if (row.verdict !== 'diverged') return row;
+  const d = read.diff(path);
+  if (!d.ok) return { path, verdict: 'unreadable', reason: 'could not read the branch diff: ' + (d.err || 'read failed') };
+  /* main deleted the path: its text is truly empty. main holds a blob: its text must be READ, and a
+     failed read is unreadable, never an empty file that holds none of the branch's lines. */
+  let mainText = '';
+  if (m.oid != null) {
+    const sh = read.show('origin/main', path);
+    if (!sh.ok) return { path, verdict: 'unreadable', reason: 'could not read main’s copy: ' + (sh.err || 'read failed') };
+    mainText = sh.text;
+  }
+  const ref = refineDiverged(distinctiveAdded(d.text), mainText);
+  row.verdict = ref.verdict;
+  row.reason = ref.reason;
+  if (ref.absent) row.absent = ref.absent;
+  return row;
+}
+
+/* THE POPULATION, every bucket named, so `paths` reconciles: landed + landedWithEvidence + stranded
+   + diverged + unreadable = paths. The exit follows the worst bucket: unreadable 2, stranded 1. */
+export function tally(rows) {
+  const by = (v) => rows.filter((r) => r.verdict === v);
+  const t = { paths: rows.length, landed: by('landed'), landedWithEvidence: by('landed-with-evidence'), stranded: by('stranded'), diverged: by('diverged'), unreadable: by('unreadable') };
+  t.exit = t.unreadable.length ? 2 : t.stranded.length ? 1 : 0;
+  return t;
+}
+
+/* `gh pr view <branch>` FAILS for two reasons that need opposite answers: the branch has no PR
+   (not applicable, exit 0) or gh could not answer (no gh, no auth, no network — could not
+   determine, exit 2). Only gh's own "no pull requests found" text is the first. */
+export function ghSaysNoPr(stderr) {
+  return /no (open )?pull requests? found/i.test(String(stderr || ''));
+}
 
 /* WHICH REF DOES `--pr <N>` INSPECT? Pure, because this is the decision the whole mode exists to
    make and it must be pinned: **the OID, never the branch name.** A merged branch is reaped by
@@ -232,6 +323,50 @@ if (IS_MAIN && has('--selftest')) {
     eq('a missing payload refuses', !!prRefChoice(null).refuse, true);
   }
 
+  /* ── ABSENT IS NOT UNREADABLE (Shrike report 504) — driven through examineRow, the call site ── */
+  eq('ls-tree output names the blob', parseLsTree('100644 blob 0123456789abcdef0123456789abcdef01234567\tx.js'), '0123456789abcdef0123456789abcdef01234567');
+  eq('empty ls-tree output is an ABSENT path (null)', parseLsTree(''), null);
+  eq('a garbled ls-tree line is not absence', parseLsTree('garbage'), undefined);
+  const ok = (oid) => ({ ok: true, oid });
+  const BAD_READ = { ok: false, err: 'fatal: bad object' };
+  const reader = (blobs, extra) =>
+    Object.assign(
+      {
+        blob: (rev) => blobs[rev === 'origin/main' ? 'main' : rev === 'BASE' ? 'base' : 'branch'],
+        show: () => ({ ok: true, text: '' }),
+        diff: () => ({ ok: true, text: '' })
+      },
+      extra || {}
+    );
+  eq('two FAILED reads are not two equal nulls — unreadable, never landed', examineRow('x.js', 'BASE', 'BR', reader({ base: ok('A'), main: BAD_READ, branch: BAD_READ })).verdict, 'unreadable');
+  eq('…the row names the read it could not make', /origin\/main blob/.test(examineRow('x.js', 'BASE', 'BR', reader({ base: ok('A'), main: BAD_READ, branch: BAD_READ })).reason), true);
+  eq('an ABSENT path still classifies — a file the branch added is stranded', examineRow('x.js', 'BASE', 'BR', reader({ base: ok(null), main: ok(null), branch: ok('B') })).verdict, 'stranded');
+  const DIV = { base: ok('A'), main: ok('C'), branch: ok('B') };
+  const DIFF2 = ['+  const distinctiveIdentifierOne = 1;', '+  const distinctiveIdentifierTwo = 2;'].join('\n');
+  eq(
+    'a FAILED read of main’s copy is unreadable, not "none of the lines are on main"',
+    examineRow('x.js', 'BASE', 'BR', reader(DIV, { diff: () => ({ ok: true, text: DIFF2 }), show: () => BAD_READ })).verdict,
+    'unreadable'
+  );
+  eq(
+    '…while a READ copy that lacks the lines is stranded',
+    examineRow('x.js', 'BASE', 'BR', reader(DIV, { diff: () => ({ ok: true, text: DIFF2 }), show: () => ({ ok: true, text: 'other' }) })).verdict,
+    'stranded'
+  );
+  eq(
+    '…and a path main DELETED reads as empty without a show (a failing show is never called)',
+    examineRow('x.js', 'BASE', 'BR', reader({ base: ok('A'), main: ok(null), branch: ok('B') }, { diff: () => ({ ok: true, text: DIFF2 }), show: () => BAD_READ })).verdict,
+    'stranded'
+  );
+  eq('a failed branch diff is unreadable', examineRow('x.js', 'BASE', 'BR', reader(DIV, { diff: () => BAD_READ })).verdict, 'unreadable');
+  const T1 = tally([{ verdict: 'landed' }, { verdict: 'landed' }, { verdict: 'stranded' }, { verdict: 'unreadable' }, { verdict: 'landed-with-evidence' }]);
+  eq('the population reconciles: every bucket sums to paths', T1.landed.length + T1.landedWithEvidence.length + T1.stranded.length + T1.diverged.length + T1.unreadable.length, T1.paths);
+  eq('an unreadable row exits 2, ahead of a stranded one', T1.exit, 2);
+  eq('stranded alone exits 1', tally([{ verdict: 'stranded' }, { verdict: 'landed' }]).exit, 1);
+  eq('all landed exits 0', tally([{ verdict: 'landed' }]).exit, 0);
+  eq('gh’s own "no pull requests found" is NO PR', ghSaysNoPr('no pull requests found for branch "claude/x"'), true);
+  eq('an auth failure is NOT "no PR" — it is could-not-determine', ghSaysNoPr('gh: To get started with GitHub CLI, please run: gh auth login'), false);
+  eq('a missing gh binary is NOT "no PR"', ghSaysNoPr('spawnSync gh ENOENT'), false);
   console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
   process.exit(fail ? 1 : 0);
 }
@@ -307,56 +442,99 @@ if (IS_MAIN && !has('--selftest')) {
     mergedAt = prMergedAt;
   if (prNum == null) {
     try {
-      const j = JSON.parse(execFileSync('gh', ['pr', 'view', branch, '--json', 'state,mergedAt'], { encoding: 'utf8' }));
+      const j = JSON.parse(execFileSync('gh', ['pr', 'view', branch, '--json', 'state,mergedAt'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
       state = j.state;
       mergedAt = j.mergedAt;
-    } catch (_) {
-      /* no PR, or no gh — handled below */
+    } catch (e) {
+      const err = String((e && e.stderr) || (e && e.message) || e);
+      if (!ghSaysNoPr(err)) {
+        console.error(`✗ could not read the PR state of ${branch} from gh — ${err.trim().split('\n')[0]}`);
+        console.error('  Nothing was compared. Is gh installed and authenticated? Or pass --pr <N>.');
+        process.exit(2);
+      }
+      state = 'NO-PR';
     }
   }
   const shown = prLabel || branch;
+  if (!state) {
+    console.error(`✗ ${shown}: gh answered with no PR state — could not determine whether it merged. Nothing was compared.`);
+    process.exit(2);
+  }
   if (state !== 'MERGED') {
-    console.log(`\n▸ ${shown}: PR state ${state || 'UNKNOWN'} — nothing to check.`);
+    console.log(`\n▸ ${shown}: PR state ${state} — nothing to check.`);
     console.log('  Content missing from main is EXPECTED on an unmerged branch. This tool answers');
     console.log('  "did the merge carry everything", which only has an answer after a merge.');
     process.exit(0);
   }
-  git(['fetch', '-q', 'origin', 'main']);
+  const fetched = gitRun(['fetch', '-q', 'origin', 'main']);
+  if (!fetched.ok) {
+    console.error('✗ could not fetch origin/main — ' + fetched.err);
+    console.error('  A stale origin/main would answer for a main that has since moved. Nothing was compared.');
+    process.exit(2);
+  }
   const base = git(['merge-base', 'origin/main', branch], null);
   if (!base) {
     console.error('✗ no merge-base between origin/main and ' + branch + ' — refusing to guess.');
     process.exit(2);
   }
 
-  const paths = (git(['diff', '--name-only', base, branch], '') || '').split('\n').filter(Boolean);
-  const rows = paths.map((p) => ({
-    path: p,
-    verdict: classifyPath({ base: blob(base, p), main: blob('origin/main', p), branch: blob(branch, p) })
-  }));
-  for (const r of rows) {
-    if (r.verdict !== 'diverged') continue;
-    const lines = distinctiveAdded(git(['diff', base, branch, '--', r.path], ''));
-    const ref = refineDiverged(lines, git(['show', `origin/main:${r.path}`], ''));
-    r.verdict = ref.verdict;
-    r.reason = ref.reason;
-    if (ref.absent) r.absent = ref.absent;
+  const listed = gitRun(['diff', '--name-only', base, branch]);
+  if (!listed.ok) {
+    console.error('✗ could not list the paths ' + branch + ' touched since ' + base.slice(0, 9) + ' — ' + listed.err);
+    console.error('  Nothing was compared; an empty list here would have read as "every touched path is on main".');
+    process.exit(2);
   }
-  const stranded = rows.filter((r) => r.verdict === 'stranded');
-  const landedEv = rows.filter((r) => r.verdict === 'landed-with-evidence');
-  const diverged = rows.filter((r) => r.verdict === 'diverged');
+  const paths = listed.out.split('\n').filter(Boolean);
+  const read = {
+    blob: blobOf,
+    show: showOf,
+    diff: (p) => {
+      const r = gitRun(['diff', base, branch, '--', p]);
+      return r.ok ? { ok: true, text: r.out } : { ok: false, err: r.err };
+    }
+  };
+  const rows = paths.map((p) => examineRow(p, base, branch, read));
+  const T = tally(rows);
+  const stranded = T.stranded,
+    landedEv = T.landedWithEvidence,
+    diverged = T.diverged,
+    unreadable = T.unreadable;
 
   /* THE DIAGNOSTIC, printed beside the verdict and never as it. A positive value means the branch was
      pushed after its PR merged, which is the MECHANISM of the failure — but it is not the failure,
      and the two disagree in both directions: a post-merge push that changed nothing is harmless, and
      a pre-merge push can still be excluded if the PR merged an older SHA. Reported so the content
      verdict has a plausible cause attached; the content verdict stands on its own. */
-  const delta = pushedAfterMergeSec(git(['log', '-1', '--format=%ct', branch], null), mergedAt);
+  const headSec = git(['log', '-1', '--format=%ct', branch], null);
+  const delta = pushedAfterMergeSec(headSec, mergedAt);
+  // §∅ — an absent diagnostic says WHY it is absent, so "no post-merge push" never stands in for it
+  const deltaWhy = delta != null ? null : headSec == null ? 'head-commit-time-unreadable' : 'mergedAt-unparseable';
 
   if (has('--json')) {
-    console.log(JSON.stringify({ branch, base, mergedAt, pushedAfterMergeSec: delta, paths: paths.length, stranded, diverged, landedWithEvidence: landedEv }, null, 2));
+    console.log(
+      JSON.stringify(
+        {
+          branch,
+          base,
+          mergedAt,
+          pushedAfterMergeSec: delta,
+          pushedAfterMergeReason: deltaWhy,
+          paths: paths.length,
+          landed: T.landed.length,
+          stranded,
+          diverged,
+          landedWithEvidence: landedEv,
+          unreadable
+        },
+        null,
+        2
+      )
+    );
   } else {
     console.log(`\n▸ ${branch} vs origin/main · ${paths.length} path(s) touched since ${base.slice(0, 9)}`);
-    if (delta != null) {
+    console.log(`  landed ${T.landed.length} · landed by probe ${landedEv.length} · stranded ${stranded.length} · diverged ${diverged.length} · unreadable ${unreadable.length}`);
+    if (delta == null) console.log('  push time vs merge: not computed (' + deltaWhy + ')');
+    else {
       const mins = Math.round(delta / 60);
       console.log(`  head was pushed ${mins >= 0 ? mins + ' min AFTER' : -mins + ' min before'} the merge at ${mergedAt}` + (delta > 0 ? '  ← the mechanism' : ''));
     }
@@ -376,7 +554,12 @@ if (IS_MAIN && !has('--selftest')) {
       console.log(`\n  ? ${diverged.length} DIVERGED — main holds a THIRD version. Not a verdict; look:`);
       for (const r of diverged) console.log('      ' + r.path + '  — ' + (r.reason || '') + (r.absent ? '\n          missing: ' + r.absent.join(' | ') : ''));
     }
-    if (!stranded.length && !diverged.length) console.log('  ✓ every touched path is on main');
+    if (unreadable.length) {
+      console.log(`\n  ⊘ ${unreadable.length} UNREADABLE — a read failed, so these rows hold no verdict:`);
+      for (const r of unreadable) console.log('      ' + r.path + '  — ' + r.reason);
+    }
+    if (!paths.length) console.log('  ∅ the branch touched no path since the merge-base — nothing to compare');
+    else if (!stranded.length && !diverged.length && !unreadable.length) console.log(`  ✓ every touched path is on main (${paths.length} of ${paths.length})`);
   }
-  process.exit(stranded.length ? 1 : 0);
+  process.exit(T.exit);
 }
