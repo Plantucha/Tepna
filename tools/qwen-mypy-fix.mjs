@@ -177,6 +177,21 @@ export function laneVerdict({ triaged, accepted }) {
   return { decided: true, rate, retire: rate < 0.3, reason: `${(rate * 100).toFixed(0)} % accepted over ${triaged} triaged` };
 }
 
+/** The band's two terms from ONE population: every journalled error, this cycle's included. Before
+ *  HXT-7 the numerator was this cycle's count over the lifetime journal (Shrike 637 F2). */
+export function bandCounts(journal) {
+  let accepted = 0;
+  for (const r of journal.values()) if (r.outcome === 'PROPOSED') accepted++;
+  return { triaged: journal.size, accepted };
+}
+
+/** What a mypy log says. Error lines are `errors`; no error line and a `Success:` line is `clean`;
+ *  neither is `unreadable` — a traceback or a killed gate's partial output (Shrike 637 F1). */
+export function logState(raw, errs) {
+  if (errs.length) return 'errors';
+  return /^Success: no issues found/m.test(raw) ? 'clean' : 'unreadable';
+}
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const OLLAMA = 'http://127.0.0.1:11434';
@@ -366,6 +381,19 @@ function selftest() {
   ck('band: 29 % over 30 retires the lane', laneVerdict({ triaged: 30, accepted: 8 }).retire, true);
   ck('band: 30 % exactly does NOT retire it (the band is `< 30 %`)', laneVerdict({ triaged: 30, accepted: 9 }).retire, false);
 
+  // Shrike 637 F1: a log with no error line and no Success line is unreadable, never clean.
+  ck('a log with error lines reads as errors', logState('x.py:1: error: y  [attr-defined]', parseMypy('x.py:1: error: y  [attr-defined]')), 'errors');
+  ck('a Success line with no error reads as clean', logState('Success: no issues found in 40 source files\n', []), 'clean');
+  ck('a traceback with no Success line is unreadable', logState('Traceback (most recent call last):\n  File "mypy"\nKeyError: 1\n', []), 'unreadable');
+  ck('a Success phrase inside another line does not count', logState('note: Success: no issues found\n', []), 'unreadable');
+  // Shrike 637 F2: both band terms come from one journal.
+  const jr = new Map();
+  for (let i = 0; i < 100; i++) jr.set(`k${i}`, { outcome: i < 40 ? 'PROPOSED' : 'AUTO-REJECTED' });
+  ck('the band counts PROPOSED over the whole journal', bandCounts(jr), { triaged: 100, accepted: 40 });
+  jr.set('k100', { outcome: 'PROPOSED' });
+  ck('one more acceptance keeps the lane at 40 %, never 1 %', [laneVerdict(bandCounts(jr)).retire, bandCounts(jr).accepted], [false, 41]);
+  ck('a REAL-BUG entry counts as triaged, not accepted', bandCounts(new Map([['a', { outcome: 'REAL-BUG' }]])), { triaged: 1, accepted: 0 });
+
   console.log(`\nqwen-mypy-fix selftest: ${pass} passed, ${fail} failed`);
   return fail === 0 ? 0 : 1;
 }
@@ -386,6 +414,8 @@ async function generate(errs, limit, showRaw) {
   let rejected = 0;
   let realbug = 0;
   let shown = 0;
+  const cycle = new Map();
+  let stopped = null;
   for (const e of todo) {
     const abs = e.file.startsWith('capture-host/') ? join(ROOT, e.file) : join(ROOT, 'capture-host', e.file);
     if (!existsSync(abs)) {
@@ -399,6 +429,7 @@ async function generate(errs, limit, showRaw) {
       raw = await askModel(buildPrompt(e, before));
     } catch (err) {
       console.error(`  ollama failed on ${e.file}:${e.line} - ${err.message}. NOT journalled: an unanswered error is not a rejected proposal.`);
+      stopped = err.message;
       break; // the model is down; stop rather than burn the queue into a wall of false rejections
     }
     /* THE FIRST FEW REPLIES ARE THEMSELVES A PLANT - print them RAW before trusting the parse. A
@@ -422,12 +453,17 @@ async function generate(errs, limit, showRaw) {
       console.log(`  ${verdict.ok ? '.' : 'x'} ${e.file}:${e.line} [${e.code}] ${verdict.ok ? 'proposal awaiting human triage' : verdict.reasons[0]}`);
     }
     appendFileSync(jpath, `${JSON.stringify(rec)}\n`);
+    cycle.set(rec.key, rec);
   }
-  const done = journal.size + accepted + rejected + realbug;
   console.log(`\nthis cycle: ${accepted} proposed - ${rejected} auto-rejected - ${realbug} real-bug routed`);
-  console.log(`band: ${laneVerdict({ triaged: done, accepted }).reason}`);
+  console.log(`band: ${laneVerdict(bandCounts(new Map([...journal, ...cycle]))).reason}`);
   console.log('These are PROPOSALS. None is applied; a human reads each, and nothing lands without a green capture-host/check.sh.');
   console.log(`journal: ${jpath}`);
+  if (stopped) {
+    // A stopped cycle is not a completed one: a sweep driver reads the exit code (Shrike 637 F3).
+    console.error(`stopped: the model stopped answering after ${cycle.size} of ${todo.length} asked (${stopped})`);
+    return 1;
+  }
   return 0;
 }
 
@@ -466,7 +502,11 @@ async function main(argv) {
   const errs = parseMypy(raw);
   const mine = errs.filter(isMechanical);
   console.log(`mypy errors: ${errs.length} · this lane's classes: ${mine.length} · session lane's: ${errs.length - mine.length}`);
-  if (!errs.length) console.error('⚠  zero errors parsed — check the log format before reading this as a clean tree.');
+  if (logState(raw, errs) === 'unreadable') {
+    console.error(`refusing: ${logPath} holds no error line and no "Success: no issues found" line.`);
+    console.error('That is a log mypy did not finish (a traceback, an import error, a killed gate), not a clean tree.');
+    return 2;
+  }
   const lim = argv.indexOf('--limit');
   const n = lim >= 0 ? +argv[lim + 1] : mine.length;
   if (has('--generate')) return generate(mine, n, has('--raw'));

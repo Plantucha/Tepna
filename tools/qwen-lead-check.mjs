@@ -37,8 +37,9 @@
  *   node tools/qwen-lead-check.mjs --selftest
  *   node tools/qwen-lead-check.mjs --verdict-sample
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,9 +78,13 @@ export const LENSES = {
 
 /* Pure: decide one lead. `src` supplies text; every git read is injected so the selftest needs no repo. */
 export function checkLead(lead, src) {
+  if (!lead || typeof lead !== 'object') return 'malformed';
   const lens = LENSES[lead.lens];
   if (!lens || typeof lead.file !== 'string' || !Number.isInteger(lead.line) || typeof lead.quote !== 'string') return 'malformed';
+  /* fileAt gives the text, null when git says the ref or path does not exist, or { error } when git
+     failed. A failed read decides nothing about the lead, so it drops as `unreadable` (Shrike 635 S1). */
   const atRef = src.fileAt(lead.ref, lead.file);
+  if (isReadError(atRef)) return 'unreadable';
   if (atRef == null) return 'ref-or-file';
   const q = lead.quote.trim();
   const lines = atRef.split('\n');
@@ -90,56 +95,86 @@ export function checkLead(lead, src) {
   if (!near) return 'quote-mismatch';
   if (COMMENT_RE.test(q)) return 'comment';
   if (lead.lens === 'absence' && GUARD_RE.test(q)) return 'guarded';
+  if (!src.mainRef) return 'unreadable';
   const cur = src.fileAt(src.mainRef, lead.file);
+  if (isReadError(cur)) return 'unreadable';
   if (cur == null || !cur.split('\n').some((l) => l.trim() === q && lens.re.test(l))) return 'stale';
   if (src.residue.includes(`${lead.file}:${lead.line}`)) return 'residue';
   if (src.judged?.has(`${lead.file}\t${q}`)) return 'judged';
   return null;
 }
 
+const isReadError = (v) => v != null && typeof v === 'object' && 'error' in v;
+
+/* A torn line is an unread line, not a checked lead: it counts as `torn`, outside the population. */
 export function checkLeads(leads, src) {
   const kept = [];
   const dropped = {};
+  let torn = 0;
   for (const lead of leads) {
+    if (lead && typeof lead === 'object' && 'malformedLine' in lead) {
+      torn++;
+      continue;
+    }
     const why = checkLead(lead, src);
     if (why)
       dropped[why] = (dropped[why] || 0) + 1; // absence-ok: a count of dropped leads; a reason not yet seen counts from 0
     else kept.push(lead);
   }
-  return { kept, dropped };
+  return { kept, dropped, torn };
 }
 
-export function verdictFor(label, leads, { kept, dropped }, commit = '') {
-  const excluded = leads.length - kept.length;
+export function verdictFor(label, leads, { kept, dropped, torn = 0 }, commit = '') {
+  const eligible = leads.length - torn;
+  const excluded = eligible - kept.length;
   const empty = leads.length === 0;
+  // Every line torn: the tool read no lead at all, so nothing was examined.
+  const noneRead = !empty && eligible === 0;
   /* Every lead dropped: the criterion's own population (the kept leads) is empty, so a PASS would be
      a pass over nothing. The filter did examine each lead, so this is UNKNOWN, not NOT_RUN (Tern batch 41). */
-  const allDropped = !empty && kept.length === 0;
+  const allDropped = eligible > 0 && kept.length === 0;
+  // A lead git could not read, or a line that did not parse, is a lead the filter did not decide.
+  const unread = 'unreadable' in dropped ? dropped.unreadable : 0;
+  const undecided = unread > 0 || torn > 0;
+  const notRun = empty || noneRead;
   return Verdict.make({
     gate: GATE,
-    status: empty ? 'NOT_RUN' : allDropped ? 'UNKNOWN' : 'PASS',
-    population: { checked: kept.length, eligible: leads.length, excluded },
+    status: notRun ? 'NOT_RUN' : allDropped || undecided ? 'UNKNOWN' : 'PASS',
+    population: { checked: kept.length, eligible, excluded },
     criterion: { name: 'quote_mismatch_leads_passed', threshold: 0, unit: 'leads', direction: 'lte' },
-    result: empty ? null : { kept: kept.length, dropped },
-    evidence: empty ? [] : [label, 'tools/qwen-lead-check.mjs'],
+    result: notRun ? null : { kept: kept.length, dropped, tornLines: torn },
+    evidence: notRun ? [] : [label, 'tools/qwen-lead-check.mjs'],
     reason: empty
       ? 'the leads file held no lead'
-      : allDropped
-        ? `every lead was dropped before the check (${Object.entries(dropped)
-            .map(([k, n]) => `${k} ${n}`)
-            .join(', ')}), so no lead was left to judge`
-        : null,
+      : noneRead
+        ? `every line of the leads file failed to parse (${torn} torn), so no lead was read`
+        : allDropped
+          ? `every lead was dropped before the check (${Object.entries(dropped)
+              .map(([k, n]) => `${k} ${n}`)
+              .join(', ')}${torn ? `; ${torn} line(s) torn` : ''}), so no lead was left to judge`
+          : undecided
+            ? `${unread} lead(s) failed their git read and ${torn} line(s) did not parse, so the filter did not decide them`
+            : null,
     producedBy: /^[0-9a-f]{7,40}$/.test(commit)
       ? { tool: 'tools/qwen-lead-check.mjs', commit }
       : { tool: 'tools/qwen-lead-check.mjs', commit: null, commitReason: 'the tool did not run in a checkout' }
   });
 }
 
-function gitText(args) {
+/* `{ ok: true, text }`, or `{ ok: false, absent, error }`. `absent` is true only when git itself says
+   the ref or the path does not exist; every other failure is an error the caller must not read as
+   an absence (Shrike 635 S1). */
+const GIT_ABSENT_RE = /does not exist in|exists on disk, but not in|invalid object name|bad revision|unknown revision/;
+export function gitClassify(err) {
+  const stderr = String(err?.stderr ?? '').trim();
+  const first = stderr.split('\n')[0] || err?.code || `git exited ${err?.status ?? 'abnormally'} with no message`;
+  return { ok: false, absent: GIT_ABSENT_RE.test(stderr), error: first };
+}
+function gitRead(args) {
   try {
-    return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    return null;
+    return { ok: true, text: execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] }) };
+  } catch (err) {
+    return gitClassify(err);
   }
 }
 
@@ -157,28 +192,42 @@ export function judgedKeys(texts) {
   return keys;
 }
 
-/* Shrike's verify tables, read from the outbox. An absent outbox gives an empty set: rule 7 then drops nothing. */
-export function outboxTexts(dir = OUTBOX) {
+/* Shrike's verify tables, read from the outbox. An absent outbox gives an empty set: rule 7 then drops
+   nothing. Any other failure is `unreadable`, with its code, so the caller can print the abstention. */
+export function outboxRead(dir = OUTBOX) {
   try {
-    return readdirSync(dir)
+    const texts = readdirSync(dir)
       .filter((f) => /FEEDER-verify-leads-.*\.md$/.test(f))
       .map((f) => readFileSync(join(dir, f), 'utf8'));
-  } catch {
-    return [];
+    return { state: 'read', texts };
+  } catch (err) {
+    if (err.code === 'ENOENT') return { state: 'absent', texts: [] };
+    return { state: 'unreadable', texts: [], error: err.code ?? err.message };
   }
 }
+export const outboxTexts = (dir = OUTBOX) => outboxRead(dir).texts;
 
 export function repoSource() {
   const cache = new Map();
-  const mainRef = (gitText(['rev-parse', 'origin/main']) || '').trim();
+  const head = gitRead(['rev-parse', 'origin/main']);
+  const residue = gitRead(['show', 'origin/main:briefs/RESIDUE.md']);
+  const outbox = outboxRead();
+  const abstained = [];
+  if (!head.ok) abstained.push(`origin/main did not resolve (${head.error}), so no lead can be checked against it`);
+  if (!residue.ok) abstained.push(`rule 6 examined nothing: RESIDUE.md did not read (${residue.error})`);
+  if (outbox.state === 'unreadable') abstained.push(`rule 7 examined nothing: the outbox did not read (${outbox.error})`);
   return {
-    mainRef,
-    residue: gitText(['show', 'origin/main:briefs/RESIDUE.md']) || '',
-    judged: judgedKeys(outboxTexts()),
+    mainRef: head.ok ? head.text.trim() : '',
+    residue: residue.ok ? residue.text : '',
+    judged: judgedKeys(outbox.texts),
+    abstained,
     fileAt(ref, file) {
       if (!/^[0-9a-f]{7,40}$/.test(String(ref)) || /(^|\/)\.\.(\/|$)/.test(file)) return null;
       const k = `${ref}:${file}`;
-      if (!cache.has(k)) cache.set(k, gitText(['show', k]));
+      if (!cache.has(k)) {
+        const r = gitRead(['show', k]);
+        cache.set(k, r.ok ? r.text : r.absent ? null : { error: r.error });
+      }
       return cache.get(k);
     }
   };
@@ -192,7 +241,7 @@ export function readLeads(path) {
       try {
         return JSON.parse(l);
       } catch {
-        return {};
+        return { malformedLine: l };
       }
     });
 }
@@ -246,6 +295,63 @@ function selftest() {
   ck('judgedKeys unescapes a table pipe', [...judgedKeys(['| 2 | `y.js:9` | **CONFIRMED (drafted)** | `a = b \\|\\| 0;` |'])], ['y.js\ta = b || 0;']); // absence-ok: selftest fixture text, the lens bait
   ck('judgedKeys skips a row with no verdict', judgedKeys(['| 2 | `y.js:9` | open | `a` |']).size, 0);
   ck('an absent outbox gives no text', outboxTexts('/nonexistent-outbox-dir'), []);
+  // Shrike 635 F2: a path that is not a directory reads as unreadable, never as an absent outbox.
+  ck('an outbox path that is a file is unreadable with its code', [outboxRead(fileURLToPath(import.meta.url)).state, outboxRead(fileURLToPath(import.meta.url)).error], ['unreadable', 'ENOTDIR']);
+  ck('an absent outbox reads as absent', outboxRead('/nonexistent-outbox-dir').state, 'absent');
+  // Shrike 635 S1: a git failure is `unreadable`, never `stale` or `ref-or-file`.
+  const filesE = { ...files, 'bbbbbbb:x-dsp.js': { error: 'fatal: unable to read tree' } };
+  const srcE = { ...src, fileAt: (r, f) => filesE[`${r}:${f}`] ?? null };
+  ck('a failed origin/main read drops as unreadable, not stale', checkLead({ ...base, line: 3, quote: 'const hr = row.hr ?? 0;' }, srcE), 'unreadable'); // absence-ok: selftest fixture text, the lens bait
+  const srcF = { ...src, fileAt: (r, f) => (r === 'aaaaaaa' ? { error: 'fatal: object corrupt' } : (files[`${r}:${f}`] ?? null)) };
+  ck('a failed read at the lead ref drops as unreadable, not ref-or-file', checkLead({ ...base, line: 3, quote: 'const hr = row.hr ?? 0;' }, srcF), 'unreadable'); // absence-ok: selftest fixture text, the lens bait
+  ck('an unresolved origin/main drops as unreadable', checkLead({ ...base, line: 3, quote: 'const hr = row.hr ?? 0;' }, { ...src, mainRef: '' }), 'unreadable'); // absence-ok: selftest fixture text, the lens bait
+  ck('gitClassify reads a missing path as absent', gitClassify({ stderr: "fatal: path 'x.js' does not exist in 'abc1234'\n", status: 128 }), {
+    ok: false,
+    absent: true,
+    error: "fatal: path 'x.js' does not exist in 'abc1234'"
+  });
+  ck('gitClassify reads any other failure as an error', gitClassify({ stderr: 'fatal: unable to read tree abc\nmore', status: 128 }), {
+    ok: false,
+    absent: false,
+    error: 'fatal: unable to read tree abc'
+  });
+  ck('gitClassify names a failure with no stderr', gitClassify({ status: 129 }).error, 'git exited 129 with no message');
+  ck('gitClassify names a spawn failure by its code', gitClassify({ code: 'ENOENT' }).error, 'ENOENT');
+  {
+    const filesM = { ...filesE, 'aaaaaaa:y-dsp.js': OLD, 'bbbbbbb:y-dsp.js': OLD };
+    const srcM = { ...src, residue: '', fileAt: (r, f) => filesM[`${r}:${f}`] ?? null };
+    const two = [
+      { ...base, file: 'y-dsp.js', line: 3, quote: 'const hr = row.hr ?? 0;' },
+      { ...base, line: 3, quote: 'const hr = row.hr ?? 0;' }
+    ]; // absence-ok: selftest fixture text, the lens bait
+    const rr = checkLeads(two, srcM);
+    const vu = verdictFor('u', two, rr, 'abc1234');
+    ck(
+      'an unreadable lead makes the verdict UNKNOWN with a reason',
+      [vu.status, vu.population, rr.dropped, /git read/.test(vu.reason), Verdict.validate(vu).ok],
+      ['UNKNOWN', { checked: 1, eligible: 2, excluded: 1 }, { unreadable: 1 }, true, true]
+    );
+  }
+  // Shrike 635 F3: a torn line counts outside the population, and a null lead is malformed, never a throw.
+  {
+    const tmp = mkdtempSync(join(tmpdir(), 'qlc-'));
+    const lp = join(tmp, 'leads.jsonl');
+    writeFileSync(lp, `${JSON.stringify(leads[0])}\n{"lens":"abs\nnull\n`);
+    const read = readLeads(lp);
+    rmSync(tmp, { recursive: true, force: true });
+    ck('readLeads carries a torn line as malformedLine', [read.length, read[1], read[2]], [3, { malformedLine: '{"lens":"abs' }, null]);
+    const rt = checkLeads(read, src);
+    ck('checkLeads counts the torn line apart and the null lead as malformed', [rt.torn, rt.kept.length, rt.dropped], [1, 1, { malformed: 1 }]);
+    const vt = verdictFor('t', read, rt, 'abc1234');
+    ck(
+      'a torn line stays outside eligible and makes the verdict UNKNOWN',
+      [vt.status, vt.population, vt.result.tornLines, Verdict.validate(vt).ok],
+      ['UNKNOWN', { checked: 1, eligible: 2, excluded: 1 }, 1, true]
+    );
+    const vn = verdictFor('n', [{ malformedLine: 'x' }], { kept: [], dropped: {}, torn: 1 }, 'abc1234');
+    ck('a file of torn lines only is NOT_RUN with result null', [vn.status, vn.result, /torn/.test(vn.reason), Verdict.validate(vn).ok], ['NOT_RUN', null, true, true]);
+    ck('a clean run stays PASS with tornLines 0', [v.status, v.result.tornLines], ['PASS', 0]);
+  }
   ck('absence grep sees ?? 0 and not ?? 0.5', [LENSES.absence.re.test('x ?? 0;'), LENSES.absence.re.test('x ?? 0.5;')], [true, false]);
   ck('clock grep skips toLocaleString with timeZone', [LENSES.clock.re.test("d.toLocaleString('en', { timeZone: 'UTC' })"), LENSES.clock.re.test('d.toLocaleString()')], [false, true]);
   console.log(fail === 0 ? `all ${ok} selftests passed` : `${ok} passed, ${fail} failed`);
@@ -268,10 +374,12 @@ if (isCliEntry(import.meta.url)) {
     }
     const leads = readLeads(path);
     const src = repoSource();
+    for (const a of src.abstained) console.error(`⚠ qwen-lead-check: ${a}`);
     const res = checkLeads(leads, src);
     const oi = argv.indexOf('--out');
     if (oi >= 0) writeFileSync(argv[oi + 1], res.kept.map((l) => JSON.stringify(l)).join('\n') + (res.kept.length ? '\n' : ''));
-    const commit = (gitText(['rev-parse', '--short=9', 'HEAD']) || '').trim();
+    const sha = gitRead(['rev-parse', '--short=9', 'HEAD']);
+    const commit = sha.ok ? sha.text.trim() : '';
     const v = verdictFor(path, leads, res, commit);
     const chk = Verdict.validate(v);
     if (!chk.ok) {

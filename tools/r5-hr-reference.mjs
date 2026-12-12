@@ -37,22 +37,37 @@
  *   already carries a `Pulse.1s` lane, currently all −1: the "no oximeter connected" sentinel.)
  *
  * WHAT THIS TOOL DOES SALVAGE — bias. The hat has NO bias term at all, so bias is information it does
- * not encode, and measuring it against the ECG is NOT circular. It finds one: OxyDex under-reads by
- * ≈0.36 bpm, and it survives artifact gating. Every σ the fleet publishes is blind to it.
+ * not encode, and measuring it against the ECG is NOT circular. The 2026-07-12 run on 17 nights read
+ * OxyDex as ≈0.36 bpm low (R5-HR-TRIPLET-FOLLOWUPS reads that as an estimator confound). That run's
+ * gate dropped only a HIGH corner. On the 127 complete nights of 2026-12-12, under the two-sided gate,
+ * the gated OxyDex bias is +0.008 bpm and the PPG bias −0.004 bpm. Every σ the fleet publishes is
+ * blind to bias either way. The tool prints the numbers and claims no direction in advance.
+ *
+ * A night that lacks a corner is skipped under a named cause (58 of 185 on 2026-12-12); before HXT-7
+ * the first such night threw ENOENT and nothing printed.
  *
  * Read-only against uploads/trio/. No bundle, no ledger, no manifestHash move.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry } from './argv-guard.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TRIO = `${REPO}/uploads/trio`;
+export const CORNERS = ['ECGDex', 'PpgDex', 'OxyDex'];
+export const GATE_BPM = 10;
 
-const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
-const sd = (a) => {
+// Below two samples a spread does not exist, and over no samples a mean does not exist: both are null.
+export const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
+const vr = (a) => {
+  if (a.length < 2) return null;
   const m = mean(a);
-  return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1));
+  return a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1);
+};
+export const sd = (a) => {
+  const v = vr(a);
+  return v == null ? null : Math.sqrt(v);
 };
 const pearson = (x, y) => {
   const n = x.length,
@@ -71,16 +86,13 @@ const pearson = (x, y) => {
   return sx > 0 && sy > 0 ? sxy / Math.sqrt(sx * sy) : null;
 };
 // TCH: σ_A² = [var(A−B) + var(A−C) − var(B−C)] / 2   (the classic ρ=0 solve the fleet ships)
-const vr = (a) => {
-  const m = mean(a);
-  return a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1);
-};
-function tch(E, P, O) {
+export function tch(E, P, O) {
   const d = (X, Y) => X.map((v, i) => v - Y[i]);
   const vEP = vr(d(E, P)),
     vEO = vr(d(E, O)),
     vPO = vr(d(P, O));
   const s = (a, b, c) => {
+    if (a == null || b == null || c == null) return null;
     const v = (a + b - c) / 2;
     return v > 0 ? Math.sqrt(v) : null;
   };
@@ -88,60 +100,125 @@ function tch(E, P, O) {
 }
 
 /* ── load the committed corpus, aligned on the 5-min epoch grid ── */
-const load = (n, node) => {
-  const j = JSON.parse(readFileSync(`${TRIO}/${n}/${node}_${n}.node-export.json`, 'utf8'));
+// One corner's epochs keyed by 5-min slot. An epoch with no hr stays out. An epoch with no finite key
+// stays out and counts as unkeyed. An epoch on a key already held replaces it and counts as collapsed.
+export function epochMap(j) {
   const m = new Map();
-  for (const e of (j.timeseries || {}).epochs || []) if (e.hr != null) m.set(e.tMin ?? Math.round(e.tMs / 300000) * 5, e.hr);
-  return m;
-};
-const E = [],
-  P = [],
-  O = [],
-  NIGHT = [];
-for (const n of readdirSync(TRIO).sort()) {
-  const e = load(n, 'ECGDex'),
-    p = load(n, 'PpgDex'),
-    o = load(n, 'OxyDex');
-  for (const k of [...e.keys()].filter((k) => p.has(k) && o.has(k)).sort((a, b) => a - b)) {
-    E.push(e.get(k));
-    P.push(p.get(k));
-    O.push(o.get(k));
-    NIGHT.push(n);
+  let collapsed = 0,
+    unkeyed = 0;
+  for (const e of (j.timeseries || {}).epochs || []) {
+    if (e.hr == null) continue;
+    const k = e.tMin ?? Math.round(e.tMs / 300000) * 5;
+    if (!Number.isFinite(k)) {
+      unkeyed++;
+      continue;
+    }
+    if (m.has(k)) collapsed++;
+    m.set(k, e.hr);
   }
+  return { m, collapsed, unkeyed };
 }
-// the #36 artifact gate: drop an epoch where ONE corner disagrees with BOTH others by >10 bpm
-const keep = E.map((_, i) => {
-  const e = E[i],
-    p = P[i],
-    o = O[i];
-  return !(e - Math.max(p, o) > 10 || p - Math.max(e, o) > 10 || o - Math.max(e, p) > 10);
-});
 
-function run(label, idx) {
-  const e = idx.map((i) => E[i]),
-    p = idx.map((i) => P[i]),
-    o = idx.map((i) => O[i]);
+// One night: all three corners, or a named cause. A night that lacks a corner is skipped, never a crash.
+export function loadNight(dir, n, read = readFileSync) {
+  const maps = {};
+  const absent = [];
+  for (const c of CORNERS) {
+    let text;
+    try {
+      text = read(`${dir}/${n}/${c}_${n}.node-export.json`, 'utf8');
+    } catch (err) {
+      if (err.code === 'ENOENT') {
+        absent.push(c);
+        continue;
+      }
+      return { n, cause: 'unreadable export', detail: `${c}: ${err.code ?? err.message}` };
+    }
+    try {
+      maps[c] = epochMap(JSON.parse(text));
+    } catch (err) {
+      return { n, cause: 'unparseable export', detail: `${c}: ${err.message}` };
+    }
+  }
+  if (absent.length) return { n, cause: 'absent corner', detail: absent.join(', ') };
+  return { n, maps };
+}
+
+// A night is a directory under uploads/trio/. A file there (a batch ledger) is not a night.
+export const nightDirs = (entries) =>
+  entries
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort();
+
+export function align(nights) {
+  const E = [],
+    P = [],
+    O = [],
+    NIGHT = [];
+  const skipped = {};
+  let collapsed = 0,
+    unkeyed = 0,
+    complete = 0;
+  for (const r of nights) {
+    if (!r.maps) {
+      skipped[r.cause] = r.cause in skipped ? skipped[r.cause] + 1 : 1;
+      continue;
+    }
+    complete++;
+    const { ECGDex: e, PpgDex: p, OxyDex: o } = r.maps;
+    collapsed += e.collapsed + p.collapsed + o.collapsed;
+    unkeyed += e.unkeyed + p.unkeyed + o.unkeyed;
+    for (const k of [...e.m.keys()].filter((k) => p.m.has(k) && o.m.has(k)).sort((a, b) => a - b)) {
+      E.push(e.m.get(k));
+      P.push(p.m.get(k));
+      O.push(o.m.get(k));
+      NIGHT.push(r.n);
+    }
+  }
+  return { E, P, O, NIGHT, skipped, collapsed, unkeyed, complete };
+}
+
+// the #36 artifact gate: drop an epoch where ONE corner disagrees with BOTH others by >10 bpm, on
+// EITHER side. Before HXT-7 only the high side dropped, so a low outlier stayed in (Shrike 638 F1).
+export function keepEpoch(e, p, o, bpm = GATE_BPM) {
+  const out = (x, a, b) => x - Math.max(a, b) > bpm || Math.min(a, b) - x > bpm;
+  return !(out(e, p, o) || out(p, e, o) || out(o, e, p));
+}
+
+const fx = (x, d) => (x == null ? '—' : x.toFixed(d));
+const sg = (x, d) => (x == null ? '—' : `${x >= 0 ? '+' : ''}${x.toFixed(d)}`);
+const pct = (a, b) => (a == null || b == null || a === 0 ? '—' : `${(((b - a) / a) * 100).toFixed(0)}%`);
+// What the gate did to a bias, read off the two numbers, never asserted in advance.
+export const gateEffect = (a, b) => (a == null || b == null ? 'no bias to compare' : Math.abs(b) < Math.abs(a) ? 'the gate shrinks it' : 'the gate does not shrink it');
+
+export function stats(data, idx) {
+  const e = idx.map((i) => data.E[i]),
+    p = idx.map((i) => data.P[i]),
+    o = idx.map((i) => data.O[i]);
   const errP = p.map((v, i) => v - e[i]); // PPG error vs the chest-ECG reference
   const errO = o.map((v, i) => v - e[i]); // OxyDex error vs the chest-ECG reference
-  const t = tch(e, p, o);
+  const nights = [...new Set(idx.map((i) => data.NIGHT[i]))].sort();
+  return { n: idx.length, nights, biasP: mean(errP), biasO: mean(errO), sP: sd(errP), sO: sd(errO), tch: tch(e, p, o), rho: pearson(errP, errO) };
+}
 
-  console.log(`\n════ ${label}  (n = ${idx.length} epochs, ${new Set(idx.map((i) => NIGHT[i])).size} nights) ════`);
+function report(label, s) {
+  const t = s.tch;
+  const span = s.nights.length ? `${s.nights[0]} → ${s.nights[s.nights.length - 1]}` : 'no night';
+  console.log(`\n════ ${label}  (n = ${s.n} epochs, ${s.nights.length} nights, ${span}) ════`);
 
   console.log('\n  A · BIAS vs the chest-ECG reference — TCH is BLIND to this by construction');
   console.log('     corner    bias (bpm)   |   TCH reports (σ only)');
-  console.log(`     PpgDex   ${mean(errP) >= 0 ? '+' : ''}${mean(errP).toFixed(3)}        |   σ = ${t.ppg?.toFixed(2) ?? '—'}  (no bias term exists)`);
-  console.log(`     OxyDex   ${mean(errO) >= 0 ? '+' : ''}${mean(errO).toFixed(3)}        |   σ = ${t.oxy?.toFixed(2) ?? '—'}`);
+  console.log(`     PpgDex   ${sg(s.biasP, 3)}        |   σ = ${fx(t.ppg, 2)}  (no bias term exists)`);
+  console.log(`     OxyDex   ${sg(s.biasO, 3)}        |   σ = ${fx(t.oxy, 2)}`);
 
   console.log('\n  B · σ: measured-against-reference vs the reference-free TCH estimate');
   console.log('     corner    σ_measured = SD(X − ECG)      σ_TCH      note');
-  const sP = sd(errP),
-    sO = sd(errO);
-  console.log(`     PpgDex        ${sP.toFixed(2)}                    ${t.ppg?.toFixed(2) ?? '—'}       σ_measured = √(σ_PPG² + σ_ECG²) → an UPPER BOUND`);
-  console.log(`     OxyDex        ${sO.toFixed(2)}                    ${t.oxy?.toFixed(2) ?? '—'}       same`);
-  console.log(`     ECGDex         —  (it IS the reference — CIRCULAR)   ${t.ecg?.toFixed(2) ?? '—'}       UNVALIDATABLE here`);
+  console.log(`     PpgDex        ${fx(s.sP, 2)}                    ${fx(t.ppg, 2)}       σ_measured = √(σ_PPG² + σ_ECG²) → an UPPER BOUND`);
+  console.log(`     OxyDex        ${fx(s.sO, 2)}                    ${fx(t.oxy, 2)}       same`);
+  console.log(`     ECGDex         —  (it IS the reference — CIRCULAR)   ${fx(t.ecg, 2)}       UNVALIDATABLE here`);
 
   console.log('\n  C · INDEPENDENCE — ⚠️ THIS TEST IS VACUOUS ON THIS TRIPLET. It is printed to PROVE that.');
-  const rho = pearson(errP, errO);
   // The obvious correction: even under perfect independence, sharing −err_ECG induces
   //     ρ₀ = σ_E² / √((σ_P²+σ_E²)(σ_O²+σ_E²))
   // It does NOT work, because σ_E²(TCH) ≡ cov(e_P, e_O) — an ALGEBRAIC IDENTITY (see the header).
@@ -151,41 +228,141 @@ function run(label, idx) {
     sOt = t.oxy;
   let rho0 = null;
   if (sE != null && sPt != null && sOt != null) rho0 = (sE * sE) / Math.sqrt((sPt * sPt + sE * sE) * (sOt * sOt + sE * sE));
-  console.log(`     measured  ρ(err_PPG, err_OXY)                        = ${rho?.toFixed(6) ?? '—'}`);
-  console.log(`     null      ρ₀ from the shared reference alone         = ${rho0?.toFixed(6) ?? '—'}`);
-  if (rho != null && rho0 != null) {
-    console.log(`     excess    = ${(rho - rho0).toExponential(1)}  ← FLOATING-POINT ZERO, BY ALGEBRA, NOT BY DATA`);
+  console.log(`     measured  ρ(err_PPG, err_OXY)                        = ${fx(s.rho, 6)}`);
+  console.log(`     null      ρ₀ from the shared reference alone         = ${fx(rho0, 6)}`);
+  if (s.rho != null && rho0 != null) {
+    console.log(`     excess    = ${(s.rho - rho0).toExponential(1)}  ← FLOATING-POINT ZERO, BY ALGEBRA, NOT BY DATA`);
     console.log(`     ⇒ the test has EXACTLY ZERO POWER: it cannot detect dependence even if it is enormous.`);
     console.log(`       A hat cannot be validated using one of its OWN corners as the reference. An external`);
     console.log(`       Nth device is required — see the brief §4 (connect the ResMed oximeter).`);
   }
-  return { n: idx.length, biasP: mean(errP), biasO: mean(errO), sP, sO, tch: t, rho, rho0 };
 }
 
-const all = run(
-  'UNGATED — every epoch',
-  E.map((_, i) => i)
-);
-const gated = run(
-  'ARTIFACT-GATED (#36 cross-corner gate)',
-  E.map((_, i) => i).filter((i) => keep[i])
-);
+function main() {
+  const entries = readdirSync(TRIO, { withFileTypes: true });
+  const offered = nightDirs(entries);
+  const data = align(offered.map((n) => loadNight(TRIO, n)));
+  const skips = Object.entries(data.skipped).map(([c, k]) => `${k} ${c}`);
+  console.log(
+    `nights: ${offered.length} offered (${entries.length - offered.length} other entries) · ${data.complete} with all three corners · ${skips.length ? `skipped: ${skips.join(', ')}` : 'none skipped'}`
+  );
+  console.log(`epochs: ${data.E.length} on a key all three corners hold · ${data.collapsed} collapsed onto a held 5-min key · ${data.unkeyed} with no key`);
+  if (!data.E.length) {
+    console.error('✗ r5-hr-reference: no epoch holds all three corners, so no bias and no σ exist to report');
+    process.exitCode = 2;
+    return;
+  }
+  const idx = data.E.map((_, i) => i);
+  const keep = idx.map((i) => keepEpoch(data.E[i], data.P[i], data.O[i]));
+  const all = stats(data, idx);
+  const gated = stats(
+    data,
+    idx.filter((i) => keep[i])
+  );
+  report('UNGATED — every epoch', all);
+  report('ARTIFACT-GATED (#36 cross-corner gate, both sides)', gated);
 
-console.log(`\n\n════ R5 verdict ════`);
-console.log(`  epochs: ${all.n} → ${gated.n} after the artifact gate (${all.n - gated.n} dropped, ${((100 * (all.n - gated.n)) / all.n).toFixed(1)}%)`);
-console.log(`\n  THE ONE NON-VACUOUS RESULT — BIAS (TCH has no bias term, so this is information it does not encode)`);
-console.log(`    PpgDex:  ${all.biasP >= 0 ? '+' : ''}${all.biasP.toFixed(3)} → ${gated.biasP >= 0 ? '+' : ''}${gated.biasP.toFixed(3)} bpm   (the artifact gate REMOVES it)`);
-console.log(`    OxyDex:  ${all.biasO >= 0 ? '+' : ''}${all.biasO.toFixed(3)} → ${gated.biasO >= 0 ? '+' : ''}${gated.biasO.toFixed(3)} bpm   ← PERSISTS. OxyDex systematically UNDER-READS.`);
-console.log(`    Every σ the fleet publishes is blind to this by construction.`);
+  console.log(`\n\n════ R5 result (no pre-stated bar, so no verdict) ════`);
+  console.log(`  epochs: ${all.n} → ${gated.n} after the artifact gate (${all.n - gated.n} dropped, ${((100 * (all.n - gated.n)) / all.n).toFixed(1)}%)`);
+  console.log(`\n  THE ONE NON-VACUOUS RESULT — BIAS (TCH has no bias term, so this is information it does not encode)`);
+  console.log(`    PpgDex:  ${sg(all.biasP, 3)} → ${sg(gated.biasP, 3)} bpm   (${gateEffect(all.biasP, gated.biasP)})`);
+  console.log(`    OxyDex:  ${sg(all.biasO, 3)} → ${sg(gated.biasO, 3)} bpm   (${gateEffect(all.biasO, gated.biasO)})`);
+  console.log(`    Every σ the fleet publishes is blind to this by construction.`);
 
-console.log(`\n  ⚠️ The gate's effect on agreement is PARTLY CIRCULAR — do NOT cite it as validation:`);
-console.log(`    σ_measured(PPG):  ${all.sP.toFixed(2)} → ${gated.sP.toFixed(2)}   (${(((gated.sP - all.sP) / all.sP) * 100).toFixed(0)}%)`);
-console.log(`    σ_measured(OXY):  ${all.sO.toFixed(2)} → ${gated.sO.toFixed(2)}   (${(((gated.sO - all.sO) / all.sO) * 100).toFixed(0)}%)`);
-console.log(`    The gate is DEFINED by cross-corner disagreement, so measuring cross-corner agreement after it`);
-console.log(`    is close to tautological. The gate's real evidence is the SQI channel it does NOT use`);
-console.log(`    (TRIO-ARTIFACT-GATE §1: burst epochs at SQI 0.37-0.45 vs a 0.52 baseline, beat count doubling).`);
+  console.log(`\n  ⚠️ The gate's effect on agreement is PARTLY CIRCULAR — do NOT cite it as validation:`);
+  console.log(`    σ_measured(PPG):  ${fx(all.sP, 2)} → ${fx(gated.sP, 2)}   (${pct(all.sP, gated.sP)})`);
+  console.log(`    σ_measured(OXY):  ${fx(all.sO, 2)} → ${fx(gated.sO, 2)}   (${pct(all.sO, gated.sO)})`);
+  console.log(`    The gate is DEFINED by cross-corner disagreement, so measuring cross-corner agreement after it`);
+  console.log(`    is close to tautological. The gate's real evidence is the SQI channel it does NOT use`);
+  console.log(`    (TRIO-ARTIFACT-GATE §1: burst epochs at SQI 0.37-0.45 vs a 0.52 baseline, beat count doubling).`);
 
-console.log(`\n  σ_TCH vs σ_measured is ALSO an identity here (TCH reproduces the pairwise variances by`);
-console.log(
-  `  construction): sqrt(${gated.tch.ppg?.toFixed(2)}^2 + ${gated.tch.ecg?.toFixed(2)}^2) = ${Math.sqrt((gated.tch.ppg ?? 0) ** 2 + (gated.tch.ecg ?? 0) ** 2).toFixed(2)} = the measured ${gated.sP.toFixed(2)}. It validates NOTHING.`
-);
+  const { ppg, ecg } = gated.tch;
+  const root = ppg != null && ecg != null ? Math.sqrt(ppg ** 2 + ecg ** 2).toFixed(2) : '—';
+  console.log(`\n  σ_TCH vs σ_measured is ALSO an identity here (TCH reproduces the pairwise variances by`);
+  console.log(`  construction): sqrt(${fx(ppg, 2)}^2 + ${fx(ecg, 2)}^2) = ${root} = the measured ${fx(gated.sP, 2)}. It validates NOTHING.`);
+}
+
+export function selftest() {
+  let pass = 0,
+    fail = 0;
+  const ok = (cond, msg) => {
+    if (cond) pass++;
+    else {
+      fail++;
+      console.log(`  ✗ ${msg}`);
+    }
+  };
+  // F1: the gate drops a corner 20 bpm out on EITHER side, in every corner position.
+  ok(!keepEpoch(80, 60, 60) && !keepEpoch(60, 80, 60) && !keepEpoch(60, 60, 80), 'a high corner drops');
+  ok(!keepEpoch(40, 60, 60), 'a low ECG corner drops');
+  ok(!keepEpoch(60, 40, 60), 'a low PPG corner drops');
+  ok(!keepEpoch(60, 60, 40), 'a low OxyDex corner drops');
+  ok(keepEpoch(70, 60, 60) && keepEpoch(50, 60, 60) && keepEpoch(60, 60, 60), 'exactly 10 bpm out stays in, on both sides');
+  ok(keepEpoch(60, 50, 70), 'a 20 bpm spread with the middle corner 10 from each stays in');
+  // F2: no samples give no mean, one sample gives no spread, and the hat refuses below two epochs.
+  ok(mean([]) === null && sd([]) === null && sd([5]) === null, 'empty and single-sample statistics are null');
+  ok(Math.abs(sd([1, 3]) - Math.SQRT2) < 1e-12 && mean([1, 3]) === 2, 'two samples give a real mean and spread');
+  const t1 = tch([60], [61], [62]);
+  ok(t1.ecg === null && t1.ppg === null && t1.oxy === null, 'one epoch gives no TCH σ');
+  // F3: a collapsed key and an unkeyed epoch count; an absent hr stays out.
+  const em = epochMap({ timeseries: { epochs: [{ tMin: 0, hr: 60 }, { tMin: 0, hr: 100 }, { tMs: 600000, hr: 70 }, { hr: 80 }, { tMin: 5, hr: null }] } });
+  ok(em.collapsed === 1 && em.m.get(0) === 100, 'a second epoch on one key counts as collapsed');
+  ok(em.m.get(10) === 70 && em.unkeyed === 1 && !em.m.has(5) && em.m.size === 2, 'tMs keys, an unkeyed epoch counts, an absent hr stays out');
+  ok(epochMap({}).m.size === 0, 'an export with no timeseries gives no epoch');
+  // The corpus crash: a night that lacks a corner is skipped under a named cause.
+  const ex = (hr) =>
+    JSON.stringify({
+      timeseries: {
+        epochs: [
+          { tMin: 0, hr },
+          { tMin: 5, hr: hr + 1 }
+        ]
+      }
+    });
+  const reader = (files) => (path) => {
+    const hit = Object.keys(files).find((k) => path.endsWith(k));
+    if (!hit || files[hit] === undefined) throw Object.assign(new Error('absent'), { code: 'ENOENT' });
+    if (files[hit] instanceof Error) throw files[hit];
+    return files[hit];
+  };
+  const full = { 'ECGDex_N.node-export.json': ex(60), 'PpgDex_N.node-export.json': ex(62), 'OxyDex_N.node-export.json': ex(59) };
+  const good = loadNight('/r', 'N', reader(full));
+  ok(good.maps && good.maps.OxyDex.m.get(5) === 60, 'a full night loads all three corners');
+  const noPpg = loadNight('/r', 'N', reader({ ...full, 'PpgDex_N.node-export.json': undefined }));
+  ok(noPpg.cause === 'absent corner' && noPpg.detail === 'PpgDex', 'an absent corner skips the night and names the corner');
+  const denied = loadNight('/r', 'N', reader({ ...full, 'ECGDex_N.node-export.json': Object.assign(new Error('denied'), { code: 'EACCES' }) }));
+  ok(denied.cause === 'unreadable export' && /EACCES/.test(denied.detail), 'a failed read names its error, not an absence');
+  const torn = loadNight('/r', 'N', reader({ ...full, 'OxyDex_N.node-export.json': '{"timeseries":' }));
+  ok(torn.cause === 'unparseable export' && /OxyDex/.test(torn.detail), 'a torn export is unparseable, not absent');
+  const al = align([good, noPpg, denied, noPpg, torn, good]);
+  ok(
+    al.complete === 2 && al.E.length === 4 && al.skipped['absent corner'] === 2 && al.skipped['unreadable export'] === 1 && al.skipped['unparseable export'] === 1,
+    'align counts complete and skipped nights by cause'
+  );
+  const dirent = (name, dir) => ({ name, isDirectory: () => dir });
+  ok(nightDirs([dirent('2026-07-02', true), dirent('trio-batch-verdicts.json', false), dirent('2026-07-01', true)]).join() === '2026-07-01,2026-07-02', 'only a directory is a night, in date order');
+  const none = align([noPpg]);
+  ok(none.E.length === 0 && none.complete === 0, 'no complete night gives no epoch');
+  // Shrike's case: one +20 and one −20 PPG outlier. Both drop, and the gated PPG bias returns to 0.
+  const d = { E: [60, 60, 60, 60], P: [60, 80, 40, 60], O: [60, 60, 60, 60], NIGHT: ['a', 'a', 'b', 'b'] };
+  const idx = [0, 1, 2, 3].filter((i) => keepEpoch(d.E[i], d.P[i], d.O[i]));
+  const g = stats(d, idx);
+  ok(idx.length === 2 && g.biasP === 0 && g.nights.join() === 'a,b', 'the gate drops both outliers and the gated bias is 0');
+  ok(
+    gateEffect(-6.667, -0.36) === 'the gate shrinks it' && gateEffect(0, -6.667) === 'the gate does not shrink it' && gateEffect(null, 1) === 'no bias to compare',
+    'the gate-effect label reads the two numbers'
+  );
+  console.log(`r5-hr-reference selftest: ${pass} assertions passed, ${fail} failed`);
+  return fail === 0;
+}
+
+if (isCliEntry(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const bad = args.find((a) => a !== '--selftest');
+  if (bad !== undefined) {
+    console.error(`✗ r5-hr-reference: unknown flag ${bad} (it accepts --selftest only)`);
+    process.exit(2);
+  }
+  if (args.includes('--selftest')) process.exit(selftest() ? 0 : 1);
+  main();
+}
