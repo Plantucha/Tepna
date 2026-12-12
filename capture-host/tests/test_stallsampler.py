@@ -345,7 +345,8 @@ def test_the_threshold_is_the_BRIEFS_figure_and_is_not_the_stall_COUNTERS_figure
 def test_the_defaults_are_the_documented_ones():
     s = _s()
     assert (s.threshold_ms, s.max_rows, s.limit) == (ss.THRESHOLD_MS, ss.MAX_ROWS, ss.TOP_FRAMES)
-    assert (ss.SAMPLE_INTERVAL_S, ss.TOP_FRAMES, ss.MAX_ROWS) == (0.1, 6, 200)
+    assert (ss.SAMPLE_INTERVAL_S, ss.TOP_FRAMES, ss.MAX_ROWS) == (0.025, 6, 200)
+    assert (s.interval_ms, s.fault_every) == (25.0, 4), "the row states the period the thread keeps"
 
 
 def test_pytest_is_imported_for_a_reason():
@@ -572,6 +573,101 @@ def test_the_DROPPED_COUNT_rides_the_ROW_under_the_name_a_READER_looks_up():
     s.tick(110.6, 110.0)
     assert s.tick(110.7, 110.65) is None, "past the cap, so no row"
     assert s.rows_dropped == 1
+
+
+# ── the tick cadence: the row states it, and the counters keep their own ─────────────────────────
+
+
+def _counting_faults():
+    """A counter reader that records every call, so a test can count the reads a run paid for."""
+    calls: list[int] = []
+
+    def read():
+        calls.append(len(calls) + 1)
+        return {"majflt": len(calls), "swap_kb": None, "reason": None}
+
+    return calls, read
+
+
+def test_the_PERIOD_takes_A_CONFIG_STRING_the_way_the_threshold_does():
+    """`threshold_ms` reads through `float` for this reason: a value out of a config file arrives as a
+    string, and a row that then stated a string period would break every consumer that subtracts it."""
+    s = _s(interval_s="0.025", fault_every="4")
+    assert (s.interval_ms, s.fault_every) == (25.0, 4), (s.interval_ms, s.fault_every)
+    assert _s(fault_every=4.9).fault_every == 4, "a count is whole ticks, never a fraction of one"
+
+
+def test_the_ROWS_PERIOD_HOLDS_A_MICROSECOND_and_carries_no_float_noise():
+    """0.05 s times 1000 is 50.00000000000001 in binary floating point, and a row stating that reads as
+    a period no build ever kept. Three decimals of a millisecond is the contract, so a thousandth of a
+    millisecond survives the conversion and the noise does not."""
+    assert ss.period_ms(0.05) == 50.0, ss.period_ms(0.05)
+    assert ss.period_ms(1.0 / 3000.0) == 0.333, "a microsecond reads; the digits past it do not"
+    assert _s(interval_s=0.05).interval_ms == 50.0
+
+
+def test_the_ROW_STATES_THE_PERIOD_that_produced_it():
+    """`samples` means nothing without the period. A consumer that grades a stack's lateness against
+    its OWN build's cadence re-grades every older row the day the cadence moves, so the row carries
+    the period instead of the reader guessing it."""
+    s = _s()
+    assert s.tick(1.0, 0.0) is None
+    row = s.tick(1.0, 1.0)
+    assert row is not None and row["interval_ms"] == 25.0, row
+    assert row["interval_ms"] == ss.SAMPLE_INTERVAL_S * 1000.0, "one source for the period"
+
+
+def test_run_states_the_interval_it_SLEEPS_and_never_the_modules_default():
+    """A caller may state its own period, and the rows must then say what the thread kept. A row that
+    claimed the module default after that would send every consumer the wrong bar."""
+    s = _s()
+    rows: list = []
+    now, hb, sleep, stop = _driver([(1.0, 0.0), (1.0, 1.0)])
+    s.run(hb, rows.append, stop, interval_s=0.05, now=now, sleep=sleep)
+    assert s.interval_ms == 50.0, "the period the thread slept"
+    assert rows and rows[0]["interval_ms"] == 50.0, rows
+
+
+def test_the_counters_READ_ONCE_PER_FAULT_EVERY_TICKS_and_not_on_every_tick():
+    """A 25 ms tick that read two `/proc` files every pass would spend 2.4 ms a second on them. The
+    read holds 10 a second, which is the cadence the 100 ms build kept, so the blind interval the
+    fault fields bracket keeps its old width."""
+    calls, read = _counting_faults()
+    s = _s(faults=read)
+    read_on = []
+    for i in range(1, 13):
+        before = len(calls)
+        assert s.tick(1.0, 1.0) is None, "every tick here sits under the bar"
+        if len(calls) > before:
+            read_on.append(i)
+    assert read_on == [1, 5, 9], "the POSITIONS, so a wrong countdown cannot pass on a right total"
+    assert len(calls) == 3, calls
+
+
+def test_an_OVER_BAR_tick_and_an_OPEN_EPISODE_read_the_counters_OFF_SCHEDULE():
+    """`faults_open` and `faults_close` are the episode's own brackets. A skipped read at either end
+    prices an interval the episode never covered, so the schedule does not govern those two ticks."""
+    calls, read = _counting_faults()
+    s = _s(faults=read)
+    assert s.tick(1.0, 1.0) is None, "tick 1 reads on schedule"
+    assert len(calls) == 1, calls
+    assert s.tick(1.0, 1.0) is None, "tick 2 skips"
+    assert len(calls) == 1, "the schedule holds three ticks off"
+    assert s.tick(2.0, 1.0) is None, "tick 3 is over the bar, so it reads and opens"
+    assert len(calls) == 2, calls
+    row = s.tick(2.0, 2.0)
+    assert len(calls) == 3, "the closing tick reads, because the episode was open"
+    assert row is not None and row["majflt_blind"] == 1, row
+    assert row["majflt_episode"] == 2, row
+
+
+def test_FAULT_EVERY_never_falls_below_ONE_TICK():
+    """A 0 from a bad config would schedule a read against nothing. The watch survives a bad config
+    rather than taking down the capture it diagnoses."""
+    assert _s(fault_every=0).fault_every == 1
+    assert _s(fault_every=-3).fault_every == 1
+    assert _s(fault_every=7).fault_every == 7
+    assert _s().fault_every == ss.FAULT_EVERY
 
 
 # ── the fault counters: what the BLIND INTERVAL cost ─────────────────────────────────────────────

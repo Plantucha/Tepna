@@ -114,12 +114,12 @@ def test_DRIFT_the_samplers_OWN_row_is_what_this_reader_summarises(tmp_path):
 
 
 def test_DRIFT_a_real_row_that_opened_ON_TIME_still_names_the_holder(tmp_path):
-    """The other half of the same guard, and the case every healthy night takes. A bar of 900 ms over a
-    1000 ms lag opens the episode 100 ms past it, which is one tick, so the stack names the holder."""
-    s = stallsampler.StallSampler(threshold_ms=900.0)
+    """The other half of the same guard, and the case every healthy night takes. A bar of 975 ms over a
+    1000 ms lag opens the episode 25 ms past it, which is one tick, so the stack names the holder."""
+    s = stallsampler.StallSampler(threshold_ms=975.0)
     assert s.tick(1.0, 0.0) is None
     row = s.tick(1.0, 1.0)
-    assert row is not None and row["sampled_at_lag_ms"] - row["threshold_ms"] == 100.0
+    assert row is not None and row["sampled_at_lag_ms"] - row["threshold_ms"] == 25.0
     night = str(tmp_path / "2026-09-25")
     _jsonl(night, row)
     got = loss_audit.stall_rows(night)
@@ -444,10 +444,52 @@ def test_a_stack_exactly_ON_the_bar_still_names_the_holder(tmp_path):
 
 
 def test_the_bar_comes_from_the_samplers_OWN_interval_and_never_a_literal(tmp_path):
-    """One source for the tick: a sampler that samples faster grades fewer stacks as late, and a bar
-    typed here would keep the old number after that change."""
-    assert loss_audit.LATE_STACK_BAR_MS == 2 * stallsampler.SAMPLE_INTERVAL_S * 1000.0
-    assert loss_audit.LATE_STACK_BAR_MS == 200.0, "the deployed interval of 0.1 s"
+    """One source for the tick. A faster sampler lowers the bar, so a bar typed here would keep the old
+    number after a cadence change — and a bar read from THIS build would re-grade every older row."""
+    assert loss_audit.LATE_STACK_BAR_MS == loss_audit.LATE_STACK_BAR_TICKS * stallsampler.SAMPLE_INTERVAL_S * 1000.0
+    assert loss_audit.LATE_STACK_BAR_MS == 50.0, "the deployed interval of 0.025 s"
+    assert loss_audit.LEGACY_INTERVAL_MS == 100.0, "the period of every row written before `interval_ms`"
+
+
+def test_a_row_is_graded_against_ITS_OWN_period_and_an_older_row_against_the_LEGACY_one(tmp_path):
+    """The whole point of `interval_ms`. A 100 ms lateness is four missed ticks at the 25 ms cadence and
+    one tick at the 100 ms cadence, so the same gap reads late on a new row and on-time on an old one.
+    Without this the cadence change would move 409 of the 845 rows on the box into `late_threads`."""
+    night = str(tmp_path / "2026-12-11")
+    fresh = _row(sampled_at_lag_ms=600.0, threshold_ms=500.0, interval_ms=25.0)
+    older = _row(sampled_at_lag_ms=600.0, threshold_ms=500.0)
+    _jsonl(night, fresh, older)
+    got = loss_audit.stall_rows(night)
+    assert got["rows_with_a_late_stack"] == 1, got
+    assert got["late_stack_threads"] == {"MainThread:nightqc.summarize:41": 1}, got
+    assert got["threads"] == {"MainThread:nightqc.summarize:41": 1}, got
+    assert got["late_stack_bars_ms"] == [50.0, 200.0], "the night applied two bars"
+    assert got["late_stack_bar_ms"] is None, "one number would name a bar half the rows never met"
+
+
+def test_an_UNREADABLE_period_falls_back_to_the_legacy_one_and_never_to_this_build(tmp_path):
+    """§∅ reads the other way here, because a bar is not a measurement: a row that cannot state its
+    period came from a build older than the field, and that build's period is known."""
+    for bad in (None, "25", True, 0, 0.0, -5.0, [25]):
+        assert loss_audit.stack_bar_ms({"interval_ms": bad}) == 200.0, bad
+    assert loss_audit.stack_bar_ms({}) == 200.0, "an absent field is the same older build"
+    assert loss_audit.stack_bar_ms({"interval_ms": 25.0}) == 50.0
+    assert loss_audit.stack_bar_ms({"interval_ms": 10}) == 20.0, "an int period reads too"
+    # THE GUARD READS ZERO, never a round number near it. A bar of 2 ms is useless to an operator and
+    # it is still the honest bar for a row that declares a 1 ms period, so the fallback must not eat a
+    # period the sampler could really keep.
+    assert loss_audit.stack_bar_ms({"interval_ms": 1.0}) == 2.0, "1 ms is a period, not an absence"
+    assert loss_audit.stack_bar_ms({"interval_ms": 0.5}) == 1.0, "a sub-millisecond period reads too"
+
+
+def test_a_night_whose_rows_are_ALL_UNGRADED_names_no_bar_at_all(tmp_path):
+    """A bar applies to a row it graded. With nothing graded the list is empty and the single number is
+    null — never this build's constant, which no row here met."""
+    night = str(tmp_path / "2026-12-11")
+    _jsonl(night, _row(sampled_at_lag_ms=None))
+    got = loss_audit.stall_rows(night)
+    assert got["rows_with_an_ungraded_stack"] == 1, got
+    assert got["late_stack_bars_ms"] == [] and got["late_stack_bar_ms"] is None, got
 
 
 def test_a_row_with_NO_sampled_lag_reads_UNGRADED_and_keeps_its_old_home(tmp_path):

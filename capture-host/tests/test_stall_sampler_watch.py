@@ -87,6 +87,9 @@ def test_ENABLED_it_runs_a_NAMED_thread_beats_the_loop_and_STOPS_with_the_daemon
     assert "stall_sampler" not in {th.name for th in threading.enumerate()}, "and must be joined on stop"
     msgs = " ".join(r.getMessage() for r in caplog.records)
     assert "stall sampler: ON" in msgs and "250 ms" in msgs and "cap 7 rows" in msgs, msgs
+    # THE CADENCE GOES IN THE JOURNAL. Each row grades its own stack against the period that produced
+    # it, so an operator reading one daemon run needs that run's period beside the bar.
+    assert "tick 25 ms" in msgs, msgs
     assert "stopped after 0 row(s), 0 past the cap, 0 write failure(s)" in msgs, msgs
 
 

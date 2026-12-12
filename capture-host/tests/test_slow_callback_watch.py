@@ -256,7 +256,12 @@ def test_config_example_documents_the_key_OFF_and_its_threshold_matches_the_code
     doc = yaml.safe_load(text)["slow_callback"]
     assert doc["enabled"] is False, "arming is the owner's call on the box, never a repo default"
     assert float(doc["threshold_ms"]) == capture._SLOW_CB_MS, doc
-    prose = text[max(0, text.index("slow_callback:") - 2200) : text.index("slow_callback:")]
+    # THE WHOLE COMMENT BLOCK, never a byte count. A fixed 2200-character window held this line until
+    # the stall sampler's cadence moved and the block above the key grew, and a window that slides off
+    # the line it reads passes by examining nothing.
+    key = text.index("slow_callback:")
+    prose = text[text.rindex("\n\n", 0, key) : key]
+    assert "\n\n" not in prose[2:], "ONE block: a slice that spans two is no longer local to this key"
     assert "ARMS NOTHING" in prose, "the example must say that a flip here reaches no box"
     assert "HEAP PROBE" in prose, "the two-night ordering is the claim most likely to rot"
 

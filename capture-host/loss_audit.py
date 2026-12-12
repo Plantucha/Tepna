@@ -367,7 +367,27 @@ def callback_watch(lines) -> dict:
 # resident set out of memory. Two missed ticks is the line, and the same row measured the population it
 # separates: 2 of 835 rows over 6 nights land more than 200 ms past the bar, against a median of 48.4 ms
 # and a p99 of 104.2 ms. The bar is PRE-STATED here, never derived from the night it judges.
-LATE_STACK_BAR_MS = 2 * _stall.SAMPLE_INTERVAL_S * 1000.0
+#: Ticks of the sampler's own period that a stack may land past the bar and still name the holder.
+LATE_STACK_BAR_TICKS = 2
+#: The period behind every row written before `interval_ms` existed. That field arrived with the 25 ms
+#: cadence, so an older row kept the 100 ms one. Grading those rows against TODAY's constant moves 409
+#: of the 845 rows the box holds from on-time to late without one stall changing, which is why the bar
+#: follows the row and not the build.
+LEGACY_INTERVAL_MS = 100.0
+#: The bar for a row THIS build writes. A row states its own period, so grade with `stack_bar_ms(row)`.
+LATE_STACK_BAR_MS = LATE_STACK_BAR_TICKS * _stall.SAMPLE_INTERVAL_S * 1000.0
+
+
+def stack_bar_ms(row: dict) -> float:
+    """This row's late-stack bar, from the period the ROW declares.
+
+    A row with no readable `interval_ms` came from a build that ticked every `LEGACY_INTERVAL_MS`, so it
+    is graded against that period. The bar stays PRE-STATED either way: two ticks of the period that
+    produced the row, never a figure read off the night it judges."""
+    iv = row.get("interval_ms")
+    if not isinstance(iv, (int, float)) or isinstance(iv, bool) or iv <= 0:
+        return LATE_STACK_BAR_TICKS * LEGACY_INTERVAL_MS
+    return LATE_STACK_BAR_TICKS * float(iv)
 
 
 def stall_rows_keys() -> tuple[str, ...]:
@@ -386,6 +406,7 @@ def stall_rows_keys() -> tuple[str, ...]:
         "rows_with_a_late_stack",
         "rows_with_an_ungraded_stack",
         "late_stack_bar_ms",
+        "late_stack_bars_ms",
     )
 
 
@@ -440,11 +461,17 @@ def stall_rows(night_dir: str) -> dict:
     late = 0
     ungraded = 0
     worst = 0.0
+    # EVERY BAR THIS NIGHT APPLIED. A daemon that restarted across a cadence change writes rows under two
+    # periods, so one summary number would name a bar that half the rows never met.
+    bars: set[float] = set()
     for r in rows:
         stacks = r.get("stacks")
         over = _stack_lateness_ms(r)
+        bar = stack_bar_ms(r)
         if over is None:
             ungraded += 1
+        else:
+            bars.add(bar)
         if not stacks:
             stackless += 1
         else:
@@ -454,13 +481,13 @@ def stall_rows(night_dir: str) -> dict:
             # `sampled_at_lag_ms` leaves the grade unreadable, and that is reduced coverage of the
             # grading rather than a measured discontinuity, so `rows_with_an_ungraded_stack` says how
             # much of `threads` carries no grade.
-            into = late_threads if over is not None and over > LATE_STACK_BAR_MS else threads
+            into = late_threads if over is not None and over > bar else threads
             for v in stacks.values():
                 if isinstance(v, dict):
                     frames = v.get("frames") or []
                     key = f"{v.get('thread')}:{frames[0]}" if frames else str(v.get("thread"))
                     into[key] += 1
-        if over is not None and over > LATE_STACK_BAR_MS:
+        if over is not None and over > bar:
             late += 1
         lag = r.get("lag_ms")
         if isinstance(lag, (int, float)):
@@ -477,7 +504,10 @@ def stall_rows(night_dir: str) -> dict:
         "late_stack_threads": dict(late_threads),
         "rows_with_a_late_stack": late,
         "rows_with_an_ungraded_stack": ungraded,
-        "late_stack_bar_ms": LATE_STACK_BAR_MS,
+        #: One number only when every graded row shares a period (§∅: `None` says the night carries more
+        #: than one bar, or that no row could be graded at all). `late_stack_bars_ms` lists what applied.
+        "late_stack_bar_ms": next(iter(bars)) if len(bars) == 1 else None,
+        "late_stack_bars_ms": sorted(bars),
     }
 
 

@@ -30,7 +30,17 @@ import traceback as _tb
 THRESHOLD_MS = 500.0
 #: How often the watchdog compares the loop's heartbeat against the clock. A stall is resolved to within
 #: one interval, so this is also the floor on the reported duration's precision.
-SAMPLE_INTERVAL_S = 0.1
+#:
+#: 🔴 AND IT DECIDES WHETHER ONE SAMPLE MEANS ANYTHING. A row with `samples: 1` proves that the thread
+#: never ran inside the stall, and only when the stall lasted long enough to expect a second tick. That
+#: expectation is `floor((lag_ms - threshold_ms) / interval_ms) + 1`, so at 100 ms it needs 700 ms of
+#: stall. Of the 845 rows the box holds, 340 cleared that bar and 503 could not say whether their stack
+#: named the holder or the release point (residue row
+#: `2026-12-11-the-one-sample-stall-reading-is-undecidable-under-700-ms`). At 25 ms the decidable share
+#: reaches 705 of the same 845. The tick pays for it: `thread_stacks` runs only at an episode open, and
+#: `proc_faults` keeps its own 10 reads a second through `FAULT_EVERY`, so an ordinary tick is one
+#: subtraction and one compare.
+SAMPLE_INTERVAL_S = 0.025
 #: Innermost frames kept per thread. The job's own call is at the top; its caller chain names the poller.
 TOP_FRAMES = 6
 #: Rows per sampler, after which it stops writing and SAYS SO in the row that reaches the cap. A stall
@@ -43,6 +53,24 @@ MAX_ROWS = 200
 #: `THRESHOLD_MS` that no healthy tick can reach it. At 50 ms against 500 ms there is a factor of ten,
 #: and the assertion in the tests holds the pair together so neither can be tuned alone.
 BEAT_INTERVAL_S = 0.05
+
+#: Ticks between two scheduled `proc_faults` reads. The counters cost 60.4 us a call against 1.6 us for
+#: a thread walk (measured on the box over 2000 calls), so a 25 ms tick reading them every pass would
+#: spend 2.4 ms a second on two `/proc` files. At 4 the read holds 10 a second, which is the cadence the
+#: 100 ms build kept, so the blind interval the fault fields bracket keeps its old width. An over-bar
+#: tick and an open episode read regardless of the count: `faults_open` and `faults_close` are the
+#: episode's own brackets, and a stale counter there prices the wrong interval.
+FAULT_EVERY = 4
+
+
+def period_ms(interval_s) -> float:
+    """One conversion for the period a row declares, to three decimals of a millisecond.
+
+    ⚠️ BOTH CASTS CARRY THEIR OWN WEIGHT. A config file hands its numbers over as strings, so `float`
+    keeps a row from stating a period that no consumer can subtract. And 0.05 times 1000 is
+    50.00000000000001 in binary floating point, so the round keeps a row from stating a period no build
+    ever kept. Three decimals hold a microsecond, which is finer than any cadence a thread can keep."""
+    return round(float(interval_s) * 1000.0, 3)
 
 
 class LoopBeat:
@@ -213,6 +241,8 @@ class StallSampler:
         max_rows: int = MAX_ROWS,
         limit: int = TOP_FRAMES,
         faults=proc_faults,
+        interval_s: float = SAMPLE_INTERVAL_S,
+        fault_every: int = FAULT_EVERY,
     ) -> None:
         self.threshold_ms = float(threshold_ms)
         self.max_rows = int(max_rows)
@@ -230,6 +260,15 @@ class StallSampler:
         #: The LAST HEALTHY TICK's counters. A stall that keeps the GIL leaves no tick inside itself,
         #: so this is the only reading from before the interval the watchdog could not see.
         self._prev: dict | None = None
+        #: The cadence the ROWS declare, in ms. `run` overwrites it with the interval it really sleeps,
+        #: so a row never states a period the thread did not keep. A consumer grades a stack's lateness
+        #: against this field, never against its own build's constant.
+        self.interval_ms = period_ms(interval_s)
+        #: Ticks per counter read, never below 1: a 0 here would divide the cadence by nothing and the
+        #: watch must survive a bad config rather than take the capture down with it.
+        self.fault_every = max(1, int(fault_every))
+        #: Ticks left before the next scheduled read. It starts at 0, so the first tick reads.
+        self._fault_due = 0
 
     def tick(self, now_s: float, heartbeat_s: float | None, wall: str | None = None) -> dict | None:
         """One watchdog step. `heartbeat_s` is the loop's last tick on the same monotonic clock as
@@ -241,10 +280,23 @@ class StallSampler:
         `truncated`."""
         if heartbeat_s is None:
             return None
+        lag_ms = (now_s - heartbeat_s) * 1000.0
+        over = lag_ms >= self.threshold_ms
+        # THE COUNTERS KEEP THEIR OWN CADENCE. `fault_every` ticks pass between two scheduled reads, so
+        # the tick period can fall to 25 ms without paying for two `/proc` files 40 times a second. An
+        # over-bar tick and an open episode read anyway, because those two readings are the episode's own
+        # brackets. A skipped tick consumes neither value: only the opening and the closing tick do.
+        if not (over or self._open is not None or self._fault_due <= 0):
+            # A SKIPPED TICK LEAVES HERE, and it leaves with no value of its own. The two branches that
+            # read `faults` both sit under an over-bar tick or an open episode, so a skipped tick used
+            # to assign two names that nothing below could reach. A dead assignment is unkillable
+            # ground: no test can tell `None` from any other value nobody reads.
+            self._fault_due -= 1
+            return None
         faults = self._faults()
         prev, self._prev = self._prev, faults
-        lag_ms = (now_s - heartbeat_s) * 1000.0
-        if lag_ms >= self.threshold_ms:
+        self._fault_due = self.fault_every - 1
+        if over:
             if self._open is None:
                 self._open = {
                     "at": wall if wall is not None else _dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
@@ -285,6 +337,10 @@ class StallSampler:
             "sampled_at_lag_ms": ep["sampled_at_lag_ms"],
             "samples": ep["samples"],
             "threshold_ms": self.threshold_ms,
+            #: THE PERIOD THAT PRODUCED THIS ROW. `samples` means nothing without it, and a consumer
+            #: that grades a stack's lateness against its OWN build's cadence re-grades every older row
+            #: the day the cadence moves.
+            "interval_ms": self.interval_ms,
             "capped": self.rows_written >= self.max_rows,
             "dropped_before": self.rows_dropped,
             #: `True` only on the shutdown flush. An open episode used to die with `self._open` when
@@ -319,6 +375,9 @@ class StallSampler:
         recording a night; an instrument that can kill the daemon it is diagnosing costs more than the
         diagnosis is worth. The failure is visible as a missing row, which is why `rows_written` is a
         counter the caller logs rather than an internal."""
+        # The rows declare what the thread KEEPS, not what the module declares: a caller that states its
+        # own interval here must not leave the rows claiming the default.
+        self.interval_ms = period_ms(interval_s)
         while not stop():
             try:
                 row = self.tick(now(), heartbeat())
