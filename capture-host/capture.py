@@ -16123,6 +16123,8 @@ async def _cpap_spool_loop(
     epoch_start,
     is_capturing,
     spool_type="Summary",
+    max_spool_size=None,
+    max_bytes=None,
     sleep=None,
     now=None,
     cycle=None,
@@ -16216,7 +16218,13 @@ async def _cpap_spool_loop(
         st(state="running", detail=None)
         try:
             summary = await cycle(
-                connect=connect_factory, creds=creds, root=root, epoch_start=epoch_start, spool_type=spool_type
+                connect=connect_factory,
+                creds=creds,
+                root=root,
+                epoch_start=epoch_start,
+                spool_type=spool_type,
+                max_spool_size=max_spool_size,
+                max_bytes=max_bytes,
             )
         except as11_link_guard.LinkBusy as e:
             # A deferral — see the docstring. Give back the day, or the trigger, and try next minute.
@@ -16795,6 +16803,10 @@ def _maybe_start_cpap_spool_pull(
                 connect_factory=connect_factory,
                 epoch_start=epoch_start,
                 spool_type=scfg.get("spool_type", "Summary"),
+                # Both ABSENT by default, and absent means "the shipped bound", never a zero (§∅):
+                # `as11_link` holds the one `maxSpoolSize`, and `sync_spool` keeps its round cap.
+                max_spool_size=scfg.get("max_spool_size"),
+                max_bytes=scfg.get("max_bytes"),
                 is_capturing=_either_busy(cpap_ctl._running, also_busy),
                 st=_spool_st,
                 after_therapy_s=after_therapy_s,

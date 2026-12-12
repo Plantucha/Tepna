@@ -337,6 +337,20 @@ PR body reports **bytes per night per selector, rounds, and wall seconds** — a
 set from the measurement, not before. (At the Summary figure of ~3.4 KB/s a 200 KB waveform is ~1 min;
 if the device serves larger rounds it is faster. Either way it fits inside WU9's 30-min chain bound, and the 2 h backup window.)
 
+**WU8 DESK HALF DONE 2026-12-12 (Heron) — the two sizing knobs reach the wire; the MEASUREMENT stays
+owner-gated.** `as11_link.DEFAULT_MAX_SPOOL_SIZE` now holds the shipped 4096 in ONE place, and
+`max_spool_size` travels config → `spool_pull_cycle` → `pull_spool_round` → `StartSpool`. `sync_spool`
+takes `max_bytes`, a byte budget for one pass, and `max_rounds` may now read `None` so the bytes bound a
+waveform pull alone. Both bounds absent raises, because an unbounded loop against MORE_DATA_PENDING is a
+night and not a pass.
+
+The budget reads AFTER a round commits, so it discards no retrieved bytes, and it leaves the committed
+cursor the next pass resumes from. The new stop reads `stopped=byte-budget`, and the device's own
+`no-more-data` terminal outranks it. The four `rc03` selectors and both knobs ship COMMENTED in
+`config.example.yaml`: no witnessed pull has answered the selector names, so no default may claim they
+exist. 8.2 wants bytes per night per selector, rounds and wall seconds from a real pull, and §11 reserves
+the first morning of a new type list for the owner, so the measurement half waits on that night.
+
 ### 8.3 Decoder + on-disk form
 `cpap_rc03.py`: pure, injectable, 100 % branch-covered against (a) synthetic blocks encoded by a
 reference encoder written from the same spec, with the MIT `rc03_decode_block` run OUT-OF-REPO as the

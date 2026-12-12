@@ -198,6 +198,15 @@ def test_round_sends_the_start_spool_then_pull_fragments_requests():
     assert frags["params"]["spoolId"] == 5  # the id the StartSpool result returned, not a constant
 
 
+def test_pull_spool_round_puts_a_stated_max_spool_size_on_the_wire():
+    # WU8 · a waveform round needs a larger StartSpool than the Summary default, and the number comes
+    # from the box config. Pin that it reaches the WIRE rather than stopping at the closure above it.
+    dev = FakeAS11([_enc({"id": 14, "result": {"spoolId": 5}}), _frag(0, b"x", "SPOOL_COMPLETE_NO_MORE_DATA")])
+    _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT, max_spool_size=262144))
+    start = json.loads(L.fig_unframe(dev.written[0])[1])
+    assert start["params"]["maxSpoolSize"] == 262144
+
+
 def test_round_uses_the_default_rpc_ids_when_not_overridden():
     # the default start_id=14 / pull_id=15 must actually reach the wire — a changed default is caught here
     # (the non-default test above catches a DROPPED id kwarg; this catches a WRONG default).

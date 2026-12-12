@@ -232,6 +232,8 @@ async def spool_pull_cycle(
     device="AS11-01",
     session="",
     max_rounds=64,
+    max_spool_size=None,
+    max_bytes=None,
     establish=None,
     cipher_factory=None,
     sync=None,
@@ -272,7 +274,8 @@ async def spool_pull_cycle(
         seal, unseal = cipher_factory(key)
 
         async def _round(stype, from_dt):
-            return await pull_round(write, recv_frame, seal, unseal, stype, from_dt)
+            # WU8 · the round SIZE travels with the round. `None` keeps `as11_link`'s shipped number.
+            return await pull_round(write, recv_frame, seal, unseal, stype, from_dt, max_spool_size=max_spool_size)
 
         async def _one(stype):
             return await sync(
@@ -283,6 +286,7 @@ async def spool_pull_cycle(
                 spool_type=stype,
                 epoch_start=epoch_start,
                 max_rounds=max_rounds,
+                max_bytes=max_bytes,
                 on_transition=on_transition,
             )
 

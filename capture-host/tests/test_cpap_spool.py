@@ -887,3 +887,83 @@ def test_a_type_with_no_row_of_its_own_starts_at_epoch_start(tmp_path):
     sync(root, fresh, spool_type="NewType")
     assert fresh.calls == [("NewType", T0)]
     assert sp.last_committed_cursor(root, "NewType") == T0
+
+
+# ── WU8 · the byte budget beside the round cap ────────────────────────────────
+
+
+def test_a_pass_with_neither_bound_refuses(tmp_path):
+    # An unbounded loop against a device that can keep answering MORE_DATA_PENDING is a night, not a
+    # pass. One of the two bounds must be a number, and the refusal names both.
+    root = str(tmp_path)
+    with pytest.raises(ValueError, match="max_rounds or max_bytes"):
+        sync(root, scripted([(b"a", True, T1)]), max_rounds=None, max_bytes=None)
+
+
+def test_a_non_positive_byte_budget_refuses(tmp_path):
+    root = str(tmp_path)
+    for bad in (0, -1):
+        with pytest.raises(ValueError, match="positive byte count"):
+            sync(root, scripted([(b"a", True, T1)]), max_bytes=bad)
+
+
+def test_the_byte_budget_stops_the_pass_after_a_committed_round(tmp_path):
+    # The budget reads AFTER the commit, so the round that crossed it is KEPT. A budget that read
+    # first would discard retrieved bytes and leave the cursor behind them.
+    root = str(tmp_path)
+    pull = scripted([(b"abcde", True, T1), (b"fghij", True, T2)])
+    s = sync(root, pull, max_bytes=4)
+    assert s["stopped"] == "byte-budget"
+    assert s["rounds_committed"] == 1 and s["bytes"] == 5
+    assert s["cursor"] == T1 and len(pull.calls) == 1
+    assert len(committed_files(root)) == 1
+
+
+def test_a_budget_stop_announces_itself_on_the_transition_seam(tmp_path):
+    # The daemon's lifecycle reads this seam, and a pass that stopped on a bound must say so there as
+    # well as in the summary. A silent budget stop looks exactly like a job that was never armed.
+    seen = []
+    root = str(tmp_path)
+    s = sync(
+        root, scripted([(b"abcde", True, T1)]), max_bytes=4, on_transition=lambda step, why: seen.append((step, why))
+    )
+    assert s["stopped"] == "byte-budget"
+    assert seen[-1][0] == "SYNCING" and "byte budget" in seen[-1][1] and T1 in seen[-1][1]
+
+
+def test_the_next_pass_resumes_from_a_budget_stop_and_loses_no_span(tmp_path):
+    # A budget stop commits its cursor like any other round, so the span beyond it is still owed and
+    # the next pass asks for it. A budget that lost a span would be the cursor-hole class again.
+    root = str(tmp_path)
+    sync(root, scripted([(b"abcde", True, T1), (b"fghij", True, T2)]), max_bytes=4)
+    second = scripted([(b"klmno", False, None)])
+    s = sync(root, second, max_bytes=4)
+    assert second.calls == [("Summary", T1)]
+    assert s["stopped"] == "no-more-data" and s["rounds_committed"] == 1
+
+
+def test_the_device_terminal_outranks_the_byte_budget(tmp_path):
+    # A pass that finished the span reports FINISHING it. Naming the bound it also met would read as
+    # a truncation to every consumer, and the daemon would schedule a retry for nothing.
+    root = str(tmp_path)
+    s = sync(root, scripted([(b"abcde", False, None)]), max_bytes=1)
+    assert s["stopped"] == "no-more-data" and s["rounds_committed"] == 1
+
+
+def test_an_absent_round_cap_lets_the_byte_budget_bound_the_pass(tmp_path):
+    # `max_rounds=None` is the waveform shape: the rounds are unknown, the bytes are the real bound.
+    root = str(tmp_path)
+    cursors = [f"2026-01-01T00:{i:02d}:00Z" for i in range(1, 40)]
+    pull = scripted([(b"xy", True, c) for c in cursors])
+    s = sync(root, pull, max_rounds=None, max_bytes=20)
+    assert s["stopped"] == "byte-budget"
+    assert s["rounds_committed"] == 10 and s["bytes"] == 20
+    assert len(pull.calls) == 10
+
+
+def test_an_absent_byte_budget_keeps_the_round_cap_alone(tmp_path):
+    # The Summary box has always run on the round cap. Absence of a budget changes nothing for it.
+    root = str(tmp_path)
+    pull = scripted([(b"a", True, T1), (b"b", True, T2)])
+    s = sync(root, pull, max_rounds=2, max_bytes=None)
+    assert s["stopped"] == "max-rounds" and s["rounds_committed"] == 2

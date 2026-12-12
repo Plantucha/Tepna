@@ -211,8 +211,9 @@ def test_the_round_closure_hands_pull_spool_round_its_arguments_IN_ORDER():
     # runs, and fails only against real hardware. Pin it here where it costs nothing.
     seen = {}
 
-    async def _capture_round(*args):
+    async def _capture_round(*args, **kw):
         seen["args"] = args
+        seen["kw"] = kw
         return (b"body", False, None)
 
     async def _sync_drives_the_seam(pull_round, _root, **kw):
@@ -235,6 +236,8 @@ def test_the_round_closure_hands_pull_spool_round_its_arguments_IN_ORDER():
 
     assert out["body"] == (b"body", False, None)
     assert seen["args"] == ("write", "recv", "seal", "unseal", "Summary", "2026-08-01T00:00:00.000Z")
+    # WU8 · the round size rides as a KEYWORD, and its absence travels as `None` rather than a number.
+    assert seen["kw"] == {"max_spool_size": None}
 
 
 # ── THE CONTROL ARM, AS A MECHANISM ─────────────────────────────────────────
@@ -459,3 +462,38 @@ def test_the_cycle_hands_every_collaborator_the_value_it_was_GIVEN():
     assert kw["on_transition"] is _tr
     assert kw["spool_type"] == "Summary"
     assert out["rounds_committed"] == 1 and link.disconnected == 1
+
+
+def test_the_round_size_and_the_byte_budget_reach_their_own_collaborators():
+    # WU8 · two knobs, two destinations. `max_spool_size` belongs to the ROUND (it goes on the wire);
+    # `max_bytes` belongs to the PASS (`sync_spool` reads it). A swap type-checks and runs, and the
+    # only symptom is a device that refuses or a pass that never stops — so pin each at its own site.
+    seen = {}
+
+    async def _round(*_args, **kw):
+        seen["round"] = kw
+        return (b"body", False, None)
+
+    async def _sync(pull_round, _root, **kw):
+        seen["sync"] = kw
+        await pull_round(kw["spool_type"], kw["epoch_start"])
+        return {"rounds_committed": 1, "bytes": 4, "cursor": "c", "stopped": "no-more-data", "failure": None}
+
+    _run(
+        C.spool_pull_cycle(
+            connect=_Link(),
+            creds=CREDS,
+            root="/tmp/x",
+            epoch_start="2026-08-01T00:00:00.000Z",
+            spool_type="Summary",
+            establish=_establish,
+            cipher_factory=_cipher,
+            pull_round=_round,
+            sync=_sync,
+            max_spool_size=262144,
+            max_bytes=500000,
+        )
+    )
+    assert seen["round"] == {"max_spool_size": 262144}
+    assert seen["sync"]["max_bytes"] == 500000
+    assert "max_spool_size" not in seen["sync"]

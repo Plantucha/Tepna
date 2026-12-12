@@ -161,7 +161,9 @@ async def get_items(write, recv_frame, seal, unseal, names, *, rpc_id=17):
 _ROUND_DONE = ("SPOOL_COMPLETE_MORE_DATA_PENDING", "SPOOL_COMPLETE_NO_MORE_DATA")
 
 
-async def pull_spool_round(write, recv_frame, seal, unseal, spool_type, from_dt, *, start_id=14, pull_id=15):
+async def pull_spool_round(
+    write, recv_frame, seal, unseal, spool_type, from_dt, *, start_id=14, pull_id=15, max_spool_size=None
+):
     """Pull ONE spool round. Returns (data_bytes, more_pending, next_from_dt).
 
     `from_dt` is REQUIRED (hardware-confirmed — see as11_link.start_spool). StartSpool opens the
@@ -169,7 +171,9 @@ async def pull_spool_round(write, recv_frame, seal, unseal, spool_type, from_dt,
     until a terminal status. The data-carrying fragments MUST arrive as the run `0 … n-1`; anything
     else raises rather than joining, so a lost notification can never commit a short body.
     """
-    await _send_enc(write, seal, L.start_spool(spool_type, from_dt, rpc_id=start_id))
+    # `max_spool_size` reaches the wire from the box config (WU8). `None` keeps `as11_link`'s own
+    # shipped number, which is the single place that holds one.
+    await _send_enc(write, seal, L.start_spool(spool_type, from_dt, max_spool_size=max_spool_size, rpc_id=start_id))
     started = await _await_result(recv_frame, start_id, unseal)
     spool_id = started["spoolId"]
     await _send_enc(write, seal, L.pull_spool_fragments(spool_id, rpc_id=pull_id))
