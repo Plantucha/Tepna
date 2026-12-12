@@ -4507,7 +4507,9 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 if fn.endswith("_RTCLOG.csv") and writers.file_device_id(fn) in dids and _rtc_here:
                     rtc_paths.append(os.path.join(_dir, fn))
         if rtc_paths:
-            rtc_paths.sort(key=os.path.basename)  # one ring, so the stamp orders the reads across folders
+            # The START STAMP, not the basename: the basename sorts by the id field first, so on a night
+            # with a `device_id_aliases` entry it put the later id's reads ahead of the earlier id's.
+            rtc_paths.sort(key=lambda p: str(writers.file_stamp(os.path.basename(p))))
             rtc = rtc_drift_summary(rtc_paths)
         if dat_path and spo2_path:
             datfit = dat_timefit_summary(dat_path, spo2_path)
