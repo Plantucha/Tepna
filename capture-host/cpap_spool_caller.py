@@ -208,10 +208,12 @@ def _merge_passes(types: tuple[str, ...], passes: list[dict]) -> dict:
     if failure is None:
         failure = next((p["error"] for p in passes if "error" in p), None)
     return {
-        "rounds_committed": sum(s.get("rounds_committed", 0) for s in summaries),
-        "bytes": sum(s.get("bytes", 0) for s in summaries),
-        "cursor": summaries[-1].get("cursor") if summaries else None,
-        "stopped": summaries[-1].get("stopped") if summaries else None,
+        # Indexed, never `.get(k, 0)`: a counter nobody measured is not a zero (§∅), and
+        # `sync_spool`'s summary carries all four of these keys on every path it returns from.
+        "rounds_committed": sum(s["rounds_committed"] for s in summaries),
+        "bytes": sum(s["bytes"] for s in summaries),
+        "cursor": summaries[-1]["cursor"] if summaries else None,
+        "stopped": summaries[-1]["stopped"] if summaries else None,
         "failure": failure,
         "spool_types": list(types),
         "cursors": {p["spool_type"]: p.get("summary", {}).get("cursor") for p in passes},

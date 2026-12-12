@@ -285,9 +285,11 @@ def test_an_empty_list_refuses(empty):
         C.spool_type_list(empty)
 
 
-@pytest.mark.parametrize("bad", [None, 5, {"spool_type": "Summary"}])
-def test_a_value_that_is_neither_string_nor_list_refuses_and_names_its_type(bad):
-    with pytest.raises(ValueError, match="string or a list"):
+@pytest.mark.parametrize(("bad", "named"), [(None, "NoneType"), (5, "int"), ({"a": 1}, "dict")])
+def test_a_value_that_is_neither_string_nor_list_refuses_and_names_its_type(bad, named):
+    # The NAME is the point: a refusal that always says "NoneType" tells the owner nothing about the
+    # config line that caused it.
+    with pytest.raises(ValueError, match=f"got {named}"):
         C.spool_type_list(bad)
 
 
@@ -340,6 +342,7 @@ def test_a_list_of_types_pulls_each_in_order_inside_one_link():
     assert out["spool_types"] == ["A", "B", "C"]
     assert out["cursors"] == {"A": "c-A", "B": "c-B", "C": "c-C"}
     assert out["rounds_committed"] == 3 and out["bytes"] == 6
+    assert out["cursor"] == "c-C" and out["stopped"] == "no-more-data", "the LAST pass answers for both"
     assert out["failed_types"] == [] and out["failure"] is None
 
 
@@ -375,7 +378,13 @@ def test_a_one_element_list_keeps_the_one_type_summary_shape():
 def test_a_classified_failure_outranks_a_later_exception():
     async def _sync(_pull_round, _root, **kw):
         if kw["spool_type"] == "A":
-            return {"rounds_committed": 0, "stopped": "data-unavailable", "failure": "protocol-failure"}
+            return {
+                "rounds_committed": 0,
+                "bytes": 0,
+                "cursor": "c-A",
+                "stopped": "data-unavailable",
+                "failure": "protocol-failure",
+            }
         raise RuntimeError("late")
 
     out = _run(_cycle(_CountedLink(), sync=_sync, spool_type=["A", "B"]))
@@ -395,3 +404,58 @@ def test_a_bad_type_list_refuses_before_the_radio_opens():
     with pytest.raises(ValueError, match="no type"):
         _run(_cycle(link, spool_type=[]))
     assert link.opened == 0, "a config error must cost no connection"
+
+
+def test_the_cycle_hands_every_collaborator_the_value_it_was_GIVEN():
+    """The call list IS the contract. A passthrough that nulls or drops one argument returns the very
+    same summary, so only the recorded arguments can see it. The mutation gate reads this file for the
+    whole of `spool_pull_cycle`, not merely the lines WU2 moved."""
+    seen = {}
+
+    async def _est(key, cid, writer, recv):
+        seen["establish"] = (key, cid, writer, recv)
+        return b"k" * 32
+
+    def _ciph(key):
+        seen["cipher"] = key
+        return ("seal", "unseal")
+
+    async def _sync(pull_round, root, **kw):
+        seen["sync"] = (pull_round, root, kw)
+        return {
+            "rounds_committed": 1,
+            "bytes": 3,
+            "cursor": kw["epoch_start"],
+            "stopped": "no-more-data",
+            "failure": None,
+        }
+
+    def _tr(_step, _reason):  # pragma: no cover — bound to prove it arrives, never driven here
+        raise AssertionError("the transition seam belongs to sync, not to the cycle")
+
+    link = _Link()
+    out = _run(
+        C.spool_pull_cycle(
+            connect=link,
+            creds=CREDS,
+            root="/srv/spool-root",
+            epoch_start="2026-08-01T00:00:00.000Z",
+            device="AS11-7",
+            session="s-1",
+            establish=_est,
+            cipher_factory=_ciph,
+            pull_round=_never_called,
+            sync=_sync,
+            on_transition=_tr,
+        )
+    )
+    assert seen["establish"] == (bytes.fromhex(CREDS["masterPairKey"]), "tepna", "write", "recv")
+    assert seen["cipher"] == b"k" * 32, "the cipher is built from the key establish returned"
+    pull_round, root, kw = seen["sync"]
+    assert callable(pull_round) and root == "/srv/spool-root"
+    assert kw["device"] == "AS11-7" and kw["session"] == "s-1"
+    assert kw["epoch_start"] == "2026-08-01T00:00:00.000Z"
+    assert kw["max_rounds"] == 64, "the documented default must REACH sync, not stop at the signature"
+    assert kw["on_transition"] is _tr
+    assert kw["spool_type"] == "Summary"
+    assert out["rounds_committed"] == 1 and link.disconnected == 1
