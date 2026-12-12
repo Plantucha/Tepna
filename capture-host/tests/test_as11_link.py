@@ -151,6 +151,10 @@ def test_start_spool_refuses_a_non_positive_size():
     for bad in (0, -1):
         with pytest.raises(ValueError, match="positive byte count"):
             L.start_spool("Summary", "2026-04-29T00:00:00.000Z", bad)
+    # ONE is the smallest legal size, and it must pass. Without this the boundary reads `<= 1` just as
+    # well as `<= 0`, and a config of 1 would refuse a request the device would have answered.
+    one = json.loads(L.start_spool("Summary", "2026-04-29T00:00:00.000Z", 1))
+    assert one["params"]["maxSpoolSize"] == 1
 
 
 def test_pull_spool_fragments_builder():
