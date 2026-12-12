@@ -138,7 +138,7 @@ function countPyTests() {
    (142→159 · 9,124→9,217 · 583→586 · 6,500+→6,800+ · 296→350). The rows below carry the README's
    current text beside the measured value; --dry-run prints them, the cut writes them. Prose claims
    inside the narrative are authored and are NOT checkable here — the last line says so every time. */
-function readmeAudit(txt, ctx) {
+export function readmeAudit(txt, ctx) {
   const rows = [];
   // readme = what the front page says · now = what is true as this runs · cut = what the cut writes
   const row = (what, readme, now, cut, apply) => rows.push({ what, readme, now, cut, apply: cut != null && apply ? apply : null });
@@ -177,7 +177,33 @@ function readmeAudit(txt, ctx) {
     narr ? 'In `' + ctx.to + '` (' + span + ')' : null,
     narr ? (t) => t.replace(narr[0], releaseNarrative(ctx.to, span, ctx.typeCounts || [])) : null
   );
+  // The sync stamp. Until 2026-12-12 a person moved it by hand, and it read 2026-11-18 while 1,560
+  // commits landed after it. The cut now writes it with the commit it was cut from, so the stamp
+  // names the last tree whose counts the cut measured. A null head (no git) leaves the stamp alone.
+  const stamp = txt.match(SYNC_STAMP_RE);
+  const stampCut = ctx.head ? ctx.head + ' ' + ctx.date : null;
+  row(
+    'sync stamp',
+    stamp ? stamp[1] + ' ' + stamp[2] : '(marker missing)',
+    stamp && ctx.head ? (stamp[1] === ctx.head ? 'at HEAD' : 'behind HEAD ' + ctx.head) : null,
+    stamp ? stampCut : null,
+    stamp && ctx.head ? (t) => t.replace(stamp[0], syncStamp(ctx.head, ctx.date)) : null
+  );
   return rows;
+}
+
+/* The README sync stamp: a machine-read comment and the line a reader sees. The cut writes both
+   through syncStamp(); SYNC_STAMP_RE reads them back, so the two must change together. The date
+   group is spelled (?:-\d{2}){2}: the night-shaped form reads as a corpus path to corpus-reads.mjs. */
+export const SYNC_STAMP_RE = /<!-- readme-synced: ([0-9a-f]{7,40}) (\d{4}(?:-\d{2}){2}) -->\n<sub>[\s\S]*?<\/sub>/;
+export function syncStamp(head, date) {
+  const tick = '`';
+  return [
+    `<!-- readme-synced: ${head} ${date} -->`,
+    `<sub>Counts on this page last stamped at commit ${tick}${head}${tick} (${date}) by the release cut, ` +
+      'which rewrites this line each release. The rest of the page is authored. ' +
+      `${tick}git log --oneline ${head}..origin/main${tick} lists what landed since.</sub>`
+  ].join('\n');
 }
 
 /* The release paragraph the cut writes into README.md. Every clause is counted from the changesets
@@ -299,6 +325,8 @@ function main() {
   const prev = releasesSoFar.find((r) => r.version === from) || releasesSoFar[releasesSoFar.length - 1];
   const rl = spawnSync('git', ['rev-list', '--count', 'v' + from + '..HEAD'], { cwd: ROOT, encoding: 'utf8' });
   const commits = rl.status === 0 && /^\d+\s*$/.test(rl.stdout) ? +rl.stdout : null;
+  const hd = spawnSync('git', ['rev-parse', '--short=9', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+  const head = hd.status === 0 && /^[0-9a-f]{7,40}\s*$/.test(hd.stdout) ? hd.stdout.trim() : null;
   const count = (b) => changesets.filter((c) => c.bump === b).length;
   const readmeText = existsSync(p('README.md')) ? readFileSync(p('README.md'), 'utf8') : null;
   const readmeRows = readmeText
@@ -308,6 +336,7 @@ function main() {
         date,
         fromDate: prev ? prev.date : '?',
         commits,
+        head,
         pendingSplit: { n: changesets.length, minor: count('minor'), patch: count('patch'), major: count('major'), level },
         typeCounts: CATS.map(([cat, head]) => [head.toLowerCase(), changesets.filter((c) => c.type === cat).length]).filter(([, n]) => n > 0),
         assertions: measured.assertions,

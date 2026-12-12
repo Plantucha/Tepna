@@ -247,6 +247,9 @@ jobs:
       - name: test:read-lines-bounded
         if: ${{ !cancelled() }}
         run: npm run -s test:read-lines-bounded
+      - name: test:release-readme-stamp
+        if: ${{ !cancelled() }}
+        run: npm run -s test:release-readme-stamp
       - name: test:seqnet-port
         if: ${{ !cancelled() }}
         run: npm run -s test:seqnet-port
