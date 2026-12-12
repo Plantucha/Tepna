@@ -259,6 +259,32 @@ def verdict_sample() -> dict:
     )
 
 
+# ── an ABSENT INSTRUMENT is an absence, never a silent night ──────────────────────────────────────
+# `tepna-sniff.sh` exits 5 when no sniffer enumerates and 6 when the extcap is absent for the user.
+# Before 2026-12-12 such a night left one journal line and no record, so a reader weeks later could
+# not tell an absent sniffer from a night nobody scheduled. `--absent <reason>` writes the NOT_RUN
+# verdict for those two branches: the audit examined nothing, so `eligible` is 0 and `checked` is 0.
+# The reason set is CLOSED (CLAUDE.md §∅ asks for a named reason, never a borrowed one).
+ABSENT_REASONS = {
+    "no-sniffer-on-bus": "no nRF Sniffer enumerated on the bus — the audit examined nothing",
+    "extcap-missing": "the nRF Sniffer extcap is absent for this user — the audit examined nothing",
+}
+
+
+def absent_verdict(reason: str) -> dict:
+    """NOT_RUN over an absent instrument. The population is empty, not zeroed: nothing was eligible."""
+    return VD.make(
+        gate=VERDICT_GATE,
+        status="NOT_RUN",
+        population={"checked": 0, "eligible": 0, "excluded": 0},
+        criterion=VERDICT_CRITERION,
+        result=None,
+        evidence=["capture-host/ble_sniff.py", "capture-host/tepna-sniff.sh"],
+        reason=ABSENT_REASONS[reason],
+        tool="capture-host/ble_sniff.py",
+    )
+
+
 def _verdict(s: dict) -> list[str]:
     """The headline. Says what is absent, and why, rather than omitting it."""
     if s["data_channel"]:
@@ -510,6 +536,12 @@ def _parse_argv(argv: list[str]) -> tuple[str, str | None, float | None, set[str
 def main(argv: list[str]) -> int:
     if argv == ["--verdict-sample"]:
         print(json.dumps(verdict_sample(), indent=1))
+        return 0
+    if len(argv) == 2 and argv[0] == "--absent":
+        if argv[1] not in ABSENT_REASONS:
+            print("ble_sniff: unknown --absent reason %r" % (argv[1],), file=sys.stderr)
+            return 2
+        print(json.dumps(absent_verdict(argv[1])))
         return 0
     try:
         parsed = _parse_argv(argv)

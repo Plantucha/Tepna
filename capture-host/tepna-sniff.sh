@@ -24,6 +24,11 @@
 #   unit:   systemd/tepna-sniff.service + .timer (nightly; installed by deploy/install-services.sh)
 #   manual: tepna-sniff.sh                       → same thing, now; exit 0 clean · 3 audit failed ·
 #                                                  5 no sniffer on the bus · 6 extcap missing
+#
+# AN ABSENT INSTRUMENT IS AN ABSENCE, NEVER A SILENT NIGHT. Exit 5 and exit 6 keep their codes, so the
+# oneshot still reads FAILED for the owner — the unit file names "no sniffer on the bus" as an intended
+# failure — and both branches now also write `ble_sniff.py --absent`'s NOT_RUN verdict beside the
+# captures. The journal rotates; the directory is the audit's own history.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="${TEPNA_SNIFF_DIR:-/srv/tepna/captures/sniffer}"
@@ -35,8 +40,20 @@ SYS_PY="${TEPNA_SNIFF_PY:-/usr/bin/python3}"
 VENV_PY="$here/.venv/bin/python"; [ -x "$VENV_PY" ] || VENV_PY="python3"
 log() { echo "tepna-sniff: $*" >&2; logger -t tepna-sniff -- "$*" 2>/dev/null || true; }
 
+# The NOT_RUN record for a branch that never reached a radio. It never changes the exit code, and a
+# directory it cannot create costs the record rather than the exit code.
+record_absence() {
+  mkdir -p "$OUT_DIR" 2>/dev/null || return 0
+  "$VENV_PY" "$here/ble_sniff.py" --absent "$1" \
+    > "$OUT_DIR/nightly-$(date -u +%Y%m%d-%H%M).absent.verdict.txt" 2>&1 || true
+}
+
 [[ "$SECS" =~ ^[0-9]+$ ]] && [ "$SECS" -gt 0 ] || { log "bad TEPNA_SNIFF_SECONDS: $SECS"; exit 2; }
-[ -f "$EXTCAP" ] || { log "extcap missing: $EXTCAP — install the nRF Sniffer extcap for this user"; exit 6; }
+[ -f "$EXTCAP" ] || {
+  log "extcap missing: $EXTCAP — install the nRF Sniffer extcap for this user"
+  record_absence extcap-missing
+  exit 6
+}
 
 # The sniffer by its STABLE by-id name, never /dev/ttyACM0 by assumption: the CPAP link and a
 # flashed nRF52840 HCI dongle can both enumerate as ttyACMn, and the number follows plug order.
@@ -46,7 +63,11 @@ if [ -z "$tty" ]; then
     [ -e "$link" ] && tty="$(readlink -f "$link")" && break
   done
 fi
-[ -n "$tty" ] && [ -e "$tty" ] || { log "no nRF Sniffer on the bus (/dev/serial/by-id has no ZEPHYR_nRF_Sniffer entry)"; exit 5; }
+[ -n "$tty" ] && [ -e "$tty" ] || {
+  log "no nRF Sniffer on the bus (/dev/serial/by-id has no ZEPHYR_nRF_Sniffer entry)"
+  record_absence no-sniffer-on-bus
+  exit 5
+}
 
 mkdir -p "$OUT_DIR"
 stamp="$(date -u +%Y%m%d-%H%M)"
@@ -84,5 +105,9 @@ audit_line="$(grep -m1 '^AIR AUDIT' "$verdict" || echo "AIR AUDIT: not produced 
 log "$audit_line — $verdict"
 
 # Retention, scoped to the files THIS script names. Nothing else in the directory is touched.
-find "$OUT_DIR" -maxdepth 1 -type f -name 'nightly-*.pcap*' -mtime +"$KEEP_DAYS" -delete 2>/dev/null || true
+# Two explicit names, never a wider glob: the absence records carry no `.pcap`, so they need their own
+# name here. This line runs only on a night that reached a radio, which is also the night a backlog of
+# absence records stops mattering.
+find "$OUT_DIR" -maxdepth 1 -type f \( -name 'nightly-*.pcap*' -o -name 'nightly-*.absent.verdict.txt' \) \
+  -mtime +"$KEEP_DAYS" -delete 2>/dev/null || true
 exit "$arc"
