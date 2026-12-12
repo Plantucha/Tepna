@@ -30,6 +30,75 @@ changesets.)
 
 ---
 
+## [3.10.0] — 2026-12-12
+
+### Added
+- - The buzz-fiducial probe can now poll the ring's 125 Hz pleth buffer. Two new modes do it: `--stream pleth` and `--stream both`. The raw 0x05 buffer back-times from a 1 s arrival. It therefore dates the buzz onset to about half a second. The pleth path carries one sample every 8 ms. The probe back-times it at the measured rate. It flags each beat marker in its own column. It then asks whether the spread after the buzz doubles and lifts by more than one count. A stream nobody polled reports null. A window with no unflagged row refuses with its own reason. (`O2RING-BUZZ-FIDUCIAL-2026-08-19-BRIEF.md`)
+- EEGDex can refuse a sleep stage when the model's posterior names no class. The floor ships off, so no figure moves today. A refused epoch keeps the posterior that fell short beside the named reason. The reference guide now states that the scored domain is the recording, and that the node declares no in-bed window. (`EEGDEX-BUILD-BRIEF.md`)
+- Add a tool that stamps a pre-statement with two RFC 3161 services and an OpenTimestamps proof. Its verify verb checks those stamps offline. (`PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md`)
+- Record the night seal's third-party time proof in a sidecar beside the seal, over the sealed file's own digest. (`CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md`)
+- Add the `qc.stitch_dir` key, so a box can hold the derived 31-day tree on another volume.
+- Pin that a mid-publish GATT record never narrows the connect settle set below its two named UUIDs. (`GATT-HANDLE-MAP-2026-09-17-BRIEF.md`)
+- Draw the recorded GATT table on the monitor, so a unit with no Database Hash is visible.
+- Add a gyro-scale oracle that lets gravity referee the dps on one raw Polar gyro count. (`GYRO-SCALE-CROSS-CALIBRATION-2026-12-11-BRIEF.md`)
+- Grade the ring foot mask beat by beat, against the H10 R-peak, over every paired corpus night. An (`PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md`)
+- Grade the ring foot mask against the H10 R-peak over every paired corpus night. The bar pins the (`PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md`)
+- Publish per device which radio config asked for and which one it is on. The daemon also names a (`PER-DEVICE-ADAPTER-PINNING-2026-08-26-BRIEF.md`)
+- Bound one CPAP spool pass by a byte budget, and send the round size from the box config. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- Pull a LIST of CPAP spool types in one session, each type with its own cursor. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+- Pin the whole PMD frame-type dispatch space, so a new sub-type cannot slip into a known reader.
+- Report the CPAP spool pull's bytes, rounds and wall seconds per selector in the journal. (`CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md`)
+
+### Changed
+- Read the capture box's own user timers over ssh, so a failed box timer reaches the unit watch.
+- Report the derived 31-day tree's size beside the box's free space, from one shared path helper.
+- Report the raw-to-physical factor of a PMD stream beside its origin, so a scaled column names its range.
+- OxyDex keeps one stager, the built-in stage network at Klimbat release v0.4.0, and drops the fitted stage formula, its switch and the loaded control net. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- The EEGDex page keeps one stager, the fitted net at Klimbat release v0.4.0. It drops the engine switch and the built-in formula. The page refuses a dropped formula file by name. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- The EEGDex engine keeps one stage path, the fitted net. The formula path, its two model files and its parity groups leave. The engine refuses a formula file by name, and the two EEGDex fixtures score with the net. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- ECGDex keeps one fitted stage model, the built-in network at Klimbat release v0.4.0. The fitted formula, its card, its two model files and its tests leave. The corpus notice names the twelve corpora of the network. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- ECGDex takes its sleep stages from the built-in network at Klimbat release v0.4.0, and the rule stager leaves. The stage minutes are Wake, REM and NREM: the node publishes no deep count and no light count. HRVDex reads the three-number stage block. The wrist agreement tool leaves with the rule stager. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Close the description on the ECGDex sleep card until the pointer or the keyboard focus is on it.
+- Correct the four `adapter_pool` allowlist reasons to name the gap that is open.
+- Grade the sleep and wake reconciliation finding `experimental`, and name the stage network in the cites that named the removed rule stager. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Name the record, the reason and the remedy when an ECG night has no stage answer in the Integrator, OverDex or the Data Unifier. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Show the name alone in the top line of the ECGDex sleep card. Grade the sleep and wake flag of the Integrator and OverDex `heuristic` again. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Resolve the wearable and CPAP adapter pins through one resolver that honours a bare `hciN` name. (`PER-DEVICE-ADAPTER-PINNING-2026-08-26-BRIEF.md`)
+- Mask the ring `156` marker rows in the PAT foot legs by default, with `holdGaps: false` as the opt-out. (`PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md`)
+- Lower the whole-tree sink baseline to the 192 unescaped sinks the tree holds.
+- Keep the capture daemon's pages resident under fold pressure, with a one-night PMD frame probe beside it.
+- Name the restricted cohort folders, the only full copy of the first-visit signal files and the `find -newerct` lesson in the corpus locations doc.
+- Lower the stall sampler tick to 25 ms, so each row states the period that grades its stack.
+
+### Fixed
+- Name the file and line of the callback that held the loop, not only its label.
+- Refuse an ECGDex effort window that holds one absent sample. The zero fill is gone, (`ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md`)
+- - The EEGDex hypnogram strip now names the built-in net as `Klimbat eeg-small-net`. It also prints the digest of the released file. Until now the strip printed only the pin of the lab file, and no reader can fetch that file. A test holds both values against the comparison record. A file that carries the id over other weights gets no release name. (`KLIMBAT-STAGERS-2026-12-05-BRIEF.md`)
+- Ask the night-seal recording guard about device data, never about the box's own sidecar rows.
+- Ask the night-seal recording guard about the night folders, never about the trees the box pulls into.
+- The stamp tool now reads the organization that signed each RFC 3161 stamp. A text passes only on two different organizations, each matching the pin of its file name. Two stamp files from one company now fail. The tool also parses the whole OpenTimestamps proof and runs every operation from the file digest. Tag bytes inside an argument no longer read as a Bitcoin attestation. A new flag, --bitcoin, checks each claimed block header from two explorers that must agree. (`PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md`)
+- Three signal-method study tools no longer read an absent value as a zero. (`RESIDUE.md`)
+- Three signal-method study tools now report an absence as an absence. The (`RESIDUE.md`)
+- Three more study tools separate a measured zero from a value they never read. (`RESIDUE.md`)
+- The common-mode blind trial read the SpO2 spectrum's own refusal as a night (`RESIDUE.md`)
+- The PPG foot-residual sweep printed its pre-registered four-candidate table with no night scored at (`RESIDUE.md`)
+- ### The analysis-page builder reports the worker it cannot resolve, and its exit code says what its verdict says (`RESIDUE.md`)
+- Document the stall sampler's own 100 ms wake period, not the loop's 50 ms beat.
+- Hand the CPAP harvest completion consumer to a thread, so the companion write no longer holds the event loop.
+- - Tally a stall stack that landed past the bar apart, because it never names the holder.
+- Hand the sealbox digest helper's read loop to `hashlib.file_digest`, so the mutation gate can judge it.
+- Refuse an AS11 frame whose length prefix claims more bytes than the decrypted plaintext holds. (`CPAP-BLE-CAPTURE-2026-08-21-BRIEF.md`)
+- Probe the build id once in a worker thread, so the two `git` children never hold the capture loop.
+- Hand the CPAP boot seed to a thread, so the session-journal parse frees the event loop.
+- Report the mask census count of feet past the pairing window as null, because that window bounds every paired shift.
+- Bond and connect each device on the adapter its own `adapter:` names. (`PER-DEVICE-ADAPTER-PINNING-2026-08-26-BRIEF.md`)
+- Delete three `xss-sink-gate` ALLOW entries that match no sink in the tree.
+- Name the derived stitch tree in the low-disk alert, with its gigabytes or a note that it did not read.
+- Read each sensor's Trusted flag on the radio its own pin names, one call per radio.
+- Flush each ring clock log row at once, so a row reaches the disk without the next burst ten minutes later.
+
+---
+
 ## [3.9.0] — 2026-12-09
 
 ### Added
@@ -5646,7 +5715,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.9.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v3.10.0...HEAD
+[3.10.0]: https://github.com/Plantucha/Tepna/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/Plantucha/Tepna/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/Plantucha/Tepna/compare/v3.7.0...v3.8.0
 [3.7.0]: https://github.com/Plantucha/Tepna/compare/v3.6.0...v3.7.0

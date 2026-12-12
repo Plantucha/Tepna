@@ -2309,6 +2309,40 @@
         "PPGDEX-ALGORITHM-DEEP-DIVE-2026-07-21-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.10.0",
+      "date": "2026-12-12",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "3ba8e9dd5b48",
+        "OxyDex": "276ab5cc900a",
+        "PulseDex": "8e3001dc9568",
+        "GlucoDex": "e35c372a7b61",
+        "PpgDex": "2540062470c5",
+        "HRVDex": "cc2b7848e17f",
+        "CPAPDex": "2027064fb675",
+        "Integrator": "347b27520bbc",
+        "MotionDex": "24f469959833",
+        "EEGDex": "12ce3c8bf7ea"
+      },
+      "briefs": [
+        "O2RING-BUZZ-FIDUCIAL-2026-08-19-BRIEF.md",
+        "EEGDEX-BUILD-BRIEF.md",
+        "ECGDEX-STAGE-FORMULA-2026-11-29-BRIEF.md",
+        "KLIMBAT-STAGERS-2026-12-05-BRIEF.md",
+        "PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md",
+        "RESIDUE.md",
+        "CAPTURE-NIGHT-SEAL-2026-09-21-BRIEF.md",
+        "CPAP-BLE-CAPTURE-2026-08-21-BRIEF.md",
+        "GATT-HANDLE-MAP-2026-09-17-BRIEF.md",
+        "GYRO-SCALE-CROSS-CALIBRATION-2026-12-11-BRIEF.md",
+        "PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md",
+        "PER-DEVICE-ADAPTER-PINNING-2026-08-26-BRIEF.md",
+        "CPAP-AS11-BLE-WIRE-NOW-2026-09-07-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
