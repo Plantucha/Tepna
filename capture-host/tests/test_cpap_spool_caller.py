@@ -256,3 +256,142 @@ def test_the_midnight_WRAP_rule_is_LOAD_BEARING_under_its_own_revert():
         assert p.module.harvest_conflict(23, 2, 0, 1) == []
     assert C.window_hours(23, 2) == {23, 0}, "the restore put the real rule back"
     assert C.harvest_conflict(23, 2, 0, 1) == [0], "and the conflict is visible again"
+
+
+# ── WU2 · the type list ──────────────────────────────────────────────────────
+
+
+def test_a_scalar_spool_type_stays_one_type():
+    assert C.spool_type_list("Summary") == ("Summary",)
+
+
+def test_a_list_keeps_its_configured_order():
+    # Order is load-bearing: the device serves one request at a time, so the first entry is the one
+    # a short window reaches.
+    assert C.spool_type_list(["Summary", "Periodic"]) == ("Summary", "Periodic")
+
+
+def test_a_tuple_reads_as_a_list():
+    assert C.spool_type_list(("A", "B")) == ("A", "B")
+
+
+def test_a_repeated_type_drops_out_rather_than_pulling_twice():
+    assert C.spool_type_list(["A", "B", "A"]) == ("A", "B")
+
+
+@pytest.mark.parametrize("empty", [[], ()])
+def test_an_empty_list_refuses(empty):
+    with pytest.raises(ValueError, match="no type"):
+        C.spool_type_list(empty)
+
+
+@pytest.mark.parametrize("bad", [None, 5, {"spool_type": "Summary"}])
+def test_a_value_that_is_neither_string_nor_list_refuses_and_names_its_type(bad):
+    with pytest.raises(ValueError, match="string or a list"):
+        C.spool_type_list(bad)
+
+
+@pytest.mark.parametrize("bad", [[""], ["   "], [None], [["A"]], ["A", 7]])
+def test_a_blank_or_non_string_entry_refuses(bad):
+    # Such a name reaches the device as something it cannot match, and its -32602 would then read as
+    # evidence about a type nobody configured (brief Do-4).
+    with pytest.raises(ValueError, match="non-empty strings"):
+        C.spool_type_list(bad)
+
+
+# ── WU2 · one BLE session, one pass per type ─────────────────────────────────
+
+
+class _CountedLink(_Link):
+    """`_Link` plus a connect counter — the instrument for "refuses before the radio"."""
+
+    def __init__(self):
+        super().__init__()
+        self.opened = 0
+
+    async def __call__(self):
+        self.opened += 1
+        return await super().__call__()
+
+
+def _recording_sync(seen, fail_on=(), rounds=1):
+    async def _sync(_pull_round, _root, **kw):
+        stype = kw["spool_type"]
+        seen.append(stype)
+        if stype in fail_on:
+            raise RuntimeError(f"{stype}: link went away")
+        return {
+            "rounds_committed": rounds,
+            "bytes": 2,
+            "cursor": f"c-{stype}",
+            "stopped": "no-more-data",
+            "failure": None,
+        }
+
+    return _sync
+
+
+def test_a_list_of_types_pulls_each_in_order_inside_one_link():
+    link = _CountedLink()
+    seen = []
+    out = _run(_cycle(link, sync=_recording_sync(seen), spool_type=["A", "B", "C"]))
+    assert seen == ["A", "B", "C"]
+    assert link.opened == 1 and link.disconnected == 1, "one BLE session for the whole list"
+    assert out["spool_types"] == ["A", "B", "C"]
+    assert out["cursors"] == {"A": "c-A", "B": "c-B", "C": "c-C"}
+    assert out["rounds_committed"] == 3 and out["bytes"] == 6
+    assert out["failed_types"] == [] and out["failure"] is None
+
+
+def test_a_failing_middle_type_leaves_the_first_committed_and_the_third_attempted():
+    """WU2 done-when 2. The isolation is the point: the link is already open, so the next type costs
+    no reconnect, and each type's cursor is its own transaction."""
+    link = _CountedLink()
+    seen = []
+    out = _run(_cycle(link, sync=_recording_sync(seen, fail_on=("B",)), spool_type=["A", "B", "C"]))
+    assert seen == ["A", "B", "C"], "type 3 must still be attempted"
+    assert out["failed_types"] == ["B"]
+    assert out["failure"] == "RuntimeError: B: link went away"
+    assert out["cursors"] == {"A": "c-A", "B": None, "C": "c-C"}
+    assert out["rounds_committed"] == 2
+    assert link.opened == 1 and link.disconnected == 1
+
+
+def test_a_scalar_type_still_propagates_its_failure_to_the_caller():
+    # The daemon loop's LinkBusy arm reads that exception to give the day back (the 2026-10-13 scar),
+    # so the one-type path must not classify a failure into a summary.
+    link = _CountedLink()
+    with pytest.raises(RuntimeError, match="Summary: link went away"):
+        _run(_cycle(link, sync=_recording_sync([], fail_on=("Summary",)), spool_type="Summary"))
+    assert link.disconnected == 1, "the link closes on the failing path too"
+
+
+def test_a_one_element_list_keeps_the_one_type_summary_shape():
+    out = _run(_cycle(_CountedLink(), spool_type=["Summary"]))
+    assert out["rounds_committed"] == 1
+    assert "cursors" not in out, "the absence of the many-type fields is how a reader tells them apart"
+
+
+def test_a_classified_failure_outranks_a_later_exception():
+    async def _sync(_pull_round, _root, **kw):
+        if kw["spool_type"] == "A":
+            return {"rounds_committed": 0, "stopped": "data-unavailable", "failure": "protocol-failure"}
+        raise RuntimeError("late")
+
+    out = _run(_cycle(_CountedLink(), sync=_sync, spool_type=["A", "B"]))
+    assert out["failure"] == "protocol-failure", "a classified failure says more than a transport error"
+    assert out["failed_types"] == ["B"]
+
+
+def test_every_type_failing_names_no_cursor_rather_than_a_stale_one():
+    seen = []
+    out = _run(_cycle(_CountedLink(), sync=_recording_sync(seen, fail_on=("A", "B")), spool_type=["A", "B"]))
+    assert out["cursor"] is None and out["stopped"] is None, "absence is null, never a borrowed address"
+    assert out["rounds_committed"] == 0 and out["failed_types"] == ["A", "B"]
+
+
+def test_a_bad_type_list_refuses_before_the_radio_opens():
+    link = _CountedLink()
+    with pytest.raises(ValueError, match="no type"):
+        _run(_cycle(link, spool_type=[]))
+    assert link.opened == 0, "a config error must cost no connection"

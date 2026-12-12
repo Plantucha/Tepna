@@ -16167,7 +16167,18 @@ async def _cpap_spool_loop(
     # repeat a pull that had already succeeded — 27 times on 17 days, each in a new PID (residue
     # 2026-10-18-daemon-restart-in-the-window-repeats-the-spool-pull). The marker is read here and
     # written after a pull returns; `spool_marker` carries the reasoning for that asymmetry.
-    marker_path = marker_path or os.path.join(root, f"SPOOL-LAST-RUN-{spool_type}.txt")
+    try:
+        # WU2 · `spool_type` may name a LIST. Normalised here because this is the one place a config
+        # error is both knowable and loggable: an exception at task entry looks exactly like a job
+        # that was never armed, the ABSENT-LOG-LINE failure this lane keeps rediscovering.
+        types = cpap_spool_caller.spool_type_list(spool_type)
+    except ValueError as e:
+        log.error("CPAP spool pull: refusing to run — %s", e)
+        st(state="error", detail=f"spool_type: {e}")
+        return
+    # The marker follows the FIRST type, so a one-type box keeps its own file name. Reordering the
+    # list therefore costs one repeated pull on the day of the change, and nothing after it.
+    marker_path = marker_path or os.path.join(root, f"SPOOL-LAST-RUN-{types[0]}.txt")
     last_run_date, why_absent = spool_marker.load_day(marker_path)
     if last_run_date is None:
         log.info("CPAP spool pull: no run on record (%s) — %s", marker_path, why_absent)
@@ -16232,6 +16243,22 @@ async def _cpap_spool_loop(
             summary.get("cursor"),
             f", stopped={summary['stopped']}" if summary.get("stopped") else "",
         )
+        if summary.get("cursors"):
+            # Many types: one cursor each. The line above names only the last type's address, and on
+            # its own it would read as the whole pull's cursor.
+            log.info(
+                "CPAP spool pull: per-type cursors %s",
+                ", ".join(f"{k}={v}" for k, v in summary["cursors"].items()),
+            )
+        if summary.get("failed_types"):
+            # One type failing leaves the others committed (WU2), so the day IS consumed and the
+            # marker below still advances. The warning names which types owe a pull.
+            log.warning(
+                "CPAP spool pull: %d of %d type(s) failed — %s",
+                len(summary["failed_types"]),
+                len(summary.get("spool_types") or summary["failed_types"]),
+                "; ".join(f"{p['spool_type']}: {p['error']}" for p in summary.get("passes", ()) if "error" in p),
+            )
         if window_due:
             # Only the window path consumes a DAY; the post-therapy path consumes its trigger and
             # leaves `last_run_date` alone, so there is nothing to record for it.

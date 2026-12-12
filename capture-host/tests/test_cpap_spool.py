@@ -828,3 +828,62 @@ def test_zoned_cursor_reads_the_trailing_Z_only():
     assert sp.zoned_cursor("2026-08-01T00:00:00.000Z") is True
     for bad in [*UNZONED, None, 20260814, "", ["2026-08-14T16:00:00Z"]]:
         assert sp.zoned_cursor(bad) is False, bad
+
+
+# ── WU2 · one cursor per type ─────────────────────────────────────────────────
+
+
+T3 = "2026-09-01T00:00:00Z"
+
+
+def test_each_type_carries_its_own_cursor_in_one_ledger(tmp_path):
+    """WU2 done-when 1: three types in one ledger produce three independent cursors.
+
+    Before WU2 the start cursor read `rows[-1]["committed_cursor"]` over the WHOLE ledger, so the
+    second type began at the first type's address and the span between them was never pulled."""
+    root = str(tmp_path)
+    first = {
+        "Summary": scripted([(b"s1", True, T1), (b"s2", False, None)]),
+        "Periodic": scripted([(b"p1", True, T2), (b"p2", False, None)]),
+        "Events": scripted([(b"e1", False, None)]),
+    }
+    for stype, pull in first.items():
+        sync(root, pull, spool_type=stype)
+    assert [p.calls[0] for p in first.values()] == [("Summary", T0), ("Periodic", T0), ("Events", T0)], (
+        "every type's FIRST pass starts at epoch_start, not at another type's cursor"
+    )
+    assert sp.last_committed_cursor(root, "Summary") == T1
+    assert sp.last_committed_cursor(root, "Periodic") == T2
+    assert sp.last_committed_cursor(root, "Events") == T0
+    assert sp.last_committed_cursor(root) == T0, "with no type named, the last row of any type answers"
+    assert [r["round_seq"] for r in _ledger_lines(root)] == [0, 1, 2, 3, 4], "the sequence stays ledger-wide"
+
+
+def test_a_second_pass_resumes_from_its_own_type_cursor(tmp_path):
+    root = str(tmp_path)
+    sync(root, scripted([(b"s1", True, T1), (b"s2", False, None)]), spool_type="Summary")
+    sync(root, scripted([(b"e1", True, T3), (b"e2", False, None)]), spool_type="Events")
+    again = scripted([(b"s3", False, None)])
+    sync(root, again, spool_type="Summary")
+    assert again.calls == [("Summary", T1)], "Summary resumes at T1, not at the Events row's cursor"
+
+
+def test_two_types_serving_identical_bytes_at_one_address_both_commit(tmp_path):
+    """The committed name is content-addressed, so the two types SHARE the file. The dedupe set is
+    per type, or the second type's cursor would never leave `epoch_start`."""
+    root = str(tmp_path)
+    sync(root, scripted([(b"same", True, T1), (b"same2", False, None)]), spool_type="A")
+    sync(root, scripted([(b"same", True, T1), (b"same2", False, None)]), spool_type="B")
+    rows = _ledger_lines(root)
+    assert [r["spool_type"] for r in rows] == ["A", "A", "B", "B"]
+    assert sp.last_committed_cursor(root, "B") == T1
+    assert len(committed_files(root)) == 2, "two addresses, two files — not four"
+
+
+def test_a_type_with_no_row_of_its_own_starts_at_epoch_start(tmp_path):
+    root = str(tmp_path)
+    sync(root, scripted([(b"s1", True, T1), (b"s2", False, None)]), spool_type="Summary")
+    fresh = scripted([(b"n1", False, None)])
+    sync(root, fresh, spool_type="NewType")
+    assert fresh.calls == [("NewType", T0)]
+    assert sp.last_committed_cursor(root, "NewType") == T0

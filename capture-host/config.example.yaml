@@ -472,9 +472,17 @@ cpap:                    # ResMed card auto-harvest over an ez Share Wi-Fi SD ad
   #                                # at any hour; the window above stays as the backstop. Waits while
   #                                # the detector still reads Therapy, and never starts inside the
   #                                # harvest hours. null turns it off.
-  #   spool_type: Summary          # the ONLY type the device is known to serve. A guessed detail-type
-  #                                # name returns -32602, which refutes THAT STRING and nothing more —
-  #                                # it is not evidence that no waveform spool exists (brief Do-4).
+  #   spool_type: Summary          # one type, or a LIST of types pulled in order in ONE BLE session.
+  #                                # Each type carries its own cursor in the ledger, and one type
+  #                                # failing leaves the others committed. The marker file follows the
+  #                                # FIRST entry, so reordering the list costs one repeated pull on
+  #                                # the day of the change. Summary is the only type the device is
+  #                                # known to serve. A guessed detail-type name returns -32602, which
+  #                                # refutes THAT STRING and nothing more — it is not evidence that no
+  #                                # waveform spool exists (brief Do-4). The two candidates the brief
+  #                                # names stay commented until one witnessed session answers them:
+  #                                #   spool_type: [Summary, TherapyOneMinutePeriodic]
+  #                                #   spool_type: [Summary, TherapyEvents-RespiratoryEvents]
   #   epoch_start: "2026-08-01T00:00:00.000Z"   # floor for the FIRST sync only; afterwards the ledger's
   #                                # last committed cursor is the authority and this is never read again.
   #                                # Deliberately recent: an epochal floor would make run one an
