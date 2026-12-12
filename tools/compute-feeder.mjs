@@ -309,10 +309,12 @@ async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
   const tail = { sites, unjudged: unjudgedAll, code: failWhy ? 2 : 0, why: failWhy || stop || null };
   if (!leads) return { leadsFile: null, ...tail };
   const raw = readLeads(leadsFile);
-  const res = checkLeads(raw, repoSource());
+  const src = repoSource();
+  for (const a of src.abstained) log(`qwen: ⚠ ${a}`);
+  const res = checkLeads(raw, src);
   const keptP = leadsFile.replace(/\.jsonl$/, '.kept.jsonl');
   writeFileSync(keptP, res.kept.map((l) => JSON.stringify(l)).join('\n') + (res.kept.length ? '\n' : ''));
-  log(`qwen: lead check kept ${res.kept.length} of ${raw.length}; dropped ${JSON.stringify(res.dropped)}`);
+  log(`qwen: lead check kept ${res.kept.length} of ${raw.length}; dropped ${JSON.stringify(res.dropped)}; ${res.torn} torn line(s) unread`);
   return { leadsFile: keptP, ...tail };
 }
 
