@@ -345,8 +345,83 @@ def test_a_list_of_types_pulls_each_in_order_inside_one_link():
     assert out["spool_types"] == ["A", "B", "C"]
     assert out["cursors"] == {"A": "c-A", "B": "c-B", "C": "c-C"}
     assert out["rounds_committed"] == 3 and out["bytes"] == 6
-    assert out["cursor"] == "c-C" and out["stopped"] == "no-more-data", "the LAST pass answers for both"
+    assert out["cursor"] == "c-C", "the LAST pass answers for the in-pass address"
+    assert out["stopped"] == "no-more-data", "every pass drained, so the weakest claim is the drained word"
+    assert out["stopped_types"] == {"A": "no-more-data", "B": "no-more-data", "C": "no-more-data"}
     assert out["failed_types"] == [] and out["failure"] is None
+
+
+def _stopping_sync(words: dict):
+    """One pass per type, each ending with the word `words` names for it."""
+
+    async def _sync(_pull_round, _root, **kw):
+        stype = kw["spool_type"]
+        return {
+            "rounds_committed": 1,
+            "bytes": 2,
+            "cursor": f"c-{stype}",
+            "stopped": words[stype],
+            "failure": None,
+        }
+
+    return _sync
+
+
+def test_a_type_a_budget_stopped_does_not_report_the_pull_as_finished():
+    """Shrike ABS-gate 998. Type A stopped with bytes still on the device and type B drained. The
+    summed byte count over `stopped=no-more-data` told an operator the pull had taken everything."""
+    link = _CountedLink()
+    out = _run(
+        _cycle(
+            link,
+            sync=_stopping_sync({"A": "byte-budget", "B": "no-more-data"}),
+            spool_type=["A", "B"],
+        )
+    )
+    assert out["stopped"] == "byte-budget", "the weakest claim answers, never the last pass"
+    assert out["stopped_types"] == {"A": "byte-budget", "B": "no-more-data"}, (
+        "each type keeps its own word, so the reduction above loses nothing"
+    )
+
+
+def test_a_failing_type_carries_no_word_of_its_own():
+    """A pass that raised wrote no summary, so its word is an absence and never a borrowed one."""
+    link = _CountedLink()
+    seen = []
+    out = _run(_cycle(link, sync=_recording_sync(seen, fail_on=("B",)), spool_type=["A", "B", "C"]))
+    assert out["stopped_types"] == {"A": "no-more-data", "B": None, "C": "no-more-data"}
+
+
+@pytest.mark.parametrize(
+    ("weaker", "stronger"),
+    [
+        ("nonesuch", "transport"),
+        ("transport", "data-unavailable"),
+        ("data-unavailable", "no-next-cursor"),
+        ("no-next-cursor", "unzoned-cursor"),
+        ("unzoned-cursor", "byte-budget"),
+        ("byte-budget", "max-rounds"),
+        ("max-rounds", "no-new-data"),
+        ("no-new-data", "no-more-data"),
+        ("no-more-data", None),
+    ],
+)
+def test_the_rank_orders_every_adjacent_pair_of_terminal_words(weaker, stronger):
+    """Each boundary of the pre-stated rank, pinned in both input orders. The first pair is the
+    open end: a word the table does not know outranks every known word, so a terminal added later
+    reads pessimistically rather than as a finished pull."""
+    assert C.weakest_stopped([weaker, stronger]) == weaker
+    assert C.weakest_stopped([stronger, weaker]) == weaker
+
+
+def test_no_pass_at_all_leaves_the_word_absent():
+    """An empty list answers None. A pull with no pass reported no terminal, and any word here would
+    state a pass that never ran."""
+    assert C.weakest_stopped([]) is None
+
+
+def test_a_pull_where_no_pass_reported_a_terminal_keeps_the_absence():
+    assert C.weakest_stopped([None, None]) is None
 
 
 def test_a_failing_middle_type_leaves_the_first_committed_and_the_third_attempted():

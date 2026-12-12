@@ -731,6 +731,34 @@ def test_the_per_type_cursors_and_the_failed_types_reach_the_journal(tmp_path, c
     )
 
 
+def test_the_per_type_stopped_words_reach_the_journal(tmp_path, caplog):
+    """The merged word names WHAT stopped the pull, never WHICH type. An operator who reads
+    `byte-budget` over four selectors otherwise goes to the ledger to find the type that owes the
+    rest of its span (Shrike ABS-gate 998)."""
+    aggregate = {
+        "rounds_committed": 3,
+        "cursor": "c-B",
+        "stopped": "byte-budget",
+        "spool_types": ["Summary", "Leak0p5Hz"],
+        "stopped_types": {"Summary": "byte-budget", "Leak0p5Hz": "no-more-data"},
+        "failed_types": [],
+        "passes": [],
+    }
+    with caplog.at_level("INFO"):
+        calls, _ = _drive_types(spool_type=["Summary", "Leak0p5Hz"], root=str(tmp_path), cycle=lambda: aggregate)
+    assert len(calls) == 1
+    assert "stopped=byte-budget" in caplog.text, "the weakest claim stays on the line an operator reads"
+    assert "per-type stopped Summary=byte-budget, Leak0p5Hz=no-more-data" in caplog.text
+
+
+def test_a_one_type_pull_prints_no_per_type_stopped_line(tmp_path, caplog):
+    """The absence of the many-type fields is how a reader tells the two pull shapes apart."""
+    aggregate = {"rounds_committed": 1, "cursor": "c-A", "stopped": "no-more-data"}
+    with caplog.at_level("INFO"):
+        _drive_types(spool_type="Summary", root=str(tmp_path), cycle=lambda: aggregate)
+    assert "per-type stopped" not in caplog.text
+
+
 def test_the_wu8_measurement_reaches_the_journal(tmp_path, caplog):
     # Brief 8.2 asks for bytes per night per selector, rounds and wall seconds. The aggregate line
     # gives the night, and the per-type line sizes a waveform against the Summary stream. Without
