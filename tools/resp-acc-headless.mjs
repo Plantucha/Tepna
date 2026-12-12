@@ -117,11 +117,12 @@ function producerCommitOf(read = null) {
    way. It answers null for a cell the page rendered as an em dash or left empty — that absence is
    the tool's own convention, used verbatim by every `filter((v) => v != null)` beside it. */
 const numCell = (v) => {
-  const x = parseFloat(
-    String(v == null ? '' : v)
-      .replace(/[^0-9.+\u2212-]/g, '')
-      .replace('\u2212', '-')
-  );
+  const raw = String(v == null ? '' : v);
+  /* A RANGE IS NOT ONE NUMBER (Shrike report 670 F1). The strip below deletes every separator, so
+     `1\u20132` read as 12 and `0.3 (0.1\u20130.5)` as 0.3 by luck. A cell holding two numbers is
+     not a value this parser can name, so it answers null like any other unreadable cell. */
+  if ((raw.match(/\d+(?:\.\d+)?/g) || []).length !== 1) return null;
+  const x = parseFloat(raw.replace(/[^0-9.+\u2212-]/g, '').replace('\u2212', '-'));
   return Number.isFinite(x) ? x : null;
 };
 
@@ -148,6 +149,31 @@ function publishedSums(rows, toNumber = numCell) {
     epochsNights: e.nights,
     epochsNightsAbsent: e.nightsAbsent
   };
+}
+
+/* THE PAGE MUST CONFIRM THE MEDIAN (Shrike report 670 S2). The record publishes the reference
+   median only when the page's own `#refSummary` sentence states the same number. A sentence with no
+   number used to read as agreement, so an unconfirmed median went out as a confirmed one. Now an
+   absent second spelling withholds the median and names why. */
+function refMedianOf(refMedian, refSaid) {
+  if (refMedian == null) return { value: null, refusal: null };
+  if (refSaid == null) return { value: null, refusal: `the page's #refSummary states no br/min number, so the table median (${refMedian}) has no second spelling and refMedianMae is withheld` };
+  if (Math.abs(refMedian - refSaid) > 0.005)
+    return { value: null, refusal: `the median of the rendered table (${refMedian}) and the page's own #refSummary (${refSaid}) disagree, so refMedianMae is withheld` };
+  return { value: refMedian, refusal: null };
+}
+
+/* A RUN THAT SCORED NO NIGHT IS NOT A PASS (Shrike report 670 S3). `rows` counts every body row of
+   every table, and the clock table fills even when no night scores. The exit now also needs one
+   scored night in the per-night table, with or without `--figures`. */
+function runVerdict({ rows, scored, errs, figdir, wrote }) {
+  const reasons = [];
+  if (!(rows > 0)) reasons.push('the page rendered no table row');
+  if (scored == null) reasons.push('the page rendered no per-night table, so no scored night could be counted');
+  else if (scored === 0) reasons.push('the per-night table holds no scored night');
+  if (errs > 0) reasons.push(`${errs} console error(s)`);
+  if (figdir && !(wrote > 0)) reasons.push('no figure was written');
+  return { ok: reasons.length === 0, reasons };
 }
 
 /* THE SAMPLE LIVES IN A HELPER, and that placement is the assertion. `corpus-reads.mjs` blanks a
@@ -214,6 +240,32 @@ function selftest() {
   ok('a refused git names this run\u2019s own reason', refused.commit === null && /not a git repository/.test(refused.reason), refused);
   const blank = producerCommitOf(() => '');
   ok('an empty sha is a refusal, not a commit', blank.commit === null && /empty sha/.test(blank.reason), blank);
+
+  ok('a range cell is not one number', numCell('1\u20132') === null, numCell('1\u20132'));
+  ok('a value with its interval is not one number', numCell('0.3 (0.1\u20130.5)') === null, numCell('0.3 (0.1\u20130.5)'));
+  ok('a percent cell still reads as its number', numCell('42.5%') === 42.5, numCell('42.5%'));
+
+  const agreed = refMedianOf(1.2, 1.2);
+  ok('a median the page states again is published', agreed.value === 1.2 && agreed.refusal === null, agreed);
+  const unsaid = refMedianOf(1.2, null);
+  ok('a median the page never states is withheld with a reason', unsaid.value === null && /no br\/min number/.test(unsaid.refusal), unsaid);
+  const split = refMedianOf(1.2, 1.5);
+  ok('a median the page contradicts is withheld with a reason', split.value === null && /disagree/.test(split.refusal), split);
+  const noMedian = refMedianOf(null, 1.5);
+  ok('no table median publishes nothing and refuses nothing here', noMedian.value === null && noMedian.refusal === null, noMedian);
+
+  const fine = runVerdict({ rows: 5, scored: 2, errs: 0, figdir: null, wrote: 0 });
+  ok('rows and a scored night pass', fine.ok && fine.reasons.length === 0, fine);
+  const clockOnly = runVerdict({ rows: 5, scored: 0, errs: 0, figdir: null, wrote: 0 });
+  ok('clock rows with no scored night fail', !clockOnly.ok && /no scored night/.test(clockOnly.reasons.join()), clockOnly);
+  const noTable = runVerdict({ rows: 5, scored: null, errs: 0, figdir: null, wrote: 0 });
+  ok('an absent per-night table fails with its own reason', !noTable.ok && /no per-night table/.test(noTable.reasons.join()), noTable);
+  const noFig = runVerdict({ rows: 5, scored: 2, errs: 0, figdir: 'out', wrote: 0 });
+  ok('a figure run that wrote nothing fails', !noFig.ok && /no figure/.test(noFig.reasons.join()), noFig);
+  const errored = runVerdict({ rows: 5, scored: 2, errs: 1, figdir: null, wrote: 0 });
+  ok('a console error fails', !errored.ok, errored);
+  const noRows = runVerdict({ rows: 0, scored: 2, errs: 0, figdir: null, wrote: 0 });
+  ok('no table row fails', !noRows.ok, noRows);
 
   const sample = verdictSample();
   ok('the adoption sample still validates', sample && sample.schema === 'tepna.verdict/1', sample && sample.schema);
@@ -405,37 +457,40 @@ for (const e of errs.slice(0, 5)) console.log('    ✕ ' + e);
    ⚠️ A cohort-recorded n is NOT comparable to a cohort-less one, so `schema` is stamped and the
    published 18,856 / 19,193 must not be printed beside a manifest-backed number as though they were
    the same measurement (the row says this explicitly; see `2026-09-05-respacc-epochs-predate-alignment-fix`). */
-if (FIGDIR) {
-  const dom = await p.evaluate(() => {
-    const tableWhose = (needle) => {
-      for (const t of document.querySelectorAll('table')) {
-        const cap = ((t.previousElementSibling && t.previousElementSibling.textContent) || '').trim();
-        if (cap.includes(needle)) return t;
-      }
-      return null;
-    };
-    const grid = (t) => (t ? [...t.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent.trim())) : []);
-    const asObjects = (rowsIn) => {
-      if (rowsIn.length < 2) return [];
-      const head = rowsIn[0];
-      return rowsIn.slice(1).map((r) => Object.fromEntries(r.map((v, i) => [head[i] || 'col' + i, v])));
-    };
-    const say = (id) => {
-      const e = document.getElementById(id);
-      return e ? e.textContent.trim() : null;
-    };
-    return {
-      clock: asObjects(grid(tableWhose('Offset recovered by cross-correlating'))),
-      scored: asObjects(grid(tableWhose('Per-night breakdown'))),
-      /* additive 2026-11-30 — the reference self-noise table of `papers/cpap-flow-reference.html` §3.1.
-         The page renders it; nothing here recomputes a breath. */
-      ref: asObjects(grid(tableWhose('Two independent estimators derived from the same flow signal'))),
-      status: say('status'),
-      refSummary: say('refSummary'),
-      driftSummary: say('driftSummary')
-    };
-  });
+const dom = await p.evaluate(() => {
+  const tableWhose = (needle) => {
+    for (const t of document.querySelectorAll('table')) {
+      const cap = ((t.previousElementSibling && t.previousElementSibling.textContent) || '').trim();
+      if (cap.includes(needle)) return t;
+    }
+    return null;
+  };
+  const grid = (t) => (t ? [...t.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent.trim())) : []);
+  const asObjects = (rowsIn) => {
+    if (rowsIn.length < 2) return [];
+    const head = rowsIn[0];
+    return rowsIn.slice(1).map((r) => Object.fromEntries(r.map((v, i) => [head[i] || 'col' + i, v])));
+  };
+  const say = (id) => {
+    const e = document.getElementById(id);
+    return e ? e.textContent.trim() : null;
+  };
+  return {
+    clock: asObjects(grid(tableWhose('Offset recovered by cross-correlating'))),
+    scored: asObjects(grid(tableWhose('Per-night breakdown'))),
+    scoredTable: Boolean(tableWhose('Per-night breakdown')),
+    /* additive 2026-11-30 — the reference self-noise table of `papers/cpap-flow-reference.html` §3.1.
+       The page renders it; nothing here recomputes a breath. */
+    ref: asObjects(grid(tableWhose('Two independent estimators derived from the same flow signal'))),
+    status: say('status'),
+    refSummary: say('refSummary'),
+    driftSummary: say('driftSummary')
+  };
+});
+/* Counted on every run, so the exit sees a run that scored nothing (Shrike report 670 S3). */
+const scoredCount = dom.scoredTable ? dom.scored.map((r) => r.Night).filter(Boolean).length : null;
 
+if (FIGDIR) {
   const stagedAcc = fs
     .readdirSync(DIR)
     .filter((f) => /Polar_H10.*_ACC\.txt$/i.test(f))
@@ -589,7 +644,7 @@ if (FIGDIR) {
     const m = /([\d.]+)\s*br\/min/.exec(dom.refSummary || '');
     return m ? parseFloat(m[1]) : null;
   })();
-  const refDisagrees = refMedian != null && refSaid != null && Math.abs(refMedian - refSaid) > 0.005;
+  const refPublished = refMedianOf(refMedian, refSaid);
   const driftM = /Drift fit on\s+(\d+)\s+confidently-locked nights?:\s*([+−-]?[\d.]+)\s*s\/day,\s*residual SD\s*([+−-]?[\d.]+)\s*s\s*\(max\s*([+−-]?[\d.]+)/.exec(dom.driftSummary || '');
   const sign = (v) => parseFloat(String(v).replace('−', '-'));
   /* additive 2026-12-12 — the night-level bootstrap interval of the slope, which the page states as its
@@ -615,7 +670,7 @@ if (FIGDIR) {
   })();
   const refusals = [];
   if (!refRows.length) refusals.push('the reference self-noise table rendered no row, so no self-noise number is reported');
-  if (refDisagrees) refusals.push(`the median of the rendered table (${refMedian}) and the page's own #refSummary (${refSaid}) disagree, so refMedianMae is withheld`);
+  if (refPublished.refusal) refusals.push(refPublished.refusal);
   if (!driftM) refusals.push(`#driftSummary did not match the drift-fit sentence, so every drift number is null — the page said: ${dom.driftSummary}`);
   if (driftM && !bootM) refusals.push('#driftSummary stated a slope and no bootstrap interval, so the interval is null');
   const cpapRecord = {
@@ -644,7 +699,7 @@ if (FIGDIR) {
     claims: {
       note: 'read off the page, at the precision the page renders, so CLAIM … FROM … #claims/<key> compares equal',
       refNights: refRows.length,
-      refMedianMae: refDisagrees ? null : refMedian,
+      refMedianMae: refPublished.value,
       refMaeMin: refMaes.length ? +Math.min(...refMaes).toFixed(2) : null,
       refMaeMax: refMaes.length ? +Math.max(...refMaes).toFixed(2) : null,
       driftNights: driftM ? parseInt(driftM[1], 10) : null,
@@ -769,5 +824,7 @@ if (FIGDIR) {
   if (!wrote) console.log('  ⊘ NO FIGURE WAS WRITTEN — this run produced no scoreable output. Reporting FAILURE.');
 }
 console.log(`  TABLE: ${rows} row(s)${errs.length ? `  ·  ${errs.length} console error(s)` : ''}`);
-const okRun = rows > 0 && !errs.length && (!FIGDIR || wrote > 0);
-process.exit(okRun ? 0 : 1);
+console.log(`  SCORED: ${scoredCount == null ? 'no per-night table' : `${scoredCount} night(s)`}`);
+const run = runVerdict({ rows, scored: scoredCount, errs: errs.length, figdir: FIGDIR, wrote });
+for (const r of run.reasons) console.log(`  \u2298 ${r} \u2014 reporting FAILURE.`);
+process.exit(run.ok ? 0 : 1);

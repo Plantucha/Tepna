@@ -39,8 +39,8 @@
 //   node tools/ring-offset-census.mjs --verdict-sample     # the documented object, computed
 //   node tools/ring-offset-census.mjs --selftest
 import vm from 'node:vm';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -246,21 +246,45 @@ export function nullableMax(xs) {
   return ys.length ? ys.reduce((a, b) => Math.max(a, b)) : null;
 }
 
-export function verdictObject(rows, { eligible, excluded, excludedNights = [], commit, commitReason, at, evidence = [] } = {}) {
+export function verdictObject(rowsIn, { eligible, excluded, excludedNights = [], commit, commitReason, at, evidence = [] } = {}) {
   const criterion = { name: `nights_keeping_an_implausible_rate (any segment with a finite ppm outside ±${IMPLAUSIBLE_PPM})`, threshold: 0, unit: 'nights', direction: 'lte' };
   const base = { gate: 'ring-offset-census', criterion, evidence: ['tools/ring-offset-census.mjs', ...evidence], tool: 'tools/ring-offset-census.mjs', commit, commitReason, at };
+  /* 🔴 THE CALLER STATES THE POPULATION (Shrike report 674 F1). `eligible || rows.length` turned an
+     absent population into `checked = eligible`, which is the one shape that says nothing was left
+     out. An absent `eligible` is a caller bug, so it throws. */
+  let rows = rowsIn;
+  if (!Number.isFinite(eligible)) throw new Error('verdictObject: eligible is required, a census cannot assume it checked every night offered');
+  /* 🔴 A NIGHT WHOSE EVERY FRAGMENT THREW WAS NOT CHECKED (Shrike report 674 S1, S2). `measureFragment`
+     answers `segments: 0, unreadable: 1` for a fragment it could not parse, and that row used to
+     enter the census as a checked night with nothing in it, so a corpus of such nights PASSed. It is
+     an exclusion now, named in the result, and a run with no readable night is NOT_RUN. */
+  const deadRows = rows.filter((r) => r.fragments > 0 && r.unreadableFragments === r.fragments);
+  const deadNights = deadRows.map((r) => r.night);
+  rows = rows.filter((r) => !deadNights.includes(r.night));
+  const excludedAll = (excluded || 0) + deadRows.length;
   if (!rows.length)
     return makeVerdict({
       ...base,
       status: 'NOT_RUN',
-      population: { checked: 0, eligible: eligible || 0, excluded: excluded || 0 },
+      population: { checked: 0, eligible, excluded: excludedAll },
       result: null,
-      reason: `no folded ring night had a readable raw plethysmogram on this box, so nothing was segmented (${excludedNights.slice(0, 4).join(', ') || 'no night offered'})`
+      reason: deadRows.length
+        ? `every raw ring fragment of the ${deadRows.length} segmented night(s) failed to parse, so nothing was segmented (${deadNights.slice(0, 4).join(', ')})`
+        : `no folded ring night had a readable raw plethysmogram on this box, so nothing was segmented (${excludedNights.slice(0, 4).join(', ') || 'no night offered'})`
     });
   const kept = rows.filter((r) => r.keepsImplausibleRate);
   const stepped = rows.filter((r) => r.offsetStepsOverBound > 0);
+  const fragmentsUnreadable = [...rows, ...deadRows].reduce((t, r) => t + r.unreadableFragments, 0);
   const result = {
     nightsChecked: rows.length,
+    /* THE WINDOW BEHIND THE SEGMENT COUNTS (Shrike report 674 S3): how many fragments the counts
+       rest on, how many of them would not parse, and how many nights gave no segment at all, so
+       a night with one segment reads apart from a night with none. */
+    fragments: rows.reduce((t, r) => t + r.fragments, 0),
+    fragmentsUnreadable,
+    nightsEveryFragmentUnreadable: deadRows.length,
+    nightsEveryFragmentUnreadableNamed: deadNights,
+    nightsWithNoSegment: rows.filter((r) => r.segments === 0).length,
     nightsWithOffsetSteps: rows.filter((r) => r.segments > 1).length,
     nightsWithStepOverBoundMs: stepped.length,
     stepBoundMs: STEP_BOUND_MS,
@@ -290,7 +314,7 @@ export function verdictObject(rows, { eligible, excluded, excludedNights = [], c
     maxRatedAbsPpm: nullableMax(rows.map((r) => r.maxRatedAbsPpm)),
     maxOffsetStepMs: nullableMax(rows.map((r) => r.maxOffsetStepMs))
   };
-  const population = { checked: rows.length, eligible: eligible || rows.length, excluded: excluded || 0 };
+  const population = { checked: rows.length, eligible, excluded: excludedAll };
   if (kept.length)
     return makeVerdict({
       ...base,
@@ -301,6 +325,24 @@ export function verdictObject(rows, { eligible, excluded, excludedNights = [], c
         .slice(0, 6)
         .map((r) => `${r.night} (${r.implausibleRatedSegments} segment(s), worst ${r.maxRatedAbsPpm.toFixed(1)} ppm)`)
         .join(', ')}`
+    });
+  /* A FRAGMENT THAT WOULD NOT PARSE COULD HOLD THE RATE THE CRITERION FORBIDS, so a census with one
+     cannot PASS; and a census that rated no segment judged no rate, so it cannot PASS either. */
+  if (fragmentsUnreadable > 0)
+    return makeVerdict({
+      ...base,
+      status: 'UNKNOWN',
+      population,
+      result,
+      reason: `${fragmentsUnreadable} raw ring fragment(s) failed to parse${deadRows.length ? `, ${deadRows.length} night(s) end to end (${deadNights.slice(0, 4).join(', ')})` : ''}, so an implausible rate could sit in a fragment no run read`
+    });
+  if (result.ratedSegments === 0)
+    return makeVerdict({
+      ...base,
+      status: 'UNKNOWN',
+      population,
+      result,
+      reason: `the ${rows.length} checked night(s) rated no segment, so the criterion judged no finite rate`
     });
   return makeVerdict({ ...base, status: 'PASS', population, result, reason: null });
 }
@@ -360,7 +402,11 @@ export function ringFragments(night, uploads = CORPUS.dir) {
     // fragment, so it is never parsed and never counted toward a night's coverage.
     if (bytes > 0) out.push({ full, bytes });
   }
-  return { frags: out, absent: out.length === 0 && !unstattable, errno: null, unstattable };
+  /* 🔴 A DIRECTORY WHOSE EVERY FRAGMENT WOULD NOT STAT IS NOT AN EMPTY ONE (Shrike report 675 S2).
+     It used to answer `frags: []` with no errno, so both callers read it as "no ring plethysmogram on
+     this box" and exited 0. It carries an errno now; a partial loss travels in `unstattable`. */
+  const lost = out.length === 0 && unstattable > 0;
+  return { frags: out, absent: out.length === 0 && !unstattable, errno: lost ? `every one of ${unstattable} fragment(s) would not stat` : null, unstattable };
 }
 
 export function publishedAxisOf(exportPath) {
@@ -382,30 +428,35 @@ export function publishedAxisOf(exportPath) {
 /* One fragment, parsed and then DROPPED. The record for a 121 MB session is ~800 MB of typed arrays,
    so holding a night's fragments at once would break the 8 GB standing rule on the 305-fragment
    night. Only the scalars survive the call. */
+/* The shape of a fragment no run read: one unreadable, nothing segmented, every rate null. */
+function unreadableFragment(bytes, reason) {
+  return {
+    bytes,
+    rows: 0,
+    unreadable: 1,
+    segments: 0,
+    rated: 0,
+    unrated: 0,
+    rateReasons: {},
+    resyncs: 0,
+    singleAxisPpm: null,
+    drawnAxis: 0,
+    independentAxis: 0,
+    drawnShare: null,
+    quantizedShare: null,
+    drawnReasons: {},
+    spreadMs: null,
+    reason
+  };
+}
+
 function measureFragment(PPG, frag) {
   let rec = null;
   try {
     const runsText = runsOf(frag.full, 'PPG');
     rec = runsText ? PPG.parsePPG(readFileSync(frag.full, 'utf8'), { runsText }) : PPG.parsePPG(readFileSync(frag.full, 'utf8'), undefined);
   } catch (e) {
-    return {
-      bytes: frag.bytes,
-      rows: 0,
-      unreadable: 1,
-      segments: 0,
-      rated: 0,
-      unrated: 0,
-      rateReasons: {},
-      resyncs: 0,
-      singleAxisPpm: null,
-      drawnAxis: 0,
-      independentAxis: 0,
-      drawnShare: null,
-      quantizedShare: null,
-      drawnReasons: {},
-      spreadMs: null,
-      reason: String((e && e.message) || e).slice(0, 120)
-    };
+    return unreadableFragment(frag.bytes, String((e && e.message) || e).slice(0, 120));
   }
   const ha = (rec && rec.hostAxis) || null;
   /* 🔴 A NIGHT THE MODEL DID NOT SEGMENT STILL PUBLISHES A RATE, and reading `offsetSegments` alone
@@ -507,6 +558,8 @@ export function runCensus({ uploads = CORPUS.dir, night = null, limit = null, lo
       unreadableNights.push({ night: el.night, errno: `the folded export would not parse: ${String((e && e.message) || e).slice(0, 80)}` });
     }
     const measured = got.frags.map((f) => measureFragment(PPG, f));
+    /* A fragment that would not stat is unread like one that would not parse (Shrike report 675 S2). */
+    for (let u = 0; u < got.unstattable; u++) measured.push(unreadableFragment(0, 'the fragment would not stat'));
     const row = nightRow(el.night, published, measured);
     rows.push(row);
     log(
@@ -687,7 +740,58 @@ function selftest() {
   );
   eq('a corpus that rated nothing has no worst rate, and never a 0', [nullableMax([]), nullableMax([null, 3, 7])], [null, 7]);
   const unrated = verdictObject([row], { eligible: 1, excluded: 0, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
-  eq('an all-unrated census reports null for the worst rate, not 0', [unrated.status, unrated.result.maxRatedAbsPpm, unrated.result.ratedSegments], ['PASS', null, 0]);
+  /* Shrike report 674: an all-unrated census used to PASS. It rated no segment, so it judged nothing. */
+  eq('an all-unrated census reports null for the worst rate, not 0', [unrated.status, unrated.result.maxRatedAbsPpm, unrated.result.ratedSegments], ['UNKNOWN', null, 0]);
+  const deadFrag = {
+    bytes: 1,
+    rows: 0,
+    unreadable: 1,
+    segments: 0,
+    rated: 0,
+    unrated: 0,
+    rateReasons: {},
+    resyncs: 0,
+    singleAxisPpm: null,
+    drawnAxis: 0,
+    independentAxis: 0,
+    drawnShare: null,
+    quantizedShare: null,
+    drawnReasons: {},
+    spreadMs: null
+  };
+  const dead = verdictObject([nightRow('2026-08-04', null, [deadFrag])], { eligible: 1, excluded: 0, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
+  eq(
+    'a night whose only fragment threw is excluded, and a census of it is NOT_RUN (Shrike 674 S2)',
+    [dead.status, dead.population.checked, dead.population.excluded, dead.result, /failed to parse/.test(dead.reason)],
+    ['NOT_RUN', 0, 1, null, true]
+  );
+  const okRow = nightRow('2026-08-03', null, [{ bytes: 1, rows: 1, unreadable: 0, singleAxisPpm: 13.9, resyncs: 0, ...ok }]);
+  const mixed = verdictObject([okRow, nightRow('2026-08-04', null, [deadFrag])], { eligible: 2, excluded: 0, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
+  eq(
+    'one dead night beside a clean one is UNKNOWN, with the dead night excluded and named (Shrike 674 S1)',
+    [mixed.status, mixed.population.checked, mixed.population.excluded, mixed.result.nightsEveryFragmentUnreadableNamed, mixed.result.fragmentsUnreadable],
+    ['UNKNOWN', 1, 1, ['2026-08-04'], 1]
+  );
+  const partial = verdictObject([nightRow('2026-08-05', null, [{ bytes: 1, rows: 1, unreadable: 0, singleAxisPpm: 13.9, resyncs: 0, ...ok }, deadFrag])], {
+    eligible: 1,
+    excluded: 0,
+    commit: null,
+    commitReason: 'selftest',
+    at: '2026-10-29T00:00:00Z'
+  });
+  eq(
+    'a night with one unreadable fragment stays checked, and the census is UNKNOWN',
+    [partial.status, partial.population.checked, partial.result.fragments, partial.result.fragmentsUnreadable],
+    ['UNKNOWN', 1, 2, 1]
+  );
+  let threw = false;
+  try {
+    verdictObject([okRow], { excluded: 0, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
+  } catch (e) {
+    threw = /eligible is required/.test(String(e && e.message));
+  }
+  eq('an absent eligible count throws its own refusal, not a later validator error (Shrike 674 F1)', threw, true);
+  eq('the result names the nights with no segment apart from the stepped ones', [mixed.result.nightsWithNoSegment, mixed.result.nightsWithOffsetSteps], [0, 0]);
   const pass = verdictObject(
     [
       nightRow('2026-08-03', { ppm: 13.9, anchors: 1, maxStepMs: 1, totalMs: 1, drawn: true, timingSource: 'host', carriesOffsetSegments: false, carriesClockSeam: false }, [
@@ -711,6 +815,31 @@ function selftest() {
     replaced: 1
   });
   eq('the guard reports nothing to collapse', homeBlind('uploads/trio/2026-08-03', '/h/u'), { text: 'uploads/trio/2026-08-03', replaced: 0 });
+  /* Shrike report 675 S2: a fragment that would not stat. A dangling link lists and refuses to stat. */
+  const tmp = mkdtempSync(join(tmpdir(), 'ring-unstat-'));
+  try {
+    const cap = (night) => {
+      const d = join(tmp, 'vigil-archive', 'captures', night);
+      mkdirSync(d, { recursive: true });
+      return d;
+    };
+    const allLost = cap('2026-08-06');
+    symlinkSync(join(tmp, 'absent-target'), join(allLost, 'Wellue_O2Ring-S_O2R-TEST-1_20260806220000_PPG.txt'));
+    const lostGot = ringFragments('2026-08-06', tmp);
+    eq(
+      'a night whose every fragment would not stat carries an errno, not an empty set',
+      [lostGot.frags.length, lostGot.absent, /would not stat/.test(lostGot.errno), lostGot.unstattable],
+      [0, false, true, 1]
+    );
+    const partLost = cap('2026-08-07');
+    symlinkSync(join(tmp, 'absent-target'), join(partLost, 'Wellue_O2Ring-S_O2R-TEST-1_20260807220000_PPG.txt'));
+    writeFileSync(join(partLost, 'Wellue_O2Ring-S_O2R-TEST-1_20260807230000_PPG.txt'), 'x\n');
+    const partGot = ringFragments('2026-08-07', tmp);
+    eq('a night that lost one fragment of two keeps the other and counts the loss', [partGot.frags.length, partGot.errno, partGot.unstattable], [1, null, 1]);
+    eq('a capture directory that is not there is still an absence', ringFragments('2026-08-08', tmp).absent, true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
   if (fails.length) {
     for (const f of fails) console.error('✗ ' + f);
     console.error(`✗ ring-offset-census selftest: ${fails.length} failure(s)`);
@@ -785,6 +914,7 @@ if (isCliEntry(import.meta.url)) {
     const validity = validityLine(VALIDITY);
     if (validity) console.error('  ' + validity);
     printVerdict(v, { json });
-    process.exit(v.status === 'FAIL' ? 1 : 0);
+    /* A census that read no night, or could not read every fragment, examined less than it states. */
+    process.exit(v.status === 'FAIL' ? 1 : v.status === 'NOT_RUN' || v.status === 'UNKNOWN' ? 2 : 0);
   }
 }

@@ -224,11 +224,17 @@ export function decide(per, pop) {
   const respMs = main && main.sites.respCv ? main.sites.respCv.ms : null;
   const shareOfLomb = main ? sharePct(respMs, main.lombMs) : null;
   const untagged = main && main.sites.untagged ? main.sites.untagged.calls : null;
+  /* THE SHARE CARRIES ITS WINDOW COUNT (Shrike report 672 S3). A share over one sub-window and a
+     share over a night of epochs used to read alike, so the result now names how many respCv calls
+     the share rests on. A site that never fired measured no time (report 672 S2), so its share is
+     absent and the refusal says so rather than borrowing the "no arm completed" reason. */
+  const respCalls = main && main.sites.respCv ? main.sites.respCv.calls : null;
   const result = {
     night: NIGHT,
     claimedSharePct: CRITERION.threshold,
     callSites: CALL_SITES.map((s) => ({ site: s.site, where: s.where })),
     respCvShareOfLombPct: shareOfLomb,
+    respCvCalls: respCalls,
     respCvShareOfComputePct: main ? sharePct(respMs, main.totalMs) : null,
     vmRealmRespCvShareOfLombPct: vmArm && vmArm.sites.respCv ? sharePct(vmArm.sites.respCv.ms, vmArm.lombMs) : null,
     lombShareOfComputePct: main ? sharePct(main.lombMs, main.totalMs) : null,
@@ -250,7 +256,11 @@ export function decide(per, pop) {
     /* NOT_RUN examined nothing, so it measured nothing: the contract wants `result: null` here, not a
        shell of nulls that reads like a measurement. `validate` refuses the shell, so the tool used to
        exit 2 with no object at all on the one arm that most needs one. */
-    return { status: 'NOT_RUN', reason: pop.reason || 'no product-path arm completed, so no call site was timed', result: null };
+    const why =
+      pop.checked > 0 && main && respCalls === 0
+        ? 'the respCv site never fired (0 calls) on the product-path arm, so its share of the Lomb-Scargle time is absent, not 0 %'
+        : pop.reason || 'no product-path arm completed, so no call site was timed';
+    return { status: 'NOT_RUN', reason: why, result: null };
   }
   if (untagged == null || untagged > 0) {
     return {
@@ -264,7 +274,7 @@ export function decide(per, pop) {
     status: met ? 'PASS' : 'SHORTFALL',
     reason: met
       ? null
-      : `respCv is ${shareOfLomb} % of the ECGDex Lomb-Scargle time, under the 83.3 % the row infers from its call count. The five sub-windows split one epoch's beats, so they cost about one epoch spectrum.`,
+      : `respCv is ${shareOfLomb} % of the ECGDex Lomb-Scargle time over ${respCalls} call(s), under the 83.3 % the row infers from its call count. The five sub-windows split one epoch's beats, so they cost about one epoch spectrum.`,
     result
   };
 }
@@ -604,6 +614,15 @@ function selftest() {
   const unfiredMed = summarise([{ ...row('main', 1000, 600, 300, 300), sites: { ...row('main', 1000, 600, 300, 300).sites, recordSpectrum: neverFired.recordSpectrum } }]);
   ok('a family that never fired carries no share of the lomb time, never 0.00 %', unfiredMed.main.sites.recordSpectrum.shareOfLombPct === null, unfiredMed.main.sites.recordSpectrum.shareOfLombPct);
 
+  ok('the decision names the call count its share rests on', dHalf.result.respCvCalls === 95 && /over 95 call\(s\)/.test(dHalf.reason), `${dHalf.result.respCvCalls}/${dHalf.reason}`);
+  const unfiredResp = summarise([row('main', 1000, 600, 0, 600)]);
+  unfiredResp.main.sites.respCv = { ms: null, calls: 0, samples: null, shareOfLombPct: null };
+  const dUnfired = decide(unfiredResp, { checked: 1, eligible: 1, excluded: 0, reason: null });
+  ok(
+    'a respCv site that never fired refuses with its own reason, never a 0 % SHORTFALL',
+    dUnfired.status === 'NOT_RUN' && /never fired \(0 calls\)/.test(dUnfired.reason) && dUnfired.result === null,
+    `${dUnfired.status}/${dUnfired.reason}`
+  );
   const dNone = decide(summarise([]), { checked: 0, eligible: 3, excluded: 3, reason: 'the corpus holds no night' });
   ok('no arm at all reports NOT_RUN and never a 0 % share', dNone.status === 'NOT_RUN' && dNone.result === null, `${dNone.status}/${JSON.stringify(dNone.result)}`);
   /* ∅ 464 MAJOR · the human path must survive the result the decision deliberately nulled. */
