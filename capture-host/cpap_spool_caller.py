@@ -197,12 +197,49 @@ def spool_type_list(value) -> tuple[str, ...]:
     return tuple(out)
 
 
+# ── the many-type pull keeps the WEAKEST completion claim ─────────────────────────────────────────
+# `sync_spool` ends one pass with one terminal word. A many-type pull runs one pass per type, so the
+# merged summary holds many words and one field. Before 2026-12-12 it kept the LAST pass's word, so a
+# pull whose first type hit its byte budget and whose second type drained printed `stopped=no-more-data`
+# over the summed bytes of both (Shrike ABS-gate 998). The operator read a finished pull.
+#
+# The rank below is PRE-STATED and orders the words by how much completion each one claims, weakest
+# first: a transport fault examined least, a budget stopped us with data still on the device, and the
+# two drained words say the device offered nothing more. A word this table does not know ranks WORSE
+# than every known word, so a terminal added later reads pessimistically until someone places it. A
+# `None` ranks last, so it wins only when no pass reported a terminal at all — which is what the field
+# said before any of this, and claims nothing.
+STOPPED_RANK: dict[str | None, int] = {
+    "transport": 1,
+    "data-unavailable": 2,
+    "no-next-cursor": 3,
+    "unzoned-cursor": 4,
+    "byte-budget": 5,
+    "max-rounds": 6,
+    "no-new-data": 7,
+    "no-more-data": 8,
+    None: 9,
+}
+UNKNOWN_STOPPED_RANK = 0
+
+
+def weakest_stopped(words: list[str | None]) -> str | None:
+    """The terminal word of the pass that claims the LEAST completion. PURE.
+
+    An empty list answers None: a pull with no pass reported no terminal, and a borrowed word would
+    state a pass that never ran (§∅)."""
+    if not words:
+        return None
+    return min(words, key=lambda w: STOPPED_RANK.get(w, UNKNOWN_STOPPED_RANK))
+
+
 def _merge_passes(types: tuple[str, ...], passes: list[dict]) -> dict:
     """One summary for a many-type pull: the counters summed, one cursor per type (WU2).
 
     The one-type pull does not come here — it returns `sync_spool`'s own dict, so every reader
-    written against that shape keeps working. `cursors` and `failed_types` are the two fields a
-    many-type reader needs, and their ABSENCE is how a caller tells the two pulls apart."""
+    written against that shape keeps working. `cursors`, `stopped_types` and `failed_types` are the
+    three fields a many-type reader needs, and their ABSENCE is how a caller tells the two pulls
+    apart."""
     summaries = [p["summary"] for p in passes if "summary" in p]
     failure = next((s["failure"] for s in summaries if s.get("failure")), None)
     if failure is None:
@@ -213,10 +250,13 @@ def _merge_passes(types: tuple[str, ...], passes: list[dict]) -> dict:
         "rounds_committed": sum(s["rounds_committed"] for s in summaries),
         "bytes": sum(s["bytes"] for s in summaries),
         "cursor": summaries[-1]["cursor"] if summaries else None,
-        "stopped": summaries[-1]["stopped"] if summaries else None,
+        # The WEAKEST word, never the last one: see `weakest_stopped` above. `stopped_types` below
+        # keeps each type's own word, so the reduction loses nothing.
+        "stopped": weakest_stopped([s["stopped"] for s in summaries]),
         "failure": failure,
         "spool_types": list(types),
         "cursors": {p["spool_type"]: p.get("summary", {}).get("cursor") for p in passes},
+        "stopped_types": {p["spool_type"]: p.get("summary", {}).get("stopped") for p in passes},
         "failed_types": [p["spool_type"] for p in passes if "error" in p],
         # Indexed, like the counters above: `spool_pull_cycle` stamps every pass it appends, so a
         # pass with no duration is a caller that built the list by hand and not a zero-second pull.

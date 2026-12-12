@@ -31,6 +31,15 @@ FULL_STATUS = {
     "presence_reason": "2 sightings >= 2",
     "presence_witness": "stops at probe_attempted (3/10)",
     "connected": True,
+    # PER-DEVICE-ADAPTER-PINNING §3.5. The two values DIVERGE here on purpose: config pinned one
+    # radio and a failover moved the device to another, which is the one case the pair exists for.
+    # A test that left both absent proved only that the keys exist, and a projection that dropped
+    # the value would have passed it (Shrike ABS-gate 1035).
+    "adapter_pinned": "AA:AA:AA:AA:AA:AA",
+    "adapter_effective": "24:AC:AC:02:84:96",
+    # `adapter_pin_spec` stays OUT of this dict: it is non-null only beside a NULL `adapter_pinned`,
+    # so a value here would state a combination the resolver cannot produce. Its own test below
+    # reads it from a status of its own.
     "battery": 88,
     "rssi": -55,
     "clock_synced": True,
@@ -219,6 +228,10 @@ def test_a_device_projects_every_field_it_promises(tmp_path):
     assert d["streams"] == ["ecg", "acc"]
     # live half — every one read from `status`, and every one a field the UI renders
     assert d["connected"] is True
+    assert d["adapter_pinned"] == "AA:AA:AA:AA:AA:AA"
+    assert d["adapter_effective"] == "24:AC:AC:02:84:96", (
+        "the radio the device is ON must arrive beside the one config asked for, or a failover is invisible"
+    )
     assert d["battery"] == 88
     assert d["rssi"] == -55
     assert d["clock_synced"] is True
@@ -272,6 +285,18 @@ def test_a_device_projects_every_field_it_promises(tmp_path):
     assert d["oxy_storm"]["restarts_total"] == 61
     assert d["oxy_storm"]["hold_remaining_s"] == 900
     assert d["oxy_storm"]["trips"] == ["2026-09-05T22:20:00"]
+
+
+def test_an_unresolvable_adapter_pin_reaches_the_monitor_as_its_own_spec(tmp_path):
+    """A pin that matched no radio is NOT the same fact as no pin at all.
+
+    `device_adapter_pinned` answers None for an unresolvable spec, so the monitor sees the same null
+    a device with no pin shows. `adapter_pin_spec` carries the spec that resolved to nothing, and the
+    two readings call for opposite repairs: a typo in `adapters:`, or a deliberate inherit."""
+    st = dict(FULL_STATUS, adapter_pinned=None, adapter_pin_spec="left")
+    d = _state(tmp_path, [DEV], {"H10": st})["devices"][0]
+    assert d["adapter_pinned"] is None
+    assert d["adapter_pin_spec"] == "left", "the spec that matched nothing must arrive beside the null"
 
 
 def test_an_unreported_device_yields_nulls_not_missing_keys(tmp_path):
