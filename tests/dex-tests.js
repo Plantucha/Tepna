@@ -5571,6 +5571,92 @@
       }
     });
     /* ══════════════════════════════════════════════════════════════════════════════════════════════
+       MET-7b · MotionDex nonparametric rest-activity set — known answers on a planted rhythm.
+       1 Hz rows from midnight. x carries 1 g plus a planted level: 100 mg from 08:00 to 22:00 and
+       10 mg otherwise, so each covered epoch's ENMO is that level within a few µg. y and z hold ±2 mg
+       of fixed noise, so no axis reads as stuck. The expected IS, IV and RA come from the planted
+       hourly levels through the published formulas, computed here and not copied from the engine.
+       ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('MotionDex MET-7b — IS, IV, L5, M10 and RA recover a planted rhythm', 'motiondex-dsp · actigraphy · met-7b', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.actigraphy !== 'function') {
+        T.skip('the MotionDex DSP executes in this lane', 'env.MOTIONDSP absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 0, 0, 0);
+      function level(h) {
+        var hod = h % 24;
+        return hod >= 8 && hod < 22 ? 0.1 : 0.01;
+      }
+      function rows(hours) {
+        var out = [];
+        for (var i = 0; i < hours * 3600; i++) {
+          var h = Math.floor(i / 3600);
+          out.push({ tMs: T0 + i * 1000, x: 1000 + 1000 * level(h), y: ((i * 7919) % 5) - 2, z: ((i * 104729) % 5) - 2, relNs: NaN });
+        }
+        out._unit = 'mg';
+        return out;
+      }
+      function expected(hours) {
+        var xs = [],
+          i,
+          mean = 0;
+        for (i = 0; i < hours; i++) xs.push(level(i));
+        for (i = 0; i < hours; i++) mean += xs[i] / hours;
+        var ss = 0,
+          dss = 0;
+        for (i = 0; i < hours; i++) ss += (xs[i] - mean) * (xs[i] - mean);
+        for (i = 1; i < hours; i++) dss += (xs[i] - xs[i - 1]) * (xs[i] - xs[i - 1]);
+        return { iv: (hours * dss) / ((hours - 1) * ss) };
+      }
+      var a = M.actigraphy(rows(72), T0, 72 * 3600, 'mg');
+      var e3 = expected(72);
+      T.eq('72 valid hours and no refusal', [a.circadianValidHours, a.isIvReason, a.l5M10Reason].join(','), '72,,');
+      T.ok('IS reads 1 for a rhythm that repeats exactly each day', a.interdailyStability != null && Math.abs(a.interdailyStability - 1) < 1e-3, String(a.interdailyStability));
+      T.ok('IV matches the published formula over the planted hours', a.intradailyVariability != null && Math.abs(a.intradailyVariability - e3.iv) < 1e-3, a.intradailyVariability + ' vs ' + e3.iv);
+      T.ok('L5 reads the 10 mg night level', a.l5EnmoG != null && Math.abs(a.l5EnmoG - 0.01) < 1e-4, String(a.l5EnmoG));
+      T.ok(
+        'M10 reads the 100 mg day level, starting between 08:00 and 12:00',
+        a.m10EnmoG != null && Math.abs(a.m10EnmoG - 0.1) < 1e-4 && a.m10StartMin >= 480 && a.m10StartMin <= 720,
+        a.m10EnmoG + ' @' + a.m10StartMin
+      );
+      T.ok('RA reads (0.1 − 0.01) / (0.1 + 0.01)', a.relativeAmplitude != null && Math.abs(a.relativeAmplitude - 0.09 / 0.11) < 1e-3, String(a.relativeAmplitude));
+      var one = M.actigraphy(rows(24), T0, 24 * 3600, 'mg');
+      T.eq('one day: IS refuses, because one value per hour of day reads 1 by construction', [one.interdailyStability, one.isIvReason].join(','), ',fewer-than-two-days');
+      T.ok(
+        '…and IV, L5 and M10 still read',
+        one.intradailyVariability != null && Math.abs(one.intradailyVariability - expected(24).iv) < 1e-3 && one.l5M10Reason === null,
+        [one.intradailyVariability, one.l5M10Reason].join(',')
+      );
+      var half = M.actigraphy(rows(12), T0, 12 * 3600, 'mg');
+      T.eq(
+        '12 h: every member is null with a named reason, never 0',
+        [half.interdailyStability, half.intradailyVariability, half.l5EnmoG, half.relativeAmplitude, half.isIvReason, half.l5M10Reason].join(','),
+        ',,,,span-below-24h,span-below-24h'
+      );
+      var unclocked = M.actigraphy(rows(24), null, 24 * 3600, 'mg');
+      T.eq('no wall clock: the set refuses', [unclocked.l5EnmoG, unclocked.isIvReason, unclocked.l5M10Reason].join(','), ',no-wall-clock,no-wall-clock');
+      if (typeof M.compute === 'function' && typeof M.buildNodeExport === 'function') {
+        var ex = M.buildNodeExport(M.compute({ acc: rows(24) }), {});
+        T.ok(
+          'the node-export carries the set under motion, with each reason key present',
+          ex.motion &&
+            Math.abs(ex.motion.l5EnmoG - 0.01) < 1e-4 &&
+            Math.abs(ex.motion.m10EnmoG - 0.1) < 1e-4 &&
+            ex.motion.interdailyStability === null &&
+            ex.motion.isIvReason === 'fewer-than-two-days' &&
+            ex.motion.l5M10Reason === null,
+          JSON.stringify(ex.motion && [ex.motion.l5EnmoG, ex.motion.m10EnmoG, ex.motion.interdailyStability, ex.motion.isIvReason, ex.motion.l5M10Reason])
+        );
+        var exNone = M.buildNodeExport(M.compute({}), {});
+        T.ok(
+          'an export with no ACC rows names the absence for both pairs',
+          typeof exNone.motion.isIvReason === 'string' && typeof exNone.motion.l5M10Reason === 'string' && exNone.motion.relativeAmplitude === null,
+          [exNone.motion.isIvReason, exNone.motion.l5M10Reason].join(',')
+        );
+      }
+    });
+    /* ══════════════════════════════════════════════════════════════════════════════════════════════
        CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep
        ─────────────────────────────────────────────────────────────────────────────────────────────
        Thirty-four mutants against the whole `cpapdex` lane; fifteen survived. Eight change a surfaced

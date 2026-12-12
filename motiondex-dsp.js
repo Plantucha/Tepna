@@ -1802,6 +1802,7 @@
       if (sdAx >= 2 || rgAx >= 2) nwBlocks++;
     }
     var nwReason = _seam ? 'clock-seam' : nB === 0 ? 'span-below-block' : nwJudged === 0 ? 'no-complete-block' : null;
+    var circ = circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epoch, _seam);
     var madTot = 0,
       madWins = 0;
     for (var wj = 0; wj < nW; wj++) {
@@ -1866,8 +1867,154 @@
       nonwearBlocksJudged: _seam ? null : nwJudged,
       nonwearBlocksBySd: nwReason ? null : nwBySd,
       nonwearBlocksByRange: nwReason ? null : nwByRange,
-      nonwearReason: nwReason
+      nonwearReason: nwReason,
+      /* MET-7b · the nonparametric rest-activity set over covered-epoch ENMO; see
+         `circadianNonparametric` for the formulas and each refusal. */
+      interdailyStability: circ.is,
+      intradailyVariability: circ.iv,
+      isIvReason: circ.isIvReason,
+      l5EnmoG: circ.l5,
+      m10EnmoG: circ.m10,
+      l5StartMin: circ.l5StartMin,
+      m10StartMin: circ.m10StartMin,
+      relativeAmplitude: circ.ra,
+      l5M10Reason: circ.l5M10Reason,
+      circadianValidHours: circ.validHours
     };
+  }
+
+  /* MET-7b · THE NONPARAMETRIC REST-ACTIVITY SET (Van Someren et al. 1999, Chronobiol Int 16:505-518,
+     doi:10.3109/07420529908998724), with the formulas as Blume et al. 2016 state them for nparACT
+     (MethodsX 3:430-435, doi:10.1016/j.mex.2016.05.006). The activity value is the mean ENMO of each
+     covered 30 s epoch, so an epoch that `actigraphy` refused never enters.
+       IS = n·Σ_h (x̄_h − x̄)² / (p·Σ_i (x_i − x̄)²) over hourly values x_i, p = 24 values per day, x̄_h
+            the mean of hour-of-day h. With one value per hour of day IS reads 1 by construction, so IS
+            refuses (`fewer-than-two-days`) unless every hour of day holds 2 valid hours or more.
+       IV = n·Σ (x_i − x_{i−1})² / ((n − 1)·Σ (x_i − x̄)²). A missing hour breaks a difference, so the
+            numerator runs over the m pairs of consecutive valid hours and m takes the place of n − 1.
+       L5, M10 = the lowest 5 h and highest 10 h circular window means of the 24 h profile, averaged
+            across days. nparACT steps the window by 1 min; this node steps it by one 30 s epoch.
+       RA = (M10 − L5) / (M10 + L5).
+     An hour is valid when CIRC_MIN_HOUR_SHARE of its 120 epochs are covered. A profile window counts
+     when the same share of its bins holds a value. Clock bins come from the floating wall clock `tMs`
+     (§🔒), so the set refuses without `t0Ms`. A clock seam moves epochs between hours, so it refuses
+     the set, as it refuses `immobileFrac`. */
+  function circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epochSec, seam) {
+    var out = { is: null, iv: null, isIvReason: null, l5: null, m10: null, l5StartMin: null, m10StartMin: null, ra: null, l5M10Reason: null, validHours: null };
+    var why = seam ? 'clock-seam' : t0Ms == null ? 'no-wall-clock' : null;
+    if (why) {
+      out.isIvReason = why;
+      out.l5M10Reason = why;
+      return out;
+    }
+    var CIRC_MIN_HOUR_SHARE = 2 / 3,
+      HOUR_MS = 3600000,
+      DAY_MS = 86400000,
+      epMs = epochSec * 1000;
+    var epPerHour = HOUR_MS / epMs,
+      nBins = DAY_MS / epMs;
+    var h0 = Math.floor(t0Ms / HOUR_MS),
+      nH = Math.floor((t0Ms + (nE - 1) * epMs) / HOUR_MS) - h0 + 1;
+    var hSum = new Float64Array(nH),
+      hN = new Uint32Array(nH),
+      bSum = new Float64Array(nBins),
+      bN = new Uint32Array(nBins);
+    var spanMs = nE * epMs;
+    for (var e = 0; e < nE; e++) {
+      if (!okEp[e] || !seen[e]) continue;
+      var tE = t0Ms + e * epMs,
+        v = enmoSum[e] / seen[e];
+      var hi = Math.floor(tE / HOUR_MS) - h0;
+      hSum[hi] += v;
+      hN[hi]++;
+      var bi = Math.floor((((tE % DAY_MS) + DAY_MS) % DAY_MS) / epMs);
+      bSum[bi] += v;
+      bN[bi]++;
+    }
+    // ── IS and IV over the valid hours ──
+    var xs = new Array(nH),
+      nValid = 0,
+      grand = 0;
+    for (var h = 0; h < nH; h++) {
+      xs[h] = hN[h] >= CIRC_MIN_HOUR_SHARE * epPerHour ? hSum[h] / hN[h] : null;
+      if (xs[h] != null) {
+        nValid++;
+        grand += xs[h];
+      }
+    }
+    out.validHours = nValid;
+    if (nValid < 24) out.isIvReason = 'span-below-24h';
+    else {
+      grand /= nValid;
+      var ss = 0,
+        hodSum = new Float64Array(24),
+        hodN = new Uint32Array(24),
+        dss = 0,
+        m = 0;
+      for (h = 0; h < nH; h++) {
+        if (xs[h] == null) continue;
+        ss += (xs[h] - grand) * (xs[h] - grand);
+        var hod = (((h0 + h) % 24) + 24) % 24;
+        hodSum[hod] += xs[h];
+        hodN[hod]++;
+        if (h > 0 && xs[h - 1] != null) {
+          dss += (xs[h] - xs[h - 1]) * (xs[h] - xs[h - 1]);
+          m++;
+        }
+      }
+      if (!(ss > 0)) out.isIvReason = 'no-variance';
+      else {
+        out.iv = m > 0 ? (nValid * dss) / (m * ss) : null;
+        var twoDays = true,
+          bss = 0;
+        for (var d = 0; d < 24; d++) {
+          if (hodN[d] < 2) twoDays = false;
+          else bss += (hodSum[d] / hodN[d] - grand) * (hodSum[d] / hodN[d] - grand);
+        }
+        if (twoDays) out.is = (nValid * bss) / (24 * ss);
+        out.isIvReason = twoDays ? (m > 0 ? null : 'no-consecutive-hours') : 'fewer-than-two-days';
+      }
+    }
+    // ── L5, M10 and RA over the 24 h profile ──
+    if (spanMs < DAY_MS) {
+      out.l5M10Reason = 'span-below-24h';
+      return out;
+    }
+    function best(winBins, wantMax) {
+      var bestV = null,
+        bestB = null;
+      for (var b0 = 0; b0 < nBins; b0++) {
+        var sum = 0,
+          cnt = 0;
+        for (var k = 0; k < winBins; k++) {
+          var b = (b0 + k) % nBins;
+          if (bN[b]) {
+            sum += bSum[b] / bN[b];
+            cnt++;
+          }
+        }
+        if (cnt < CIRC_MIN_HOUR_SHARE * winBins) continue;
+        var mean = sum / cnt;
+        if (bestV == null || (wantMax ? mean > bestV : mean < bestV)) {
+          bestV = mean;
+          bestB = b0;
+        }
+      }
+      return bestV == null ? null : { v: bestV, startMin: (bestB * epMs) / 60000 };
+    }
+    var l5 = best(5 * epPerHour, false),
+      m10 = best(10 * epPerHour, true);
+    if (!l5 || !m10) {
+      out.l5M10Reason = 'no-covered-window';
+      return out;
+    }
+    out.l5 = l5.v;
+    out.m10 = m10.v;
+    out.l5StartMin = l5.startMin;
+    out.m10StartMin = m10.startMin;
+    out.ra = m10.v + l5.v > 0 ? (m10.v - l5.v) / (m10.v + l5.v) : null;
+    out.l5M10Reason = out.ra == null ? 'no-activity' : null;
+    return out;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -3263,6 +3410,15 @@
         nonwearFrac: summary.activity && summary.activity.hasData ? summary.activity.nonwearFrac : null,
         nonwearBlocksJudged: summary.activity && summary.activity.hasData ? summary.activity.nonwearBlocksJudged : null,
         nonwearReason: summary.activity ? (summary.activity.hasData ? summary.activity.nonwearReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        /* MET-7b · the nonparametric rest-activity set. Each reason key is unconditional, and null on
+           a record that measured its pair. */
+        interdailyStability: summary.activity && summary.activity.hasData ? summary.activity.interdailyStability : null,
+        intradailyVariability: summary.activity && summary.activity.hasData ? summary.activity.intradailyVariability : null,
+        isIvReason: summary.activity ? (summary.activity.hasData ? summary.activity.isIvReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        l5EnmoG: summary.activity && summary.activity.hasData ? summary.activity.l5EnmoG : null,
+        m10EnmoG: summary.activity && summary.activity.hasData ? summary.activity.m10EnmoG : null,
+        relativeAmplitude: summary.activity && summary.activity.hasData ? summary.activity.relativeAmplitude : null,
+        l5M10Reason: summary.activity ? (summary.activity.hasData ? summary.activity.l5M10Reason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         // per-epoch movement track — a MotionDex standalone read (movement timeline) AND the input the
         // Integrator gates HRV with (§2.4). `moving` is TRI-STATE: null = accelerometer not recording,
         // which must never be read as "still" (that is how a gap fabricates a quiet night).
@@ -3446,6 +3602,13 @@
         nonwearFrac: motionKeep(m.nonwearFrac),
         nonwearBlocksJudged: motionKeep(m.nonwearBlocksJudged),
         nonwearReason: motionKeep(m.nonwearReason),
+        interdailyStability: motionKeep(m.interdailyStability),
+        intradailyVariability: motionKeep(m.intradailyVariability),
+        isIvReason: motionKeep(m.isIvReason),
+        l5EnmoG: motionKeep(m.l5EnmoG),
+        m10EnmoG: motionKeep(m.m10EnmoG),
+        relativeAmplitude: motionKeep(m.relativeAmplitude),
+        l5M10Reason: motionKeep(m.l5M10Reason),
         // the stored series under the key names the engine wrote, one entry per stored entry
         epochs: Array.isArray(m.activitySeries)
           ? m.activitySeries.map(function (e) {
