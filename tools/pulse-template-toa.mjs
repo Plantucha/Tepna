@@ -195,13 +195,96 @@ export function templateToa(sig, feet, fsHz, opts = {}) {
   if (wins.length < 20) return null;
   const tpl = buildTemplate(wins);
   const out = [];
+  /* A FAILED FIT IS COUNTED, NEVER SILENTLY DROPPED (Shrike 631 F2): `toas.length` alone cannot tell a
+     channel with few pulses from a channel whose fits failed. */
+  let refused = 0;
   for (let i = 0; i < wins.length; i++) {
     const d = phaseShift(wins[i], tpl, kMax);
     // a shift larger than the window is a failed fit, not a measurement
-    if (d == null || Math.abs(d) > len / 4) continue;
+    if (d == null || Math.abs(d) > len / 4) {
+      refused++;
+      continue;
+    }
     out.push({ coarse: idx[i], refined: idx[i] + d, shiftSamples: d });
   }
-  return { toas: out, template: tpl, nWindows: wins.length, len, kMax };
+  return { toas: out, refused, template: tpl, nWindows: wins.length, len, kMax };
+}
+
+/* ════ INTER-LED SCATTER ═══════════════════════════════════════════════════════════════════════ */
+
+export const LED_PAIRS = [
+  [0, 1],
+  [0, 2],
+  [1, 2]
+];
+export function quantile(a, p) {
+  const s = [...a].sort((x, y) => x - y);
+  return s[Math.floor(p * (s.length - 1))];
+}
+/* Nearest-neighbour differences between two LEDs' times (ms), and their IQR. Below `minN` matched
+   differences the IQR is null, with the count beside it — never dropped from the list. */
+export function pairIqr(A, B, { tolMs = 200, minN = 51 } = {}) {
+  const d = [];
+  let k = 0;
+  for (const t of A) {
+    while (k + 1 < B.length && Math.abs(B[k + 1] - t) < Math.abs(B[k] - t)) k++;
+    if (B.length && Math.abs(B[k] - t) < tolMs) d.push(B[k] - t);
+  }
+  return { iqr: d.length >= minN ? quantile(d, 0.75) - quantile(d, 0.25) : null, n: d.length };
+}
+/* THE SAME PAIRS ON BOTH SIDES (Shrike 631 F1). The old means averaged whichever pairs each method
+   happened to keep, so a gain could compare a 3-pair mean against a 1-pair mean, and an empty side
+   printed NaN. Only a pair scored by both methods enters the gain; no such pair refuses it. */
+export function scatterComparison(coarse, refined) {
+  const pairs = LED_PAIRS.map(([a, b]) => ({ pair: `${a}-${b}`, coarse: pairIqr(coarse[a], coarse[b]), refined: pairIqr(refined[a], refined[b]) }));
+  const both = pairs.filter((p) => p.coarse.iqr != null && p.refined.iqr != null);
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  if (!both.length) return { pairs, common: 0, meanCoarse: null, meanRefined: null, gainPct: null, reason: 'no LED pair holds a scatter under both methods' };
+  const meanCoarse = mean(both.map((p) => p.coarse.iqr)),
+    meanRefined = mean(both.map((p) => p.refined.iqr));
+  if (!(meanCoarse > 0)) return { pairs, common: both.length, meanCoarse, meanRefined, gainPct: null, reason: 'the shipped scatter is zero, so no ratio exists' };
+  return { pairs, common: both.length, meanCoarse, meanRefined, gainPct: (1 - meanRefined / meanCoarse) * 100, reason: null };
+}
+
+function selftest() {
+  let n = 0,
+    bad = 0;
+  const ok = (name, cond) => {
+    n++;
+    if (!cond) bad++;
+    console.log(`${cond ? '✓' : '✗'} ${name}`);
+  };
+  const ramp = (k, off) => Array.from({ length: k }, (_, i) => i * 1000 + off(i));
+  const jit = (amp) => (i) => (i % 2 ? amp : -amp);
+  const flat = () => 0;
+  ok(
+    'two LEDs with no match within tolerance score null with n = 0',
+    (() => {
+      const r = pairIqr([0, 1000], [500.5, 1500.5], { tolMs: 200 });
+      return r.iqr === null && r.n === 0;
+    })()
+  );
+  ok('50 matched differences stay under the floor', pairIqr(ramp(50, flat), ramp(50, flat)).iqr === null);
+  ok('51 matched differences score an IQR', pairIqr(ramp(51, flat), ramp(51, jit(2))).iqr === 4);
+  const A = ramp(60, flat),
+    J = ramp(60, jit(2)),
+    H = ramp(60, jit(1));
+  const one = scatterComparison([A, J, J], [A, H, []]);
+  ok('a pair scored by one method only stays out of the gain', one.common === 1 && one.pairs[0].refined.iqr === 2 && one.pairs[1].refined.iqr === null);
+  ok('and the gain compares that one pair alone', one.meanCoarse === 4 && one.meanRefined === 2 && one.gainPct === 50);
+  const none = scatterComparison([A, J, J], [[], [], []]);
+  ok('an empty refined side refuses the gain, never NaN', none.gainPct === null && none.common === 0 && /both methods/.test(none.reason));
+  const zero = scatterComparison([A, A, A], [A, J, J]);
+  ok('a zero shipped scatter refuses the ratio', zero.gainPct === null && /zero/.test(zero.reason));
+  /* A failed fit is counted: a template from 20 identical pulses, then one window of noise. */
+  const fs = 100;
+  const pulse = (i) => Math.exp(-(((i % 100) - 30) ** 2) / 40);
+  const sig = Float64Array.from({ length: 4000 }, (_, i) => pulse(i));
+  const feet = Array.from({ length: 30 }, (_, k) => 50 + k * 100);
+  const tt = templateToa(sig, feet, fs, {});
+  ok('templateToa returns refused beside toas', tt && Number.isInteger(tt.refused) && tt.refused + tt.toas.length === tt.nWindows);
+  console.log(`${bad ? '✗' : '✓'} pulse-template-toa selftest: ${n - bad}/${n} assertions passed`);
+  return bad ? 1 : 0;
 }
 
 /* ════ CLI ════════════════════════════════════════════════════════════════════════════════════ */
@@ -212,6 +295,7 @@ if (IS_CLI) {
     const i = process.argv.indexOf('--' + n);
     return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d;
   };
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   const ppgPath = arg('ppg', null);
   if (!ppgPath) {
     console.error('usage: node tools/pulse-template-toa.mjs --ppg <file> [--beats N] [--compare]');
@@ -258,10 +342,6 @@ if (IS_CLI) {
   const validity = validityLine(VALIDITY);
   if (validity) console.log(validity);
 
-  const q = (a, p) => {
-    const s = [...a].sort((x, y) => x - y);
-    return s[Math.floor(p * (s.length - 1))];
-  };
   const toMs = (i) => {
     const k = Math.round(i);
     const s = rec.relSec && isFinite(rec.relSec[k]) ? rec.relSec[k] : k / fs;
@@ -277,37 +357,24 @@ if (IS_CLI) {
 
   /* THE ACCEPTANCE TEST — inter-LED scatter. Three co-located LEDs, one clock, one pulse: whatever
      differs between them is detection error. A method that is merely self-consistent cannot move it. */
-  const pairScatter = (pick) => {
-    const out = [];
-    for (const [a, b] of [
-      [0, 1],
-      [0, 2],
-      [1, 2]
-    ]) {
-      const A = pick(perCh[a]).map(toMs),
-        B = pick(perCh[b]).map(toMs);
-      const d = [];
-      let k = 0;
-      for (const t of A) {
-        while (k + 1 < B.length && Math.abs(B[k + 1] - t) < Math.abs(B[k] - t)) k++;
-        if (B.length && Math.abs(B[k] - t) < 200) d.push(B[k] - t);
-      }
-      if (d.length > 50) out.push(q(d, 0.75) - q(d, 0.25));
-    }
-    return out;
-  };
-
-  const coarse = pairScatter((c) => c.feet);
-  const refined = pairScatter((c) => (c.tt ? c.tt.toas.map((t) => t.refined) : []));
-  const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
+  const coarseT = perCh.map((c) => c.feet.map(toMs));
+  const refinedT = perCh.map((c) => (c.tt ? c.tt.toas.map((t) => toMs(t.refined)) : []));
+  const cmp = scatterComparison(coarseT, refinedT);
+  const cell = (r) => (r.iqr == null ? `— (n=${r.n})` : `${r.iqr.toFixed(2)} (n=${r.n})`);
 
   console.log(`\ntemplate: ${perCh[0].tt ? perCh[0].tt.nWindows : 0} windows of ${perCh[0].tt ? perCh[0].tt.len : 0} samples, ${perCh[0].tt ? perCh[0].tt.kMax : 0} harmonics`);
+  console.log(`failed template fits per LED: ${perCh.map((c) => (c.tt ? c.tt.refused : 'no template')).join(' · ')}`);
   console.log('\nINTER-LED SCATTER (IQR, ms) — same clock, same pulse ⇒ detection error alone');
-  console.log(`  intersecting tangents (shipped) : ${coarse.map((v) => v.toFixed(2)).join('  ')}   mean ${mean(coarse).toFixed(2)}`);
-  console.log(`  Fourier template TOA           : ${refined.map((v) => v.toFixed(2)).join('  ')}   mean ${mean(refined).toFixed(2)}`);
-  const gain = (1 - mean(refined) / mean(coarse)) * 100;
-  console.log(
-    `\n  change: ${gain > 0 ? '-' : '+'}${Math.abs(gain).toFixed(1)} %` +
-      (gain > 0 ? '  (scatter reduced — detection error genuinely removed)' : '  (no improvement; the method is not paying for itself here)')
-  );
+  for (const p of cmp.pairs) console.log(`  LED ${p.pair}: intersecting tangents (shipped) ${cell(p.coarse)} · Fourier template TOA ${cell(p.refined)}`);
+  if (cmp.gainPct == null) {
+    console.log(`\n  change: not computed — ${cmp.reason}`);
+    process.exitCode = 2;
+  } else {
+    const gain = cmp.gainPct;
+    console.log(`  mean over the ${cmp.common} pair(s) both methods scored: shipped ${cmp.meanCoarse.toFixed(2)} · template ${cmp.meanRefined.toFixed(2)}`);
+    console.log(
+      `\n  change: ${gain > 0 ? '-' : '+'}${Math.abs(gain).toFixed(1)} %` +
+        (gain > 0 ? '  (scatter reduced — detection error genuinely removed)' : '  (no improvement; the method is not paying for itself here)')
+    );
+  }
 }

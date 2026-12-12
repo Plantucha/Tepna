@@ -273,6 +273,25 @@ export const avg2 = (d) => {
   return o;
 };
 
+/* ── sample index → wall-clock ms (Shrike 611) ─────────────────────────────────────────────────
+   A record with no per-sample stamps runs on its nominal rate, so `i / fs` is its axis. A record
+   WITH stamps that holds none at this index is a blank or a seam: the old `i / fs` fallback placed
+   that foot on a time no clock measured. It is null now, and the caller counts what it drops. */
+export function sampleMs(rec, i) {
+  const rel = rec.relSec;
+  if (!rel) return rec.t0Ms + (i / rec.fs) * 1000;
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  const okI = (k) => rel[k] != null && Number.isFinite(rel[k]);
+  if (!(okI(lo) && okI(hi))) return null;
+  return rec.t0Ms + (rel[lo] + (i - lo) * (rel[hi] - rel[lo])) * 1000;
+}
+/* THE LAYOUT'S OWN OFFER. The flat mirror holds no night directories, so its offer is the set of
+   nights its filenames name; the empty directory list read as an offer of 0 beside k scored. */
+export function layoutOffer(dateDirs, perNight) {
+  return dateDirs.length ? [...dateDirs] : [...perNight.keys()].sort();
+}
+
 /* ── per-night measurement, DSP-free core (trains + channel stats in, row out) ────────────────── */
 export function nightRow(chans) {
   // chans: [{ feetMs, snr, noise, slope }] — ≥2 channels with ≥200 feet each
@@ -451,6 +470,22 @@ function selftest() {
   const cen = riseCensus([1, 2, 3, 4], [1, 2, 3]);
   ok('the rise census counts the feet that had no peak', cen.used === 3 && cen.dropped === 1 && cen.feet === 4);
   ok('an equal-length pair drops nothing', riseCensus([1, 2], [1, 2]).dropped === 0);
+  /* Shrike 611: a stamped record never invents a time for an unstamped sample. */
+  ok('a record with no stamps runs on its nominal rate', sampleMs({ t0Ms: 1000, fs: 50, relSec: null }, 25) === 1500);
+  ok('a stamped sample interpolates between its stamps', Math.abs(sampleMs({ t0Ms: 0, fs: 50, relSec: [0, 0.02, 0.06] }, 1.5) - 40) < 1e-9);
+  ok('an unstamped sample in a stamped record is null, never i / fs', sampleMs({ t0Ms: 0, fs: 50, relSec: [0, null, 0.06] }, 1) === null);
+  ok('a half-stamped interval is null too', sampleMs({ t0Ms: 0, fs: 50, relSec: [0, 0.02, null] }, 1.5) === null);
+  ok('the directory layout offers its directories', layoutOffer(['2026-07-02', '2026-07-01'], new Map([['x', []]])).join() === '2026-07-02,2026-07-01');
+  ok(
+    'the flat layout offers the nights its filenames name',
+    layoutOffer(
+      [],
+      new Map([
+        ['2026-06-11', []],
+        ['2026-06-10', []]
+      ])
+    ).join() === '2026-06-10,2026-06-11'
+  );
 
   console.log(`\n${fail === 0 ? 'PASS — estimand, plants, predictors and refusals all hold' : `FAIL — ${fail} problem(s)`}`);
   return fail > 0 ? 1 : 0;
@@ -618,19 +653,17 @@ async function main() {
       signsBefore,
       P.applyConsensusPolarity(per, (i, sgn) => P.detectChannel(rec.ch[i], rec.fs, sgn))
     );
-    const toMs = (i) => {
-      const lo = Math.floor(i);
-      const hi = Math.ceil(i);
-      const fr = i - lo;
-      const rel = rec.relSec;
-      const okI = (k) => rel && rel[k] != null && isFinite(rel[k]);
-      const sec = okI(lo) && okI(hi) ? rel[lo] + fr * (rel[hi] - rel[lo]) : i / rec.fs;
-      return rec.t0Ms + sec * 1000;
-    };
+    let unstamped = 0;
     const chans = per.map((p) => {
       const noise = noiseRms(p.bp);
+      const feetMs = [];
+      for (const f of p.feet) {
+        const t = sampleMs(rec, f);
+        if (t == null) unstamped++;
+        else feetMs.push(t);
+      }
       return {
-        feetMs: p.feet.map(toMs),
+        feetMs,
         snr: medianAmp(p.bp, p.feet, p.peaks) / noise, // in-tool ANR — see the C2 header note
         noise,
         slope: medianSlope(p.bp, p.feet, p.peaks, rec.fs),
@@ -684,7 +717,8 @@ async function main() {
       console.log(
         `${n}  ${p.pair}  ${String(p.n).padStart(6)}  ${(100 * p.yield).toFixed(0).padStart(4)}%  ${p.sd.toFixed(2).padStart(6)}  ${p.iqr.toFixed(2).padStart(6)}  ${p.r1.toFixed(2).padStart(5)}  ${p.sdAvg2.toFixed(2).padStart(7)}  ${p.c1.toFixed(3).padStart(8)}  ${isFinite(p.snrPair) ? p.snrPair.toFixed(2).padStart(6) : '     —'}`
       );
-    rows.push({ night: n, fs: rec.fs, pol, rises: chans.map((c) => c.rise), ...row });
+    if (unstamped) console.log(`${n}  ${unstamped} foot/feet fell on a sample with no stamp and left the trains`);
+    rows.push({ night: n, fs: rec.fs, pol, rises: chans.map((c) => c.rise), unstampedFeet: unstamped, ...row });
   }
   /* THE POPULATION THIS RUN COVERED, printed before the cross-night figures it qualifies. The
      status labels MOVEMENT of the night population under the run, never coverage. */
@@ -694,16 +728,17 @@ async function main() {
   });
   /* ROWS, NOT NAMES: `notANight` keys on `row.night` and refuses a bare name (board #4054). */
   const scored = rows.map((r) => ({ night: r.night, ok: true }));
-  const unscored = notANight({ n: dateDirs.length, nights: dateDirs }, scored);
+  const offer = layoutOffer(dateDirs, perNight);
+  const unscored = notANight({ n: offer.length, nights: offer }, scored);
   /* THE IDENTITY BINDS THE PRINTED FIGURE TO THE ARITHMETIC (board #4088). */
-  coverageIdentity({ n: dateDirs.length, nights: dateDirs }, scored, unscored, { printedScored: scored.length });
+  coverageIdentity({ n: offer.length, nights: offer }, scored, unscored, { printedScored: scored.length });
   console.log(
     `\n  population: ${popBefore.n} night-shaped name(s) under ${DIR} · layout ${dateDirs.length ? 'night directories' : 'flat mirror'} · ${perNight.size} night(s) offered by the layout · ${scored.length} scored · movement ${population.status}${population.reason ? ' — ' + population.reason : ''}`
   );
   const rl = ruleLine(population);
   if (rl) console.log('  ' + rl);
   console.log(dissentTallyLine(rows.map((r) => r.pol)));
-  console.log(`  night-directory names not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
+  console.log(`  offered nights not scored: ${unscored.length ? unscored.join(', ') : 'none'}`);
   /* PASSING THE SIDECAR IS NOT REPORTING ITS ABSENCE (§∅). `null` over an empty tally, because four
      zeros read exactly like a sweep where every sidecar was there. */
   const validity = validityLine(VALIDITY);

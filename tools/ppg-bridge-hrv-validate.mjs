@@ -48,7 +48,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
-import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { readRunsSidecar, readSeamsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
    Row 2026-10-17-sample-parsers-called-without-their-sidecar: this tool read a night's samples and
@@ -61,6 +61,19 @@ import { rPeakTimesOnAxis } from './pat-matchrate-strict.mjs';
    read serves both and the tally counts the stream once. */
 const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
+/* THE SEAM SIDECAR RIDES WITH IT (Shrike 608 S2). Both parsers refuse across a recorded clock seam
+   only when the caller hands them `seamsText`, and this tool handed neither node its sidecar. */
+const SEAM_VALIDITY = {};
+const seamsOf = (streamPath, stream) => readSeamsSidecar(streamPath, stream, { tally: SEAM_VALIDITY }).seamsText;
+/* The placed seam stamps a parse attached to its record, as floating tMs. */
+export function seamStamps(rec) {
+  const rows = rec && Array.isArray(rec.recordedSeams) ? rec.recordedSeams : [];
+  return rows.map((r) => r && r.tMs).filter((v) => Number.isFinite(v));
+}
+/* True when a recorded seam falls inside the window [lo, hi). */
+export function windowHoldsSeam(stamps, lo, hi) {
+  return stamps.some((t) => t >= lo && t < hi);
+}
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -121,6 +134,20 @@ function rmssd(ivMs) {
   }
   return Math.sqrt(s / (ivMs.length - 1));
 }
+/* rMSSD over intervals that carry their beat index `k`. A successive difference counts only when
+   `k` advances by 1, so two intervals either side of a dropped one never pair (Shrike 608 S1). This
+   is the adjacency rule of `timeDomain` in `ppgdex-dsp.js`. Null below one adjacent difference. */
+export function rmssdAdjacent(kv) {
+  let s = 0,
+    n = 0;
+  for (let i = 1; i < kv.length; i++) {
+    if (kv[i][0] !== kv[i - 1][0] + 1) continue;
+    const d = kv[i][1] - kv[i - 1][1];
+    s += d * d;
+    n++;
+  }
+  return n ? Math.sqrt(s / n) : null;
+}
 function sdnn(ivMs) {
   const n = ivMs.length;
   if (n < 2) return null;
@@ -150,17 +177,19 @@ function epochsOf(pairs, originMs) {
 /* The node's OWN per-epoch HRV — `res.epochs[]` carries {tMin, rmssd, sdnn, meanRR, pnn50, …}
    computed downstream of `cleanMask`, which is the gate §4 actually moves. Returns each epoch keyed by
    its ABSOLUTE start so it can be matched to ECG without either series' t0 leaking in. */
-function fingerEpochs(PD, text, runsText) {
-  const rec = runsText ? PD.parsePPG(text, { runsText }) : PD.parsePPG(text);
+function fingerEpochs(PD, text, runsText, seamsText) {
+  const rec = runsText ? PD.parsePPG(text, { runsText, seamsText }) : PD.parsePPG(text, { seamsText });
   const res = PD.analyze(rec);
   const eps = res.epochs || [];
-  const lenMin = eps.length > 1 ? eps[1].tMin - eps[0].tMin : 5;
+  /* The window is the epoch the node builds, never the gap between the first two survivors: a dropout
+     can put those two 10 or 15 min apart (Shrike 608 F2). */
+  const lenMin = EPOCH_SEC / 60;
   const out = new Map();
   for (const e of eps) {
     if (e == null || e.rmssd == null || e.sdnn == null) continue; // withheld epoch — never a fabricated 0
     out.set(rec.t0Ms + e.tMin * 60000, { rmssd: e.rmssd, sdnn: e.sdnn });
   }
-  return { epochs: out, lenMs: lenMin * 60000, t0Ms: rec.t0Ms, durSec: rec.durSec, nGapBeats: res.nGapBeats, nGapSpanIntervals: res.nGapSpanIntervals };
+  return { epochs: out, lenMs: lenMin * 60000, t0Ms: rec.t0Ms, durSec: rec.durSec, nGapBeats: res.nGapBeats, nGapSpanIntervals: res.nGapSpanIntervals, seams: seamStamps(rec) };
 }
 /* First/last wall-clock stamp of a capture file from an 8 KB read at each end — never a parse.
    The ECG for a PPG file is chosen by SPAN OVERLAP from this index, and only the winner is parsed
@@ -205,8 +234,8 @@ export function bestBySpan(index, lo, hi, minSec) {
   }
   return best;
 }
-function ecgPairs(ED, text, runsText) {
-  const rec = runsText ? ED.parseECG(text, { runsText }) : ED.parseECG(text);
+function ecgPairs(ED, text, runsText, seamsText) {
+  const rec = runsText ? ED.parseECG(text, { runsText, seamsText }) : ED.parseECG(text, { seamsText });
   const res = ED.analyze(rec);
   const pk = res.peaks || [];
   /* The R-peak times come from the one shared function, and the axis stays `linear`, which is
@@ -224,9 +253,9 @@ function ecgPairs(ED, text, runsText) {
   const out = [];
   for (let k = 1; k < pk.length; k++) {
     const dtMs = bt[k] - bt[k - 1];
-    if (dtMs > 300 && dtMs < 2000) out.push([bt[k], dtMs]);
+    if (dtMs > 300 && dtMs < 2000) out.push([bt[k], dtMs, k]);
   }
-  return { pairs: out, t0Ms: rec.t0Ms, durSec: rec.durSec };
+  return { pairs: out, t0Ms: rec.t0Ms, durSec: rec.durSec, seams: seamStamps(rec) };
 }
 
 /* ════════════════════════════════════ SELFTEST ════════════════════════════════════
@@ -284,6 +313,38 @@ function selftest() {
   ok('bestBySpan picks the LARGEST overlap, not the first', bestBySpan(idx, O + 1_500_000, O + 7_200_000, 300).e.p === 'b');
   ok('bestBySpan returns null when nothing overlaps by more than minSec', bestBySpan(idx, O + 20_000_000, O + 21_000_000, 300) === null);
   ok('a file with no readable span is skipped, never scored as 0 overlap', bestBySpan([{ p: 'c', span: null }], O, O + 1000, 0) === null);
+  /* ADJACENCY: a dropped interval must not pair its two neighbours (Shrike 608 S1). */
+  ok(
+    'rmssdAdjacent equals rmssd over a gap-free run',
+    Math.abs(
+      rmssdAdjacent([
+        [1, 800],
+        [2, 900],
+        [3, 800],
+        [4, 900]
+      ]) - 100
+    ) < 1e-9
+  );
+  const gapped = rmssdAdjacent([
+    [1, 800],
+    [2, 810],
+    [4, 1100],
+    [5, 1110]
+  ]);
+  ok('rmssdAdjacent skips the difference across a dropped beat', Math.abs(gapped - 10) < 1e-9, String(gapped));
+  ok(
+    'rmssdAdjacent is null with no adjacent pair',
+    rmssdAdjacent([
+      [1, 800],
+      [3, 900]
+    ]) === null
+  );
+  /* SEAMS: a recorded seam inside the window refuses it; one on the upper edge does not. */
+  ok('a seam inside the window holds it', windowHoldsSeam([O + 100], O, O + 300_000));
+  ok('a seam on the upper edge falls outside the window', !windowHoldsSeam([O + 300_000], O, O + 300_000));
+  ok('a seam exactly at the window start falls inside it', windowHoldsSeam([O], O, O + 300_000));
+  ok('seamStamps reads the placed rows and drops a row with no stamp', seamStamps({ recordedSeams: [{ tMs: 5 }, { tMs: null }, null] }).join() === '5');
+  ok('seamStamps answers [] for a record with no seam rows', seamStamps({ recordedSeams: null }).length === 0);
   console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
   return fail;
 }
@@ -359,10 +420,18 @@ const ecgFiles = all.filter((f) => /H10.*_ECG\.txt$/i.test(f.p));
 const ecgIndex = ecgFiles.map((f) => ({ p: f.p, span: fileSpan(f.p) }));
 const ecgCache = new Map(); // path → parsed pairs, parsed ONCE
 const ecgParsed = (p) => {
-  if (!ecgCache.has(p)) ecgCache.set(p, ecgPairs(ECG, readFileSync(p, 'utf8'), runsOf(p, 'ECG')));
+  if (!ecgCache.has(p)) ecgCache.set(p, ecgPairs(ECG, readFileSync(p, 'utf8'), runsOf(p, 'ECG'), seamsOf(p, 'ECG')));
   return ecgCache.get(p);
 };
-const skipped = { 'parse-error': 0, 'not-a-validation-case (no gap beats)': 0, 'no-ecg-overlap': 0, 'ecg-parse-error': 0 };
+const skipped = {
+  'parse-error': 0,
+  'not-a-validation-case (no gap beats)': 0,
+  'no-ecg-overlap': 0,
+  'ecg-parse-error': 0,
+  'ecg-too-few-intervals': 0
+};
+/* Epochs refused because a recorded clock seam falls inside the window, on either stream. */
+let seamEpochs = 0;
 
 console.log('per-epoch ' + DEVICE + ' PPG HRV vs chest ECG, OLD (' + OLD_REF + ') vs NEW (' + (NEW_REF || 'working tree') + ') · fires=' + FIRES + ' · top ' + TOP + '\n');
 console.log('file                                              eps  ΔRMSSD_old ΔRMSSD_new    ΔSDNN_old  ΔSDNN_new  verdict');
@@ -380,8 +449,9 @@ for (const f of ppgFiles) {
     const text = readFileSync(f.p, 'utf8');
     /* both arms parse the same stream under the same validity, so one read serves both */
     const runsText = runsOf(f.p, 'PPG');
-    fo = fingerEpochs(OLD, text, runsText);
-    fn = fingerEpochs(NEW, text, runsText);
+    const seamsText = seamsOf(f.p, 'PPG');
+    fo = fingerEpochs(OLD, text, runsText, seamsText);
+    fn = fingerEpochs(NEW, text, runsText, seamsText);
   } catch (_e) {
     skipped['parse-error']++;
     continue;
@@ -418,11 +488,16 @@ for (const f of ppgFiles) {
     if (!newE) continue;
     if (oldE.rmssd === newE.rmssd && oldE.sdnn === newE.sdnn) continue; // §4 inert in this epoch
     touched++;
-    const iv = [];
-    for (const [tMs, v] of best.er.pairs) if (tMs >= absStart && tMs < absStart + fn.lenMs) iv.push(v);
-    if (iv.length < 30) continue;
-    const er = rmssd(iv),
-      es = sdnn(iv);
+    const hi = absStart + fn.lenMs;
+    if (windowHoldsSeam(fn.seams, absStart, hi) || windowHoldsSeam(best.er.seams, absStart, hi)) {
+      seamEpochs++;
+      continue;
+    }
+    const kv = [];
+    for (const [tMs, v, k] of best.er.pairs) if (tMs >= absStart && tMs < hi) kv.push([k, v]);
+    if (kv.length < 30) continue;
+    const er = rmssdAdjacent(kv),
+      es = sdnn(kv.map((x) => x[1]));
     if (er == null || es == null) continue;
     dRo.push(Math.abs(oldE.rmssd - er));
     dRn.push(Math.abs(newE.rmssd - er));
@@ -434,7 +509,9 @@ for (const f of ppgFiles) {
     continue;
   }
   if (!dRo.length) {
-    noEcg++;
+    /* An ECG overlapped this file, so the cause is too few ECG intervals per touched epoch (or a
+       seam), never an absent overlap (Shrike 608 F1). */
+    skipped['ecg-too-few-intervals']++;
     continue;
   }
   const mRo = median(dRo),
@@ -457,7 +534,11 @@ for (const f of ppgFiles) {
   );
 }
 console.log(`\n${rows} scored file(s)  ·  BETTER ${better} · unchanged ${same} · mixed ${mixed} · WORSE ${worse}`);
-console.log('SKIPPED (named): ' + JSON.stringify(skipped) + ` · candidates ${ppgFiles.length} · ecg files indexed ${ecgIndex.length}, parsed ${ecgCache.size}`);
+console.log(
+  'SKIPPED (named): ' +
+    JSON.stringify(skipped) +
+    ` · ${seamEpochs} epoch(s) refused at a recorded clock seam · candidates ${ppgFiles.length} · ecg files indexed ${ecgIndex.length}, parsed ${ecgCache.size}`
+);
 const population = populationVerdict(popBefore, snapshotEntries(DIR, POP), { tool: 'tools/ppg-bridge-hrv-validate.mjs', evidence: ['tools/ppg-bridge-hrv-validate.mjs'] });
 console.log(
   `population: ${population.status} — ${population.population.checked} ${DEVICE} PPG file(s) of ${population.population.eligible} offered under ${DIR}` +
@@ -468,6 +549,8 @@ console.log(
    zeros read exactly like a sweep where every sidecar was there. */
 const validity = validityLine(VALIDITY);
 if (validity) console.log(validity);
+const seamValidity = validityLine(SEAM_VALIDITY);
+if (seamValidity) console.log('clock-seam ' + seamValidity);
 console.log('POPULATION ' + JSON.stringify(population));
 if (inert) console.log(`${inert} firing file(s) where §4 moved NO epoch HRV — accounting only (nGapSpanIntervals), nothing to score.`);
 if (noEcg) console.log(`${noEcg} firing file(s) had no overlapping ECG epoch — not counted either way.`);
@@ -478,3 +561,6 @@ console.log(
     'can support is unmoved-or-improved — a WORSE row is a blocker, because §4 removes intervals it\n' +
     'argues are fabricated, so it must not move the record away from the chest reference.'
 );
+/* A RUN THAT SCORED NOTHING DECIDED NOTHING (Shrike 608 S3). Exit 1 when the corpus offered files and
+   no file reached a row, so a caller keying on the status never reads "nothing qualified" as a pass. */
+if (rows === 0 && popBefore.n > 0) process.exitCode = 1;
