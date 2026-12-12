@@ -32,6 +32,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry } from './argv-guard.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DEFAULT_RECORD = 'experiments/known-clock/results-2026-08-14.json';
@@ -161,7 +162,7 @@ function selftest() {
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-  for (const f of fails) console.log(`  FAIL ${f}`);
+  for (const f of fails) console.log(`  differs: ${f}`);
   console.log(`known-clock-substrate selftest: ${pass} passed, ${fails.length} failed`);
   return fails.length === 0;
 }
@@ -216,4 +217,4 @@ function main() {
   console.log(`known-clock-substrate: linked ${made.files} files of ${names.length} in ${made.folders} night folders.`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();
+if (isCliEntry(import.meta.url)) main();
