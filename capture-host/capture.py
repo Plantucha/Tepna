@@ -14409,9 +14409,10 @@ async def stall_sampler_watch(cfg: dict, root: str):
     th.start()
     log.info(
         "stall sampler: ON — a stall >= %.0f ms writes ONE row naming every thread to "
-        "<night>/STALLS.jsonl (cap %d rows)",
+        "<night>/STALLS.jsonl (cap %d rows, tick %.0f ms)",
         sampler.threshold_ms,
         sampler.max_rows,
+        sampler.interval_ms,
     )
     try:
         while not _STOP.is_set():
