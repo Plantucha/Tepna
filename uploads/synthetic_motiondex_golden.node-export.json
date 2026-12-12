@@ -95,6 +95,10 @@
     "immobileFrac": 1,
     "immobileFracReason": null,
     "movementIndex": 0,
+    "meanEnmoG": 0.007678413123656542,
+    "madG": 0.013674461243882696,
+    "meanAccG": 1.0012804668301192,
+    "accelStatsReason": null,
     "activitySeries": [
       {
         "tMs": 1781128800000,

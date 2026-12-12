@@ -5429,6 +5429,61 @@
       T.eq('a Σ over no covered epoch is null with a named reason, never 0', [none.coveredEpochs, none.totalCounts, none.totalCountsReason].join(','), '0,,no-covered-epoch');
     });
     /* ══════════════════════════════════════════════════════════════════════════════════════════════
+       MET-3 · MotionDex ENMO, MAD and mean acceleration — known answers on a planted signal.
+       A 1 Hz sine of amplitude A = 0.2 g on the x axis around 1 g, with ±2 mg of fixed noise on y and z
+       so no axis reads as stuck. Over whole cycles: ENMO = A/π, MAD = 2A/π, mean |a| = 1 g. A 0.1 g
+       offset on x moves ENMO and leaves MAD where it was, which is why ENMO grades `experimental`.
+       ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('MotionDex MET-3 — ENMO, MAD and mean acceleration recover a planted signal', 'motiondex-dsp · actigraphy · met-3', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.actigraphy !== 'function') {
+        T.skip('the MotionDex DSP executes in this lane', 'env.MOTIONDSP absent');
+        return;
+      }
+      var T0 = 1780000000000,
+        HZ = 50,
+        SEC = 120,
+        A = 0.2;
+      function rows(offsetMg, startMs) {
+        var out = [];
+        for (var i = 0; i < HZ * SEC; i++) {
+          var t = i / HZ;
+          out.push({ tMs: startMs + i * 20, x: 1000 + offsetMg + 1000 * A * Math.sin(2 * Math.PI * t), y: ((i * 7919) % 5) - 2, z: ((i * 104729) % 5) - 2, relNs: NaN });
+        }
+        out._unit = 'mg';
+        return out;
+      }
+      var a = M.actigraphy(rows(0, T0), T0, SEC, 'mg');
+      T.ok('mean ENMO of a 0.2 g sine around 1 g is A/π (0.0637 g)', a.meanEnmoG != null && Math.abs(a.meanEnmoG - A / Math.PI) < 1e-3, String(a.meanEnmoG));
+      T.ok('MAD over 5 s windows of whole cycles is 2A/π (0.1273 g)', a.madG != null && Math.abs(a.madG - (2 * A) / Math.PI) < 1e-3, String(a.madG));
+      T.ok('mean acceleration is 1 g', a.meanAccG != null && Math.abs(a.meanAccG - 1) < 1e-3, String(a.meanAccG));
+      T.eq('24 MAD windows of 5 s each cover the 120 s, and no reason rides a measured record', [a.madWindows, a.accelStatsReason].join(','), '24,');
+      var off = M.actigraphy(rows(100, T0), T0, SEC, 'mg');
+      T.ok('a 0.1 g offset leaves MAD unchanged (it reads deviation from the window mean)', Math.abs(off.madG - a.madG) < 1e-3, off.madG + ' vs ' + a.madG);
+      T.ok('…and moves ENMO by more than 0.05 g (ENMO subtracts a fixed 1 g)', off.meanEnmoG - a.meanEnmoG > 0.05, off.meanEnmoG + ' vs ' + a.meanEnmoG);
+      var none = M.actigraphy(rows(0, T0), T0 + 999999999, SEC, 'mg');
+      T.eq(
+        'no covered epoch publishes null statistics with a named reason, never 0',
+        [none.meanEnmoG, none.madG, none.meanAccG, none.madWindows, none.accelStatsReason].join(','),
+        ',,,0,no-covered-epoch'
+      );
+      if (typeof M.compute === 'function' && typeof M.buildNodeExport === 'function') {
+        var ex = M.buildNodeExport(M.compute({ acc: rows(0, T0) }), {});
+        T.ok(
+          'the node export carries meanEnmoG, madG and meanAccG under motion',
+          ex.motion && Math.abs(ex.motion.meanEnmoG - A / Math.PI) < 1e-3 && Math.abs(ex.motion.madG - (2 * A) / Math.PI) < 1e-3 && Math.abs(ex.motion.meanAccG - 1) < 1e-3,
+          JSON.stringify(ex.motion && [ex.motion.meanEnmoG, ex.motion.madG, ex.motion.meanAccG])
+        );
+        T.eq('…with a null reason on a measured record', ex.motion.accelStatsReason, null);
+        var exNone = M.buildNodeExport(M.compute({}), {});
+        T.ok(
+          'an export with no ACC rows names the absence instead of a 0',
+          exNone.motion.meanEnmoG === null && typeof exNone.motion.accelStatsReason === 'string' && exNone.motion.accelStatsReason.length > 0,
+          String(exNone.motion.accelStatsReason)
+        );
+      }
+    });
+    /* ══════════════════════════════════════════════════════════════════════════════════════════════
        CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep
        ─────────────────────────────────────────────────────────────────────────────────────────────
        Thirty-four mutants against the whole `cpapdex` lane; fifteen survived. Eight change a surfaced
