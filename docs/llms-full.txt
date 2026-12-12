@@ -33,9 +33,8 @@
 
 **[tepna.net](https://tepna.net)**  ·  [github.com/Plantucha/Tepna](https://github.com/Plantucha/Tepna)
 
-<!-- readme-synced: 43082c083 2026-11-18 -->
-<sub>README last synced to commit `43082c083` (2026-11-18). Next refresh: `git log --oneline 43082c083..origin/main`
-lists what this page has not seen yet — fold that in, then move this stamp.</sub>
+<!-- readme-synced: d88658b28 2026-12-12 -->
+<sub>Counts on this page last stamped at commit `d88658b28` (2026-12-12) by the release cut, which rewrites this line each release. The rest of the page is authored. `git log --oneline d88658b28..origin/main` lists what landed since.</sub>
 
 </div>
 
@@ -49,6 +48,48 @@ and fails the build if anything reaches for the network.
 What it finds that **holds** ships as a graded metric. The project publishes what **fails** too — [*Dead
 Ends*](papers/dead-ends.html) is the citable map of the walls. The long-form *why* is
 [`docs/WHY-THIS-EXISTS.md`](docs/WHY-THIS-EXISTS.md).
+
+---
+
+## Deterministic by design. AI-assisted in development.
+
+Tepna uses AI as a software engineering tool. It does not use AI as a signal-processing engine.
+
+- **No generative model reads your data.** No analyzer, no part of the Ganglior bus and no part of
+  the Integrator calls a language model or a remote service. The no-network gate fails the build
+  when a shipped surface reaches for the network. The capture box records and stores, and calls no
+  model.
+- **Most methods are explicit code.** Signal decoding, filtering, beat detection, feature extraction
+  and every metric follow versioned code that you can read.
+- **One exception: sleep stages come from fixed neural networks.** ECGDex and OxyDex stage a night
+  with the Klimbat feature networks (Planicka 2026, v0.4.0, CC BY 4.0, [doi:10.5281/zenodo.25029926](https://doi.org/10.5281/zenodo.25029926)).
+  EEGDex stages with a fixed network of its own. The weights ship inside each page and run on your
+  device. These networks classify epochs and generate nothing. The code hash covers their weights,
+  but you cannot read a weight the way you read a formula.
+- **AI agents build and audit the code.** Several AI coding sessions write the code, review it, write
+  the tests and mutation tests, and keep the docs. One human owner directs them and sets the rules
+  they work under. The sessions also set each metric's evidence grade. All of that work ends before
+  a release, as code and data that you can read and run again.
+
+**Reproducible under defined conditions.** One input file, one configuration and one version of the
+code give the same numbers. A known-answer gate holds this on every commit: each fixture binds the
+hash of its input and the hash of the bundle's code to the hash of the output
+([`verify-provenance.html`](verify-provenance.html)). The parts below vary. The gates set the first
+two aside by name:
+
+| what varies | why |
+|---|---|
+| the `generated` time in every export | it records when you clicked export |
+| the VO₂ max estimate and the Karvonen heart-rate zones | they read your profile (age, sex), which is configuration, not input |
+| the GlucoDex demo days | the demo generator draws random numbers; it reads no file of yours |
+| the last bits of a result across browsers | JavaScript does not fix the last bit of `Math.exp` and its kin, and the stage weights ship at half precision; the gates run one browser engine |
+| the recording itself | radio timing, device clocks and sensor contact differ every night; reproducibility starts at the saved file |
+
+**Reproducible is not correct.** A number that comes back the same every time can still be wrong.
+Accuracy needs validation against a reference, and the evidence grade below says how far each metric
+got. A passing CI run proves that the code does what the tests ask. It does not prove the physiology.
+
+**AI builds and audits the instruments. The instruments measure.**
 
 ---
 
@@ -102,6 +143,8 @@ only a louder one.
 Each node states the grade of every metric it shows in its own `<node>-registry.js`, in the `evidence`
 field. A large share sits at experimental or heuristic. That distribution is the honest version of the
 count, which is why the ladder leads. If you read nothing else, read the validated row.
+**validated** means that the formula follows a published standard. It is not a clinical validation
+of this device, this pipeline or this suite, and no part of Tepna is a medical device.
 
 ---
 
