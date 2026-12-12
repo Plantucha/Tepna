@@ -131,6 +131,32 @@ def test_start_spool_rejects_a_missing_from_dt():
             L.start_spool("Summary", bad)
 
 
+def test_start_spool_defaults_to_the_one_shipped_size():
+    # ONE place holds the shipped number (WU8). A test that repeated 4096 as a literal would still
+    # pass after somebody moved the constant, so read the constant and assert the WIRE carries it.
+    obj = json.loads(L.start_spool("Summary", "2026-04-29T00:00:00.000Z"))
+    assert obj["params"]["maxSpoolSize"] == L.DEFAULT_MAX_SPOOL_SIZE
+
+
+def test_start_spool_carries_a_stated_size_and_reads_none_as_the_default():
+    stated = json.loads(L.start_spool("Summary", "2026-04-29T00:00:00.000Z", 262144))
+    assert stated["params"]["maxSpoolSize"] == 262144
+    # `None` is ABSENCE, never "no limit" and never a zero — it resolves to the shipped number.
+    absent = json.loads(L.start_spool("Summary", "2026-04-29T00:00:00.000Z", None))
+    assert absent["params"]["maxSpoolSize"] == L.DEFAULT_MAX_SPOOL_SIZE
+
+
+def test_start_spool_refuses_a_non_positive_size():
+    # The device answers -32602 to a request it cannot serve, so refuse before the radio sees it.
+    for bad in (0, -1):
+        with pytest.raises(ValueError, match="positive byte count"):
+            L.start_spool("Summary", "2026-04-29T00:00:00.000Z", bad)
+    # ONE is the smallest legal size, and it must pass. Without this the boundary reads `<= 1` just as
+    # well as `<= 0`, and a config of 1 would refuse a request the device would have answered.
+    one = json.loads(L.start_spool("Summary", "2026-04-29T00:00:00.000Z", 1))
+    assert one["params"]["maxSpoolSize"] == 1
+
+
 def test_pull_spool_fragments_builder():
     obj = json.loads(L.pull_spool_fragments(12))
     assert obj["params"]["spoolId"] == 12 and obj["method"] == "PullSpoolFragments"

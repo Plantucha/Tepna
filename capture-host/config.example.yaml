@@ -483,6 +483,21 @@ cpap:                    # ResMed card auto-harvest over an ez Share Wi-Fi SD ad
   #                                # names stay commented until one witnessed session answers them:
   #                                #   spool_type: [Summary, TherapyOneMinutePeriodic]
   #                                #   spool_type: [Summary, TherapyEvents-RespiratoryEvents]
+  #                                # The four rc03 waveform selectors the brief sizes in WU8 stay
+  #                                # commented for the same reason — no witnessed pull has answered
+  #                                # them, so no default may claim they exist:
+  #                                #   spool_type: [Summary, RespiratoryFlow6p25Hz, MaskPressure6p25Hz,
+  #                                #                Leak0p5Hz, InspiratoryPressure0p5Hz]
+  #   max_spool_size: 4096         # bytes per StartSpool round. ABSENT keeps the one shipped number
+  #                                # in as11_link.DEFAULT_MAX_SPOOL_SIZE. A waveform night is roughly
+  #                                # 180 000 samples per 6.25 Hz selector, and the rc03 body's
+  #                                # bits/sample stay UNMEASURED, so raise this only from a real
+  #                                # pull's bytes-per-night figure (brief 8.2), never from an estimate.
+  #   max_bytes: null              # byte budget for ONE pass. ABSENT leaves max_rounds as the only
+  #                                # bound, which is what a Summary box has always run. A waveform
+  #                                # pull sets this instead: the budget stops the pass AFTER a round
+  #                                # commits, so it discards nothing, and the next pass resumes from
+  #                                # the committed cursor. The stop reads `stopped=byte-budget`.
   #   epoch_start: "2026-08-01T00:00:00.000Z"   # floor for the FIRST sync only; afterwards the ledger's
   #                                # last committed cursor is the authority and this is never read again.
   #                                # Deliberately recent: an epochal floor would make run one an

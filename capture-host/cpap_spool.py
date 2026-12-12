@@ -56,6 +56,7 @@ from __future__ import annotations
 from typing import Any
 
 import hashlib
+import itertools
 import json
 import os
 import time
@@ -290,7 +291,8 @@ async def sync_spool(
     session: str,
     spool_type: str = "Summary",
     epoch_start: str,
-    max_rounds: int = 64,
+    max_rounds: int | None = 64,
+    max_bytes: int | None = None,
     revalidate=None,
     on_transition=None,
     wall=None,
@@ -304,12 +306,26 @@ async def sync_spool(
     exceptions on link loss. This module makes exactly ONE pass — retrying a recoverable stop is
     the recovery driver's decision (P5), not a hidden loop here (spec §31).
 
+    TWO BOUNDS, and at least one of them must exist (WU8). `max_rounds` caps the ROUND COUNT;
+    `max_bytes` caps the committed BYTES of this pass. A waveform selector serves far more bytes per
+    night than the Summary spool, so a round cap tuned for Summary either truncates the night or has
+    to be guessed; the byte budget bounds the pass by the thing that actually grows. `max_rounds=None`
+    therefore means "bound this pass by bytes alone", and both absent raises rather than looping
+    forever. The budget is read AFTER a round commits, so it never discards retrieved bytes, and the
+    committed cursor it leaves behind is where the next pass resumes — a budget stop loses no span.
+
     `on_transition(step, reason)` is an optional seam the announced daemon wiring binds to the real
     `cpap_acq.AcqLifecycle` (brief §2's state mapping); the module itself stays pure.
     `revalidate(cursor)` is the between-rounds guard seam (brief §6) — absent by default because the
     hardware evidence predicts the committed cursor survives a reconnect; if tomorrow's capture
     refutes that, the guard lands here without touching the loop.
     """
+    if max_rounds is None and max_bytes is None:
+        # An unbounded round loop against a device that can keep answering MORE_DATA_PENDING is not a
+        # pass, it is a night. One of the two bounds must be a number.
+        raise ValueError("sync_spool needs max_rounds or max_bytes — a pull with no bound is not a pass")
+    if max_bytes is not None and max_bytes <= 0:
+        raise ValueError("max_bytes must be a positive byte count")
     ensure_layout(root)
     all_rows = committed_rows(read_ledger(root))
     # WU2 · ONE CURSOR PER TYPE. The ledger holds every type's rows, so `all_rows[-1]` is the last row
@@ -340,7 +356,13 @@ async def sync_spool(
         # C3 (Tern batch 27). The start cursor is the last committed one, or `epoch_start` on an empty
         # ledger. With no trailing Z it is no device stamp, so the pass pulls nothing and names the stop.
         return _unzoned(summary, spool_type, cursor, on_transition)
-    for _ in range(max_rounds):
+    # The ROUND source, not a hand-advanced index — such an index times out under the mutation gate
+    # instead of failing (§🐍), and `while True` would leave an exit arc no test can reach. `range`
+    # exhausts into the `else` below and names `max-rounds`; `count()` never exhausts, which is what
+    # "bound this pass by bytes alone" means (WU8). The refusal above is why `count()` is never
+    # reached with no budget beside it.
+    rounds = itertools.count() if max_rounds is None else range(max_rounds)
+    for _ in rounds:
         if revalidate is not None:
             revalidate(cursor)
         try:
@@ -427,6 +449,13 @@ async def sync_spool(
             summary["stopped"] = "no-more-data"
             if on_transition is not None:
                 on_transition("VERIFIED", f"spool {spool_type}: sync complete at {committed_cursor}")
+            break
+        # The budget reads AFTER the commit and AFTER the device's own terminal, so `no-more-data`
+        # outranks it: a pass that finished the span reports finishing it, not a bound it also met.
+        if max_bytes is not None and summary["bytes"] >= max_bytes:
+            summary["stopped"] = "byte-budget"
+            if on_transition is not None:
+                on_transition("SYNCING", f"spool {spool_type}: byte budget at {committed_cursor}")
             break
         cursor = committed_cursor
     else:

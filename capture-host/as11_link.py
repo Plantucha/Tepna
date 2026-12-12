@@ -229,7 +229,14 @@ def get_items(names, rpc_id: int = 12) -> bytes:
     return rpc("Get", names, rpc_id=rpc_id, version="1.0")
 
 
-def start_spool(spool_type: str, from_dt: str, max_spool_size: int = 4096, rpc_id: int = 14) -> bytes:
+# The shipped `maxSpoolSize`. The device REFUSES a StartSpool that omits the field, so some number
+# must go on the wire, and this is the only place that holds one (WU8). The brief raises it from a
+# real waveform pull's measurement — bytes per night per selector — and never from an estimate, so a
+# box that wants a bigger round today sets `max_spool_size` in its own config instead of editing this.
+DEFAULT_MAX_SPOOL_SIZE = 4096
+
+
+def start_spool(spool_type: str, from_dt: str, max_spool_size: int | None = None, rpc_id: int = 14) -> bytes:
     """StartSpool (cmd 0x5e). One spool type; a REQUIRED ISO-8601 `fromDateTime`.
 
     `fromDateTime` is mandatory — HARDWARE-CONFIRMED against a real AirSense 11: an empty address
@@ -239,10 +246,13 @@ def start_spool(spool_type: str, from_dt: str, max_spool_size: int = 4096, rpc_i
     device will refuse."""
     if not from_dt:
         raise ValueError("StartSpool requires a fromDateTime (the device rejects an empty address)")
+    # `None` means "the shipped number", never "no limit" — an absent config value is not a zero and
+    # not an unbounded round (§ABSENCE). A caller that states a size states a positive one.
+    size = DEFAULT_MAX_SPOOL_SIZE if max_spool_size is None else max_spool_size
+    if size <= 0:
+        raise ValueError("maxSpoolSize must be a positive byte count")
     addr = {"fromDateTime": from_dt}
-    return rpc(
-        "StartSpool", {"spoolAddress": {spool_type: addr}, "maxSpoolSize": max_spool_size}, rpc_id=rpc_id, version="1.0"
-    )
+    return rpc("StartSpool", {"spoolAddress": {spool_type: addr}, "maxSpoolSize": size}, rpc_id=rpc_id, version="1.0")
 
 
 def pull_spool_fragments(
