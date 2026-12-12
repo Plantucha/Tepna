@@ -972,7 +972,8 @@ def test_absent_verdict_is_NOT_RUN_over_an_empty_population():
     assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
     assert v["result"] is None
     assert "no nRF Sniffer" in v["reason"]
-    assert "capture-host/tepna-sniff.sh" in v["evidence"]
+    assert v["evidence"] == ["capture-host/ble_sniff.py", "capture-host/tepna-sniff.sh"]
+    assert v["producedBy"]["tool"] == "capture-host/ble_sniff.py"
 
 
 def test_absent_verdict_names_the_extcap_branch_apart_from_the_bus_branch():
@@ -994,3 +995,28 @@ def test_main_absent_refuses_a_reason_it_does_not_know(capsys):
     """The reason set is closed, so a typo must refuse rather than invent a reason."""
     assert ble_sniff.main(["--absent", "sniffer-fell-off"]) == 2
     assert "sniffer-fell-off" in capsys.readouterr().err
+
+
+def test_main_prints_the_report_and_the_object_as_two_readable_things(tmp_path, capsys):
+    """The prose report and the object are both load-bearing, and the object carries the capture
+    path. One `print` that lost its argument would leave a reader the word None and a gate nothing."""
+    p = tmp_path / "c.pcap"
+    p.write_bytes(_pcap(_adv(0x0)))
+    assert ble_sniff.main([str(p)]) == 0
+    out = capsys.readouterr().out
+    assert "packets           : 1" in out, out
+    obj = json.loads(out.strip().splitlines()[-1])
+    assert obj["schema"] == "tepna.verdict/1"
+    assert obj["evidence"][1] == str(p), "the capture path reaches the object, never a placeholder"
+
+
+def test_main_verdict_sample_prints_the_object_indented_for_a_reader(capsys):
+    """The adoption gate parses this stdout, and a person reads it. One space of indent keeps both:
+    the object spans lines, and each key sits one space in."""
+    assert ble_sniff.main(["--verdict-sample"]) == 0
+    out = capsys.readouterr().out
+    lines = out.strip().splitlines()
+    assert len(lines) > 1, out
+    assert lines[1].startswith(' "'), lines[1]
+    assert not lines[1].startswith("  "), lines[1]
+    assert json.loads(out)["schema"] == "tepna.verdict/1"
