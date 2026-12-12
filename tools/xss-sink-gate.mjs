@@ -212,8 +212,9 @@ function escaperSets(escapers) {
    through a single helper therefore fails AT the helper, where no identifier can be escaped,
    because escaping assembled markup would escape the markup itself.
 
-   `{ file, match, reason }`, all three required. `match` is a SUBSTRING of the trimmed statement and
-   never a pattern, so an entry cannot widen to cover a line nobody read, and it is scoped to one
+   `{ file, match, reason }`, all three required. `match` is literal text and never a pattern. The
+   statement may hold text before it, but after it only the argument list of the call it names and
+   a `;` (allowTailOk), so an entry cannot widen to cover a line nobody read. It is scoped to one
    file, so the same statement elsewhere is still caught. The staleness leg in --full-tree is what
    stops this table from rotting into blanket approval: an entry that matches no sink in the tree
    FAILS the gate rather than sitting there. */
@@ -256,7 +257,7 @@ export const ALLOW = [
   },
   {
     file: 'sensor-trio-night.js',
-    match: "u.innerHTML = (real && s != null ? evb(useMeas ? 'refNight' : 'hat')",
+    match: "u.innerHTML = (real && s != null ? evb(useMeas ? 'refNight' : 'hat') + ' ' : '') + esc(txt) + (rh ? ' · ' + evb('hatRef') + ' ' + esc(rh) : '')",
     reason:
       "the per-corner σ caption. `real`, `s` and `useMeas` only choose a branch and are never written into the markup. evb() returns MetricRegistry.badge() markup for one of two static EV keys, 'refNight' or 'hat', and the caption text, the one value that carries numbers, goes through esc()."
   },
@@ -268,13 +269,13 @@ export const ALLOW = [
   },
   {
     file: 'pat-feasibility.js',
-    match: 'box.innerHTML = \'<div class="muted">No O2Ring <code>_PPG.txt</code> for this night',
+    match: 'box.innerHTML = \'<div class="muted">No O2Ring <code>_PPG.txt</code> for this night — the finger site and the hat need it.</div>\' + foreRow(m)',
     reason:
       'the no-ring path of the sites row, which now appends foreRow(m). foreRow writes literal headings and hcard() cells: LEG[*].name and LEG[*].col are constants in this file, the lags and IQRs are numbers through toFixed, the beat and window counts are numbers through String() or .length, and the only string from the worker, a leg reason, goes through escHtml(). No file name reaches the markup.'
   },
   {
     file: 'pat-feasibility.js',
-    match: 'box.innerHTML = \'<div class="muted" style="color:\' + C.red + \'">finger leg failed: \' + escHtml(m.fingerError)',
+    match: "box.innerHTML = '<div class=\"muted\" style=\"color:' + C.red + '\">finger leg failed: ' + escHtml(m.fingerError) + '</div>' + foreRow(m)",
     reason:
       'the finger-failed path of the sites row, which now appends foreRow(m). C.red is a colour constant, the error goes through escHtml(), and foreRow is the same builder the no-ring entry above reads: constants, numbers, and one reason through escHtml().'
   },
@@ -286,31 +287,37 @@ export const ALLOW = [
   },
   {
     file: 'sensor-trio-night.js',
-    match: "rc.innerHTML = evb(useMeas ? 'refNight' : 'hat') + ' ' + esc(",
+    match: "rc.innerHTML = evb(useMeas ? 'refNight' : 'hat') + ' ' + esc((useMeas ? 'σ ' : 'σ̂ ') + NM.map((k) => f2(sg(k))).join(' / '))",
     reason:
       "the night-list row caption. `useMeas` only chooses a branch and is never written into the markup. evb() returns MetricRegistry.badge() markup for one of two static EV keys, 'refNight' or 'hat', and the σ triple, the one value that carries numbers, goes through esc()."
   },
   {
     file: 'pulsedex-render.js',
-    match: "document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`)",
+    match: "document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('')",
     reason:
       'the Welltory table header, read when this diff gave each column its registry disc. The only input is WT_COLS, a const array of column-name literals in pulsedex-render.js, so no file name and no parsed cell reaches the markup. The label still goes through escapeHTML(). The only raw markup is evBadge(h, false) output, which is MetricRegistry.badge() over a registry label, or nothing for an unregistered column.'
   },
   {
     file: 'hrvdex-render.js',
-    match: 'sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key)',
+    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · μ ' + mean.toFixed(1) + ' · median ' + med.toFixed(1) + ' · σ ' + sd.toFixed(1) + ' · n ' + vals.length",
     reason:
       "the histogram stat line of the Distributions and Patterns tab, read when this diff gave it the badge the card carried nowhere. Every interpolated value is a number through toFixed(1) or Array.length, except the metric name: _patLabel() looks the key up in PATTERN_METRICS and returns that table's own in-source label, and the key itself comes from the select whose options the page wrote from the same table, so no file name and no parsed cell reaches the markup. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key, and that helper escapes its own attributes."
   },
   {
     file: 'hrvdex-render.js',
-    match: 'sub.innerHTML = evBadge(_patLabel(kx)) + _patShort(kx)',
+    match: 'sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + \' · highest <strong style="color:var(--status-ok)">\' + hiD +',
+    reason:
+      "the histogram stat line of the Distributions and Patterns tab, read when this diff gave it the badge the card carried nowhere. Every interpolated value is a number through toFixed(1) or Array.length, except the metric name: _patLabel() looks the key up in PATTERN_METRICS and returns that table's own in-source label, and the key itself comes from the select whose options the page wrote from the same table, so no file name and no parsed cell reaches the markup. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key, and that helper escapes its own attributes."
+  },
+  {
+    file: 'hrvdex-render.js',
+    match: "sub.innerHTML = evBadge(_patLabel(kx)) + _patShort(kx) + ' vs ' + evBadge(_patLabel(ky)) +",
     reason:
       "the correlation stat line of the same tab, and the same population: the two metric names are PATTERN_METRICS labels looked up from select values the page itself wrote, the colour is one of three literal CSS strings, the strength word is one of four literals, and r and n are numbers through toFixed(2) and the Pearson helper's own count. The only raw markup is evBadge() output over a registry key."
   },
   {
     file: 'hrvdex-render.js',
-    match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '')",
+    match: "srbLabel.innerHTML = (score != null ? evBadge('HRV Score') : '') + 'Readiness'",
     reason:
       "the sidebar readiness chip, read when this diff gave it the badge the hero already carried. `score` is tested against null and its value is never written into the markup. evBadge() returns MetricRegistry.badge() markup over the static registry key 'HRV Score', and that helper escapes its own attributes. The rest of the statement is the literal 'Readiness'."
   },
@@ -322,13 +329,13 @@ export const ALLOW = [
   },
   {
     file: 'integrator-render.js',
-    match: 'box.innerHTML = nIn === 0',
+    match: "box.innerHTML = nIn === 0 ? emptyState( '◈', 'No events to fuse in the overlap',",
     reason:
       'the findings empty state, read when Tern batch 73 A2 gave it the denominator it examined. The one interpolated value is `nIn`, which is fusion.window.nEventsInWindow: runFusion builds it with an integer counter over the dated recs, so it is a number or null and never a parsed string. Every other argument is a literal sentence written here. emptyState (this file) puts its title and its sub through esc(), the local escaper this gate credits, and its glyph argument is a literal from this call site. So no record, node name, file name or event string reaches the markup.'
   },
   {
     file: 'integrator-render.js',
-    match: 'tip.innerHTML = tickTip ? TL_EV_CONF()',
+    match: "tip.innerHTML = tickTip ? TL_EV_CONF() + esc(tickTip) : '<b>' + esc(D.fmtClock(ms)) + '</b> · ' + esc(D.fmtDate(ms))",
     reason:
       'the timeline hover readout, read when Tern batch 73 A7 gave the tick height its disc. TL_EV_CONF (this file) returns MetricRegistry.badge() over two literals written at its own definition, so it carries no input. tickTip reaches the markup only through esc(), the local escaper this gate credits, and the bare tickTip here is the ternary test rather than a written value. The other arm interpolates D.fmtClock and D.fmtDate, two getUTC formatters over a number, and each one still goes through esc(). So no record, node name, file name or event string reaches the markup.'
   },
@@ -340,19 +347,19 @@ export const ALLOW = [
   },
   {
     file: 'pat-feasibility.js',
-    match: "vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text",
+    match: "vd.innerHTML = evb('verdict') + ' ' + escHtml(cell.text + vdTail)",
     reason:
       "the nights-table Gate cell, read when Tern batch 14 F-1 gave it the badge it never had. The whole text goes through escHtml(), which this file declares over & < > \" and which localEscapers credits here, so `cell.text` and `vdTail` are escaped. The one raw-markup term is evb('verdict'), which is MetricRegistry.badge() over one static EV key, and that helper escapes its own attributes. `cell` is PATGate.verdictCell's return, built from the gate's own label strings and Number.toFixed figures, and `vdTail` is one of two literals written here. No file name and no parsed cell reaches the markup."
   },
   {
     file: 'pat-feasibility.js',
-    match: "vc.innerHTML = '<div class=\"vlabel\" style=\"color:' + tierColor(m.vd.tier) + '\">' + evb('verdict')",
+    match: "vc.innerHTML = '<div class=\"vlabel\" style=\"color:' + tierColor(m.vd.tier) + '\">' + evb('verdict') + ' ' + escHtml(m.vd.label) + '</div>' + notCertifiedSig(m)",
     reason:
       "the focus-night verdict card, read when Tern batch 14 F-2 gave its label a grade. tierColor() maps m.vd.tier to one of three colour constants in this file and writes the tier nowhere. The label goes through escHtml(), which this file earns. evb('verdict') is MetricRegistry.badge() over one static EV key. notCertifiedSig() interpolates literal markup plus the gate's own refusal reason through the same escHtml(). So the only unescaped terms are a colour constant, badge markup and markup assembled in a builder, which is the limit this table exists for."
   },
   {
     file: 'integrator-render.js',
-    match: 'box.innerHTML = \'<table class="data-table">',
+    match: "box.innerHTML = '<table class=\"data-table\"><thead><tr><th>Wall clock</th><th>Type</th><th>Conf</th><th>Nodes</th><th>Note</th></tr></thead><tbody>' + body + '</tbody></table>'",
     reason:
       "the fusion findings table, read when IR-4 renamed its fifth column header from Evidence to Note. `body` is assembled in the map directly above, and every value the fusion supplies passes an escaper or a number: D.fmtDateTime(f.tMs) over a numeric stamp, f.conf.toFixed(2), esc(f.type), (f.nodes || []).map(esc) and esc(f.note || ''). The only raw markup is evBadge(TYPE_EV[f.type]), which is MetricRegistry.badge() over a registry key, plus one of two literal colour strings. No file name and no other input string reaches the builder, so the sink writes markup this file assembled."
   },
@@ -364,7 +371,7 @@ export const ALLOW = [
   },
   {
     file: 'hrvdex-profile.js',
-    match: 'd.innerHTML = D.groups.map(',
+    match: "d.innerHTML = D.groups.map((g) => grp(g.label, g.items.map((it) => di(it.label, it.value, it.formula)).join(''))).join('')",
     reason:
       'the one sink for the derived profile panel, read when HPD-1 moved the eleven rows into the pure hrvDerivedRows and left the render here. The two builders, grp and di, assemble markup, so the sink cannot escape its argument. Every value the rows interpolate is a number or a literal of this file. The eleven labels and the three group labels are literals. Each value cell is Number.toFixed output, an integer, the toFixed string bap_full, or the em dash. Each formula cell is a literal sentence, the literal _ab text over a literal field name, a decade or sex label chosen from literals, or a profile number. getProfile builds age, weight, height, sbp, dbp and vo2gt through its own n() and parseFloat, so each one is a number. bmiCat is one of four literal band names and vo2CatStr is one of calcVo2Cat own band names or its literal prompt. p.sex is a comparison key and never reaches the markup, so no filename and no other input string reaches the call.'
   },
@@ -382,8 +389,37 @@ export const ALLOW = [
  */
 export function allowedBy(file, stmt, table) {
   const t = table || ALLOW;
-  for (const a of t) if (a.file === file && a.match && a.reason && String(stmt).includes(a.match)) return a;
+  const s = String(stmt).trim();
+  for (const a of t) {
+    if (a.file !== file || !a.match || !a.reason) continue;
+    const at = s.indexOf(a.match);
+    if (at >= 0 && allowTailOk(s.slice(at + a.match.length))) return a;
+  }
   return null;
+}
+
+/* The CONTAINMENT boundary the header promises. A statement that merely CONTAINS an entry's match
+   is not the statement a human read: `el.innerHTML = html + name` contains `el.innerHTML = html`.
+   So the text after the match may be only one balanced argument list, the arguments of the call the
+   entry names, and an optional `;`. Anything else, such as a `+` that appends a value, is a statement
+   nobody read, and the gate judges it again (Shrike item 1031, S2). */
+export function allowTailOk(tail) {
+  let rest = String(tail).trim();
+  if (rest.startsWith('(')) {
+    let depth = 0;
+    let end = -1;
+    for (const [i, ch] of [...rest].entries()) {
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+    if (end < 0) return false;
+    rest = rest.slice(end + 1).trim();
+  }
+  return rest === '' || rest === ';';
 }
 
 /**
@@ -560,6 +596,14 @@ export function selftest() {
   ok(allowedBy('a.js', '  el.innerHTML = html;', TBL) !== null, 'an exempt statement in its own file is recognised');
   ok(allowedBy('b.js', '  el.innerHTML = html;', TBL) === null, 'CONTROL: the SAME statement in another file is NOT exempt — an entry is file-scoped');
   ok(allowedBy('a.js', '  el.innerHTML = other;', TBL) === null, 'CONTROL: a different statement in the exempt file is NOT exempt');
+  /* CONTAINMENT (Shrike item 1031, S2): a statement that CONTAINS the match is not the one a human read. */
+  ok(allowedBy('a.js', '  el.innerHTML = html + name;', TBL) === null, 'a SUPERSET statement that appends a value to the exempt one is NOT exempt');
+  ok(allowedBy('a.js', '  el.innerHTML = html', TBL) !== null, 'CONTROL: the exempt statement with no trailing semicolon is still exempt');
+  const CALL = [{ file: 'a.js', match: 'el.innerHTML = UI.chart', reason: 'the chart helper, read' }];
+  ok(allowedBy('a.js', 'el.innerHTML = UI.chart(xs, { f: (v) => v.toFixed(0) + " ms" });', CALL) !== null, 'an entry that names a call covers that call with its own argument list');
+  ok(allowedBy('a.js', 'el.innerHTML = UI.chart(xs) + name;', CALL) === null, 'a value appended AFTER the named call is NOT exempt');
+  ok(allowedBy('a.js', 'el.innerHTML = UI.chart(xs;', CALL) === null, 'an unbalanced argument list is NOT exempt — the boundary fails closed');
+  ok(allowedBy('a.js', 'el.innerHTML = UI.chartX(xs);', CALL) === null, 'a longer name that starts with the match is NOT exempt');
   ok(allowedBy('a.js', '  el.innerHTML = html;', [{ file: 'a.js', match: 'el.innerHTML = html', reason: '' }]) === null, 'an entry with NO reason exempts nothing — the reason IS the mechanism');
 
   const exempted = scanDiff(['diff --git a/eegdex-render.js b/eegdex-render.js', '+    el.innerHTML = html;']);
