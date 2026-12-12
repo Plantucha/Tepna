@@ -629,9 +629,19 @@ function selftest() {
   ok('the shortfall still reports the share of the whole compute', dHalf.result.respCvShareOfComputePct === 29.95, dHalf.result.respCvShareOfComputePct);
   ok('the realm inflation is the vm total over the product-path total', dHalf.result.realmInflation === 3.96, dHalf.result.realmInflation);
   /* Shrike report 875 S2: a run where respCv never fired leaves both halves of the share. */
-  const skipped = summarise([{ ...row('main', 1400, 1000, 0, 0), sites: { ...row('main', 1400, 1000, 0, 0).sites, respCv: { ms: null, calls: 0, samples: 0, bins: 0 } } }, row('main', 1000, 600, 300, 300)]);
-  ok('a skipped run leaves the denominator too, so the share is 300 of 600', skipped.main.sites.respCv.shareOfLombPct === 50 && skipped.main.sites.respCv.runsFired === 1, JSON.stringify(skipped.main.sites.respCv));
-  ok('CONTROL · a family that fired in no run has no share', summarise([{ ...row('main', 1000, 600, 0, 0), sites: { ...row('main', 1000, 600, 0, 0).sites, respCv: { ms: null, calls: 0, samples: 0, bins: 0 } } }]).main.sites.respCv.shareOfLombPct === null);
+  const skipped = summarise([
+    { ...row('main', 1400, 1000, 0, 0), sites: { ...row('main', 1400, 1000, 0, 0).sites, respCv: { ms: null, calls: 0, samples: 0, bins: 0 } } },
+    row('main', 1000, 600, 300, 300)
+  ]);
+  ok(
+    'a skipped run leaves the denominator too, so the share is 300 of 600',
+    skipped.main.sites.respCv.shareOfLombPct === 50 && skipped.main.sites.respCv.runsFired === 1,
+    JSON.stringify(skipped.main.sites.respCv)
+  );
+  ok(
+    'CONTROL · a family that fired in no run has no share',
+    summarise([{ ...row('main', 1000, 600, 0, 0), sites: { ...row('main', 1000, 600, 0, 0).sites, respCv: { ms: null, calls: 0, samples: 0, bins: 0 } } }]).main.sites.respCv.shareOfLombPct === null
+  );
   /* Shrike report 875 F2: the count names the array it counts. */
   ok('the epoch path names the array the count reads', pathOfArrayCarrying({ meta: { n: 1 }, night: { epochs: [{ tMin: 0 }] } }, 'tMin') === '$.night.epochs');
   ok('no array carrying the key has no path', pathOfArrayCarrying({ a: [1, 2] }, 'tMin') === null);

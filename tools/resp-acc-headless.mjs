@@ -180,14 +180,14 @@ function runVerdict({ rows, scored, errs, figdir, wrote }) {
 /* THE PRE-FLIGHT WALKS THE TREE THE PAGE RECEIVES (Shrike report 901 F2). The picker is
    `<input webkitdirectory>`, which hands the page every file below the staged root, so a one-level
    `readdirSync` left a nested ACC file out of both counts while the page still grouped its night.
-   Paths come back relative to the root, sorted, so one staged tree gives one list. */
-function listAccFiles(root) {
-  return fs
+   Paths come back relative to the root, sorted, so one staged tree gives one list. The lister stays a
+   NAMED const: a function on the `list` property would publish the name `list`. */
+const listAccFiles = (root) =>
+  fs
     .readdirSync(String(root), { recursive: true })
     .map(String)
     .filter((f) => /Polar_H10.*_ACC\.txt$/i.test(path.basename(f)))
     .sort();
-}
 
 /* THE SAMPLE LIVES IN A HELPER, and that placement is the assertion. `corpus-reads.mjs` blanks a
    body named `verdictSample` before it classifies the tool, so the clearance comes off the REAL
