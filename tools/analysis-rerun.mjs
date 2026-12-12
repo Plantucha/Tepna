@@ -69,6 +69,10 @@
  *     assembly is declared `figures: null` rather than approximated, because writing one panel over
  *     a composite is silent corruption. Every entry declares the key, so ABSENCE cannot pass for
  *     'declared null' (asserted).
+ *   · A STACKED figure IS done (PP-5, 2026-12-05). `qrs-yield` and `rmssd-equivalence` publish the
+ *     page's three canvases one under the other, and the old PNG sizes give the layout exactly
+ *     (16 px margin and gap). `figureStack` assembles that in the page. `cgm-hrv-coupling` is NOT
+ *     that case: its published aspect matches no stack of its canvases, so it stays `figures: null`.
  *   · Paper text editing. The driver writes a JSON report; updating each paper is a human/agent edit
  *     against that report, deliberately not automated.
  *   · No comparison against the papers' published values — that needs the values parsed out of the
@@ -151,8 +155,26 @@ export const TOOLS = [
     figures: null,
     expect: 'partial — AHI-burden legs'
   },
-  { page: 'qrs-equiv-analysis.html', resultGlobal: 'QRS_EQUIV', paper: 'rmssd-equivalence.html', inputs: { nSubj: 240 }, pageDefault: { nSubj: 60 }, figures: null, expect: 'no change — cohort-wide' },
-  { page: 'qrs-yield-analysis.html', resultGlobal: 'QRS_YIELD', paper: 'qrs-yield.html', inputs: { nSubj: 400 }, pageDefault: { nSubj: 60 }, figures: null, expect: 'no change — cohort-wide' },
+  {
+    page: 'qrs-equiv-analysis.html',
+    resultGlobal: 'QRS_EQUIV',
+    paper: 'rmssd-equivalence.html',
+    inputs: { nSubj: 240 },
+    pageDefault: { nSubj: 60 },
+    figures: null,
+    figureStack: { canvases: ['scatter', 'baPpg', 'baEcg'], dest: 'papers/figures/rmssd-equivalence.png' },
+    expect: 'no change — cohort-wide'
+  },
+  {
+    page: 'qrs-yield-analysis.html',
+    resultGlobal: 'QRS_YIELD',
+    paper: 'qrs-yield.html',
+    inputs: { nSubj: 400 },
+    pageDefault: { nSubj: 60 },
+    figures: null,
+    figureStack: { canvases: ['recall', 'dissoc', 'bias'], dest: 'papers/figures/qrs-yield.png' },
+    expect: 'no change — cohort-wide'
+  },
   {
     page: 'treatment-response-analysis.html',
     resultGlobal: 'TREATMENT_RESPONSE',
@@ -601,6 +623,39 @@ async function main(argv) {
         console.log('      · figure ' + canvasId + ' → ' + dest);
       }
     }
+    /* A STACKED figure (PP-5, 2026-12-05). The published Figure 1 of `qrs-yield` and of
+       `rmssd-equivalence` is the page's three canvases, one under the other: 16 px margin, 16 px gap,
+       left-aligned, on the page background. The old PNG sizes prove it (672 x 1044 = 640 + 32 by
+       340 + 320 + 320 + 64). The stack is assembled IN THE PAGE from the canvases' own pixels, so
+       no layout parameter lives outside this file. A missing canvas writes NOTHING: a partial
+       stack over a published figure is the mixed-generation picture the inventory note forbids. */
+    if (FIGURES && captured && t.figureStack) {
+      const dataUrl = await page.evaluate((ids) => {
+        const cs = ids.map((id) => document.getElementById(id));
+        if (cs.some((c) => !c || !c.toDataURL || !c.width || !c.height)) return null;
+        const M = 16;
+        const out = document.createElement('canvas');
+        out.width = Math.max(...cs.map((c) => c.width)) + 2 * M;
+        out.height = cs.reduce((h, c) => h + c.height, 0) + M * (cs.length + 1);
+        const g = out.getContext('2d');
+        g.fillStyle = getComputedStyle(document.body).backgroundColor;
+        g.fillRect(0, 0, out.width, out.height);
+        let y = M;
+        for (const c of cs) {
+          g.drawImage(c, M, y);
+          y += c.height + M;
+        }
+        return out.toDataURL('image/png');
+      }, t.figureStack.canvases);
+      if (!dataUrl) {
+        console.log('      ⚠ a canvas of ' + t.figureStack.canvases.join(', ') + ' is absent or empty — stack NOT written');
+      } else {
+        const dest = join(FIG_DIR, t.figureStack.dest.replace(/^papers\/figures\//, ''));
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, Buffer.from(dataUrl.split(',')[1], 'base64'));
+        console.log('      · stack ' + t.figureStack.canvases.join(' + ') + ' → ' + dest);
+      }
+    }
     await page.close();
     const ms = Date.now() - started;
     /* ⚠️ RECORD THE SCALE. Without it a `--resume` across a scale change silently serves
@@ -789,6 +844,30 @@ function selftest() {
     return Object.keys(t.inputs).some((k) => !src.includes('id="' + k + '"'));
   });
   A('inventory: every paper-scale input id exists on its page', badInput.length === 0, badInput.map((t) => t.page).join(';'));
+
+  /* figureStack (PP-5): the stack names canvases that EXIST on its page, writes under
+     papers/figures/, and never shares a tool with another capture form. */
+  const stacks = TOOLS.filter((t) => t.figureStack);
+  const badStack = stacks.filter((t) => {
+    const src = readFileSync(join(ROOT, t.page), 'utf8');
+    return !t.figureStack.canvases.length || t.figureStack.canvases.some((id) => !src.includes('<canvas id="' + id + '"'));
+  });
+  A('figureStack: every stacked canvas exists on its page', badStack.length === 0, badStack.map((t) => t.page).join(';'));
+  A(
+    'figureStack: two tools declare one — qrs-equiv and qrs-yield',
+    stacks
+      .map((t) => t.page)
+      .sort()
+      .join(';') === 'qrs-equiv-analysis.html;qrs-yield-analysis.html'
+  );
+  A(
+    'figureStack: its destination sits under papers/figures/',
+    stacks.every((t) => t.figureStack.dest.startsWith('papers/figures/'))
+  );
+  A(
+    'figureStack: a tool never pairs a stack with a 1:1 map or an element capture',
+    stacks.every((t) => !t.figures && !t.figureElement)
+  );
 
   /* figures: the inventory must name canvases that EXIST, and must not claim a 1:1 mapping for a
      tool whose figures are composite — writing one panel over a composite is silent corruption */
