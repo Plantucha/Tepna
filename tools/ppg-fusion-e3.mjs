@@ -61,6 +61,7 @@
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import vm from 'node:vm';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'node:path';
 import { EPOCH_MS, MAX_LAG_MS, median, quantile, hrEnvelope, envelopeLagMs, refineLagByMatch, matchBeats, refinePeaks, ppiJitterMs } from './ppi-match.mjs';
@@ -243,6 +244,56 @@ export function statLine(a, mid, qnt) {
 
 /* The headline difference and ratio are what E-3 is decided on, so each names its own n, and the
    ratio refuses rather than divide by a consensus median of zero or by nothing at all. */
+/* ── E-3'S OWN DECISION AS A tepna.verdict/1 (Shrike 612 F1) ─────────────────────────────────────
+   The question §3.1 left open, stated before the data: does mean-of-3 fusion lower the median PPI
+   jitter below the SHIPPED consensus on the same files? The criterion states the refutation of
+   §6.4: PASS while the fused median sits at or above the shipped one, FAIL when fusion beats it and
+   the refutation falls. PCA-1 rides in the result, because the brief found it equal to the mean.
+   A run that scored nothing is NOT_RUN, never a movement PASS alone. */
+const Verdict = createRequire(import.meta.url)(join(dirname(fileURLToPath(import.meta.url)), '..', 'verdict.js'));
+export function exitFor(status) {
+  return status === 'PASS' ? 0 : status === 'FAIL' ? 1 : 2;
+}
+export function e3Verdict(rows, skips, producedBy) {
+  const jit = (k) => rows.map((r) => r.s[k].jit).filter((v) => v != null);
+  const removed = Object.values(skips).reduce((a, b) => a + b, 0);
+  const n = rows.length;
+  const base = {
+    gate: 'experiment-e3-waveform-fusion',
+    population: { eligible: n + removed, checked: n, excluded: removed },
+    criterion: { name: 'mean3_jitter_delta_vs_shipped', threshold: 0, unit: 'ms', direction: 'gte' },
+    evidence: ['tools/ppg-fusion-e3.mjs', 'briefs/PPGDEX-ALGORITHM-DEEP-DIVE-2026-07-21-BRIEF.md'],
+    producedBy
+  };
+  const causes = Object.entries(skips)
+    .map(([c, k]) => `${c} ${k}`)
+    .join('; ');
+  if (!n) return Verdict.make({ ...base, status: 'NOT_RUN', result: null, reason: `no file scored, so E-3 is not decided${causes ? ` (${causes})` : ''}` });
+  const cons = jit('cons'),
+    mean = jit('mean'),
+    pca = jit('pca');
+  const dMean = median(mean) - median(cons);
+  const dPca = median(pca) - median(cons);
+  const result = { mean3DeltaMs: +dMean.toFixed(3), pca1DeltaMs: +dPca.toFixed(3), consensusMedianMs: +median(cons).toFixed(3), n, removedByCause: { ...skips } };
+  const stands = dMean >= 0;
+  return Verdict.make({
+    ...base,
+    status: stands ? 'PASS' : 'FAIL',
+    result,
+    reason: stands ? null : 'mean-of-3 fusion lowered the median jitter below the shipped consensus, so the §6.4 refutation falls'
+  });
+}
+/* Print the object, after `validate` passes. */
+function emitE3(v) {
+  const ck = Verdict.validate(v);
+  if (!ck.ok) {
+    console.error('E-3 verdict does not validate: ' + ck.errors.join('; '));
+    process.exit(2);
+  }
+  console.log(JSON.stringify(v));
+  return v;
+}
+
 export function deltaLine(label, jits, consJits, mid) {
   if (!jits.length || !consJits.length) return `    ${label.padEnd(5)} n/a   (this variant carried ${jits.length} file(s) and the consensus ${consJits.length})`;
   const d = mid(jits) - mid(consJits);
@@ -377,6 +428,21 @@ function selftest() {
   ok(/refused/.test(deltaLine('mean', [1], [0], mid)), 'a ratio against a zero consensus median refuses rather than printing Infinity');
   ok(/n\/a/.test(deltaLine('mean', [], [1], mid)), 'a variant no file carried prints no difference at all');
 
+  /* E-3'S OWN VERDICT (Shrike 612 F1). */
+  const pb = { tool: 'tools/ppg-fusion-e3.mjs', commit: 'abcdef1' };
+  const row = (cons, mean, pca) => ({ s: { cons: { jit: cons }, sing: { jit: cons }, mean: { jit: mean }, pca: { jit: pca } } });
+  const v0 = e3Verdict([], { 'a parse failed': 3 }, pb);
+  ok(v0.status === 'NOT_RUN' && v0.population.eligible === 3 && v0.population.excluded === 3 && Verdict.validate(v0).ok, `a run that scored nothing is NOT_RUN over the 3 it removed (${v0.status})`);
+  ok(/a parse failed 3/.test(v0.reason), 'and its reason names the removals by cause');
+  const wins = e3Verdict([row(10, 9, 9), row(12, 11, 11)], { x: 1 }, pb);
+  ok(
+    wins.status === 'FAIL' && wins.population.checked === 2 && wins.population.eligible === 3 && Verdict.validate(wins).ok,
+    `a lower fused median jitter is FAIL: the refutation falls (${wins.status})`
+  );
+  const tie = e3Verdict([row(10, 10, 9)], {}, pb);
+  ok(tie.status === 'PASS' && Verdict.validate(tie).ok, 'an equal median is PASS: fusion did not beat the shipped consensus');
+  ok(tie.result.pca1DeltaMs === -1, 'and PCA-1 rides in the result without deciding');
+  ok(exitFor('PASS') === 0 && exitFor('FAIL') === 1 && exitFor('NOT_RUN') === 2, 'the exit status follows the E-3 status');
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
 }
@@ -723,12 +789,18 @@ for (const f of ppgs) {
     const ov = Math.min(fw[1], c.hi) - Math.max(fw[0], c.lo);
     if (ov > EPOCH_MS && (!best || ov > best.ov)) best = { ov, c };
   }
-  if (!best) continue;
+  if (!best) {
+    skip('no H10 ECG overlaps this recording by more than one epoch');
+    continue;
+  }
   const lo = Math.max(fw[0], best.c.lo),
     hi = Math.min(fw[1], best.c.hi);
   const s = {};
   for (const k of Object.keys(variants)) s[k] = score(variants[k], best.c.beats, lo, hi);
-  if (Object.values(s).some((v) => !v || v.jit == null)) continue;
+  if (Object.values(s).some((v) => !v || v.jit == null)) {
+    skip('a variant scored no jitter against the ECG');
+    continue;
+  }
 
   const row = { rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), pol: polarityCorrected, polarity, s, w: pca.weights };
   rows.push(row);
@@ -779,9 +851,10 @@ function printPopulation() {
 /* 🔴 AND IT IS NOT A SUCCESS EITHER (Shrike report 473, extra). The sentence was honest and the exit
    code was not, so an unattended invocation read a total non-result as a pass. */
 if (!rows.length) {
-  console.log(`\nno ${PPG_UNIT} scored — E-3 cannot be adjudicated on this corpus. Reporting FAILURE.`);
+  console.log(`\nno ${PPG_UNIT} scored — E-3 cannot be adjudicated on this corpus.`);
   printPopulation();
-  process.exit(1);
+  const e3 = emitE3(e3Verdict(rows, skips, { tool: 'tools/ppg-fusion-e3.mjs', commit: commitOf.commit, ...(commitOf.commit ? {} : { commitReason: commitOf.reason }) }));
+  process.exit(exitFor(e3.status));
 }
 const col = (k, m) => rows.map((r) => (m === 'ppv' ? r.s[k].ppv * 100 : m === 'rec' ? (r.s[k].rec == null ? null : r.s[k].rec * 100) : r.s[k].jit)).filter((v) => v != null);
 const fmt = (a) => statLine(a, median, quantile);
@@ -819,3 +892,5 @@ console.log('  (without it a mean-of-3 on those files CANCELS the pulse — fusi
 console.log('   until polarity is settled, which is why E-5 was a prerequisite for this experiment.)');
 
 printPopulation();
+const e3 = emitE3(e3Verdict(rows, skips, { tool: 'tools/ppg-fusion-e3.mjs', commit: commitOf.commit, ...(commitOf.commit ? {} : { commitReason: commitOf.reason }) }));
+process.exitCode = exitFor(e3.status);
