@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2540062470c5" data-compute-hash="083bf74d19d2">
+<html lang="en" data-manifest-hash="e127fb272b42" data-compute-hash="35f9dfc0b9b7">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+MCv32wwlwMMqNnzlZcJKnrc4hG0ifYYWpJYce/0W4s=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TCpZ6CAwSPsGO7aHn+2PmaxwNIXsVAMk71g6d6kDvt4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jVzriLdJxJGEArZkAgS33XIx0oq4jQqk5SIbmWXZ3v0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7UZwVYJmwho93kX/wNrG9S7qprHKZk6Y5Ltk4to6fQ=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9dFhG5QAKevn0h2SrmumN3s8c7o3UhZl6eJgDsZ4nK8=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-TCpZ6CAwSPsGO7aHn+2PmaxwNIXsVAMk71g6d6kDvt4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.10.0</title>
@@ -9434,6 +9434,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       evidence: 'emerging',
       cite: 'HF power (Lomb–Scargle, PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013) · calibration corrected 2026-07-19 (§3.1)'
     },
+    /* MET-2 (owner order 2026-12-12, board #15054) · the respiration rate this node already exported
+       at `hrv.frequency.respRate` with no registry id, so no consumer could badge it. `experimental`:
+       the estimator is the HF peak of the pulse-interval spectrum, the same method as ECGDex's
+       `respRate`, and no run has held it against a flow or belt reference on any PPG site. `neutral`:
+       a breathing rate has no better direction. A null names its cause in `respRateReason`. */
+    respRate: {
+      label: 'Resp Rate',
+      emittedAt: 'hrv.frequency.respRate',
+      unit: 'br/min',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Respiration rate as the HF peak of the whole-record pulse-interval spectrum (RSA, Lomb–Scargle) — same method as ECGDex respRate; not measured against a flow or belt reference on any PPG site'
+    },
     /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
        validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
        no severity or direction statement is in scope (brief §3). */
@@ -9590,6 +9604,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     hf: 'hf',
     'lf/hf': 'lfhf',
     lfhf: 'lfhf',
+    'resp rate': 'respRate',
+    'respiration rate': 'respRate',
+    'respiratory rate': 'respRate',
     'lf n.u.': 'lfnu',
     'amplitude lf%': 'pavLfPct',
     'amplitude hf%': 'pavHfPct',
@@ -16716,7 +16733,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          `summary.respRateBrpm = _hf.respRate` branch picks PpgDex up with no consumer change — link 3
          was already in place and had nothing to read. null when the HF band held no bin at all. */
       respRate: _hfOK && hfPeakF != null ? r2(hfPeakF * 60) : null,
-      respRateMethod: _hfOK && hfPeakF != null ? 'RSA (HF-peak of RR spectrum)' : null
+      respRateMethod: _hfOK && hfPeakF != null ? 'RSA (HF-peak of RR spectrum)' : null,
+      /* MET-2 · AN ABSENT RATE NAMES ITS CAUSE (§∅). Three arms reach a null here: the HF band refused
+         on span, the series held no power above the variance floor, or no HF bin held any power. The
+         key rides only beside a null, so every export with a rate keeps its bytes. */
+      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : 'no-hf-peak' })
     };
   }
   /* ── #2 treatment (2): the sequence-structure metrics SEGMENT, they do not splice ────────────────
@@ -22426,9 +22447,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
                WHOLE-RECORD deliberately, not the epoch median: respiration is being reported as ONE
                number for the recording, and `fq` is the whole-record spectrum — the same scale ECGDex
                reports its `respRate` on, which is what makes the two comparable in the fusion. The
-               epoch-scale values stay available per-epoch in `timeseries.epochs[].respRate`. */
+               epoch-scale values stay available per-epoch in `timeseries.epochs[].respRate`.
+               🔴 CORRECTED 2026-12-12 (MET-2) — they do not. The `timeseries.epochs` projection below
+               is a whitelist and names no `respRate`, so the epoch rate never leaves the node. The
+               whole-record key here is the only rate this export carries. */
             respRate: nz(fq.respRate),
             respRateMethod: fq && fq.respRate != null ? 'RSA (HF-peak of RR spectrum)' : null,
+            /* MET-2 · the cause beside a null rate. `r.freq` is null when `lombScargle` refused under 8
+               kept intervals, so the record had no spectrum to take a peak from. */
+            ...(fq.respRate == null ? { respRateReason: r.freq ? fq.respRateReason || null : 'fewer-than-8-intervals' } : {}),
             /* F1 · THE SUPPORT BEHIND THE WHOLE-RECORD RATE. `spanSec` runs first beat to last, so a
                night whose beats stop for an hour published that hour as support. The covered span and
                the largest beatless stretch travel beside the rate, which keeps its value because
