@@ -16362,6 +16362,15 @@ async def _cpap_spool_loop(
                 "CPAP spool pull: per-type measurement %s",
                 cpap_spool_caller.pass_measurements(summary),
             )
+        if summary.get("stopped_types"):
+            # The merged word on the line above is the WEAKEST claim across the passes, so it names
+            # WHAT stopped the pull and not WHICH type. This line names the type, the way the cursor
+            # line names each address. Without it a `byte-budget` over four selectors sends an
+            # operator to the ledger to find out which one owes the rest of its span.
+            log.info(
+                "CPAP spool pull: per-type stopped %s",
+                ", ".join(f"{k}={v}" for k, v in summary["stopped_types"].items()),
+            )
         if summary.get("failed_types"):
             # One type failing leaves the others committed (WU2), so the day IS consumed and the
             # marker below still advances. The warning names which types owe a pull.
