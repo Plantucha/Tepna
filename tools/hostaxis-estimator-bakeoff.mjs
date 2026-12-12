@@ -193,6 +193,13 @@ function trial(geom, noiseKind, seed) {
   const res = {};
   for (const [name, stat] of Object.entries(ESTIMATORS)) {
     for (const win of [9, 21, 41, 81]) {
+      /* A WINDOW WIDER THAN HALF THE STREAM HAS NO INTERIOR (Shrike 550-1). The loop below then ran
+         zero times, left `worst = 0`, and that 0.0 ms won the sort as the best estimator. The row is
+         now NOT EVALUATED: `cnt: 0` and NaN figures, which the ranking leaves out. */
+      if (n <= 2 * win) {
+        res[`${name}-${win}`] = { worst: NaN, absWorst: NaN, mean: NaN, cnt: 0 };
+        continue;
+      }
       const sm = smooth(raw, win, stat);
       // Score the INTERIOR only. Both families are biased at the clamped ends by
       // construction (§7 quantifies the median's); mixing that in would score the
@@ -220,7 +227,7 @@ function trial(geom, noiseKind, seed) {
         sum += e;
         cnt++;
       }
-      res[`${name}-${win}`] = { worst, absWorst, mean: cnt ? sum / cnt : NaN };
+      res[`${name}-${win}`] = { worst, absWorst, mean: cnt ? sum / cnt : NaN, cnt };
     }
   }
   return res;
@@ -233,6 +240,12 @@ const arg = (k, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 const TRIALS = Number(arg('--trials', '12'));
+/* `--trials 0` left no row and died on `rows[0].k` with a TypeError; `--trials abc` gave NaN trials.
+   Both now refuse by name (Shrike 550, repair 5). */
+if (!Number.isInteger(TRIALS) || TRIALS < 1) {
+  console.error(`hostaxis-estimator-bakeoff: --trials must be a whole number of at least 1, got ${JSON.stringify(arg('--trials', '12'))}`);
+  process.exit(2);
+}
 
 /* ── THE OFFER BESIDE THE READ (row 2026-10-21-forty-one-corpus-enumerators-report-no-population) ──
    THE BAKEOFF SCORES ONE GEOMETRY, AND THE DIRECTORY IT TAKES THAT GEOMETRY FROM HOLDS MANY.
@@ -300,9 +313,11 @@ console.log(`geometry: ${geom.file}`);
 console.log(`  ${geom.devMs.length} anchors from ${geom.rows} rows · span ${spanMin.toFixed(1)} min`);
 
 /* Sanity: the shipped hostAxis must accept this geometry, or the bakeoff is
-   scoring a shape the spine would refuse. */
+   scoring a shape the spine would refuse. The probe reads the file's OWN host column (Shrike 550-3):
+   it used to read `d + host * 0 + i`, a 1 ms-per-anchor ramp, so `ok=` spoke about anchor spacing and a
+   refusal caused by the file's real divergence could never appear. */
 const probe = spine.hostAxis(
-  geom.devMs.map((d, i) => ({ devMs: d, hostMs: d + geom.host[i] * 0 + i })),
+  geom.devMs.map((d, i) => ({ devMs: d, hostMs: geom.host[i] })),
   {}
 );
 console.log(`  shipped hostAxis on this geometry: ok=${probe.ok}${probe.ok ? '' : ' — ' + probe.reason}`);
@@ -312,27 +327,42 @@ for (const noiseKind of ['symmetric', 'oneSided']) {
   for (let t = 0; t < TRIALS; t++) {
     const r = trial(geom, noiseKind, 1000 + t);
     for (const [k, v] of Object.entries(r)) {
-      agg[k] ||= { worst: [], mean: [], absWorst: [] };
+      agg[k] ||= { worst: [], mean: [], absWorst: [], cnt: v.cnt };
       agg[k].worst.push(v.worst);
       agg[k].mean.push(v.mean);
       agg[k].absWorst.push(v.absWorst);
     }
   }
-  const rows = Object.entries(agg)
-    .map(([k, v]) => ({ k, worst: median(v.worst), mean: median(v.mean), absWorst: median(v.absWorst) }))
-    .sort((a, b) => a.worst - b.worst);
-  console.log(`\n── planted noise: ${noiseKind.toUpperCase()} · ${TRIALS} trials · median-of-trials ──`);
-  console.log('  estimator     shape-worst   shape-mean   ABS-worst');
+  /* ONLY AN EVALUATED ROW IS RANKED (Shrike 550-1). A row with no interior prints `n/a` at the foot.
+     `n` is the interior samples each figure was taken over (550-2), and `trial range` is the spread
+     of shape-worst over the re-draws of this one geometry (550-4): the median alone has no interval. */
+  const all = Object.entries(agg).map(([k, v]) => {
+    const w = v.worst.filter(Number.isFinite).sort((a, b) => a - b);
+    return { k, cnt: v.cnt, worst: median(v.worst), mean: median(v.mean), absWorst: median(v.absWorst), lo: w[0], hi: w[w.length - 1] };
+  });
+  const rows = all.filter((r) => r.cnt > 0).sort((a, b) => a.worst - b.worst);
+  const skipped = all.filter((r) => !(r.cnt > 0));
+  console.log(`\n── planted drift + ${noiseKind.toUpperCase()} noise · ${TRIALS} trials over one geometry · median-of-trials ──`);
+  console.log('  estimator     shape-worst   shape-mean   ABS-worst       n   trial range');
   for (const r of rows) {
     const star = r.k === 'median-21' ? '   ← SHIPPED' : '';
-    console.log(`  ${r.k.padEnd(12)}  ${r.worst.toFixed(1).padStart(9)}  ${r.mean.toFixed(1).padStart(11)}  ${r.absWorst.toFixed(1).padStart(9)}${star}`);
+    console.log(
+      `  ${r.k.padEnd(12)}  ${r.worst.toFixed(1).padStart(9)}  ${r.mean.toFixed(1).padStart(11)}  ${r.absWorst.toFixed(1).padStart(9)}  ${String(r.cnt).padStart(6)}   ${r.lo.toFixed(1)}–${r.hi.toFixed(1)}${star}`
+    );
   }
+  for (const r of skipped) console.log(`  ${r.k.padEnd(12)}  ${'n/a'.padStart(9)}  — not evaluated: the window has no interior in ${geom.devMs.length} anchors`);
   const best = rows[0],
     shipped = rows.find((r) => r.k === 'median-21');
-  console.log(
-    `  → best ${best.k} at ${best.worst.toFixed(1)} ms vs shipped median-21 at ${shipped.worst.toFixed(1)} ms` +
-      ` (${shipped.worst > 0 ? (((shipped.worst - best.worst) / shipped.worst) * 100).toFixed(1) : '0'} % better)`
-  );
+  if (rows.length < 2 || !shipped) {
+    console.log(`  → no ranking: ${rows.length} row(s) evaluated${shipped ? '' : ', and the shipped median-21 is not among them'}`);
+  } else if (!(shipped.worst > 0)) {
+    /* 550-5: a shipped figure of 0.0 ms printed `0 % better`, a degenerate zero read as a tie. */
+    console.log(`  → best ${best.k} at ${best.worst.toFixed(1)} ms; the shipped median-21 scored 0.0 ms, so no ratio is defined`);
+  } else {
+    console.log(
+      `  → best ${best.k} at ${best.worst.toFixed(1)} ms vs shipped median-21 at ${shipped.worst.toFixed(1)} ms` + ` (${(((shipped.worst - best.worst) / shipped.worst) * 100).toFixed(1)} % better)`
+    );
+  }
 }
 
 /* ── THE POPULATION THE FIGURES ABOVE WERE TAKEN OVER ──────────────────────────────────────────────
