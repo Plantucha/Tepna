@@ -945,6 +945,117 @@
     ctx.fillText(on.length + ' on-model (|Δ| < 5 s) · ' + (pts.length - on.length) + ' off-model, clamped to the axis', box.l, box.t - 16);
   }
 
+  /* §3.2 — HOW WELL THE NIGHTS PIN THE SLOPE. The drift slope has had three published values over three
+     runs, and a slope with no interval cannot say whether those three disagree. This resamples the
+     locked NIGHTS with replacement (`A.bootstrapCI`, the same night-level resampler §3 uses, with its
+     fixed seed) and refits each pool with `A.fitDrift`, so the interval is a statement about this fit
+     and not a second estimator. A pool with fewer than three distinct days has no slope: it returns
+     NaN and leaves the count, because `fitDrift` answers 0 there and a 0 would read as a measured slope.
+     The result is an AGGREGATE over nights. It names no night and carries no per-night value, which is
+     why this distribution, and not the per-night scatter of `figDrift`, is the figure a public paper
+     can embed. */
+  var DRIFT_BOOT_ITERS = 2000;
+  var DRIFT_BOOT_SEED = 12345;
+  function driftBootstrap(done, drift) {
+    if (!drift) return null;
+    var locked = [];
+    for (var i = 0; i < done.length; i++) if (done[i].lock && done[i].lock.r >= 0.4) locked.push(done[i]);
+    var vals = [];
+    var ci = A.bootstrapCI(
+      locked,
+      function (pool) {
+        var days = {},
+          nDays = 0;
+        for (var k = 0; k < pool.length; k++)
+          if (!days[pool[k].dayNum]) {
+            days[pool[k].dayNum] = 1;
+            nDays++;
+          }
+        if (nDays < 3) return Number.NaN;
+        var f = A.fitDrift(pool, 0.4);
+        if (!f || !isFinite(f.slopePerDay)) return Number.NaN;
+        vals.push(f.slopePerDay);
+        return f.slopePerDay;
+      },
+      DRIFT_BOOT_ITERS,
+      DRIFT_BOOT_SEED
+    );
+    if (!ci) return null;
+    return { lo: ci[0], hi: ci[1], iters: DRIFT_BOOT_ITERS, usable: vals.length, nights: locked.length, vals: vals, slope: drift.slopePerDay };
+  }
+
+  /* The bootstrap distribution of the slope, as a histogram with the fit and the 95 % interval ruled
+     on it. The canvas is created here and not in the page markup: it exists only when a fit exists,
+     so an absent fit shows no empty frame. */
+  function drawDriftBoot(boot) {
+    var cv = $('figDriftBoot');
+    var host = $('figDrift') ? $('figDrift').parentNode : null;
+    if (!boot) {
+      if (cv && cv.parentNode) cv.parentNode.removeChild(cv);
+      return;
+    }
+    if (!cv) {
+      if (!host || !host.parentNode) return;
+      cv = document.createElement('canvas');
+      cv.id = 'figDriftBoot';
+      cv.width = 820;
+      cv.height = 330;
+      cv.style.marginTop = '14px';
+      host.parentNode.insertBefore(cv, host.nextSibling);
+    }
+    var ctx = figBase(
+      cv,
+      'Drift slope — night-level bootstrap',
+      boot.nights + ' locked night(s) resampled ' + boot.iters + ' times, ' + boot.usable + ' usable; the fit and the 95 % interval are ruled'
+    );
+    var box = { l: 54, r: cv.width - 34, t: 52, b: cv.height - 52 };
+    var vmin = Math.min.apply(null, boot.vals),
+      vmax = Math.max.apply(null, boot.vals);
+    var pad = (vmax - vmin) * 0.04 || 0.01;
+    vmin -= pad;
+    vmax += pad;
+    var NB = 40,
+      bins = [],
+      b;
+    for (b = 0; b < NB; b++) bins.push(0);
+    for (var i = 0; i < boot.vals.length; i++) {
+      b = Math.floor(((boot.vals[i] - vmin) / (vmax - vmin)) * NB);
+      bins[Math.max(0, Math.min(NB - 1, b))]++;
+    }
+    var top = Math.max.apply(null, bins) * 1.15;
+    var sc = figAxes(ctx, box, vmin, vmax, 0, top, 'drift slope (s/day)', 'resamples', null, function (v) {
+      return v.toFixed(0);
+    });
+    ctx.fillStyle = FIG.series;
+    for (b = 0; b < NB; b++) {
+      if (!bins[b]) continue;
+      var x0 = sc.X(vmin + ((vmax - vmin) * b) / NB),
+        x1 = sc.X(vmin + ((vmax - vmin) * (b + 1)) / NB),
+        y = sc.Y(bins[b]);
+      ctx.fillRect(x0 + 1, y, Math.max(1, x1 - x0 - 2), box.b - y);
+    }
+    var rule = function (v, dash, label, align) {
+      var px = Math.round(sc.X(v)) + 0.5;
+      ctx.strokeStyle = FIG.warn;
+      ctx.lineWidth = dash ? 1 : 2;
+      ctx.setLineDash(dash ? [5, 4] : []);
+      ctx.beginPath();
+      ctx.moveTo(px, box.t);
+      ctx.lineTo(px, box.b);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1;
+      ctx.fillStyle = FIG.ink2;
+      ctx.font = FIG.mono;
+      ctx.textBaseline = 'bottom';
+      ctx.textAlign = align;
+      ctx.fillText(label, px + (align === 'left' ? 4 : align === 'right' ? -4 : 0), box.t - 2);
+    };
+    rule(boot.lo, true, boot.lo.toFixed(3), 'right');
+    rule(boot.hi, true, boot.hi.toFixed(3), 'left');
+    rule(boot.slope, false, 'fit ' + boot.slope.toFixed(3), 'center');
+  }
+
   function pngFrom(cv, name) {
     cv.toBlob(function (bl) {
       var u = URL.createObjectURL(bl),
@@ -1151,6 +1262,8 @@
       ]);
     }
     drawDrift(done, drift);
+    var driftBoot = driftBootstrap(done, drift);
+    drawDriftBoot(driftBoot);
     $('driftSummary').innerHTML = drift
       ? 'Drift fit on ' +
         drift.n +
@@ -1183,7 +1296,22 @@
         okLocks +
         ' of ' +
         done.length +
-        ' nights are drift-consistent. Validity is this Δ, not |r|.'
+        ' nights are drift-consistent. Validity is this Δ, not |r|.' +
+        /* The interval sentence comes LAST, so every earlier reader of this summary still matches. An
+           absent interval says so in words: a missing sentence would read as a slope with no doubt. */
+        (driftBoot
+          ? ' Slope 95 % night-level bootstrap interval: <b>' +
+            fmt(driftBoot.lo, 3) +
+            ' to ' +
+            fmt(driftBoot.hi, 3) +
+            ' s/day</b> (' +
+            driftBoot.usable +
+            ' usable of ' +
+            driftBoot.iters +
+            ' resamples of ' +
+            driftBoot.nights +
+            ' nights).'
+          : ' Slope bootstrap interval: not available (too few usable resamples).')
       : 'Too few locks to fit a drift model.';
 
     // ── 3 · agreement ──

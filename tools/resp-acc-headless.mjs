@@ -592,6 +592,10 @@ if (FIGDIR) {
   const refDisagrees = refMedian != null && refSaid != null && Math.abs(refMedian - refSaid) > 0.005;
   const driftM = /Drift fit on\s+(\d+)\s+confidently-locked nights?:\s*([+−-]?[\d.]+)\s*s\/day,\s*residual SD\s*([+−-]?[\d.]+)\s*s\s*\(max\s*([+−-]?[\d.]+)/.exec(dom.driftSummary || '');
   const sign = (v) => parseFloat(String(v).replace('−', '-'));
+  /* additive 2026-12-12 — the night-level bootstrap interval of the slope, which the page states as its
+     LAST sentence. Its own regex and its own refusal: a page that fitted a slope and printed no interval
+     gives a null interval beside a real slope, never a slope that reads as certain. */
+  const bootM = /Slope 95 % night-level bootstrap interval:\s*([+−-]?[\d.]+)\s*to\s*([+−-]?[\d.]+)\s*s\/day\s*\((\d+) usable of (\d+) resamples of (\d+) nights\)/.exec(dom.driftSummary || '');
   const refBreaths = refRows.map((r) => numCell(r.breaths)).filter((v) => v != null);
   const refRs = refRows.map((r) => numCell(r.r)).filter((v) => v != null);
   const clockRows = dom.clock || [];
@@ -613,6 +617,7 @@ if (FIGDIR) {
   if (!refRows.length) refusals.push('the reference self-noise table rendered no row, so no self-noise number is reported');
   if (refDisagrees) refusals.push(`the median of the rendered table (${refMedian}) and the page's own #refSummary (${refSaid}) disagree, so refMedianMae is withheld`);
   if (!driftM) refusals.push(`#driftSummary did not match the drift-fit sentence, so every drift number is null — the page said: ${dom.driftSummary}`);
+  if (driftM && !bootM) refusals.push('#driftSummary stated a slope and no bootstrap interval, so the interval is null');
   const cpapRecord = {
     schema: 'tepna.published-number-record/1',
     producer: 'tools/resp-acc-headless.mjs',
@@ -645,7 +650,11 @@ if (FIGDIR) {
       driftNights: driftM ? parseInt(driftM[1], 10) : null,
       driftSlopePerDay: driftM ? sign(driftM[2]) : null,
       driftResidSD: driftM ? sign(driftM[3]) : null,
-      driftResidMax: driftM ? sign(driftM[4]) : null
+      driftResidMax: driftM ? sign(driftM[4]) : null,
+      driftSlopeCiLo: bootM ? sign(bootM[1]) : null,
+      driftSlopeCiHi: bootM ? sign(bootM[2]) : null,
+      driftBootUsable: bootM ? parseInt(bootM[3], 10) : null,
+      driftBootIters: bootM ? parseInt(bootM[4], 10) : null
     },
     /* ── POOLED ONLY, and this is a RULE, not a preference ──────────────────────────────────────
        Owner ruling 2026-09-24: per-night values stay OFF the public repo. A night here is one of the
@@ -707,7 +716,12 @@ if (FIGDIR) {
        this list and owes nothing: it is a negative result with two tables and no figure reference in
        its text — see this tool's header note. */
     ['figRefFloor', 'cpap-reference-self-noise.png'],
-    ['figDrift', 'cpap-clock-drift.png']
+    ['figDrift', 'cpap-clock-drift.png'],
+    /* additive 2026-12-12 — the bootstrap distribution of the drift slope. It is the ONE figure of this
+       page that `papers/cpap-flow-reference.html` embeds: it is an aggregate over nights. The two above
+       draw one mark for each night, and the owner ruling of 2026-09-24 keeps per-night values off the
+       public repo, so they stay a local view. */
+    ['figDriftBoot', 'cpap-drift-slope-bootstrap.png']
   ];
   fs.mkdirSync(FIGDIR, { recursive: true });
   console.log('\n▸ FIGURES → ' + FIGDIR);
