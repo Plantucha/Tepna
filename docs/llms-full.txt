@@ -1,5 +1,5 @@
 # Tepna — the Dex Suite — concatenated authoritative context
-# Generated 2026-12-09. Public docs only (the internal build/gate constitution CLAUDE.md is intentionally excluded).
+# Generated 2026-12-12. Public docs only (the internal build/gate constitution CLAUDE.md is intentionally excluded).
 
 
 
@@ -21,7 +21,7 @@
 **Your data never leaves the browser — and CI proves it on every commit.**
 
 [![Live at tepna.net](https://img.shields.io/badge/live-tepna.net-2a6fdb?style=for-the-badge)](https://tepna.net)
-[![Suite v3.9.0](https://img.shields.io/badge/suite-v3.9.0-2a6fdb?style=for-the-badge)](CHANGELOG.md)
+[![Suite v3.10.0](https://img.shields.io/badge/suite-v3.10.0-2a6fdb?style=for-the-badge)](CHANGELOG.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2a6fdb?style=for-the-badge)](LICENSE)
 [![DOI](https://zenodo.org/badge/1286425809.svg)](https://doi.org/10.5281/zenodo.22068939)
 
@@ -29,7 +29,7 @@
 [![Every metric graded](https://img.shields.io/badge/every_metric-evidence_graded-8a5cf6)](#every-number-is-graded)
 [![Reproducible](https://img.shields.io/badge/20_of_23_papers-regenerate_from_their_tool-8a5cf6)](papers/papers.html)
 ![Nodes](https://img.shields.io/badge/nodes-9_live-555)
-![Releases](https://img.shields.io/badge/releases-74_shipped-555)
+![Releases](https://img.shields.io/badge/releases-75_shipped-555)
 
 **[tepna.net](https://tepna.net)**  ·  [github.com/Plantucha/Tepna](https://github.com/Plantucha/Tepna)
 
@@ -115,7 +115,7 @@ content-addresses every bundle and every known-answer fixture, so a shipped app 
 it claims to be.
 
 **Every pull request must pass every protected check** (the list is `FALLBACK_REQUIRED` in
-[`tools/pr-walker.mjs`](tools/pr-walker.mjs))**:** `tests` (**34,795 assertions** across **1518 groups**,
+[`tools/pr-walker.mjs`](tools/pr-walker.mjs))**:** `tests` (**34,539 assertions** across **1514 groups**,
 six partitioned shards) · `no-network` · `types` · `biome` · `browser-gates` (every bundle booted
 headless, computed values asserted in the DOM) · `stale-file` (an edit that never read the upstream
 version cannot overwrite a brief) · `capture-host` on py3.12, py3.13 and py3.14 —
@@ -158,13 +158,13 @@ Per-device capture instructions without the box live in [`how-to-collect/`](how-
   purpose and report what the suite fails to notice; the ledger records each surviving mutant with
   the probe that excused it, and never waves one through.
 
-**In `3.9.0` (2026-12-07 → 2026-12-09, 101 commits, 68 changesets).** 1 added · 5 changed · 62 fixed. Full history in the **[changelog](CHANGELOG.md)**.
+**In `3.10.0` (2026-12-09 → 2026-12-12, 100 commits, 59 changesets).** 15 added · 19 changed · 25 fixed. Full history in the **[changelog](CHANGELOG.md)**.
 
 ---
 
 ## Suite at a glance
 
-**Suite version:** 3.9.0 &nbsp;—&nbsp; **74** ledger-backed releases, each computed from a green tree, with **0 changesets** pending since (the tree is exactly the release).
+**Suite version:** 3.10.0 &nbsp;—&nbsp; **75** ledger-backed releases, each computed from a green tree, with **0 changesets** pending since (the tree is exactly the release).
 
 20 of the **23 working preprints** in [`papers/`](papers/papers.html) regenerate from the live
 tool behind them; the index tags the three that do not yet. The methods overview is
