@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-**Status:** IN-PROGRESS (**WU1 DONE 2026-10-17 (Finch):** `capture-host/cpap_spool_decode.py` decodes every committed Summary round with no bytes left over, and every day shared with the SD `STR.edf` matches to the minute. The measured figures are in the WU1 result block. WU2 is next by §10.) · was PROPOSED (**the AS11 TRANSPORT is BUILT; this brief wires DECODE and consumers on top of it — verified 2026-09-11 (Osprey) in the tree, not from the prose.** Present: `as11_pull.py`, `as11_link.py`, `as11_cipher.py`, `as11_pair.py`, `as11_clock.py`, `cpap_spool.py`, `cpap_edf_dict.py`. Absent and therefore genuinely WU1 work: `cpap_spool_decode.py`. So no unit here should be sized as "bring up AS11 over BLE" — pairing, cipher, link, clock and the spool round-transaction all already exist and ship green; what is owed is decoding the committed Summary rounds rig-side and the consumers above it (WU2 CPAPDex-loadable, WU10 the monitor stream-rate selector, WU7 the one bundle/provenance touch). Owner: Kestrel (coordination); units go to the rig coders.) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported fifteen acceptance items: three met, eight open, four blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (three capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is twelve items, which its own batch file lists. · **Created:** 2026-09-07 · **Owner:** Kestrel (coordination) — units go to the rig coders · **Scope:** out-of-suite `capture-host/` + one CPAPDex vocabulary unit; no bundle/provenance impact except WU7 · **Residue:** 2026-09-17-cpap-spool-cursor-advanced-past-uncommitted · verified 2026-09-25 (cloud): 1 parked item unblocked, see §1
+**Status:** IN-PROGRESS (**WU1 DONE 2026-10-17 (Finch):** `capture-host/cpap_spool_decode.py` decodes every committed Summary round with no bytes left over, and every day shared with the SD `STR.edf` matches to the minute. The measured figures are in the WU1 result block. **WU2 MECHANISM DONE 2026-12-12 (Heron):** `spool_type` takes a list, the committed cursor reads back per type, and one type failing leaves the others committed. The shipped default stays one `Summary` type, and the WU2 result block holds the detail. WU8 pull-only is next by §10.) · was PROPOSED (**the AS11 TRANSPORT is BUILT; this brief wires DECODE and consumers on top of it — verified 2026-09-11 (Osprey) in the tree, not from the prose.** Present: `as11_pull.py`, `as11_link.py`, `as11_cipher.py`, `as11_pair.py`, `as11_clock.py`, `cpap_spool.py`, `cpap_edf_dict.py`. Absent and therefore genuinely WU1 work: `cpap_spool_decode.py`. So no unit here should be sized as "bring up AS11 over BLE" — pairing, cipher, link, clock and the spool round-transaction all already exist and ship green; what is owed is decoding the committed Summary rounds rig-side and the consumers above it (WU2 CPAPDex-loadable, WU10 the monitor stream-rate selector, WU7 the one bundle/provenance touch). Owner: Kestrel (coordination); units go to the rig coders.) · ⚠️ **API-LANE TRIAGE 2026-11-04 — RE-VERIFIED BY MAGPIE, NOT TAKEN ON ITS WORD.** The managed-agent lane read this brief at `4ca6b91cc` and reported fifteen acceptance items: three met, eight open, four blocked. I re-ran the cited check behind every MET item in my own tree and **every one reproduces** (three capture-host pytest selections). An empty `-k` or `--group=` filter exits 0. So I read the collected count and the plan line, never the exit code, and none of them collected nothing. **The OPEN and BLOCKED verdicts stay the lane's self-report, unverified here.** The remainder the lane reports is twelve items, which its own batch file lists. · **Created:** 2026-09-07 · **Owner:** Kestrel (coordination) — units go to the rig coders · **Scope:** out-of-suite `capture-host/` + one CPAPDex vocabulary unit; no bundle/provenance impact except WU7 · **Residue:** 2026-09-17-cpap-spool-cursor-advanced-past-uncommitted · verified 2026-09-25 (cloud): 1 parked item unblocked, see §1
 
 # CPAP AS11 over BLE — WIRE NOW (stock firmware · BLE only · read-only RPCs)
 
@@ -204,6 +204,31 @@ type, not by last row). Pull types in list order in one BLE session. Add `Therap
 configured list; §8 adds the four RC03 types. **Done when:** a config with three types produces three
 independent cursors in the ledger, a failure in type 2 leaves type 1 committed and type 3 attempted, and
 the daily pull still runs once per window.
+
+**WU2 MECHANISM DONE 2026-12-12 (Heron) — the list, the per-type cursor and the isolation all ship. The
+two new type names ship COMMENTED.** The three done-when clauses hold against tests in the tree.
+
+- `spool_type` now takes a scalar or a LIST (`cpap_spool_caller.spool_type_list`). A scalar reads as
+  before. A list keeps its config order and drops a repeat. An empty list, or a blank entry, refuses
+  before the radio opens.
+- The committed cursor reads back BY TYPE. `cpap_spool.sync_spool` filters the ledger to the pass's own
+  `spool_type`, and `last_committed_cursor(root, spool_type)` answers for one type. Before this change the
+  start cursor read the last row of ANY type. A second type then began at the first type's address, and
+  nothing ever pulled the span between them.
+- A row that names NO type stays authoritative for every type. Absence of a type claim is not a claim of
+  another type. The guards that read a foreign row's unzoned cursor therefore stay load-bearing.
+- One type failing leaves the others committed, and every later type still runs. The link opens once for
+  the whole list. The one-type path keeps its exception, because the daemon's `LinkBusy` arm reads that
+  exception to give the day back.
+- The run marker follows the FIRST type, so a one-type box keeps its file name. Reordering the list costs
+  one repeated pull on the day of the change.
+- `round_seq` stays ledger-wide, because it orders the file and not a type.
+
+**The shipped default stays one `Summary` type (Heron decision 2026-12-12).** `config.example.yaml` now
+documents the list form and carries both candidate names as commented examples. A live attempt at
+`TherapyOneMinutePeriodic` or `TherapyEvents-RespiratoryEvents` needs one witnessed BLE session, and §11
+reserves that first morning for the owner. A guessed name returns -32602, which refutes that string and
+nothing more.
 
 ### WU3 — ONE live stream carrying BRP + PLD (the reference implementation's shape)
 `cpap_stream.BRP_CHANNELS` (`cpap_stream.py:29-32`) streams `PatientFlow` + `MaskPressure` at 40 ms.

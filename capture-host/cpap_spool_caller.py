@@ -170,6 +170,58 @@ def pull_blocked(*, recovering: bool, streaming: list[str], cpap_capturing: bool
 SPOOL_EPOCH_START_DEFAULT = "2026-08-01T00:00:00.000Z"
 
 
+def spool_type_list(value) -> tuple[str, ...]:
+    """Normalise a configured `spool_type` into the LIST one pull walks, in config order (WU2).
+
+    A scalar stays one type, so every config in the field reads unchanged. A list keeps its order,
+    because the device serves one request at a time and the first type is the one a short window
+    reaches. A repeat drops out rather than pulling the same span twice.
+
+    An empty list, a non-list, or an entry that is not a non-empty string REFUSES. Such a type would
+    reach the device as a name it cannot match, and the -32602 it answers would then read as evidence
+    about a type nobody configured (brief Do-4)."""
+    if isinstance(value, str):
+        items: list = [value]
+    elif isinstance(value, (list, tuple)):
+        items = list(value)
+    else:
+        raise ValueError(f"spool_type must be a string or a list of strings — got {type(value).__name__}")
+    out: list[str] = []
+    for item in items:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"spool_type entries must be non-empty strings — got {item!r}")
+        if item not in out:
+            out.append(item)
+    if not out:
+        raise ValueError("spool_type names no type — a pull with no type is not a pull")
+    return tuple(out)
+
+
+def _merge_passes(types: tuple[str, ...], passes: list[dict]) -> dict:
+    """One summary for a many-type pull: the counters summed, one cursor per type (WU2).
+
+    The one-type pull does not come here — it returns `sync_spool`'s own dict, so every reader
+    written against that shape keeps working. `cursors` and `failed_types` are the two fields a
+    many-type reader needs, and their ABSENCE is how a caller tells the two pulls apart."""
+    summaries = [p["summary"] for p in passes if "summary" in p]
+    failure = next((s["failure"] for s in summaries if s.get("failure")), None)
+    if failure is None:
+        failure = next((p["error"] for p in passes if "error" in p), None)
+    return {
+        # Indexed, never `.get(k, 0)`: a counter nobody measured is not a zero (§∅), and
+        # `sync_spool`'s summary carries all four of these keys on every path it returns from.
+        "rounds_committed": sum(s["rounds_committed"] for s in summaries),
+        "bytes": sum(s["bytes"] for s in summaries),
+        "cursor": summaries[-1]["cursor"] if summaries else None,
+        "stopped": summaries[-1]["stopped"] if summaries else None,
+        "failure": failure,
+        "spool_types": list(types),
+        "cursors": {p["spool_type"]: p.get("summary", {}).get("cursor") for p in passes},
+        "failed_types": [p["spool_type"] for p in passes if "error" in p],
+        "passes": passes,
+    }
+
+
 async def spool_pull_cycle(
     *,
     connect,
@@ -209,6 +261,9 @@ async def spool_pull_cycle(
     sync = sync or cpap_spool.sync_spool
     pull_round = pull_round or as11_pull.pull_spool_round
 
+    # BEFORE the radio: a config error must refuse without opening the link (WU2).
+    types = spool_type_list(spool_type)
+
     conn = await connect()
     disconnect = None
     try:
@@ -219,16 +274,33 @@ async def spool_pull_cycle(
         async def _round(stype, from_dt):
             return await pull_round(write, recv_frame, seal, unseal, stype, from_dt)
 
-        return await sync(
-            _round,
-            root,
-            device=device,
-            session=session,
-            spool_type=spool_type,
-            epoch_start=epoch_start,
-            max_rounds=max_rounds,
-            on_transition=on_transition,
-        )
+        async def _one(stype):
+            return await sync(
+                _round,
+                root,
+                device=device,
+                session=session,
+                spool_type=stype,
+                epoch_start=epoch_start,
+                max_rounds=max_rounds,
+                on_transition=on_transition,
+            )
+
+        if len(types) == 1:
+            # The one-type path keeps its behaviour EXACTLY: `sync_spool`'s own summary, and a
+            # failure that propagates to the daemon loop. That propagation is what gives a busy
+            # link its day back (`_cpap_spool_loop`'s LinkBusy arm, the 2026-10-13 scar).
+            return await _one(types[0])
+        passes: list[dict] = []
+        for stype in types:
+            try:
+                passes.append({"spool_type": stype, "summary": await _one(stype)})
+            except Exception as exc:  # noqa: BLE001 — isolation is the point; classified into the summary
+                # ISOLATED, and only with more than one type configured: the brief requires type 3 to
+                # be attempted after type 2 fails. The link is already open, so the next type costs
+                # no reconnect, and each type's cursor is its own transaction.
+                passes.append({"spool_type": stype, "error": f"{type(exc).__name__}: {exc}"})
+        return _merge_passes(types, passes)
     finally:
         if disconnect is not None:
             await disconnect()

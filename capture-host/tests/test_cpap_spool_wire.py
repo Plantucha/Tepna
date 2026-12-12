@@ -632,3 +632,100 @@ def test_a_marker_that_cannot_be_SAVED_is_journalled_as_a_coming_repeat(caplog, 
     assert len(calls) == 1, "a marker that will not save must not stop the pull"
     assert "did not reach the marker" in caplog.text
     assert "2026-08-26" in caplog.text and "will repeat the pull" in caplog.text
+
+
+# ── WU2 · a type LIST in the daemon loop ────────────────────────────────────────────────────────
+
+
+def _drive_types(*, spool_type, root, cycle=None, ticks=3):
+    """`_drive`'s shape, with `spool_type` passed through and the marker left to DEFAULT.
+
+    The marker name is part of what WU2 changes, so this driver must not name it — it reads the file
+    the loop chose, under a root of the caller's own."""
+    calls, states = [], []
+    n = {"i": 0}
+    capture._CPAP_THERAPY_END["mono"] = None
+
+    async def _sleep(_s):
+        n["i"] += 1
+        if n["i"] > ticks:
+            capture._STOP.set()
+
+    async def _cycle(**kw):
+        calls.append(kw)
+        return (cycle or (lambda: {"rounds_committed": 1, "cursor": "C"}))()
+
+    capture.STATUS["devices"] = {}
+    try:
+        asyncio.run(
+            capture._cpap_spool_loop(
+                at_hour=10,
+                window_h=2,
+                root=root,
+                creds=CREDS,
+                connect_factory=None,
+                epoch_start="2026-08-01T00:00:00.000Z",
+                is_capturing=lambda: False,
+                spool_type=spool_type,
+                sleep=_sleep,
+                now=lambda: _dt.datetime(2026, 8, 26, 10, 30),
+                cycle=_cycle,
+                st=lambda **kw: states.append(kw),
+                mono=lambda: 1000.0,
+                get_therapy=lambda: None,
+            )
+        )
+    finally:
+        capture._STOP.clear()
+    return calls, states
+
+
+def test_three_types_still_run_one_pull_per_window(tmp_path):
+    """WU2 done-when 3. Three ticks inside one window, and the list rides ONE pull."""
+    root = str(tmp_path)
+    calls, _ = _drive_types(spool_type=["A", "B", "C"], root=root)
+    assert len(calls) == 1, "the day is consumed once, however many types it carries"
+    assert calls[0]["spool_type"] == ["A", "B", "C"], "the list reaches the cycle unflattened"
+    marker = os.path.join(root, "SPOOL-LAST-RUN-A.txt")
+    assert spool_marker.load_day(marker)[0] == _dt.date(2026, 8, 26), "the marker follows the FIRST type"
+
+
+def test_a_one_type_box_keeps_its_own_marker_name(tmp_path):
+    root = str(tmp_path)
+    _drive_types(spool_type="Summary", root=root)
+    assert os.path.exists(os.path.join(root, "SPOOL-LAST-RUN-Summary.txt"))
+
+
+def test_a_spool_type_naming_no_type_refuses_with_a_log_line(tmp_path, caplog):
+    # An exception at task entry looks exactly like a job that was never armed — the ABSENT-LOG-LINE
+    # failure this lane keeps rediscovering. The refusal is logged, and no pull runs.
+    with caplog.at_level("INFO"):
+        calls, states = _drive_types(spool_type=[], root=str(tmp_path))
+    assert calls == [] and "refusing to run" in caplog.text
+    assert states and states[0]["state"] == "error" and "spool_type" in states[0]["detail"]
+    assert os.listdir(tmp_path) == [], "a refusal writes no marker"
+
+
+def test_the_per_type_cursors_and_the_failed_types_reach_the_journal(tmp_path, caplog):
+    aggregate = {
+        "rounds_committed": 2,
+        "cursor": "c-C",
+        "stopped": "no-more-data",
+        "spool_types": ["A", "B", "C"],
+        "cursors": {"A": "c-A", "B": None, "C": "c-C"},
+        "failed_types": ["B"],
+        "passes": [
+            {"spool_type": "A", "summary": {"cursor": "c-A"}},
+            {"spool_type": "B", "error": "RuntimeError: link went away"},
+            {"spool_type": "C", "summary": {"cursor": "c-C"}},
+        ],
+    }
+    root = str(tmp_path)
+    with caplog.at_level("INFO"):
+        calls, _ = _drive_types(spool_type=["A", "B", "C"], root=root, cycle=lambda: aggregate)
+    assert len(calls) == 1
+    assert "per-type cursors A=c-A, B=None, C=c-C" in caplog.text
+    assert "1 of 3 type(s) failed" in caplog.text and "link went away" in caplog.text
+    assert spool_marker.load_day(os.path.join(root, "SPOOL-LAST-RUN-A.txt"))[0] == _dt.date(2026, 8, 26), (
+        "one type failing still consumes the day — the others committed"
+    )

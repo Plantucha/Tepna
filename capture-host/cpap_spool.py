@@ -181,9 +181,16 @@ def committed_rows(rows: list[dict]) -> list[dict]:
     ]
 
 
-def last_committed_cursor(root: str) -> str | None:
-    """The fromDateTime the NEXT pull starts from — the restart authority (brief §3)."""
+def last_committed_cursor(root: str, spool_type: str | None = None) -> str | None:
+    """The fromDateTime the NEXT pull starts from — the restart authority (brief §3).
+
+    `spool_type` reads ONE type's cursor (WU2). Absent, it reads the last committed row of any type,
+    which is what a one-type box has always meant by "the cursor". A many-type ledger has no single
+    cursor, so a caller there names the type it means."""
     rows = committed_rows(read_ledger(root))
+    if spool_type is not None:
+        # An untyped row counts for every type — see `sync_spool` for why that absence is read this way.
+        rows = [r for r in rows if r.get("spool_type") in (None, spool_type)]
     return rows[-1]["committed_cursor"] if rows else None
 
 
@@ -304,9 +311,23 @@ async def sync_spool(
     refutes that, the guard lands here without touching the loop.
     """
     ensure_layout(root)
-    rows = committed_rows(read_ledger(root))
+    all_rows = committed_rows(read_ledger(root))
+    # WU2 · ONE CURSOR PER TYPE. The ledger holds every type's rows, so `all_rows[-1]` is the last row
+    # of ANY type. Reading that row as THIS type's restart authority hands type B's address to type A
+    # the first night a second type is configured, and the span between them is never pulled again.
+    # The dedupe set is filtered for the same reason: two types can serve identical bytes at one
+    # address (the name is content-addressed, so they share the file), and type B must still commit
+    # its own row, or its cursor never leaves `epoch_start`.
+    #
+    # A row that names NO type stays authoritative for EVERY type. Absence of a type claim is not a
+    # claim of a different type (§∅), and `make_row` has always written the field — so such a row is
+    # a hand-written or foreign line, and the guards that read it are load-bearing: an unzoned cursor
+    # on one must still STOP the pass (CLK-cpap_spool-2) rather than drop out of the population.
+    rows = [r for r in all_rows if r.get("spool_type") in (None, spool_type)]
     seen = {_row_key(r) for r in rows}
-    round_seq = rows[-1]["round_seq"] + 1 if rows else 0
+    # The sequence stays LEDGER-WIDE: it orders the FILE, not a type. Per-type numbering would give
+    # two rows one `round_seq`, and a reader that keys on it would drop one of them.
+    round_seq = all_rows[-1]["round_seq"] + 1 if all_rows else 0
     cursor = rows[-1]["committed_cursor"] if rows else epoch_start
     # Heterogeneous by design — two counters, a cursor, and two nullable outcome slots. Without the
     # annotation mypy joins the literal's value types to `object | None`, so `summary["bytes"] += len(...)`
