@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**395 tools** · 394 with a purpose line · **1 without**
+**398 tools** · 397 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -137,6 +137,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`guarantees.mjs`](../tools/guarantees.mjs) | GUARANTEE CENSUS — find the promises the comments make, and ask which of them nothing checks. |
 | [`guide-anchor-audit.mjs`](../tools/guide-anchor-audit.mjs) | REFERENCE-GUIDE-AUDIT dimension 5, mechanised — the third sibling of `severity-ladder-audit.mjs` (dim 3) and `formula-constant-audit.mjs` (dim 2). |
 | [`guide-directive-audit.mjs`](../tools/guide-directive-audit.mjs) | Dimension 3 asks that every normative band be either (a) a published/consensus target, cited, or (b) explicitly marked relative via `no-norm-note` - no fabricated clinical cut-points. |
+| [`gyro-scale-oracle.mjs`](../tools/gyro-scale-oracle.mjs) | WHICH publisher puts the right dps on one raw Polar gyro count? |
 | [`h10-confidence-join-census.mjs`](../tools/h10-confidence-join-census.mjs) | H10 CONFIDENCE-JOIN CENSUS — what `conf.h10` reads before and after the absence guard. |
 | [`h10-session-rate.mjs`](../tools/h10-session-rate.mjs) | what moves the ECG sample rate between sessions of ONE chest strap |
 | [`handoff-lint.mjs`](../tools/handoff-lint.mjs) | a handoff holds every field, checked node tools/handoff-lint.mjs handoffs/<unit>.md # exit 1 on an absent field node tools/handoff-lint.mjs --all # every handoffs/*.md node… |
@@ -161,6 +162,8 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`make-synthetic-eeg-edf.mjs`](../tools/make-synthetic-eeg-edf.mjs) | emit a DETERMINISTIC, SYNTHETIC single-channel EEG EDF. WHY THIS EXISTS. |
 | [`make-synthetic-inputs.mjs`](../tools/make-synthetic-inputs.mjs) | a COMMITTABLE vendor-format input for every node. WHY. The suite's strongest correctness gate — Phase-9 `compute() ≡ committed export` — DOES NOT RUN IN CI. |
 | [`make-synthetic-raw-frames.mjs`](../tools/make-synthetic-raw-frames.mjs) | emit a DETERMINISTIC, SYNTHETIC headband raw-frame capture: the `<base>_RAW.txt` row format `writers.StreamWriter.write_muse` writes. |
+| [`mask-foot-paired-bar.mjs`](../tools/mask-foot-paired-bar.mjs) | THE BAR OF `briefs/PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md` SECTION 3.3, and nothing else. |
+| [`mask-h10-offset-bar.mjs`](../tools/mask-h10-offset-bar.mjs) | THE BAR OF `briefs/PAT-MARKER-MASK-DEFAULT-2026-12-11-BRIEF.md` SECTION 3, and nothing else. |
 | [`measurement-emitter-perf-oxydex.mjs`](../tools/measurement-emitter-perf-oxydex.mjs) | MEASUREMENT-PROVENANCE-ROADMAP §10 for the OXYDEX emitter and the Integrator adapter — runtime, peak memory, export size, against bands written BEFORE the run. |
 | [`measurement-walk.mjs`](../tools/measurement-walk.mjs) | WALK A MEASUREMENT BACK TO ITS RAW INPUT — the roadmap §3 backward walk-through, as a check. |
 | [`memory-program.mjs`](../tools/memory-program.mjs) | Reads the shared fleet memory directory (READ-ONLY) and asks the Anthropic Batch API to classify each file, so that a bird can consolidate the directory from a reviewed proposal. |
