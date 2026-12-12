@@ -58,6 +58,7 @@
  * re-plotted here, so there is no second drawing implementation to drift from the one on screen.
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -176,6 +177,18 @@ function runVerdict({ rows, scored, errs, figdir, wrote }) {
   return { ok: reasons.length === 0, reasons };
 }
 
+/* THE PRE-FLIGHT WALKS THE TREE THE PAGE RECEIVES (Shrike report 901 F2). The picker is
+   `<input webkitdirectory>`, which hands the page every file below the staged root, so a one-level
+   `readdirSync` left a nested ACC file out of both counts while the page still grouped its night.
+   Paths come back relative to the root, sorted, so one staged tree gives one list. */
+function listAccFiles(root) {
+  return fs
+    .readdirSync(String(root), { recursive: true })
+    .map(String)
+    .filter((f) => /Polar_H10.*_ACC\.txt$/i.test(path.basename(f)))
+    .sort();
+}
+
 /* THE SAMPLE LIVES IN A HELPER, and that placement is the assertion. `corpus-reads.mjs` blanks a
    body named `verdictSample` before it classifies the tool, so the clearance comes off the REAL
    walk below — a sample at top level would have this tool read as reporting a population over
@@ -267,6 +280,19 @@ function selftest() {
   const noRows = runVerdict({ rows: 0, scored: 2, errs: 0, figdir: null, wrote: 0 });
   ok('no table row fails', !noRows.ok, noRows);
 
+  /* Shrike report 901 F2: a nested ACC file counts, as it does for the page. */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'resp-acc-headless-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'h10'));
+    fs.writeFileSync(path.join(tmp, 'Polar_H10_AAAA_20260101_000000_ACC.txt'), '');
+    fs.writeFileSync(path.join(tmp, 'h10', 'Polar_H10_AAAA_20260102_000000_ACC.txt'), '');
+    fs.writeFileSync(path.join(tmp, 'h10', 'Polar_H10_AAAA_20260102_000000_ECG.txt'), '');
+    const listed = listAccFiles(tmp);
+    ok('the pre-flight counts an ACC file below the staged root', listed.length === 2 && listed.includes(path.join('h10', 'Polar_H10_AAAA_20260102_000000_ACC.txt')), JSON.stringify(listed));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
   const sample = verdictSample();
   ok('the adoption sample still validates', sample && sample.schema === 'tepna.verdict/1', sample && sample.schema);
 
@@ -353,7 +379,6 @@ const stampOf = (() => {
    so a staged directory present and unreadable (EACCES) reached this bare `readdirSync` and would
    have thrown with no named reason — and a `catch` there would have read as an empty corpus, which
    is the ∅ swallow. The snapshot names the errno instead. */
-const listAccFiles = (root) => fs.readdirSync(String(root)).filter((f) => /Polar_H10.*_ACC\.txt$/i.test(f));
 const POP = { list: listAccFiles, unit: 'acc-files' };
 const popBefore = snapshotEntries(DIR, POP);
 if (!popBefore.ok) {
@@ -491,10 +516,7 @@ const dom = await p.evaluate(() => {
 const scoredCount = dom.scoredTable ? dom.scored.map((r) => r.Night).filter(Boolean).length : null;
 
 if (FIGDIR) {
-  const stagedAcc = fs
-    .readdirSync(DIR)
-    .filter((f) => /Polar_H10.*_ACC\.txt$/i.test(f))
-    .sort();
+  const stagedAcc = listAccFiles(DIR);
   const scoredNights = dom.scored.map((r) => r.Night).filter(Boolean);
   const manifest = {
     schema: 'tepna.resp-acc-cohort/1',
