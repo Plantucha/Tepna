@@ -298,10 +298,16 @@ export function nightRow(chans) {
   const usable = chans.filter((c) => c.feetMs.length >= 200);
   if (usable.length < 2) return null;
   const pairs = [];
+  /* Shrike report 887 S1: a pair under 100 matched beats left with a bare `continue`, so the
+     worst-pair pick could rest on a remainder the run never named. The thin pairs travel. */
+  const pairsThin = [];
   for (let i = 0; i < usable.length; i++)
     for (let j = i + 1; j < usable.length; j++) {
       const d = pairSame(usable[i].feetMs, usable[j].feetMs);
-      if (d.length < 100) continue;
+      if (d.length < 100) {
+        pairsThin.push({ pair: `${i}-${j}`, n: d.length });
+        continue;
+      }
       const pi = usable[i].noise / usable[i].slope;
       const pj = usable[j].noise / usable[j].slope;
       pairs.push({
@@ -316,7 +322,14 @@ export function nightRow(chans) {
         snrPair: Math.min(usable[i].snr, usable[j].snr)
       });
     }
-  return pairs.length ? { pairs } : null;
+  return { pairs, pairsThin };
+}
+
+/* Shrike report 887 F2: the `--json` file carried the night rows alone, so a reader of the file could
+   not state the population or the verdict. Each row is a `night` record, and the last line is the
+   `summary` record the console prints. */
+function jsonLines(rows, summary) {
+  return [...rows.map((r) => JSON.stringify({ kind: 'night', ...r })), JSON.stringify({ kind: 'summary', ...summary })].join('\n') + '\n';
 }
 
 function selftest() {
@@ -423,6 +436,21 @@ function selftest() {
   );
   ok('C1 predictor orders with it', quiet.pairs[0].c1 < loud.pairs[0].c1);
   ok('fewer than 2 usable channels refuses', nightRow([mk(1)]) === null);
+  /* Shrike report 887 S1: a channel that starts after the others end matches no beat, and both its pairs are named. */
+  const far = { ...mk(1), feetMs: mk(1).feetMs.map((t) => t + 1e9) };
+  const thin = nightRow([mk(1), mk(1), far]);
+  ok(
+    'a pair under 100 matched beats is named, never dropped in silence',
+    thin.pairs.length === 1 && thin.pairsThin.length === 2 && thin.pairsThin.every((t) => t.n < 100),
+    JSON.stringify(thin.pairsThin)
+  );
+  ok('CONTROL · three matching channels name no thin pair', quiet.pairsThin.length === 0, quiet.pairsThin.length);
+  /* Shrike report 887 F2: the file states its population and its verdict. */
+  const jl = jsonLines([{ night: '2026-01-01' }], { population: { scored: 1 }, verdict: { status: 'PASS' } })
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
+  ok('the json file ends with the summary record', jl.length === 2 && jl[0].kind === 'night' && jl[1].kind === 'summary' && jl[1].verdict.status === 'PASS', JSON.stringify(jl));
 
   /* ∅ THE POPULATION OF A RATE, AND A SWEEP THAT SCORED NOTHING (reports 479.2 and 479.3) */
   const rc = rankCorrelation([1, 2, 3, 4, 5], [2, 4, 6, 8, 10]);
@@ -713,6 +741,12 @@ async function main() {
       console.log(`${n}  ⊘ fewer than 2 pairable channels`);
       continue;
     }
+    const thinLine = row.pairsThin.map((t) => `${t.pair} (${t.n})`).join(', ');
+    if (!row.pairs.length) {
+      console.log(`${n}  ⊘ every pair matched under 100 beats: ${thinLine}`);
+      continue;
+    }
+    if (row.pairsThin.length) console.log(`${n}  ${row.pairsThin.length} pair(s) under 100 matched beats left the worst-pair pick: ${thinLine}`);
     for (const p of row.pairs)
       console.log(
         `${n}  ${p.pair}  ${String(p.n).padStart(6)}  ${(100 * p.yield).toFixed(0).padStart(4)}%  ${p.sd.toFixed(2).padStart(6)}  ${p.iqr.toFixed(2).padStart(6)}  ${p.r1.toFixed(2).padStart(5)}  ${p.sdAvg2.toFixed(2).padStart(7)}  ${p.c1.toFixed(3).padStart(8)}  ${isFinite(p.snrPair) ? p.snrPair.toFixed(2).padStart(6) : '     —'}`
@@ -779,7 +813,18 @@ async function main() {
   }
   const sweep = sweepVerdict({ offered: perNight.size, scored: rows.length, table });
   console.log('VERDICT ' + JSON.stringify(sweep));
-  if (JSON_OUT) fs.writeFileSync(JSON_OUT, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const thinNights = rows.filter((r) => r.pairsThin.length).length;
+  if (thinNights) console.log(`  ${thinNights} of ${rows.length} scored night(s) took the worst pair from a reduced pair set`);
+  if (JSON_OUT)
+    fs.writeFileSync(
+      JSON_OUT,
+      jsonLines(rows, {
+        population: { status: population.status, reason: population.reason || null, namesUnderDir: popBefore.n, offered: perNight.size, scored: rows.length, unscored },
+        nightsWithThinPairs: thinNights,
+        table: table.map(([name, v]) => ({ name, rho: v.rho, n: v.n, offered: v.offered, dropped: v.dropped, reason: v.rho == null ? v.reason : null })),
+        verdict: sweep
+      })
+    );
   /* A SWEEP THAT SCORED NOTHING IS NOT A GREEN SWEEP (report 479.2): the honest sentence above was
      printed under exit 0, so a caller could not tell it from a clean run. */
   process.exit(sweep.status === 'NOT_RUN' ? 2 : 0);
