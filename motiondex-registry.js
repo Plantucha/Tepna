@@ -77,6 +77,18 @@
       evidence: 'measured',
       cite: 'Mean vector magnitude of the acceleration over covered samples — direct; near 1 g on a still device'
     },
+    /* MET-7a · the van Hees 2011 block criterion, derived on a wrist. Nobody validated it on a chest,
+       and a still sleeper can satisfy its range arm, so the share is `experimental`. Source and DOI:
+       the MET-7a comment in `actigraphy` (motiondex-dsp.js). */
+    nonwearFrac: {
+      label: 'Non-wear time',
+      emittedAt: 'motion.nonwearFrac',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Share of complete 30 min blocks with a per-axis SD under 3 mg, or a value range under 50 mg, on at least two of three axes (van Hees 2011) — a wrist criterion, unvalidated on the chest'
+    },
     /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
        `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
        out of that list (O-5, tests/dex-tests.js:51167): a row that prints a measurement carries a
@@ -228,6 +240,9 @@
     mad: 'madG',
     'mean amplitude deviation': 'madG',
     'mean acceleration': 'meanAccG',
+    nonwear: 'nonwearFrac',
+    'non-wear': 'nonwearFrac',
+    'non-wear time': 'nonwearFrac',
     'immobile time': 'immobileFrac',
     immobility: 'immobileFrac',
     'signal quality': 'sqiConf',
