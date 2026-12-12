@@ -754,3 +754,28 @@ def test_the_wu8_measurement_reaches_the_journal(tmp_path, caplog):
     assert len(calls) == 1
     assert "362144 byte(s) in 94.5 s" in caplog.text
     assert "per-type measurement Summary=2144B/1r/4.5s, Leak0p5Hz=360000B/2r/90.0s" in caplog.text
+
+
+def test_a_finished_pull_tells_the_harvest_loop_which_round_it_committed(tmp_path, monkeypatch):
+    """WU9 step 2 reads this mailbox and nothing else, so an unwritten one holds the card for the
+    whole 30-minute bound. The cursor comes from the LEDGER, never from the pass’s own `cursor`
+    field, which is the address the pass last asked for."""
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "done_ms", None)
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "row", None)
+    _drive_types(spool_type="Summary", root=str(tmp_path), cycle=lambda: {"rounds_committed": 2, "cursor": "C"})
+    assert capture._CPAP_SPOOL_DONE["done_ms"] is not None
+    # The ledger is empty under a stubbed cycle, so the committed cursor reads null rather than "C".
+    assert capture._CPAP_SPOOL_DONE["row"] == {
+        "spool_type": "Summary",
+        "committed_cursor": None,
+        "rounds_committed": 2,
+    }
+
+
+def test_a_pull_that_committed_no_round_names_no_row(tmp_path, monkeypatch):
+    # A row here would read as a commit the harvest followed, and a 0 would read as one too (§∅).
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "done_ms", None)
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "row", None)
+    _drive_types(spool_type="Summary", root=str(tmp_path), cycle=lambda: {"rounds_committed": 0, "cursor": "C"})
+    assert capture._CPAP_SPOOL_DONE["done_ms"] is not None
+    assert capture._CPAP_SPOOL_DONE["row"] is None

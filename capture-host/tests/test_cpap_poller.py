@@ -1102,3 +1102,79 @@ def test_the_state_is_the_one_reading_cpap_harvest_outcome_gives(tmp_path, monke
     _run(capture.cpap_poller(CFG, str(tmp_path), None))
     assert capture.STATUS["cpap"]["state"] == "barren"
     assert len(seen) == 1 and seen[0]["files"] == 3
+
+
+# ── WU9 step 2: the card follows the spool commit ────────────────────────────────
+# The knob ships FALSE, because brief section 11 keeps the arming with the owner. Every other test in
+# this file runs the unarmed loop, which is the behaviour the box has today.
+
+CFG_CHAIN = {"cpap": {"enabled": True, "at_hour": 13, "wifi_profile": "ezshare", "harvest_after_spool": True}}
+
+
+def _time_ms():
+    """The real wall clock. The chain orders a finished pull against the therapy end in wall ms, and
+    `_at()` freezes only the calendar clock the windows read."""
+    import time
+
+    return time.time() * 1000.0
+
+
+def _owed_job(root, end_ms):
+    """A job on disk in `harvest_requested`, which the boot path re-queues. That drives the loop
+    without a detector reading, so each test below states one chain outcome and nothing else."""
+    import cpap_job as J
+
+    job = J.transition(J.new_job(end_ms, "standby_hysteresis", end_ms), J.HARVEST_REQUESTED, end_ms)
+    capture._cpap_write_job(root, job)
+    return job
+
+
+def test_the_armed_chain_HOLDS_the_card_while_the_spool_has_not_committed(tmp_path, monkeypatch):
+    import cpap_job as J
+
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "done_ms", None)
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "row", None)
+    _owed_job(str(tmp_path), _time_ms())
+    spy = _Spy()
+    spy.install(monkeypatch)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 3)
+    _run(capture.cpap_poller(CFG_CHAIN, str(tmp_path)))
+    assert capture.STATUS["cpap"]["after_spool_chain"] is True, "the effective knob is published"
+    assert spy.up == 0, "the radio must not open while the spool still owes a commit"
+    held = capture._cpap_read_job(str(tmp_path))
+    assert held["state"] == J.HARVEST_DEFERRED, "deferred, not dropped: the next tick asks again"
+    assert "the spool has not committed" in str(held["last_error"])
+
+
+def test_the_card_reads_after_the_spool_commit_and_the_job_names_the_row(tmp_path, monkeypatch):
+    row = {"spool_type": "Summary", "committed_cursor": "cursor-0002", "rounds_committed": 2}
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "done_ms", _time_ms())
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "row", row)
+    _owed_job(str(tmp_path), _time_ms() - 120_000)
+    spy = _Spy()
+    spy.install(monkeypatch)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 3)
+    _run(capture.cpap_poller(CFG_CHAIN, str(tmp_path)))
+    assert spy.up == 1, "the spool committed, so the card reads"
+    assert capture._cpap_read_job(str(tmp_path))["after_spool"] == row
+
+
+def test_a_spool_that_misses_the_bound_does_not_hold_the_card_and_the_journal_says_so(tmp_path, monkeypatch, caplog):
+    """The card must not wait out a stalled pull: the spool keeps its own 10:00 window as the backup,
+    and an unread card has no backup that recovers the night’s detail."""
+    import logging
+
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "done_ms", None)
+    monkeypatch.setitem(capture._CPAP_SPOOL_DONE, "row", None)
+    _owed_job(str(tmp_path), _time_ms() - 1_900_000)
+    spy = _Spy()
+    spy.install(monkeypatch)
+    monkeypatch.setattr(capture._dt, "datetime", _at())
+    _stop_after(monkeypatch, 3)
+    with caplog.at_level(logging.INFO):
+        _run(capture.cpap_poller(CFG_CHAIN, str(tmp_path)))
+    assert spy.up == 1, "the bound expired, so the card reads anyway"
+    assert "spool_incomplete_at_harvest" in caplog.text
+    assert capture._cpap_read_job(str(tmp_path))["after_spool"] is None, "it followed no row (§∅)"

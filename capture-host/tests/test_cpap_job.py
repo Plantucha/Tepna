@@ -344,3 +344,23 @@ def test_a_ledger_that_cannot_be_OPENED_is_UNREADABLE_not_absent():
     assert J.is_complete(got) is False, "nothing unreadable may ever read as complete"
     assert J.should_reconcile(got, 9.0, "2026-09-06")[0] is True
     assert capture._cpap_read_job(_root()) is None, "a MISSING ledger is still honest absence"
+
+
+# ── WU9 step 2: which spool round did this harvest follow? ───────────────────────────
+
+
+def test_the_job_records_the_spool_row_it_followed_and_the_old_dict_stays_put():
+    j = J.new_job(1000.0, "standby_hysteresis", 2000.0)
+    row = {"spool_type": "Summary", "committed_cursor": "cursor-0002", "rounds_committed": 2}
+    out = J.note_after_spool(j, row)
+    assert out["after_spool"] == row
+    assert "after_spool" not in j, "the caller persists the new dict; the old one is history"
+    assert out["job_id"] == j["job_id"] and out["state"] == j["state"]
+    # A later transition carries the provenance, because that is what a manifest reads.
+    assert J.transition(out, J.HARVEST_COMPLETED, 3000.0, files=4)["after_spool"] == row
+
+
+def test_a_harvest_that_followed_no_round_records_the_ABSENCE_and_never_a_row():
+    out = J.note_after_spool(J.new_job(1000.0, "standby_hysteresis", 2000.0), None)
+    assert "after_spool" in out, "the key says this harvest waited for no commit"
+    assert out["after_spool"] is None

@@ -26,6 +26,8 @@ __all__ = [
     "EndWatch",
     "observe",
     "harvest_due",
+    "HARVEST_AFTER_SPOOL_BOUND_S",
+    "harvest_after_spool",
     "CATCH_UP_MAX_AGE_S",
     "journal_rows",
     "last_therapy_end",
@@ -198,6 +200,53 @@ def harvest_due(watch: EndWatch, now_ms, debounce_s: float = 600.0):
     if held < float(debounce_s):
         return False, f"therapy ended {held:.0f}s ago; debounce is {float(debounce_s):.0f}s"
     return True, f"therapy ended and held for {held:.0f}s"
+
+
+# ── the therapy-end CHAIN: spool first, card second (WU9 step 2) ───────────────────────
+# Both retrievals ride 2.4 GHz on one box, and a concurrent pair measured 5-7 dB of loss with 17
+# reconnects across three sensors, which is why the two windows sat 3 h apart. So the chain ORDERS
+# them: the spool commits, then the card is read.
+#
+# The bound is the brief's pre-stated 30 min from the therapy end. A stalled spool must NEVER hold the
+# card: the spool keeps its own 10:00 window as the backup, and a card left unread has no backup that
+# recovers the night's detail.
+HARVEST_AFTER_SPOOL_BOUND_S = 1800.0
+
+
+def harvest_after_spool(spool, ended_at_ms, now_ms, bound_s: float = HARVEST_AFTER_SPOOL_BOUND_S):
+    """May the harvest start yet? Returns `(ready, why, after_spool)`. PURE.
+
+    `spool` is the spool loop's own mailbox, or None before that loop ever finishes a pull: a mapping
+    with `done_ms`, the wall stamp of a finished pull, and `row`, the ledger row it committed.
+    `after_spool` is that row, and it reads `null` on every path that followed no row — never a row
+    this function invented (§∅).
+
+    THE ORDER IS THE REQUIREMENT, and not the identity of the edge. The spool's trigger and the
+    harvest's trigger are two detectors today (residue
+    `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`), so their stamps for ONE therapy end
+    differ by up to a poll interval. A pull that FINISHED after this end therefore answers it, and a
+    pull that finished before it belongs to an earlier night.
+
+    Four outcomes, and three of them let the card read:
+      · a pull finished at or after the end → ready, with its row;
+      · the bound expired → ready, `spool_incomplete_at_harvest`, no row;
+      · a stamp will not parse → ready, because an order nobody can decide must not starve the card;
+      · otherwise → wait, and the caller asks again on its next tick."""
+    try:
+        held = (float(now_ms) - float(ended_at_ms)) / 1000.0
+    except (TypeError, ValueError):
+        return True, "unusable timestamps; the chain cannot order the two pulls", None
+    done_ms = (spool or {}).get("done_ms")
+    if done_ms is not None:
+        try:
+            after = (float(done_ms) - float(ended_at_ms)) / 1000.0
+        except (TypeError, ValueError):
+            after = None
+        if after is not None and after >= 0:
+            return True, f"the spool finished {after:.0f}s after the therapy end", (spool or {}).get("row")
+    if held >= float(bound_s):
+        return True, f"spool_incomplete_at_harvest: {held:.0f}s of {float(bound_s):.0f}s", None
+    return False, f"the spool has not committed; {held:.0f}s of {float(bound_s):.0f}s", None
 
 
 # ── boot-time catch-up ─────────────────────────────────────────────────────────────────────────
