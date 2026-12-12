@@ -292,11 +292,11 @@ ALLOW_FUNCS = {
     # header warns about, so removing it is a MANUAL step at wiring time, not something the scan
     # reminds you to do. If you wire something, delete its line in the same commit.
     #
-    # `last_committed_cursor` STAYS, and the reason it stays has changed — the old note predicted "the
-    # wiring consume[s]" it, and the wiring does not: `sync_spool` derives its own cursor from the
-    # ledger (`rows[-1]["committed_cursor"] if rows else epoch_start`), so a caller never asks. It is
-    # the restart authority G4/P5 reads, and remains standalone until P5.
-    "last_committed_cursor": "cpap_spool P4 — the restart authority P5 reads; NOT consumed by the Do-3 daemon wiring, which lets sync_spool derive the cursor from the ledger itself",
+    # `last_committed_cursor` CAME OUT (WU9 step 2, 2026-12-12). The old note predicted that the Do-3
+    # wiring would consume it and it did not: `sync_spool` derives its own cursor from the ledger
+    # (`rows[-1]["committed_cursor"] if rows else epoch_start`), so no caller asked. The harvest chain
+    # asks: `capture._cpap_spool_loop` records the committed address in `_CPAP_SPOOL_DONE["row"]`, so
+    # the restart authority now has a daemon-path caller and needs no suppression.
     # ── SURFACED BY THE TOKENIZE FIX (2026-08-27), not newly written ───────────────────────────────
     # Each was ALREADY uncalled; the usage scan simply could not see it, because a mention of the name
     # in a comment or docstring counted as a call. They are suppressed here rather than wired or

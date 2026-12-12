@@ -13297,6 +13297,10 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     max_run = float(ccfg.get("max_run_sec", 5400))
     timeout = float(ccfg.get("timeout_sec", 20))
     retries = int(ccfg.get("retries", 5))
+    # WU9 step 2, and it ships FALSE. Brief section 11 keeps the arming of the chain with the owner on
+    # the first morning, because an armed chain delays a card read by up to the 30-minute bound. With
+    # the knob off this loop behaves exactly as it did.
+    after_spool_chain = bool(ccfg.get("harvest_after_spool"))
 
     # `wifi_iface` is PUBLISHED because the harvest's interface is otherwise unobservable from
     # outside the process, and `capture.py` reads config exactly once at startup — so the file on
@@ -13305,6 +13309,13 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     # straight over that. This makes the effective value assertable (AX210 install, 2026-08-30).
     STATUS["cpap"] = {"enabled": True, "state": "idle", "at_hour": at_hour, "dest": dest, "wifi_iface": wifi_iface}
     log.info("cpap: harvest enabled — daily at %02d:00 into %s (only while nothing is streaming)", at_hour, dest)
+    # PUBLISHED for the same reason as `wifi_iface` above: the file on disk is not evidence of what
+    # this daemon runs, and an unobservable chain is one nobody can tell from a late card read.
+    STATUS["cpap"]["after_spool_chain"] = after_spool_chain
+    log.info(
+        "cpap: the therapy-end chain reads %s",
+        "ARMED — the card follows the spool commit" if after_spool_chain else "off (the card reads on its own edge)",
+    )
 
     def _st(**kv):
         STATUS.setdefault("cpap", {}).update(kv)
@@ -13343,6 +13354,7 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
             # The callee never raises (`on_harvest_complete` swallows its own errors) and
             # `_fire` guards regardless: a reporter must not change a harvest's outcome.
             on_complete=lambda res: _cpap_harvest_complete(res, cfg, root, dest),
+            after_spool_chain=after_spool_chain,
         )
     finally:
         # Whatever ends this task — shutdown, cancellation, an escaping error — the card is released.
@@ -13561,6 +13573,7 @@ async def _cpap_loop(
     end_debounce_s,
     on_complete=None,
     require_mount: bool = False,
+    after_spool_chain: bool = False,
 ):
     """The daily loop, split out so `cpap_poller` can wrap it in a teardown-guaranteeing `finally`."""
     import cpap_harvest
@@ -13688,6 +13701,26 @@ async def _cpap_loop(
             job = _cpap_defer_job(root, job, "streaming: " + ", ".join(busy[:3]))
             _st(state="waiting", detail="streaming: " + ", ".join(busy[:3]))
             continue
+        if after_spool_chain and job is not None and job.get("therapy_end_ms") is not None:
+            # WU9 step 2: spool first, card second, never together — both ride 2.4 GHz on one box. A
+            # WINDOW job carries no therapy end, so the backup harvest never waits on a spool.
+            ready, why_chain, after_spool = cpap_live.harvest_after_spool(
+                _CPAP_SPOOL_DONE, job["therapy_end_ms"], _time.time() * 1000.0
+            )
+            if not ready:
+                # Deferred, not dropped, exactly like the two interlocks above: the job stays on disk
+                # and the next tick asks again.
+                job = _cpap_defer_job(root, job, why_chain)
+                _st(state="waiting", detail=why_chain)
+                continue
+            if after_spool is None:
+                # The bound expired, or the pull committed no round. The card reads anyway, and the
+                # journal names the absence: a stalled spool must not hold the card, and the spool
+                # keeps its own window as the backup.
+                log.info("[HARVEST] spool_incomplete_at_harvest id=%s — %s", job["job_id"], why_chain)
+            job = cpap_job.note_after_spool(job, after_spool)
+            _cpap_write_job(root, job)
+            log.info("[HARVEST] AFTER_SPOOL id=%s row=%s — %s", job["job_id"], after_spool, why_chain)
 
         # The WINDOW's start date, not today's (CAPTURE-HOST-DEEP-AUDIT §E4): for a window that wraps
         # midnight these differ, and stamping today would leave `due_now` still asking about yesterday
@@ -16098,6 +16131,12 @@ def _maybe_start_as11_shadow(
 # `_cpap_autostart_loop`, read and cleared by `_cpap_spool_loop`. A false start never writes it.
 _CPAP_THERAPY_END: dict[str, Any] = {"mono": None}
 
+# WU9 step 2. Written by `_cpap_spool_loop` when a pull FINISHES, read by `_cpap_loop` to order the
+# card read after it. `done_ms` is a WALL stamp, because the harvest orders it against a therapy end,
+# which is wall too; the therapy mailbox above is monotonic because its own loop compares elapsed
+# seconds. A pull that committed no round names NO row (§∅).
+_CPAP_SPOOL_DONE: dict[str, Any] = {"done_ms": None, "row": None}
+
 
 def _post_therapy_pull_due(end_mono, after_s, now_mono, therapy) -> bool:
     """Is the post-therapy spool pull due? PURE.
@@ -16156,6 +16195,7 @@ async def _cpap_spool_loop(
     Every collaborator is injected so the schedule is testable with no clock, no radio and no sleep."""
     import as11_link_guard
     import cpap_harvest
+    import cpap_spool
     import cpap_spool_caller
     import spool_marker
 
@@ -16282,6 +16322,20 @@ async def _cpap_spool_loop(
                 len(summary.get("spool_types") or summary["failed_types"]),
                 "; ".join(f"{p['spool_type']}: {p['error']}" for p in summary.get("passes", ()) if "error" in p),
             )
+        # WU9 step 2: the only record of a finished pull that the harvest loop can read. The ledger
+        # holds the restart authority, so the row's address comes from `last_committed_cursor` and
+        # never from `summary["cursor"]`, which is the address this pass last ASKED for. A pull that
+        # committed no round names no row, because a harvest did not follow one (§∅).
+        _CPAP_SPOOL_DONE["done_ms"] = _time.time() * 1000.0
+        _CPAP_SPOOL_DONE["row"] = (
+            {
+                "spool_type": types[0],
+                "committed_cursor": cpap_spool.last_committed_cursor(root, types[0]),
+                "rounds_committed": summary["rounds_committed"],
+            }
+            if summary.get("rounds_committed")
+            else None
+        )
         if window_due:
             # Only the window path consumes a DAY; the post-therapy path consumes its trigger and
             # leaves `last_run_date` alone, so there is nothing to record for it.
