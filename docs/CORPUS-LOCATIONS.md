@@ -170,6 +170,28 @@ PPG-derived beats and HRV, motion and sleep-wake logic, and the PPG-vs-ECG timin
 people's bodies — not our devices' BLE timing, which still needs these sensors worn by more people.
 The owner's NSRR ruling carries over: aggregate derived values only, never corpus bytes in the repo.
 
+**THE RESTRICTED COHORTS ARE ON THE TrueNAS TOO (from 2026-10-19) — `/mnt/nas/nsrr/<cohort>/`.**
+A second data-use agreement (approved 2026-10-19) covers four more sleep cohorts. This file named
+none of them. Measured 2026-12-12 on rig, by folder listing and `df` only:
+
+| path | holds | rule |
+|---|---|---|
+| `/mnt/nas/nsrr/mesa/`, `cfs/`, `mros/`, `stages/` | the four cohorts of the second agreement: signal files, annotation files and the cohort tables | data-use gate. `cfs/` is non-commercial: no value derived from it ships |
+| `/mnt/nas/nsrr/shhs/` | the second-visit files of the first cohort, with their id list | data-use gate |
+| `/mnt/synology/nsrr-shhs1/shhs/polysomnography/edfs/shhs1/` | the first-visit signal files, 5,136 files. **This is the only complete copy of them**: the lab cache holds derived sidecars, not the signals | data-use gate |
+| `/mnt/nas/nsrr/open-datasets/` | 37 dataset folders now, not the five of 2026-09-26. Its `README.md` is the list, with licence and citation per set | attribution only, per set |
+
+The export `/mnt/nas/nsrr` read 11 T, 4.8 T used and 5.7 T free on 2026-12-12. Sizes stated when the
+agreement was approved, not measured again: 413 GB, 161 GB, 1,297 GB and 857 GB for the four cohorts.
+The rule for every gated row is the owner's: aggregate derived values only, never the bytes and never
+a record name in the repo. Some of these cohorts are held back as blind test sets for the staging
+work, so a session reads their label folders only when its brief says it may.
+
+⚠️ **`find -newer` does not find what `rsync -a` wrote.** On 2026-10-18 the archive pull filled
+`/srv/data`, and a search by modification time found no new file, because `rsync -a` keeps the source
+times. `find -newerct` (inode change time) found the writer at once. Use it when a disk fills and
+nothing looks new.
+
 **TrueNAS exports are rig-only** (`hosts: [192.168.0.57]`), rw, `mapall_user/group = truenas_admin`
 so NFS writes and vigil's ssh pushes share one owner. NFS was enabled 2026-09-20 on the owner's
 instruction; before that the host answered ping and SMB but **111 and 2049 were closed**, which is
