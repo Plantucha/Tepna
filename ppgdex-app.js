@@ -1084,6 +1084,14 @@ import { PPGUI } from './ppgdex-render.js';
       v.nDeviceContactZero
         ? `<div class="q-note"><b>Contact bit — device arm only.</b> The device reported no skin contact on ${v.nDeviceContactZero} row${v.nDeviceContactZero === 1 ? '' : 's'}, and those left the firmware column. The self column keeps every beat the waveform found: <span class="dim">the device rows carry the host's arrival stamps, so they place no span on this recording's beat axis (<code>${v.selfContactFilterReason || 'device-stamps-are-host-arrivals-off-the-beat-axis'}</code>).</span></div>`
         : ''
+    }${
+      /* ∅ AND THE ROWS WITH NO READING AT ALL SAY SO (Shrike ABS-gate 935 S2). The note above fires
+         on the `0` cells alone, so a file whose contact column the writer left empty read as a worn
+         night: no count, no sentence, a clean device arm. The rows stay in the comparison, and this
+         names the filter's own population so the reader can see what it examined. */
+      v.nDeviceContactAbsent
+        ? `<div class="q-note"><b>Contact bit — ${v.nDeviceContactRead ? 'read on part of the night' : 'never read'}.</b> ${v.nDeviceContactAbsent} device row${v.nDeviceContactAbsent === 1 ? '' : 's'} carried no contact reading, and ${v.nDeviceContactRead} carried one. Those rows stay in the firmware column, because an absent bit accuses nothing. <span class="dim">${v.nDeviceContactRead ? 'The contact count above therefore covers part of the night only.' : 'The contact filter examined nothing on this file, so a clean device arm here is unmeasured rather than confirmed.'}</span></div>`
+        : ''
     }${stabilityBlock(v)}`;
     }
     /* APPENDED OUTSIDE the branches above, deliberately. The device's beat markers are in the PPG file
@@ -1424,7 +1432,11 @@ import { PPGUI } from './ppgdex-render.js';
        its own series rather than reading the export envelope, so it calls the cross module's census
        over the same list. An absent census prints nothing: a claim about the clock needs a
        measurement of the clock. */
-    const _tc = window.PPGCross && window.PPGCross.timingCensus ? window.PPGCross.timingCensus(list) : null;
+    /* 🔴 F1 (Shrike ABS-gate 935) · THE CENSUS READS THE FITTED LIST, not every session. The slope
+       above fits `weightedList`, and a census over `list` counted sessions the fit never saw, while
+       the sentence below attributes the refusal to the slope. The caption names the sessions that
+       left the weighted fit separately, so the two counts no longer overlap. */
+    const _tc = window.PPGCross && window.PPGCross.timingCensus ? window.PPGCross.timingCensus(weightedList) : null;
     const _tcRefused =
       _tc && _tc.axisRefused
         ? ` · <b>${_tc.axisRefused} of ${_tc.items}</b> sessions carry a host axis that refused, so the slope is unqualified for them (${_tc.refusedDates.filter(Boolean).join(', ') || 'no date was readable'})`
