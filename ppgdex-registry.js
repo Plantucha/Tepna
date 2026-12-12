@@ -511,6 +511,20 @@
       evidence: 'emerging',
       cite: 'HF power (Lomb–Scargle, PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013) · calibration corrected 2026-07-19 (§3.1)'
     },
+    /* MET-2 (owner order 2026-12-12, board #15054) · the respiration rate this node already exported
+       at `hrv.frequency.respRate` with no registry id, so no consumer could badge it. `experimental`:
+       the estimator is the HF peak of the pulse-interval spectrum, the same method as ECGDex's
+       `respRate`, and no run has held it against a flow or belt reference on any PPG site. `neutral`:
+       a breathing rate has no better direction. A null names its cause in `respRateReason`. */
+    respRate: {
+      label: 'Resp Rate',
+      emittedAt: 'hrv.frequency.respRate',
+      unit: 'br/min',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Respiration rate as the HF peak of the whole-record pulse-interval spectrum (RSA, Lomb–Scargle) — same method as ECGDex respRate; not measured against a flow or belt reference on any PPG site'
+    },
     /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
        validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
        no severity or direction statement is in scope (brief §3). */
@@ -667,6 +681,9 @@
     hf: 'hf',
     'lf/hf': 'lfhf',
     lfhf: 'lfhf',
+    'resp rate': 'respRate',
+    'respiration rate': 'respRate',
+    'respiratory rate': 'respRate',
     'lf n.u.': 'lfnu',
     'amplitude lf%': 'pavLfPct',
     'amplitude hf%': 'pavHfPct',

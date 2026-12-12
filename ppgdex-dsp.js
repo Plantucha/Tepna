@@ -5336,7 +5336,11 @@
          `summary.respRateBrpm = _hf.respRate` branch picks PpgDex up with no consumer change — link 3
          was already in place and had nothing to read. null when the HF band held no bin at all. */
       respRate: _hfOK && hfPeakF != null ? r2(hfPeakF * 60) : null,
-      respRateMethod: _hfOK && hfPeakF != null ? 'RSA (HF-peak of RR spectrum)' : null
+      respRateMethod: _hfOK && hfPeakF != null ? 'RSA (HF-peak of RR spectrum)' : null,
+      /* MET-2 · AN ABSENT RATE NAMES ITS CAUSE (§∅). Three arms reach a null here: the HF band refused
+         on span, the series held no power above the variance floor, or no HF bin held any power. The
+         key rides only beside a null, so every export with a rate keeps its bytes. */
+      ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : 'no-hf-peak' })
     };
   }
   /* ── #2 treatment (2): the sequence-structure metrics SEGMENT, they do not splice ────────────────
@@ -11046,9 +11050,15 @@
                WHOLE-RECORD deliberately, not the epoch median: respiration is being reported as ONE
                number for the recording, and `fq` is the whole-record spectrum — the same scale ECGDex
                reports its `respRate` on, which is what makes the two comparable in the fusion. The
-               epoch-scale values stay available per-epoch in `timeseries.epochs[].respRate`. */
+               epoch-scale values stay available per-epoch in `timeseries.epochs[].respRate`.
+               🔴 CORRECTED 2026-12-12 (MET-2) — they do not. The `timeseries.epochs` projection below
+               is a whitelist and names no `respRate`, so the epoch rate never leaves the node. The
+               whole-record key here is the only rate this export carries. */
             respRate: nz(fq.respRate),
             respRateMethod: fq && fq.respRate != null ? 'RSA (HF-peak of RR spectrum)' : null,
+            /* MET-2 · the cause beside a null rate. `r.freq` is null when `lombScargle` refused under 8
+               kept intervals, so the record had no spectrum to take a peak from. */
+            ...(fq.respRate == null ? { respRateReason: r.freq ? fq.respRateReason || null : 'fewer-than-8-intervals' } : {}),
             /* F1 · THE SUPPORT BEHIND THE WHOLE-RECORD RATE. `spanSec` runs first beat to last, so a
                night whose beats stop for an hour published that hour as support. The covered span and
                the largest beatless stretch travel beside the rate, which keeps its value because
