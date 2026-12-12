@@ -497,3 +497,100 @@ def test_the_round_size_and_the_byte_budget_reach_their_own_collaborators():
     assert seen["round"] == {"max_spool_size": 262144}
     assert seen["sync"]["max_bytes"] == 500000
     assert "max_spool_size" not in seen["sync"]
+
+
+# ── WU8 · the measurement the journal must carry ─────────────────────────────
+
+
+class _Clock:
+    """A scripted monotonic clock: each call takes the next value. PURE and exact.
+
+    A real clock makes a duration assertion a race. The cycle reads the clock twice for each pass, so
+    a two-type pull takes four values."""
+
+    def __init__(self, values):
+        self.values = list(values)
+
+    def __call__(self):
+        return self.values.pop(0)
+
+
+async def _sync_counted(_pull_round, _root, **kw):
+    return {
+        "rounds_committed": 2,
+        "bytes": 180000,
+        "cursor": kw["epoch_start"],
+        "stopped": "no-more-data",
+        "failure": None,
+    }
+
+
+def test_a_one_type_pull_stamps_its_own_wall_seconds():
+    # Brief 8.2 asks for wall seconds. The one-type shape keeps its discriminator: no `passes` and no
+    # `cursors` key, so a reader still tells the two pull shapes apart by absence.
+    out = _run(_cycle(_Link(), sync=_sync_counted, mono=_Clock([10.0, 12.5])))
+    assert out["elapsed_s"] == 2.5
+    assert "passes" not in out and "cursors" not in out
+
+
+def test_every_pass_of_a_many_type_pull_carries_its_seconds_and_the_total_sums_them():
+    out = _run(
+        _cycle(
+            _Link(),
+            spool_type=["Summary", "Leak0p5Hz"],
+            sync=_sync_counted,
+            mono=_Clock([0.0, 1.5, 1.5, 4.0]),
+        )
+    )
+    assert [p["elapsed_s"] for p in out["passes"]] == [1.5, 2.5]
+    assert out["elapsed_s"] == 4.0
+    assert out["bytes"] == 360000 and out["rounds_committed"] == 4
+
+
+def test_a_failed_pass_keeps_the_seconds_it_spent_on_the_link():
+    # A type that burned the link and gave nothing sizes the next night as much as one that gave
+    # bytes, so the stamp lands on the error path too.
+    async def _sync(_pull_round, _root, **kw):
+        if kw["spool_type"] == "Leak0p5Hz":
+            raise RuntimeError("device refused the type")
+        return {"rounds_committed": 1, "bytes": 7, "cursor": "c", "stopped": None, "failure": None}
+
+    out = _run(
+        _cycle(
+            _Link(),
+            spool_type=["Summary", "Leak0p5Hz"],
+            sync=_sync,
+            mono=_Clock([0.0, 2.0, 2.0, 92.0]),
+        )
+    )
+    assert out["failed_types"] == ["Leak0p5Hz"]
+    assert [p["elapsed_s"] for p in out["passes"]] == [2.0, 90.0]
+    assert out["elapsed_s"] == 92.0
+
+
+def test_the_journal_string_names_bytes_rounds_and_seconds_for_each_selector():
+    summary = {
+        "passes": [
+            {"spool_type": "Summary", "elapsed_s": 2.0, "summary": {"bytes": 7, "rounds_committed": 1}},
+            {"spool_type": "Leak0p5Hz", "elapsed_s": 90.04, "error": "RuntimeError: refused"},
+        ]
+    }
+    assert C.pass_measurements(summary) == "Summary=7B/1r/2.0s, Leak0p5Hz=failed/90.0s"
+
+
+def test_a_one_type_summary_reads_as_an_empty_measurement_string():
+    # `sync_spool`'s own summary carries no `passes`, so the caller logs no per-type line at all.
+    assert C.pass_measurements({"rounds_committed": 1, "bytes": 7}) == ""
+
+
+def test_an_unstamped_pass_reads_its_absences_and_never_a_zero():
+    # A hand-built aggregate, which is what a reader or an older caller hands this helper. A `0B` or a
+    # `0.0s` here would read as a pull that gave nothing in no time, and an index on the absent key
+    # would raise inside a log call and kill the spool loop task.
+    summary = {
+        "passes": [
+            {"spool_type": "A", "summary": {"cursor": "c-A"}},
+            {"spool_type": "B", "error": "RuntimeError: link went away"},
+        ]
+    }
+    assert C.pass_measurements(summary) == "A=?B/?r/?s, B=failed/?s"

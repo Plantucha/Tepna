@@ -218,8 +218,39 @@ def _merge_passes(types: tuple[str, ...], passes: list[dict]) -> dict:
         "spool_types": list(types),
         "cursors": {p["spool_type"]: p.get("summary", {}).get("cursor") for p in passes},
         "failed_types": [p["spool_type"] for p in passes if "error" in p],
+        # Indexed, like the counters above: `spool_pull_cycle` stamps every pass it appends, so a
+        # pass with no duration is a caller that built the list by hand and not a zero-second pull.
+        "elapsed_s": round(sum(p["elapsed_s"] for p in passes), 3),
         "passes": passes,
     }
+
+
+def pass_measurements(summary: dict) -> str:
+    """The WU8 measurement of a many-type pull, as one journal string. PURE.
+
+    Brief section 8.2 asks for bytes per night per selector, rounds and wall seconds, and the journal
+    is where a reader takes them. Each selector reads `<type>=<bytes>B/<rounds>r/<seconds>s`.
+
+    A failed pass holds no counters, so it reads `failed` and keeps its seconds — a type that burned
+    90 s and gave nothing sizes the next night as much as one that gave bytes. A one-type pull returns
+    `sync_spool`'s own summary with no `passes` key, so it reads as an empty string and the caller
+    logs nothing."""
+    out: list[str] = []
+    for p in summary.get("passes") or ():
+        # Every counter reads by PRESENCE and writes its absence as `?`, never as 0 (§∅). Two reasons,
+        # and the second is the load-bearing one: a zero would read as a pull that gave nothing, and an
+        # index on an absent key would raise INSIDE a log call and kill the spool loop task.
+        secs = p.get("elapsed_s")
+        got = (p.get("summary") or {}).get("bytes")
+        rounds = (p.get("summary") or {}).get("rounds_committed")
+        dur = "?s" if secs is None else f"{secs:.1f}s"
+        if "summary" not in p:
+            out.append(f"{p['spool_type']}=failed/{dur}")
+            continue
+        size = "?B" if got is None else f"{got}B"
+        rnd = "?r" if rounds is None else f"{rounds}r"
+        out.append(f"{p['spool_type']}={size}/{rnd}/{dur}")
+    return ", ".join(out)
 
 
 async def spool_pull_cycle(
@@ -239,6 +270,7 @@ async def spool_pull_cycle(
     sync=None,
     pull_round=None,
     on_transition=None,
+    mono=None,
 ):
     """ONE short-connect transactional sync pass → `sync_spool`'s summary dict.
 
@@ -262,6 +294,10 @@ async def spool_pull_cycle(
     cipher_factory = cipher_factory or as11_cipher.make_cipher
     sync = sync or cpap_spool.sync_spool
     pull_round = pull_round or as11_pull.pull_spool_round
+    if mono is None:
+        import time
+
+        mono = time.monotonic
 
     # BEFORE the radio: a config error must refuse without opening the link (WU2).
     types = spool_type_list(spool_type)
@@ -294,9 +330,15 @@ async def spool_pull_cycle(
             # The one-type path keeps its behaviour EXACTLY: `sync_spool`'s own summary, and a
             # failure that propagates to the daemon loop. That propagation is what gives a busy
             # link its day back (`_cpap_spool_loop`'s LinkBusy arm, the 2026-10-13 scar).
-            return await _one(types[0])
+            # `elapsed_s` ADDS a key and removes none, so every reader of that shape keeps working,
+            # and a raise still propagates with no stamp — an unfinished pass has no duration (§∅).
+            t0 = mono()
+            one = await _one(types[0])
+            one["elapsed_s"] = round(mono() - t0, 3)
+            return one
         passes: list[dict] = []
         for stype in types:
+            t0 = mono()
             try:
                 passes.append({"spool_type": stype, "summary": await _one(stype)})
             except Exception as exc:  # noqa: BLE001 — isolation is the point; classified into the summary
@@ -304,6 +346,10 @@ async def spool_pull_cycle(
                 # be attempted after type 2 fails. The link is already open, so the next type costs
                 # no reconnect, and each type's cursor is its own transaction.
                 passes.append({"spool_type": stype, "error": f"{type(exc).__name__}: {exc}"})
+            # A failed pass spent real seconds on the link, so it carries them too. Brief section 8.2
+            # wants wall seconds per selector, and a type that burned 90 s and gave nothing is the
+            # reading that sizes the next night.
+            passes[-1]["elapsed_s"] = round(mono() - t0, 3)
         return _merge_passes(types, passes)
     finally:
         if disconnect is not None:
