@@ -475,6 +475,11 @@ def test_an_UNREADABLE_period_falls_back_to_the_legacy_one_and_never_to_this_bui
     assert loss_audit.stack_bar_ms({}) == 200.0, "an absent field is the same older build"
     assert loss_audit.stack_bar_ms({"interval_ms": 25.0}) == 50.0
     assert loss_audit.stack_bar_ms({"interval_ms": 10}) == 20.0, "an int period reads too"
+    # THE GUARD READS ZERO, never a round number near it. A bar of 2 ms is useless to an operator and
+    # it is still the honest bar for a row that declares a 1 ms period, so the fallback must not eat a
+    # period the sampler could really keep.
+    assert loss_audit.stack_bar_ms({"interval_ms": 1.0}) == 2.0, "1 ms is a period, not an absence"
+    assert loss_audit.stack_bar_ms({"interval_ms": 0.5}) == 1.0, "a sub-millisecond period reads too"
 
 
 def test_a_night_whose_rows_are_ALL_UNGRADED_names_no_bar_at_all(tmp_path):

@@ -63,6 +63,16 @@ BEAT_INTERVAL_S = 0.05
 FAULT_EVERY = 4
 
 
+def period_ms(interval_s) -> float:
+    """One conversion for the period a row declares, to three decimals of a millisecond.
+
+    ⚠️ BOTH CASTS CARRY THEIR OWN WEIGHT. A config file hands its numbers over as strings, so `float`
+    keeps a row from stating a period that no consumer can subtract. And 0.05 times 1000 is
+    50.00000000000001 in binary floating point, so the round keeps a row from stating a period no build
+    ever kept. Three decimals hold a microsecond, which is finer than any cadence a thread can keep."""
+    return round(float(interval_s) * 1000.0, 3)
+
+
 class LoopBeat:
     """The loop's own pulse, written by a task ON the loop and read by the watchdog thread.
 
@@ -253,7 +263,7 @@ class StallSampler:
         #: The cadence the ROWS declare, in ms. `run` overwrites it with the interval it really sleeps,
         #: so a row never states a period the thread did not keep. A consumer grades a stack's lateness
         #: against this field, never against its own build's constant.
-        self.interval_ms = round(float(interval_s) * 1000.0, 3)
+        self.interval_ms = period_ms(interval_s)
         #: Ticks per counter read, never below 1: a 0 here would divide the cadence by nothing and the
         #: watch must survive a bad config rather than take the capture down with it.
         self.fault_every = max(1, int(fault_every))
@@ -276,14 +286,16 @@ class StallSampler:
         # the tick period can fall to 25 ms without paying for two `/proc` files 40 times a second. An
         # over-bar tick and an open episode read anyway, because those two readings are the episode's own
         # brackets. A skipped tick consumes neither value: only the opening and the closing tick do.
-        if over or self._open is not None or self._fault_due <= 0:
-            faults = self._faults()
-            prev, self._prev = self._prev, faults
-            self._fault_due = self.fault_every - 1
-        else:
+        if not (over or self._open is not None or self._fault_due <= 0):
+            # A SKIPPED TICK LEAVES HERE, and it leaves with no value of its own. The two branches that
+            # read `faults` both sit under an over-bar tick or an open episode, so a skipped tick used
+            # to assign two names that nothing below could reach. A dead assignment is unkillable
+            # ground: no test can tell `None` from any other value nobody reads.
             self._fault_due -= 1
-            faults = None
-            prev = None
+            return None
+        faults = self._faults()
+        prev, self._prev = self._prev, faults
+        self._fault_due = self.fault_every - 1
         if over:
             if self._open is None:
                 self._open = {
@@ -365,7 +377,7 @@ class StallSampler:
         counter the caller logs rather than an internal."""
         # The rows declare what the thread KEEPS, not what the module declares: a caller that states its
         # own interval here must not leave the rows claiming the default.
-        self.interval_ms = round(float(interval_s) * 1000.0, 3)
+        self.interval_ms = period_ms(interval_s)
         while not stop():
             try:
                 row = self.tick(now(), heartbeat())

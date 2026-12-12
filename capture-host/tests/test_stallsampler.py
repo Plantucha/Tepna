@@ -589,6 +589,23 @@ def _counting_faults():
     return calls, read
 
 
+def test_the_PERIOD_takes_A_CONFIG_STRING_the_way_the_threshold_does():
+    """`threshold_ms` reads through `float` for this reason: a value out of a config file arrives as a
+    string, and a row that then stated a string period would break every consumer that subtracts it."""
+    s = _s(interval_s="0.025", fault_every="4")
+    assert (s.interval_ms, s.fault_every) == (25.0, 4), (s.interval_ms, s.fault_every)
+    assert _s(fault_every=4.9).fault_every == 4, "a count is whole ticks, never a fraction of one"
+
+
+def test_the_ROWS_PERIOD_HOLDS_A_MICROSECOND_and_carries_no_float_noise():
+    """0.05 s times 1000 is 50.00000000000001 in binary floating point, and a row stating that reads as
+    a period no build ever kept. Three decimals of a millisecond is the contract, so a thousandth of a
+    millisecond survives the conversion and the noise does not."""
+    assert ss.period_ms(0.05) == 50.0, ss.period_ms(0.05)
+    assert ss.period_ms(1.0 / 3000.0) == 0.333, "a microsecond reads; the digits past it do not"
+    assert _s(interval_s=0.05).interval_ms == 50.0
+
+
 def test_the_ROW_STATES_THE_PERIOD_that_produced_it():
     """`samples` means nothing without the period. A consumer that grades a stack's lateness against
     its OWN build's cadence re-grades every older row the day the cadence moves, so the row carries
