@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "b93f0bd89f78"
+      "pulsedex-dsp.js": "11e4f4ede09d"
     }
   },
   "yield": {
@@ -788,11 +788,18 @@
       "old": "47d803856f40",
       "new": "26b5291863fa",
       "reason": "DXO-1: computeODIMeanBaseline adds the mean-baseline ODI-3 and ODI-4 beside the headline, as a new night key and a new export field. No existing detector output reads it. THE COUNTS DID NOT CHANGE: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, which is the yield this pin already held."
+    },
+    {
+      "date": "2026-12-12",
+      "file": "pulsedex-dsp.js",
+      "old": "b93f0bd89f78",
+      "new": "11e4f4ede09d",
+      "reason": "MET-8a: pdComputeResult adds pnn20, sdsd and sd2Base as new result keys and new export fields. No detector output that the cohort reads changes. THE COUNTS DID NOT CHANGE: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates from 18291 seeds, target FILLED, which is the yield this pin already held."
     }
   ],
-  "measuredAt": "2026-12-08T02:27:44.890Z",
+  "measuredAt": "2026-12-12T23:05:41.293Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "bf15fc4b5"
+    "commit": "2179c6788"
   }
 }

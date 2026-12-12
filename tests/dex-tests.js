@@ -160275,6 +160275,97 @@
         ) === null
       );
     });
+    /* MET-8a — pNN20, SDSD and the SD2 base, on ECGDex and PulseDex. Every figure here is synthetic.
+       pNN20 takes the pNN50 pair population with a 20 ms threshold, so a pair across a removed member
+       leaves the numerator and the denominator, and no measured pair is null, never 0. SDSD is the
+       spread SD1 is built from, and it refuses on the same refusal. `sd2Base` names the series the
+       SD2's SDNN reads, because a tool that interpolates across removed spans reads a higher SD2 on
+       the same record. It is null when SD2 is null. */
+    group('ECGDex + PulseDex MET-8a — pNN20, SDSD and the series SD2 is drawn over', 'ecgdex-dsp · pulsedex-dsp · node-export · met-8 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      T.ok('ECGDSP exposes pnn20', !!(E && typeof E.pnn20 === 'function'), E ? typeof E.pnn20 : 'no ECGDSP');
+      T.ok('PulseDex._bare exposes pnn20', !!(P && typeof P.pnn20 === 'function'), P ? typeof P.pnn20 : 'no PulseDex');
+      var pair = [1000, 1030, 1010, 1015, 1060]; // differences 30, 20, 5, 45
+      [
+        ['ECGDex', E && E.pnn20],
+        ['PulseDex', P && P.pnn20]
+      ].forEach(function (row) {
+        var f =
+          typeof row[1] === 'function'
+            ? row[1]
+            : function () {
+                return 'absent';
+              };
+        T.eq(row[0] + ' · two of four differences exceed 20 ms', f(pair), 50);
+        T.eq(row[0] + ' · a difference of exactly 20 ms does not exceed 20 ms', f([1000, 1020, 1040]), 0);
+        T.eq(row[0] + ' · a skipped pair leaves the numerator and the denominator', +(+f(pair, [0, 1, 0, 0, 0])).toFixed(2), 33.33);
+        T.eq(row[0] + ' · a steady record is a measured 0', f([900, 905, 910, 915]), 0);
+        T.eq(row[0] + ' · one value has no pair, so the figure is null', f([900]), null);
+        T.eq(row[0] + ' · every pair skipped is null', f([900, 960, 1020], [0, 1, 1]), null);
+      });
+
+      var pg = E && typeof E.poincareGeo === 'function' ? E.poincareGeo([800, 820, 790, 830, 800]) : {};
+      T.eq('ECGDex poincareGeo · the return shape stays two keys, as the suite pins it', Object.keys(pg).join(','), 'sd1,sd2');
+      T.eq('ECGDex poincareGeo · SD1 · √2 is the sample SD of the differences', pg.sd1 == null ? null : +(pg.sd1 * Math.SQRT2).toFixed(2), 35.59);
+
+      if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var r = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261212 }));
+        T.ok('ECGDex analyze · pNN20 is measured', typeof r.pnn20 === 'number', String(r.pnn20));
+        T.ok('ECGDex analyze · pNN20 is not under pNN50 on the same pairs', r.pnn20 >= r.pnn50, r.pnn20 + ' against ' + r.pnn50);
+        T.ok('ECGDex analyze · SDSD = SD1 · √2 to the rounding', typeof r.sdsd === 'number' && Math.abs(r.sdsd - r.sd1 * Math.SQRT2) < 0.02, r.sdsd + ' against ' + r.sd1);
+        T.eq('ECGDex analyze · a short record draws SD2 over the whole gap-free record', r.sd2Base, 'whole-record-gaps-removed');
+        var sx = E.buildSummaryExport(r, {});
+        var sp = sx && sx.hrv && sx.hrv.poincare;
+        T.eq('ECGDex summary export · poincare carries SDSD', sp && sp.sdsd, r.sdsd);
+        T.eq('ECGDex summary export · poincare carries the SD2 base', sp && sp.sd2Base, 'whole-record-gaps-removed');
+        T.eq('ECGDex summary export · time carries pNN20 on the pNN50 basis', sx && sx.hrv && sx.hrv.time && sx.hrv.time.pnn20, r.dispPn20);
+        var nx = E.buildNodeExport(r, { rich: true });
+        var nt = JSON.stringify(nx).match(/"pnn20":(null|[0-9.]+)/);
+        T.eq('ECGDex node-export · pNN20 rides out on the pNN50 basis', nt ? (nt[1] === 'null' ? null : +nt[1]) : 'absent', r.dispPn20);
+      } else {
+        T.ok('ECGDSP.analyze and genSynthetic exposed', false, 'not exported in this lane');
+      }
+
+      if (P && typeof P.pdComputeResult === 'function') {
+        var rr = [];
+        var seed = 7;
+        for (var i = 0; i < 400; i++) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          rr.push(Math.round(950 + 45 * Math.sin(i * 0.7) + ((seed / 2147483648) * 30 - 15)));
+        }
+        var pr = P.pdComputeResult({ intervals: rr });
+        T.eq('PulseDex · pNN20 is the whole-record figure over the cleaned series', pr && pr.pnn20, +P.pnn20(rr).toFixed(1));
+        T.ok('PulseDex · SDSD = SD1 · √2 to the rounding', pr && typeof pr.sdsd === 'number' && Math.abs(pr.sdsd - pr.sd1 * Math.SQRT2) < 0.02, pr && pr.sdsd + ' against ' + pr.sd1);
+        T.eq('PulseDex · SD2 reads the whole cleaned record', pr && pr.sd2Base, 'whole-record-artifacts-replaced');
+        var px = P.pdBuildNodeExport(pr, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · time carries pNN20', px && px.hrv && px.hrv.time.pnn20, pr && pr.pnn20);
+        T.eq('PulseDex node-export · poincare carries SDSD', px && px.hrv && px.hrv.poincare.sdsd, pr && pr.sdsd);
+        T.eq('PulseDex node-export · poincare carries the SD2 base', px && px.hrv && px.hrv.poincare.sd2Base, 'whole-record-artifacts-replaced');
+
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          ts = [],
+          acc = t0;
+        for (var j = 0; j < rr.length; j++) {
+          if (j === 200) acc -= 90000;
+          ts.push(acc);
+          acc += rr[j];
+        }
+        var ps = P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
+        T.eq('PulseDex seam · the refusal is named', ps && ps.hrvReason, 'clock-seam');
+        T.eq('PulseDex seam · pNN20 refuses with pNN50', ps && ps.pnn20, null);
+        T.eq('PulseDex seam · SDSD refuses with SD1', ps && ps.sdsd, null);
+        T.eq('PulseDex seam · no SD2, so no SD2 base', ps && ps.sd2Base, null);
+        T.ok(
+          'ANTI-VACUITY · the clean twin of the seamed record measured all three',
+          pr && pr.pnn20 != null && pr.sdsd != null && pr.sd2Base != null,
+          JSON.stringify(pr && [pr.pnn20, pr.sdsd, pr.sd2Base])
+        );
+      } else {
+        T.ok('PulseDex._bare.pdComputeResult exposed', false, 'PulseDex not co-loaded in this runner');
+      }
+    });
+
     /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
        Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
        accepts a window of at least half real samples, and it replaces every absent sample inside

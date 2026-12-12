@@ -62,6 +62,7 @@
   "sdnn": 32.94,
   "rmssd": 43.29,
   "pnn50": 39,
+  "pnn20": 80.9,
   "pairs": 1799,
   "pairsStraddling": null,
   "pairsCorrected": 0,
@@ -107,6 +108,8 @@
   "psnsBal": 1780.531,
   "sd1": 30.62,
   "sd2": 35.1,
+  "sdsd": 43.3,
+  "sd2Base": "whole-record-artifacts-replaced",
   "lnrmssd": 3.768,
   "lfhf": 0.001
 }

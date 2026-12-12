@@ -119,6 +119,19 @@
        `_rmOrNull`, because `+null.toFixed(1)` throws and `+null` is 0. */
     return d ? (n / d) * 100 : null;
   };
+  /* MET-8a — pNN20, the share of successive NN differences over 20 ms (Mietus et al. 2002, Heart,
+     doi:10.1136/heart.88.4.378). The same pair population as `pnn50` above: `skip` removes a pair
+     from the numerator AND the denominator, and `d === 0` (no pair measured) is null, never 0. */
+  const pnn20 = (a, skip) => {
+    let n = 0,
+      d = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (skip && skip[i]) continue;
+      d++;
+      if (Math.abs(a[i] - a[i - 1]) > 20) n++;
+    }
+    return d ? (n / d) * 100 : null;
+  };
   /* `skip` as in `rmssd` and `pnn50` — NN50 is the COUNT its sibling percentage is built from, so a
      pair that left the pNN50 population must leave this one too. A gap-spanning interval differs from
      its neighbour by the whole dropout, so every cut pair scored here, and the count read high while
@@ -2237,6 +2250,7 @@
           // vlf/tp carried too (DEEP-AUDIT §10): the exported spectrum is the 5-min epoch median, and it
           // must report ALL FOUR bands on that one scale — see the spec block in analyze().
           pnn: _rmOrNull(pnn50(seg, segSkip), 1),
+          pnn20: _rmOrNull(pnn20(seg, segSkip), 1),
           lf: ls.lf,
           hf: ls.hf,
           vlf: ls.vlf,
@@ -4021,7 +4035,8 @@
     const meanRR = mean(_base),
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
       rm = rmssd(nn, _gapPair),
-      pn = pnn50(nn, _gapPair);
+      pn = pnn50(nn, _gapPair),
+      pn20 = pnn20(nn, _gapPair);
     const hr = +(60000 / meanRR).toFixed(1);
     // Duration = ACTIVE (beat-covered) time, not raw span. Stray beats detected in
     // noise hours after the strap comes off must NOT inflate duration or the tier.
@@ -4235,6 +4250,7 @@
       dispSd = +sdnn.toFixed(1),
       dispHr = hr,
       dispPn = _rmOrNull(pn, 1),
+      dispPn20 = _rmOrNull(pn20, 1),
       sdann = null,
       sdnnIdx = null;
     /* ∅ S1 (Tern batch 156) — THE LABEL IS PART OF THE NUMBER. The branch below publishes per-epoch
@@ -4259,6 +4275,8 @@
          only way the night's median stays a median of what was measured. */
       const _epPn = epochs.map((e) => e.pnn).filter((v) => v != null);
       dispPn = _epPn.length ? +median(_epPn).toFixed(1) : null;
+      const _epPn20 = epochs.map((e) => e.pnn20).filter((v) => v != null);
+      dispPn20 = _epPn20.length ? +median(_epPn20).toFixed(1) : null;
       sdann = +(/** @type {number} */ (std(epochs.map((e) => e.meanRR))).toFixed(1)); // epochs.length >= 3
       sdnnIdx = +mean(epochs.map((e) => e.sdnn)).toFixed(1);
     }
@@ -4435,7 +4453,16 @@
     /* `.toFixed` on a refusal would throw, and `+null` would silently become 0 — the fabrication
        re-entering one line after the guard that removed it. Carry the null through. */
     const sd1v = pg.sd1 == null ? null : +pg.sd1.toFixed(2),
-      sd2v = pg.sd2 == null ? null : +pg.sd2.toFixed(2);
+      sd2v = pg.sd2 == null ? null : +pg.sd2.toFixed(2),
+      /* MET-8a — SDSD from the SD1 above (SD1 = SDSD/√2), so it reads the same pairs and refuses with
+         it. The `poincareGeo` return shape stays as the suite pins it. */
+      sdsdv = pg.sd1 == null ? null : +(pg.sd1 * Math.SQRT2).toFixed(2);
+    /* MET-8a — THE SERIES SD2 IS DRAWN OVER TRAVELS WITH IT. SD2 = √(2·SDNN² − SD1²) reads the SDNN
+       of `base`, and here that base holds the NN intervals with every gap-spanning interval REMOVED,
+       never interpolated. A tool that interpolates across the same spans keeps their variance, so its
+       SD2 reads higher on the same record. The window is the representative 5-min epoch on a long
+       record and the whole record otherwise. */
+    const sd2Base = _pcRep ? 'representative-5min-gaps-removed' : 'whole-record-gaps-removed';
 
     prog(92, 'CVHR / apnea detection…');
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
@@ -4792,6 +4819,7 @@
          reads — was not. This brings the direct consumer up to the standard the export path kept. */
       rmssd: _zs(_rmOrNull(rm, 1)),
       pnn50: _zs(_rmOrNull(pn, 1)),
+      pnn20: _zs(_rmOrNull(pn20, 1)),
       nn50: _zs(nn50c(nn, _gapPair)),
       cv: _iv(+((sdnn / meanRR) * 100).toFixed(2)),
       /* ∅ EVERY ORDER STATISTIC HERE READS THE CUT TRAIN. `maxRR` over the raw `nn` published the
@@ -4813,11 +4841,14 @@
       dispSd: _dw(dispSd),
       dispHr: _dw(dispHr),
       dispPn: _zs(dispPn),
+      dispPn20: _zs(dispPn20),
       sdann,
       sdnnIdx,
       // poincaré
       sd1: _zs(sd1v),
       sd2: _zs(sd2v),
+      sdsd: _zs(sdsdv),
+      sd2Base: _zs(sd2v) == null ? null : sd2Base,
       /* `sd1v / (sd2v || 1)` is the same fabrication as `hfnu` below: with sd2v null the `|| 1`
          substitutes a denominator that was never measured, and `null / 1` is 0 in JS — so a
          refusal would have surfaced as a ratio of exactly 0.000. Both derived metrics refuse
@@ -6649,6 +6680,7 @@
           sdnn: r.dispSd,
           rmssd: r.dispRm,
           pnn50: r.dispPn,
+          pnn20: r.dispPn20 ?? null,
           nn50: r.nn50,
           cv: r.cv,
           minRR: r.minRR,
@@ -6676,6 +6708,8 @@
         poincare: {
           sd1: r.sd1,
           sd2: r.sd2,
+          sdsd: r.sdsd ?? null,
+          sd2Base: r.sd2Base ?? null,
           sd1sd2: r.sd1sd2,
           ellipseArea: r.ellArea,
           representativeWindow: r.poincareRep,
@@ -7242,6 +7276,7 @@
        empty successive-pair population or an epoch series whose rMSSD is null. Export-only — no call
        site changes. */
     pnn50,
+    pnn20,
     /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
        empty pair population. Both behaviours were reachable only through a full `analyze` run, which
        cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
@@ -10967,6 +11002,7 @@
           sdnn: nz(r.dispSd),
           rmssd: nz(r.dispRm),
           pnn50: nz(r.dispPn),
+          pnn20: nz(r.dispPn20),
           sdnnIndex: nz(r.sdnnIdx),
           wholeRecordHR: nz(r.hr),
           wholeRecordSDNN: nz(r.sdnn),

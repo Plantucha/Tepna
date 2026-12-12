@@ -489,6 +489,13 @@
       "verifiedOn": "2026-12-12",
       "resolver": "api.crossref.org (author-time, by hand for glucodex-dsp.js and glucodex-registry.js, unit MET-4)"
     },
+    "10.1136/heart.88.4.378": {
+      "firstAuthor": "Mietus",
+      "year": "2002",
+      "container": "Heart",
+      "verifiedOn": "2026-12-12",
+      "resolver": "api.crossref.org (author-time, by hand for ecgdex-dsp.js, pulsedex-dsp.js and both registries, unit MET-8a)"
+    },
     "10.2337/dci19-0028": {
       "firstAuthor": "Battelino",
       "year": "2019",

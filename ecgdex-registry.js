@@ -13,7 +13,8 @@
    Evidence taxonomy (brief §3, ECGDex assignments):
      measured     : raw sensor / direct beat statistics — Mean HR, step count, coverage,
                     % analyzable, beat-correction %, signal-quality index, ectopy count
-     validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2
+     validated    : established DERIVED HRV/repolarisation — rMSSD, SDNN, ln rMSSD, QTc, SD1, SD2,
+                    pNN20, SDSD
      emerging     : published, device-dependent — DFA α1, CVHR index, decel. capacity,
                     EDR resp rate, SD1/SD2, CR coupling, LF/HF
      experimental : ECGDex composites — AF screen, HRV stability, RSA efficiency
@@ -29,7 +30,14 @@
     lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — readiness-friendly parasympathetic HRV scale' },
     qtc: { label: 'QTc', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Rate-corrected QT (Bazett) — ventricular repolarisation marker' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-term HRV (≈ RMSSD/√2)' },
-    sd2: { label: 'SD2', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD2 — long-term HRV dispersion' },
+    sd2: {
+      label: 'SD2',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Poincaré SD2 = √(2·SDNN² − SD1²) — long-term HRV dispersion; base: NN with gap-spanning intervals removed, not interpolated (export field sd2Base)'
+    },
 
     /* ── MEASURED — direct sensor reading / raw statistic of the signal ─────── */
     hr: { label: 'Mean HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean heart rate — direct from detected R-peaks' },
@@ -324,6 +332,8 @@
 
     /* ── VALIDATED — established time/frequency/geometric HRV & repolarisation  */
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive NN > 50 ms (Task Force 1996)' },
+    pnn20: { label: 'pNN20', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN20 — % successive NN > 20 ms (Mietus 2002, Heart, doi:10.1136/heart.88.4.378)' },
+    sdsd: { label: 'SDSD', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDSD — SD of successive NN differences, the spread SD1 is built from (Task Force 1996)' },
     qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
     hf: {
       label: 'HF power',
@@ -576,6 +586,8 @@
     bigeminy: 'bigeminyCycles',
     'cvhr events': 'cvhrEvents',
     pnn50: 'pnn50',
+    pnn20: 'pnn20',
+    sdsd: 'sdsd',
     'qtc (fridericia)': 'qtcFrid',
     'hf power': 'hf',
     'lf power': 'lf',

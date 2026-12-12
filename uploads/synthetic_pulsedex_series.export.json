@@ -559,6 +559,7 @@
       "sdnn": 32.94,
       "rmssd": 43.29,
       "pnn50": 39,
+      "pnn20": 80.9,
       "pairs": 1799,
       "pairsStraddling": null,
       "pairsCorrected": 0,
@@ -604,6 +605,8 @@
       "psnsBal": 1780.531,
       "sd1": 30.62,
       "sd2": 35.1,
+      "sdsd": 43.3,
+      "sd2Base": "whole-record-artifacts-replaced",
       "lnrmssd": 3.768,
       "lfhf": 0.001
     },
@@ -671,6 +674,7 @@
       "sdnn": 102.99,
       "rmssd": 20.19,
       "pnn50": 1.1,
+      "pnn20": 30.5,
       "pairs": 1602,
       "pairsStraddling": null,
       "pairsCorrected": 6,
@@ -720,6 +724,8 @@
       "psnsBal": 0.47,
       "sd1": 14.28,
       "sd2": 144.95,
+      "sdsd": 20.2,
+      "sd2Base": "whole-record-artifacts-replaced",
       "lnrmssd": 3.005,
       "lfhf": 2.127
     }
