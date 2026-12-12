@@ -33,6 +33,7 @@
  */
 
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+export const PROBES = ['saturation', 'sawtooth', 'censoring', 'drawn', 'step'];
 const asc = (a) =>
   Array.from(a)
     .filter(Number.isFinite)
@@ -54,7 +55,11 @@ const diffs = (v) => {
    values at 93-98 % of a 450 ms ceiling, and a 5 % band splits that population in half. */
 export function saturation(values, lo, hi, tol) {
   const v = asc(values);
-  if (v.length < 8 || !Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return { share: NaN, saturated: false, n: v.length };
+  /* A REFUSAL CARRIES ITS REASON (Shrike 545-1). Each probe below used to return its plain `false`
+     when it could not measure, the same object a clean series gets, so a caller printed `ok` for a
+     probe that never ran. `refused` names why, and `probeAll` collects the names. */
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return { share: NaN, saturated: false, n: v.length, refused: 'no bounds given' };
+  if (v.length < 8) return { share: NaN, saturated: false, n: v.length, refused: 'n ' + v.length + ' < 8' };
   const t = Number.isFinite(tol) ? tol : 0.1 * (hi - lo);
   let edge = 0;
   for (const x of v) if (x <= lo + t || x >= hi - t) edge++;
@@ -70,7 +75,7 @@ export function saturation(values, lo, hi, tol) {
    everything that moves. */
 export function sawtooth(values, period) {
   const v = Array.from(values).filter(Number.isFinite);
-  if (v.length < 12) return { wraps: 0, isSawtooth: false, n: v.length };
+  if (v.length < 12) return { wraps: 0, isSawtooth: false, n: v.length, refused: 'n ' + v.length + ' < 12' };
   const d = diffs(v);
   const typical = med(d.map(Math.abs)) || 1e-9;
   const P = Number.isFinite(period) && period > 0 ? period : qt(asc(v), 0.98) - qt(asc(v), 0.02);
@@ -111,7 +116,8 @@ export function sawtooth(values, period) {
    share of KEPT mass sitting in the edge band is reported too. */
 export function censoring(values, lo, hi, edgeBand) {
   const v = Array.from(values).filter(Number.isFinite);
-  if (v.length < 8) return { outside: NaN, censored: false, n: v.length };
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return { outside: NaN, censored: false, n: v.length, refused: 'no bounds given' };
+  if (v.length < 8) return { outside: NaN, censored: false, n: v.length, refused: 'n ' + v.length + ' < 8' };
   const band = Number.isFinite(edgeBand) ? edgeBand : 0.1 * (hi - lo);
   let out = 0,
     kept = 0,
@@ -148,10 +154,10 @@ export function censoring(values, lo, hi, edgeBand) {
    `1.000 / low / low` is corrected and was never drawn at all. */
 export function drawnAxis(times, tol) {
   const d = diffs(Array.from(times));
-  if (d.length < 16) return { share: NaN, shares: null, drawn: false, n: d.length };
+  if (d.length < 16) return { share: NaN, shares: null, drawn: false, n: d.length, refused: 'deltas ' + d.length + ' < 16' };
   const m = med(d);
   // a constant series is not a ladder: a ladder has a constant NON-ZERO step
-  if (!(Math.abs(m) > 0)) return { share: NaN, shares: null, spread: NaN, modal: m, drawn: false, n: d.length };
+  if (!(Math.abs(m) > 0)) return { share: NaN, shares: null, spread: NaN, modal: m, drawn: false, n: d.length, refused: 'modal delta is 0' };
   const at = (t) => {
     let same = 0;
     for (const x of d) if (Math.abs(x - m) <= t) same++;
@@ -178,7 +184,7 @@ export function drawnAxis(times, tol) {
    the typical one, which is scale-free, so it does not need units or a tuned millisecond bound. */
 export function stepiness(values) {
   const d = diffs(Array.from(values)).map(Math.abs);
-  if (d.length < 8) return { ratio: NaN, hasStep: false, n: d.length };
+  if (d.length < 8) return { ratio: NaN, hasStep: false, n: d.length, refused: 'deltas ' + d.length + ' < 8' };
   const s = asc(d);
   const typical = qt(s, 0.5) || 1e-9;
   const worst = s[s.length - 1];
@@ -198,19 +204,24 @@ export function probeAll(values, opts) {
   const vv = asc(values);
   const scale = Math.abs(qt(vv, 0.5)) || 1;
   const spreadRel = (qt(vv, 0.75) - qt(vv, 0.25)) / scale;
-  if (vv.length >= 8 && spreadRel < 1e-9) return { degenerate: true, fired: [], reason: 'constant series — no shape to diagnose' };
+  /* `refused` NAMES EVERY PROBE THAT DID NOT RUN (Shrike 545-1, 545-2). A degenerate series runs none
+     of them. A short or EMPTY one used to skip this guard (`length >= 8`) and come back "clean": each
+     probe refused with its plain `false`, and `fired: []` read as five probes that ran and stayed
+     silent. Now `fired: []` with `refused: []` is the only clean answer. */
+  if (vv.length >= 8 && spreadRel < 1e-9) return { degenerate: true, fired: [], refused: PROBES.slice(), n: vv.length, reason: 'constant series — no shape to diagnose' };
   const r = {
     saturation: saturation(values, o.lo, o.hi, o.tol),
     sawtooth: sawtooth(values, o.period),
-    censoring: Number.isFinite(o.lo) && Number.isFinite(o.hi) ? censoring(values, o.lo, o.hi, o.edgeBand) : { censored: false },
+    censoring: censoring(values, o.lo, o.hi, o.edgeBand),
     drawn: drawnAxis(values, o.drawnTol),
     step: stepiness(values)
   };
   r.fired = [r.saturation.saturated && 'saturation', r.sawtooth.isSawtooth && 'sawtooth', r.censoring.censored && 'censoring', r.drawn.drawn && 'drawn', r.step.hasStep && 'step'].filter(Boolean);
+  r.refused = PROBES.filter((k) => r[k].refused);
+  r.n = vv.length;
+  if (r.refused.length === PROBES.length) r.reason = 'every probe refused: ' + PROBES.map((k) => k + ' ' + r[k].refused).join(', ');
   return r;
 }
-
-export const PROBES = ['saturation', 'sawtooth', 'censoring', 'drawn', 'step'];
 
 /* Planted instances of each shape. Exported so the gate uses the SAME generators the probes are
    documented against — a planted shape is this file's equivalent of a mutant, and keeping the mutants
@@ -268,17 +279,18 @@ export function plant(kind, n) {
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
   const KINDS = ['clean', 'ramp', 'walk', ...PROBES];
-  if (argv.includes('--help') || argv.includes('-h')) {
-    console.log(`usage: node tools/geometry-probe.mjs [<kind> …]   (default: every kind)`);
-    console.log(`  kinds: ${KINDS.join(' ')}`);
-    process.exit(0);
-  }
   /* `--help` used to be PLANTED: `plant('--help')` falls through every branch to the clean series, so
      the tool printed a row headed `--help` with `(none)` fired and exited 0 — a usage error reported as
      a result (residue 2026-09-28-five-tools-consume-an-unknown-flag-as-an-input-path). The positionals
      here are an ENUMERATED set rather than paths, so an unknown KIND is checkable too, and the same
      fall-through made it equally mute. */
   refuseUnknownArgvOrExit(argv, { boolean: ['--help', '-h'], positional: true }, { tool: 'tools/geometry-probe.mjs' });
+  /* `--help` AFTER the guard (Shrike 545-3): first, it exited 0 before the guard read `--bogus`. */
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(`usage: node tools/geometry-probe.mjs [<kind> …]   (default: every kind)`);
+    console.log(`  kinds: ${KINDS.join(' ')}`);
+    process.exit(0);
+  }
   const unknown = argv.filter((a) => !KINDS.includes(a));
   if (unknown.length) {
     console.error(`✗ tools/geometry-probe.mjs: not a planted shape: ${unknown.join(' ')}`);
@@ -287,9 +299,11 @@ if (isCliEntry(import.meta.url)) {
     process.exit(2);
   }
   const list = argv.length ? argv : KINDS;
-  console.log('planted shape   | probes that fired');
+  /* `n` and the refused probes print on each row (Shrike 545-4), so `(none)` means five probes ran. */
+  console.log('planted shape   | probes that fired | n');
   for (const k of list) {
     const r = probeAll(plant(k), { lo: 200, hi: 650, period: 450 });
-    console.log(k.padEnd(15) + ' | ' + (r.fired.length ? r.fired.join(', ') : '(none)'));
+    const refused = r.refused.length ? '  (refused: ' + r.refused.join(', ') + ')' : '';
+    console.log(k.padEnd(15) + ' | ' + (r.fired.length ? r.fired.join(', ') : '(none)') + ' | n ' + r.n + refused);
   }
 }
