@@ -213,8 +213,20 @@ export function recover(anchors, opts = {}) {
 }
 
 // ── corpus walk ────────────────────────────────────────────────────────────────────────────────
-function* sidecars(root) {
-  for (const d of readdirSync(root).sort()) {
+/* THE WALK NAMES WHAT IT COULD NOT OPEN (Shrike 564-3). Both `readdirSync` calls were unguarded, so a
+   missing root or an unreadable night folder died with a raw node:fs stack. The root now refuses by
+   name, and an unreadable folder is counted in `unreadableDirs`. */
+export function listSidecars(root) {
+  const errOf = (e) => (e && e.code) || String((e && e.message) || e).split('\n')[0];
+  let top;
+  try {
+    top = readdirSync(root).sort();
+  } catch (e) {
+    return { ok: false, reason: `cannot read the root (${errOf(e)})`, files: [], unreadableDirs: [] };
+  }
+  const files = [],
+    unreadableDirs = [];
+  for (const d of top) {
     const p = join(root, d);
     let st;
     try {
@@ -223,9 +235,17 @@ function* sidecars(root) {
       continue;
     }
     if (st.isDirectory()) {
-      for (const f of readdirSync(p).sort()) if (f.endsWith('_PMDARRIVAL.csv')) yield join(p, f);
-    } else if (d.endsWith('_PMDARRIVAL.csv')) yield p;
+      let inner;
+      try {
+        inner = readdirSync(p).sort();
+      } catch (e) {
+        unreadableDirs.push({ dir: d, reason: errOf(e) });
+        continue;
+      }
+      for (const f of inner) if (f.endsWith('_PMDARRIVAL.csv')) files.push(join(p, f));
+    } else if (d.endsWith('_PMDARRIVAL.csv')) files.push(p);
   }
+  return { ok: true, reason: null, files, unreadableDirs };
 }
 
 const deviceOf = (f) => (/O2Ring/i.test(f) ? 'O2Ring' : /VeritySense|Polar_Sense/i.test(f) ? 'Verity' : /H10/i.test(f) ? 'H10' : 'other');
@@ -436,12 +456,19 @@ function main(argv) {
       console.error('  the KEY is yours to keep; the tool stores no hidden state and reusing it reproduces the draw');
       return 2;
     }
+    const walk = listSidecars(root);
+    if (!walk.ok) {
+      console.error(`known-clock-recovery: ${walk.reason} — ${root}`);
+      return 2;
+    }
     const streams = [];
-    for (const f of sidecars(root)) {
+    let unreadable = walk.unreadableDirs.length;
+    for (const f of walk.files) {
       let byMeas;
       try {
         byMeas = parseSidecar(readFileSync(f, 'utf8'));
       } catch {
+        unreadable++;
         continue;
       }
       for (const [meas, rows] of byMeas) {
@@ -453,7 +480,9 @@ function main(argv) {
     const { blinded, truth } = blindPrepare(streams, key);
     writeFileSync(join(out, 'blinded.json'), JSON.stringify(blinded));
     writeFileSync(join(out, 'TRUTH.json'), JSON.stringify(truth, null, 1));
-    console.log(`prepared ${streams.length} stream(s)\n  give the analyst : ${join(out, 'blinded.json')}\n  DO NOT OPEN yet  : ${join(out, 'TRUTH.json')}`);
+    console.log(
+      `prepared ${streams.length} stream(s) from ${walk.files.length} sidecar(s), ${unreadable} unreadable\n  give the analyst : ${join(out, 'blinded.json')}\n  DO NOT OPEN yet  : ${join(out, 'TRUTH.json')}`
+    );
     return 0;
   }
   if (argv.includes('--blind-score')) {
@@ -480,29 +509,65 @@ function main(argv) {
     return 2;
   }
   const minPk = Number(arg('--min-packets') || 500);
-  const results = [];
-  for (const f of sidecars(root)) {
+  const walk = listSidecars(root);
+  if (!walk.ok) {
+    console.error(`known-clock-recovery: ${walk.reason} — ${root}`);
+    return 2;
+  }
+  /* EVERY STREAM THE WALK OFFERED LANDS IN ONE BUCKET (Shrike 564-1, 564-2, 564-4). An unreadable
+     sidecar was `continue`d with no count, a stream under the anchor floor vanished, and a stream that
+     `hostAxis` refused was filed as a result and counted in `files`. So a corpus with nothing
+     readable printed `files: 0` and exited 0. `files` now counts the results that carry a rate. */
+  const results = [],
+    refused = [],
+    belowFloor = [],
+    unreadable = [];
+  for (const f of walk.files) {
     let byMeas;
     try {
       byMeas = parseSidecar(readFileSync(f, 'utf8'));
-    } catch {
+    } catch (e) {
+      unreadable.push({ file: basename(f), night: basename(dirname(f)), reason: (e && e.code) || String((e && e.message) || e).split('\n')[0] });
       continue;
     }
     for (const [meas, rows] of byMeas) {
-      if (rows.length < minPk) continue;
-      const seg = longestMonotonicRun(rows);
+      const seg = rows.length < minPk ? rows : longestMonotonicRun(rows);
+      if (seg.length < minPk) {
+        belowFloor.push({ file: basename(f), meas, packets: rows.length, usedPackets: seg.length, minPackets: minPk });
+        continue;
+      }
       const split = seg.length < rows.length;
-      if (seg.length < minPk) continue;
       const rec = recover(seg);
-      results.push({ file: basename(f), night: basename(dirname(f)), device: deviceOf(f), meas, packets: rows.length, usedPackets: seg.length, counterReset: split, ...rec });
+      const row = { file: basename(f), night: basename(dirname(f)), device: deviceOf(f), meas, packets: rows.length, usedPackets: seg.length, counterReset: split, ...rec };
+      if (rec.baseline && rec.baseline.ok) results.push(row);
+      else refused.push({ file: row.file, night: row.night, meas, packets: row.packets, reason: rec.baseline ? rec.baseline.reason : 'no baseline' });
     }
   }
   const out = arg('--out');
-  const doc = { tool: 'known-clock-recovery', substrate: root, files: results.length, results };
+  const doc = {
+    tool: 'known-clock-recovery',
+    substrate: root,
+    offered: walk.files.length,
+    unreadableDirs: walk.unreadableDirs,
+    unreadable,
+    streams: { rated: results.length, refusedByHostAxis: refused.length, belowFloor: belowFloor.length },
+    files: results.length,
+    results,
+    refused,
+    belowFloor
+  };
   if (out) {
     writeFileSync(out, JSON.stringify(doc, null, 1));
-    console.log(`wrote ${out} — ${results.length} stream(s)`);
+    console.log(`wrote ${out} — ${results.length} rated stream(s) of ${walk.files.length} sidecar(s) offered`);
   } else console.log(JSON.stringify(doc, null, 1));
+  /* Nothing rated is a refusal, not a result: exit 2, and stderr says why. */
+  if (!results.length) {
+    console.error(
+      `known-clock-recovery: no stream carries a rate — ${walk.files.length} sidecar(s) offered, ${unreadable.length} unreadable, ` +
+        `${walk.unreadableDirs.length} folder(s) unreadable, ${belowFloor.length} stream(s) under ${minPk} packets, ${refused.length} refused by hostAxis`
+    );
+    return 2;
+  }
   return 0;
 }
 

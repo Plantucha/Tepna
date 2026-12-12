@@ -162390,6 +162390,34 @@
             .join(',') +
           ']'
       );
+      /* Shrike 569-1: the clean case is judged against the planted lag, and a planted case must fire
+         its own probe. judgeCase/runVerdict are the verdict the CLI prints. */
+      if (typeof GP.judgeCase === 'function' && typeof GP.runVerdict === 'function') {
+        var cleanCase = GP.CASES[0];
+        T.ok('569-1 the clean case is judged ok', GP.judgeCase(cleanCase, clean).ok === true);
+        var shifted = Object.assign({}, clean, { medLag: GP.LAG_BAND[1] + 50 });
+        T.ok('569-1 a clean case whose lag left the band FAILS', GP.judgeCase(cleanCase, shifted).ok === false);
+        T.ok('569-1 a planted step that does not fire FAILS', GP.judgeCase(GP.CASES[2], clean).ok === false);
+        T.ok('569-1 no R→foot pair is not judged', GP.judgeCase(cleanCase, { nPairs: 0, reason: 'x' }).ok === null);
+        var vPass = GP.runVerdict([{ name: 'a', ok: true }], { tool: 't', commit: null, commitReason: 'test' });
+        var vFail = GP.runVerdict(
+          [
+            { name: 'a', ok: true },
+            { name: 'b', ok: false, why: 'w' }
+          ],
+          { tool: 't', commit: null, commitReason: 'test' }
+        );
+        var vNone = GP.runVerdict([{ name: 'a', ok: null }], { tool: 't', commit: null, commitReason: 'test' });
+        var vShort = GP.runVerdict(
+          [
+            { name: 'a', ok: true },
+            { name: 'b', ok: null }
+          ],
+          { tool: 't', commit: null, commitReason: 'test' }
+        );
+        T.eq('569-1 runVerdict statuses PASS/FAIL/NOT_RUN/SHORTFALL', [vPass.status, vFail.status, vNone.status, vShort.status].join(','), 'PASS,FAIL,NOT_RUN,SHORTFALL');
+        T.ok('569-1 the population adds up', vShort.population.checked + vShort.population.excluded === vShort.population.eligible);
+      }
     });
 
     group('geometry-probe — five timeline shapes, and each probe fires on ONLY its own', 'geometry-probe · timeline · alignment · specificity', function (T) {
@@ -162440,6 +162468,16 @@
       T.ok('§2 …and that the survivors are edge-biased', isFinite(cen.keptEdgeShare));
       // degenerate input must refuse rather than invent a verdict
       T.ok('§2 too few points ⇒ no verdict, not a false one', G.probeAll([1, 2, 3], OPTS).fired.length === 0);
+      /* Shrike 545: a probe that could not look says so. A refusal is not a clean result. */
+      var tiny = G.probeAll([1, 2, 3], OPTS);
+      T.ok('545 too few points ⇒ every probe is listed as refused, with a reason', Array.isArray(tiny.refused) && tiny.refused.length === G.PROBES.length && !!tiny.reason);
+      T.ok('545 an empty series refuses every probe', G.probeAll([], OPTS).refused.length === G.PROBES.length);
+      var noBounds = G.probeAll(G.plant('clean'), {});
+      T.ok(
+        '545 without bounds saturation and censoring refuse, they do not pass',
+        noBounds.refused.indexOf('saturation') >= 0 && noBounds.refused.indexOf('censoring') >= 0 && noBounds.fired.length === 0
+      );
+      T.eq('545 with bounds a clean series refuses nothing', G.probeAll(G.plant('clean'), OPTS).refused.length, 0);
     });
 
     /* ── ADOPTED MUTATION-KILLING DRAFTS (QWEN-ENGINEERING-PROGRAM §1/§6) ─────────────────────────

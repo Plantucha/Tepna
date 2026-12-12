@@ -33,9 +33,15 @@
  * `hostAxis.applied` / the file's `# timebase=` header before calling an axis drawn.
  *
  * Usage:  node tools/geometry-scan.mjs <night-dir> [<night-dir> …]
- * Reads only the files it is pointed at; writes nothing.
+ * Reads only the files it is pointed at. A scan writes nothing.
+ *
+ * THE WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-12). Only
+ * `--selftest` writes. It writes two synthetic night folders into an `os.tmpdir()` mkdtemp base and
+ * removes the base. No write lands under a checkout, so the write wrapper buys nothing. The row stays
+ * pending, as the brief asks, rather than adopting a wrapper that moves nothing.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -44,6 +50,7 @@ import { probeAll, saturation, sawtooth, censoring, drawnAxis, stepiness } from 
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
 import { gitCommitOf, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { synthPpg } from './geometry-passthrough.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
    Row 2026-10-17-sample-parsers-called-without-their-sidecar: this tool read a night's samples and
    none of the box's `…RUNS.txt` validity, so a blanking run the box recorded reached the probes below
@@ -158,32 +165,67 @@ const pick = (dir, re, names) => {
     .sort((a, b) => b.s - a.s);
   return c.length ? c[0].f : null;
 };
-const verdict = (fired) => (fired.length ? fired.join(', ').toUpperCase() : 'ok');
+/* `say` is the table's printer. Under `--json` it writes to stderr, so stdout carries the verdict
+   object alone (Shrike 570-4: the table rows came before the JSON and no parser could read the run). */
+let say = (...a) => console.log(...a);
+
+/* ONE STAGE'S ROW FROM ITS PROBES, WITH A REFUSAL KEPT APART FROM A CLEAN ANSWER (Shrike 545-1, 570).
+   `probes` is a list of [name, probe result, the flag that means it fired]. A stage whose probes all
+   refused was NOT RUN, and it does not count among `stagesProbed`. It used to print `ok`. */
+export function judgeStage(probes) {
+  const fired = probes.filter(([, res, flag]) => res[flag]).map(([name]) => name);
+  const refused = probes.filter(([, res]) => res.refused).map(([name, res]) => name + ' ' + res.refused);
+  const probed = refused.length < probes.length;
+  const word = fired.length ? fired.join(', ').toUpperCase() : probed ? 'ok' : 'NOT RUN';
+  return { fired, refused, probed, word };
+}
 
 function scan(dir, dsp, names) {
   const { E, P } = dsp;
   const ef = pick(dir, H10_ECG, names);
+  const ppgFiles = PPG_SITES.map(([site, re]) => [site, pick(dir, re, names)]).filter(([, f]) => f);
   /* 🔴 NOT "scanned and clean" — NOTHING WAS SCANNED. This returned bare `undefined`, so the caller
      counted the directory as examined and the run could report PASS over a folder it never opened. The
-     skip is now named and the caller excludes it from `checked`. */
-  if (!ef) return { fired: [], skipped: 'no Polar_H10_*_ECG.txt in the directory — nothing to probe' };
-  const eRuns = runsOf(ef, 'ECG');
-  const eTxt = fs.readFileSync(ef, 'utf8');
-  const er = eRuns ? E.parseECG(eTxt, { runsText: eRuns }) : E.parseECG(eTxt);
-  const idx = Array.from(E.detectPeaks(er.int16, E.bandpass(er.int16, er.fs), er.fs));
-  const R = idx.map((i) => er.tMsAt(i));
+     skip is now named and the caller excludes it from `checked`. A PPG-only night is NOT such a folder
+     (Shrike 570-2): its stages 3–4 do not need the ECG, and the scan used to refuse it before it looked. */
+  if (!ef && !ppgFiles.length) return { fired: [], skipped: 'no Polar_H10_*_ECG.txt and no PPG file in the directory — nothing to probe' };
+  /* ∅ AN ECG FILE THAT HOLDS NO SAMPLES IS NOT A CLEAN ECG (Shrike 570-1). A header-only or junk file
+     parsed to zero samples and zero beats, every probe refused with its plain `false`, and the
+     directory counted as checked and PASSed. `ecgWhyNot` names why the ECG stages did not run. */
+  let er = null,
+    R = [],
+    ecgWhyNot = ef ? null : 'no Polar_H10_*_ECG.txt in the directory';
+  if (ef) {
+    const eRuns = runsOf(ef, 'ECG');
+    const eTxt = fs.readFileSync(ef, 'utf8');
+    er = eRuns ? E.parseECG(eTxt, { runsText: eRuns }) : E.parseECG(eTxt);
+    const nSamp = er && er.int16 ? er.int16.length : 0;
+    if (!nSamp) ecgWhyNot = path.basename(ef) + ' parsed to 0 samples';
+    else {
+      R = Array.from(E.detectPeaks(er.int16, E.bandpass(er.int16, er.fs), er.fs)).map((i) => er.tMsAt(i));
+      if (!R.length) ecgWhyNot = path.basename(ef) + ' gave 0 beats over ' + nSamp + ' samples';
+    }
+  }
   /* `allFired` mirrors exactly what the table prints, so the verdict cannot disagree with the rows a
      reader sees. Without it `scan` returned nothing and the FAIL branch below was unreachable — a
-     status that could never fire is worse than no status. */
+     status that could never fire is worse than no status. `stagesProbed` names each row whose probes
+     ran, so a caller can tell a scan of six stages from a scan of one. */
   const allFired = [];
-  const row = (stage, res) => {
-    allFired.push(...(res.fired || []));
-    console.log('  ' + stage.padEnd(26) + verdict(res.fired || []).padEnd(22) + (res.note || ''));
+  const stagesProbed = [];
+  const row = (stage, probes, note) => {
+    const j = judgeStage(probes);
+    allFired.push(...j.fired);
+    if (j.probed) stagesProbed.push(stage);
+    say('  ' + stage.padEnd(26) + j.word.padEnd(22) + (note || '') + (j.refused.length ? '  refused: ' + j.refused.join('; ') : ''));
   };
+  const notRun = (stage, why) => say('  ' + stage.padEnd(26) + 'NOT RUN'.padEnd(22) + why);
+  const fx = (x) => (Number.isFinite(x) ? x.toFixed(1) : '-');
 
-  console.log('\n=== ' + path.basename(dir));
+  say('\n=== ' + path.basename(dir));
+  if (!(er && er.int16 && er.int16.length)) notRun('1 ECG sample axis', ecgWhyNot);
+  if (!R.length) notRun('2 ECG beat times', ecgWhyNot);
   // 1 — ECG sample axis, sampled sparsely (millions of samples; the shape is scale-free)
-  {
+  if (er && er.int16 && er.int16.length) {
     /* TWO SAMPLINGS, because the two probes need opposite things and one sampling makes one of them
        INERT. `drawn` looks at consecutive inter-sample deltas, so it must see a CONTIGUOUS block —
        decimating an exact ladder turns constant deltas into an interpolated series and the signature
@@ -196,20 +238,22 @@ function scan(dir, dsp, names) {
     for (let i = 0; i < Math.min(er.int16.length, 5000); i++) contig.push(er.tMsAt(i));
     const d = drawnAxis(contig),
       s = stepiness(t);
-    row('1 ECG sample axis', {
-      fired: [d.drawn && 'drawn', s.hasStep && 'step'].filter(Boolean),
-      note: 'ladder fine/coarse ' + (d.shares ? d.shares.fine.toFixed(3) + '/' + d.shares.coarse.toFixed(3) : '-') + '  step-ratio ' + (s.ratio != null ? s.ratio.toFixed(1) : '-')
-    });
+    row(
+      '1 ECG sample axis',
+      [
+        ['drawn', d, 'drawn'],
+        ['step', s, 'hasStep']
+      ],
+      'ladder fine/coarse ' + (d.shares ? d.shares.fine.toFixed(3) + '/' + d.shares.coarse.toFixed(3) : '-') + '  step-ratio ' + fx(s.ratio)
+    );
   }
   // 2 — ECG beat times
-  {
+  if (R.length) {
     const s = stepiness(R);
-    row('2 ECG beat times', { fired: [s.hasStep && 'step'].filter(Boolean), note: 'step-ratio ' + s.ratio.toFixed(1) + '  n=' + R.length });
+    row('2 ECG beat times', [['step', s, 'hasStep']], 'step-ratio ' + fx(s.ratio) + '  n=' + R.length);
   }
 
-  for (const [site, re] of PPG_SITES) {
-    const pf = pick(dir, re, names);
-    if (!pf) continue;
+  for (const [site, pf] of ppgFiles) {
     const pRuns = runsOf(pf, 'PPG');
     const pTxt = fs.readFileSync(pf, 'utf8');
     const pr = pRuns ? P.parsePPG(pTxt, { runsText: pRuns }) : P.parsePPG(pTxt);
@@ -231,16 +275,25 @@ function scan(dir, dsp, names) {
       for (let i = 0; i < Math.min(n, 5000); i++) contig.push(toMs(i));
       const d = drawnAxis(contig),
         s = stepiness(t);
-      row('3 PPG axis (' + site + ')', {
-        fired: [d.drawn && 'drawn', s.hasStep && 'step'].filter(Boolean),
-        note: 'ladder fine/coarse ' + (d.shares ? d.shares.fine.toFixed(3) + '/' + d.shares.coarse.toFixed(3) : '-') + '  step-ratio ' + s.ratio.toFixed(1)
-      });
+      row(
+        '3 PPG axis (' + site + ')',
+        [
+          ['drawn', d, 'drawn'],
+          ['step', s, 'hasStep']
+        ],
+        'ladder fine/coarse ' + (d.shares ? d.shares.fine.toFixed(3) + '/' + d.shares.coarse.toFixed(3) : '-') + '  step-ratio ' + fx(s.ratio)
+      );
     }
     const F = feet(det.bp, det.peaks, pr.fs, 150).map(toMs);
     // 4 — PPG foot times
     {
       const s = stepiness(F);
-      row('4 PPG foot times (' + site + ')', { fired: [s.hasStep && 'step'].filter(Boolean), note: 'step-ratio ' + s.ratio.toFixed(1) + '  n=' + F.length });
+      row('4 PPG foot times (' + site + ')', [['step', s, 'hasStep']], 'step-ratio ' + fx(s.ratio) + '  n=' + F.length);
+    }
+    if (!R.length) {
+      notRun('5 R->foot lag (' + site + ')', ecgWhyNot);
+      notRun('6 binned lag (' + site + ')', ecgWhyNot);
+      continue;
     }
     // 5 — R->foot lag, RR-bounded, NO window (the window is under test)
     const lag = [];
@@ -259,18 +312,24 @@ function scan(dir, dsp, names) {
         }
       }
     }
+    /* Under 500 pairs the stage did NOT RUN (Shrike 570-3). It used to print `ok` beside its count. */
     if (lag.length < 500) {
-      row('5 R->foot lag (' + site + ')', { fired: [], note: 'only ' + lag.length + ' pairs' });
+      notRun('5 R->foot lag (' + site + ')', 'only ' + lag.length + ' pairs (< 500)');
+      notRun('6 binned lag (' + site + ')', 'stage 5 did not run');
       continue;
     }
     const v = lag.map((x) => x[1]);
     {
       const c = censoring(v, PHYS_LO, PHYS_HI),
         sa = saturation(v, PHYS_LO, PHYS_HI);
-      row('5 R->foot lag (' + site + ')', {
-        fired: [c.censored && 'censoring', sa.saturated && 'saturation'].filter(Boolean),
-        note: 'median ' + med(v).toFixed(0) + '  discarded ' + (100 * c.outside).toFixed(1) + '%'
-      });
+      row(
+        '5 R->foot lag (' + site + ')',
+        [
+          ['censoring', c, 'censored'],
+          ['saturation', sa, 'saturated']
+        ],
+        'median ' + med(v).toFixed(0) + '  discarded ' + (100 * c.outside).toFixed(1) + '%'
+      );
     }
     // 6 — binned medians
     const t0 = lag[0][0],
@@ -289,13 +348,22 @@ function scan(dir, dsp, names) {
       const sw = sawtooth(bm, rrMed),
         st = stepiness(bm),
         sa = saturation(bm, PHYS_LO, PHYS_HI);
-      row('6 binned lag (' + site + ')', {
-        fired: [sw.isSawtooth && 'sawtooth', st.hasStep && 'step', sa.saturated && 'saturation'].filter(Boolean),
-        note: 'bins ' + bm.length + '  wraps ' + sw.wraps + '  step-ratio ' + st.ratio.toFixed(1)
-      });
+      row(
+        '6 binned lag (' + site + ')',
+        [
+          ['sawtooth', sw, 'isSawtooth'],
+          ['step', st, 'hasStep'],
+          ['saturation', sa, 'saturated']
+        ],
+        'bins ' + bm.length + '  wraps ' + sw.wraps + '  step-ratio ' + fx(st.ratio)
+      );
+    } else {
+      /* Stage 6 printed nothing under 12 bins (Shrike 570-5), so its absence read as a clean row. */
+      notRun('6 binned lag (' + site + ')', 'bins ' + bm.length + ' < 12 (each bin needs 40 pairs)');
     }
   }
-  return { fired: allFired };
+  if (!stagesProbed.length) return { fired: [], skipped: 'no stage could run: ' + (ecgWhyNot || 'every probe refused'), stagesProbed };
+  return { fired: allFired, stagesProbed };
 }
 
 /**
@@ -351,7 +419,9 @@ function refuseInvalidVerdict(v) {
 
 function runSelftest() {
   const fail = [];
+  let nRun = 0;
   const ok = (name, cond, detail) => {
+    nRun++;
     if (!cond) fail.push(name + (detail ? ' — ' + detail : ''));
   };
   /* The planted case IS the defect: every directory failing must not read as a pass, and must not
@@ -383,7 +453,32 @@ function runSelftest() {
   ok('NOT_RUN carries a null result and validates', none.status === 'NOT_RUN' && none.result === null && VER.validate(none).ok, JSON.stringify(VER.validate(none).errors));
   const part = mk(classifyRun({ eligible: 2, checked: 1, firedDirs: [], errored: bad }), 1, bad, []);
   ok('CONTROL · SHORTFALL keeps its result and validates', part.status === 'SHORTFALL' && part.result.scanned === 1 && VER.validate(part).ok, JSON.stringify(VER.validate(part).errors));
-  const line = fail.length ? `geometry-scan selftest: ${fail.length} FAILED\n  ` + fail.join('\n  ') : `all 9 selftests passed`;
+  /* Shrike 545-1 / 570: a refusal is NOT RUN, never `ok`. */
+  const refusedAll = judgeStage([['step', stepiness([1, 2]), 'hasStep']]);
+  ok('a stage whose every probe refused reads NOT RUN and is not probed', refusedAll.word === 'NOT RUN' && !refusedAll.probed, JSON.stringify(refusedAll));
+  const cleanStage = judgeStage([['step', { ratio: 1, hasStep: false }, 'hasStep']]);
+  ok('CONTROL · a probe that ran and stayed silent reads ok', cleanStage.word === 'ok' && cleanStage.probed);
+  /* Shrike 570-1 and 570-2, end to end over two synthetic folders. */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'geometry-scan-selftest-'));
+  try {
+    const say0 = say;
+    say = () => {};
+    const dsp = loadDsp();
+    const junk = path.join(tmp, 'junk');
+    fs.mkdirSync(junk);
+    fs.writeFileSync(path.join(junk, 'Polar_H10_X_20260801_220000_ECG.txt'), 'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]\n');
+    const rJunk = scan(junk, dsp, ['Polar_H10_X_20260801_220000_ECG.txt']);
+    ok('a zero-sample ECG with no PPG is SKIPPED, never checked', !!(rJunk && rJunk.skipped) && /0 samples/.test(rJunk.skipped), JSON.stringify(rJunk));
+    const ppgOnly = path.join(tmp, 'ppg');
+    fs.mkdirSync(ppgOnly);
+    fs.writeFileSync(path.join(ppgOnly, 'O2Ring_X_20260801_220000_PPG.txt'), synthPpg(600, {}));
+    const rPpg = scan(ppgOnly, dsp, ['O2Ring_X_20260801_220000_PPG.txt']);
+    say = say0;
+    ok('a PPG-only night is scanned: its PPG stages run', !rPpg.skipped && rPpg.stagesProbed.some((st) => /^3 PPG axis/.test(st)), JSON.stringify(rPpg));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  const line = fail.length ? `geometry-scan selftest: ${fail.length} FAILED\n  ` + fail.join('\n  ') : `all ${nRun} selftests passed`;
   console.log(line);
   process.exit(fail.length ? 1 : 0);
 }
@@ -404,10 +499,6 @@ const PRODUCED_BY = COMMIT
   : { tool: 'tools/geometry-scan.mjs', commit: null, commitReason: 'not a git checkout — no HEAD to attribute this object to' };
 
 const argv = process.argv.slice(2);
-if (argv.includes('--help') || argv.includes('-h')) {
-  console.log('usage: node tools/geometry-scan.mjs <night-dir> [<night-dir> …] [--json]  |  --selftest  |  --verdict-sample');
-  process.exit(0);
-}
 /* The directory list was `argv.filter((a) => !a.startsWith('--'))`, so a mistyped `--jsonn` vanished
    from both the flags and the paths, and a single-dash token became a DIRECTORY NAME and surfaced as
    an ENOENT at exit 0 (residue 2026-09-28-five-tools-consume-an-unknown-flag-as-an-input-path). The
@@ -418,6 +509,11 @@ if (argv.includes('--help') || argv.includes('-h')) {
    `2026-10-20-four-argv-adopters-refuse-at-module-scope-and-export`). The guard runs for the CLI only. */
 const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI) refuseUnknownArgvOrExit(argv, { boolean: ['--selftest', '--verdict-sample', '--json', '--help', '-h'], positional: true }, { tool: 'tools/geometry-scan.mjs' });
+/* `--help` AFTER the guard: first, `--help --bogus` exited 0 before the guard read `--bogus`. */
+if (IS_CLI && (argv.includes('--help') || argv.includes('-h'))) {
+  console.log('usage: node tools/geometry-scan.mjs <night-dir> [<night-dir> …] [--json]  |  --selftest  |  --verdict-sample');
+  process.exit(0);
+}
 if (argv.includes('--selftest')) runSelftest();
 /* `--verdict-sample` exists for the adoption gate, which needs one valid object without a corpus.
    NOT_RUN over an empty population is the honest sample: nothing was examined, `checked + excluded =
@@ -448,13 +544,14 @@ if (argv.includes('--verdict-sample')) {
   process.exit(0);
 }
 const asJson = argv.includes('--json');
+if (asJson) say = (...a) => console.error(...a);
 const dirs = argv.filter((a) => !a.startsWith('--'));
 if (!dirs.length) {
   console.error('usage: node tools/geometry-scan.mjs <night-dir> [<night-dir> …]');
   process.exit(2);
 }
 const dsp = loadDsp();
-console.log('stage                       probes fired');
+say('stage                       probes fired');
 const errored = [];
 const firedDirs = [];
 for (const d of dirs) {
@@ -467,8 +564,8 @@ for (const d of dirs) {
   const popBefore = snapshotEntries(d, POP);
   if (!popBefore.ok) {
     errored.push({ dir: d, reason: popBefore.reason });
-    console.log('\n=== ' + path.basename(d) + '  ERROR: ' + popBefore.reason);
-    console.log('POPULATION ' + JSON.stringify(populationVerdict(popBefore, popBefore, POP_OPTS)));
+    say('\n=== ' + path.basename(d) + '  ERROR: ' + popBefore.reason);
+    say('POPULATION ' + JSON.stringify(populationVerdict(popBefore, popBefore, POP_OPTS)));
     continue;
   }
   try {
@@ -478,13 +575,13 @@ for (const d of dirs) {
        report PASS over a folder nothing was read from. */
     if (res && res.skipped) {
       errored.push({ dir: d, reason: res.skipped });
-      console.log('\n=== ' + path.basename(d) + '  SKIPPED: ' + res.skipped);
+      say('\n=== ' + path.basename(d) + '  SKIPPED: ' + res.skipped);
     } else if (res && res.fired && res.fired.length) {
       firedDirs.push(d);
     }
   } catch (e) {
     errored.push({ dir: d, reason: (e && e.message) || String(e) });
-    console.log('\n=== ' + path.basename(d) + '  ERROR: ' + ((e && e.message) || e));
+    say('\n=== ' + path.basename(d) + '  ERROR: ' + ((e && e.message) || e));
   }
   /* ── THE POPULATION THIS DIRECTORY'S ROWS WERE READ OVER ─────────────────────────────────────────
      ONE LARGEST FILE PER PATTERN IS A SELECTION OVER THE OFFER, never the walk's rule, so the
@@ -496,14 +593,14 @@ for (const d of dirs) {
   const chosen = [['H10 ECG', H10_ECG], ...PPG_SITES.map(([site, re]) => [site + ' PPG', re])];
   const counts = chosen.map(([label, re]) => label + ' ' + popBefore.members.filter((f) => re.test(f)).length);
   const matched = popBefore.members.filter((f) => chosen.some(([, re]) => re.test(f))).length;
-  console.log(
+  say(
     `  population: ${population.population.checked} of ${population.population.eligible} ${POP_UNIT} offered` +
       ` · ${counts.join(' · ')} · the largest match per pattern was probed · ${popBefore.n - matched} file(s) matched no probed pattern` +
       ` · movement ${population.status}${population.reason ? ` — ${population.reason}` : ''}`
   );
   const rl = ruleLine(population);
-  if (rl) console.log(rl);
-  console.log('POPULATION ' + JSON.stringify(population));
+  if (rl) say(rl);
+  say('POPULATION ' + JSON.stringify(population));
 }
 const checked = dirs.length - errored.length;
 const r = classifyRun({ eligible: dirs.length, checked, firedDirs, errored });

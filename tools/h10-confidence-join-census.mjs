@@ -8,10 +8,12 @@
  * H10 CONFIDENCE-JOIN CENSUS — what `conf.h10` reads before and after the absence guard.
  *
  * Row `2026-11-23-the-h10-confidence-join-reads-two-axes`. The H10 corner of
- * `sensor-trio-worker.js` keys its HR map on the host-disciplined axis (`rec.tMsAt`) and keys its
- * confidence map on the index axis (`beatConfidence` in `ecgdex-dsp.js` floors
- * `t0 + peaks[k] / fs * 1000`). So a second graded under one key can be absent under the other, and
- * the join answered an absent key with a trust of 1.
+ * `sensor-trio-worker.js` keyed its HR map on the host-disciplined axis (`rec.tMsAt`) and keyed its
+ * confidence map on the index axis (`beatConfidence` in `ecgdex-dsp.js` floored
+ * `t0 + peaks[k] / fs * 1000`). So a second graded under one key could be absent under the other,
+ * and the join answered an absent key with a trust of 1. #5550 fixed the worker: it now hands
+ * `hrConfidence` the per-beat host axis (`beatMs`). This census hands it the same axis (Shrike 572-1)
+ * and prints the axis the map reports, so its figures describe the join the worker performs.
  *
  * IT PUBLISHES ONE `tepna.verdict/1` — the `corpus-population` object that `populationVerdict`
  * builds from a night snapshot taken before the walk and a second taken after it. That object
@@ -241,10 +243,25 @@ function h10SecondSets(text, runsText) {
     if (Math.abs(vals[j] - med) <= 20) hrSecs.push(secs[j]);
   }
   /* The production confidence map, through the same wrapper the worker calls. */
-  const conf = ECGDSP.hrConfidence ? ECGDSP.hrConfidence(rec.int16, bp, peaks, fs, t0) : null;
+  /* THE PER-BEAT AXIS THE WORKER PASSES (`sensor-trio-worker.js`, `beatMs`). Without it the map keys
+     rode the device axis while the HR seconds above ride the host axis (Shrike 572-1). */
+  const beatMs = hostAxis ? Float64Array.from(peaks, (k) => rec.tMsAt(k)) : undefined;
+  const conf = ECGDSP.hrConfidence ? ECGDSP.hrConfidence(rec.int16, bp, peaks, fs, t0, beatMs) : null;
   deltas.sort((a, b) => a - b);
-  return { hrSecs, conf, hostAxis, fs, deltaMed: deltas.length ? deltas[deltas.length >> 1] : 0, deltaMax: deltas.length ? deltas[deltas.length - 1] : 0 };
+  /* ∅ No measured pair is `null`, never 0 (Shrike 572-5): a 0 read as a measured zero delta. */
+  return {
+    hrSecs,
+    conf,
+    axis: conf && conf.axis ? conf.axis : null,
+    hostAxis,
+    fs,
+    deltaMed: deltas.length ? deltas[deltas.length >> 1] : null,
+    deltaMax: deltas.length ? deltas[deltas.length - 1] : null
+  };
 }
+
+/* ∅ An absent figure prints `null`, never `NaN` and never a crash on `null.toFixed` (Shrike 572-3). */
+const fmt = (v, d) => (v == null || !Number.isFinite(v) ? 'null' : v.toFixed(d));
 
 async function main() {
   if (!ROOT) {
@@ -262,26 +279,36 @@ async function main() {
   const nights = popBefore.members.slice().sort();
 
   const rows = [];
-  let done = 0;
+  /* EVERY NIGHT THE WALK READ AND DID NOT MEASURE IS COUNTED (Shrike 572-2). A three-night root
+     printed `population PASS` over one measured night, and the other two were counted nowhere. */
+  const unmeasured = { unreadable: 0, noEcg: 0, noHrMap: 0 };
+  let done = 0,
+    read = 0;
   for (const night of nights) {
     if (done >= LIMIT) break;
     if (ONLY && !ONLY.has(night)) continue;
+    read++;
     const dir = join(ROOT, night);
     let names;
     try {
       names = readdirSync(dir).filter((n) => /_ECG\.txt$/.test(n));
     } catch {
+      unmeasured.unreadable++;
       continue;
     }
-    if (!names.length) continue;
+    if (!names.length) {
+      unmeasured.noEcg++;
+      continue;
+    }
     let T = 0,
       G = 0,
       sumG = 0,
       hostAxis = 0,
       sessions = 0,
       skipped = 0,
-      dMed = 0,
-      dMax = 0;
+      dMed = null,
+      dMax = null;
+    const axes = new Set();
     for (const n of names) {
       let r;
       try {
@@ -297,9 +324,10 @@ async function main() {
         continue;
       }
       sessions++;
+      if (r.axis) axes.add(r.axis);
       if (r.deltaMax > 0) hostAxis++;
-      if (r.deltaMed > dMed) dMed = r.deltaMed;
-      if (r.deltaMax > dMax) dMax = r.deltaMax;
+      if (r.deltaMed != null && (dMed == null || r.deltaMed > dMed)) dMed = r.deltaMed;
+      if (r.deltaMax != null && (dMax == null || r.deltaMax > dMax)) dMax = r.deltaMax;
       for (const s of r.hrSecs) {
         T++;
         const v = r.conf && r.conf.has(s) ? r.conf.get(s) : null;
@@ -309,14 +337,18 @@ async function main() {
         }
       }
     }
-    if (!T) continue;
+    if (!T) {
+      unmeasured.noHrMap++;
+      continue;
+    }
     const after = G ? sumG / G : null;
     const before = (sumG + (T - G)) / T;
-    rows.push({ night, sessions, skipped, hostAxis, T, G, ungraded: T - G, share: (T - G) / T, before, after, dMed, dMax });
+    const axis = Array.from(axes).sort().join('+') || null;
+    rows.push({ night, sessions, skipped, hostAxis, axis, T, G, ungraded: T - G, share: (T - G) / T, before, after, dMed, dMax });
     done++;
     console.log(
-      `${night}  sessions ${sessions}  seconds ${T}  graded ${G}  ungraded ${T - G} (${(((T - G) / T) * 100).toFixed(2)} %)  ` +
-        `conf.h10 before ${before.toFixed(4)}  after ${after == null ? 'null' : after.toFixed(4)}  axis delta med ${dMed.toFixed(0)} ms max ${dMax.toFixed(0)} ms`
+      `${night}  sessions ${sessions}  seconds ${T}  graded ${G}  ungraded ${T - G} (${(((T - G) / T) * 100).toFixed(2)} %) keys on ${axis || 'null'}  ` +
+        `conf.h10 before ${before.toFixed(4)}  after ${after == null ? 'null' : after.toFixed(4)}  axis delta med ${fmt(dMed, 0)} ms max ${fmt(dMax, 0)} ms`
     );
   }
 
@@ -340,26 +372,38 @@ async function main() {
   const shares = rows.map((r) => r.share);
   const deltas = rows.filter((r) => r.after != null).map((r) => r.before - r.after);
 
+  const maxOf = (a) => (a.length ? Math.max(...a) : null);
+  const dMeds = rows.map((r) => r.dMed).filter((v) => v != null);
+  const unmeasuredN = unmeasured.unreadable + unmeasured.noEcg + unmeasured.noHrMap;
+  /* `--limit` / `--night` narrow the walk, and the population line says so (Shrike 572-4). */
+  const narrowed =
+    ONLY || Number.isFinite(LIMIT)
+      ? `; narrowed by ${[ONLY && `--night (${ONLY.size} named)`, Number.isFinite(LIMIT) && `--limit ${LIMIT}`].filter(Boolean).join(' and ')} to ${read} night(s) read`
+      : '';
   console.log('');
-  console.log(`population ${population.status} — ${population.population.checked} night(s) offered, rule ${popBefore.rule}` + (population.reason ? ` — ${population.reason}` : ''));
+  console.log(`population ${population.status} — ${population.population.checked} night(s) offered, rule ${popBefore.rule}${narrowed}` + (population.reason ? ` — ${population.reason}` : ''));
   console.log(`nights with an H10 HR map       : ${rows.length}`);
-  console.log(`nights where the axis corrected : ${rows.filter((r) => r.hostAxis > 0).length}`);
+  console.log(`nights read and not measured    : ${unmeasuredN}  (unreadable ${unmeasured.unreadable} · no _ECG.txt ${unmeasured.noEcg} · no H10 HR map ${unmeasured.noHrMap})`);
+  if (!rows.length) {
+    console.log('census NOT_RUN — no night gave an H10 HR map, so no figure below exists');
+    return 2;
+  }
+  const axisTally = {};
+  for (const r of rows) axisTally[r.axis || 'null'] = (axisTally[r.axis || 'null'] || 0) + 1;
   console.log(
-    `per-night axis delta            : median ${q(
-      rows.map((r) => r.dMed),
-      0.5
-    ).toFixed(0)} ms  p75 ${q(
-      rows.map((r) => r.dMed),
-      0.75
-    ).toFixed(0)} ms  max ${Math.max(...rows.map((r) => r.dMax)).toFixed(0)} ms`
+    `confidence keys ride            : ${Object.entries(axisTally)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(' · ')} night(s)`
   );
+  console.log(`nights where the axis corrected : ${rows.filter((r) => r.hostAxis > 0).length}`);
+  console.log(`per-night axis delta            : median ${fmt(q(dMeds, 0.5), 0)} ms  p75 ${fmt(q(dMeds, 0.75), 0)} ms  max ${fmt(maxOf(rows.map((r) => r.dMax).filter((v) => v != null)), 0)} ms`);
   console.log(`HR-map seconds                  : ${T}`);
   console.log(`graded seconds                  : ${G}`);
   console.log(`ungraded seconds                : ${T - G}  (${((100 * (T - G)) / T).toFixed(2)} % of all seconds)`);
   console.log(`per-night ungraded share        : median ${(100 * q(shares, 0.5)).toFixed(2)} %  p75 ${(100 * q(shares, 0.75)).toFixed(2)} %  max ${(100 * Math.max(...shares)).toFixed(2)} %`);
   console.log(`conf.h10 BEFORE (absent = 1)    : ${(sumBefore / T).toFixed(4)}  (seconds-weighted over the census)`);
-  console.log(`conf.h10 AFTER  (absent = null) : ${(sumAfter / G).toFixed(4)}  (graded seconds only)`);
-  console.log(`per-night overstatement         : median ${q(deltas, 0.5).toFixed(4)}  p75 ${q(deltas, 0.75).toFixed(4)}  max ${Math.max(...deltas).toFixed(4)}`);
+  console.log(`conf.h10 AFTER  (absent = null) : ${G ? fmt(sumAfter / G, 4) : 'null'}  (graded seconds only)`);
+  console.log(`per-night overstatement         : median ${fmt(q(deltas, 0.5), 4)}  p75 ${fmt(q(deltas, 0.75), 4)}  max ${fmt(maxOf(deltas), 4)}`);
   console.log(`fused weight on an ungraded second: 1 -> 0, so ${T - G} of ${T} H10 pair weights drop out`);
 
   if (JSON_OUT) {
@@ -370,11 +414,12 @@ async function main() {
           tool: 'tools/h10-confidence-join-census.mjs',
           population: 'H10 HR-map seconds, not the three-way overlap',
           nights: rows.length,
+          unmeasured,
           seconds: T,
           graded: G,
           ungraded: T - G,
           confH10Before: sumBefore / T,
-          confH10After: sumAfter / G,
+          confH10After: G ? sumAfter / G : null,
           verdict: population,
           rows
         },

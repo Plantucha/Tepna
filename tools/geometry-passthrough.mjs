@@ -28,14 +28,18 @@
  * that stays silent on a planted input defect is not clean, it is BLIND — the same failure as a gate
  * that cannot fail, which this project has shipped more than once.
  *
- * Usage:  node tools/geometry-passthrough.mjs
+ * Usage:  node tools/geometry-passthrough.mjs [--json]  |  --verdict-sample
+ *
+ * Exit: 0 every case came out as expected · 1 a case did not (FAIL) · 2 a case produced no R→foot pair,
+ * so nothing was judged for it (NOT_RUN / SHORTFALL). One tepna.verdict/1 closes the run.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { probeAll } from './geometry-probe.mjs';
-import { isCliEntry } from './argv-guard.mjs';
+import { execSync } from 'node:child_process';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const ECG_HZ = 130;
@@ -213,6 +217,12 @@ export function passthrough(dsp, durSec, ecgOpts, ppgOpts) {
     const w = lag.filter((x) => x[0] >= b && x[0] < b + 300000).map((x) => x[1]);
     if (w.length >= 20) bm.push(med(w));
   }
+  /* THE PROBE'S OWN STATE TRAVELS OUT WITH ITS `fired` (Shrike 569-2). The clean case printed
+     `(none)`, which read as five probes that ran and stayed silent. In fact the clean lag series is flat,
+     so `probeAll` called it degenerate and ran no probe. `degenerate`, `refused` and `reason` now say
+     which. `binN` says whether the bin probe ran at all: it needs 12 bins (Shrike 569-3). */
+  const pa = probeAll(v, { lo: PHYS_LO, hi: PHYS_HI, period: RR_MS });
+  const pb = bm.length >= 12 ? probeAll(bm, { lo: PHYS_LO, hi: PHYS_HI, period: RR_MS }) : null;
   return {
     nR: R.length,
     nF: F.length,
@@ -222,33 +232,139 @@ export function passthrough(dsp, durSec, ecgOpts, ppgOpts) {
     medLag: med(v),
     lagIqr: qt(asc(v), 0.75) - qt(asc(v), 0.25),
     binMed: bm,
-    fired: probeAll(v, { lo: PHYS_LO, hi: PHYS_HI, period: RR_MS }).fired,
-    binFired: bm.length >= 12 ? probeAll(bm, { lo: PHYS_LO, hi: PHYS_HI, period: RR_MS }).fired : []
+    binN: bm.length,
+    fired: pa.fired,
+    degenerate: !!pa.degenerate,
+    refused: pa.refused,
+    reason: v.length ? pa.reason || null : 'no R→foot pair came out of the chain',
+    binFired: pb ? pb.fired : [],
+    binRefused: pb ? pb.refused : null
   };
 }
 
+/* THE CASES AND WHAT EACH ONE MUST PRODUCE, stated before the run (§🧾). `expect` is the probe that
+   must fire. The clean case must come out FLAT, with its lag inside the band the shared test holds
+   (`tests/dex-tests.js`, group geometry-passthrough): LAG_MS − 60 to LAG_MS + 10 ms. */
+export const CASES = [
+  { name: 'CLEAN — nothing planted', ecg: {}, ppg: {}, expect: null },
+  { name: 'ECG host stamp STEP +400 ms', ecg: { hostStepMs: 400 }, ppg: {}, expect: 'step' },
+  { name: 'PPG host stamp STEP +400 ms', ecg: {}, ppg: { hostStepMs: 400 }, expect: 'step' },
+  { name: 'PPG host rate error +5000 ppm', ecg: {}, ppg: { hostPpm: 5000 }, expect: 'sawtooth' },
+  { name: 'ECG host rate error +5000 ppm', ecg: { hostPpm: 5000 }, ppg: {}, expect: 'sawtooth' }
+];
+export const LAG_BAND = [LAG_MS - 60, LAG_MS + 10];
+
+/* One case's verdict line. `ok: null` means the chain gave no pair, so nothing was judged. Shrike 569-1:
+   the clean median lag was printed and never compared with LAG_MS, so a chain that shifted the lag
+   by any amount still printed `(none)`. */
+export function judgeCase(c, r) {
+  if (!r.nPairs) return { ok: null, why: r.reason };
+  if (!c.expect) {
+    const flat = r.degenerate || (!r.fired.length && !r.refused.length);
+    const inBand = r.medLag >= LAG_BAND[0] && r.medLag <= LAG_BAND[1];
+    if (!flat) return { ok: false, why: 'the clean input did not come out flat: ' + (r.fired.join(', ') || 'refused ' + r.refused.join(', ')) };
+    if (!inBand) return { ok: false, why: 'median lag ' + r.medLag.toFixed(1) + ' ms is outside ' + LAG_BAND[0] + '–' + LAG_BAND[1] + ' ms' };
+    return { ok: true, why: null };
+  }
+  return r.fired.includes(c.expect) ? { ok: true, why: null } : { ok: false, why: 'the planted ' + c.expect + ' did not fire' };
+}
+
+export function runVerdict(judged, producedBy, at) {
+  const eligible = judged.length;
+  const excluded = judged.filter((j) => j.ok === null).length;
+  const checked = eligible - excluded;
+  const failed = judged.filter((j) => j.ok === false);
+  const status = checked === 0 ? 'NOT_RUN' : failed.length ? 'FAIL' : excluded ? 'SHORTFALL' : 'PASS';
+  const reason =
+    status === 'NOT_RUN'
+      ? 'no case produced an R→foot pair, so nothing was judged'
+      : status === 'FAIL'
+        ? failed.length + ' of ' + checked + ' case(s) did not come out as expected: ' + failed.map((j) => j.name + ' (' + j.why + ')').join('; ')
+        : status === 'SHORTFALL'
+          ? excluded + ' of ' + eligible + ' case(s) produced no R→foot pair'
+          : null;
+  return {
+    schema: 'tepna.verdict/1',
+    gate: 'geometry-passthrough',
+    // internal: a synthetic check of this repo's own chain, never quoted outside it.
+    scope: 'internal',
+    status,
+    population: { checked, eligible, excluded },
+    criterion: { name: 'the clean case comes out flat with its lag in band, and every planted case fires its probe', threshold: 0, unit: 'cases not as expected', direction: 'eq' },
+    result: status === 'NOT_RUN' ? null : { failed: failed.length, cases: judged.map((j) => ({ name: j.name, ok: j.ok, why: j.why })) },
+    evidence: ['tools/geometry-passthrough.mjs', 'tools/geometry-probe.mjs'],
+    reason,
+    producedBy,
+    at
+  };
+}
+
+function producedBy() {
+  let commit = null;
+  try {
+    commit = execSync('git rev-parse --short=12 HEAD', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+  } catch {
+    commit = null;
+  }
+  return commit
+    ? { tool: 'tools/geometry-passthrough.mjs', commit }
+    : { tool: 'tools/geometry-passthrough.mjs', commit: null, commitReason: 'not a git checkout — no HEAD to attribute this object to' };
+}
+
+function refuseInvalidVerdict(v) {
+  const check = createRequire(import.meta.url)('../verdict.js').validate(v);
+  if (!check.ok) {
+    console.error(`geometry-passthrough: the verdict is invalid — ${check.errors.join('; ')}`);
+    process.exit(2);
+  }
+}
+
 if (isCliEntry(import.meta.url)) {
+  const argv = process.argv.slice(2);
+  /* Shrike 569-4: an unknown flag ran the whole survey and exited 0. */
+  refuseUnknownArgvOrExit(argv, { boolean: ['--json', '--verdict-sample', '--help', '-h'] }, { tool: 'tools/geometry-passthrough.mjs' });
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log('usage: node tools/geometry-passthrough.mjs [--json]  |  --verdict-sample');
+    process.exit(0);
+  }
+  /* For the adoption gate: one valid object, and nothing was examined. */
+  if (argv.includes('--verdict-sample')) {
+    const v = runVerdict([], producedBy(), new Date().toISOString());
+    refuseInvalidVerdict(v);
+    process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
+    process.exit(0);
+  }
+  const asJson = argv.includes('--json');
+  const say = asJson ? (...a) => console.error(...a) : (...a) => console.log(...a);
   const dsp = loadDsp();
-  const DUR = 1800;
-  const cases = [
-    ['CLEAN — nothing planted', {}, {}],
-    ['ECG host stamp STEP +400 ms', { hostStepMs: 400 }, {}],
-    ['PPG host stamp STEP +400 ms', {}, { hostStepMs: 400 }],
-    ['PPG host rate error +5000 ppm', {}, { hostPpm: 5000 }],
-    ['ECG host rate error +5000 ppm', { hostPpm: 5000 }, {}]
-  ];
-  console.log('case                             fs(ecg/ppg)   pairs   medLag   IQR   | probes fired');
-  for (const [name, eo, po] of cases) {
-    const r = passthrough(dsp, DUR, eo, po);
+  /* 3900 s gives 13 bins of 5 min. At 1800 s the chain made 6 bins, under the 12 the bin probe needs,
+     so `binFired` was always empty (Shrike 569-3). */
+  const DUR = 3900;
+  say('case                             fs(ecg/ppg)   pairs   medLag   IQR  bins | probes fired | verdict');
+  const judged = [];
+  for (const c of CASES) {
+    const r = passthrough(dsp, DUR, c.ecg, c.ppg);
     const all = r.fired.concat(r.binFired.map((x) => 'bin:' + x));
-    console.log(
-      name.padEnd(32) +
+    const shape = all.length ? all.join(', ') : r.degenerate ? 'flat (degenerate: no probe ran)' : r.refused.length ? 'refused: ' + r.refused.join(', ') : '(none)';
+    const j = { name: c.name, ...judgeCase(c, r) };
+    judged.push(j);
+    say(
+      c.name.padEnd(32) +
         (r.ecgFs.toFixed(1) + '/' + r.ppgFs.toFixed(1)).padStart(11) +
         String(r.nPairs).padStart(8) +
         (Number.isFinite(r.medLag) ? r.medLag.toFixed(1) : '-').padStart(9) +
         (Number.isFinite(r.lagIqr) ? r.lagIqr.toFixed(1) : '-').padStart(6) +
-        '   | ' +
-        (all.length ? all.join(', ') : '(none)')
+        String(r.binN).padStart(6) +
+        ' | ' +
+        shape +
+        ' | ' +
+        (j.ok === null ? 'NOT RUN — ' + j.why : j.ok ? 'as expected' : 'NOT AS EXPECTED — ' + j.why)
     );
   }
+  const v = runVerdict(judged, producedBy(), new Date().toISOString());
+  refuseInvalidVerdict(v);
+  if (asJson) process.stdout.write(`${JSON.stringify(v, null, 1)}\n`);
+  else console.log(`\n${v.status}${v.reason ? ' — ' + v.reason : ''}`);
+  /* Shrike 569-5: the survey always exited 0, so a blind chain was green to any caller. */
+  process.exit(v.status === 'PASS' ? 0 : v.status === 'FAIL' ? 1 : 2);
 }

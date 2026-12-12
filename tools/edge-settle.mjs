@@ -62,7 +62,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { corpusSearch } from './regen-goldens-core.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { coverageIdentity, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { coverageIdentity, gitCommitOf, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -241,23 +241,43 @@ export function verdictOf(summary, evidence, at, excludedLegs = 0) {
     reason = over.map((l) => `${l.key} ${l.edge} p90 ${l.settle.p90} s > ${BUDGET_S} s`).join('; ');
   } else if (powered.length < legs.length) {
     status = 'UNDERPOWERED';
+    /* The cause rides beside the shortfall (Shrike 563-2): a leg short because a file could not be
+       read said only `n=19 < 20`, and the reader had nothing to chase. */
     reason = legs
       .filter((l) => l.settle.n < MIN_NIGHTS)
-      .map((l) => `${l.key} ${l.edge} n=${l.settle.n} < ${MIN_NIGHTS}`)
+      .map((l) => `${l.key} ${l.edge} n=${l.settle.n} < ${MIN_NIGHTS}${l.noSeries ? ` (${l.noSeries} unreadable)` : ''}`)
       .join('; ');
   }
+  /* THE DECIDING OBJECT CARRIES THE COMMIT (Shrike 563-4). It said `not stamped by this tool` while
+     the population object of the same run carried the HEAD sha. */
+  const head = gitCommitOf();
+  /* `excluded` DECOMPOSES (Shrike 563-3). It folded never-clean, late wear, unreadable and unfolded
+     legs into one number, so the verdict could not say how many legs were unreadable. */
+  const sum = (k) => legs.reduce((a, l) => a + l[k], 0);
+  const excludedBy = { neverClean: sum('neverClean'), lateWear: sum('lateWear'), noSeries: sum('noSeries'), unfoldedLegs: excludedLegs };
   return Verdict.make({
     gate: 'edge-settle',
     status,
     population: { checked, eligible, excluded: eligible - checked },
     criterion: { name: 'edge_settle_p90_s', threshold: BUDGET_S, unit: 's', direction: 'lte' },
-    result: { legs: legs.map((l) => ({ sensor: l.key, edge: l.edge, ...l.settle, lateWear: l.lateWear, neverClean: l.neverClean })), common: summary.common, nights: summary.nights },
+    result: {
+      legs: legs.map((l) => ({ sensor: l.key, edge: l.edge, ...l.settle, lateWear: l.lateWear, neverClean: l.neverClean, noSeries: l.noSeries })),
+      excludedBy,
+      common: summary.common,
+      nights: summary.nights
+    },
     evidence,
     reason,
-    producedBy: { tool: 'tools/edge-settle.mjs', commit: null, commitReason: 'not stamped by this tool' },
+    producedBy: head.commit
+      ? { tool: 'tools/edge-settle.mjs', commit: head.commit }
+      : { tool: 'tools/edge-settle.mjs', commit: null, commitReason: head.reason || 'no HEAD to attribute this object to' },
     at
   });
 }
+
+/** The exit code a caller reads (Shrike 563-1): 0 PASS, 2 NOT_RUN (nothing examined), 1 any other
+    status. `main` used to return nothing, so a measured FAIL exited 0. */
+export const exitCodeOf = (status) => (status === 'PASS' ? 0 : status === 'NOT_RUN' ? 2 : 1);
 
 /** Scanned nights → the measured population, the nights left out, and the legs that leaves
     unmeasured. The fold's stamp decides it: a night `tools/trio-batch.mjs` never folded keeps the
@@ -361,6 +381,10 @@ function selftest() {
   const vx = verdictOf(summarize([night(10, 0), night(20, 0)]), ['x'], undefined, 6);
   eq([vx.population.checked + vx.population.excluded === vx.population.eligible, vx.population.eligible], [true, 10], 'excluded legs stay inside eligible');
   eq(verdictOf(summarize([night(10, 0)]), ['x'], undefined).population.eligible, 2, 'the default excludes nothing, so an old caller is unchanged');
+  eq([exitCodeOf('PASS'), exitCodeOf('FAIL'), exitCodeOf('UNDERPOWERED'), exitCodeOf('NOT_RUN')], [0, 1, 1, 2], 'a FAIL exits 1 and NOT_RUN exits 2, never 0');
+  const unreadNight = { rows: [{ sensor: 'ecg', t0Ms: null, reason: 'unreadable-export' }], common: {} };
+  const vu = verdictOf(summarize([night(10, 0), unreadNight]), ['x'], undefined);
+  eq([vu.result.excludedBy.noSeries > 0, /unreadable/.test(vu.reason || '')], [true, true], 'an unreadable export is counted in excludedBy and named in the reason');
   console.log(`selftest: all ${ran} selftests passed`);
 }
 
@@ -389,7 +413,7 @@ function main(argv) {
     const sample = summarize(sampleNights());
     sample.nights = { offered: MIN_NIGHTS, rowless: 0, scanned: MIN_NIGHTS, folded: MIN_NIGHTS, unstamped: 0, measured: MIN_NIGHTS, pooled: false };
     console.log(JSON.stringify(verdictOf(sample, ['tools/edge-settle.mjs --verdict-sample (synthetic nights)'], undefined, 0), null, 2));
-    return;
+    return 0;
   }
   const at = argv.indexOf('--root');
   const root = at >= 0 ? resolve(argv[at + 1]) : join(corpusSearch(ROOT).dir, 'trio');
@@ -445,7 +469,7 @@ function main(argv) {
         2
       )
     );
-    return;
+    return exitCodeOf(verdict.status);
   }
   const fmt = (v) => (v == null ? '—' : String(v));
   if (argv.includes('--nights')) {
@@ -470,13 +494,13 @@ function main(argv) {
   if (rl) console.log(rl);
   console.log(`POPULATION ${JSON.stringify(population)}`);
   console.log(`settle seconds (late wear > ${LATE_WEAR_S} s excluded and counted; never-clean is null, not 0)`);
-  console.log('sensor edge    n   p50   p90   p95   max   late  never');
+  console.log('sensor edge    n   p50   p90   p95   max   late  never  unread');
   for (const { key } of SENSORS)
     for (const edge of ['start', 'end']) {
       const l = summary[key][edge];
       const d = l.settle;
       console.log(
-        `${key.padEnd(6)} ${edge.padEnd(5)} ${String(d.n).padStart(4)} ${[d.p50, d.p90, d.p95, d.max].map((v) => fmt(v).padStart(5)).join(' ')} ${String(l.lateWear).padStart(6)} ${String(l.neverClean).padStart(6)}`
+        `${key.padEnd(6)} ${edge.padEnd(5)} ${String(d.n).padStart(4)} ${[d.p50, d.p90, d.p95, d.max].map((v) => fmt(v).padStart(5)).join(' ')} ${String(l.lateWear).padStart(6)} ${String(l.neverClean).padStart(6)} ${String(l.noSeries).padStart(7)}`
       );
     }
   const c = summary.common;
@@ -485,6 +509,7 @@ function main(argv) {
   console.log(`device start spread s: p50 ${fmt(sp.p50)} · p90 ${fmt(sp.p90)} · max ${fmt(sp.max)}`);
   console.log(`start bound by ${JSON.stringify(c.startBoundBy)} · end bound by ${JSON.stringify(c.endBoundBy)}`);
   console.log(`status ${verdict.status}${verdict.reason ? ' — ' + verdict.reason : ''}`);
+  return exitCodeOf(verdict.status);
 }
 
-if (isCliEntry(import.meta.url)) main(process.argv.slice(2));
+if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)) ?? 0);

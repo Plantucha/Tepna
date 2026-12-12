@@ -157,6 +157,7 @@
     "tools/doc-search.mjs",
     "tools/estate-drift.mjs",
     "tools/extreme-mutate.mjs",
+    "tools/geometry-scan.mjs",
     "tools/killcheck.mjs",
     "tools/known-clock-recovery.mjs",
     "tools/mutate-ledger-merge.mjs",
