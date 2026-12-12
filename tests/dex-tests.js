@@ -57532,6 +57532,35 @@
       );
       T.eq('…and respRate is null on it too: a flat series has no HF peak at any length', zl && zl.respRate, null);
 
+      /* MET-2 · A NULL RATE NAMES ITS CAUSE (§∅). Both flat series measure a real zero in HF, so the
+         band does not refuse; the series holds no power above the variance floor, and the reason says
+         so. A series whose span cannot resolve HF refuses the band, and the rate borrows that reason.
+         A planted 0.25 Hz oscillation reads 15 br/min and carries no reason at all. */
+      T.eq('MET-2 · flat 8-beat series: the null rate names the variance floor', z && z.respRateReason, 'variance-below-floor');
+      T.eq('MET-2 · flat 400-beat series: the same cause at full support', zl && zl.respRateReason, 'variance-below-floor');
+      var shortHf = (function () {
+        var tt = [],
+          nn = [];
+        for (var i = 0; i < 8; i++) {
+          tt.push(i * 0.3);
+          nn.push(i % 2 ? 310 : 300);
+        }
+        return P.lombScargle(tt, nn);
+      })();
+      T.eq('MET-2 · a 2.1 s span refuses HF, so the rate is null', shortHf && shortHf.respRate, null);
+      T.eq('MET-2 · …and the rate names the span refusal', shortHf && shortHf.respRateReason, 'span-below-band-resolution');
+      var rsa = (function () {
+        var tt = [],
+          nn = [];
+        for (var i = 0; i < 300; i++) {
+          tt.push(i);
+          nn.push(1000 + 50 * Math.sin(2 * Math.PI * 0.25 * i));
+        }
+        return P.lombScargle(tt, nn);
+      })();
+      T.approx('MET-2 · a planted 0.25 Hz oscillation reads 15 br/min', rsa && rsa.respRate, 15, 0.2);
+      T.eq('MET-2 · …and a measured rate carries no reason key', rsa && 'respRateReason' in rsa, false);
+
       /* THE VLF LOWER BOUND IS INCLUSIVE, and only a component sitting exactly ON it can show that.
          `f >= bands.vlf[0]` mutated to `f >` drops the bin at exactly 0.003 Hz. A first attempt
          asserted `vlf > 1000` on a 0.0401 Hz series, where the same mutant costs one unit out of
