@@ -33,6 +33,7 @@
 
 from __future__ import annotations
 import struct, datetime as _dt
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 PMD_SERVICE = "fb005c80-02e7-f387-1cad-8acd2d8df0c8"
@@ -880,3 +881,43 @@ def decode_frame(
             )
         )
     return meas, out
+
+
+# ── the frame probe's knobs ─────────────────────────────────────────────────────────────────────────
+PROBE_FRAMES_DEFAULT = 400  # frames per measurement; the shipped cap, and the one a bad value takes
+
+
+def probe_knobs(pcfg: dict, env: Mapping[str, str]) -> tuple[str | None, int]:
+    """Read the PMD frame probe's output path and its per-measurement frame cap. PURE.
+
+    The box config wins and the environment stays as the fallback (row
+    `2026-12-12-pmd-frame-probe-reads-the-environment-alone`). A session owns `config.yaml` on the
+    box and owns no unit file there, so a config write arms a one-night census at the next restart,
+    where the environment form costs a tracked unit edit, a merge and a deploy wait.
+
+    An absent, blank or non-string `path` reads as OFF, at both layers. A `max_frames` that is not a
+    positive number falls through to the environment and then to `PROBE_FRAMES_DEFAULT`: a cap nobody
+    chose is worse than the shipped one. A blank environment value reads as absent, so a unit file
+    that exports an empty string arms nothing.
+
+    Returns `(path or None, frames)`.
+    """
+    path = None
+    for raw in (pcfg.get("path"), env.get("PMD_FRAME_PROBE")):
+        if isinstance(raw, str) and raw.strip():
+            path = raw
+            break
+    frames = None
+    cand = pcfg.get("max_frames")
+    if isinstance(cand, (int, float)) and not isinstance(cand, bool) and cand >= 1:
+        frames = int(cand)
+    if frames is None:
+        # No default on the `get`: `str(None)` is "None", which `int` refuses exactly as a typo does,
+        # so one refusal path covers an absent variable and an unusable one.
+        try:
+            env_n = int(str(env.get("PMD_FRAME_PROBE_N")).strip())
+        except ValueError:
+            env_n = 0
+        if env_n >= 1:
+            frames = env_n
+    return path, PROBE_FRAMES_DEFAULT if frames is None else frames
