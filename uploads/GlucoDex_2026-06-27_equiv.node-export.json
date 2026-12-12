@@ -152,6 +152,574 @@
     "absentReasons": {
       "postprandial": "no-meal-markers"
     },
+    "gri": 43.7,
+    "griHypo": 14.6,
+    "griHyper": 0,
+    "hypoEpisodes": 65,
+    "hypo2Episodes": 0,
+    "hyperEpisodes": 0,
+    "hyper2Episodes": 0,
+    "aucBelow70": 23.6,
+    "aucAbove180": 0,
+    "episodeDetail": {
+      "hypoEpisodes": {
+        "n": 65,
+        "totalMin": 7285,
+        "episodes": [
+          {
+            "startMs": 1775407620000,
+            "endMs": 1775408520000,
+            "durMin": 20,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775431020000,
+            "endMs": 1775435220000,
+            "durMin": 75,
+            "extreme": 60,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775440020000,
+            "endMs": 1775440920000,
+            "durMin": 20,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775534520000,
+            "endMs": 1775535720000,
+            "durMin": 25,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775607120000,
+            "endMs": 1775609220000,
+            "durMin": 40,
+            "extreme": 60,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775699520000,
+            "endMs": 1775702220000,
+            "durMin": 50,
+            "extreme": 59,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775781420000,
+            "endMs": 1775788320000,
+            "durMin": 120,
+            "extreme": 62,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775841120000,
+            "endMs": 1775842920000,
+            "durMin": 35,
+            "extreme": 63,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775849220000,
+            "endMs": 1775856720000,
+            "durMin": 130,
+            "extreme": 58,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775859720000,
+            "endMs": 1775863020000,
+            "durMin": 60,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775870820000,
+            "endMs": 1775873820000,
+            "durMin": 55,
+            "extreme": 66,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775883720000,
+            "endMs": 1775884620000,
+            "durMin": 20,
+            "extreme": 69,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775927520000,
+            "endMs": 1775929020000,
+            "durMin": 30,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775930220000,
+            "endMs": 1775931120000,
+            "durMin": 20,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775949120000,
+            "endMs": 1775949720000,
+            "durMin": 15,
+            "extreme": 69,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1775952420000,
+            "endMs": 1775968620000,
+            "durMin": 275,
+            "extreme": 66,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776097620000,
+            "endMs": 1776099120000,
+            "durMin": 30,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776214320000,
+            "endMs": 1776215820000,
+            "durMin": 30,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776221220000,
+            "endMs": 1776222120000,
+            "durMin": 20,
+            "extreme": 69,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776280920000,
+            "endMs": 1776282720000,
+            "durMin": 35,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776359520000,
+            "endMs": 1776361020000,
+            "durMin": 30,
+            "extreme": 60,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776366720000,
+            "endMs": 1776368220000,
+            "durMin": 30,
+            "extreme": 63,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776390420000,
+            "endMs": 1776391620000,
+            "durMin": 25,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776635820000,
+            "endMs": 1776637620000,
+            "durMin": 35,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "gap"
+          },
+          {
+            "startMs": 1776643320000,
+            "endMs": 1776648720000,
+            "durMin": 95,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776651720000,
+            "endMs": 1776655320000,
+            "durMin": 65,
+            "extreme": 63,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776657120000,
+            "endMs": 1776660420000,
+            "durMin": 60,
+            "extreme": 55,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776693120000,
+            "endMs": 1776693720000,
+            "durMin": 15,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776697620000,
+            "endMs": 1776700020000,
+            "durMin": 45,
+            "extreme": 57,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776710820000,
+            "endMs": 1776712320000,
+            "durMin": 30,
+            "extreme": 61,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776715320000,
+            "endMs": 1776749220000,
+            "durMin": 570,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776789120000,
+            "endMs": 1776797520000,
+            "durMin": 145,
+            "extreme": 62,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776803220000,
+            "endMs": 1776833220000,
+            "durMin": 505,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776872820000,
+            "endMs": 1776875820000,
+            "durMin": 55,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776888120000,
+            "endMs": 1776924120000,
+            "durMin": 605,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776946020000,
+            "endMs": 1776952320000,
+            "durMin": 110,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776965220000,
+            "endMs": 1776971220000,
+            "durMin": 105,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1776976320000,
+            "endMs": 1777006320000,
+            "durMin": 505,
+            "extreme": 58,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777048620000,
+            "endMs": 1777055220000,
+            "durMin": 115,
+            "extreme": 62,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777062720000,
+            "endMs": 1777063620000,
+            "durMin": 20,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777068720000,
+            "endMs": 1777099320000,
+            "durMin": 515,
+            "extreme": 61,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777139820000,
+            "endMs": 1777143720000,
+            "durMin": 70,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777145220000,
+            "endMs": 1777145820000,
+            "durMin": 15,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777147620000,
+            "endMs": 1777150620000,
+            "durMin": 55,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777156020000,
+            "endMs": 1777157220000,
+            "durMin": 25,
+            "extreme": 69,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777159020000,
+            "endMs": 1777178820000,
+            "durMin": 335,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777193520000,
+            "endMs": 1777194120000,
+            "durMin": 15,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777258920000,
+            "endMs": 1777259520000,
+            "durMin": 15,
+            "extreme": 69,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777310520000,
+            "endMs": 1777313520000,
+            "durMin": 55,
+            "extreme": 58,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777316520000,
+            "endMs": 1777317420000,
+            "durMin": 20,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777321320000,
+            "endMs": 1777335720000,
+            "durMin": 245,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777342020000,
+            "endMs": 1777348020000,
+            "durMin": 105,
+            "extreme": 66,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777395120000,
+            "endMs": 1777399020000,
+            "durMin": 70,
+            "extreme": 63,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777408620000,
+            "endMs": 1777409820000,
+            "durMin": 25,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777415820000,
+            "endMs": 1777426620000,
+            "durMin": 185,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777428420000,
+            "endMs": 1777434420000,
+            "durMin": 105,
+            "extreme": 68,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777479720000,
+            "endMs": 1777482720000,
+            "durMin": 55,
+            "extreme": 57,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777509420000,
+            "endMs": 1777523820000,
+            "durMin": 245,
+            "extreme": 66,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777562820000,
+            "endMs": 1777565520000,
+            "durMin": 50,
+            "extreme": 60,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777592820000,
+            "endMs": 1777610220000,
+            "durMin": 295,
+            "extreme": 64,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777654620000,
+            "endMs": 1777656420000,
+            "durMin": 35,
+            "extreme": 67,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777677420000,
+            "endMs": 1777679520000,
+            "durMin": 40,
+            "extreme": 65,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777682220000,
+            "endMs": 1777704420000,
+            "durMin": 375,
+            "extreme": 62,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777776720000,
+            "endMs": 1777777320000,
+            "durMin": 15,
+            "extreme": 69,
+            "censored": false,
+            "endedBy": "recovered"
+          },
+          {
+            "startMs": 1777838820000,
+            "endMs": 1777841520000,
+            "durMin": 50,
+            "extreme": 54,
+            "censored": false,
+            "endedBy": "record-end"
+          }
+        ],
+        "reason": null
+      },
+      "hypo2Episodes": {
+        "n": 0,
+        "totalMin": 0,
+        "episodes": [],
+        "reason": null
+      },
+      "hyperEpisodes": {
+        "n": 0,
+        "totalMin": 0,
+        "episodes": [],
+        "reason": null
+      },
+      "hyper2Episodes": {
+        "n": 0,
+        "totalMin": 0,
+        "episodes": [],
+        "reason": null
+      }
+    },
+    "episodeEndRule": {
+      "hypo": "15 min at >=70 mg/dL (Danne 2017)",
+      "hyper": "15 min at or under the level threshold (mirror of the hypo rule; no published end rule)"
+    },
+    "aucCoverage": {
+      "measuredHours": 674.83,
+      "censoredBelow": 0,
+      "censoredAbove": 0,
+      "belowIsFloor": false,
+      "aboveIsFloor": false,
+      "unit": "mg/dL·h per 24 h of measured time"
+    },
     "lbgi": 5.2,
     "hbgi": 0,
     "pctActive": 99.2,

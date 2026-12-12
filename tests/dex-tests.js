@@ -71695,6 +71695,93 @@
        fusion consumer read — published a checked negative and dropped the reason. `glucoBuildSummaryExport`
        publishes the same record's null, so two roads of one node disagreed about one fact.
        `false` must mean a MEASURED rise below 20 mg/dL, and nothing else. */
+    group('GlucoDex MET-4 — the risk index, whole-record episodes and the area beyond 70 / 180 mg/dL', 'glucodex-dsp · node-export · met-4 · absence', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var GD = env.GlucoDex || null;
+      var build = GD && (GD.buildNodeExport || (GD._bare && GD._bare.buildNodeExport));
+      if (!G || typeof G.glucoComputeResult !== 'function' || typeof build !== 'function') {
+        T.skip('GLUDSP.glucoComputeResult + GlucoDex.buildNodeExport available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      // the risk index is a module function: its absence is a red leg here, never a skip
+      T.ok('GLUDSP exposes the risk index', typeof G._glycemiaRisk === 'function', typeof G._glycemiaRisk);
+      var GRI =
+        typeof G._glycemiaRisk === 'function'
+          ? G._glycemiaRisk
+          : function () {
+              return {};
+            };
+      // FIXED POINT · Klonoff 2023 Equation 4 over a hand-built band table: 3.0·1 + 2.4·2 + 1.6·7 + 0.8·10 = 27.0
+      var gr = GRI({ nTir: 100, tirN: { tbr2: 1, tbr1: 2, tir: 80, tar1: 10, tar2: 7 } });
+      T.eq('GRI over a hand-built band table is 27.0', gr.gri, 27);
+      T.eq('…its hypo component is VLow + 0.8·Low = 2.6', gr.griHypo, 2.6);
+      T.eq('…its hyper component is VHigh + 0.5·High = 12.0', gr.griHyper, 12);
+      T.eq('GRI caps at 100 (40 % very low alone gives 120)', GRI({ nTir: 100, tirN: { tbr2: 40, tbr1: 0, tir: 60, tar1: 0, tar2: 0 } }).gri, 100);
+      var none = GRI({ nTir: 0, tirN: { tbr2: 0, tbr1: 0, tir: 0, tar1: 0, tar2: 0 } });
+      T.ok('no band population refuses with a reason, never a 0', none.gri === null && none.reason === 'no-readings', JSON.stringify(none));
+
+      // A 2-day 5-min record at 120 mg/dL with planted excursions:
+      //  · at 12:30 (outside the night, so the compression detector cannot claim it) a low at 60 for 20 min, 10 min at 75 (under the 15-min recovery), 60 again for 20 min → ONE level-1 hypo
+      //  · a dip to 65 for 10 min → under the 15-min minimum, no episode
+      //  · 200 for 60 min holding 260 for 20 min → one level-1 and one level-2 hyper episode
+      var M = 60000;
+      var T0 = Date.UTC(2026, 6, 13, 0, 0, 0);
+      var tMs = [],
+        v = [];
+      for (var i = 0; i < 2 * 288; i++) {
+        tMs.push(T0 + i * 5 * M);
+        var g = 120;
+        if ((i >= 150 && i < 154) || (i >= 156 && i < 160)) g = 60;
+        else if (i >= 154 && i < 156) g = 75;
+        else if (i >= 100 && i < 102) g = 65;
+        else if (i >= 200 && i < 212) g = i >= 204 && i < 208 ? 260 : 200;
+        v.push(g);
+      }
+      var r = G.glucoComputeResult({ tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: T0 }, {});
+      var ep = r.episodes || {};
+      T.eq('a 10-min return to 75 does not end the hypo: one level-1 episode', ep.hypoEpisodes && ep.hypoEpisodes.n, 1);
+      T.eq('…and it spans first low to last low, 50 min', ep.hypoEpisodes && ep.hypoEpisodes.episodes && ep.hypoEpisodes.episodes[0] && ep.hypoEpisodes.episodes[0].durMin, 50);
+      T.eq('…its nadir is 60', ep.hypoEpisodes && ep.hypoEpisodes.episodes && ep.hypoEpisodes.episodes[0] && ep.hypoEpisodes.episodes[0].extreme, 60);
+      T.eq('no reading reached 54, so no level-2 hypo', ep.hypo2Episodes && ep.hypo2Episodes.n, 0);
+      T.eq('one level-1 hyper episode of 60 min', ep.hyperEpisodes && ep.hyperEpisodes.n, 1);
+      T.eq('one level-2 hyper episode at the 260 plateau', ep.hyper2Episodes && ep.hyper2Episodes.n, 1);
+      T.eq('…with peak 260', ep.hyper2Episodes && ep.hyper2Episodes.episodes && ep.hyper2Episodes.episodes[0] && ep.hyper2Episodes.episodes[0].extreme, 260);
+      // GRI on the real record equals Equation 4 recomputed here from the band counts
+      var t = r.tirN,
+        N = r.nTir,
+        want = Math.round(Math.min(100, ((3.0 * t.tbr2 + 2.4 * t.tbr1 + 1.6 * t.tar2 + 0.8 * t.tar1) / N) * 100) * 10) / 10;
+      T.ok('ANTI-VACUITY · the record holds readings in a GRI band', t.tbr1 + t.tar1 + t.tar2 > 0, JSON.stringify(t));
+      T.eq('GRI on the record is Equation 4 over its own band counts', r.gri, want);
+      // AUC: below 70 = 8 cells·10 + 2 cells·5 = 90 mg/dL × 5 min = 7.5 mg/dL·h, over 48 h → 3.75 per day
+      var a = r.auc || {};
+      T.ok('ANTI-VACUITY · the area stood on 48 measured hours', a.measuredHours === 48, 'h=' + a.measuredHours);
+      T.ok('area below 70 is 3.8 (3.75) mg/dL·h per day', a.aucBelow70 === 3.8 || a.aucBelow70 === 3.7, 'auc<70=' + a.aucBelow70);
+      // above 180 = 8·20 + 4·80 = 480 mg/dL × 5 min = 40 mg/dL·h over 48 h → 20 per day
+      T.eq('area above 180 is 20 mg/dL·h per day', a.aucAbove180, 20);
+      // BOTH ROADS — the bus document and the summary carry the same projection
+      var nx = build(r, {});
+      var sx = G.glucoBuildSummaryExport(r, {});
+      ['gri', 'griHypo', 'griHyper', 'hypoEpisodes', 'hypo2Episodes', 'hyperEpisodes', 'hyper2Episodes', 'aucBelow70', 'aucAbove180'].forEach(function (k) {
+        T.ok(
+          'the bus document publishes ' + k + ' and the summary agrees',
+          nx.glucose[k] !== undefined && nx.glucose[k] === sx.variability[k],
+          k + ' bus=' + nx.glucose[k] + ' summary=' + sx.variability[k]
+        );
+      });
+      T.eq('the bus count is the episode list length', nx.glucose.hypoEpisodes, 1);
+      T.ok('a computed statistic names no reason', !('gri' in (nx.glucose.absentReasons || {})) && !('aucAbove180' in (nx.glucose.absentReasons || {})), JSON.stringify(nx.glucose.absentReasons));
+
+      // REFUSAL · 8 readings 5 min apart hold under one measured hour, so the area refuses with its reason
+      var tS = [],
+        vS = [];
+      for (var j = 0; j < 8; j++) {
+        tS.push(T0 + j * 5 * M);
+        vS.push(130 + j);
+      }
+      var rs = G.glucoComputeResult({ tMs: tS, vMgdl: vS, unit: 'mg/dL', t0Ms: T0 }, {});
+      T.ok('under one measured hour the area is null, not 0', rs.auc && rs.auc.aucAbove180 === null && rs.auc.aucBelow70 === null, JSON.stringify(rs.auc));
+      T.eq('…and the bus names why', build(rs, {}).glucose.absentReasons && build(rs, {}).glucose.absentReasons.aucAbove180, 'under-1-measured-hour');
+    });
     group('GlucoDex ∅ — the node export keeps "no dawn verdict" apart from "no dawn rise"', 'glucodex-dsp · absence · dawn · node-export', function (T) {
       var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
       var GD = env.GlucoDex || null;

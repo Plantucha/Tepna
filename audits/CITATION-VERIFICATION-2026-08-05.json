@@ -475,6 +475,20 @@
       "year": "2018",
       "container": "Diabetes Care"
     },
+    "10.1177/19322968221085273": {
+      "firstAuthor": "Klonoff",
+      "year": "2022",
+      "container": "Journal of Diabetes Science and Technology",
+      "verifiedOn": "2026-12-12",
+      "resolver": "api.crossref.org (author-time, by hand for glucodex-dsp.js and glucodex-registry.js, unit MET-4)"
+    },
+    "10.2337/dc17-1600": {
+      "firstAuthor": "Danne",
+      "year": "2017",
+      "container": "Diabetes Care",
+      "verifiedOn": "2026-12-12",
+      "resolver": "api.crossref.org (author-time, by hand for glucodex-dsp.js and glucodex-registry.js, unit MET-4)"
+    },
     "10.2337/dci19-0028": {
       "firstAuthor": "Battelino",
       "year": "2019",
