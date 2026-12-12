@@ -3747,6 +3747,86 @@ def test_summarize_pools_EVERY_rtclog_sidecar_of_the_ring_not_the_first(tmp_path
     assert rtc["reads"] == 3 and rtc["pushes"] == 1 and rtc["span_h"] == 4.0
 
 
+def test_summarize_pools_the_rtclog_sidecars_of_a_night_named_into_the_previous_folder(tmp_path):
+    """THE RING SIDECARS FOLLOW THE STREAMS NEXT DOOR. Measured on vigil 2026-12-12: the night ran 21:03 ->
+    05:49, so every file of it carries a 12-11 stamp and lives in the 12-11 folder. QC judged 12-12, pooled
+    the streams from 12-11, and listed RTCLOG sidecars in 12-12 alone. The verdict read `reads 1 ·
+    single-read`, from the one read of the 05:49 file set, over 54 reads of the night next door. The
+    neighbour also holds its own morning tail (04:58, the night before), and that sidecar stays out."""
+    from datetime import datetime as _dt
+
+    d11 = str(tmp_path / "2026-12-11")
+    os.makedirs(d11)
+    d12 = str(tmp_path / "2026-12-12")
+    os.makedirs(d12)
+    night = _dt.strptime("20261211210343", "%Y%m%d%H%M%S").timestamp()
+    wake = _dt.strptime("20261212054928", "%Y%m%d%H%M%S").timestamp()
+    _utime(_cap(d11, "Wellue_O2Ring-S_S8AW_20261211210343_SPO2.csv", 31440), night + 31440)  # -> 05:47:43
+    _utime(_cap(d12, "Wellue_O2Ring-S_S8AW_20261212054928_SPO2.csv", 600), wake + 600)
+    hdr = "Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3\n"
+    with open(os.path.join(d11, "Wellue_O2Ring-S_S8AW_20261211045815_RTCLOG.csv"), "w") as fh:
+        fh.write(hdr + "2026-12-11T04:58:16.000;reset-suspect;-151.0;;;;\n2026-12-11T05:10:00.000;read;-9.0;;;;\n")
+    with open(os.path.join(d11, "Wellue_O2Ring-S_S8AW_20261211210343_RTCLOG.csv"), "w") as fh:
+        fh.write(
+            hdr
+            + "2026-12-11T21:03:44.000;read;-1.0;;;;\n2026-12-12T01:00:00.000;read;-1.5;;;;\n"
+            + "2026-12-12T05:00:00.000;read;-2.0;;;;\n"
+        )
+    with open(os.path.join(d12, "Wellue_O2Ring-S_S8AW_20261212054928_RTCLOG.csv"), "w") as fh:
+        fh.write(hdr + "2026-12-12T05:49:29.000;read;-1.0;;;;\n")
+    s = _summarize(d12, [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
+    assert s["searched_dirs"] == ["2026-12-12", "2026-12-11"], s["searched_dirs"]
+    rtc = s["devices"][0]["rtc"]
+    assert rtc["files"] == 2, rtc  # the night's sidecar and the wake one, not the 04:58 tail
+    assert rtc["reads"] == 4 and rtc["resets"] == 0, rtc  # the tail's reset belongs to the night before
+    assert rtc["drift_s"] is not None and rtc["drift_s_reason"] is None, rtc  # not `single-read`
+    assert rtc["first_offset_s"] == -1.0 and rtc["span_h"] == 8.8, rtc  # 21:03:44 -> 05:49:29
+
+
+def test_summarize_orders_the_rtclog_reads_by_start_stamp_across_a_device_id_alias(tmp_path):
+    """`rtc_drift_summary` takes its first and last offset from the order of the paths. A basename sort
+    orders by the id field before the stamp, so after a `device_id` correction the newer id's sidecar
+    came first and the drift had its sign flipped. The start stamp is the time order."""
+    night = str(tmp_path / "2026-09-05")
+    os.makedirs(night)
+    _utime(_cap(night, "Wellue_O2Ring-S_ZZOLD_20260905020000_SPO2.csv", 600), 1_000_000)
+    _utime(_cap(night, "Wellue_O2Ring-S_S8AW_20260905050000_SPO2.csv", 600), 1_000_000)
+    hdr = "Phone timestamp;event;rtc_offset_s;battery_state;battery_level;battery_raw2;battery_raw3\n"
+    with open(os.path.join(night, "Wellue_O2Ring-S_ZZOLD_20260905020000_RTCLOG.csv"), "w") as fh:
+        fh.write(hdr + "2026-09-05T02:00:01.000;read;-1.0;;;;\n")
+    with open(os.path.join(night, "Wellue_O2Ring-S_S8AW_20260905050000_RTCLOG.csv"), "w") as fh:
+        fh.write(hdr + "2026-09-05T05:00:01.000;read;-3.0;;;;\n")
+    dev = {"name": "Ring", "device_id": "S8AW", "device_id_aliases": ["ZZOLD"], "streams": ["spo2"]}
+    rtc = nightqc.summarize(night, [dev])["devices"][0]["rtc"]
+    assert rtc["files"] == 2 and rtc["reads"] == 2, rtc
+    assert rtc["first_offset_s"] == -1.0 and rtc["last_offset_s"] == -3.0, rtc  # 02:00 first, then 05:00
+    assert rtc["drift_s"] == -2.0, rtc
+
+
+def test_summarize_names_a_slash_terminated_night_folder_by_its_basename(tmp_path):
+    """A caller may pass the folder with a trailing slash. Only the slash comes off: the night, the
+    judged folder and the searched list keep every other character of the folder name."""
+    night = str(tmp_path / "bench-X")
+    os.makedirs(night)
+    _cap(night, "Wellue_O2Ring-S_S8AW_20260905020000_SPO2.csv", 60)
+    s = nightqc.summarize(night + "/", [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
+    assert s["night"] == "bench-X" and s["judged_dir"] == "bench-X", (s["night"], s["judged_dir"])
+    assert s["searched_dirs"] == ["bench-X"], s["searched_dirs"]
+
+
+def test_the_timefit_pair_is_found_past_another_devices_files(tmp_path, monkeypatch):
+    """The listing that finds the `_STORED.dat` and `_SPO2.csv` pair skips each file of another device
+    and goes on. An H10 file sorts ahead of every Wellue file, so the pair sits after it."""
+    calls = _spy_timefit(monkeypatch)
+    night = str(tmp_path / "2026-09-05")
+    os.makedirs(night)
+    _cap(night, "Polar_H10_02849638_20260905045318_HR.txt", 60)
+    _utime(_cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_SPO2.csv", 900), 1_000_000)
+    _cap(night, "Wellue_O2Ring-S_S8AW_20260905045318_STORED.dat", 10)
+    nightqc.summarize(night, [{"name": "Ring", "device_id": "S8AW", "streams": ["spo2"]}])
+    assert len(calls) == 1, calls
+
+
 # ── Class-B quality signatures: `clip` (pinned at an observed extreme) and `held` ────────────────
 # The rules and every constant below are measured, not chosen; the measurements are named in the
 # nightqc docstrings. These plants encode the four behaviours that were argued out on 2026-09-06.
@@ -5031,6 +5111,10 @@ _CLOCKLESS_BY_DESIGN = {
     "test_a_box_wide_outage_does_not_get_the_night_graded_green": "session splitting at _SESSION_GAP_SEC",
     "test_an_uninterrupted_night_reports_no_gap_and_stays_green": "the no-gap control",
     "test_summarize_pools_when_the_reconnect_took_longer_than_the_gap": "pooling by contiguity",
+    # The pooling here is by contiguity (stamps and mtimes), and every time claim reads the RTCLOG rows
+    # the test writes with their own stamps. The SPO2 files only give the session its bounds.
+    "test_summarize_pools_the_rtclog_sidecars_of_a_night_named_into_the_previous_folder": "pooling by contiguity; the clock claims read the stamped RTCLOG rows",
+    "test_summarize_orders_the_rtclog_reads_by_start_stamp_across_a_device_id_alias": "the order comes from filename stamps; the clock claims read the stamped RTCLOG rows",
     "test_summarize_pools_when_the_neighbour_was_still_writing_at_wake": "pooling by overlap",
     "test_summarize_does_not_pool_a_non_contiguous_small_hours_session": "pooling refusal by contiguity",
     "test_summarize_pools_when_the_neighbour_RAN_PAST_MIDNIGHT_and_this_folder_is_a_daytime_sitting": "pooling by the crossing itself — a filename stamp, a midnight from the folder name and an mtime; no device clock takes part",
