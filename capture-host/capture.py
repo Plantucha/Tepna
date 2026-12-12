@@ -13640,6 +13640,23 @@ async def _cpap_loop(
         # after a session and harvesting in the MIDDLE of one.
         watch = cpap_live.observe(watch, (STATUS.get("cpap") or {}).get("therapy"), _time.time() * 1000.0)
         end_due, end_why = cpap_live.harvest_due(watch, _time.time() * 1000.0, end_debounce_s)
+        # ONE detector names the end of a therapy session (row
+        # `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`), and this fold is it. So the
+        # spool's post-therapy trigger reads the edge from HERE, and no longer from the auto-start
+        # watcher, which saw a RETAINED session alone: a night that watcher dropped kept its harvest
+        # and lost its spool pull. The mailbox mirrors the fold — a flap clears `ended_at_ms`, so it
+        # clears the stamp with it, and a new end publishes again. The spool consumes the stamp and
+        # leaves `edge_ms` standing, so one end never triggers two pulls.
+        if watch.ended_at_ms != _CPAP_THERAPY_END["edge_ms"]:
+            _CPAP_THERAPY_END["edge_ms"] = watch.ended_at_ms
+            _CPAP_THERAPY_END["mono"] = (
+                None
+                if watch.ended_at_ms is None
+                else cpap_live.end_edge_mono(watch.ended_at_ms, _time.time() * 1000.0, _time.monotonic())
+            )
+            _CPAP_THERAPY_END["source"] = None if watch.ended_at_ms is None else "end_watch"
+            if watch.ended_at_ms is not None:
+                log.info("cpap: the therapy end is published for the spool trigger — %s", end_why)
         window_due = cpap_harvest.due_now(now, at_hour, last_run_date)
         # A job re-queued at boot, or deferred earlier, is owed work RIGHT NOW — it must not wait for
         # 13:00. This is what demotes the window from primary trigger to retry path: an outstanding job
@@ -16129,7 +16146,7 @@ def _maybe_start_as11_shadow(
 
 # The end of the last RETAINED therapy session, on the monotonic clock. Written by
 # `_cpap_autostart_loop`, read and cleared by `_cpap_spool_loop`. A false start never writes it.
-_CPAP_THERAPY_END: dict[str, Any] = {"mono": None}
+_CPAP_THERAPY_END: dict[str, Any] = {"mono": None, "edge_ms": None, "source": None}
 
 # WU9 step 2. Written by `_cpap_spool_loop` when a pull FINISHES, read by `_cpap_loop` to order the
 # card read after it. `done_ms` is a WALL stamp, because the harvest orders it against a therapy end,
@@ -16226,6 +16243,15 @@ async def _cpap_spool_loop(
         log.info("CPAP spool pull: no run on record (%s) — %s", marker_path, why_absent)
     else:
         log.info("CPAP spool pull: %s already ran on record (%s)", last_run_date, marker_path)
+    if after_therapy_s is not None:
+        # NAME THE PUBLISHER. The trigger reads an edge another task writes, so a box with the CPAP
+        # harvest loop disabled has no publisher and collects the night on the morning window alone.
+        # An unobservable dependency is the ABSENT-LOG-LINE failure this lane keeps rediscovering.
+        log.info(
+            "CPAP spool pull: the post-therapy trigger reads the end-watch edge of the CPAP harvest "
+            "loop; without that loop the %02d:00 window alone collects the night",
+            at_hour,
+        )
     while not _STOP.is_set():
         await sleep(60)
         if _STOP.is_set():
@@ -16582,7 +16608,10 @@ async def _cpap_autostart_loop(
                 )
             else:
                 log.info("CPAP auto-start: session ended and RETAINED (%s)", verdict_why)
-                _CPAP_THERAPY_END["mono"] = _time.monotonic()
+                # This branch no longer feeds the spool trigger (row
+                # `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`). It fired on a RETAINED
+                # session alone, so it dropped every night this watcher judged a false start or never
+                # watched. `_cpap_loop`'s EndWatch fold publishes the one edge both consumers read.
                 await _cpap_night_ended_note(notify, streaming_since_ms, t)
             streaming_since_ms = None
         due, why = cpap_live.autostart_due(watch, t, max_attempts=max_attempts, already_streaming=running)

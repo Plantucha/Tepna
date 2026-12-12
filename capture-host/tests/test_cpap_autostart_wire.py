@@ -24,11 +24,11 @@ HDR = "host_ms;prior;state;transition;action;trigger;confidence;reachable;fg_sta
 def _reset():
     capture._STOP.clear()
     capture._CPAP_AUTOSTART.update({"watch": None, "root": None})
-    capture._CPAP_THERAPY_END["mono"] = None
+    capture._CPAP_THERAPY_END.update({"mono": None, "edge_ms": None, "source": None})
     yield
     capture._STOP.clear()
     capture._CPAP_AUTOSTART.update({"watch": None, "root": None})
-    capture._CPAP_THERAPY_END["mono"] = None
+    capture._CPAP_THERAPY_END.update({"mono": None, "edge_ms": None, "source": None})
 
 
 def _journal(root, rows):
@@ -271,7 +271,12 @@ def test_a_LONG_session_is_retained_and_spends_nothing(tmp_path):
     assert calls == ["start"] and gone == []
     rec = json.loads(open(capture._cpap_autostart_path(str(tmp_path))).read())
     assert rec["attempts"] == 0
-    assert capture._CPAP_THERAPY_END["mono"] is not None, "a retained session arms the post-therapy spool pull"
+    # THE CONTRACT CHANGED ON PURPOSE (row `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`).
+    # This branch armed the spool trigger until 2026-12-12, and it saw a RETAINED session alone, so a
+    # night it judged a false start kept its harvest and lost its pull. `_cpap_loop`'s EndWatch fold
+    # is the one publisher now, and this watcher writes no stamp at all.
+    assert capture._CPAP_THERAPY_END["mono"] is None, "one detector publishes the edge, and it is not this one"
+    assert capture._CPAP_THERAPY_END["source"] is None
 
 
 def _recorder(sent, result=True):
@@ -345,7 +350,7 @@ def test_a_FAILING_alert_is_logged_and_the_session_is_still_retained(tmp_path, c
         )
     assert calls == ["start"] and len(sent) == 1
     assert "night-ended alert failed (RuntimeError: ntfy down)" in caplog.text
-    assert capture._CPAP_THERAPY_END["mono"] is not None
+    assert capture._CPAP_THERAPY_END["mono"] is None, "the night note runs; the spool stamp is another task's"
 
 
 def test_the_note_returns_the_delivery_and_False_without_a_notifier():

@@ -26,6 +26,7 @@ __all__ = [
     "EndWatch",
     "observe",
     "harvest_due",
+    "end_edge_mono",
     "HARVEST_AFTER_SPOOL_BOUND_S",
     "harvest_after_spool",
     "CATCH_UP_MAX_AGE_S",
@@ -166,6 +167,25 @@ def observe(watch: EndWatch, therapy, now_ms) -> EndWatch:
     if watch.ended_at_ms is None:
         return EndWatch(True, now_ms, watch.fired_for)
     return EndWatch(True, watch.ended_at_ms, watch.fired_for)
+
+
+def end_edge_mono(ended_at_ms, now_ms, now_mono):
+    """Put a WALL therapy-end stamp onto the MONOTONIC axis the spool trigger reads. PURE.
+
+    One detector names the end (row `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`), and
+    `observe` records it in wall milliseconds. The spool trigger measures its own wait on the
+    monotonic clock, which no wall-clock step can move. So the edge crosses once, here.
+
+    Returns `None` for an unusable pair, and `None` for an edge in the FUTURE: a fabricated edge
+    would pull the card on a night that never ended, and an absent edge is visible (ABSENCE IS NULL).
+    """
+    try:
+        age_s = (float(now_ms) - float(ended_at_ms)) / 1000.0
+    except (TypeError, ValueError):
+        return None
+    if age_s < 0:
+        return None
+    return float(now_mono) - age_s
 
 
 def harvest_due(watch: EndWatch, now_ms, debounce_s: float = 600.0):
