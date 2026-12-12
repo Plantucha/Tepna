@@ -220,7 +220,10 @@ def _merge_passes(types: tuple[str, ...], passes: list[dict]) -> dict:
         "failed_types": [p["spool_type"] for p in passes if "error" in p],
         # Indexed, like the counters above: `spool_pull_cycle` stamps every pass it appends, so a
         # pass with no duration is a caller that built the list by hand and not a zero-second pull.
-        "elapsed_s": round(sum(p["elapsed_s"] for p in passes), 3),
+        # The stamps are millisecond-quantized already, so the total sums them IN MILLISECONDS and
+        # re-rounds nothing. A `round(sum(...), 3)` over three-decimal floats only hid its own noise:
+        # every precision at or above 3 read the same value, so no input could observe the constant.
+        "elapsed_s": sum(round(p["elapsed_s"] * 1000) for p in passes) / 1000,
         "passes": passes,
     }
 

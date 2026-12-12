@@ -528,8 +528,10 @@ async def _sync_counted(_pull_round, _root, **kw):
 def test_a_one_type_pull_stamps_its_own_wall_seconds():
     # Brief 8.2 asks for wall seconds. The one-type shape keeps its discriminator: no `passes` and no
     # `cursors` key, so a reader still tells the two pull shapes apart by absence.
-    out = _run(_cycle(_Link(), sync=_sync_counted, mono=_Clock([10.0, 12.5])))
-    assert out["elapsed_s"] == 2.5
+    # The clock delta carries a fourth decimal, so the stamp pins its millisecond precision: a
+    # coarser or finer rounding reads a different number here.
+    out = _run(_cycle(_Link(), sync=_sync_counted, mono=_Clock([10.0, 12.5678])))
+    assert out["elapsed_s"] == 2.568
     assert "passes" not in out and "cursors" not in out
 
 
@@ -539,11 +541,13 @@ def test_every_pass_of_a_many_type_pull_carries_its_seconds_and_the_total_sums_t
             _Link(),
             spool_type=["Summary", "Leak0p5Hz"],
             sync=_sync_counted,
-            mono=_Clock([0.0, 1.5, 1.5, 4.0]),
+            mono=_Clock([0.0, 1.2344, 1.2344, 3.579]),
         )
     )
-    assert [p["elapsed_s"] for p in out["passes"]] == [1.5, 2.5]
-    assert out["elapsed_s"] == 4.0
+    # Both deltas carry a fourth decimal, and the total is the sum of the millisecond stamps. So the
+    # per-pass precision and the total's arithmetic both read off these three numbers.
+    assert [p["elapsed_s"] for p in out["passes"]] == [1.234, 2.345]
+    assert out["elapsed_s"] == 3.579
     assert out["bytes"] == 360000 and out["rounds_committed"] == 4
 
 
@@ -573,9 +577,18 @@ def test_the_journal_string_names_bytes_rounds_and_seconds_for_each_selector():
         "passes": [
             {"spool_type": "Summary", "elapsed_s": 2.0, "summary": {"bytes": 7, "rounds_committed": 1}},
             {"spool_type": "Leak0p5Hz", "elapsed_s": 90.04, "error": "RuntimeError: refused"},
+            # A selector FOLLOWS the failed one on purpose: a failure ends that pass and never the
+            # measurement, so a reader still sizes every type a pull tried.
+            {
+                "spool_type": "MaskPressure6p25Hz",
+                "elapsed_s": 4.5,
+                "summary": {"bytes": 11, "rounds_committed": 2},
+            },
         ]
     }
-    assert C.pass_measurements(summary) == "Summary=7B/1r/2.0s, Leak0p5Hz=failed/90.0s"
+    assert C.pass_measurements(summary) == (
+        "Summary=7B/1r/2.0s, Leak0p5Hz=failed/90.0s, MaskPressure6p25Hz=11B/2r/4.5s"
+    )
 
 
 def test_a_one_type_summary_reads_as_an_empty_measurement_string():
