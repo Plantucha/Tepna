@@ -210,3 +210,73 @@ def test_a_CONTINUING_non_therapy_run_keeps_its_original_start_not_the_latest_re
         w = L.observe(w, False, t * MIN)
         assert w.ended_at_ms == 5 * MIN, f"the end clock restarted at minute {t}"
     assert L.harvest_due(w, 16 * MIN, debounce_s=600)[0] is True
+
+
+# ── the therapy-end CHAIN: spool first, card second (WU9 step 2) ────────────────────────
+# Both retrievals ride 2.4 GHz on one box, so the chain orders them. The pre-stated bound is 30 min
+# from the therapy end, and a stalled spool must never hold the card.
+
+END = 1_700_000_000_000.0
+
+
+def test_the_card_waits_while_the_spool_has_not_committed():
+    ready, why, row = L.harvest_after_spool(None, END, END + 60_000)
+    assert ready is False and row is None
+    assert why == "the spool has not committed; 60s of 1800s"
+
+
+def test_a_pull_that_finished_after_the_therapy_end_releases_the_card_with_its_row():
+    """The gap is TEN MINUTES on purpose: the reason line divides milliseconds by 1000, and a shorter
+    gap lets a one-in-a-thousand divisor error round back to the same printed second."""
+    row_in = {"spool_type": "Summary", "committed_cursor": "cursor-0002", "rounds_committed": 2}
+    ready, why, row = L.harvest_after_spool({"done_ms": END + 600_000, "row": row_in}, END, END + 610_000)
+    assert ready is True
+    assert row == row_in
+    assert why == "the spool finished 600s after the therapy end"
+
+
+def test_a_pull_that_finished_at_the_very_end_answers_it():
+    """The spool's detector and the harvest's detector stamp ONE end up to a poll apart today
+    (residue `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`), so the boundary itself counts."""
+    ready, why, row = L.harvest_after_spool({"done_ms": END, "row": None}, END, END + 1_000)
+    assert ready is True and row is None
+    assert why == "the spool finished 0s after the therapy end"
+
+
+def test_a_pull_from_before_the_therapy_end_belongs_to_an_earlier_night():
+    stale = {"done_ms": END - 60_000, "row": {"spool_type": "Summary"}}
+    assert L.harvest_after_spool(stale, END, END + 60_000) == (
+        False,
+        "the spool has not committed; 60s of 1800s",
+        None,
+    )
+
+
+def test_the_bound_releases_the_card_at_thirty_minutes_and_names_the_incomplete_spool():
+    # The DEFAULT bound, so this pins the 30 min the brief pre-stated.
+    ready, why, row = L.harvest_after_spool(None, END, END + 1_800_000)
+    assert ready is True and row is None
+    assert why == "spool_incomplete_at_harvest: 1800s of 1800s"
+    assert L.harvest_after_spool(None, END, END + 1_799_000)[0] is False, "one second early still waits"
+    # A caller may shorten the bound, and the same boundary rule holds.
+    assert L.harvest_after_spool(None, END, END + 60_000, bound_s=60.0)[1] == (
+        "spool_incomplete_at_harvest: 60s of 60s"
+    )
+
+
+def test_an_order_nobody_can_decide_releases_the_card_rather_than_starving_it():
+    ready, why, row = L.harvest_after_spool(None, None, END)
+    assert ready is True and row is None
+    assert why == "unusable timestamps; the chain cannot order the two pulls"
+
+
+def test_an_unusable_spool_stamp_leaves_the_bound_in_charge():
+    """The mailbox is the spool loop’s own, so a stamp it cannot write is a defect there. The chain
+    must neither raise inside the harvest loop nor read the pull as finished."""
+    mail = {"done_ms": "just now", "row": {"spool_type": "Summary"}}
+    assert L.harvest_after_spool(mail, END, END + 60_000) == (
+        False,
+        "the spool has not committed; 60s of 1800s",
+        None,
+    )
+    assert L.harvest_after_spool(mail, END, END + 1_800_000)[1].startswith("spool_incomplete_at_harvest")

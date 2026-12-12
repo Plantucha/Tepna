@@ -43,6 +43,7 @@ __all__ = [
     "END_SOURCES",
     "new_job",
     "transition",
+    "note_after_spool",
     "is_complete",
     "resume_action",
     "should_reconcile",
@@ -134,6 +135,15 @@ def transition(job: dict, state: str, now_ms: float, *, error=None, files=None, 
         if window_date is not None:
             out["window_date"] = str(window_date)
     return out
+
+
+def note_after_spool(job: dict, row) -> dict:
+    """Record WHICH spool round this harvest followed, returning a NEW dict (WU9 step 2).
+
+    `row` is the spool ledger row, or None when the harvest followed none — a bound expiry, or a pull
+    that committed no round. The key is written either way, because the absence of a row is the
+    provenance a reader needs: it says this harvest did not wait for a commit (§∅)."""
+    return {**job, "after_spool": row}
 
 
 def is_complete(job) -> bool:
