@@ -464,8 +464,8 @@ const fmt = (a) => {
   if (!sm.n) return `no reading (${sm.absent} file(s) gave none)`;
   return `median ${sm.median.toFixed(1)}  IQR ${sm.q1.toFixed(1)}–${sm.q3.toFixed(1)}  n ${sm.n}${sm.absent ? ` · ${sm.absent} absent` : ''}`;
 };
-/* The kept set, not the corpus (Shrike report 671 F2): the cap keeps the earliest nights only. */
-console.log(`\n${rows.length} ${ACC_UNIT} scored, of the ${accs.length} the --max-nights ${MAX_NIGHTS} cap kept (earliest nights first)\n`);
+/* The kept set, not the corpus (Shrike report 671 F2). The dated cap line above names what the cap kept. */
+console.log(`\n${rows.length} ${ACC_UNIT} scored, of the ${accs.length} the cap above kept\n`);
 console.log(`  cardiac : respiratory-peak power, in dB (negative = cardiac is BELOW the respiratory peak)`);
 console.log(`    at f_HR    before band-pass  ${fmt(col('bF'))} dB`);
 console.log(`               AFTER  band-pass  ${fmt(col('aF'))} dB`);

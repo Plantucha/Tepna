@@ -261,7 +261,8 @@ export function verdictObject(rowsIn, { eligible, excluded, excludedNights = [],
   const deadRows = rows.filter((r) => r.fragments > 0 && r.unreadableFragments === r.fragments);
   const deadNights = deadRows.map((r) => r.night);
   rows = rows.filter((r) => !deadNights.includes(r.night));
-  const excludedAll = (excluded || 0) + deadRows.length;
+  if (!Number.isFinite(excluded)) throw new Error('verdictObject: excluded is required, an absent count is not zero nights excluded');
+  const excludedAll = excluded + deadRows.length;
   if (!rows.length)
     return makeVerdict({
       ...base,
@@ -791,6 +792,13 @@ function selftest() {
     threw = /eligible is required/.test(String(e && e.message));
   }
   eq('an absent eligible count throws its own refusal, not a later validator error (Shrike 674 F1)', threw, true);
+  let threwExcluded = false;
+  try {
+    verdictObject([okRow], { eligible: 1, commit: null, commitReason: 'selftest', at: '2026-10-29T00:00:00Z' });
+  } catch (e) {
+    threwExcluded = /excluded is required/.test(String(e && e.message));
+  }
+  eq('an absent excluded count throws, never reads as zero nights excluded', threwExcluded, true);
   eq('the result names the nights with no segment apart from the stepped ones', [mixed.result.nightsWithNoSegment, mixed.result.nightsWithOffsetSteps], [0, 0]);
   const pass = verdictObject(
     [

@@ -35,6 +35,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry } from './argv-guard.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/rho-overlap-power.mjs';
@@ -205,7 +206,13 @@ function selftest() {
   );
   /* A sparse series makes many k=10 draws constant on one side, so pear refuses them: the cell must
      report the draws that survived, not the 400 budget. */
-  const sparse = scoreNight([{ node: 'a', m: series(40, (i) => (i % 13 === 0 ? 1 : 0)) }, { node: 'b', m: series(40, (i) => i) }], rand);
+  const sparse = scoreNight(
+    [
+      { node: 'a', m: series(40, (i) => (i % 13 === 0 ? 1 : 0)) },
+      { node: 'b', m: series(40, (i) => i) }
+    ],
+    rand
+  );
   const k10 = sparse.cells.find((c) => c.k === 10);
   ok('a cell reports the draws that survived, below the budget', k10 && k10.draws < DRAWS && k10.draws >= MIN_DRAWS, k10 && k10.draws);
   ok('one node lands no pair', scoreNight([{ node: 'a', m: series(40, (i) => i) }], rand).pairs === 0);
@@ -213,7 +220,7 @@ function selftest() {
   console.log(`${pass} passed, ${fails.length} failed`);
   return fails.length === 0;
 }
-if (process.argv.slice(2).includes('--selftest')) process.exit(selftest() ? 0 : 1);
+if (isCliEntry(import.meta.url) && process.argv.slice(2).includes('--selftest')) process.exit(selftest() ? 0 : 1);
 
 /* THE TOOL'S OWN RULE TRAVELS INTO THE SNAPSHOT. This walk admits `^\d{4}-` rather than the full
    night shape, so passing the default would silently change which directories are offered. The
