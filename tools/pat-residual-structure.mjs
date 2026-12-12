@@ -36,6 +36,7 @@
  * zero-crossing beat index:
  *   · crossing within ~2-15 beats, with a negative trough  -> OSCILLATORY (respiration-like)
  *   · no crossing within 40 beats                          -> DRIFT-LIKE (monotone)
+ *   · any of those 40 lags not computable (short or flat)  -> UNMEASURED (no shape claimed)
  * Reporting rho1 without the shape would have called a drift "physiological", which is precisely the
  * inversion this section exists to prevent.
  *
@@ -163,11 +164,23 @@ export function firstZeroCrossing(xs, maxK = 40) {
   return null;
 }
 
+/* NO CROSSING IS A CLAIM ONLY OVER LAGS THAT WERE COMPUTED (Shrike ABS-gate 600 S2). `autocorrK` returns
+   NaN for a lag the series is too short for, and for a series with no variance at all, and the crossing
+   search skips NaN. So "no crossing" over 50 accepted lags meant "no crossing in lags 1-30, and 31-40
+   never computed", and a flat series read DRIFT-LIKE with no structure of any kind. DRIFT-LIKE now needs
+   every one of the 40 lags; anything less reads UNMEASURED. `maxK` is the last lag the length allows. */
+export const SHAPE_MAX_K = 40;
 export function shapeVerdict(xs) {
-  const zc = firstZeroCrossing(xs);
-  if (zc == null) return { zc: null, shape: 'DRIFT-LIKE' };
-  if (zc >= 2 && zc <= 15) return { zc, shape: 'OSCILLATORY' };
-  return { zc, shape: zc < 2 ? 'FAST/NOISY' : 'SLOW-OSC' };
+  const maxK = Math.max(0, Math.min(SHAPE_MAX_K, xs.length - 20));
+  const zc = firstZeroCrossing(xs, SHAPE_MAX_K);
+  if (zc != null) {
+    if (zc >= 2 && zc <= 15) return { zc, maxK, shape: 'OSCILLATORY' };
+    return { zc, maxK, shape: zc < 2 ? 'FAST/NOISY' : 'SLOW-OSC' };
+  }
+  let finite = 0;
+  for (let k = 1; k <= SHAPE_MAX_K; k++) if (Number.isFinite(autocorrK(xs, k))) finite++;
+  if (finite < SHAPE_MAX_K) return { zc: null, maxK, shape: 'UNMEASURED' };
+  return { zc: null, maxK, shape: 'DRIFT-LIKE' };
 }
 
 /* ── THE RUN AS ONE tepna.verdict/1 OBJECT ───────────────────────────────────────────────────
@@ -278,9 +291,27 @@ export function acceptedSeries(rTimes, fTimes, mode, halfWidth) {
   return { lags, rrs };
 }
 
+/* AN RR ACROSS A BLANKING SEAM IS NOT A HEART PERIOD (600 F1). The first beat after a hole carries the
+   hole's whole length, 20 s or minutes, into a rank correlation whose real values sit at 0.3-2 s. The
+   Spearman reads only the pairs whose RR is Malik-plausible, and the row counts the rest. */
+export const RR_MIN_MS = 300;
+export const RR_MAX_MS = 2000;
+export function plausibleRrPairs(rrs, lags) {
+  const out = { rrs: [], lags: [], dropped: 0 };
+  for (const [i, rr] of rrs.entries()) {
+    if (Number.isFinite(rr) && rr >= RR_MIN_MS && rr <= RR_MAX_MS) {
+      out.rrs.push(rr);
+      out.lags.push(lags[i]);
+    } else out.dropped++;
+  }
+  return out;
+}
+
 function selftest() {
   const fails = [];
+  let ran = 0;
   const ok = (c, m) => {
+    ran++;
     if (!c) fails.push(m);
   };
   /* WHITE series -> rho1 ~ 0. */
@@ -325,6 +356,30 @@ function selftest() {
   const sd2 = shapeVerdict(drift);
   ok(sd2.shape === 'DRIFT-LIKE', `a monotone ramp must read DRIFT-LIKE, got ${sd2.shape} (zc ${sd2.zc})`);
   ok(autocorr1(drift) > 0.95 && autocorr1(osc) > 0.8, 'both give a high rho1 — which is exactly why rho1 alone is insufficient');
+  /* 600 S2 · no crossing is a claim only over lags that were computed. */
+  const flat = shapeVerdict(new Array(500).fill(0.25));
+  ok(flat.shape === 'UNMEASURED' && flat.zc === null, `a flat series has no shape, got ${flat.shape}`);
+  const shortRamp = shapeVerdict(Array.from({ length: 50 }, (_, i) => i));
+  ok(shortRamp.maxK === 30 && shortRamp.zc != null && shortRamp.zc <= 30, `a 50-lag ramp computes lags 1-30 only and crosses inside them, got zc ${shortRamp.zc} maxK ${shortRamp.maxK}`);
+  ok(shapeVerdict([1, 2, 3]).maxK === 0 && shapeVerdict([1, 2, 3]).shape === 'UNMEASURED', 'a series too short for any lag reads UNMEASURED with maxK 0');
+  ok(
+    shapeVerdict(Array.from({ length: 50 }, (_, i) => 25 * Math.sin((2 * Math.PI * i) / 12))).shape === 'OSCILLATORY',
+    'CONTROL · a crossing inside the computed lags still classifies on a short series'
+  );
+  ok(sd2.maxK === 40 && so.maxK === 40, 'a long series reports maxK 40');
+  /* 600 F1 · an RR across a seam leaves the Spearman. */
+  const hp = plausibleRrPairs([800, 40000, 299, 2001, 300, 2000, Number.NaN], [1, 2, 3, 4, 5, 6, 7]);
+  ok(hp.dropped === 4 && hp.rrs.join() === '800,300,2000' && hp.lags.join() === '1,5,6', `the seam RRs drop and the pairs stay aligned, got ${JSON.stringify(hp)}`);
+  {
+    const n = 200;
+    const rrT = Array.from({ length: n }, (_, i) => 600 + (i % 50) * 10);
+    const lagT = rrT.map((v) => 0.5 * v);
+    const seamRr = [...rrT, 60000, 45000, 90000];
+    const seamLag = [...lagT, 250, 260, 255];
+    const raw = spearman(seamRr, seamLag);
+    const kept = plausibleRrPairs(seamRr, seamLag);
+    ok(spearman(kept.rrs, kept.lags) > 0.99 && raw < spearman(kept.rrs, kept.lags), `three seam RRs pull rho down and the filter restores it, raw ${raw.toFixed(3)}`);
+  }
 
   /* ── the run as ONE tepna.verdict/1 object, every arm ────────────────────────────────────────
      The criterion is this tool's own BAND_STRUCTURED, so these pin a MAPPING, never a threshold. */
@@ -347,7 +402,7 @@ function selftest() {
     ok(V.validate(sh).ok && V.validate(runVerdict({}, {}, 0)).ok, 'every emitted arm validates under verdict.js');
   }
 
-  console.log(fails.length ? `SELFTEST FAIL (${fails.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${23 - fails.length}/23)`);
+  console.log(fails.length ? `SELFTEST FAIL (${fails.length})\n  ${fails.join('\n  ')}` : `SELFTEST PASS (${ran - fails.length}/${ran})`);
   return fails.length === 0;
 }
 
@@ -370,7 +425,7 @@ async function main() {
   getDsps();
   console.log(`bands: rho1 >= ${BAND_STRUCTURED} STRUCTURED, >= ${BAND_PARTIAL} PARTIAL, else UNSTRUCTURED; |rho(RR,lag)| >= ${BAND_HR} HR-DEPENDENT`);
   console.log('⚠️ censoring biases both statistics TOWARD zero — a high value is strong, a low one is weak.\n');
-  console.log('night          n     SD    rho1   rho5  rho20  shuffled  zeroX  shape         rho(RR,lag)  verdict');
+  console.log('night          n     SD   nSD    rho1   rho5  rho20  shuffled  zeroX/k  shape         rho(RR,lag)  seamRR  verdict');
   const tally = {};
   /* ⚠️ EVERY SKIP IS NAMED AND COUNTED. Five bare `continue`s used to drop a night out of the TALLY
      with no record, so the denominator was an unstated filter: a corpus line count that does not
@@ -446,14 +501,15 @@ async function main() {
     }
     const r1 = autocorr1(lags);
     const r1s = autocorr1(shuffled(lags));
-    const rhr = spearman(rrs, lags);
+    const hp = plausibleRrPairs(rrs, lags);
+    const rhr = spearman(hp.rrs, hp.lags);
     const v = band(r1);
     tally[v] = (tally[v] || 0) + 1;
     covered.push({ night: n, ok: true });
     const hr = Math.abs(rhr) >= BAND_HR ? ' HR-DEP' : '';
     const sh = shapeVerdict(lags);
     console.log(
-      `${n}  ${String(lags.length).padStart(5)}  ${orc.narrowSd.toFixed(1).padStart(5)}  ${r1.toFixed(3).padStart(6)} ${autocorrK(lags, 5).toFixed(3).padStart(6)} ${autocorrK(lags, 20).toFixed(3).padStart(6)}  ${r1s.toFixed(3).padStart(7)}  ${String(sh.zc ?? '-').padStart(5)}  ${sh.shape.padEnd(12)}  ${rhr.toFixed(3).padStart(10)}  ${v}${hr}`
+      `${n}  ${String(lags.length).padStart(5)}  ${orc.narrowSd.toFixed(1).padStart(5)} ${String(orc.narrowN ?? '-').padStart(5)}  ${r1.toFixed(3).padStart(6)} ${autocorrK(lags, 5).toFixed(3).padStart(6)} ${autocorrK(lags, 20).toFixed(3).padStart(6)}  ${r1s.toFixed(3).padStart(7)}  ${`${sh.zc ?? '-'}/${sh.maxK}`.padStart(7)}  ${sh.shape.padEnd(12)}  ${rhr.toFixed(3).padStart(10)}  ${String(hp.dropped).padStart(6)}  ${v}${hr}`
     );
   }
   console.log('\nTALLY:', JSON.stringify(tally));

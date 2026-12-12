@@ -167,14 +167,23 @@ const stripPB = (json) => {
 };
 const blockOf = (fused) => (fused && Array.isArray(fused.blocks) && fused.blocks.length ? fused.blocks[0] : null);
 
+/* A LEG WITH NO WINDOW WAS NEVER EXAMINED (Shrike ABS-gate 603 S1). With no `recording` block the shipped
+   adapter collapses the record to a zero-width span at the first event, so it can overlap nothing and
+   the fusion reads "did not corroborate" for a leg it could not use. A leg is usable when one of its
+   records spans a positive window. */
+const legUsable = (recs) => Array.isArray(recs) && recs.some((r) => r && Number.isFinite(r.t0Ms) && Number.isFinite(r.endMs) && r.endMs > r.t0Ms);
+
 /* One night → the counterfactual pair. `adapt`/`fpb` are the SHIPPED functions. */
 function probeNight(adapt, fpb, oxyJson, cpapJson) {
   const cpapRecs = adapt(cpapJson, 'CPAPDex', 'cpap.json');
-  const asRecorded = blockOf(fpb(adapt(oxyJson, 'OxyDex', 'oxy.json').concat(cpapRecs)));
+  const oxyRecs = adapt(oxyJson, 'OxyDex', 'oxy.json');
+  const asRecorded = blockOf(fpb(oxyRecs.concat(cpapRecs)));
   const withoutOxyPB = blockOf(fpb(adapt(stripPB(oxyJson), 'OxyDex', 'oxy.json').concat(cpapRecs)));
   const oxyLeg = asRecorded ? (asRecorded.sources || []).find((s) => s.node === 'OxyDex') : null;
   const otherLegs = asRecorded ? (asRecorded.sources || []).filter((s) => s.node !== 'OxyDex') : [];
   return {
+    oxyLegUsable: legUsable(oxyRecs),
+    cpapLegUsable: legUsable(cpapRecs),
     corroborated: !!asRecorded,
     nObservers: asRecorded ? asRecorded.nObservers : 0,
     conf: asRecorded ? asRecorded.conf : null,
@@ -185,6 +194,46 @@ function probeNight(adapt, fpb, oxyJson, cpapJson) {
     otherNodes: otherLegs.map((s) => s.node)
   };
 }
+
+/* THE HEADLINE COUNTS ONLY NIGHTS WHOSE TWO LEGS WERE EXAMINED (603 S1). A night with an unusable leg
+   leaves every denominator and is named with the leg it lacked. */
+function summariseRows(rows) {
+  const unusable = rows.filter((r) => !r.oxyLegUsable || !r.cpapLegUsable).map((r) => ({ night: r.night, reason: !r.oxyLegUsable ? 'oxydex-window-absent' : 'cpapdex-window-absent' }));
+  const used = rows.filter((r) => r.oxyLegUsable && r.cpapLegUsable);
+  const corr = used.filter((r) => r.corroborated);
+  return {
+    used,
+    unusable,
+    n: used.length,
+    oxyOn: used.filter((r) => r.oxyEpisodes > 0).length,
+    corr,
+    survives: used.filter((r) => r.corroboratedWithoutOxyPB).length,
+    uplift: corr.filter((r) => r.conf != null && r.oxyLegConf != null)
+  };
+}
+
+/* ONE UNPARSEABLE EXPORT COSTS ONE NIGHT, never the sweep (603 F1). */
+function readJsonOr(p, read = (f) => readFileSync(f, 'utf8')) {
+  try {
+    return { json: JSON.parse(read(p)), error: null };
+  } catch (e) {
+    return { json: null, error: String((e && e.message) || e) };
+  }
+}
+
+/* A CPAP EXPORT WITH NO DAY KEY IS COUNTED, not dropped in silence (603 F3). */
+function indexCpap(arr) {
+  const byDay = new Map();
+  let noDay = 0;
+  for (const c of arr) {
+    if (c && c._day) byDay.set(dayKey(c._day), c);
+    else noDay++;
+  }
+  return { byDay, noDay };
+}
+
+/* A RUN THAT SCORED NO NIGHT EXITS 2, an empty root included (603 F2). */
+const exitFor = (scored) => (scored === 0 ? 2 : 0);
 
 /* ── selftest: known answers, no corpus ──────────────────────────────────────────────────────
    Three cases pin exactly the property the corpus run measures, so the tool's own logic is
@@ -230,6 +279,32 @@ function selftest(ctx) {
   //     "it raises confidence" is exactly the kind of claim this repo requires to be computed.
   ok('always-on leg lifts block conf 0.80 -> 0.86', a.conf === 0.86, 'conf=' + a.conf);
   ok('the OxyDex leg reports its own conf', a.oxyLegConf === 0.5, 'oxyLegConf=' + a.oxyLegConf);
+
+  // (4) 603 S1 · a leg with no recording window was never examined.
+  const noRec = oxy(1);
+  delete noRec.recording;
+  const u = probeNight(adapt, fpb, noRec, cpap(true));
+  ok('an OxyDex export with no recording block is an unusable leg', u.oxyLegUsable === false && u.cpapLegUsable === true, JSON.stringify(u));
+  ok('CONTROL · a complete OxyDex export is a usable leg', a.oxyLegUsable === true && a.cpapLegUsable === true);
+  const cNoRec = cpap(true);
+  delete cNoRec.recording;
+  ok('a CPAPDex export with no recording block is an unusable leg', probeNight(adapt, fpb, oxy(1), cNoRec).cpapLegUsable === false);
+  const sm = summariseRows([Object.assign({ night: 'n1' }, a), Object.assign({ night: 'n2' }, u), Object.assign({ night: 'n3' }, b)]);
+  ok(
+    'the unusable night leaves the denominator and is named',
+    sm.n === 2 && sm.corr.length === 1 && sm.unusable.length === 1 && sm.unusable[0].night === 'n2' && sm.unusable[0].reason === 'oxydex-window-absent',
+    JSON.stringify(sm.unusable)
+  );
+  ok('the always-on rate reads over the examined nights only', sm.oxyOn === 2 && sm.survives === 0 && sm.uplift.length === 1);
+  // (5) 603 F1 · one unparseable export costs one night.
+  const bad = readJsonOr('x', () => '"trunc');
+  ok('a truncated export returns its error, not a throw', bad.json === null && typeof bad.error === 'string');
+  ok('CONTROL · a whole export parses', readJsonOr('x', () => '{"a":1}').json.a === 1);
+  // (6) 603 F3 · a CPAP export with no day key is counted.
+  const ix = indexCpap([{ _day: '20260625' }, { recording: {} }, null]);
+  ok('a CPAP export with no _day is counted', ix.noDay === 2 && ix.byDay.has('2026-06-25'));
+  // (7) 603 F2 · no night scored exits 2.
+  ok('a run that scored no night exits 2', exitFor(0) === 2 && exitFor(3) === 0);
   console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
   return fail;
 }
@@ -281,8 +356,7 @@ function run(ctx) {
   }
   const cpapDoc = JSON.parse(readFileSync(CPAP, 'utf8'));
   const cpapArr = Array.isArray(cpapDoc) ? cpapDoc : cpapDoc.exports || [];
-  const byDay = new Map();
-  for (const c of cpapArr) if (c && c._day) byDay.set(dayKey(c._day), c);
+  const { byDay, noDay: cpapNoDay } = indexCpap(cpapArr);
 
   /* ONE array, declared above so the publisher can read it from an exit that happens before the
      walk; this name is the walk's own view of it. */
@@ -290,6 +364,7 @@ function run(ctx) {
   let oxyNights = 0,
     ecgSeen = 0,
     ecgWithApnea = 0;
+  const unparseable = [];
   for (const d of snapBefore.nights) {
     const op = join(DIR, d, `OxyDex_${d}.node-export.json`);
     if (!existsSync(op)) continue;
@@ -297,21 +372,27 @@ function run(ctx) {
     const ep = join(DIR, d, `ECGDex_${d}.node-export.json`);
     if (existsSync(ep)) {
       ecgSeen++;
-      const e = JSON.parse(readFileSync(ep, 'utf8'));
-      if (e.apnea && e.apnea.cvhrIndex != null) ecgWithApnea++;
+      const e = readJsonOr(ep).json;
+      if (e && e.apnea && e.apnea.cvhrIndex != null) ecgWithApnea++;
     }
     const c = byDay.get(d);
     if (!c) continue;
-    rows.push(Object.assign({ night: d }, probeNight(adapt, fpb, JSON.parse(readFileSync(op, 'utf8')), c)));
+    const oj = readJsonOr(op);
+    if (!oj.json) {
+      unparseable.push({ night: d, reason: 'unparseable-oxydex', error: oj.error });
+      continue;
+    }
+    rows.push(Object.assign({ night: d }, probeNight(adapt, fpb, oj.json, c)));
   }
 
-  const n = rows.length;
-  const oxyOn = rows.filter((r) => r.oxyEpisodes > 0).length;
-  const corr = rows.filter((r) => r.corroborated);
-  const survives = rows.filter((r) => r.corroboratedWithoutOxyPB).length;
-  const uplift = corr.filter((r) => r.conf != null && r.oxyLegConf != null);
+  const SM = summariseRows(rows);
+  const { n, oxyOn, corr, survives, uplift } = SM;
   const out = {
-    pairedNights: n,
+    pairedNights: rows.length,
+    examinedNights: n,
+    unusableLegNights: SM.unusable,
+    unparseableNights: unparseable,
+    cpapExportsWithoutDay: cpapNoDay,
     oxyDexPBNights: oxyOn,
     oxyDexPBRate: n ? +(oxyOn / n).toFixed(3) : null,
     corroboratedNights: corr.length,
@@ -332,10 +413,13 @@ function run(ctx) {
       evidence: POP_EV
     });
     console.log(JSON.stringify(Object.assign({ population, offered: snapBefore.n }, out), null, 2));
-    return rows.length === 0 && snapBefore.n > 0 ? 2 : 0;
+    return exitFor(n);
   }
   console.log('PB FUSION BLAST RADIUS — OXYDEX-PB-OVERCALL §3.4\n');
-  console.log('  OxyDex nights in ' + DIR + ' : ' + oxyNights + '   paired with a CPAPDex export: ' + n);
+  console.log('  OxyDex nights in ' + DIR + ' : ' + oxyNights + '   paired with a CPAPDex export: ' + rows.length + '   both legs examined: ' + n);
+  if (SM.unusable.length) console.log('  ' + SM.unusable.length + ' paired night(s) left the rates, a leg with no window: ' + SM.unusable.map((u) => u.night + ' (' + u.reason + ')').join(' · '));
+  if (unparseable.length) console.log('  ' + unparseable.length + ' OxyDex export(s) did not parse: ' + unparseable.map((u) => u.night).join(' · '));
+  if (cpapNoDay) console.log('  ' + cpapNoDay + ' CPAP export(s) carry no _day key and pair with nothing');
   console.log('  OxyDex emits periodic_breathing : ' + oxyOn + ' / ' + n + (n ? '  (' + Math.round((oxyOn / n) * 100) + ' %)' : ''));
   console.log('  fusePeriodicBreathing corroborates : ' + corr.length + ' / ' + n);
   console.log('  …still corroborates with the OxyDex leg removed : ' + survives + ' / ' + n);
@@ -375,7 +459,7 @@ function run(ctx) {
   /* 🔴 A RUN THAT PAIRED NO NIGHT RETURNED 0, printing `0 / 0` ratios and an empty table — the
      shape of a complete run over a corpus with nothing in it. The population object states it and
      the exit code makes a caller act on it (§∅). */
-  return rows.length === 0 && snapBefore.n > 0 ? 2 : 0;
+  return exitFor(n);
 }
 
 /* A NAMED lister: `snapshotEntries` publishes `rule: list.name`, and an inline arrow publishes

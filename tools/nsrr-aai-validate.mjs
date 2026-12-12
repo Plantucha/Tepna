@@ -44,6 +44,17 @@
  *
  * ⚠️ The reference is arousals per hour of SCORED SLEEP, not per hour of recording. Using wall time
  * inflates the denominator by whatever the subject spent awake, which on this cohort is substantial.
+ *
+ * ⚠️ AND THE TWO HALVES OF THE RATIO DO NOT SHARE ONE DENOMINATOR (Shrike ABS-gate 585 F1). The AAI
+ * half divides by the RECORDED span (`conv.durSec`, the SpO2 series length), because that is the
+ * metric OxyDex ships: OxyDex holds no hypnogram on this input, so it cannot measure a sleep hour.
+ * The published ratio is therefore (TST / recording span) × the matched-denominator ratio. Shrike
+ * measured that factor at a median of 0.679 over 60 SHHS1 records, and the adoption note records the
+ * matched figure beside the published one (`verdict-adoption.json`, 0.3047 vs 0.4485).
+ * `AAI-REFERENCE-DECISION-2026-12-02-BRIEF.md` decides what follows: this tool keeps reproducing the
+ * shipped metric, the 2026-11-30 band and its FAIL stay frozen, and no band holds the AAI against the
+ * expert arousal index again. A future band pre-states the construct AND the denominator it compares.
+ * So do not "fix" the denominator here: a re-based ratio would quietly re-decide a frozen result.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -66,7 +77,11 @@ export function oxyEntry(ctx) {
 
 /* Arousals per hour of scored sleep, from the expert annotation. */
 export function expertArousalIndex(xmlText, ann) {
-  const n = (String(xmlText || '').match(/<EventConcept>Arousal/g) || []).length;
+  /* `\s*` because the DOM walk that supplies the denominator reads through whitespace, and the
+     numerator must read the same file the same way (Shrike ABS-gate 585 F2). A re-indented export
+     with a newline inside the tag counted 0 arousals before. The real corpus writes one tag per line,
+     so no figure on record moves. */
+  const n = (String(xmlText || '').match(/<EventConcept>\s*Arousal/g) || []).length;
   const sleepHr = ann && ann.nSleepEpochs ? (ann.nSleepEpochs * 30) / 3600 : null;
   /* §∅ — no scored sleep means no denominator, so no index. Never 0, which would read as a night
      with no arousals rather than a night that was never staged. */
@@ -99,6 +114,8 @@ export function poolScoreRecord(ctx, rec) {
   };
 }
 
+/* The UPPER of the two middle values for an even n — `median([1,2,3,4])` is 3. `nsrr-score-pool.median`
+   uses the same rule, so this is a suite convention; it is stated here because it moves the headline. */
 export function median(v) {
   const a = v.filter((x) => x != null && Number.isFinite(x)).sort((x, y) => x - y);
   return a.length ? a[Math.floor(a.length / 2)] : null;
@@ -116,7 +133,9 @@ export function liveStat(rows) {
     hw = +((1.96 * sd) / Math.sqrt(ratio.length)).toFixed(4);
   }
   const det = [];
-  if (p.length) det.push('expert median ' + median(p.map((r) => r.expAI)) + '/h  ·  AAI median ' + median(p.map((r) => r.aai)) + '/h');
+  /* n in the line itself (Shrike ABS-gate 585 S3): the pool prints `detail` verbatim, apart from the
+     headline that carries its own n. Both medians read the same `p`, so one n covers both. */
+  if (p.length) det.push('expert median ' + median(p.map((r) => r.expAI)) + '/h  ·  AAI median ' + median(p.map((r) => r.aai)) + '/h  ·  over ' + p.length + ' record(s)');
   return { label: 'median AAI / expert arousal index', value: median(ratio), halfWidth: hw, n: ratio.length, detail: det };
 }
 
@@ -146,7 +165,7 @@ export function verdict(stat) {
   const lo = CRITERION.threshold[0],
     hi = CRITERION.threshold[1];
   if (stat.value >= lo && stat.value <= hi) return { status: 'PASS', reason: null };
-  return { status: 'FAIL', reason: 'median AAI/expert ratio ' + stat.value + ' is outside the pre-stated band [' + lo + ', ' + hi + ']' };
+  return { status: 'FAIL', reason: 'median AAI/expert ratio ' + stat.value + ' over ' + n + ' record(s) is outside the pre-stated band [' + lo + ', ' + hi + ']' };
 }
 
 /* --verdict-sample: synthetic rows through the REAL liveStat and the REAL band — no EDF, no corpus,
@@ -195,6 +214,10 @@ function selftest() {
   A('expert index: ignores non-arousal events', expertArousalIndex(xml, { nSleepEpochs: 120 }) === 2);
   A('§∅: no scored sleep → null, never 0', expertArousalIndex(xml, { nSleepEpochs: 0 }) === null && expertArousalIndex(xml, null) === null);
   A('§∅: a night with sleep but no arousals is 0, which IS a measurement', expertArousalIndex('', { nSleepEpochs: 120 }) === 0);
+  /* 585 F2 — the numerator reads through whitespace inside the tag, the way the DOM denominator does */
+  const xmlWs = '<EventConcept>\n        Arousal|Arousal ()\n      </EventConcept><EventConcept>Hypopnea|Hypopnea</EventConcept>';
+  A('expert index: a newline inside the tag still counts the arousal (585 F2)', expertArousalIndex(xmlWs, { nSleepEpochs: 120 }) === 1, String(expertArousalIndex(xmlWs, { nSleepEpochs: 120 })));
+  A('expert index: …and a newline does not turn a hypopnea into one', expertArousalIndex('<EventConcept>\n Hypopnea</EventConcept>', { nSleepEpochs: 120 }) === 0);
 
   const rows = [
     { aai: 5, expAI: 20 },
@@ -212,6 +235,13 @@ function selftest() {
   A('liveStat: excludes a zero expert index (undefined ratio), never divides by it', liveStat([{ aai: 5, expAI: 0 }, ...rows]).n === rows.length);
   A('liveStat: an empty set yields a null value, not 0', liveStat([]).value === null);
   A('liveStat: carries the label the pool prints', /AAI/.test(liveStat([]).label));
+  /* 585 S3 — the two medians name the records they read; the zero-index row is not one of them */
+  const det3 = liveStat([
+    { aai: 5, expAI: 0 },
+    { aai: 5, expAI: 10 },
+    { aai: 5, expAI: 10 }
+  ]).detail[0];
+  A('liveStat: the median line names its population (585 S3)', /over 2 record\(s\)/.test(det3), det3);
 
   let ctx = null;
   try {
@@ -243,6 +273,7 @@ function selftest() {
   A('band: the UNDERPOWERED reason names the minimum AND the count as numbers', /100/.test(verdict({ value: 1, n: 99 }).reason) && /99/.test(verdict({ value: 1, n: 99 }).reason));
   A('band: §∅ a null statistic is UNKNOWN with a reason, never 0 and never a FAIL', vs(null, 200) === 'UNKNOWN' && verdict({ value: null, n: 200 }).reason != null);
   A('band: a FAIL names the number and the band', /0\.5/.test(verdict({ value: 0.5, n: 200 }).reason) && /0\.8/.test(verdict({ value: 0.5, n: 200 }).reason));
+  A('band: a FAIL names the record count in the sentence that decides (585 S3)', /over 200 record\(s\)/.test(verdict({ value: 0.5, n: 200 }).reason), verdict({ value: 0.5, n: 200 }).reason);
   console.log('\n' + (bad ? '✕ ' + bad + ' failed, ' : '✓ ') + good + ' assertions passed');
   return bad ? 1 : 0;
 }
