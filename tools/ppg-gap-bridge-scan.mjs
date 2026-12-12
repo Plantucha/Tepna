@@ -45,7 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { coverageIdentity, notCovered, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
+import { coverageIdentity, gitCommitOf, notCovered, populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────────────
    Row 2026-10-17-sample-parsers-called-without-their-sidecar: this tool read a night's samples and
@@ -118,6 +118,33 @@ function sampleSnapshot() {
   return snapshotEntries('<captures>', { list: () => SAMPLE_MEMBERS, unit: 'ppg-files', at: SAMPLE_AT });
 }
 
+/* ── THE SCAN ITSELF, AS A tepna.verdict/1 (Shrike 613 S3 and F1) ──────────────────────────────────
+   The population verdict labels MOVEMENT, and in explicit-path mode the two snapshots are one object,
+   so a file the run could not read still read PASS. This object counts the files the run SELECTED
+   for the scan: NOT_RUN when none scanned, FAIL when any read failed, PASS otherwise. */
+const Verdict = require(join(ROOT, 'verdict.js'));
+export function exitFor(status) {
+  return status === 'PASS' ? 0 : status === 'FAIL' ? 1 : 2;
+}
+export function scanVerdict(selected, scanned, dropped, at, commitOf) {
+  const readFailed = dropped.filter((d) => /^read failed/.test(d.why)).length;
+  const noLayout = dropped.filter((d) => /^no scan/.test(d.why)).length;
+  const base = {
+    gate: 'ppg-gap-bridge-scan-reads',
+    population: { eligible: selected, checked: scanned, excluded: selected - scanned },
+    criterion: { name: 'selected_files_unread', threshold: 0, unit: 'files', direction: 'lte' },
+    evidence: [TOOL],
+    producedBy: { tool: TOOL, commit: commitOf.commit, ...(commitOf.commit ? {} : { commitReason: commitOf.reason }) },
+    ...(at ? { at } : {})
+  };
+  if (!scanned) return Verdict.make({ ...base, status: 'NOT_RUN', result: null, reason: `no selected file scanned: ${readFailed} read failure(s), ${noLayout} unrecognised layout(s)` });
+  const result = { scanned, readFailed, noLayout };
+  if (readFailed) return Verdict.make({ ...base, status: 'FAIL', result, reason: `${readFailed} selected file(s) could not be read` });
+  return Verdict.make({ ...base, status: 'PASS', result, reason: null });
+}
+/* Prints a duration, or a dash for an absent one. */
+export const durCell = (d) => (Number.isFinite(d) ? d.toFixed(0) : '—');
+
 function verdictSample() {
   const snap = sampleSnapshot();
   return populationVerdict(snap, snap, { tool: TOOL, at: SAMPLE_AT, evidence: [TOOL] });
@@ -188,10 +215,11 @@ function scanText(PD, text, runsText) {
   return {
     site: rec.site,
     n: rec.n,
-    durSec: rec.durSec || 0,
-    sentinelRejected: rec.sentinelRejected || 0,
-    nGapBeats: r.nGapBeats || 0, // §4's ACTUAL trigger
-    nGapSpanIntervals: r.nGapSpanIntervals || 0, // §2's counter — NOT §4's
+    /* ∅ An absent figure stays null, so it never reads as a measured zero (Shrike 613 F2). */
+    durSec: Number.isFinite(rec.durSec) ? rec.durSec : null,
+    sentinelRejected: Number.isFinite(rec.sentinelRejected) ? rec.sentinelRejected : null,
+    nGapBeats: Number.isFinite(r.nGapBeats) ? r.nGapBeats : null, // §4's ACTUAL trigger
+    nGapSpanIntervals: Number.isFinite(r.nGapSpanIntervals) ? r.nGapSpanIntervals : null, // §2's counter — NOT §4's
     beats: r.nn ? r.nn.length : 0
   };
 }
@@ -235,6 +263,14 @@ function selftest(sb) {
     return 1;
   }
   const s = scanText(PD, synthGapped());
+  /* An absent figure stays null (Shrike 613 F2): a stub parser that measured no duration. */
+  const stub = scanText({ parsePPG: () => ({ n: 3, site: 'finger', durSec: Number.NaN }), analyze: () => ({ nn: [] }) }, 'x');
+  ok(
+    'an unmeasured duration and gap counts stay null, never a number',
+    stub.durSec === null && stub.sentinelRejected === null && stub.nGapBeats === null && stub.nGapSpanIntervals === null,
+    JSON.stringify(stub)
+  );
+  ok('a NaN duration prints a dash', durCell(Number.NaN) === '—');
   ok('synthetic gapped record parses as the finger layout', s && s.site === 'finger', JSON.stringify(s));
   ok('…and carries rejected sentinels', s && s.sentinelRejected > 0, 'sentinelRejected=' + (s && s.sentinelRejected));
   /* THE POINT: `nGapBeats` is what §4 needs, and it moves.
@@ -312,6 +348,17 @@ function selftest(sb) {
     sampleSnap.ruleIsDefault === null && sampleSnap.ruleIsDefault !== true,
     JSON.stringify(sampleSnap.ruleIsDefault)
   );
+  /* THE SCAN VERDICT (Shrike 613 S3/F1): a read failure FAILs, an empty scan is NOT_RUN. */
+  const SAMPLE_COMMIT = { commit: 'abcdef1', reason: null };
+  const v0 = scanVerdict(1, 0, [{ file: 'a', why: 'read failed (EACCES)' }], SAMPLE_AT, SAMPLE_COMMIT);
+  ok('a scan that read nothing is NOT_RUN, never a movement PASS', v0.status === 'NOT_RUN' && Verdict.validate(v0).ok, v0.status);
+  ok('and its reason counts the read failure', /1 read failure/.test(v0.reason), v0.reason);
+  const v1 = scanVerdict(2, 1, [{ file: 'a', why: 'read failed (EACCES)' }], SAMPLE_AT, SAMPLE_COMMIT);
+  ok('one unread file among two selected FAILs', v1.status === 'FAIL' && v1.population.excluded === 1 && Verdict.validate(v1).ok, v1.status);
+  const v2 = scanVerdict(2, 1, [{ file: 'a', why: 'no scan — not a recognised PPG layout' }], SAMPLE_AT, SAMPLE_COMMIT);
+  ok('an unrecognised layout is an exclusion with a cause, not a read failure', v2.status === 'PASS' && v2.result.noLayout === 1 && Verdict.validate(v2).ok, v2.status);
+  ok('the exit status follows the scan status', exitFor('PASS') === 0 && exitFor('FAIL') === 1 && exitFor('NOT_RUN') === 2);
+  ok('an absent duration prints a dash, never 0 s', durCell(null) === '—' && durCell(12.4) === '12');
   console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
   return fail;
 }
@@ -375,13 +422,15 @@ for (const p of files) {
 }
 
 const fired = rows.filter((r) => r.nGapBeats > 0);
-const totalDropped = rows.reduce((a, r) => a + r.nGapBeats, 0);
+const counted = rows.filter((r) => Number.isFinite(r.nGapBeats));
+const totalDropped = counted.reduce((a, r) => a + r.nGapBeats, 0);
 const spanFired = rows.filter((r) => r.nGapSpanIntervals > 0);
 const summary = {
   filesScanned: rows.length,
   filesWhereGapBeatsDropped: fired.length,
   totalBeatsDropped: totalDropped,
-  maxDroppedInOneFile: rows.reduce((a, r) => Math.max(a, r.nGapBeats), 0),
+  maxDroppedInOneFile: counted.reduce((a, r) => Math.max(a, r.nGapBeats), 0),
+  filesWithNoGapCount: rows.length - counted.length,
   filesWhereNGapSpanIntervalsNonZero: spanFired.length
 };
 /* The population goes out ABOVE the summary, because a reader who stops at the first number must
@@ -395,10 +444,16 @@ const unscored = notCovered(offer, coveredPaths, { key: 'path' }).map((p) => bas
    this run publishes is `population.checked`, the intersection of two snapshots, which labels
    MOVEMENT rather than coverage. So the identity binds the named set to the rows the run scored. */
 coverageIdentity(offer, coveredPaths, unscored, { key: 'path' });
+const scan = scanVerdict(files.length, rows.length, dropped, null, gitCommitOf(ROOT));
+const scanCheck = Verdict.validate(scan);
+if (!scanCheck.ok) {
+  console.error('scan verdict does not validate: ' + scanCheck.errors.join('; '));
+  process.exit(2);
+}
 
 if (AS_JSON) {
-  console.log(JSON.stringify({ population, summary, unscored, dropped, rows }, null, 2));
-  process.exit(0);
+  console.log(JSON.stringify({ population, scan, summary, unscored, dropped, rows }, null, 2));
+  process.exit(exitFor(scan.status));
 }
 console.log('O2RING-PPG-GAP §4 — is the bridged path really unexercised?\n');
 console.log(
@@ -427,13 +482,13 @@ for (const r of rows)
     '  ' +
       r.file.padEnd(48) +
       ' dur=' +
-      r.durSec.toFixed(0).padStart(6) +
+      durCell(r.durSec).padStart(6) +
       's  beats=' +
       String(r.beats).padStart(5) +
       '  nGapBeats=' +
-      String(r.nGapBeats).padStart(3) +
+      String(r.nGapBeats ?? '—').padStart(3) +
       '  nGapSpanIntervals=' +
-      String(r.nGapSpanIntervals).padStart(4)
+      String(r.nGapSpanIntervals ?? '—').padStart(4)
   );
 console.log('\n  files scanned                          : ' + summary.filesScanned);
 console.log('  files where gapBeats DROPPED a beat    : ' + summary.filesWhereGapBeatsDropped + '   ← §4 is exercised on each of these');
@@ -443,3 +498,6 @@ console.log('  files where nGapSpanIntervals ≠ 0      : ' + summary.filesWhere
    zeros read exactly like a sweep where every sidecar was there. */
 const validity = validityLine(VALIDITY);
 if (validity) console.log('  ' + validity);
+console.log('  scan: ' + scan.status + ' — ' + scan.population.checked + ' of ' + scan.population.eligible + ' selected file(s) scanned' + (scan.reason ? ' · ' + scan.reason : ''));
+console.log(JSON.stringify(scan));
+process.exitCode = exitFor(scan.status);

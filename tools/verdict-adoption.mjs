@@ -424,7 +424,7 @@ export function check(enumerated, manifest, validator, runner) {
    as GATED and reds until it leaves. That is a SOURCE-SHAPE test, not a test of the decision this tool
    publishes, and the ratchet is one-way, so the debt record goes to the residue ledger rather than
    vanishing: row `2026-11-02-a-ratchet-entry-left-on-a-source-shape-test`. */
-export const UNGATED_RATCHET = new Set(['tools/pulse-agreement.mjs', 'tools/tch-estimator-bakeoff.mjs', 'tools/tch-per-epoch-rho.mjs']);
+export const UNGATED_RATCHET = new Set(['tools/tch-estimator-bakeoff.mjs', 'tools/tch-per-epoch-rho.mjs']);
 
 /* `NAME_ONLY_RATCHET` names the decides producers whose ONLY test reads them as source text. Same
    shape as `UNGATED_RATCHET` above and for the same reason: an entry removed is a demonstration that
@@ -2295,10 +2295,12 @@ function selftest() {
     const realB = buildersOver(enumerate(ROOT), readSource);
     const realHop = checkWordOnlyObject(real, readSource, OBJECT_BUILDER_LIBRARIES, realB);
     ok(realHop.ok && realHop.hops.length === 0, `the committed manifest: no word-only row delegates its build either (${realHop.errors.join(' | ')})`);
-    const staleHop = { ...real, producers: { ...real.producers, 'tools/ppg-foot-consensus-e1.mjs': wo } };
+    /* `ppg-foot-consensus-e1` served here until it built its own E-1 object (Shrike 610); the case
+       needs a producer that reaches the contract ONLY through `populationVerdict`. */
+    const staleHop = { ...real, producers: { ...real.producers, 'tools/ppg-bridge-hrv-validate.mjs': wo } };
     const hw = checkWordOnlyObject(staleHop, readSource, OBJECT_BUILDER_LIBRARIES, realB);
     ok(
-      !hw.ok && hw.errors.some((e) => e.startsWith('tools/ppg-foot-consensus-e1.mjs: binned word-only') && /populationVerdict/.test(e)),
+      !hw.ok && hw.errors.some((e) => e.startsWith('tools/ppg-bridge-hrv-validate.mjs: binned word-only') && /populationVerdict/.test(e)),
       `MEASURED CASE: one of the eight re-binned word-only is refused on its real source (${hw.errors.join(' | ')})`
     );
     ok(checkWordOnlyObject(staleHop, readSource).ok, 'the direct-object judge alone stays GREEN on that row — the blind spot this unit closes');

@@ -105,6 +105,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry } from './argv-guard.mjs';
 import { populationVerdict, snapshotEntries } from './corpus-scope-core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -448,16 +449,6 @@ function selftest() {
   return fail;
 }
 
-if (SELFTEST) process.exit(selftest() ? 1 : 0);
-
-/* ═══════════════════════════════════════ CORPUS RUN ════════════════════════════════════════════ */
-const commit = (() => {
-  try {
-    return execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf-8' }).trim();
-  } catch {
-    return null;
-  }
-})();
 /* THE STATUS THE TOOL PUBLISHES IS THE STATUS THE CALLER RECEIVES. Before, every decided status left
    with 0, so a lane keying on exit status could not tell FAIL from PASS, nor a decision from a run
    that read nothing (Shrike 466.3). A measurement that DECIDED and met its criterion exits 0; one
@@ -466,349 +457,371 @@ export function exitFor(status) {
   return status === 'PASS' || status === 'SHORTFALL' ? 0 : 1;
 }
 
-const emit = (status, population, result, reason) => {
-  const v = Verdict.make({
-    gate: 'experiment-e2-autogain-step-repair',
-    status,
-    population,
-    criterion: { name: 'ac_quiet_rmssd_delta_median', threshold: CEIL_MS, unit: 'ms', direction: 'lte' },
-    result,
-    evidence: ['tools/ppg-autogain-e2.mjs', 'briefs/PPGDEX-ALGORITHM-DEEP-DIVE-2026-07-21-BRIEF.md'],
-    reason,
-    producedBy: { tool: 'tools/ppg-autogain-e2.mjs', commit }
-  });
-  /* `.ok` is the guard: `validate` answers an object, so `bad && bad.length` read `undefined` and
+/* ═══════════════════════════════════════ CORPUS RUN ════════════════════════════════════════════
+   AN IMPORT RUNS NOTHING (Shrike 607 F2). The corpus path read the importer's argv at module scope,
+   so an `import` with no `--dir` emitted a NOT_RUN verdict and exited the importing process. */
+async function corpusRun() {
+  const commit = (() => {
+    try {
+      return execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf-8' }).trim();
+    } catch {
+      return null;
+    }
+  })();
+
+  const emit = (status, population, result, reason) => {
+    const v = Verdict.make({
+      gate: 'experiment-e2-autogain-step-repair',
+      status,
+      population,
+      criterion: { name: 'ac_quiet_rmssd_delta_median', threshold: CEIL_MS, unit: 'ms', direction: 'lte' },
+      result,
+      evidence: ['tools/ppg-autogain-e2.mjs', 'briefs/PPGDEX-ALGORITHM-DEEP-DIVE-2026-07-21-BRIEF.md'],
+      reason,
+      producedBy: { tool: 'tools/ppg-autogain-e2.mjs', commit }
+    });
+    /* `.ok` is the guard: `validate` answers an object, so `bad && bad.length` read `undefined` and
      this `exit(2)` could never run (gate rule `no-verdict-validate-length`). */
-  const ck = Verdict.validate(v);
-  if (!ck.ok) {
-    console.error('verdict does not validate: ' + ck.errors.join('; '));
-    process.exit(2);
-  }
-  console.log(JSON.stringify(v)); // the object is the API; the table above it is the prose
-  return v;
-};
+    const ck = Verdict.validate(v);
+    if (!ck.ok) {
+      console.error('verdict does not validate: ' + ck.errors.join('; '));
+      process.exit(2);
+    }
+    console.log(JSON.stringify(v)); // the object is the API; the table above it is the prose
+    return v;
+  };
 
-if (!DIR) {
-  emit('NOT_RUN', { checked: 0, eligible: 0, excluded: 0 }, null, 'no --dir given, so no recording was read');
-  if (!JSON_OUT) console.error('need --dir <captures>  (or --selftest)');
-  /* A RUN THAT READ NOTHING MUST NOT LOOK LIKE A PASS to a lane that keys on exit status. See
+  if (!DIR) {
+    emit('NOT_RUN', { checked: 0, eligible: 0, excluded: 0 }, null, 'no --dir given, so no recording was read');
+    if (!JSON_OUT) console.error('need --dir <captures>  (or --selftest)');
+    /* A RUN THAT READ NOTHING MUST NOT LOOK LIKE A PASS to a lane that keys on exit status. See
      `exitFor` below — NOT_RUN is a non-zero exit there too, and the two paths must agree. */
-  process.exit(exitFor('NOT_RUN'));
-}
+    process.exit(exitFor('NOT_RUN'));
+  }
 
-const B = await import(join(ROOT, 'tools/build-core.js'));
-const classicify = B.classicify || B.default?.classicify;
-const { PPG_REALM } = await import(join(ROOT, 'tools/realm-manifest.js'));
-function realm(files) {
-  const noop = () => {};
-  const el = () => ({
-    style: {},
-    dataset: {},
-    textContent: '',
-    innerHTML: '',
-    classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
-    setAttribute: noop,
-    removeAttribute: noop,
-    getAttribute: () => null,
-    appendChild: noop,
-    append: noop,
-    removeChild: noop,
-    querySelector: () => null,
-    querySelectorAll: () => [],
-    addEventListener: noop,
-    removeEventListener: noop
-  });
-  const sb = {
-    console: { log() {}, warn() {}, error() {} },
-    setTimeout,
-    clearTimeout,
-    addEventListener: noop,
-    removeEventListener: noop,
-    navigator: { userAgent: 'v' },
-    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
-    document: {
-      getElementById: () => null,
-      createElement: el,
-      createTextNode: () => ({}),
+  const B = await import(join(ROOT, 'tools/build-core.js'));
+  const classicify = B.classicify || B.default?.classicify;
+  const { PPG_REALM } = await import(join(ROOT, 'tools/realm-manifest.js'));
+  function realm(files) {
+    const noop = () => {};
+    const el = () => ({
+      style: {},
+      dataset: {},
+      textContent: '',
+      innerHTML: '',
+      classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+      setAttribute: noop,
+      removeAttribute: noop,
+      getAttribute: () => null,
+      appendChild: noop,
+      append: noop,
+      removeChild: noop,
       querySelector: () => null,
       querySelectorAll: () => [],
-      head: el(),
-      body: el(),
-      documentElement: el(),
       addEventListener: noop,
-      readyState: 'complete'
-    }
-  };
-  sb.window = sb;
-  sb.self = sb;
-  sb.globalThis = sb;
-  const ctx = vm.createContext(sb);
-  ctx.__DEX_NAMESPACED__ = true;
-  for (const f of files) vm.runInContext(classicify(readFileSync(join(ROOT, f), 'utf8')), ctx, { filename: f });
-  return sb;
-}
-const P = realm(PPG_REALM).PPGDSP;
+      removeEventListener: noop
+    });
+    const sb = {
+      console: { log() {}, warn() {}, error() {} },
+      setTimeout,
+      clearTimeout,
+      addEventListener: noop,
+      removeEventListener: noop,
+      navigator: { userAgent: 'v' },
+      localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+      document: {
+        getElementById: () => null,
+        createElement: el,
+        createTextNode: () => ({}),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        head: el(),
+        body: el(),
+        documentElement: el(),
+        addEventListener: noop,
+        readyState: 'complete'
+      }
+    };
+    sb.window = sb;
+    sb.self = sb;
+    sb.globalThis = sb;
+    const ctx = vm.createContext(sb);
+    ctx.__DEX_NAMESPACED__ = true;
+    for (const f of files) vm.runInContext(classicify(readFileSync(join(ROOT, f), 'utf8')), ctx, { filename: f });
+    return sb;
+  }
+  const P = realm(PPG_REALM).PPGDSP;
 
-const walk = (d, out = []) => {
-  let ents = [];
-  try {
-    ents = readdirSync(d);
-  } catch {
-    return out;
-  }
-  for (const e of ents) {
-    const p = join(d, e);
-    let s;
+  const walk = (d, out = []) => {
+    let ents = [];
     try {
-      s = statSync(p);
+      ents = readdirSync(d);
     } catch {
-      continue;
+      return out;
     }
-    if (s.isDirectory()) walk(p, out);
-    else if (DEVICE_RE.test(e) && s.size >= MIN_MB * 1e6) out.push(p);
-  }
-  return out;
-};
-/* THE LISTER IS THE RULE: `DEVICE_RE` at or above `--min-mb` is this run's offer, and it is named
+    for (const e of ents) {
+      const p = join(d, e);
+      let s;
+      try {
+        s = statSync(p);
+      } catch {
+        continue;
+      }
+      if (s.isDirectory()) walk(p, out);
+      else if (DEVICE_RE.test(e) && s.size >= MIN_MB * 1e6) out.push(p);
+    }
+    return out;
+  };
+  /* THE LISTER IS THE RULE: `DEVICE_RE` at or above `--min-mb` is this run's offer, and it is named
    rather than left for a reader to infer from a count. The root's OWN readability is not a recursion
    failure — `walk` swallows an unreadable directory so one bad subdirectory cannot abort a corpus,
    and that swallow also turned an absent `--dir` into a population of zero. The lister reads the root
    itself and lets it throw, which the snapshot reports as an unenumerable root rather than as an
    emptied corpus (§∅). */
-const listPpgFilesAtSize = (root) => {
-  readdirSync(String(root));
-  return walk(root).sort();
-};
-const POP = { list: listPpgFilesAtSize, unit: 'ppg-files' };
-const popBefore = snapshotEntries(DIR, POP);
-if (!popBefore.ok) {
-  console.error(`ppg-autogain-e2: ${popBefore.reason} — ${DIR}`);
-  process.exit(2);
-}
-/* `--max-nights` is a SELECTION over that offer, not a rule, so it never narrows the snapshot. */
-const files = popBefore.members.slice(0, MAX_NIGHTS);
+  const listPpgFilesAtSize = (root) => {
+    readdirSync(String(root));
+    return walk(root).sort();
+  };
+  const POP = { list: listPpgFilesAtSize, unit: 'ppg-files' };
+  const popBefore = snapshotEntries(DIR, POP);
+  if (!popBefore.ok) {
+    console.error(`ppg-autogain-e2: ${popBefore.reason} — ${DIR}`);
+    process.exit(2);
+  }
+  /* `--max-nights` is a SELECTION over that offer, not a rule, so it never narrows the snapshot. */
+  const files = popBefore.members.slice(0, MAX_NIGHTS);
 
-console.log(`# E-2 · autogain step repair${AC_QUIET ? ' · AC-QUIET STEPS ONLY (adjacent-block AC < ' + AC_BOUND + 'x scale)' : ''}`);
-/* The old line described the OFFER and printed the SELECTION's count, so a run that cut 40 files out
+  console.log(`# E-2 · autogain step repair${AC_QUIET ? ' · AC-QUIET STEPS ONLY (adjacent-block AC < ' + AC_BOUND + 'x scale)' : ''}`);
+  /* The old line described the OFFER and printed the SELECTION's count, so a run that cut 40 files out
    of 112 published 40 as everything the rule matched. Both numbers now appear, and the one that was
    missing is the one a reader needs to size the remainder. */
-console.log(
-  `# population: ${files.length} of ${popBefore.n} file(s) matching ${DEVICE_RE} at >= ${MIN_MB} MB under ${DIR}` +
-    (popBefore.n > files.length ? ` · --max-nights ${MAX_NIGHTS} left ${popBefore.n - files.length} offered file(s) unread` : '')
-);
-console.log(`# bound ${SD_BOUND} robust sd · widen = settlingWidenSec(d, scale, ${F_HP}, zeroPhase) · block ${BLOCK_SEC} s · bar ${CEIL_MS} ms · ${NULL_DRAWS} null draws`);
-console.log('# night              fs    steps  st/h  s>=10 s>=20  widenMed  winSec%  beats%  intv% preExcl%   rmssd  rmssdEx     dR  nullMed nullP95  vsNull  ctrl');
+  console.log(
+    `# population: ${files.length} of ${popBefore.n} file(s) matching ${DEVICE_RE} at >= ${MIN_MB} MB under ${DIR}` +
+      (popBefore.n > files.length ? ` · --max-nights ${MAX_NIGHTS} left ${popBefore.n - files.length} offered file(s) unread` : '')
+  );
+  console.log(`# bound ${SD_BOUND} robust sd · widen = settlingWidenSec(d, scale, ${F_HP}, zeroPhase) · block ${BLOCK_SEC} s · bar ${CEIL_MS} ms · ${NULL_DRAWS} null draws`);
+  console.log('# night              fs    steps  st/h  s>=10 s>=20  widenMed  winSec%  beats%  intv% preExcl%   rmssd  rmssdEx     dR  nullMed nullP95  vsNull  ctrl');
 
-const rand = prng(20261019);
-const rows = [];
-let checked = 0,
-  excluded = 0,
-  ctrlFails = 0,
-  sidecars = 0,
-  absentBlocks = 0;
-for (const f of files) {
-  let txt, runsText;
-  try {
-    txt = readFileSync(f, 'utf8');
-    /* The validity sidecar when the capture wrote one: absence travels OUT OF BAND, so a parser that
+  const rand = prng(20261019);
+  const rows = [];
+  let checked = 0,
+    excluded = 0,
+    ctrlFails = 0,
+    sidecars = 0,
+    absentBlocks = 0;
+  for (const f of files) {
+    let txt, runsText;
+    try {
+      txt = readFileSync(f, 'utf8');
+      /* The validity sidecar when the capture wrote one: absence travels OUT OF BAND, so a parser that
        does not read it cannot tell a blanked run from a dark one. Phone-app exports carry no sidecar
        and `parsePinnedRuns(undefined)` returns null, so that path is the unchanged one. */
-    const runsPath = f.replace(/_PPG\.txt$/i, '_PPGRUNS.txt');
-    if (existsSync(runsPath)) {
-      runsText = readFileSync(runsPath, 'utf8');
-      sidecars++;
+      const runsPath = f.replace(/_PPG\.txt$/i, '_PPGRUNS.txt');
+      if (existsSync(runsPath)) {
+        runsText = readFileSync(runsPath, 'utf8');
+        sidecars++;
+      }
+    } catch (e) {
+      console.log(`# UNREADABLE ${basename(f)}: ${e.message}`);
+      excluded++;
+      continue;
     }
-  } catch (e) {
-    console.log(`# UNREADABLE ${basename(f)}: ${e.message}`);
-    excluded++;
-    continue;
-  }
-  let rec, r;
-  try {
-    rec = P.parsePPG(txt, { runsText });
-    txt = null;
-    r = P.analyze(rec);
-  } catch (e) {
-    console.log(`# THREW ${basename(f)}: ${e.message}`);
-    excluded++;
-    continue;
-  }
-  const chan = rec.ch && rec.ch[r.channel],
-    rel = rec.relSec,
-    fsHz = rec.fs;
-  if (!chan || !rel || !(fsHz > 0) || !r.nn || r.nn.length < 3) {
-    console.log(`# NO SERIES ${basename(f)}`);
-    excluded++;
-    rec = null;
-    r = null;
-    continue;
-  }
-  const W = Math.max(2, Math.round(BLOCK_SEC * fsHz));
-  const st = blockStats(chan, W);
-  const steps = detectLevelSteps(st, (b) => rel[b * W], SD_BOUND, AC_QUIET, AC_BOUND);
-  absentBlocks += st.absent;
-  if (st.absent > 0) console.log(`# ABSENT ${basename(f)}: ${st.absent} of ${st.nB} block(s) carry too few finite samples to hold a level`);
-  if (steps.refused) {
-    console.log(`# NO SCALE ${basename(f)}: no block holds a measurable AC, so no bound exists to judge a jump against`);
-    excluded++;
-    rec = null;
-    r = null;
-    continue;
-  }
-  let s10 = 0,
-    s20 = 0;
-  for (const d of steps.disp) {
-    if (d >= 10 * st.scale) s10++;
-    if (d >= 20 * st.scale) s20++;
-  }
-  /* ∅ `|| 0` READ A REFUSED WIDEN AS "NO RINGING TO MASK". A zero widen masks nothing, so the step
+    let rec, r;
+    try {
+      rec = P.parsePPG(txt, { runsText });
+      txt = null;
+      r = P.analyze(rec);
+    } catch (e) {
+      console.log(`# THREW ${basename(f)}: ${e.message}`);
+      excluded++;
+      continue;
+    }
+    const chan = rec.ch && rec.ch[r.channel],
+      rel = rec.relSec,
+      fsHz = rec.fs;
+    if (!chan || !rel || !(fsHz > 0) || !r.nn || r.nn.length < 3) {
+      console.log(`# NO SERIES ${basename(f)}`);
+      excluded++;
+      rec = null;
+      r = null;
+      continue;
+    }
+    const W = Math.max(2, Math.round(BLOCK_SEC * fsHz));
+    const st = blockStats(chan, W);
+    const steps = detectLevelSteps(st, (b) => rel[b * W], SD_BOUND, AC_QUIET, AC_BOUND);
+    absentBlocks += st.absent;
+    if (st.absent > 0) console.log(`# ABSENT ${basename(f)}: ${st.absent} of ${st.nB} block(s) carry too few finite samples to hold a level`);
+    if (steps.refused) {
+      console.log(`# NO SCALE ${basename(f)}: no block holds a measurable AC, so no bound exists to judge a jump against`);
+      excluded++;
+      rec = null;
+      r = null;
+      continue;
+    }
+    let s10 = 0,
+      s20 = 0;
+    for (const d of steps.disp) {
+      if (d >= 10 * st.scale) s10++;
+      if (d >= 20 * st.scale) s20++;
+    }
+    /* ∅ `|| 0` READ A REFUSED WIDEN AS "NO RINGING TO MASK". A zero widen masks nothing, so the step
      then rides into the kept series un-repaired while the row reports it as repaired. A null widen
      is counted and the step it belongs to is not masked at all (Shrike 466, the widen minor). */
-  const rawWidens = steps.disp.map((d) => P.settlingWidenSec(d, st.scale, F_HP, true));
-  const widenNulls = rawWidens.filter((w) => w == null).length;
-  const widens = rawWidens.map((w) => (w == null ? 0 : w));
-  const durSec = r.durSec || rel[rel.length - 1] - rel[0];
-  const nn = r.nn,
-    tt = r.tt,
-    clean = r.ppiClean,
-    kIdx = r.ppiKeptIdx;
-  const adj = kIdx.map((i, j) => j === 0 || i === kIdx[j - 1] + 1);
-  const { ex, n: nTouched } = windowMask(tt, nn, steps.at, widens);
-  const base = rmssdExact(nn, clean, adj, null);
-  const kept = rmssdExact(nn, clean, adj, ex);
-  /* THE CONTROL: the node's own timeDomain over the same masks must return the same statistic. */
-  const shipped = P.timeDomain(nn, clean, null, adj) || {};
-  const ctrlOK = base.rmssd != null && Math.abs(Math.round(base.rmssd * 10) / 10 - shipped.rmssd) < 1e-9 && Math.abs(shipped.rmssd - r.rmssd) < 1e-9;
-  if (!ctrlOK) ctrlFails++;
-  /* ∅ A NIGHT WITH NO DETECTED STEP MEASURED NOTHING. The mask is empty, so `kept` equals `base`
+    const rawWidens = steps.disp.map((d) => P.settlingWidenSec(d, st.scale, F_HP, true));
+    const widenNulls = rawWidens.filter((w) => w == null).length;
+    const widens = rawWidens.map((w) => (w == null ? 0 : w));
+    const durSec = r.durSec || rel[rel.length - 1] - rel[0];
+    const nn = r.nn,
+      tt = r.tt,
+      clean = r.ppiClean,
+      kIdx = r.ppiKeptIdx;
+    const adj = kIdx.map((i, j) => j === 0 || i === kIdx[j - 1] + 1);
+    const { ex, n: nTouched } = windowMask(tt, nn, steps.at, widens);
+    const base = rmssdExact(nn, clean, adj, null);
+    const kept = rmssdExact(nn, clean, adj, ex);
+    /* THE CONTROL: the node's own timeDomain over the same masks must return the same statistic. */
+    const shipped = P.timeDomain(nn, clean, null, adj) || {};
+    const ctrlOK = base.rmssd != null && Math.abs(Math.round(base.rmssd * 10) / 10 - shipped.rmssd) < 1e-9 && Math.abs(shipped.rmssd - r.rmssd) < 1e-9;
+    if (!ctrlOK) ctrlFails++;
+    /* ∅ A NIGHT WITH NO DETECTED STEP MEASURED NOTHING. The mask is empty, so `kept` equals `base`
      and `|kept - base|` is exactly 0 — which then entered the median as a 0.000 ms delta and could
      carry the run under the 0.35 ms bar on nights that were never repaired (Shrike 466.2). The
      refusal path at the scale-less night already treats "no step measured" this way. */
-  const dR = steps.at.length === 0 || base.rmssd == null || kept.rmssd == null ? null : Math.abs(kept.rmssd - base.rmssd);
-  const nulls = steps.at.length ? nullDeltas(tt, nn, clean, adj, widens, durSec, base.rmssd, NULL_DRAWS, rand) : [];
-  const nullP95 = nulls.length ? quantileSorted(nulls, 0.95) : null;
-  const nullMed = nulls.length ? quantileSorted(nulls, 0.5) : null;
-  const above = dR != null && nullP95 != null && dR > nullP95;
-  let already = 0;
-  for (let i = 0; i < nn.length; i++) if (ex[i] && !clean[i]) already++;
-  rows.push({
-    steps: steps.at.length,
-    dropped: steps.dropped,
-    acUnmeasurable: steps.acUnmeasurable,
-    widenNulls,
-    dR,
-    nullMed,
-    nullP95,
-    above,
-    over: dR != null && dR > CEIL_MS,
-    rmssd: base.rmssd,
-    touchedShare: nTouched / nn.length,
-    already: nTouched ? already / nTouched : 0,
-    stepsPerH: steps.at.length / (durSec / 3600)
-  });
-  checked++;
+    const dR = steps.at.length === 0 || base.rmssd == null || kept.rmssd == null ? null : Math.abs(kept.rmssd - base.rmssd);
+    const nulls = steps.at.length ? nullDeltas(tt, nn, clean, adj, widens, durSec, base.rmssd, NULL_DRAWS, rand) : [];
+    const nullP95 = nulls.length ? quantileSorted(nulls, 0.95) : null;
+    const nullMed = nulls.length ? quantileSorted(nulls, 0.5) : null;
+    const above = dR != null && nullP95 != null && dR > nullP95;
+    let already = 0;
+    for (let i = 0; i < nn.length; i++) if (ex[i] && !clean[i]) already++;
+    rows.push({
+      steps: steps.at.length,
+      dropped: steps.dropped,
+      acUnmeasurable: steps.acUnmeasurable,
+      widenNulls,
+      dR,
+      nullMed,
+      nullP95,
+      above,
+      over: dR != null && dR > CEIL_MS,
+      rmssd: base.rmssd,
+      touchedShare: nTouched / nn.length,
+      already: nTouched ? already / nTouched : 0,
+      stepsPerH: steps.at.length / (durSec / 3600)
+    });
+    checked++;
+    console.log(
+      [
+        basename(f)
+          .replace(/_PPG\.txt$/, '')
+          .slice(-15)
+          .padEnd(16),
+        fsHz.toFixed(2).padStart(6),
+        String(steps.at.length).padStart(6),
+        (steps.at.length / (durSec / 3600)).toFixed(1).padStart(6),
+        String(s10).padStart(5),
+        String(s20).padStart(5),
+        (widens.length ? quantileSorted(widens, 0.5) : 0).toFixed(2).padStart(9),
+        ((unionSec(steps.at, widens) / durSec) * 100).toFixed(2).padStart(8),
+        ((steps.at.length ? nTouched / Math.max(1, r.beatTimes.length) : 0) * 100).toFixed(2).padStart(7),
+        ((nTouched / nn.length) * 100).toFixed(2).padStart(6),
+        (nTouched ? (already / nTouched) * 100 : 0).toFixed(0).padStart(8),
+        (base.rmssd ?? NaN).toFixed(2).padStart(7),
+        (kept.rmssd ?? NaN).toFixed(2).padStart(7),
+        (dR ?? NaN).toFixed(3).padStart(6),
+        (nullMed == null ? 'n/a' : nullMed.toFixed(3)).padStart(7),
+        (nullP95 == null ? 'n/a' : nullP95.toFixed(3)).padStart(7),
+        (above ? '>null' : '~null').padStart(7),
+        (ctrlOK ? '  ok' : 'FAIL').padStart(5),
+        AC_QUIET ? ` acDrop ${steps.dropped}` : ''
+      ].join(' ')
+    );
+    rec = null;
+    r = null;
+    if (global.gc) global.gc();
+  }
+
+  const cleared = rows.filter((x) => x.above && x.over);
+  // Report the eligible count beside it: a night outside the physiological band can clear the bar on a
+  // statistic that describes motion, and `cleared.length` alone reads as evidence about autogain.
+  const clearedPhys = cleared.filter((x) => x.rmssd != null && x.rmssd <= RMSSD_PHYSIOLOGICAL_MAX);
+  const dRs = rows.map((x) => x.dR).filter((x) => x != null);
+  const phys = rows.filter((x) => x.rmssd != null && x.rmssd <= RMSSD_PHYSIOLOGICAL_MAX);
+  const physD = phys.map((x) => x.dR).filter((x) => x != null);
   console.log(
-    [
-      basename(f)
-        .replace(/_PPG\.txt$/, '')
-        .slice(-15)
-        .padEnd(16),
-      fsHz.toFixed(2).padStart(6),
-      String(steps.at.length).padStart(6),
-      (steps.at.length / (durSec / 3600)).toFixed(1).padStart(6),
-      String(s10).padStart(5),
-      String(s20).padStart(5),
-      (widens.length ? quantileSorted(widens, 0.5) : 0).toFixed(2).padStart(9),
-      ((unionSec(steps.at, widens) / durSec) * 100).toFixed(2).padStart(8),
-      ((steps.at.length ? nTouched / Math.max(1, r.beatTimes.length) : 0) * 100).toFixed(2).padStart(7),
-      ((nTouched / nn.length) * 100).toFixed(2).padStart(6),
-      (nTouched ? (already / nTouched) * 100 : 0).toFixed(0).padStart(8),
-      (base.rmssd ?? NaN).toFixed(2).padStart(7),
-      (kept.rmssd ?? NaN).toFixed(2).padStart(7),
-      (dR ?? NaN).toFixed(3).padStart(6),
-      (nullMed == null ? 'n/a' : nullMed.toFixed(3)).padStart(7),
-      (nullP95 == null ? 'n/a' : nullP95.toFixed(3)).padStart(7),
-      (above ? '>null' : '~null').padStart(7),
-      (ctrlOK ? '  ok' : 'FAIL').padStart(5),
-      AC_QUIET ? ` acDrop ${steps.dropped}` : ''
-    ].join(' ')
+    `# nights ${checked} examined, ${excluded} excluded · ${rows.reduce((a, x) => a + x.steps, 0)} steps${AC_QUIET ? ` (${rows.reduce((a, x) => a + x.dropped, 0)} dropped by the discriminator)` : ''}`
   );
-  rec = null;
-  r = null;
-  if (global.gc) global.gc();
-}
+  console.log(
+    `# median |delta rMSSD| ${dRs.length ? quantileSorted(dRs, 0.5).toFixed(3) : 'n/a'} ms over all ${dRs.length} night(s) with a delta, ${physD.length ? quantileSorted(physD, 0.5).toFixed(3) : 'n/a'} ms over the ${phys.length} with a physiological rMSSD`
+  );
+  console.log(
+    `# ${cleared.length} night(s) clear both the ${CEIL_MS} ms bar and their own null p95, ${clearedPhys.length} of them in the physiological band · control reproduced the shipped rMSSD on ${checked - ctrlFails}/${checked}`
+  );
+  console.log(`# validity sidecars read: ${sidecars} of ${files.length} recording(s) · absent blocks skipped: ${absentBlocks}`);
 
-const cleared = rows.filter((x) => x.above && x.over);
-// Report the eligible count beside it: a night outside the physiological band can clear the bar on a
-// statistic that describes motion, and `cleared.length` alone reads as evidence about autogain.
-const clearedPhys = cleared.filter((x) => x.rmssd != null && x.rmssd <= RMSSD_PHYSIOLOGICAL_MAX);
-const dRs = rows.map((x) => x.dR).filter((x) => x != null);
-const phys = rows.filter((x) => x.rmssd != null && x.rmssd <= RMSSD_PHYSIOLOGICAL_MAX);
-const physD = phys.map((x) => x.dR).filter((x) => x != null);
-console.log(
-  `# nights ${checked} examined, ${excluded} excluded · ${rows.reduce((a, x) => a + x.steps, 0)} steps${AC_QUIET ? ` (${rows.reduce((a, x) => a + x.dropped, 0)} dropped by the discriminator)` : ''}`
-);
-console.log(
-  `# median |delta rMSSD| ${dRs.length ? quantileSorted(dRs, 0.5).toFixed(3) : 'n/a'} ms over all nights, ${physD.length ? quantileSorted(physD, 0.5).toFixed(3) : 'n/a'} ms over the ${phys.length} with a physiological rMSSD`
-);
-console.log(
-  `# ${cleared.length} night(s) clear both the ${CEIL_MS} ms bar and their own null p95, ${clearedPhys.length} of them in the physiological band · control reproduced the shipped rMSSD on ${checked - ctrlFails}/${checked}`
-);
-console.log(`# validity sidecars read: ${sidecars} of ${files.length} recording(s) · absent blocks skipped: ${absentBlocks}`);
-
-/* The population closes over the SAME lister it opened with, after the last read: a file can arrive
+  /* The population closes over the SAME lister it opened with, after the last read: a file can arrive
    or leave under a run this long, and `checked`/`excluded` below count what this run scored rather
    than what the corpus offered it. The two are different quantities and both are published. */
-const population = populationVerdict(popBefore, snapshotEntries(DIR, POP), { tool: 'tools/ppg-autogain-e2.mjs', commit, evidence: ['tools/ppg-autogain-e2.mjs'] });
-console.log('POPULATION ' + JSON.stringify(population));
+  const population = populationVerdict(popBefore, snapshotEntries(DIR, POP), { tool: 'tools/ppg-autogain-e2.mjs', commit, evidence: ['tools/ppg-autogain-e2.mjs'] });
+  console.log('POPULATION ' + JSON.stringify(population));
 
-const medPhys = physD.length ? quantileSorted(physD, 0.5) : null;
-// medPhys is null when no readable night sits in the physiological rMSSD band: that is no population
-// to decide over, and `null <= CEIL_MS` would read as a PASS.
-const status = ctrlFails > 0 ? 'UNKNOWN' : checked === 0 ? 'NOT_RUN' : !AC_QUIET ? 'NOT_APPLICABLE' : medPhys == null ? 'UNDERPOWERED' : medPhys <= CEIL_MS ? 'PASS' : 'FAIL';
-emit(
-  status,
-  { checked, eligible: checked + excluded, excluded },
-  checked
-    ? {
-        acQuiet: AC_QUIET,
-        steps: rows.reduce((a, x) => a + x.steps, 0),
-        droppedByDiscriminator: rows.reduce((a, x) => a + x.dropped, 0),
-        stepsWithAcUnmeasurable: rows.reduce((a, x) => a + x.acUnmeasurable, 0),
-        stepsWithWidenUnmeasurable: rows.reduce((a, x) => a + x.widenNulls, 0),
-        nightsWithNoStep: rows.filter((x) => x.steps === 0).length,
-        nightsWithADelta: dRs.length,
-        medianDeltaRmssdMs: dRs.length ? +quantileSorted(dRs, 0.5).toFixed(3) : null,
-        medianDeltaRmssdPhysiologicalMs: medPhys != null ? +medPhys.toFixed(3) : null,
-        physiologicalNights: phys.length,
-        nightsClearingBarAndNull: cleared.length,
-        nightsClearingBarAndNullPhysiological: clearedPhys.length,
-        medianTouchedIntervalShare: phys.length
-          ? +quantileSorted(
-              phys.map((x) => x.touchedShare),
-              0.5
-            ).toFixed(4)
-          : null,
-        medianAlreadyExcludedShare: phys.length
-          ? +quantileSorted(
-              phys.map((x) => x.already),
-              0.5
-            ).toFixed(4)
-          : null,
-        recordingsWithValiditySidecar: sidecars,
-        absentBlocksSkipped: absentBlocks,
-        controlReproducedShippedRmssd: `${checked - ctrlFails}/${checked}`
-      }
-    : null,
-  ctrlFails > 0
-    ? `the positive control missed on ${ctrlFails} night(s), so no delta here is interpretable`
-    : checked === 0
-      ? `no readable recording under ${DIR}`
-      : medPhys == null
-        ? 'no readable night sits in the physiological rMSSD band, so there is nothing to decide over'
-        : !AC_QUIET
-          ? 'the criterion is stated over AC-QUIET steps; this run does not apply the discriminator and so decides nothing about autogain'
-          : null
-);
-/* The last statement of the corpus path, so the status leaves with the process. */
-process.exitCode = exitFor(status);
+  const medPhys = physD.length ? quantileSorted(physD, 0.5) : null;
+  // medPhys is null when no readable night sits in the physiological rMSSD band: that is no population
+  // to decide over, and `null <= CEIL_MS` would read as a PASS.
+  const status = ctrlFails > 0 ? 'UNKNOWN' : checked === 0 ? 'NOT_RUN' : !AC_QUIET ? 'NOT_APPLICABLE' : medPhys == null ? 'UNDERPOWERED' : medPhys <= CEIL_MS ? 'PASS' : 'FAIL';
+  emit(
+    status,
+    { checked, eligible: checked + excluded, excluded },
+    checked
+      ? {
+          acQuiet: AC_QUIET,
+          steps: rows.reduce((a, x) => a + x.steps, 0),
+          droppedByDiscriminator: rows.reduce((a, x) => a + x.dropped, 0),
+          stepsWithAcUnmeasurable: rows.reduce((a, x) => a + x.acUnmeasurable, 0),
+          stepsWithWidenUnmeasurable: rows.reduce((a, x) => a + x.widenNulls, 0),
+          nightsWithNoStep: rows.filter((x) => x.steps === 0).length,
+          nightsWithADelta: dRs.length,
+          medianDeltaRmssdMs: dRs.length ? +quantileSorted(dRs, 0.5).toFixed(3) : null,
+          medianDeltaRmssdPhysiologicalMs: medPhys != null ? +medPhys.toFixed(3) : null,
+          physiologicalNights: phys.length,
+          nightsClearingBarAndNull: cleared.length,
+          nightsClearingBarAndNullPhysiological: clearedPhys.length,
+          medianTouchedIntervalShare: phys.length
+            ? +quantileSorted(
+                phys.map((x) => x.touchedShare),
+                0.5
+              ).toFixed(4)
+            : null,
+          medianAlreadyExcludedShare: phys.length
+            ? +quantileSorted(
+                phys.map((x) => x.already),
+                0.5
+              ).toFixed(4)
+            : null,
+          recordingsWithValiditySidecar: sidecars,
+          absentBlocksSkipped: absentBlocks,
+          controlReproducedShippedRmssd: `${checked - ctrlFails}/${checked}`,
+          /* THE OFFER BESIDE THE SELECTION (Shrike 607 F1): `eligible` counts what this run scored, so
+           a `--max-nights` cut or a size floor left files the population above cannot name. */
+          filesOffered: popBefore.n,
+          filesSelected: files.length
+        }
+      : null,
+    ctrlFails > 0
+      ? `the positive control missed on ${ctrlFails} night(s), so no delta here is interpretable`
+      : checked === 0
+        ? `no readable recording under ${DIR}`
+        : medPhys == null
+          ? 'no readable night sits in the physiological rMSSD band, so there is nothing to decide over'
+          : !AC_QUIET
+            ? 'the criterion is stated over AC-QUIET steps; this run does not apply the discriminator and so decides nothing about autogain'
+            : null
+  );
+  /* The last statement of the corpus path, so the status leaves with the process. */
+  process.exitCode = exitFor(status);
+}
+
+if (isCliEntry(import.meta.url)) {
+  if (SELFTEST) process.exit(selftest() ? 1 : 0);
+  await corpusRun();
+}

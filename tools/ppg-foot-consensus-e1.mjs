@@ -53,6 +53,7 @@
  * ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import vm from 'node:vm';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'node:path';
 import { EPOCH_MS, MAX_LAG_MS, median, quantile, hrEnvelope, envelopeLagMs, refineLagByMatch, matchBeats, refinePeaks, ppiJitterMs } from './ppi-match.mjs';
@@ -71,6 +72,7 @@ const VALIDITY = {};
 const runsOf = (streamPath, stream) => readRunsSidecar(streamPath, stream, { tally: VALIDITY }).runsText;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 const argv = process.argv.slice(2);
 const has = (f) => argv.includes(f);
 const opt = (f, d) => {
@@ -244,6 +246,72 @@ export function footConsensus(perChannelFeet, refIdx, fs, tolMs, minAgree, offse
 const PPG_RE = DEVICE === 'verity' ? /(?:VeritySense|Polar_Sense).*_PPG\.txt$/i : /O2Ring.*_PPG\.txt$/i;
 
 /* ════════════════════════════════════════════════════════════════════════ SELFTEST ═════════════ */
+/* ── E-1'S OWN DECISION AS A tepna.verdict/1 (Shrike 610 F1) ─────────────────────────────────────
+   The run printed `E-1 verdict:` as prose, and the one object it emitted was the corpus-movement
+   verdict, which read PASS over a run that scored nothing. The criterion: the PPV may fall by no
+   more than 0.5 pp, and the 1-of-3 drop rate must fall. Each median carries its own n. */
+export const E1_PPV_FLOOR_PP = -0.5;
+export function exitFor(status) {
+  return status === 'PASS' ? 0 : status === 'FAIL' ? 1 : 2;
+}
+/* The cause of one removed row: the skip text before its detail, or `jitter-null` for a row that ran
+   and produced no jitter on a variant. */
+export function removalCauses(rows, scored) {
+  const kept = new Set(scored);
+  const out = {};
+  for (const r of rows) {
+    if (kept.has(r)) continue;
+    const c = r.skip ? String(r.skip).split(' — ')[0] : 'jitter-null';
+    out[c] = c in out ? out[c] + 1 : 1;
+  }
+  return out;
+}
+export function e1Verdict(rows, scored, producedBy) {
+  const col = (k) => scored.map((r) => r[k]).filter((v) => v != null);
+  const ppvA = col('ppvA'),
+    ppvB = col('ppvB'),
+    dropA = col('dropA'),
+    dropB = col('dropB');
+  const n = scored.length;
+  const removed = removalCauses(rows, scored);
+  const base = {
+    gate: 'experiment-e1-foot-consensus',
+    population: { eligible: rows.length, checked: n, excluded: rows.length - n },
+    criterion: { name: 'ppv_drop', threshold: E1_PPV_FLOOR_PP, unit: 'pp', direction: 'gte' },
+    evidence: ['tools/ppg-foot-consensus-e1.mjs'],
+    producedBy
+  };
+  /* NOT_RUN carries `result: null` by contract, so the causes ride in the reason. */
+  const causes = Object.entries(removed)
+    .map(([c, k]) => `${c} ${k}`)
+    .join(', ');
+  if (!n) return Verdict.make({ ...base, status: 'NOT_RUN', result: null, reason: `no file scored, so E-1 is not decided: ${rows.length} file(s) reached the loop${causes ? ` (${causes})` : ''}` });
+  if (!ppvA.length || !ppvB.length || !dropA.length || !dropB.length)
+    return Verdict.make({ ...base, status: 'UNKNOWN', result: { removedByCause: removed }, reason: 'a scored file set carries no PPV or no drop rate on one variant' });
+  const dPpvPp = median(ppvB) - median(ppvA);
+  const dDropPp = median(dropB) - median(dropA);
+  const result = {
+    dPpvPp: +dPpvPp.toFixed(3),
+    dDropPp: +dDropPp.toFixed(3),
+    nPpv: { peak: ppvA.length, foot: ppvB.length },
+    nDrop: { peak: dropA.length, foot: dropB.length },
+    removedByCause: removed
+  };
+  const pass = dPpvPp >= E1_PPV_FLOOR_PP && dDropPp < 0;
+  const reason = pass ? null : dPpvPp < E1_PPV_FLOOR_PP ? 'PPV fell by more than 0.5 pp, so E-1 fails its own precondition' : 'the foot vote did not lower the drop rate';
+  return Verdict.make({ ...base, status: pass ? 'PASS' : 'FAIL', result, reason });
+}
+/* Print the object, after `validate` passes. */
+function emitE1(v) {
+  const ck = Verdict.validate(v);
+  if (!ck.ok) {
+    console.error('E-1 verdict does not validate: ' + ck.errors.join('; '));
+    process.exit(2);
+  }
+  console.log(JSON.stringify(v));
+  return v;
+}
+
 function selftest() {
   let fail = 0;
   const ok = (c, m) => {
@@ -370,6 +438,30 @@ function selftest() {
   const ecgOnly = dedupeByIdentity(twoTrees.filter((f) => /H10.*_ECG\.txt$/i.test(f.p)));
   ok(ecgOnly.kept.length === 1 && ecgOnly.dropped.length === 0, 'the reference leg takes the same rule, and a single ECG copy drops nothing');
 
+  /* E-1'S OWN VERDICT (Shrike 610 F1): decided over scored files only, NOT_RUN over none. */
+  const pb = { tool: 'tools/ppg-foot-consensus-e1.mjs', commit: 'abcdef1' };
+  const mk = (ppvA, ppvB, dropA, dropB) => ({ ppvA, ppvB, dropA, dropB });
+  const skipRow = { skip: 'parse failed — bad header' };
+  const v0 = e1Verdict([skipRow, { skip: 'parse failed — eof' }], [], pb);
+  ok(v0.status === 'NOT_RUN' && v0.population.eligible === 2 && v0.population.checked === 0, `a run that scored nothing is NOT_RUN over the 2 files it reached (${v0.status})`);
+  ok(Verdict.validate(v0).ok, 'and the NOT_RUN object validates');
+  ok(/parse failed 2/.test(v0.reason), `and its reason names the cause of each removal (${v0.reason})`);
+  const good = [mk(90, 90, 10, 8), mk(92, 92, 12, 9)];
+  const noDropRows = () => [mk(90, 90, 10, 10)];
+  const vp = e1Verdict([...good, skipRow], good, pb);
+  ok(vp.status === 'PASS' && vp.population.checked === 2 && vp.population.excluded === 1, `a drop-rate fall with no PPV cost is PASS over 2 of 3 (${vp.status})`);
+  ok(vp.result.nPpv.peak === 2 && vp.result.nDrop.foot === 2, 'and each median carries its n');
+  ok(Verdict.validate(vp).ok && Verdict.validate(e1Verdict(noDropRows(), noDropRows(), pb)).ok, 'the PASS and FAIL objects validate');
+  const atFloor = [mk(90, 89.5, 10, 8)];
+  ok(e1Verdict(atFloor, atFloor, pb).status === 'PASS', 'a PPV fall of exactly 0.5 pp still passes');
+  const ppvFell = [mk(90, 89, 10, 8)];
+  ok(e1Verdict(ppvFell, ppvFell, pb).status === 'FAIL', 'a PPV fall past 0.5 pp is FAIL');
+  const noDrop = [mk(90, 90, 10, 10)];
+  ok(e1Verdict(noDrop, noDrop, pb).status === 'FAIL', 'an unchanged drop rate is FAIL');
+  const noPpv = [mk(null, null, 10, 8)];
+  ok(e1Verdict(noPpv, noPpv, pb).status === 'UNKNOWN', 'a scored set with no PPV on a variant is UNKNOWN');
+  ok(removalCauses([{ jitA: null }], [])['jitter-null'] === 1, 'a row with no skip and no jitter counts as jitter-null');
+  ok(exitFor('PASS') === 0 && exitFor('FAIL') === 1 && exitFor('NOT_RUN') === 2 && exitFor('UNKNOWN') === 2, 'the exit status follows the E-1 status');
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
 }
@@ -582,11 +674,20 @@ for (const f of ppgs) {
     const pTxt = readFileSync(f.p, 'utf8');
     const pRuns = runsOf(f.p, 'PPG');
     rec0 = pRuns ? P.parsePPG(pTxt, { runsText: pRuns }) : P.parsePPG(pTxt);
-  } catch (_e) {
+  } catch (e) {
+    /* A file that did not parse is a removal with a cause, never a silent gap (Shrike 610 S3). */
+    rows.push({ rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), nCh: 0, skip: `parse failed — ${(e && e.message) || e}` });
     continue;
   }
-  if (rec0.t0Ms == null || !rec0.ch || !rec0.ch.length) continue;
-  if (SLEEP_ONLY && !isSleepNight(rec0.t0Ms, rec0.durSec || 0)) continue;
+  if (rec0.t0Ms == null || !rec0.ch || !rec0.ch.length) {
+    rows.push({ rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), nCh: 0, skip: 'no start stamp or no channel' });
+    continue;
+  }
+  /* `isSleepNight` refuses a non-finite duration itself, so an absent one never reads as 0 s. */
+  if (SLEEP_ONLY && !isSleepNight(rec0.t0Ms, rec0.durSec)) {
+    rows.push({ rec: relative(DIR, f.p), name: f.p.split('/').pop().slice(0, 38), nCh: 0, skip: 'outside the sleep window (--sleep-only)' });
+    continue;
+  }
 
   const keepIdx = P.distinctChannelIdx(rec0.ch);
   const nChDistinct = keepIdx.length;
@@ -786,10 +887,12 @@ function printPopulation() {
 if (!scored.length) {
   console.log(`\nno ${PPG_UNIT} scored — E-1 cannot be adjudicated on this corpus.`);
   printPopulation();
-  process.exit(0);
+  const e1 = emitE1(e1Verdict(rows, scored, { tool: 'tools/ppg-foot-consensus-e1.mjs', commit: commitOf.commit, ...(commitOf.commit ? {} : { commitReason: commitOf.reason }) }));
+  process.exit(exitFor(e1.status));
 }
 const col = (k) => scored.map((r) => r[k]).filter((v) => v != null);
-const fmt = (a, d = 2) => (a.length ? `median ${median(a).toFixed(d)}  IQR ${quantile(a, 0.25).toFixed(d)}–${quantile(a, 0.75).toFixed(d)}` : 'n/a');
+/* Each median carries its own n: a null column drops a file on one variant only (Shrike 610 F2). */
+const fmt = (a, d = 2) => (a.length ? `median ${median(a).toFixed(d)}  IQR ${quantile(a, 0.25).toFixed(d)}–${quantile(a, 0.75).toFixed(d)}  n=${a.length}` : 'n/a  n=0');
 console.log(`\n${scored.length} ${PPG_UNIT} scored\n`);
 console.log(`  1-of-3 drop rate   peak vote  ${fmt(col('dropA'))} %`);
 console.log(`                     FOOT vote  ${fmt(col('dropB'))} %`);
@@ -829,3 +932,5 @@ console.log('\n  Reminder: a variant that recovers beats but raises jitter has N
 console.log('  is jitter-bound (§3: finger 8.16 ms / wrist 8.36 ms against a 4.98 ms bar for 2 % bias).');
 
 printPopulation();
+const e1 = emitE1(e1Verdict(rows, scored, { tool: 'tools/ppg-foot-consensus-e1.mjs', commit: commitOf.commit, ...(commitOf.commit ? {} : { commitReason: commitOf.reason }) }));
+process.exitCode = exitFor(e1.status);

@@ -191,7 +191,8 @@ export const RECIPES = [
     why: 'the risk reads each offered file inside the scan loop, so the recipe offers one file',
     plant: (d) => ({ txt: plantFile(d, 'O2Ring_PPG.txt', 'x\n') }),
     argv: (_d, p) => [p.txt],
-    code: 0,
+    /* The one offered file fails its read, so the scan examined nothing: NOT_RUN, exit 2 (Shrike 613 F1). */
+    code: 2,
     marker: 'read failed: ',
     enters: (argv) => argv.some((a) => a.endsWith('_PPG.txt')),
     entersWhy: 'the loop runs over the offered files, so one file is the entry'

@@ -80,6 +80,70 @@ const opt = (n, d) => {
   const i = argv.indexOf(n);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
+/* ── PURE RULES (Shrike 630) ────────────────────────────────────────────────────────────────────
+   A coverage fraction that is not a number in (0, 1] admits an EMPTY vendor window: NaN fails every
+   comparison and 0 passes every count, so `med([])` then paired a PPG HR with a null. */
+export function minCovError(v) {
+  return v > 0 && v <= 1 ? null : `--min-cov must be a number in (0, 1], got ${JSON.stringify(String(v))}`;
+}
+/* An empty window never pairs, whatever the fraction says. */
+export function windowCovered(n, minCov) {
+  return n > 0 && n >= 300 * minCov;
+}
+/* A find that exited non-zero listed a truncated tree. Its first stderr line names the cause. */
+export function findFailure(err) {
+  if (!err) return null;
+  const first = String((err.stderr && err.stderr.toString()) || '')
+    .split('\n')
+    .find((l) => l.trim());
+  return first ? first.trim() : `find exited ${err.status ?? 'abnormally'} with no message`;
+}
+/* Each night ships its median WITH the epoch count it rests on. */
+export function perNightSummary(pairs) {
+  const out = {};
+  for (const n of [...new Set(pairs.map((p) => p.night))]) {
+    const dn = pairs.filter((p) => p.night === n).map((p) => p.d);
+    out[n] = { median: +med(dn).toFixed(2), n: dn.length };
+  }
+  return out;
+}
+function med(a) {
+  const s = a.slice().sort((x, y) => x - y);
+  if (!s.length) return null;
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+if (argv.includes('--selftest')) {
+  let n = 0,
+    bad = 0;
+  const ok = (name, cond) => {
+    n++;
+    if (!cond) bad++;
+    console.log(`${cond ? '✓' : '✗'} ${name}`);
+  };
+  ok('a fraction of 0.5 is valid', minCovError(0.5) === null);
+  ok('a fraction of 1 is valid', minCovError(1) === null);
+  ok('NaN is refused', /min-cov/.test(minCovError(NaN)));
+  ok('0 is refused', minCovError(0) !== null);
+  ok('a fraction over 1 is refused', minCovError(1.01) !== null);
+  ok('an empty window never pairs, even at a tiny fraction', windowCovered(0, 1e-9) === false);
+  ok('an empty window never pairs, even at a fraction of 0', windowCovered(0, 0) === false);
+  ok('Infinity is refused', minCovError(Number.POSITIVE_INFINITY) !== null);
+  ok('150 samples cover half of 300 s', windowCovered(150, 0.5) === true);
+  ok('149 samples do not', windowCovered(149, 0.5) === false);
+  ok('a clean find is no failure', findFailure(null) === null);
+  ok('a failed find names its first stderr line', findFailure({ status: 1, stderr: Buffer.from('\nfind: x: Permission denied\nfind: y\n') }) === 'find: x: Permission denied');
+  ok('a failed find with no stderr buffer still reads as a failure', /exited 2/.test(findFailure({ status: 2 })));
+  ok('a silent failed find still reads as a failure', /exited 1/.test(findFailure({ status: 1, stderr: Buffer.from('') })));
+  const pn = perNightSummary([
+    { night: 'A', d: 1 },
+    { night: 'A', d: 3 },
+    { night: 'B', d: -2 }
+  ]);
+  ok('each night ships its median and its n', pn.A.median === 2 && pn.A.n === 2 && pn.B.median === -2 && pn.B.n === 1);
+  console.log(`${bad ? '✗' : '✓'} pulse-agreement selftest: ${n - bad}/${n} assertions passed`);
+  process.exit(bad ? 1 : 0);
+}
 /* VERDICT-CONTRACT §3b — no agreement band was ever pre-stated (the numbers are on record), so the object is
    UNKNOWN by design with bias / SD / LoA in `result`; `--verdict-sample` is what the adoption gate reads. */
 if (argv.includes('--verdict-sample')) {
@@ -102,6 +166,10 @@ if (!existsSync(SRC)) {
    not tuned: it is "at least half the window actually observed". `--min-cov` re-runs it, and the
    sensitivity is reported in the brief rather than assumed away. */
 const MIN_COV = +opt('--min-cov', '0.5');
+if (minCovError(MIN_COV)) {
+  console.error('✗ ' + minCovError(MIN_COV));
+  process.exit(2);
+}
 
 const el = () => ({
   style: {},
@@ -159,7 +227,7 @@ if (argv.includes('--one')) {
   const ppgPath = opt('--one', null);
   const csvPath = opt('--csv', null);
   const ctx = realm();
-  const out = { ppg: path.basename(ppgPath), ok: false, reason: null, epochs: [], t0Ms: null, durSec: null, vendor: [] };
+  const out = { ppg: path.basename(ppgPath), ok: false, reason: null, epochs: [], t0Ms: null, durSec: null, vendor: [], unparsedStamps: 0 };
   try {
     ctx.__t = readFileSync(ppgPath, 'utf8');
     ctx.__rt = runsOf(ppgPath, 'PPG');
@@ -194,6 +262,7 @@ if (argv.includes('--one')) {
       ctx.__s = String(c[ti]).trim();
       const t = vm.runInContext('(function(){var p=DexClock.parseTimestamp(__s,{preferDMY:true});return p?p.tMs:null;})()', ctx);
       if (t != null) out.vendor.push([t, v]);
+      else out.unparsedStamps++;
     }
   } catch {
     out.reason = (out.reason ? out.reason + '; ' : '') + 'vendor read failed';
@@ -214,18 +283,15 @@ if (argv.includes('--one')) {
 }
 
 /* ── parent: enumerate sessions, fan out, aggregate ──────────────────────────────────────────── */
-const med = (a) => {
-  const s = a.slice().sort((x, y) => x - y);
-  if (!s.length) return null;
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
-
 let found = '';
 try {
-  found = execFileSync('find', [SRC, '-name', '*O2Ring*_PPG.txt'], { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-} catch {
-  /* find exits non-zero on unreadable subtrees; whatever it printed is still usable */
+  found = execFileSync('find', [SRC, '-name', '*O2Ring*_PPG.txt'], { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+} catch (e) {
+  /* A NON-ZERO FIND LISTED A TRUNCATED TREE (Shrike 630 F2). The sessions under an unreadable
+     subtree never reach the count, so the agreement would describe a population nobody chose.
+     Refuse with exit 2 and name the cause; narrow `--src` to run over the readable part. */
+  console.error(`✗ find could not read all of ${SRC}: ${findFailure(e)}`);
+  process.exit(2);
 }
 /* One entry per SESSION STAMP — the corpus is mirrored across several trees, so the same basename
    appears more than once; the stamp is the identity, the path is incidental. */
@@ -238,8 +304,9 @@ for (const raw of found.split('\n')) {
 }
 const stamps = [...byStamp.keys()].sort();
 if (!stamps.length) {
+  /* An empty offer is an absent input, not a finding about agreement. */
   console.log('no O2Ring *_PPG.txt found under ' + SRC);
-  process.exit(0);
+  process.exit(2);
 }
 
 console.log(`O2Ring vendor pulse vs finger-PPG HR — ${stamps.length} session(s) under ${SRC}`);
@@ -250,6 +317,8 @@ const perSession = [];
 let noCsv = 0,
   failed = 0,
   noEpoch = 0,
+  noHr = 0,
+  unparsedStamps = 0,
   thin = 0;
 
 for (const st of stamps) {
@@ -273,17 +342,21 @@ for (const st of stamps) {
     failed++;
     continue;
   }
+  if (Number.isFinite(rec && rec.unparsedStamps)) unparsedStamps += rec.unparsedStamps;
   if (!rec.ok || !rec.epochs.length || rec.t0Ms == null) {
     noEpoch++;
     continue;
   }
   let used = 0;
   for (const e of rec.epochs) {
-    if (e.hr == null || !isFinite(e.hr)) continue;
+    if (e.hr == null || !isFinite(e.hr)) {
+      noHr++;
+      continue;
+    }
     const a = rec.t0Ms + e.tMin * 60000,
       b = a + 300000;
     const win = rec.vendor.filter((r) => r[0] >= a && r[0] < b).map((r) => r[1]);
-    if (win.length < 300 * MIN_COV) {
+    if (!windowCovered(win.length, MIN_COV)) {
       thin++;
       continue;
     }
@@ -296,6 +369,7 @@ for (const st of stamps) {
 
 console.log(`sessions: ${stamps.length} · no sibling CSV ${noCsv} · analyse failed ${failed} · no usable epoch ${noEpoch}`);
 console.log(`epochs dropped for thin vendor coverage (<${Math.round(MIN_COV * 100)}% of 300 s): ${thin}`);
+console.log(`epochs with no PPG HR (outside the population): ${noHr} · vendor rows with an unparsed stamp: ${unparsedStamps}`);
 /* PASSING THE SIDECAR IS NOT REPORTING ITS ABSENCE (§∅). `null` over an empty tally, because four
    zeros read exactly like a sweep where every sidecar was there. */
 const validity = validityLine(VALIDITY);
@@ -340,7 +414,9 @@ printVerdict(
       loaBpm: [+(bias - 1.96 * sd).toFixed(2), +(bias + 1.96 * sd).toFixed(2)],
       medianBpm: +med(ds).toFixed(3),
       nights: nights.length,
-      perNightMedianBpm: Object.fromEntries(nights.map((n) => [n, +med(pairs.filter((p) => p.night === n).map((p) => p.d)).toFixed(2)]))
+      perNightMedianBpm: perNightSummary(pairs),
+      epochsWithNoPpgHr: noHr,
+      vendorRowsUnparsedStamp: unparsedStamps
     },
     population: { checked: pairs.length, eligible: pairs.length + thin }, // `thin` = epochs whose vendor window fell under MIN_COV coverage
     evidence: [SRC]

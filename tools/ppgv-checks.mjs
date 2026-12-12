@@ -28,7 +28,8 @@
      node tools/ppgv-checks.mjs --verdict-sample     # Check A as NOT_RUN, alone on stdout
      node tools/ppgv-checks.mjs --verdict-sample --check B
      node tools/ppgv-checks.mjs --selftest */
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -171,6 +172,8 @@ function notRun(which, reason) {
 }
 
 export function verdictA(eligible, x, y, extra) {
+  /* NOTHING EXAMINED IS NOT_RUN. UNDERPOWERED means examined and under the floor (Shrike 616 F2). */
+  if (!eligible) return notRun('A', 'no window held a measured stream on both sites, so nothing was examined');
   const checked = x.length;
   const rho = spearman(x, y);
   let status, reason;
@@ -202,6 +205,7 @@ export function verdictA(eligible, x, y, extra) {
   );
 }
 export function verdictB(eligible, x, y, extra) {
+  if (!eligible) return notRun('B', 'no Verity window held a measured stream, so nothing was examined');
   const checked = x.length;
   const rho = spearman(x, y);
   let status, reason;
@@ -233,11 +237,14 @@ export function verdictB(eligible, x, y, extra) {
   );
 }
 
-function streamsOf(dir, re) {
+/* An UNREADABLE directory is named, never read as an empty one (Shrike 616 F1). `unreadable` is a Map
+   of dir → reason, so the two snapshots and the loop name each directory once. */
+function streamsOf(dir, re, unreadable) {
   let kids = [];
   try {
     kids = readdirSync(dir);
-  } catch {
+  } catch (e) {
+    if (unreadable) unreadable.set(dir, (e && e.code) || String(e));
     return [];
   }
   return kids
@@ -246,12 +253,13 @@ function streamsOf(dir, re) {
     .map((f) => join(dir, f));
 }
 
-function dateDirsOf(tree) {
+function dateDirsOf(tree, unreadable) {
   return readdirSync(tree)
     .filter((d) => {
       try {
         return statSync(join(tree, d)).isDirectory();
-      } catch {
+      } catch (e) {
+        if (unreadable) unreadable.set(join(tree, d), (e && e.code) || String(e));
         return false;
       }
     })
@@ -260,17 +268,27 @@ function dateDirsOf(tree) {
 
 /* THE POPULATION RULE: each PPG stream of the two sites, one level under a capture date. The run
    snapshots it before and after, so a stream that arrives or leaves during the run is visible. */
-export function listPpgvStreams(tree) {
+export function listPpgvStreams(tree, unreadable) {
   const out = [];
-  for (const d of dateDirsOf(tree)) for (const re of [VERITY_RE, RING_RE]) for (const p of streamsOf(join(tree, d), re)) out.push(p);
+  for (const d of dateDirsOf(tree, unreadable)) for (const re of [VERITY_RE, RING_RE]) for (const p of streamsOf(join(tree, d), re, unreadable)) out.push(p);
   return out;
+}
+
+/* A population over an offer that skipped an unreadable directory cannot read PASS: the run did not
+   enumerate the corpus it reports on. The status becomes UNKNOWN, and the reason names each one. */
+export function truncatedPopulation(population, unreadable) {
+  if (!unreadable.size || population.status !== 'PASS') return population;
+  const names = [...unreadable].map(([d, why]) => `${d} (${why})`);
+  return Verdict.make({ ...population, status: 'UNKNOWN', reason: `${unreadable.size} directory(ies) could not be read, so the offer is truncated: ${names.join(', ')}` });
 }
 
 export async function run({ tree = DEFAULT_TREE, say = () => {} } = {}) {
   if (!existsSync(tree)) return { A: notRun('A', `no capture tree at ${tree} (docs/CORPUS-LOCATIONS.md; a worktree has no corpus)`), B: notRun('B', `no capture tree at ${tree}`), population: null };
-  const popBefore = snapshotEntries(tree, { list: listPpgvStreams, unit: 'records' });
+  const unreadable = new Map();
+  const list = (t) => listPpgvStreams(t, unreadable);
+  const popBefore = snapshotEntries(tree, { list, unit: 'records' });
   const { P } = await realms();
-  const dates = dateDirsOf(tree);
+  const dates = dateDirsOf(tree, unreadable);
   const ax = [],
     ay = [],
     bx = [],
@@ -282,8 +300,8 @@ export async function run({ tree = DEFAULT_TREE, say = () => {} } = {}) {
     streamsRead = 0,
     streamsRefused = 0;
   for (const d of dates) {
-    const vs = streamsOf(join(tree, d), VERITY_RE),
-      rs = streamsOf(join(tree, d), RING_RE);
+    const vs = streamsOf(join(tree, d), VERITY_RE, unreadable),
+      rs = streamsOf(join(tree, d), RING_RE, unreadable);
     if (!vs.length) continue;
     datesVerity++;
     if (rs.length) datesBoth++;
@@ -325,9 +343,9 @@ export async function run({ tree = DEFAULT_TREE, say = () => {} } = {}) {
     }
     say(`  date ${datesVerity}: ${vs.length} Verity stream(s), ${rs.length} ring stream(s)`);
   }
-  const extra = { captureDatesWithVerity: datesVerity, captureDatesWithBothSites: datesBoth, streamsRead, streamsRefused };
-  const population = populationVerdict(popBefore, snapshotEntries(tree, { list: listPpgvStreams, unit: 'records' }), { tool: TOOL, evidence: [TOOL] });
-  return { A: verdictA(eligA, ax, ay, extra), B: verdictB(eligB, bx, by, extra), population };
+  const extra = { captureDatesWithVerity: datesVerity, captureDatesWithBothSites: datesBoth, streamsRead, streamsRefused, unreadableDirs: unreadable.size };
+  const population = truncatedPopulation(populationVerdict(popBefore, snapshotEntries(tree, { list, unit: 'records' }), { tool: TOOL, evidence: [TOOL] }), unreadable);
+  return { A: verdictA(eligA, ax, ay, extra), B: verdictB(eligB, bx, by, extra), population, unreadable: [...unreadable].map(([dir, reason]) => ({ dir, reason })) };
 }
 
 /* ── selftest: the statistics and the pairing, on values whose answer is known ───────────────── */
@@ -359,6 +377,50 @@ export function selftest() {
   const zig = xs.map((v) => (v * 7919) % 41);
   ok('an unrelated pair passes Check B', Math.abs(spearman(xs, zig)) < RHO_INDEPENDENT && verdictB(40, xs, zig, {}).status === 'PASS');
   ok('the sample verdict is NOT_RUN and valid', notRun('A', 'sample').status === 'NOT_RUN' && notRun('B', 'sample').gate === 'ppgv-check-b-independence-from-hrv');
+  /* NOTHING EXAMINED IS NOT_RUN, AND A SHORT SET STAYS UNDERPOWERED (Shrike 616 F2). */
+  ok('Check A over no eligible window is NOT_RUN', verdictA(0, [], [], {}).status === 'NOT_RUN');
+  ok('Check B over no eligible window is NOT_RUN', verdictB(0, [], [], {}).status === 'NOT_RUN');
+  ok('Check A over 3 eligible windows under the floor stays UNDERPOWERED', verdictA(3, [1, 2], [1, 2], {}).status === 'UNDERPOWERED');
+  ok('Check B over 3 eligible windows under the floor stays UNDERPOWERED', verdictB(3, [1, 2], [1, 2], {}).status === 'UNDERPOWERED');
+  /* AN UNREADABLE DIRECTORY IS NAMED, AND THE POPULATION CANNOT READ PASS OVER IT (Shrike 616 F1). */
+  const tree = mkdtempSync(join(tmpdir(), 'ppgv-st-'));
+  try {
+    for (const d of ['2026-07-01', '2026-07-02']) mkdirSync(join(tree, d));
+    writeFileSync(join(tree, '2026-07-01', 'Polar_VeritySense_0C301E3F_20260701_010000_PPG.txt'), 'x\n');
+    writeFileSync(join(tree, '2026-07-02', 'Polar_VeritySense_0C301E3F_20260702_010000_PPG.txt'), 'x\n');
+    chmodSync(join(tree, '2026-07-02'), 0o000);
+    const lost = new Map();
+    const got = listPpgvStreams(tree, lost);
+    const denied = (() => {
+      try {
+        readdirSync(join(tree, '2026-07-02'));
+        return false;
+      } catch {
+        return true;
+      }
+    })();
+    /* A root account reads a mode-000 directory, so the legs bind only where the mode denies. */
+    if (denied) {
+      ok('a mode-000 date directory is named unreadable', lost.size === 1 && [...lost.keys()][0].endsWith('2026-07-02'));
+      ok('and the readable one still lists its stream', got.length === 1);
+      const snap = snapshotEntries(tree, { list: (t) => listPpgvStreams(t, lost), unit: 'records' });
+      const pop = truncatedPopulation(populationVerdict(snap, snap, { tool: TOOL, evidence: [TOOL] }), lost);
+      ok('the population over that truncated offer reads UNKNOWN, never PASS', pop.status === 'UNKNOWN' && /2026-07-02/.test(pop.reason) && Verdict.validate(pop).ok);
+    }
+    /* An entry whose stat fails (a dangling link) is named too, never read as an absent night. */
+    symlinkSync(join(tree, 'no-such-target'), join(tree, '2026-07-03'));
+    const lost2 = new Map();
+    listPpgvStreams(tree, lost2);
+    const dangling = [...lost2.keys()].find((k) => k.endsWith('2026-07-03'));
+    ok('a capture-date entry that cannot be stat-ed is named unreadable', dangling != null && lost2.get(dangling) === 'ENOENT');
+    const none = new Map();
+    const snap2 = snapshotEntries(tree, { list: () => ['a'], unit: 'records' });
+    const pass = populationVerdict(snap2, snap2, { tool: TOOL, evidence: [TOOL] });
+    ok('CONTROL · a population with no unreadable directory keeps its PASS', truncatedPopulation(pass, none) === pass && pass.status === 'PASS');
+  } finally {
+    chmodSync(join(tree, '2026-07-02'), 0o755);
+    rmSync(tree, { recursive: true, force: true });
+  }
   console.log(`${bad ? '✗' : '✓'} ppgv-checks selftest: ${n - bad}/${n} assertions passed`);
   return bad ? 1 : 0;
 }
@@ -378,8 +440,13 @@ if (isMain) {
   const out = val('--out');
   /* A relative `--out` is a work-unit artifact, so it resolves against the checkout the run stands
      in, and a run from another checkout refuses by name. An absolute path is the caller's own. */
-  if (out) writeFileSync(isAbsolute(out) ? out : join(writeRootOrDie(import.meta.url), out), JSON.stringify({ checkA: res.A, checkB: res.B }, null, 1) + '\n');
+  if (out)
+    writeFileSync(
+      isAbsolute(out) ? out : join(writeRootOrDie(import.meta.url), out),
+      JSON.stringify({ checkA: res.A, checkB: res.B, population: res.population, unreadable: res.unreadable || [] }, null, 1) + '\n'
+    );
   if (res.population) console.error(`corpus population: ${res.population.status} — ${res.population.population.checked} stream(s) of ${res.population.population.eligible} under the capture tree`);
+  for (const u of res.unreadable || []) console.error(`  unreadable directory: ${u.dir} (${u.reason})`);
   console.log(JSON.stringify(res.A, null, 1));
   console.log(JSON.stringify(res.B, null, 1));
   console.error(`▸ Check A: ${res.A.status} · Check B: ${res.B.status}`);
