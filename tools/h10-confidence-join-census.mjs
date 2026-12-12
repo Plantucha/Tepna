@@ -389,7 +389,10 @@ async function main() {
     return 2;
   }
   const axisTally = {};
-  for (const r of rows) axisTally[r.axis || 'null'] = (axisTally[r.axis || 'null'] || 0) + 1;
+  for (const r of rows) {
+    const k = r.axis ?? 'null';
+    axisTally[k] = k in axisTally ? axisTally[k] + 1 : 1;
+  }
   console.log(
     `confidence keys ride            : ${Object.entries(axisTally)
       .map(([k, v]) => `${k} ${v}`)
