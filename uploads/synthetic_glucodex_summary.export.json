@@ -186,6 +186,9 @@
       "euPct": 74,
       "hyperPct": 26
     },
+    "absentReasons": {
+      "postprandial": "no-meal-markers"
+    },
     "adrr": 4.4,
     "adrrDays": 3,
     "adrrDaysOf": 3,

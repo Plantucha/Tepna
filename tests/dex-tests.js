@@ -71509,6 +71509,90 @@
       T.ok('control · …because it has scored days to say it from', flat.dawn.days.length >= 1, flat.dawn.days.length + ' days');
     });
 
+    /* ════ MET-1 · SIX STATISTICS COMPUTED ON EVERY RECORD, AND NONE OF THEM ON THE BUS ════
+       `variability()` computes CONGA at 1 h, 2 h and 4 h, the J-index, GRADE and MAG on every
+       record; `postprandial()` and `agp()` compute the per-meal response and the half-hour bands.
+       `glucoBuildSummaryExport` published all of them and `glucoBuildNodeExport` — the
+       `ganglior.node-export` the Integrator and every fusion consumer read — published none, so a
+       consumer of the bus document could not read a figure this node already held.
+       The second half is §∅: each of these statistics returned a BARE null on refusal, and two
+       different conditions produced the same null. A refusal now names itself in `absentReasons`,
+       keyed by the statistic, and a statistic that computed writes no key at all. */
+    group('GlucoDex MET-1 — the bus document carries CONGA, the J-index, GRADE, MAG and the meal response', 'glucodex-dsp · node-export · met-1 · absence', function (T) {
+      var G = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex;
+      var GD = env.GlucoDex || null;
+      var build = GD && (GD.buildNodeExport || (GD._bare && GD._bare.buildNodeExport));
+      if (!G || typeof G.glucoComputeResult !== 'function' || typeof G.glucoBuildSummaryExport !== 'function' || typeof build !== 'function') {
+        T.skip('GLUDSP.glucoComputeResult + GlucoDex.buildNodeExport available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000;
+      var T0 = Date.UTC(2026, 6, 13, 0, 0, 0);
+      var tMs = [],
+        v = [];
+      for (var i = 0; i < 3 * 288; i++) {
+        tMs.push(T0 + i * 5 * M);
+        v.push(120 + 30 * Math.sin(i / 11));
+      }
+      var r = G.glucoComputeResult({ tMs: tMs, vMgdl: v, unit: 'mg/dL', t0Ms: T0 }, {});
+      var nx = build(r, {});
+      var sx = G.glucoBuildSummaryExport(r, {});
+      // ANTI-VACUITY · the record must actually hold each statistic, or the legs below prove nothing.
+      T.ok(
+        'ANTI-VACUITY · the record computed CONGA at all three windows',
+        r.conga1 != null && r.conga2 != null && r.conga4 != null,
+        'conga1=' + r.conga1 + ' conga2=' + r.conga2 + ' conga4=' + r.conga4
+      );
+      T.ok('ANTI-VACUITY · …the J-index, MAG and GRADE too', r.jIndex != null && r.magRate != null && !!r.grade, 'jIndex=' + r.jIndex + ' mag=' + r.magRate + ' grade=' + (r.grade && r.grade.score));
+      T.ok('ANTI-VACUITY · …and 48 half-hour AGP bins', Array.isArray(r.hourly) && r.hourly.length === 48, 'bins=' + (r.hourly && r.hourly.length));
+      T.eq('the bus document publishes CONGA at 1 h', nx.glucose.conga1h, r.conga1);
+      T.eq('…at 2 h', nx.glucose.conga2h, r.conga2);
+      T.eq('…at 4 h', nx.glucose.conga4h, r.conga4);
+      T.eq('…the J-index', nx.glucose.jIndex, r.jIndex);
+      T.eq('…MAG', nx.glucose.mag, r.magRate);
+      T.eq('…the GRADE score', nx.glucose.grade && nx.glucose.grade.score, r.grade.score);
+      T.eq('…and the hourly AGP bands, bin for bin', nx.glucose.agpHourly && nx.glucose.agpHourly.length, 48);
+      // the two roads must agree on every one of them, which is the whole point of the unit
+      T.eq('the two export roads agree on CONGA 1 h', nx.glucose.conga1h, sx.variability.conga1h);
+      T.eq('…on the J-index', nx.glucose.jIndex, sx.variability.jIndex);
+      T.eq('…on MAG', nx.glucose.mag, sx.variability.mag);
+      T.eq('…and on the GRADE score', nx.glucose.grade.score, sx.variability.grade.score);
+      // a computed statistic names no reason, so a reader never reads a reason beside a number
+      T.eq('a record that computed everything carries no CONGA reason', nx.glucose.absentReasons.conga1, undefined);
+      T.eq('…no J-index reason', nx.glucose.absentReasons.jIndex, undefined);
+      /* §∅ · THE REFUSALS, EACH NAMING ITSELF. Eight readings three hours apart clear the
+         analyzable floor and still leave CONGA at 1 h no lag to difference against, and the record
+         carries no meal marker. Two different conditions, two different reasons. */
+      var tShort = [],
+        vShort = [];
+      for (var k = 0; k < 8; k++) {
+        tShort.push(T0 + k * 180 * M);
+        vShort.push(100 + (k % 3));
+      }
+      var rShort = G.glucoComputeResult({ tMs: tShort, vMgdl: vShort, unit: 'mg/dL', t0Ms: T0 }, {});
+      var nShort = build(rShort, {});
+      T.ok('ANTI-VACUITY · the coarse record refuses CONGA at 1 h', rShort.conga1 == null, 'conga1=' + rShort.conga1);
+      T.eq('a refused CONGA names the condition that fired', nShort.glucose.absentReasons.conga1, 'cadence-coarser-than-window');
+      T.eq('…and the value stays null, never a 0', nShort.glucose.conga1h, null);
+      T.eq('a record with no meal marker says so', nShort.glucose.absentReasons.postprandial, 'no-meal-markers');
+      T.eq('…and publishes null, never an empty response', nShort.glucose.postprandial, null);
+      // the reason vocabulary is a closed set — a new reason must be added here on purpose
+      var REASONS = [
+        'cadence-coarser-than-window',
+        'pairs-under-5',
+        'no-adjacent-measured-pair',
+        'no-reading-in-grade-domain',
+        'mean-or-sd-absent',
+        'not-finite',
+        'no-meal-markers',
+        'no-meal-cleared-the-window-floor'
+      ];
+      var stray = Object.keys(nShort.glucose.absentReasons || {}).filter(function (k) {
+        return REASONS.indexOf(nShort.glucose.absentReasons[k]) < 0;
+      });
+      T.eq('every reason on the bus is one of the named conditions', stray, []);
+    });
+
     /* ════ ∅ · ONE FACT, TWO EXPORT ROADS, TWO ANSWERS ════
        `dawnPhenomenon` answers `present: null` WITH a reason when no day carries a 03–06h nadir beside
        ≥2 samples in 06–08h. The call site read `r.dawn && r.dawn.present ? … : { present: false }`, so
