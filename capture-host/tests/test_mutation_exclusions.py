@@ -714,7 +714,16 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # bond on its pinned radio, the re-bond cost §3.4 asks the daemon to say out loud.
     # tests/test_device_adapter_status.py and tests/test_monitor_radio_chip.py judge all five. +5, the
     # whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 373, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 373 → 374 on 2026-12-12 (row `2026-12-12-pmd-frame-probe-reads-the-environment-alone`):
+    # `_pmd_probe_configure` re-reads the PMD frame probe's two knobs at startup, where the box config
+    # is loaded. The probe read `os.environ` at import alone, so arming a one-night census cost a
+    # tracked unit edit, a merge and a deploy wait, and a session owns the config file on the box. The
+    # pure decision sits in `polar_pmd.probe_knobs`, which the mutation gate judges; this function sets
+    # the two globals, clears the seen-counter and names the arming layer in the log.
+    # tests/test_capture_runners.py judges the config layer, the environment fallback and the quiet
+    # unarmed case. +1, the whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note
+    # above.
+    assert n == 374, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

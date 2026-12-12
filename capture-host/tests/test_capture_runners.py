@@ -11339,3 +11339,42 @@ def test_drift_record_keeps_the_window_floor_and_trims_to_the_cap():
         capture.drift_record(st, 10.0 + 100.0 * k, 100.0 * k, window_s=100.0, cap=3, min_windows=2)
     assert len(st["floors"]) == 3
     assert st["rate"]["windows"] == 2
+
+
+# ── the probe's knobs reach the globals from the box config (row 2026-12-12-pmd-frame-probe…) ────────
+
+
+def test_the_config_block_arms_the_probe_and_the_log_names_the_layer(monkeypatch, caplog):
+    """A probe nobody can see armed is a probe nobody trusts, so the armed line carries the path, the
+    cap and the layer that chose the path."""
+    monkeypatch.setattr(capture, "_PMD_PROBE", None)
+    monkeypatch.setattr(capture, "_PMD_PROBE_N", 400)
+    monkeypatch.setattr(capture.os, "environ", {})
+    capture._pmd_probe_seen[7] = 3
+    with caplog.at_level("WARNING"):
+        capture._pmd_probe_configure({"pmd_probe": {"path": "/srv/tepna/probe/frames.jsonl", "max_frames": 12}})
+    assert capture._PMD_PROBE == "/srv/tepna/probe/frames.jsonl"
+    assert capture._PMD_PROBE_N == 12
+    assert capture._pmd_probe_seen == {}, "a fresh arming starts its count at zero"
+    assert "ARMED from the config" in caplog.text
+    assert "12 frame(s)" in caplog.text
+
+
+def test_the_environment_still_arms_it_and_the_log_says_so(monkeypatch, caplog):
+    monkeypatch.setattr(capture, "_PMD_PROBE", None)
+    monkeypatch.setattr(capture.os, "environ", {"PMD_FRAME_PROBE": "/srv/tepna/probe/env.jsonl"})
+    with caplog.at_level("WARNING"):
+        capture._pmd_probe_configure({})
+    assert capture._PMD_PROBE == "/srv/tepna/probe/env.jsonl"
+    assert capture._PMD_PROBE_N == 400, "no cap anywhere takes the shipped one"
+    assert "ARMED from the environment" in caplog.text
+
+
+def test_an_unarmed_probe_says_nothing_and_leaves_the_globals_off(monkeypatch, caplog):
+    """OFF is every night, so the quiet case writes no line at all."""
+    monkeypatch.setattr(capture, "_PMD_PROBE", "/srv/tepna/probe/stale.jsonl")
+    monkeypatch.setattr(capture.os, "environ", {})
+    with caplog.at_level("WARNING"):
+        capture._pmd_probe_configure({"pmd_probe": {"path": None}})
+    assert capture._PMD_PROBE is None, "a config that names no path disarms a stale global"
+    assert "PMD frame probe" not in caplog.text
