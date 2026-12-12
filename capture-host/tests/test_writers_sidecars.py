@@ -987,6 +987,7 @@ def test_ring_clock_log_flush_interval(tmp_path, monkeypatch):
     monkeypatch.setattr(_writers_mod._time, "monotonic", lambda: t[0])
     w = RingClockLogWriter(str(tmp_path / "z_RTCLOG.csv"), flush_interval=10, fsync=False)
     w.write(dt.datetime(2026, 8, 20, 5, 0, 0), "read", rtc_offset_s=0.1)
+    assert "0.1" not in (tmp_path / "z_RTCLOG.csv").read_text(), "a row inside the interval stays buffered"
     t[0] = 1011.0
     w.write(dt.datetime(2026, 8, 20, 5, 0, 30), "read", rtc_offset_s=0.2)
     assert "0.2" in (tmp_path / "z_RTCLOG.csv").read_text()
@@ -1006,6 +1007,52 @@ def test_ring_clock_log_default_lands_every_row_without_a_later_write(tmp_path, 
     w.write(dt.datetime(2026, 12, 11, 21, 12, 33), "battery", battery_state=0, battery_level=100)
     assert ";battery;;0;100;;" in path.read_text()
     w.close()
+
+
+def test_ring_clock_log_default_fsyncs_each_row(tmp_path):
+    """The default writer fsyncs: a flushed row that sits in the page cache dies with the box."""
+    w = RingClockLogWriter(str(tmp_path / "f_RTCLOG.csv"))
+    calls = []
+    w._health.fsync = lambda fh: calls.append(fh)
+    w.write(dt.datetime(2026, 12, 11, 21, 12, 33), "read", rtc_offset_s=-2.9)
+    assert len(calls) == 1
+    w._fh.close()
+
+
+def test_ring_clock_log_failure_warning_names_the_file(tmp_path, caplog):
+    """A failed flush logs the path of the file that may not be on disk."""
+    path = tmp_path / "h_RTCLOG.csv"
+    w = RingClockLogWriter(str(path), fsync=False)
+
+    class _Eio:
+        def flush(self):
+            raise OSError(5, "EIO")
+
+    real = w._fh
+    w._fh = _Eio()
+    with caplog.at_level("WARNING"):
+        w.flush()
+    assert str(path) in caplog.text
+    real.close()
+
+
+def test_ring_clock_log_resume_boundaries(tmp_path):
+    """An empty file is a fresh start and gets the header. A file of one byte is a resume: its byte
+    stays and no second header lands in it."""
+    empty = tmp_path / "e_RTCLOG.csv"
+    empty.write_text("")
+    w = RingClockLogWriter(str(empty), fsync=False)
+    assert w.resumed is False
+    w.close()
+    assert empty.read_text().startswith("Phone timestamp;event;")
+
+    one = tmp_path / "o_RTCLOG.csv"
+    one.write_text("\n")
+    w = RingClockLogWriter(str(one), fsync=False)
+    assert w.resumed is True
+    w.write(dt.datetime(2026, 12, 11, 21, 12, 33), "read", rtc_offset_s=-2.9)
+    w.close()
+    assert one.read_text() == "\n2026-12-11T21:12:33.000;read;-2.9;;;;\n"
 
 
 # ── OxyLifeLogWriter (OxyII G4 lifecycle sidecar) ───────────────────────────────────────────────────
