@@ -1,4 +1,27 @@
-# Papers audit — reconciled 2026-07-08 (was: June 2026 stale-figure + v1.0-number discovery)
+# Papers audit — a tool prints the status table
+
+> **Changed on 2026-12-12.** The status of each paper is no longer kept by hand in this file.
+> Run `node tools/papers-audit.mjs` from the repository root. It prints one row for each paper.
+> Each row gives the newest committed record under `analysis/published-numbers/`, the date of
+> that record, its producer and its producer commit. Each row also counts the CLAIM markers in the
+> paper that cite that record, an older record, or another source.
+>
+> A paper with no record prints `no record`. That is an absence. It is not a statement that the
+> paper is wrong. The gate that decides whether a marker resolves is
+> `node tools/paper-claim-markers.mjs`.
+>
+> On 2026-12-12 the tool printed 23 papers from `papers/*.html` at `origin/main`: 18 with a
+> committed record and 5 with none. These two counts are a dated reading. Run the tool for the
+> current ones.
+
+## Historical record: the June and July 2026 backlog (not maintained)
+
+The text below is the hand ledger as it stood at its last reconciliation on 2026-07-08, with rows
+added until 2026-08-14. It is kept as a record of a closed backlog. Do not read a current status
+from it. Some papers changed after 2026-08-14. For example, #7123 removed the banner on
+`acc-respiratory-rate` that residual R2 describes.
+
+### Reconciliation note of 2026-07-08 (was: June 2026 stale-figure + v1.0-number discovery)
 
 > **2026-07-08 reconciliation (closes PAPERS-ROADMAP §6 criterion (a)).** The June backlog below has
 > been **worked off**: every simulation paper flagged STALE-v1.0 was re-run to **synth-gen 2.1 /
@@ -14,7 +37,7 @@ synthetic AHI distribution; (2) the 20k worker-pool re-run capability superseded
 real-data papers (sigma, the odi-bias real arm, ppg-ecg-hrv-validation) and the perspective
 (synthetic-frontier) were never generator-affected.
 
-## Per-paper status — CURRENT (2026-07-08)
+## Per-paper status as of 2026-07-08 (superseded by the generated table)
 | Paper | Data | Re-run state | Style/rewrite | Verdict |
 |---|---|---|---|---|
 | hrv-age-confound | sim | ✅ synth-gen 2.1 / cohort-gen 1.9 (Draft v1, updated Jul) | journal style applied | **DONE** |
