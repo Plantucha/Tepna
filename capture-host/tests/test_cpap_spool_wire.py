@@ -729,3 +729,28 @@ def test_the_per_type_cursors_and_the_failed_types_reach_the_journal(tmp_path, c
     assert spool_marker.load_day(os.path.join(root, "SPOOL-LAST-RUN-A.txt"))[0] == _dt.date(2026, 8, 26), (
         "one type failing still consumes the day — the others committed"
     )
+
+
+def test_the_wu8_measurement_reaches_the_journal(tmp_path, caplog):
+    # Brief 8.2 asks for bytes per night per selector, rounds and wall seconds. The aggregate line
+    # gives the night, and the per-type line sizes a waveform against the Summary stream. Without
+    # both, the next night's defaults rest on a guess.
+    aggregate = {
+        "rounds_committed": 3,
+        "bytes": 362144,
+        "elapsed_s": 94.5,
+        "cursor": "c-B",
+        "stopped": "byte-budget",
+        "spool_types": ["Summary", "Leak0p5Hz"],
+        "cursors": {"Summary": "c-A", "Leak0p5Hz": "c-B"},
+        "failed_types": [],
+        "passes": [
+            {"spool_type": "Summary", "elapsed_s": 4.5, "summary": {"bytes": 2144, "rounds_committed": 1}},
+            {"spool_type": "Leak0p5Hz", "elapsed_s": 90.0, "summary": {"bytes": 360000, "rounds_committed": 2}},
+        ],
+    }
+    with caplog.at_level("INFO"):
+        calls, _ = _drive_types(spool_type=["Summary", "Leak0p5Hz"], root=str(tmp_path), cycle=lambda: aggregate)
+    assert len(calls) == 1
+    assert "362144 byte(s) in 94.5 s" in caplog.text
+    assert "per-type measurement Summary=2144B/1r/4.5s, Leak0p5Hz=360000B/2r/90.0s" in caplog.text

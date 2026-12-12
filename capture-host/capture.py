@@ -16251,12 +16251,27 @@ async def _cpap_spool_loop(
             summary.get("cursor"),
             f", stopped={summary['stopped']}" if summary.get("stopped") else "",
         )
+        if "elapsed_s" in summary:
+            # The WU8 measurement (brief 8.2): bytes and wall seconds for the whole pull. A presence
+            # test, never a `.get(..., 0)` — a pull whose caller stamped no duration measured nothing,
+            # and a zero would read as an instant pull (§∅).
+            log.info(
+                "CPAP spool pull: %d byte(s) in %.1f s",
+                summary["bytes"],
+                summary["elapsed_s"],
+            )
         if summary.get("cursors"):
             # Many types: one cursor each. The line above names only the last type's address, and on
             # its own it would read as the whole pull's cursor.
             log.info(
                 "CPAP spool pull: per-type cursors %s",
                 ", ".join(f"{k}={v}" for k, v in summary["cursors"].items()),
+            )
+            # Per selector, which is the form brief 8.2 asks for. The aggregate line above cannot
+            # size a waveform against the Summary stream, and the next night's defaults need that.
+            log.info(
+                "CPAP spool pull: per-type measurement %s",
+                cpap_spool_caller.pass_measurements(summary),
             )
         if summary.get("failed_types"):
             # One type failing leaves the others committed (WU2), so the day IS consumed and the
