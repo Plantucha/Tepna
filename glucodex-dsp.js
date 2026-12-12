@@ -1531,16 +1531,26 @@
     return exc.length ? round(mean(exc), 0) : null;
   }
 
-  // CONGA(n hours): SD of (G(t) − G(t−n))
-  function conga(c, hours) {
+  /* CONGA(n hours): SD of (G(t) − G(t−n))
+
+     MET-1 §∅ · A REFUSAL NAMES ITSELF. Two conditions return null here and a consumer could not
+     tell them apart: a cadence coarser than the window leaves no lag to difference against, and a
+     record can hold fewer than five usable pairs. `sink` carries the reason out, the same way
+     `gvp(c, _gvpMeta)` already carries the path length's basis. The parameter is last and
+     optional, so every existing call keeps its meaning. */
+  function conga(c, hours, sink) {
+    const why = function (reason) {
+      if (sink) sink.reason = reason;
+      return null;
+    };
     const lag = Math.round((hours * 60) / c.cadence);
-    if (lag < 1) return null;
+    if (lag < 1) return why('cadence-coarser-than-window');
     const diffs = [];
     for (let i = lag; i < c.N; i++) {
       if (!_ana(c, i) || !_ana(c, i - lag)) continue;
       diffs.push(c.gV[i] - c.gV[i - lag]);
     }
-    if (diffs.length < 5) return null;
+    if (diffs.length < 5) return why('pairs-under-5');
     return round(std(diffs), 0);
   }
 
@@ -1609,19 +1619,36 @@
     const sd = core.sd;
     const _gvpMeta = {};
     const _adrr = adrrStats(c);
+    /* MET-1 §∅ — ONE REASON CHANNEL, READ BY BOTH EXPORT ROADS. Each refusing producer writes its
+       own condition into its own sink, and `absentReasons` carries only the keys that refused. A
+       computed statistic writes nothing, so a present key always means a refusal and never a
+       default. Both `glucoBuildNodeExport` and `glucoBuildSummaryExport` publish from this one
+       object, which is what keeps the two roads from disagreeing about one record. */
+    const _why = { conga1: {}, conga2: {}, conga4: {}, mag: {}, grade: {} };
+    const _reasons = {};
+    const _conga1 = conga(c, 1, _why.conga1);
+    const _conga2 = conga(c, 2, _why.conga2);
+    const _conga4 = conga(c, 4, _why.conga4);
+    const _mag = magRate(c, _why.mag);
+    const _grade = grade(ana.vals, _why.grade);
+    const _jIndex = round(0.001 * Math.pow(core.mean + sd, 2), 1);
+    if (_jIndex == null) _reasons.jIndex = core.mean == null || sd == null ? 'mean-or-sd-absent' : 'not-finite';
+    for (const k of Object.keys(_why)) if (_why[k].reason) _reasons[k] = _why[k].reason;
     return {
       mage: mage(ana.vals, sd),
-      conga1: conga(c, 1),
-      conga2: conga(c, 2),
-      conga4: conga(c, 4),
+      conga1: _conga1,
+      conga2: _conga2,
+      conga4: _conga4,
       modd: modd(c),
       gvp: gvp(c, _gvpMeta),
       // the path length means nothing without the steps it was drawn over
       gvpPairs: _gvpMeta.pairs,
       gvpComparable: _gvpMeta.comparable,
-      jIndex: round(0.001 * Math.pow(core.mean + sd, 2), 1),
-      magRate: magRate(c),
-      grade: grade(ana.vals),
+      jIndex: _jIndex,
+      magRate: _mag,
+      grade: _grade,
+      // the keys that REFUSED, each with the condition that fired. Absent key ⇒ the statistic has a value.
+      absentReasons: _reasons,
       adrr: _adrr.score,
       // §∅ — the days the mean averaged, of the calendar days the record holds.
       adrrDays: _adrr.days,
@@ -1631,7 +1658,7 @@
   }
 
   // MAG — mean absolute glucose change per hour (rate of change magnitude)
-  function magRate(c) {
+  function magRate(c, sink) {
     let sum = 0,
       hrs = 0;
     for (let i = 1; i < c.N; i++) {
@@ -1639,11 +1666,16 @@
       sum += Math.abs(c.gV[i] - c.gV[i - 1]);
       hrs += c.cadence / 60;
     }
-    return hrs > 0 ? round(sum / hrs, 1) : null;
+    // MET-1 §∅ — no adjacent pair of measured cells, so the rate has no span to divide by.
+    if (!(hrs > 0)) {
+      if (sink) sink.reason = 'no-adjacent-measured-pair';
+      return null;
+    }
+    return round(sum / hrs, 1);
   }
 
   // GRADE — Glycaemic Risk Assessment Diabetes Equation (Hill 2007), + zone contributions
-  function grade(vals) {
+  function grade(vals, sink) {
     let sum = 0,
       n = 0,
       hypo = 0,
@@ -1663,7 +1695,12 @@
       else if (bg <= 140) eu += g;
       else hyper += g;
     }
-    if (!n) return null;
+    /* MET-1 §∅ — the GRADE domain floor is not an absence test (see above), so a record can hold
+       readings and still contribute none. The reason separates that from a record with no reading. */
+    if (!n) {
+      if (sink) sink.reason = 'no-reading-in-grade-domain';
+      return null;
+    }
     const tot = sum || 1;
     return { score: round(sum / n, 1), hypoPct: round((hypo / tot) * 100, 0), euPct: round((eu / tot) * 100, 0), hyperPct: round((hyper / tot) * 100, 0) };
   }
@@ -1704,8 +1741,14 @@
 
   // ─── POSTPRANDIAL RESPONSE (leverages meal markers) ───
   //     per meal: pre-meal baseline, peak rise, time-to-peak, +2 h delta, % returned to baseline
-  function postprandial(c, meals) {
-    if (!meals || !meals.length) return null;
+  function postprandial(c, meals, sink) {
+    /* MET-1 §∅ — TWO ABSENCES, ONE NULL. A record with no meal marker and a record whose every
+       marker fell under the window floor both returned null, so a consumer could not tell "nothing
+       to compute against" from "computed and refused". `sink.reason` separates them. */
+    if (!meals || !meals.length) {
+      if (sink) sink.reason = 'no-meal-markers';
+      return null;
+    }
     const days = byDay(c);
     const acc = meals.map((m) => ({ label: m.label, category: m.category, minOfDay: m.minOfDay, baselines: [], peaks: [], ttp: [], d2h: [], ret: [] }));
     for (const [, cells] of days) {
@@ -1764,7 +1807,11 @@
         returnedPct: pm.ret.length ? round(meanOf(pm.ret) * 100, 0) : null
       }))
       .filter((s) => s.nDays > 0);
-    return out.length ? out : null;
+    if (!out.length) {
+      if (sink) sink.reason = 'no-meal-cleared-the-window-floor';
+      return null;
+    }
+    return out;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -2464,7 +2511,8 @@
     const noctReason = noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
     const noct = noctReason ? null : nocturnalHypo(c);
     const exc = excursions(c, meals);
-    const ppgr = postprandial(c, meals);
+    const _ppgrWhy = {};
+    const ppgr = postprandial(c, meals, _ppgrWhy);
     // optional nutrition correlation (Cronometer daily summary date-matched to per-day glycemia)
     let nutrition = null;
     if (opts.nutrition && opts.nutrition.daily && opts.nutrition.daily.length) {
@@ -2568,6 +2616,10 @@
       nBridged,
       nMeasured,
       ...vari,
+      /* MET-1 §∅ — the postprandial refusal joins the one reason channel `variability` opened, so
+         both export roads read every absence from one object. The spread above is unconditional and
+         always writes `absentReasons`, so this reads a present map. */
+      absentReasons: _ppgrWhy.reason ? { ...vari.absentReasons, postprandial: _ppgrWhy.reason } : vari.absentReasons,
       daypart,
       mealMarkers: meals || [],
       postprandial: ppgr,
@@ -3171,6 +3223,10 @@
         hbgi: r.hbgi,
         mag: r.magRate,
         grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
+        /* MET-1 §∅ — A NULL CARRIES ITS OWN REASON. Keyed by the statistic that refused, with the
+           condition that fired. A statistic with a value writes no key, so a reader never reads a
+           reason beside a number. `glucoBuildNodeExport` publishes the same object. */
+        absentReasons: r.absentReasons || null,
         adrr: r.adrr,
         // §∅ — the days the ADRR mean averaged, of the calendar days the record holds.
         adrrDays: r.adrrDays == null ? null : r.adrrDays,
@@ -3596,6 +3652,20 @@
         // consumer cannot tell a fully-observed night from one mostly reconstructed across gaps.
         gvpPairs: r.gvpPairs == null ? null : r.gvpPairs,
         gvpComparable: r.gvpComparable == null ? null : r.gvpComparable,
+        /* MET-1 — COMPUTED, AND OFF THE BUS. `variability()` computes CONGA at 1 h, 2 h and 4 h,
+           the J-index, GRADE and MAG on every record, and `glucoBuildSummaryExport` carries all
+           six. This builder writes the `ganglior.node-export` the Integrator and every fusion
+           consumer read, and it omitted them, so two roads of one node published different facts
+           about one record — the class the `dawn` note below records being fixed once before.
+           Each null travels with its reason in `absentReasons`. */
+        conga1h: r.conga1 == null ? null : r.conga1,
+        conga2h: r.conga2 == null ? null : r.conga2,
+        conga4h: r.conga4 == null ? null : r.conga4,
+        jIndex: r.jIndex == null ? null : r.jIndex,
+        mag: r.magRate == null ? null : r.magRate,
+        grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
+        // §∅ — keyed by the statistic that refused, with the condition that fired. Same object as the canonical road.
+        absentReasons: r.absentReasons || null,
         lbgi: r.lbgi,
         hbgi: r.hbgi,
         stabilityScore: r.stabilityScore,
@@ -3613,7 +3683,31 @@
               ? { present: true, medianDelta: r.dawn.medianDelta }
               : { present: false }
           : { present: null, medianDelta: null, reason: null },
-        daypart: r.daypart || null
+        daypart: r.daypart || null,
+        /* MET-1 — the per-meal response and the half-hour AGP bands, both computed on every record
+           and both carried by `glucoBuildSummaryExport` (`postprandial`, `agpHourly`). A consumer
+           that reads the bus document saw neither. The projection copies that builder's, field for
+           field, so the two roads publish one shape. `null` here means the refusal named in
+           `absentReasons.postprandial`, never an empty response. */
+        postprandial: r.postprandial
+          ? r.postprandial.map((m) => ({
+              label: m.label,
+              category: m.category,
+              nDays: m.nDays,
+              baselineMgdl: m.baseline,
+              peakDeltaMgdl: m.peakDelta,
+              timeToPeakMin: m.timeToPeakMin,
+              delta2hMgdl: m.delta2h,
+              returnedToBaselinePct: m.returnedPct
+            }))
+          : null,
+        ppgrNote: 'per meal marker: 30-min pre-meal baseline, peak rise, time-to-peak, +2 h delta, % of days returned to baseline within 3 h',
+        // 48 half-hour bins; each bin carries its own `n`, and a bin under two readings nulls every band.
+        agpHourly: r.hourly || null,
+        /* MET-1 §🎫 — WHICH REGISTRY ROW GRADES WHICH BAND. The bins publish bare percentile keys,
+           so a consumer reading `p50` had no way to find the grade of what it holds. These name the
+           `glucodex-registry.js` ids, which is also the declaration the id-emission census reads. */
+        agpBandMetricIds: { p50: 'agpMedian', p10: 'agpSpread', p90: 'agpSpread' }
       },
       /* §F1.1 / §3.6 — the SLICEABLE trace. Without it `integrator-dsp.js hasCells` was always false, so
          the Integrator stamped the SAME whole-wear glucose CV on every overlapping night, `pearson` over

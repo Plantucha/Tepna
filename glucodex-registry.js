@@ -35,6 +35,63 @@
     dataConf: { label: 'Data confidence', unit: '×', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Recording data-quality confidence — direct' },
     nocHypo: { label: 'Nocturnal hypo', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nocturnal <70 mg/dL episodes — direct detection' },
     excursions: { label: 'Excursions', unit: '', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Slope-detected excursion count — direct' },
+    /* MET-1 — THE POSTPRANDIAL RESPONSE AND THE AGP BANDS NOW LEAVE THE NODE, SO THEY OWE A GRADE.
+       `glucodex-dsp.js postprandial()` and `agp()` computed these on every record and the export
+       published them ungraded, which renders a number with no badge (CLAUDE.md §🎫). Each id names
+       its own statistic rather than the family, so a render site cannot badge the peak with the
+       grade of the return, and the four meal ids are the export keys themselves, so a consumer
+       reads the grade of the field it holds. The two AGP ids name the bands the half-hour bins
+       carry; `glucodex-dsp.js` declares which band each one grades. Every one is direct arithmetic over the record's own cells, so the tier
+       is `measured` and the cite describes the computation; none of them claims a literature
+       threshold. */
+    peakDeltaMgdl: {
+      label: 'Peak rise after meal',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Peak glucose minus the 30-min pre-meal baseline, averaged over the days a marker was measured — direct'
+    },
+    timeToPeakMin: {
+      label: 'Time to peak after meal',
+      unit: 'min',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Minutes from the meal marker to the highest reading inside 3 h — direct'
+    },
+    delta2hMgdl: {
+      label: '2 h delta after meal',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Reading nearest +2 h within ±15 min, minus the pre-meal baseline — direct'
+    },
+    returnedToBaselinePct: {
+      label: 'Returned to baseline',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Share of measured meal days that came back within 15 mg/dL of baseline inside 3 h — direct'
+    },
+    agpMedian: {
+      label: 'AGP median band',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Median of the readings in each half-hour bin of the 24 h clock — direct percentile'
+    },
+    agpSpread: {
+      label: 'AGP 10–90 spread',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Tenth and ninetieth percentile of each half-hour bin; a bin under two readings nulls every band — direct percentile'
+    },
     warmup: {
       label: 'Warm-up suppressed',
       unit: 'min',
@@ -161,6 +218,12 @@
     'conga-2h': 'conga',
     'conga-4h': 'conga',
     'j-index': 'jIndex',
+    'peak rise after meal': 'peakDeltaMgdl',
+    'time to peak after meal': 'timeToPeakMin',
+    '2 h delta after meal': 'delta2hMgdl',
+    'returned to baseline': 'returnedToBaselinePct',
+    'agp median band': 'agpMedian',
+    'agp 10–90 spread': 'agpSpread',
     grade: 'grade',
     adrr: 'adrr',
     lbgi: 'lbgi',
