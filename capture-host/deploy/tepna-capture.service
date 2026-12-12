@@ -63,6 +63,30 @@ RestartSec=5
 # installed, nothing on vigil ranks capture above a fold.
 OOMScoreAdjust=-500
 
+# THE PROTECTED TENANT, SECOND DIMENSION. `OOMScoreAdjust` above ranks the daemon under a KILL. These
+# two rank its pages under RECLAIM, which is a different event and was never set at all.
+# ⚠️ Measured on the box 2026-12-12: MemoryMin=0 and MemorySwapMax=infinity, so the kernel could page
+# the recording out to serve the fold. Residue row
+# `2026-12-11-the-fold-cap-swaps-the-capture-daemon-because-memorymin-is-zero` measured about 100 MB of
+# the daemon's own pages in swap whenever a stall episode opened inside the fold run window, and the
+# only two readable `swap_kb_at_open` values in the corpus sit in that window. The floor keeps the hot
+# set resident; the swap cap stops the page-out outright. A box genuinely short of memory then pushes
+# the pressure onto the fold, which is the trade this file already makes: a killed fold costs a rerun,
+# a killed capture costs the night. Owner-authorized 2026-12-12 (finding 14817).
+MemoryMin=192M
+MemorySwapMax=0
+
+# ── ONE-NIGHT DIAGNOSTIC · REMOVE THIS BLOCK AFTER THE CENSUS READS ───────────────────────────────
+# Owner-authorized 2026-12-12 (board 14895) for ONE night. `PMD_FRAME_PROBE` writes one JSONL row per
+# decoded PMD frame — measurement, frame type, payload bytes, samples extracted — and `capture.py`
+# caps it at 400 rows PER MEASUREMENT, so it costs the loop almost nothing. It answers residue row
+# `2026-12-12-ppi-reads-a-frame-the-device-marked-compressed`: the PPI reader takes a frame the device
+# marked compressed, and only a frame-type census says how often that path runs.
+# The dated path makes the revert obvious. Every other diagnostic on this box (`heap_probe`,
+# `stall_sampler`, `slow_callback`) lives in `config.yaml`; this one reads the environment alone, which
+# is why a one-night flip needs a unit edit at all. A residue row carries that gap.
+Environment=PMD_FRAME_PROBE=/srv/tepna/captures/pmd-frame-probe-2026-12-12.jsonl
+
 # ── Writable paths ────────────────────────────────────────────────────────────────────────────────
 # /srv/tepna              — the captures themselves.
 # /opt/tepna/capture-host — config.yaml. The monitor PERSISTS here (/api/remember, /api/settings and the
