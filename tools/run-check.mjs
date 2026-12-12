@@ -149,6 +149,7 @@ export const STEPS = [
   'test:trio-fold-merge',
   'test:trio-fold-flush',
   'test:read-lines-bounded',
+  'test:release-readme-stamp',
   'test:seqnet-port',
   'test:stage-lab-core',
   'test:oxydex-stager',
