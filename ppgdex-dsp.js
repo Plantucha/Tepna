@@ -7179,6 +7179,15 @@
     const PPG_SELF_CONTACT_REASON = 'device-stamps-are-host-arrivals-off-the-beat-axis';
     const _devKept = devicePPI.filter((d) => d.ppi > 300 && d.ppi < 2000 && (d.blocker == null || d.blocker === 0));
     const _contactZero = _devKept.reduce((n, d) => n + (d.contact === 0 ? 1 : 0), 0);
+    /* ∅ AND THE ROWS THAT CARRY NO READING AT ALL ARE COUNTED TOO (Shrike ABS-gate 935 S2).
+       `nDeviceContactZero` counts the `0` cells alone, so a `_PPI.txt` whose contact column the
+       writer left empty on every row published no count and read as a worn night. Those rows STAY in
+       the series — an absent bit is no accusation, as the banner above sets out — but a clean device
+       arm now has to be EARNED rather than assumed: the pair below gives the filter's own population,
+       so a reader can see that it examined nothing. The O2Ring marker road takes no count, because it
+       writes no contact field at all: there the absence is a property of the SOURCE and not of the
+       night, and one count per row would read as a finding about the recording. */
+    const _contactAbsent = source === 'o2ring-marker' ? 0 : _devKept.reduce((n, d) => n + (d.contact == null ? 1 : 0), 0);
     const dev = _devKept.filter((d) => d.contact !== 0).map((d) => d.ppi);
     /* A window the device says it never touched refuses with ITS OWN reason, because "too sparse"
        and "the sensor was off the skin" ask the reader for different actions. The app's unusable
@@ -7191,6 +7200,11 @@
         _out.selfContactFilterReason = PPG_SELF_CONTACT_REASON;
         if (dev.length < 3) _out.reason = 'device-reports-no-skin-contact';
       }
+      if (_contactAbsent > 0) {
+        _out.nDeviceContactAbsent = _contactAbsent;
+        _out.nDeviceContactRead = _devKept.length - _contactAbsent;
+      }
+      if (_contactZero > 0 && dev.length < 3) _out.reason = 'device-reports-no-skin-contact';
       return _out;
     }
     const devRaw = rmssdOf(dev);
@@ -7213,7 +7227,8 @@
         usable: false,
         source,
         nDevice: dev.length,
-        ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {})
+        ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {}),
+        ...(_contactAbsent > 0 ? { nDeviceContactAbsent: _contactAbsent, nDeviceContactRead: _devKept.length - _contactAbsent } : {})
       };
     const sM = mean(self),
       dM = mean(devc);
@@ -7251,7 +7266,8 @@
          🔴 F1 (item 319) · `nSelf`, `selfRMSSD` and `selfSDNN` beside this count read the waveform's
          own beats, which no contact filter reached. The two fields below name that, so the count
          stops reading as the record's answer. */
-      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {})
+      ...(_contactZero > 0 ? { nDeviceContactZero: _contactZero, contactFilterScope: 'device-arm', selfContactFilterReason: PPG_SELF_CONTACT_REASON } : {}),
+      ...(_contactAbsent > 0 ? { nDeviceContactAbsent: _contactAbsent, nDeviceContactRead: _devKept.length - _contactAbsent } : {})
     };
   }
   function rmssdOf(rr) {
