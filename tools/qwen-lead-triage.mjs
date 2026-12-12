@@ -120,7 +120,14 @@ function stateDir() {
   mkdirSync(d, { recursive: true });
   return d;
 }
-const readJsonl = (p) => (existsSync(p) ? readLeads(p) : []);
+// A torn state line is skipped and named on stderr, never read as a row with no fields.
+const readJsonl = (p) => {
+  if (!existsSync(p)) return [];
+  const rows = readLeads(p);
+  const whole = rows.filter((r) => !(r && typeof r === 'object' && 'malformedLine' in r));
+  if (whole.length < rows.length) console.error(`⚠ ${p}: ${rows.length - whole.length} torn line(s) skipped`);
+  return whole;
+};
 function arg(flag, dflt) {
   const i = process.argv.indexOf(flag);
   return i > 0 ? process.argv[i + 1] : dflt;
@@ -242,11 +249,22 @@ export function ledgerLine(entry, answer, meta) {
 }
 
 /* Per-lens counts. A lens under 30 triaged leads reports no rate: the §3.5 band needs 30. */
+/* A row repeated from one batch (a collect that stopped part-way, then ran again) counts once, and the
+   repeat counts as `repeated` (Shrike 636 F2). */
 export function tally(lines) {
   const by = {};
+  const seen = new Set();
   for (const l of lines) {
-    if (!by[l.lens]) by[l.lens] = { confirmed: 0, rejected: 0, duplicate: 0 }; // absence-ok: counters of answers seen
+    if (!by[l.lens]) by[l.lens] = { confirmed: 0, rejected: 0, duplicate: 0, repeated: 0 }; // absence-ok: counters of answers seen
     const t = by[l.lens];
+    if (l.batch != null) {
+      const k = [l.batch, l.lens, l.file, l.line, l.quote].join('\t');
+      if (seen.has(k)) {
+        t.repeated++;
+        continue;
+      }
+      seen.add(k);
+    }
     if (l.verdict in t) t[l.verdict]++;
   }
   for (const t of Object.values(by)) {
@@ -358,66 +376,103 @@ const pending = () => {
   return readJsonl(join(stateDir(), 'batches.jsonl')).filter((b) => !collected.has(b.id));
 };
 
+/* Every API read checks the status, as submit does. An error body is never read as a batch status
+   (Shrike 636 F1): the throw reaches the CLI wrapper, which exits 1. */
+export async function apiText(url, k, what, get = fetch) {
+  const res = await get(url, { headers: HEADERS(k) });
+  const body = await res.text();
+  if (!res.ok) throw new Error(scrub(`${what} ${res.status}: ${body.slice(0, 600)}`, k));
+  return body;
+}
+export const apiJson = async (url, k, what, get = fetch) => JSON.parse(await apiText(url, k, what, get));
+
 export async function cmdPoll() {
   const k = key();
   for (const b of pending()) {
-    const r = await (await fetch(`${API}/${b.id}`, { headers: HEADERS(k) })).json();
+    const r = await apiJson(`${API}/${b.id}`, k, `poll ${b.id}`);
     console.log(`${b.id} ${r.processing_status} ${JSON.stringify(r.request_counts)}`);
   }
+}
+
+/* Plan one ended batch: every row to append, and the counts, with no write. A torn results line throws
+   here, before any write, so the batch stays pending and a re-run starts clean (Shrike 636 F2). */
+export function planBatch(lines, b, { model, at, k, sd = stateDir() }) {
+  const parsed = lines.map((line, i) => {
+    try {
+      return JSON.parse(line);
+    } catch {
+      throw new Error(`${b.id}: results line ${i + 1} did not parse; nothing written, the batch stays pending`);
+    }
+  });
+  const writes = [];
+  const n = { confirmed: 0, rejected: 0, unsure: 0, failed: 0 };
+  let usd = 0;
+  const usages = [];
+  for (const r of parsed) {
+    const lead = b.map?.[r.custom_id];
+    if (!lead) {
+      n.failed++;
+      writes.push([join(sd, 'errors.jsonl'), { custom_id: r.custom_id, error: 'custom_id not in the batch map' }]);
+      continue;
+    }
+    if (r.result?.type !== 'succeeded') {
+      n.failed++;
+      writes.push([join(sd, 'errors.jsonl'), { lead, result: r.result }]);
+      continue;
+    }
+    const m = r.result.message;
+    const u = m.usage || {};
+    const cost = batchUsd(model, u);
+    usages.push(u);
+    usd += cost;
+    const text = (m.content || [])
+      .filter((c) => c.type === 'text')
+      .map((c) => c.text)
+      .join('');
+    let answer = null;
+    try {
+      answer = JSON.parse(text);
+    } catch {
+      /* a refusal or a cut answer: counted as failed, kept in results */
+    }
+    writes.push([join(sd, 'results.jsonl'), { lead, stop: m.stop_reason, usage: u, usd: cost, answer }]);
+    if (!answer) {
+      n.failed++;
+      continue;
+    }
+    const row = ledgerLine(lead, answer, { model, batch: b.id, at });
+    if (row) {
+      writes.push([ledgerPath(lead.lens), row]);
+      n[row.verdict]++;
+    } else if (answer.verdict === 'unsure') {
+      writes.push([join(sd, 'api-unsure.jsonl'), { ...lead, reason: answer.reason, batch: b.id, at }]);
+      n.unsure++;
+    } else {
+      /* An answer outside the schema is a failed request, not a considered `unsure`: it stays out of
+         api-unsure.jsonl, so the next pack offers the lead again (Shrike 636 F3). */
+      n.failed++;
+      writes.push([join(sd, 'errors.jsonl'), { lead, error: 'answer outside the schema', verdict: answer.verdict ?? null }]);
+    }
+  }
+  return { writes: writes.map(([path, obj]) => [path, `${scrub(JSON.stringify(obj), k)}\n`]), n, usd, usages };
 }
 
 export async function cmdCollect() {
   const k = key();
   const sd = stateDir();
   for (const b of pending()) {
-    const meta = await (await fetch(`${API}/${b.id}`, { headers: HEADERS(k) })).json();
+    const meta = await apiJson(`${API}/${b.id}`, k, `collect ${b.id}`);
     if (meta.processing_status !== 'ended') {
       console.log(`${b.id} still ${meta.processing_status}`);
       continue;
     }
-    const lines = (await (await fetch(meta.results_url, { headers: HEADERS(k) })).text()).split('\n').filter(Boolean);
-    const n = { confirmed: 0, rejected: 0, unsure: 0, failed: 0 };
-    let usd = 0;
-    const usages = [];
+    const lines = (await apiText(meta.results_url, k, `results ${b.id}`)).split('\n').filter(Boolean);
     const model = b.model ?? DEFAULT_MODEL; // absence-ok: a batch row from before 2026-11-29 ran on the default model
     const at = new Date().toISOString();
-    for (const line of lines) {
-      const r = JSON.parse(line);
-      const lead = b.map[r.custom_id];
-      if (r.result?.type !== 'succeeded') {
-        n.failed++;
-        appendFileSync(join(sd, 'errors.jsonl'), scrub(JSON.stringify({ lead, result: r.result }), k) + '\n');
-        continue;
-      }
-      const m = r.result.message;
-      const u = m.usage || {};
-      const cost = batchUsd(model, u);
-      usages.push(u);
-      usd += cost;
-      const text = (m.content || [])
-        .filter((c) => c.type === 'text')
-        .map((c) => c.text)
-        .join('');
-      let answer = null;
-      try {
-        answer = JSON.parse(text);
-      } catch {
-        /* a refusal or a cut answer: counted as failed, kept in results */
-      }
-      appendFileSync(join(sd, 'results.jsonl'), scrub(JSON.stringify({ lead, stop: m.stop_reason, usage: u, usd: cost, answer }), k) + '\n');
-      if (!answer) {
-        n.failed++;
-        continue;
-      }
-      const row = ledgerLine(lead, answer, { model, batch: b.id, at });
-      if (row) {
-        mkdirSync(join(ledgerPath(lead.lens), '..'), { recursive: true });
-        appendFileSync(ledgerPath(lead.lens), scrub(JSON.stringify(row), k) + '\n');
-        n[row.verdict]++;
-      } else {
-        appendFileSync(join(sd, 'api-unsure.jsonl'), scrub(JSON.stringify({ ...lead, reason: answer.reason, batch: b.id, at }), k) + '\n');
-        n.unsure++;
-      }
+    const { writes, n, usd, usages } = planBatch(lines, b, { model, at, k, sd });
+    for (const [path, text] of writes) {
+      mkdirSync(join(path, '..'), { recursive: true });
+      appendFileSync(path, text);
     }
     const ratio = cacheRatio(usages);
     appendFileSync(join(sd, 'collected.jsonl'), JSON.stringify({ id: b.id, at, model, ...n, usd, cacheReadRatio: ratio }) + '\n');
@@ -435,11 +490,17 @@ export function cmdReport() {
     console.log(`${lens.padEnd(8)} triaged ${String(t.triaged).padStart(4)} · confirmed ${t.confirmed} · rejected ${t.rejected} · ${rate}`);
   }
   const conf = Object.values(by).reduce((s, t) => s + t.confirmed, 0);
+  const repeated = Object.values(by).reduce((s, t) => s + t.repeated, 0);
+  // A failed request reaches no ledger, so the per-lens lines cannot show it: read it from collected.jsonl.
+  const rows = readJsonl(join(stateDir(), 'collected.jsonl'));
+  const failed = rows.filter((c) => Number.isInteger(c.failed)).reduce((s, c) => s + c.failed, 0);
+  const unknown = rows.filter((c) => !Number.isInteger(c.failed)).length;
+  console.log(`failed requests, in no ledger: ${failed}${unknown ? ` (${unknown} collected row(s) carry no failed count)` : ''} · repeated ledger rows counted once: ${repeated}`);
   console.log(`unsure, held for a bird: ${unsure} · API spend $${usd.toFixed(2)}${conf ? ` · $${(usd / conf).toFixed(3)} per confirmed lead` : ''}`);
   console.log('Every line is an API first pass (triagedBy api:*). A bird re-reads a site before any row or fix.');
 }
 
-function selftest() {
+async function selftest() {
   let ok = 0;
   let fail = 0;
   const ck = (name, got, want) => {
@@ -499,6 +560,61 @@ function selftest() {
     Object.values(LENSES).every((l) => l.rule && l.question),
     true
   );
+  // Shrike 636 F1: an error response throws with its status; a good one parses.
+  const stub = (status, body) => async () => ({ ok: status < 400, status, text: async () => body });
+  let apiErr = null;
+  try {
+    await apiJson('u', 'sk-test', 'poll b1', stub(500, '{"type":"error","error":{"type":"api_error"}}'));
+  } catch (e) {
+    apiErr = e.message;
+  }
+  ck('an API error response throws with its status, never reads as a batch status', /^poll b1 500: /.test(String(apiErr)), true);
+  ck('a good API response parses', (await apiJson('u', 'sk-test', 'poll b1', stub(200, '{"processing_status":"ended"}'))).processing_status, 'ended');
+  let textErr = null;
+  try {
+    await apiText('u', 'sk-test', 'results b1', stub(404, 'gone'));
+  } catch (e) {
+    textErr = e.message;
+  }
+  ck('a failed results fetch throws too', textErr, 'results b1 404: gone');
+  // Shrike 636 F2 and F3: planBatch writes nothing itself, and sorts every answer.
+  const lead = { lens: 'absence', file: 'x.js', line: 3, quote: 'q' };
+  const b1 = { id: 'b1', map: { r1: lead, r2: lead, r3: lead, r4: lead } };
+  const msg = (text) => ({ type: 'succeeded', message: { stop_reason: 'end_turn', usage: { input_tokens: 0, output_tokens: 0 }, content: [{ type: 'text', text }] } });
+  const L = (id, result) => JSON.stringify({ custom_id: id, result });
+  const plan = planBatch(
+    [
+      L('r1', msg('{"verdict":"confirmed","reason":"r"}')),
+      L('r2', msg('{"verdict":"unsure","reason":"r"}')),
+      L('r3', msg('{"verdict":"maybe"}')),
+      L('r4', msg('not json')),
+      L('zz', msg('{}')),
+      L('r1', { type: 'errored' })
+    ],
+    b1,
+    { model: 'claude-opus-5-5', at: 't', k: 'sk-test', sd: '/sd' }
+  );
+  ck('planBatch counts each answer once', plan.n, { confirmed: 1, rejected: 0, unsure: 1, failed: 4 });
+  ck(
+    'a stray custom_id is a failed request with an error row, never a throw',
+    plan.writes.some(([path, t]) => path === '/sd/errors.jsonl' && /custom_id not in the batch map/.test(t)),
+    true
+  );
+  ck(
+    'an answer outside the schema is failed and stays out of api-unsure',
+    [plan.writes.filter(([path]) => path === '/sd/api-unsure.jsonl').length, plan.writes.some(([, t]) => /answer outside the schema/.test(t))],
+    [1, true]
+  );
+  let torn = null;
+  try {
+    planBatch([L('r1', msg('{"verdict":"confirmed","reason":"r"}')), '{"custom_id":'], b1, { model: 'claude-opus-5-5', at: 't', k: 'sk-test', sd: '/sd' });
+  } catch (e) {
+    torn = e.message;
+  }
+  ck('a torn results line throws before any write is planned', torn, 'b1: results line 2 did not parse; nothing written, the batch stays pending');
+  const twice = { lens: 'clock', file: 'f', line: 1, quote: 'q', verdict: 'confirmed', batch: 'b1' };
+  ck('a ledger row repeated from one batch counts once', [tally([twice, twice]).clock.confirmed, tally([twice, twice]).clock.repeated, tally([twice, twice]).clock.triaged], [1, 1, 1]);
+  ck('one site in two batches counts twice', tally([twice, { ...twice, batch: 'b2' }]).clock.confirmed, 2);
   console.log(fail === 0 ? `all ${ok} selftests passed` : `${ok} passed, ${fail} failed`);
   process.exit(fail === 0 ? 0 : 1);
 }
@@ -508,9 +624,8 @@ const SPEC = { valued: ['--limit', '--cap-usd', '--model'], boolean: ['--selftes
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
   refuseUnknownArgvOrExit(argv, SPEC, { tool: 'qwen-lead-triage' });
-  if (argv.includes('--selftest')) selftest();
   const [cmd] = positionalArgs(argv, { valued: SPEC.valued });
-  const run = { pack: cmdPack, submit: cmdSubmit, poll: cmdPoll, collect: cmdCollect, report: cmdReport }[cmd];
+  const run = argv.includes('--selftest') ? selftest : { pack: cmdPack, submit: cmdSubmit, poll: cmdPoll, collect: cmdCollect, report: cmdReport }[cmd];
   if (!run) {
     console.error('usage: node tools/qwen-lead-triage.mjs pack|submit|poll|collect|report [--limit N] [--model M] [--windows] [--cap-usd N] [--dry-run] | --selftest');
     process.exit(2);
