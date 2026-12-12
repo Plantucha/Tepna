@@ -202,9 +202,10 @@ holds the card read until that row arrives or the bound expires. A hold writes `
 expiry logs `spool_incomplete_at_harvest` and records `after_spool: null` (§∅).
 
 The knob ships off, so this unit changes no live night until the owner arms it. Step 1 already runs live
-through `SPOOL_AFTER_THERAPY_S_DEFAULT`. ⚠️ Two therapy-end detectors exist today (residue
-`2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`), so step 2 matches on ORDER, never on edge
-identity.
+through `SPOOL_AFTER_THERAPY_S_DEFAULT`. **ONE detector publishes the therapy end since 2026-12-12
+(row `2026-12-12-two-therapy-end-detectors-for-one-wu9-edge`):** the `EndWatch` fold in `_cpap_loop`
+writes `_CPAP_THERAPY_END`, and the spool trigger reads it there. Step 2 still matches on ORDER, never
+on edge identity.
 
 ### WU2 — `spool_pull.spool_type` becomes a LIST; one cursor per type
 `capture.py` `_maybe_start_cpap_spool_pull` reads a scalar; `cpap_spool.make_row` already keys rows by `spool_type`, so the

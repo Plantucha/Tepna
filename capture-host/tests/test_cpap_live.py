@@ -280,3 +280,27 @@ def test_an_unusable_spool_stamp_leaves_the_bound_in_charge():
         None,
     )
     assert L.harvest_after_spool(mail, END, END + 1_800_000)[1].startswith("spool_incomplete_at_harvest")
+
+
+# ── end_edge_mono: ONE detector, two axes (row 2026-12-12-two-therapy-end-detectors…) ──
+
+
+def test_the_wall_edge_crosses_onto_the_monotonic_axis():
+    """A session that ended 90 s before the reading maps to a monotonic stamp 90 s back."""
+    assert L.end_edge_mono(1_700_000_000_000, 1_700_000_090_000, 500.0) == 410.0
+
+
+def test_an_edge_read_in_the_same_instant_maps_to_the_reading():
+    assert L.end_edge_mono(1_700_000_000_000, 1_700_000_000_000, 7.5) == 7.5
+
+
+def test_an_edge_in_the_future_publishes_nothing():
+    """A wall-clock step can date an edge AFTER the reading, and a pull on a night that never ended
+    is worse than a late pull. So the answer is `None`, never a clamp to now."""
+    assert L.end_edge_mono(1_700_000_001_000, 1_700_000_000_000, 7.5) is None
+
+
+def test_an_unusable_stamp_publishes_nothing():
+    assert L.end_edge_mono(None, 1_700_000_000_000, 7.5) is None
+    assert L.end_edge_mono("never", 1_700_000_000_000, 7.5) is None
+    assert L.end_edge_mono(1_700_000_000_000, None, 7.5) is None

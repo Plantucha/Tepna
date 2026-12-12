@@ -144,9 +144,12 @@ def _clean(monkeypatch):
     capture._RECOVER.clear()
     capture.STATUS["devices"] = {}
     capture.STATUS.pop("cpap", None)
+    # The therapy-end mailbox is module state that outlives a test, so clear it on BOTH sides.
+    capture._CPAP_THERAPY_END.update({"mono": None, "edge_ms": None, "source": None})
     yield
     capture._STOP.clear()
     capture.STATUS.pop("cpap", None)
+    capture._CPAP_THERAPY_END.update({"mono": None, "edge_ms": None, "source": None})
 
 
 # ── the enable gate ─────────────────────────────────────────────────────────────────────────────────
@@ -1178,3 +1181,71 @@ def test_a_spool_that_misses_the_bound_does_not_hold_the_card_and_the_journal_sa
     assert spy.up == 1, "the bound expired, so the card reads anyway"
     assert "spool_incomplete_at_harvest" in caplog.text
     assert capture._cpap_read_job(str(tmp_path))["after_spool"] is None, "it followed no row (§∅)"
+
+
+# ── ONE detector publishes the therapy end (row 2026-12-12-two-therapy-end-detectors…) ──
+# The spool's post-therapy trigger read the auto-start watcher until 2026-12-12, and that watcher saw
+# a RETAINED session alone. These pin the new wiring: this fold publishes, a flap withdraws, and one
+# end arms one pull.
+
+
+def _publishing_loop(tmp_path, monkeypatch, readings, polls, on_poll=None, mono=5_000.0):
+    """Drive the poller over `readings`, one 60 s poll each. Returns nothing; read the mailbox."""
+    spy = _Spy()
+    spy.install(monkeypatch)
+    monkeypatch.setattr(capture._dt, "datetime", _at(hour=9))
+    capture._CPAP_THERAPY_END.update({"mono": None, "edge_ms": None, "source": None})
+    clock = {"ms": 1_700_000_000_000.0, "polls": 0}
+    monkeypatch.setattr(capture._time, "time", lambda: clock["ms"] / 1000.0)
+    monkeypatch.setattr(capture._time, "monotonic", lambda: mono)
+    seq = iter(readings)
+
+    async def fake_sleep(_secs):
+        clock["ms"] += 60_000.0
+        clock["polls"] += 1
+        capture.STATUS["cpap"] = {"therapy": next(seq, False)}
+        if on_poll is not None:
+            on_poll()
+        if clock["polls"] >= polls:
+            capture._STOP.set()
+
+    monkeypatch.setattr(capture.asyncio, "sleep", fake_sleep)
+    _run(capture.cpap_poller(CFG, str(tmp_path)))
+    return spy
+
+
+def test_the_fold_publishes_the_therapy_end_for_the_spool_trigger(tmp_path, monkeypatch, caplog):
+    """The edge arrives in WALL ms and the spool trigger measures MONOTONIC seconds, so the loop
+    publishes the translated stamp. The poll that folds the end also publishes it, so the age is zero
+    and the stamp equals the reading of the monotonic clock."""
+    with caplog.at_level("INFO"):
+        _publishing_loop(tmp_path, monkeypatch, [True, False, False], polls=3)
+    assert capture._CPAP_THERAPY_END["source"] == "end_watch"
+    assert capture._CPAP_THERAPY_END["edge_ms"] == 1_700_000_120_000.0
+    assert capture._CPAP_THERAPY_END["mono"] == 5_000.0
+    assert "the therapy end is published for the spool trigger" in caplog.text
+
+
+def test_a_flap_back_into_therapy_withdraws_the_published_edge(tmp_path, monkeypatch):
+    """`observe` cancels a pending end when therapy returns, and the mailbox follows it. A stale stamp
+    would pull the card in the MIDDLE of the next session."""
+    _publishing_loop(tmp_path, monkeypatch, [True, False, True, True], polls=4)
+    assert capture._CPAP_THERAPY_END["mono"] is None
+    assert capture._CPAP_THERAPY_END["edge_ms"] is None
+    assert capture._CPAP_THERAPY_END["source"] is None
+
+
+def test_one_therapy_end_arms_exactly_one_spool_pull(tmp_path, monkeypatch):
+    """The spool loop consumes the stamp and leaves `edge_ms` standing. So the fold must not publish
+    the same end again on the next poll, or one night would pay for two pulls."""
+    consumed = []
+
+    def _consume():
+        if capture._CPAP_THERAPY_END["mono"] is not None:
+            consumed.append(capture._CPAP_THERAPY_END["mono"])
+            capture._CPAP_THERAPY_END["mono"] = None
+
+    _publishing_loop(tmp_path, monkeypatch, [True, False, False, False, False], polls=5, on_poll=_consume)
+    assert consumed == [5_000.0], "one end, one trigger"
+    assert capture._CPAP_THERAPY_END["mono"] is None
+    assert capture._CPAP_THERAPY_END["edge_ms"] == 1_700_000_120_000.0
