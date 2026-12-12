@@ -1256,3 +1256,84 @@ def test_start_for_reply_falls_back_when_the_answered_menu_builds_nothing(monkey
         pmd.START[pmd.ACC],
         "fixed table: the answered settings built no start",
     )
+
+
+# ── THE DISPATCH SPACE — which (measurement, frame type) pairs `decode_frame` reads at all ──────────
+#: WHAT THE TYPE DISPATCH ACCEPTS TODAY, as a literal. Every other pair raises the dispatch's own
+#: "not decoded (see SDK)" refusal, which is the honest outcome: a frame type nobody has seen costs a
+#: named refusal and never a plausible-looking number out of the wrong reader. The asymmetry in this
+#: table is the point. GYRO and MAG accept exactly ONE compressed sub-type, because the file's own
+#: comment records that their type-1 compressed frames carry a different shape (GYRO 3 x float32,
+#: MAG 4 x int16) that decodes to plausible wrong numbers. ECG, PPG and ACC accept all 128 compressed
+#: sub-types, so the same class of frame would reach the one delta reader we have. No capture has
+#: shown a sub-type other than 0 for those three, and the probe that would see one (`PMD_FRAME_PROBE`
+#: in `capture.py`) stays inert unless an operator sets it — so this test pins the space rather than
+#: narrowing it, and a narrowing waits on a frame census.
+#:
+#: ⚠️ PPI IS THE ONE MEASUREMENT WHOSE UNCOMPRESSED READER CATCHES A COMPRESSED FRAME. Its branch
+#: tests `base == 0` with no `delta` guard, and `base` masks the high bit off, so frame type 0x80
+#: reaches the 6-byte per-beat reader. ECG, PPG and ACC each put their delta branch FIRST, and GYRO
+#: and MAG guard theirs with `delta and base == 0`, so only PPI reads a frame the device marked
+#: compressed. This test pins that as the state of the code and does not bless it: the remedy needs a
+#: frame census first, because narrowing the match on a box whose PPI frames already carry the bit
+#: would refuse every beat instead of reading it.
+#: The vendor SDK refuses it: `PpiData.parseDataFromDataFrame` tests `frame.isCompressedFrame`
+#: first and throws "PPI compressed frame type ... is not supported" (polar-ble-sdk, Android).
+_PMD_DELTA_TYPES = frozenset(range(0x80, 0x100))
+_PMD_DISPATCH_ACCEPTS = {
+    pmd.ECG: frozenset({0x00}) | _PMD_DELTA_TYPES,
+    pmd.PPG: frozenset({0x00}) | _PMD_DELTA_TYPES,
+    pmd.ACC: frozenset({0x01}) | _PMD_DELTA_TYPES,
+    pmd.PPI: frozenset({0x00, 0x80}),  # ← NOT by design: see the PPI note above
+    pmd.GYRO: frozenset({0x00, 0x80}),
+    pmd.MAG: frozenset({0x00, 0x80}),
+}
+
+
+def _pmd_dispatch_reads(meas, frame_type):
+    """True when `decode_frame` gets past its type dispatch for this pair.
+
+    One payload cannot suit every layout, so a branch that RAN may still raise on the bytes. Only the
+    dispatch's own message proves that no branch matched it, so that one string is the signal and every
+    other outcome counts as a read. Twelve zero bytes terminate every branch: the delta reader meets a
+    zero block header and returns what it has."""
+    frame = _pmd_header(meas, 1_000_000_000, frame_type) + bytes(12)
+    try:
+        pmd.decode_frame(frame, _dt.datetime(2026, 12, 12), fs=50)
+    except ValueError as exc:
+        return "not decoded (see SDK)" not in str(exc)
+    except Exception:
+        return True
+    return True
+
+
+def test_the_FRAME_TYPE_DISPATCH_SPACE_is_pinned_so_a_new_sub_type_cannot_slip_into_a_known_reader():
+    accepted = {}
+    # `decode_frame` masks the measurement byte with 0x3F, so the whole measurement space is 0 to 63.
+    for meas in range(0x40):
+        for frame_type in range(0x100):
+            if _pmd_dispatch_reads(meas, frame_type):
+                accepted.setdefault(meas, set()).add(frame_type)
+    assert {m: frozenset(t) for m, t in accepted.items()} == _PMD_DISPATCH_ACCEPTS
+    # THE COUNTS, so a reader sees the asymmetry without re-deriving it from the table above.
+    assert [len(_PMD_DISPATCH_ACCEPTS[m]) for m in (pmd.ECG, pmd.PPG, pmd.ACC)] == [129, 129, 129]
+    assert [len(_PMD_DISPATCH_ACCEPTS[m]) for m in (pmd.GYRO, pmd.MAG)] == [2, 2]
+    assert len(_PMD_DISPATCH_ACCEPTS[pmd.PPI]) == 2  # 0x00 and the delta bit it ignores
+    # 58 of the 64 measurement values decode nothing at all, which is the refusal this test protects.
+    assert len(set(range(0x40)) - set(_PMD_DISPATCH_ACCEPTS)) == 58
+
+
+def test_the_UNCOMPRESSED_ACC_FRAME_TYPE_is_ONE_and_type_zero_REFUSES_rather_than_mis_reads():
+    """V2 of `CAPTURE-HOST-FOLLOWUPS-II` asks whether uncompressed ACC at `base == 1` is suspect.
+
+    The answer is that the dispatch matches the value exactly, so a device that numbered its
+    uncompressed ACC frame 0 would meet a named refusal and never the int16 reader. Pinning both
+    halves keeps a later widening from turning that refusal into a silent read."""
+    payload = struct.pack("<hhh", 11, -22, 33)
+    meas, samples = pmd.decode_frame(
+        _pmd_header(pmd.ACC, 1_000_000_000, 0x01) + payload, _dt.datetime(2026, 12, 12), fs=52
+    )
+    assert meas == pmd.ACC
+    assert [tuple(s.values) for s in samples] == [(11, -22, 33)]
+    with pytest.raises(ValueError, match="not decoded"):
+        pmd.decode_frame(_pmd_header(pmd.ACC, 1_000_000_000, 0x00) + payload, _dt.datetime(2026, 12, 12), fs=52)
