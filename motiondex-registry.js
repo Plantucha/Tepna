@@ -89,6 +89,55 @@
       evidence: 'experimental',
       cite: 'Share of complete 30 min blocks with a per-axis SD under 3 mg, or a value range under 50 mg, on at least two of three axes (van Hees 2011) — a wrist criterion, unvalidated on the chest'
     },
+    /* MET-7b · the nonparametric rest-activity set (Van Someren 1999; formulas as Blume 2016 states
+       them). Each reads covered-epoch ENMO from a chest sensor without autocalibration, and nobody
+       validated the set on a chest, so each is `experimental`. Sources: the MET-7b comment above
+       `circadianNonparametric` (motiondex-dsp.js). */
+    interdailyStability: {
+      label: 'Interdaily stability',
+      emittedAt: 'motion.interdailyStability',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Variance of the mean 24 h hourly profile over the variance of all valid hourly ENMO values (Van Someren 1999) — needs 2 valid hours at every hour of day'
+    },
+    intradailyVariability: {
+      label: 'Intradaily variability',
+      emittedAt: 'motion.intradailyVariability',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Mean squared hour-to-hour ENMO difference over the hourly variance, across consecutive valid hours only (Van Someren 1999)'
+    },
+    l5EnmoG: {
+      label: 'L5 activity',
+      emittedAt: 'motion.l5EnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Lowest 5 h circular window mean of the 24 h ENMO profile, stepped by one 30 s epoch (Van Someren 1999) — needs 24 h of span'
+    },
+    m10EnmoG: {
+      label: 'M10 activity',
+      emittedAt: 'motion.m10EnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Highest 10 h circular window mean of the 24 h ENMO profile, stepped by one 30 s epoch (Van Someren 1999) — needs 24 h of span'
+    },
+    relativeAmplitude: {
+      label: 'Relative amplitude',
+      emittedAt: 'motion.relativeAmplitude',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: '(M10 − L5) / (M10 + L5) over the 24 h ENMO profile (Van Someren 1999)'
+    },
     /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
        `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
        out of that list (O-5, tests/dex-tests.js:51167): a row that prints a measurement carries a
@@ -243,6 +292,14 @@
     nonwear: 'nonwearFrac',
     'non-wear': 'nonwearFrac',
     'non-wear time': 'nonwearFrac',
+    is: 'interdailyStability',
+    'interdaily stability': 'interdailyStability',
+    iv: 'intradailyVariability',
+    'intradaily variability': 'intradailyVariability',
+    l5: 'l5EnmoG',
+    m10: 'm10EnmoG',
+    ra: 'relativeAmplitude',
+    'relative amplitude': 'relativeAmplitude',
     'immobile time': 'immobileFrac',
     immobility: 'immobileFrac',
     'signal quality': 'sqiConf',

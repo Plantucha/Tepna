@@ -450,6 +450,13 @@
         "nonwearFrac": null,
         "nonwearBlocksJudged": 0,
         "nonwearReason": "span-below-block",
+        "interdailyStability": null,
+        "intradailyVariability": null,
+        "isIvReason": "span-below-24h",
+        "l5EnmoG": null,
+        "m10EnmoG": null,
+        "relativeAmplitude": null,
+        "l5M10Reason": "span-below-24h",
         "activitySeries": [
           {
             "tMs": 1781128800000,
@@ -672,6 +679,13 @@
         "nonwearFrac": null,
         "nonwearBlocksJudged": 0,
         "nonwearReason": "span-below-block",
+        "interdailyStability": null,
+        "intradailyVariability": null,
+        "isIvReason": "span-below-24h",
+        "l5EnmoG": null,
+        "m10EnmoG": null,
+        "relativeAmplitude": null,
+        "l5M10Reason": "span-below-24h",
         "activitySeries": [
           {
             "tMs": 1781215200000,
