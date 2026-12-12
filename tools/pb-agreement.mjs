@@ -108,6 +108,33 @@ function pearson(x, y) {
   return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null;
 }
 
+/* PRESENCE AND BURDEN ARE TWO FACTS (Shrike ABS-gate 602 S1, F2). The 2x2 read presence off `totalSec > 0`,
+   so a device night with a PB event and no `meta.totalSec` became `totalSec: 0` and sat in the
+   OxyDex-only cell as a disagreement. Presence is now the event; burden is the SUM over every span the
+   night carries, and ∅ `null` when any span lacks it. A scored night with no PB event is the device's
+   own zero. */
+export function deviceNight(events) {
+  const pb = (events || []).filter((e) => e && e.impulse === 'periodic_breathing');
+  if (!pb.length) return { present: false, spans: 0, totalSec: 0, pct: 0 };
+  const all = (k) => {
+    const xs = pb.map((e) => e.meta && e.meta[k]);
+    return xs.every((v) => typeof v === 'number' && Number.isFinite(v)) ? xs.reduce((t, v) => t + v, 0) : null;
+  };
+  return { present: true, spans: pb.length, totalSec: all('totalSec'), pct: all('pct') };
+}
+
+/* The 2x2 on PRESENCE. The burden correlation reads only nights where both fire AND the device burden
+   is present; a both-fire night with no burden is named, never scored as a burden of 0. */
+export function pbTable(rows) {
+  const t = { a: 0, b: 0, c: 0, d: 0 };
+  for (const r of rows) {
+    if (r.devPresent) r.oxyN > 0 ? t.a++ : t.b++;
+    else r.oxyN > 0 ? t.c++ : t.d++;
+  }
+  const fire = rows.filter((r) => r.devPresent && r.oxyN > 0);
+  return { ...t, both: fire.filter((r) => r.devSec != null), burdenAbsent: fire.filter((r) => r.devSec == null).map((r) => r.night) };
+}
+
 if (SELFTEST) {
   let bad = 0;
   const near = (l, got, want, tol) => {
@@ -174,6 +201,35 @@ if (SELFTEST) {
     vck(`verdict: ${l} carries "power is NOT assessed" in criterion.name`, /power is NOT assessed/.test(v.criterion.name));
   vck('verdict: scope is internal — n = 1 subject does not clear the P5 bar', vPass.scope === 'internal');
 
+  /* ── 602 S1 · F1 · F2 ── */
+  const ev = (meta) => ({ impulse: 'periodic_breathing', meta });
+  const dn = deviceNight([ev({ pct: 7.5 })]);
+  vck('602: a PB event with no totalSec is PRESENT with a null burden, never 0', dn.present === true && dn.totalSec === null && dn.pct === 7.5, JSON.stringify(dn));
+  const two = deviceNight([ev({ totalSec: 600, pct: 5 }), ev({ totalSec: 300, pct: 2.5 })]);
+  vck('602: a two-span night sums both spans', two.totalSec === 900 && two.pct === 7.5 && two.spans === 2, JSON.stringify(two));
+  vck('602: one span without a burden nulls the night sum', deviceNight([ev({ totalSec: 600 }), ev({})]).totalSec === null);
+  vck('602: CONTROL · a scored night with no PB event is the device zero', deviceNight([{ impulse: 'desat' }]).present === false && deviceNight([]).totalSec === 0);
+  const pt = pbTable([
+    { night: 'n1', oxyN: 2, devPresent: true, devSec: 600 },
+    { night: 'n2', oxyN: 1, devPresent: true, devSec: null },
+    { night: 'n3', oxyN: 1, devPresent: false, devSec: 0 },
+    { night: 'n4', oxyN: 0, devPresent: false, devSec: 0 },
+    { night: 'n5', oxyN: 0, devPresent: true, devSec: 0 }
+  ]);
+  vck('602: the 2x2 reads presence, so the burden-less night sits in BOTH', pt.a === 2 && pt.b === 1 && pt.c === 1 && pt.d === 1, JSON.stringify(pt));
+  vck('602: the burden correlation names the burden-less night instead of scoring it', pt.both.length === 1 && pt.burdenAbsent.join() === 'n2');
+  const vOff = pbVerdict({ n: 39, table: T, kr: { k: -0.039, why: null }, burdenR: null, bothN: 4, multiSpanNights: 0, removed: 108, ...AT });
+  vck(
+    '602: the offer is the population, 147 = 39 checked + 108 excluded',
+    vOff.population.eligible === 147 && vOff.population.checked === 39 && vOff.population.excluded === 108 && vOff.result.removedBeforePairing === 108,
+    JSON.stringify(vOff.population)
+  );
+  const vOffNR = pbVerdict({ n: 0, table: { both: 0, deviceOnly: 0, oxyOnly: 0, neither: 0 }, kr: kappaOrRefusal(0, 0, 0, 0), burdenR: null, bothN: 0, multiSpanNights: 0, removed: 5, ...AT });
+  vck(
+    '602: a run that paired nothing still counts its offer',
+    vOffNR.status === 'NOT_RUN' && vOffNR.population.eligible === 5 && vOffNR.population.excluded === 5 && /5 offered/.test(vOffNR.reason),
+    JSON.stringify(vOffNR.population)
+  );
   console.log(bad ? `\n${bad} FAILED` : '\nall selftests pass');
   process.exit(bad ? 1 : 0);
 }
@@ -199,7 +255,10 @@ if (SELFTEST) {
    error one field over. Power is therefore NOT ASSESSED, and that is said in `criterion.name` — which
    travels with every status — rather than in a caveat a reader can drop. `population.checked` carries
    n; a reader who wants power must look at it. */
-export function pbVerdict({ n, table, kr, burdenR, bothN, multiSpanNights, at, commit, commitReason }) {
+/* THE OFFER IS THE POPULATION (602 F1). `eligible` is every night offered; a night removed before pairing
+   is `excluded` beside the paired ones, so "147 offered, 39 paired" fits in the object. */
+export function pbVerdict({ n, table, kr, burdenR, bothN, multiSpanNights, removed = 0, burdenAbsentNights = 0, at, commit, commitReason }) {
+  const offered = n + removed;
   const base = {
     tool: 'tools/pb-agreement.mjs',
     gate: 'pb-agreement',
@@ -219,21 +278,27 @@ export function pbVerdict({ n, table, kr, burdenR, bothN, multiSpanNights, at, c
     return makeVerdict({
       ...base,
       status: 'NOT_RUN',
-      population: { eligible: 0, checked: 0, excluded: 0 },
+      population: { eligible: offered, checked: 0, excluded: offered },
       result: null,
-      reason: 'no paired nights: no night has both an OxyDex export and a device PB record'
+      reason: `no paired nights: no night has both an OxyDex export and a device PB record (${removed} offered night(s) removed before pairing)`
     });
   }
   if (kr.k == null) {
     // A degenerate table is a property of the DATA, not a failure: the criterion cannot bind, so the
     // honest status is NOT_APPLICABLE. Returning κ = 0 here is the fabrication the refusal prevents.
-    return makeVerdict({ ...base, status: 'NOT_APPLICABLE', population: { eligible: n, checked: 0, excluded: n }, result: null, reason: kr.why });
+    return makeVerdict({
+      ...base,
+      status: 'NOT_APPLICABLE',
+      population: { eligible: offered, checked: 0, excluded: offered },
+      result: null,
+      reason: `${kr.why} (${removed} more offered night(s) removed before pairing)`
+    });
   }
   return makeVerdict({
     ...base,
     status: 'PASS',
-    population: { eligible: n, checked: n, excluded: 0 },
-    result: { kappa: kr.k, pairedNights: n, table, burdenR, burdenN: bothN, multiSpanNights, degenerateMargins: 0 }
+    population: { eligible: offered, checked: n, excluded: removed },
+    result: { kappa: kr.k, pairedNights: n, removedBeforePairing: removed, table, burdenR, burdenN: bothN, burdenAbsentNights, multiSpanNights, degenerateMargins: 0 }
   });
 }
 
@@ -288,7 +353,7 @@ for (const n of cpapNights) {
   const key = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`;
   const pb = (n.ganglior_events || []).filter((e) => e.impulse === 'periodic_breathing');
   if (pb.length > 1) multiSpan++;
-  dev.set(key, pb.length ? { totalSec: (pb[0].meta && pb[0].meta.totalSec) || 0, pct: (pb[0].meta && pb[0].meta.pct) || 0 } : { totalSec: 0, pct: 0 });
+  dev.set(key, deviceNight(pb));
 }
 
 /* THE OFFER, UNDER THE DEFAULT NIGHT RULE — `trio-batch.mjs` writes `YYYY-MM-DD` folders and this
@@ -324,16 +389,14 @@ for (const night of snap.nights) {
   // OxyDex PB events are per-WINDOW detections (meta.windowSec), so burden ≈ n * windowSec.
   const oxySec = pb.reduce((s, e) => s + ((e.meta && e.meta.windowSec) || 300), 0);
   const D = dev.get(night);
-  rows.push({ night, oxyN: pb.length, oxySec, devSec: D.totalSec, devPct: D.pct });
+  rows.push({ night, oxyN: pb.length, oxySec, devPresent: D.present, devSpans: D.spans, devSec: D.totalSec, devPct: D.pct });
 }
 
-const a = rows.filter((r) => r.devSec > 0 && r.oxyN > 0).length; // both
-const b = rows.filter((r) => r.devSec > 0 && r.oxyN === 0).length; // device only
-const c = rows.filter((r) => r.devSec === 0 && r.oxyN > 0).length; // OxyDex only
-const d = rows.filter((r) => r.devSec === 0 && r.oxyN === 0).length; // neither
+const PT = pbTable(rows);
+const { a, b, c, d } = PT; // both · device only · OxyDex only · neither
 const kr = kappaOrRefusal(a, b, c, d);
 const k = kr.k;
-const both = rows.filter((r) => r.devSec > 0 && r.oxyN > 0);
+const both = PT.both;
 const r =
   both.length >= 3
     ? pearson(
@@ -377,7 +440,9 @@ const VERDICT = pbVerdict({
   kr,
   burdenR: r,
   bothN: both.length,
-  multiSpanNights: multiSpan
+  multiSpanNights: multiSpan,
+  removed: dropped.length,
+  burdenAbsentNights: PT.burdenAbsent.length
 });
 
 if (AS_JSON) {
@@ -391,6 +456,7 @@ if (AS_JSON) {
         kappa: k,
         burdenR: r,
         multiSpanNights: multiSpan,
+        burdenAbsent: PT.burdenAbsent,
         dropped,
         rows,
         verdict: VERDICT,
@@ -415,10 +481,11 @@ console.log(`night-level comparison instead, which the clock offset cannot affec
 console.log('                    OxyDex PB   OxyDex none');
 console.log(`  device PB          ${String(a).padEnd(11)} ${b}`);
 console.log(`  device none        ${String(c).padEnd(11)} ${d}`);
-console.log(`\n  Cohen's kappa (chance-corrected agreement): ${k == null ? `— REFUSED: ${kr.why}` : k.toFixed(3)}`);
+console.log(`\n  Cohen's kappa (chance-corrected agreement, n=${rows.length}): ${k == null ? `— REFUSED: ${kr.why}` : k.toFixed(3)}`);
 console.log(`  OxyDex flags PB on ${a + c}/${rows.length} nights; the device on ${a + b}/${rows.length}.`);
 if (r != null) console.log(`  burden correlation where BOTH fire (n=${both.length}): r = ${r.toFixed(3)}`);
 else console.log(`  burden correlation: n=${both.length} nights where both fire — too few to report`);
+if (PT.burdenAbsent.length) console.log(`  ${PT.burdenAbsent.length} night(s) where both fire carry no device burden and leave the correlation: ${PT.burdenAbsent.join(' · ')}`);
 if (dropped.length) {
   console.log(`\n  the ${dropped.length} offered night(s) this run removed, with the reason each one carries:`);
   for (const line of dropped) console.log(`    ⊘ ${line}`);

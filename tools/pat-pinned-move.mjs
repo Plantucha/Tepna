@@ -95,8 +95,11 @@ export function displayTree(p, root = ROOT) {
 export function pairRecordings(tree, opts = {}) {
   const read = opts.readdir || ((d) => readdirSync(d, { withFileTypes: true }));
   const real = opts.realpath || ((p) => realpathSync(p));
+  const stat = opts.stat || ((p) => statSync(p));
   const exists = opts.exists || ((p) => existsSync(p));
-  const out = { withCompanion: [], withoutCompanion: [], scanned: 0 };
+  /* THE WALK COUNTS WHAT IT COULD NOT READ (Shrike ABS-gate 598 F2). A directory it could not resolve
+     or list, and a link it could not stat, each dropped out with no trace beside `scanned`. */
+  const out = { withCompanion: [], withoutCompanion: [], scanned: 0, unreadableDirs: 0, unreadableEntries: 0 };
   if (!exists(tree)) return { ...out, reason: `the corpus tree is not here: ${displayTree(tree)}` };
   const seenDir = new Set();
   const seenFile = new Set();
@@ -107,6 +110,7 @@ export function pairRecordings(tree, opts = {}) {
     try {
       key = real(dir);
     } catch {
+      out.unreadableDirs++;
       continue;
     }
     if (seenDir.has(key)) continue;
@@ -115,6 +119,7 @@ export function pairRecordings(tree, opts = {}) {
     try {
       entries = read(dir);
     } catch {
+      out.unreadableDirs++;
       continue;
     }
     for (const e of entries) {
@@ -124,8 +129,9 @@ export function pairRecordings(tree, opts = {}) {
       let isDir = e.isDirectory();
       if (!isDir && e.isSymbolicLink()) {
         try {
-          isDir = statSync(full).isDirectory();
+          isDir = stat(full).isDirectory();
         } catch {
+          out.unreadableEntries++;
           isDir = false;
         }
       }
@@ -208,7 +214,9 @@ export function moveOne(worker, text) {
     channels: v ? v.channels : null,
     unmeasuredSec: v ? v.unmeasuredSec : null,
     source: v ? v.source : null,
-    moved: shipped.n !== recompute.n
+    /* A SET COMPARISON, NOT A SIZE COMPARISON (598 F3). A drop plus an add leaves the count unchanged,
+       so a recording the refusal took a foot from reads as moved by its `dropped` count as well. */
+    moved: (v != null && typeof v.dropped === 'number' && v.dropped > 0) || shipped.n !== recompute.n
   };
 }
 
@@ -249,7 +257,10 @@ export function buildVerdict({ rows, refused, paired }) {
   const noBite = rows.filter((r) => r.bites === false);
   const unknownBite = rows.filter((r) => r.bites === null || r.bites === undefined);
   const sum = summarise(biting);
-  const eligible = paired.withoutCompanion.length;
+  /* ONE WORD, ONE MEANING (598 F1). `companionLess` is the corpus count the walk found; `sampled` is the
+     recordings this run drew from it. The population's `eligible` stays the sample. */
+  const companionLess = paired.withoutCompanion.length;
+  const sampled = rows.length + refused.length;
   const byVendor = {};
   for (const r of rows) {
     const k = String(r.rec || '').split(':')[0] || 'unknown';
@@ -270,11 +281,17 @@ export function buildVerdict({ rows, refused, paired }) {
       status = 'NOT_RUN';
       reason =
         (paired.reason || 'no companion-less recording was read, so the move was not measured') +
-        ` (the walk saw ${paired.scanned} recording(s): ${paired.withCompanion.length} with a companion, ${eligible} without)`;
+        ` (the walk saw ${paired.scanned} recording(s): ${paired.withCompanion.length} with a companion, ${companionLess} without; ${paired.unreadableDirs ?? 0} unreadable director(ies), ${paired.unreadableEntries ?? 0} unreadable entr(ies))`;
     }
   } else if (sum.n < SAMPLE_FLOOR) {
     status = 'UNDERPOWERED';
     reason = `${sum.n} recording(s) whose foot set could move, against a pre-stated floor of ${SAMPLE_FLOOR} (${rows.length} read, ${noBite.length + unknownBite.length} with nothing for the switch to act on)`;
+  } else if (sum.moved === 0 && refused.length) {
+    /* A RECORDING THAT THREW WAS NEVER EXAMINED, so it cannot sit beside a PASS (598 S3). Seven
+       recordings refused by one ReferenceError and three that held still published PASS and exit 0.
+       A move SEEN stays a FAIL whatever else threw; a hold over a partly unread sample is UNKNOWN. */
+    status = 'UNKNOWN';
+    reason = `${refused.length} of ${sampled} sampled recording(s) threw before the move was measured (first: ${refused[0].reason}), so ${sum.n} that held still cannot speak for the sample`;
   } else if (sum.moved === 0) {
     status = 'PASS';
   } else {
@@ -300,9 +317,12 @@ export function buildVerdict({ rows, refused, paired }) {
             droppedFeet: sum.droppedTotal,
             feetShipped: sum.feetTotal,
             droppedShare: sum.droppedShare,
-            companionLess: eligible,
+            companionLess,
+            sampled,
             withCompanion: paired.withCompanion.length,
             scanned: paired.scanned,
+            unreadableDirs: paired.unreadableDirs ?? 0,
+            unreadableEntries: paired.unreadableEntries ?? 0,
             read: rows.length,
             couldNotBite: noBite.length,
             noChannelRange: unknownBite.length,
@@ -312,6 +332,12 @@ export function buildVerdict({ rows, refused, paired }) {
     evidence: [TOOL, 'pat-feasibility-worker.js'],
     reason
   });
+}
+
+/* THE PROCESS STATUS A GATE READS. UNKNOWN joins NOT_RUN at 2: the run could not look, which is
+   neither a pass (0) nor a measured failure (1). */
+export function exitFor(status) {
+  return status === 'FAIL' ? 1 : status === 'NOT_RUN' || status === 'UNKNOWN' ? 2 : 0;
 }
 
 function maskPath(p) {
@@ -397,6 +423,46 @@ async function selftest() {
   ok('and it names how many could not bite rather than reporting them as held still', /none carries a span every channel was pinned through/.test(vNoBite.reason));
   ok('a recording that could not bite is EXCLUDED, not checked', vNoBite.population.checked === 0 && vNoBite.population.excluded === 3);
   ok('checked + excluded = eligible holds across the partition', vMoved.population.checked + vMoved.population.excluded === vMoved.population.eligible);
+  /* ── 598 S3 · a recording that threw never sits beside a PASS ── */
+  const held = [1, 2, 3].map(() => ({ bites: true, moved: false, dropped: 0, feetShipped: 50 }));
+  const threw = Array.from({ length: 7 }, (_, k) => ({ rec: `r${k}`, reason: 'ReferenceError: ConsensusDissent is not defined' }));
+  const pc = { withCompanion: [], withoutCompanion: Array.from({ length: 3448 }, (_, k) => `p${k}`), scanned: 3448 };
+  const vThrew = buildVerdict({ rows: held, refused: threw, paired: pc });
+  ok('three held and seven that threw read UNKNOWN, never PASS', vThrew.status === 'UNKNOWN');
+  ok('the UNKNOWN reason names the refusals over the sample and the first error', /7 of 10 sampled/.test(vThrew.reason) && /ReferenceError/.test(vThrew.reason));
+  ok('an UNKNOWN run exits 2, the could-not-look code', exitFor(vThrew.status) === 2);
+  ok('CONTROL · the same three held with nothing thrown read PASS and exit 0', buildVerdict({ rows: held, refused: [], paired: pc }).status === 'PASS' && exitFor('PASS') === 0);
+  const vMovedThrew = buildVerdict({ rows: [...held, { bites: true, moved: true, dropped: 2, feetShipped: 50 }], refused: threw, paired: pc });
+  ok('a move seen stays FAIL whatever else threw', vMovedThrew.status === 'FAIL' && exitFor('FAIL') === 1);
+  ok('NOT_RUN still exits 2', exitFor('NOT_RUN') === 2 && exitFor('UNDERPOWERED') === 0);
+  /* ── 598 F1 · the sample and the corpus count carry two names ── */
+  ok('the result names the sample apart from the corpus count', vThrew.result.sampled === 10 && vThrew.result.companionLess === 3448 && vThrew.population.eligible === 10);
+  /* ── 598 F2 · the walk counts what it could not read ── */
+  const dirent = (name, dir = false, link = false) => ({ name, isDirectory: () => dir, isSymbolicLink: () => link });
+  const tw = pairRecordings('/t', {
+    exists: (p) => p === '/t',
+    readdir: (d) => {
+      if (d === '/t') return [dirent('ok', true), dirent('locked', true), dirent('gone', true), dirent('dangling', false, true), dirent('x_PPG.txt')];
+      if (d === '/t/locked') throw new Error('EACCES');
+      return [];
+    },
+    realpath: (p) => {
+      if (p === '/t/gone') throw new Error('ENOENT');
+      return p;
+    },
+    stat: () => {
+      throw new Error('ENOENT');
+    }
+  });
+  ok('an unlistable and an unresolvable directory both count', tw.unreadableDirs === 2);
+  ok('a link the walk could not stat counts', tw.unreadableEntries === 1);
+  ok('CONTROL · the readable recording still scans', tw.scanned === 1 && tw.withoutCompanion.length === 1);
+  const vWalk = buildVerdict({ rows: [], refused: [], paired: { ...tw, withoutCompanion: [], scanned: 0 } });
+  ok('the NOT_RUN reason carries both walk counters', /2 unreadable director/.test(vWalk.reason) && /1 unreadable entr/.test(vWalk.reason));
+  /* ── 598 F3 · a drop plus an add is still a move ── */
+  const fw = (dropped) => ({ ppgFootTimes: (_t, _n, o) => (o ? { n: 50, validity: { dropped, unmeasuredSec: 5, channels: 1 } } : { n: 50 }) });
+  ok('equal counts with a dropped foot read moved', moveOne(fw(2), '').moved === true);
+  ok('CONTROL · equal counts with nothing dropped read held', moveOne(fw(0), '').moved === false);
   const strided = sampleOf(['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'], 3);
   ok('the sample strides the whole list rather than taking its head', strided.join(',') === 'a0,a3,a6');
   ok('a list no longer than the limit is taken whole', sampleOf(['x', 'y'], 5).length === 2);
@@ -478,7 +544,6 @@ async function main() {
      "how far did the foot set shift". One cannot stand in for the other. */
   const popBefore = snapshotEntries(String(tree), { list: listMaskedPpgRecordings, unit: 'records' });
   const paired = pairRecordings(String(tree));
-  const eligible = paired.withoutCompanion.length;
   const sample = sampleOf(paired.withoutCompanion, limit);
   const rows = [];
   const refused = [];
@@ -506,13 +571,13 @@ async function main() {
     );
   for (const r of refused) console.log(`  ⊘ ${r.rec} — ${r.reason}`);
   console.log(
-    `pat-pinned-move: ${rows.length} of ${eligible} companion-less recording(s) read · ${paired.withCompanion.length} carry a companion · ${verdict.population.checked} could move · ${verdict.result ? verdict.result.moved : 'no'} moved`
+    `pat-pinned-move: ${rows.length} of ${sample.length} sampled recording(s) read · ${refused.length} threw · drawn from ${paired.withoutCompanion.length} companion-less · ${paired.withCompanion.length} carry a companion · ${verdict.population.checked} could move · ${verdict.result ? verdict.result.moved : 'no'} moved`
   );
   const population = populationVerdict(popBefore, snapshotEntries(String(tree), { list: listMaskedPpgRecordings, unit: 'records' }), { tool: TOOL, evidence: [TOOL] });
   console.log(`  population: ${popBefore.n} record(s) offered under ${displayTree(String(tree))} · movement ${population.status}${population.reason ? ` — ${population.reason}` : ''}`);
   console.log(`POPULATION ${JSON.stringify(population)}`);
   printVerdict(verdict, { json: has('--json') });
-  process.exit(verdict.status === 'FAIL' ? 1 : verdict.status === 'NOT_RUN' ? 2 : 0);
+  process.exit(exitFor(verdict.status));
 }
 
 if (isCliEntry(import.meta.url)) await main();
