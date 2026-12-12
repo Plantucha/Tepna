@@ -32078,7 +32078,10 @@
         ['tools/seqnet-eval.mjs', [], 2, null],
         ['tools/seqnet-eval.mjs', ['--cache', './nope', '--cohorts', 'a'], 2, null],
         ['tools/corpus-census.mjs', ['--root', '.', '--glob', '*', '--name', 'probe', '--write'], 2, /offered no file at all/],
-        ['tools/corpus-census.mjs', ['--root', '.', '--glob', '*', '--name', 'probe', '--diff'], 2, /offered no file at all/]
+        ['tools/corpus-census.mjs', ['--root', '.', '--glob', '*', '--name', 'probe', '--diff'], 2, /offered no file at all/],
+        /* MTX-4b · Shrike 482.3. `pat-literature-spec.mjs` printed "nothing measured." and exited 0,
+           so a broken realm, an empty root and a clean corpus all read alike to a caller. */
+        ['tools/pat-literature-spec.mjs', ['--dir', '.'], 2, null]
       ].forEach(function (row) {
         var r = probe(row[0], row[1]);
         T.eq(row[0] + ' ' + row[1].join(' ') + ' exits 2 rather than carrying a complete run’s code', r.status, row[2]);
@@ -32116,7 +32119,11 @@
         ['tools/cvhr-fold-rescore.mjs', /all (\d+) selftests passed/],
         ['tools/o2ring-finger-validate-batch.mjs', /all (\d+) selftests passed/],
         ['tools/seqnet-eval.mjs', /all (\d+) selftests passed/],
-        ['tools/corpus-census.mjs', /all (\d+) selftests passed/]
+        ['tools/corpus-census.mjs', /all (\d+) selftests passed/],
+        /* MTX-4b · the PAT budget's four outcomes, including the two a corpus run cannot reach: the
+           over-subscribed side of the identity, and a fiducial bound whose ends disagree. The flag
+           sits BELOW the realm build, so a dead realm fails this row too (Shrike 482.1, 482.2). */
+        ['tools/pat-literature-spec.mjs', /all (\d+) selftests passed/]
       ].forEach(function (row) {
         var r = probe(row[0], ['--selftest']);
         dexExitWas(T, 'CONTROL · ' + row[0] + ' passes its own selftest', r, row[0]);

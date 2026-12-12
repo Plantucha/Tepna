@@ -8,7 +8,9 @@
  *
  * The published beat-to-beat PAT standard deviation is 7.21 ms with an optimised fiducial and
  * 8.22–15.4 ms with traditional ones (PLOS One 2024, doi:10.1371/journal.pone.0298354), of which
- * 3.44–5.12 ms is respiratory modulation. Intersecting tangents reaches RMSE 5.69 ms. This repo's
+ * 3.44–5.12 ms is respiratory modulation. The fiducial term comes from THIS repo's own measurement,
+ * not from an unattributable figure: 1.88–6.33 ms per LED by three-cornered hat
+ * (`PAT-FORENSICS-FIDUCIAL-JITTER-2026-08-28-BRIEF.md` §5e). This repo's
  * own `PPG-SAMPLE-RATE-AND-PAT` §3 measured residIQR 18.68 ms at 176 Hz with the machinery below.
  * So the target is TENS of ms, and any measurement returning ~90 ms is describing its own harness.
  *
@@ -40,15 +42,27 @@
  *
  *     sigma_measured² = sigma_sampling² + sigma_respiratory² + sigma_fiducial² + sigma_UNEXPLAINED²
  *
- * The first three are known or bounded from the literature and from this corpus's own sample rates.
- * Whatever is left is the term we are losing somewhere. A large single residual points at one
- * mechanism worth hunting; a residual that vanishes means the budget is closed and the measurement
- * is as good as the hardware allows. (If instead it is seven unrelated small errors, the residual
- * will be modest and no single term will dominate — that is a real possible outcome and it is
- * reported as such rather than forced onto a culprit.)
+ * The first three are known or bounded from the literature, from this repo's own fiducial
+ * measurement and from each scored night's own sample rates. Whatever is left is the term we are
+ * losing somewhere. A large single residual points at one mechanism worth hunting; a residual that
+ * vanishes means the budget is closed and the measurement is as good as the hardware allows. (If
+ * instead it is seven unrelated small errors, the residual will be modest and no single term will
+ * dominate — that is a real possible outcome and it is reported as such rather than forced onto a
+ * culprit.)
+ *
+ * FOUR OUTCOMES, AND THE IDENTITY IS READ ON BOTH SIDES. A measured SD BELOW the known floor does
+ * not close the budget — it falsifies the identity, because the known terms then claim more scatter
+ * than the data holds. That case prints as OVER-SUBSCRIBED and its residual is null, never 0. The
+ * fiducial term is a measured INTERVAL, so each end is answered on its own, and a bound whose two
+ * ends disagree prints the dependence rather than one conclusion. At this repo's own prior of
+ * 18.68 ms the two ends DO disagree, which the point value 5.69 ms used to hide.
  *
  *   node tools/pat-literature-spec.mjs --dir <captures root> [--night 2026-08-03] [--site ring|ankle]
  *                                        [--pinned-from-recompute] [--ecg-axis linear|piecewise|counter]
+ *   node tools/pat-literature-spec.mjs --selftest         # the budget's four outcomes, no corpus
+ *   node tools/pat-literature-spec.mjs --verdict-sample   # the verdict shape, examining nothing
+ *
+ * EXIT: 0 measured · 1 a front-door refusal or an absent module · 2 the run examined nothing.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -105,11 +119,63 @@ if (ECG_AXIS !== 'linear' && ECG_AXIS !== 'piecewise' && ECG_AXIS !== 'counter')
    move once the refusal reaches every night. Absent, every number this tool prints is the number it
    printed before the switch existed. */
 const FROM_RECOMPUTE = argv.includes('--pinned-from-recompute');
+const SIGMA_RESP_MS = 4.3; // 3.44–5.12 ms, midpoint (PLOS One 2024)
+/* ∅ THE FIDUCIAL TERM IS A MEASURED INTERVAL, NOT AN UNCITED POINT.
+   `SIGMA_FID_MS = 5.69` rode here under the comment "intersecting tangents RMSE (PTT algorithm
+   paper)", which names no paper. The two constants beside it carry DOIs (`:9-10`, `:25`), so the
+   bare handle broke this file's own convention, and nothing in the tree attributes 5.69 ms: the
+   briefs that quote it say "the literature supplied" and point back at this file. The number also
+   DECIDED the printed conclusion — at the repo's own prior (18.68 ms) the term present prints
+   "several small unrelated errors" and the term absent prints "one term dominates".
+
+   This repo measured the quantity itself. A three-cornered hat over the Verity's three optical
+   channels returns 1.88 to 6.33 ms of fiducial jitter PER LED
+   (`briefs/PAT-FORENSICS-FIDUCIAL-JITTER-2026-08-28-BRIEF.md` §5e), and the 3-LED consensus this
+   tool takes its foot from is at most as noisy as one LED, so the interval BOUNDS the term rather
+   than estimating it. The budget below runs at both ends. A conclusion that does not hold at both
+   ends names the dependence instead of choosing one side. Shrike 482.1. */
+const SIGMA_FID_LO_MS = 1.88,
+  SIGMA_FID_HI_MS = 6.33;
+const SIGMA_FID_SOURCE = 'three-cornered hat per LED, PAT-FORENSICS-FIDUCIAL-JITTER-2026-08-28 §5e';
+
+/** Uniform quantisation SD of one sample interval. */
+const qSamp = (f) => 1000 / f / Math.sqrt(12);
+/**
+ * THE BUDGET, AS ARITHMETIC ONLY, so `--selftest` drives the same code the corpus run drives.
+ * `S` is the pooled WITHIN-night SD in ms; `ratePairs` carries one `{ ecg, ppg }` per scored night
+ * that reported both rates. Returns `{ ok: false, reason }` when a term has no measurement, and
+ * never substitutes a default for one. The fiducial bound is a parameter so a later, narrower
+ * measurement replaces it at the call site and the selftest can drive ends this corpus cannot reach.
+ */
+function budgetAnswer(S, ratePairs, fidLo = SIGMA_FID_LO_MS, fidHi = SIGMA_FID_HI_MS) {
+  if (!Array.isArray(ratePairs) || !ratePairs.length) return { ok: false, reason: 'no scored night reported both sample rates' };
+  if (!Number.isFinite(S)) return { ok: false, reason: 'no night holds two paired beats, so there is no within-night SD' };
+  const sSampAll = ratePairs.map((r) => Math.hypot(qSamp(r.ecg), qSamp(r.ppg)));
+  const sSampLo = Math.min(...sSampAll),
+    sSampHi = Math.max(...sSampAll);
+  const knownLo = Math.hypot(sSampLo, SIGMA_RESP_MS, fidLo),
+    knownHi = Math.hypot(sSampHi, SIGMA_RESP_MS, fidHi);
+  /* ONE END OF THE FIDUCIAL BOUND, ANSWERED ON ITS OWN. ∅ `unexp` is NULL when the identity is
+     over-subscribed: no real number describes a residual the data cannot hold, and 0 is a legal
+     residual that means the opposite. */
+  const leg = (known) => {
+    const over = known > S;
+    return { known, over, unexp: over ? null : Math.sqrt(S * S - known * known), excess: over ? known - S : null };
+  };
+  const lo = leg(knownHi), // the LARGEST known floor leaves the SMALLEST residual
+    hi = leg(knownLo);
+  const label = (L) => (L.over ? 'over-subscribed' : L.unexp < 5 ? 'closes' : L.unexp > 3 * L.known ? 'one-term' : 'several');
+  return { ok: true, S, sSampLo, sSampHi, knownLo, knownHi, lo, hi, labelLo: label(lo), labelHi: label(hi), decided: label(lo) === label(hi) };
+}
+export { budgetAnswer };
+
 /* THE SAMPLE THE ADOPTION GATE READS — two identical fabricated snapshots, so the object is
-   complete and no corpus is touched. */
+   complete and no corpus is touched. The night names are FABRICATED and dated 1970 so no reader
+   takes them for a measured population: the snapshot's `digest: null` was the only thing saying so
+   while the names were two real capture dates. Shrike 482 extra. */
 function verdictSample() {
   const at = '2026-10-25T00:00:00Z';
-  const nights = ['2026-08-03', '2026-08-04'];
+  const nights = ['1970-01-01', '1970-01-02'];
   const snap = {
     ok: true,
     root: 'uploads/trio',
@@ -135,16 +201,20 @@ if (argv.includes('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample()));
   process.exit(0);
 }
-if (!DIR) {
-  console.error('need --dir <captures root>');
+const SELFTEST = argv.includes('--selftest');
+/* ∅ THE SELFTEST RUNS BELOW THE REALM BUILD, NOT ABOVE IT. Residue
+   `2026-10-28-a-selftest-that-exits-before-the-realm-build-reads-green-on-a-dead-tool`: a flag that
+   exits at module scope says nothing about the 120 lines under it, and `tools/flag-exit-scan.mjs`
+   counts that shape. So this flag skips the corpus requirement and nothing else — the realm, the
+   PPGDSP guard and the ECGDSP guard all run first, and a dead realm fails the selftest too. */
+if (!DIR && !SELFTEST) {
+  console.error('need --dir <captures root> (or --selftest)');
   process.exit(1);
 }
 
 /* PHYS mirrored from pat-align.js — NOT re-derived. A second copy of a threshold drifts. */
 const PHYS_LO = 200,
   PHYS_HI = 650;
-const SIGMA_RESP_MS = 4.3; // 3.44–5.12 ms, midpoint (PLOS One 2024)
-const SIGMA_FID_MS = 5.69; // intersecting tangents RMSE (PTT algorithm paper)
 
 const ctx = vm.createContext({
   console: { log() {}, warn() {}, error() {} },
@@ -190,6 +260,72 @@ for (const fn of ['detectChannel', 'consensusBeats', 'parsePPG'])
     console.error(`PPGDSP.${fn} unavailable — cannot use the sanctioned fiducial`);
     process.exit(1);
   }
+/* ∅ THE SAME GUARD OWES ECGDSP, WHICH IT NEVER NAMED. The loop above only warns on a load
+   failure, so an unreadable `ecgdex-dsp.js` left `ECGDSP` undefined, the R-peak extractor threw
+   inside the night loop, the `catch` below swallowed it, every night printed `⊘ extractor failed`
+   and the tool exited 0 over nothing measured. Shrike 482.3. */
+if (!ECGDSP) {
+  console.error('ECGDSP unavailable (ecgdex-dsp.js did not load into the realm) — no R-peak can be found');
+  process.exit(1);
+}
+for (const fn of ['parseECG', 'bandpass', 'detectPeaks'])
+  if (typeof ECGDSP[fn] !== 'function') {
+    console.error(`ECGDSP.${fn} unavailable — cannot find the R-peaks`);
+    process.exit(1);
+  }
+
+/* ══ THE SELFTEST, OVER FABRICATED NUMBERS AND NO CORPUS ══
+   The budget decides what a reader is told, so every outcome it can print is driven here, including
+   the two it could not reach before: the over-subscribed side of the identity, and a bound whose two
+   ends disagree. A corpus run cannot prove these — it holds whatever scatter it holds. */
+if (SELFTEST) {
+  const RATES = [{ ecg: 130, ppg: 176 }];
+  const want = [];
+  const check = (name, got, exp) => {
+    want.push({ name, ok: got === exp, got, exp });
+  };
+  const base = budgetAnswer(18.68, RATES);
+  const NARROW_LO = 1.88,
+    NARROW_HI = 2.0;
+  check('a term with no rate refuses the budget', budgetAnswer(18.68, []).ok, false);
+  check('…and names the reason', budgetAnswer(18.68, []).reason, 'no scored night reported both sample rates');
+  check('an SD that is not finite refuses the budget', budgetAnswer(NaN, RATES).ok, false);
+  /* MEASURED, AND THE POINT OF THE CHANGE: at the repo's own prior the two ends of the fiducial
+     bound disagree, so the old single printed conclusion was an artefact of the point value. */
+  check("the repo's own prior decides nothing across the bound", base.decided, false);
+  check('…several small errors at the wide end', base.labelLo, 'several');
+  check('…and one dominant term at the narrow end', base.labelHi, 'one-term');
+  /* An SD UNDER the known floor: 1.88–6.33 fiducial over 130/176 Hz puts the floor near 5.2–8.2 ms. */
+  const under = budgetAnswer(4.0, RATES);
+  check('an SD below the floor is over-subscribed, not closed', under.labelLo, 'over-subscribed');
+  check('…at both ends', under.labelHi, 'over-subscribed');
+  check('…and the residual it cannot compute is NULL, never 0', under.lo.unexp, null);
+  check('…and the shortfall is named', Math.round(100 * under.lo.excess) / 100 > 0, true);
+  /* An SD between the two ends of the fiducial bound: the floor is over-subscribed at one end and
+     closes at the other, so no single conclusion is earned. */
+  const split = budgetAnswer(7.0, RATES);
+  check('an SD inside the fiducial bound decides nothing', split.decided, false);
+  check('…over-subscribed at the wide end', split.labelLo, 'over-subscribed');
+  check('…and a residual at the narrow end', split.hi.unexp != null, true);
+  /* A residual under 5 ms at both ends closes the budget honestly. TODAY'S BOUND CANNOT REACH IT:
+     closure at the narrow end needs S < sqrt(knownLo² + 25) = 7.39 ms, and the wide end is already
+     over-subscribed at 8.14 ms, so the two legs below drive a NARROWER bound rather than a fabricated
+     corpus. The property itself is asserted after them. */
+  const closes = budgetAnswer(6.0, RATES, NARROW_LO, NARROW_HI);
+  check('a small residual at both ends closes', closes.decided && closes.labelHi, 'closes');
+  check('…and the residual is a real number', closes.lo.unexp > 0 && closes.hi.unexp < 5, true);
+  const wide = budgetAnswer(7.0, RATES);
+  check('with the measured bound, closure at the narrow end implies over-subscription at the wide end', Math.sqrt(wide.knownLo * wide.knownLo + 25) < wide.knownHi, true);
+  /* The largest known floor must leave the smallest residual, or the interval is printed backwards. */
+  check('the wide fiducial end leaves the smaller residual', base.lo.unexp < base.hi.unexp, true);
+  check('…and the wide end carries the larger known total', base.lo.known > base.hi.known, true);
+  const bad = want.filter((w) => !w.ok);
+  for (const w of want) console.log(`  ${w.ok ? '✓' : '✗'} ${w.name}${w.ok ? '' : `  — got ${JSON.stringify(w.got)}, want ${JSON.stringify(w.exp)}`}`);
+  /* The summary names a COUNT the suite parses, so a selftest that silently stopped asserting
+     cannot read as a pass (§4b). */
+  console.log(bad.length ? `\n  selftest: ${bad.length} of ${want.length} FAILED` : `\n  all ${want.length} selftests passed`);
+  process.exit(bad.length ? 1 : 0);
+}
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const sd = (a) => {
@@ -520,7 +656,17 @@ const ALL = [];
 /* One stamp per SCORED night, so the pooled line counts the same streams the table above lists. */
 const polStamps = [];
 const pickStamps = [];
-let anyFs = { ecg: null, ppg: null };
+/* ∅ EVERY SCORED NIGHT'S RATE PAIR, NOT THE LAST ONE. `anyFs` held one object that each night
+   overwrote, so the sampling term below was priced at the LAST scored night's two rates and the
+   dead fallbacks `|| 130` / `|| 176` would have hidden an absent rate behind a constant. The set
+   below carries every pair, and an absent rate stays null and refuses the term. Shrike 482 extra. */
+const fsPairs = [];
+/* THE WITHIN-NIGHT SCATTER, PER NIGHT. The literature value is a beat-to-beat SD INSIDE one
+   recording, so the budget cannot hold it against a pool that also carries each night's own mean
+   PAT. Shrike 482 extra. */
+const perNight = [];
+/* A SWALLOWED EXTRACTOR ERROR IS NAMED, NOT DISCARDED. Shrike 482.3. */
+const extractorErrs = [];
 for (const n of nights) {
   const dir = path.join(DIR, n);
   const eF = biggest(dir, /Polar_H10_.*_ECG\.txt$/i),
@@ -530,18 +676,28 @@ for (const n of nights) {
     continue;
   }
   let E = null,
-    P = null;
+    P = null,
+    eErr = null,
+    pErr = null;
   try {
     E = ecgRpeakTimes(fs.readFileSync(eF.f, 'utf8'), runsOf(eF.f, 'ECG'));
-  } catch {}
+  } catch (e) {
+    eErr = (e && e.message) || String(e);
+  }
   try {
     P = ppgFootTimes(fs.readFileSync(pF.f, 'utf8'), runsOf(pF.f, 'PPG'), { pinnedFromRecompute: FROM_RECOMPUTE });
-  } catch {}
+  } catch (e) {
+    pErr = (e && e.message) || String(e);
+  }
   if (!E || !P) {
-    console.log(`  ${n}  ⊘ extractor failed (ECG ${!!E} · PPG ${!!P})`);
+    /* The two ways to lose an extractor read differently: a THROW names a broken path, and a null
+       return names a file the extractor read and refused. Print both, and keep the message. */
+    const why = [eErr ? 'ECG threw: ' + eErr.slice(0, 90) : E ? null : 'ECG gave no answer', pErr ? 'PPG threw: ' + pErr.slice(0, 90) : P ? null : 'PPG gave no answer'].filter(Boolean).join(' · ');
+    console.log(`  ${n}  ⊘ extractor failed — ${why}`);
+    extractorErrs.push({ night: n, ecg: eErr, ppg: pErr });
     continue;
   }
-  anyFs = { ecg: E.fs, ppg: P.fs };
+  fsPairs.push({ night: n, ecg: Number.isFinite(E.fs) ? E.fs : null, ppg: Number.isFinite(P.fs) ? P.fs : null });
   const c = coupleRtoFoot(E.times, P.times, PHYS_LO, PHYS_HI);
   if (c.lags.length < 200) {
     console.log(`  ${n}  ⊘ only ${c.lags.length} pairs in the window`);
@@ -557,6 +713,7 @@ for (const n of nights) {
           : '  pinned spans unsized')
   );
   ALL.push(...c.lags);
+  perNight.push({ night: n, n: c.lags.length, sd: sd(c.lags) });
   /* ROWS, NOT NAMES: `notANight` keys on `row.night` and refuses a bare name (board #4054). */
   covered.push({ night: n, ok: true });
   polStamps.push(P.polarity);
@@ -584,27 +741,74 @@ console.log('POPULATION ' + JSON.stringify(population));
 const validity = validityLine(VALIDITY);
 if (validity) console.log('  ' + validity);
 if (!ALL.length) {
-  console.log('\n  nothing measured.');
-  process.exit(0);
+  /* ⏱ A RUN THAT SCORED NOTHING COULD NOT LOOK, AND THAT IS NOT A PASS. This exited 0, so a
+     broken realm, an empty root and a clean corpus all read the same to a caller. §4c: a step that
+     examined nothing exits 2 and says what it could not examine. Shrike 482.3. */
+  console.log(`\n  ⏱ UNEXAMINED — nothing measured: ${nights.length} night(s) selected, 0 scored.`);
+  if (extractorErrs.length) {
+    console.log(`    ${extractorErrs.length} night(s) lost an extractor:`);
+    for (const e of extractorErrs) console.log(`      ${e.night}  ECG ${e.ecg || 'no throw'} · PPG ${e.ppg || 'no throw'}`);
+  }
+  process.exit(2);
 }
+if (extractorErrs.length) console.log(`  extractor lost ${extractorErrs.length} of ${nights.length} selected night(s) — named in the table above`);
 
-const S = sd(ALL);
-console.log(`\n  CORPUS — ${ALL.length} paired beats · PAT median ${med(ALL).toFixed(0)} ms · SD ${S.toFixed(1)} ms · IQR ${iqr(ALL).toFixed(0)} ms`);
+const Sall = sd(ALL);
+/* ∅ THE STATISTIC THE LITERATURE REPORTS IS A WITHIN-NIGHT SD. `sd(ALL)` pools every lag of every
+   night, so it also carries the spread of the nights' own mean PATs, which the table above prints
+   per night. Held against a within-night published figure, that inflation lands in UNEXPLAINED and
+   reads as a defect of the instrument. The budget takes the pooled WITHIN-night SD below; the
+   across-night figure stays printed, and says what it is. Shrike 482 extra. */
+const dfSum = perNight.reduce((t, r) => t + (Number.isFinite(r.sd) ? r.n - 1 : 0), 0);
+const S = dfSum > 0 ? Math.sqrt(perNight.reduce((t, r) => t + (Number.isFinite(r.sd) ? (r.n - 1) * r.sd * r.sd : 0), 0) / dfSum) : NaN;
+console.log(`\n  CORPUS — ${ALL.length} paired beats · PAT median ${med(ALL).toFixed(0)} ms · IQR ${iqr(ALL).toFixed(0)} ms`);
+console.log(`    SD within night (pooled over ${perNight.length} night(s), the published statistic) : ${Number.isFinite(S) ? S.toFixed(1) + ' ms' : '— (no night holds two pairs)'}`);
+console.log(`    SD across the pool (carries the between-night spread of the medians)      : ${Sall.toFixed(1)} ms`);
 
-/* ══ THE ERROR BUDGET — work backwards from what the number SHOULD be ══ */
-const qSamp = (f) => 1000 / f / Math.sqrt(12); // uniform quantisation SD of one sample interval
-const sEcg = qSamp(anyFs.ecg || 130),
-  sPpg = qSamp(anyFs.ppg || 176);
-const sSamp = Math.hypot(sEcg, sPpg);
-const known = Math.hypot(sSamp, SIGMA_RESP_MS, SIGMA_FID_MS);
-const unexp = S > known ? Math.sqrt(S * S - known * known) : 0;
+/* ══ THE ERROR BUDGET — work backwards from what the number SHOULD be ══
+   ∅ THE IDENTITY IS CHECKED ON BOTH SIDES. `unexp` used to read `S > known ? … : 0`, so a measured
+   SD BELOW the known floor — which FALSIFIES the identity, because the known terms then claim more
+   scatter than the data holds — became 0 and printed as "Budget CLOSES … hardware-limited", with
+   "0 % of the measured SD" for a clamp rather than a measurement. The under-run is now its own
+   answer, with its own name, and the residual it cannot compute is null. Shrike 482.2. */
+const ratePairs = fsPairs.filter((r) => r.ecg != null && r.ppg != null);
+const rateless = fsPairs.filter((r) => r.ecg == null || r.ppg == null);
+const B = budgetAnswer(S, ratePairs);
 console.log(`\n  ERROR BUDGET   sigma_measured² = sampling² + respiratory² + fiducial² + UNEXPLAINED²`);
-console.log(`    sampling      ECG ${anyFs.ecg} Hz → ${sEcg.toFixed(2)} ms · PPG ${anyFs.ppg} Hz → ${sPpg.toFixed(2)} ms   ⇒ ${sSamp.toFixed(2)} ms`);
-console.log(`    respiratory   ${SIGMA_RESP_MS.toFixed(2)} ms  (3.44–5.12 published, irreducible physiology)`);
-console.log(`    fiducial      ${SIGMA_FID_MS.toFixed(2)} ms  (intersecting-tangent RMSE)`);
-console.log(`    ── known total (quadrature) : ${known.toFixed(2)} ms`);
-console.log(`    ── MEASURED                 : ${S.toFixed(2)} ms`);
-console.log(`    ── UNEXPLAINED              : ${unexp.toFixed(2)} ms   (${((100 * unexp) / Math.max(S, 1e-9)).toFixed(0)}% of the measured SD)`);
-if (unexp < 5) console.log(`\n    Budget CLOSES. Nothing material is being lost — this is hardware-limited.`);
-else if (unexp > 3 * known) console.log(`\n    ONE term dominates (${unexp.toFixed(0)} ms vs ${known.toFixed(0)} ms known). A single mechanism is worth hunting.`);
-else console.log(`\n    Residual is comparable to the known terms — consistent with SEVERAL small unrelated errors\n    rather than one culprit. No single fix will close this.`);
+if (!B.ok) {
+  /* ∅ A TERM WITH NO MEASUREMENT REFUSES THE BUDGET RATHER THAN DEFAULTING. */
+  console.log(`    ⊘ the budget is not computed: ${B.reason}`);
+  if (rateless.length) console.log(`      ${rateless.length} scored night(s) reported a rate as absent: ${rateless.map((r) => r.night).join(', ')}`);
+} else {
+  const rateSet = [...new Set(ratePairs.map((r) => `${r.ecg}/${r.ppg} Hz`))];
+  const { sSampLo, sSampHi, knownLo, knownHi, lo, hi } = B;
+  const pct = (L) => (L.unexp == null ? '—' : ((100 * L.unexp) / S).toFixed(0) + '%');
+  console.log(`    sampling      ${rateSet.join(' · ')}  ⇒ ${sSampLo.toFixed(2)}–${sSampHi.toFixed(2)} ms over ${ratePairs.length} scored night(s)`);
+  console.log(`    respiratory   ${SIGMA_RESP_MS.toFixed(2)} ms  (3.44–5.12 published, irreducible physiology)`);
+  console.log(`    fiducial      ${SIGMA_FID_LO_MS.toFixed(2)}–${SIGMA_FID_HI_MS.toFixed(2)} ms  (${SIGMA_FID_SOURCE}; the 3-LED consensus is at most one LED's jitter)`);
+  console.log(`    ── known total (quadrature) : ${knownLo.toFixed(2)}–${knownHi.toFixed(2)} ms`);
+  console.log(`    ── MEASURED (within night)  : ${S.toFixed(2)} ms`);
+  console.log(`    ── UNEXPLAINED              : ${lo.unexp == null ? '—' : lo.unexp.toFixed(2)}–${hi.unexp == null ? '—' : hi.unexp.toFixed(2)} ms   (${pct(lo)}–${pct(hi)} of the measured SD)`);
+  if (lo.over && hi.over) {
+    console.log(
+      `\n    ⊘ The budget is OVER-SUBSCRIBED at both ends. The known terms claim ${knownLo.toFixed(2)}–${knownHi.toFixed(2)} ms of` +
+        `\n    scatter and the data holds ${S.toFixed(2)} ms, short by ${hi.excess.toFixed(2)}–${lo.excess.toFixed(2)} ms. The identity is not closed:` +
+        `\n    one known term is too large for this corpus, and the fiducial bound is the first to check.`
+    );
+  } else if (!B.decided) {
+    console.log(
+      `\n    ⊘ The budget does not decide. At the ${SIGMA_FID_HI_MS.toFixed(2)} ms end of the measured fiducial bound it reads` +
+        `\n    "${B.labelLo}", and at the ${SIGMA_FID_LO_MS.toFixed(2)} ms end it reads "${B.labelHi}". A narrower fiducial measurement` +
+        `\n    is what would settle it; no single printed conclusion is earned here.`
+    );
+  } else if (B.labelHi === 'closes') {
+    console.log(`\n    Budget CLOSES at both ends of the fiducial bound. Nothing material is being lost — this is hardware-limited.`);
+  } else if (B.labelHi === 'one-term') {
+    console.log(
+      `\n    ONE term dominates at both ends (${lo.unexp.toFixed(0)}–${hi.unexp.toFixed(0)} ms vs ${knownLo.toFixed(0)}–${knownHi.toFixed(0)} ms known). A single mechanism is worth hunting.`
+    );
+  } else {
+    console.log(`\n    Residual is comparable to the known terms at both ends — consistent with SEVERAL small unrelated\n    errors rather than one culprit. No single fix will close this.`);
+  }
+  if (rateless.length) console.log(`    note: ${rateless.length} scored night(s) reported a rate as absent and are outside the sampling term: ${rateless.map((r) => r.night).join(', ')}`);
+}
