@@ -379,6 +379,47 @@ function selftest() {
     A('seed: a trailing --seed REFUSES rather than defaulting in silence', seedFromArgv(['--seed']).seed === null && /needs a value/.test(seedFromArgv(['--seed']).error));
     A('seed: an empty equals value refuses', seedFromArgv(['--seed=']).seed === null && seedFromArgv(['--seed=']).error != null);
     A('seed: --seed swallowing the next flag refuses', seedFromArgv(['--seed', '--resume']).seed === null && /next flag/.test(seedFromArgv(['--seed', '--resume']).error));
+    /* 586 F1 — one reader for every valued flag */
+    A('argOf: the space form is read', argOf(['--out', '/x.json'], '--out', 'D') === '/x.json');
+    A('argOf: the equals form is read too (586 F1)', argOf(['--out=/x.json'], '--out', 'D') === '/x.json');
+    A('argOf: an absent flag keeps the default', argOf(['--xml', 'a'], '--out', 'D') === 'D');
+    A('argOf: a flag that only shares a prefix is not this flag', argOf(['--outdir=/y'], '--out', 'D') === 'D');
+    A('numberFlag: a non-number REFUSES by name, never NaN (586)', /--precision takes a number/.test(numberFlag('abc', '--precision').error || ''));
+    A('numberFlag: a number parses, and no flag reads null', numberFlag('0.02', '--precision').value === 0.02 && numberFlag(null, '--precision').value === null);
+    /* 586 S1 — the term-less record is counted beside the errored one */
+    const sp = populationSplit({ offered: 6, scored: 5, contributed: 4 });
+    A('population: a record that scored with no term is counted (586 S1)', sp.noTerm === 1 && sp.errored === 1, JSON.stringify(sp));
+    A('population: the console line names all four populations', /6 offered · 5 scored · 4 contributed to the statistic · 1 scored with no term · 1 produced no score/.test(sp.line), sp.line);
+    let spThrew = false;
+    try {
+      populationSplit({ offered: 6, scored: 4, contributed: 5 });
+    } catch {
+      spThrew = true;
+    }
+    A('population: a scorer that claims more rows than were scored throws', spThrew);
+    const ls1 = (rows) => ({ n: rows.filter((r) => r.delta != null).length });
+    const nt = noTermIds(
+      ls1,
+      [
+        { id: 'a', delta: 1 },
+        { id: 'b', delta: null },
+        { id: 'c', delta: 2 }
+      ],
+      1
+    );
+    A('noTermIds: the one-row probe names the record with no term', JSON.stringify(nt.ids) === '["b"]' && nt.reason === null, JSON.stringify(nt));
+    const ntBad = noTermIds(
+      ls1,
+      [
+        { id: 'a', delta: 1 },
+        { id: 'b', delta: null }
+      ],
+      0
+    );
+    A('noTermIds: a probe that disagrees with the count reads null with a reason (§∅)', ntBad.ids === null && /not row-separable/.test(ntBad.reason));
+    /* 586 S3 — the heartbeat carries its median's n */
+    const bl = beatLine({ fin: 6, total: 6, rate: 1, eta: null, stat: { value: 1, halfWidth: null, n: 4 } });
+    A('heartbeat: the median names its own n, not the processed count (586 S3)', /median 1\.000 \(n=4\)/.test(bl), bl);
     A(
       'seed: two --seed flags refuse — a run has one order, so last-wins discards an instruction',
       seedFromArgv(['--seed', 'a', '--seed=b']).seed === null && /one hold-out order/.test(seedFromArgv(['--seed', 'a', '--seed=b']).error)
@@ -655,16 +696,101 @@ export function sliceOrder(items, skip, limit) {
   return limit == null ? out : out.slice(0, limit);
 }
 
+/* ── one reader for every valued flag (Shrike ABS-gate 586 F1) ────────────────────────────────
+   The first `arg()` read the SPACE form only, so `--out=/elsewhere/x.json` was ignored in silence
+   and the per-record rows landed in the checkout default instead. `seedFromArgv` already handled
+   both forms for one flag; every valued flag now goes through this one. A flag with no value after
+   it keeps the default, as before — the numeric flags below refuse a non-number by name. PURE. */
+export function argOf(argv, k, d) {
+  const eq = argv.find((a) => typeof a === 'string' && a.startsWith(k + '='));
+  if (eq != null) return eq.slice(k.length + 1) || d;
+  const i = argv.indexOf(k);
+  return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
+}
+
+/* A numeric flag that does not parse REFUSES (586 repair 4). `--precision abc` used to become NaN,
+   and a NaN target never fires and never complains: a run asked to stop early would run to the end
+   with nothing on screen saying the flag was read as nothing. PURE: `{ value }` or `{ error }`. */
+export function numberFlag(raw, name) {
+  if (raw == null) return { value: null };
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return { error: name + ' takes a number, got ' + JSON.stringify(raw) };
+  return { value: v };
+}
+
+/* ── the heartbeat line, PURE so a leg can read it ────────────────────────────────────────────
+   It carries the ANSWER SO FAR, not just a position — a partial run of a shuffled corpus has a real
+   estimate in it. And it carries that answer's own n (Shrike ABS-gate 586 S3): `fin/total` counts
+   records PROCESSED, while the median reads `stat.n` of them, and a reader watching a six-hour run
+   read the first as the population of the second. */
+export function beatLine({ fin, total, rate, eta, stat }) {
+  const hw = stat.halfWidth;
+  return (
+    '\r  ' +
+    String(fin).padStart(5) +
+    '/' +
+    total +
+    '  ' +
+    ((100 * fin) / total).toFixed(1).padStart(5) +
+    '%  ' +
+    rate.toFixed(2) +
+    ' rec/s  eta ' +
+    (eta != null ? (eta / 60).toFixed(0) + 'm' : '?') +
+    '  median ' +
+    (stat.value != null ? Number(stat.value).toFixed(3) : '—') +
+    ' (n=' +
+    stat.n +
+    ')' +
+    '  +/-' +
+    (hw != null ? Number(hw).toFixed(3) : '—') +
+    '   '
+  );
+}
+
+/* ── which scored rows carried no term: a per-row probe through the scorer's OWN liveStat ──────
+   The pool cannot know a scorer's terms, but it can ask the scorer one row at a time. The probe is
+   held to the exact count `scored − stat.n`; a scorer whose liveStat is not row-separable fails that
+   control, and the ids then read null with a reason rather than a list that disagrees with the count
+   (§∅). PURE. */
+export function noTermIds(liveStat, scoredRows, noTerm) {
+  const ids = scoredRows.filter((r) => !(liveStat([r]).n > 0)).map((r) => r.id);
+  if (ids.length === noTerm) return { ids, reason: null };
+  return { ids: null, reason: `a one-row probe found ${ids.length} record(s) with no term against the count ${noTerm}, so this scorer's statistic is not row-separable` };
+}
+
+/* ── the four populations of one run, named (Shrike ABS-gate 586 S1) ───────────────────────────
+   `offered` records sit under the XML root, `scored` returned a row without an error, and
+   `contributed` is the scorer's own `stat.n`. A row that scored but carries no term (a null index,
+   a zero denominator) stays inside `scored`, so `notCovered` never saw it, and it reached the reader
+   only as the gap `eligible − checked` in another object. This names it as a count beside the errored
+   count. The ids stay in the results file under `.cache/`: the owner's NSRR ruling is pooled figures
+   only on the console (586 S2). PURE; throws when the scorer claims more rows than were scored. */
+export function populationSplit({ offered, scored, contributed }) {
+  if (!(contributed <= scored)) throw new Error(`population arithmetic: the scorer counts ${contributed} contributing record(s) over ${scored} scored`);
+  const errored = offered - scored;
+  const noTerm = scored - contributed;
+  return {
+    errored,
+    noTerm,
+    line: `${offered} offered · ${scored} scored · ${contributed} contributed to the statistic · ${noTerm} scored with no term · ${errored} produced no score`
+  };
+}
+
 /* ── main ═════════════════════════════════════════════════════════════════════════════════════ */
 async function main(argv) {
-  const arg = (k, d) => {
-    const i = argv.indexOf(k);
-    return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
+  const arg = (k, d) => argOf(argv, k, d);
+  const numOrExit = (k) => {
+    const r = numberFlag(arg(k, null), k);
+    if (r.error) {
+      console.error('\u2715 ' + r.error + '.');
+      process.exit(2);
+    }
+    return r.value;
   };
   const edfDir = arg('--edfs', '/mnt/synology/nsrr-shhs1/shhs/polysomnography/edfs/shhs1');
   const xmlDir = arg('--xml', '/srv/data/shhs/polysomnography/annotations-events-nsrr/shhs1');
   const outPath = arg('--out', join(ROOT, '.cache', 'nsrr-score-results.json'));
-  const precision = arg('--precision', null) != null ? Number(arg('--precision', null)) : null;
+  const precision = numOrExit('--precision');
   const noShuffle = argv.includes('--no-shuffle');
   const resume = argv.includes('--resume');
   const seedRead = seedFromArgv(argv);
@@ -683,7 +809,7 @@ async function main(argv) {
      other long serial run in this repo — `nsrr-stage-validate.mjs`, 5136 records — could not use the
      machinery built to end exactly that. A pool that parallelises one caller is a script. */
   const scorerSpec = arg('--scorer', './nsrr-oxydex-odi.mjs');
-  const limit = arg('--limit', null) != null ? Number(arg('--limit', null)) : null;
+  const limit = numOrExit('--limit');
   /* ── --skip N: the HELD-OUT half of the order ───────────────────────────────────────────────
      A held-out run scores records the scorer has never seen, and the seen set is a PREFIX of the
      named order (HELD-OUT-BAND-CAMPAIGN-2026-09-22-BRIEF §3). Dropping that prefix by hand after
@@ -782,7 +908,7 @@ async function main(argv) {
     process.exit(2);
   }
   const { Worker } = await import('node:worker_threads');
-  const nw = poolSize(arg('--workers', null) != null ? Number(arg('--workers', null)) : null, (cpus() || []).length);
+  const nw = poolSize(numOrExit('--workers'), (cpus() || []).length);
   const tier = nw > 1 ? 'worker pool x' + nw : 'serial (1 core)';
   const why = nw > 1 ? '' : '  — pool of 1: machine reports ' + ((cpus() || []).length || '?') + ' cores';
 
@@ -819,26 +945,7 @@ async function main(argv) {
     const el = (now - t0) / 1000;
     const rate = el > 0 ? (fin - done0) / el : 0;
     const eta = rate > 0 ? (total - fin) / rate : null;
-    const hw = stat.halfWidth;
-    /* the heartbeat carries the ANSWER SO FAR, not just a position — a partial run of a shuffled
-       corpus has a real estimate in it, and hiding it until the end is the observability failure */
-    process.stdout.write(
-      '\r  ' +
-        String(fin).padStart(5) +
-        '/' +
-        total +
-        '  ' +
-        ((100 * fin) / total).toFixed(1).padStart(5) +
-        '%  ' +
-        rate.toFixed(2) +
-        ' rec/s  eta ' +
-        (eta != null ? (eta / 60).toFixed(0) + 'm' : '?') +
-        '  median ' +
-        (stat.value != null ? Number(stat.value).toFixed(3) : '—') +
-        '  +/-' +
-        (hw != null ? Number(hw).toFixed(3) : '—') +
-        '   '
-    );
+    process.stdout.write(beatLine({ fin, total, rate, eta, stat }));
   };
 
   await new Promise((resolve) => {
@@ -887,7 +994,32 @@ async function main(argv) {
   const scoredRows = done.filter((r) => r && !r.err);
   const unscored = notCovered(snapBefore, scoredRows, { key: 'id' });
   if (unscored.length !== snapBefore.n - scoredRows.length) throw new Error(`population arithmetic: ${snapBefore.n} offered − ${scoredRows.length} scored ≠ ${unscored.length} unscored`);
-  writeFileSync(outPath, JSON.stringify({ generated: new Date().toISOString(), total, scored: fin, stopped, seed: runSeed, skip, verdict, population, unscored, records: done }, null, 1));
+  const contributed = liveStat(done).n;
+  const split = populationSplit({ offered: snapBefore.n, scored: scoredRows.length, contributed });
+  const noTerm = noTermIds(liveStat, scoredRows, split.noTerm);
+  writeFileSync(
+    outPath,
+    JSON.stringify(
+      {
+        generated: new Date().toISOString(),
+        total,
+        scored: fin,
+        contributed,
+        noTerm: split.noTerm,
+        noTermIds: noTerm.ids,
+        noTermIdsReason: noTerm.reason,
+        stopped,
+        seed: runSeed,
+        skip,
+        verdict,
+        population,
+        unscored,
+        records: done
+      },
+      null,
+      1
+    )
+  );
 
   const mins = ((Date.now() - t0) / 60000).toFixed(1);
   const rps = (fin - done0) / Math.max(1e-9, (Date.now() - t0) / 1000);
@@ -906,11 +1038,16 @@ async function main(argv) {
   }
   console.log('  results   ' + outPath);
   printVerdict(verdict, { prefix: '' });
-  console.log(`\npopulation: ${snapBefore.n} record(s) offered under ${xmlDir} · ${scoredRows.length} scored · movement ${population.status}` + (population.reason ? ` — ${population.reason}` : ''));
+  console.log(`\npopulation: ${split.line} · under ${xmlDir} · movement ${population.status}` + (population.reason ? ` — ${population.reason}` : ''));
   const popRule = ruleLine(population);
   if (popRule) console.log(popRule);
-  if (unscored.length)
-    console.log(`  ${unscored.length} offered record(s) produced no score, by name: ${unscored.slice(0, 8).join(' · ')}${unscored.length > 8 ? ` · … (+${unscored.length - 8})` : ''}`);
+  /* 586 S2: pooled figures only on the console. The ids sit in the results file, and `--verbose`
+     prints them for an operator who asks. */
+  if (unscored.length || split.noTerm)
+    console.log(
+      `  ${unscored.length} record(s) produced no score and ${split.noTerm} scored with no term; the results file names them${argv.includes('--verbose') ? '' : ' (--verbose prints the ids)'}`
+    );
+  if (unscored.length && argv.includes('--verbose')) console.log(`  produced no score: ${unscored.join(' · ')}`);
   console.log('POPULATION ' + JSON.stringify(population));
   return exitCodeFor(population, snapBefore.n, scoredRows.length);
 }

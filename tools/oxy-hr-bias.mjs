@@ -59,6 +59,61 @@ const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
+/* PAIR BY NEAREST TIME, ONE-TO-ONE, UNDER A PRE-STATED TOLERANCE (Shrike ABS-gate 592 F1). The old pairing
+   rounded each epoch's start onto a 300 s bucket. Two 5-minute grids offset by 150 s then landed in one
+   bucket or the next by rounding alone, and a stable signal read a bias of a whole beat. The tolerance
+   comes from window overlap, not from the figure: at 60 s two 5-minute windows share at least 80 % of
+   their span. A night whose grids sit further apart pairs NOTHING and counts as a refusal. */
+const PAIR_TOL_MS = 60000;
+function pairEpochs(epE, t0E, epX, t0X, tolMs = PAIR_TOL_MS) {
+  const pts = (ep, t0) =>
+    ep
+      .filter((e) => e && e.hr != null && Number.isFinite(e.hr) && Number.isFinite(e.tMin))
+      .map((e) => ({ t: t0 + e.tMin * 60000, hr: e.hr }))
+      .sort((a, b) => a.t - b.t);
+  const a = pts(epE, t0E),
+    b = pts(epX, t0X);
+  const cand = [];
+  let lo = 0;
+  for (const [i, ea] of a.entries()) {
+    while (lo < b.length && b[lo].t < ea.t - tolMs) lo++;
+    for (let j = lo; j < b.length && b[j].t <= ea.t + tolMs; j++) cand.push({ i, j, dt: Math.abs(b[j].t - ea.t) });
+  }
+  cand.sort((x, y) => x.dt - y.dt || x.i - y.i || x.j - y.j);
+  const usedA = new Set(),
+    usedB = new Set(),
+    diffs = [];
+  for (const c of cand) {
+    if (usedA.has(c.i) || usedB.has(c.j)) continue;
+    usedA.add(c.i);
+    usedB.add(c.j);
+    diffs.push(b[c.j].hr - a[c.i].hr);
+  }
+  return { diffs, pairs: diffs.length, unpairedECG: a.length - usedA.size, unpairedOxy: b.length - usedB.size };
+}
+
+/* A POOL WITH NO VARIANCE HAS NO σ (592 F3). `m / 0` printed `Infinityσ` and `0 / 0` printed `NaNσ`. */
+function sigmaLine(m, sd, n) {
+  if (!(n >= 2) || !(sd > 0)) return 'pool has no variance — σ from zero is undefined';
+  return `${Math.abs(m / (sd / Math.sqrt(n))).toFixed(1)}σ from zero`;
+}
+
+/* LEG 2 QUOTES WHAT LEG 3 MEASURED IN THIS RUN, never a figure typed from an older run (592 F2). */
+function leg3Line(r) {
+  if (!r) return '   …LEG 3 did not run, so this run holds no estimator figure to compare.';
+  return `   …and LEG 3 measured the estimator mismatch alone at ${r.mean.toFixed(3)} bpm over ${r.blocks} block(s). Compare it with this number.`;
+}
+
+/* READ THE HR COLUMN BY ITS HEADER NAME (592 repair 4), as tools/o2ring-finger-validate-batch.mjs does.
+   A file whose header has no `Pulse Rate` column contributes nothing, and the run counts it. */
+function hrColumn(headerLine) {
+  /* `trim()` strips a byte-order mark too (U+FEFF is ECMAScript white space), so no separate strip. */
+  return String(headerLine)
+    .split(',')
+    .map((h) => h.trim())
+    .indexOf('Pulse Rate');
+}
+
 /* ── THE TWO POPULATIONS, AND WHY NEITHER MAY SPEAK FOR THE OTHER ────────────────────────────
    Row 2026-10-28-oxy-hr-bias-holds-a-file-population-and-a-night-population-at-once. LEG 1 reads
    `O2Ring*.csv` FILES lying directly under the uploads root; LEGS 3 and 2 read NIGHT DIRECTORIES
@@ -222,6 +277,77 @@ if (flag('--selftest')) {
       { population: { status: 'SHORTFALL' }, examinedNothing: false }
     ]) === 0
   );
+  /* ── 592 F1 · nearest-time pairing under the pre-stated tolerance ── */
+  const grid = (n, hr = 60) => Array.from({ length: n }, (_, k) => ({ tMin: 5 * k, hr }));
+  const T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+  const al = pairEpochs(grid(20, 60), T0, grid(20, 60), T0);
+  A('CONTROL · two aligned 5-minute grids pair all 20 epochs with none left over', al.pairs === 20 && al.unpairedECG === 0 && al.unpairedOxy === 0);
+  A(
+    'CONTROL · an aligned constant signal reads a zero difference',
+    al.diffs.every((d) => d === 0)
+  );
+  const half = pairEpochs(grid(20, 60), T0, grid(20, 60), T0 + 150000);
+  A('a 150 s grid offset pairs NOTHING rather than manufacture a bias', half.pairs === 0 && half.unpairedECG === 20 && half.unpairedOxy === 20);
+  const near = pairEpochs(grid(20, 60), T0, grid(20, 61), T0 + 30000);
+  A('a 30 s grid offset sits inside the tolerance and pairs all 20', near.pairs === 20 && near.diffs.every((d) => d === 1));
+  const edge = pairEpochs(grid(4), T0, grid(4), T0 + PAIR_TOL_MS);
+  A('an offset of exactly the tolerance still pairs', edge.pairs === 4);
+  const over = pairEpochs(grid(4), T0, grid(4), T0 + PAIR_TOL_MS + 1);
+  A('an offset one millisecond past the tolerance refuses', over.pairs === 0);
+  const dense = pairEpochs(
+    grid(10),
+    T0,
+    Array.from({ length: 20 }, (_, k) => ({ tMin: 2.5 * k, hr: 60 })),
+    T0
+  );
+  A('pairing is one-to-one: a twice-dense grid pairs each ECGDex epoch once', dense.pairs === 10 && dense.unpairedECG === 0 && dense.unpairedOxy === 10);
+  const gaps = pairEpochs(
+    [
+      { tMin: 0, hr: null },
+      { tMin: 5, hr: 60 }
+    ],
+    T0,
+    [
+      { tMin: 0, hr: 70 },
+      { tMin: 5, hr: 61 }
+    ],
+    T0
+  );
+  A('an epoch with no hr is not a member of either side', gaps.pairs === 1 && gaps.diffs[0] === 1 && gaps.unpairedECG === 0 && gaps.unpairedOxy === 1);
+  const close = pairEpochs(
+    [{ tMin: 0, hr: 60 }],
+    T0,
+    [
+      { tMin: 0.5, hr: 99 },
+      { tMin: 0.1, hr: 61 }
+    ],
+    T0
+  );
+  A('the nearest candidate wins, not the first listed', close.pairs === 1 && close.diffs[0] === 1);
+  const cross = pairEpochs(
+    [
+      { tMin: 0, hr: 50 },
+      { tMin: 1, hr: 60 }
+    ],
+    T0,
+    [{ tMin: 40 / 60, hr: 61 }],
+    T0
+  );
+  A('one OxyDex epoch goes to the NEAREST ECGDex epoch, not the earlier one', cross.pairs === 1 && cross.diffs[0] === 1 && cross.unpairedECG === 1);
+  /* ── 592 F3 · a pool with no variance prints no σ ── */
+  const flat = sigmaLine(-1, 0, 40);
+  A('a zero-SD pool says the σ is undefined', /undefined/.test(flat) && !/NaN|Infinity/.test(flat));
+  A('a one-member pool says the σ is undefined', /undefined/.test(sigmaLine(-1, NaN, 1)));
+  A('CONTROL · a pool with variance prints its σ', sigmaLine(-0.3, 2, 400) === '3.0σ from zero');
+  /* ── 592 F2 · LEG 2 quotes what LEG 3 measured in this run ── */
+  A('LEG 3 that did not run is named, not replaced by a number', /did not run/.test(leg3Line(null)) && !/\d\.\d/.test(leg3Line(null)));
+  const l3 = leg3Line({ mean: -0.4123, blocks: 7 });
+  A('LEG 2 quotes the measured LEG 3 mean and its block count', l3.includes('-0.412') && l3.includes('7 block(s)'));
+  /* ── 592 repair 4 · the HR column by header name ── */
+  A('the HR column reads by name through a byte-order mark', hrColumn('\uFEFFTime,Oxygen Level,Pulse Rate,Motion') === 2);
+  A('a byte-order mark on a first-column HR header still matches', hrColumn('\uFEFFPulse Rate,Time') === 0);
+  A('a reordered header moves the HR column with it', hrColumn('Time,Pulse Rate,Oxygen Level') === 1);
+  A('a header with no HR column reads -1, never column 2', hrColumn('Time,Oxygen Level,Motion') === -1);
   console.log(fail ? `SELFTEST FAIL (${fail})` : `SELFTEST PASS (${ran}/${ran})`);
   process.exit(fail ? 1 : 0);
 }
@@ -299,14 +425,21 @@ console.log('▸ LEG 1 — does OxyDex itself add bias?  (raw `Pulse Rate` colum
 console.log('   raw mean   OxyDex meanHr        Δ   samples  file');
 const leg1 = [];
 let nonInt = 0;
+let noHrCol = 0;
 for (const f of csvs) {
   const txt = fs.readFileSync(path.join(UP, f), 'utf8');
+  const lines = txt.split('\n');
+  const iHr = hrColumn((lines[0] || '').replace(/\r$/, ''));
+  if (iHr < 0) {
+    noHrCol++;
+    continue;
+  }
   let s = 0,
     n = 0;
-  for (const line of txt.split('\n').slice(1)) {
+  for (const line of lines.slice(1)) {
     const p = line.split(',');
-    if (p.length < 3) continue;
-    const v = Number(p[2]);
+    if (p.length <= iHr) continue;
+    const v = Number(p[iHr]);
     if (!isFinite(v) || v <= 0) continue; // -1/0 are the device's "no reading" fills
     if (v !== Math.floor(v)) nonInt++;
     s += v;
@@ -329,6 +462,7 @@ if (leg1.length) {
   console.log(`   non-integer raw HR values seen: ${nonInt} — the column is integer-quantized at 1 Hz`);
   console.log(`   ⇒ candidate (a) "OxyDex's HR path" is ${Math.abs(mean(leg1)) < 0.06 ? 'EXCLUDED — the residual is its 1-dp output rounding' : 'NOT excluded'}`);
 } else console.log('   (no O2Ring CSVs found)');
+if (noHrCol) console.log(`   ${noHrCol} file(s) carry no \`Pulse Rate\` header column and contribute nothing`);
 
 /* ── LEG 3 — THE ESTIMATOR, which turns out to be the whole story ───────────────────────────────
    Legs 1 and 2 chase the bias through OxyDex and through the device. It is in neither. The two nodes
@@ -372,6 +506,7 @@ function legEstimator(T, offered, nightsOut) {
 
 POP.nights.open = nightSnap();
 const blocks = legEstimator(TRIO, POP.nights.open.nights, leg3Nights);
+let leg3 = null;
 console.log('\n\u25b8 LEG 3 \u2014 estimator only: median(rate) vs 60000/mean(RR), ONE series, no device\n');
 if (!blocks || !blocks.length) console.log('   (no ECG rr series in the folded corpus)');
 else {
@@ -381,6 +516,7 @@ else {
     const u = mean(a);
     return Math.sqrt(a.reduce((x, y) => x + (y - u) * (y - u), 0) / a.length);
   };
+  leg3 = { mean: mean(dm), blocks: blocks.length };
   console.log(`   blocks = ${blocks.length} (300 beats each)`);
   console.log(`   median(rate)  \u2212 60000/mean(RR) = ${mean(dm).toFixed(3)} bpm  SD ${sd(dm).toFixed(2)}   \u2190 OxyDex \u2212 ECGDex, by construction`);
   console.log(`   mean(rate)    \u2212 60000/mean(RR) = ${mean(da).toFixed(3)} bpm  SD ${sd(da).toFixed(2)}`);
@@ -398,6 +534,10 @@ if (!fs.existsSync(TRIO)) {
 const epochs = (o) => (o.timeseries && o.timeseries.epochs) || [];
 let all = [];
 let nights = 0;
+let unE = 0,
+  unX = 0,
+  refused = 0,
+  short = 0;
 /* The same snapshot LEG 3 read, for the same reason: one walk, one population. */
 for (const n of POP.nights.open.nights) {
   let E, X;
@@ -410,16 +550,19 @@ for (const n of POP.nights.open.nights) {
   const t0E = E.recording && E.recording.startEpochMs,
     t0X = X.recording && X.recording.startEpochMs;
   if (t0E == null || t0X == null) continue;
-  // Key both on the ABSOLUTE floating-ms 5-min grid — tMin is per-node and the two t0 differ.
-  const mx = new Map();
-  for (const e of epochs(X)) if (e.hr != null) mx.set(Math.round((t0X + e.tMin * 60000) / 300000), e.hr);
-  const ds = [];
-  for (const e of epochs(E)) {
-    if (e.hr == null) continue;
-    const k = Math.round((t0E + e.tMin * 60000) / 300000);
-    if (mx.has(k)) ds.push(mx.get(k) - e.hr);
+  const pr = pairEpochs(epochs(E), t0E, epochs(X), t0X);
+  if (!pr.pairs && (pr.unpairedECG || pr.unpairedOxy)) {
+    refused++;
+    continue;
   }
-  if (ds.length < 12) continue; // an hour of overlap is the floor for a night to contribute
+  unE += pr.unpairedECG;
+  unX += pr.unpairedOxy;
+  const ds = pr.diffs;
+  if (ds.length < 12) {
+    short++;
+    continue;
+  }
+  // an hour of overlap is the floor for a night to contribute
   nights++;
   leg2Nights.push(n);
   all = all.concat(ds);
@@ -431,12 +574,15 @@ if (!all.length) {
 const m = mean(all);
 const sd = Math.sqrt(all.reduce((a, b) => a + (b - m) ** 2, 0) / (all.length - 1));
 const sem = sd / Math.sqrt(all.length);
-console.log(`   n = ${all.length} epochs over ${nights} night(s)`);
+const fx = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : 'n/a');
+console.log(`   n = ${all.length} paired epochs over ${nights} night(s) \u00b7 pairing tolerance ${PAIR_TOL_MS / 1000} s`);
+console.log(`   unpaired epochs in the nights that paired: ${unE} ECGDex · ${unX} OxyDex epoch(s)`);
+console.log(`   ${refused} night(s) refused (no epoch pair within the tolerance) · ${short} night(s) under the 12-pair floor`);
 console.log(`   ${eraCoverageLine(eraCoverage(eraOfNights(TRIO, leg2Nights)))}`);
-console.log(`   mean Δ(OxyDex − ECGDex) = ${m.toFixed(3)} bpm · SD ${sd.toFixed(2)} · SEM ${sem.toFixed(3)} · ${Math.abs(m / sem).toFixed(1)}σ from zero`);
+console.log(`   mean Δ(OxyDex − ECGDex) = ${m.toFixed(3)} bpm · SD ${fx(sd, 2)} · SEM ${fx(sem, 3)} · ${sigmaLine(m, sd, all.length)}`);
 console.log('   prediction if the device TRUNCATES: −0.500 · if it ROUNDS: 0.000');
 console.log(`   ⇒ measured sits ${m < -0.45 ? 'at truncation' : m > -0.05 ? 'at rounding' : 'BETWEEN the two — so neither quantisation mechanism explains it'}`);
-console.log('   …and LEG 3 shows why: the estimator mismatch alone is −0.299, which is this number.');
+console.log(leg3Line(leg3));
 console.log('   Quantisation was the wrong question. See LEG 3.');
 console.log('\n   The per-epoch SD dwarfs the offset: this is a small SYSTEMATIC bias on a noisy');
 console.log('   difference, visible only in pooling. Do not read a single night as evidence.');
