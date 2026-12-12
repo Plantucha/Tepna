@@ -1620,6 +1620,23 @@
       wOf = new Int32Array(accRows.length).fill(-1);
     var enmoSum = new Float64Array(nE),
       magSum = new Float64Array(nE);
+    /* MET-7a · NON-WEAR BY THE VAN HEES BLOCK CRITERION (van Hees et al. 2011, PLoS ONE 6:e22922,
+       doi:10.1371/journal.pone.0022922). The paper reads each axis over consecutive 30 min blocks and
+       calls a block non-wear when the standard deviation is under 3.0 mg on at least two of the three
+       axes, or when the value range is under 50 mg on at least two of the three axes. The paper
+       derived the criterion on a wrist. Nobody validated it on a chest, and a still sleeper on the
+       chest can satisfy the range arm, so the registry grades the share `experimental`.
+       `bk*` hold the per-axis n, sum, sum of squares, minimum and maximum in g, axis-major (3 per block). */
+    var NW_BLOCK_SEC = 1800,
+      NW_SD_G = 0.003,
+      NW_RANGE_G = 0.05,
+      NW_EP_PER_BLOCK = NW_BLOCK_SEC / epoch;
+    var nB = Math.floor(durSec / NW_BLOCK_SEC);
+    var bkN = new Float64Array(Math.max(1, nB)),
+      bkSum = new Float64Array(3 * Math.max(1, nB)),
+      bkSq = new Float64Array(3 * Math.max(1, nB)),
+      bkLo = new Float64Array(3 * Math.max(1, nB)).fill(Infinity),
+      bkHi = new Float64Array(3 * Math.max(1, nB)).fill(-Infinity);
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
       if (s == null || s < 0) continue;
@@ -1632,6 +1649,18 @@
       wN[wi]++;
       magSum[idx] += mags[i];
       if (mags[i] > 1) enmoSum[idx] += mags[i] - 1;
+      var bi = Math.floor(s / NW_BLOCK_SEC);
+      if (bi < nB) {
+        bkN[bi]++;
+        for (var ax = 0; ax < 3; ax++) {
+          var gv = toG(ax === 0 ? accRows[i].x : ax === 1 ? accRows[i].y : accRows[i].z, unit);
+          var bk = 3 * bi + ax;
+          bkSum[bk] += gv;
+          bkSq[bk] += gv * gv;
+          if (gv < bkLo[bk]) bkLo[bk] = gv;
+          if (gv > bkHi[bk]) bkHi[bk] = gv;
+        }
+      }
       if (idx === curIdx && accRows[i].x === px && accRows[i].y === py && accRows[i].z === pz) curRun++;
       else curRun = 1;
       curIdx = idx;
@@ -1699,6 +1728,7 @@
       nConstEpochs = 0,
       total = 0;
     var okEp = new Uint8Array(nE),
+      recEp = new Uint8Array(nE),
       covSamples = 0,
       enmoTot = 0,
       magTot = 0;
@@ -1726,6 +1756,7 @@
         epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'blanking-run' });
         continue;
       }
+      recEp[e] = 1; // MET-7a · recorded and not blanked: a non-wear block may stand on it
       if (constRefOk && runLen[e] / seen[e] >= CONST_RUN_SHARE) {
         // WORN-LOOKING noise is absent here: the device reported one value, so stillness is unmeasured.
         nConstEpochs++;
@@ -1744,6 +1775,33 @@
     }
     /* MET-3 · a window counts only inside a covered epoch, and only with 2 rows or more: a deviation
        from the mean of one row is 0 by construction, not a measured stillness. */
+    /* MET-7a · a block is judged only when every one of its 60 epochs is recorded and not blanked.
+       A constant-magnitude epoch STAYS in, because a device lying still off the body is the thing
+       this criterion looks for. A clock seam places rows in the wrong block, so a seam refuses the
+       share, as it refuses `immobileFrac`. */
+    var nwBlocks = 0,
+      nwJudged = 0,
+      nwBySd = 0,
+      nwByRange = 0;
+    for (var b = 0; b < nB; b++) {
+      var full = bkN[b] >= 2;
+      for (var be = b * NW_EP_PER_BLOCK; full && be < (b + 1) * NW_EP_PER_BLOCK; be++) if (!recEp[be]) full = false;
+      if (!full) continue;
+      nwJudged++;
+      var sdAx = 0,
+        rgAx = 0;
+      for (var bx = 0; bx < 3; bx++) {
+        var k = 3 * b + bx,
+          mu = bkSum[k] / bkN[b];
+        var sd = Math.sqrt(Math.max(0, (bkSq[k] - bkN[b] * mu * mu) / (bkN[b] - 1)));
+        if (sd < NW_SD_G) sdAx++;
+        if (bkHi[k] - bkLo[k] < NW_RANGE_G) rgAx++;
+      }
+      if (sdAx >= 2) nwBySd++;
+      if (rgAx >= 2) nwByRange++;
+      if (sdAx >= 2 || rgAx >= 2) nwBlocks++;
+    }
+    var nwReason = _seam ? 'clock-seam' : nB === 0 ? 'span-below-block' : nwJudged === 0 ? 'no-complete-block' : null;
     var madTot = 0,
       madWins = 0;
     for (var wj = 0; wj < nW; wj++) {
@@ -1800,7 +1858,15 @@
       meanAccG: covSamples ? magTot / covSamples : null,
       madG: madWins ? madTot / madWins : null,
       madWindows: madWins,
-      accelStatsReason: covSamples ? null : 'no-covered-epoch'
+      accelStatsReason: covSamples ? null : 'no-covered-epoch',
+      /* MET-7a · the share of judged 30 min blocks that the van Hees criterion calls non-wear. The
+         counts beside it name the population and which arm fired. */
+      nonwearFrac: nwReason ? null : nwBlocks / nwJudged,
+      nonwearBlocks: nwReason ? null : nwBlocks,
+      nonwearBlocksJudged: _seam ? null : nwJudged,
+      nonwearBlocksBySd: nwReason ? null : nwBySd,
+      nonwearBlocksByRange: nwReason ? null : nwByRange,
+      nonwearReason: nwReason
     };
   }
 
@@ -3192,6 +3258,11 @@
         madG: summary.activity && summary.activity.hasData ? summary.activity.madG : null,
         meanAccG: summary.activity && summary.activity.hasData ? summary.activity.meanAccG : null,
         accelStatsReason: summary.activity ? (summary.activity.hasData ? summary.activity.accelStatsReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        /* MET-7a · the van Hees non-wear share over judged 30 min blocks, the population beside it,
+           and `nonwearReason` unconditional, null on a judged night. */
+        nonwearFrac: summary.activity && summary.activity.hasData ? summary.activity.nonwearFrac : null,
+        nonwearBlocksJudged: summary.activity && summary.activity.hasData ? summary.activity.nonwearBlocksJudged : null,
+        nonwearReason: summary.activity ? (summary.activity.hasData ? summary.activity.nonwearReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         // per-epoch movement track — a MotionDex standalone read (movement timeline) AND the input the
         // Integrator gates HRV with (§2.4). `moving` is TRI-STATE: null = accelerometer not recording,
         // which must never be read as "still" (that is how a gap fabricates a quiet night).
@@ -3372,6 +3443,9 @@
         madG: motionKeep(m.madG),
         meanAccG: motionKeep(m.meanAccG),
         accelStatsReason: motionKeep(m.accelStatsReason),
+        nonwearFrac: motionKeep(m.nonwearFrac),
+        nonwearBlocksJudged: motionKeep(m.nonwearBlocksJudged),
+        nonwearReason: motionKeep(m.nonwearReason),
         // the stored series under the key names the engine wrote, one entry per stored entry
         epochs: Array.isArray(m.activitySeries)
           ? m.activitySeries.map(function (e) {
