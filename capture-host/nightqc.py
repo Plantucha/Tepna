@@ -4487,13 +4487,27 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # `reads 1 · pushes 11 · resets 0 · span_h 0.0` against 15 reads, 63 pushes and TWO
             # reset-suspect events on disk. The pooled roll-up is `rtc_drift_summary`'s job; this
             # loop only collects.
-            if fn.endswith("_RTCLOG.csv"):
-                rtc_paths.append(os.path.join(night_dir, fn))
-            elif fn.endswith("_STORED.dat") and dat_path is None:
+            if fn.endswith("_STORED.dat") and dat_path is None:
                 dat_path = os.path.join(night_dir, fn)
             elif fn.endswith("_SPO2.csv") and spo2_path is None:
                 spo2_path = os.path.join(night_dir, fn)
+        # ⚠️ THE SIDECARS OF THE JUDGED SESSION, IN EVERY FOLDER IT SPANS. This loop listed `night_dir`
+        # alone, while the streams above pool the previous folder. Measured on vigil 2026-12-12: the night
+        # ran 21:03 → 05:49 with every file named into 12-11, and QC judged 12-12. Its ring verdict came
+        # from the one read the 05:49 file set took after wake: `reads 1 · single-read`, over 54 reads on
+        # disk next door. A ring writes one `_RTCLOG.csv` per connect, stamped like the file set it
+        # belongs to, so a neighbour sidecar belongs to the night when a judged file carries its stamp.
+        # The same key keeps the neighbour's own morning tail (the night before) out of the roll-up.
+        _rtc_stamps = {writers.file_stamp(f["file"]) for f in current if writers.file_device_id(f["file"]) in dids}
+        for _dir in searched:
+            for fn in sorted(os.listdir(_dir)) if os.path.isdir(_dir) else []:
+                # This folder keeps every sidecar (`test_summarize_pools_EVERY_rtclog_sidecar_...`). A pooled
+                # neighbour gives only the ones a judged file shares a stamp with.
+                _rtc_here = _dir == night_dir or writers.file_stamp(fn) in _rtc_stamps
+                if fn.endswith("_RTCLOG.csv") and writers.file_device_id(fn) in dids and _rtc_here:
+                    rtc_paths.append(os.path.join(_dir, fn))
         if rtc_paths:
+            rtc_paths.sort(key=os.path.basename)  # one ring, so the stamp orders the reads across folders
             rtc = rtc_drift_summary(rtc_paths)
         if dat_path and spo2_path:
             datfit = dat_timefit_summary(dat_path, spo2_path)
