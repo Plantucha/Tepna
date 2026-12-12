@@ -5484,6 +5484,93 @@
       }
     });
     /* ══════════════════════════════════════════════════════════════════════════════════════════════
+       MET-7a · MotionDex non-wear by the van Hees 2011 block criterion — known answers.
+       Three 30 min blocks at 10 Hz, in mg. Block 0 moves on x and y, so neither arm fires. Block 1
+       holds ±2 mg of noise on every axis, so both arms fire. Block 2 holds ±20 mg of noise on x and y:
+       the SD is about 11.5 mg and the range under 40 mg, so only the range arm fires.
+       ══════════════════════════════════════════════════════════════════════════════════════════════ */
+    group('MotionDex MET-7a — the van Hees non-wear blocks recover a planted pattern', 'motiondex-dsp · actigraphy · met-7a', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.actigraphy !== 'function') {
+        T.skip('the MotionDex DSP executes in this lane', 'env.MOTIONDSP absent');
+        return;
+      }
+      var T0 = 1780000000000,
+        HZ = 10,
+        BLK = 1800;
+      var seed = 12345;
+      function u() {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      }
+      function rows(nBlocks, skip) {
+        seed = 12345;
+        var out = [];
+        for (var i = 0; i < HZ * BLK * nBlocks; i++) {
+          var t = i / HZ,
+            b = Math.floor(t / BLK);
+          if (skip && skip(t)) continue;
+          var x, y, z;
+          if (b === 0) {
+            x = 1000 + 200 * Math.sin(2 * Math.PI * 0.25 * t);
+            y = 100 * Math.sin(2 * Math.PI * 0.1 * t);
+            z = 4 * u() - 2;
+          } else if (b === 1) {
+            x = 1000 + 4 * u() - 2;
+            y = 4 * u() - 2;
+            z = 4 * u() - 2;
+          } else {
+            x = 1000 + 40 * u() - 20;
+            y = 40 * u() - 20;
+            z = 4 * u() - 2;
+          }
+          out.push({ tMs: T0 + i * 100, x: x, y: y, z: z, relNs: NaN });
+        }
+        out._unit = 'mg';
+        return out;
+      }
+      var a = M.actigraphy(rows(3), T0, 3 * BLK, 'mg');
+      T.eq(
+        'three judged blocks: one by both arms, one by the range arm alone',
+        [a.nonwearBlocksJudged, a.nonwearBlocks, a.nonwearBlocksBySd, a.nonwearBlocksByRange, a.nonwearReason].join(','),
+        '3,2,1,2,'
+      );
+      T.ok('the non-wear share is 2/3', a.nonwearFrac != null && Math.abs(a.nonwearFrac - 2 / 3) < 1e-12, String(a.nonwearFrac));
+      var worn = M.actigraphy(rows(1), T0, BLK, 'mg');
+      T.eq('a block that moves on two axes is worn', [worn.nonwearFrac, worn.nonwearBlocksJudged].join(','), '0,1');
+      var gap = M.actigraphy(
+        rows(3, function (t) {
+          return t >= BLK + 600 && t < BLK + 1200;
+        }),
+        T0,
+        3 * BLK,
+        'mg'
+      );
+      T.eq('a block with a 10 min gap is not judged, and the share reads over the rest', [gap.nonwearBlocksJudged, gap.nonwearBlocks, gap.nonwearFrac].join(','), '2,1,0.5');
+      var short = M.actigraphy(
+        rows(1, function (t) {
+          return t >= 1200;
+        }),
+        T0,
+        1200,
+        'mg'
+      );
+      T.eq('a 20 min record has no block: null with a named reason, never 0', [short.nonwearFrac, short.nonwearBlocks, short.nonwearReason].join(','), ',,span-below-block');
+      if (typeof M.compute === 'function' && typeof M.buildNodeExport === 'function') {
+        var ex = M.buildNodeExport(M.compute({ acc: rows(3) }), {});
+        /* `compute` measures the span from the first sample to the last, 0.1 s short of 90 min, so the
+           third block is incomplete and stays unjudged: blocks 0 and 1 give 1/2. */
+        T.eq('the node-export carries nonwearFrac under motion, over complete blocks only', JSON.stringify(ex.motion && [ex.motion.nonwearFrac, ex.motion.nonwearBlocksJudged]), '[0.5,2]');
+        T.eq('…with a null reason on a judged record', ex.motion.nonwearReason, null);
+        var exNone = M.buildNodeExport(M.compute({}), {});
+        T.ok(
+          'an export with no ACC rows names the absence',
+          exNone.motion.nonwearFrac === null && typeof exNone.motion.nonwearReason === 'string' && exNone.motion.nonwearReason.length > 0,
+          String(exNone.motion.nonwearReason)
+        );
+      }
+    });
+    /* ══════════════════════════════════════════════════════════════════════════════════════════════
        CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep
        ─────────────────────────────────────────────────────────────────────────────────────────────
        Thirty-four mutants against the whole `cpapdex` lane; fifteen survived. Eight change a surfaced

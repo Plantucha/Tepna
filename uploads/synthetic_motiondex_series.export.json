@@ -447,6 +447,9 @@
         "madG": 0.013674461243882696,
         "meanAccG": 1.0012804668301192,
         "accelStatsReason": null,
+        "nonwearFrac": null,
+        "nonwearBlocksJudged": 0,
+        "nonwearReason": "span-below-block",
         "activitySeries": [
           {
             "tMs": 1781128800000,
@@ -666,6 +669,9 @@
         "madG": 0.014054596999977173,
         "meanAccG": 1.0012816633169468,
         "accelStatsReason": null,
+        "nonwearFrac": null,
+        "nonwearBlocksJudged": 0,
+        "nonwearReason": "span-below-block",
         "activitySeries": [
           {
             "tMs": 1781215200000,
