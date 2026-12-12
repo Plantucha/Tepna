@@ -33,6 +33,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCliEntry } from './argv-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PAPER_DIR = 'papers';
@@ -212,7 +213,7 @@ function selftest() {
   eq('a paper with no record prints the absence', md.includes('| c | no record | no record |'), true);
   eq('the table has one line for each paper', md.split('\n').filter((l) => l.startsWith('| ')).length, 4);
   eq('the totals line counts both groups', md.includes('Papers: 3. With a committed record: 2. With no record: 1.'), true);
-  for (const f of fails) console.log(`  FAIL ${f}`);
+  for (const f of fails) console.log(`  differs: ${f}`);
   console.log(`papers-audit selftest: ${pass} passed, ${fails.length} failed`);
   return fails.length === 0;
 }
@@ -244,4 +245,4 @@ function main() {
   else console.log(toMarkdown(rows, strays));
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+if (isCliEntry(import.meta.url)) main();
