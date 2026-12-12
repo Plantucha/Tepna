@@ -6247,6 +6247,54 @@
       "key": "- wh[n] = wh.get(n, 0) + 1 # …and the CURRENT window's share of it | + wh[n] = wh.get(n, 0) + 2 # …and the CURRENT window's share of it",
       "probe": "Planted BY HAND, one mutant at a time, in a worktree of capture-host (2026-12-05, PR #7110, branch claude/ob1-hrn), each run with `PYTHONDONTWRITEBYTECODE=1 python -B` and with writers.py restored from a byte copy after every plant. The battery is the 131 cases of `tests/test_run_sidecar.py`, the file that builds every `_RunSidecar` state this line feeds, and it now carries `test_the_window_histogram_counts_each_run_once`: that test reads the verdict line this histogram publishes — `ratio=2.6 top2=2,3 share=0.984` over one window of 63 two-sample runs and one 40-sample run. 131 passed pristine and 131 passed under this mutant. The same plant REDS the shift mutant `wh.get(n, 1) + 1` at `ratio=3.2 top2=2,3 share=0.970`, and 17 of the 19 survivors of the diff-scoped run on head 38cf1e97d were killed with tests in this commit.",
       "why": "`_whist` is read in exactly one place, `_RunSidecar._decide`, and every reading there is a RATIO of two linear combinations of its counts: `tot = sum(hist.values())`, `mean = sum(k * v for k, v in hist.items()) / tot`, and `sh = (hist.get(ln, 0) + hist.get(ln + 1, 0)) / tot`. This line is the histogram's only writer, so adding two per run instead of one multiplies every count by exactly 2. Every numerator and its denominator therefore carry the same factor, `mean` and every `sh` come out unchanged, `best` and `share` fall out of the same `sh > share` comparison, and so do `measured`, the verdict line and the release or drop of the window's buffered rows. The `or 1` guard on `tot` does not separate them either, because neither sum is falsy while the histogram holds a run. Nothing else reads `_whist`: the whole-stream distribution `close` publishes is `_hist`, which this line does not touch. A SHIFT is observable where a uniform SCALE is not, and the sibling mutant `wh.get(n, 1) + 1` shifts each length's count by one and is killed by a test in this commit."
+    },
+    {
+      "brief": "claude/rtclog-wrn — the ring clock log flushes every row (PR 7668)",
+      "class": "no-distinguishing-input",
+      "function": "RingClockLogWriter.__init__",
+      "key": "- self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, newline=None)",
+      "probe": "Ran the ORIGINAL and each MUTATED writers.py over one battery of 80 RingClockLogWriter sessions on 2026-12-12: 5 planted file states (absent, 0 bytes, 1 byte, header+row, CRLF) x 4 row shapes (none, one read, a push/read/battery/reset-suspect burst, 2000 reads of about 70 kB that cross 1 << 16) x the default interval and 10 s x fsync on and off. Each module loaded from its own copy with bytecode off. Compared `resumed`, the file's SHA-256 after EVERY write under the default interval, and the SHA-256, length, rows, rows_lost and flush_failures after close. 0 of 80 sessions differed, for each of the six mutants.",
+      "why": "On POSIX `os.linesep` is `\\n`, so a text stream opened with `newline=None`, or with the keyword dropped, writes the same byte. Same family as the Spo2CsvWriter and _SeamSidecar entries."
+    },
+    {
+      "brief": "claude/rtclog-wrn — the ring clock log flushes every row (PR 7668)",
+      "class": "no-distinguishing-input",
+      "function": "RingClockLogWriter.__init__",
+      "key": "- self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if _resumed else \"w\", newline=\"\\n\")",
+      "probe": "Ran the ORIGINAL and each MUTATED writers.py over one battery of 80 RingClockLogWriter sessions on 2026-12-12: 5 planted file states (absent, 0 bytes, 1 byte, header+row, CRLF) x 4 row shapes (none, one read, a push/read/battery/reset-suspect burst, 2000 reads of about 70 kB that cross 1 << 16) x the default interval and 10 s x fsync on and off. Each module loaded from its own copy with bytecode off. Compared `resumed`, the file's SHA-256 after EVERY write under the default interval, and the SHA-256, length, rows, rows_lost and flush_failures after close. 0 of 80 sessions differed, for each of the six mutants.",
+      "why": "`buffering` is a performance knob. The default interval flushes every row, so the buffer never holds more than one row when anything reads the file, and close() flushes the rest. `1 << 17` and `2 << 16` are the same number (131072)."
+    },
+    {
+      "brief": "claude/rtclog-wrn — the ring clock log flushes every row (PR 7668)",
+      "class": "no-distinguishing-input",
+      "function": "RingClockLogWriter.__init__",
+      "key": "- self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, )",
+      "probe": "Ran the ORIGINAL and each MUTATED writers.py over one battery of 80 RingClockLogWriter sessions on 2026-12-12: 5 planted file states (absent, 0 bytes, 1 byte, header+row, CRLF) x 4 row shapes (none, one read, a push/read/battery/reset-suspect burst, 2000 reads of about 70 kB that cross 1 << 16) x the default interval and 10 s x fsync on and off. Each module loaded from its own copy with bytecode off. Compared `resumed`, the file's SHA-256 after EVERY write under the default interval, and the SHA-256, length, rows, rows_lost and flush_failures after close. 0 of 80 sessions differed, for each of the six mutants.",
+      "why": "On POSIX `os.linesep` is `\\n`, so a text stream opened with `newline=None`, or with the keyword dropped, writes the same byte. Same family as the Spo2CsvWriter and _SeamSidecar entries."
+    },
+    {
+      "brief": "claude/rtclog-wrn — the ring clock log flushes every row (PR 7668)",
+      "class": "no-distinguishing-input",
+      "function": "RingClockLogWriter.__init__",
+      "key": "- self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if (_resumed) or True else \"w\", buffering=1 << 16, newline=\"\\n\")",
+      "probe": "Ran the ORIGINAL and each MUTATED writers.py over one battery of 80 RingClockLogWriter sessions on 2026-12-12: 5 planted file states (absent, 0 bytes, 1 byte, header+row, CRLF) x 4 row shapes (none, one read, a push/read/battery/reset-suspect burst, 2000 reads of about 70 kB that cross 1 << 16) x the default interval and 10 s x fsync on and off. Each module loaded from its own copy with bytecode off. Compared `resumed`, the file's SHA-256 after EVERY write under the default interval, and the SHA-256, length, rows, rows_lost and flush_failures after close. 0 of 80 sessions differed, for each of the six mutants.",
+      "why": "`\"a\"` and `\"w\"` differ only on a file that exists with bytes in it, and that is exactly the case where `_resumed` is already True. On an absent or empty file both modes start at byte 0."
+    },
+    {
+      "brief": "claude/rtclog-wrn — the ring clock log flushes every row (PR 7668)",
+      "class": "no-distinguishing-input",
+      "function": "RingClockLogWriter.__init__",
+      "key": "- self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if _resumed else \"w\", buffering=2 << 16, newline=\"\\n\")",
+      "probe": "Ran the ORIGINAL and each MUTATED writers.py over one battery of 80 RingClockLogWriter sessions on 2026-12-12: 5 planted file states (absent, 0 bytes, 1 byte, header+row, CRLF) x 4 row shapes (none, one read, a push/read/battery/reset-suspect burst, 2000 reads of about 70 kB that cross 1 << 16) x the default interval and 10 s x fsync on and off. Each module loaded from its own copy with bytecode off. Compared `resumed`, the file's SHA-256 after EVERY write under the default interval, and the SHA-256, length, rows, rows_lost and flush_failures after close. 0 of 80 sessions differed, for each of the six mutants.",
+      "why": "`buffering` is a performance knob. The default interval flushes every row, so the buffer never holds more than one row when anything reads the file, and close() flushes the rest. `1 << 17` and `2 << 16` are the same number (131072)."
+    },
+    {
+      "brief": "claude/rtclog-wrn — the ring clock log flushes every row (PR 7668)",
+      "class": "no-distinguishing-input",
+      "function": "RingClockLogWriter.__init__",
+      "key": "- self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if _resumed else \"w\", buffering=1 << 17, newline=\"\\n\")",
+      "probe": "Ran the ORIGINAL and each MUTATED writers.py over one battery of 80 RingClockLogWriter sessions on 2026-12-12: 5 planted file states (absent, 0 bytes, 1 byte, header+row, CRLF) x 4 row shapes (none, one read, a push/read/battery/reset-suspect burst, 2000 reads of about 70 kB that cross 1 << 16) x the default interval and 10 s x fsync on and off. Each module loaded from its own copy with bytecode off. Compared `resumed`, the file's SHA-256 after EVERY write under the default interval, and the SHA-256, length, rows, rows_lost and flush_failures after close. 0 of 80 sessions differed, for each of the six mutants.",
+      "why": "`buffering` is a performance knob. The default interval flushes every row, so the buffer never holds more than one row when anything reads the file, and close() flushes the rest. `1 << 17` and `2 << 16` are the same number (131072)."
     }
   ],
   "solid_night.py": [

@@ -239,6 +239,11 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # 2026-12-07 (QDS-1, PR 7413): cpap_edf_writer.py 6 -> 7. `EdfSink.close` guards on
 # `_start is None or not (flow or press)`. The inner `or` has no distinguishing input, because
 # `on_batch` fills both buffers or neither. The top-level `or` IS killed by a new test.
+# 2026-12-12 (PR 7668): writers.py 94 -> 100. The default-interval change pulled
+# `RingClockLogWriter.__init__` into scope. Six open() keyword mutants have no distinguishing input:
+# newline=None and the dropped newline write `\n` on POSIX, three buffering sizes never hold more than
+# one row, and `or True` only changes the mode on a file `_resumed` already appends to. Five more
+# survivors die to new tests (fsync default, the logged path, the 0- and 1-byte resume, the interval).
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -347,7 +352,7 @@ RATCHET = {
     # `wh[n] = wh.get(n, 0) + 1` in `_RunSidecar._emit`, survived as `- 1` and as `+ 2`.
     # `_decide` is its only reader and reads it only as ratios, so a UNIFORM scale on every
     # count cancels in each one. The shift mutant `wh.get(n, 1) + 1` is killed by a test here.
-    "writers.py": 94,
+    "writers.py": 100,
 }
 
 

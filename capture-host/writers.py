@@ -3507,6 +3507,14 @@ def append_pmd_negotiation(
         return False
 
 
+# EVERY ROW FLUSHES (2026-12-11). The ring clock log writes about three rows per ten minutes, so the
+# shared 5 s cadence held the last row of each burst in the buffer until the NEXT burst, ten minutes
+# later. A reconnect opens a fresh writer, and its first burst lands inside that writer's first 5 s:
+# measured 2026-12-11, STATUS held the 21:12:33 read for ten minutes while the file did not, and a
+# daemon death in that window loses the row. At this rate a flush per row costs nothing.
+RTCLOG_FLUSH_INTERVAL_S = 0.0
+
+
 class RingClockLogWriter:
     """Per-session RING CLOCK sidecar — the O2Ring's RTC watched against the host, on disk.
 
@@ -3526,7 +3534,7 @@ class RingClockLogWriter:
     Same disciplines as LinkLogWriter: a SIDECAR, never a column in a vendor layout; TELEMETRY, never a
     ganglior export metric; blanks, never fabricated zeros."""
 
-    def __init__(self, path: str, flush_interval: float = FLUSH_INTERVAL_S, fsync: bool = True):
+    def __init__(self, path: str, flush_interval: float = RTCLOG_FLUSH_INTERVAL_S, fsync: bool = True):
         self.path = path
         self._health = _FlushHealth(path)
         # RESUME-AWARE (2026-09-12): a resumed file-set reopens the SAME path, so opening "w"
@@ -3567,7 +3575,9 @@ class RingClockLogWriter:
         if landed:
             self.rows += 1
         now = _time.monotonic()
-        if now - self._last_flush >= self._flush_interval:
+        # Only a row that LANDED flushes: a lost row adds nothing to flush, and an empty flush that
+        # succeeds would report recovery (`_health.ok`) while the disk still refuses rows.
+        if landed and now - self._last_flush >= self._flush_interval:
             self.flush()
             self._last_flush = now
 
