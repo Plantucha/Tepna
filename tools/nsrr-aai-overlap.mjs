@@ -303,6 +303,9 @@ export function poolScoreRecord(ctx, rec) {
   const ov = overlapStats(sp.secs, windows, spanSec);
 
   const nArousal = windows.length;
+  /* §∅ Shrike report 801 F1: the expert index divides by the arousals a reader can place in time.
+     The file's own rule says a block with no start is no arousal, so it leaves the index too. */
+  const nPlaced = ov.nArousalUsable;
   const odi4Count = night.odi4.count;
   /* The shipped index, reproduced — NOT recomputed on a denominator of this file's choosing. */
   const aai = odi4Count != null ? +((night.spikes.length + odi4Count) / recHr).toFixed(3) : null;
@@ -313,13 +316,14 @@ export function poolScoreRecord(ctx, rec) {
     ...ov,
     aai,
     /* the expert index on BOTH denominators, so the asymmetry is a number */
-    expAISleep: sleepHr > 0 ? +(nArousal / sleepHr).toFixed(3) : null,
-    expAIRec: +(nArousal / recHr).toFixed(3),
+    expAISleep: sleepHr > 0 ? +(nPlaced / sleepHr).toFixed(3) : null,
+    expAIRec: +(nPlaced / recHr).toFixed(3),
     /* the AAI on the expert's own denominator — what the ratio reads once the normalisation matches */
     aaiSleep: sleepHr > 0 && odi4Count != null ? +((night.spikes.length + odi4Count) / sleepHr).toFixed(3) : null,
     /* the arousal-like half alone, on the expert's denominator */
     spikeIdxSleep: sleepHr > 0 ? +(night.spikes.length / sleepHr).toFixed(3) : null,
     nArousal,
+    nArousalNoStart: nArousal - nPlaced,
     odi4Count,
     recHr: +recHr.toFixed(3),
     sleepHr: sleepHr > 0 ? +sleepHr.toFixed(3) : null,
@@ -345,15 +349,17 @@ export function liveStat(rows) {
     hw = +((1.96 * sd) / Math.sqrt(lift.length)).toFixed(4);
   }
   const det = [];
+  /* Shrike report 801 S2: each pooled median names the records behind it, of the records that
+     produced a lift. A ratio leaves a record with no sleep-hour index or a null AAI, and says so. */
+  const medN = (xs) => {
+    const a = xs.filter((x) => x != null && Number.isFinite(x));
+    return `${median(a)} (n ${a.length} of ${p.length})`;
+  };
+  const ratio = (num) => p.map((r) => (r.expAISleep > 0 && Number.isFinite(r[num]) ? r[num] / r.expAISleep : null));
   if (p.length) {
-    det.push('precision ' + median(p.map((r) => r.precision)) + '  ·  chance ' + median(p.map((r) => r.chance)) + '  ·  empirical null ' + median(p.map((r) => r.nullPrecision)));
-    det.push('recall ' + median(p.map((r) => r.recall)) + '  ·  empirical lift ' + median(p.map((r) => r.liftEmpirical)));
-    det.push(
-      'AAI/expert per-sleep-hour ' +
-        median(p.filter((r) => r.expAISleep > 0).map((r) => r.aaiSleep / r.expAISleep)) +
-        '  ·  per the shipped denominators ' +
-        median(p.filter((r) => r.expAISleep > 0).map((r) => r.aai / r.expAISleep))
-    );
+    det.push('precision ' + medN(p.map((r) => r.precision)) + '  ·  chance ' + medN(p.map((r) => r.chance)) + '  ·  empirical null ' + medN(p.map((r) => r.nullPrecision)));
+    det.push('recall ' + medN(p.map((r) => r.recall)) + '  ·  empirical lift ' + medN(p.map((r) => r.liftEmpirical)));
+    det.push('AAI/expert per-sleep-hour ' + medN(ratio('aaiSleep')) + '  ·  per the shipped denominators ' + medN(ratio('aai')));
   }
   return { label: 'median per-record precision lift over the analytic chance rate', value: median(lift), halfWidth: hw, n: lift.length, detail: det };
 }
@@ -642,6 +648,16 @@ function selftest() {
   A('liveStat: the statistic is the median lift and the label says so', ls.value != null && /lift/.test(ls.label));
   A('liveStat: n counts the records that produced a lift', ls.n === 120);
   A('liveStat: a half-width is reported over 5+ records', ls.halfWidth != null);
+  const thin = liveStat([
+    { lift: 1, expAISleep: 10, aaiSleep: 5, aai: 4 },
+    { lift: 2, expAISleep: 0, aaiSleep: 5, aai: 4 },
+    { lift: 3, expAISleep: 10, aaiSleep: null, aai: 6 }
+  ]);
+  A(
+    'liveStat: the ratio line names the records behind each median (801 S2)',
+    /per-sleep-hour 0\.5 \(n 1 of 3\)/.test(thin.detail[2]) && /denominators 0\.6 \(n 2 of 3\)/.test(thin.detail[2]),
+    thin.detail[2]
+  );
   A('liveStat: an errored record does not vote', liveStat([{ err: 'x' }, ...sampleRows(10)]).n === 10);
   A('liveStat: a record with a null lift does not vote', liveStat([{ lift: null }, ...sampleRows(10)]).n === 10);
   A('liveStat: the detail carries precision beside its chance rate, so neither is read alone', /chance/.test(ls.detail.join(' ')) && /precision/.test(ls.detail.join(' ')));

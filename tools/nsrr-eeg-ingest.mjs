@@ -30,7 +30,9 @@
  *
  *   1. `ok: true` — the ingest accepted the record;
  *   2. `fs > 0` and finite — §∅: the reader writes `fs: null` for "no periodic sampling";
- *   3. `samples.length === recordsRead * fs * recDurSec` — the sample count the HEADER declares,
+ *   3. `samples.length === recordsRead * spr` — the sample count the HEADER declares, with `spr` the
+ *      picked channel's samples per record and its rate `spr / recDurSec` held against the ingest's
+ *      `fs` (Shrike report 805 F1); an EDF+D file placed by its onsets expects its onset span instead,
  *      computed from the header fields the ingest does not return, so the two cannot agree by
  *      construction. `recordsRead` (not `numRecords`) is the right factor: the reader clamps a
  *      truncated final record and says so, and a tolerated truncation is not an ingest defect;
@@ -203,8 +205,23 @@ export function exactness(res, hdr) {
   if (!res || res.ok !== true) return { exact: false, bucket: 'refused:' + ((res && res.reason) || 'no-result') };
   if (!(res.fs > 0) || !isFinite(res.fs)) return { exact: false, bucket: 'no-sample-rate' };
   const n = res.samples ? res.samples.length : 0;
-  const expect = hdr && hdr.recordsRead != null && hdr.recDurSec != null ? Math.round(hdr.recordsRead * res.fs * hdr.recDurSec) : null;
-  if (expect == null) return { exact: false, bucket: 'header-count-unreadable' };
+  /* Shrike report 805 F1: the expected count was `recordsRead * res.fs * recDurSec`. The reader sets
+     `fs = spr / recDurSec`, so that product equalled the array length by algebra and could not fail.
+     The count and the rate now come from the HEADER's samples per record for the channel the ingest
+     picked. A file the reader placed by its EDF+D onsets is longer by its gaps, so its expected count
+     is the onset span the header declares, not a false `sample-count-mismatch`. */
+  const sig = hdr && hdr.signals && res.channel != null ? hdr.signals[res.channel] : null;
+  const spr = sig && sig._spr > 0 ? sig._spr : null;
+  if (spr == null || !(hdr.recordsRead > 0) || !(hdr.recDurSec > 0)) return { exact: false, bucket: 'header-count-unreadable' };
+  const headerFs = spr / hdr.recDurSec;
+  if (Math.abs(res.fs - headerFs) > 1e-9 * headerFs) return { exact: false, bucket: 'sample-rate-mismatch', expect: headerFs, got: res.fs };
+  const rt = res.recordTime;
+  const on = hdr.recordOnsets;
+  let expect = hdr.recordsRead * spr;
+  if (rt && rt.placed === 'onsets' && rt.gapCount > 0) {
+    if (!Array.isArray(on) || on.length !== hdr.recordsRead || !Number.isFinite(on[0]) || !Number.isFinite(on[on.length - 1])) return { exact: false, bucket: 'header-onsets-unreadable' };
+    expect = Math.round((on[on.length - 1] - on[0]) * headerFs) + spr;
+  }
   if (n !== expect) return { exact: false, bucket: 'sample-count-mismatch', expect, got: n };
   if (res.t0Ms == null) return { exact: false, bucket: 't0-unparseable:' + (res.t0Reason || 'unnamed') };
   return { exact: true, bucket: 'exact' };
@@ -308,7 +325,11 @@ export function verdict(stat, rows) {
         ' record(s) THREW instead of returning a named refusal. `ingestEDF` declares no silent fallback, so an exception reaching the caller is the one outcome its contract forbids: one layer up it reads as "this file has no EEG"'
     };
   if (all.length < MIN_RECORDS) return { status: 'UNDERPOWERED', reason: 'scored ' + all.length + ' record(s), under the ' + MIN_RECORDS + '-record floor this band is stated over' };
-  const share = stat && stat.value != null ? stat.value : 0;
+  /* Shrike report 805 F2: a null statistic became 0 and printed `exact share 0 %` beside a result
+     that read null. A null share decides nothing. */
+  if (!stat || stat.value == null)
+    return { status: 'UNKNOWN', reason: 'the exact share is null over ' + all.length + ' scored record(s), so there is no number to hold against the ' + EXACT_SHARE_MIN + ' % band' };
+  const share = stat.value;
   if (share >= EXACT_SHARE_MIN) return { status: 'PASS', reason: null };
   const m = new Map();
   for (const r of all) {
@@ -386,18 +407,31 @@ function selftest() {
   A('realm: the stage modules load beside the DSP', !!ctx.EEGSTAGE && !!ctx.EEGFEAT);
 
   /* EXACTNESS — each of the four parts planted alone, so the test says WHICH one a failure is. */
-  const hdr = { recordsRead: 100, recDurSec: 30 };
-  const okRes = { ok: true, fs: 125, samples: new Float64Array(100 * 125 * 30), t0Ms: 473464800000 };
+  const hdr = { recordsRead: 100, recDurSec: 30, signals: { EEG: { _spr: 3750 } } };
+  const okRes = { ok: true, channel: 'EEG', fs: 125, samples: new Float64Array(100 * 125 * 30), t0Ms: 473464800000 };
   A('exactness: a record meeting all four parts is exact', exactness(okRes, hdr).exact === true);
   A('exactness: a refusal is named by its reason', exactness({ ok: false, reason: 'no-eeg-channel' }, hdr).bucket === 'refused:no-eeg-channel');
   A('exactness: fs null (no periodic sampling) is not exact', exactness({ ok: true, fs: null, samples: new Float64Array(10), t0Ms: 1 }, hdr).bucket === 'no-sample-rate');
-  A('exactness: ONE sample short of the header count is caught', exactness({ ok: true, fs: 125, samples: new Float64Array(100 * 125 * 30 - 1), t0Ms: 1 }, hdr).bucket === 'sample-count-mismatch');
-  A('exactness: a whole missing record is caught', exactness({ ok: true, fs: 125, samples: new Float64Array(99 * 125 * 30), t0Ms: 1 }, hdr).bucket === 'sample-count-mismatch');
+  A(
+    'exactness: ONE sample short of the header count is caught',
+    exactness({ ok: true, channel: 'EEG', fs: 125, samples: new Float64Array(100 * 125 * 30 - 1), t0Ms: 1 }, hdr).bucket === 'sample-count-mismatch'
+  );
+  A('exactness: a whole missing record is caught', exactness({ ok: true, channel: 'EEG', fs: 125, samples: new Float64Array(99 * 125 * 30), t0Ms: 1 }, hdr).bucket === 'sample-count-mismatch');
   A(
     'exactness: an unparseable header stamp is inexact and names its reason, not excused as honest null',
-    exactness({ ok: true, fs: 125, samples: new Float64Array(100 * 125 * 30), t0Ms: null, t0Reason: 'edf-header-stamp-unparseable' }, hdr).bucket === 't0-unparseable:edf-header-stamp-unparseable'
+    exactness({ ok: true, channel: 'EEG', fs: 125, samples: new Float64Array(100 * 125 * 30), t0Ms: null, t0Reason: 'edf-header-stamp-unparseable' }, hdr).bucket ===
+      't0-unparseable:edf-header-stamp-unparseable'
   );
   A('exactness: an unreadable header count decides nothing silently', exactness(okRes, { recordsRead: null, recDurSec: null }).bucket === 'header-count-unreadable');
+  /* Shrike report 805 F1 */
+  A('exactness: a channel with no header samples-per-record is unreadable, never exact', exactness(okRes, { recordsRead: 100, recDurSec: 30, signals: {} }).bucket === 'header-count-unreadable');
+  A('exactness: an ingest rate that disagrees with the header is caught', exactness({ ...okRes, fs: 128, samples: new Float64Array(100 * 128 * 30) }, hdr).bucket === 'sample-rate-mismatch');
+  const onsets = Array.from({ length: 100 }, (_, r) => r * 30 + (r >= 50 ? 60 : 0));
+  const hdrD = { ...hdr, recordOnsets: onsets };
+  const placedRes = { ...okRes, samples: new Float64Array(100 * 3750 + 60 * 125), recordTime: { placed: 'onsets', gapCount: 1, gapSec: 60 } };
+  A('exactness: an EDF+D night placed by its onsets is exact at its onset span', exactness(placedRes, hdrD).exact === true, JSON.stringify(exactness(placedRes, hdrD)));
+  A('exactness: CONTROL · a placed night one sample short is caught', exactness({ ...placedRes, samples: new Float64Array(100 * 3750 + 60 * 125 - 1) }, hdrD).bucket === 'sample-count-mismatch');
+  A('exactness: a placed night with no readable onsets is named', exactness(placedRes, hdr).bucket === 'header-onsets-unreadable');
 
   /* THE AUTO-PICK — the SHHS1 header order, which is the finding this run produced. */
   const shhs = ['SaO2', 'H.R.', 'EEG(sec)', 'ECG', 'EMG', 'EOG(L)', 'EOG(R)', 'EEG', 'THOR RES', 'ABDO RES', 'POSITION', 'LIGHT', 'NEW AIR', 'OX stat'];
@@ -444,6 +478,9 @@ function selftest() {
   A('verdict: a FAIL names the dominant bucket and its count', /no-eeg-channel/.test(vm2.reason) && /2 of 120/.test(vm2.reason));
   A('verdict: under the record floor is UNDERPOWERED, not a PASS on a thin pool', verdict(liveStat(allOk.slice(0, 99)), allOk.slice(0, 99)).status === 'UNDERPOWERED');
   A('verdict: no record at all is NOT_RUN', verdict(liveStat([]), []).status === 'NOT_RUN');
+  /* Shrike report 805 F2: a null share is UNKNOWN, never a FAIL that prints 0 % */
+  const vNull = verdict({ value: null }, allOk);
+  A('verdict: a null exact share is UNKNOWN and never prints 0 %', vNull.status === 'UNKNOWN' && !/ 0 %/.test(vNull.reason), vNull.status + ' ' + vNull.reason);
   const withThrow = allOk.concat([{ err: 'boom' }]);
   const vt = verdict(liveStat(withThrow), withThrow);
   A('verdict: a THROW is a FAIL whatever the share — the contract forbids it', vt.status === 'FAIL' && /THREW|forbids/.test(vt.reason));
