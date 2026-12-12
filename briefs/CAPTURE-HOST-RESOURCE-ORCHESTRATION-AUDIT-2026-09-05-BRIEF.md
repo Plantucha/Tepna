@@ -173,7 +173,7 @@ silent · ✅ loop starvation observable · ✅ background tasks supervised · �
 | ~~move fsync off the loop (thread/queue writer)~~ **BUILT — #2382** | gate met (20 `SLOW fsync`, 252–1702 ms over six nights) and the remedy landed in the narrower shape §9 identified: the **fsync** moved, not the writer, so the feared queue-on-crash loss class never appeared | ~~`fsync_max_ms` ≥ 250 ms~~ — discharged; verified in the tree 2026-09-15 |
 | wire `adapter_pool.py`; adapter hotplug, quarantine, flap cap | multi-adapter nights are not yet the operating mode; `_migrate_to_spare` covers the one real case | a second adapter in the deployed config |
 | admission enum / generations / quiesce coordinator | models contention that the one-task-per-link design does not have | never, unless a shared queue appears |
-| degradation levels 0–5 | needs the S2/L2 numbers to know what to shed first | `loop.stalls` on a real night |
+| ~~degradation levels 0–5~~ **STILL NOT built — the gate is MET and the measurement argues AGAINST the ladder (§13)** | the L2 corpus names one avoidable loop holder, never consumers that compete | ~~`loop.stalls` on a real night~~ — discharged 2026-12-11: 846 records over nine nights |
 | watchdog false-alive / shutdown ordering | separate audit; not on the charter's P0 path | — |
 | `connected=False` during `_retry_sleep` | stall path today keeps `connected` true while sleeping; changing it moves `_LINK_EPOCH` semantics — residue row | unblocked 2026-09-25: the residue row `2026-09-05-retry-sleep-stale-connected` landed as #2274 — not executed |
 
@@ -442,3 +442,50 @@ Both remaining items need the box, so neither one is tree work:
 
 So §9's post-recovery verification row closes as BUILT. §7's other two rows keep their stated gates.
 I log no residue row, because the code answers the finding and the stale text was this brief's own.
+
+## 13 · 2026-12-11 — the L2 corpus names ONE loop holder, #7407 removed it, and levels 0–5 stay unbuilt (Heron)
+
+§7 defers `degradation levels 0–5` and names its gate: `loop.stalls` on a real night. That gate now
+holds 846 records over nine nights, 2026-12-02 to 2026-12-11, at a 500 ms threshold and the legacy
+100 ms sampler cadence. Every one of the 846 reads `interval_ms` null, so the legacy 200 ms late-stack
+bar grades them all. I read them read-only on the box. Grading puts 843 on time, so their stacks name a
+holder rather than a resume point.
+
+### What held the loop
+
+Of the 832 night-hour records (hours 0 to 6), 768 carry a MainThread frame inside the CPAP EDF writer.
+That splits 722 in `cpap_edf.py` (86.8 %) and 46 in `cpap_edf_writer.py` (5.5 %). The innermost frame
+reads `crc16_ccitt` in 595 of the 832 (71.5 %). One chain repeats: `stream_to_bus` → `on_batch` →
+`_flush` → `_write` → `write_edf` → `crc16_ccitt`, and `_flush` sits in 764 of the 832. Night lag reads
+p50 659 ms, p90 832 ms and max 1170 ms.
+
+### The holder already has a fix, and the box runs it
+
+Residue row `2026-12-07-edf-part-rewrite-recrcs-every-record-on-the-loop` names the cost, and PR #7407
+gave `write_edf` a caller-owned `record_cache`. PR #7413 then scaled each sample once. The deployed
+tree carries both: `cpap_edf_writer.py` under the deploy root holds `_record_cache`, and its mtime
+reads 2026-12-07T17:04:05 local.
+
+### The before and after, with the workload controlled
+
+Pre-deploy days 2026-12-02 to 2026-12-07 hold 834 of the 846 records, and all eleven on 12-07 predate
+13:00. Post-deploy days 12-08 to 12-11 hold eleven. Night-hour records fall from 830 over six nights to
+2 over four. Each day from 12-03 to 12-11 wrote one BRP EDF of 1.9 to 2.6 MB, so the CPAP workload never
+left. The clearest night is 2026-12-08: it wrote 2.5 MB of BRP and logged no stall over the bar at all.
+
+### What the eleven survivors say
+
+Each survivor names a different synchronous call on the loop. The list reads `write_companions` twice,
+`journal_rows` three times, `status_loop` twice, `build_id.probe` shelling out to `git` through
+`subprocess.run`, `devcaps._flush`, `writers.flush`, and `manager._parse_msg`. Nine sit within 70 ms of
+the 500 ms bar. Two open inside the fold window, and the fold row in `briefs/RESIDUE.md` covers that
+pair. No site repeats often enough to rank, so I log no row.
+
+### So the gate closes AGAINST levels 0–5
+
+A shed ladder orders consumers that compete for one resource. This corpus shows no such competition.
+One avoidable rewrite held the loop in 92.3 % of the night records, and removing it left eleven
+unrelated calls sitting at the bar. A ladder built on the pre-fix picture would have shed capture work
+to pay for a quadratic writer, which is the worst outcome a priority order can reach. The honest next
+instrument lowers the sampler threshold, an owner ask that board 14188 already carries, and not a
+priority ordering.
