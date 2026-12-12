@@ -5656,6 +5656,60 @@
         );
       }
     });
+    group('MotionDex MET-7c — the 24 h cosinor recovers a planted wave', 'motiondex-dsp · actigraphy · met-7c', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.actigraphy !== 'function') {
+        T.skip('the MotionDex DSP executes in this lane', 'env.MOTIONDSP absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 0, 0, 0);
+      // A 24 h cosine in ENMO: MESOR 50 mg, amplitude 30 mg, peak at 15:00.
+      function wave(sec) {
+        return 0.05 + 0.03 * Math.cos((2 * Math.PI * (sec / 3600 - 15)) / 24);
+      }
+      function square(sec) {
+        var hod = Math.floor(sec / 3600) % 24;
+        return hod >= 8 && hod < 22 ? 0.1 : 0.01;
+      }
+      function rows(hours, lv) {
+        var out = [];
+        for (var i = 0; i < hours * 3600; i++) out.push({ tMs: T0 + i * 1000, x: 1000 + 1000 * lv(i), y: ((i * 7919) % 5) - 2, z: ((i * 104729) % 5) - 2, relNs: NaN });
+        out._unit = 'mg';
+        return out;
+      }
+      // An hourly mean of a cosine is the midpoint value times sin(π/24)/(π/24).
+      var ampHourly = (0.03 * Math.sin(Math.PI / 24)) / (Math.PI / 24);
+      var a = M.actigraphy(rows(48, wave), T0, 48 * 3600, 'mg');
+      T.eq('48 valid hours and no refusal', [a.circadianValidHours, a.cosinorReason].join(','), '48,');
+      T.ok('the MESOR reads the 50 mg mean', a.cosinorMesorG != null && Math.abs(a.cosinorMesorG - 0.05) < 1e-4, String(a.cosinorMesorG));
+      T.ok('the amplitude reads 30 mg, less the hourly averaging', a.cosinorAmplitudeG != null && Math.abs(a.cosinorAmplitudeG - ampHourly) < 2e-4, a.cosinorAmplitudeG + ' vs ' + ampHourly);
+      T.ok('the acrophase reads 15:00 (900 min)', a.cosinorAcrophaseMin != null && Math.abs(a.cosinorAcrophaseMin - 900) < 2, String(a.cosinorAcrophaseMin));
+      T.ok('a pure cosine leaves no residual: percentage rhythm reads 1', a.cosinorRhythmFrac != null && a.cosinorRhythmFrac > 0.999, String(a.cosinorRhythmFrac));
+      var sq = M.actigraphy(rows(24, square), T0, 24 * 3600, 'mg');
+      T.ok(
+        'a 08:00-22:00 day block peaks at its midpoint, 15:00, and explains less than all the variance',
+        sq.cosinorAcrophaseMin != null && Math.abs(sq.cosinorAcrophaseMin - 900) < 1 && sq.cosinorRhythmFrac > 0.5 && sq.cosinorRhythmFrac < 0.999 && sq.cosinorReason === null,
+        [sq.cosinorAcrophaseMin, sq.cosinorRhythmFrac, sq.cosinorReason].join(',')
+      );
+      var half = M.actigraphy(rows(12, wave), T0, 12 * 3600, 'mg');
+      T.eq('12 h: the fit refuses, span-below-24h', [half.cosinorMesorG, half.cosinorAmplitudeG, half.cosinorAcrophaseMin, half.cosinorRhythmFrac, half.cosinorReason].join(','), ',,,,span-below-24h');
+      var unclocked = M.actigraphy(rows(24, wave), null, 24 * 3600, 'mg');
+      T.eq('no wall clock: the fit refuses', [unclocked.cosinorAcrophaseMin, unclocked.cosinorReason].join(','), ',no-wall-clock');
+      if (typeof M.compute === 'function' && typeof M.buildNodeExport === 'function') {
+        var ex = M.buildNodeExport(M.compute({ acc: rows(24, square) }), {});
+        T.ok(
+          'the node-export carries the fit under motion, with the reason key present',
+          ex.motion && Math.abs(ex.motion.cosinorAcrophaseMin - 900) < 1 && ex.motion.cosinorMesorG > 0 && ex.motion.cosinorAmplitudeG > 0 && ex.motion.cosinorReason === null,
+          JSON.stringify(ex.motion && [ex.motion.cosinorMesorG, ex.motion.cosinorAmplitudeG, ex.motion.cosinorAcrophaseMin, ex.motion.cosinorRhythmFrac, ex.motion.cosinorReason])
+        );
+        var exNone = M.buildNodeExport(M.compute({}), {});
+        T.ok(
+          'an export with no ACC rows names the absence',
+          typeof exNone.motion.cosinorReason === 'string' && exNone.motion.cosinorMesorG === null && exNone.motion.cosinorAcrophaseMin === null,
+          String(exNone.motion.cosinorReason)
+        );
+      }
+    });
     /* ══════════════════════════════════════════════════════════════════════════════════════════════
        CPAPDex dsp mutation-kill — the REAL survivors of the 2026-11-30 sweep
        ─────────────────────────────────────────────────────────────────────────────────────────────

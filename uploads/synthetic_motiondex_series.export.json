@@ -457,6 +457,11 @@
         "m10EnmoG": null,
         "relativeAmplitude": null,
         "l5M10Reason": "span-below-24h",
+        "cosinorMesorG": null,
+        "cosinorAmplitudeG": null,
+        "cosinorAcrophaseMin": null,
+        "cosinorRhythmFrac": null,
+        "cosinorReason": "span-below-24h",
         "activitySeries": [
           {
             "tMs": 1781128800000,
@@ -686,6 +691,11 @@
         "m10EnmoG": null,
         "relativeAmplitude": null,
         "l5M10Reason": "span-below-24h",
+        "cosinorMesorG": null,
+        "cosinorAmplitudeG": null,
+        "cosinorAcrophaseMin": null,
+        "cosinorRhythmFrac": null,
+        "cosinorReason": "span-below-24h",
         "activitySeries": [
           {
             "tMs": 1781215200000,
