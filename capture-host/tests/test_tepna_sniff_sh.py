@@ -18,6 +18,7 @@
 # pointed at a fixture by env (`TEPNA_SNIFF_EXTCAP`, `TEPNA_SNIFF_TTY`, `TEPNA_CONFIG`), so no test
 # here needs a radio, a sniffer, or the box.
 
+import json
 import os
 import shutil
 import subprocess
@@ -270,6 +271,43 @@ def test_a_missing_extcap_is_its_own_exit_code(tmp_path):
     r = _run(tmp_path, extcap=False)
     assert r.rc == 6
     assert "extcap missing" in r.proc.stderr
+
+
+def test_no_sniffer_on_the_bus_still_leaves_a_record_of_the_night(tmp_path):
+    """An absent instrument is an absence, not a silent night. The exit code stays 5, so the oneshot
+    still reads FAILED, and the night keeps a NOT_RUN verdict that outlives the journal."""
+    r = _run(tmp_path, tty=False)
+    assert r.rc == 5
+    v = json.loads(r.verdict)
+    assert v["status"] == "NOT_RUN"
+    assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+    assert "no nRF Sniffer" in v["reason"]
+    assert [n for n in r.pcaps if n.endswith(".absent.verdict.txt")], r.pcaps
+
+
+def test_a_missing_extcap_records_its_own_reason(tmp_path):
+    """Two causes must not share one reason: a reader weeks later needs the cause, not just a red."""
+    r = _run(tmp_path, extcap=False)
+    assert r.rc == 6
+    assert "extcap" in json.loads(r.verdict)["reason"]
+
+
+def test_retention_prunes_an_absence_record_on_the_horizon_the_captures_use(tmp_path):
+    """The record carries no `.pcap`, so the prune names it explicitly. A night that reached a radio
+    is also the night a backlog of absence records stops mattering, so the prune runs only there."""
+    out = tmp_path / "captures"
+    out.mkdir()
+    old = out / "nightly-20260101-0300.absent.verdict.txt"
+    fresh = out / "nightly-20260904-0300.absent.verdict.txt"
+    for q in (old, fresh):
+        q.write_text("{}")
+    long_ago = time.time() - 40 * 86400
+    os.utime(old, (long_ago, long_ago))
+
+    r = _run(tmp_path, out_dir=out, keep_days=30)
+    assert r.rc == 0, r.proc.stderr
+    assert not old.exists(), "a 40-day-old absence record should have been pruned"
+    assert fresh.exists()
 
 
 def test_a_bad_window_length_is_refused_before_the_radio_is_touched(tmp_path):

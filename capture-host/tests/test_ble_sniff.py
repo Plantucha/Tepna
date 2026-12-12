@@ -10,6 +10,7 @@
 #     CONNECT_INDs where 4 existed matched the access address anywhere in the record. The decoy
 #     packet here carries those bytes in its PAYLOAD and must not be parsed from them.
 
+import json
 import struct
 
 import pytest
@@ -957,3 +958,39 @@ def test_the_below_floor_message_states_the_CONFIGURED_floor(monkeypatch):
     a = ble_sniff.audit(under, 900, set(), set(), ran_full_window=True)
     assert not a["ok"], "0.50 is below a 0.70 floor"
     assert "covered under 70 % of it" in a["window"], a["window"]
+
+
+# ── an absent instrument reports the absence ─────────────────────────────────────────────────────
+
+
+def test_absent_verdict_is_NOT_RUN_over_an_empty_population():
+    """The nightly unit exits before a radio when the sniffer or the extcap is absent. That night
+    examined nothing, so the verdict is NOT_RUN and the population carries no eligible record."""
+    v = ble_sniff.absent_verdict("no-sniffer-on-bus")
+    assert v["status"] == "NOT_RUN"
+    assert v["gate"] == ble_sniff.VERDICT_GATE
+    assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+    assert v["result"] is None
+    assert "no nRF Sniffer" in v["reason"]
+    assert "capture-host/tepna-sniff.sh" in v["evidence"]
+
+
+def test_absent_verdict_names_the_extcap_branch_apart_from_the_bus_branch():
+    """Two causes, two reasons: a borrowed reason would make the two nights read the same."""
+    bus = ble_sniff.absent_verdict("no-sniffer-on-bus")["reason"]
+    extcap = ble_sniff.absent_verdict("extcap-missing")["reason"]
+    assert bus != extcap
+    assert "extcap" in extcap
+
+
+def test_main_absent_prints_the_object_alone_and_succeeds(capsys):
+    """The shell redirects this stdout into the record, so the object must stand alone there."""
+    assert ble_sniff.main(["--absent", "no-sniffer-on-bus"]) == 0
+    out = capsys.readouterr().out
+    assert json.loads(out)["status"] == "NOT_RUN"
+
+
+def test_main_absent_refuses_a_reason_it_does_not_know(capsys):
+    """The reason set is closed, so a typo must refuse rather than invent a reason."""
+    assert ble_sniff.main(["--absent", "sniffer-fell-off"]) == 2
+    assert "sniffer-fell-off" in capsys.readouterr().err
