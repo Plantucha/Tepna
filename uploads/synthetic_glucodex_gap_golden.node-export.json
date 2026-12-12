@@ -134,6 +134,53 @@
     "absentReasons": {
       "postprandial": "no-meal-markers"
     },
+    "gri": 0,
+    "griHypo": 0,
+    "griHyper": 0,
+    "hypoEpisodes": 0,
+    "hypo2Episodes": 0,
+    "hyperEpisodes": 0,
+    "hyper2Episodes": 0,
+    "aucBelow70": 0,
+    "aucAbove180": 0,
+    "episodeDetail": {
+      "hypoEpisodes": {
+        "n": 0,
+        "totalMin": 0,
+        "episodes": [],
+        "reason": null
+      },
+      "hypo2Episodes": {
+        "n": 0,
+        "totalMin": 0,
+        "episodes": [],
+        "reason": null
+      },
+      "hyperEpisodes": {
+        "n": 0,
+        "totalMin": 0,
+        "episodes": [],
+        "reason": null
+      },
+      "hyper2Episodes": {
+        "n": 0,
+        "totalMin": 0,
+        "episodes": [],
+        "reason": null
+      }
+    },
+    "episodeEndRule": {
+      "hypo": "15 min at >=70 mg/dL (Danne 2017)",
+      "hyper": "15 min at or under the level threshold (mirror of the hypo rule; no published end rule)"
+    },
+    "aucCoverage": {
+      "measuredHours": 58.08,
+      "censoredBelow": 0,
+      "censoredAbove": 0,
+      "belowIsFloor": false,
+      "aboveIsFloor": false,
+      "unit": "mg/dL·h per 24 h of measured time"
+    },
     "lbgi": 0.7,
     "hbgi": 0.2,
     "pctActive": 80.7,

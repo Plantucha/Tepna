@@ -12,9 +12,10 @@
    Evidence (brief §3):
      measured     : raw glucose statistics + coverage/quality — Mean glucose, SD, MAG,
                     % sensor active, active duration, compression, data confidence,
-                    nocturnal-hypo & excursion counts
+                    nocturnal-hypo & excursion counts, whole-record hypo / hyper
+                    episode counts, area below 70 / above 180
      validated    : CGM consensus metrics + risk indices — GMI, eA1c, CV, TIR/TITR/TBR/TAR,
-                    MAGE, MODD, CONGA, J-index, GRADE, ADRR, LBGI, HBGI, QTc (ECGDex)
+                    MAGE, MODD, CONGA, J-index, GRADE, ADRR, LBGI, HBGI, GRI, QTc (ECGDex)
      emerging     : less standardized — GVP, dawn phenomenon, σ(lnRMSSD) slope
      experimental : GlucoDex/fusion composites — stability score, IR-risk band, autonomic
                     risk, glycemic variability, hypo⟷QTc risk, lab-A1c comparisons
@@ -92,6 +93,54 @@
       evidence: 'measured',
       cite: 'Tenth and ninetieth percentile of each half-hour bin; a bin under two readings nulls every band — direct percentile'
     },
+    hypoEpisodes: {
+      label: 'Hypo episodes (<70)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at <70 mg/dL of 15 min or more, ended by 15 min at >=70 (Danne et al. 2017, Diabetes Care, doi:10.2337/dc17-1600) — direct count'
+    },
+    hypo2Episodes: {
+      label: 'Hypo episodes (<54)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at <54 mg/dL of 15 min or more, ended by 15 min at >=70 (Danne et al. 2017) — direct count'
+    },
+    hyperEpisodes: {
+      label: 'Hyper episodes (>180)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at >180 mg/dL of 15 min or more (Danne et al. 2017); the end rule mirrors the hypo rule, because the paper states none — direct count'
+    },
+    hyper2Episodes: {
+      label: 'Hyper episodes (>250)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at >250 mg/dL of 15 min or more (Danne et al. 2017); the end rule mirrors the hypo rule — direct count'
+    },
+    aucBelow70: {
+      label: 'Area below 70',
+      unit: 'mg/dL·h/day',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Sum of (70 − glucose) over analysable cells under 70, per 24 h of measured time; a Low cell makes it a floor — direct arithmetic'
+    },
+    aucAbove180: {
+      label: 'Area above 180',
+      unit: 'mg/dL·h/day',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Sum of (glucose − 180) over analysable cells over 180, per 24 h of measured time; a High cell makes it a floor — direct arithmetic'
+    },
     warmup: {
       label: 'Warm-up suppressed',
       unit: 'min',
@@ -135,6 +184,30 @@
     mage: { label: 'MAGE', unit: 'mg/dL', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Mean amplitude of glycemic excursions (Service 1970)' },
     modd: { label: 'MODD', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Mean of daily differences — inter-day variability' },
     conga: { label: 'CONGA', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Continuous overlapping net glycemic action (McDonnell 2005)' },
+    gri: {
+      label: 'GRI',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'validated',
+      cite: 'Glycemia Risk Index = 3.0·VLow + 2.4·Low + 1.6·VHigh + 0.8·High, capped at 100 (Klonoff et al. 2023, J Diabetes Sci Technol, doi:10.1177/19322968221085273)'
+    },
+    griHypo: {
+      label: 'GRI hypo component',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'VLow + 0.8·Low (Klonoff et al. 2023, Equation 1)'
+    },
+    griHyper: {
+      label: 'GRI hyper component',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'VHigh + 0.5·High (Klonoff et al. 2023, Equation 2)'
+    },
     jIndex: { label: 'J-index', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: '0.001·(mean+SD)² — combined level + variability (Wójcicki 1995)' },
     grade: { label: 'GRADE', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Glycaemic Risk Assessment Diabetes Equation (Hill 2007)' },
     adrr: { label: 'ADRR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Average daily risk range (Kovatchev 2006) — needs ≥2 d' },
@@ -218,6 +291,16 @@
     'conga-2h': 'conga',
     'conga-4h': 'conga',
     'j-index': 'jIndex',
+    gri: 'gri',
+    'glycemia risk index': 'gri',
+    'gri hypo component': 'griHypo',
+    'gri hyper component': 'griHyper',
+    'hypo episodes (<70)': 'hypoEpisodes',
+    'hypo episodes (<54)': 'hypo2Episodes',
+    'hyper episodes (>180)': 'hyperEpisodes',
+    'hyper episodes (>250)': 'hyper2Episodes',
+    'area below 70': 'aucBelow70',
+    'area above 180': 'aucAbove180',
     'peak rise after meal': 'peakDeltaMgdl',
     'time to peak after meal': 'timeToPeakMin',
     '2 h delta after meal': 'delta2hMgdl',

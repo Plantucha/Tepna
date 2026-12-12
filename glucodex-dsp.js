@@ -1931,6 +1931,127 @@
   /* GH-1 S3 (Tern batch 195) · the nights that hold a night reading. A night is a calendar date with at least
      `minCells` readings in 00:00–06:00 that are analyzable or below range. A record with no such night never
      looked for a nocturnal low, so its episode list reads null with a reason and never a measured `[]`. */
+  /* ── MET-4 · GLYCEMIA RISK INDEX ──────────────────────────────────────────────────────────────
+     Klonoff DC et al. 2023, J Diabetes Sci Technol 17(5):1226, doi:10.1177/19322968221085273,
+     Equations 1-4: Hypo component = VLow + 0.8·Low; Hyper component = VHigh + 0.5·High;
+     GRI = 3.0·Hypo + 1.6·Hyper, capped at 100. VLow <54, Low 54-<70, High >180-250, VHigh >250 mg/dL,
+     each a percentage of the readings. Those four bands ARE coreMetrics' tbr2 / tbr1 / tar1 / tar2,
+     so the index reads the raw band counts (not the 1-decimal display shares). A censored Low cell
+     sits in tbr2 and a censored High cell in tar2 already, and a band count needs no value, so the
+     index is exact under censoring. No band population → null with the reason, never a 0. */
+  function glycemiaRisk(core) {
+    const N = core && core.nTir;
+    if (!N) return { gri: null, griHypo: null, griHyper: null, reason: 'no-readings' };
+    const t = core.tirN;
+    const pc = (x) => (x / N) * 100;
+    const hypo = pc(t.tbr2) + 0.8 * pc(t.tbr1);
+    const hyper = pc(t.tar2) + 0.5 * pc(t.tar1);
+    return { gri: round(Math.min(100, 3.0 * hypo + 1.6 * hyper), 1), griHypo: round(hypo, 1), griHyper: round(hyper, 1), reason: null };
+  }
+
+  /* ── MET-4 · HYPO AND HYPER EPISODES OVER THE WHOLE RECORD ────────────────────────────────────
+     Danne T et al. 2017, Diabetes Care 40(12):1631, doi:10.2337/dc17-1600: an event begins with
+     readings beyond the threshold for at least 15 min and ends with readings for 15 min at
+     ≥70 mg/dL; level 1 is <70, level 2 is <54, hyperglycemia level 1 >180 and level 2 >250, and
+     an episode has a 15-min minimum. The paper states no end rule for a hyper event; this code
+     uses the mirror of the hypo rule (15 min at or under the level's threshold) and says so in
+     `endRule`. A Low cell counts as below and a High cell as above; neither carries a value, so
+     an episode that holds one has a null nadir / peak. A non-analysable cell (warm-up, long gap,
+     compression) is a discontinuity: it closes an open episode as `endedBy: 'gap'` and restarts
+     the recovery count, because nothing says what the glucose did across it. */
+  const EPISODE_DEFS = {
+    hypoEpisodes: { side: 'low', enter: 70, exit: 70 },
+    hypo2Episodes: { side: 'low', enter: 54, exit: 70 },
+    hyperEpisodes: { side: 'high', enter: 180, exit: 180 },
+    hyper2Episodes: { side: 'high', enter: 250, exit: 250 }
+  };
+  function glucoseEpisodes(c, def) {
+    if (c.cadence == null) return { n: null, totalMin: null, episodes: null, reason: 'cadence-unmeasured' };
+    const minCells = Math.max(1, Math.round(15 / c.cadence));
+    const low = def.side === 'low';
+    const eps = [];
+    let run = /** @type {any} */ (null); // candidate or open episode
+    let rec = 0; // consecutive recovered cells inside an open episode
+    const close = (endIdx, endedBy) => {
+      if (run && run.open) {
+        eps.push({
+          startMs: c.gT[run.s],
+          endMs: c.gT[endIdx],
+          durMin: Math.round((endIdx - run.s + 1) * c.cadence),
+          extreme: run.censored ? null : Math.round(run.x),
+          censored: run.censored,
+          endedBy
+        });
+      }
+      run = null;
+      rec = 0;
+    };
+    for (let i = 0; i < c.N; i++) {
+      const f = c.gF[i];
+      const cens = low ? f === c.FLAG.BELOW : f === c.FLAG.ABOVE;
+      const otherCens = low ? f === c.FLAG.ABOVE : f === c.FLAG.BELOW;
+      if (!cens && !otherCens && !_ana(c, i)) {
+        if (run) close(run.last, 'gap');
+        continue;
+      }
+      const v = c.gV[i];
+      const beyond = cens || (!otherCens && (low ? v < def.enter : v > def.enter));
+      const recovered = otherCens || (!cens && (low ? v >= def.exit : v <= def.exit));
+      if (!run) {
+        if (beyond) run = { s: i, last: i, x: cens ? null : v, censored: cens, open: minCells <= 1 };
+        continue;
+      }
+      if (beyond || !recovered) {
+        if (beyond) {
+          run.last = i;
+          if (cens) run.censored = true;
+          else if (run.x == null || (low ? v < run.x : v > run.x)) run.x = v;
+        }
+        if (!run.open && beyond && i - run.s + 1 >= minCells) run.open = true;
+        if (!run.open && !beyond) run = null; // the candidate broke before 15 min
+        rec = 0;
+        continue;
+      }
+      // recovered cell
+      if (!run.open) {
+        run = null;
+        continue;
+      }
+      rec++;
+      if (rec >= minCells) close(run.last, 'recovered');
+    }
+    if (run && run.open) close(run.last, 'record-end');
+    const totalMin = eps.reduce((a, e) => a + e.durMin, 0);
+    return { n: eps.length, totalMin, episodes: eps, reason: null };
+  }
+
+  /* ── MET-4 · AREA BEYOND 70 AND 180 mg/dL, PER DAY OF MEASURED TIME ──────────────────────────
+     Direct arithmetic, no literature constant: Σ max(0, 180 − g) or max(0, g − 180) × cadence over
+     the analysable cells, in mg/dL·h, divided by the analysable hours / 24. A Low or High cell
+     carries no value, so its area is unknown: the sum skips it, `censoredCells` counts it and
+     `isFloor` says the published area is a lower bound. Fewer than one analysable hour → null. */
+  function glucoseAuc(c) {
+    if (c.cadence == null) return { aucBelow70: null, aucAbove180: null, measuredHours: null, censoredBelow: null, censoredAbove: null, reason: 'cadence-unmeasured' };
+    let below = 0,
+      above = 0,
+      cells = 0,
+      cb = 0,
+      ca = 0;
+    for (let i = 0; i < c.N; i++) {
+      if (c.gF[i] === c.FLAG.BELOW) cb++;
+      else if (c.gF[i] === c.FLAG.ABOVE) ca++;
+      if (!_ana(c, i)) continue;
+      cells++;
+      const v = c.gV[i];
+      if (v < 70) below += 70 - v;
+      else if (v > 180) above += v - 180;
+    }
+    const hours = (cells * c.cadence) / 60;
+    if (hours < 1) return { aucBelow70: null, aucAbove180: null, measuredHours: round(hours, 2), censoredBelow: cb, censoredAbove: ca, reason: 'under-1-measured-hour' };
+    const perDay = (s) => round((s * c.cadence) / 60 / (hours / 24), 1);
+    return { aucBelow70: perDay(below), aucAbove180: perDay(above), measuredHours: round(hours, 2), censoredBelow: cb, censoredAbove: ca, belowIsFloor: cb > 0, aboveIsFloor: ca > 0, reason: null };
+  }
+
   function nocturnalNightsCovered(c) {
     if (c.cadence == null) return null;
     const minCells = Math.max(2, Math.round(15 / c.cadence));
@@ -2510,6 +2631,15 @@
     const noctNights = nocturnalNightsCovered(c);
     const noctReason = noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
     const noct = noctReason ? null : nocturnalHypo(c);
+    // MET-4 — the risk index, the whole-record episodes and the area beyond 70 / 180 mg/dL
+    const griR = glycemiaRisk(core);
+    const episodes = /** @type {Record<string, any>} */ ({});
+    for (const k of Object.keys(EPISODE_DEFS)) episodes[k] = glucoseEpisodes(c, EPISODE_DEFS[k]);
+    const aucR = glucoseAuc(c);
+    const _met4Why = /** @type {Record<string, string>} */ ({});
+    if (griR.reason) for (const k of ['gri', 'griHypo', 'griHyper']) _met4Why[k] = griR.reason;
+    for (const k of Object.keys(episodes)) if (episodes[k].reason) _met4Why[k] = episodes[k].reason;
+    if (aucR.reason) for (const k of ['aucBelow70', 'aucAbove180']) _met4Why[k] = aucR.reason;
     const exc = excursions(c, meals);
     const _ppgrWhy = {};
     const ppgr = postprandial(c, meals, _ppgrWhy);
@@ -2619,7 +2749,7 @@
       /* MET-1 §∅ — the postprandial refusal joins the one reason channel `variability` opened, so
          both export roads read every absence from one object. The spread above is unconditional and
          always writes `absentReasons`, so this reads a present map. */
-      absentReasons: _ppgrWhy.reason ? { ...vari.absentReasons, postprandial: _ppgrWhy.reason } : vari.absentReasons,
+      absentReasons: Object.assign({}, vari.absentReasons, _ppgrWhy.reason ? { postprandial: _ppgrWhy.reason } : null, _met4Why),
       daypart,
       mealMarkers: meals || [],
       postprandial: ppgr,
@@ -2631,6 +2761,12 @@
       dawn,
       nocturnalHypo: noct,
       nocturnalHypoReason: noctReason,
+      gri: griR.gri,
+      griHypo: griR.griHypo,
+      griHyper: griR.griHyper,
+      episodes,
+      episodeEndRule: { hypo: '15 min at >=70 mg/dL (Danne 2017)', hyper: '15 min at or under the level threshold (mirror of the hypo rule; no published end rule)' },
+      auc: aucR,
       nocturnalNightsCovered: noctNights == null ? null : noctNights.length,
       nocturnalNightDates: noctNights,
       excursions: exc,
@@ -3087,6 +3223,38 @@
      `opts`, and a fixture run pins every other field.
      Publish a helper on the namespace, never only in lexical scope: the `glucoCells` comment at
      the export literal below records what one unpublished helper already cost this node. */
+  /* MET-4 — ONE PROJECTION, BOTH EXPORT ROADS. The flat keys ARE the registry ids, so a consumer
+     reads the grade of the field it holds; the detail carries each episode and the coverage the
+     area stood on. A null statistic names its reason in `absentReasons`. */
+  function _met4Export(r) {
+    const ep = r.episodes || {};
+    const n = (k) => (ep[k] && ep[k].n != null ? ep[k].n : null);
+    const a = r.auc || {};
+    return {
+      gri: r.gri == null ? null : r.gri,
+      griHypo: r.griHypo == null ? null : r.griHypo,
+      griHyper: r.griHyper == null ? null : r.griHyper,
+      hypoEpisodes: n('hypoEpisodes'),
+      hypo2Episodes: n('hypo2Episodes'),
+      hyperEpisodes: n('hyperEpisodes'),
+      hyper2Episodes: n('hyper2Episodes'),
+      aucBelow70: a.aucBelow70 == null ? null : a.aucBelow70,
+      aucAbove180: a.aucAbove180 == null ? null : a.aucAbove180,
+      episodeDetail: r.episodes || null,
+      episodeEndRule: r.episodeEndRule || null,
+      aucCoverage: r.auc
+        ? {
+            measuredHours: a.measuredHours,
+            censoredBelow: a.censoredBelow,
+            censoredAbove: a.censoredAbove,
+            belowIsFloor: a.belowIsFloor == null ? null : a.belowIsFloor,
+            aboveIsFloor: a.aboveIsFloor == null ? null : a.aboveIsFloor,
+            unit: 'mg/dL·h per 24 h of measured time'
+          }
+        : null
+    };
+  }
+
   function glucoBuildSummaryExport(r, opts) {
     opts = opts || {};
     const p = r.profile || {},
@@ -3227,6 +3395,7 @@
            condition that fired. A statistic with a value writes no key, so a reader never reads a
            reason beside a number. `glucoBuildNodeExport` publishes the same object. */
         absentReasons: r.absentReasons || null,
+        ..._met4Export(r),
         adrr: r.adrr,
         // §∅ — the days the ADRR mean averaged, of the calendar days the record holds.
         adrrDays: r.adrrDays == null ? null : r.adrrDays,
@@ -3666,6 +3835,7 @@
         grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
         // §∅ — keyed by the statistic that refused, with the condition that fired. Same object as the canonical road.
         absentReasons: r.absentReasons || null,
+        ..._met4Export(r),
         lbgi: r.lbgi,
         hbgi: r.hbgi,
         stabilityScore: r.stabilityScore,
@@ -3838,6 +4008,8 @@
     analyze,
     genSynthetic,
     coreMetrics,
+    // MET-4 — the Klonoff 2023 risk index over a band-count table, exposed for its fixed-point legs
+    _glycemiaRisk: glycemiaRisk,
     detectClampSaturation,
     TIR_CUT,
     MGDL_PER_MMOL,
