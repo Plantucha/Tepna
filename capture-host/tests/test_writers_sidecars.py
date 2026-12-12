@@ -993,6 +993,21 @@ def test_ring_clock_log_flush_interval(tmp_path, monkeypatch):
     w.close()
 
 
+def test_ring_clock_log_default_lands_every_row_without_a_later_write(tmp_path, monkeypatch):
+    """The default writer puts each row on disk at once. A burst right after open (a reconnect) and
+    the last row of a burst must not wait for the next burst ten minutes later (2026-12-11)."""
+    import writers as _writers_mod
+
+    monkeypatch.setattr(_writers_mod._time, "monotonic", lambda: 1000.0)
+    path = tmp_path / "d_RTCLOG.csv"
+    w = RingClockLogWriter(str(path), fsync=False)
+    w.write(dt.datetime(2026, 12, 11, 21, 12, 33), "read", rtc_offset_s=-2.9)
+    assert ";read;-2.9;;;;" in path.read_text()
+    w.write(dt.datetime(2026, 12, 11, 21, 12, 33), "battery", battery_state=0, battery_level=100)
+    assert ";battery;;0;100;;" in path.read_text()
+    w.close()
+
+
 # ── OxyLifeLogWriter (OxyII G4 lifecycle sidecar) ───────────────────────────────────────────────────
 
 
