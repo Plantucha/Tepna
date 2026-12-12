@@ -45,6 +45,38 @@
     },
     movementIndex: { label: 'Movement index', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean per-epoch activity count — direct (lower = more restful)' },
     immobileFrac: { label: 'Immobile time', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of 30 s epochs below the movement threshold — direct' },
+    /* MET-3 · the three raw-magnitude statistics other actigraphy tools publish, over the covered epochs
+       of `movementIndex`. MAD and the mean magnitude are frame-invariant direct statistics, so they are
+       `measured` by the tier rule above. ENMO subtracts a fixed 1 g from an uncalibrated device, so a
+       gain or offset error enters it one for one; it stays `experimental` until this node runs an
+       autocalibration step. Sources and DOIs: the MET-3 comment in `actigraphy` (motiondex-dsp.js). */
+    meanEnmoG: {
+      label: 'Mean ENMO',
+      emittedAt: 'motion.meanEnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Euclidean norm minus one, truncated at 0, averaged over covered samples (van Hees 2013) — no autocalibration step, so a device gain or offset error enters it one for one'
+    },
+    madG: {
+      label: 'Mean amplitude deviation',
+      emittedAt: 'motion.madG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Mean absolute deviation of the vector magnitude from its own 5 s window mean, averaged over the windows of covered epochs (Vähä-Ypyä 2015) — a constant offset cancels'
+    },
+    meanAccG: {
+      label: 'Mean acceleration',
+      emittedAt: 'motion.meanAccG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Mean vector magnitude of the acceleration over covered samples — direct; near 1 g on a still device'
+    },
     /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
        `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
        out of that list (O-5, tests/dex-tests.js:51167): a row that prints a measurement carries a
@@ -191,6 +223,11 @@
   var MOTION_LABEL_ALIAS = {
     'activity counts': 'activityCounts',
     'movement index': 'movementIndex',
+    enmo: 'meanEnmoG',
+    'mean enmo': 'meanEnmoG',
+    mad: 'madG',
+    'mean amplitude deviation': 'madG',
+    'mean acceleration': 'meanAccG',
     'immobile time': 'immobileFrac',
     immobility: 'immobileFrac',
     'signal quality': 'sqiConf',

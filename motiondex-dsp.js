@@ -1598,11 +1598,40 @@
     var aLo = new Float64Array(nE).fill(Infinity),
       aHi = new Float64Array(nE).fill(-Infinity);
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
+    /* MET-3 · THE THREE RAW-MAGNITUDE STATISTICS other actigraphy tools publish, over the SAME covered
+       epochs as `movementIndex`, so each one shares its denominator and its refusals.
+         ENMO  = max(0, |a| − 1 g), per sample (van Hees et al. 2013, PLoS ONE 8:e61691,
+                 doi:10.1371/journal.pone.0061691). It subtracts a fixed 1 g, so a
+                 gain or offset error of the device enters it one for one; this node runs no
+                 autocalibration step, which is why the registry grades it `experimental`.
+         MAD   = mean |r − r̄| over a 5 s window of the vector magnitude r (Vähä-Ypyä et al. 2015, Clin Physiol
+                 Funct Imaging 35:64-70, doi:10.1111/cpf.12127),
+                 then the mean over the windows. It reads deviation from the window's own mean, so a
+                 constant offset cancels.
+         mean acceleration = the mean of |a| itself.
+       `wOf[i]` keeps each row's window so the second pass can read the window mean; -1 marks a row the
+       first pass skipped. `wEp[w]` keeps the window's epoch, so a window inherits its epoch's verdict. */
+    var MAD_WIN_SEC = 5;
+    var nW = Math.max(1, Math.ceil(durSec / MAD_WIN_SEC));
+    var wSum = new Float64Array(nW),
+      wN = new Uint32Array(nW),
+      wAbs = new Float64Array(nW),
+      wEp = new Int32Array(nW).fill(-1),
+      wOf = new Int32Array(accRows.length).fill(-1);
+    var enmoSum = new Float64Array(nE),
+      magSum = new Float64Array(nE);
     for (i = 0; i < accRows.length; i++) {
       var s = relSecOf(accRows[i], t0Ms, baseMs);
       if (s == null || s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
       seen[idx]++;
+      var wi = Math.min(nW - 1, Math.floor(s / MAD_WIN_SEC));
+      wOf[i] = wi;
+      wEp[wi] = idx;
+      wSum[wi] += mags[i];
+      wN[wi]++;
+      magSum[idx] += mags[i];
+      if (mags[i] > 1) enmoSum[idx] += mags[i] - 1;
       if (idx === curIdx && accRows[i].x === px && accRows[i].y === py && accRows[i].z === pz) curRun++;
       else curRun = 1;
       curIdx = idx;
@@ -1615,6 +1644,7 @@
       var dyn = Math.abs(mags[i] - base[i]);
       if (dyn > MOVE_G) counts[idx] += dyn;
     }
+    for (i = 0; i < accRows.length; i++) if (wOf[i] >= 0) wAbs[wOf[i]] += Math.abs(mags[i] - wSum[wOf[i]] / wN[wOf[i]]);
     /* the parser hangs the seam list on the row array itself (`out._clockResyncs`, :289), so the
        signal is already in scope here — no signature change, and no new parameter for a caller to
        forget to pass. */
@@ -1668,6 +1698,10 @@
       nLowCovEpochs = 0,
       nConstEpochs = 0,
       total = 0;
+    var okEp = new Uint8Array(nE),
+      covSamples = 0,
+      enmoTot = 0,
+      magTot = 0;
     for (var e = 0; e < nE; e++) {
       var tEp = t0Ms != null ? t0Ms + e * epoch * 1000 : null;
       if (!seen[e]) {
@@ -1699,10 +1733,23 @@
         continue;
       }
       covered++;
+      okEp[e] = 1;
+      covSamples += seen[e];
+      enmoTot += enmoSum[e];
+      magTot += magSum[e];
       var moving = counts[e] > 1.0; // counts are Σ dynamic-g in the 30 s epoch
       if (!moving) immobile++;
       total += counts[e];
       epochs.push({ tStartMs: tEp, count: counts[e], moving: moving });
+    }
+    /* MET-3 · a window counts only inside a covered epoch, and only with 2 rows or more: a deviation
+       from the mean of one row is 0 by construction, not a measured stillness. */
+    var madTot = 0,
+      madWins = 0;
+    for (var wj = 0; wj < nW; wj++) {
+      if (wN[wj] < 2 || wEp[wj] < 0 || !okEp[wEp[wj]]) continue;
+      madTot += wAbs[wj] / wN[wj];
+      madWins++;
     }
     return {
       hasData: true,
@@ -1746,7 +1793,14 @@
          The COUNT is published rather than folded away: a denominator that shrank silently is the
          shape §∅ objects to, and a reader can see how much of the night the box called absent. */
       ...(nBlankEpochs ? { blankedEpochs: nBlankEpochs } : {}),
-      movementIndex: covered ? total / covered : null
+      movementIndex: covered ? total / covered : null,
+      /* MET-3 · magnitudes like `movementIndex`, so a seam leaves them published (see above). Each
+         is null with the reason `no-covered-epoch` when no epoch passed the floors. */
+      meanEnmoG: covSamples ? enmoTot / covSamples : null,
+      meanAccG: covSamples ? magTot / covSamples : null,
+      madG: madWins ? madTot / madWins : null,
+      madWindows: madWins,
+      accelStatsReason: covSamples ? null : 'no-covered-epoch'
     };
   }
 
@@ -3132,6 +3186,12 @@
            the seam's words for it. */
         immobileFracReason: summary.activity ? summary.activity.immobileFracReason || null : null,
         movementIndex: summary.activity ? summary.activity.movementIndex : null,
+        /* MET-3 · ENMO, MAD and the mean vector magnitude, in g, over the covered epochs that
+           `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
+        meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
+        madG: summary.activity && summary.activity.hasData ? summary.activity.madG : null,
+        meanAccG: summary.activity && summary.activity.hasData ? summary.activity.meanAccG : null,
+        accelStatsReason: summary.activity ? (summary.activity.hasData ? summary.activity.accelStatsReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         // per-epoch movement track — a MotionDex standalone read (movement timeline) AND the input the
         // Integrator gates HRV with (§2.4). `moving` is TRI-STATE: null = accelerometer not recording,
         // which must never be read as "still" (that is how a gap fabricates a quiet night).
@@ -3308,6 +3368,10 @@
         immobileFrac: motionKeep(m.immobileFrac),
         immobileFracReason: motionKeep(m.immobileFracReason),
         movementIndex: motionKeep(m.movementIndex),
+        meanEnmoG: motionKeep(m.meanEnmoG),
+        madG: motionKeep(m.madG),
+        meanAccG: motionKeep(m.meanAccG),
+        accelStatsReason: motionKeep(m.accelStatsReason),
         // the stored series under the key names the engine wrote, one entry per stored entry
         epochs: Array.isArray(m.activitySeries)
           ? m.activitySeries.map(function (e) {
