@@ -24459,6 +24459,72 @@
         JSON.stringify([false, false, false])
       );
 
+      /* ∅ AND A FILE WHOSE CONTACT COLUMN THE WRITER LEFT EMPTY published no count at all, so the
+           reader met a clean device arm over rows that measured nothing (Shrike ABS-gate 935 S2).
+           The rows STAY — an absent bit accuses nothing — and the pair below gives the filter its
+           own population, so a clean arm is earned rather than assumed. */
+      var blank = P.validatePPI(self, mk(40), { source: 'device-ppi' });
+      T.ok('rows with no contact reading stay in the comparison', blank.usable === true && blank.nDevice > 3);
+      T.eq(
+        'a file that measured contact NOWHERE publishes the filter population it examined',
+        JSON.stringify({ absent: blank.nDeviceContactAbsent, read: blank.nDeviceContactRead, zero: 'nDeviceContactZero' in blank }),
+        JSON.stringify({ absent: 40, read: 0, zero: false })
+      );
+
+      /* Part of the night measured: both halves travel, so the contact-zero count above can no
+           longer read as a statement about the whole file. */
+      /* `mk(10, null)` writes the cell as an explicit null, which is what `parseDevicePPI` produces
+           for an empty cell; `mk(40)` above omits the key, which is what the marker road leaves. Both
+           forms are an absent reading, and both legs must count them. */
+      var part = P.validatePPI(self, mk(27, 1).concat(mk(10, null), mk(3, 0)), { source: 'device-ppi' });
+      T.eq(
+        'a part-measured night names the measured rows and the unmeasured ones apart',
+        JSON.stringify({ absent: part.nDeviceContactAbsent, read: part.nDeviceContactRead, zero: part.nDeviceContactZero }),
+        JSON.stringify({ absent: 10, read: 30, zero: 3 })
+      );
+
+      /* The marker road takes NO count: there the absence belongs to the source and not to the
+           night, and a count per row would read as a finding about the recording. */
+      T.eq(
+        'the O2Ring marker road publishes neither field, so every marker fixture keeps its bytes',
+        JSON.stringify(['nDeviceContactAbsent' in noBit, 'nDeviceContactRead' in noBit, 'nDeviceContactAbsent' in vWorn]),
+        JSON.stringify([false, false, false])
+      );
+
+      /* The two UNUSABLE returns publish the pair as well. A result a reader cannot use still has
+           to say what the contact filter examined, and the three returns are three sites that a
+           field added at two of them would leave inconsistent. The second one needs a device series
+           Malik correction cuts below three, which the alternating interval below produces. */
+      var _mkAlt = function (n, c, off) {
+        var a = [];
+        for (var q = 0; q < n; q++) {
+          var d = { ppi: (q + (off || 0)) % 2 ? 420 : 1900, blocker: 0 };
+          if (c !== undefined) d.contact = c;
+          a.push(d);
+        }
+        return a;
+      };
+      /* ONE absent row, deliberately. The pair rides a `> 0` condition at each of the three
+           returns, and a series where several rows are absent cannot tell `> 0` from `> 1`. */
+      var tooFew = P.validatePPI(self, mk(1, 1).concat(mk(1)), { source: 'device-ppi' });
+      T.eq(
+        'a device file with too few rows still names the contact population',
+        JSON.stringify({ usable: tooFew.usable, absent: tooFew.nDeviceContactAbsent, read: tooFew.nDeviceContactRead }),
+        JSON.stringify({ usable: false, absent: 1, read: 1 })
+      );
+      var corrEmpty = P.validatePPI(self, _mkAlt(5, 1).concat(_mkAlt(1, undefined, 5)), { source: 'device-ppi' });
+      T.eq(
+        'and so does a series the artifact correction cuts below three',
+        JSON.stringify({ usable: corrEmpty.usable, absent: corrEmpty.nDeviceContactAbsent, read: corrEmpty.nDeviceContactRead }),
+        JSON.stringify({ usable: false, absent: 1, read: 5 })
+      );
+      var oneBlank = P.validatePPI(self, mk(39, 1).concat(mk(1)), { source: 'device-ppi' });
+      T.eq(
+        'and a usable night with ONE unmeasured row publishes the pair too',
+        JSON.stringify({ usable: oneBlank.usable, absent: oneBlank.nDeviceContactAbsent, read: oneBlank.nDeviceContactRead }),
+        JSON.stringify({ usable: true, absent: 1, read: 39 })
+      );
+
       // CONTROL — the blocker road is untouched: a flagged row still drops, with no contact bit involved.
       var blocked = mk(40, 1).map(function (d, k) {
         return k < 38 ? { ppi: d.ppi, blocker: 1, contact: 1 } : d;
@@ -98893,7 +98959,12 @@
       var APP = (env.sources || {})['ppgdex-app.js'];
       if (!APP) T.skip('the PpgDex card surface', 'ppgdex-app.js source not available in this runner');
       else {
-        T.ok('the trend card calls the census for its own list', /PPGCross\.timingCensus\(list\)/.test(APP));
+        /* The card's OWN list is the one it FITS. It fits `weightedList`, and a census over `list`
+             counted sessions the slope never saw while the sentence attributed the refusal to the
+             slope (Shrike ABS-gate 935 F1). The leg reads source, so it pins the spelling: the name
+             it asserts has to be the fitted list. */
+        T.ok('the trend card calls the census for the list it FITS', /PPGCross\.timingCensus\(weightedList\)/.test(APP));
+        T.ok('…and no longer over every session, fitted or not', !/PPGCross\.timingCensus\(list\)/.test(APP));
         T.ok('…and the note names the basis it got back', /crossNightNote[\s\S]{0,4000}\$\{_tcNote\}/.test(APP));
         T.ok('…and names the refused sessions by date', /_tc\.refusedDates\.filter\(Boolean\)\.join/.test(APP));
         T.ok('…and the sessions that hold no timebase by date too', /_tc\.noTimebaseDates\.filter\(Boolean\)\.join/.test(APP));
