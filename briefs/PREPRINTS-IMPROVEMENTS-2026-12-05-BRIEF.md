@@ -198,10 +198,10 @@ size and a direct synthetic counterpart. Each value follows the `cite-literature
 | 2.2 the abstract states the current number | accept, one PR for each paper | PP-4, done: `null-calibration` (PP-4a), `acc-respiratory-rate` (PP-4b), `effort-typing-null` (PP-4c) |
 | 2.3 redraw the two superseded figures | accept. Print "superseded" on a figure only when a redraw fails | PP-5, done: both figures redrawn from `tools/analysis-rerun.mjs --figures`; no figure carries "superseded" |
 | 2.4 retitle `ppg-quality-gate-pooling` as a method note | accept | PP-6, done: the new title is "Evaluate a signal-quality gate within recordings, not on pooled epochs" |
-| 2.5 one drift value with its interval, and the figure from 2.8 | accept | PP-7 |
+| 2.5 one drift value with its interval, and the figure from 2.8 | accept | PP-7, done: `cpap-flow-reference` states 0.636 s/day (95 % interval 0.597 to 0.679) and has Figure 1 |
 | 2.6 `effort-typing-null` census | defer. The paper is PARKED | none |
 | 2.7 a generated table for `PAPERS-AUDIT.md` | accept | PP-8 |
-| 2.8 stale labels | accept, inside 2.1 and 2.5 | PP-3 and PP-7 |
+| 2.8 stale labels | accept, inside 2.1 and 2.5 | PP-3 and PP-7, done: the "DRAFT — figures pending" banner is gone |
 | 2.9 a committed substrate for `known-clock-recovery` | accept | PP-9 |
 | 2.10 weekly re-run | build the compare tool only. A new timer on the rig is the owner's call | PP-10 |
 | 2.11 a real-versus-synthetic table | no decision yet | none |
