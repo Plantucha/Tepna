@@ -50,7 +50,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { maskNonCode } from './argv-reads.mjs';
-import { dissentOf, dissentStampOf, dissentTally, dissentTallyLine, refpickOf, refpickStampLine, refpickTally, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
+import { dissentOf, dissentStampLine, dissentStampOf, dissentTally, dissentTallyLine, refpickOf, refpickStampLine, refpickTally, refpickTallyLine, signsOf } from './consensus-dissent-core.mjs';
 import { argAt, findCalls, scanFiles } from './consensus-polarity-wiring.mjs';
 import { gitCommitOf, populationVerdict, ruleLine, snapshotEntries } from './corpus-scope-core.mjs';
 import { runsSidecarPath } from './trio-fold-validity.mjs';
@@ -619,6 +619,11 @@ function selftest() {
      what these pin: a tie is not agreement, and a stream nobody read is not a unanimous one. */
   fail += ok(dissentStampOf([1, 1, -1], 1).corrected === 1 && dissentStampOf([1, 1, -1], 1).shape === 'majority', 'a stamp carries the shape and the channels re-detected');
   fail += ok(dissentStampOf([1, 1, 1], undefined).corrected === null, 'a stamp made with no count reads null, never a zero it did not measure');
+  /* Shrike 779 F1 and S1: the printed line keeps what the stamp keeps. */
+  fail += ok(/re-detection not reported/.test(dissentStampLine(dissentStampOf([1, 1, -1]))), 'a stamp with no count prints as unreported, never as nothing re-detected');
+  fail += ok(/nothing re-detected/.test(dissentStampLine(dissentStampOf([1, 1, 1], 0))), 'CONTROL · a pass that ran and moved nothing prints nothing re-detected');
+  fail += ok(/unanimous · 2 of 3 channel\(s\) signed/.test(dissentStampLine(dissentStampOf([1, 1, null], 0))), 'a shape over 2 signed channels of 3 names both counts');
+  fail += ok(!/signed/.test(dissentStampLine(dissentStampOf([1, 1, 1], 0))), 'CONTROL · a fully signed set adds no count');
   const tal = dissentTally([dissentStampOf([1, 1, -1], 1), dissentStampOf([1, -1], 0), null]);
   fail += ok(tal.streams === 2 && tal.unread === 1 && tal.unanimous === 0 && tal.tie === 1, 'an unread stream never pads an agreeing class');
   fail += ok(tal.corrected === 1 && tal.channels === 1, 'the tally counts corrected STREAMS and re-detected CHANNELS apart');

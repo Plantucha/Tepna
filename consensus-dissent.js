@@ -106,19 +106,20 @@
   /* One stream's own line, for a surface that reads a single stream. The signs are the diagnosis: a
      reader sees the dissenting channel rather than trusting the class name. */
   /* ── @port-from tools/consensus-dissent-core.mjs#dissentStampLine
-     @port-sha d73980df770b
+     @port-sha ac8dd3c04945
      One prose line per shape, held equal to the core's by nothing but review: the suite pins the
      SHAPE both lanes derive, and the wording is this lane's own surface. */
   function stampLine(stamp, signs) {
     if (!stamp || !stamp.shape) return 'consensus polarity: not read';
-    var acted = stamp.corrected > 0 ? stamp.corrected + ' channel(s) re-detected [' + stamp.dissenters.join(',') + ']' : 'nothing re-detected';
+    var acted = stamp.corrected == null ? 're-detection not reported' : stamp.corrected > 0 ? stamp.corrected + ' channel(s) re-detected [' + stamp.dissenters.join(',') + ']' : 'nothing re-detected';
+    var over = Number.isFinite(stamp.signed) && Number.isFinite(stamp.channels) && stamp.signed < stamp.channels ? ' · ' + stamp.signed + ' of ' + stamp.channels + ' channel(s) signed' : '';
     var sgn = '';
     if (signs && signs.length) {
       var parts = [];
       for (var i = 0; i < signs.length; i++) parts.push(signs[i] == null ? '∅' : signs[i]);
       sgn = ' (signs ' + parts.join(',') + ')';
     }
-    return 'consensus polarity: ' + stamp.shape + ' · ' + acted + sgn;
+    return 'consensus polarity: ' + stamp.shape + over + ' · ' + acted + sgn;
   }
 
   root.ConsensusDissent = {
