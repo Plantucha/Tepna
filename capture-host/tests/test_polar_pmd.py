@@ -1337,3 +1337,73 @@ def test_the_UNCOMPRESSED_ACC_FRAME_TYPE_is_ONE_and_type_zero_REFUSES_rather_tha
     assert [tuple(s.values) for s in samples] == [(11, -22, 33)]
     with pytest.raises(ValueError, match="not decoded"):
         pmd.decode_frame(_pmd_header(pmd.ACC, 1_000_000_000, 0x00) + payload, _dt.datetime(2026, 12, 12), fs=52)
+
+
+# ── the frame probe's knobs: the config wins, the environment stays (row 2026-12-12-pmd-frame-probe…) ──
+
+
+def test_nothing_set_anywhere_leaves_the_probe_off_at_the_shipped_cap():
+    assert pmd.probe_knobs({}, {}) == (None, pmd.PROBE_FRAMES_DEFAULT)
+
+
+def test_the_config_path_and_cap_beat_the_environment():
+    """A session owns the box config and owns no unit file, so the config layer decides."""
+    got = pmd.probe_knobs(
+        {"path": "/srv/tepna/probe/frames.jsonl", "max_frames": 25},
+        {"PMD_FRAME_PROBE": "/srv/tepna/probe/env.jsonl", "PMD_FRAME_PROBE_N": "9"},
+    )
+    assert got == ("/srv/tepna/probe/frames.jsonl", 25)
+
+
+def test_the_environment_still_arms_the_probe_with_no_config_block():
+    got = pmd.probe_knobs({}, {"PMD_FRAME_PROBE": "/srv/tepna/probe/env.jsonl", "PMD_FRAME_PROBE_N": "9"})
+    assert got == ("/srv/tepna/probe/env.jsonl", 9)
+
+
+@pytest.mark.parametrize("bad", [None, "", "   ", 7, [], {}, True])
+def test_an_unusable_path_reads_as_off_at_both_layers(bad):
+    """A blank or non-string path arms nothing. A unit file that exports an empty string reads as
+    absent, so an operator who cleared the variable gets the quiet night they asked for."""
+    assert pmd.probe_knobs({"path": bad}, {"PMD_FRAME_PROBE": bad if isinstance(bad, str) else ""})[0] is None
+
+
+@pytest.mark.parametrize("bad", [None, True, False, 0, -4, "400", [400], 0.5])
+def test_a_cap_nobody_chose_takes_the_shipped_one(bad):
+    """A typo must not cap a census at a number nobody picked, so a bad value falls through."""
+    assert pmd.probe_knobs({"max_frames": bad}, {}) == (None, pmd.PROBE_FRAMES_DEFAULT)
+
+
+@pytest.mark.parametrize("bad", ["", "  ", "oops", "0", "-3", "12.5"])
+def test_an_unusable_environment_cap_takes_the_shipped_one_too(bad):
+    """The old module-level read was `int(os.environ[...])`, which RAISED at import on a typo and took
+    the daemon with it. Refusing the value and keeping the shipped cap is the same decision as above."""
+    assert pmd.probe_knobs({}, {"PMD_FRAME_PROBE_N": bad}) == (None, pmd.PROBE_FRAMES_DEFAULT)
+
+
+def test_a_float_cap_lands_on_an_integer_frame_count():
+    assert pmd.probe_knobs({"max_frames": 12.0}, {})[1] == 12
+
+
+def test_config_example_documents_the_probe_OFF_and_its_cap_matches_the_code():
+    import os
+
+    import yaml
+
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    text = open(os.path.join(here, "config.example.yaml"), encoding="utf-8").read()
+    doc = yaml.safe_load(text)["pmd_probe"]
+    assert doc["path"] is None, "arming a census is a decision somebody makes on the box"
+    assert int(doc["max_frames"]) == pmd.PROBE_FRAMES_DEFAULT, doc
+    block = text[text.index("pmd_probe:") :]
+    assert "PMD_FRAME_PROBE_N" in block, "the example must name the environment fallback"
+
+
+def test_a_cap_of_exactly_one_frame_survives_both_layers():
+    """One frame per measurement is a legal census: it answers "does this device ever send a
+    compressed frame?" at the lowest cost. A bound that reads `> 1` would silently take 400."""
+    assert pmd.probe_knobs({"max_frames": 1}, {})[1] == 1
+    assert pmd.probe_knobs({}, {"PMD_FRAME_PROBE_N": "1"})[1] == 1
+
+
+def test_the_environment_cap_tolerates_the_padding_a_unit_file_leaves():
+    assert pmd.probe_knobs({}, {"PMD_FRAME_PROBE_N": " 9 "})[1] == 9

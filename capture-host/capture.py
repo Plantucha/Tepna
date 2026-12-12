@@ -10242,13 +10242,36 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
 
 
 # ── PMD frame diagnostic ────────────────────────────────────────────────────────────────────────────
-# INERT unless PMD_FRAME_PROBE is set to an output path. Records one JSONL row per decoded PMD frame:
+# INERT unless `pmd_probe.path`, or the PMD_FRAME_PROBE fallback, names an output path. Records one
+# JSONL row per decoded PMD frame:
 # measurement, frame_type (high bit = delta/compressed), payload bytes, and how many samples we actually
 # extracted. That is exactly what distinguishes "the device sends fewer samples" from "we under-extract
 # from each frame" — the open question behind the Verity ACC/GYRO/MAG starvation.
-_PMD_PROBE = os.environ.get("PMD_FRAME_PROBE")
-_PMD_PROBE_N = int(os.environ.get("PMD_FRAME_PROBE_N", "400"))
+# `_pmd_probe_configure` re-reads both knobs at startup, where the box config is loaded. The
+# environment form stays, so a shell that exports the path still arms the probe with no config edit.
+_PMD_PROBE, _PMD_PROBE_N = pmd.probe_knobs({}, os.environ)
 _pmd_probe_seen: dict[int, int] = {}
+
+
+def _pmd_probe_configure(cfg: dict) -> None:
+    """Re-read the probe's knobs from the box config at startup, and say so in the log.
+
+    A probe nobody can see armed is a probe nobody can trust, so an armed run names its path, its
+    cap and WHICH layer chose the path. An unarmed run says nothing: the quiet case is every night.
+    """
+    global _PMD_PROBE, _PMD_PROBE_N
+    pcfg = cfg.get("pmd_probe") or {}
+    raw = pcfg.get("path")
+    source = "config" if isinstance(raw, str) and raw.strip() else "environment"
+    _PMD_PROBE, _PMD_PROBE_N = pmd.probe_knobs(pcfg, os.environ)
+    _pmd_probe_seen.clear()
+    if _PMD_PROBE:
+        log.warning(
+            "PMD frame probe ARMED from the %s: %s, %d frame(s) per measurement",
+            source,
+            _PMD_PROBE,
+            _PMD_PROBE_N,
+        )
 
 
 def _pmd_probe(meas: int, data: bytes, n_samples: int, arrival) -> None:
@@ -17978,6 +18001,13 @@ async def main():
     # guards — an alert transport whose own health is invisible is the failure it exists to prevent.
     global _NOTIFIER
     _NOTIFIER = notifier
+
+    # The frame probe read the environment alone until 2026-12-12 (row
+    # `2026-12-12-pmd-frame-probe-reads-the-environment-alone`), so arming a one-night census cost a
+    # tracked unit edit and a deploy wait. The knobs now come from the box config, which a session
+    # owns, and the environment stays as the fallback. The call sits here because the device tasks
+    # read these globals and start below.
+    _pmd_probe_configure(cfg)
 
     # EVERY background task is supervised. Several of them are the recovery ladder itself — adapter_watchdog
     # is the one thing that un-wedges a dead radio — so a task dying quietly is strictly worse here than

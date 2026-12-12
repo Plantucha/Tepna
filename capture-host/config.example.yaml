@@ -620,3 +620,9 @@ stall_sampler:
                           # `<night>/STALLS.jsonl`, beside that night's captures
   max_rows: 200           # per night. The cap travels in the row, so a reader never mistakes a capped
                           # file for the night's whole set
+pmd_probe:
+  path: null              # the JSONL destination for one row per decoded PMD frame. `null` is OFF, and
+                          # OFF is every night: the probe answers one question — does the device send
+                          # fewer samples, or do we under-extract from each frame?
+  max_frames: 400         # per measurement. The environment pair `PMD_FRAME_PROBE` and
+                          # `PMD_FRAME_PROBE_N` stays as the fallback, so a shell arms it too
