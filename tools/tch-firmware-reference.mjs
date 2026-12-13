@@ -367,6 +367,19 @@ export function ledgerKey(night, axis, refAxis) {
   return String(night) + '\u0000' + (axis || 'host') + '\u0000' + (refAxis || REF_AXIS_DEFAULT);
 }
 
+/* DO THE REFERENCE BEATS AND THE CORNERS SHARE ONE CLOCK? (Shrike 709 S1.) The reference's beat
+   times ride the raw device counter under `device`, and the corners ride the host-corrected axis
+   under `--axis host`. Only that pair differs. Under `wall` both ride the device counter, and under
+   `corrected` the reference moves onto the corners' axis. The verdict carries the answer as a field,
+   so two axis words never read as agreement. */
+export function referenceTimebase(axis, refAxis) {
+  const a = axis || 'host',
+    r = refAxis || REF_AXIS_DEFAULT;
+  const ref = r === 'corrected' ? (a === 'wall' ? 'device counter (the wall axis applies no correction)' : 'host-corrected axis') : 'raw device counter, no correctionAt';
+  const corners = a === 'wall' ? 'device counter' : 'host-corrected axis';
+  return { reference: ref, corners, shared: !(a === 'host' && r === 'device') };
+}
+
 export function verdictObject(P, rows, meta) {
   meta = meta || {};
   const r3 = (x) => (Number.isFinite(x) ? +x.toFixed(3) : null);
@@ -376,12 +389,33 @@ export function verdictObject(P, rows, meta) {
      measured against a reference on the corrected axis are different measurements of the same night;
      a reader that sees only `axis` cannot tell them apart. */
   const refAxis = meta.referenceAxis || REF_AXIS_DEFAULT;
-  const axisWord = 'axis ' + axis + ' · reference axis ' + refAxis;
+  const tb = referenceTimebase(axis, refAxis);
+  const axisWord =
+    'axis ' +
+    axis +
+    ' · reference axis ' +
+    refAxis +
+    (tb.shared ? '' : ' · the reference beats ride the raw device counter and the corners ride the host-corrected axis, so the H10 σ carries the correction');
   let status,
     reason = null;
   if (meta.notRun) {
     status = 'NOT_RUN';
     reason = meta.notRun;
+  } else if (P.nights === 0 && rows.length > 0) {
+    /* AN EMPTY RESULT IS NOT A THIN ONE (Shrike 709 S3). Every eligible night refused, so the run
+       measured nothing. UNDERPOWERED names a stratum with too few nights, and it keeps exit 0. */
+    status = 'UNKNOWN';
+    const why = {};
+    for (const r of rows) {
+      const k = String(r.reason || 'no reason given').slice(0, 60);
+      why[k] = (why[k] || 0) + 1; // absence-ok: a tally starts at zero
+    }
+    const top = Object.entries(why)
+      .sort((x, y) => y[1] - x[1])
+      .slice(0, 3)
+      .map(([k, n]) => `${n}× ${k}`)
+      .join('; ');
+    reason = `0 of ${rows.length} eligible night(s) scored — every night refused (${top}) · ${axisWord}`;
   } else if (P.nights < MIN_NIGHTS) {
     status = 'UNDERPOWERED';
     reason = `${P.nights} night(s) scored < the pre-stated minimum of ${MIN_NIGHTS} · ${axisWord}`;
@@ -411,6 +445,7 @@ export function verdictObject(P, rows, meta) {
     gate: meta.gate || 'tch-firmware-reference',
     axis,
     referenceAxis: refAxis,
+    referenceTimebase: tb,
     scope: 'internal',
     status,
     population: {
@@ -771,12 +806,12 @@ function selftest() {
     for (const n of ['2026-09-01', '2026-09-02']) fs.mkdirSync(path.join(popTmp, n));
     fs.writeFileSync(path.join(popTmp, 'README.md'), 'not a night\n');
     fs.mkdirSync(path.join(popTmp, '2026-09-0'));
-    /* THE CHILD HOLDS THE DECLARED TOLERANCE (report 414.A3). These nights hold no ECG pair, so the
-       run scores nothing and publishes UNDERPOWERED, and the shared map keeps that at 0. So this leg
-       reads the CODE as well as the object: it is the one place the declaration is measured through
-       a real process, and a change of the tolerance to 1 or 2 would stop the nightly unit from
-       publishing a thin night at all. The `try` stays, so a future non-zero code reads as a number
-       here rather than letting `execFileSync` throw the run away. */
+    /* THE CHILD MEASURES THE EMPTY RUN THROUGH A REAL PROCESS (report 414.A3, Shrike 709 S3). These
+       nights hold no ECG pair, so the run scores nothing. That is an empty result, not a thin one: it
+       reads UNKNOWN and exits 2, so `tepna-tchref-nightly` keeps the previous verdict file and says
+       why. Before 709 it read UNDERPOWERED at exit 0, and the unit read 0 as success. A thin stratum
+       that scored nights still keeps 0 (the `populationExit` legs above). The `try` stays, so a
+       non-zero code reads as a number here rather than letting `execFileSync` throw the run away. */
     let out = null,
       code = 0;
     try {
@@ -785,9 +820,9 @@ function selftest() {
       out = e.stdout;
       code = e.status;
     }
-    ok(code === 0, 'END TO END · a root whose nights score nothing publishes UNDERPOWERED at the declared 0 — code ' + code);
+    ok(code === 2, 'END TO END · a root whose nights score nothing exits 2, never the 0 of a thin stratum — code ' + code);
     const child = JSON.parse(String(out).slice(String(out).indexOf('{')));
-    ok(child.status === 'UNDERPOWERED' && child.reason !== null, 'END TO END · …and the object on stdout reads UNDERPOWERED with its reason, so the unit still publishes it');
+    ok(child.status === 'UNKNOWN' && /every night refused/.test(child.reason || ''), 'END TO END · …and the object on stdout reads UNKNOWN and names the refusals');
     const ps = child.detail.populationStability;
     ok(ps && ps.gate === 'corpus-population' && V.validate(ps).ok, 'a run carries a validating `corpus-population` verdict beside its own');
     ok(ps.status === 'PASS' && ps.reason === null, 'a root that does not move during the run reads PASS with no reason');
@@ -910,6 +945,27 @@ function selftest() {
   ok(populationExit([vStat('FAIL')], { status: 'NOT_RUN' }) === 1, 'a FAIL outranks the unestablished population, as the shared map requires');
   ok(populationExit([vStat('PASS')], { status: 'SHORTFALL' }) === 0, 'a SHORTFALL population narrowed the rows and established them, so 0 stands');
   ok(populationExit([vStat('PASS')], null) === 0, 'a caller with no stability object at all reads the verdicts alone');
+  // Shrike 709 S3 · every night refused: UNKNOWN with the reasons, and exit 2, never UNDERPOWERED at 0
+  const refusedRows = [
+    { night: '2026-01-01', ok: false, reason: 'missing ECG' },
+    { night: '2026-01-02', ok: false, reason: 'missing ECG' }
+  ];
+  const vEmpty = verdictObject(pool(refusedRows), refusedRows, { roots: ['<synthetic>'], commit: null, at: '2026-10-18T00:00:00Z' });
+  ok(
+    vEmpty.status === 'UNKNOWN' && /0 of 2 eligible/.test(vEmpty.reason) && /2× missing ECG/.test(vEmpty.reason) && V.validate(vEmpty).ok,
+    '709 S3 · a run whose every night refused reads UNKNOWN and names the refusals'
+  );
+  ok(populationExit([vEmpty], EST) === 2, '709 S3 · a population that held nights and scored none exits 2');
+  ok(populationExit([{ status: 'UNDERPOWERED', population: { checked: 3, eligible: 5 } }], EST) === 0, '709 S3 · a thin population that scored nights keeps 0');
+  // Shrike 709 S1 · the timebase rides the verdict
+  ok(
+    !referenceTimebase('host', 'device').shared && referenceTimebase('wall', 'device').shared && referenceTimebase('host', 'corrected').shared,
+    '709 S1 · only host corners against a device-counter reference differ in clock'
+  );
+  ok(
+    vEmpty.referenceTimebase && vEmpty.referenceTimebase.shared === false && /host-corrected axis/.test(vEmpty.reason),
+    '709 S1 · the default verdict says the two clocks differ, in a field and in the reason'
+  );
   /* PINNED IN THE SOURCE: no leg can reach `main`'s own return, because the scored path needs a realm
      and a real night. A plant that restores `return 0;` there reds here and nowhere else. */
   ok(at('  return populationExit(verdicts', ', popStability);\n}') > 0, 'PINNED · `main` returns every published population through `populationExit`');
@@ -1126,6 +1182,10 @@ export function scoreNightDir(ctx, dir) {
 export function populationExit(verdicts, popStability) {
   const code = exitForAll(verdicts, { tolerate: ['UNKNOWN'] });
   if (code === 1) return 1;
+  /* A POPULATION THAT HELD NIGHTS AND SCORED NONE MEASURED NOTHING (Shrike 709 S3). The UNKNOWN
+     tolerance covers figures over an unverified population, and here no figure exists. A NOT_RUN
+     stratum examined nothing by declaration, so it keeps its 0. */
+  if ((verdicts || []).some((v) => v && v.status !== 'NOT_RUN' && v.population && v.population.checked === 0 && v.population.eligible > 0)) return 2;
   const st = popStability && popStability.status;
   if (st === 'NOT_RUN' || st === 'UNKNOWN') return 2;
   return code;

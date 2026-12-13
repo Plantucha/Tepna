@@ -58,6 +58,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -146,6 +147,31 @@ export function bootCiMean(xs, draws = BOOT_DRAWS, seed = BOOT_SEED) {
 export const REF_AXIS_DEFAULT = 'device';
 export function runReferenceAxis(run) {
   return (run && run.detail && run.detail.referenceAxis) || REF_AXIS_DEFAULT;
+}
+/* THE GATE READS THE STAMP WITHOUT A DEFAULT (Shrike 716 S2, S3). Two runs that never stamped
+   `detail.referenceAxis` both read `device` above, so the match guard found nothing to refuse, and the
+   record published `device` as its own claim. A legacy run and a run whose stamp was lost read the
+   same. This names each leg that carries no stamp. `main` refuses such a leg unless the caller passes
+   `--legacy-unstamped`, and the record carries the list in `referenceAxisLegs.unstamped`, so a reader can tell "built on device" from
+   "never said". */
+export function stampMissing(runs) {
+  return ['host', 'wall', 'hostCorrected', 'wallCorrected'].filter((k) => runs && runs[k] && !(runs[k].detail && runs[k].detail.referenceAxis));
+}
+/* BOTH FILES OR NEITHER (Shrike 716 S1). Each file is written to a temporary path first, and the
+   renames run only after both writes succeeded, so a failed write leaves no record without its twin. */
+export function writePair(files) {
+  const tmp = [];
+  try {
+    for (const [p, body] of files) {
+      const t = p + '.tmp-' + process.pid;
+      fs.writeFileSync(t, body);
+      tmp.push([t, p]);
+    }
+  } catch (e) {
+    for (const [t] of tmp) fs.rmSync(t, { force: true });
+    throw e;
+  }
+  for (const [t, p] of tmp) fs.renameSync(t, p);
 }
 export function pairedDrift(hostRun, wallRun) {
   const hRef = runReferenceAxis(hostRun),
@@ -485,6 +511,7 @@ export function referenceAxisLeg(hostRun, wallRun) {
   for (const k of KEYS) medians[k] = med[k] ? { trueSd: r3(med[k].trueSd), hat: r3(med[k].classic), bias: r3(med[k].bias) } : null;
   return {
     referenceAxis: runReferenceAxis(hostRun),
+    referenceAxisStamped: !!(hostRun && hostRun.detail && hostRun.detail.referenceAxis),
     label: REF_LEG_LABEL[runReferenceAxis(hostRun)] || null,
     nightsScored: H && H.population ? H.population.checked : null,
     nightsEligible: H && H.population ? H.population.eligible : null,
@@ -497,7 +524,7 @@ export function referenceAxisLeg(hostRun, wallRun) {
   };
 }
 export function referenceAxisLegs(runs) {
-  const out = { note: REF_LEGS_NOTE, device: null, corrected: null, absent: null };
+  const out = { note: REF_LEGS_NOTE, device: null, corrected: null, absent: null, unstamped: stampMissing(runs) };
   for (const [h, w] of [
     [runs.host, runs.wall],
     [runs.hostCorrected, runs.wallCorrected]
@@ -573,6 +600,7 @@ export function buildRecord(runs, meta = {}) {
     publishedIn: 'sensor-trio-night.html (the validation note under the per-device heroes), which inlines codegen/generated/tch-reference-record.js — the card composes every figure from this record',
     axisCanonical: 'host',
     referenceAxisCanonical: runReferenceAxis(runs.host),
+    /* the legs whose run carried no `detail.referenceAxis`; [] when every leg stamped its axis */
     referenceAxisNote:
       'which timebase the two-detector REFERENCE was built on. device is the status quo and the default: the beat clock is the raw device counter (ecgdex-dsp.js analyze). corrected places the reference on rec.tMsAt, the same axis the H10 corner already rides, which is what makes the H10 leg a same-axis comparison',
     axisNote:
@@ -729,6 +757,38 @@ function selftest() {
     runReferenceAxis(host) === 'device' && runReferenceAxis({}) === 'device' && pairedDrift(host, wall).referenceAxis === 'device',
     'a legacy run with no detail.referenceAxis reads as device — the only axis the reference ever had'
   );
+  // Shrike 716 S2, S3 · the stamp is read without a default
+  ok(
+    stampMissing({ host: { detail: {} }, wall: { detail: { referenceAxis: 'device' } }, hostCorrected: { detail: { referenceAxis: 'corrected' } } }).join() === 'host',
+    '716 S2 · a leg with no detail.referenceAxis is named, and a stamped leg is not'
+  );
+  ok(stampMissing({ host: { detail: { referenceAxis: 'device' } }, wall: { detail: { referenceAxis: 'device' } } }).length === 0, '716 S3 · two stamped legs leave the unstamped list empty');
+  // Shrike 716 S1 · both files land, and no temporary file stays
+  {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tchrec-'));
+    try {
+      writePair([
+        [path.join(d, 'a.json'), '{}\n'],
+        [path.join(d, 'a.js'), '// twin\n']
+      ]);
+      /* Named paths, not a directory listing: `tools/corpus-reads.mjs` reads a listing as an enumeration. */
+      const at = (n) => fs.existsSync(path.join(d, n));
+      const tmpLeft = () => ['a.json', 'a.js', 'b.json', 'b.js'].some((n) => at(n + '.tmp-' + process.pid));
+      ok(at('a.json') && at('a.js') && !tmpLeft(), '716 S1 · the pair lands under its own names and no temporary file stays');
+      let threw = false;
+      try {
+        writePair([
+          [path.join(d, 'b.json'), '{}\n'],
+          [path.join(d, 'no-such-dir', 'b.js'), '//\n']
+        ]);
+      } catch {
+        threw = true;
+      }
+      ok(threw && !at('b.json') && at('a.json') && !tmpLeft(), '716 S1 · a failed second write leaves no record without its twin, and no temporary file');
+    } finally {
+      fs.rmSync(d, { recursive: true, force: true });
+    }
+  }
   /* the axis-match criterion: five pre-stated outcomes over planted pairs */
   const wallCorr = { ...wall, detail: { ...wall.detail, referenceAxis: 'corrected' } };
   const amNA = axisMatchVerdict({ host, wall }, { at: '2026-10-20T00:00:00Z' });
@@ -1157,7 +1217,7 @@ async function main(argv) {
   const hostPath = arg('--host');
   const wallPath = arg('--wall');
   if (!hostPath || !wallPath) {
-    console.error('usage: node tools/tch-reference-record.mjs --host <host run.json> --wall <wall run.json> [--date YYYY-MM-DD] [--out <record.json>] [--js <twin.js>]');
+    console.error('usage: node tools/tch-reference-record.mjs --host <host run.json> --wall <wall run.json> [--date YYYY-MM-DD] [--out <record.json>] [--js <twin.js>] [--legacy-unstamped]');
     console.error('       the second reference-axis leg is optional: [--host-corrected <run.json>] [--wall-corrected <run.json>], both or neither');
     console.error('       node tools/tch-reference-record.mjs --selftest | --verdict-sample');
     return 2;
@@ -1175,6 +1235,19 @@ async function main(argv) {
       console.error(`--${ax} names a run whose detail.axis is ${JSON.stringify(got)} — a σ is not comparable across axes, so the two legs may not be swapped`);
       return 2;
     }
+  }
+  const hostCorrPath0 = arg('--host-corrected'),
+    wallCorrPath0 = arg('--wall-corrected');
+  const unstamped = stampMissing({
+    ...runs,
+    ...(hostCorrPath0 ? { hostCorrected: readRun(hostCorrPath0) } : {}),
+    ...(wallCorrPath0 ? { wallCorrected: readRun(wallCorrPath0) } : {})
+  });
+  if (unstamped.length && !argv.includes('--legacy-unstamped')) {
+    console.error(
+      `--${unstamped.map((k) => k.replace('Corrected', '-corrected')).join(', --')} names a run with no detail.referenceAxis, so the reference timebase is unknown — re-run it with tools/tch-firmware-reference.mjs --json, or pass --legacy-unstamped to read it as device and record that it carried no stamp`
+    );
+    return 2;
   }
   if (runReferenceAxis(runs.host) !== runReferenceAxis(runs.wall)) {
     console.error(
@@ -1199,9 +1272,11 @@ async function main(argv) {
     console.log(JSON.stringify(scrub, null, 1));
     return 1;
   }
-  if (out) fs.writeFileSync(path.join(ROOT, out), JSON.stringify(rec, null, 1) + '\n');
   const js = arg('--js');
-  if (js) fs.writeFileSync(path.join(ROOT, js), twinSource(rec, out || 'analysis/published-numbers/tch-firmware-reference-' + rec.generated + '.json'));
+  const files = [];
+  if (out) files.push([path.join(ROOT, out), JSON.stringify(rec, null, 1) + '\n']);
+  if (js) files.push([path.join(ROOT, js), twinSource(rec, out || 'analysis/published-numbers/tch-firmware-reference-' + rec.generated + '.json')]);
+  if (files.length) writePair(files);
   if (!out && !js) console.log(JSON.stringify(rec, null, 1));
   else {
     console.error(

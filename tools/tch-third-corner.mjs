@@ -49,6 +49,17 @@ import { printVerdict, undeclaredVerdict, verdictSample } from './verdict-undecl
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
+/* THE CLOCK CONTRACT PARSES EVERY STAMP (Shrike 718 S1). `Date.parse(stamp + 'Z')` declared a zone the
+   file does not carry, and the contract bans `Date.parse` outright. `clock.js` reads the components as
+   written and returns null on a stamp it cannot read, so an absent stamp stays visible. */
+const DexClock = require(join(ROOT, 'clock.js'));
+/** Phone stamp → floating wall-clock seconds, or null. */
+export function hostSecOf(raw) {
+  const r = DexClock.parseTimestamp(String(raw == null ? '' : raw).trim());
+  return r && Number.isFinite(r.tMs) ? r.tMs / 1000 : null;
+}
+/* A ring stall over this many seconds splits the ring axis into segments (Shrike 718 S1). */
+export const STALL_SEC = 2.0;
 
 /**
  * Parse OXYFRAME into the frame sequence that carries the ring's own clock.
@@ -69,7 +80,7 @@ export function parseFrames(text) {
     if (p.length <= iN) continue;
     const d = Number(p[iD]),
       n = Number(p[iN]);
-    const host = Date.parse(p[0] + 'Z') / 1000;
+    const host = hostSecOf(p[0]);
     if (!Number.isFinite(d) || !Number.isFinite(n) || n <= 0) continue;
     if (prev !== null && d < prev) break; // counter reset ⇒ session end
     prev = d;
@@ -87,19 +98,41 @@ export function parseFrames(text) {
  */
 export function deviceAxis(frames, sampleCount) {
   if (!frames || !frames.length) return { ok: false, reason: 'no frames' };
+  const unstamped = frames.filter((f) => f.host == null).length;
+  if (unstamped) return { ok: false, reason: `${unstamped} frame(s) carry no parseable Phone timestamp, so the ring segment cannot be placed on the shared axis` };
   const total = frames.reduce((a, f) => a + f.n, 0);
   // Frames are a PREFIX of the rows (see header). Exceeding them is a real inconsistency.
   if (total > sampleCount + 5) return { ok: false, reason: `frame sum ${total} EXCEEDS ppg rows ${sampleCount}` };
   const devT = new Float64Array(total);
   let k = 0;
   for (const f of frames) for (let j = 0; j < f.n; j++, k++) devT[k] = f.dev + (j / f.n) * f.st;
+  /* THE LAG IS READ, NOT ONLY COUNTED (Shrike 718 S1). A stall is the host advancing while the ring's
+     counter does not, so every sample after it sits `lostSec` early on one whole-night anchor. The axis
+     is split at each stall. Inside a segment the RING's counter sets the time; the host stamp only
+     places the segment's first frame, which is what the two Polar corners get from their anchor row.
+     `driftSec` is the host-minus-device lag across each segment, printed and never applied. */
   const stalls = [];
+  const segs = [{ k0: 0, dev0: frames[0].dev, host0: frames[0].host, driftSec: 0 }];
+  let k1 = frames[0].n;
   for (let i = 1; i < frames.length; i++) {
     const lag = frames[i].host - frames[i - 1].host - (frames[i].dev - frames[i - 1].dev);
-    if (lag > 2.0) stalls.push({ atDev: frames[i].dev, lostSec: lag });
+    if (Math.abs(lag) > STALL_SEC) {
+      if (lag > 0) stalls.push({ atDev: frames[i].dev, lostSec: lag });
+      segs.push({ k0: k1, dev0: frames[i].dev, host0: frames[i].host, driftSec: 0 });
+    } else {
+      const g = segs[segs.length - 1];
+      g.driftSec = frames[i].host - g.host0 - (frames[i].dev - g.dev0);
+    }
+    k1 += frames[i].n;
+  }
+  const maxDriftSec = segs.reduce((a, g) => Math.max(a, Math.abs(g.driftSec)), 0);
+  const hostT = new Float64Array(total);
+  for (let s = 0; s < segs.length; s++) {
+    const end = s + 1 < segs.length ? segs[s + 1].k0 : total;
+    for (let j = segs[s].k0; j < end; j++) hostT[j] = segs[s].host0 + (devT[j] - segs[s].dev0);
   }
   const fsHz = frames.reduce((a, f) => a + f.n / f.st, 0) / frames.length;
-  return { ok: true, devT, used: total, trimmed: sampleCount - total, fsHz, stalls };
+  return { ok: true, devT, hostT, segments: segs.length, maxDriftSec, used: total, trimmed: sampleCount - total, fsHz, stalls };
 }
 
 /** Beat times (device seconds) → per-minute mean HR, keyed by minute on a shared timeline. */
@@ -130,25 +163,49 @@ function realm() {
   return ctx;
 }
 
-function readPpgValues(path) {
-  const L = fs.readFileSync(path, 'utf8').split('\n');
+/* AN EMPTY CELL IS ABSENT, NEVER 0 (Shrike 718 S3, §∅). `Number('')` is 0 and 0 is finite, so an empty
+   value cell became a sample. A short row was skipped, which moved every later sample one slot against
+   the `ppg_n` accounting. Each data row now keeps its slot. A row without a finite value reads null and
+   is counted, and `main` refuses a night with an absent sample inside the framed prefix. */
+export function parsePpgValues(text) {
+  const L = text.split('\n').map((l) => l.replace(/\r$/, ''));
+  while (L.length && L[L.length - 1] === '') L.pop();
   let s = 0;
   while (s < L.length && (L[s].startsWith('#') || L[s].startsWith('Phone'))) s++;
   const vals = [];
+  let absent = 0,
+    firstAbsent = null;
   for (let i = s; i < L.length; i++) {
     const p = L[i].split(';');
-    if (p.length < 3) continue;
-    const v = Number(p[2]);
-    if (Number.isFinite(v)) vals.push(v);
+    const cell = p.length >= 3 ? p[2].trim() : '';
+    const v = cell === '' ? null : Number(cell);
+    if (v === null || !Number.isFinite(v)) {
+      absent++;
+      if (firstAbsent === null) firstAbsent = vals.length;
+      vals.push(null);
+    } else vals.push(v);
   }
-  return vals;
+  return { vals, absent, firstAbsent };
 }
 
-function polarAnchor(path) {
-  const t = fs.readFileSync(path, 'utf8');
-  const nl = t.indexOf('\n');
-  const p = t.slice(nl + 1, t.indexOf('\n', nl + 1)).split(';');
-  return { host: Date.parse(p[0] + 'Z') / 1000 };
+/* THE ANCHOR ROW CARRIES BOTH CLOCKS (Shrike 718 F1). The old shift paired this row's host stamp with
+   the corner's FIRST BEAT, so each corner's minute 0 began at a different physical second. The row's
+   own `sensor timestamp [ns]` is the device time that the host stamp names. */
+export function anchorOf(text) {
+  const nl = text.indexOf('\n');
+  const end = text.indexOf('\n', nl + 1);
+  const p = text
+    .slice(nl + 1, end < 0 ? undefined : end)
+    .replace(/\r$/, '')
+    .split(';');
+  const host = hostSecOf(p[0]);
+  const ns = p.length > 1 && p[1].trim() !== '' ? Number(p[1]) : NaN;
+  return host != null && Number.isFinite(ns) ? { host, dev: ns / 1e9 } : null;
+}
+
+/** One corner's beats on the shared minute axis: the anchor's device time is minute-0's origin. */
+export function placeCorner(beats, anchor, T0) {
+  return beatsToMinuteHr(beats, anchor.dev, anchor.host - T0);
 }
 
 function selftest() {
@@ -223,6 +280,63 @@ function selftest() {
   const m5 = beatsToMinuteHr(beats, 0, 300);
   ok('shift moves the minute index', m5.length && m0.length && m5[0].tMin === m0[0].tMin + 5);
 
+  /* 718 S1 — the Clock Contract reads the phone stamp: components as written, null when unreadable. */
+  const pf = parseFrames('Phone timestamp;duration_s;ppg_n\n2026-08-17T21:00:00.500;10;100\nnot a stamp;11;100\n');
+  ok('718 S1 · a phone stamp reads as floating wall-clock seconds', pf.length === 2 && pf[0].host === Date.UTC(2026, 7, 17, 21, 0, 0, 500) / 1000, String(pf[0] && pf[0].host));
+  ok('718 S1 · an unreadable stamp is null, never a fabricated instant', pf.length === 2 && pf[1].host === null);
+  ok('718 S1 · a frame without a stamp refuses the axis', deviceAxis(pf, 200).ok === false && /no parseable Phone timestamp/.test(deviceAxis(pf, 200).reason));
+  /* 718 S1 — a stall splits the axis, and the segment after it starts at its own frame's host stamp. */
+  const seg = deviceAxis(
+    [
+      { dev: 10, n: 10, st: 1, host: 1000 },
+      { dev: 11, n: 10, st: 1, host: 1041 }
+    ],
+    20
+  );
+  ok('718 S1 · a stall splits the ring axis into two segments', seg.segments === 2, 'segments=' + seg.segments);
+  ok(
+    '718 S1 · a sample after the stall sits on its own frame on the shared axis',
+    Math.abs(seg.hostT[15] - 1041.5) < 1e-9 && Math.abs(seg.hostT[5] - 1000.5) < 1e-9,
+    seg.hostT[15] + ' ' + seg.hostT[5]
+  );
+  const one = deviceAxis(
+    [
+      { dev: 10, n: 10, st: 1, host: 1000 },
+      { dev: 11, n: 10, st: 1, host: 1001.5 }
+    ],
+    20
+  );
+  ok(
+    '718 S1 · a lag under the stall bound keeps one segment and reports its drift',
+    one.segments === 1 && Math.abs(one.maxDriftSec - 0.5) < 1e-9 && Math.abs(one.hostT[15] - 1001.5) < 1e-9,
+    one.segments + ' ' + one.maxDriftSec
+  );
+  /* 718 S3 — an empty cell and a short row each keep their slot and read null. */
+  const pv = parsePpgValues('Phone timestamp;sensor timestamp [ns];ppg\na;0;5\nb;0;\nc;0\nd;0;7\n');
+  ok('718 S3 · an empty value cell is absent, never 0', pv.vals[1] === null && pv.absent === 2, JSON.stringify(pv));
+  ok('718 S3 · a short row keeps its slot, so a later sample does not move', pv.vals.length === 4 && pv.vals[3] === 7 && pv.firstAbsent === 1, JSON.stringify(pv.vals));
+  ok('718 S3 · a clean file reports no absence', parsePpgValues('Phone;x;ppg\na;0;1\nb;0;2\n').absent === 0);
+  /* 718 F1 — two corners place one physical second in one minute, whatever their first beat. */
+  const phys = [];
+  for (let t = 0; t < 120; t += 1) phys.push(t);
+  for (let t = 120; t < 300; t += 0.5) phys.push(t);
+  const cA = placeCorner(
+    phys.map((t) => 100 + t),
+    { host: 1000, dev: 100 },
+    1000
+  );
+  const cB = placeCorner(
+    phys.filter((t) => t >= 30).map((t) => 5000 + t),
+    { host: 1000, dev: 5000 },
+    1000
+  );
+  const at = (c, m) => (c.find((x) => x.tMin === m) || {}).v;
+  ok('718 F1 · a corner whose first beat is late still bins on the shared minute edge', at(cA, 1) !== undefined && Math.abs(at(cA, 1) - at(cB, 1)) < 1e-9, at(cA, 1) + ' vs ' + at(cB, 1));
+  ok('718 F1 · ANTI-VACUITY · the two minutes either side of the rate change differ', Math.abs(at(cA, 1) - at(cA, 2)) > 10);
+  const anc = anchorOf('Phone timestamp;sensor timestamp [ns];x\n2026-08-17T21:00:00.000;5000000000000;1\n');
+  ok('718 F1 · the anchor pairs the row host stamp with the same row sensor time', !!anc && anc.dev === 5000 && anc.host === Date.UTC(2026, 7, 17, 21) / 1000, JSON.stringify(anc));
+  ok('718 F1 · an anchor row without a sensor time is null', anchorOf('h\n2026-08-17T21:00:00.000;;1\n') === null);
+
   if (fail === 0) console.log(`\n✓ all ${pass} selftests passed`);
   else console.log(`\n✗ selftest — ${pass} passed, ${fail} failed`);
   process.exit(fail === 0 ? 0 : 1);
@@ -256,10 +370,19 @@ else {
 
   console.log('INPUT VALIDATION — a corner that is empty must fail loudly, never silently');
   const frames = parseFrames(fs.readFileSync(oxy, 'utf8'));
-  const vals = readPpgValues(o2p);
+  const ppg = parsePpgValues(fs.readFileSync(o2p, 'utf8'));
+  const vals = ppg.vals;
   const ax = deviceAxis(frames, vals.length);
   if (!ax.ok) {
     console.log('  O2Ring  FAIL: ' + ax.reason);
+    process.exit(1);
+  }
+  if (ppg.firstAbsent !== null && ppg.firstAbsent < ax.used) {
+    console.log(
+      '  O2Ring  FAIL: %d PPG row(s) carry no value, the first at data row %d inside the framed prefix — a beat detector over a filled gap reads a fabricated sample',
+      ppg.absent,
+      ppg.firstAbsent + 1
+    );
     process.exit(1);
   }
   const det = ctx.PPGDSP.detectChannel(Float64Array.from(vals.slice(0, ax.used)), ax.fsHz);
@@ -268,8 +391,18 @@ else {
     console.log('  O2Ring  FAIL: no beats detected');
     process.exit(1);
   }
-  const o2Beats = Array.from(idx).map((i) => ax.devT[Math.min(ax.devT.length - 1, Math.round(i))]);
-  console.log('  O2Ring  samples=%d (trimmed %d post-reset) frames=%d fs=%s Hz beats=%d stalls=%d', ax.used, ax.trimmed, frames.length, ax.fsHz.toFixed(2), o2Beats.length, ax.stalls.length);
+  const o2Beats = Array.from(idx).map((i) => ax.hostT[Math.min(ax.hostT.length - 1, Math.round(i))]);
+  console.log(
+    '  O2Ring  samples=%d (trimmed %d post-reset) frames=%d fs=%s Hz beats=%d stalls=%d segments=%d max in-segment host−device drift=%s s',
+    ax.used,
+    ax.trimmed,
+    frames.length,
+    ax.fsHz.toFixed(2),
+    o2Beats.length,
+    ax.stalls.length,
+    ax.segments,
+    ax.maxDriftSec.toFixed(3)
+  );
   const hb = h10Beats(ecg, ctx);
   if (!hb || hb.length < 500) {
     console.log('  H10     FAIL: beats=' + (hb ? hb.length : 0));
@@ -292,10 +425,17 @@ else {
      reads `alone` and never a silent unanimous. */
   console.log('  O2Ring' + dissentStampLine(dissentStampOf(signsOf([det]), 0), signsOf([det])));
 
-  const T0 = Math.max(polarAnchor(ecg).host, polarAnchor(vppg).host, frames[0].host);
-  const A = beatsToMinuteHr(hb, hb[0], polarAnchor(ecg).host - T0);
-  const B = beatsToMinuteHr(vb, vb[0], polarAnchor(vppg).host - T0);
-  const C = beatsToMinuteHr(o2Beats, o2Beats[0], frames[0].host - T0);
+  const aE = anchorOf(fs.readFileSync(ecg, 'utf8')),
+    aV = anchorOf(fs.readFileSync(vppg, 'utf8'));
+  if (!aE || !aV) {
+    console.log('  anchor FAIL: the %s first data row carries no parseable Phone timestamp and sensor timestamp, so the corner cannot be placed', !aE ? 'H10' : 'Verity');
+    process.exit(1);
+  }
+  const T0 = Math.max(aE.host, aV.host, frames[0].host);
+  const A = placeCorner(hb, aE, T0);
+  const B = placeCorner(vb, aV, T0);
+  /* The ring's beats are already on the shared axis: `hostT` placed each segment by its first frame. */
+  const C = beatsToMinuteHr(o2Beats, T0, 0);
   const key = (s) => new Map(s.map((p) => [p.tMin, p.v]));
   const mA = key(A),
     mB = key(B),
@@ -328,7 +468,9 @@ else {
         rho: r.rho,
         negativeVariance: !!r.negative,
         culprit: r.culprit == null ? null : r.culprit,
-        commonMinutes: common.length
+        commonMinutes: common.length,
+        ringSegments: ax.segments,
+        ringMaxDriftSec: +ax.maxDriftSec.toFixed(3)
       },
       population: { checked: common.length, eligible: new Set([...mA.keys(), ...mB.keys(), ...mC.keys()].filter((k) => k >= 0)).size },
       evidence: [ecg, vppg, oxy, o2p]

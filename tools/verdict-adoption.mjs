@@ -424,7 +424,7 @@ export function check(enumerated, manifest, validator, runner) {
    as GATED and reds until it leaves. That is a SOURCE-SHAPE test, not a test of the decision this tool
    publishes, and the ratchet is one-way, so the debt record goes to the residue ledger rather than
    vanishing: row `2026-11-02-a-ratchet-entry-left-on-a-source-shape-test`. */
-export const UNGATED_RATCHET = new Set(['tools/tch-estimator-bakeoff.mjs', 'tools/tch-per-epoch-rho.mjs']);
+export const UNGATED_RATCHET = new Set([]);
 
 /* `NAME_ONLY_RATCHET` names the decides producers whose ONLY test reads them as source text. Same
    shape as `UNGATED_RATCHET` above and for the same reason: an entry removed is a demonstration that
