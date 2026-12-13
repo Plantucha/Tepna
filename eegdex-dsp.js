@@ -710,11 +710,38 @@
      `n1Pct`, `n2Pct` and `n3Pct` went with the band-power stager: a three-way NREM split is a claim
      about a model that never fitted one, and publishing it under a four-class stager would read as
      a split this node measured. */
-  var ARCH_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct', 'wakePct', 'latencySleepMin', 'latencyRemMin', 'wasoMin', 'stageShifts', 'remPeriods'];
+  var ARCH_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct', 'wakePct', 'latencySleepMin', 'latencyRemMin', 'wasoMin', 'awakenings', 'stageShifts', 'remPeriods'];
   var REM_GAP_EP = 10; // 5 min at a 30 s epoch
 
   function isSleepStage(st) {
     return st === 'light' || st === 'deep' || st === 'REM';
+  }
+
+  var TRANSITION_KEYS = ['wake', 'light', 'deep', 'REM'];
+
+  /* ∅ · NO PAIR IS NOT A ZERO MATRIX. Two scored epochs that never sit side by side give a table of
+     zeros over a population of none, so the counts read null with `no-adjacent-scored-pair`. */
+  function stageTransitions(stages, scored) {
+    if (scored < 2) return { counts: null, pairs: null, reason: 'under-two-scored-epochs' };
+    var counts = {},
+      pairs = 0,
+      a,
+      b,
+      i,
+      j;
+    for (i = 0; i < TRANSITION_KEYS.length; i++) {
+      counts[TRANSITION_KEYS[i]] = {};
+      for (j = 0; j < TRANSITION_KEYS.length; j++) counts[TRANSITION_KEYS[i]][TRANSITION_KEYS[j]] = 0;
+    }
+    for (i = 1; i < stages.length; i++) {
+      a = stages[i - 1];
+      b = stages[i];
+      if (a == null || b == null) continue;
+      counts[a][b]++;
+      pairs++;
+    }
+    if (!pairs) return { counts: null, pairs: 0, reason: 'no-adjacent-scored-pair' };
+    return { counts: counts, pairs: pairs, reason: null };
   }
 
   function sleepArchitecture(stages) {
@@ -757,17 +784,24 @@
       recordEpochs: recordEpochs,
       sleepEpochs: asleep,
       onsetEpoch: first < 0 ? null : first,
-      unkeyedEpochs: unkeyed
+      unkeyedEpochs: unkeyed,
+      /* MET-9a · THE STAGE TRANSITION COUNTS: `counts[from][to]` over each pair of ADJACENT scored
+         epochs, self-transitions included, so a row sums to the epochs of that stage that a scored
+         epoch followed. `pairs` is the population. A pair that touches an unscored epoch is not a
+         transition anybody saw, so it is in no cell and not in `pairs`. */
+      transitions: { counts: null, pairs: null, reason: null }
     };
     /* EG-7 · a scored epoch whose name is none of the four keys is in `scored` and in no tally, so TST, SE and
        every share would read over a population that lost it, and nothing would say so. Refuse the numbers and
        name the cause, the same refusal the stager applies to a model file that names a class it does not know. */
     if (unkeyed) {
       for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'unknown-stage-name';
+      out.transitions.reason = 'unknown-stage-name';
       return out;
     }
     if (!scored) {
       for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'no-scored-epoch';
+      out.transitions.reason = 'no-scored-epoch';
       return out;
     }
     var minPerEp = EPOCH_SEC / 60;
@@ -808,6 +842,7 @@
       absence.latencySleepMin = 'no-sleep-onset';
       absence.latencyRemMin = 'no-sleep-onset';
       absence.wasoMin = 'no-sleep-onset';
+      absence.awakenings = 'no-sleep-onset';
     } else {
       /* ELAPSED epochs to the first sleep epoch, so an unscorable epoch before onset still costs
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
@@ -827,7 +862,21 @@
       var waso = 0;
       for (i = first + 1; i < last; i++) if (stages[i] === 'wake') waso++;
       arch.wasoMin = +(waso * minPerEp).toFixed(1);
+      /* MET-9a · AWAKENINGS COUNT THE WAKE RUNS THAT WASO SUMS, over the same strict bounds. A run is a
+         maximal stretch of wake epochs, so one wake epoch is one awakening and a long wake is one too.
+         An unscored epoch BREAKS a run, exactly as it breaks the run that `stageShifts` counts: the
+         wake after a span nobody staged is a fresh run, never a continuation of the one before it. */
+      var awak = 0,
+        inWake = false;
+      for (i = first + 1; i < last; i++) {
+        if (stages[i] === 'wake') {
+          if (!inWake) awak++;
+          inWake = true;
+        } else inWake = false;
+      }
+      arch.awakenings = awak;
     }
+    out.transitions = stageTransitions(stages, scored);
     if (scored < 2) absence.stageShifts = 'under-two-scored-epochs';
     else {
       var shifts = 0,
@@ -1110,6 +1159,8 @@
       architectureAbsence: archPair.absence,
       /* The epochs the architecture did NOT count, so TST and SE read against a stated denominator. */
       architectureUnscoredEpochs: nNull,
+      /* MET-9a · the transition counts over the same nulled series, with their population and reason. */
+      stageTransitions: archPair.transitions,
       /* The SWA fall across NREM stretches, measured over the per-epoch bands this function
          already computed, so the night is spectrally analysed exactly once. */
       swa: swaTrend(bands, stages),
@@ -3009,8 +3060,11 @@
         latencySleepMin: arch.latencySleepMin == null ? null : arch.latencySleepMin,
         latencyRemMin: arch.latencyRemMin == null ? null : arch.latencyRemMin,
         wasoMin: arch.wasoMin == null ? null : arch.wasoMin,
+        awakenings: arch.awakenings == null ? null : arch.awakenings,
         stageShifts: arch.stageShifts == null ? null : arch.stageShifts,
         remPeriods: arch.remPeriods == null ? null : arch.remPeriods,
+        /* MET-9a · a compatible ADDITION: the counts, their population and the reason when they are null. */
+        stageTransitions: summary.stageTransitions || { counts: null, pairs: null, reason: 'not-computed' },
         architectureAbsence: summary.architectureAbsence || {},
         /* A density with its population beside it: the staged NREM minutes it is a rate over, the
            detections it counted, and the reason when it answers nothing. */
@@ -3111,10 +3165,12 @@
         latencySleepMin: eegKeep(sl.latencySleepMin),
         latencyRemMin: eegKeep(sl.latencyRemMin),
         wasoMin: eegKeep(sl.wasoMin),
+        awakenings: eegKeep(sl.awakenings),
         stageShifts: eegKeep(sl.stageShifts),
         remPeriods: eegKeep(sl.remPeriods)
       },
       architectureAbsence: sl.architectureAbsence || {},
+      stageTransitions: sl.stageTransitions || null,
       spindles: {
         density: eegKeep(sl.spindleDensity),
         byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,

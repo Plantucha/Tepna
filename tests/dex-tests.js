@@ -50526,13 +50526,13 @@
       T.eq('no epoch is scored, and the quality block says so', JSON.stringify(res.quality), JSON.stringify({ analyzablePct: 0, nUnscorable: 60, scoredEpochs: 0, tailSec: 0 }));
       T.eq('∅ · every epoch names the refusal of the net as its reason', JSON.stringify(res.absentReasons), JSON.stringify({ 'stage-net-refused': 60 }));
       T.eq(
-        '∅ · the architecture is null in each of its eleven keys, never a zero',
+        '∅ · the architecture is null in each of its twelve keys, never a zero',
         Object.keys(res.architecture)
           .map(function (k) {
             return k + ':' + res.architecture[k];
           })
           .join(' '),
-        'TST:null SE:null lightPct:null deepPct:null remPct:null wakePct:null latencySleepMin:null latencyRemMin:null wasoMin:null stageShifts:null remPeriods:null'
+        'TST:null SE:null lightPct:null deepPct:null remPct:null wakePct:null latencySleepMin:null latencyRemMin:null wasoMin:null awakenings:null stageShifts:null remPeriods:null'
       );
       /* WHO STAGED IT TRAVELS WITH THE ANSWER (board #8966 rule 2). The id and the first 16
          characters of the file hash are what the surface prints, so a night scored by another model
@@ -53007,7 +53007,7 @@
       var A = ['wake', 'wake', 'light', 'light', 'deep', null, 'REM', 'REM', 'wake', 'light', 'wake', 'wake'];
       var a = D.sleepArchitecture(A);
       T.eq(
-        'the eleven architecture numbers over the hand-built series',
+        'the twelve architecture numbers over the hand-built series',
         JSON.stringify(a.arch),
         JSON.stringify({
           TST: 0.05,
@@ -53019,6 +53019,7 @@
           latencySleepMin: 1,
           latencyRemMin: 2,
           wasoMin: 0.5,
+          awakenings: 1,
           stageShifts: 5,
           remPeriods: 1
         })
@@ -53061,7 +53062,7 @@
       /* ELEVEN keys, and the two NREM shares are the fit's own. A key list that still held `n1Pct`,
          `n2Pct` or `n3Pct` would red here, which is the point: the removal is a contract break and
          the declared set is where a consumer reads it. */
-      T.eq('the declared key set is the eleven this unit measures', KEYS.join(','), 'TST,SE,lightPct,deepPct,remPct,wakePct,latencySleepMin,latencyRemMin,wasoMin,stageShifts,remPeriods');
+      T.eq('the declared key set is the twelve this unit measures', KEYS.join(','), 'TST,SE,lightPct,deepPct,remPct,wakePct,latencySleepMin,latencyRemMin,wasoMin,awakenings,stageShifts,remPeriods');
       /* §∅ · EVERY key is either a finite value with no reason, or a null with its own reason. A key
          that carried both would let a reader quote a number the engine disowned; a key that carried
          neither would be an unexplained null, which is the defect this whole rule exists to stop. */
@@ -53094,7 +53095,7 @@
         norem = D.sleepArchitecture(['wake', 'light', 'light']);
       var emptyReasons = [];
       for (i = 0; i < KEYS.length; i++) emptyReasons.push(empty[KEYS[i]]);
-      T.eq('an unscored series refuses all eleven for the same reason', emptyReasons.join(','), new Array(KEYS.length).join('no-scored-epoch,') + 'no-scored-epoch');
+      T.eq('an unscored series refuses all twelve for the same reason', emptyReasons.join(','), new Array(KEYS.length).join('no-scored-epoch,') + 'no-scored-epoch');
       T.eq(
         'a wake-only night still measures the three numbers wake alone defines',
         JSON.stringify([wake.arch.TST, wake.arch.SE, wake.arch.wakePct, wake.arch.stageShifts]),
@@ -53106,12 +53107,73 @@
         'no-sleep-epoch,no-sleep-epoch,no-sleep-epoch'
       );
       T.eq(
-        'a wake-only night refuses the three clock numbers as absent onset',
-        [wake.absence.latencySleepMin, wake.absence.latencyRemMin, wake.absence.wasoMin].join(','),
-        'no-sleep-onset,no-sleep-onset,no-sleep-onset'
+        'a wake-only night refuses the three clock numbers and the awakening count as absent onset',
+        [wake.absence.latencySleepMin, wake.absence.latencyRemMin, wake.absence.wasoMin, wake.absence.awakenings].join(','),
+        'no-sleep-onset,no-sleep-onset,no-sleep-onset,no-sleep-onset'
       );
       T.eq('one scored epoch holds no transition to count', one.absence.stageShifts, 'under-two-scored-epochs');
       T.eq('a night without REM names REM, never onset, as the absent thing', [norem.absence.latencyRemMin, norem.absence.remPeriods].join(','), 'no-rem-epoch,no-rem-epoch');
+    });
+
+    /* MET-9a · Muse #15054 item 9: the awakening count and the stage transition counts that the
+       comparators publish and this node did not. Both read the nulled stage series, so an unscored
+       epoch breaks a run and leaves a pair out, exactly as it does for `stageShifts`. */
+    group('EEGDex awakenings and stage transition counts read the scored series (MET-9a)', 'eegdex · architecture · met9a', function (T) {
+      var D = env.EEGDSP;
+      if (!D) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      var ctl = D.sleepArchitecture(['wake', 'light', 'wake', 'wake', 'wake', 'light']);
+      var cut = D.sleepArchitecture(['wake', 'light', 'wake', null, 'wake', 'light']);
+      T.eq('one wake run between two sleep epochs is one awakening, whatever its length', ctl.arch.awakenings, 1);
+      T.eq('an unscored epoch inside the run breaks it into two awakenings', cut.arch.awakenings, 2);
+      var bounds = D.sleepArchitecture(['wake', 'wake', 'light', 'deep', 'wake', 'light', 'wake', 'wake']);
+      T.eq('wake before onset and after the final sleep epoch is no awakening', bounds.arch.awakenings, 1);
+      var unbroken = D.sleepArchitecture(['light', 'light', 'deep', 'REM']);
+      T.eq('a night with no wake inside its bounds measures zero, not null', JSON.stringify([unbroken.arch.awakenings, 'awakenings' in unbroken.absence]), JSON.stringify([0, false]));
+      var wake = D.sleepArchitecture(['wake', 'wake', 'wake']);
+      T.eq('§∅ · a night that never slept refuses the count with its reason', JSON.stringify([wake.arch.awakenings, wake.absence.awakenings]), JSON.stringify([null, 'no-sleep-onset']));
+
+      var A = ['wake', 'wake', 'light', 'light', 'deep', null, 'REM', 'REM', 'wake', 'light', 'wake', 'wake'];
+      var tr = D.sleepArchitecture(A).transitions;
+      T.eq('the transition population is the nine adjacent scored pairs', tr.pairs, 9);
+      T.eq(
+        'each row counts the steps out of one stage, self-steps included',
+        JSON.stringify(tr.counts),
+        JSON.stringify({
+          wake: { wake: 2, light: 2, deep: 0, REM: 0 },
+          light: { wake: 1, light: 1, deep: 1, REM: 0 },
+          deep: { wake: 0, light: 0, deep: 0, REM: 0 },
+          REM: { wake: 1, light: 0, deep: 0, REM: 1 }
+        })
+      );
+      var sum = 0,
+        f,
+        t;
+      for (f in tr.counts) for (t in tr.counts[f]) sum += tr.counts[f][t];
+      T.eq('the cells sum to the population, so no pair across the null was counted', JSON.stringify([sum, tr.reason]), JSON.stringify([9, null]));
+      T.eq(
+        '§∅ · two scored epochs that never touch give no table, not a table of zeros',
+        JSON.stringify(D.sleepArchitecture(['wake', null, 'light']).transitions),
+        JSON.stringify({ counts: null, pairs: 0, reason: 'no-adjacent-scored-pair' })
+      );
+      T.eq(
+        'each refusal names its own reason',
+        [D.sleepArchitecture(['light']).transitions.reason, D.sleepArchitecture([null, null]).transitions.reason, D.sleepArchitecture(['N2', 'wake']).transitions.reason].join(','),
+        'under-two-scored-epochs,no-scored-epoch,unknown-stage-name'
+      );
+
+      if (!env.stageNet || typeof D.buildNodeExport !== 'function' || typeof D.loadOwnExport !== 'function') {
+        T.skip('env.stageNet, buildNodeExport and loadOwnExport available', 'the stage model did not reach this lane');
+        return;
+      }
+      var res = D.compute(D.genSynthetic(), { model: env.stageNet });
+      var ex = D.buildNodeExport(res, { kernel: null });
+      T.eq('the export carries the awakening count the analysis measured', ex.sleep.awakenings, res.architecture.awakenings == null ? null : res.architecture.awakenings);
+      T.eq('the export carries the transition counts with their population and reason', JSON.stringify(ex.sleep.stageTransitions), JSON.stringify(res.stageTransitions));
+      var v = D.loadOwnExport(JSON.parse(JSON.stringify(ex))).view;
+      T.eq('a re-load reads both back as stored', JSON.stringify([v.architecture.awakenings, v.stageTransitions]), JSON.stringify([ex.sleep.awakenings, ex.sleep.stageTransitions]));
     });
 
     group('EEGDex ESF-1 — a share over the scored epochs refuses when they are the minority of the record', 'eegdex · architecture · scored-floor', function (T) {
@@ -71541,7 +71603,7 @@
         moved = [],
         i;
       for (i = 0; i < keys.length; i++) if (JSON.stringify(v.architecture[keys[i]]) !== JSON.stringify(res.architecture[keys[i]] == null ? null : res.architecture[keys[i]])) moved.push(keys[i]);
-      T.eq('the examined architecture keys are the eleven the node publishes', keys.length, 11);
+      T.eq('the examined architecture keys are the twelve the node publishes', keys.length, 12);
       T.eq('every architecture number reads back equal', moved.join(','), '');
       T.eq('the stage counts read back equal', JSON.stringify(v.stageCounts), JSON.stringify(res.stageCounts));
       T.eq(
