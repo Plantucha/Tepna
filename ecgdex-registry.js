@@ -390,6 +390,14 @@
       evidence: 'emerging',
       cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in opposite directions, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
     },
+    mseCI: {
+      label: 'MSE CI',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Multiscale entropy complexity index — sum of the NN sample entropy over scales 1 to 5 (Costa 2002, Phys Rev Lett, doi:10.1103/PhysRevLett.89.068102; Costa 2005, Phys Rev E, doi:10.1103/PhysRevE.71.021906)'
+    },
     qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
     hf: {
       label: 'HF power',
@@ -668,6 +676,8 @@
     symdyn2lv: 'symDyn2LV',
     'symdyn 2uv': 'symDyn2UV',
     symdyn2uv: 'symDyn2UV',
+    'mse ci': 'mseCI',
+    mseci: 'mseCI',
     'qtc (fridericia)': 'qtcFrid',
     'hf power': 'hf',
     'lf power': 'lf',

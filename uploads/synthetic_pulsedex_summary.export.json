@@ -122,6 +122,16 @@
   "symDynReason": null,
   "symDynWindow": "whole-record",
   "symDynWindowTMin": null,
+  "mseCI": 1.958,
+  "mseCurve": [
+    0.291,
+    0.567,
+    0.315,
+    0.132,
+    0.653
+  ],
+  "mseN": 1800,
+  "mseReason": null,
   "lnrmssd": 3.768,
   "lfhf": 0.001
 }

@@ -157,6 +157,12 @@
         "words": 57,
         "window": "whole-record"
       },
+      "mse": {
+        "mseCI": null,
+        "curve": null,
+        "n": 59,
+        "reason": "the longest unbroken stretch holds 59 intervals, and scale 5 needs 1000 to keep 200 points"
+      },
       "decelCapacity": 14.32,
       "accelCapacity": -21.29,
       "fragmentationPIP": 43.3,

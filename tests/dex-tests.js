@@ -161070,6 +161070,161 @@
       }
     });
 
+    /* MET-8d — multiscale entropy (Costa 2002), on ECGDex and PulseDex. Every figure here is synthetic.
+       The reference below rebuilds each scale from template vectors and the Chebyshev distance, and
+       it shares no code with the DSPs. The figure reads one unbroken stretch, the longest, cut to its
+       central 6000 intervals. A stretch under 1000 intervals, a flat stretch, or a scale with no match
+       is null with its reason, never 0. */
+    group('ECGDex + PulseDex MET-8d — multiscale entropy over scales 1 to 5, null with a named reason', 'ecgdex-dsp · pulsedex-dsp · met-8 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      T.ok('ECGDSP exposes multiscaleEntropy', !!(E && typeof E.multiscaleEntropy === 'function'), E ? typeof E.multiscaleEntropy : 'no ECGDSP');
+      T.ok('PulseDex._bare exposes multiscaleEntropy', !!(P && typeof P.multiscaleEntropy === 'function'), P ? typeof P.multiscaleEntropy : 'no PulseDex');
+      var series = function (n, seed0) {
+        var out = [],
+          sd = seed0;
+        for (var i = 0; i < n; i++) {
+          sd = (sd * 1103515245 + 12345) % 2147483648;
+          out.push(900 + 40 * Math.sin(i * 0.31) + ((sd / 2147483648) * 60 - 30)); // real-valued, so a moved tolerance moves the counts
+        }
+        return out;
+      };
+      var refSE = function (y, r) {
+        var tm = [],
+          i,
+          j;
+        for (i = 0; i + 2 < y.length; i++) tm.push([y[i], y[i + 1], y[i + 2]]);
+        var cheb = function (u, v, m) {
+          var d = 0;
+          for (var k = 0; k < m; k++) d = Math.max(d, Math.abs(u[k] - v[k]));
+          return d;
+        };
+        var B = 0,
+          A = 0;
+        for (i = 0; i < tm.length; i++)
+          for (j = i + 1; j < tm.length; j++) {
+            if (cheb(tm[i], tm[j], 2) <= r) B++;
+            if (cheb(tm[i], tm[j], 3) <= r) A++;
+          }
+        return B && A ? +(-Math.log(A / B)).toFixed(3) : null;
+      };
+      var refMSE = function (x) {
+        var n = x.length,
+          mu = 0,
+          ss = 0,
+          i;
+        for (i = 0; i < n; i++) mu += x[i];
+        mu /= n;
+        for (i = 0; i < n; i++) ss += (x[i] - mu) * (x[i] - mu);
+        var r = 0.15 * Math.sqrt(ss / (n - 1)),
+          curve = [];
+        for (var tau = 1; tau <= 5; tau++) {
+          var y = [];
+          for (var j = 0; j < Math.floor(n / tau); j++) {
+            var m = 0;
+            for (var k = 0; k < tau; k++) m += x[j * tau + k];
+            y.push(m / tau);
+          }
+          curve.push(refSE(y, r));
+        }
+        return curve;
+      };
+      var x1 = series(1200, 7);
+      var x2 = series(1600, 11);
+      var want2 = refMSE(x2.slice(300)).join(',');
+      var x3 = series(6400, 5);
+      var x6 = series(2000, 17);
+      var want6 = refMSE(x6.slice(0, 1000)).join(',');
+      var want3 = refMSE(x3.slice(200, 6200)).join(',');
+      var want1 = refMSE(x1);
+      var ci1 = +want1
+        .reduce(function (s, v) {
+          return s + v;
+        }, 0)
+        .toFixed(3);
+      [
+        ['ECGDex', E && E.multiscaleEntropy],
+        ['PulseDex', P && P.multiscaleEntropy]
+      ].forEach(function (row) {
+        var f =
+          typeof row[1] === 'function'
+            ? row[1]
+            : function () {
+                return null;
+              };
+        var g = f(x1) || {};
+        T.eq(row[0] + ' · the five scales match the template-vector reference', (g.curve || []).join(','), want1.join(','));
+        T.eq(row[0] + ' · the complexity index is their sum', g.ci, ci1);
+        T.eq(row[0] + ' · it reads all 1200 intervals', [g.n, g.reason].join('|'), '1200|');
+        // a cut at 300 leaves the longest stretch, 300 to 1599
+        var m2 = new Uint8Array(1600);
+        m2[300] = 1;
+        var g2 = f(x2, m2) || {};
+        T.eq(row[0] + ' · it reads the longest unbroken stretch', (g2.curve || []).join(','), want2);
+        T.eq(row[0] + ' · the stretch length rides out', g2.n, 1300);
+        // a long stretch keeps its central 6000 intervals
+        var g3 = f(x3) || {};
+        T.eq(row[0] + ' · a long stretch keeps its central 6000 intervals', (g3.curve || []).join(','), want3);
+        var m4 = new Uint8Array(1600);
+        m4[800] = 1;
+        var g4 = f(x2, m4) || {};
+        T.eq(row[0] + ' · two stretches of 800 are too short, so the figure is null', [g4.ci, g4.curve].join('|'), '|');
+        T.eq(row[0] + ' · the short stretch names its length', g4.reason, 'the longest unbroken stretch holds 800 intervals, and scale 5 needs 1000 to keep 200 points');
+        var m6 = new Uint8Array(2000);
+        m6[1000] = 1;
+        T.eq(row[0] + ' · of two equal stretches it reads the first', ((f(x6, m6) || {}).curve || []).join(','), want6);
+        var flat = [];
+        for (var q = 0; q < 1200; q++) flat.push(1000);
+        var g5 = f(flat) || {};
+        T.eq(row[0] + ' · a flat stretch is null with its reason', [g5.ci, g5.reason].join('|'), '|every interval in the analysed stretch is equal, so the tolerance r is 0');
+      });
+
+      if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var r5 = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261213 }));
+        T.eq('ECGDex · a 5 min record is too short, so the index is null', r5.mseCI, null);
+        T.ok('ECGDex · the short record names the stretch it had', /^the longest unbroken stretch holds \d+ intervals/.test(String(r5.mseReason)), String(r5.mseReason));
+        var x5 = E.buildSummaryExport(r5, {});
+        var xm = x5 && x5.hrv && x5.hrv.nonlinear && x5.hrv.nonlinear.mse;
+        T.eq('ECGDex summary export · nonlinear.mse carries the reason', xm && xm.reason, r5.mseReason);
+        var r20 = E.analyze(E.genSynthetic({ durSec: 1200, seed: 20261213 }));
+        T.ok('ECGDex · a 20 min record reads a number', typeof r20.mseCI === 'number' && r20.mseCI > 0, String(r20.mseCI) + ' · ' + r20.mseReason);
+        T.eq('ECGDex · a measured index carries no reason', r20.mseReason, null);
+        var x20 = E.buildSummaryExport(r20, {});
+        var xm2 = x20 && x20.hrv && x20.hrv.nonlinear && x20.hrv.nonlinear.mse;
+        T.eq('ECGDex summary export · nonlinear.mse carries the index and the curve', xm2 && [xm2.mseCI, (xm2.curve || []).length].join(','), r20.mseCI + ',5');
+        T.ok('ECGDex summary export · a measured index carries no reason', xm2 && !('reason' in xm2), xm2 && Object.keys(xm2).join(','));
+      } else {
+        T.ok('ECGDSP.analyze and genSynthetic exposed', false, 'not exported in this lane');
+      }
+
+      if (P && typeof P.pdComputeResult === 'function') {
+        var rr = series(1500, 13);
+        var pr = P.pdComputeResult({ intervals: rr });
+        var pw = P.multiscaleEntropy(rr);
+        T.eq('PulseDex · the record reads the whole-record index', pr && pr.mseCI, pw.ci);
+        T.eq('PulseDex · the curve rides out', pr && (pr.mseCurve || []).join(','), pw.curve.join(','));
+        var px = P.pdBuildNodeExport(pr, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · hrv.mse carries the index', px && px.hrv && px.hrv.mse && px.hrv.mse.mseCI, pr && pr.mseCI);
+        var ps0 = P.pdComputeResult({ intervals: rr.slice(0, 400) });
+        T.ok('PulseDex · a short record names its stretch', ps0 && ps0.mseCI === null && /holds 400 intervals/.test(String(ps0.mseReason)), ps0 && String(ps0.mseReason));
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          ts = [],
+          acc = t0;
+        for (var u = 0; u < rr.length; u++) {
+          if (u === 700) acc -= 90000; // a host step behind the beats is a clock seam
+          ts.push(acc);
+          acc += rr[u];
+        }
+        var ps = P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
+        T.eq('PulseDex · control: the seamed record refuses as a clock seam', ps && ps.hrvReason, 'clock-seam');
+        T.eq('PulseDex · a refused record carries the record reason', ps && [ps.mseCI, ps.mseReason].join('|'), '|clock-seam');
+        var px2 = P.pdBuildNodeExport(ps, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · a refusal carries its reason', px2 && px2.hrv && px2.hrv.mse && px2.hrv.mse.reason, 'clock-seam');
+      } else {
+        T.ok('PulseDex.pdComputeResult exposed', false, 'not exported in this lane');
+      }
+    });
+
     /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
        Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
        accepts a window of at least half real samples, and it replaces every absent sample inside

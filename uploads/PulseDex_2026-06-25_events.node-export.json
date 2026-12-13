@@ -149,6 +149,17 @@
       "words": 332,
       "window": "representative-5min",
       "windowTMin": 0
+    },
+    "mse": {
+      "mseCI": 0.006,
+      "curve": [
+        0,
+        0.001,
+        0.001,
+        0.002,
+        0.002
+      ],
+      "n": 6000
     }
   },
   "timeseries": {
