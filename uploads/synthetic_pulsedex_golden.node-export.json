@@ -134,7 +134,9 @@
       "sd1": 30.62,
       "sd2": 35.1,
       "sdsd": 43.3,
-      "sd2Base": "whole-record-artifacts-replaced"
+      "sd2Base": "whole-record-artifacts-replaced",
+      "guzikIndex": 50,
+      "portaIndex": 52.4
     }
   },
   "summary": {

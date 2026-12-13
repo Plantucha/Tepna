@@ -137,7 +137,9 @@
       "sd1": 30.27,
       "sd2": 16.43,
       "sdsd": 42.81,
-      "sd2Base": "whole-record-artifacts-replaced"
+      "sd2Base": "whole-record-artifacts-replaced",
+      "guzikIndex": 50,
+      "portaIndex": 50
     }
   },
   "timeseries": {

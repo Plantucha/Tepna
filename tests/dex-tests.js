@@ -160823,6 +160823,88 @@
       }
     });
 
+    /* MET-8c — the Guzik and Porta heart-rate asymmetry indices, on ECGDex and PulseDex. Every figure
+       here is synthetic. A point on the line of identity has no direction, so it leaves both indices.
+       A pair across a removed member is skipped, as in pNN50. With no off-line point both are null,
+       never the symmetric 50. */
+    group('ECGDex + PulseDex MET-8c — the Guzik and Porta asymmetry indices, null with no off-line point', 'ecgdex-dsp · pulsedex-dsp · met-8 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      T.ok('ECGDSP exposes hraIndices', !!(E && typeof E.hraIndices === 'function'), E ? typeof E.hraIndices : 'no ECGDSP');
+      T.ok('PulseDex._bare exposes hraIndices', !!(P && typeof P.hraIndices === 'function'), P ? typeof P.hraIndices : 'no PulseDex');
+      [
+        ['ECGDex', E && E.hraIndices],
+        ['PulseDex', P && P.hraIndices]
+      ].forEach(function (row) {
+        var f =
+          typeof row[1] === 'function'
+            ? row[1]
+            : function () {
+                return {};
+              };
+        var h = f([1000, 1030, 1010, 1015, 1060]); // differences +30, −20, +5, +45
+        T.eq(row[0] + ' · Guzik: 1475 of 1675 ms² of squared distance lies above the line', h.guzik, 88.1);
+        T.eq(row[0] + ' · Porta: one of four off-line points lies below the line', h.porta, 25);
+        T.eq(row[0] + ' · four points lie off the line', h.offLine, 4);
+        var s = f([1000, 1040, 1000, 1040, 1000]);
+        T.eq(row[0] + ' · a symmetric record reads 50 and 50', [s.guzik, s.porta].join(','), '50,50');
+        var o = f([1000, 1000, 1030]);
+        T.eq(row[0] + ' · a point on the line leaves both indices', [o.guzik, o.porta, o.offLine].join(','), '100,0,1');
+        var k = f([1000, 1030, 1010, 1015, 1060], [0, 1, 0, 0, 0]);
+        T.eq(row[0] + ' · a skipped pair leaves both indices', [k.guzik, k.porta, k.offLine].join(','), '83.7,33.3,3');
+        var z = f([900, 900, 900]);
+        T.eq(row[0] + ' · a steady record has no off-line point, so both are null', [z.guzik, z.porta, z.offLine].join(','), ',,0');
+        T.eq(row[0] + ' · one value has no pair, so both are null', f([900]).guzik, null);
+      });
+
+      if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var r = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261213 }));
+        T.ok('ECGDex analyze · the Guzik index is measured in 0–100', typeof r.guzikIndex === 'number' && r.guzikIndex > 0 && r.guzikIndex < 100, String(r.guzikIndex));
+        T.ok('ECGDex analyze · the Porta index is measured in 0–100', typeof r.portaIndex === 'number' && r.portaIndex > 0 && r.portaIndex < 100, String(r.portaIndex));
+        T.ok('ECGDex analyze · the off-line count is positive and no reason is set', r.hraOffLine > 0 && r.hraReason === null, r.hraOffLine + ' · ' + r.hraReason);
+        var sx = E.buildSummaryExport(r, {});
+        var sp = sx && sx.hrv && sx.hrv.poincare;
+        T.eq('ECGDex summary export · poincare carries the Guzik index', sp && sp.guzikIndex, r.guzikIndex);
+        T.eq('ECGDex summary export · poincare carries the Porta index', sp && sp.portaIndex, r.portaIndex);
+        T.ok('ECGDex summary export · a measured index carries no reason', sp && !('hraReason' in sp), sp && Object.keys(sp).join(','));
+      } else {
+        T.ok('ECGDSP.analyze and genSynthetic exposed', false, 'not exported in this lane');
+      }
+
+      if (P && typeof P.pdComputeResult === 'function') {
+        var rr = [];
+        var seed = 13;
+        for (var i = 0; i < 400; i++) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          rr.push(Math.round(950 + 45 * Math.sin(i * 0.7) + ((seed / 2147483648) * 30 - 15)));
+        }
+        var pr = P.pdComputeResult({ intervals: rr });
+        var want = P.hraIndices(rr);
+        T.eq('PulseDex · the Guzik index is the whole-record figure', pr && pr.guzikIndex, want.guzik);
+        T.eq('PulseDex · the Porta index is the whole-record figure', pr && pr.portaIndex, want.porta);
+        var px = P.pdBuildNodeExport(pr, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · poincare carries the Guzik index', px && px.hrv && px.hrv.poincare.guzikIndex, pr && pr.guzikIndex);
+        T.eq('PulseDex node-export · poincare carries the Porta index', px && px.hrv && px.hrv.poincare.portaIndex, pr && pr.portaIndex);
+        var flat = [];
+        for (var j = 0; j < 400; j++) flat.push(1000);
+        var pf = P.pdComputeResult({ intervals: flat });
+        T.eq('PulseDex · a flat record refuses, so both indices are null', pf && [pf.guzikIndex, pf.portaIndex].join(','), ',');
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          ts = [],
+          acc = t0;
+        for (var q = 0; q < rr.length; q++) {
+          if (q === 200) acc -= 90000; // a host step behind the beats is a clock seam
+          ts.push(acc);
+          acc += rr[q];
+        }
+        var ps = P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
+        T.eq('PulseDex · control: the seamed record refuses as a clock seam', ps && ps.hrvReason, 'clock-seam');
+        T.eq('PulseDex · a refused record publishes neither index', ps && [ps.guzikIndex, ps.portaIndex].join(','), ',');
+      } else {
+        T.ok('PulseDex.pdComputeResult exposed', false, 'not exported in this lane');
+      }
+    });
+
     /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
        Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
        accepts a window of at least half real samples, and it replaces every absent sample inside
