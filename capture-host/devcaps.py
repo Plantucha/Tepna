@@ -34,6 +34,7 @@ import threading
 _LOCK = threading.RLock()
 _CAPS: dict[str, dict[str, dict]] = {}  # ADDR -> cap -> {"value": bool, "source": str}
 _PATH: str | None = None
+_PERSISTED = True  # False only after a write failed: the file then lags memory and the next record rewrites it
 
 
 def _norm(addr) -> str:
@@ -46,9 +47,10 @@ def configure(path: str | None) -> None:
     Called once at startup. A record that does not survive a restart is not much of a record — the
     daemon restarts on every deploy (measured 2026-09-15: 4 stop/starts in 6 h), so an in-memory-only
     store would re-probe every device every deploy and never accumulate."""
-    global _PATH
+    global _PATH, _PERSISTED
     with _LOCK:
         _PATH = path
+        _PERSISTED = True
         _CAPS.clear()
         if not path or not os.path.exists(path):
             return
@@ -65,6 +67,7 @@ def configure(path: str | None) -> None:
 
 def _flush() -> None:
     """Atomic write — a half-written record read at the next boot is worse than none."""
+    global _PERSISTED
     if not _PATH:
         return
     try:
@@ -75,6 +78,7 @@ def _flush() -> None:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(_CAPS, fh, indent=2, sort_keys=True)
             os.replace(tmp, _PATH)
+            _PERSISTED = True
         except BaseException:
             try:
                 os.unlink(tmp)
@@ -82,7 +86,7 @@ def _flush() -> None:
                 pass  # record is still intact, which is the property that matters here
             raise
     except Exception:  # noqa: BLE001 - telemetry must never break capture
-        pass
+        _PERSISTED = False
 
 
 def get(addr, cap: str) -> bool | None:
@@ -103,10 +107,19 @@ def source(addr, cap: str) -> str | None:
 
 
 def record(addr, cap: str, value: bool, *, source: str) -> None:
-    """Write what was OBSERVED on this unit. `source` names the observation, never a model."""
+    """Write what was OBSERVED on this unit. `source` names the observation, never a model.
+
+    An observation that repeats what the record already holds writes nothing. The HR path records the
+    contact bit on every notification, and the rewrite ran on the event loop: on the 2026-12-12 night
+    it was the MainThread frame in 19 of the 47 stall-sampler rows at or above 250 ms (worst 1891 ms).
+    A failed write leaves the file behind memory, so the next record rewrites even an unchanged value."""
     try:
         with _LOCK:
-            _CAPS.setdefault(_norm(addr), {})[str(cap)] = {"value": bool(value), "source": str(source)}
+            caps = _CAPS.setdefault(_norm(addr), {})
+            rec = {"value": bool(value), "source": str(source)}
+            if _PERSISTED and caps.get(str(cap)) == rec:
+                return
+            caps[str(cap)] = rec
             _flush()
     except Exception:  # noqa: BLE001 - a capability note must never end a recording; the
         pass  # in-memory value still stands, only its persistence was lost
@@ -120,7 +133,8 @@ def snapshot() -> dict:
 
 def reset() -> None:
     """Tests only."""
-    global _PATH
+    global _PATH, _PERSISTED
     with _LOCK:
         _CAPS.clear()
         _PATH = None
+        _PERSISTED = True

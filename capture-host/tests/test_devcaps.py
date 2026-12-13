@@ -183,3 +183,160 @@ def test_even_a_failed_CLEANUP_does_not_reach_the_capture_path(monkeypatch, tmp_
     monkeypatch.setattr(devcaps.os, "unlink", bad_unlink)
     devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")  # must not raise
     assert devcaps.get("AA:BB", "hr_contact_bit") is True, "the in-memory answer still stands"
+
+
+def _count_replaces(monkeypatch):
+    calls = []
+    real = devcaps.os.replace
+
+    def counting(src, dst):
+        calls.append(dst)
+        real(src, dst)
+
+    monkeypatch.setattr(devcaps.os, "replace", counting)
+    return calls
+
+
+def test_PLANT_an_unchanged_observation_writes_nothing(monkeypatch, tmp_path):
+    """The HR path records the contact bit on every notification. On the 2026-12-12 night the rewrite
+    of an unchanged record was the event-loop frame in 19 of 47 stall rows at or above 250 ms."""
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("aa:bb", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", 1, source="hr-flags-bit2")
+    assert writes == [p]
+
+
+def test_PLANT_a_changed_value_or_source_still_writes(monkeypatch, tmp_path):
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", False, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", False, source="probe")
+    devcaps.record("AA:BB", "acc_axes", False, source="probe")
+    devcaps.record("CC:DD", "acc_axes", False, source="probe")
+    assert len(writes) == 5
+    assert json.load(open(p))["CC:DD"]["acc_axes"] == {"value": False, "source": "probe"}
+
+
+def test_PLANT_a_record_loaded_at_boot_is_not_rewritten_when_it_repeats(monkeypatch, tmp_path):
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.reset()
+    devcaps.configure(p)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert writes == []
+
+
+def test_PLANT_after_a_failed_write_an_unchanged_observation_writes_again(monkeypatch, tmp_path):
+    """A failed write leaves the file behind memory. Skipping the repeat would leave the observation
+    unpersisted for the rest of the night, so the next record must retry."""
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    real_dump = devcaps.json.dump
+
+    def boom(*_a, **_k):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(devcaps.json, "dump", boom)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert not os.path.exists(p)
+    monkeypatch.setattr(devcaps.json, "dump", real_dump)
+    writes = _count_replaces(monkeypatch)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert writes == [p], "one retry restores the file; the repeat after it writes nothing"
+    assert json.load(open(p))["AA:BB"]["hr_contact_bit"]["value"] is True
+
+
+@pytest.mark.parametrize("restart", [lambda p: devcaps.configure(p), lambda _p: devcaps.reset()])
+def test_PLANT_a_restart_clears_a_stale_write_failure(monkeypatch, tmp_path, restart):
+    """A write failure belongs to the file it failed on, so neither a new file nor a reset inherits it."""
+    monkeypatch.setattr(devcaps, "_PERSISTED", False)
+    restart(str(tmp_path / "e.json"))
+    assert devcaps._PERSISTED is True
+
+
+def test_a_fresh_module_starts_with_nothing_owed_to_the_file():
+    """Before `configure` there is no file to lag behind, so a fresh import owes no write."""
+    import importlib
+
+    importlib.reload(devcaps)
+    assert devcaps._PERSISTED is True
+
+
+def test_the_tmp_file_sits_beside_the_record_with_its_own_name(monkeypatch, tmp_path):
+    """`os.replace` is atomic only inside one filesystem, so the tmp file must sit in the record's own
+    directory. The prefix and suffix are what the no-litter check and an operator's `ls` look for."""
+    made = []
+    real = devcaps.tempfile.mkstemp
+
+    def spy(*a, **k):
+        fd, path = real(*a, **k)
+        made.append(path)
+        return fd, path
+
+    monkeypatch.setattr(devcaps.tempfile, "mkstemp", spy)
+    sub = tmp_path / "state"
+    devcaps.configure(str(sub / "d.json"))
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert len(made) == 1
+    assert os.path.dirname(made[0]) == str(sub)
+    name = os.path.basename(made[0])
+    assert name.startswith(".devcaps-") and name.endswith(".tmp")
+
+
+def test_the_record_file_is_indented_sorted_json(tmp_path):
+    """A record an operator reads by eye and diffs across nights: stable key order, two-space indent."""
+    p = str(tmp_path / "d.json")
+    devcaps.configure(p)
+    devcaps.record("CC:DD", "zeta", False, source="probe")
+    devcaps.record("AA:BB", "alpha", True, source="hr-flags-bit2")
+    want = {
+        "AA:BB": {"alpha": {"source": "hr-flags-bit2", "value": True}},
+        "CC:DD": {"zeta": {"source": "probe", "value": False}},
+    }
+    assert open(p).read() == json.dumps(want, indent=2, sort_keys=True)
+
+
+def test_both_file_opens_name_utf8(monkeypatch, tmp_path):
+    """The locale decides the encoding when the call names none, and a box locale is not ours to fix."""
+    p = str(tmp_path / "d.json")
+    seen = []
+    real_fdopen = devcaps.os.fdopen
+    real_open = open
+
+    def fdopen_spy(fd, mode="r", *a, **k):
+        seen.append(("fdopen", k.get("encoding")))
+        return real_fdopen(fd, mode, *a, **k)
+
+    def open_spy(path, *a, **k):
+        seen.append(("open", k.get("encoding")))
+        return real_open(path, *a, **k)
+
+    monkeypatch.setattr(devcaps.os, "fdopen", fdopen_spy)
+    devcaps.configure(p)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    devcaps.reset()
+    monkeypatch.setattr(devcaps, "open", open_spy, raising=False)
+    devcaps.configure(p)
+    assert seen == [("fdopen", "utf-8"), ("open", "utf-8")]
+
+
+def test_the_flags_hold_their_exact_values(monkeypatch, tmp_path):
+    """A failed write reads `False`, never another falsy stand-in, and a reset path reads `None`."""
+    devcaps.configure(str(tmp_path / "d.json"))
+
+    def boom(*_a, **_k):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(devcaps.json, "dump", boom)
+    devcaps.record("AA:BB", "hr_contact_bit", True, source="hr-flags-bit2")
+    assert devcaps._PERSISTED is False
+    devcaps.reset()
+    assert devcaps._PATH is None
