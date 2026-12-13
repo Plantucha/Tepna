@@ -192,6 +192,78 @@
     const pct = (/** @type {number} */ c) => +((c / words) * 100).toFixed(1);
     return { p0V: pct(c0), p1V: pct(c1), p2LV: pct(cL), p2UV: pct(cU), words, reason: null };
   };
+  /* MET-8d — multiscale entropy (Costa et al. 2002, Phys Rev Lett, doi:10.1103/PhysRevLett.89.068102).
+     The series is coarse-grained at scales 1 to MSE_SCALES by the mean of non-overlapping runs of
+     tau intervals, and each scale gets a sample entropy with m = 2 and r = 0.15 × the SD of the
+     analysed stretch, fixed across scales. The complexity index is the sum over the scales, the
+     short-scale area of Costa et al. 2005 (Phys Rev E, doi:10.1103/PhysRevE.71.021906).
+     A coarse-grained mean across a removed member mixes beats that never followed each other, so
+     the figure reads ONE unbroken stretch: the longest one, cut to its central MSE_MAX_N intervals
+     to bound the O(N²) cost. Each scale must keep MSE_MIN_POINTS points. A stretch too short for
+     that, a flat stretch, or a scale with no matched template is null with its reason, never 0. */
+  const MSE_SCALES = 5;
+  const MSE_MIN_POINTS = 200;
+  const MSE_MAX_N = 6000;
+  const MSE_R = 0.15;
+  /** @param {ArrayLike<number>} x @param {number} r @returns {number|null} */
+  const _mseSampEn = (x, r) => {
+    const n = x.length;
+    let B = 0,
+      A = 0;
+    for (let i = 0; i < n - 2; i++) {
+      for (let j = i + 1; j < n - 2; j++) {
+        if (Math.abs(x[i] - x[j]) > r || Math.abs(x[i + 1] - x[j + 1]) > r) continue;
+        B++;
+        if (Math.abs(x[i + 2] - x[j + 2]) <= r) A++;
+      }
+    }
+    return B && A ? -Math.log(A / B) : null;
+  };
+  /** @param {ArrayLike<number>} a @param {ArrayLike<number>|null} [mask] */
+  const multiscaleEntropy = (a, mask) => {
+    let bs = 0,
+      bl = 0,
+      s = 0;
+    for (let i = 1; i <= a.length; i++) {
+      if (i < a.length && !(mask && mask[i])) continue;
+      if (i - s > bl) {
+        bl = i - s;
+        bs = s;
+      }
+      s = i;
+    }
+    const need = MSE_SCALES * MSE_MIN_POINTS;
+    if (bl < need)
+      return { curve: null, ci: null, n: bl, reason: 'the longest unbroken stretch holds ' + bl + ' intervals, and scale ' + MSE_SCALES + ' needs ' + need + ' to keep ' + MSE_MIN_POINTS + ' points' };
+    const n = Math.min(bl, MSE_MAX_N),
+      off = bs + ((bl - n) >> 1);
+    const x = Array.prototype.slice.call(a, off, off + n);
+    let mu = 0;
+    for (const v of x) mu += v;
+    mu /= n;
+    let ss = 0;
+    for (const v of x) ss += (v - mu) * (v - mu);
+    const sd = Math.sqrt(ss / (n - 1));
+    if (!(sd > 0)) return { curve: null, ci: null, n, reason: 'every interval in the analysed stretch is equal, so the tolerance r is 0' };
+    const r = MSE_R * sd;
+    /** @type {(number|null)[]} */
+    const curve = [];
+    for (let tau = 1; tau <= MSE_SCALES; tau++) {
+      const y = [];
+      for (let j = 0; j + tau <= n; j += tau) {
+        let m = 0;
+        for (let k = 0; k < tau; k++) m += x[j + k];
+        y.push(m / tau);
+      }
+      const se = _mseSampEn(y, r);
+      curve.push(se == null ? null : +se.toFixed(3));
+    }
+    const miss = curve.indexOf(null);
+    if (miss >= 0) return { curve, ci: null, n, reason: 'no template pair matched at scale ' + (miss + 1) + ', so its sample entropy is undefined' };
+    let ci = 0;
+    for (const v of curve) ci += /** @type {number} */ (v);
+    return { curve, ci: +ci.toFixed(3), n, reason: null };
+  };
   const pnn20 = (a, skip) => {
     let n = 0,
       d = 0;
@@ -4550,6 +4622,8 @@
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
     // MET-8c — symbolic dynamics reads the same window and the same splice mask as SampEn.
     const symDyn = symbolicDynamics(repSeg, repSplice);
+    // MET-8d — multiscale entropy reads the gap-free whole record, split at each splice.
+    const mse = multiscaleEntropy(_rrOnly, _rrSplice);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
        then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
@@ -5084,6 +5158,10 @@
       symDynWords: _zs(symDyn.words),
       symDynReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : symDyn.reason,
       symDynWindow: repIdx != null ? 'representative-5min' : 'whole-record',
+      mseCI: _zs(mse.ci),
+      mseCurve: _zs(mse.curve),
+      mseN: mse.n,
+      mseReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : mse.reason,
       triIdx: _iv(triIdx),
       tinn: _iv(tinnMs),
       dc: _zs(dc),
@@ -6927,6 +7005,12 @@
             window: r.symDynWindow ?? null,
             ...(r.symDyn0V == null && r.symDynReason ? { reason: r.symDynReason } : {})
           },
+          mse: {
+            mseCI: r.mseCI ?? null,
+            curve: r.mseCurve ?? null,
+            n: r.mseN ?? null,
+            ...(r.mseCI == null && r.mseReason ? { reason: r.mseReason } : {})
+          },
           decelCapacity: r.dc,
           accelCapacity: r.ac,
           fragmentationPIP: r.pip,
@@ -7471,6 +7555,7 @@
     pnn20,
     hraIndices,
     symbolicDynamics,
+    multiscaleEntropy,
     /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
        empty pair population. Both behaviours were reachable only through a full `analyze` run, which
        cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
