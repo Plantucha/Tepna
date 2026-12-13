@@ -161225,6 +161225,300 @@
       }
     });
 
+    /* MET-8e — the LF and HF peak frequencies and the VHF band, on ECGDex and PulseDex. Every figure
+       here is synthetic. The reference below is the classic two-pass Lomb–Scargle periodogram over the
+       same grid, and it shares no code with the DSPs. VHF sits outside total power. A band with no
+       power holds no peak, and a series whose Nyquist sits below 0.5 Hz holds no whole VHF band. Each
+       absence is null with its reason, never 0. */
+    group('ECGDex + PulseDex MET-8e — LF and HF peak frequencies and the VHF band, null with a named reason', 'ecgdex-dsp · pulsedex-dsp · met-8 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      T.ok('ECGDSP exposes lombScargle', !!(E && typeof E.lombScargle === 'function'), E ? typeof E.lombScargle : 'no ECGDSP');
+      T.ok('PulseDex._bare exposes lombScargle', !!(P && typeof P.lombScargle === 'function'), P ? typeof P.lombScargle : 'no PulseDex');
+      // RR in ms with an LF, an HF and a VHF component, over about 300 s
+      var make = function (base, n, aL, aH, aV) {
+        var rr = [],
+          t = 0;
+        for (var i = 0; i < n; i++) {
+          var v = base + aL * Math.sin(2 * Math.PI * 0.1 * t) + aH * Math.sin(2 * Math.PI * 0.27 * t + 0.4) + aV * Math.sin(2 * Math.PI * 0.45 * t + 1.1) + 3 * Math.sin(i * 1.7);
+          rr.push(v);
+          t += v / 1000;
+        }
+        return rr;
+      };
+      var timesOf = function (rr) {
+        var t = [],
+          acc = 0;
+        for (var i = 0; i < rr.length; i++) {
+          t.push(acc / 1000);
+          acc += rr[i];
+        }
+        return t;
+      };
+      // the classic two-pass Lomb–Scargle over the grid 0.003 Hz up, step (0.4 − 0.003)/(nf − 1)
+      var refLS = function (rr, t, nf) {
+        var N = rr.length,
+          i,
+          mt = 0,
+          mx = 0;
+        for (i = 0; i < N; i++) {
+          mt += t[i];
+          mx += rr[i];
+        }
+        mt /= N;
+        mx /= N;
+        var sxy = 0,
+          sxx = 0;
+        for (i = 0; i < N; i++) {
+          sxy += (t[i] - mt) * (rr[i] - mx);
+          sxx += (t[i] - mt) * (t[i] - mt);
+        }
+        var b = sxy / sxx,
+          x = [];
+        for (i = 0; i < N; i++) x.push(rr[i] - (mx + b * (t[i] - mt)));
+        var df = (0.4 - 0.003) / (nf - 1),
+          fNyq = 1 / (2 * (mx / 1000)),
+          fCal = Math.max(0.4, Math.min(fNyq, 2)),
+          nfF = Math.max(nf, Math.round((fCal - 0.003) / df) + 1),
+          bins = [];
+        for (var k = 0; k < nfF; k++) {
+          var f = 0.003 + k * df,
+            w = 2 * Math.PI * f,
+            s2 = 0,
+            c2 = 0;
+          for (i = 0; i < N; i++) {
+            s2 += Math.sin(2 * w * t[i]);
+            c2 += Math.cos(2 * w * t[i]);
+          }
+          var tau = Math.atan2(s2, c2) / (2 * w),
+            a = 0,
+            bb = 0,
+            cc = 0,
+            ss = 0;
+          for (i = 0; i < N; i++) {
+            var c = Math.cos(w * (t[i] - tau)),
+              s = Math.sin(w * (t[i] - tau));
+            a += x[i] * c;
+            bb += x[i] * s;
+            cc += c * c;
+            ss += s * s;
+          }
+          bins.push([f, 0.5 * ((a * a) / cc + (bb * bb) / ss)]);
+        }
+        var varx = 0,
+          tot = 0;
+        for (i = 0; i < N; i++) varx += x[i] * x[i];
+        varx /= N;
+        bins.forEach(function (p) {
+          tot += p[1] * df;
+        });
+        var peak = function (lo, hi) {
+          var best = null;
+          bins.forEach(function (p) {
+            if (p[0] >= lo && p[0] < hi && (!best || p[1] > best[1])) best = p;
+          });
+          return best ? +best[0].toFixed(4) : null;
+        };
+        var vhf = 0;
+        bins.forEach(function (p) {
+          if (p[0] >= 0.4 && p[0] < 0.5) vhf += p[1] * df;
+        });
+        return { lfPeakHz: peak(0.04, 0.15), hfPeakHz: peak(0.15, 0.4), vhf: Math.round((vhf * varx) / tot), fNyq: fNyq };
+      };
+      var rrA = make(800, 380, 30, 20, 12);
+      var rrS = make(1250, 240, 30, 20, 0); // mean RR 1.25 s, Nyquist 0.4 Hz
+      var flat = [];
+      for (var q = 0; q < 380; q++) flat.push(800);
+      [
+        [
+          'ECGDex',
+          E &&
+            E.lombScargle &&
+            function (rr) {
+              return E.lombScargle(rr, timesOf(rr), 300);
+            },
+          300
+        ],
+        [
+          'PulseDex',
+          P &&
+            P.lombScargle &&
+            function (rr) {
+              return P.lombScargle(rr);
+            },
+          512
+        ]
+      ].forEach(function (row) {
+        var f =
+          typeof row[1] === 'function'
+            ? row[1]
+            : function () {
+                return {};
+              };
+        var ref = refLS(rrA, timesOf(rrA), row[2]);
+        var g = f(rrA) || {};
+        T.eq(row[0] + ' · the LF peak is the largest bin in 0.04–0.15 Hz', g.lfPeakHz, ref.lfPeakHz);
+        T.eq(row[0] + ' · the HF peak is the largest bin in 0.15–0.4 Hz', g.hfPeakHz, ref.hfPeakHz);
+        T.ok(
+          row[0] + ' · control: the reference peaks sit at the planted 0.1 and 0.27 Hz',
+          Math.abs(ref.lfPeakHz - 0.1) < 0.003 && Math.abs(ref.hfPeakHz - 0.27) < 0.003,
+          ref.lfPeakHz + ',' + ref.hfPeakHz
+        );
+        T.ok(row[0] + ' · VHF matches the reference power in 0.4–0.5 Hz to 1 ms²', g.vhf != null && Math.abs(g.vhf - ref.vhf) <= 1, g.vhf + ' vs ' + ref.vhf);
+        T.ok(row[0] + ' · control: VHF holds the planted 12 ms amplitude, about 72 ms²', ref.vhf > 50 && ref.vhf < 95, String(ref.vhf));
+        T.eq(row[0] + ' · measured values carry no reason', [g.lfPeakReason, g.hfPeakReason, g.vhfReason].join('|'), '||');
+        T.eq(row[0] + ' · VHF stays outside total power', g.tp, g.vlf + g.lf + g.hf);
+        var gs = f(rrS) || {};
+        T.eq(row[0] + ' · a Nyquist below 0.5 Hz gives a null VHF', gs.vhf, null);
+        T.eq(
+          row[0] + ' · the null VHF names the Nyquist',
+          gs.vhfReason,
+          'the series Nyquist (' + refLS(rrS, timesOf(rrS), row[2]).fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole'
+        );
+        T.ok(row[0] + ' · the slow series still reads both peaks', gs.lfPeakHz != null && gs.hfPeakHz != null, gs.lfPeakHz + ',' + gs.hfPeakHz);
+        var gf = f(flat) || {};
+        T.eq(row[0] + ' · a flat series holds no LF peak, with its reason', [gf.lfPeakHz, gf.lfPeakReason].join('|'), '|no spectral power in the 0.04–0.15 Hz band, so it holds no peak');
+        T.eq(row[0] + ' · a flat series holds no HF peak, with its reason', [gf.hfPeakHz, gf.hfPeakReason].join('|'), '|no spectral power in the 0.15–0.4 Hz band, so it holds no peak');
+        T.eq(row[0] + ' · a flat series measures a VHF of 0, like its bands', [gf.vhf, gf.hf].join(','), '0,0');
+        // a residue under the variance floor is not power, so it holds no peak
+        var tiny = flat.map(function (v, i) {
+          return v + 1e-4 * Math.sin(i * 0.5);
+        });
+        var gt = f(tiny) || {};
+        T.eq(row[0] + ' · a residue under the variance floor holds no peak and no VHF power', [gt.lfPeakHz, gt.hfPeakHz, gt.vhf].join('|'), '||0');
+      });
+      if (E && E.lombScargle) {
+        var g11 = E.lombScargle(rrA.slice(0, 11), timesOf(rrA.slice(0, 11)), 300) || {};
+        T.eq(
+          'ECGDex · 11 intervals refuse the peaks and VHF with the transform reason',
+          [g11.lfPeakHz, g11.hfPeakHz, g11.vhf, g11.vhfReason].join('|'),
+          '|||fewer than 12 accepted intervals (11) — the series cannot be transformed'
+        );
+      }
+
+      if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var r5 = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261213 }));
+        T.ok(
+          'ECGDex · a 5 min record reads both peaks inside their bands',
+          r5.lfPeakHz >= 0.04 && r5.lfPeakHz < 0.15 && r5.hfPeakHz >= 0.15 && r5.hfPeakHz < 0.4,
+          r5.lfPeakHz + ',' + r5.hfPeakHz + ' · ' + r5.specBasis
+        );
+        T.ok(
+          'ECGDex · VHF is a number or a null with its reason',
+          (typeof r5.vhf === 'number' && r5.vhfReason === null) || (r5.vhf === null && /Nyquist/.test(String(r5.vhfReason))),
+          r5.vhf + ' · ' + r5.vhfReason
+        );
+        var x5 = E.buildSummaryExport(r5, {});
+        var xf = (x5 && x5.hrv && x5.hrv.frequency) || {};
+        T.eq('ECGDex summary export · hrv.frequency carries the peaks and VHF', [xf.lfPeakHz, xf.hfPeakHz, xf.vhf].join(','), [r5.lfPeakHz, r5.hfPeakHz, r5.vhf].join(','));
+        T.eq('ECGDex summary export · total power still sums the three bands', xf.totalPower, r5.vlf + r5.lf + r5.hf);
+        var n5 = E.buildNodeExport(r5, { rich: true });
+        var nf5 = (n5 && n5.hrv && n5.hrv.frequency) || {};
+        T.eq('ECGDex node-export · hrv.frequency carries the peaks and VHF', [nf5.lfPeakHz, nf5.hfPeakHz, nf5.vhf].join(','), [r5.lfPeakHz, r5.hfPeakHz, r5.vhf].join(','));
+        T.ok('ECGDex node-export · measured values carry no reason', r5.vhf == null || (!('lfPeakReason' in nf5) && !('vhfReason' in nf5)), Object.keys(nf5).join(','));
+        var r95 = E.analyze(E.genSynthetic({ durSec: 95 * 60, seed: 20261213 }));
+        var ep = r95.epochs || [];
+        var med = function (k) {
+          var v = ep
+            .map(function (e) {
+              return e[k];
+            })
+            .filter(function (v) {
+              return v != null && isFinite(v);
+            })
+            .sort(function (a, b) {
+              return a - b;
+            });
+          var m = v.length >> 1;
+          return v.length ? (v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) : null;
+        };
+        T.eq('ECGDex · control: a 95 min record takes the epoch median', r95.specBasis, 'epoch-median');
+        T.eq('ECGDex · the night LF peak is the median of the epoch peaks', r95.lfPeakHz, med('lfPeakHz') == null ? null : +med('lfPeakHz').toFixed(4));
+        T.eq('ECGDex · the night HF peak is the median of the epoch peaks', r95.hfPeakHz, med('hfPeakHz') == null ? null : +med('hfPeakHz').toFixed(4));
+        T.ok(
+          'ECGDex · the epochs carry their own peaks',
+          ep.length > 3 &&
+            ep.every(function (e) {
+              return 'lfPeakHz' in e && 'hfPeakHz' in e && 'vhf' in e;
+            }),
+          String(ep.length)
+        );
+      } else {
+        T.ok('ECGDSP.analyze and genSynthetic exposed', false, 'not exported in this lane');
+      }
+
+      if (P && typeof P.pdComputeResult === 'function') {
+        var rrB = make(800, 380, 30, 20, 12);
+        var pr = P.pdComputeResult({ intervals: rrB });
+        var pw = P.lombScargle(rrB);
+        T.eq('PulseDex · the short record reads the whole-record peaks and VHF', pr && [pr.lfPeakHz, pr.hfPeakHz, pr.vhf].join(','), [pw.lfPeakHz, pw.hfPeakHz, pw.vhf].join(','));
+        var px = P.pdBuildNodeExport(pr, { provenance: null, kernel: null });
+        var pf = (px && px.hrv && px.hrv.frequency) || {};
+        T.eq('PulseDex node-export · hrv.frequency carries the peaks and VHF', [pf.lfPeakHz, pf.hfPeakHz, pf.vhf].join(','), [pr.lfPeakHz, pr.hfPeakHz, pr.vhf].join(','));
+        T.ok('PulseDex node-export · measured values carry no reason', !('lfPeakReason' in pf) && !('vhfReason' in pf), Object.keys(pf).join(','));
+        var pS = P.pdComputeResult({ intervals: make(1250, 240, 30, 20, 0) });
+        T.ok('PulseDex · a slow record names the Nyquist', pS && pS.vhf === null && /Nyquist \(0\.4\d\d Hz\)/.test(String(pS.vhfReason)), pS && pS.vhf + ' · ' + pS.vhfReason);
+        var pxS = P.pdBuildNodeExport(pS, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · a null VHF carries its reason', pxS && pxS.hrv && pxS.hrv.frequency && pxS.hrv.frequency.vhfReason, pS && pS.vhfReason);
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          ts = [],
+          acc = t0;
+        for (var u = 0; u < rrB.length; u++) {
+          if (u === 200) acc -= 90000; // a host step behind the beats is a clock seam
+          ts.push(acc);
+          acc += rrB[u];
+        }
+        var ps = P.pdComputeResult({ vals: rrB, tsMs: ts, t0Ms: t0 });
+        T.eq('PulseDex · control: the seamed record refuses as a clock seam', ps && ps.hrvReason, 'clock-seam');
+        T.eq(
+          'PulseDex · a refused record carries the record reason',
+          ps && [ps.lfPeakHz, ps.hfPeakHz, ps.vhf, ps.lfPeakReason, ps.hfPeakReason, ps.vhfReason].join('|'),
+          '|||clock-seam|clock-seam|clock-seam'
+        );
+        // a long record takes the window median. The LF and HF frequencies and the VHF amplitude drift
+        // across the night, so each window reads its own value and the median differs from any one.
+        var rrL = [],
+          tL = 0,
+          phL = 0,
+          phH = 0,
+          phV = 0;
+        for (var j = 0; j < 7400; j++) {
+          var fr = j / 7400,
+            vL = 800 + 30 * Math.sin(phL) + 20 * Math.sin(phH) + (6 + 14 * fr) * Math.sin(phV) + 3 * Math.sin(j * 1.7);
+          rrL.push(vL);
+          tL += vL / 1000;
+          phL += 2 * Math.PI * (0.06 + 0.07 * fr) * (vL / 1000);
+          phH += 2 * Math.PI * (0.18 + 0.15 * fr) * (vL / 1000);
+          phV += 2 * Math.PI * 0.45 * (vL / 1000);
+        }
+        var pL = P.pdComputeResult({ intervals: rrL });
+        T.eq('PulseDex · control: a 98 min record takes the window median', pL && pL.specBasis, 'window-median');
+        var wL = P.windowAnalysis(rrL, timesOf(rrL), 300, { brk: new Uint8Array(rrL.length) });
+        var wlp = [],
+          whp = [],
+          wvh = [];
+        ((wL && wL.segs) || []).forEach(function (seg) {
+          var w = P.lombScargle(seg, 256);
+          if (!(w.lfhf != null && isFinite(w.lfhf))) return;
+          if (w.lfPeakHz != null) wlp.push(w.lfPeakHz);
+          if (w.hfPeakHz != null) whp.push(w.hfPeakHz);
+          if (w.vhf != null) wvh.push(w.vhf);
+        });
+        var md = function (v) {
+          v = v.slice().sort(function (a, b) {
+            return a - b;
+          });
+          var m = v.length >> 1;
+          return v.length ? (v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) : null;
+        };
+        T.ok('PulseDex · control: the windows read different peaks', wlp.length > 10 && wlp[0] !== md(wlp) && wvh[0] !== md(wvh), wlp.length + ' · ' + wlp[0] + ' vs ' + md(wlp));
+        T.eq('PulseDex · the night LF peak is the median of the window peaks', pL && pL.lfPeakHz, +md(wlp).toFixed(4));
+        T.eq('PulseDex · the night HF peak is the median of the window peaks', pL && pL.hfPeakHz, +md(whp).toFixed(4));
+        T.ok('PulseDex · the night VHF is the median of the window VHF', pL && Math.abs(pL.vhf - md(wvh)) <= 1, pL && pL.vhf + ' vs ' + md(wvh));
+      } else {
+        T.ok('PulseDex.pdComputeResult exposed', false, 'not exported in this lane');
+      }
+    });
     /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
        Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
        accepts a window of at least half real samples, and it replaces every absent sample inside

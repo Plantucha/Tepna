@@ -390,6 +390,30 @@
       evidence: 'emerging',
       cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in opposite directions, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
     },
+    lfPeakHz: {
+      label: 'LF peak',
+      unit: 'Hz',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'LF peak frequency — the largest Lomb–Scargle bin in 0.04–0.15 Hz, the LF centre frequency (Task Force 1996)'
+    },
+    hfPeakHz: {
+      label: 'HF peak',
+      unit: 'Hz',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'HF peak frequency — the largest Lomb–Scargle bin in 0.15–0.4 Hz, the HF centre frequency (Task Force 1996)'
+    },
+    vhf: {
+      label: 'VHF Power',
+      unit: 'ms²',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'VHF power — Lomb–Scargle power in 0.4–0.5 Hz, outside total power. The band edges are a node convention with no cited definition; null when the series Nyquist sits below 0.5 Hz'
+    },
     mseCI: {
       label: 'MSE CI',
       unit: '',
@@ -676,6 +700,9 @@
     symdyn2lv: 'symDyn2LV',
     'symdyn 2uv': 'symDyn2UV',
     symdyn2uv: 'symDyn2UV',
+    'lf peak': 'lfPeakHz',
+    'hf peak': 'hfPeakHz',
+    'vhf power': 'vhf',
     'mse ci': 'mseCI',
     mseci: 'mseCI',
     'qtc (fridericia)': 'qtcFrid',
