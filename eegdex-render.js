@@ -68,7 +68,7 @@
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
-  /* The eleven architecture rows, in the order a reader walks a night: how much, how well, of what,
+  /* The twelve architecture rows, in the order a reader walks a night: how much, how well, of what,
      how long until, how broken. Each entry is [registry abbr, key, decimals, suffix]. The abbr IS
      the badge key, so a row whose label is not a registry abbr would mint nothing and the coverage
      gate would catch it. */
@@ -82,6 +82,7 @@
     ['SOL', 'latencySleepMin', 1, ' min'],
     ['REM Lat', 'latencyRemMin', 1, ' min'],
     ['WASO', 'wasoMin', 1, ' min'],
+    ['Awak', 'awakenings', 0, ''],
     ['Shifts', 'stageShifts', 0, ''],
     ['REM Per', 'remPeriods', 0, '']
   ];

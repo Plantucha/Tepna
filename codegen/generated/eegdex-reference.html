@@ -144,7 +144,7 @@
       <div class="data-pill"><span class="data-dot"></span> Reference Guide</div>
       <div class="sidebar-data-info">
         EEGDex v0.1.0 · generated from eegdex.manifest.json<br>
-        35 metrics · 4 sections
+        37 metrics · 4 sections
       </div>
     </div>
   </div>
@@ -157,7 +157,7 @@
     <h1 class="ph-title">Metrics, Formulas &amp;<br><span>Normal Values</span></h1>
     <p class="ph-desc">Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.</p>
     <p class="ph-desc" style="margin-top:8px;font-size:12px;color:var(--text3)">
-      35 metrics total: 13 Core · 18 Advanced · 4 Research
+      37 metrics total: 13 Core · 19 Advanced · 5 Research
     </p>
   </div>
 
@@ -176,7 +176,7 @@
       <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
     </svg>
     Quick Jump Index
-    <span class="qj-count">35 metrics · 4 sections</span>
+    <span class="qj-count">37 metrics · 4 sections</span>
     <svg class="qj-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="6 9 12 15 18 9"/>
     </svg>
@@ -216,7 +216,7 @@
           Sleep Architecture
         </div>
         <div class="qj-links"><a href="#sleep" class="qj-sec">Sleep Architecture</a></div>
-        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Calm</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
+        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Calm</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
       </div>
 
       <div class="qj-group">
@@ -734,6 +734,42 @@
     </div>
     
     <span class="ev-corner ev-experimental" title="WASO — Wake after sleep onset from the staged hypnogram. The bounds are STRICT, so wake before onset and wake after the final sleep epoch are not WASO"></span>
+  </div>
+
+  <div class="mc" data-tier="secondary">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Awak</span>
+        <span class="mf">Count of wake runs between sleep onset and the final sleep epoch</span>
+      </div>
+      <span class="mt ta">Advanced</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">maximal wake runs strictly between the first and the last sleep epoch, where an unscorable epoch BREAKS the run</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-heuristic" title="Awak — Awakening count from the staged series, over the strict bounds that WASO sums. NOTHING has yet measured this fit's wake runs against the simulator's planted truth, so the number carries the suite's own tier"></span>
+  </div>
+
+  <div class="mc" data-tier="research">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Transitions</span>
+        <span class="mf">Counts of each stage-to-stage step between adjacent scored epochs</span>
+      </div>
+      <span class="mt tr">Research</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">counts[from][to] over each pair of adjacent scored epochs, self-steps included; a pair that touches an unscorable epoch is in no cell</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-heuristic" title="Transitions — Transition counts from the staged series, with their pair count as the population. No agreement against a scored reference is measured, so the counts carry the suite's own tier"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
