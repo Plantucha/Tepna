@@ -95,7 +95,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, basename } from 'node:path';
+import { dirname, join, basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import { cpus, tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { isCliEntry } from './argv-guard.mjs';
@@ -322,6 +322,17 @@ function headCommit() {
   }
 }
 
+/* Shrike report 801 S3: every result row carries its record id, and the owner's NSRR ruling keeps a
+   per-record file out of the repository. `--out` took any path, so a relative name from the root
+   landed at a tracked path. A path inside the checkout must sit under the ignored `.cache/`. */
+function outPathRefusal(outPath, root) {
+  const rel = relative(resolve(root), resolve(outPath));
+  const inside = rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  if (!inside) return null;
+  if (rel === '.cache' || rel.startsWith('.cache' + sep)) return null;
+  return `--out ${outPath} sits inside the checkout outside .cache/, and every result row carries a record id, so the run refuses to write it there`;
+}
+
 function selftest() {
   let bad = 0,
     good = 0;
@@ -384,6 +395,10 @@ function selftest() {
     A('argOf: the equals form is read too (586 F1)', argOf(['--out=/x.json'], '--out', 'D') === '/x.json');
     A('argOf: an absent flag keeps the default', argOf(['--xml', 'a'], '--out', 'D') === 'D');
     A('argOf: a flag that only shares a prefix is not this flag', argOf(['--outdir=/y'], '--out', 'D') === 'D');
+    A('outPathRefusal: the default under .cache/ writes (801 S3)', outPathRefusal(join(ROOT, '.cache', 'r.json'), ROOT) === null);
+    A('outPathRefusal: a path outside the checkout writes', outPathRefusal(join(tmpdir(), 'r.json'), ROOT) === null);
+    A('outPathRefusal: a tracked path inside the checkout refuses', /inside the checkout/.test(outPathRefusal(join(ROOT, 'nsrr-aai.json'), ROOT) || ''));
+    A('outPathRefusal: a .cache look-alike refuses', outPathRefusal(join(ROOT, '.cachex', 'r.json'), ROOT) !== null);
     A('numberFlag: a non-number REFUSES by name, never NaN (586)', /--precision takes a number/.test(numberFlag('abc', '--precision').error || ''));
     A('numberFlag: a number parses, and no flag reads null', numberFlag('0.02', '--precision').value === 0.02 && numberFlag(null, '--precision').value === null);
     /* 586 S1 — the term-less record is counted beside the errored one */
@@ -790,6 +805,11 @@ async function main(argv) {
   const edfDir = arg('--edfs', '/mnt/synology/nsrr-shhs1/shhs/polysomnography/edfs/shhs1');
   const xmlDir = arg('--xml', '/srv/data/shhs/polysomnography/annotations-events-nsrr/shhs1');
   const outPath = arg('--out', join(ROOT, '.cache', 'nsrr-score-results.json'));
+  const outRefusal = outPathRefusal(outPath, ROOT);
+  if (outRefusal) {
+    console.error('\u2715 ' + outRefusal);
+    process.exit(2);
+  }
   const precision = numOrExit('--precision');
   const noShuffle = argv.includes('--no-shuffle');
   const resume = argv.includes('--resume');

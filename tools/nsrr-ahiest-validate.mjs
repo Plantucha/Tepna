@@ -120,6 +120,10 @@ export function poolScoreRecord(ctx, rec) {
 
 export function liveStat(rows) {
   const all = (rows || []).filter((r) => r && !r.err);
+  /* Shrike report 803 F2: a record whose analysis failed carries `err` and left no count, so 200
+     failures beside 120 good records read as a run over 120. The count travels with the statistic. */
+  const offered = (rows || []).filter(Boolean).length;
+  const failed = offered - all.length;
   const p = all.filter((r) => r.bothPresent);
   const ref = p.map((r) => r.scoredAHI);
   const rOdi = pearson(
@@ -133,11 +137,17 @@ export function liveStat(rows) {
   /* the verdict statistic is the PAIRED per-record improvement in absolute error, so the
      definitional under-read that both estimates inherit cancels */
   const gain = p.map((r) => Math.abs(r.errODI4) - Math.abs(r.errKulkas));
+  /* Shrike report 803 F1: this was 1.96 sd/sqrt(n), the interval of the MEAN, published beside a
+     MEDIAN. A paired error gain skews, so a few large misses widened it far past the median's own
+     precision. It is now the median's standard error by the pool's estimator (`medianHalfWidth` in
+     nsrr-score-pool.mjs: 1.253 sigma/sqrt(n), sigma from the IQR). The pool is not imported: a pool
+     worker loads this scorer. A zero IQR refuses rather than claim infinite precision. */
   let hw = null;
   if (gain.length >= 5) {
-    const mu = gain.reduce((a, b) => a + b, 0) / gain.length;
-    const sd = Math.sqrt(gain.reduce((a, b) => a + (b - mu) * (b - mu), 0) / (gain.length - 1));
-    hw = +((1.96 * sd) / Math.sqrt(gain.length)).toFixed(4);
+    const v = gain.slice().sort((a, b) => a - b);
+    const q = (f) => v[Math.min(v.length - 1, Math.floor(f * v.length))];
+    const sigma = (q(0.75) - q(0.25)) / 1.349;
+    hw = sigma > 0 ? +((1.253 * sigma) / Math.sqrt(v.length)).toFixed(4) : null;
   }
   const det = [];
   if (p.length) {
@@ -147,8 +157,17 @@ export function liveStat(rows) {
   }
   const kNull = all.filter((r) => r.ahiKulkas == null).length;
   const oNull = all.filter((r) => r.ahiODI4 == null).length;
+  det.push('failed — ' + failed + ' of ' + offered + ' record(s) produced no analysis');
   det.push('refused — ahiKulkas ' + kNull + '/' + all.length + '  ahiODI4 ' + oNull + '/' + all.length + ' (they refuse on DIFFERENT inputs)');
-  return { label: 'median paired gain |err(ODI4)| − |err(Kulkas)|, events/h  (>0 ⇒ Kulkas better)', value: median(gain), halfWidth: hw, n: gain.length, detail: det };
+  return {
+    label: 'median paired gain |err(ODI4)| − |err(Kulkas)|, events/h  (>0 ⇒ Kulkas better)',
+    value: median(gain),
+    halfWidth: hw,
+    n: gain.length,
+    nFailed: failed,
+    nOffered: offered,
+    detail: det
+  };
 }
 
 /* ── THE PRE-STATED BAND ════════════════════════════════════════════════
@@ -177,6 +196,10 @@ export const CRITERION = Object.freeze({
 export function verdict(stat) {
   const n = stat && stat.n ? stat.n : 0;
   if (n < CRITERION.minN) return { status: 'UNDERPOWERED', reason: 'the pre-stated minimum is ' + CRITERION.minN + ' paired records and this run scored ' + n };
+  /* Shrike report 803 F2, pre-stated here before any run: when more records failed analysis than
+     reached the paired statistic, the band describes the survivors and not the run. */
+  if (Number.isFinite(stat.nFailed) && stat.nFailed > n)
+    return { status: 'UNKNOWN', reason: stat.nFailed + ' of ' + (stat.nOffered ?? '?') + ' record(s) failed analysis, more than the ' + n + ' paired, so the band cannot speak for the run' };
   if (stat.value == null) return { status: 'UNKNOWN', reason: 'the median paired gain is null over ' + n + ' scored record(s) \u2014 there is no number to hold against the band' };
   const t = CRITERION.threshold;
   if (stat.value > t) return { status: 'PASS', reason: null };
@@ -261,6 +284,25 @@ function selftest() {
     sm.detail.some((d) => /refused .*ahiKulkas 1\/7.*ahiODI4 1\/7/.test(d))
   );
   A('liveStat: refuses a half-width below the floor', liveStat(better.slice(0, 2)).halfWidth === null);
+  /* Shrike report 803 F1: one large miss among small gains. The mean interval read about 18; the
+     median's own precision is under 1. */
+  const skew = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 100].map((g) => mk(50, 50 + g, 50));
+  const sk = liveStat(skew);
+  A('liveStat: the half-width belongs to the median, not the mean (803 F1)', sk.value === 0 && sk.halfWidth > 0 && sk.halfWidth < 1, String(sk.halfWidth));
+  A('liveStat: a zero-spread gain refuses a half-width', liveStat(better.map((r) => mk(r.scoredAHI, r.ahiODI4, r.ahiODI4))).halfWidth === null);
+  /* Shrike report 803 F2: the failed records keep a count. */
+  const withErr = better.concat([{ err: 'x' }, { err: 'y' }, null]);
+  const se = liveStat(withErr);
+  A(
+    'liveStat: failed records are counted beside the scored ones (803 F2)',
+    se.nFailed === 2 && se.nOffered === 7 && se.detail.some((d) => /failed — 2 of 7/.test(d)),
+    JSON.stringify([se.nFailed, se.nOffered])
+  );
+  A(
+    'band: more failed records than paired is UNKNOWN, never a PASS',
+    verdict({ value: 0.6, n: 120, nFailed: 200, nOffered: 320 }).status === 'UNKNOWN' && /200 of 320/.test(verdict({ value: 0.6, n: 120, nFailed: 200, nOffered: 320 }).reason)
+  );
+  A('band: CONTROL · failures up to the paired count still decide', verdict({ value: 0.6, n: 120, nFailed: 120, nOffered: 240 }).status === 'PASS');
 
   /* ── the pre-stated band ────────────────────────────────────────────────────────────────── */
   const vs = (value, n) => verdict({ value, n }).status;
