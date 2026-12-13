@@ -107447,6 +107447,21 @@
       /* FAIL-CLOSED: an unreadable ruleset must not silently downgrade a real red to advisory. */
       T.eq('ruleset unreadable ⇒ EVERY failure is blocking', d(snapFail(['mutation (diff-scoped)'], [])).action, 'fail');
       T.eq('…and says why, so the degraded mode is visible', /required set unknown/.test(d(snapFail(['mutation (diff-scoped)'], [])).why), true);
+      /* ── A NAME IS NOT A CONCLUSION (Shrike 552) ──────────────────────────────────────────
+         A SKIPPED or CANCELLED required check exists by name, so it passed both absence tests and
+         `decide` returned `merge` for a check that ran no assertion. `unconcluded` names those runs. */
+      var REQ2 = ['test', 'typecheck'];
+      T.eq('a SKIPPED required check is stuck, never merged', d(OPEN('CLEAN', { skipping: 2 }, { required: REQ2, reported: REQ2, unconcluded: REQ2 })).action, 'stuck');
+      T.eq('a CANCELLED required check is stuck, never merged', d(OPEN('CLEAN', { pass: 1, cancel: 1 }, { required: REQ2, reported: REQ2, unconcluded: ['test'] })).action, 'stuck');
+      T.ok(
+        '…and the verdict says it never concluded',
+        /test \(skipped or cancelled, never concluded\)/.test(d(OPEN('CLEAN', { pass: 1, cancel: 1 }, { required: REQ2, reported: REQ2, unconcluded: ['test'] })).why)
+      );
+      T.eq(
+        'a skipped ADVISORY check does not hold a green PR',
+        d(OPEN('CLEAN', { pass: 2, skipping: 1 }, { required: REQ2, reported: REQ2.concat(['mutation (diff-scoped)']), unconcluded: ['mutation (diff-scoped)'] })).action,
+        'merge'
+      );
     });
 
     /* THE PORCELAIN PARSE — the tool's other half, and it shipped corrupting a path.
