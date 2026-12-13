@@ -225,15 +225,20 @@ export function shareVerdict(rows, { corpusPresent = true, commit = null, commit
    EXCLUDED from `checked`, never counted as zero board hits — and a reader still could not tell a
    stalled `doc-search` from one that crashed on that query. That is the distinction that cost the
    fleet three sessions on 2026-11-14, so the reason now travels with the row (CLAUDE.md §∅). */
-function runQuery(q) {
+/* Shrike 511: doc-search prints a header line on every run, even with no hit. A child that exited 0
+   and printed nothing did not search, so its query is unreadable, never "ran, found nothing". */
+export function runQuery(q, impl = undefined) {
   const r = boundedChild(process.execPath, [path.join(ROOT, 'tools', 'doc-search.mjs'), '--brief', q], {
     ms: 120_000,
     label: `doc-search for "${q}"`,
     cwd: ROOT,
     encoding: 'utf-8',
-    maxBuffer: 32 * 1024 * 1024
+    maxBuffer: 32 * 1024 * 1024,
+    ...(impl ? { impl } : {})
   });
-  return r.ok ? { hits: parseHits(r.out), note: null } : { hits: null, note: r.reason };
+  if (!r.ok) return { hits: null, note: r.reason };
+  if (!r.wrote) return { hits: null, note: `doc-search for "${q}" exited 0 and printed nothing, so the search did not run` };
+  return { hits: parseHits(r.out), note: null };
 }
 
 /* `run` may answer in either shape, because an injected run in a selftest hands back a hit list or a
@@ -304,6 +309,14 @@ if (isCliEntry(import.meta.url)) {
     };
     const { createRequire } = await import('node:module');
     const V = createRequire(import.meta.url)(path.join(ROOT, 'verdict.js'));
+
+    /* Shrike 511: a doc-search child that printed nothing did not search. */
+    const silent = runQuery('q', () => '');
+    ok('a doc-search that printed nothing is unreadable, never zero hits', silent.hits === null && /printed nothing/.test(silent.note), JSON.stringify(silent));
+    const answered = runQuery('q', () => '▸ hybrid · "q"\n\n  0.904  briefs/X-BRIEF.md:1-9\n');
+    ok('a doc-search that printed a hit reads it', Array.isArray(answered.hits) && answered.hits.length === 1 && answered.note === null, JSON.stringify(answered));
+    const header = runQuery('q', () => '▸ hybrid · "q"\n\n  no prior work\n');
+    ok('a doc-search that printed only its header ran and found nothing', Array.isArray(header.hits) && header.hits.length === 0, JSON.stringify(header));
 
     /* parseHits reads the scored lines and stops at the window. */
     const out = [

@@ -228,6 +228,7 @@ function docContext(fn, file) {
     label: 'the doc-search context call'
   });
   if (!r.ok) return `\nREPO CONTEXT: NOT AVAILABLE — ${r.reason}. Judge the code alone, and do not read this as "the repo documents nothing".\n`;
+  if (!r.wrote) return `\nREPO CONTEXT: NOT AVAILABLE — the doc-search context call exited 0 and printed nothing. Judge the code alone, and do not read this as "the repo documents nothing".\n`; // Shrike 511
   const lines = r.out
     .split('\n')
     .filter((l) => /^ {2}0\./.test(l) || /::/.test(l))
