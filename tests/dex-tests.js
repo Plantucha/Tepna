@@ -53176,6 +53176,42 @@
       T.eq('a re-load reads both back as stored', JSON.stringify([v.architecture.awakenings, v.stageTransitions]), JSON.stringify([ex.sleep.awakenings, ex.sleep.stageTransitions]));
     });
 
+    /* MET-9b · Muse #15054 item 9: the five band shares of each stage, over that stage's own scored
+       epochs, with the epoch count beside each row and a named reason when a stage has no epoch. */
+    group('EEGDex band shares by stage read the scored series and drop a holed epoch (MET-9b)', 'eegdex · architecture · met9b', function (T) {
+      var D = env.EEGDSP;
+      if (!D || typeof D.stageBands !== 'function') {
+        T.skip('env.EEGDSP.stageBands available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      function rel(d, t, a, s, b) {
+        return { rel: { delta: d, theta: t, alpha: a, sigma: s, beta: b } };
+      }
+      var bands = [rel(0.1, 0.2, 0.5, 0.1, 0.1), rel(0.4, 0.3, 0.1, 0.1, 0.1), rel(0.6, 0.2, 0.1, 0.05, 0.05), null, rel(0.9, 0.05, 0.02, 0.02, 0.01)];
+      var r = D.stageBands(bands, ['wake', 'light', 'light', 'light', null]);
+      T.eq('the night reads no reason when a stage holds a scored epoch', r.reason, null);
+      T.eq('wake reads its one epoch as a percent share', JSON.stringify(r.byStage.wake), JSON.stringify({ epochs: 1, rel: { delta: 10, theta: 20, alpha: 50, sigma: 10, beta: 10 }, reason: null }));
+      T.eq('light reads the median of its two epochs with bands, and the holed epoch is in no count', r.byStage.light.epochs, 2);
+      T.eq('light delta is the even-count median of 40 and 60', r.byStage.light.rel.delta, 50);
+      T.eq('a stage with no epoch reads null with its reason, never a row of zeros', JSON.stringify(r.byStage.deep), JSON.stringify({ epochs: 0, rel: null, reason: 'no-epoch-of-stage' }));
+      T.eq('an unscored epoch reaches no stage', r.byStage.REM.epochs, 0);
+      T.eq('a band series of another length refuses', D.stageBands(bands, ['wake']).reason, 'no-epoch-bands');
+      T.eq('absent bands refuse', D.stageBands(null, []).reason, 'no-epoch-bands');
+      var none = D.stageBands([null, rel(0.5, 0.2, 0.1, 0.1, 0.1)], ['light', null]);
+      T.eq('no scored epoch with bands reads null by stage with its reason', [none.byStage, none.reason].join(','), ',no-scored-epoch-with-bands');
+
+      if (!env.stageNet || typeof D.buildNodeExport !== 'function' || typeof D.loadOwnExport !== 'function') {
+        T.skip('env.stageNet, buildNodeExport and loadOwnExport available', 'the stage model did not reach this lane');
+        return;
+      }
+      var res = D.compute(D.genSynthetic(), { model: env.stageNet });
+      T.ok('the analysis carries the band shares by stage', res.stageBands && 'byStage' in res.stageBands);
+      var ex = D.buildNodeExport(res, { kernel: null });
+      T.eq('the export carries the band shares by stage as the analysis measured them', JSON.stringify(ex.sleep.stageBandPowers), JSON.stringify(res.stageBands));
+      var v = D.loadOwnExport(JSON.parse(JSON.stringify(ex))).view;
+      T.eq('a re-load reads them back as stored', JSON.stringify(v.stageBands), JSON.stringify(ex.sleep.stageBandPowers));
+    });
+
     group('EEGDex ESF-1 — a share over the scored epochs refuses when they are the minority of the record', 'eegdex · architecture · scored-floor', function (T) {
       var D = env.EEGDSP;
       if (!D) {

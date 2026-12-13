@@ -87,6 +87,10 @@
       "pairs": null,
       "reason": "no-scored-epoch"
     },
+    "stageBandPowers": {
+      "byStage": null,
+      "reason": "no-scored-epoch-with-bands"
+    },
     "architectureAbsence": {
       "TST": "no-scored-epoch",
       "SE": "no-scored-epoch",
