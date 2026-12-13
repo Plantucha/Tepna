@@ -30,8 +30,12 @@
  *     event names its proof step in SUITE_PROOF. capture-host-ci runs its full pytest on every push
  *     but skips it on a pull_request that its relevance filter calls irrelevant, and that skipped run
  *     still reads green. So a capture-host-ci run counts only when the pytest step passed on every
- *     test leg. That closes the same gap in the queue reuse of #6009. tests and local-steps carry no
- *     event branch that examines less on a pull_request, so they need no proof step.
+ *     test leg. That closes the same gap in the queue reuse of #6009. tests defers its six shards on a
+ *     draft pull_request (Crane D2, #11235) and its `test` gate still reads green, so a tests run
+ *     counts only when every shard of the matrix ran the suite step to success (Shrike 513). The
+ *     shard total comes from the job name, so a run with fewer shard legs than that total fails.
+ *     local-steps carries no event branch. The selftest reads each calling workflow, and it fails
+ *     when a workflow with a pull_request branch in an `if:` has no SUITE_PROOF entry.
  * On a reuse the heavy jobs read `skipped`, never `success`: a skipped job reports no pass that
  * examined nothing. This job alone reads success, and its summary names the reused run (URL, head
  * commit, tree). CodeQL, biome, no-network and types keep their full run.
@@ -43,12 +47,17 @@
  * sample (`isReusedRun`), because its critical path would read as the reuse job's few seconds. The
  * red-main view in `tools/board.mjs` reads the conclusion, and a reused run concludes success.
  *
+ * WRITE-ROOT READING (briefs/WRITE-ROOT-ADOPTION-2026-11-03-BRIEF.md §3): `ROOT` is only the cwd of
+ * the one `git rev-parse` call. Every write lands OUTSIDE the work tree: the two files the runner names
+ * in GITHUB_OUTPUT and GITHUB_STEP_SUMMARY. So no checkout can lose a tracked artifact.
+ *
  * USAGE
  *   node tools/ci-tree-reuse.mjs --workflow tests.yml   # in a workflow job; needs GH_TOKEN, actions: read
  *   node tools/ci-tree-reuse.mjs --selftest             # known-answer; makes no network call
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 
 export const REUSABLE_EVENT = 'pull_request';
@@ -59,8 +68,13 @@ export const RUN_PAGES = 3;
 
 /** A workflow whose jobs examine less on a pull_request names the step that proves the suite ran. */
 export const SUITE_PROOF = {
-  'capture-host-ci.yml': { job: /^test \(py\d/, step: /^Unit tests \+ coverage/ }
+  'capture-host-ci.yml': { job: /^test \(py\d/, step: /^Unit tests \+ coverage/ },
+  // `total` reads the shard count out of each leg name, so all of that many legs must be present.
+  'tests.yml': { job: /^suite \(shard \d+\/\d+\)$/, step: /^GanglioR test suite — shard \d+\/\d+$/, total: /\/(\d+)\)$/ }
 };
+
+/** The repo root, so a git call reads this checkout whatever the working directory is. */
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** The green pull_request runs of ONE workflow file that tested this tree, newest first as given. */
 export function reuseCandidates({ event, ref, tree, runs }) {
@@ -68,10 +82,47 @@ export function reuseCandidates({ event, ref, tree, runs }) {
   return (runs || []).filter((r) => r && r.conclusion === 'success' && r.event === REUSABLE_EVENT && r.head_commit?.tree_id === tree);
 }
 
-/** True when every job that `proof.job` names ran the `proof.step` to success, and one such job exists. */
+/** The green pull_request runs that carry no head-commit tree, so no tree match can test them. */
+export function treelessRuns(runs) {
+  return (runs || []).filter((r) => r && r.conclusion === 'success' && r.event === REUSABLE_EVENT && !r.head_commit?.tree_id).length;
+}
+
+/**
+ * True when every job that `proof.job` names ran the `proof.step` to success, and one such job exists.
+ * With `proof.total`, every leg names the same total and exactly that many distinct legs are present.
+ */
 export function suiteRan(jobs, proof) {
   const legs = (jobs || []).filter((j) => j && proof.job.test(j.name || ''));
-  return legs.length > 0 && legs.every((j) => (j.steps || []).some((st) => proof.step.test(st.name || '') && st.conclusion === 'success'));
+  if (!legs.length) return false;
+  if (proof.total) {
+    const totals = new Set(legs.map((j) => (proof.total.exec(j.name) || [])[1]));
+    const n = Number([...totals][0]);
+    if (totals.size !== 1 || !Number.isInteger(n) || n < 1 || new Set(legs.map((j) => j.name)).size !== n) return false;
+  }
+  return legs.every((j) => (j.steps || []).some((st) => proof.step.test(st.name || '') && st.conclusion === 'success'));
+}
+
+/** The candidates whose jobs get read. The job and the decision both call it, so the two read one set. */
+export function proofReads(cands) {
+  return cands.slice(0, MAX_PROOF_READS);
+}
+
+/**
+ * The calling workflows that branch on a pull_request in an `if:` and name no SUITE_PROOF entry.
+ * `files` maps a workflow file name to its text.
+ */
+export function workflowsLackingProof(files, proof = SUITE_PROOF) {
+  const branch = /^\s*(?:-\s*)?if:.*(?:event_name\s*==\s*'pull_request'|github\.event\.pull_request)/m;
+  return Object.entries(files)
+    .filter(([name, text]) => text.includes(`ci-tree-reuse.mjs --workflow ${name}`) && branch.test(text) && !proof[name])
+    .map(([name]) => name);
+}
+
+/** A thrown value as a message that names something, for a non-Error throw too. */
+export function errText(e) {
+  if (e instanceof Error && e.message) return e.message;
+  const t = String(e);
+  return t && t !== 'undefined' ? t : 'an error with no message';
 }
 
 /**
@@ -82,9 +133,14 @@ export function pickReuse({ event, ref, tree, runs, proof = null, jobsOf = () =>
   if (event !== 'push' || ref !== 'refs/heads/main') return { reused: false, run: null, reason: `not a push to main (event=${event}, ref=${ref})` };
   if (!tree) return { reused: false, run: null, reason: 'the tree of this commit is unknown' };
   const cands = reuseCandidates({ event, ref, tree, runs });
-  if (!cands.length) return { reused: false, run: null, reason: `no green ${REUSABLE_EVENT} run of this workflow tested tree ${tree}` };
+  if (!cands.length) {
+    const n = (runs || []).length;
+    const tl = treelessRuns(runs);
+    const blind = tl ? `; ${tl} green ${REUSABLE_EVENT} run(s) carried no head-commit tree to compare` : '';
+    return { reused: false, run: null, reason: `no green ${REUSABLE_EVENT} run of this workflow tested tree ${tree} among the ${n} green run(s) read${blind}` };
+  }
   if (!proof) return { reused: true, run: cands[0], reason: null };
-  const read = cands.slice(0, MAX_PROOF_READS);
+  const read = proofReads(cands);
   const run = read.find((r) => suiteRan(jobsOf(r), proof));
   return run
     ? { reused: true, run, reason: null }
@@ -156,6 +212,58 @@ if (CLI && process.argv.includes('--selftest')) {
       return n === MAX_PROOF_READS;
     })()
   );
+  // Shrike 513: tests.yml defers its six shards on a draft, and that run still reads green.
+  const TP = SUITE_PROOF['tests.yml'];
+  const shard = (k, c, n = 6) => ({ name: `suite (shard ${k}/${n})`, steps: [{ name: `GanglioR test suite — shard ${k}/${n}`, conclusion: c }] });
+  const six = [1, 2, 3, 4, 5, 6].map((k) => shard(k, 'success'));
+  const deferred = [
+    { name: 'suite (shard ${{ matrix.shard }}/6)', conclusion: 'skipped', steps: [] },
+    { name: 'shard-union + build + provenance', steps: [] },
+    { name: 'test', steps: [] }
+  ];
+  ok('tests.yml: six shards that ran the suite prove it', suiteRan(six, TP) === true);
+  ok('tests.yml: a deferred draft run (the skipped matrix literal) proves nothing', suiteRan(deferred, TP) === false);
+  ok('tests.yml: five of six shard legs fail the proof', suiteRan(six.slice(0, 5), TP) === false);
+  ok('tests.yml: one shard listed twice does not stand in for a missing one', suiteRan([...six.slice(0, 5), six[0]], TP) === false);
+  ok('tests.yml: legs that disagree on the total fail the proof', suiteRan([...six.slice(0, 5), shard(6, 'success', 7)], TP) === false);
+  ok('tests.yml: one shard that skipped its suite step fails the proof', suiteRan([...six.slice(0, 5), shard(6, 'skipped')], TP) === false);
+  ok('tests.yml: a deferred draft twin is passed over for a run that ran every shard', pickReuse({ ...base, runs: twoRuns, proof: TP, jobsOf: (r) => (r.id === 7 ? deferred : six) }).run?.id === 8);
+  ok('tests.yml: a deferred draft twin alone never reuses', pickReuse({ ...base, runs: [twoRuns[0]], proof: TP, jobsOf: () => deferred }).reused === false);
+  ok(
+    'proofReads is the set the decision reads',
+    (() => {
+      const seen = [];
+      const cands = Array.from({ length: 9 }, (_, i) => R({ id: i }));
+      pickReuse({ ...base, runs: cands, proof: P, jobsOf: (r) => (seen.push(r.id), irrelevant) });
+      return (
+        seen.join() ===
+        proofReads(cands)
+          .map((r) => r.id)
+          .join()
+      );
+    })()
+  );
+  const ifPr = "jobs:\n  a:\n    if: ${{ github.event_name == 'pull_request' }}\n    run: node tools/ci-tree-reuse.mjs --workflow w.yml\n";
+  ok('a calling workflow with a pull_request if: and no proof is named', workflowsLackingProof({ 'w.yml': ifPr }, {}).join() === 'w.yml');
+  ok('a calling workflow with a proof entry is not named', workflowsLackingProof({ 'w.yml': ifPr }, { 'w.yml': P }).length === 0);
+  ok(
+    'a pull_request test outside an if: (concurrency) does not name a workflow',
+    workflowsLackingProof({ 'w.yml': "cancel-in-progress: ${{ github.event_name == 'pull_request' }}\nrun: node tools/ci-tree-reuse.mjs --workflow w.yml\n" }, {}).length === 0
+  );
+  ok('a workflow that does not call the tool is not named', workflowsLackingProof({ 'w.yml': ifPr.replace('w.yml', 'x.yml') }, {}).length === 0);
+  const callers = {};
+  for (const w of ['tests.yml', 'local-steps.yml', 'capture-host-ci.yml']) callers[w] = readFileSync(new URL(`../.github/workflows/${w}`, import.meta.url), 'utf8');
+  ok('every calling workflow that branches on a pull_request names its proof', workflowsLackingProof(callers).length === 0);
+  ok('without the tests.yml entry the guard names tests.yml', workflowsLackingProof(callers, { 'capture-host-ci.yml': P }).join() === 'tests.yml');
+  ok('a treeless run is counted in the refusal', /1 green pull_request run\(s\) carried no head-commit tree/.test(pickReuse({ ...base, runs: [R({ head_commit: null })] }).reason));
+  ok(
+    'the refusal names how many runs it read',
+    /among the 3 green run\(s\) read/.test(pickReuse({ ...base, runs: [R({ conclusion: 'failure' }), R({ event: 'push' }), R({ event: 'schedule' })] }).reason)
+  );
+  ok('a refusal with no treeless run says nothing of one', !/head-commit/.test(pickReuse({ ...base, runs: [] }).reason));
+  ok('errText: an Error gives its message', errText(new Error('boom')) === 'boom');
+  ok('errText: a thrown string names itself', errText('the API is down') === 'the API is down');
+  ok('errText: a thrown undefined never reads as undefined', errText(undefined) === 'an error with no message');
   ok('an unknown tree never reuses', pickReuse({ ...base, tree: null, runs: [R({})] }).reused === false);
   ok('a run with no head_commit is not reused', pickReuse({ ...base, runs: [R({ head_commit: null })] }).reused === false);
   ok('no runs gives a named reason', /no green pull_request run/.test(pickReuse({ ...base, runs: [] }).reason));
@@ -193,8 +301,9 @@ async function main() {
       emit(summaryLines(pickReuse({ event, ref, tree: null, runs: [] }), { sha, tree: null, workflow }), false);
       process.exit(0);
     }
-    if (!token || !repo) throw new Error('GH_TOKEN and GITHUB_REPOSITORY are required');
-    const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
+    if (!token || !repo || !sha) throw new Error('GH_TOKEN, GITHUB_REPOSITORY and GITHUB_SHA are required');
+    // The tree of the commit this push tested, by its SHA: never whatever the workspace checked out.
+    const tree = execFileSync('git', ['rev-parse', '--verify', `${sha}^{tree}`], { encoding: 'utf8', cwd: ROOT }).trim();
     const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' };
     const get = async (path) => {
       const res = await fetch(`${apiBase}/repos/${repo}/${path}`, { headers });
@@ -210,11 +319,11 @@ async function main() {
     }
     const proof = SUITE_PROOF[workflow] || null;
     const jobs = new Map();
-    if (proof) for (const r of reuseCandidates({ event, ref, tree, runs }).slice(0, MAX_PROOF_READS)) jobs.set(r.id, (await get(`actions/runs/${r.id}/jobs?per_page=100`)).jobs || []);
+    if (proof) for (const r of proofReads(reuseCandidates({ event, ref, tree, runs }))) jobs.set(r.id, (await get(`actions/runs/${r.id}/jobs?per_page=100`)).jobs || []);
     const d = pickReuse({ event, ref, tree, runs, proof, jobsOf: (r) => jobs.get(r.id) || [] });
     emit(summaryLines(d, { sha, tree, workflow }), d.reused);
   } catch (e) {
-    emit([`### ${workflow || 'workflow'}: full run`, '', `Reason: the reuse check could not decide (${e.message}), so the full workflow runs.`, ''], false);
+    emit([`### ${workflow || 'workflow'}: full run`, '', `Reason: the reuse check could not decide (${errText(e)}), so the full workflow runs.`, ''], false);
   }
   process.exit(0);
 }
