@@ -15,10 +15,14 @@ question: does every seal still hold the bytes that were verified?
     `unseal.verdict` with the card key its header names and the box key's fingerprint as the pin. The
     reader names the refusal kind (`manifest`, `oxum`, `revision`, …). A copy in an archive directory is
     held against the OUTBOX seal of the same name: its hash is the reference, and the outbox revision is
-    the `known_revision`, so a stale copy is refused as `revision`.
+    the `known_revision`, so a stale copy is refused as `revision`. An archive copy whose name the
+    outbox no longer holds has no revision floor, so a reader PASS on it reads `unreferenced` (not
+    judged): a stale copy cannot be told from a current one.
+  · ONE PAIR OF BYTES. The seal is hashed again after the reader. A digest that moved means the hash
+    and the verdict judged different bytes, so the entry reads `unknown`, never `verified`.
   · REPORTS ONLY ON STATE CHANGE. The state of every seal is kept in `<root>/seal-audit/state.json`. A
     line goes to `<root>/seal-audit/log.jsonl` and to stdout (the journal) only when a seal appears,
-    vanishes, or changes state or bytes. A quiet night writes the state and the verdict, and prints nothing.
+    vanishes, or changes state, reason or bytes. A quiet night writes the state and the verdict, and prints nothing.
   · ONE `tepna.verdict/1` per run (`gate: seal-audit`) at `<root>/seal-audit/latest.verdict.json`.
 
 Read-only on everything it audits: it never creates a key (a missing key is NOT_RUN, never a fresh key
@@ -103,9 +107,19 @@ def load_keys(key_dir: str) -> tuple[str, dict]:
     return sealfmt.fingerprint(seal.public_raw(key)), store
 
 
-def audit_one(path: str, *, ref_sha: str | None, known_revision: int | None, store: dict, pin: str) -> dict:
+def audit_one(
+    path: str,
+    *,
+    ref_sha: str | None,
+    known_revision: int | None,
+    store: dict,
+    pin: str,
+    referenced: bool = True,
+) -> dict:
     """One seal's state: `verified` (by `hash` or by `unseal`) · `refused` with the reader's kind ·
-    `unverifiable` (its keyId is not in the store) · `unreadable` · `unknown` (the reader crashed)."""
+    `unverifiable` (its keyId is not in the store) · `unreadable` · `unknown` (the reader crashed, or
+    the bytes moved under the reader) · `unreferenced` (a reader PASS with no outbox seal to hold the
+    copy's revision against: `referenced=False`)."""
     import sealbox
     import unseal
 
@@ -128,6 +142,17 @@ def audit_one(path: str, *, ref_sha: str | None, known_revision: int | None, sto
     if card_key is None:
         return {**entry, "state": "unverifiable", "how": None, "reason": f"keyId {key_id!r} is not in the card store"}
     v = unseal.verdict(path, card_key=card_key, pinned_fingerprint=pin, known_revision=known_revision)
+    if v["status"] in ("PASS", "FAIL"):
+        # The reader opened the path afresh. A verdict on bytes other than the hashed ones judges nothing.
+        try:
+            moved = sha256_file(path) != sha
+        except OSError as e:
+            return {**entry, "state": "unreadable", "how": None, "reason": str(e)}
+        if moved:
+            return {**entry, "state": "unknown", "how": None, "reason": "the bytes changed during the audit"}
+    if v["status"] == "PASS" and not referenced:
+        why = "no outbox seal of this name holds its revision, so a stale copy cannot be told from a current one"
+        return {**entry, "state": "unreferenced", "how": "unseal", "reason": why}
     if v["status"] == "PASS":
         return {**entry, "state": "verified", "how": "unseal"}
     if v["status"] == "FAIL":
@@ -158,15 +183,17 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
     # An archive dir named twice, or configured as the outbox itself, is not audited twice.
     for d in [d for d in dict.fromkeys(archive_dirs) if d != outbox]:
         for p in seal_files(d):
-            sha, rev = refs.get(os.path.basename(p), (None, None))
-            states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
+            name = os.path.basename(p)
+            sha, rev = refs.get(name, (None, None))
+            states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin, referenced=name in refs)
     return states, None
 
 
 def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
     """What moved since the last run: a seal that appeared, vanished, or changed state, kind, bytes or
     anchor state. `how` is not a change — a verify by hash and a verify by reader are the same state.
-    A seal that gains a third-party proof has moved, so the anchor state joins the comparison."""
+    A seal that gains a third-party proof has moved, so the anchor state joins the comparison. A
+    refusal that keeps its kind but names a new entry or stream has moved too, so `reason` joins it."""
     out: list[dict] = []
     for p in sorted(set(cur) - set(prev)):
         out.append({"seal": p, "event": "new", "state": cur[p]["state"], "kind": cur[p].get("kind")})
@@ -176,9 +203,10 @@ def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
         a, b = prev[p], cur[p]
         was_anchor = (a.get("anchor") or {}).get("state")
         now_anchor = (b.get("anchor") or {}).get("state")
-        if (a.get("state"), a.get("kind"), a.get("sha256"), was_anchor) != (
+        if (a.get("state"), a.get("kind"), a.get("reason"), a.get("sha256"), was_anchor) != (
             b["state"],
             b.get("kind"),
+            b.get("reason"),
             b.get("sha256"),
             now_anchor,
         ):
@@ -189,6 +217,7 @@ def changes(prev: dict[str, dict], cur: dict[str, dict]) -> list[dict]:
                     "was": a.get("state"),
                     "state": b["state"],
                     "kind": b.get("kind"),
+                    "reason": b.get("reason"),
                     "bytes_changed": a.get("sha256") != b.get("sha256"),
                     "anchor": now_anchor,
                 }
