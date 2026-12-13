@@ -169035,6 +169035,161 @@
       T.ok('S3 · …and a coverage block there reads discontinuous', negN.coverage == null || negN.coverage.kind === 'discontinuous', JSON.stringify(negN.coverage && negN.coverage.kind));
     });
 
+    group(
+      'OxyDex MET-6 — the SpO2 percentiles hold registry ids and a named reason, the pulse rate gains SDSD, and the desaturation table matches ODI-4',
+      'oxydex-dsp · oxydex-registry · absence · §∅',
+      function (T) {
+        var _om = env.OxyDex || env.OxyDSP || env.OXYDSP;
+        var OD = (_om && _om._bare) || _om;
+        var REG = env.OXY_REGISTRY;
+        if (!OD || typeof OD.processNight !== 'function' || typeof OD.computeHRV !== 'function' || typeof OD.spo2PercentilesReason !== 'function' || !REG) {
+          T.ok('the OxyDex DSP, its MET-6 helpers and the registry are loaded', false, 'missing — this group cannot run and must not read as a pass');
+          return;
+        }
+        var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+        var mk = function (count, sFn, hFn) {
+          var out = [];
+          for (var i = 0; i < count; i++) out.push({ tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: sFn(i), hr: hFn ? hFn(i) : 58, motion: 0 });
+          return out;
+        };
+        var s97 = function () {
+          return 97;
+        };
+
+        // ── Part 1 · the five percentiles are registered, and a null names its cause ──
+        ['spo2P5', 'spo2P10', 'spo2P25', 'spo2P75', 'spo2P90'].forEach(function (id) {
+          var e = REG[id];
+          T.ok(
+            'P1 · ' + id + ' holds a registry id with a measured tier and a cite',
+            !!e && e.evidence === 'measured' && typeof e.cite === 'string' && e.cite.length > 0 && e.unit === '%',
+            JSON.stringify(e)
+          );
+        });
+        T.eq('P1 · under 60 rows the reason is record-too-short', OD.spo2PercentilesReason(mk(30, s97)), 'record-too-short');
+        T.eq('P1 · no rows reads record-too-short too', OD.spo2PercentilesReason(null), 'record-too-short');
+        T.eq(
+          'P1 · 1,200 rows with 20 measured saturations read too-few-measured-samples',
+          OD.spo2PercentilesReason(
+            mk(1200, function (i) {
+              return i < 1180 ? null : 97;
+            })
+          ),
+          'too-few-measured-samples'
+        );
+        T.eq('P1 CONTROL · a measured distribution names no reason', OD.spo2PercentilesReason(mk(1200, s97)), null);
+        T.eq(
+          'P1 · the boundary: 59 measured saturations is not a distribution',
+          OD.spo2PercentilesReason(
+            mk(1200, function (i) {
+              return i < 1141 ? null : 97;
+            })
+          ),
+          'too-few-measured-samples'
+        );
+        T.eq(
+          'P1 · the boundary: exactly 60 measured saturations is a distribution',
+          OD.spo2PercentilesReason(
+            mk(1200, function (i) {
+              return i < 1140 ? null : 97;
+            })
+          ),
+          null
+        );
+        var thin = OD.processNight(
+          mk(3600, function (i) {
+            return i < 3570 ? null : 97;
+          }),
+          'met6-thin.csv'
+        );
+        T.ok('P1 · a night with 30 measured saturations holds no percentiles…', thin && thin.spo2Pct === null, JSON.stringify(thin && thin.spo2Pct));
+        T.eq('P1 · …and names the cause on the night', thin && thin.spo2PctReason, 'too-few-measured-samples');
+        var full = OD.processNight(mk(3600, s97), 'met6-full.csv');
+        T.ok(
+          'P1 CONTROL · a measured night holds its percentiles and no reason',
+          full && full.spo2Pct && full.spo2Pct.spo2P5 === 97 && full.spo2PctReason === null,
+          JSON.stringify([full && full.spo2Pct, full && full.spo2PctReason])
+        );
+        var bne = OD.buildNightElement || OD.oxyBuildNightElement || _om.buildNightElement || _om.oxyBuildNightElement;
+        if (typeof bne === 'function') {
+          var elThin = bne(thin, {}),
+            elFull = bne(full, {});
+          T.eq('P1 · the export carries the reason beside the null', elThin.newMetrics && elThin.newMetrics.spo2PctReason, 'too-few-measured-samples');
+          T.eq('P1 CONTROL · and a measured export carries none', elFull.newMetrics && elFull.newMetrics.spo2PctReason, null);
+        } else T.ok('P1 · the night-element builder is reachable', false, 'no buildNightElement');
+
+        // ── Part 2 · pulse-rate SDSD: the sample SD of the successive differences RMSSD reads ──
+        T.ok(
+          'P2 · sdsd holds a registry id at the rmssd tier, with the not-HRV caveat',
+          !!REG.sdsd && REG.sdsd.evidence === REG.rmssd.evidence && /not RR-interval HRV/.test(REG.sdsd.cite),
+          JSON.stringify(REG.sdsd)
+        );
+        /* 121 rows alternating 60/62 bpm: 120 pairs of ±2, summing to 0. RMSSD = 2 exactly.
+         SDSD = sqrt(480 / 119) = 2.0083, so 2.01 — the n−1 denominator is visible at this size. */
+        var alt = OD.computeHRV(
+          mk(121, s97, function (i) {
+            return i % 2 ? 62 : 60;
+          })
+        );
+        T.eq('P2 · rmssd over ±2 bpm differences is 2', alt && alt.rmssd, 2);
+        T.eq('P2 · sdsd is the sample SD of the same differences, 2.01', alt && alt.sdsd, 2.01);
+        T.eq('P2 · a measured sdsd names no reason', alt && alt.sdsdReason, null);
+        /* A steady climb of 1 bpm a beat: every difference is 1, so RMSSD reads 1 and SDSD reads 0.
+         This leg tells SDSD from RMSSD, which agree whenever the mean difference is 0. */
+        var ramp = OD.computeHRV(
+          mk(121, s97, function (i) {
+            return 60 + (i % 2 ? 0.5 : 0) + Math.floor(i / 2);
+          })
+        );
+        T.ok('P2 · a constant difference reads sdsd 0 while rmssd reads its size', ramp && ramp.sdsd === 0 && ramp.rmssd === 0.5, JSON.stringify(ramp && [ramp.rmssd, ramp.sdsd]));
+        var gapped = OD.computeHRV(
+          mk(240, s97, function (i) {
+            return i % 2 ? null : 60;
+          })
+        );
+        T.ok(
+          'P2 · no successive pair: sdsd is null, named no-successive-pair',
+          gapped && gapped.sdsd === null && gapped.sdsdReason === 'no-successive-pair',
+          JSON.stringify(gapped && [gapped.sdsd, gapped.sdsdReason])
+        );
+        var onePair = OD.computeHRV(
+          mk(241, s97, function (i) {
+            return i === 1 ? 61 : i === 2 || i % 2 ? null : 60;
+          })
+        );
+        T.ok(
+          'P2 · one successive pair: sdsd is null, named one-successive-pair',
+          onePair && onePair.hrPairs === 1 && onePair.sdsd === null && onePair.sdsdReason === 'one-successive-pair',
+          JSON.stringify(onePair && [onePair.hrPairs, onePair.sdsd, onePair.sdsdReason])
+        );
+        T.eq('P2 CONTROL · one pair still measures rmssd', onePair && onePair.rmssd, 1);
+
+        // ── Part 3 · the per-event desaturation table is the set ODI-4 counts ──
+        var rows = mk(7200, s97);
+        for (var d = 0; d < 10; d++) {
+          var at = 400 + d * 600;
+          for (var q = 0; q < 40; q++) rows[at + q].spo2 = 97 - Math.min(8, q + 1, 40 - q);
+        }
+        var dips = OD.processNight(rows, 'met6-dips.csv');
+        var ev = dips && dips.desat && dips.desat.events;
+        T.eq('P3 CONTROL · ten sloped desaturations are counted', dips && dips.odi4 && dips.odi4.count, 10);
+        T.eq('P3 · the event table holds one row per counted event', Array.isArray(ev) ? ev.length : ev, dips && dips.odi4 && dips.odi4.count);
+        T.ok(
+          'P3 · each row carries onset tMs, nadir, depth and duration',
+          Array.isArray(ev) &&
+            ev.length > 0 &&
+            ev.every(function (e) {
+              return isFinite(e.startTMs) && isFinite(e.nadir) && isFinite(e.depth) && isFinite(e.duration);
+            }),
+          JSON.stringify(ev && ev[0])
+        );
+        T.eq('P3 · the first onset sits on the first dip', ev && ev[0] && Math.round((ev[0].startTMs - t0) / 1000) >= 395 && Math.round((ev[0].startTMs - t0) / 1000) <= 410, true);
+        if (typeof bne === 'function') {
+          var elD = bne(dips, {});
+          T.eq('P3 · the export carries the same table', elD.desatProfile && Array.isArray(elD.desatProfile.events) ? elD.desatProfile.events.length : null, 10);
+        }
+      }
+    );
+
     group('OxyDex app · mutation-kill · 4 real survivors of the CSV and envelope writers', 'oxydex-app · mutation-kill · absence · §∅', function (T) {
       var app = (env.sources || {})['oxydex-app.js'] || '';
       if (!app) {
