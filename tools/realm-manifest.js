@@ -45,8 +45,12 @@ var OXY_REALM = Object.freeze([
    PB operating-point study recompute per-night metrics and load nothing else). */
 var OXY_DSP_REALM = Object.freeze(['dex-escape.js', 'kernel-constants.js', 'clock.js', 'clock-seam.js', 'oxydex-util.js', 'oxydex-profile.js', 'oxydex-dsp.js']);
 
-/* The ECGDex leg — registry before the DSP, morph after (the order regen-ecgdex-goldens co-loads). */
-var ECG_LEG = Object.freeze(['ecgdex-registry.js', 'ecgdex-dsp.js', 'ecgdex-morph.js']);
+/* The ECGDex leg — registry before the DSP, morph after (the order regen-ecgdex-goldens co-loads).
+   sq-table.js RIDES THE LEG (Shrike 555). The export builder reads `SQTable` at the call and throws
+   by name when it is absent, so every realm that loads ecgdex-dsp.js and calls `ECGDex.compute`
+   needs it. Before this line, gen-ecg-night-pair.mjs patched it in by hand, and measurement-walk.mjs
+   died at its ECGDex recompute (exit 2). */
+var ECG_LEG = Object.freeze(['sq-table.js', 'ecgdex-registry.js', 'ecgdex-dsp.js', 'ecgdex-morph.js']);
 
 /* The ECGDex realm on its own: the shared spine, then the ECGDex leg. */
 var ECG_REALM = Object.freeze(['kernel-constants.js', 'clock.js', 'signal-frame.js', 'dex-export.js', 'metric-registry.js'].concat(ECG_LEG));
