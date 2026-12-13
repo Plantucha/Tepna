@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="276ab5cc900a" data-compute-hash="fc8d42fe5009">
+<html lang="en" data-manifest-hash="bf7dba9289f4" data-compute-hash="85fd58cdb06b">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G1XdIdzVQuWyvJF8MlStlXrPsQKuk0YUS5TOHC6O6CA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eKrOzR38fzjNMlnjj3ODakYHgHgY0mvBjXHz93bVPKU=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-m4zB7U8JqXEYi2nJtWHWd2BDXSbIW4dZbQegep1iYMU=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oJlpakinbJan0bHEThHurVnusMT56r8e2UIBGQAbSu0=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sW3swOonhEwxve/rIFS8r00uglvSvixeR/u5MfJcZek=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1i9TITHw/P7QFd/To3j1DpTHPgKyyK9bS+BNcL82DvA=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DB2rUHpYSL6pNpHZrFuoscRLgKmzumxswhKq6xlERwA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G1XdIdzVQuWyvJF8MlStlXrPsQKuk0YUS5TOHC6O6CA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-TD1+Sgsuv4DYD4FapKAXlkrlvreuY+ZMQF4WrUucNo0=' 'sha256-TqKhBDSOa/Re2esbe/S4NDqDyNmkgiHDOd9pZ7ojb/o=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZfWjpuzvmeRXzUSDj9FObzCPTs4Cra4u2cAQqxxpc2I=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jfE1CrGX63nhiZ7VhJcMBPQa94yNNnheANJbSM8eLUA=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-m4zB7U8JqXEYi2nJtWHWd2BDXSbIW4dZbQegep1iYMU=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oJlpakinbJan0bHEThHurVnusMT56r8e2UIBGQAbSu0=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-sW3swOonhEwxve/rIFS8r00uglvSvixeR/u5MfJcZek=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v3.10.0</title>
@@ -12122,6 +12122,46 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     pbDivergePct: { label: 'Diverge %', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Share form of the divergence count' },
     couplingScore: { label: 'Coupling', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Coupling score, bespoke composite' },
     spo2IQR: { label: 'SpO₂ IQR', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Interquartile range of the sensed SpO₂ series' },
+    spo2P5: {
+      label: 'SpO₂ P5',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '5th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P10: {
+      label: 'SpO₂ P10',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '10th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P25: {
+      label: 'SpO₂ P25',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '25th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P75: {
+      label: 'SpO₂ P75',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '75th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P90: {
+      label: 'SpO₂ P90',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '90th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
     condMeanBelow94: {
       label: 'Cond Mean',
       unit: '%',
@@ -12263,6 +12303,14 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     spo2Std: { label: 'SpO₂ Std Dev', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'SD of nocturnal SpO₂ — signal-stability statistic, direct' },
     /* HR / pulse-variability proxies (1 Hz pulse, NOT RR intervals) — experimental */
     rmssd: { label: 'RMSSD', unit: 'bpm*', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '1 Hz pulse-rate RMSSD proxy — not RR-interval HRV' },
+    sdsd: {
+      label: 'SDSD',
+      unit: 'bpm*',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: '1 Hz pulse-rate SDSD proxy — sample SD of the successive pulse-rate differences that RMSSD reads; not RR-interval HRV; null under two pairs, with sdsdReason'
+    },
     hrVarSd: { label: 'HR-Var SD', unit: 'bpm', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'SD of 1 Hz pulse rate — variability proxy (not RR SDNN)' },
     hrFloor: { label: 'HR Floor', unit: 'bpm', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: '5th-percentile nocturnal pulse — resting-tone marker' },
     hrSlope: { label: 'HR Slope', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Overnight HR drift slope' },
@@ -20244,6 +20292,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     // ── v20.7 New Metrics (18 functions) ──────────────────────────
     var odri = computeODRI(odi1, odi3);
     var spo2Pct = computeSpO2Percentiles(rows);
+    var spo2PctReason = spo2Pct ? null : spo2PercentilesReason(rows);
     var spo2Shape = computeSpO2Shape(rows);
     var hrCV = computeHRCV(rows);
     var hypDose = computeHypoxicDose(rows);
@@ -20346,6 +20395,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       spo2Ceil: spo2Ceil,
       odri: odri,
       spo2Pct: spo2Pct,
+      spo2PctReason: spo2PctReason,
       spo2Shape: spo2Shape,
       hrCV: hrCV,
       hypDose: hypDose,
@@ -20698,6 +20748,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
   function _hrSuccessivePairs(clean, idx, cadenceMs, nn3Bpm) {
     var pairs = 0,
       sumSq = 0,
+      sum = 0,
       nn3 = 0,
       cap = cadenceMs == null ? null : _HR_PAIR_CAP_MULT * cadenceMs,
       i,
@@ -20711,10 +20762,11 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
       }
       d = clean[i].hr - clean[i - 1].hr;
       pairs++;
+      sum += d;
       sumSq += d * d;
       if (nn3Bpm != null && Math.abs(d) >= nn3Bpm) nn3++;
     }
-    return { pairs: pairs, sumSq: sumSq, nn3: nn3 };
+    return { pairs: pairs, sumSq: sumSq, sum: sum, nn3: nn3 };
   }
   /* The filtered series and the stream indices of its members, as two arrays of the same length. */
   function _hrCleanWithIdx(rows, pred) {
@@ -20806,10 +20858,29 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     // NOTE: 1Hz quantization gives ~0.4-0.9 bpm; multiply by ~21 to approximate ms at HR≈53
     // ∅ same population as pNN3 above, and a night with no qualifying pair publishes null, never 0
     var rmssd = _ss.pairs ? +Math.sqrt(_ss.sumSq / _ss.pairs).toFixed(2) : null;
+    /* MET-6 — SDSD-proxy (1Hz, bpm): the sample standard deviation of the same successive differences.
+       Pulse-rate variability, NOT RR-interval HRV. A standard deviation needs two pairs, so one pair
+       answers null with `one-successive-pair` and none with `no-successive-pair`. */
+    var _sdVar = _ss.pairs >= 2 ? (_ss.sumSq - (_ss.sum * _ss.sum) / _ss.pairs) / (_ss.pairs - 1) : null;
+    var sdsd = _sdVar == null ? null : +Math.sqrt(Math.max(0, _sdVar)).toFixed(2);
+    var sdsdReason = sdsd != null ? null : _ss.pairs === 1 ? 'one-successive-pair' : 'no-successive-pair';
     // maxHr: highest clean still HR (used by VO2max as floor check)
     var maxHr = hrs.length ? Math.max.apply(null, hrs) : 0;
     // `hrPairs` is the population of pnn3 and rmssd; `n` is the population of every other field here
-    return { hrSdnnProxy: hrSdnn, hrSdnn: hrSdnn, pnn3: pnn3, hrFloor: hrFloor, hrSlope: hrSlope, rsaProxy: rsaProxy, rmssd: rmssd, maxHr: maxHr, n: n, hrPairs: _ss.pairs };
+    return {
+      hrSdnnProxy: hrSdnn,
+      hrSdnn: hrSdnn,
+      pnn3: pnn3,
+      hrFloor: hrFloor,
+      hrSlope: hrSlope,
+      rsaProxy: rsaProxy,
+      rmssd: rmssd,
+      sdsd: sdsd,
+      sdsdReason: sdsdReason,
+      maxHr: maxHr,
+      n: n,
+      hrPairs: _ss.pairs
+    };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -23962,6 +24033,17 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     }
     return { spo2P5: pct(5), spo2P10: pct(10), spo2P25: pct(25), spo2P75: pct(75), spo2P90: pct(90), spo2IQR: pct(75) - pct(25) };
   }
+  /* §∅ MET-6 — the named reason beside a null `spo2Pct`. computeSpO2Percentiles answers a bare null
+     (its callers and tests read that shape), so the night carries the cause in a field of its own:
+     `record-too-short` under 60 rows, `too-few-measured-samples` under 60 measured saturations.
+     A measured distribution answers null here. */
+  function spo2PercentilesReason(rows) {
+    var n = rows ? rows.length : 0;
+    if (n < 60) return 'record-too-short';
+    var m = 0;
+    for (var i = 0; i < n; i++) if (_has(rows[i].spo2)) m++;
+    return m < 60 ? 'too-few-measured-samples' : null;
+  }
 
   // ── 3. SpO2 Histogram Kurtosis & Skewness ─────────────────────────
   function computeSpO2Shape(rows) {
@@ -25861,6 +25943,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
                 hrSlope: obj.hrv.hrSlope != null ? obj.hrv.hrSlope : null,
                 rsaProxy: obj.hrv.rsaProxy != null ? obj.hrv.rsaProxy : null,
                 rmssd: obj.hrv.rmssd != null ? obj.hrv.rmssd : null,
+                sdsd: obj.hrv.sdsd != null ? obj.hrv.sdsd : null,
+                sdsdReason: obj.hrv.sdsdReason || null,
                 maxHr: obj.hrv.maxHr != null ? obj.hrv.maxHr : null,
                 n: obj.hrv.n || null
               }
@@ -25976,6 +26060,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
           spo2Ceil: (obj.newMetrics || {}).spo2Ceiling || null,
           odri: (obj.newMetrics || {}).odri || null,
           spo2Pct: (obj.newMetrics || {}).spo2Pct || null,
+          spo2PctReason: (obj.newMetrics || {}).spo2PctReason || null,
           spo2Shape: (obj.newMetrics || {}).spo2Shape || null,
           hrCV: (obj.newMetrics || {}).hrCV || null,
           hypDose: (obj.newMetrics || {}).hypDose || null,
@@ -26444,6 +26529,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
         spo2Ceiling: n.spo2Ceil || null,
         odri: n.odri || null,
         spo2Pct: n.spo2Pct || null,
+        spo2PctReason: n.spo2Pct ? null : n.spo2PctReason || null,
         spo2Shape: n.spo2Shape || null,
         hrCV: n.hrCV || null,
         hypDose: n.hypDose || null,
@@ -27756,6 +27842,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ upVO2categ
     computeSpO2Ceiling,
     computeODRI,
     computeSpO2Percentiles,
+    spo2PercentilesReason,
     computeSpO2Shape,
     computeHRCV,
     computeHypoxicDose,
