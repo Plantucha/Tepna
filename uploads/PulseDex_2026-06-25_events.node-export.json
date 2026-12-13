@@ -131,7 +131,10 @@
       "windows": 19,
       "basis": "window-median",
       "spanSec": 299.7,
-      "reason": null
+      "reason": null,
+      "lfPeakHz": 0.14,
+      "hfPeakHz": 0.3969,
+      "vhf": 2
     },
     "poincare": {
       "sd1": 30.27,

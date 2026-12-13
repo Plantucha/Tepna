@@ -79,8 +79,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "00b9da26551d",
-        "computeHash": "8abec2acb0d8"
+        "manifestHash": "6bc67b1ec19c",
+        "computeHash": "ecaa7f722d03"
       },
       "evidence": {
         "envelopeRef": null,
@@ -109,8 +109,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "00b9da26551d",
-        "computeHash": "8abec2acb0d8"
+        "manifestHash": "6bc67b1ec19c",
+        "computeHash": "ecaa7f722d03"
       },
       "evidence": {
         "envelopeRef": null,
@@ -139,8 +139,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "00b9da26551d",
-        "computeHash": "8abec2acb0d8"
+        "manifestHash": "6bc67b1ec19c",
+        "computeHash": "ecaa7f722d03"
       },
       "evidence": {
         "envelopeRef": null,
@@ -694,6 +694,10 @@
       "hf": 777,
       "totalPower": 790,
       "lfhf": 0.013,
+      "lfPeakHz": 0.1437,
+      "hfPeakHz": 0.2208,
+      "vhf": null,
+      "vhfReason": "the series Nyquist (0.497 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
       "window": "wholeRecord",
       "basis": "whole-record",
       "windows": 0,
