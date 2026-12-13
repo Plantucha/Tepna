@@ -49,6 +49,11 @@ const arg = (k, d) => {
 const TRIO = arg('--trio', 'uploads/trio');
 const CPAP = arg('--cpap', '/run/media/michal/647A504F7A50205A/Ecg nightly/CPAP');
 const MAXLAG = Number(arg('--maxlag', '4')); // in 5-min epochs => +/- 20 min
+/* TWO FLOORS, AND THE TEXT NAMES BOTH (Shrike report 784 F1). Below MIN_PAIRS the solver does not
+   run at all. Between the two, the class still prints, but under an UNDERPOWERED banner: the
+   pre-registered floor for 86 % class accuracy is PREREG_PAIRS, and a run under it said nothing. */
+const MIN_PAIRS = 200;
+const PREREG_PAIRS = 1000;
 
 /* ── minimal EDF reader. Only what is needed: one named signal, physical units.
       Written here rather than reusing cpapdex-dsp.js because that module is a
@@ -114,6 +119,50 @@ const PAIRS = [
 ];
 const NAMES = ['ECGDex', 'PpgDex', 'OxyDex', 'CPAP'];
 const pname = (p) => `${NAMES[p[0]]}–${NAMES[p[1]]}`;
+
+/* THE CPAP LAG, WITH ZERO AS THE NULL (Shrike report 784 F2). The scan used to keep whichever of
+   the nine shifts gave the smallest difference variance. On aligned data that minimum lands off zero
+   by chance, so the run printed ±5 min on two nights that shared one grid. A shift now has to beat
+   the zero shift by two standard errors of a sample variance, sqrt(2 / (n - 1)) at the zero shift's
+   n, before it moves the stream. No zero-shift overlap leaves the plain minimum. */
+function pickLag(ref, cp, maxLag) {
+  const scores = [];
+  for (let lag = -maxLag; lag <= maxLag; lag++) {
+    const diffs = [];
+    for (const e of ref) {
+      const target = e.t + lag * 300000;
+      const c = cp.find((x) => Math.abs(x.t - target) < 150000);
+      if (c) diffs.push(e.hr - c.hr);
+    }
+    if (diffs.length < 20) continue;
+    scores.push({ lag, v: variance(diffs), n: diffs.length });
+  }
+  if (!scores.length) return { lag: 0, score: Number.POSITIVE_INFINITY, zeroScore: null };
+  const best = scores.reduce((a, b) => (b.v < a.v ? b : a));
+  const zero = scores.find((x) => x.lag === 0);
+  if (!zero) return { lag: best.lag, score: best.v, zeroScore: null };
+  const bar = zero.v * (1 - 2 * Math.sqrt(2 / (zero.n - 1)));
+  return best.v < bar ? { lag: best.lag, score: best.v, zeroScore: zero.v } : { lag: 0, score: zero.v, zeroScore: zero.v };
+}
+
+/* What the pooled sample size lets the run say: refuse, report under a named shortfall, or report. */
+function floorOf(N, used) {
+  if (used < 2 || N < MIN_PAIRS) {
+    return {
+      refuse: true,
+      underpowered: false,
+      line: `⊘ INSUFFICIENT: ${N} pooled epoch-pairs over ${used} night(s). The solver needs ${MIN_PAIRS} pairs over 2 nights; the pre-registered floor for 86 % class accuracy is ~${PREREG_PAIRS}.`
+    };
+  }
+  if (N < PREREG_PAIRS) {
+    return {
+      refuse: false,
+      underpowered: true,
+      line: `⚠ UNDERPOWERED: ${N} pooled epoch-pairs, under the pre-registered ~${PREREG_PAIRS} for 86 % class accuracy. The class below falls short of that accuracy.`
+    };
+  }
+  return { refuse: false, underpowered: false, line: null };
+}
 
 function fitGivenPair(V, hypIdx) {
   const rows = [];
@@ -245,22 +294,9 @@ for (const night of nights) {
      A big lag is a clock fault (the 2026-07-26 ResMed ran 42 min behind), and
      silently applying it would convert a clock fault into a correlation. */
   const ref = series[0];
-  let bestLag = 0;
-  let bestScore = Number.POSITIVE_INFINITY;
-  for (let lag = -MAXLAG; lag <= MAXLAG; lag++) {
-    const diffs = [];
-    for (const e of ref) {
-      const target = e.t + lag * 300000;
-      const c = cp.find((x) => Math.abs(x.t - target) < 150000);
-      if (c) diffs.push(e.hr - c.hr);
-    }
-    if (diffs.length < 20) continue;
-    const v = variance(diffs);
-    if (v < bestScore) {
-      bestScore = v;
-      bestLag = lag;
-    }
-  }
+  const picked = pickLag(ref, cp, MAXLAG);
+  const bestLag = picked.lag;
+  const bestScore = picked.score;
   if (!Number.isFinite(bestScore)) {
     rejected++;
     covered.push({ night, ok: false });
@@ -317,8 +353,9 @@ console.log(`  offered but not scored: ${unscored.length ? unscored.join(', ') :
 console.log(JSON.stringify(population));
 
 const N = pooled[0].length;
-if (used < 2 || N < 200) {
-  console.log(`\n⊘ INSUFFICIENT: ${N} pooled epoch-pairs. Pre-registered floor is ~1000 for 86 % class accuracy.`);
+const floor = floorOf(N, used);
+if (floor.refuse) {
+  console.log(`\n${floor.line}`);
   process.exit(0);
 }
 
@@ -340,7 +377,8 @@ const best = fits[0];
 const comp = [0, 1, 2, 3].filter((i) => i !== best.p[0] && i !== best.p[1]);
 const compIdx = PAIRS.findIndex((q) => q[0] === comp[0] && q[1] === comp[1]);
 
-console.log('\n🔒 PRE-REGISTERED REPORT — the CLASS, not the pair (§3.1a):');
+if (floor.underpowered) console.log(`\n${floor.line}`);
+console.log(`\n🔒 PRE-REGISTERED REPORT — the CLASS, not the pair (§3.1a)${floor.underpowered ? ' · UNDERPOWERED' : ''}:`);
 console.log(`   correlated-error class = { ${pname(best.p)} , ${pname(PAIRS[compIdx])} }`);
 console.log('   These two are NOT distinguishable by this method at any sample size.');
 const s2 = best.f.s2;
@@ -425,6 +463,31 @@ function selftest() {
   /* A fit whose solution is not strictly positive is not a variance. The refusal is the §∅ line:
      an impossible solution must come back absent, never as a number in range. */
   ok('a degenerate system refuses instead of returning a non-positive variance', fitGivenPair([0, 0, 0, 0, 0, 0], 0) === null);
+
+  /* Shrike report 784 F1: the floor the code enforces and the floor the text states. */
+  ok('199 pairs refuse, and the line names both floors', floorOf(199, 2).refuse && /200 pairs/.test(floorOf(199, 2).line) && /~1000/.test(floorOf(199, 2).line));
+  ok('one night refuses whatever the pair count', floorOf(5000, 1).refuse === true);
+  ok('208 pairs report under an UNDERPOWERED banner', !floorOf(208, 2).refuse && floorOf(208, 2).underpowered && /UNDERPOWERED: 208/.test(floorOf(208, 2).line));
+  ok('999 pairs are still under the pre-registered floor', floorOf(999, 2).underpowered === true);
+  ok('1000 pairs report with no banner', !floorOf(1000, 2).refuse && !floorOf(1000, 2).underpowered && floorOf(1000, 2).line === null);
+
+  /* Shrike report 784 F2: aligned streams keep the zero shift; a real 10 min shift still moves. */
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648 - 0.5;
+  };
+  const truth = Array.from({ length: 120 }, (_, i) => 60 + 10 * Math.sin(i / 6));
+  const grid = (hr, shift) => hr.map((v, i) => ({ t: (i + shift) * 300000, hr: v + 2 * rnd() }));
+  /* A flat signal under noise: every shift has the same expected variance, so the plain minimum lands
+     off zero on most draws. That is the face the report measured. */
+  const flat = Array.from({ length: 120 }, () => 60);
+  let offZero = 0;
+  for (let k = 0; k < 40; k++) if (pickLag(grid(flat, 0), grid(flat, 0), 4).lag !== 0) offZero++;
+  ok('aligned noise keeps the zero shift on at least 32 of 40 draws (the plain minimum moved 31)', offZero <= 8, `${offZero} of 40 moved`);
+  const shifted = pickLag(grid(truth, 0), grid(truth, 2), 4);
+  ok('a true 10 min shift still moves the stream by two epochs', shifted.lag === 2, shifted.lag);
+  ok('no overlap at any shift returns no score', pickLag(grid(truth, 0), [], 4).score === Number.POSITIVE_INFINITY);
 
   console.log(fail ? `\n${fail} of ${pass + fail} selftests FAILED` : `\nall ${pass} selftests passed`);
   return fail ? 1 : 0;

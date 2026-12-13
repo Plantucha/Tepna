@@ -75,9 +75,12 @@ export function dissentStampOf(signs, corrected) {
    diagnosis: a reader can see the dissenting channel rather than trust the class name. */
 export function dissentStampLine(stamp, signs) {
   if (!stamp || !stamp.shape) return '  consensus polarity: not read';
-  const acted = stamp.corrected > 0 ? `${stamp.corrected} channel(s) re-detected [${stamp.dissenters.join(',')}]` : 'nothing re-detected';
+  /* HXT-9 (Shrike 779 F1) · a null count is a pass nobody reported, never "nothing re-detected".
+     Shrike 779 S1 · a shape read over fewer signed channels than the set holds says so. */
+  const acted = stamp.corrected == null ? 're-detection not reported' : stamp.corrected > 0 ? `${stamp.corrected} channel(s) re-detected [${stamp.dissenters.join(',')}]` : 'nothing re-detected';
+  const over = Number.isFinite(stamp.signed) && Number.isFinite(stamp.channels) && stamp.signed < stamp.channels ? ` · ${stamp.signed} of ${stamp.channels} channel(s) signed` : '';
   const sgn = signs && signs.length ? ` (signs ${signs.map((x) => (x == null ? '∅' : x)).join(',')})` : '';
-  return `  consensus polarity: ${stamp.shape} · ${acted}${sgn}`;
+  return `  consensus polarity: ${stamp.shape}${over} · ${acted}${sgn}`;
 }
 
 /* The pooled tally over the streams a run SCORED. A stream that was never read has no stamp, so it

@@ -113,6 +113,24 @@ const night = new Float64Array(fs * 5400);
 }
 const out = D.analyze({ eeg: night, fs }, { model: MODEL });
 A('analyze: produces one epoch per 30 s', out.nEpochs === 180, String(out.nEpochs));
+
+/* THE PLANT IS READ (Shrike report 783 S2). Every leg below holds for a model that answers one class
+   for the whole night, so this leg reads the contrast the plant exists for. The delta half must
+   stage mostly `deep`, and the beta half must stage mostly something else. A count, not an
+   accuracy claim: the legs still say nothing about how well the net stages a person. */
+const tally = (from, to) => {
+  const t = { deep: 0, other: 0, unscored: 0 };
+  for (const h of out.hypnogram.slice(from, to)) {
+    if (h.stage === null) t.unscored++;
+    else if (h.stage === 'deep') t.deep++;
+    else t.other++;
+  }
+  return t;
+};
+const deltaHalf = tally(0, 90);
+const betaHalf = tally(90, 180);
+A('analyze: the delta half stages mostly deep', deltaHalf.deep > 45, JSON.stringify(deltaHalf));
+A('analyze: the beta half stages mostly not deep', betaHalf.other > 45, JSON.stringify(betaHalf));
 A('analyze: the net scored this night, so the legs below read a series', out.hypnogram.filter((h) => h.stage !== null).length > 0, JSON.stringify(out.stageSource));
 A(
   'analyze: every epoch reads one of the four classes, or null',
@@ -210,4 +228,8 @@ A(
 );
 
 console.log('\n' + (bad ? '✕ ' + bad + ' failed, ' : '✓ ') + good + ' assertions passed');
+/* AN IMPORTER SEES A FAILURE TOO (Shrike report 783 S3). The legs run at module scope, so a module
+   that imports this file ran every one of them, and the exit below never runs for it. A failed leg
+   now rejects the import, so the importer's status cannot read 0 over a red assertion. */
 if (isCliEntry(import.meta.url)) process.exit(bad ? 1 : 0);
+else if (bad) throw new Error(`eegdex-selftest: ${bad} assertion(s) failed`);
