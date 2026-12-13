@@ -389,7 +389,9 @@ export function verdictFor(origStr, mutStr) {
      assertion has to record an expected value, and a 100 KB expectation is not reviewable. That is a
      real limit on what can be DRAFTED, and separating it from the crash case above is the whole
      point — this branch now refuses only what it can actually justify refusing. */
-  if (origStr.length > 100000) return { kill: false, why: 'output too large to record honestly' };
+  /* `tooLarge` says the two outputs DIFFER and only the drafting limit refused them. The canary
+     reads it, because the canary asks whether the harness can SEE an edit, and it drafts nothing. */
+  if (origStr.length > 100000) return { kill: false, tooLarge: true, why: 'output too large to record honestly' };
   return { kill: true, why: 'measured difference' };
 }
 
@@ -658,7 +660,13 @@ export function canaryFor(known, src, realm, loadFn, getFn) {
     /* The realms double as vm contexts so the calls carry the hard timeout — a canary that can be
        wedged by the very hang-mutants it exists to detect would be worse than no canary. */
     const v = verdictFor(resultString(a, args, realm), resultString(b, args, mut));
-    if (v.kill) detected++;
+    /* 🔴 THE CANARY DRAFTS NOTHING, SO THE DRAFTING LIMIT IS NOT ITS QUESTION. `verdictFor` refuses a
+       differing output over 100 KB because a draft would have to pin it, and that limit is correct for
+       a draft. The canary asks one thing: can this harness see the recorded edit? A differing output
+       answers yes at any size. Measured 2026-12-12: the first 12 proven cases of `cpapdex-dsp.js` all
+       call `_synthEdfSet`, whose real output is 604,463 characters. All 12 mutants differed, the
+       canary read 12 misses, and the night went RED over a harness that worked. */
+    if (v.kill || v.tooLarge) detected++;
     /* ∅ UNDECIDED IS NEITHER A DETECTION NOR A MISS. Counting a deadline as a miss would feed the
        caller's "the source moved" diagnosis a cause this run never measured. */ else if (v.undecided) undecided.push(target);
     else misses.push(target);
@@ -784,6 +792,9 @@ function selftest() {
   ck('two large DIFFERENT outputs still refuse (no reviewable expectation)', verdictFor(BIG, BIG + 'y').kill, false);
   ck('…for the size reason, explicitly', /too large/.test(verdictFor(BIG, BIG + 'y').why), true);
   ck('a large output identical to itself is still just identical', verdictFor(BIG, BIG).why, 'identical output');
+  ck('…and two large DIFFERENT outputs carry tooLarge, so the canary can still read the difference', verdictFor(BIG, BIG + 'y').tooLarge, true);
+  ck('a large identical pair carries no tooLarge flag, because nothing differed', !!verdictFor(BIG, BIG).tooLarge, false);
+  ck('a small measured difference carries no tooLarge flag', !!verdictFor('{"a":1}', '{"a":2}').tooLarge, false);
   ck('the REAL code crashing still outranks a mutant crash', verdictFor('THREW:real', 'THREW:mut').kill, false);
 
   console.log('\nsingle-instance guard — two probes shared one journal for an hour');
@@ -929,6 +940,15 @@ function selftest() {
   const getf = (ctx) => ctx.f;
   const proven = [{ call: 'f', line: 2, before: 'if (a < 3) return 1;', after: 'if (a <= 3) return 1;', input: '[3]' }];
   ck('a proven-killable input IS detected', canaryFor(proven, cSrc, mkRealm(cSrc), mkRealm, getf).ok, true);
+  /* 🔴 A DIFFERING OUTPUT OVER THE DRAFTING LIMIT IS A DETECTION FOR THE CANARY (2026-12-12,
+     cpapdex-dsp.js `_synthEdfSet`, 604,463 characters). The draft path keeps its refusal: the
+     verdictFor legs above still read kill false for the same pair. */
+  const bSrc = 'function f(a) {\n  const n = 30000;\n  return Array.from({ length: n }, (_, i) => i * a);\n}';
+  const bigCase = [{ call: 'f', line: 2, before: 'const n = 30000;', after: 'const n = 30001;', input: '[7]' }];
+  ck('a canary case whose differing output exceeds 100 KB IS detected', canaryFor(bigCase, bSrc, mkRealm(bSrc), mkRealm, getf).detected, 1);
+  ck('…so that canary classifies OK, not DID_NOT_FIRE', canaryClass(canaryFor(bigCase, bSrc, mkRealm(bSrc), mkRealm, getf)), 'OK');
+  const bigSame = [{ call: 'f', line: 2, before: 'const n = 30000;', after: 'const n = 30000 ;', input: '[7]' }];
+  ck('…and a large case whose output does NOT differ is still a miss', canaryFor(bigSame, bSrc, mkRealm(bSrc), mkRealm, getf).detected, 0);
 
   /* 🔴 FIDELITY: the canary must replay THE RECORDED MUTATION, not merely *a* mutation.
      Measured 2026-08-24 — 165 KILLABLE records fleet-wide, **0** carrying `after`, so
@@ -1171,7 +1191,12 @@ async function main() {
   if (canCls !== 'OK') {
     log('⛔ CANARY DID NOT FIRE — ' + can.detected + ' of ' + can.checked + ' proven-killable inputs detected.');
     log('   Every "none separated" this run would produce is meaningless, so it produces none.');
-    log('   Usual cause: the source moved since the crawl, so recorded lines no longer address this code.');
+    /* A moved source leaves a case UNUSABLE, and the MOVED arm above reports that as UNEXAMINED.
+       So each case counted here applied its recorded edit and ran in both realms, with no visible
+       difference. That is a fault in the harness or in the record, and this line names no other cause. */
+    log('   Each case applied its recorded edit and ran in both realms, and no output differed. A moved');
+    log('   source does not cause this: it leaves a case unusable, which reads as UNEXAMINED. Read the');
+    log('   missed cases below against the crawl record before you trust any probe of this file.');
     if (can.misses.length) log('   missed: ' + can.misses.slice(0, 6).join(', '));
     if (can.undecided.length) log('   undecided (hit the ' + PROBE_TIMEOUT_MS + ' ms deadline, so they say nothing either way): ' + can.undecided.slice(0, 6).join(', '));
     process.exit(2);
