@@ -203,7 +203,7 @@ size and a direct synthetic counterpart. Each value follows the `cite-literature
 | 2.7 a generated table for `PAPERS-AUDIT.md` | accept | PP-8, done: `node tools/papers-audit.mjs` prints the table; the old ledger stays as a dated historical record |
 | 2.8 stale labels | accept, inside 2.1 and 2.5 | PP-3 and PP-7, done: the "DRAFT — figures pending" banner is gone |
 | 2.9 a committed substrate for `known-clock-recovery` | accept | PP-9, done: `node tools/known-clock-substrate.mjs` builds the 61-row substrate from the capture archive; the re-measure with today's estimator belongs to PP-2 |
-| 2.10 weekly re-run | build the compare tool only. A new timer on the rig is the owner's call | PP-10 |
+| 2.10 weekly re-run | build the compare tool only. A new timer on the rig is the owner's call | PP-10, done: `node tools/record-rerun-compare.mjs --run <report>` compares a re-run with the newest record of each page; no timer is built |
 | 2.11 a real-versus-synthetic table | no decision yet | none |
 
 PP-3 bound 155 numbers on 22 of the 23 cards to the records that the papers cite. The card of
