@@ -152,6 +152,7 @@
    "pending": [
     "tools/beat-error-recovery.mjs",
     "tools/board-note.mjs",
+    "tools/ci-tree-reuse.mjs",
     "tools/compute-feeder.mjs",
     "tools/corpus-census.mjs",
     "tools/cvhr-edge-widen.mjs",
