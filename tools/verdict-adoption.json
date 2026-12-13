@@ -2407,6 +2407,18 @@
    },
    "note": "it holds TWO populations of different units and publishes one object for each: the O2Ring CSV FILES leg 1 scores directly under the uploads root, and the NIGHT DIRECTORIES legs 3 and 2 score under uploads/trio. No arithmetic relates the two sets, so neither count may stand for the run. The sample carries the file unit this tool added; the night half publishes the shared nights_added_or_removed criterion. A half that enumerated nothing, or scored nothing over a root that offered something, exits 2 rather than 0 (row 2026-10-28-oxy-hr-bias-holds-a-file-population-and-a-night-population-at-once)"
   },
+  "tools/record-rerun-compare.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/record-rerun-compare.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "item 2.10 of the preprints improvements brief of 2026-12-05: compares the report of tools/analysis-rerun.mjs with the newest record of each synthetic analysis page, leaf by leaf and exact. PASS when no compared record differs, FAIL when one differs, SHORTFALL when a page did not run, NOT_RUN when the report covers no record."
+  },
   "tools/paper-claim-markers.mjs": {
    "bin": "decides",
    "status": "adopted",
