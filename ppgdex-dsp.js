@@ -8223,6 +8223,23 @@
 
     P(80, 'Epochs…');
     const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit);
+    /* MET-10a · THE NIGHT'S PERFUSION-INDEX DISTRIBUTION. The 5th, 50th and 95th percentiles of the
+       per-epoch perfusion index, over the epochs whose own span gave a finite index (`perfWindow`
+       returns null over a span with no finite sample, and that epoch leaves the population). The
+       percentile interpolates linearly between order statistics at rank (n − 1)·q, the numpy default,
+       so a comparator that reads the same epoch series reads the same value. `piEpochs` is the
+       population. No floor: a short night keeps its percentiles and its small `piEpochs` beside them
+       (reduced coverage annotates). A night with no epoch, or none with a finite index, is null under
+       `piPercentileReason`. */
+    const _piEp = [];
+    for (let k = 0; k < epochs.length; k++) if (Number.isFinite(epochs[k].pi)) _piEp.push(epochs[k].pi);
+    _piEp.sort((x, y) => x - y);
+    const _piQ = (q) => {
+      const rk = (_piEp.length - 1) * q,
+        lo = Math.floor(rk);
+      return lo + 1 < _piEp.length ? _piEp[lo] + (rk - lo) * (_piEp[lo + 1] - _piEp[lo]) : _piEp[lo];
+    };
+    const piPercentileReason = !epochs.length ? 'no-epochs' : !_piEp.length ? 'no-finite-pi' : null;
 
     // quality
     /* §∅ — A MEAN OVER AN EMPTY BEAT POPULATION IS UNMEASURED, NEVER 0. `sqi` carries one entry per
@@ -9134,6 +9151,12 @@
       morph,
       morphReason,
       perfusionIndex: perfWindow(),
+      // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
+      piP5Pct: piPercentileReason ? null : _piQ(0.05),
+      piP50Pct: piPercentileReason ? null : _piQ(0.5),
+      piP95Pct: piPercentileReason ? null : _piQ(0.95),
+      piEpochs: _piEp.length,
+      piPercentileReason,
       events,
       // clock fmt helpers exposed for render/export
       _fmt: { fmtClock, fmtClockSec, fmtDate, fmtDateTime }
@@ -10978,6 +11001,14 @@
         timingSource: r.timingSource || null,
         axisDrawn: r.axisDrawn == null ? null : r.axisDrawn,
         axisQuantizedShare: nz(r.axisQuantizedShare),
+        /* MET-10a · the 5th, 50th and 95th percentiles of the per-epoch perfusion index, rounded to
+           0.01 % as the epoch series is, the epoch population beside them, and
+           `piPercentileReason` unconditional, null on a measured night. */
+        piP5Pct: r.piP5Pct != null ? +r.piP5Pct.toFixed(2) : null,
+        piP50Pct: r.piP50Pct != null ? +r.piP50Pct.toFixed(2) : null,
+        piP95Pct: r.piP95Pct != null ? +r.piP95Pct.toFixed(2) : null,
+        piEpochs: r.piEpochs != null ? r.piEpochs : null,
+        piPercentileReason: r.piPercentileReason != null ? r.piPercentileReason : null,
         // Which RATE reference governed an O2Ring finger recording ('device-crystal' = the 125.000 ADC
         // clock with the `156` beat markers deflated; 'host-disciplined' = the host-referenced row axis).
         // O2RING-ADAPTIVE-TIMEBASE. Additive + CONDITIONAL: a Verity (r.timebase == null) omits the key,

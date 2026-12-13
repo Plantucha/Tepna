@@ -16183,6 +16183,71 @@
       }
     );
 
+    /* MET-10a · THE NIGHT'S PERFUSION-INDEX PERCENTILES, through the real parse and the real pipeline.
+       1500 s at 100 Hz is five 300 s epochs. The pulse keeps one amplitude while the contact level
+       steps at every epoch boundary, so each epoch reads its own index. The leg recomputes the
+       percentiles from the epoch series with code of its own and holds the node to them. */
+    group('PpgDex perfusion-index percentiles read the per-epoch series (MET-10a)', 'ppgdex-dsp · MET-10a · pi-percentiles · known-answer', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG + analyze reachable', 'not loaded');
+        return;
+      }
+      function night(dur, levels) {
+        var fs = 100,
+          rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var k = 0; k < dur * fs; k++) {
+          var t = k / fs,
+            v = levels[Math.min(levels.length - 1, Math.floor(t / 300))] + Math.exp(-Math.pow(((t % 1) - 0.15) / 0.07, 2)) * 1500 - 300;
+          rows.push('2026-06-27T23:00:00.000;' + Math.round((k * 1e9) / fs) + ';' + Math.round(v) + ';' + Math.round(v * 0.98) + ';' + Math.round(v * 1.02) + ';-650000');
+        }
+        return P.analyze(P.parsePPG(rows.join('\n')));
+      }
+      function q(sorted, p) {
+        var rk = (sorted.length - 1) * p,
+          lo = Math.floor(rk);
+        return lo + 1 < sorted.length ? sorted[lo] + (rk - lo) * (sorted[lo + 1] - sorted[lo]) : sorted[lo];
+      }
+      // light-attributable DC of 150000, 250000, 100000, 200000 and 300000 counts, out of order
+      var r = night(1500, [-500000, -400000, -550000, -450000, -350000]),
+        ep = (r && r.epochs) || [];
+      var pis = ep
+        .map(function (e) {
+          return e.pi;
+        })
+        .filter(function (v) {
+          return typeof v === 'number' && isFinite(v);
+        })
+        .sort(function (a, b) {
+          return a - b;
+        });
+      T.eq('the night yields five epochs, each with a finite index', JSON.stringify([ep.length, pis.length]), '[5,5]');
+      T.eq('the population is the five epochs, and nothing refused', JSON.stringify([r.piEpochs, r.piPercentileReason]), '[5,null]');
+      T.approx('p5 is the linear order statistic at rank 0.2', r.piP5Pct, q(pis, 0.05), 1e-12);
+      T.approx('…the median is the third epoch value in order', r.piP50Pct, pis[2], 1e-12);
+      T.approx('…and p95 is the linear order statistic at rank 3.8', r.piP95Pct, q(pis, 0.95), 1e-12);
+      T.ok('p5 sits strictly between the two lowest epochs, so it interpolates', r.piP5Pct > pis[0] && r.piP5Pct < pis[1], JSON.stringify([pis[0], r.piP5Pct, pis[1]]));
+      T.ok('p95 sits strictly between the two highest epochs', r.piP95Pct > pis[3] && r.piP95Pct < pis[4], JSON.stringify([pis[3], r.piP95Pct, pis[4]]));
+      if (typeof P.buildNodeExport === 'function') {
+        var ex = P.buildNodeExport(r, { rich: true }),
+          qu = (ex && ex.quality) || {};
+        T.eq(
+          'the node-export carries the three percentiles under quality, rounded to 0.01',
+          JSON.stringify([qu.piP5Pct, qu.piP50Pct, qu.piP95Pct]),
+          JSON.stringify([+r.piP5Pct.toFixed(2), +r.piP50Pct.toFixed(2), +r.piP95Pct.toFixed(2)])
+        );
+        T.eq('…with the population and a null reason beside them', JSON.stringify([qu.piEpochs, qu.piPercentileReason]), '[5,null]');
+      }
+      // four seconds hold three intervals, under the five beats an epoch needs: no population
+      var s = night(4, [-500000]);
+      T.eq('a night with no epoch reads three nulls, never 0', JSON.stringify(s && [s.piP5Pct, s.piP50Pct, s.piP95Pct]), '[null,null,null]');
+      T.eq('…an empty population of 0 epochs, and the cause by name', JSON.stringify(s && [s.piEpochs, s.piPercentileReason]), '[0,"no-epochs"]');
+      if (s && typeof P.buildNodeExport === 'function') {
+        var exS = P.buildNodeExport(s, { rich: true }).quality || {};
+        T.eq('…and the export carries the nulls beside the same cause', JSON.stringify([exS.piP50Pct, exS.piPercentileReason]), '[null,"no-epochs"]');
+      }
+    });
+
     /* ── PPGDEX-ALGORITHM-DEEP-DIVE punch-list #2, treatment (2) ─────────────────────────────────
        `dfaAlpha1` and `sampEn` read ADJACENCY, so `correctRR`'s dropped intervals cannot simply be
        deleted from the series they see: that splices two beats which were never neighbours. What
