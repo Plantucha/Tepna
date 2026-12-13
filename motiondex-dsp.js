@@ -1810,6 +1810,26 @@
       madTot += wAbs[wj] / wN[wj];
       madWins++;
     }
+    /* p95 ENMO · the 95th percentile of per-sample ENMO, max(0, |a| − 1), over the samples of the
+       covered epochs, the population `meanEnmoG` averages. A 5 s window lies inside one 30 s epoch, so
+       `wEp` names each row's epoch. The percentile interpolates linearly between order statistics at
+       rank (n − 1)·0.95, the numpy default, so a comparator that reads the same samples reads the
+       same value. A night with no covered sample is null under `accelStatsReason`. */
+    var p95Enmo = null;
+    if (covSamples) {
+      var enmoCov = new Float64Array(covSamples),
+        nCov = 0;
+      for (i = 0; i < accRows.length; i++) {
+        if (wOf[i] < 0 || !okEp[wEp[wOf[i]]] || nCov >= covSamples) continue;
+        enmoCov[nCov++] = mags[i] > 1 ? mags[i] - 1 : 0;
+      }
+      var sorted = enmoCov.subarray(0, nCov).sort();
+      if (nCov) {
+        var rk = (nCov - 1) * 0.95,
+          lo = Math.floor(rk);
+        p95Enmo = lo + 1 < nCov ? sorted[lo] + (rk - lo) * (sorted[lo + 1] - sorted[lo]) : sorted[lo];
+      }
+    }
     return {
       hasData: true,
       epochSec: epoch,
@@ -1859,6 +1879,7 @@
       meanAccG: covSamples ? magTot / covSamples : null,
       madG: madWins ? madTot / madWins : null,
       madWindows: madWins,
+      p95EnmoG: p95Enmo,
       accelStatsReason: covSamples ? null : 'no-covered-epoch',
       /* MET-7a · the share of judged 30 min blocks that the van Hees criterion calls non-wear. The
          counts beside it name the population and which arm fired. */
@@ -3501,6 +3522,7 @@
            `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
         meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
         madG: summary.activity && summary.activity.hasData ? summary.activity.madG : null,
+        p95EnmoG: summary.activity && summary.activity.hasData ? summary.activity.p95EnmoG : null,
         meanAccG: summary.activity && summary.activity.hasData ? summary.activity.meanAccG : null,
         accelStatsReason: summary.activity ? (summary.activity.hasData ? summary.activity.accelStatsReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         /* MET-7a · the van Hees non-wear share over judged 30 min blocks, the population beside it,
@@ -3701,6 +3723,7 @@
         movementIndex: motionKeep(m.movementIndex),
         meanEnmoG: motionKeep(m.meanEnmoG),
         madG: motionKeep(m.madG),
+        p95EnmoG: motionKeep(m.p95EnmoG),
         meanAccG: motionKeep(m.meanAccG),
         accelStatsReason: motionKeep(m.accelStatsReason),
         nonwearFrac: motionKeep(m.nonwearFrac),

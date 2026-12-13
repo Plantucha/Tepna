@@ -59,6 +59,15 @@
       evidence: 'experimental',
       cite: 'Euclidean norm minus one, truncated at 0, averaged over covered samples (van Hees 2013) — no autocalibration step, so a device gain or offset error enters it one for one'
     },
+    p95EnmoG: {
+      label: '95th percentile ENMO',
+      emittedAt: 'motion.p95EnmoG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: '95th percentile of per-sample ENMO over covered samples, linear between order statistics (van Hees 2013 for ENMO) — no autocalibration step, as Mean ENMO'
+    },
     madG: {
       label: 'Mean amplitude deviation',
       emittedAt: 'motion.madG',
@@ -324,6 +333,8 @@
     'movement index': 'movementIndex',
     enmo: 'meanEnmoG',
     'mean enmo': 'meanEnmoG',
+    'p95 enmo': 'p95EnmoG',
+    'enmo p95': 'p95EnmoG',
     mad: 'madG',
     'mean amplitude deviation': 'madG',
     'mean acceleration': 'meanAccG',
