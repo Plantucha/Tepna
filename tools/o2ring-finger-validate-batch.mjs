@@ -218,6 +218,33 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     'every emitted object validates under verdict.js',
     [noBar, oneFail, withBar, underBar, none].every((v) => Verdict.validate(v).ok)
   );
+  /* SHRIKE 590 · the population is the OFFER. 12 offered, 3 scored, 1 errored: eligible 12, not 4. */
+  const offeredV = gateVerdict({ pass: 3, tot: 3, errs: 1, medianDeltaRing: 0.4, commit: null, offered: 12 });
+  ok(
+    '590 S1 · eligible is the offer (12), checked the scored pairs (3), and they add up',
+    offeredV.population.eligible === 12 && offeredV.population.checked === 3 && offeredV.population.excluded === 9,
+    JSON.stringify(offeredV.population)
+  );
+  const offeredNone = gateVerdict({ pass: 0, tot: 0, errs: 2, medianDeltaRing: null, commit: null, offered: 5 });
+  ok(
+    '590 S3 · an offer of 5 that scored nothing is NOT_RUN over eligible 5',
+    offeredNone.status === 'NOT_RUN' && offeredNone.population.eligible === 5 && offeredNone.population.excluded === 5,
+    JSON.stringify(offeredNone.population)
+  );
+  const idn = offerIdentity(
+    { ppg: 7, inIncompleteRoots: 1 },
+    [
+      { file: 'a', dR: 1 },
+      { file: 'b', err: 'x' }
+    ],
+    [{ skip: 'unreadable' }, { skip: 'unpartnered' }, { skip: 'no-beats' }, { skip: 'no-window' }]
+  );
+  ok('590 S1 · the named parts sum to the offer', idn.holds === true && idn.scored === 1 && idn.errored === 1 && idn.unreadable === 1 && idn.inIncompleteRoots === 1, JSON.stringify(idn));
+  ok(
+    '590 · both offer-based objects validate under verdict.js',
+    [offeredV, offeredNone].every((v) => Verdict.validate(v).ok)
+  );
+  ok('590 S1 · a file left out breaks the identity', offerIdentity({ ppg: 8, inIncompleteRoots: 1 }, [{ file: 'a' }], []).holds === false);
   /* The summary line is the format `tools/selftest-all.mjs` parses — it refused the first version with
      "end its selftest with `all <N> selftests passed`", so a tool whose assertions all pass can still be
      reported as green-but-uncountable, which is how a tool quietly losing its selftest would hide. */
@@ -253,7 +280,14 @@ if (!walkable.length) {
   process.exit(2);
 }
 const rows = [];
-const offer = { ppg: 0, rootsMissingAKind: [], unpartnered: 0, windowless: 0 };
+/* ── EVERY OFFERED PPG FILE LEAVES ONE NAMED TRACE (Shrike 590 S1) ──────────────────────────────────
+   A file is scored, errors, or lands in `skips` with ONE reason: `unreadable` (its window read threw),
+   `unpartnered` (no ECG or SpO₂ inside 45 s), `no-beats` (a source gave no beat, or none inside the
+   common window) or `no-window` (the three beat trains share no span). The read error and the empty
+   result used to share one `windowless` counter, so an EACCES read the same as a quiet night.
+   `offerIdentity` then states that the parts sum to the offer. */
+const offer = { ppg: 0, rootsMissingAKind: [], inIncompleteRoots: 0 };
+const skips = [];
 for (const { dir: d, snap } of walkable) {
   const files = snap.members.map((f) => join(d, f));
   const ppgs = files.filter((f) => /O2Ring.*_PPG\.txt$/.test(f) && statSync(f).size > 200000);
@@ -261,6 +295,7 @@ for (const { dir: d, snap } of walkable) {
   const spo2s = files.filter((f) => /O2Ring.*_SPO2\.csv$/.test(f));
   offer.ppg += ppgs.length;
   if (!ppgs.length || !ecgs.length || !spo2s.length) {
+    offer.inIncompleteRoots += ppgs.length;
     offer.rootsMissingAKind.push(
       `${d.split('/').pop()}: ${[!ppgs.length && 'no PPG over 200 kB', !ecgs.length && 'no ECG over 200 kB', !spo2s.length && 'no SpO₂ csv'].filter(Boolean).join(' and ')}`
     );
@@ -282,18 +317,18 @@ for (const { dir: d, snap } of walkable) {
     let pw;
     try {
       pw = isoWindow(pf);
-    } catch {
-      offer.windowless++;
+    } catch (e) {
+      skips.push({ sess: d, file: pf, skip: 'unreadable', code: e.code || String(e.message).slice(0, 40) });
       continue;
     }
     const be = ecgWin.map((e) => ({ ...e, ov: overlapSec(pw, e.w) })).sort((a, b) => b.ov - a.ov)[0];
     if (!be || be.ov < 45) {
-      offer.unpartnered++; // need a real shared window
+      skips.push({ sess: d, file: pf, skip: 'unpartnered', partner: 'ECG' }); // need a real shared window
       continue;
     }
     const bs = spoWin.map((s) => ({ ...s, ov: s.w[0] && s.w[1] ? overlapSec(pw, s.w) : 0 })).sort((a, b) => b.ov - a.ov)[0];
     if (!bs || bs.ov < 45) {
-      offer.unpartnered++;
+      skips.push({ sess: d, file: pf, skip: 'unpartnered', partner: 'SpO2' });
       continue;
     }
     let pB, eB, rB;
@@ -302,13 +337,17 @@ for (const { dir: d, snap } of walkable) {
       eB = beatsFromECG(be.f);
       rB = ringHRSeries(bs.f);
     } catch (err) {
-      rows.push({ sess: d, pf, err: String(err).slice(0, 60) });
+      rows.push({ sess: d, file: pf.split('/').pop().slice(-22), err: String(err).slice(0, 60) });
       continue;
     }
     const lo = Math.max(pB.out[0]?.tMs ?? Infinity, eB[0]?.tMs ?? Infinity, rB[0]?.tMs ?? Infinity);
     const hi = Math.min(pB.out.at(-1)?.tMs ?? -Infinity, eB.at(-1)?.tMs ?? -Infinity, rB.at(-1)?.tMs ?? -Infinity);
+    if (!pB.out.length || !eB.length || !rB.length) {
+      skips.push({ sess: d, file: pf, skip: 'no-beats', empty: [!pB.out.length && 'PPG', !eB.length && 'ECG', !rB.length && 'ring'].filter(Boolean).join('+') });
+      continue;
+    }
     if (!(hi > lo)) {
-      offer.windowless++;
+      skips.push({ sess: d, file: pf, skip: 'no-window' });
       continue;
     }
     const win = (a) => a.filter((x) => x.tMs >= lo && x.tMs <= hi).map((x) => x.hr);
@@ -316,7 +355,7 @@ for (const { dir: d, snap } of walkable) {
       mE = median(win(eB)),
       mR = median(win(rB));
     if (mP == null || mE == null || mR == null) {
-      offer.windowless++;
+      skips.push({ sess: d, file: pf, skip: 'no-beats', empty: 'inside the common window' });
       continue;
     }
     rows.push({
@@ -352,15 +391,21 @@ for (const r of rows) {
     `${day}   ${String(r.winSec).padStart(5)}  ${r.mP.toFixed(1).padStart(5)}  ${r.mR.toFixed(1).padStart(6)}  ${r.mE.toFixed(1).padStart(6)}   ${r.dR.toFixed(1).padStart(4)}  ${r.dE.toFixed(1).padStart(4)}  ${String(r.feet).padStart(4)}  ${String(r.single).padStart(5)}  ${String(r.led).padStart(4)}   ${ok ? 'PASS' : 'FAIL'}`
   );
 }
-console.log(`\n${pass}/${tot} pairs PASS (both Δ ≤ 3 bpm, feet detected).`);
+/* 0/0 IS NOT A PASS LINE (Shrike 590 S3). With no scored pair the sentence says so. */
+console.log(tot ? `\n${pass}/${tot} pairs PASS (both Δ ≤ 3 bpm, feet detected).` : '\nno pair was scored — nothing to PASS or FAIL.');
+const ledger = offerIdentity(offer, rows, skips);
 /* ── WHAT THE SWEEP WAS OFFERED, beside what it scored (§∅ — reduced coverage annotates) ──────────
    Every `continue` above removes an offered PPG file for its own reason, and the batch line counts
    only the survivors. Named here so the two numbers can be read together. */
 console.log(
-  `  population: ${offer.ppg} PPG file(s) over 200 kB offered by ${walkable.length} walked root(s); ${tot} scored, ${rows.filter((r) => r.err).length} errored, ` +
-    `${offer.unpartnered} without an ECG or SpO₂ partner inside 45 s, ${offer.windowless} without a common window` +
-    (offer.rootsMissingAKind.length ? `; ${offer.rootsMissingAKind.length} root(s) lacked a whole kind (${offer.rootsMissingAKind.join('; ')})` : '')
+  `  population: ${ledger.offered} PPG file(s) over 200 kB offered by ${walkable.length} walked root(s); ${ledger.scored} scored, ${ledger.errored} errored, ` +
+    `${ledger.unreadable} unreadable, ${ledger.unpartnered} without an ECG or SpO₂ partner inside 45 s, ${ledger.noBeats} with no beats, ${ledger.noWindow} without a common window, ` +
+    `${ledger.inIncompleteRoots} in a root that lacked a whole kind` +
+    (offer.rootsMissingAKind.length ? ` (${offer.rootsMissingAKind.join('; ')})` : '') +
+    (ledger.holds ? '' : ` — ⚠ the parts sum to ${ledger.sum}, not ${ledger.offered}`)
 );
+for (const k of skips)
+  console.log(`  skip ${k.skip.padEnd(11)} ${k.file.split('/').pop().slice(-22)}${k.code ? '  ' + k.code : ''}${k.partner ? '  no ' + k.partner : ''}${k.empty ? '  ' + k.empty : ''}`);
 for (const { dir: d, snap } of walkable) {
   const population = populationVerdict(snap, snapshotEntries(d, POP), { tool: 'tools/o2ring-finger-validate-batch.mjs', evidence: ['tools/o2ring-finger-validate-batch.mjs'] });
   const rule = ruleLine(population);
@@ -390,7 +435,29 @@ for (const { dir: d, snap } of walkable) {
    Residue 2026-09-22-finger-validate-batch-has-no-aggregate-bar.
 
    Pure and exported so the plants can drive it without a capture corpus. */
-export function gateVerdict({ pass: nPass, tot: nTot, errs, medianDeltaRing, commit, at, aggregateBar }) {
+/** The offer, split into parts that must sum to it. PURE. `holds` is false when a file was counted
+ *  twice or left out — the identity is printed beside the population line. */
+export function offerIdentity(offerIn, rowsIn, skipsIn) {
+  const by = (k) => skipsIn.filter((x) => x.skip === k).length;
+  const errored = rowsIn.filter((r) => r.err).length;
+  const parts = {
+    scored: rowsIn.length - errored,
+    errored,
+    unreadable: by('unreadable'),
+    unpartnered: by('unpartnered'),
+    noBeats: by('no-beats'),
+    noWindow: by('no-window'),
+    inIncompleteRoots: offerIn.inIncompleteRoots
+  };
+  const sum = Object.values(parts).reduce((a, b) => a + b, 0);
+  return { offered: offerIn.ppg, ...parts, sum, holds: sum === offerIn.ppg };
+}
+
+/* `offered`, when given, is the population's `eligible`: every PPG file the walk offered (Shrike 590
+   S1). `checked` is the scored pairs and `excluded` the rest, so the object describes the whole offer
+   and not only the survivors. Without it the older `tot + errs` form holds, for the sample and for
+   callers that predate the ledger. */
+export function gateVerdict({ pass: nPass, tot: nTot, errs, medianDeltaRing, commit, at, aggregateBar, offered }) {
   const producedBy = { tool: 'tools/o2ring-finger-validate-batch.mjs', commit: commit == null ? null : commit };
   if (commit == null) producedBy.commitReason = 'not run inside a git checkout';
   /* `aggregateBar` is a seam for the day the doc states one — NOT a default. Absent ⇒ UNKNOWN. It is
@@ -401,7 +468,11 @@ export function gateVerdict({ pass: nPass, tot: nTot, errs, medianDeltaRing, com
   const v = Verdict.make({
     gate: 'o2ring-finger-validate-batch',
     status,
-    population: { checked: status === 'NOT_RUN' ? 0 : nTot, eligible: nTot + errs, excluded: status === 'NOT_RUN' ? nTot + errs : errs },
+    population: (() => {
+      const eligible = Number.isInteger(offered) && offered >= nTot ? offered : nTot + errs;
+      const checked = status === 'NOT_RUN' ? 0 : nTot;
+      return { checked, eligible, excluded: eligible - checked };
+    })(),
     criterion: decided
       ? { name: 'pairs_passing_fraction', threshold: aggregateBar.minFraction, unit: 'fraction', direction: 'gte' }
       : { name: 'per_pair_hr_agreement_abs_delta', threshold: 3, unit: 'bpm', direction: 'lte' },
@@ -431,13 +502,13 @@ export function gateVerdict({ pass: nPass, tot: nTot, errs, medianDeltaRing, com
   return v;
 }
 
-const _errs = rows.filter((r) => r.err).length;
+const _errs = ledger.errored + ledger.unreadable;
 const _dRs = rows
   .filter((r) => !r.err)
   .map((r) => r.dR)
   .sort((a, b) => a - b);
 const _med = _dRs.length ? (_dRs.length % 2 ? _dRs[_dRs.length >> 1] : (_dRs[(_dRs.length >> 1) - 1] + _dRs[_dRs.length >> 1]) / 2) : null;
-console.log('\nVERDICT (tepna.verdict/1) ' + JSON.stringify(gateVerdict({ pass, tot, errs: _errs, medianDeltaRing: _med, commit: gitShort() })));
+console.log('\nVERDICT (tepna.verdict/1) ' + JSON.stringify(gateVerdict({ pass, tot, errs: _errs, medianDeltaRing: _med, commit: gitShort(), offered: ledger.offered })));
 
 /* ── A SWEEP THAT WAS OFFERED NOTHING EXITS 2 (§∅) ───────────────────────────────────────────────
    Every walked root enumerated and not one held a PPG file over the floor, so there was no
@@ -446,5 +517,15 @@ console.log('\nVERDICT (tepna.verdict/1) ' + JSON.stringify(gateVerdict({ pass, 
    a different fact: the offer is printed beside the figure and the batch keeps its own exit. */
 if (!offer.ppg) {
   console.error(`✕ no PPG file over 200 kB under any of the ${walkable.length} walked root(s) — nothing was offered to score`);
+  process.exit(2);
+}
+/* ── AN OFFER THAT SCORED NOTHING EXITS 2 AS WELL (Shrike 590 S3) ────────────────────────────────
+   The guard above tested the offer, so 12 offered files that all errored or found no partner exited 0
+   under a NOT_RUN verdict. The exit now follows what was SCORED, and the reasons print split. */
+if (!tot) {
+  console.error(
+    `✕ ${ledger.offered} PPG file(s) offered and not one pair scored — ${ledger.errored} errored, ${ledger.unreadable} unreadable, ` +
+      `${ledger.unpartnered} unpartnered, ${ledger.noBeats} with no beats, ${ledger.noWindow} without a common window, ${ledger.inIncompleteRoots} in a root that lacked a whole kind`
+  );
   process.exit(2);
 }
