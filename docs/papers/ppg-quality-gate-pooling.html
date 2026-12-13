@@ -9,29 +9,29 @@
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pooling epochs inverts signal-quality gate rankings — Tepna preprint</title>
+<title>Evaluate a signal-quality gate within recordings — Tepna preprint</title>
 <link rel="stylesheet" href="../licensing/dex-license.css">
 <link rel="stylesheet" href="paper.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
-<meta name="description" content="Pooling epochs inverts signal-quality gate rankings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.">
+<meta name="description" content="Evaluate a signal-quality gate within recordings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.">
 <link rel="canonical" href="https://tepna.net/papers/ppg-quality-gate-pooling">
 <meta name="theme-color" content="#070A0E">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Tepna">
-<meta property="og:title" content="Pooling epochs inverts signal-quality gate rankings — Tepna preprint">
-<meta property="og:description" content="Pooling epochs inverts signal-quality gate rankings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.">
+<meta property="og:title" content="Evaluate a signal-quality gate within recordings — Tepna preprint">
+<meta property="og:description" content="Evaluate a signal-quality gate within recordings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.">
 <meta property="og:url" content="https://tepna.net/papers/ppg-quality-gate-pooling">
 <meta property="og:image" content="https://tepna.net/tepna-og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Pooling epochs inverts signal-quality gate rankings — Tepna preprint">
-<meta name="twitter:description" content="Pooling epochs inverts signal-quality gate rankings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.">
+<meta name="twitter:title" content="Evaluate a signal-quality gate within recordings — Tepna preprint">
+<meta name="twitter:description" content="Evaluate a signal-quality gate within recordings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.">
 <meta name="twitter:image" content="https://tepna.net/tepna-og.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "ScholarlyArticle",
-  "headline": "Pooling epochs inverts signal-quality gate rankings",
-  "description": "Pooling epochs inverts signal-quality gate rankings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.",
+  "headline": "Evaluate a signal-quality gate within recordings",
+  "description": "Evaluate a signal-quality gate within recordings. A wearable HRV pipeline decides which epochs to trust using a signal-quality index (SQI) computed from the optical signal alone.",
   "url": "https://tepna.net/papers/ppg-quality-gate-pooling",
   "inLanguage": "en",
   "genre": "working preprint",
@@ -53,10 +53,14 @@
 <div class="sheet">
   <a class="toplink" href="papers.html">← Tepna preprints</a>
   <div class="banner">Tepna Working Preprint · not peer-reviewed</div>
-  <h1 class="title">Pooling epochs inverts signal-quality gate rankings: a wearable-HRV cautionary result, and the vindication of a gate it condemned</h1>
+  <h1 class="title">Evaluate a signal-quality gate within recordings, not on pooled epochs: a method note for wearable HRV</h1>
   <p class="byline">Michal Planicka &nbsp;·&nbsp; <span style="color:#888">corresponding author — Tepna Project</span></p>
   <p class="affil">PpgDex (raw PPG) · ECGDex (raw ECG) nodes, Tepna physiological-signal suite</p>
   <p class="meta">Draft v1 · July 2026 · Companion to <code>ppg-ecg-hrv-validation</code> (Draft v2) · Inputs: 1,488 ECG-referenced optical epochs over 20 nights · 100% local, reproducible</p>
+
+  <div class="callout" style="border-left:4px solid #a11">
+    <p style="margin:0"><b>Retitled on 2026-12-12 as a method note.</b> The earlier title was &ldquo;Pooling epochs inverts signal-quality gate rankings: a wearable-HRV cautionary result, and the vindication of a gate it condemned&rdquo;. That title stated a result. The repository holds no producer for that result, and the committed producer does not reproduce it. The abstract, the overview and &sect;3.1 to &sect;3.4 keep the original result of July 2026 as it was measured. The committed producer scores <b><!-- CLAIM rtEpochs = 1335 FROM analysis/published-numbers/ppg-quality-gate-pooling-2026-12-04.json#claims/epochsScored -->1,335</b> epochs over <b><!-- CLAIM rtNights = 19 FROM analysis/published-numbers/ppg-quality-gate-pooling-2026-12-04.json#claims/nightsScored -->19</b> nights of one subject (record of 2026-12-04, &sect;3.8). It ranks the shipped SQI first both ways: the pooled AUC is <b><!-- CLAIM rtSqiPooledAuc = 0.802 FROM analysis/published-numbers/ppg-quality-gate-pooling-2026-12-04.json#claims/sqiPooledAuc -->0.802</b>, and the median AUC within nights is <b><!-- CLAIM rtSqiClusteredAuc = 0.874 FROM analysis/published-numbers/ppg-quality-gate-pooling-2026-12-04.json#claims/sqiClusteredAuc -->0.874</b> over <!-- CLAIM rtNightsEvaluable = 18 FROM analysis/published-numbers/ppg-quality-gate-pooling-2026-12-04.json#claims/nightsEvaluable -->18 evaluable nights. The order does not reverse. The method rule of &sect;4 does not depend on the reversal: a gate decides among the epochs of one recording, so score it inside each recording.</p>
+  </div>
 
   <div class="abstract">
     <h2>Abstract</h2>
@@ -92,7 +96,8 @@
   <p>Retention curves apply each gate <em>within</em> each night at a per-night percentile, so a night is never wholly deleted by a between-night level shift, and report the resulting median and 90th-percentile |ΔrMSSD| over the retained epochs.</p>
 
   <h2 class="sec">3. Results</h2>
-  <h3 class="sub">3.1 The ranking inverts</h3>
+  <h3 class="sub">3.1 The original result: the ranking inverted <span style="font-weight:400;color:#888;font-size:13px">(July 2026, no committed producer)</span></h3>
+  <p><b>&sect;3.1 to &sect;3.4 are the original result.</b> They are Draft v2 measurements of July 2026. No committed tool writes Table 1 or Table 2 on this epoch grid, so a reader cannot reproduce them from the repository. &sect;3.5 to &sect;3.8 give the result of the committed producer, where the ranking does not invert.</p>
   <table class="data">
     <caption class="tbl-cap"><b>Table 1.</b> Gate discrimination of catastrophic epochs (|ΔrMSSD| &gt; 25%), same 1,488 epochs, two analyses. Pooled significance by Mann–Whitney U; night-clustered by Wilcoxon signed-rank of per-night AUCs against 0.5 (<i>n</i> = 10 evaluable nights). <b>The order reverses completely.</b></caption>
     <thead><tr><th>Gate</th><th class="num">Pooled AUC</th><th class="num">Pooled <i>p</i></th><th class="num">Night-clustered AUC (median, IQR)</th><th class="num">Nights &gt; 0.5</th><th class="num">Clustered <i>p</i></th></tr></thead>
@@ -104,7 +109,7 @@
   </table>
   <p>The pooled analysis is not merely noisy — it is decisive, and decisively wrong. Beat coverage's pooled <i>p</i> of 7×10⁻²³ is the most significant result in the table, and it belongs to the only gate that fails to reach significance once clustering is respected. Conversely the shipped SQI, which the pooled analysis places at 0.556 — close enough to 0.5 that it reads as “this feature does nothing” — is the best gate available, above chance on 9 of the 10 evaluable nights.</p>
 
-  <h3 class="sub">3.2 Why it inverts</h3>
+  <h3 class="sub">3.2 Why it inverted in the original result</h3>
   <p>The mechanism is an ecological fallacy (Robinson 1950). Beat coverage varies strongly <em>between</em> nights: nights where the armband sat poorly lose a large fraction of beats to the three-LED consensus and also generate most of the catastrophic epochs. Pooling therefore lets a between-night level difference do the separating, and the pooled AUC largely measures “can this statistic tell a bad night from a good night” — a real but different ability. Within a night, coverage is nearly constant and carries little information about which of that night's epochs went wrong.</p>
   <p>The shipped SQI has the opposite structure. Its absolute level is night-specific — it depends on perfusion, skin contact and template shape, which shift between wearings — so pooling smears the good epochs of a low-SQI night into the bad epochs of a high-SQI night and destroys the signal. Within a night, where the offset is common, it ranks epochs well. A gate is always deployed <em>within</em> a recording, so the within-night behaviour is the one that matters and the pooled number is not merely imprecise but answering a different question.</p>
 

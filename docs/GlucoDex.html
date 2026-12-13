@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e35c372a7b61" data-compute-hash="8c0e73268b0d">
+<html lang="en" data-manifest-hash="a953a02d9369" data-compute-hash="0db21150102e">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AWyiNi5VSEeJB+ouxY/Pv+lhjrKI5u4lVliNXtPWzBA=' 'sha256-DBE2IUiBmQq9gTPBQdRP1hrH+tTr1r/RdscsDegaNiI=' 'sha256-JLBxpYuS8+B6BAq85WLrQFDFPD7fS/2OCC8yic8Rvgs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DBE2IUiBmQq9gTPBQdRP1hrH+tTr1r/RdscsDegaNiI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-spd+fplR45hsM65ixHmFTAJqJKGng0v69qFDrvym30U=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.10.0</title>
@@ -7781,9 +7781,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
    Evidence (brief §3):
      measured     : raw glucose statistics + coverage/quality — Mean glucose, SD, MAG,
                     % sensor active, active duration, compression, data confidence,
-                    nocturnal-hypo & excursion counts
+                    nocturnal-hypo & excursion counts, whole-record hypo / hyper
+                    episode counts, area below 70 / above 180
      validated    : CGM consensus metrics + risk indices — GMI, eA1c, CV, TIR/TITR/TBR/TAR,
-                    MAGE, MODD, CONGA, J-index, GRADE, ADRR, LBGI, HBGI, QTc (ECGDex)
+                    MAGE, MODD, CONGA, J-index, GRADE, ADRR, LBGI, HBGI, GRI, QTc (ECGDex)
      emerging     : less standardized — GVP, dawn phenomenon, σ(lnRMSSD) slope
      experimental : GlucoDex/fusion composites — stability score, IR-risk band, autonomic
                     risk, glycemic variability, hypo⟷QTc risk, lab-A1c comparisons
@@ -7804,6 +7805,111 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     dataConf: { label: 'Data confidence', unit: '×', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Recording data-quality confidence — direct' },
     nocHypo: { label: 'Nocturnal hypo', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nocturnal <70 mg/dL episodes — direct detection' },
     excursions: { label: 'Excursions', unit: '', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Slope-detected excursion count — direct' },
+    /* MET-1 — THE POSTPRANDIAL RESPONSE AND THE AGP BANDS NOW LEAVE THE NODE, SO THEY OWE A GRADE.
+       `glucodex-dsp.js postprandial()` and `agp()` computed these on every record and the export
+       published them ungraded, which renders a number with no badge (CLAUDE.md §🎫). Each id names
+       its own statistic rather than the family, so a render site cannot badge the peak with the
+       grade of the return, and the four meal ids are the export keys themselves, so a consumer
+       reads the grade of the field it holds. The two AGP ids name the bands the half-hour bins
+       carry; `glucodex-dsp.js` declares which band each one grades. Every one is direct arithmetic over the record's own cells, so the tier
+       is `measured` and the cite describes the computation; none of them claims a literature
+       threshold. */
+    peakDeltaMgdl: {
+      label: 'Peak rise after meal',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Peak glucose minus the 30-min pre-meal baseline, averaged over the days a marker was measured — direct'
+    },
+    timeToPeakMin: {
+      label: 'Time to peak after meal',
+      unit: 'min',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Minutes from the meal marker to the highest reading inside 3 h — direct'
+    },
+    delta2hMgdl: {
+      label: '2 h delta after meal',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Reading nearest +2 h within ±15 min, minus the pre-meal baseline — direct'
+    },
+    returnedToBaselinePct: {
+      label: 'Returned to baseline',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Share of measured meal days that came back within 15 mg/dL of baseline inside 3 h — direct'
+    },
+    agpMedian: {
+      label: 'AGP median band',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Median of the readings in each half-hour bin of the 24 h clock — direct percentile'
+    },
+    agpSpread: {
+      label: 'AGP 10–90 spread',
+      unit: 'mg/dL',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Tenth and ninetieth percentile of each half-hour bin; a bin under two readings nulls every band — direct percentile'
+    },
+    hypoEpisodes: {
+      label: 'Hypo episodes (<70)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at <70 mg/dL of 15 min or more, ended by 15 min at >=70 (Danne et al. 2017, Diabetes Care, doi:10.2337/dc17-1600) — direct count'
+    },
+    hypo2Episodes: {
+      label: 'Hypo episodes (<54)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at <54 mg/dL of 15 min or more, ended by 15 min at >=70 (Danne et al. 2017) — direct count'
+    },
+    hyperEpisodes: {
+      label: 'Hyper episodes (>180)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at >180 mg/dL of 15 min or more (Danne et al. 2017); the end rule mirrors the hypo rule, because the paper states none — direct count'
+    },
+    hyper2Episodes: {
+      label: 'Hyper episodes (>250)',
+      unit: 'count',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Runs at >250 mg/dL of 15 min or more (Danne et al. 2017); the end rule mirrors the hypo rule — direct count'
+    },
+    aucBelow70: {
+      label: 'Area below 70',
+      unit: 'mg/dL·h/day',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Sum of (70 − glucose) over analysable cells under 70, per 24 h of measured time; a Low cell makes it a floor — direct arithmetic'
+    },
+    aucAbove180: {
+      label: 'Area above 180',
+      unit: 'mg/dL·h/day',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Sum of (glucose − 180) over analysable cells over 180, per 24 h of measured time; a High cell makes it a floor — direct arithmetic'
+    },
     warmup: {
       label: 'Warm-up suppressed',
       unit: 'min',
@@ -7847,6 +7953,30 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     mage: { label: 'MAGE', unit: 'mg/dL', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Mean amplitude of glycemic excursions (Service 1970)' },
     modd: { label: 'MODD', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Mean of daily differences — inter-day variability' },
     conga: { label: 'CONGA', unit: 'mg/dL', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Continuous overlapping net glycemic action (McDonnell 2005)' },
+    gri: {
+      label: 'GRI',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'validated',
+      cite: 'Glycemia Risk Index = 3.0·VLow + 2.4·Low + 1.6·VHigh + 0.8·High, capped at 100 (Klonoff et al. 2023, J Diabetes Sci Technol, doi:10.1177/19322968221085273)'
+    },
+    griHypo: {
+      label: 'GRI hypo component',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'VLow + 0.8·Low (Klonoff et al. 2023, Equation 1)'
+    },
+    griHyper: {
+      label: 'GRI hyper component',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'VHigh + 0.5·High (Klonoff et al. 2023, Equation 2)'
+    },
     jIndex: { label: 'J-index', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: '0.001·(mean+SD)² — combined level + variability (Wójcicki 1995)' },
     grade: { label: 'GRADE', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Glycaemic Risk Assessment Diabetes Equation (Hill 2007)' },
     adrr: { label: 'ADRR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Average daily risk range (Kovatchev 2006) — needs ≥2 d' },
@@ -7930,6 +8060,22 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     'conga-2h': 'conga',
     'conga-4h': 'conga',
     'j-index': 'jIndex',
+    gri: 'gri',
+    'glycemia risk index': 'gri',
+    'gri hypo component': 'griHypo',
+    'gri hyper component': 'griHyper',
+    'hypo episodes (<70)': 'hypoEpisodes',
+    'hypo episodes (<54)': 'hypo2Episodes',
+    'hyper episodes (>180)': 'hyperEpisodes',
+    'hyper episodes (>250)': 'hyper2Episodes',
+    'area below 70': 'aucBelow70',
+    'area above 180': 'aucAbove180',
+    'peak rise after meal': 'peakDeltaMgdl',
+    'time to peak after meal': 'timeToPeakMin',
+    '2 h delta after meal': 'delta2hMgdl',
+    'returned to baseline': 'returnedToBaselinePct',
+    'agp median band': 'agpMedian',
+    'agp 10–90 spread': 'agpSpread',
     grade: 'grade',
     adrr: 'adrr',
     lbgi: 'lbgi',
@@ -10632,16 +10778,26 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return exc.length ? round(mean(exc), 0) : null;
   }
 
-  // CONGA(n hours): SD of (G(t) − G(t−n))
-  function conga(c, hours) {
+  /* CONGA(n hours): SD of (G(t) − G(t−n))
+
+     MET-1 §∅ · A REFUSAL NAMES ITSELF. Two conditions return null here and a consumer could not
+     tell them apart: a cadence coarser than the window leaves no lag to difference against, and a
+     record can hold fewer than five usable pairs. `sink` carries the reason out, the same way
+     `gvp(c, _gvpMeta)` already carries the path length's basis. The parameter is last and
+     optional, so every existing call keeps its meaning. */
+  function conga(c, hours, sink) {
+    const why = function (reason) {
+      if (sink) sink.reason = reason;
+      return null;
+    };
     const lag = Math.round((hours * 60) / c.cadence);
-    if (lag < 1) return null;
+    if (lag < 1) return why('cadence-coarser-than-window');
     const diffs = [];
     for (let i = lag; i < c.N; i++) {
       if (!_ana(c, i) || !_ana(c, i - lag)) continue;
       diffs.push(c.gV[i] - c.gV[i - lag]);
     }
-    if (diffs.length < 5) return null;
+    if (diffs.length < 5) return why('pairs-under-5');
     return round(std(diffs), 0);
   }
 
@@ -10710,19 +10866,36 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     const sd = core.sd;
     const _gvpMeta = {};
     const _adrr = adrrStats(c);
+    /* MET-1 §∅ — ONE REASON CHANNEL, READ BY BOTH EXPORT ROADS. Each refusing producer writes its
+       own condition into its own sink, and `absentReasons` carries only the keys that refused. A
+       computed statistic writes nothing, so a present key always means a refusal and never a
+       default. Both `glucoBuildNodeExport` and `glucoBuildSummaryExport` publish from this one
+       object, which is what keeps the two roads from disagreeing about one record. */
+    const _why = { conga1: {}, conga2: {}, conga4: {}, mag: {}, grade: {} };
+    const _reasons = {};
+    const _conga1 = conga(c, 1, _why.conga1);
+    const _conga2 = conga(c, 2, _why.conga2);
+    const _conga4 = conga(c, 4, _why.conga4);
+    const _mag = magRate(c, _why.mag);
+    const _grade = grade(ana.vals, _why.grade);
+    const _jIndex = round(0.001 * Math.pow(core.mean + sd, 2), 1);
+    if (_jIndex == null) _reasons.jIndex = core.mean == null || sd == null ? 'mean-or-sd-absent' : 'not-finite';
+    for (const k of Object.keys(_why)) if (_why[k].reason) _reasons[k] = _why[k].reason;
     return {
       mage: mage(ana.vals, sd),
-      conga1: conga(c, 1),
-      conga2: conga(c, 2),
-      conga4: conga(c, 4),
+      conga1: _conga1,
+      conga2: _conga2,
+      conga4: _conga4,
       modd: modd(c),
       gvp: gvp(c, _gvpMeta),
       // the path length means nothing without the steps it was drawn over
       gvpPairs: _gvpMeta.pairs,
       gvpComparable: _gvpMeta.comparable,
-      jIndex: round(0.001 * Math.pow(core.mean + sd, 2), 1),
-      magRate: magRate(c),
-      grade: grade(ana.vals),
+      jIndex: _jIndex,
+      magRate: _mag,
+      grade: _grade,
+      // the keys that REFUSED, each with the condition that fired. Absent key ⇒ the statistic has a value.
+      absentReasons: _reasons,
       adrr: _adrr.score,
       // §∅ — the days the mean averaged, of the calendar days the record holds.
       adrrDays: _adrr.days,
@@ -10732,7 +10905,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   }
 
   // MAG — mean absolute glucose change per hour (rate of change magnitude)
-  function magRate(c) {
+  function magRate(c, sink) {
     let sum = 0,
       hrs = 0;
     for (let i = 1; i < c.N; i++) {
@@ -10740,11 +10913,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       sum += Math.abs(c.gV[i] - c.gV[i - 1]);
       hrs += c.cadence / 60;
     }
-    return hrs > 0 ? round(sum / hrs, 1) : null;
+    // MET-1 §∅ — no adjacent pair of measured cells, so the rate has no span to divide by.
+    if (!(hrs > 0)) {
+      if (sink) sink.reason = 'no-adjacent-measured-pair';
+      return null;
+    }
+    return round(sum / hrs, 1);
   }
 
   // GRADE — Glycaemic Risk Assessment Diabetes Equation (Hill 2007), + zone contributions
-  function grade(vals) {
+  function grade(vals, sink) {
     let sum = 0,
       n = 0,
       hypo = 0,
@@ -10764,7 +10942,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       else if (bg <= 140) eu += g;
       else hyper += g;
     }
-    if (!n) return null;
+    /* MET-1 §∅ — the GRADE domain floor is not an absence test (see above), so a record can hold
+       readings and still contribute none. The reason separates that from a record with no reading. */
+    if (!n) {
+      if (sink) sink.reason = 'no-reading-in-grade-domain';
+      return null;
+    }
     const tot = sum || 1;
     return { score: round(sum / n, 1), hypoPct: round((hypo / tot) * 100, 0), euPct: round((eu / tot) * 100, 0), hyperPct: round((hyper / tot) * 100, 0) };
   }
@@ -10805,8 +10988,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
   // ─── POSTPRANDIAL RESPONSE (leverages meal markers) ───
   //     per meal: pre-meal baseline, peak rise, time-to-peak, +2 h delta, % returned to baseline
-  function postprandial(c, meals) {
-    if (!meals || !meals.length) return null;
+  function postprandial(c, meals, sink) {
+    /* MET-1 §∅ — TWO ABSENCES, ONE NULL. A record with no meal marker and a record whose every
+       marker fell under the window floor both returned null, so a consumer could not tell "nothing
+       to compute against" from "computed and refused". `sink.reason` separates them. */
+    if (!meals || !meals.length) {
+      if (sink) sink.reason = 'no-meal-markers';
+      return null;
+    }
     const days = byDay(c);
     const acc = meals.map((m) => ({ label: m.label, category: m.category, minOfDay: m.minOfDay, baselines: [], peaks: [], ttp: [], d2h: [], ret: [] }));
     for (const [, cells] of days) {
@@ -10865,7 +11054,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         returnedPct: pm.ret.length ? round(meanOf(pm.ret) * 100, 0) : null
       }))
       .filter((s) => s.nDays > 0);
-    return out.length ? out : null;
+    if (!out.length) {
+      if (sink) sink.reason = 'no-meal-cleared-the-window-floor';
+      return null;
+    }
+    return out;
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -10985,6 +11178,127 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   /* GH-1 S3 (Tern batch 195) · the nights that hold a night reading. A night is a calendar date with at least
      `minCells` readings in 00:00–06:00 that are analyzable or below range. A record with no such night never
      looked for a nocturnal low, so its episode list reads null with a reason and never a measured `[]`. */
+  /* ── MET-4 · GLYCEMIA RISK INDEX ──────────────────────────────────────────────────────────────
+     Klonoff DC et al. 2023, J Diabetes Sci Technol 17(5):1226, doi:10.1177/19322968221085273,
+     Equations 1-4: Hypo component = VLow + 0.8·Low; Hyper component = VHigh + 0.5·High;
+     GRI = 3.0·Hypo + 1.6·Hyper, capped at 100. VLow <54, Low 54-<70, High >180-250, VHigh >250 mg/dL,
+     each a percentage of the readings. Those four bands ARE coreMetrics' tbr2 / tbr1 / tar1 / tar2,
+     so the index reads the raw band counts (not the 1-decimal display shares). A censored Low cell
+     sits in tbr2 and a censored High cell in tar2 already, and a band count needs no value, so the
+     index is exact under censoring. No band population → null with the reason, never a 0. */
+  function glycemiaRisk(core) {
+    const N = core && core.nTir;
+    if (!N) return { gri: null, griHypo: null, griHyper: null, reason: 'no-readings' };
+    const t = core.tirN;
+    const pc = (x) => (x / N) * 100;
+    const hypo = pc(t.tbr2) + 0.8 * pc(t.tbr1);
+    const hyper = pc(t.tar2) + 0.5 * pc(t.tar1);
+    return { gri: round(Math.min(100, 3.0 * hypo + 1.6 * hyper), 1), griHypo: round(hypo, 1), griHyper: round(hyper, 1), reason: null };
+  }
+
+  /* ── MET-4 · HYPO AND HYPER EPISODES OVER THE WHOLE RECORD ────────────────────────────────────
+     Danne T et al. 2017, Diabetes Care 40(12):1631, doi:10.2337/dc17-1600: an event begins with
+     readings beyond the threshold for at least 15 min and ends with readings for 15 min at
+     ≥70 mg/dL; level 1 is <70, level 2 is <54, hyperglycemia level 1 >180 and level 2 >250, and
+     an episode has a 15-min minimum. The paper states no end rule for a hyper event; this code
+     uses the mirror of the hypo rule (15 min at or under the level's threshold) and says so in
+     `endRule`. A Low cell counts as below and a High cell as above; neither carries a value, so
+     an episode that holds one has a null nadir / peak. A non-analysable cell (warm-up, long gap,
+     compression) is a discontinuity: it closes an open episode as `endedBy: 'gap'` and restarts
+     the recovery count, because nothing says what the glucose did across it. */
+  const EPISODE_DEFS = {
+    hypoEpisodes: { side: 'low', enter: 70, exit: 70 },
+    hypo2Episodes: { side: 'low', enter: 54, exit: 70 },
+    hyperEpisodes: { side: 'high', enter: 180, exit: 180 },
+    hyper2Episodes: { side: 'high', enter: 250, exit: 250 }
+  };
+  function glucoseEpisodes(c, def) {
+    if (c.cadence == null) return { n: null, totalMin: null, episodes: null, reason: 'cadence-unmeasured' };
+    const minCells = Math.max(1, Math.round(15 / c.cadence));
+    const low = def.side === 'low';
+    const eps = [];
+    let run = /** @type {any} */ (null); // candidate or open episode
+    let rec = 0; // consecutive recovered cells inside an open episode
+    const close = (endIdx, endedBy) => {
+      if (run && run.open) {
+        eps.push({
+          startMs: c.gT[run.s],
+          endMs: c.gT[endIdx],
+          durMin: Math.round((endIdx - run.s + 1) * c.cadence),
+          extreme: run.censored ? null : Math.round(run.x),
+          censored: run.censored,
+          endedBy
+        });
+      }
+      run = null;
+      rec = 0;
+    };
+    for (let i = 0; i < c.N; i++) {
+      const f = c.gF[i];
+      const cens = low ? f === c.FLAG.BELOW : f === c.FLAG.ABOVE;
+      const otherCens = low ? f === c.FLAG.ABOVE : f === c.FLAG.BELOW;
+      if (!cens && !otherCens && !_ana(c, i)) {
+        if (run) close(run.last, 'gap');
+        continue;
+      }
+      const v = c.gV[i];
+      const beyond = cens || (!otherCens && (low ? v < def.enter : v > def.enter));
+      const recovered = otherCens || (!cens && (low ? v >= def.exit : v <= def.exit));
+      if (!run) {
+        if (beyond) run = { s: i, last: i, x: cens ? null : v, censored: cens, open: minCells <= 1 };
+        continue;
+      }
+      if (beyond || !recovered) {
+        if (beyond) {
+          run.last = i;
+          if (cens) run.censored = true;
+          else if (run.x == null || (low ? v < run.x : v > run.x)) run.x = v;
+        }
+        if (!run.open && beyond && i - run.s + 1 >= minCells) run.open = true;
+        if (!run.open && !beyond) run = null; // the candidate broke before 15 min
+        rec = 0;
+        continue;
+      }
+      // recovered cell
+      if (!run.open) {
+        run = null;
+        continue;
+      }
+      rec++;
+      if (rec >= minCells) close(run.last, 'recovered');
+    }
+    if (run && run.open) close(run.last, 'record-end');
+    const totalMin = eps.reduce((a, e) => a + e.durMin, 0);
+    return { n: eps.length, totalMin, episodes: eps, reason: null };
+  }
+
+  /* ── MET-4 · AREA BEYOND 70 AND 180 mg/dL, PER DAY OF MEASURED TIME ──────────────────────────
+     Direct arithmetic, no literature constant: Σ max(0, 180 − g) or max(0, g − 180) × cadence over
+     the analysable cells, in mg/dL·h, divided by the analysable hours / 24. A Low or High cell
+     carries no value, so its area is unknown: the sum skips it, `censoredCells` counts it and
+     `isFloor` says the published area is a lower bound. Fewer than one analysable hour → null. */
+  function glucoseAuc(c) {
+    if (c.cadence == null) return { aucBelow70: null, aucAbove180: null, measuredHours: null, censoredBelow: null, censoredAbove: null, reason: 'cadence-unmeasured' };
+    let below = 0,
+      above = 0,
+      cells = 0,
+      cb = 0,
+      ca = 0;
+    for (let i = 0; i < c.N; i++) {
+      if (c.gF[i] === c.FLAG.BELOW) cb++;
+      else if (c.gF[i] === c.FLAG.ABOVE) ca++;
+      if (!_ana(c, i)) continue;
+      cells++;
+      const v = c.gV[i];
+      if (v < 70) below += 70 - v;
+      else if (v > 180) above += v - 180;
+    }
+    const hours = (cells * c.cadence) / 60;
+    if (hours < 1) return { aucBelow70: null, aucAbove180: null, measuredHours: round(hours, 2), censoredBelow: cb, censoredAbove: ca, reason: 'under-1-measured-hour' };
+    const perDay = (s) => round((s * c.cadence) / 60 / (hours / 24), 1);
+    return { aucBelow70: perDay(below), aucAbove180: perDay(above), measuredHours: round(hours, 2), censoredBelow: cb, censoredAbove: ca, belowIsFloor: cb > 0, aboveIsFloor: ca > 0, reason: null };
+  }
+
   function nocturnalNightsCovered(c) {
     if (c.cadence == null) return null;
     const minCells = Math.max(2, Math.round(15 / c.cadence));
@@ -11564,8 +11878,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     const noctNights = nocturnalNightsCovered(c);
     const noctReason = noctNights != null && noctNights.length === 0 ? 'no-night-covered' : null;
     const noct = noctReason ? null : nocturnalHypo(c);
+    // MET-4 — the risk index, the whole-record episodes and the area beyond 70 / 180 mg/dL
+    const griR = glycemiaRisk(core);
+    const episodes = /** @type {Record<string, any>} */ ({});
+    for (const k of Object.keys(EPISODE_DEFS)) episodes[k] = glucoseEpisodes(c, EPISODE_DEFS[k]);
+    const aucR = glucoseAuc(c);
+    const _met4Why = /** @type {Record<string, string>} */ ({});
+    if (griR.reason) for (const k of ['gri', 'griHypo', 'griHyper']) _met4Why[k] = griR.reason;
+    for (const k of Object.keys(episodes)) if (episodes[k].reason) _met4Why[k] = episodes[k].reason;
+    if (aucR.reason) for (const k of ['aucBelow70', 'aucAbove180']) _met4Why[k] = aucR.reason;
     const exc = excursions(c, meals);
-    const ppgr = postprandial(c, meals);
+    const _ppgrWhy = {};
+    const ppgr = postprandial(c, meals, _ppgrWhy);
     // optional nutrition correlation (Cronometer daily summary date-matched to per-day glycemia)
     let nutrition = null;
     if (opts.nutrition && opts.nutrition.daily && opts.nutrition.daily.length) {
@@ -11669,6 +11993,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       nBridged,
       nMeasured,
       ...vari,
+      /* MET-1 §∅ — the postprandial refusal joins the one reason channel `variability` opened, so
+         both export roads read every absence from one object. The spread above is unconditional and
+         always writes `absentReasons`, so this reads a present map. */
+      absentReasons: Object.assign({}, vari.absentReasons, _ppgrWhy.reason ? { postprandial: _ppgrWhy.reason } : null, _met4Why),
       daypart,
       mealMarkers: meals || [],
       postprandial: ppgr,
@@ -11680,6 +12008,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       dawn,
       nocturnalHypo: noct,
       nocturnalHypoReason: noctReason,
+      gri: griR.gri,
+      griHypo: griR.griHypo,
+      griHyper: griR.griHyper,
+      episodes,
+      episodeEndRule: { hypo: '15 min at >=70 mg/dL (Danne 2017)', hyper: '15 min at or under the level threshold (mirror of the hypo rule; no published end rule)' },
+      auc: aucR,
       nocturnalNightsCovered: noctNights == null ? null : noctNights.length,
       nocturnalNightDates: noctNights,
       excursions: exc,
@@ -12136,6 +12470,38 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      `opts`, and a fixture run pins every other field.
      Publish a helper on the namespace, never only in lexical scope: the `glucoCells` comment at
      the export literal below records what one unpublished helper already cost this node. */
+  /* MET-4 — ONE PROJECTION, BOTH EXPORT ROADS. The flat keys ARE the registry ids, so a consumer
+     reads the grade of the field it holds; the detail carries each episode and the coverage the
+     area stood on. A null statistic names its reason in `absentReasons`. */
+  function _met4Export(r) {
+    const ep = r.episodes || {};
+    const n = (k) => (ep[k] && ep[k].n != null ? ep[k].n : null);
+    const a = r.auc || {};
+    return {
+      gri: r.gri == null ? null : r.gri,
+      griHypo: r.griHypo == null ? null : r.griHypo,
+      griHyper: r.griHyper == null ? null : r.griHyper,
+      hypoEpisodes: n('hypoEpisodes'),
+      hypo2Episodes: n('hypo2Episodes'),
+      hyperEpisodes: n('hyperEpisodes'),
+      hyper2Episodes: n('hyper2Episodes'),
+      aucBelow70: a.aucBelow70 == null ? null : a.aucBelow70,
+      aucAbove180: a.aucAbove180 == null ? null : a.aucAbove180,
+      episodeDetail: r.episodes || null,
+      episodeEndRule: r.episodeEndRule || null,
+      aucCoverage: r.auc
+        ? {
+            measuredHours: a.measuredHours,
+            censoredBelow: a.censoredBelow,
+            censoredAbove: a.censoredAbove,
+            belowIsFloor: a.belowIsFloor == null ? null : a.belowIsFloor,
+            aboveIsFloor: a.aboveIsFloor == null ? null : a.aboveIsFloor,
+            unit: 'mg/dL·h per 24 h of measured time'
+          }
+        : null
+    };
+  }
+
   function glucoBuildSummaryExport(r, opts) {
     opts = opts || {};
     const p = r.profile || {},
@@ -12272,6 +12638,11 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         hbgi: r.hbgi,
         mag: r.magRate,
         grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
+        /* MET-1 §∅ — A NULL CARRIES ITS OWN REASON. Keyed by the statistic that refused, with the
+           condition that fired. A statistic with a value writes no key, so a reader never reads a
+           reason beside a number. `glucoBuildNodeExport` publishes the same object. */
+        absentReasons: r.absentReasons || null,
+        ..._met4Export(r),
         adrr: r.adrr,
         // §∅ — the days the ADRR mean averaged, of the calendar days the record holds.
         adrrDays: r.adrrDays == null ? null : r.adrrDays,
@@ -12697,6 +13068,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         // consumer cannot tell a fully-observed night from one mostly reconstructed across gaps.
         gvpPairs: r.gvpPairs == null ? null : r.gvpPairs,
         gvpComparable: r.gvpComparable == null ? null : r.gvpComparable,
+        /* MET-1 — COMPUTED, AND OFF THE BUS. `variability()` computes CONGA at 1 h, 2 h and 4 h,
+           the J-index, GRADE and MAG on every record, and `glucoBuildSummaryExport` carries all
+           six. This builder writes the `ganglior.node-export` the Integrator and every fusion
+           consumer read, and it omitted them, so two roads of one node published different facts
+           about one record — the class the `dawn` note below records being fixed once before.
+           Each null travels with its reason in `absentReasons`. */
+        conga1h: r.conga1 == null ? null : r.conga1,
+        conga2h: r.conga2 == null ? null : r.conga2,
+        conga4h: r.conga4 == null ? null : r.conga4,
+        jIndex: r.jIndex == null ? null : r.jIndex,
+        mag: r.magRate == null ? null : r.magRate,
+        grade: r.grade ? { score: r.grade.score, hypoPct: r.grade.hypoPct, euPct: r.grade.euPct, hyperPct: r.grade.hyperPct } : null,
+        // §∅ — keyed by the statistic that refused, with the condition that fired. Same object as the canonical road.
+        absentReasons: r.absentReasons || null,
+        ..._met4Export(r),
         lbgi: r.lbgi,
         hbgi: r.hbgi,
         stabilityScore: r.stabilityScore,
@@ -12714,7 +13100,31 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
               ? { present: true, medianDelta: r.dawn.medianDelta }
               : { present: false }
           : { present: null, medianDelta: null, reason: null },
-        daypart: r.daypart || null
+        daypart: r.daypart || null,
+        /* MET-1 — the per-meal response and the half-hour AGP bands, both computed on every record
+           and both carried by `glucoBuildSummaryExport` (`postprandial`, `agpHourly`). A consumer
+           that reads the bus document saw neither. The projection copies that builder's, field for
+           field, so the two roads publish one shape. `null` here means the refusal named in
+           `absentReasons.postprandial`, never an empty response. */
+        postprandial: r.postprandial
+          ? r.postprandial.map((m) => ({
+              label: m.label,
+              category: m.category,
+              nDays: m.nDays,
+              baselineMgdl: m.baseline,
+              peakDeltaMgdl: m.peakDelta,
+              timeToPeakMin: m.timeToPeakMin,
+              delta2hMgdl: m.delta2h,
+              returnedToBaselinePct: m.returnedPct
+            }))
+          : null,
+        ppgrNote: 'per meal marker: 30-min pre-meal baseline, peak rise, time-to-peak, +2 h delta, % of days returned to baseline within 3 h',
+        // 48 half-hour bins; each bin carries its own `n`, and a bin under two readings nulls every band.
+        agpHourly: r.hourly || null,
+        /* MET-1 §🎫 — WHICH REGISTRY ROW GRADES WHICH BAND. The bins publish bare percentile keys,
+           so a consumer reading `p50` had no way to find the grade of what it holds. These name the
+           `glucodex-registry.js` ids, which is also the declaration the id-emission census reads. */
+        agpBandMetricIds: { p50: 'agpMedian', p10: 'agpSpread', p90: 'agpSpread' }
       },
       /* §F1.1 / §3.6 — the SLICEABLE trace. Without it `integrator-dsp.js hasCells` was always false, so
          the Integrator stamped the SAME whole-wear glucose CV on every overlapping night, `pearson` over
@@ -12845,6 +13255,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     analyze,
     genSynthetic,
     coreMetrics,
+    // MET-4 — the Klonoff 2023 risk index over a band-count table, exposed for its fixed-point legs
+    _glycemiaRisk: glycemiaRisk,
     detectClampSaturation,
     TIR_CUT,
     MGDL_PER_MMOL,
