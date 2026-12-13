@@ -47,6 +47,9 @@ import { isCliEntry } from './argv-guard.mjs';
      buckets     { pass, pending, fail, skipping, cancel } — COUNTS, aggregated, never a tail
      required    [context]  — from the ruleset; [] when it could not be read
      reported    [name]     — every check run that exists on the PR, whatever its state
+     unconcluded [name]     — optional: reported names whose only runs were SKIPPED or CANCELLED.
+                              A name here exists but never concluded, so it does not satisfy a
+                              required context (Shrike 552: such a check ran no assertion)
 
    Returns { action, why } where action is one of:
      'done'   merged — stop, success           'fail'   a check failed — stop, do not retry
@@ -57,7 +60,13 @@ import { isCliEntry } from './argv-guard.mjs';
    ──────────────────────────────────────────────────────────────────────────────────────────── */
 export function decide(snap) {
   const b = snap.buckets || {};
-  const pending = (b.pending || 0) + (b.cancel === undefined ? 0 : 0);
+  /* `pending` counts runs still running. A skipped or cancelled run will not conclude on its own, so it
+     is not pending; it is read through `unconcluded` below, never as a pass. */
+  const pending = b.pending || 0; // absence-ok: a bucket key is absent when no check run sits in it, so 0 is that count
+  const unconcluded = new Set(snap.unconcluded || []);
+  /* A required context counts as reported only when a run of it CONCLUDED. */
+  const concluded = new Set((snap.reported || []).filter((n) => !unconcluded.has(n)));
+  const absentWhy = (names) => names.map((n) => (unconcluded.has(n) ? `${n} (skipped or cancelled, never concluded)` : n)).join(', ');
   const failed = b.fail || 0;
 
   if (snap.state === 'MERGED') return { action: 'done', why: 'already merged' };
@@ -109,9 +118,8 @@ export function decide(snap) {
   if (snap.readable === false) return { action: 'wait', why: 'could not read checks (API error) — an unreadable snapshot is not an empty one' };
 
   if (pending === 0 && (snap.required || []).length) {
-    const seen = new Set(snap.reported || []);
-    const missing = snap.required.filter((r) => !seen.has(r));
-    if (missing.length) return { action: 'stuck', why: `required check never reported: ${missing.join(', ')}` };
+    const missing = snap.required.filter((r) => !concluded.has(r));
+    if (missing.length) return { action: 'stuck', why: `required check never reported: ${absentWhy(missing)}` };
   }
 
   /* BEHIND is the common case and is NOT an error — it is the race. Update and let CI re-run.
@@ -148,9 +156,8 @@ export function decide(snap) {
        and it is only sound once nothing is pending; here something IS pending, so the absent context
        is LATE rather than never-coming, and waiting is exactly right. */
     const req = snap.required || [];
-    const seen = new Set(snap.reported || []);
-    const unreported = req.filter((c) => !seen.has(c));
-    if (unreported.length) return { action: 'wait', why: `${pending} advisory check(s) running and required context(s) not yet reported: ${unreported.join(', ')}` };
+    const unreported = req.filter((c) => !concluded.has(c));
+    if (unreported.length) return { action: 'wait', why: `${pending} advisory check(s) running and required context(s) not yet reported: ${absentWhy(unreported)}` };
     advisoryNote = ` (${pending} advisory check(s) still in flight)`;
   }
 
@@ -159,6 +166,34 @@ export function decide(snap) {
   if (snap.mergeState === 'UNKNOWN') return { action: 'wait', why: 'GitHub still computing mergeability' };
 
   return { action: 'merge', why: 'green and up to date' + advisoryNote };
+}
+
+/** The names whose every run is SKIPPED or CANCELLED. A name that also has a pass, a fail or a pending
+    run is not here, because a newer run of it exists. PURE. */
+export function unconcludedNames(checks) {
+  const by = new Map();
+  for (const c of checks || []) {
+    if (!c || !c.name) continue;
+    const open = c.bucket === 'skipping' || c.bucket === 'cancel';
+    by.set(c.name, (by.get(c.name) ?? true) && open);
+  }
+  return [...by].filter(([, v]) => v).map(([n]) => n);
+}
+
+/** A numeric flag, or its default when absent. A value that is not a finite number above 0 throws. PURE. */
+export function numArg(argv, k, d) {
+  const i = argv.indexOf(k);
+  if (i < 0) return d;
+  const v = Number(argv[i + 1]);
+  if (argv[i + 1] == null || argv[i + 1] === '' || !Number.isFinite(v) || v <= 0) throw new Error(`${k} needs a number above 0, not ${JSON.stringify(argv[i + 1] ?? null)}`);
+  return v;
+}
+
+/** What a `gh pr merge` that exited 0 achieved, read from the PR state AFTER it. PURE.
+    Exit 0 also means "queued" (merge queue, or auto-merge armed), so only MERGED is landed. */
+export function mergeOutcome(state) {
+  if (state === 'MERGED') return { landed: true, line: '✓ merged' };
+  return { landed: false, line: `     merge accepted, but the PR reads ${state || 'unreadable'}: queued, not landed — still tending` };
 }
 
 /* ── I/O ────────────────────────────────────────────────────────────────────────────────────── */
@@ -179,7 +214,8 @@ function snapshot(pr) {
     checks = [];
     readable = false;
   }
-  const req = requiredContexts() || [];
+  const rq = requiredContexts();
+  const req = rq.list;
   const reqSet = new Set(req);
   const buckets = {};
   for (const c of checks) buckets[c.bucket] = (buckets[c.bucket] || 0) + 1;
@@ -189,6 +225,8 @@ function snapshot(pr) {
     buckets,
     readable,
     reported: checks.map((c) => c.name),
+    unconcluded: unconcludedNames(checks),
+    requiredReadable: rq.readable,
     /* WHICH checks failed, not just how many. `buckets` is a count, and a count cannot answer
        "is this failure blocking?" — the question the fail branch has to ask. */
     failedNames: checks.filter((c) => c.bucket === 'fail').map((c) => c.name),
@@ -202,18 +240,20 @@ function snapshot(pr) {
   };
 }
 
+/* Only a SUCCESSFUL read is cached. A failed read FAILS OPEN to [] for this poll only (unknown
+   requirements must not manufacture a `stuck` verdict), and the next poll reads the ruleset again. */
 let _req = null;
 function requiredContexts() {
-  if (_req) return _req;
+  if (_req) return { list: _req, readable: true };
   try {
     const repo = JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner'])).nameWithOwner;
     const rules = JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
     const rule = rules.find((r) => r.type === 'required_status_checks');
     _req = rule ? rule.parameters.required_status_checks.map((c) => c.context) : [];
+    return { list: _req, readable: true };
   } catch {
-    _req = []; // FAILS OPEN on purpose: unknown requirements must not manufacture a `stuck` verdict.
+    return { list: [], readable: false };
   }
-  return _req;
 }
 
 async function main() {
@@ -223,16 +263,21 @@ async function main() {
     console.error('usage: node tools/land-pr.mjs <PR#> [--timeout-min N] [--interval-s N] [--dry-run]');
     process.exit(2);
   }
-  const num = (k, d) => {
-    const i = argv.indexOf(k);
-    return i >= 0 && argv[i + 1] ? +argv[i + 1] : d;
-  };
+  let timeoutMin;
+  let intervalS;
+  try {
+    timeoutMin = numArg(argv, '--timeout-min', 45);
+    intervalS = numArg(argv, '--interval-s', 60);
+  } catch (e) {
+    console.error(`✗ ${e.message}`);
+    process.exit(2);
+  }
   const DRY = argv.includes('--dry-run');
-  const deadline = Date.now() + num('--timeout-min', 45) * 60_000;
+  const deadline = Date.now() + timeoutMin * 60_000;
   /* Bounded so a refusal we cannot learn from does not become an infinite merge loop. */
   const MAX_REFUSALS = 3;
   let refusals = 0;
-  const interval = num('--interval-s', 60) * 1000;
+  const interval = intervalS * 1000;
 
   console.log(`▸ landing #${pr}${DRY ? ' (dry run)' : ''}`);
   for (;;) {
@@ -241,7 +286,9 @@ async function main() {
     const counts = Object.entries(snap.buckets)
       .map(([k, v]) => `${k}:${v}`)
       .join(' ');
-    console.log(`  ${new Date().toISOString().slice(11, 19)}  ${snap.state}/${snap.mergeState}  ${counts || 'no checks'}  → ${action} (${why})`);
+    console.log(
+      `  ${new Date().toISOString().slice(11, 19)}  ${snap.state}/${snap.mergeState}  ${counts || 'no checks'}${snap.requiredReadable === false ? ' · required set unreadable' : ''}  → ${action} (${why})`
+    );
 
     if (action === 'done') return console.log('✓ merged');
     if (action === 'fail' || action === 'closed' || action === 'stuck') {
@@ -269,8 +316,16 @@ async function main() {
            from must not become an infinite merge-attempt loop. */
         try {
           gh(['pr', 'merge', String(pr), '--squash']);
-          console.log('✓ merged');
-          return;
+          /* Exit 0 is not a landing: read the PR state, and keep tending a queued merge. */
+          let state = null;
+          try {
+            state = JSON.parse(gh(['pr', 'view', String(pr), '--json', 'state'])).state;
+          } catch {
+            state = null;
+          }
+          const out = mergeOutcome(state);
+          console.log(out.line);
+          if (out.landed) return;
         } catch (e) {
           refusals += 1;
           const first =
@@ -287,7 +342,7 @@ async function main() {
       }
     }
     if (Date.now() >= deadline) {
-      console.error(`✗ timeout after ${num('--timeout-min', 45)} min — still ${snap.mergeState}`);
+      console.error(`✗ timeout after ${timeoutMin} min — still ${snap.mergeState}`);
       process.exit(3);
     }
     await new Promise((r) => setTimeout(r, interval));
@@ -298,7 +353,53 @@ async function main() {
    ⚠️ That tool's guard is `endsWith('rebase-safe.mjs')`, which makes it a SILENT NO-OP under any
    other filename — measured when `npm run rebase` shelled out to a renamed copy and exited 0 having
    done nothing. Compare the resolved path instead, so a rename breaks loudly rather than quietly. */
-if (isCliEntry(import.meta.url)) {
+if (isCliEntry(import.meta.url) && process.argv.includes('--selftest')) {
+  let pass = 0;
+  let fail = 0;
+  const ok = (name, cond) => {
+    if (cond) pass++;
+    else {
+      fail++;
+      console.log(`✗ ${name}`);
+    }
+  };
+  const throws = (f) => {
+    try {
+      f();
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  ok('numArg: an absent flag gives the default', numArg([], '--timeout-min', 45) === 45);
+  ok('numArg: a number is read', numArg(['--timeout-min', '60'], '--timeout-min', 45) === 60);
+  ok(
+    'numArg: a non-number throws (Shrike 552: a NaN deadline never expires)',
+    throws(() => numArg(['--timeout-min', 'abc'], '--timeout-min', 45))
+  );
+  ok(
+    'numArg: a flag with no value throws',
+    throws(() => numArg(['--interval-s'], '--interval-s', 60))
+  );
+  ok('numArg: zero or a negative value throws', throws(() => numArg(['--interval-s', '0'], '--interval-s', 60)) && throws(() => numArg(['--interval-s', '-5'], '--interval-s', 60)));
+  ok('mergeOutcome: MERGED is landed', mergeOutcome('MERGED').landed === true && mergeOutcome('MERGED').line === '✓ merged');
+  ok('mergeOutcome: OPEN after exit 0 is queued, not landed', mergeOutcome('OPEN').landed === false && /queued, not landed/.test(mergeOutcome('OPEN').line));
+  ok('mergeOutcome: an unreadable state is not landed', mergeOutcome(null).landed === false && /unreadable/.test(mergeOutcome(null).line));
+  const C = (name, bucket) => ({ name, bucket });
+  ok('unconcludedNames: a skipped and a cancelled check are named', unconcludedNames([C('a', 'skipping'), C('b', 'cancel'), C('c', 'pass')]).join() === 'a,b');
+  ok('unconcludedNames: a cancelled run beside a newer pass is concluded', unconcludedNames([C('a', 'cancel'), C('a', 'pass')]).length === 0);
+  ok('unconcludedNames: a cancelled run beside a pending one is not unconcluded', unconcludedNames([C('a', 'pending'), C('a', 'cancel')]).length === 0);
+  const S = (buckets, extra) => Object.assign({ state: 'OPEN', mergeState: 'CLEAN', buckets, required: ['test', 'typecheck'], reported: ['test', 'typecheck'] }, extra);
+  ok('decide: a SKIPPED required check is stuck, never merged', decide(S({ skipping: 2 }, { unconcluded: ['test', 'typecheck'] })).action === 'stuck');
+  ok('decide: a CANCELLED required check is stuck and says so', /test \(skipped or cancelled/.test(decide(S({ pass: 1, cancel: 1 }, { unconcluded: ['test'] })).why));
+  ok('decide: an unconcluded required check with advisory pending waits', decide(S({ pass: 1, skipping: 1, pending: 1 }, { requiredPending: 0, unconcluded: ['test'] })).action === 'wait');
+  ok('decide: a skipped ADVISORY check does not hold a green PR', decide(S({ pass: 2, skipping: 1 }, { reported: ['test', 'typecheck', 'mutation'], unconcluded: ['mutation'] })).action === 'merge');
+  ok('decide: required checks that concluded still merge', decide(S({ pass: 2 }, { unconcluded: [] })).action === 'merge');
+  console.log('\n' + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} selftests passed`));
+  process.exit(fail ? 1 : 0);
+}
+
+if (isCliEntry(import.meta.url) && !process.argv.includes('--selftest')) {
   main().catch((e) => {
     console.error(String(e.message || e));
     process.exit(1);
