@@ -129,7 +129,27 @@ export function powerAt(psd, hz, tol) {
   return bandPeak(psd, hz - (tol || 0.03), hz + (tol || 0.03));
 }
 
-const db = (r) => 10 * Math.log10(Math.max(r, 1e-30));
+/* A RATIO WITH NO POWER IS AN ABSENCE, NOT A FLOOR (Shrike report 671 F1). The old guard
+   `Math.max(r, 1e-30)` turned a bin with no power into −300 dB, and that reading joined the same
+   median as a measured −80 dB. A ratio that is not a finite positive number now reads null, and
+   every summary below counts it apart. */
+const db = (r) => (Number.isFinite(r) && r > 0 ? 10 * Math.log10(r) : null);
+
+/* ONE STRATUM, ITS OWN POPULATION. The median and IQR run over the finite readings only, and the
+   summary carries how many files gave one and how many did not. */
+function stratumSummary(vals) {
+  const have = vals.filter((v) => Number.isFinite(v));
+  if (!have.length) return { n: 0, absent: vals.length, median: null, q1: null, q3: null };
+  return { n: have.length, absent: vals.length - have.length, median: median(have), q1: quantile(have, 0.25), q3: quantile(have, 0.75) };
+}
+
+/* THE WORST RATIO PER STRATUM (Shrike report 671 S2). The headline took one maximum over the f_HR
+   and the 2f_HR columns together, so it ran over twice the files it named. Each stratum now keeps
+   its own maximum and its own n. */
+function worstOf(rows, key) {
+  const have = rows.map((r) => r[key]).filter((v) => Number.isFinite(v));
+  return have.length ? { db: Math.max(...have), n: have.length } : { db: null, n: 0 };
+}
 
 /* ════════════════════════════════════════════ SELFTEST ═════════════════════════════════════════ */
 function selftest() {
@@ -167,6 +187,23 @@ function selftest() {
   const psd3 = welch(z, fs, 120);
   ok(Math.abs(bandPeak(psd3, RESP_LO, RESP_HI).hz - 0.25) < 0.02, 'a large 1 Hz peak does not become the respiratory peak — the band is respected');
   ok(db(powerAt(psd3, 1.0, 0.03).power / bandPeak(psd3, RESP_LO, RESP_HI).power) > 10, '…and it is correctly reported as a POSITIVE cardiac:respiratory ratio');
+
+  ok(db(0) === null, 'a ratio with no power reads null, not a -300 dB floor');
+  ok(db(Number.NaN) === null && db(-1) === null, 'a ratio that is not a positive number reads null');
+  ok(Math.abs(db(0.01) - -20) < 1e-9, 'a positive ratio still reads in dB');
+  const sm = stratumSummary([-20, null, -10, -30]);
+  ok(sm.n === 3 && sm.absent === 1 && sm.median === -20, `a stratum counts its absent readings apart (${JSON.stringify(sm)})`);
+  const none = stratumSummary([null, null]);
+  ok(none.n === 0 && none.absent === 2 && none.median === null, 'a stratum with no reading has a null median, not a zero');
+  const strata = [
+    { aF: -40, a2: -5 },
+    { aF: -35, a2: null }
+  ];
+  const wF = worstOf(strata, 'aF');
+  const w2 = worstOf(strata, 'a2');
+  ok(wF.db === -35 && wF.n === 2, `the f_HR worst runs over its own files (${JSON.stringify(wF)})`);
+  ok(w2.db === -5 && w2.n === 1, `the 2f_HR worst runs over its own files (${JSON.stringify(w2)})`);
+  ok(worstOf([], 'aF').db === null, 'no file gives no worst, not a number');
 
   console.log(fail ? `\nselftest: ${fail} FAILURE(S)` : '\nselftest: all green');
   return fail;
@@ -370,7 +407,7 @@ for (const f of accs) {
     a2: db(powerAt(pA, f2).power / rA.power)
   };
   rows.push(row);
-  const n1 = (v) => (v >= 0 ? '+' : '') + v.toFixed(1);
+  const n1 = (v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1));
   console.log(`${row.name.padEnd(40)} ${fHR.toFixed(3)}   ${rA.hz.toFixed(3)}    ${n1(row.bF).padStart(7)}  ${n1(row.b2).padStart(7)}       ${n1(row.aF).padStart(7)}  ${n1(row.a2).padStart(7)}`);
 }
 
@@ -414,22 +451,31 @@ function printPopulation() {
 /* 🔴 A RUN THAT SCORED NOTHING STILL OWES ITS POPULATION. The early exit below used to be the only
    line such a run printed, so the one case where the population is the whole story was the one case
    that reported none. */
+/* A RUN THAT SCORED NOTHING IS NOT A COMPLETED RUN (Shrike report 671 S2). It prints its
+   population and exits 2, the code for a run that examined nothing. */
 if (!rows.length) {
   console.log(`\nno ${ACC_UNIT} scored — §8 cannot be adjudicated on this corpus.`);
   printPopulation();
-  process.exit(0);
+  process.exit(2);
 }
 const col = (k) => rows.map((r) => r[k]);
-const fmt = (a) => `median ${median(a).toFixed(1)}  IQR ${quantile(a, 0.25).toFixed(1)}–${quantile(a, 0.75).toFixed(1)}`;
-console.log(`\n${rows.length} ${ACC_UNIT}\n`);
+const fmt = (a) => {
+  const sm = stratumSummary(a);
+  if (!sm.n) return `no reading (${sm.absent} file(s) gave none)`;
+  return `median ${sm.median.toFixed(1)}  IQR ${sm.q1.toFixed(1)}–${sm.q3.toFixed(1)}  n ${sm.n}${sm.absent ? ` · ${sm.absent} absent` : ''}`;
+};
+/* The kept set, not the corpus (Shrike report 671 F2). The dated cap line above names what the cap kept. */
+console.log(`\n${rows.length} ${ACC_UNIT} scored, of the ${accs.length} the cap above kept\n`);
 console.log(`  cardiac : respiratory-peak power, in dB (negative = cardiac is BELOW the respiratory peak)`);
 console.log(`    at f_HR    before band-pass  ${fmt(col('bF'))} dB`);
 console.log(`               AFTER  band-pass  ${fmt(col('aF'))} dB`);
 console.log(`    at 2f_HR   before band-pass  ${fmt(col('b2'))} dB`);
 console.log(`               AFTER  band-pass  ${fmt(col('a2'))} dB`);
 console.log(`\n  f_HR ${fmt(col('fHR').map((v) => v * 1))} Hz   ·   respiratory peak ${fmt(col('respHz'))} Hz`);
-const worst = Math.max(...col('aF'), ...col('a2'));
-console.log(`\n  WORST post-filter cardiac ratio across the ${ACC_UNIT}: ${worst.toFixed(1)} dB`);
+const worstLine = (w) => (w.db == null ? 'no reading' : `${w.db.toFixed(1)} dB over ${w.n} file(s)`);
+console.log(`\n  WORST post-filter cardiac ratio, scored ${ACC_UNIT}:`);
+console.log(`    at f_HR   ${worstLine(worstOf(rows, 'aF'))}`);
+console.log(`    at 2f_HR  ${worstLine(worstOf(rows, 'a2'))}`);
 console.log('  A notch can only recover what survives the filter already applied. Read that number');
 console.log('  against the respiratory peak it would have to compete with — the estimator picks the');
 console.log('  LARGEST peak in 0.13-0.5 Hz, so a component this far down cannot move the pick.');

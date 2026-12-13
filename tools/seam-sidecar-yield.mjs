@@ -421,6 +421,9 @@ function census(dirs, writersPy = WRITERS_PY) {
   let boundariesSinceFix = 0;
   let boundariesExaminedSinceFix = 0;
 
+  /* The sidecars that judged at least one session. Only these annotate their stream (Shrike report
+     681 F1): a sidecar with no `# final` line decided nothing about any boundary. */
+  const judged = new Set();
   for (const path of files) {
     const kind = kindOf(path);
     const sc = readSidecar(path);
@@ -428,6 +431,7 @@ function census(dirs, writersPy = WRITERS_PY) {
       excluded.push({ kind, reason: sc ? 'no `# final` session line' : 'unreadable sidecar' });
       continue;
     }
+    judged.add(path);
     const comp = companionOf(path);
     const compLines = comp && existsSync(comp) ? countLines(comp) : null;
     if (compLines === null) {
@@ -530,10 +534,14 @@ function census(dirs, writersPy = WRITERS_PY) {
      ∅ — this tool cannot tell that stream from a Polar Sensor Logger export, which never had a
      sidecar to lose, so the gap holds a PASS to UNKNOWN and names the kinds rather than counting a
      failure. The by-kind split below is what a later unit establishes provenance over. */
+  /* 🔴 A SIDECAR THAT JUDGED NOTHING ANNOTATES NOTHING (Shrike report 681 F1). The set used to take
+     the companion of every sidecar found, so a sidecar with no session marked its stream covered,
+     and two streams read `streamsUnannotated 0` and PASS beside one sidecar that decided nothing.
+     A stream joins the set only through a sidecar that read at least one session. */
   const annotated = new Set();
   for (const f of files) {
     const c = companionOf(f);
-    if (c) annotated.add(c);
+    if (c && judged.has(f)) annotated.add(c);
   }
   const fed = seamFedTags(writersPy);
   const fedKinds = new Set(fed.tags);
@@ -859,6 +867,20 @@ function selftest() {
     const g = plantPair(root, 'g', 'plant20261001160000_ECG', 10, []);
     const rg = census([g]).verdict;
     eq('a sidecar with no session line is excluded', [rg.status, rg.population.excluded], ['NOT_RUN', 1]);
+    /* G2 · Shrike report 681 F1: beside a sound pair, a sidecar that judged nothing leaves its stream
+       in the gap instead of marking it covered. */
+    const g2 = plantPair(root, 'g2', 'plant20261001170000_ECG', 10, [
+      { seams: 0, examined: 5 },
+      { seams: 0, examined: 4 }
+    ]);
+    plantStream(g2, 'Polar_H10_0C301E3F_20261001180000_ECG', 10);
+    plantSidecar(g2, 'Polar_H10_0C301E3F_20261001180000_ECG', []);
+    const rg2 = census([g2]).verdict;
+    eq(
+      'a sidecar with no session does not annotate its stream, so the census cannot PASS',
+      [rg2.result.streams, rg2.result.streamsUnannotated, rg2.result.streamsUnannotatedSeamFedOwed, rg2.status],
+      [2, 1, 1, 'UNKNOWN']
+    );
 
     /* H · no 14-digit stamp in the name, so the date falls back to a MUTABLE mtime. */
     const h = plantPair(root, 'h', 'unstamped_ECG', 10, [

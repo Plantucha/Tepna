@@ -168,11 +168,16 @@ export function summarise(rows) {
     if (realm !== 'clean') {
       for (const s of SITE_NAMES) {
         const pick = (f) => r.map((x) => (x.sites && x.sites[s] ? x.sites[s][f] : null));
+        /* ONE RUN SET FOR BOTH HALVES (Shrike report 875 S2). The numerator's median drops a run where
+           the family never fired, and the denominator used to keep it, so a skipped site lifted the
+           share. Both halves now median over the runs where the family fired, and the count travels. */
+        const fired = r.filter((x) => x.sites && x.sites[s] && Number.isFinite(x.sites[s].ms));
         sites[s] = {
           ms: r1(median(pick('ms'))),
           calls: median(pick('calls')),
           samples: median(pick('samples')),
-          shareOfLombPct: sharePct(median(pick('ms')), lombMs)
+          runsFired: fired.length,
+          shareOfLombPct: sharePct(median(fired.map((x) => x.sites[s].ms)), median(fired.map((x) => x.lombMs)))
         };
       }
     }
@@ -224,11 +229,17 @@ export function decide(per, pop) {
   const respMs = main && main.sites.respCv ? main.sites.respCv.ms : null;
   const shareOfLomb = main ? sharePct(respMs, main.lombMs) : null;
   const untagged = main && main.sites.untagged ? main.sites.untagged.calls : null;
+  /* THE SHARE CARRIES ITS WINDOW COUNT (Shrike report 672 S3). A share over one sub-window and a
+     share over a night of epochs used to read alike, so the result now names how many respCv calls
+     the share rests on. A site that never fired measured no time (report 672 S2), so its share is
+     absent and the refusal says so rather than borrowing the "no arm completed" reason. */
+  const respCalls = main && main.sites.respCv ? main.sites.respCv.calls : null;
   const result = {
     night: NIGHT,
     claimedSharePct: CRITERION.threshold,
     callSites: CALL_SITES.map((s) => ({ site: s.site, where: s.where })),
     respCvShareOfLombPct: shareOfLomb,
+    respCvCalls: respCalls,
     respCvShareOfComputePct: main ? sharePct(respMs, main.totalMs) : null,
     vmRealmRespCvShareOfLombPct: vmArm && vmArm.sites.respCv ? sharePct(vmArm.sites.respCv.ms, vmArm.lombMs) : null,
     lombShareOfComputePct: main ? sharePct(main.lombMs, main.totalMs) : null,
@@ -250,7 +261,11 @@ export function decide(per, pop) {
     /* NOT_RUN examined nothing, so it measured nothing: the contract wants `result: null` here, not a
        shell of nulls that reads like a measurement. `validate` refuses the shell, so the tool used to
        exit 2 with no object at all on the one arm that most needs one. */
-    return { status: 'NOT_RUN', reason: pop.reason || 'no product-path arm completed, so no call site was timed', result: null };
+    const why =
+      pop.checked > 0 && main && respCalls === 0
+        ? 'the respCv site never fired (0 calls) on the product-path arm, so its share of the Lomb-Scargle time is absent, not 0 %'
+        : pop.reason || 'no product-path arm completed, so no call site was timed';
+    return { status: 'NOT_RUN', reason: why, result: null };
   }
   if (untagged == null || untagged > 0) {
     return {
@@ -264,9 +279,28 @@ export function decide(per, pop) {
     status: met ? 'PASS' : 'SHORTFALL',
     reason: met
       ? null
-      : `respCv is ${shareOfLomb} % of the ECGDex Lomb-Scargle time, under the 83.3 % the row infers from its call count. The five sub-windows split one epoch's beats, so they cost about one epoch spectrum.`,
+      : `respCv is ${shareOfLomb} % of the ECGDex Lomb-Scargle time over ${respCalls} call(s), under the 83.3 % the row infers from its call count. The five sub-windows split one epoch's beats, so they cost about one epoch spectrum.`,
     result
   };
+}
+
+/** The key path of the array `findArrayCarrying` returns, in the same walk order (Shrike report 875
+    F2): a count of epochs names the array it counts. `null` when no array carries the key. */
+export function pathOfArrayCarrying(out, key, depth = 0, at = '$') {
+  if (!out || typeof out !== 'object' || depth > 6) return null;
+  if (Array.isArray(out)) {
+    if (out.some((e) => e && typeof e === 'object' && key in e)) return at;
+    for (const [i, e] of out.slice(0, 40).entries()) {
+      const hit = pathOfArrayCarrying(e, key, depth + 1, `${at}[${i}]`);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  for (const k of Object.keys(out)) {
+    const hit = pathOfArrayCarrying(out[k], key, depth + 1, `${at}.${k}`);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /** The first array in `out` whose elements carry `key`, found by the field rather than by a path this
@@ -360,7 +394,9 @@ function childRun(realm, nightPath) {
     lombCalls: transform ? ctx.__lsCalls : null,
     sites: transform ? readSites(ctx) : null,
     declFound: tag ? tag.declFound : null,
-    computeEpochSeries: exported ? exported.length : 0,
+    /* Shrike report 875 S1: a return with no epoch array is an absent count, never 0 epochs. */
+    computeEpochSeries: exported ? exported.length : null,
+    computeEpochSeriesPath: pathOfArrayCarrying(out, 'tMin'),
     respCvInComputeReturn: respCvAnywhere !== null,
     peakRssMB: +(process.resourceUsage().maxRSS / 1024).toFixed(1),
     scalars: dig.n,
@@ -446,6 +482,10 @@ function main() {
          fleet actually consumes is `ecgBuildNodeExport` (`ecgdex-dsp.js:7011` says so in those
          words), and `respCv` appears nowhere from that builder to the end of the file. */
             computeEpochSeriesEpochs: mainRows.length ? median(mainRows.map((x) => x.computeEpochSeries)) : null,
+            computeEpochSeriesPath: mainRows.length && mainRows[0].computeEpochSeriesPath ? mainRows[0].computeEpochSeriesPath : null,
+            /* Shrike report 875 S3: the child calls compute(text) with no runs or seam sidecar, so the
+               DSP's gap rails stay idle and a recorded gap stays inside these timings. */
+            gapRails: 'idle: compute(text) runs with no runs or seam sidecar beside it',
             respCvInComputeReturn: mainRows.length ? mainRows[0].respCvInComputeReturn : null,
             ...(source ? { exportBuilder: source } : {}),
             outputDigests: [...new Set(rows.map((x) => x.digest))],
@@ -466,7 +506,8 @@ function main() {
   }
   const text = `${JSON.stringify(v, null, 1)}\n`;
   const w = arg('--write', null);
-  if (w) fs.writeFileSync(path.join(REPO, w), text);
+  /* Shrike report 875 F1: an absolute path is the caller's own, never a path under the repo. */
+  if (w) fs.writeFileSync(path.isAbsolute(w) ? w : path.join(REPO, w), text);
   if (has('--json') || w) process.stdout.write(text);
   if (!has('--json')) {
     for (const l of humanLines(d)) console.error(l);
@@ -587,6 +628,23 @@ function selftest() {
   ok('a measured half of the lomb time falls short of the claimed 5/6', dHalf.status === 'SHORTFALL' && /under the 83.3 %/.test(dHalf.reason), `${dHalf.status}/${dHalf.reason}`);
   ok('the shortfall still reports the share of the whole compute', dHalf.result.respCvShareOfComputePct === 29.95, dHalf.result.respCvShareOfComputePct);
   ok('the realm inflation is the vm total over the product-path total', dHalf.result.realmInflation === 3.96, dHalf.result.realmInflation);
+  /* Shrike report 875 S2: a run where respCv never fired leaves both halves of the share. */
+  const skipped = summarise([
+    { ...row('main', 1400, 1000, 0, 0), sites: { ...row('main', 1400, 1000, 0, 0).sites, respCv: { ms: null, calls: 0, samples: 0, bins: 0 } } },
+    row('main', 1000, 600, 300, 300)
+  ]);
+  ok(
+    'a skipped run leaves the denominator too, so the share is 300 of 600',
+    skipped.main.sites.respCv.shareOfLombPct === 50 && skipped.main.sites.respCv.runsFired === 1,
+    JSON.stringify(skipped.main.sites.respCv)
+  );
+  ok(
+    'CONTROL · a family that fired in no run has no share',
+    summarise([{ ...row('main', 1000, 600, 0, 0), sites: { ...row('main', 1000, 600, 0, 0).sites, respCv: { ms: null, calls: 0, samples: 0, bins: 0 } } }]).main.sites.respCv.shareOfLombPct === null
+  );
+  /* Shrike report 875 F2: the count names the array it counts. */
+  ok('the epoch path names the array the count reads', pathOfArrayCarrying({ meta: { n: 1 }, night: { epochs: [{ tMin: 0 }] } }, 'tMin') === '$.night.epochs');
+  ok('no array carrying the key has no path', pathOfArrayCarrying({ a: [1, 2] }, 'tMin') === null);
   const dMost = decide(summarise([row('main', 1000, 600, 540, 60), row('clean', 1000, null, 0, 0)]), { checked: 2, eligible: 2, excluded: 0, reason: null });
   ok('a share at or above the claim passes, and carries no reason', dMost.status === 'PASS' && dMost.reason === null, `${dMost.status}/${dMost.reason}`);
   const dUn = decide(summarise([row('main', 1000, 600, 300, 300, 7)]), { checked: 1, eligible: 1, excluded: 0, reason: null });
@@ -604,6 +662,15 @@ function selftest() {
   const unfiredMed = summarise([{ ...row('main', 1000, 600, 300, 300), sites: { ...row('main', 1000, 600, 300, 300).sites, recordSpectrum: neverFired.recordSpectrum } }]);
   ok('a family that never fired carries no share of the lomb time, never 0.00 %', unfiredMed.main.sites.recordSpectrum.shareOfLombPct === null, unfiredMed.main.sites.recordSpectrum.shareOfLombPct);
 
+  ok('the decision names the call count its share rests on', dHalf.result.respCvCalls === 95 && /over 95 call\(s\)/.test(dHalf.reason), `${dHalf.result.respCvCalls}/${dHalf.reason}`);
+  const unfiredResp = summarise([row('main', 1000, 600, 0, 600)]);
+  unfiredResp.main.sites.respCv = { ms: null, calls: 0, samples: null, shareOfLombPct: null };
+  const dUnfired = decide(unfiredResp, { checked: 1, eligible: 1, excluded: 0, reason: null });
+  ok(
+    'a respCv site that never fired refuses with its own reason, never a 0 % SHORTFALL',
+    dUnfired.status === 'NOT_RUN' && /never fired \(0 calls\)/.test(dUnfired.reason) && dUnfired.result === null,
+    `${dUnfired.status}/${dUnfired.reason}`
+  );
   const dNone = decide(summarise([]), { checked: 0, eligible: 3, excluded: 3, reason: 'the corpus holds no night' });
   ok('no arm at all reports NOT_RUN and never a 0 % share', dNone.status === 'NOT_RUN' && dNone.result === null, `${dNone.status}/${JSON.stringify(dNone.result)}`);
   /* ∅ 464 MAJOR · the human path must survive the result the decision deliberately nulled. */
