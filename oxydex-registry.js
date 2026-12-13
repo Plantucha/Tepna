@@ -441,6 +441,46 @@
     pbDivergePct: { label: 'Diverge %', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Share form of the divergence count' },
     couplingScore: { label: 'Coupling', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Coupling score, bespoke composite' },
     spo2IQR: { label: 'SpO₂ IQR', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Interquartile range of the sensed SpO₂ series' },
+    spo2P5: {
+      label: 'SpO₂ P5',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '5th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P10: {
+      label: 'SpO₂ P10',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '10th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P25: {
+      label: 'SpO₂ P25',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '25th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P75: {
+      label: 'SpO₂ P75',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '75th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
+    spo2P90: {
+      label: 'SpO₂ P90',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '90th percentile of the measured SpO₂ samples (absent seconds excluded); null under 60 measured samples, with spo2PctReason'
+    },
     condMeanBelow94: {
       label: 'Cond Mean',
       unit: '%',
@@ -582,6 +622,14 @@
     spo2Std: { label: 'SpO₂ Std Dev', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'SD of nocturnal SpO₂ — signal-stability statistic, direct' },
     /* HR / pulse-variability proxies (1 Hz pulse, NOT RR intervals) — experimental */
     rmssd: { label: 'RMSSD', unit: 'bpm*', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: '1 Hz pulse-rate RMSSD proxy — not RR-interval HRV' },
+    sdsd: {
+      label: 'SDSD',
+      unit: 'bpm*',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: '1 Hz pulse-rate SDSD proxy — sample SD of the successive pulse-rate differences that RMSSD reads; not RR-interval HRV; null under two pairs, with sdsdReason'
+    },
     hrVarSd: { label: 'HR-Var SD', unit: 'bpm', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'SD of 1 Hz pulse rate — variability proxy (not RR SDNN)' },
     hrFloor: { label: 'HR Floor', unit: 'bpm', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: '5th-percentile nocturnal pulse — resting-tone marker' },
     hrSlope: { label: 'HR Slope', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Overnight HR drift slope' },

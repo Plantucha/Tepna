@@ -4198,6 +4198,7 @@
     // ── v20.7 New Metrics (18 functions) ──────────────────────────
     var odri = computeODRI(odi1, odi3);
     var spo2Pct = computeSpO2Percentiles(rows);
+    var spo2PctReason = spo2Pct ? null : spo2PercentilesReason(rows);
     var spo2Shape = computeSpO2Shape(rows);
     var hrCV = computeHRCV(rows);
     var hypDose = computeHypoxicDose(rows);
@@ -4300,6 +4301,7 @@
       spo2Ceil: spo2Ceil,
       odri: odri,
       spo2Pct: spo2Pct,
+      spo2PctReason: spo2PctReason,
       spo2Shape: spo2Shape,
       hrCV: hrCV,
       hypDose: hypDose,
@@ -4652,6 +4654,7 @@
   function _hrSuccessivePairs(clean, idx, cadenceMs, nn3Bpm) {
     var pairs = 0,
       sumSq = 0,
+      sum = 0,
       nn3 = 0,
       cap = cadenceMs == null ? null : _HR_PAIR_CAP_MULT * cadenceMs,
       i,
@@ -4665,10 +4668,11 @@
       }
       d = clean[i].hr - clean[i - 1].hr;
       pairs++;
+      sum += d;
       sumSq += d * d;
       if (nn3Bpm != null && Math.abs(d) >= nn3Bpm) nn3++;
     }
-    return { pairs: pairs, sumSq: sumSq, nn3: nn3 };
+    return { pairs: pairs, sumSq: sumSq, sum: sum, nn3: nn3 };
   }
   /* The filtered series and the stream indices of its members, as two arrays of the same length. */
   function _hrCleanWithIdx(rows, pred) {
@@ -4760,10 +4764,29 @@
     // NOTE: 1Hz quantization gives ~0.4-0.9 bpm; multiply by ~21 to approximate ms at HR≈53
     // ∅ same population as pNN3 above, and a night with no qualifying pair publishes null, never 0
     var rmssd = _ss.pairs ? +Math.sqrt(_ss.sumSq / _ss.pairs).toFixed(2) : null;
+    /* MET-6 — SDSD-proxy (1Hz, bpm): the sample standard deviation of the same successive differences.
+       Pulse-rate variability, NOT RR-interval HRV. A standard deviation needs two pairs, so one pair
+       answers null with `one-successive-pair` and none with `no-successive-pair`. */
+    var _sdVar = _ss.pairs >= 2 ? (_ss.sumSq - (_ss.sum * _ss.sum) / _ss.pairs) / (_ss.pairs - 1) : null;
+    var sdsd = _sdVar == null ? null : +Math.sqrt(Math.max(0, _sdVar)).toFixed(2);
+    var sdsdReason = sdsd != null ? null : _ss.pairs === 1 ? 'one-successive-pair' : 'no-successive-pair';
     // maxHr: highest clean still HR (used by VO2max as floor check)
     var maxHr = hrs.length ? Math.max.apply(null, hrs) : 0;
     // `hrPairs` is the population of pnn3 and rmssd; `n` is the population of every other field here
-    return { hrSdnnProxy: hrSdnn, hrSdnn: hrSdnn, pnn3: pnn3, hrFloor: hrFloor, hrSlope: hrSlope, rsaProxy: rsaProxy, rmssd: rmssd, maxHr: maxHr, n: n, hrPairs: _ss.pairs };
+    return {
+      hrSdnnProxy: hrSdnn,
+      hrSdnn: hrSdnn,
+      pnn3: pnn3,
+      hrFloor: hrFloor,
+      hrSlope: hrSlope,
+      rsaProxy: rsaProxy,
+      rmssd: rmssd,
+      sdsd: sdsd,
+      sdsdReason: sdsdReason,
+      maxHr: maxHr,
+      n: n,
+      hrPairs: _ss.pairs
+    };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -7916,6 +7939,17 @@
     }
     return { spo2P5: pct(5), spo2P10: pct(10), spo2P25: pct(25), spo2P75: pct(75), spo2P90: pct(90), spo2IQR: pct(75) - pct(25) };
   }
+  /* §∅ MET-6 — the named reason beside a null `spo2Pct`. computeSpO2Percentiles answers a bare null
+     (its callers and tests read that shape), so the night carries the cause in a field of its own:
+     `record-too-short` under 60 rows, `too-few-measured-samples` under 60 measured saturations.
+     A measured distribution answers null here. */
+  function spo2PercentilesReason(rows) {
+    var n = rows ? rows.length : 0;
+    if (n < 60) return 'record-too-short';
+    var m = 0;
+    for (var i = 0; i < n; i++) if (_has(rows[i].spo2)) m++;
+    return m < 60 ? 'too-few-measured-samples' : null;
+  }
 
   // ── 3. SpO2 Histogram Kurtosis & Skewness ─────────────────────────
   function computeSpO2Shape(rows) {
@@ -9815,6 +9849,8 @@
                 hrSlope: obj.hrv.hrSlope != null ? obj.hrv.hrSlope : null,
                 rsaProxy: obj.hrv.rsaProxy != null ? obj.hrv.rsaProxy : null,
                 rmssd: obj.hrv.rmssd != null ? obj.hrv.rmssd : null,
+                sdsd: obj.hrv.sdsd != null ? obj.hrv.sdsd : null,
+                sdsdReason: obj.hrv.sdsdReason || null,
                 maxHr: obj.hrv.maxHr != null ? obj.hrv.maxHr : null,
                 n: obj.hrv.n || null
               }
@@ -9930,6 +9966,7 @@
           spo2Ceil: (obj.newMetrics || {}).spo2Ceiling || null,
           odri: (obj.newMetrics || {}).odri || null,
           spo2Pct: (obj.newMetrics || {}).spo2Pct || null,
+          spo2PctReason: (obj.newMetrics || {}).spo2PctReason || null,
           spo2Shape: (obj.newMetrics || {}).spo2Shape || null,
           hrCV: (obj.newMetrics || {}).hrCV || null,
           hypDose: (obj.newMetrics || {}).hypDose || null,
@@ -10398,6 +10435,7 @@
         spo2Ceiling: n.spo2Ceil || null,
         odri: n.odri || null,
         spo2Pct: n.spo2Pct || null,
+        spo2PctReason: n.spo2Pct ? null : n.spo2PctReason || null,
         spo2Shape: n.spo2Shape || null,
         hrCV: n.hrCV || null,
         hypDose: n.hypDose || null,
@@ -11710,6 +11748,7 @@
     computeSpO2Ceiling,
     computeODRI,
     computeSpO2Percentiles,
+    spo2PercentilesReason,
     computeSpO2Shape,
     computeHRCV,
     computeHypoxicDose,
