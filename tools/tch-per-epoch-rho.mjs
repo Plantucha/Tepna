@@ -27,12 +27,63 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { printVerdict, undeclaredVerdict, verdictSample } from './verdict-undeclared.mjs';
+import { isCliEntry } from './argv-guard.mjs';
 
 /* VERDICT-CONTRACT §3b — no band was ever pre-stated for rho (its numbers are on record), so the object
    is UNKNOWN by design with the per-night and pooled rho in `result`; `--verdict-sample` is what the gate reads. */
 if (process.argv.includes('--verdict-sample')) {
   console.log(JSON.stringify(verdictSample('tools/tch-per-epoch-rho.mjs'), null, 1));
   process.exit(0);
+}
+
+/* THE MEDIAN AVERAGES THE TWO MIDDLE VALUES (Shrike 714 F1). Four sites took `xs[xs.length >> 1]`,
+   the upper middle element, under the word "median". `xs` arrives sorted. */
+function med(xs) {
+  const n = xs.length;
+  if (!n) return null;
+  return n % 2 ? xs[n >> 1] : (xs[n / 2 - 1] + xs[n / 2]) / 2;
+}
+/* ONE FLOOR FOR EVERY ρ (Shrike 714 S1). The per-night path refused n < 4, and the pooled path ran
+   on any count, so two epochs printed `rho=NaN (measured)`. */
+const RHO_MIN_EPOCHS = 4;
+/* AN EPOCH WITH NO STAMP CANNOT JOIN A NIGHT (Shrike 714 S2). The night split reads only `tMs`, and
+   an absent one made the gap test NaN, so the row joined the open night and poisoned its last stamp.
+   It leaves the pool and the nights alike, and the run counts it. */
+function splitNights(rs, gapMs = 12 * 3600 * 1000) {
+  const stamped = rs.filter((r) => Number.isFinite(r.tMs)).sort((a, b) => a.tMs - b.tMs);
+  const noStamp = rs.length - stamped.length;
+  const out = [];
+  let c = null;
+  for (const r of stamped) {
+    if (!c || r.tMs - c.last > gapMs) {
+      c = { rows: [], last: r.tMs };
+      out.push(c);
+    }
+    c.rows.push(r);
+    c.last = r.tMs;
+  }
+  return { stamped, nights: out, noStamp };
+}
+/* CLI-gated: `process.argv` belongs to whoever runs, so an importer that carries the flag must not run this. */
+if (isCliEntry(import.meta.url) && process.argv.includes('--selftest')) {
+  let pass = 0,
+    fail = 0;
+  const ok = (c, name) => {
+    console.log(`  ${c ? '✓' : '✗'} ${name}`);
+    c ? pass++ : fail++;
+  };
+  ok(med([0.1, 0.2, 0.3, 0.4]) === 0.25, '714 F1 · the median of four values averages the two middle ones');
+  ok(med([1, 2, 3]) === 2 && med([]) === null, '714 F1 · an odd count takes the middle, and no value gives null');
+  const H = 3600 * 1000;
+  const ep = (t) => ({ tMs: t, cpap: 60, ecg: 60, ppg: 60 });
+  const day = [0, 1, 2, 3].map((i) => ep(i * H));
+  const next = [0, 1, 2, 3].map((i) => ep(24 * H + i * H));
+  const sp = splitNights([...day, { cpap: 60, ecg: 60, ppg: 60 }, ...next]);
+  ok(sp.nights.length === 2 && sp.nights.every((n) => n.rows.length === 4) && sp.noStamp === 1, '714 S2 · a stamp-less epoch leaves both nights whole and is counted');
+  ok(splitNights([{ tMs: Number.NaN }, ...day]).nights.length === 1 && splitNights([{ tMs: null }]).nights.length === 0, '714 S2 · a stamp-less first row neither opens a night nor throws');
+  ok(RHO_MIN_EPOCHS === 4, '714 S1 · the pooled floor is the per-night floor');
+  console.log(fail ? `\n✗ ${pass} passed, ${fail} failed` : `\n✓ all ${pass} selftests passed`);
+  process.exit(fail ? 1 : 0);
 }
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DexBuild = createRequire(import.meta.url)('./build-core.js');
@@ -84,17 +135,7 @@ function corr(a, b) {
 }
 
 /* ── group epochs into NIGHTS: cluster on a >12 h gap in tMs (they are days apart) ── */
-rows.sort((a, b) => a.tMs - b.tMs);
-const nights = [];
-let cur = null;
-for (const r of rows) {
-  if (!cur || r.tMs - cur.last > 12 * 3600 * 1000) {
-    cur = { rows: [], last: r.tMs };
-    nights.push(cur);
-  }
-  cur.rows.push(r);
-  cur.last = r.tMs;
-}
+const { stamped, nights, noStamp } = splitNights(rows);
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 /* ── the three difference variances + ρ of the residuals against CPAP-as-truth ── */
@@ -145,12 +186,14 @@ function critMargin(s) {
 }
 
 console.log('════ POOLED — reproduce §8a before trusting anything downstream ════');
-const P = legs(rows);
-console.log(`  epochs=${P.n}  nights=${nights.length}`);
+const P = legs(stamped);
+console.log(`  epochs=${P.n}  nights=${nights.length}` + (noStamp ? `  · ${noStamp} epoch(s) carry no tMs and reach no figure` : ''));
+const pooledOK = P.n >= RHO_MIN_EPOCHS && Number.isFinite(P.rho);
+if (!pooledOK) console.log(`  pooled rho NOT ESTIMABLE — ${P.n} epoch(s) < the floor of ${RHO_MIN_EPOCHS}, or no variance; no solve runs on it`);
 console.log(`  variances  Var(CPAP−ECG)=${P.vCE.toFixed(3)}  Var(CPAP−PPG)=${P.vCP.toFixed(3)}  Var(ECG−PPG)=${P.vEP.toFixed(3)}`);
 console.log(`  measured   sd(CPAP−ECG)=${P.sdMeasECG.toFixed(2)}  sd(CPAP−PPG)=${P.sdMeasPPG.toFixed(2)}  (CPAP is truth)`);
-console.log(`  rho(ECG,PPG) residual-correlation = ${P.rho.toFixed(4)}`);
-for (const r of [0, 0.3, P.rho, 0.5]) {
+if (pooledOK) console.log(`  rho(ECG,PPG) residual-correlation = ${P.rho.toFixed(4)}`);
+for (const r of pooledOK ? [0, 0.3, P.rho, 0.5] : []) {
   const s = solve(P, r);
   const lab = Math.abs(r - P.rho) < 1e-9 ? `${r.toFixed(2)} (measured)` : r.toFixed(2);
   if (!s || !s.ok) {
@@ -168,7 +211,7 @@ console.log('  date        n   rho      Var(C−E) Var(C−P) Var(E−P)   sigma
 const per = [];
 for (const nt of nights) {
   const d = iso(nt.rows[0].tMs);
-  if (nt.rows.length < 4) {
+  if (nt.rows.length < RHO_MIN_EPOCHS) {
     console.log(`  ${d}  ${String(nt.rows.length).padStart(2)}   REFUSED — n<4, rho is not estimable on this night`);
     per.push({ date: d, n: nt.rows.length, refused: true });
     continue;
@@ -195,15 +238,14 @@ console.log('\n════ VERDICT ════');
 console.log(`  nights: ${per.length}   solved: ${solved.length}   no-solution: ${nosol.length}   refused (n<4): ${refused.length}`);
 if (solved.length) {
   const rhos = solved.map((p) => p.rho).sort((a, b) => a - b);
-  const med = rhos[rhos.length >> 1];
-  console.log(`  per-night rho: min ${rhos[0].toFixed(3)}  median ${med.toFixed(3)}  max ${rhos[rhos.length - 1].toFixed(3)}   (pooled ${P.rho.toFixed(3)})`);
+  console.log(`  per-night rho: min ${rhos[0].toFixed(3)}  median ${med(rhos).toFixed(3)}  max ${rhos[rhos.length - 1].toFixed(3)}   (pooled ${pooledOK ? P.rho.toFixed(3) : 'n/a'})`);
   const sc = solved.map((p) => p.sigmas[0]).sort((a, b) => a - b);
-  console.log(`  per-night sigma(CPAP): min ${sc[0].toFixed(2)}  median ${sc[sc.length >> 1].toFixed(2)}  max ${sc[sc.length - 1].toFixed(2)}`);
+  console.log(`  per-night sigma(CPAP): min ${sc[0].toFixed(2)}  median ${med(sc).toFixed(2)}  max ${sc[sc.length - 1].toFixed(2)}`);
   const marg = solved
     .filter((p) => typeof p.margin === 'number')
     .map((p) => p.margin)
     .sort((a, b) => a - b);
-  if (marg.length) console.log(`  per-night margin to rhoCrit: min ${marg[0].toFixed(4)}  median ${marg[marg.length >> 1].toFixed(4)}  max ${marg[marg.length - 1].toFixed(4)}`);
+  if (marg.length) console.log(`  per-night margin to rhoCrit: min ${marg[0].toFixed(4)}  median ${med(marg).toFixed(4)}  max ${marg[marg.length - 1].toFixed(4)}`);
   const near = solved.filter((p) => typeof p.margin === 'number' && p.margin < 0.05).length;
   console.log(`  nights within 0.05 of their OWN rhoCrit: ${near}/${solved.length}`);
 }
@@ -257,9 +299,10 @@ if (nights.length >= 4) {
       tool: 'tools/tch-per-epoch-rho.mjs',
       stat: {
         label: 'per-epoch residual correlation rho(ECG,PPG) with CPAP as truth',
-        pooledRho: isFinite(P.rho) ? +P.rho.toFixed(4) : null,
+        pooledRho: pooledOK ? +P.rho.toFixed(4) : null,
+        epochsWithoutStamp: noStamp,
         epochs: P.n,
-        perNightRho: rhos.length ? { min: +rhos[0].toFixed(3), median: +rhos[rhos.length >> 1].toFixed(3), max: +rhos[rhos.length - 1].toFixed(3) } : null,
+        perNightRho: rhos.length ? { min: +rhos[0].toFixed(3), median: +med(rhos).toFixed(3), max: +rhos[rhos.length - 1].toFixed(3) } : null,
         solved: solved.length,
         noSolution: nosol.length,
         refused: refused.length

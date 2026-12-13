@@ -96,7 +96,21 @@ function pairVarsFromSigned(s) {
   return { Vab: s.a + s.b, Vac: s.a + s.c, Vbc: s.b + s.c };
 }
 
-const NEG_CORNERS = (r) => ['h10', 'verity', 'o2'].filter((k) => r.negVar[k] != null);
+/* A NEGATIVE CORNER IS BELOW ZERO, AND A ZERO IS NOT ONE (Shrike 706 F1). `tchSigmasFused` writes
+   every corner at or below zero to `negVar` and sets `neg` for each of them. Three copies of one
+   series, or two sensors with a constant offset, give a pair variance of exactly zero. That is
+   perfect agreement, not the independence alarm, so a zero corner is counted apart. */
+export const NEG_CORNERS = (r) => ['h10', 'verity', 'o2'].filter((k) => r.negVar[k] != null && r.negVar[k] < 0);
+export const ZERO_CORNERS = (r) => ['h10', 'verity', 'o2'].filter((k) => r.negVar[k] === 0);
+
+/* ONE SOLVE, READ AS ONE OF THREE STATES (Shrike 706 S1). A refusal (`neg: null`, with a reason)
+   measured nothing, so it gets `neg: null` here too and a named reason. It never reads as a clean
+   solve. Otherwise `neg` is true only when a corner is below zero. */
+export function solveRow(r) {
+  if (r.neg == null) return { neg: null, refused: r.reason || 'refused', corners: [], zeroCorners: [], negVar: r.negVar };
+  const corners = NEG_CORNERS(r);
+  return { neg: corners.length > 0, refused: null, corners, zeroCorners: ZERO_CORNERS(r), negVar: r.negVar };
+}
 
 /* `tepna.verdict/1` requires `result: null` on NOT_RUN and NOT_APPLICABLE — nothing was measured, so
    nothing may be reported. The counts that justify the status live in `population` and `reason`. */
@@ -133,9 +147,9 @@ export function measureNight(dir, night) {
     night,
     n: ks.length,
     hasConf: S.hasConf,
-    fused: { neg: fused.neg, corners: NEG_CORNERS(fused), negVar: fused.negVar },
-    plain: { neg: plain.neg, corners: NEG_CORNERS(plain) },
-    common: { neg: common.neg, corners: NEG_CORNERS(common), negVar: common.negVar }
+    fused: solveRow(fused),
+    plain: solveRow(plain),
+    common: solveRow(common)
   };
   /* DIAGNOSTIC, not a criterion. §2 derives the asymmetry from w_HV carrying a product of TWO
      sub-unit confidences while w_HO and w_VO carry one each, so each pair's variance is estimated
@@ -149,7 +163,7 @@ export function measureNight(dir, night) {
   const pvF = pairVarsFromSigned(signedVars(fused));
   const pvC = pairVarsFromSigned(signedVars(common));
   row.pairs = { fused: { hv: pvF.Vab, ho: pvF.Vac, vo: pvF.Vbc }, common: { hv: pvC.Vab, ho: pvC.Vac, vo: pvC.Vbc } };
-  if (common.neg) {
+  if (row.common.neg) {
     const sol = TCH.correlated(pvC.Vab, pvC.Vac, pvC.Vbc);
     row.m3 = sol
       ? { ok: sol.a > 0 && sol.b > 0 && sol.c > 0, minRho: sol.rho, h10: Math.sqrt(sol.a), verity: Math.sqrt(sol.b), o2: Math.sqrt(sol.c) }
@@ -171,8 +185,14 @@ export function run(dir) {
 export function verdicts(res, commit, commitReason = null) {
   const solved = res.rows.filter((r) => !r.skip);
   const skipped = res.rows.length - solved.length;
-  const fusedNeg = solved.filter((r) => r.fused.neg);
-  const commonNeg = solved.filter((r) => r.common.neg);
+  const fusedNeg = solved.filter((r) => r.fused.neg === true);
+  const commonNeg = solved.filter((r) => r.common.neg === true);
+  /* The nights whose solve refused, per solve, by name (Shrike 706 S1). */
+  const fusedRefused = solved.filter((r) => r.fused.refused);
+  const commonRefused = solved.filter((r) => r.common.refused);
+  const commonRan = solved.length - commonRefused.length;
+  const refusedList = (rows, k) => rows.map((r) => ({ night: r.night, reason: r[k].refused }));
+  const zeroNights = (k) => solved.filter((r) => r[k].zeroCorners && r[k].zeroCorners.length).map((r) => ({ night: r.night, corners: r[k].zeroCorners }));
   /* THE REASON FOR AN ABSENT IDENTITY IS MEASURED, NOT BORROWED. This asserted `not read from a
      git tree` for every caller that named no commit, which was false of the CLI path and of the
      sample alike. The shared resolver reads the tree, and a caller that must disclaim identity —
@@ -204,6 +224,8 @@ export function verdicts(res, commit, commitReason = null) {
         negativeNights: fusedNeg.length,
         solvedNights: solved.length,
         skippedNights: skipped,
+        refusedNights: refusedList(fusedRefused, 'fused'),
+        zeroCornerNights: zeroNights('fused'),
         negativeCornerCounts: corner,
         o2Share,
         nights: fusedNeg.map((r) => ({ night: r.night, corners: r.fused.corners, hasConf: r.hasConf })),
@@ -226,7 +248,7 @@ export function verdicts(res, commit, commitReason = null) {
       evidence,
       reason:
         fusedNeg.length === 0
-          ? 'no fused-negative night in this corpus, so there is no corner distribution to test'
+          ? `no fused-negative night in this corpus, so there is no corner distribution to test${fusedRefused.length ? ` (${fusedRefused.length} of ${solved.length} night(s) refused the fused solve)` : ''}`
           : o2Share >= O2_SHARE_FLOOR
             ? null
             : dominantShare >= O2_SHARE_FLOOR
@@ -237,25 +259,31 @@ export function verdicts(res, commit, commitReason = null) {
   );
 
   /* ── M2 ── one common weight */
-  const m2Status = solved.length === 0 ? 'NOT_RUN' : commonNeg.length === 0 ? 'PASS' : 'FAIL';
+  /* M2 checks the nights whose common solve RAN. A refused night is excluded by name, and a run in
+     which no common solve ran is NOT_RUN, never a PASS over zero negatives (Shrike 706 S1). */
+  const m2Status = commonRan === 0 ? 'NOT_RUN' : commonNeg.length === 0 ? 'PASS' : 'FAIL';
   out.push(
     V.make({
       gate: 'tch-degeneracy-d7-m2',
       status: m2Status,
-      population: { checked: solved.length, eligible: solved.length, excluded: 0 },
+      population: { checked: commonRan, eligible: solved.length, excluded: commonRefused.length },
       criterion: { name: 'negative_nights_under_one_common_weight', threshold: 0, unit: 'nights', direction: 'lte' },
       result: resultFor(m2Status, {
         commonNegativeNights: commonNeg.length,
         fusedNegativeNights: fusedNeg.length,
         solvedNights: solved.length,
         skippedNights: skipped,
+        refusedNights: refusedList(commonRefused, 'common'),
+        zeroCornerNights: zeroNights('common'),
         nights: commonNeg.map((r) => ({ night: r.night, corners: r.common.corners, hasConf: r.hasConf })),
         weight: 'w = t · cH · cV · cO on all three pairwise variances, via g = sqrt(cH·cV·cO)'
       }),
       evidence,
       reason:
-        solved.length === 0
-          ? 'no night solved, so the common weight was never applied'
+        commonRan === 0
+          ? solved.length === 0
+            ? 'no night solved, so the common weight was never applied'
+            : `the common-weight solve refused on all ${solved.length} night(s) (${[...new Set(commonRefused.map((r) => r.common.refused))].join(', ')}), so no night was measured`
           : commonNeg.length === 0
             ? null
             : `${commonNeg.length} night(s) stay negative under one common weight, so a second mechanism is live`,
@@ -331,9 +359,9 @@ export function verdictSample() {
     night: 'synthetic',
     n,
     hasConf: false,
-    fused: { neg: r.neg, corners: NEG_CORNERS(r), negVar: r.negVar },
-    plain: { neg: r.neg, corners: NEG_CORNERS(r) },
-    common: { neg: r.neg, corners: NEG_CORNERS(r), negVar: r.negVar }
+    fused: solveRow(r),
+    plain: solveRow(r),
+    common: solveRow(r)
   };
   return verdicts({ dir: '(synthetic)', rows: [row], nights: 1 }, null, '--verdict-sample: one synthetic night, no corpus read, no code identity claimed')[0];
 }
@@ -375,6 +403,27 @@ function selftest() {
   ok(pairVarsFromSigned(nsv).Vab === 4 - 1.5, 'the inverted pair variance keeps the negative term');
   ok(NEG_CORNERS(negTriple).join() === 'verity', 'NEG_CORNERS names only the non-positive corner');
   ok(NEG_CORNERS(triple).length === 0, 'NEG_CORNERS is empty on a clean solve');
+
+  /* 706 F1 · three copies of one series agree perfectly. Every corner is exactly zero, and none is
+     negative. */
+  const flat = Array.from({ length: 200 }, (_, i) => 60 + Math.sin(i / 9));
+  const ones = flat.map(() => 1);
+  const same = AS.tchSigmasFused(flat, flat, flat, ones, ones, ones);
+  const sameRow = solveRow(same);
+  ok(same.neg === true && sameRow.neg === false, `706 F1 · a perfect-agreement triple is not a negative solve (DSP neg ${same.neg}, row neg ${sameRow.neg})`);
+  ok(sameRow.corners.length === 0 && sameRow.zeroCorners.join() === 'h10,verity,o2', `706 F1 · its three corners are zero corners — ${sameRow.zeroCorners.join()}`);
+
+  /* 706 S1 · a solve that refused measured nothing. Its row reads neg null with the reason. */
+  const zeroW = flat.map(() => 0);
+  const refusedSolve = AS.tchSigmasFused(flat, flat, flat, zeroW, zeroW, zeroW);
+  const refRow = solveRow(refusedSolve);
+  ok(refRow.neg === null && refRow.refused === 'no-weighted-pairs', `706 S1 · a refused solve reads neg null with its reason (${refRow.refused})`);
+  const refusedNight = { night: 'refused', n: 200, hasConf: true, fused: refRow, plain: refRow, common: refRow };
+  const vr1 = verdicts({ dir: '(planted)', rows: [refusedNight], nights: 1 }, 'deadbee');
+  ok(vr1[1].status === 'NOT_RUN' && vr1[1].result === null, `706 S1 · M2 over one refused night is NOT_RUN, never PASS (${vr1[1].status})`);
+  ok(vr1[1].population.checked === 0 && vr1[1].population.excluded === 1 && vr1[1].population.eligible === 1, `706 S1 · the refused night is excluded by count — ${JSON.stringify(vr1[1].population)}`);
+  ok(/refused on all 1 night/.test(vr1[1].reason) && /no-weighted-pairs/.test(vr1[1].reason), `706 S1 · the reason names the refusal — ${vr1[1].reason}`);
+  ok(/1 of 1 night\(s\) refused the fused solve/.test(vr1[0].reason), `706 S1 · M1 names the refused fused solves — ${vr1[0].reason}`);
 
   /* 3 · a CONSTANT confidence vector through the common-weight path ≡ the unweighted solve.
      Normalising by Σw cancels any constant, so the three pairs share one measure — the property M2
@@ -479,6 +528,10 @@ function main() {
   }
   const res = run(argv[dirI + 1]);
   const vs = verdicts(res, gitCommit());
+  /* A RUN THAT SOLVED NO NIGHT EXITS 2 (Shrike 706 S3). It still prints what it found, so the reader
+     sees why, but a wrapper that reads the exit code never reads success over an empty root. */
+  const solvedAny = res.rows.some((r) => !r.skip);
+  if (!solvedAny) process.exitCode = 2;
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ dir: res.dir, verdicts: vs, population: res.population, rows: res.rows }, null, 2));
     return;
@@ -502,6 +555,10 @@ function main() {
     console.log(`  ${r.night} ${String(r.n).padStart(6)}   ${(r.fused.corners.join('+') || '—').padEnd(12)} ${(r.common.corners.join('+') || '—').padEnd(12)} ${m3}`);
   }
   console.log('\n  (only nights with a negative corner are listed; the rest solved cleanly)\n');
+  const refusedN = solved.filter((r) => r.fused.refused || r.common.refused).length;
+  const zeroN = solved.filter((r) => r.fused.zeroCorners.length || r.common.zeroCorners.length).length;
+  if (refusedN || zeroN) console.log(`  ${refusedN} night(s) refused a solve · ${zeroN} night(s) carry a zero corner (counted apart, not as negative)\n`);
+  if (!solvedAny) console.log('  ⊘ no night solved, so this run measured nothing (exit 2)\n');
   for (const v of vs) console.log(JSON.stringify(v));
   console.log('');
 }

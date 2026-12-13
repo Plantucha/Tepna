@@ -140,6 +140,46 @@ const pct = (arr, p) => {
 };
 const median = (a) => pct(a, 0.5);
 
+/* WHICH NIGHTS THE INTERVAL COVERS (Shrike 705 S2). The corpus interval resamples the nights that
+   scored, and the root count beside it names the nights that stayed in the root. A night leaves the
+   scored set for one of two named reasons, and each one is counted here, so the two counts close:
+   `scored + dropped = offered`. `aligner` and `solver` are passed in, so the selftest drives the
+   split without a corpus. */
+export function scoreNights(nights, aligner, solver) {
+  const data = [];
+  const dropped = { 'no-aligned-triple': [], 'no-solve': [] };
+  for (const n of nights) {
+    const al = aligner(n);
+    if (!al) {
+      dropped['no-aligned-triple'].push(n);
+      continue;
+    }
+    const s = solver(al.A, al.B, al.C);
+    if (!s) {
+      dropped['no-solve'].push(n);
+      continue;
+    }
+    data.push({ night: n, ...al, sigmas: s.s, negative: s.negative, method: s.method });
+  }
+  return { data, dropped, offered: nights.length };
+}
+
+/* The population sentence printed above the table. It names the scored count, the offered count
+   and each reason, so a reader never compares an interval over 4 nights with a root of 6. */
+const NAME_CAP = 10;
+export function populationLine({ data, dropped, offered }) {
+  const parts = Object.entries(dropped)
+    .filter(([, v]) => v.length)
+    .map(([k, v]) => `${v.length} ${k} (${v.slice(0, NAME_CAP).join(', ')}${v.length > NAME_CAP ? `, +${v.length - NAME_CAP} more` : ''})`);
+  return `${data.length} of ${offered} root night(s) scored${parts.length ? ` · dropped: ${parts.join(' · ')}` : ''}`;
+}
+
+/* THE PER-NIGHT TABLE RUNS FEWER REPLICATES THAN THE CORPUS INTERVAL (Shrike 705 F1). The cap keeps
+   a 12-night table fast. The header prints both counts, so no sentence names a count that no
+   interval used. */
+export const PER_NIGHT_CAP = 600;
+export const perNightReps = (reps) => Math.min(reps, PER_NIGHT_CAP);
+
 /* ── --selftest ─────────────────────────────────────────────────────────────
    Corpus-free, seeded, and it exercises the four pure parts a wrong interval
    would come out of: the generator, the moving-block resampler, the percentile
@@ -189,6 +229,41 @@ if (argv.includes('--selftest')) {
   ok(pct(hundred, 0.025) < median(hundred) && median(hundred) < pct(hundred, 0.975), 'the percentile brackets the median');
   ok(Number.isNaN(pct([], 0.5)), '∅ · a percentile over no samples is NaN, never 0');
 
+  const sc0 = { count: 0 };
+  /* 705 S2 · six offered nights, two leave for named reasons, and the counts close. */
+  const six = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'];
+  const tri = { A: [1], B: [1], C: [1] };
+  const sc = scoreNights(
+    six,
+    (n) => (n === 'n2' ? null : tri),
+    (A, B, C) => (A === tri.A && sc0.count++ === 2 ? null : { s: [1, 1, 1], negative: false, method: 'm' })
+  );
+  ok(
+    sc.data.length === 4 && sc.dropped['no-aligned-triple'].join() === 'n2' && sc.dropped['no-solve'].join() === 'n4',
+    `705 S2 · each dropped night is named by reason — ${JSON.stringify(sc.dropped)}`
+  );
+  ok(sc.data.length + sc.dropped['no-aligned-triple'].length + sc.dropped['no-solve'].length === sc.offered, '705 S2 · scored + dropped = offered');
+  const pl = populationLine(sc);
+  ok(pl.startsWith('4 of 6 root night(s) scored') && pl.includes('1 no-aligned-triple (n2)') && pl.includes('1 no-solve (n4)'), `705 S2 · the population line names both counts — ${pl}`);
+  ok(
+    populationLine(
+      scoreNights(
+        ['a'],
+        () => tri,
+        () => ({ s: [1, 1, 1] })
+      )
+    ) === '1 of 1 root night(s) scored',
+    '705 S2 · no drop prints no dropped clause'
+  );
+  const many = scoreNights(
+    Array.from({ length: 13 }, (_, i) => `d${i}`),
+    () => null,
+    () => null
+  );
+  ok(populationLine(many).endsWith('(d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, +3 more)'), '705 S2 · a long drop list names 10 and counts the rest');
+  /* 705 F1 · the table count and the corpus count are two numbers. */
+  ok(perNightReps(2000) === 600 && perNightReps(100) === 100, '705 F1 · the per-night table runs min(reps, 600)');
+
   /* Three series over one truth, with pre-stated noise 0.3 / 0.6 / 1.2 bpm. */
   const rn = mulberry32(20261025);
   const gauss = () => Math.sqrt(-2 * Math.log(1 - rn())) * Math.cos(2 * Math.PI * rn());
@@ -221,17 +296,13 @@ if (argv.includes('--selftest')) {
    (RESIDUE 2026-10-21-forty-one-corpus-enumerators-report-no-population). */
 const popBefore = snapshotNights(TRIO);
 const nights = popBefore.nights;
-const data = [];
-for (const n of nights) {
-  const al = alignedNight(path.join(TRIO, n));
-  if (!al) continue;
-  const s = sigmasOf(al.A, al.B, al.C);
-  if (!s) continue;
-  data.push({ night: n, ...al, sigmas: s.s, negative: s.negative, method: s.method });
-}
+const scored = scoreNights(nights, (n) => alignedNight(path.join(TRIO, n)), sigmasOf);
+const data = scored.data;
+const PNR = perNightReps(REPS);
 
 console.log('Three-cornered hat — bootstrap confidence intervals');
-console.log(`  ${data.length} nights · ${REPS} replicates · moving block L=${BLOCK} epochs\n`);
+console.log(`  ${populationLine(scored)}`);
+console.log(`  replicates: ${PNR} per night in the table · ${REPS} for the corpus interval · moving block L=${BLOCK} epochs\n`);
 if (data.length < 4) {
   console.log('⊘ too few nights with three aligned series.');
   process.exit(0);
@@ -241,29 +312,33 @@ if (data.length < 4) {
 console.log('  Per-night sigma (bpm) with 95 % moving-block interval:');
 console.log('    night        ECGDex               PpgDex               OxyDex          neg%');
 let negTotal = 0;
+let noSolveTotal = 0;
 let repTotal = 0;
 for (const d of data.slice(0, 12)) {
   const rnd = mulberry32(4242);
   const reps = [[], [], []];
   let neg = 0;
-  for (let r = 0; r < Math.min(REPS, 600); r++) {
+  let noSolve = 0;
+  for (let r = 0; r < PNR; r++) {
     const idx = movingBlock(d.A.length, BLOCK, rnd);
     const s = sigmasOf(
       idx.map((i) => d.A[i]),
       idx.map((i) => d.B[i]),
       idx.map((i) => d.C[i])
     );
+    /* A replicate with no solve is not a negative split. It gets its own tally (Shrike 705 F1). */
     if (!s) {
-      neg++;
+      noSolve++;
       continue;
     }
     if (s.negative) neg++;
     s.s.forEach((v, k) => reps[k].push(v));
   }
-  repTotal += Math.min(REPS, 600);
+  repTotal += PNR;
   negTotal += neg;
+  noSolveTotal += noSolve;
   const cell = (k) => `${d.sigmas[k].toFixed(2)} [${pct(reps[k], 0.025).toFixed(2)},${pct(reps[k], 0.975).toFixed(2)}]`;
-  console.log(`    ${d.night}  ${cell(0).padEnd(20)} ${cell(1).padEnd(20)} ${cell(2).padEnd(18)} ${((100 * neg) / Math.min(REPS, 600)).toFixed(0)}%`);
+  console.log(`    ${d.night}  ${cell(0).padEnd(20)} ${cell(1).padEnd(20)} ${cell(2).padEnd(18)} ${((100 * neg) / PNR).toFixed(0)}%`);
 }
 if (data.length > 12) console.log(`    … ${data.length - 12} more nights`);
 
@@ -282,6 +357,7 @@ for (let k = 0; k < 3; k++) {
 }
 
 console.log(`\n  non-physical (negative-split) replicates: ${negTotal}/${repTotal} = ${((100 * negTotal) / Math.max(1, repTotal)).toFixed(1)} %`);
+console.log(`  replicates with no solve: ${noSolveTotal}/${repTotal} (not in the negative-split count)`);
 console.log('  (that path is the independence alarm — counted, never hidden)');
 
 /* Do the intervals actually SEPARATE the three sensors, or is the ordering

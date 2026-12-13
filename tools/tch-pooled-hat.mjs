@@ -98,15 +98,29 @@ const median = (a) => {
 };
 const sq = (x) => (x == null || x < 0 ? null : Math.sqrt(x));
 
+/* THE MEDIAN CARRIES ITS OWN COUNT (Shrike 715 S2). A night whose own half-sum drives a corner
+   below zero has no σ there and leaves that corner's median. Before this the median was a bare
+   number beside the run's night count, so six nights read as ten. `n` is the nights in the median,
+   `of` the solved nights, and `negative` the nights that left it. */
+export function medianWithCount(perNight, k) {
+  const vals = perNight.map((p) => sq(p[k]));
+  const kept = vals.filter((x) => x != null);
+  return { value: kept.length ? median(kept) : null, n: kept.length, of: perNight.length, negative: perNight.length - kept.length };
+}
+
 export function estimators(nights) {
   const P = poolPairs(nights);
   const pooled = tchFromPairs(P.hv.pooled, P.ho.pooled, P.vo.pooled);
   const weighted = tchFromPairs(P.hv.within, P.ho.within, P.vo.within);
   const gap = tchFromPairs(P.hv.B, P.ho.B, P.vo.B); // ½(B_AB + B_AC − B_BC) per corner, by linearity
   const perNight = nights.map((r) => tchFromPairs(r.pairs.hv.var, r.pairs.ho.var, r.pairs.vo.var));
-  const med = {};
-  for (const k of KEYS) med[k] = median(perNight.map((p) => sq(p[k])).filter((x) => x != null));
-  return { P, pooled, weighted, gap, med, perNight, nights: nights.length };
+  const med = {},
+    medN = {};
+  for (const k of KEYS) {
+    medN[k] = medianWithCount(perNight, k);
+    med[k] = medN[k].value;
+  }
+  return { P, pooled, weighted, gap, med, medN, perNight, nights: nights.length };
 }
 
 /* ── WHICH NIGHT MOVED THE POOLED σ (VERDICT-CONTRIBUTIONS-2026-10-04 §2, the trio row) ──────────
@@ -246,6 +260,11 @@ function selftest() {
     JSON.stringify({ shares: Z.inputs.map((it) => it.share), dominant: Z.dominant })
   );
   okc('a single night has nothing to attribute, so there is no block at all', pooledHatLeaveOneOut([loo[0]], 'h10') === null && pooledHatLeaveOneOut(loo, 'nope') === null);
+  // Shrike 715 S2 · the median names the nights it holds
+  const mc = medianWithCount([{ o2: 0.25 }, { o2: -0.1 }, { o2: 0.09 }, { o2: null }], 'o2');
+  okc('715 S2 · a negative and an absent corner leave the median, and the count says so', mc.n === 2 && mc.of === 4 && mc.negative === 2 && Math.abs(mc.value - 0.4) < 1e-12, JSON.stringify(mc));
+  const mz = medianWithCount([{ o2: -1 }], 'o2');
+  okc('715 S2 · a corner with no σ on any night has no median, never a zero', mz.value === null && mz.n === 0 && mz.of === 1, JSON.stringify(mz));
   console.log(`\n${fail === 0 ? '✓' : '✗'} selftest — ${pass} passed, ${fail} failed`);
   if (fail) process.exit(1);
 }
@@ -338,6 +357,7 @@ function main() {
           weighted: e.weighted,
           gap: e.gap,
           medianSigma: e.med,
+          medianSigmaCount: e.medN,
           /* One block per corner, because the attribution is per corner and the document is a
              document — the ONE-block-per-object rule of the contract binds a verdict object, and
              `--verdict-sample` is where this tool emits one. */
@@ -349,7 +369,8 @@ function main() {
     );
     return;
   }
-  console.log(`\n  POOLED-SECONDS HAT vs MEDIAN OVER NIGHTS — ${e.nights} nights, ${e.P.N.toLocaleString()} pooled seconds (${skipped.length} skipped)\n`);
+  /* THE POPULATION PRINTS BEFORE THE TABLE IT QUALIFIES (Shrike 715 S3). */
+  console.log(`\n  POOLED-SECONDS HAT vs MEDIAN OVER NIGHTS — ${e.nights} of ${snapBefore.n} night(s) offered solved, ${e.P.N.toLocaleString()} pooled seconds (${skipped.length} skipped)\n`);
   console.log('  pairwise variance decomposition (bpm²)');
   console.log('  pair        within(sec-wtd)      B(between)        pooled     B share');
   for (const pk of ['hv', 'ho', 'vo']) {
@@ -357,14 +378,16 @@ function main() {
     console.log(`  ${pk.padEnd(6)} ${p.within.toFixed(3).padStart(16)} ${p.B.toFixed(3).padStart(15)} ${p.pooled.toFixed(3).padStart(13)} ${((100 * p.B) / p.pooled).toFixed(1).padStart(9)}%`);
   }
   console.log('\n  per-device σ (bpm) under three estimators');
-  console.log('  device      pooled-seconds   seconds-weighted   median-over-nights      gap(pooled−wtd, σ²)');
+  console.log('  device      pooled-seconds   seconds-weighted   median-over-nights (n/of)   gap(pooled−wtd, σ²)');
   for (const k of KEYS) {
     const a = sq(e.pooled[k]),
       b = sq(e.weighted[k]);
     console.log(
-      `  ${k.padEnd(10)} ${(a == null ? 'neg' : a.toFixed(3)).padStart(14)} ${(b == null ? 'neg' : b.toFixed(3)).padStart(18)} ${(e.med[k] == null ? '—' : e.med[k].toFixed(3)).padStart(20)} ${e.gap[k].toFixed(4).padStart(24)}`
+      `  ${k.padEnd(10)} ${(a == null ? 'neg' : a.toFixed(3)).padStart(14)} ${(b == null ? 'neg' : b.toFixed(3)).padStart(18)} ${((e.med[k] == null ? '—' : e.med[k].toFixed(3)) + ` (${e.medN[k].n}/${e.medN[k].of})`).padStart(27)} ${e.gap[k].toFixed(4).padStart(21)}`
     );
   }
+  const lost = KEYS.filter((k) => e.medN[k].negative);
+  if (lost.length) console.log(`  the median-over-nights column leaves out each night whose own solve drove that corner below zero: ${lost.map((k) => `${k} ${e.medN[k].negative}`).join(' · ')}`);
   console.log('\n  identity check  σ²_pooled − σ²_weighted == ½(B_AB + B_AC − B_BC):');
   for (const k of KEYS) {
     const lhs = e.pooled[k] - e.weighted[k];

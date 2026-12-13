@@ -41,17 +41,52 @@ const SELFTEST = argv.includes('--selftest');
 /* Column order in tch-multinight's magnitude table and its median lines: ECGDex / PpgDex / OxyDex. */
 const CORNERS = ['ECGDex', 'PpgDex', 'OxyDex'];
 
+/* THE PRODUCER WRITES TWO PLACEHOLDERS AND ONE FLAG, AND THE PARSER READS ALL THREE (Shrike 707 S1,
+   F1). `tch-multinight.mjs` writes ` — ` for an absent σ (`f3`, `fmt`) and for an absent ρ, and it
+   appends ` ⚠ρ-REJECTED` to the method column after an external-ρ refusal. A digits-only regex
+   dropped every such line, so an absent value left the count as if it were zero. Here an absent
+   value parses as null, and the line stays in the count. */
+const SIG = '(?:[\\d.]+| — |—)';
+const sigVal = (t) => (/^[\d.]+$/.test(t.trim()) ? +t.trim() : null);
+const EXC_RE = new RegExp(`^\\s+(\\d{4}-\\d\\d-\\d\\d)\\s+σ\\s+(${SIG})\\/(${SIG})\\/(${SIG})(?:\\s|$)`, 'gm');
+/* `\\s*` after the date, not `\\s+`: the producer pads the label to 7 characters, so a 10-character
+   date runs into a 3-digit epoch count (`2026-07-18112`). The date has a fixed width, so the split
+   is exact. */
+const ROW_RE = new RegExp(`^\\s+(\\d{4}-\\d\\d-\\d\\d)\\s*(\\d+)\\s+([\\d.]+|—)\\s+\\S+(?: ⚠ρ-REJECTED)?\\s+(?:${SIG}\\/${SIG}\\/${SIG}|solve-failed)`, 'gm');
+
 export function parseTch(txt) {
   const excluded = new Set();
   const sig = {};
-  for (const m of txt.matchAll(/^\s+(\d{4}-\d\d-\d\d)\s+σ\s+([\d.]+)\/([\d.]+)\/([\d.]+)/gm)) {
+  for (const m of txt.matchAll(EXC_RE)) {
     excluded.add(m[1]);
-    sig[m[1]] = [+m[2], +m[3], +m[4]];
+    sig[m[1]] = [sigVal(m[2]), sigVal(m[3]), sigVal(m[4])];
   }
   const rows = [];
-  for (const m of txt.matchAll(/^\s+(\d{4}-\d\d-\d\d)\s+(\d+)\s+([\d.]+)\s+\S+\s+([\d.]+)\/([\d.]+)\/([\d.]+)/gm)) rows.push({ night: m[1], epochs: +m[2], rho: +m[3] });
+  for (const m of txt.matchAll(ROW_RE)) rows.push({ night: m[1], epochs: +m[2], rho: m[3] === '—' ? null : +m[3], rejected: m[0].includes('⚠ρ-REJECTED') });
   return { rows, excluded, sig };
 }
+
+/* The boundary member is the smallest σ of the triple. With a σ absent, the absent corner may be the
+   boundary one, so the member is undetermined and never guessed from the two that printed. */
+export function boundaryMember(s) {
+  if (!s || s.some((x) => x == null)) return null;
+  return CORNERS[s.indexOf(Math.min(...s))];
+}
+
+/* THE PERCENTAGE IS OVER ONE POPULATION (Shrike 707 S2). The numerator counts the excluded nights
+   that are also table rows, and the block nights outside the table are named apart. */
+export function degeneracyShare(rows, excluded) {
+  const tabled = new Set(rows.map((r) => r.night));
+  const inTable = [...excluded].filter((n) => tabled.has(n));
+  const notInTable = [...excluded].filter((n) => !tabled.has(n));
+  return { inTable: inTable.length, tableRows: rows.length, share: rows.length ? inTable.length / rows.length : null, notInTable };
+}
+
+/* A median over no value prints `n/a`, never a crash (Shrike 707 F2). */
+export const fmtMedian = (a) => {
+  const m = median(a);
+  return m == null ? 'n/a' : m.toFixed(2);
+};
 
 const median = (a) => {
   const s = a.slice().sort((x, y) => x - y);
@@ -112,26 +147,43 @@ function report(txt) {
     process.exit(2);
   }
   const tally = Object.fromEntries(CORNERS.map((c) => [c, 0]));
+  const undetermined = [];
   for (const n of excluded) {
-    const s = sig[n];
-    tally[CORNERS[s.indexOf(Math.min.apply(null, s))]]++;
+    const c = boundaryMember(sig[n]);
+    if (c) tally[c]++;
+    else undetermined.push(n);
   }
-  const nExc = excluded.size;
+  const nDet = excluded.size - undetermined.length;
   const top = CORNERS.reduce((a, c) => (tally[c] > tally[a] ? c : a), CORNERS[0]);
-  const pCorner = binomTail(tally[top], nExc, 1 / 3);
-  const rhoExc = rows.filter((r) => excluded.has(r.night)).map((r) => r.rho);
-  const rhoInc = rows.filter((r) => !excluded.has(r.night)).map((r) => r.rho);
-  const t = permTest(rhoExc, rhoInc);
+  const pCorner = nDet ? binomTail(tally[top], nDet, 1 / 3) : null;
+  /* An absent ρ cannot enter the rank test, so it is counted apart. */
+  const rhoOf = (want) => rows.filter((r) => excluded.has(r.night) === want && r.rho != null).map((r) => r.rho);
+  const rhoExc = rhoOf(true);
+  const rhoInc = rhoOf(false);
+  const noRho = rows.filter((r) => r.rho == null).length;
+  const share = degeneracyShare(rows, excluded);
 
   console.log('TCH DEGENERACY — TRIO-ARTIFACT-GATE §5, last Done-when item\n');
-  console.log('  nights in table              : ' + rows.length);
-  console.log('  DEGENERATE (negative classic) : ' + nExc + '  (' + ((nExc / rows.length) * 100).toFixed(0) + ' %)');
+  console.log('  nights in table              : ' + rows.length + (rows.some((r) => r.rejected) ? `  (${rows.filter((r) => r.rejected).length} with an external ρ rejected)` : ''));
+  console.log('  DEGENERATE (negative classic) : ' + share.inTable + ' of ' + share.tableRows + '  (' + (share.share * 100).toFixed(0) + ' %)');
+  if (share.notInTable.length) console.log(`  block nights with no table row : ${share.notInTable.length} (${share.notInTable.join(', ')}), not in the percentage`);
   console.log('\n  boundary member (the ~0 corner):');
   for (const c of CORNERS) console.log('    ' + c.padEnd(8) + ' ' + tally[c]);
-  console.log('    → P(X ≥ ' + tally[top] + ' | n=' + nExc + ', uniform 1/3) = ' + pCorner.toFixed(3) + (pCorner > 0.05 ? '   NOT establishable at this n' : ''));
+  if (undetermined.length) console.log(`    undetermined ${undetermined.length} (a σ is absent: ${undetermined.join(', ')})`);
+  console.log(
+    pCorner == null
+      ? '    → no night with a whole triple, so no corner test'
+      : '    → P(X ≥ ' + tally[top] + ' | n=' + nDet + ', uniform 1/3) = ' + pCorner.toFixed(3) + (pCorner > 0.05 ? '   NOT establishable at this n' : '')
+  );
   console.log('\n  co-motion ρ (the parameter the correlated fit uses to rescue these nights):');
-  console.log('    degenerate  n=' + rhoExc.length + '  median ' + median(rhoExc).toFixed(2));
-  console.log('    estimated   n=' + rhoInc.length + '  median ' + median(rhoInc).toFixed(2));
+  console.log('    degenerate  n=' + rhoExc.length + '  median ' + fmtMedian(rhoExc));
+  console.log('    estimated   n=' + rhoInc.length + '  median ' + fmtMedian(rhoInc));
+  if (noRho) console.log(`    no ρ        n=${noRho} (absent ρ, not in the test)`);
+  if (!rhoExc.length || !rhoInc.length) {
+    console.log('    → one group is empty, so the permutation test has nothing to compare');
+    return;
+  }
+  const t = permTest(rhoExc, rhoInc);
   console.log('    → two-sided permutation p = ' + t.p.toFixed(3) + (t.p > 0.05 ? '   suggestive, not significant' : ''));
 }
 
@@ -160,6 +212,33 @@ function selftest() {
   const mix = permTest([1, 5, 9], [2, 6, 10, 14], 4000);
   ok('permTest separates a clearly-shifted pair', sep.p < 0.1, 'p=' + sep.p.toFixed(3));
   ok('…and does NOT flag an interleaved pair', mix.p > 0.3, 'p=' + mix.p.toFixed(3));
+  /* Shrike 707 · the producer's own placeholders, written the way `tch-multinight.mjs` writes them. */
+  const prod = [
+    '  2026-02-01 80  0.50  classic→classic           1.00/2.00/3.00        1.00/2.00/3.00        PpgDex',
+    '  2026-02-02 80  0.20  classic→correlated ⚠ρ-REJECTED  1.90/3.20/ —         1.90/3.20/ —         OxyDex',
+    '  2026-02-05112  0.30  classic→classic           1.00/2.00/3.00        1.00/2.00/3.00        PpgDex',
+    '  2026-02-03 80   —    classic→classic           1.00/2.00/3.00        solve-failed          ?',
+    '    2 night(s) EXCLUDED — negative classic variance,',
+    '      2026-02-02  σ 1.90/3.20/ —   (method correlated)',
+    '      2026-02-04  σ 0.02/2.00/3.00  (method correlated)'
+  ].join('\n');
+  const P = parseTch(prod);
+  ok(
+    '707 F1 · a ⚠ρ-REJECTED row parses',
+    P.rows.some((r) => r.night === '2026-02-02' && r.rejected),
+    JSON.stringify(P.rows)
+  );
+  ok('707 S1 · an absent ρ and a failed solve still parse as a table row', P.rows.length === 4 && P.rows.find((r) => r.night === '2026-02-03').rho === null, 'rows=' + P.rows.length);
+  ok('707 S1 · an absent σ in the block keeps the night degenerate', P.excluded.size === 2 && P.sig['2026-02-02'][2] === null, JSON.stringify([...P.excluded]));
+  ok('707 S1 · its boundary member is undetermined, never guessed', boundaryMember(P.sig['2026-02-02']) === null && boundaryMember(P.sig['2026-02-04']) === 'ECGDex');
+  const D = degeneracyShare(P.rows, P.excluded);
+  ok('707 S2 · the percentage counts table nights only', D.inTable === 1 && D.tableRows === 4 && D.notInTable.join() === '2026-02-04', JSON.stringify(D));
+  ok(
+    '707 · a date fused to a 3-digit epoch count still parses',
+    P.rows.some((r) => r.night === '2026-02-05' && r.epochs === 112),
+    JSON.stringify(P.rows.map((r) => r.night))
+  );
+  ok('707 F2 · a median over no value prints n/a', fmtMedian([]) === 'n/a' && fmtMedian([0.5]) === '0.50');
   console.log(fail ? '\nselftest: ' + fail + ' FAILED' : '\nselftest: all green');
   return fail;
 }

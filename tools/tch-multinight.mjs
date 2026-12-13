@@ -595,8 +595,19 @@ function summarize(rows) {
 /* VERDICT-CONTRACT §3b — this A/B never pre-stated a band on the σ medians (real-night numbers are on
    record: §F3), so the object is UNKNOWN by design with summarize() in `result`; on the known-answer
    corpus the checks decide the SELF-TEST (exit code), not the verdict. */
+/* THE NIGHT CELL IS 11 WIDE (Shrike 713). It was 7, so a 10-character date ran into a 3-digit
+   epoch count (`2026-07-18112`), and `tch-degeneracy-stats.mjs` read that fused token. */
+const LABEL_CELL = (label) => String(label).padEnd(11);
 function emitVerdict(rows, evidence) {
-  printVerdict(verdictOf(rows, evidence));
+  const v = verdictOf(rows, evidence);
+  printVerdict(v);
+  return v;
+}
+/* A `--dir` RUN THAT SOLVED NO NIGHT EXITS 2 (Shrike 713 S3). The verdict is UNKNOWN by design and
+   keeps its text, but a wrapper, a timer or a CI step reads only the code, and 0 told it the run
+   had measured something. A run that solved at least one night keeps 0. */
+export function dirExit(v) {
+  return v && v.population && v.population.checked > 0 ? 0 : 2;
 }
 /* THE OBJECT, BESIDE THE PRINT (report 450 A1), so a leg reads the population this tool publishes
    instead of parsing the line it printed. */
@@ -630,14 +641,14 @@ function report(rows, { json } = {}) {
   }
   const w = (s, n) => String(s).padEnd(n);
   const r = (s, n) => String(s).padStart(n);
-  console.log('\n  night   n   ρ     method(classic→ρ)          σ classic (E/P/O)       σ ρ-on (E/P/O)        culprit');
+  console.log('\n  ' + 'night'.padEnd(11) + '  n   ρ     method(classic→ρ)          σ classic (E/P/O)       σ ρ-on (E/P/O)        culprit');
   console.log('  ' + '─'.repeat(104));
   for (const row of rows) {
     if (!row.ok) {
       /* ∅ — A NIGHT NO FOLD ALIGNED HAS NO EPOCH COUNT (report 450 A3). This column printed `0`
          for a directory holding no readable export, in the same column as a real epoch count. An
          overlap refusal keeps its number: there the 0 IS the measured overlap. */
-      console.log('  ' + w(row.label, 7) + epochCell(row) + '   —    ' + row.reason);
+      console.log('  ' + LABEL_CELL(row.label) + epochCell(row) + '   —    ' + row.reason);
       continue;
     }
     const sc = row.sigmaClassic,
@@ -646,7 +657,7 @@ function report(rows, { json } = {}) {
     const meth = (row.classic.method || '?') + '→' + (row.withRho.method || '?') + (row.extRejected ? ' ⚠ρ-REJECTED' : '');
     console.log(
       '  ' +
-        w(row.label, 7) +
+        LABEL_CELL(row.label) +
         r(row.n, 3) +
         '  ' +
         r(row.rho == null ? '—' : row.rho.toFixed(2), 4) +
@@ -1115,7 +1126,11 @@ function main() {
       if (nn) console.log(nn);
     }
     console.log('\n  (real nights: no planted truth → distribution is the verdict; compare median σ to the corpus reference.)');
-    emitVerdict(rows, [base]);
+    const v = emitVerdict(rows, [base]);
+    if (dirExit(v) === 2) {
+      console.error(`\n  ⊘ no night solved under ${base}, so the run measured nothing (exit 2)`);
+      process.exitCode = 2;
+    }
     return;
   }
 
@@ -1125,6 +1140,16 @@ function main() {
   report(rows, { json });
   emitVerdict(rows, ['<synthetic known-answer corpus built in this tool: synthCorpus()>']);
   const checks = verify(rows, corpus);
+  /* 713 S3 · the exit map over two named rows sets: the solved corpus, and a root that folded nothing */
+  checks.push({
+    name: '713 S3 · a --dir run that solved no night exits 2, and one that solved nights exits 0',
+    pass: dirExit(verdictOf([], ['<empty>'])) === 2 && dirExit(verdictOf(rows, ['<synthetic>'])) === 0
+  });
+  /* 713 · the night label never fuses with the epoch count, which `tch-degeneracy-stats.mjs` parses */
+  checks.push({
+    name: '713 · a 10-character date label keeps a space before the epoch count',
+    pass: /^2026-07-18 +112$/.test(LABEL_CELL('2026-07-18') + '112') && LABEL_CELL('2026-07-18').length === 11
+  });
   const pass = checks.filter((c) => c.pass).length,
     blind = checks.filter((c) => c.unexamined).length,
     fail = checks.length - pass - blind;
