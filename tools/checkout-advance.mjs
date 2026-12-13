@@ -127,7 +127,11 @@ export function advanceVerdict(rows, { checkout, ref, behind, ahead, dirtyTracke
   const differs = rows.filter((r) => r.class === 'differs');
   const notInRef = rows.filter((r) => r.class === 'not-in-ref');
   const blocking = rows.filter((r) => r.blocks);
-  const localOnlyLinesTotal = differs.reduce((a, r) => a + (r.localOnlyLines || 0), 0);
+  /* A differing path whose lines were not counted adds no 0 to the total; the count of such paths
+     travels beside it, and a total over no counted path is null. */
+  const counted = differs.filter((r) => r.localOnlyLines !== null);
+  const localOnlyLinesUncounted = differs.length - counted.length;
+  const localOnlyLinesTotal = differs.length && !counted.length ? null : counted.reduce((a, r) => a + r.localOnlyLines, 0);
 
   const population = { checked: rows.length - unreadable.length, eligible: rows.length, excluded: unreadable.length };
   const result = {
@@ -140,6 +144,7 @@ export function advanceVerdict(rows, { checkout, ref, behind, ahead, dirtyTracke
     blocking: blocking.length,
     byClass: { identical: identical.length, differs: differs.length, unreadable: unreadable.length, 'not-in-ref': notInRef.length },
     localOnlyLinesTotal,
+    localOnlyLinesUncounted,
     paths: rows
   };
 
@@ -162,7 +167,7 @@ export function advanceVerdict(rows, { checkout, ref, behind, ahead, dirtyTracke
     const parts = [];
     if (blocking.length)
       parts.push(
-        `${blocking.length} untracked path(s) block the advance: ${identical.length} byte-identical (removing them loses nothing), ${differs.length} holding ${localOnlyLinesTotal} local-only line(s), ${unreadable.length} not compared`
+        `${blocking.length} untracked path(s) block the advance: ${identical.length} byte-identical (removing them loses nothing), ${differs.length} differing${differs.length ? ` (${localOnlyLinesTotal === null ? 'no' : localOnlyLinesTotal} local-only line(s) counted${localOnlyLinesUncounted ? `, ${localOnlyLinesUncounted} path(s) not counted` : ''})` : ''}, ${unreadable.length} not compared`
       );
     if (dirtyTracked) parts.push(`${dirtyTracked} tracked file(s) are modified`);
     return { ...base, status: 'SHORTFALL', population, result, reason: parts.join('; ') };
@@ -197,24 +202,46 @@ export function readCheckout(checkout, ref) {
   const entries = porcelain.split('\0').filter(Boolean);
   const untracked = [];
   let dirtyTracked = 0;
+  /* A rename or copy writes two NUL chunks, `R  new\0old`; the second is its source path, never an
+     entry of its own (Shrike 510). */
+  let sourceNext = false;
   for (const e of entries) {
+    if (sourceNext) {
+      sourceNext = false;
+      continue;
+    }
     const code = e.slice(0, 2);
     const path = e.slice(3);
     if (code === '??') untracked.push(path);
     else dirtyTracked++;
+    if (/[RC]/.test(code)) sourceNext = true;
   }
   return { ahead, behind, untracked, dirtyTracked };
 }
 
 /** Classify ONE untracked path against the ref. Reads lazily: a blob hash first, bytes only if needed. */
 export function classifyAgainstRef(checkout, ref, path) {
-  let refSha;
+  /* Shrike 510: `rev-parse --quiet <ref>:<path>` failed the same way for an absent path and for a
+     lookup that did not run, and both read as not-in-ref, the one class that blocks nothing. ls-tree
+     tells them apart: an absent path prints nothing and exits 0, a failed lookup exits non-zero.
+     --literal-pathspecs reads a `:` or a `*` in a filename as itself. */
+  let listing;
   try {
-    refSha = git(checkout, ['rev-parse', '--verify', '--quiet', `${ref}:${path}`]).trim();
-  } catch {
-    return classifyPath(path, { inRef: false });
+    listing = git(checkout, ['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', ref, '--', path]);
+  } catch (err) {
+    return classifyPath(path, {
+      inRef: null,
+      note: `the ref lookup did not complete (${
+        String(err.stderr || err.message)
+          .trim()
+          .split('\n')[0]
+      }) — unknown, never assumed absent`
+    });
   }
-  if (!refSha) return classifyPath(path, { inRef: false });
+  const entry = listing.split('\0').find((e) => e.slice(e.indexOf('\t') + 1) === path);
+  if (!entry) return classifyPath(path, { inRef: false });
+  const [, type, refSha] = entry.slice(0, entry.indexOf('\t')).split(' ');
+  if (type !== 'blob') return classifyPath(path, { inRef: null, note: `the ref holds a ${type} at this path, not a file — not compared` });
 
   let localSha;
   try {
@@ -366,6 +393,25 @@ function selftest() {
   );
   ok('a modified TRACKED file blocks on its own', advanceVerdict([], { ...META, dirtyTracked: 2 }).status === 'SHORTFALL');
 
+  /* Shrike 510: a differing path with no line count adds no 0 to the total. */
+  {
+    const one = classifyPath('a.txt', { inRef: true, identical: false, localOnlyLines: 3 });
+    const none = classifyPath('b.txt', { inRef: true, identical: false, localOnlyLines: null });
+    const v = advanceVerdict([one, none], META);
+    ok(
+      'an uncounted differing path adds nothing to the total and is counted beside it',
+      v.result.localOnlyLinesTotal === 3 && v.result.localOnlyLinesUncounted === 1,
+      JSON.stringify(v.result && [v.result.localOnlyLinesTotal, v.result.localOnlyLinesUncounted])
+    );
+    ok('…and the reason names it', /3 local-only line\(s\) counted, 1 path\(s\) not counted/.test(v.reason), v.reason);
+    const w = advanceVerdict([none], META);
+    ok(
+      'a total over no counted path is null, never 0',
+      w.result.localOnlyLinesTotal === null && /no local-only line\(s\) counted/.test(w.reason),
+      JSON.stringify(w.result && w.result.localOnlyLinesTotal) + ' · ' + w.reason
+    );
+  }
+
   /* ── THE REAL-GIT LEG ───────────────────────────────────────────────────────────────────────────
      Every rule above is about a classification. This one is about git: it builds two clones, puts a
      byte-identical untracked file and a differing one in the stale clone, and MEASURES that
@@ -414,6 +460,32 @@ function selftest() {
     ok('and git lists the byte-identical file among the blockers', /same\.txt/.test(ffOut), ffOut.slice(0, 200));
     ok('git never says which of them is a no-op', !/identical|no-op|unchanged/i.test(ffOut), ffOut.slice(0, 200));
     ok('the tool does say it', advanceVerdict(rows, { ...META, behind: state.behind, ahead: state.ahead, dirtyTracked: state.dirtyTracked }).result.byClass.identical === 1);
+
+    /* Shrike 510: a lookup that did not complete is unreadable, never not-in-ref. */
+    const bad = classifyAgainstRef(down, 'origin/no-such-branch', 'mine-alone.txt');
+    ok('a ref lookup that fails is unreadable and blocks, never not-in-ref', bad.class === 'unreadable' && bad.blocks === true && /did not complete/.test(bad.why), JSON.stringify(bad));
+    writeFileSync(join(up, 'we:ird.txt'), 'colon\n');
+    mkdirSync(join(up, 'dirx'));
+    writeFileSync(join(up, 'dirx', 'a.txt'), 'inside\n');
+    git(up, ['add', '--', 'we:ird.txt', 'dirx/a.txt']);
+    git(up, ['commit', '-qm', 'three']);
+    git(down, ['fetch', '-q', 'origin']);
+    writeFileSync(join(down, 'we:ird.txt'), 'colon\n');
+    writeFileSync(join(down, 'dirx'), 'a file where the ref holds a directory\n');
+    writeFileSync(join(down, '*.txt'), 'a star\n');
+    const weird = classifyAgainstRef(down, 'origin/main', 'we:ird.txt');
+    ok('a filename with a colon reads as itself, and the identical copy is identical', weird.class === 'identical', JSON.stringify(weird));
+    const dirx = classifyAgainstRef(down, 'origin/main', 'dirx');
+    ok('a file where the ref holds a directory is unreadable and blocks', dirx.class === 'unreadable' && dirx.blocks && /holds a tree/.test(dirx.why), JSON.stringify(dirx));
+    const star = classifyAgainstRef(down, 'origin/main', '*.txt');
+    ok('a filename with a star matches no other path', star.class === 'not-in-ref', JSON.stringify(star));
+    git(down, ['mv', 'base.txt', 'moved.txt']);
+    const renamed = readCheckout(down, 'origin/main');
+    ok(
+      'a staged rename counts once, and its source path is no second entry',
+      renamed && renamed.dirtyTracked === 1 && !renamed.untracked.includes('base.txt'),
+      JSON.stringify(renamed && { d: renamed.dirtyTracked, u: renamed.untracked })
+    );
   } finally {
     execFileSync('rm', ['-rf', tmp]);
   }
