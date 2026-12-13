@@ -7326,3 +7326,201 @@ def test_PLANT_a_no_reading_gap_cannot_SOFTEN_the_unattributed_bar_beside_it(tmp
         ],
     )
     assert out == {"status": "FAIL", "reason": "1 unattributed gap(s), 61 s, inside the worn interval"}, out
+
+
+# ── A8 · §3.3's sibling clause and the relink window (Kestrel, 2026-12-13) ──────────────────────────
+
+
+def _quiet(at="2026-12-11T04:57:11", reason="quiet-end-unclassified"):
+    return {"wear": {"available": True, "worn_end": {"at": at, "reason": reason}}}
+
+
+def _sib(at="2026-12-11T04:57:10", reason="doff", rows=("2026-12-11T04:59:04",), available=True):
+    ends = [{"end_at": r} for r in rows] + [{"usable": False, "reason": "under 30 epochs of 10 s"}]
+    return {"wear": {"available": available, "worn_end": {"at": at, "reason": reason}, "ends": ends}}
+
+
+def test_a_quiet_end_beside_a_sibling_doff_with_the_radio_up_stands_as_the_worn_end():
+    """Night 2026-12-10: the ring and the H10 doffed at 04:57, the Verity stopped one second later with no
+    relink, and the H10 delivered rows to 04:59:04. §3.3's second clause decides it."""
+    got = si.sibling_basis(_quiet(), [_sib()])
+    assert got == (
+        "worn end `quiet-end-unclassified` at 04:57:11 stands (§3.3, A8): the last body-sibling doffed at "
+        "04:57:10, and a sibling stream delivered rows to 04:59:04, past this end"
+    )
+    # the LATEST delivered row is the one named
+    assert "rows to 05:00:00" in si.sibling_basis(_quiet(), [_sib(rows=("2026-12-11T05:00:00", "2026-12-11T04:59:04"))])
+
+
+def test_the_sibling_clause_refuses_every_missing_piece():
+    assert si.sibling_basis(None, [_sib()]) is None
+    assert si.sibling_basis({"wear": None}, [_sib()]) is None
+    assert si.sibling_basis({"wear": {"available": True, "worn_end": None}}, [_sib()]) is None
+    assert si.sibling_basis(_quiet(reason="link-loss"), [_sib()]) is None, "a relinked stream is not this clause"
+    assert si.sibling_basis(_quiet(at=None), [_sib()]) is None
+    assert si.sibling_basis(_quiet(), []) is None
+    assert si.sibling_basis(_quiet(), [{}]) is None
+    assert si.sibling_basis(_quiet(), [_sib(available=False)]) is None
+    assert si.sibling_basis(_quiet(), [{"wear": {"available": True, "worn_end": None, "ends": []}}]) is None
+    assert si.sibling_basis(_quiet(), [_sib(at=None)]) is None
+    assert si.sibling_basis(_quiet(), [_sib(reason="quiet-end-unclassified")]) is None, "no device-positive removal"
+
+
+def test_the_last_sibling_to_end_must_be_the_one_that_doffed():
+    """The brief's danger case: the Verity dies beside a ring doff while the H10 beats on. The LAST
+    body-sibling to end decides, so a later non-doff end refuses whatever order the siblings come in."""
+    early_doff, late_quiet = _sib(at="2026-12-11T04:57:00"), _sib(at="2026-12-11T05:20:00", reason="link-loss")
+    assert si.sibling_basis(_quiet(), [early_doff, late_quiet]) is None
+    assert si.sibling_basis(_quiet(), [late_quiet, early_doff]) is None
+    late_doff, early_quiet = _sib(at="2026-12-11T05:20:00"), _sib(at="2026-12-11T04:50:00", reason="link-loss")
+    assert si.sibling_basis(_quiet(), [early_quiet, late_doff]) is not None
+    assert si.sibling_basis(_quiet(), [late_doff, early_quiet]) is not None
+
+
+def test_the_sibling_window_is_thirty_minutes_either_way_inclusive():
+    rows = ("2026-12-11T06:00:00",)
+    assert si.sibling_basis(_quiet(), [_sib(at="2026-12-11T04:27:11", rows=rows)]) is not None
+    assert si.sibling_basis(_quiet(), [_sib(at="2026-12-11T04:27:10", rows=rows)]) is None
+    assert si.sibling_basis(_quiet(), [_sib(at="2026-12-11T05:27:11", rows=rows)]) is not None
+    assert si.sibling_basis(_quiet(), [_sib(at="2026-12-11T05:27:12", rows=rows)]) is None
+
+
+def test_the_radio_must_have_delivered_a_row_after_the_end():
+    """Every device stopping together is also what a box crash looks like (§3.3)."""
+    assert si.sibling_basis(_quiet(), [_sib(rows=("2026-12-11T04:57:11",))]) is None
+    assert si.sibling_basis(_quiet(), [_sib(rows=())]) is None
+    assert si.sibling_basis(_quiet(), [_sib(rows=("2026-12-11T04:57:12",))]) is not None
+
+
+def test_worn_interval_takes_the_sibling_clause_and_refuses_without_it(tmp_path):
+    _ecg(tmp_path)
+    p = str(tmp_path / f"{BASE}_ECG.txt")
+    spans = {p: si.first_last(p)}
+    me = _quiet(at="2026-09-20T23:03:00")
+    sib = _sib(at="2026-09-20T23:02:58", rows=("2026-09-20T23:03:30",))
+    assert si.worn_interval(me, [p], spans, [sib]) == (T0, dt.datetime(2026, 9, 20, 23, 3), None)
+    assert "doff or loss, indistinguishable" in si.worn_interval(me, [p], spans)[2]
+
+
+def test_score_devices_reads_the_siblings_and_names_the_basis(tmp_path):
+    """The whole path: a second expected device's audit entry is the sibling, and the basis travels on
+    the device as `worn_end` — absent on a device whose own doff set its end."""
+    _good_h10(tmp_path, reason="quiet-end-unclassified")
+    audit = json.loads((tmp_path / "LOSS-AUDIT.json").read_text())
+    sib_name = "Polar H10 SIBLING"
+    audit["devices"][sib_name] = dict(
+        audit["devices"][H10["name"]], **_sib(at="2026-09-20T23:02:58", rows=("2026-09-20T23:03:30",))
+    )
+    (tmp_path / "LOSS-AUDIT.json").write_text(json.dumps(audit))
+    out = _bands(tmp_path, devices=(H10, {"name": sib_name, "model": "H10"}))
+    assert out[H10["name"]]["bands"]["continuity"]["status"] == "PASS"
+    assert "the last body-sibling doffed at 23:02:58" in out[H10["name"]]["worn_end"]
+    assert "worn_end" not in out[sib_name]
+    alone = tmp_path / "alone"
+    alone.mkdir()
+    _good_h10(alone, reason="quiet-end-unclassified")
+    solo = _bands(alone)[H10["name"]]
+    assert solo["bands"]["continuity"]["status"] == "UNKNOWN" and "worn_end" not in solo
+
+
+def _relink_dev(gaps, ends=None, files=None):
+    """A device whose first file ended `link-loss` at 23:01:00 and relinked into a file starting 23:01:30."""
+    return {
+        "files": files
+        if files is not None
+        else [
+            {"file": f"{BASE}_ECG.txt", "first": "2026-09-20T23:00:00"},
+            {"file": "relinked", "first": "2026-09-20T23:01:30"},
+        ],
+        "wear": {
+            "available": True,
+            "ends": ends
+            if ends is not None
+            else [{"usable": True, "reason": "link-loss", "end_at": "2026-09-20T23:01:00"}],
+        },
+        "gaps": [{"at": a, "s": s, "cause": c} for a, s, c in gaps],
+    }
+
+
+FOUR = [(f"2026-09-20T23:00:{10 * i}", 0.2, "unattributed") for i in range(1, 5)]
+
+
+def _relink_cont(tmp_path, extra, **kw):
+    _ecg(tmp_path)
+    p = str(tmp_path / f"{BASE}_ECG.txt")
+    dev = _relink_dev(FOUR + extra, **kw)
+    return si.continuity({"journal": "read"}, dev, T0, T0 + dt.timedelta(seconds=180), {p: si.first_last(p)})
+
+
+def test_a_gap_across_a_link_loss_relink_moves_to_the_link_bar(tmp_path):
+    """Night 2026-12-12: the 62 s from the `link-loss` end to the relinked file, and a 3 s hole at that
+    file's first row, failed the count bar as unattributed. The audit's own wear end names them."""
+    out = _relink_cont(tmp_path, [("2026-09-20T23:01:00", 1.0, "unattributed")])
+    assert out == {
+        "status": "PASS",
+        "reason": "explained discontinuity: 1 gap(s), 1 s, across a link-loss relink "
+        f"({si.RELINK}) inside the worn interval — counted toward the link bar, not the unattributed bar",
+    }
+    # the seconds are LINK seconds: 2 s over 180 s is past the 1 % link bar
+    d = tmp_path / "long"
+    d.mkdir()
+    assert _relink_cont(d, [("2026-09-20T23:01:00", 2.0, "unattributed")])["reason"].startswith("link drops 2 s")
+
+
+@pytest.mark.parametrize(
+    "at, attributed",
+    [
+        ("2026-09-20T23:00:59", False),  # one second before the end's last row
+        ("2026-09-20T23:01:00", True),  # the end's last row
+        ("2026-09-20T23:01:45", True),  # the relinked file's first row + ATTRIB_WINDOW_S
+        ("2026-09-20T23:01:46", False),
+    ],
+)
+def test_the_relink_window_runs_from_the_end_to_the_relinked_first_row_plus_the_backward_window(
+    tmp_path, at, attributed
+):
+    out = _relink_cont(tmp_path, [(at, 1.0, "unattributed")])
+    assert out["status"] == ("PASS" if attributed else "FAIL"), out
+
+
+def test_the_relink_window_refuses_what_the_wear_end_does_not_say(tmp_path):
+    gap = [("2026-09-20T23:01:00", 1.0, "unattributed")]
+    cases = {
+        "unusable": dict(ends=[{"usable": False, "reason": "link-loss", "end_at": "2026-09-20T23:01:00"}]),
+        "doff": dict(ends=[{"usable": True, "reason": "doff", "end_at": "2026-09-20T23:01:00"}]),
+        "no end stamp": dict(ends=[{"usable": True, "reason": "link-loss"}, "not a dict"]),
+        "no later file": dict(files=[{"file": f"{BASE}_ECG.txt", "first": "2026-09-20T23:00:00"}, {"file": "x"}, "y"]),
+    }
+    for name, kw in cases.items():
+        d = tmp_path / name.replace(" ", "-")
+        d.mkdir()
+        assert _relink_cont(d, gap, **kw)["status"] == "FAIL", name
+
+
+def test_a_named_cause_inside_the_relink_window_keeps_its_name(tmp_path):
+    out = _relink_cont(tmp_path, [("2026-09-20T23:01:10", 1.0, "daemon:clock re-sync")])
+    assert out == {"status": "FAIL", "reason": "daemon regression inside the worn interval: daemon:clock re-sync"}
+
+
+def test_the_relink_lands_in_the_first_file_that_starts_after_the_end(tmp_path):
+    """Sorted, and strictly after: a file starting ON the end's last row is not the relink, and a list
+    out of time order must not pick the later file."""
+    on_end = [
+        {"file": f"{BASE}_ECG.txt", "first": "2026-09-20T23:00:00"},
+        {"file": "same-second", "first": "2026-09-20T23:01:00"},
+        {"file": "relinked", "first": "2026-09-20T23:01:30"},
+    ]
+    assert _relink_cont(tmp_path, [("2026-09-20T23:01:40", 1.0, "unattributed")], files=on_end)["status"] == "PASS"
+    d = tmp_path / "order"
+    d.mkdir()
+    shuffled = [
+        {"file": "later", "first": "2026-09-20T23:02:00"},
+        {"file": f"{BASE}_ECG.txt", "first": "2026-09-20T23:00:00"},
+        {"file": "relinked", "first": "2026-09-20T23:01:30"},
+    ]
+    assert _relink_cont(d, [("2026-09-20T23:01:50", 1.0, "unattributed")], files=shuffled)["status"] == "FAIL"
+
+
+def test_an_older_audit_with_no_wear_ends_gives_no_relink_window():
+    assert si.relink_windows({"wear": None}) == []
+    assert si.relink_windows({"wear": {"available": True}}) == []
