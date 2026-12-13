@@ -315,7 +315,15 @@ async function runQwen({ budgetMin, lensFilter, model, dryRun }) {
   const keptP = leadsFile.replace(/\.jsonl$/, '.kept.jsonl');
   writeFileSync(keptP, res.kept.map((l) => JSON.stringify(l)).join('\n') + (res.kept.length ? '\n' : ''));
   log(`qwen: lead check kept ${res.kept.length} of ${raw.length}; dropped ${JSON.stringify(res.dropped)}; ${res.torn} torn line(s) unread`);
-  return { leadsFile: keptP, ...tail };
+  return { leadsFile: keptP, ...abstainedTail(tail, src.abstained) };
+}
+
+/* A lead check that abstained could not read one of its inputs, so the kept count is not a finding. The run
+   exits 2 and its `why` names each abstention after any reason it already had (Shrike 1062 S1). */
+export function abstainedTail(tail, abstained) {
+  if (!abstained.length) return tail;
+  const why = `the lead check abstained: ${abstained.join('; ')}`;
+  return { ...tail, code: 2, why: tail.why ? `${tail.why}; ${why}` : why };
 }
 
 /* ── shrike ─────────────────────────────────────────────────────────────────────────────────── */
@@ -719,6 +727,19 @@ function selftest() {
   ];
   ck('release picks in name order up to the wanted hours', pickRelease(res, 1, 4), ['800-a.md', '800-b.md']);
   ck('release picks nothing when the queue is full', pickRelease(res, 6, 4), []);
+  const t0 = { sites: 2, unjudged: 0, code: 0, why: null };
+  ck('a lead check with no abstention keeps its tail', abstainedTail(t0, []), t0);
+  ck('an abstaining lead check exits 2 and names each abstention', abstainedTail(t0, ['rule 6 examined nothing', 'rule 7 examined nothing']), {
+    sites: 2,
+    unjudged: 0,
+    code: 2,
+    why: 'the lead check abstained: rule 6 examined nothing; rule 7 examined nothing'
+  });
+  ck(
+    'an abstention follows the reason the run already had',
+    abstainedTail({ ...t0, why: 'budget spent' }, ['rule 7 examined nothing']).why,
+    'budget spent; the lead check abstained: rule 7 examined nothing'
+  );
   console.log(fail === 0 ? `all ${ok} selftests passed` : `${ok} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }
