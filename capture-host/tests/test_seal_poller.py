@@ -62,6 +62,15 @@ def test_seal_poller_refuses_on_a_bad_key_store_and_survives_a_failing_night(tmp
         _run(capture.seal_poller({"seal": {"enabled": True}}, str(root)))
     assert capture.STATUS["seal"]["armed"] is False and "REFUSED" in caplog.text
     (root / "keys" / "seal-card.json").unlink()
+    # Shrike report 844 F2: the store alone gone beside the signing key the first run made is a LOSS,
+    # and the poller refuses rather than minting keyId 1. The operator's fix removes both.
+    caplog.clear()
+    capture._STOP = asyncio.Event()
+    with caplog.at_level("ERROR"):
+        _run(capture.seal_poller({"seal": {"enabled": True}}, str(root)))
+    assert capture.STATUS["seal"]["armed"] is False and "absent beside an existing signing key" in caplog.text
+    assert not (root / "keys" / "seal-card.json").exists()
+    (root / "keys" / capture.sealbox.SIGNING_NAME).unlink()
     d = root / "captures" / "2026-09-18"
     d.mkdir(parents=True)
     (d / "x_ECG.txt").write_text("a\n1\n")

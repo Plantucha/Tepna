@@ -86,6 +86,11 @@ def load_or_create_signing_key(key_dir: str) -> tuple[ec.EllipticCurvePrivateKey
             raise SealBoxError(f"signing key {path} is not an EC key")
         return key, False
     os.makedirs(key_dir, mode=0o700, exist_ok=True)
+    # The FIRST RUN mints the card store before the key (Shrike report 844 F2). Once a signing key
+    # exists, an absent store is a loss and `load_or_create_card_store` refuses it. A crash between the
+    # two writes then leaves a store and no key, which the next call completes.
+    if not os.path.exists(os.path.join(key_dir, CARD_STORE_NAME)):
+        load_or_create_card_store(key_dir)
     key = _seal.generate_signing_key()
     pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
     _write_private_0600(path, pem)
@@ -105,7 +110,8 @@ def load_or_create_card_store(key_dir: str, rng=os.urandom) -> tuple[dict, bool]
     path = os.path.join(key_dir, CARD_STORE_NAME)
     if os.path.exists(path):
         try:
-            with open(path, encoding="utf-8") as fh:
+            # Bytes in, so the codec is the JSON one (UTF-8), never the locale default.
+            with open(path, "rb") as fh:
                 store = json.load(fh)
             kid = int(store["keyId"])
             key = bytes.fromhex(store["keys"][str(kid)])
@@ -114,9 +120,17 @@ def load_or_create_card_store(key_dir: str, rng=os.urandom) -> tuple[dict, bool]
         if len(key) != F.CARD_KEY_BYTES:
             raise SealBoxError(f"card store {path}: key {kid} is not {F.CARD_KEY_BYTES} bytes")
         return store, False
+    # ∅ AN ABSENT STORE BESIDE A SIGNING KEY IS A LOSS, NOT A FIRST RUN (Shrike report 844 F2). Minting
+    # keyId 1 here gave the box a new card key and the next seal still read PASS, while every old
+    # night's key was gone. The first run mints the store before the key, so this case never arises.
+    if os.path.exists(os.path.join(key_dir, SIGNING_NAME)):
+        raise SealBoxError(
+            f"card store {path} is absent beside an existing signing key — a lost store is an operator "
+            "action, never a fresh card key"
+        )
     os.makedirs(key_dir, mode=0o700, exist_ok=True)
     store = {"keyId": 1, "keys": {"1": rng(F.CARD_KEY_BYTES).hex()}, "createdAt": _utc_now_iso(), "rotatedAt": []}
-    _write_private_0600(path, json.dumps(store, indent=1).encode("utf-8"))
+    _write_private_0600(path, json.dumps(store, indent=1).encode())
     log.info("seal: generated card key 1 at %s", path)
     return store, True
 
@@ -141,10 +155,10 @@ def rotate_card(key_dir: str, store: dict, rng=os.urandom) -> dict:
         "keys": {**store["keys"], str(kid): rng(F.CARD_KEY_BYTES).hex()},
         "rotatedAt": list(store.get("rotatedAt") or []) + [_utc_now_iso()],
     }
+    # The write goes to a temp name and `os.replace` swaps it in, so a failed write keeps the old store.
+    # An unlink before the write left no store at all on an OSError (Shrike report 844 F2).
     path = os.path.join(key_dir, CARD_STORE_NAME)
-    if os.path.exists(path):
-        os.unlink(path)
-    _write_private_0600(path, json.dumps(store, indent=1).encode("utf-8"))
+    _write_private_0600(path, json.dumps(store, indent=1).encode())
     log.warning("seal: card ROTATED to keyId %d — nights sealed from now on need the new card", kid)
     return store
 
@@ -422,7 +436,9 @@ def seal_or_reissue(
             f"before the seal, so the night's close instant cannot be measured",
             checked=0,
         )
-    target = final if header is None else final + ".rev.part"
+    # A first seal goes to a temp name as well (Shrike report 844 F1): written to its final name, it sat
+    # in the synced outbox before the reader verified it, and a FAIL unlinked a file a client may hold.
+    target = final + (".part" if header is None else ".rev.part")
     try:
         os.makedirs(outbox, exist_ok=True)
         _seal.seal_night(
@@ -441,7 +457,7 @@ def seal_or_reissue(
         )
         check = _unseal.verdict(target, card_key=card_key, pinned_fingerprint=fp, known_revision=revision)
     except Exception as exc:  # noqa: BLE001 — a crash is not a verdict
-        if target != final and os.path.exists(target):
+        if os.path.exists(target):
             os.unlink(target)
         return _verdict.unknown(gate=GATE, criterion=CRITERION, evidence=evidence, tool=TOOL, exc=exc)
     seal_sha = _sha256_file(target)
@@ -455,13 +471,9 @@ def seal_or_reissue(
         "sha256": seal_sha,
     }
     if check.get("status") != "PASS":
-        if target != final:
-            os.unlink(target)
-        else:
-            os.unlink(final)  # a first seal that does not verify must not sit in the outbox
+        os.unlink(target)  # a seal that does not verify never reaches the outbox name
         return _emit("FAIL", result, f"the written seal did not verify: {check.get('reason')}")
-    if target != final:
-        os.replace(target, final)  # the previous revision is replaced only by a verified successor
+    os.replace(target, final)  # the outbox name holds only a verified seal, and a revision only a verified successor
     # THE ANCHOR SIDECAR, written beside the seal and never into it (`seal_anchor.py` says why the
     # header's `anchor` field cannot hold one). The box has no outbound network at close, so the record
     # names that absence rather than leaving a reader to read `null` as "nobody tried" (§∅). A re-issue

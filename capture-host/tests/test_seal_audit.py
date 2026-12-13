@@ -143,10 +143,12 @@ def test_a_flipped_byte_is_refused_by_the_reader_and_reported_once(tmp_path):
             "was": "verified",
             "state": "refused",
             "kind": kind,
+            "reason": moved[0]["reason"],
             "bytes_changed": True,
             "anchor": None,
         }
     ]
+    assert moved[0]["reason"].startswith(kind + ":")
     o3, moved3 = SA.run(cfg)
     assert o3["status"] == "FAIL" and moved3 == [] and len(_log(cfg)) == 2  # still refused: no new state
 
@@ -261,9 +263,90 @@ def test_each_archive_dir_is_audited_once_and_an_archive_only_seal_goes_through_
     shutil.copy(sp, arch / "other.tepna")  # no outbox seal of this name: no reference hash, no revision
     cfg["seal"]["audit_dirs"] = [os.path.dirname(sp), str(arch), str(arch)]
     o, moved = SA.run(cfg)
-    assert o["status"] == "PASS" and o["result"]["seals"] == 2
-    assert o["result"]["verified_by_hash"] == 1 and o["result"]["verified_by_reader"] == 1
+    # The reader passes the copy, but no outbox seal holds its revision: a stale copy would pass too.
+    assert o["status"] == "UNKNOWN" and o["result"]["seals"] == 2
+    assert o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert o["result"]["verified_by_hash"] == 1 and o["result"]["verified_by_reader"] == 0
+    assert o["result"]["not_judged"] == {"other.tepna": "unreferenced"} and "other.tepna (unreferenced)" in o["reason"]
     assert [c["seal"] for c in moved] == [str(arch / "other.tepna"), sp]
+
+
+def test_an_archive_copy_whose_name_the_outbox_holds_is_still_verified_by_the_reader(tmp_path):
+    """The `unreferenced` state binds only when the outbox holds no seal of that name. A copy of an
+    outbox seal with other bytes goes through the reader WITH the outbox revision as its floor."""
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+    held = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert held["state"] == "verified" and held["how"] == "unseal" and held["reason"] is None
+    loose = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin, referenced=False)
+    assert loose["state"] == "unreferenced" and loose["how"] == "unseal" and "revision" in loose["reason"]
+    assert "unreferenced" not in SA.DECIDED
+
+
+def test_a_refused_archive_copy_with_no_outbox_seal_still_reads_refused(tmp_path):
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+    _flip(sp)
+    loose = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin, referenced=False)
+    assert loose["state"] == "refused" and loose["kind"] in unseal.KINDS
+
+
+def test_bytes_that_move_under_the_reader_read_unknown_never_verified(tmp_path, monkeypatch):
+    """The digest and the verdict must judge the same bytes. A writer that replaces the file between
+    the hash and the reader splits the pair, so the entry names the move and stays out of DECIDED."""
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+    real = unseal.verdict
+    first = SA.sha256_file(sp)
+
+    def then_rewrite(path, **kw):
+        v = real(path, **kw)
+        with open(path, "ab") as fh:
+            fh.write(b"late")
+        return v
+
+    monkeypatch.setattr(unseal, "verdict", then_rewrite)
+    e = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert e["state"] == "unknown" and e["reason"] == "the bytes changed during the audit"
+    assert e["sha256"] == first and e["how"] is None
+
+
+def test_a_refusal_on_bytes_that_moved_under_the_reader_reads_unknown(tmp_path, monkeypatch):
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+
+    def fail_then_rewrite(path, **kw):
+        with open(path, "ab") as fh:
+            fh.write(b"late")
+        return {"status": "FAIL", "reason": "oxum: a: b"}
+
+    monkeypatch.setattr(unseal, "verdict", fail_then_rewrite)
+    e = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert e["state"] == "unknown" and e["kind"] is None
+
+
+def test_a_seal_gone_after_the_reader_reads_unreadable(tmp_path, monkeypatch):
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+    real = unseal.verdict
+
+    def then_remove(path, **kw):
+        v = real(path, **kw)
+        os.unlink(path)
+        return v
+
+    monkeypatch.setattr(unseal, "verdict", then_remove)
+    e = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
+    assert e["state"] == "unreadable" and e["how"] is None and os.path.basename(sp) in e["reason"]
+
+
+def test_a_refusal_that_names_a_new_entry_has_moved():
+    """Same kind, same bytes, a new reason: the journal names it, and a repeat stays quiet."""
+    a = {"state": "refused", "kind": "manifest", "reason": "manifest: entry a", "sha256": "aa", "anchor": None}
+    b = {**a, "reason": "manifest: entry b"}
+    assert SA.changes({"p": a}, {"p": a}) == []
+    moved = SA.changes({"p": a}, {"p": b})
+    assert len(moved) == 1 and moved[0]["reason"] == "manifest: entry b" and moved[0]["bytes_changed"] is False
 
 
 # ── the pieces ────────────────────────────────────────────────────────────────────────────────────────
@@ -470,6 +553,7 @@ def test_a_seal_that_gains_a_proof_has_moved_even_when_its_bytes_did_not(tmp_pat
             "was": "verified",
             "state": "verified",
             "kind": None,
+            "reason": None,
             "bytes_changed": False,
             "anchor": "pending",
         }
@@ -554,3 +638,16 @@ def test_audit_one_names_the_same_fields_on_every_path_it_can_return(tmp_path, m
     monkeypatch.setattr(unseal, "verdict", lambda *a, **k: {"status": "FAIL", "reason": "oxum: a: b"})
     bad = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
     assert set(bad) == rest and bad["how"] == "unseal" and bad["kind"] == "oxum"
+
+
+def test_an_archive_copy_of_a_recordless_outbox_seal_is_still_referenced(tmp_path):
+    """The outbox holds the name with no write-time record, so the copy has no hash to match. It goes
+    through the reader, and the outbox seal of that name still makes it referenced, never `unreferenced`."""
+    cfg, sp = _box(tmp_path)
+    os.unlink(sp + ".verdict.json")
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    cp = str(arch / os.path.basename(sp))
+    shutil.copy(sp, cp)
+    states, why = SA.audit(os.path.dirname(sp), [str(arch)], key_dir=os.path.join(cfg["root"], "keys"))
+    assert why is None and states[cp]["state"] == "verified" and states[cp]["how"] == "unseal"
