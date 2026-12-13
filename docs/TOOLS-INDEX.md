@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**399 tools** · 398 with a purpose line · **1 without**
+**401 tools** · 400 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -154,6 +154,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`killcheck.mjs`](../tools/killcheck.mjs) | DID THE TEST I JUST WROTE ACTUALLY KILL ANYTHING? — measured, per function, in parallel. |
 | [`klimbat-seqnet-convert.mjs`](../tools/klimbat-seqnet-convert.mjs) | turn the feature-network files of one Klimbat release member into ONE `tepna-seqnet/2` model file that a Dex bundle can inline. |
 | [`known-clock-recovery.mjs`](../tools/known-clock-recovery.mjs) | known-clock-recovery — inject a KNOWN clock defect, run the production estimator, measure what comes back. |
+| [`known-clock-substrate.mjs`](../tools/known-clock-substrate.mjs) | BUILD THE SUBSTRATE OF THE KNOWN-CLOCK PAPER FROM A CAPTURES TREE. |
 | [`land-pr.mjs`](../tools/land-pr.mjs) | LAND A PR WITHOUT HAND-POLLING — and without any of the four traps that make hand-polling lie. |
 | [`live-surface-audit.mjs`](../tools/live-surface-audit.mjs) | THE GATE JUDGES THE BUNDLE; THIS READS THE BYTES THE HOST SERVES. |
 | [`lomb-share-profile.mjs`](../tools/lomb-share-profile.mjs) | `lombScargle`'s SHARE of a real ECGDex and PpgDex `compute()`, measured on the PRODUCT PATH. |
@@ -294,6 +295,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`reanchor-equivalence.mjs`](../tools/reanchor-equivalence.mjs) | THE CLASSIFICATION DECAYS BECAUSE ITS KEY CONTAINS A LINE NUMBER. |
 | [`rebase-safe.mjs`](../tools/rebase-safe.mjs) | REBASE ONTO origin/main WITHOUT SILENTLY REVERTING SOURCE. WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, `pending` row 2026-12-02). |
 | [`record-privacy.mjs`](../tools/record-privacy.mjs) | A PUBLISHED-NUMBER RECORD MAY NOT CARRY A DATED PER-NIGHT ROW. |
+| [`record-rerun-compare.mjs`](../tools/record-rerun-compare.mjs) | COMPARE A RE-RUN OF THE SYNTHETIC ANALYSIS PAGES WITH THE COMMITTED RECORDS. |
 | [`refpick-figure-census.mjs`](../tools/refpick-figure-census.mjs) | EVERY PUBLISHED FIGURE A PAT LEG PRODUCED STATES THE PICK RULE BEHIND IT — counted by FIGURE, never by surface (brief CONSENSUS-REFPICK-FOLLOWUPS-2026-11-06 §3, the fourth acceptance box). |
 | [`regen-cpap-goldens.mjs`](../tools/regen-cpap-goldens.mjs) | Regenerate CPAPDex's committed node-export fixtures by RE-RUNNING THE REAL MODULES on their committed inputs and re-exporting — never by hand-editing a value (CLAUDE.md §🔏). |
 | [`regen-ecgdex-goldens.mjs`](../tools/regen-ecgdex-goldens.mjs) | Regenerate ECGDex's committed node-export fixtures by RE-RUNNING THE REAL MODULES on their committed inputs and re-exporting — never by hand-editing a value (CLAUDE.md §🔏). |

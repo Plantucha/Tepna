@@ -260,6 +260,11 @@ node tools/beat-capture-recapture.mjs --self-test
 node tools/beat-injection-recovery.mjs --self-test
 python3 experiments/known-clock/validate_allan.py</code></pre>
   <p>All perturbations are deterministic; no figure depends on a seed drawn at run time.</p>
+  <p><b>Substrate (added 2026-12-12).</b> The record <code>experiments/known-clock/results-2026-08-14.json</code> names its substrate as a directory under <code>/tmp</code>. A reboot removed that directory. Build the substrate again from a captures tree with:</p>
+  <pre><code>node tools/known-clock-substrate.mjs --from &lt;captures&gt; --to &lt;new-dir&gt;
+node tools/known-clock-recovery.mjs --root &lt;new-dir&gt; --out results.json</code></pre>
+  <p>The tool links each arrival sidecar that the record names, and it refuses when one is absent. On 2026-12-12 the directory that it built gave all <!-- CLAIM kcrSubstrateRows = 61 FROM experiments/known-clock/results-2026-08-14.json#files -->61 rows of the record again, identical in each field. That run used the producer and <code>clock.js</code> at commit <code>6536c86d5</code>, the commit that added the record. The record names only the eligible sidecars, so the build holds those. It does not hold the other sidecars that §2.1 counts, and that count has no committed list. Three scripts under <code>experiments/known-clock/</code> read that directory: <code>span-sweep.mjs</code>, <code>does-correction-help.mjs</code> and <code>targets-7-8.mjs</code>. They now take it from the environment variable <code>KC_CORPUS</code>, and they load the <code>clock.js</code> of the checkout.</p>
+  <p><b>The numbers of this paper are those of the August 2026 estimator.</b> <code>clock.js</code> changed after the record. On the same files, the estimator at <code>main</code> on 2026-12-12 returns a different rate for each stream, and it refuses 16 of the 61 streams because their device column is not a clock. That run has no committed record. This draft does not re-measure under the current estimator.</p>
 
   <h2 class="sec">6. References</h2>
   <ol class="refs">
