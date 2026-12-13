@@ -25,6 +25,13 @@
  * un-decoded pass claimed 6 undefined entries where exactly 1 was real — five were escape artefacts.
  * The tool decodes `\uXXXX` and `&#xNN;` on BOTH sides before comparing.
  *
+ * ⚠️ EVERY QUOTING STYLE COUNTS, AND AN EMPTY READ IS A REFUSAL (Shrike 548). HTML follows `href='#x'`
+ * and `href=#x` the same as `href="#x"`, so the scan reads all three; a double-quote-only scan never
+ * saw a single-quoted link to a deleted section. A guide that yields no link and no id, a `<script>`
+ * that never closes (the scanner drops the tail after it), or a section map with no parsable list is
+ * REFUSED by name, never `0 defect(s)`. A sweep that refuses a guide, or finds none, exits 2.
+ * The served copies under `docs/` are built from the root guides and sit outside this count.
+ *
  *     node tools/guide-anchor-audit.mjs            # sweep every guide
  *     node tools/guide-anchor-audit.mjs --selftest
  */
@@ -51,13 +58,32 @@ export function stripScripts(html) {
   return stripElement(html, 'script');
 }
 
+/**
+ * Every value of attribute `name` in `src`: double-quoted, single-quoted or unquoted. The name must
+ * follow whitespace or a quote, so `data-id` is not `id`.
+ */
+export function attrValues(src, name) {
+  const re = new RegExp(`(?<=[\\s"'])${escapeRe(name)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, 'gi');
+  return [...String(src).matchAll(re)].map((m) => m[1] ?? m[2] ?? m[3]);
+}
+
+/** True when a `<script>` never closes, so the shared scanner drops every byte after it. */
+export function scriptTruncates(html) {
+  const end = '\u0000guide-anchor-audit-end';
+  return !stripElement(String(html) + end, 'script').endsWith(end);
+}
+
 export function auditGuide(html) {
   const body = stripScripts(html);
-  const ids = new Set([...body.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-  const allIds = new Set([...String(html).matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-  const hrefs = [...body.matchAll(/href="#([^"]*)"/g)].map((m) => m[1]).filter(Boolean);
+  const idList = attrValues(body, 'id').filter(Boolean);
+  const ids = new Set(idList);
+  const allIds = new Set(attrValues(html, 'id').filter(Boolean));
+  const hrefs = attrValues(body, 'href')
+    .filter((h) => h.startsWith('#'))
+    .map((h) => h.slice(1))
+    .filter(Boolean);
   const dead = [...new Set(hrefs.filter((h) => !ids.has(h)))].sort();
-  const dup = [...ids].filter((i) => (body.match(new RegExp(`\\bid="${escapeRe(i)}"`, 'g')) || []).length > 1);
+  const dup = [...ids].filter((i) => idList.filter((x) => x === i).length > 1);
 
   /* Abbreviation index: keys decoded on both sides, targets checked against the FULL id set (a jump may
      legitimately target a section whose id lives inside a scripted region of the document). */
@@ -68,29 +94,48 @@ export function auditGuide(html) {
   const undefinedAbbr = mapped.filter(([k]) => defined.size && !defined.has(k)).map(([k]) => k);
   const deadAbbr = mapped.filter(([, v]) => !allIds.has(v));
 
-  return { links: hrefs.length, ids: ids.size, dead, dup, abbrs: defined.size, mapped: mapped.length, undefinedAbbr, deadAbbr };
+  /* A read that found nothing to check is a refusal, never a clean guide. */
+  const refused = [];
+  if (scriptTruncates(html)) refused.push('a <script> never closes, so the tail after it went unread');
+  if (!hrefs.length && !ids.size) refused.push('the guide holds no link and no id');
+  if (mapped.length && !defined.size) refused.push(`the section map holds ${mapped.length} key(s), but no abbreviation list parsed`);
+
+  return { links: hrefs.length, ids: ids.size, dead, dup, abbrs: defined.size, mapped: mapped.length, undefinedAbbr, deadAbbr, refused };
 }
 
-function main() {
-  const guides = readdirSync(ROOT)
+/** The sweep over every guide that `list()` names. `read(name)` gives its text. Exit 0, 1 on a defect, 2 on a refusal. */
+export function sweep({ list, read, log = console.log }) {
+  const guides = list()
     .filter((f) => /Reference\.html$/.test(f))
     .sort();
   let bad = 0;
-  console.log(`DENOMINATOR: ${guides.length} guide(s)\n`);
+  let refusedN = 0;
+  log(`DENOMINATOR: ${guides.length} guide(s)\n`);
   for (const g of guides) {
-    const r = auditGuide(readFileSync(join(ROOT, g), 'utf8'));
+    const r = auditGuide(read(g));
+    if (r.refused.length) {
+      refusedN++;
+      log(`  ${g.padEnd(26)} REFUSED: ${r.refused.join('; ')}`);
+      continue;
+    }
     const n = r.dead.length + r.dup.length + r.undefinedAbbr.length + r.deadAbbr.length;
     bad += n;
-    console.log(
-      `  ${g.padEnd(26)} ${String(r.links).padStart(4)} links · ${String(r.ids).padStart(3)} ids · ${String(r.abbrs).padStart(3)} abbrs · ${String(r.mapped).padStart(3)} mapped · ${n} defect(s)`
-    );
-    if (r.dead.length) console.log(`        DEAD LINK      : ${JSON.stringify(r.dead.slice(0, 6))}`);
-    if (r.dup.length) console.log(`        DUPLICATE id   : ${JSON.stringify(r.dup.slice(0, 6))}`);
-    if (r.undefinedAbbr.length) console.log(`        MAPPED, UNDEFINED: ${JSON.stringify(r.undefinedAbbr.slice(0, 6))}`);
-    if (r.deadAbbr.length) console.log(`        ABBR -> MISSING id: ${JSON.stringify(r.deadAbbr.slice(0, 6))}`);
+    log(`  ${g.padEnd(26)} ${String(r.links).padStart(4)} links · ${String(r.ids).padStart(3)} ids · ${String(r.abbrs).padStart(3)} abbrs · ${String(r.mapped).padStart(3)} mapped · ${n} defect(s)`);
+    if (r.dead.length) log(`        DEAD LINK      : ${JSON.stringify(r.dead.slice(0, 6))}`);
+    if (r.dup.length) log(`        DUPLICATE id   : ${JSON.stringify(r.dup.slice(0, 6))}`);
+    if (r.undefinedAbbr.length) log(`        MAPPED, UNDEFINED: ${JSON.stringify(r.undefinedAbbr.slice(0, 6))}`);
+    if (r.deadAbbr.length) log(`        ABBR -> MISSING id: ${JSON.stringify(r.deadAbbr.slice(0, 6))}`);
   }
-  console.log(`\n${bad} dimension-5 defect(s) across ${guides.length} guide(s).`);
+  const readN = guides.length - refusedN;
+  log(`\n${bad} dimension-5 defect(s) across ${readN} guide(s) read.`);
+  if (refusedN) log(`${refusedN} guide(s) could not be read, so their defects are unknown.`);
+  if (!guides.length) log('No guide found: the sweep examined nothing.');
+  if (refusedN || !guides.length) return 2;
   return bad === 0 ? 0 : 1;
+}
+
+function main() {
+  return sweep({ list: () => readdirSync(ROOT), read: (g) => readFileSync(join(ROOT, g), 'utf8') });
 }
 
 /* ⚠️ THE FLAG IS `--selftest`, UNHYPHENATED, AND THAT IS LOAD-BEARING — `--self-test` is accepted only
@@ -133,6 +178,32 @@ if ((process.argv.includes('--selftest') || process.argv.includes('--self-test')
   eq(dead.dead.length === 1 && dead.dead[0] === 'gone', 'dead link found');
   const dupd = auditGuide(`<div id=${q}s${q}></div><div id=${q}s${q}></div>`);
   eq(dupd.dup.length === 1, 'duplicate id found');
+  /* Shrike 548: every quoting style, and a read that found nothing is a refusal. */
+  const ap = String.fromCharCode(39);
+  const sq = auditGuide(`<div id=${ap}s${ap}></div><a href=${ap}#gone${ap}>x</a>`);
+  eq(sq.links === 1 && sq.dead.join() === 'gone', 'a single-quoted link to an absent id is dead');
+  const uq = auditGuide('<div id=s></div><a href=#gone>x</a>');
+  eq(uq.links === 1 && uq.dead.join() === 'gone', 'an unquoted link to an absent id is dead');
+  eq(auditGuide(`<div id=${ap}s${ap}></div><a href=${q}#s${q}>x</a>`).dead.length === 0, 'a double-quoted link to a single-quoted id resolves');
+  eq(auditGuide(`<div id=s></div><div id=${q}s${q}></div><a href=#s>x</a>`).dup.join() === 's', 'a duplicate id across quoting styles is found');
+  eq(auditGuide(`<div data-id=${q}s${q}></div><a href=${q}#s${q}>x</a>`).dead.join() === 's', 'data-id is not an id');
+  eq(auditGuide(`<a href=${q}https://x.invalid/#s${q}>x</a><div id=${q}s${q}></div>`).links === 0, 'an off-page href is no anchor');
+  eq(/no link and no id/.test(auditGuide('').refused.join()), 'an empty document is refused');
+  eq(/no link and no id/.test(auditGuide('not a guide').refused.join()), 'a non-HTML text is refused');
+  eq(good.refused.length === 0, 'a clean guide is not refused');
+  const trunc = auditGuide(`<div id=${q}s${q}></div><scr${'ipt'}>x<a href=${q}#gone${q}>y</a>`);
+  eq(/never closes/.test(trunc.refused.join()), 'an unclosed script is refused, not read in part');
+  eq(!scriptTruncates(`<scr${'ipt'}>x</scr${'ipt'}><a href=${q}#s${q}></a>`), 'a closed script does not truncate');
+  const noList = auditGuide(`<div id=${q}s${q}></div><a href=${q}#s${q}>x</a><scr${'ipt'}>const abbrSectionMap = {${q}SpO2${q}:${q}s${q}};</scr${'ipt'}>`);
+  eq(/section map holds 1 key/.test(noList.refused.join()), 'a section map with no parsable list is refused');
+  const docs = { 'A Reference.html': `<a href=${q}#s${q}></a><div id=${q}s${q}></div>`, 'B Reference.html': '', 'notes.md': '' };
+  const out = [];
+  const code = sweep({ list: () => Object.keys(docs), read: (g) => docs[g], log: (l) => out.push(l) });
+  eq(code === 2 && out.some((l) => /B Reference\.html\s+REFUSED/.test(l)), 'a sweep with a refused guide exits 2 and names it');
+  eq(out.some((l) => /across 1 guide\(s\) read/.test(l)) && out.some((l) => /^1 guide\(s\) could not be read/.test(l)), 'the sweep counts the guides it read apart from the refused ones');
+  eq(sweep({ list: () => [], read: () => '', log: () => {} }) === 2, 'a sweep that finds no guide exits 2');
+  eq(sweep({ list: () => ['A Reference.html'], read: (g) => docs[g], log: () => {} }) === 0, 'a sweep of clean guides exits 0');
+  eq(sweep({ list: () => ['D Reference.html'], read: () => `<a href=${ap}#gone${ap}></a><div id=s></div>`, log: () => {} }) === 1, 'a sweep with a defect exits 1');
   console.log(`all ${legs} selftests passed`);
   process.exit(0);
 }
