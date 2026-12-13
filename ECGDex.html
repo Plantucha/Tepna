@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f760e601e7fd" data-compute-hash="e2c9f7120e45">
+<html lang="en" data-manifest-hash="b8b529926589" data-compute-hash="71c80c294f46">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-PwdqtnmGg8HIe9RrQ92+shINduhZQ9eLMWUTY+JiUpE=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cHCUcFN2Ra5e6ZwDAmTvi8Azi+h6fx/7Tk3RUlSZzW0=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-imbXyWoc+UshUmJHZst46XQ3FKYV0392jAqXkjUOThw=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-N8LUEmu1AmB+LIwvXeDIIbGDgIwBZlG6nU4kZyz2xJI=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-bHwLLiNUEUFnjWhG46oUTLhHkZlw1Mr11y2cLekOJfw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wt2q0Fdx31Wkvlg7lIisQGKlnS/KBGFQ+8VEc+XbhOs=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.10.0</title>
@@ -8297,6 +8297,54 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive NN > 50 ms (Task Force 1996)' },
     pnn20: { label: 'pNN20', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN20 — % successive NN > 20 ms (Mietus 2002, Heart, doi:10.1136/heart.88.4.378)' },
     sdsd: { label: 'SDSD', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDSD — SD of successive NN differences, the spread SD1 is built from (Task Force 1996)' },
+    guzikIndex: {
+      label: 'Guzik index',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Heart-rate asymmetry — share of the NN Poincaré spread above the line of identity (Guzik 2006, Biomed Tech, doi:10.1515/BMT.2006.054)'
+    },
+    portaIndex: {
+      label: 'Porta index',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Heart-rate asymmetry — share of the off-line NN Poincaré points below the line of identity (Porta 2008, Am J Physiol Regul Integr Comp Physiol, doi:10.1152/ajpregu.00129.2008)'
+    },
+    symDyn0V: {
+      label: 'SymDyn 0V',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with no change, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn1V: {
+      label: 'SymDyn 1V',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with one change, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn2LV: {
+      label: 'SymDyn 2LV',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in the same direction, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn2UV: {
+      label: 'SymDyn 2UV',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in opposite directions, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
     qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
     hf: {
       label: 'HF power',
@@ -8563,6 +8611,18 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     pnn50: 'pnn50',
     pnn20: 'pnn20',
     sdsd: 'sdsd',
+    'guzik index': 'guzikIndex',
+    guzikindex: 'guzikIndex',
+    'porta index': 'portaIndex',
+    portaindex: 'portaIndex',
+    'symdyn 0v': 'symDyn0V',
+    symdyn0v: 'symDyn0V',
+    'symdyn 1v': 'symDyn1V',
+    symdyn1v: 'symDyn1V',
+    'symdyn 2lv': 'symDyn2LV',
+    symdyn2lv: 'symDyn2LV',
+    'symdyn 2uv': 'symDyn2UV',
+    symdyn2uv: 'symDyn2UV',
     'qtc (fridericia)': 'qtcFrid',
     'hf power': 'hf',
     'lf power': 'lf',
@@ -14156,6 +14216,76 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
   /* MET-8a — pNN20, the share of successive NN differences over 20 ms (Mietus et al. 2002, Heart,
      doi:10.1136/heart.88.4.378). The same pair population as `pnn50` above: `skip` removes a pair
      from the numerator AND the denominator, and `d === 0` (no pair measured) is null, never 0. */
+  /* MET-8c — heart-rate asymmetry over the `pnn50` pair population. A pair is one Poincaré point
+     (RR_n, RR_n+1). A point ON the line of identity has no direction, so it leaves both indices.
+     Guzik index: the share of the squared distance to the line held by the points above it, where
+     RR grows (Guzik et al. 2006, Biomed Tech, doi:10.1515/BMT.2006.054). Porta index: the share of
+     the off-line points below it, where RR shrinks (Porta et al. 2008, Am J Physiol Regul Integr Comp
+     Physiol, doi:10.1152/ajpregu.00129.2008). Both are 50 % on a symmetric record. A pair across a
+     removed member is skipped, as in `pnn50`. With no off-line point both are null, never 50. */
+  const HRA_NO_OFFLINE_REASON = 'no successive pair differs, so no point lies off the line of identity';
+  const hraIndices = (a, skip) => {
+    let up = 0,
+      down = 0,
+      dAbove = 0,
+      dAll = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (skip && skip[i]) continue;
+      const d = a[i] - a[i - 1];
+      if (d === 0) continue;
+      const d2 = (d * d) / 2; // squared distance of the point to the line of identity
+      dAll += d2;
+      if (d > 0) {
+        up++;
+        dAbove += d2;
+      } else down++;
+    }
+    const m = up + down;
+    if (!m) return { guzik: null, porta: null, offLine: 0 };
+    return { guzik: +((dAbove / dAll) * 100).toFixed(1), porta: +((down / m) * 100).toFixed(1), offLine: m };
+  };
+  /* MET-8c — symbolic dynamics (Porta et al. 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324).
+     The window is quantised into SYMDYN_LEVELS equal bins over its own min to max. Each word of three
+     successive symbols falls into one family: 0V (no change), 1V (one change), 2LV (two changes in
+     the same direction) or 2UV (two changes in opposite directions). Each figure is the family's share
+     of all words. A word across a removed member is skipped, so `skip[i]` drops the word that ends at i
+     or at i + 1. A window with no range, or with no whole word, is null with its reason, never 0. */
+  const SYMDYN_LEVELS = 6;
+  const SYMDYN_SHORT_REASON = 'fewer than 3 intervals in the analysed window, so no 3-beat word exists';
+  const SYMDYN_FLAT_REASON = 'every interval in the analysed window is equal, so the 6-level quantisation has no range';
+  const SYMDYN_SPLIT_REASON = 'no 3-beat word lies inside one unbroken stretch between dropouts';
+  const symbolicDynamics = (a, skip) => {
+    const none = (reason) => ({ p0V: null, p1V: null, p2LV: null, p2UV: null, words: 0, reason });
+    const n = a.length;
+    if (n < 3) return none(SYMDYN_SHORT_REASON);
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < n; i++) {
+      if (a[i] < lo) lo = a[i];
+      if (a[i] > hi) hi = a[i];
+    }
+    if (!(hi > lo)) return none(SYMDYN_FLAT_REASON);
+    const w = (hi - lo) / SYMDYN_LEVELS;
+    const sym = (/** @type {number} */ v) => Math.min(SYMDYN_LEVELS - 1, Math.floor((v - lo) / w));
+    let c0 = 0,
+      c1 = 0,
+      cL = 0,
+      cU = 0;
+    for (let i = 2; i < n; i++) {
+      if (skip && (skip[i - 1] || skip[i])) continue;
+      const s1 = sym(a[i - 1]),
+        d1 = s1 - sym(a[i - 2]),
+        d2 = sym(a[i]) - s1;
+      if (!d1 && !d2) c0++;
+      else if (!d1 || !d2) c1++;
+      else if (d1 > 0 === d2 > 0) cL++;
+      else cU++;
+    }
+    const words = c0 + c1 + cL + cU;
+    if (!words) return none(SYMDYN_SPLIT_REASON);
+    const pct = (/** @type {number} */ c) => +((c / words) * 100).toFixed(1);
+    return { p0V: pct(c0), p1V: pct(c1), p2LV: pct(cL), p2UV: pct(cU), words, reason: null };
+  };
   const pnn20 = (a, skip) => {
     let n = 0,
       d = 0;
@@ -18147,7 +18277,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       sdnn = /** @type {number} */ (std(_base)), // _base holds >= 2 values: N >= 12 above, and the gap-free set only replaces nn when it has >= 2
       rm = rmssd(nn, _gapPair),
       pn = pnn50(nn, _gapPair),
-      pn20 = pnn20(nn, _gapPair);
+      pn20 = pnn20(nn, _gapPair),
+      hra = hraIndices(nn, _gapPair);
     const hr = +(60000 / meanRR).toFixed(1);
     // Duration = ACTIVE (beat-covered) time, not raw span. Stray beats detected in
     // noise hours after the strap comes off must NOT inflate duration or the tier.
@@ -18511,6 +18642,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const dfa1 = dfaAlpha1(repSeg, repSplice);
     const dfa2 = dfaAlpha2(repSeg, repSplice);
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
+    // MET-8c — symbolic dynamics reads the same window and the same splice mask as SampEn.
+    const symDyn = symbolicDynamics(repSeg, repSplice);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
        then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
@@ -18972,6 +19105,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       sd2: _zs(sd2v),
       sdsd: _zs(sdsdv),
       sd2Base: _zs(sd2v) == null ? null : sd2Base,
+      guzikIndex: _zs(hra.guzik),
+      portaIndex: _zs(hra.porta),
+      hraOffLine: _zs(hra.offLine),
+      hraReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : hra.offLine ? null : HRA_NO_OFFLINE_REASON,
       /* `sd1v / (sd2v || 1)` is the same fabrication as `hfnu` below: with sd2v null the `|| 1`
          substitutes a denominator that was never measured, and `null / 1` is 0 in JS — so a
          refusal would have surfaced as a ratio of exactly 0.000. Both derived metrics refuse
@@ -19034,6 +19171,13 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       dfa2Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa2Reason,
       sampenReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : sampenReason,
       repLongestRun: repSeg.length ? _repLongest : null,
+      symDyn0V: _zs(symDyn.p0V),
+      symDyn1V: _zs(symDyn.p1V),
+      symDyn2LV: _zs(symDyn.p2LV),
+      symDyn2UV: _zs(symDyn.p2UV),
+      symDynWords: _zs(symDyn.words),
+      symDynReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : symDyn.reason,
+      symDynWindow: repIdx != null ? 'representative-5min' : 'whole-record',
       triIdx: _iv(triIdx),
       tinn: _iv(tinnMs),
       dc: _zs(dc),
@@ -20837,6 +20981,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           sd2: r.sd2,
           sdsd: r.sdsd ?? null,
           sd2Base: r.sd2Base ?? null,
+          guzikIndex: r.guzikIndex ?? null,
+          portaIndex: r.portaIndex ?? null,
+          ...(r.guzikIndex == null && r.hraReason ? { hraReason: r.hraReason } : {}),
           sd1sd2: r.sd1sd2,
           ellipseArea: r.ellArea,
           representativeWindow: r.poincareRep,
@@ -20865,6 +21012,15 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           ...(r.dfa1 == null && r.dfa1Reason ? { dfaAlpha1Reason: r.dfa1Reason } : {}),
           ...(r.dfa2 == null && r.dfa2Reason ? { dfaAlpha2Reason: r.dfa2Reason } : {}),
           ...(r.sampen == null && r.sampenReason ? { sampleEntropyReason: r.sampenReason } : {}),
+          symbolicDynamics: {
+            symDyn0V: r.symDyn0V ?? null,
+            symDyn1V: r.symDyn1V ?? null,
+            symDyn2LV: r.symDyn2LV ?? null,
+            symDyn2UV: r.symDyn2UV ?? null,
+            words: r.symDynWords ?? null,
+            window: r.symDynWindow ?? null,
+            ...(r.symDyn0V == null && r.symDynReason ? { reason: r.symDynReason } : {})
+          },
           decelCapacity: r.dc,
           accelCapacity: r.ac,
           fragmentationPIP: r.pip,
@@ -21407,6 +21563,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        site changes. */
     pnn50,
     pnn20,
+    hraIndices,
+    symbolicDynamics,
     /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
        empty pair population. Both behaviours were reachable only through a full `analyze` run, which
        cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
@@ -32190,7 +32348,7 @@ self.onmessage = async (e) => {
 
   /* The table rows whose value `analyze` nulls under `hrvAbsentReason` (the whole-record statistics). */
   const HRV_ROWS = new Set(
-    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|TINN|DFA α1|DFA α2|SampEn|Decel cap|Accel cap|PIP'.split(
+    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|Guzik index|Porta index|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|TINN|DFA α1|DFA α2|SampEn|SymDyn 0V|SymDyn 1V|SymDyn 2LV|SymDyn 2UV|Decel cap|Accel cap|PIP'.split(
       '|'
     )
   );
@@ -32347,6 +32505,22 @@ self.onmessage = async (e) => {
       ['Max RR', r.maxRR, 'ms', '—', 'neutral', 'Longest (post-clean)'],
       ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short axis'],
       ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
+      [
+        'Guzik index',
+        r.guzikIndex == null ? '—' : r.guzikIndex,
+        '%',
+        '—',
+        'neutral',
+        r.guzikIndex == null ? r.hraReason || 'Heart-rate asymmetry' : 'Share of the Poincaré spread from rising RR (50 % = symmetric)'
+      ],
+      [
+        'Porta index',
+        r.portaIndex == null ? '—' : r.portaIndex,
+        '%',
+        '—',
+        'neutral',
+        r.portaIndex == null ? r.hraReason || 'Heart-rate asymmetry' : 'Share of the off-line points with falling RR (50 % = symmetric)'
+      ],
       ['SD1/SD2', r.sd1sd2, 'ratio', '0.25–0.5', 'neutral', 'Short vs long balance'],
       ['Ellipse area', r.ellArea, 'ms²', '—', 'neutral', 'π·SD1·SD2'],
       /* ∅ S2 — the band rows read `bandsAbsentReason` the way the resp-rate row above reads its own.
@@ -32390,6 +32564,10 @@ self.onmessage = async (e) => {
         r.sampen == null ? 'neutral' : r.sampen >= 1.0 ? 'ok' : r.sampen >= 0.6 ? 'warn' : 'bad',
         r.sampen == null ? r.sampenReason || 'Sample entropy (m=2)' : 'Sample entropy (m=2)'
       ],
+      ['SymDyn 0V', r.symDyn0V == null ? '—' : r.symDyn0V, '%', '—', 'neutral', r.symDyn0V == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words with no change (Porta 2001)'],
+      ['SymDyn 1V', r.symDyn1V == null ? '—' : r.symDyn1V, '%', '—', 'neutral', r.symDyn1V == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words with one change'],
+      ['SymDyn 2LV', r.symDyn2LV == null ? '—' : r.symDyn2LV, '%', '—', 'neutral', r.symDyn2LV == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words, two changes the same way'],
+      ['SymDyn 2UV', r.symDyn2UV == null ? '—' : r.symDyn2UV, '%', '—', 'neutral', r.symDyn2UV == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words, two changes opposite ways'],
       ['Decel cap', r.dc == null ? '—' : r.dc, 'ms', '>4.5', r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA vagal (mortality marker)'],
       ['Accel cap', r.ac == null ? '—' : r.ac, 'ms', '<−4.5', 'neutral', 'PRSA sympathetic'],
       ['PIP', r.pip == null ? '—' : r.pip, '%', '<55', r.pip == null ? 'neutral' : r.pip < 55 ? 'ok' : r.pip < 69 ? 'warn' : 'bad', 'Fragmentation: % inflection pts'],
