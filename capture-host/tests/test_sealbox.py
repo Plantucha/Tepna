@@ -8,6 +8,7 @@ of the contract."""
 import datetime as dt
 import hashlib
 import json
+import logging
 import os
 import stat
 
@@ -769,3 +770,49 @@ def test_the_sealed_files_digest_streams_and_matches_a_one_shot_hash(tmp_path):
     empty = tmp_path / "empty.tepna"
     empty.write_bytes(b"")
     assert sealbox._sha256_file(str(empty)) == hashlib.sha256(b"").hexdigest()
+
+
+def test_the_first_run_store_is_a_private_dir_and_an_exact_indented_record(tmp_path, caplog):
+    kd = tmp_path / "keys"
+    old = os.umask(0o022)
+    try:
+        with caplog.at_level(logging.INFO, logger="tepna.sealbox"):
+            store, created = sealbox.load_or_create_card_store(str(kd))
+    finally:
+        os.umask(old)
+    path = kd / sealbox.CARD_STORE_NAME
+    assert created and stat.S_IMODE(os.stat(kd).st_mode) == 0o700
+    assert set(store) == {"keyId", "keys", "createdAt", "rotatedAt"} and store["rotatedAt"] == []
+    assert path.read_text(encoding="utf-8") == json.dumps(store, indent=1)
+    assert f"seal: generated card key 1 at {path}" in [r.getMessage() for r in caplog.records]
+
+
+def test_the_first_signing_key_logs_its_path_and_fingerprint(tmp_path, caplog):
+    kd = str(tmp_path / "keys")
+    with caplog.at_level(logging.INFO, logger="tepna.sealbox"):
+        key, created = sealbox.load_or_create_signing_key(kd)
+    fp = F.fingerprint(seal.public_raw(key))
+    want = f"seal: generated the box signing key at {os.path.join(kd, sealbox.SIGNING_NAME)} (fingerprint {fp})"
+    assert created and want in [r.getMessage() for r in caplog.records]
+
+
+def test_a_second_rotation_keeps_the_first_rotation_stamp(tmp_path, caplog):
+    kd = str(tmp_path / "keys")
+    store, _ = sealbox.load_or_create_card_store(kd)
+    once = sealbox.rotate_card(kd, store)
+    with caplog.at_level(logging.WARNING, logger="tepna.sealbox"):
+        twice = sealbox.rotate_card(kd, once)
+    assert len(once["rotatedAt"]) == 1 and twice["rotatedAt"][:1] == once["rotatedAt"]
+    assert len(twice["rotatedAt"]) == 2 and twice["keyId"] == 3
+    with open(os.path.join(kd, sealbox.CARD_STORE_NAME), encoding="utf-8") as fh:
+        assert fh.read() == json.dumps(twice, indent=1)
+    want = "seal: card ROTATED to keyId 3 \u2014 nights sealed from now on need the new card"
+    assert want in [r.getMessage() for r in caplog.records]
+
+
+def test_a_store_that_is_not_utf8_is_refused_as_malformed(tmp_path):
+    kd = tmp_path / "keys"
+    kd.mkdir()
+    (kd / sealbox.CARD_STORE_NAME).write_bytes(b'{"keyId": 1, "keys": {"1": "\xff"}}')
+    with pytest.raises(sealbox.SealBoxError, match="unreadable or malformed"):
+        sealbox.load_or_create_card_store(str(kd))

@@ -110,7 +110,8 @@ def load_or_create_card_store(key_dir: str, rng=os.urandom) -> tuple[dict, bool]
     path = os.path.join(key_dir, CARD_STORE_NAME)
     if os.path.exists(path):
         try:
-            with open(path, encoding="utf-8") as fh:
+            # Bytes in, so the codec is the JSON one (UTF-8), never the locale default.
+            with open(path, "rb") as fh:
                 store = json.load(fh)
             kid = int(store["keyId"])
             key = bytes.fromhex(store["keys"][str(kid)])
@@ -129,7 +130,7 @@ def load_or_create_card_store(key_dir: str, rng=os.urandom) -> tuple[dict, bool]
         )
     os.makedirs(key_dir, mode=0o700, exist_ok=True)
     store = {"keyId": 1, "keys": {"1": rng(F.CARD_KEY_BYTES).hex()}, "createdAt": _utc_now_iso(), "rotatedAt": []}
-    _write_private_0600(path, json.dumps(store, indent=1).encode("utf-8"))
+    _write_private_0600(path, json.dumps(store, indent=1).encode())
     log.info("seal: generated card key 1 at %s", path)
     return store, True
 
@@ -157,7 +158,7 @@ def rotate_card(key_dir: str, store: dict, rng=os.urandom) -> dict:
     # The write goes to a temp name and `os.replace` swaps it in, so a failed write keeps the old store.
     # An unlink before the write left no store at all on an OSError (Shrike report 844 F2).
     path = os.path.join(key_dir, CARD_STORE_NAME)
-    _write_private_0600(path, json.dumps(store, indent=1).encode("utf-8"))
+    _write_private_0600(path, json.dumps(store, indent=1).encode())
     log.warning("seal: card ROTATED to keyId %d — nights sealed from now on need the new card", kid)
     return store
 

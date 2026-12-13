@@ -337,7 +337,7 @@ def test_a_seal_gone_after_the_reader_reads_unreadable(tmp_path, monkeypatch):
 
     monkeypatch.setattr(unseal, "verdict", then_remove)
     e = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
-    assert e["state"] == "unreadable" and e["how"] is None and e["reason"]
+    assert e["state"] == "unreadable" and e["how"] is None and os.path.basename(sp) in e["reason"]
 
 
 def test_a_refusal_that_names_a_new_entry_has_moved():
@@ -638,3 +638,16 @@ def test_audit_one_names_the_same_fields_on_every_path_it_can_return(tmp_path, m
     monkeypatch.setattr(unseal, "verdict", lambda *a, **k: {"status": "FAIL", "reason": "oxum: a: b"})
     bad = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
     assert set(bad) == rest and bad["how"] == "unseal" and bad["kind"] == "oxum"
+
+
+def test_an_archive_copy_of_a_recordless_outbox_seal_is_still_referenced(tmp_path):
+    """The outbox holds the name with no write-time record, so the copy has no hash to match. It goes
+    through the reader, and the outbox seal of that name still makes it referenced, never `unreferenced`."""
+    cfg, sp = _box(tmp_path)
+    os.unlink(sp + ".verdict.json")
+    arch = tmp_path / "nas"
+    arch.mkdir()
+    cp = str(arch / os.path.basename(sp))
+    shutil.copy(sp, cp)
+    states, why = SA.audit(os.path.dirname(sp), [str(arch)], key_dir=os.path.join(cfg["root"], "keys"))
+    assert why is None and states[cp]["state"] == "verified" and states[cp]["how"] == "unseal"
