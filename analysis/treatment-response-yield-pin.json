@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "bbba1d9777bc"
+      "pulsedex-dsp.js": "0d481f2d5e9e"
     }
   },
   "yield": {
@@ -802,11 +802,18 @@
       "old": "11e4f4ede09d",
       "new": "bbba1d9777bc",
       "reason": "MET-8b: pulsedex-dsp.js adds dfaAlpha2 and tinn on _bare, and DFA α1 moves into a shared scaling helper with its value unchanged. pdComputeResult does not call either new helper. THE COUNTS DID NOT CHANGE: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat of 900 / 900 candidates, target FILLED, which is the yield this pin already held."
+    },
+    {
+      "date": "2026-12-13",
+      "file": "pulsedex-dsp.js",
+      "old": "bbba1d9777bc",
+      "new": "0d481f2d5e9e",
+      "reason": "MET-8c: pdComputeResult adds guzikIndex, portaIndex, hraOffLine and hraReason as new result keys and new export fields. No detector output that the cohort reads changes. THE COUNTS DID NOT CHANGE: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat, target FILLED, which is the yield this pin already held."
     }
   ],
-  "measuredAt": "2026-12-13T01:04:03.465Z",
+  "measuredAt": "2026-12-13T02:56:21.456Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "2e4e6b39f"
+    "commit": "01d0b899f"
   }
 }
