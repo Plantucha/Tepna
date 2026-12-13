@@ -189,8 +189,28 @@ function saveScoreCache(code, records, path) {
    case that key cannot see. A cache written by different code is not partially valid — every row in
    it was produced by that code — so a fingerprint mismatch discards the WHOLE file rather than
    trying to salvage rows, which is the honest read of what changed. */
-export function cacheUsable(entry, srcBytes, cacheCode, code) {
-  return !!entry && entry.srcBytes === srcBytes && cacheCode != null && cacheCode === code;
+/* Shrike report 809 F1: the row is a function of the EDF AND the annotation, and the key covered only
+   the EDF size and the code. A corrected annotation, or a second annotation tree over the same EDFs,
+   came back as the old row. `annKey` is a hash of the annotation bytes; an entry without one, or with
+   another, is a miss. */
+export function cacheUsable(entry, srcBytes, cacheCode, code, annKey) {
+  return !!entry && entry.srcBytes === srcBytes && cacheCode != null && cacheCode === code && annKey != null && entry.annKey === annKey;
+}
+
+/* The annotation key: sha256 of the XML bytes, 16 hex. An unreadable file has no key, so no reuse. */
+export function annKeyOf(xmlPath) {
+  try {
+    return createHash('sha256').update(readFileSync(xmlPath)).digest('hex').slice(0, 16);
+  } catch {
+    return null;
+  }
+}
+
+/* Shrike report 809 F2: this scorer declares no CRITERION and no verdict(), so the pool's object reads
+   UNKNOWN. The CLI printed the slope band word as if it were a decision. It now says it is a band
+   word and not a verdict status. */
+export function slopeBandLine(slopeVerdict) {
+  return 'band ' + slopeVerdict + ' (a band word, not a verdict: this scorer declares no CRITERION, so its verdict object reads UNKNOWN)';
 }
 
 export function makeRealm() {
@@ -708,8 +728,20 @@ function selftest() {
   const _fpC2 = codeFingerprint(() => 'x');
   A('…and is stable for identical source', _fpC1 === _fpC2, _fpC1 + ' vs ' + _fpC2);
   A('the real realm fingerprints to 12 hex chars', /^[0-9a-f]{12}$/.test(codeFingerprint()), codeFingerprint());
-  const _e = { id: 'r1', srcBytes: 100, row: { id: 'r1' } };
-  A('cacheUsable: same bytes AND same code → reuse', cacheUsable(_e, 100, 'aaa', 'aaa') === true);
+  const _e = { id: 'r1', srcBytes: 100, annKey: 'k1', row: { id: 'r1' } };
+  A('cacheUsable: same bytes AND same code → reuse', cacheUsable(_e, 100, 'aaa', 'aaa', 'k1') === true);
+  /* Shrike report 809 F1 */
+  A('cacheUsable: a changed annotation → refuse, even on identical EDF and code (809 F1)', cacheUsable(_e, 100, 'aaa', 'aaa', 'k2') === false);
+  A('cacheUsable: an entry with no annotation key is never reused', cacheUsable({ id: 'r1', srcBytes: 100, row: {} }, 100, 'aaa', 'aaa', 'k1') === false);
+  A('cacheUsable: an unreadable annotation is never a hit', cacheUsable(_e, 100, 'aaa', 'aaa', null) === false);
+  A('cacheUsable: a null key never matches a null key', cacheUsable({ ..._e, annKey: null }, 100, 'aaa', 'aaa', null) === false);
+  A('annKeyOf: an absent file has no key', annKeyOf('/nonexistent/x-nsrr.xml') === null);
+  A(
+    'annKeyOf: two different files give two keys',
+    annKeyOf(fileURLToPath(import.meta.url)) !== annKeyOf(join(dirname(fileURLToPath(import.meta.url)), 'argv-guard.mjs')) && /^[0-9a-f]{16}$/.test(annKeyOf(fileURLToPath(import.meta.url)))
+  );
+  /* Shrike report 809 F2 */
+  A('slopeBandLine: the band word says it is not a verdict (809 F2)', /^band NO GRADIENT \(a band word, not a verdict/.test(slopeBandLine('NO GRADIENT')));
   A('cacheUsable: DIFFERENT code → refuse, even on identical bytes', cacheUsable(_e, 100, 'aaa', 'bbb') === false);
   A('cacheUsable: different bytes → refuse (a replaced or still-arriving EDF)', cacheUsable(_e, 101, 'aaa', 'aaa') === false);
   A('cacheUsable: a cache with NO recorded code is never reused', cacheUsable(_e, 100, null, 'aaa') === false);
@@ -745,7 +777,8 @@ function _entries(recs, rows, byId) {
     } catch {
       srcBytes = (byId.get(r.id) || {}).srcBytes ?? null;
     }
-    if (srcBytes != null) out.push({ id: r.id, srcBytes, row: rows[i] });
+    const annKey = annKeyOf(r.xml);
+    if (srcBytes != null && annKey != null) out.push({ id: r.id, srcBytes, annKey, row: rows[i] });
   }
   return out;
 }
@@ -813,7 +846,7 @@ function main(argv) {
       srcBytes = null; // unreadable now — fall through and let scoreRecord report the real error
     }
     const hit = useCache && srcBytes != null ? byId.get(r.id) : null;
-    if (cacheUsable(hit, srcBytes, prev.code, code)) {
+    if (cacheUsable(hit, srcBytes, prev.code, code, hit ? annKeyOf(r.xml) : null)) {
       rows.push(hit.row);
       reused++;
     } else {
@@ -881,7 +914,7 @@ function main(argv) {
     '  Severity gradient  slope ' +
       paint(sum.slope == null ? '—' : sum.slope.toFixed(4), okc(sum.slope, BANDS.slopeAbs)) +
       '   → ' +
-      paint(sum.slopeVerdict, sum.slopeVerdict === 'NO GRADIENT' ? C.g : C.r)
+      paint(slopeBandLine(sum.slopeVerdict), sum.slopeVerdict === 'NO GRADIENT' ? C.g : C.r)
   );
   console.log(
     '  Severity class  exact ' +

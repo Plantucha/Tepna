@@ -64,17 +64,29 @@ export function median(v) {
 
 /* Null every row the device flagged. Returns a NEW array — the as-shipped arm must keep its own rows
    unmutated, or the two arms would share state and the comparison would measure nothing. */
-export function maskFlagged(rows, statData) {
+/* Shrike report 808 F1: the status index was the row index. The adapter reads `Math.floor(i * statFs)`
+   (nsrr-adapter.js), so at any status rate but 1 Hz the two read different seconds. `statFs` is the
+   status channel's own rate, and 1 Hz is the SHHS1 shape.
+   Shrike report 808 S1: a second past the end of the status channel read as 0, which is "unflagged",
+   with no count. It now counts as `uncovered`, the adapter's own `uncoveredSec`, so the output can say
+   how much of the night no flag examined. */
+export function maskFlagged(rows, statData, statFs = 1) {
   let masked = 0,
-    inRangeFlagged = 0;
+    inRangeFlagged = 0,
+    uncovered = 0;
   const out = rows.map((r, i) => {
-    const st = statData && i < statData.length ? statData[i] : 0;
+    const si = Math.floor(i * statFs);
+    if (!statData || si >= statData.length) {
+      uncovered++;
+      return r;
+    }
+    const st = statData[si];
     if (st === 0 || !(st > 0)) return r;
     if (r.spo2 != null) inRangeFlagged++;
     masked++;
     return { ...r, spo2: null };
   });
-  return { rows: out, masked, inRangeFlagged };
+  return { rows: out, masked, inRangeFlagged, uncovered };
 }
 
 export function poolScoreRecord(ctx, rec) {
@@ -95,9 +107,17 @@ export function poolScoreRecord(ctx, rec) {
 
   /* Independent count of what the status channel flags, on fresh rows, BEFORE any DSP call — the
      figure the adapter's `oxStat` must reproduce, or one of the two is wrong. */
-  const m = maskFlagged(convA.rows, stat.data);
+  if (!(stat.fs > 0)) return { id: rec.id, err: 'OX stat channel states no rate' };
+  const m = maskFlagged(convA.rows, stat.data, stat.fs);
   const totalSamples = convA.rows.length;
-  const adapterAgrees = !!(convB && convB.oxStat && convB.oxStat.applied && convB.oxStat.flaggedSec === m.masked && convB.oxStat.inRangeFlaggedSec === m.inRangeFlagged);
+  const adapterAgrees = !!(
+    convB &&
+    convB.oxStat &&
+    convB.oxStat.applied &&
+    convB.oxStat.flaggedSec === m.masked &&
+    convB.oxStat.inRangeFlaggedSec === m.inRangeFlagged &&
+    convB.oxStat.uncoveredSec === m.uncovered
+  );
 
   const asShipped = ctx.OxyDex._bare.processNight(convA.rows); // consumes convA.rows
   const masked = ctx.OxyDex._bare.processNight(convB.rows); // consumes convB.rows
@@ -114,6 +134,7 @@ export function poolScoreRecord(ctx, rec) {
     flaggedInRange: m.inRangeFlagged,
     totalSamples,
     flaggedPct: totalSamples ? +((100 * m.masked) / totalSamples).toFixed(3) : null,
+    uncoveredSec: m.uncovered,
     adapterAgrees
   };
 }
@@ -122,11 +143,16 @@ export function liveStat(rows) {
   const all = (rows || []).filter((r) => r && !r.err);
   const p = all.filter((r) => r.delta != null);
   const d = p.map((r) => r.delta);
+  /* Shrike report 808 F2: this was 1.96 sd/sqrt(n), the interval of the MEAN, beside a MEDIAN. It is
+     now the median's standard error by the pool's estimator (`medianHalfWidth` in
+     nsrr-score-pool.mjs: 1.253 sigma/sqrt(n), sigma from the IQR). The pool is not imported: a pool
+     worker loads this scorer. A zero IQR refuses rather than claim infinite precision. */
   let hw = null;
   if (d.length >= 5) {
-    const mu = d.reduce((a, b) => a + b, 0) / d.length;
-    const sd = Math.sqrt(d.reduce((a, b) => a + (b - mu) * (b - mu), 0) / (d.length - 1));
-    hw = +((1.96 * sd) / Math.sqrt(d.length)).toFixed(4);
+    const v = d.slice().sort((a, b) => a - b);
+    const q = (f) => v[Math.min(v.length - 1, Math.floor(f * v.length))];
+    const sigma = (q(0.75) - q(0.25)) / 1.349;
+    hw = sigma > 0 ? +((1.253 * sigma) / Math.sqrt(v.length)).toFixed(4) : null;
   }
   const det = [];
   if (p.length) {
@@ -135,6 +161,12 @@ export function liveStat(rows) {
     det.push('records whose ODI-4 moves >= 0.1/h: ' + moved + '/' + p.length);
     det.push('device-flagged samples: median ' + median(p.map((r) => r.flaggedPct)) + '% of the night; in-range (accepted today) median ' + median(p.map((r) => r.flaggedInRange)));
   }
+  /* Shrike report 808 S1: the seconds past the status channel's end, which no flag examined */
+  const tail = p.filter((r) => r.uncoveredSec > 0);
+  if (p.length)
+    det.push('status channel ended early on ' + tail.length + '/' + p.length + ' record(s)' + (tail.length ? '; unexamined seconds median ' + median(tail.map((r) => r.uncoveredSec)) : ''));
+  const disagree = p.filter((r) => r.adapterAgrees === false).length;
+  if (p.length) det.push('adapter disagrees with the independent mask on ' + disagree + '/' + p.length + ' record(s)');
   const noStat = (rows || []).filter((r) => r && r.err === 'no OX stat channel').length;
   if (noStat) det.push(noStat + ' record(s) carry no OX stat channel at all');
   return { label: 'median ODI-4 change when device-flagged samples are nulled, events/h', value: median(d), halfWidth: hw, n: d.length, detail: det };
@@ -227,11 +259,33 @@ function selftest() {
   A('maskFlagged: does NOT mutate the caller’s rows — the two arms must not share state', rows[1].spo2 === 74);
   A('maskFlagged: an all-clean night masks nothing', maskFlagged(rows, [0, 0, 0, 0]).masked === 0);
   A('maskFlagged: an absent stat channel masks nothing rather than everything', maskFlagged(rows, null).masked === 0);
+  /* Shrike report 808 S1 and F1 */
+  const short = maskFlagged(rows, [0, 1]);
+  A('maskFlagged: seconds past the status end are COUNTED as uncovered (808 S1)', short.uncovered === 2 && short.masked === 1, JSON.stringify([short.uncovered, short.masked]));
+  A('maskFlagged: CONTROL · a full status channel leaves nothing uncovered', r.uncovered === 0);
+  const twoHz = maskFlagged(rows, [0, 0, 1, 0, 0, 0, 0, 0], 2);
+  A(
+    'maskFlagged: a 2 Hz status channel reads sample floor(i * fs) (808 F1)',
+    twoHz.masked === 1 && twoHz.rows[1].spo2 === null && twoHz.uncovered === 0,
+    JSON.stringify([twoHz.masked, twoHz.uncovered])
+  );
 
   const mk = (a, b, pct) => ({ odi4Shipped: a, odi4Masked: b, delta: +(b - a).toFixed(3), flaggedPct: pct, flaggedInRange: 5 });
   const st = liveStat([mk(10, 8, 2), mk(12, 9, 2), mk(14, 11, 2), mk(11, 9, 2), mk(13, 10, 2)]);
   A('liveStat: negative when masking REMOVES events', st.value < 0);
   A('liveStat: publishes a half-width once n>=5', st.halfWidth != null);
+  /* Shrike report 808 F2: one large change among small ones. The mean interval read about 18. */
+  const sk = liveStat([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 100].map((g) => mk(10, 10 + g, 1)));
+  A('liveStat: the half-width belongs to the median, not the mean (808 F2)', sk.value === 0 && sk.halfWidth > 0 && sk.halfWidth < 1, String(sk.halfWidth));
+  const tl = liveStat([
+    { ...mk(10, 9, 1), uncoveredSec: 30 },
+    { ...mk(10, 9, 1), uncoveredSec: 0 }
+  ]);
+  A(
+    'liveStat: names the records whose status channel ended early (808 S1)',
+    tl.detail.some((x) => /ended early on 1\/2 .*median 30/.test(x)),
+    JSON.stringify(tl.detail)
+  );
   A('liveStat: positive when masking ADDS events (the statistic has a sign)', liveStat([mk(8, 10, 2), mk(9, 12, 2), mk(11, 14, 2), mk(9, 11, 2), mk(10, 13, 2)]).value > 0);
   A('liveStat: exactly zero when the flag changes nothing', liveStat([mk(10, 10, 0), mk(12, 12, 0), mk(9, 9, 0), mk(8, 8, 0), mk(7, 7, 0)]).value === 0);
   A(

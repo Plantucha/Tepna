@@ -205,6 +205,29 @@ export function foldPopulation(rows, planned) {
    had carried `n` on every candidate since it was written. A count that is absent reads `null` here,
    never 0 — a fold that scored no record and a fold nobody counted are different facts.
    Shrike report 404 A2. */
+/* The four skip counts of one held side, or null when the row carried none — never four zeros. */
+export function excludedOf(x) {
+  if (!x || typeof x !== 'object') return null;
+  const keys = ['errored', 'noTst', 'noSpo2', 'noReferenceEvent'];
+  if (!keys.every((k) => Number.isInteger(x[k]) && x[k] >= 0)) return null;
+  return Object.fromEntries(keys.map((k) => [k, x[k]]));
+}
+
+/* Sum the held populations over the scored folds. Null when any fold carried no counts: a partial
+   sum would read as the whole held set. */
+export function heldPopulation(rows) {
+  const t = { folds: 0, offered: 0, scored: 0, errored: 0, noTst: 0, noSpo2: 0, noReferenceEvent: 0 };
+  for (const r of rows) {
+    const x = excludedOf(r && r.heldExcluded);
+    if (!x || !Number.isInteger(r.heldOffered) || !Number.isInteger(r.heldFunctionN)) return null;
+    t.folds++;
+    t.offered += r.heldOffered;
+    t.scored += r.heldFunctionN;
+    for (const k of Object.keys(x)) t[k] += x[k];
+  }
+  return t.folds ? t : null;
+}
+
 export function perFoldRow(r) {
   const num = (v) => (Number.isFinite(v) ? v : null);
   const b2 = (r && r.best) || {};
@@ -214,6 +237,8 @@ export function perFoldRow(r) {
     heldFunctionN: num(r && r.heldFunctionN),
     heldConstantN: num(r && r.heldConstantN),
     heldShippedN: num(r && r.heldShippedN),
+    heldOffered: num(r && r.heldOffered),
+    heldExcluded: excludedOf(r && r.heldExcluded),
     covRefused: Array.isArray(r && r.covRefused) ? r.covRefused : null,
     cov: b2.cov == null ? null : b2.cov,
     a: num(b2.a),
@@ -702,6 +727,10 @@ export const REFERENCE_DEPTH = 4; // the clinical ODI-4 variant; the target the 
    The detector's threshold varies; the reference does not. Records are the SAME set at every point. */
 /* ── one evaluation ───────────────────────────────────────────────────────────────────────────
    The detector's threshold varies; the reference does not. Records are the SAME set at every point. */
+/* Shrike report 895 F1. The objective named a per-night depth match that the code removed; the
+   reference is pinned at REFERENCE_DEPTH on every night. */
+export const OBJECTIVE = 'median |computed − expert| events/h, expert PINNED at ODI-4 (REFERENCE_DEPTH) on every night';
+
 export function evalPoint(ctx, recs, params, std, blFor, refDepth) {
   const ref = refDepth == null ? REFERENCE_DEPTH : refDepth;
   const c = clampCheck({ minSec: params.minSec, WIN: params.WIN, pct: params.pct, dropPct: params.a });
@@ -723,11 +752,29 @@ export function evalPoint(ctx, recs, params, std, blFor, refDepth) {
   const stdv = std || { centre: 0, scale: 1 };
   const pairs = [];
   const drops = [];
+  /* ∅ Shrike report 895 S2. Each skip below was a bare `continue`, so the offered count of a fold
+     reached no surface. A night with no expert event at the reference depth left both sides of
+     every fold uncounted. The causes are disjoint, first match wins, and they sum with n to offered. */
+  const excluded = { errored: 0, noTst: 0, noSpo2: 0, noReferenceEvent: 0 };
   for (const r of recs) {
-    if (r.err || !r.tstHours || !r.spo2) continue;
+    if (r.err) {
+      excluded.errored++;
+      continue;
+    }
+    if (!r.tstHours) {
+      excluded.noTst++;
+      continue;
+    }
+    if (!r.spo2) {
+      excluded.noSpo2++;
+      continue;
+    }
     /* the record set is decided by the FIXED reference, so no parameter choice can shrink it */
     const want = r.depths.filter((d) => d >= ref).length / r.tstHours;
-    if (!(want > 0)) continue;
+    if (!(want > 0)) {
+      excluded.noReferenceEvent++;
+      continue;
+    }
     const drop = effectiveDrop(params, r, stdv);
     drops.push(drop);
     const ev = ctx.__detect(
@@ -738,7 +785,7 @@ export function evalPoint(ctx, recs, params, std, blFor, refDepth) {
   }
   const m = medianAbsDiff(pairs);
   drops.sort((x, y) => x - y);
-  return { ok: true, ...m, pairs, dropRange: drops.length ? [drops[0], drops[drops.length - 1]] : null };
+  return { ok: true, ...m, offered: recs.length, excluded, pairs, dropRange: drops.length ? [drops[0], drops[drops.length - 1]] : null };
 }
 
 /* Render the fitted model as something a reader can apply by hand — the point of returning a function
@@ -867,10 +914,26 @@ function selftest() {
     const strict = evalPoint(ctxD, [recD], { a: 6, b: 0, cov: 'none', minSec: 30, WIN: 300, pct: 90 }, null, blD);
     A('degeneracy: the record set does NOT shrink when the threshold rises', loose.n === strict.n, loose.n + ' → ' + strict.n);
     A('degeneracy: a threshold that detects nothing scores WORSE, not better', strict.score >= loose.score, 'loose ' + loose.score + ' vs strict ' + strict.score);
+    /* 895 S2: one record per skip cause beside the scored one; each lands in its own count. */
+    const mix = [
+      recD,
+      { id: 'e', err: 'x' },
+      { id: 't', spo2: flatD, tstHours: 0, depths: [6] },
+      { id: 'p', spo2: null, tstHours: 1, depths: [6] },
+      { id: 'z', spo2: flatD, tstHours: 1, depths: [3, 2] }
+    ];
+    const mixed = evalPoint(ctxD, mix, { a: 4, b: 0, cov: 'none', minSec: 10, WIN: 300, pct: 90 }, null, blD);
+    const ex = mixed.excluded || {};
+    A(
+      '895 S2: evalPoint names offered 5, scored 1, and one record per skip cause',
+      mixed.offered === 5 && mixed.n === 1 && ex.errored === 1 && ex.noTst === 1 && ex.noSpo2 === 1 && ex.noReferenceEvent === 1,
+      JSON.stringify({ o: mixed.offered, n: mixed.n, ex })
+    );
   } catch (e) {
     A('degeneracy regression runs', false, String((e && e.message) || e));
   }
   A('reference: pinned at the clinical ODI-4 depth', REFERENCE_DEPTH === 4);
+  A('895 F1: the objective states the pinned ODI-4 reference, not a per-night depth', /PINNED at ODI-4/.test(OBJECTIVE) && !/per-night depth/.test(OBJECTIVE), OBJECTIVE);
 
   /* ∅ 404 A1 — a covariate model with no standardiser refuses, and the constant keeps scoring. */
   (function () {
@@ -913,6 +976,22 @@ function selftest() {
     A('404 A2: an uncounted population is null, never 0', bare.n === null && bare.heldFunctionN === null, JSON.stringify([bare.n, bare.heldFunctionN]));
     A('404 A2: a legal zero survives the projection', perFoldRow({ fold: 0, n: 0, best: {} }).n === 0);
     A('404 A2: an absent row is null throughout, and does not throw', perFoldRow(null).fold === null);
+    const ex1 = { errored: 1, noTst: 0, noSpo2: 0, noReferenceEvent: 3 };
+    const r1 = perFoldRow({ fold: 0, heldOffered: 20, heldFunctionN: 16, heldExcluded: ex1, best: {} });
+    A('895 S2: the row carries the held offered count and its skip causes', r1.heldOffered === 20 && r1.heldExcluded && r1.heldExcluded.noReferenceEvent === 3, JSON.stringify(r1));
+    A('895 S2: a row with no skip counts reads null, never four zeros', bare.heldExcluded === null && bare.heldOffered === null);
+    A('895 S2: a partial skip object reads null', excludedOf({ errored: 1 }) === null);
+    const hp2 = heldPopulation([
+      { heldOffered: 20, heldFunctionN: 16, heldExcluded: ex1 },
+      { heldOffered: 19, heldFunctionN: 18, heldExcluded: { errored: 0, noTst: 0, noSpo2: 0, noReferenceEvent: 1 } }
+    ]);
+    A(
+      '895 S2: heldPopulation sums offered 39, scored 34, and 4 with no expert event over 2 folds',
+      hp2 && hp2.folds === 2 && hp2.offered === 39 && hp2.scored === 34 && hp2.noReferenceEvent === 4 && hp2.errored === 1,
+      JSON.stringify(hp2)
+    );
+    A('895 S2: one fold with no counts makes the held population unknown, not partial', heldPopulation([{ heldOffered: 20, heldFunctionN: 16, heldExcluded: ex1 }, { heldOffered: 19 }]) === null);
+    A('895 S2: no fold gives null, never a zero population', heldPopulation([]) === null);
   })();
 
   /* ∅ 404 A3 — the fold population, over rows the real `runFold` shapes. */
@@ -1310,6 +1389,8 @@ function main(argv) {
       heldFunctionN: hw.n,
       heldConstantN: hc.n,
       heldShippedN: hd.n,
+      heldOffered: te.length,
+      heldExcluded: hw.excluded || null,
       heldFunction: hw.score,
       heldConstant: hc.score,
       heldShipped: hd.score,
@@ -1353,7 +1434,8 @@ function main(argv) {
        The object names both, and the refused folds by number and reason. */
     folds: foldPop,
     grid: gridName,
-    objective: 'median |computed − expert| events/h, expert filtered to the SAME per-night depth',
+    objective: OBJECTIVE,
+    heldPopulation: heldPopulation(results),
     materialGainEventsPerHour: MATERIAL_GAIN,
     cacheStats: blFor.stats(),
     heldDetectorAtShippedParams: med(results.map((r) => r.heldShipped)),
@@ -1377,11 +1459,20 @@ function main(argv) {
   console.log(paint(`  ${all.length} records · ${K}-fold planned, ${foldPop.scored} scored` + (foldPop.refused ? `, ${foldPop.refused} refused` : '') + ` · grid: ${gridName}`, C.d));
   console.log(paint('  objective: median |computed − expert| events/h · reference PINNED at ODI-4', C.d));
   console.log(paint('  ⚠️ this optimises detectDesatEvents, NOT the shipped ODI-4 (3.4x lower via processNight)', C.y));
-  console.log(paint('  the expert side moves WITH each night’s threshold; the standardiser is fitted per fold', C.d) + '\n');
-  const line = (lab, v, col) => console.log('  ' + lab.padEnd(32) + (v == null ? '—' : paint(v.toFixed(3), col)).padStart(10) + paint('  events/h', C.d));
-  line('detector @ shipped params', out.heldDetectorAtShippedParams, C.c);
-  line('best CONSTANT (nested null)', out.heldConstant, C.c);
-  line('best FUNCTION', out.heldFunction, medGain > 0 ? C.g : C.y);
+  console.log(paint('  the expert side stays at ODI-4 on every night; the standardiser is fitted per fold', C.d));
+  const hp = out.heldPopulation;
+  console.log(
+    paint(
+      hp
+        ? `  held side over ${hp.folds} fold(s): ${hp.offered} offered, ${hp.scored} scored · excluded ${hp.errored} errored · ${hp.noTst} no TST · ${hp.noSpo2} no SpO₂ · ${hp.noReferenceEvent} no expert event at ODI-4`
+        : '  held side: a fold carried no offered count, so the held population is unknown',
+      C.d
+    ) + '\n'
+  );
+  const line = (lab, v, col, k) => console.log('  ' + lab.padEnd(32) + (v == null ? '—' : paint(v.toFixed(3), col)).padStart(10) + paint(`  events/h · over ${k} of ${K} fold(s)`, C.d));
+  line('detector @ shipped params', out.heldDetectorAtShippedParams, C.c, out.heldDetectorAtShippedParamsOverFolds);
+  line('best CONSTANT (nested null)', out.heldConstant, C.c, out.heldConstantOverFolds);
+  line('best FUNCTION', out.heldFunction, medGain > 0 ? C.g : C.y, out.heldFunctionOverFolds);
   console.log('');
   console.log(
     '  ' +

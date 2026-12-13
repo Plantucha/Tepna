@@ -87,7 +87,17 @@ count_edf() {
   printf '%s' "${#f[@]}"
 }
 
-echo "ids in cohort: ${#ALL[@]}   already on disk: $(count_edf)   streams: $N"
+# ∅ Shrike report 807 S1. The sentinel counted FILE NAMES, so a truncated EDF left by a killed worker
+# closed the run as complete. Completeness is the header test above, applied to every cohort id.
+count_complete() {
+  local n=0 id
+  for id in "${ALL[@]}"; do
+    edf_complete "$EDFDIR/$id.edf" && n=$((n+1))
+  done
+  printf '%s' "$n"
+}
+
+echo "ids in cohort: ${#ALL[@]}   already on disk: $(count_edf) file(s), $(count_complete) complete   streams: $N"
 
 worker() {
   local k=$1 got=0 skip=0 fail=0 i=0 id
@@ -106,6 +116,8 @@ worker() {
     # ALL WORKERS EXITED / EXIT=0 at 5124 of 5136. All 12 fetched fine on a later retry, so they were
     # transient no-ops, not missing upstream — which is worse, because the gap looked permanent.
     # So success is defined by the ARTIFACT, never by the return code.
+    # Shrike report 807 F1: the token sits in the client's argv for one request. The client offers no
+    # other path: its prompt reads STDIN with noecho, which needs a terminal, and it reads no variable.
     "$NSRR" download "shhs/polysomnography/edfs/shhs1/$id.edf" --token="$(cat "$TOKEN_FILE")" >/dev/null 2>&1 || true
     if edf_complete "$EDFDIR/$id.edf"; then
       got=$((got+1))
@@ -127,12 +139,14 @@ wait
 # ⚠️ THE SENTINEL MUST REPORT THE CORPUS, NOT THE SCRIPT. "ALL WORKERS EXITED / EXIT=0" was true and
 # useless at 5124 of 5136: the workers had indeed exited. A completion marker that cannot distinguish
 # "finished" from "finished short" is the §4b failure — reporting success about something it never
-# examined. EXIT is now keyed on the file count matching the cohort.
-_have=$(count_edf); _want=${#ALL[@]}
-echo "ALL WORKERS EXITED  files=$_have/$_want" >> "$DEST/shard.log"
-if [ "$_have" -eq "$_want" ]; then
-  echo "EXIT=0" >> "$DEST/shard.log"
-else
-  echo "INCOMPLETE: $((_want - _have)) file(s) missing — re-run to retry them" >> "$DEST/shard.log"
-  echo "EXIT=1" >> "$DEST/shard.log"
+# examined. EXIT is keyed on the COMPLETE count matching the cohort (Shrike report 807 S1), and the
+# process status says the same as the log (807 S2): an incomplete run wrote EXIT=1 and returned 0.
+_files=$(count_edf); _have=$(count_complete); _want=${#ALL[@]}
+echo "ALL WORKERS EXITED  files=$_files complete=$_have/$_want" | tee -a "$DEST/shard.log"
+if [ "$_want" -gt 0 ] && [ "$_have" -eq "$_want" ]; then
+  echo "EXIT=0" | tee -a "$DEST/shard.log"
+  exit 0
 fi
+echo "INCOMPLETE: $((_want - _have)) of $_want file(s) absent or short — re-run to retry them" | tee -a "$DEST/shard.log"
+echo "EXIT=1" | tee -a "$DEST/shard.log"
+exit 1
