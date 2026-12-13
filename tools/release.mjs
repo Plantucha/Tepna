@@ -209,6 +209,13 @@ export function syncStamp(head, date) {
 /* The release paragraph the cut writes into README.md. Every clause is counted from the changesets
    the cut consumes, so none of it can go stale. typeCounts is [[label, n], …] in Keep-a-Changelog
    order with the zero counts dropped. */
+/* The citation file states the version AND the day of the release. The cut stamped the version only
+   until 2026-12-13, and the file read 2026-06-18 for a release of 2026-12-12. Each value is updated
+   in place. A file without the field gets none, so the cut never invents a field. */
+export function stampCitation(cff, to, date) {
+  return cff.replace(/^(version:\s*)["']?\d+\.\d+\.\d+["']?/m, `$1${to}`).replace(/^(date-released:\s*)["']?\d{4}(?:-\d{2}){2}["']?/m, `$1"${date}"`);
+}
+
 export function releaseNarrative(version, span, typeCounts) {
   const body = typeCounts.length ? typeCounts.map(([label, n]) => n + ' ' + label).join(' · ') + '.' : 'No changesets.';
   return '**In `' + version + '` (' + span + ').** ' + body + ' Full history in the **[changelog](CHANGELOG.md)**.';
@@ -356,11 +363,11 @@ function main() {
   manifest.version = to;
   writeFileSync(p('suite.manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   // 1b · F4 — stamp CITATION.cff (a release-identity surface an academic citation pins; release-ledger
-  //      check-6 asserts it == canonical). UPDATE the number in place; never touch any other field.
+  //      check-6 asserts it == canonical). UPDATE the number and the release day in place; never touch any other field.
   const cffP = p('CITATION.cff');
   if (existsSync(cffP)) {
     const cff = readFileSync(cffP, 'utf8');
-    const stamped = cff.replace(/^(version:\s*)["']?\d+\.\d+\.\d+["']?/m, `$1${to}`);
+    const stamped = stampCitation(cff, to, date);
     if (stamped !== cff) writeFileSync(cffP, stamped);
   }
   // 2 · append the release record
