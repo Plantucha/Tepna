@@ -2036,7 +2036,7 @@ self.onmessage = async (e) => {
 
   /* The table rows whose value `analyze` nulls under `hrvAbsentReason` (the whole-record statistics). */
   const HRV_ROWS = new Set(
-    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|Guzik index|Porta index|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|TINN|DFA α1|DFA α2|SampEn|Decel cap|Accel cap|PIP'.split(
+    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|Guzik index|Porta index|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|TINN|DFA α1|DFA α2|SampEn|SymDyn 0V|SymDyn 1V|SymDyn 2LV|SymDyn 2UV|Decel cap|Accel cap|PIP'.split(
       '|'
     )
   );
@@ -2252,6 +2252,10 @@ self.onmessage = async (e) => {
         r.sampen == null ? 'neutral' : r.sampen >= 1.0 ? 'ok' : r.sampen >= 0.6 ? 'warn' : 'bad',
         r.sampen == null ? r.sampenReason || 'Sample entropy (m=2)' : 'Sample entropy (m=2)'
       ],
+      ['SymDyn 0V', r.symDyn0V == null ? '—' : r.symDyn0V, '%', '—', 'neutral', r.symDyn0V == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words with no change (Porta 2001)'],
+      ['SymDyn 1V', r.symDyn1V == null ? '—' : r.symDyn1V, '%', '—', 'neutral', r.symDyn1V == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words with one change'],
+      ['SymDyn 2LV', r.symDyn2LV == null ? '—' : r.symDyn2LV, '%', '—', 'neutral', r.symDyn2LV == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words, two changes the same way'],
+      ['SymDyn 2UV', r.symDyn2UV == null ? '—' : r.symDyn2UV, '%', '—', 'neutral', r.symDyn2UV == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words, two changes opposite ways'],
       ['Decel cap', r.dc == null ? '—' : r.dc, 'ms', '>4.5', r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA vagal (mortality marker)'],
       ['Accel cap', r.ac == null ? '—' : r.ac, 'ms', '<−4.5', 'neutral', 'PRSA sympathetic'],
       ['PIP', r.pip == null ? '—' : r.pip, '%', '<55', r.pip == null ? 'neutral' : r.pip < 55 ? 'ok' : r.pip < 69 ? 'warn' : 'bad', 'Fragmentation: % inflection pts'],

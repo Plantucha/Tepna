@@ -140,6 +140,15 @@
       "sd2Base": "whole-record-artifacts-replaced",
       "guzikIndex": 50,
       "portaIndex": 50
+    },
+    "symbolicDynamics": {
+      "symDyn0V": 0,
+      "symDyn1V": 0,
+      "symDyn2LV": 0,
+      "symDyn2UV": 100,
+      "words": 332,
+      "window": "representative-5min",
+      "windowTMin": 0
     }
   },
   "timeseries": {

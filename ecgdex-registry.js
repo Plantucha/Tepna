@@ -358,6 +358,38 @@
       evidence: 'emerging',
       cite: 'Heart-rate asymmetry — share of the off-line NN Poincaré points below the line of identity (Porta 2008, Am J Physiol Regul Integr Comp Physiol, doi:10.1152/ajpregu.00129.2008)'
     },
+    symDyn0V: {
+      label: 'SymDyn 0V',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with no change, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn1V: {
+      label: 'SymDyn 1V',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with one change, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn2LV: {
+      label: 'SymDyn 2LV',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in the same direction, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn2UV: {
+      label: 'SymDyn 2UV',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in opposite directions, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
     qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
     hf: {
       label: 'HF power',
@@ -628,6 +660,14 @@
     guzikindex: 'guzikIndex',
     'porta index': 'portaIndex',
     portaindex: 'portaIndex',
+    'symdyn 0v': 'symDyn0V',
+    symdyn0v: 'symDyn0V',
+    'symdyn 1v': 'symDyn1V',
+    symdyn1v: 'symDyn1V',
+    'symdyn 2lv': 'symDyn2LV',
+    symdyn2lv: 'symDyn2LV',
+    'symdyn 2uv': 'symDyn2UV',
+    symdyn2uv: 'symDyn2UV',
     'qtc (fridericia)': 'qtcFrid',
     'hf power': 'hf',
     'lf power': 'lf',

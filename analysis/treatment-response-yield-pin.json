@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "0d481f2d5e9e"
+      "pulsedex-dsp.js": "0805ae0940e5"
     }
   },
   "yield": {
@@ -809,11 +809,18 @@
       "old": "bbba1d9777bc",
       "new": "0d481f2d5e9e",
       "reason": "MET-8c: pdComputeResult adds guzikIndex, portaIndex, hraOffLine and hraReason as new result keys and new export fields. No detector output that the cohort reads changes. THE COUNTS DID NOT CHANGE: analysis-rerun.mjs --only treatment-response-analysis.html --paper-scale reports 233 tx / 239 flat, target FILLED, which is the yield this pin already held."
+    },
+    {
+      "date": "2026-12-13",
+      "file": "pulsedex-dsp.js",
+      "old": "0d481f2d5e9e",
+      "new": "0805ae0940e5",
+      "reason": "MET-8c-ii adds the symbolic dynamics families and a per-window removal mask in windowAnalysis; the paper-scale re-run held 233 tx / 239 flat"
     }
   ],
-  "measuredAt": "2026-12-13T02:56:21.456Z",
+  "measuredAt": "2026-12-13T04:51:05.806Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "01d0b899f"
+    "commit": "3e7f27b97"
   }
 }
