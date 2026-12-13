@@ -5656,6 +5656,52 @@
         );
       }
     });
+    group('MotionDex p95 ENMO — the percentile reads a planted sample distribution', 'motiondex-dsp · actigraphy · p95-enmo', function (T) {
+      var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
+      if (!M || typeof M.actigraphy !== 'function') {
+        T.skip('the MotionDex DSP executes in this lane', 'env.MOTIONDSP absent');
+        return;
+      }
+      var T0 = Date.UTC(2026, 5, 10, 0, 0, 0);
+      // 10 Hz for 1 h. The magnitude steps through 0.95 g to 1.149 g, so a quarter of the samples
+      // read ENMO 0 and the rest read 1 mg steps up to 149 mg.
+      function rows(n) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push({ tMs: T0 + i * 100, x: 950 + (i % 200), y: 0, z: 0, relNs: NaN });
+        out._unit = 'mg';
+        return out;
+      }
+      function p95(vals) {
+        var v = vals.slice().sort(function (a, b) {
+          return a - b;
+        });
+        var rk = (v.length - 1) * 0.95,
+          lo = Math.floor(rk);
+        return v[lo] + (rk - lo) * (v[lo + 1] - v[lo]);
+      }
+      var planted = [];
+      for (var i = 0; i < 36000; i++) planted.push(Math.max(0, (950 + (i % 200)) / 1000 - 1));
+      var want = p95(planted);
+      var a = M.actigraphy(rows(36000), T0, 3600, 'mg');
+      T.ok('p95 matches the linear percentile of the planted samples, to the Float32 magnitude store', a.p95EnmoG != null && Math.abs(a.p95EnmoG - want) < 1e-6, a.p95EnmoG + ' vs ' + want);
+      T.ok('p95 sits above the mean, as a right-skewed sample demands', a.p95EnmoG > a.meanEnmoG, a.p95EnmoG + ' > ' + a.meanEnmoG);
+      var none = M.actigraphy([], T0, 0, 'mg');
+      T.ok('no rows: p95 is null, never 0', none.p95EnmoG == null, String(none.p95EnmoG));
+      if (typeof M.compute === 'function' && typeof M.buildNodeExport === 'function') {
+        var ex = M.buildNodeExport(M.compute({ acc: rows(36000) }), {});
+        T.ok(
+          'the node-export carries p95EnmoG under motion',
+          ex.motion && ex.motion.p95EnmoG > 0 && ex.motion.accelStatsReason === null,
+          JSON.stringify(ex.motion && [ex.motion.p95EnmoG, ex.motion.accelStatsReason])
+        );
+        var exNone = M.buildNodeExport(M.compute({}), {});
+        T.ok(
+          'an export with no ACC rows reads null beside a named reason',
+          exNone.motion.p95EnmoG === null && typeof exNone.motion.accelStatsReason === 'string',
+          String(exNone.motion.accelStatsReason)
+        );
+      }
+    });
     group('MotionDex MET-7c — the 24 h cosinor recovers a planted wave', 'motiondex-dsp · actigraphy · met-7c', function (T) {
       var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
       if (!M || typeof M.actigraphy !== 'function') {
