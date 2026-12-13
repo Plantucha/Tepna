@@ -1795,9 +1795,38 @@
      caller keeps `tp` as the plain sum of the three published bands, so the Task-Force identity
      holds under a strict comparison.
      @param {number} v @returns {number} */
+  /* MET-8e — THE BAND PEAKS AND THE VHF BAND. The LF and HF peak is the frequency of the largest
+     power bin inside that band, the centre frequency the Task Force names beside each component
+     (Task Force 1996, Circulation). A band with no power holds no peak, so the peak is null and
+     names that. VHF is the power from 0.4 to 0.5 Hz. It stays OUTSIDE `tp`, so the Task-Force
+     identity tp = vlf + lf + hf holds unchanged. The band edges are a node convention and carry no
+     citation. A series whose Nyquist, 1/(2·mean RR), sits below 0.5 Hz cannot represent the whole
+     band, so VHF is null there and names the Nyquist. */
+  const VHF_HI_HZ = 0.5;
+  const LF_PEAK_NONE = 'no spectral power in the 0.04–0.15 Hz band, so it holds no peak';
+  const HF_PEAK_NONE = 'no spectral power in the 0.15–0.4 Hz band, so it holds no peak';
+  const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _ecBandMs2(v) {
     return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
   }
+  /** MET-8e — the night value of the band peaks and VHF over the scored 5-min windows.
+      @param {any[]} epochs @returns {any} */
+  function _ecEpochPeaks(epochs) {
+    /** @param {string} k */
+    const pick = (k) => epochs.map((e) => e[k]).filter((v) => v != null && isFinite(v));
+    const lp = pick('lfPeakHz'),
+      hp = pick('hfPeakHz'),
+      vh = pick('vhf');
+    return {
+      lfPeakHz: lp.length ? +median(lp).toFixed(4) : null,
+      lfPeakReason: lp.length ? null : 'no scored 5-min window held power in the 0.04–0.15 Hz band',
+      hfPeakHz: hp.length ? +median(hp).toFixed(4) : null,
+      hfPeakReason: hp.length ? null : 'no scored 5-min window held power in the 0.15–0.4 Hz band',
+      vhf: vh.length ? _ecBandMs2(median(vh)) : null,
+      vhfReason: vh.length ? null : 'no scored 5-min window reached a 0.5 Hz Nyquist, so none holds the whole VHF band'
+    };
+  }
+
   function lombScargle(nn, times, nf) {
     const N = nn.length;
     /* REFUSE, DO NOT FABRICATE (Clock Contract §2.6, applied to the spectral path). Returning zeros
@@ -1820,6 +1849,12 @@
         hf: null,
         lfhf: null,
         bandsAbsentReason: 'fewer than 12 accepted intervals (' + N + ') — the series cannot be transformed',
+        lfPeakHz: null,
+        lfPeakReason: 'fewer than 12 accepted intervals (' + N + ') — the series cannot be transformed',
+        hfPeakHz: null,
+        hfPeakReason: 'fewer than 12 accepted intervals (' + N + ') — the series cannot be transformed',
+        vhf: null,
+        vhfReason: 'fewer than 12 accepted intervals (' + N + ') — the series cannot be transformed',
         respRate: null,
         respRateReason: 'fewer than 12 beats — the series cannot be transformed'
       };
@@ -1855,7 +1890,10 @@
       lf = 0,
       hf = 0,
       peakF = 0,
-      peakP = 0;
+      peakP = 0,
+      lfPeakF = 0,
+      lfPeakP = 0,
+      vhf = 0;
     for (let kf = 0; kf < nfFull; kf++) {
       const f = fLo + kf * df,
         w = 2 * Math.PI * f;
@@ -1895,14 +1933,20 @@
       const P = 0.5 * ((nC * nC) / (dC || 1) + (nS * nS) / (dS || 1));
       const e = P * df;
       tpFull += e; // every evaluated bin — the Parseval denominator
+      if (f >= fHi && f < VHF_HI_HZ) vhf += e; // MET-8e — VHF sits above the reported bands
       /* The REPORTED bands stay bounded by the Task-Force definitions. Note the `f < fHi` guard:
          the HF arm was an unbounded `else`, so extending the grid without this would make HF swallow
          the entire out-of-band tail — turning a fix into a much worse version of the same bug — and
          would let respRate's peak search wander above 0.4 Hz. */
       if (f < fHi) {
         if (f < 0.04) vlf += e;
-        else if (f < 0.15) lf += e;
-        else {
+        else if (f < 0.15) {
+          lf += e;
+          if (P > lfPeakP) {
+            lfPeakP = P;
+            lfPeakF = f;
+          }
+        } else {
           hf += e;
           if (P > peakP) {
             peakP = P;
@@ -1913,7 +1957,7 @@
     }
     const variance = x.reduce((s, v) => s + v * v, 0) / N,
       sc = tpFull > 0 ? variance / tpFull : 1;
-    if (variance < RR_VAR_MIN_MS2) vlf = lf = hf = peakP = peakF = 0; // residue is not power
+    if (variance < RR_VAR_MIN_MS2) vlf = lf = hf = peakP = peakF = lfPeakP = lfPeakF = vhf = 0; // residue is not power
     // DEEP-AUDIT §10: the sub-bands tile [fLo,fHi) exactly, so tp IS vlf+lf+hf. Round the bands FIRST and
     // define tp as their sum, so the Task-Force identity holds EXACTLY rather than to within rounding.
     const _v = _ecBandMs2(vlf * sc),
@@ -1924,6 +1968,7 @@
        above what the series can represent. That is true of the Task-Force definition itself and
        predates this fix, so the VALUE is deliberately left alone; the condition is merely made
        visible. Common on bradycardic and deep-sleep records — exactly where HF is most read. */
+    const _hfPk = peakP > 0 ? peakF : null; // MET-8e — a band with no power holds no peak, so the rounder never sees one
     return {
       tp: _v + _l + _h,
       vlf: _v,
@@ -1934,6 +1979,12 @@
          A ratio with no denominator is not a small ratio, it is no ratio. */
       lfhf: hf > 0 ? +(lf / hf).toFixed(3) : null,
       bandsAbsentReason: null,
+      lfPeakHz: lfPeakP > 0 ? +lfPeakF.toFixed(4) : null,
+      lfPeakReason: lfPeakP > 0 ? null : LF_PEAK_NONE,
+      hfPeakHz: _hfPk != null ? +_hfPk.toFixed(4) : null,
+      hfPeakReason: peakP > 0 ? null : HF_PEAK_NONE,
+      vhf: fNyq >= VHF_HI_HZ ? _ecBandMs2(vhf * sc) : null,
+      vhfReason: fNyq >= VHF_HI_HZ ? null : _vhfNyqReason(fNyq),
       /* ∅ THE SAME REFUSAL ONE BRANCH ALONG. `peakF` holds 0 until a bin beats `peakP`, which
          starts at 0 — so a series with NO power anywhere in the HF band (a flat or near-flat RR
          record) left it at 0 and published `respRate: 0.0` br/min. A zero breath rate is not a
@@ -2475,6 +2526,9 @@
           vlf: ls.vlf,
           tp: ls.tp,
           lfhf: ls.lfhf,
+          lfPeakHz: ls.lfPeakHz,
+          hfPeakHz: ls.hfPeakHz,
+          vhf: ls.vhf,
           resp: ls.respRate
         });
         // present only when drawn (the `anchorsDroppedPreResync` discipline): a clean epoch keeps its bytes
@@ -4574,6 +4628,9 @@
         // Downstream is unaffected: cardiorespCoupling's respHint guard (`respHint && 6..24`)
         // already falls back to 15 for BOTH 0 and null.
         respRate: _respMedian,
+        /* MET-8e — the peaks and VHF are the median over the scored windows that hold them. A
+           window with no value drops out of the median, so it never reads as a zero. */
+        ..._ecEpochPeaks(epochs),
         window: 'epochMedian5min',
         basis: 'epoch-median',
         windows: epochs.length,
@@ -5112,6 +5169,13 @@
       lf: _zs(spec.lf),
       vlf: _zs(spec.vlf),
       lfhf: _zs(spec.lfhf),
+      /* MET-8e — the band peaks and VHF ride the spectrum that ran, and refuse with it. */
+      lfPeakHz: _zs(spec.lfPeakHz ?? null),
+      hfPeakHz: _zs(spec.hfPeakHz ?? null),
+      vhf: _zs(spec.vhf ?? null),
+      lfPeakReason: zeroSpan ? 'zero-span' : spec.lfPeakHz != null ? null : spec.lfPeakReason || spec.bandsAbsentReason || null,
+      hfPeakReason: zeroSpan ? 'zero-span' : spec.hfPeakHz != null ? null : spec.hfPeakReason || spec.bandsAbsentReason || null,
+      vhfReason: zeroSpan ? 'zero-span' : spec.vhf != null ? null : spec.vhfReason || spec.bandsAbsentReason || null,
       respRate: spec.respRate,
       /* The reason travels with the refusal, so a surface prints WHY rather than a blank. The epoch
          path builds its own `spec`, so an absent median carries its own sentence. */
@@ -6983,6 +7047,13 @@
           hf: r.hf,
           lfhf: r.lfhf,
           lfnu: r.lfnu,
+          /* MET-8e — the band peaks and VHF, as the node export carries them. */
+          lfPeakHz: r.lfPeakHz ?? null,
+          hfPeakHz: r.hfPeakHz ?? null,
+          vhf: r.vhf ?? null,
+          ...(r.lfPeakHz == null && r.lfPeakReason ? { lfPeakReason: r.lfPeakReason } : {}),
+          ...(r.hfPeakHz == null && r.hfPeakReason ? { hfPeakReason: r.hfPeakReason } : {}),
+          ...(r.vhf == null && r.vhfReason ? { vhfReason: r.vhfReason } : {}),
           hfnu: r.hfnu,
           respRate: r.respRate,
           respRateEpochStats: r.respStats || null,
@@ -11320,6 +11391,13 @@
           hf: nz(r.hf),
           totalPower: nz(r.tp),
           lfhf: nz(r.lfhf),
+          /* MET-8e — the band peaks and VHF. VHF sits outside `totalPower`. A null names its cause. */
+          lfPeakHz: nz(r.lfPeakHz),
+          hfPeakHz: nz(r.hfPeakHz),
+          vhf: nz(r.vhf),
+          ...(r.lfPeakHz == null && r.lfPeakReason ? { lfPeakReason: r.lfPeakReason } : {}),
+          ...(r.hfPeakHz == null && r.hfPeakReason ? { hfPeakReason: r.hfPeakReason } : {}),
+          ...(r.vhf == null && r.vhfReason ? { vhfReason: r.vhfReason } : {}),
           window: r.specWindow || null,
           /* ∅ S3 — the basis and its window population ride beside the bands, so a consumer tells a
              night's median from a two-window one, and a refused block from a measured zero. */
@@ -11395,8 +11473,9 @@
              known-harmful shape in this codebase, so the per-epoch series now mirrors the night-level
              `frequency` block exactly — vlf · lf · hf · totalPower · lfhf, one scale, Task-Force
              identity tp = vlf+lf+hf holding per epoch by construction (:1133).
-             There is no MF/SF/ULF/VHF band anywhere in this DSP — the Task-Force set here is VLF, LF,
-             HF, and that is the complete set a consumer can expect.
+             The per-epoch series carries no MF/SF/ULF/VHF band — the Task-Force set here is VLF, LF,
+             HF, and that is the complete set a consumer can expect. VHF (MET-8e) rides the night
+             block only, outside totalPower, so the identity above still holds.
 
              ADDITIVE ONLY — this publishes what analyze() already computed. No metric changes, no rule
              reads it, and §9.4 explicitly does NOT ship a VLF-keyed Deep rule (measured to make the

@@ -685,6 +685,12 @@
       ],
       "mseN": 1800,
       "mseReason": null,
+      "lfPeakHz": 0.1366,
+      "lfPeakReason": null,
+      "hfPeakHz": 0.2384,
+      "hfPeakReason": null,
+      "vhf": null,
+      "vhfReason": "the series Nyquist (0.500 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
       "lnrmssd": 3.768,
       "lfhf": 0.001
     },
@@ -826,6 +832,12 @@
       ],
       "mseN": 1603,
       "mseReason": null,
+      "lfPeakHz": 0.0566,
+      "lfPeakReason": null,
+      "hfPeakHz": 0.1576,
+      "hfPeakReason": null,
+      "vhf": null,
+      "vhfReason": "the series Nyquist (0.445 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
       "lnrmssd": 3.005,
       "lfhf": 2.127
     }

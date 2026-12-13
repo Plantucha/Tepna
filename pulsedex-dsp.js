@@ -905,6 +905,17 @@
      median into 0, and a 0 band beside a finite LF/HF ratio reads as a ratio over no denominator.
      A band of 1 ms2 or more rounds to a whole ms2, which is the precision a reader uses. Below
      that the value keeps three significant figures, so the reader can see it is not zero. */
+  /* MET-8e — THE BAND PEAKS AND THE VHF BAND. The LF and HF peak is the frequency of the largest
+     power bin inside that band, the centre frequency the Task Force names beside each component
+     (Task Force 1996, Circulation). A band with no power holds no peak, so the peak is null and
+     names that. VHF is the power from 0.4 to 0.5 Hz. It stays OUTSIDE `tp`, so the Task-Force
+     identity tp = vlf + lf + hf holds unchanged. The band edges are a node convention and carry no
+     citation. A series whose Nyquist, 1/(2·mean RR), sits below 0.5 Hz cannot represent the whole
+     band, so VHF is null there and names the Nyquist. */
+  const VHF_HI_HZ = 0.5;
+  const LF_PEAK_NONE = 'no spectral power in the 0.04–0.15 Hz band, so it holds no peak';
+  const HF_PEAK_NONE = 'no spectral power in the 0.15–0.4 Hz band, so it holds no peak';
+  const _vhfNyqReason = (fNyq) => 'the series Nyquist (' + fNyq.toFixed(3) + ' Hz) sits below the 0.5 Hz VHF edge, so the band is not whole';
   function _pdBandMs2(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
     return v > 0 && v < 1 ? +v.toPrecision(3) : Math.round(v);
@@ -951,7 +962,10 @@
       peakF = 0,
       peakP = 0,
       gPeakF = 0,
-      gPeakP = 0;
+      gPeakP = 0,
+      lfPeakF = 0,
+      lfPeakP = 0,
+      vhf = 0;
     for (let kf = 0; kf < nfFull; kf++) {
       const f = fLo + kf * df,
         w = 2 * Math.PI * f;
@@ -991,6 +1005,7 @@
       const P = 0.5 * ((nC * nC) / (dC || 1) + (nS * nS) / (dS || 1));
       const e = P * df;
       tpFull += e; // every evaluated bin — the Parseval denominator
+      if (f >= fHi && f < VHF_HI_HZ) vhf += e; // MET-8e — VHF sits above the reported bands
       /* Everything below stays bounded by the ANALYSED band. Two things would break without the
          `f < fHi` guard: the HF arm is an unbounded `else` and would swallow the out-of-band tail,
          and gPeakF — the GLOBAL peak that surfaces sub-HF CSR/PB — would be free to land above
@@ -1001,8 +1016,13 @@
           gPeakF = f;
         } // GLOBAL peak (whole analysed band) — surfaces sub-HF CSR/PB
         if (f < 0.04) vlf += e;
-        else if (f < 0.15) lf += e;
-        else {
+        else if (f < 0.15) {
+          lf += e;
+          if (P > lfPeakP) {
+            lfPeakP = P;
+            lfPeakF = f;
+          }
+        } else {
           hf += e;
           if (P > peakP) {
             peakP = P;
@@ -1020,7 +1040,7 @@
        excluded them. The reason travels on `specReason`, so a reader of a 0 band knows which 0 it
        is holding. */
     const _belowFloor = variance < RR_VAR_MIN_MS2;
-    if (_belowFloor) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = 0; // residue is not power
+    if (_belowFloor) vlf = lf = hf = peakP = peakF = gPeakP = gPeakF = lfPeakP = lfPeakF = vhf = 0; // residue is not power
     const sc = tpFull > 0 ? variance / tpFull : 1; // calibrate ∫PSD = variance over the FULL support (§3.1)
     // DEEP-AUDIT-2026-07-14 §3: tp is the band SUM, so vlf+lf+hf==totalPower holds EXACTLY rather than to
     // within rounding — mirrors ECGDex:601 / PpgDex. (Immaterial here vs the ±1–2 ms² rounding, but keeps
@@ -1047,6 +1067,12 @@
       vlf: _v,
       lf: _l,
       hf: _h,
+      lfPeakHz: lfPeakP > 0 ? +lfPeakF.toFixed(4) : null,
+      lfPeakReason: lfPeakP > 0 ? null : LF_PEAK_NONE,
+      hfPeakHz: peakP > 0 ? +peakF.toFixed(4) : null,
+      hfPeakReason: peakP > 0 ? null : HF_PEAK_NONE,
+      vhf: fNyq >= VHF_HI_HZ ? _pdBandMs2(vhf * sc) : null,
+      vhfReason: fNyq >= VHF_HI_HZ ? null : _vhfNyqReason(fNyq),
       /* Why the bands are absent, beside them. `null` on a published spectrum means it ran. */
       specReason: _belowFloor ? 'below-variance-floor' : null,
       /* The elapsed time the bands were drawn over, in seconds. A consumer divides it into a band's
@@ -3000,7 +3026,10 @@
           sv = [],
           srr = [],
           ss = [],
-          slh = [];
+          slh = [],
+          slp = [], // MET-8e — the per-window LF peak, HF peak and VHF
+          shp = [],
+          svh = [];
         /* 179 S2 — ONE POPULATION FOR THE BANDS AND FOR THE RATIO. This loop used to push every
            window's bands and only the windows that produced a ratio. So 12 flat windows of 20 held
            the band medians at 0 while `lfhf` summarised the other 8, and the night published
@@ -3014,6 +3043,9 @@
           sl.push(w.lf);
           sv.push(w.vlf);
           slh.push(w.lfhf); // §5.2 — per-segment RATIO
+          if (w.lfPeakHz != null) slp.push(w.lfPeakHz);
+          if (w.hfPeakHz != null) shp.push(w.hfPeakHz);
+          if (w.vhf != null) svh.push(w.vhf);
           if (w.spanSec != null) ss.push(w.spanSec); // 198 S3 — the span this window's own bands were drawn over
           if (w.respRate != null && w.respRate > 0) srr.push(w.respRate); // ∅ N1-34: a window with no HF peak carries null, and null is not a rate
         }
@@ -3040,6 +3072,12 @@
           vlf: _wv,
           tp: sh.length && _wv != null && _wl != null && _wh != null ? _wv + _wl + _wh : null,
           lfhf: slh.length ? +medianOf(slh).toFixed(3) : null,
+          lfPeakHz: slp.length ? +medianOf(slp).toFixed(4) : null,
+          lfPeakReason: slp.length ? null : 'no admitted 5-min window held power in the 0.04–0.15 Hz band',
+          hfPeakHz: shp.length ? +medianOf(shp).toFixed(4) : null,
+          hfPeakReason: shp.length ? null : 'no admitted 5-min window held power in the 0.15–0.4 Hz band',
+          vhf: svh.length ? _pdBandMs2(medianOf(svh)) : null,
+          vhfReason: svh.length ? null : 'no admitted 5-min window reached a 0.5 Hz Nyquist, so none holds the whole VHF band',
           respRate: srr.length ? +medianOf(srr).toFixed(1) : null,
           windows: sh.length,
           spanSec: ss.length ? +medianOf(ss).toFixed(1) : null,
@@ -3061,6 +3099,7 @@
         ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
         : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf, windows: ls.tp == null ? 0 : 1, basis: 'whole-record', spanSec: ls.spanSec };
     const ans = ansBalance(sp.hf, sp.lf);
+    const _pk = winSpec || ls; // MET-8e — the spectrum the bands came off
 
     /* ∅ CONVENTION — THIS NODE PUBLISHES THE WHOLE-RECORD RATE, AND THE EXPORT SAYS SO.
        Three window-median statistics sat here with no reader: `_dispHr`, `dispMeanRR`, and the
@@ -3291,6 +3330,14 @@
       mseCurve: mse.curve,
       mseN: mse.n,
       mseReason: mse.reason,
+      /* MET-8e — the band peaks and VHF come off the spectrum the bands came off, and a refused
+         record carries its own reason. */
+      lfPeakHz: _pdRefuses ? null : (_pk.lfPeakHz ?? null),
+      lfPeakReason: _pdRefuses ? _drop.reason : _pk.lfPeakHz != null ? null : _pk.lfPeakReason || null,
+      hfPeakHz: _pdRefuses ? null : (_pk.hfPeakHz ?? null),
+      hfPeakReason: _pdRefuses ? _drop.reason : _pk.hfPeakHz != null ? null : _pk.hfPeakReason || null,
+      vhf: _pdRefuses ? null : (_pk.vhf ?? null),
+      vhfReason: _pdRefuses ? _drop.reason : _pk.vhf != null ? null : _pk.vhfReason || null,
       lnrmssd: lnrm,
       lfhf: lfhfv
     };
@@ -3604,7 +3651,22 @@
         },
         /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
            band is explained where it sits. `null` on a published record means the spectrum ran. */
-        frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf, windows: r.specWindows ?? null, basis: r.specBasis ?? null, spanSec: r.specSpanSec ?? null, reason: r.hrvReason ?? null },
+        frequency: {
+          lf: r.lf,
+          hf: r.hf,
+          vlf: r.vlf,
+          lfhf: r.lfhf,
+          windows: r.specWindows ?? null,
+          basis: r.specBasis ?? null,
+          spanSec: r.specSpanSec ?? null,
+          reason: r.hrvReason ?? null,
+          lfPeakHz: r.lfPeakHz ?? null,
+          hfPeakHz: r.hfPeakHz ?? null,
+          vhf: r.vhf ?? null,
+          ...(r.lfPeakHz == null && r.lfPeakReason ? { lfPeakReason: r.lfPeakReason } : {}),
+          ...(r.hfPeakHz == null && r.hfPeakReason ? { hfPeakReason: r.hfPeakReason } : {}),
+          ...(r.vhf == null && r.vhfReason ? { vhfReason: r.vhfReason } : {})
+        },
         poincare: {
           sd1: r.sd1,
           sd2: r.sd2,
