@@ -1879,7 +1879,13 @@
       m10StartMin: circ.m10StartMin,
       relativeAmplitude: circ.ra,
       l5M10Reason: circ.l5M10Reason,
-      circadianValidHours: circ.validHours
+      circadianValidHours: circ.validHours,
+      /* MET-7c · the single-component 24 h cosinor over the same valid hours. */
+      cosinorMesorG: circ.mesor,
+      cosinorAmplitudeG: circ.amplitude,
+      cosinorAcrophaseMin: circ.acrophaseMin,
+      cosinorRhythmFrac: circ.rhythmFrac,
+      cosinorReason: circ.cosinorReason
     };
   }
 
@@ -1898,13 +1904,41 @@
      An hour is valid when CIRC_MIN_HOUR_SHARE of its 120 epochs are covered. A profile window counts
      when the same share of its bins holds a value. Clock bins come from the floating wall clock `tMs`
      (§🔒), so the set refuses without `t0Ms`. A clock seam moves epochs between hours, so it refuses
-     the set, as it refuses `immobileFrac`. */
+     the set, as it refuses `immobileFrac`.
+
+     MET-7c · THE 24 h COSINOR (Cornelissen 2014, Theor Biol Med Model 11:16,
+     doi:10.1186/1742-4682-11-16), fitted by least squares to the same valid hourly values, each placed
+     at the midpoint of its clock hour. The linear form Y = M + β·cos(2πt/24) + γ·sin(2πt/24) gives
+     the MESOR M, the amplitude A = √(β² + γ²) and the acrophase φ = atan2(−γ, β), with β = A·cos φ
+     and γ = −A·sin φ as the paper defines them. This node reports φ as the clock minute of the fitted
+     peak, (−φ·24/2π mod 24)·60, and the percentage rhythm as a fraction: the share of the hourly
+     variance that the fitted wave explains. The fit needs 24 valid hours. A record with no hourly
+     variance refuses (`no-variance`); a set of hours that cannot separate the cosine from the sine
+     refuses (`singular-fit`). A fit with a zero amplitude reports M and A and refuses the acrophase
+     (`no-24h-component`), because a flat wave has no peak. */
   function circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epochSec, seam) {
-    var out = { is: null, iv: null, isIvReason: null, l5: null, m10: null, l5StartMin: null, m10StartMin: null, ra: null, l5M10Reason: null, validHours: null };
+    var out = {
+      is: null,
+      iv: null,
+      isIvReason: null,
+      l5: null,
+      m10: null,
+      l5StartMin: null,
+      m10StartMin: null,
+      ra: null,
+      l5M10Reason: null,
+      validHours: null,
+      mesor: null,
+      amplitude: null,
+      acrophaseMin: null,
+      rhythmFrac: null,
+      cosinorReason: null
+    };
     var why = seam ? 'clock-seam' : t0Ms == null ? 'no-wall-clock' : null;
     if (why) {
       out.isIvReason = why;
       out.l5M10Reason = why;
+      out.cosinorReason = why;
       return out;
     }
     var CIRC_MIN_HOUR_SHARE = 2 / 3,
@@ -1943,6 +1977,7 @@
       }
     }
     out.validHours = nValid;
+    cosinor(xs, h0, nValid, out);
     if (nValid < 24) out.isIvReason = 'span-below-24h';
     else {
       grand /= nValid;
@@ -2015,6 +2050,69 @@
     out.ra = m10.v + l5.v > 0 ? (m10.v - l5.v) / (m10.v + l5.v) : null;
     out.l5M10Reason = out.ra == null ? 'no-activity' : null;
     return out;
+  }
+
+  /* MET-7c · the least-squares 24 h cosinor over the valid hourly values; the formulas and each
+     refusal are in the comment above `circadianNonparametric`. It writes into `out`. */
+  function cosinor(xs, h0, nValid, out) {
+    if (nValid < 24) {
+      out.cosinorReason = 'span-below-24h';
+      return;
+    }
+    var W = (2 * Math.PI) / 24,
+      n = 0,
+      sx = 0,
+      sz = 0,
+      sy = 0,
+      sxx = 0,
+      szz = 0,
+      sxz = 0,
+      sxy = 0,
+      szy = 0,
+      syy = 0;
+    for (var h = 0; h < xs.length; h++) {
+      if (xs[h] == null) continue;
+      var tod = ((((h0 + h) % 24) + 24) % 24) + 0.5,
+        x = Math.cos(W * tod),
+        z = Math.sin(W * tod),
+        y = xs[h];
+      n++;
+      sx += x;
+      sz += z;
+      sy += y;
+      sxx += x * x;
+      szz += z * z;
+      sxz += x * z;
+      sxy += x * y;
+      szy += z * y;
+      syy += y * y;
+    }
+    var Sxx = sxx - (sx * sx) / n,
+      Szz = szz - (sz * sz) / n,
+      Sxz = sxz - (sx * sz) / n,
+      Sxy = sxy - (sx * sy) / n,
+      Szy = szy - (sz * sy) / n,
+      Syy = syy - (sy * sy) / n;
+    var det = Sxx * Szz - Sxz * Sxz;
+    if (!(Syy > 0)) {
+      out.cosinorReason = 'no-variance';
+      return;
+    }
+    if (!(det > 1e-9 * n * n)) {
+      out.cosinorReason = 'singular-fit';
+      return;
+    }
+    var beta = (Szz * Sxy - Sxz * Szy) / det,
+      gamma = (Sxx * Szy - Sxz * Sxy) / det;
+    out.mesor = (sy - beta * sx - gamma * sz) / n;
+    out.amplitude = Math.sqrt(beta * beta + gamma * gamma);
+    out.rhythmFrac = Math.min(1, Math.max(0, (beta * Sxy + gamma * Szy) / Syy));
+    if (!(out.amplitude > 0)) {
+      out.cosinorReason = 'no-24h-component';
+      return;
+    }
+    var peakH = -Math.atan2(-gamma, beta) / W;
+    out.acrophaseMin = (((peakH % 24) + 24) % 24) * 60;
   }
 
   /* ════════════════════════════════════════════════════════════════════════
@@ -3419,6 +3517,12 @@
         m10EnmoG: summary.activity && summary.activity.hasData ? summary.activity.m10EnmoG : null,
         relativeAmplitude: summary.activity && summary.activity.hasData ? summary.activity.relativeAmplitude : null,
         l5M10Reason: summary.activity ? (summary.activity.hasData ? summary.activity.l5M10Reason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
+        /* MET-7c · the 24 h cosinor; `cosinorReason` is unconditional, and null on a fitted record. */
+        cosinorMesorG: summary.activity && summary.activity.hasData ? summary.activity.cosinorMesorG : null,
+        cosinorAmplitudeG: summary.activity && summary.activity.hasData ? summary.activity.cosinorAmplitudeG : null,
+        cosinorAcrophaseMin: summary.activity && summary.activity.hasData ? summary.activity.cosinorAcrophaseMin : null,
+        cosinorRhythmFrac: summary.activity && summary.activity.hasData ? summary.activity.cosinorRhythmFrac : null,
+        cosinorReason: summary.activity ? (summary.activity.hasData ? summary.activity.cosinorReason : summary.activity.reason || 'no-acc-rows') : 'no-acc-rows',
         // per-epoch movement track — a MotionDex standalone read (movement timeline) AND the input the
         // Integrator gates HRV with (§2.4). `moving` is TRI-STATE: null = accelerometer not recording,
         // which must never be read as "still" (that is how a gap fabricates a quiet night).
@@ -3609,6 +3713,11 @@
         m10EnmoG: motionKeep(m.m10EnmoG),
         relativeAmplitude: motionKeep(m.relativeAmplitude),
         l5M10Reason: motionKeep(m.l5M10Reason),
+        cosinorMesorG: motionKeep(m.cosinorMesorG),
+        cosinorAmplitudeG: motionKeep(m.cosinorAmplitudeG),
+        cosinorAcrophaseMin: motionKeep(m.cosinorAcrophaseMin),
+        cosinorRhythmFrac: motionKeep(m.cosinorRhythmFrac),
+        cosinorReason: motionKeep(m.cosinorReason),
         // the stored series under the key names the engine wrote, one entry per stored entry
         epochs: Array.isArray(m.activitySeries)
           ? m.activitySeries.map(function (e) {
