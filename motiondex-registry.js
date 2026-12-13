@@ -138,6 +138,44 @@
       evidence: 'experimental',
       cite: '(M10 − L5) / (M10 + L5) over the 24 h ENMO profile (Van Someren 1999)'
     },
+    /* MET-7c · the single-component 24 h cosinor over the valid hourly ENMO values (Cornelissen 2014),
+       `cosinor` (motiondex-dsp.js). Each needs 24 valid hours. */
+    cosinorMesorG: {
+      label: 'Cosinor MESOR',
+      emittedAt: 'motion.cosinorMesorG',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Rhythm-adjusted mean of the least-squares 24 h cosine fit to hourly ENMO (Cornelissen 2014)'
+    },
+    cosinorAmplitudeG: {
+      label: 'Cosinor amplitude',
+      emittedAt: 'motion.cosinorAmplitudeG',
+      unit: 'g',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Half the peak-to-trough extent of the least-squares 24 h cosine fit to hourly ENMO (Cornelissen 2014)'
+    },
+    cosinorAcrophaseMin: {
+      label: 'Cosinor acrophase',
+      emittedAt: 'motion.cosinorAcrophaseMin',
+      unit: 'min',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Clock minute after midnight of the peak of the least-squares 24 h cosine fit to hourly ENMO (Cornelissen 2014)'
+    },
+    cosinorRhythmFrac: {
+      label: 'Cosinor percentage rhythm',
+      emittedAt: 'motion.cosinorRhythmFrac',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Share of the hourly ENMO variance that the 24 h cosine fit explains (Cornelissen 2014)'
+    },
     /* A5 (Tern batch 62) — the quality card prints both of these as NUMBERS, and both sat in
        `_META_DENY` from when the section read as provenance prose. `Sample rate` took this same road
        out of that list (O-5, tests/dex-tests.js:51167): a row that prints a measurement carries a
@@ -300,6 +338,10 @@
     m10: 'm10EnmoG',
     ra: 'relativeAmplitude',
     'relative amplitude': 'relativeAmplitude',
+    mesor: 'cosinorMesorG',
+    acrophase: 'cosinorAcrophaseMin',
+    'cosinor amplitude': 'cosinorAmplitudeG',
+    'percentage rhythm': 'cosinorRhythmFrac',
     'immobile time': 'immobileFrac',
     immobility: 'immobileFrac',
     'signal quality': 'sqiConf',
