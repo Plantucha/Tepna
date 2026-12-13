@@ -2036,7 +2036,7 @@ self.onmessage = async (e) => {
 
   /* The table rows whose value `analyze` nulls under `hrvAbsentReason` (the whole-record statistics). */
   const HRV_ROWS = new Set(
-    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|TINN|DFA α1|DFA α2|SampEn|Decel cap|Accel cap|PIP'.split(
+    'Mean HR|Mean RR|Median RR|SDNN|rMSSD|pNN50|NN50|CV|Min RR|Max RR|SD1|SD2|Guzik index|Porta index|SD1/SD2|Ellipse area|Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu|ln(rMSSD)|Tri index|TINN|DFA α1|DFA α2|SampEn|Decel cap|Accel cap|PIP'.split(
       '|'
     )
   );
@@ -2193,6 +2193,22 @@ self.onmessage = async (e) => {
       ['Max RR', r.maxRR, 'ms', '—', 'neutral', 'Longest (post-clean)'],
       ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short axis'],
       ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
+      [
+        'Guzik index',
+        r.guzikIndex == null ? '—' : r.guzikIndex,
+        '%',
+        '—',
+        'neutral',
+        r.guzikIndex == null ? r.hraReason || 'Heart-rate asymmetry' : 'Share of the Poincaré spread from rising RR (50 % = symmetric)'
+      ],
+      [
+        'Porta index',
+        r.portaIndex == null ? '—' : r.portaIndex,
+        '%',
+        '—',
+        'neutral',
+        r.portaIndex == null ? r.hraReason || 'Heart-rate asymmetry' : 'Share of the off-line points with falling RR (50 % = symmetric)'
+      ],
       ['SD1/SD2', r.sd1sd2, 'ratio', '0.25–0.5', 'neutral', 'Short vs long balance'],
       ['Ellipse area', r.ellArea, 'ms²', '—', 'neutral', 'π·SD1·SD2'],
       /* ∅ S2 — the band rows read `bandsAbsentReason` the way the resp-rate row above reads its own.

@@ -342,6 +342,22 @@
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive NN > 50 ms (Task Force 1996)' },
     pnn20: { label: 'pNN20', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN20 — % successive NN > 20 ms (Mietus 2002, Heart, doi:10.1136/heart.88.4.378)' },
     sdsd: { label: 'SDSD', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDSD — SD of successive NN differences, the spread SD1 is built from (Task Force 1996)' },
+    guzikIndex: {
+      label: 'Guzik index',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Heart-rate asymmetry — share of the NN Poincaré spread above the line of identity (Guzik 2006, Biomed Tech, doi:10.1515/BMT.2006.054)'
+    },
+    portaIndex: {
+      label: 'Porta index',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Heart-rate asymmetry — share of the off-line NN Poincaré points below the line of identity (Porta 2008, Am J Physiol Regul Integr Comp Physiol, doi:10.1152/ajpregu.00129.2008)'
+    },
     qtcFrid: { label: 'QTc (Fridericia)', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Fridericia rate-corrected QT — less rate-biased than Bazett' },
     hf: {
       label: 'HF power',
@@ -608,6 +624,10 @@
     pnn50: 'pnn50',
     pnn20: 'pnn20',
     sdsd: 'sdsd',
+    'guzik index': 'guzikIndex',
+    guzikindex: 'guzikIndex',
+    'porta index': 'portaIndex',
+    portaindex: 'portaIndex',
     'qtc (fridericia)': 'qtcFrid',
     'hf power': 'hf',
     'lf power': 'lf',

@@ -130,6 +130,34 @@
   /* MET-8a — pNN20 (Mietus et al. 2002, Heart, doi:10.1136/heart.88.4.378): the `pnn50` pair
      population with a 20 ms threshold. A pair across a removed member leaves the numerator AND the
      denominator; no measured pair is null, never 0. */
+  /* MET-8c — heart-rate asymmetry over the `pnn50` pair population. A pair is one Poincaré point
+     (RR_n, RR_n+1). A point ON the line of identity has no direction, so it leaves both indices.
+     Guzik index: the share of the squared distance to the line held by the points above it, where
+     RR grows (Guzik et al. 2006, Biomed Tech, doi:10.1515/BMT.2006.054). Porta index: the share of
+     the off-line points below it, where RR shrinks (Porta et al. 2008, Am J Physiol Regul Integr Comp
+     Physiol, doi:10.1152/ajpregu.00129.2008). Both are 50 % on a symmetric record. A pair across a
+     removed member is skipped, as in `pnn50`. With no off-line point both are null, never 50. */
+  const HRA_NO_OFFLINE_REASON = 'no successive pair differs, so no point lies off the line of identity';
+  const hraIndices = (a, brk) => {
+    let up = 0,
+      down = 0,
+      dAbove = 0,
+      dAll = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      const d = a[i] - a[i - 1];
+      if (d === 0) continue;
+      const d2 = (d * d) / 2; // squared distance of the point to the line of identity
+      dAll += d2;
+      if (d > 0) {
+        up++;
+        dAbove += d2;
+      } else down++;
+    }
+    const m = up + down;
+    if (!m) return { guzik: null, porta: null, offLine: 0 };
+    return { guzik: +((dAbove / dAll) * 100).toFixed(1), porta: +((down / m) * 100).toFixed(1), offLine: m };
+  };
   const pnn20 = (a, brk) => {
     let n = 0,
       p = 0;
@@ -2794,7 +2822,8 @@
       sdnn = _pdRefuses ? null : std(a),
       rm = _pdRefuses ? null : rmssd(a, _brk),
       pn = _pdRefuses ? null : pnn50(a, _brk),
-      pn20 = _pdRefuses ? null : pnn20(a, _brk);
+      pn20 = _pdRefuses ? null : pnn20(a, _brk),
+      hra = _pdRefuses ? null : hraIndices(a, _brk);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
@@ -3118,6 +3147,10 @@
          wrote a replacement value over each flagged beat and kept the length. A tool that removes
          those beats in place of replacing them reads a different SD2 on the same record. */
       sdsd: _pdRefuses || sdsdv == null ? null : +sdsdv.toFixed(2),
+      guzikIndex: hra ? hra.guzik : null,
+      portaIndex: hra ? hra.porta : null,
+      hraOffLine: hra ? hra.offLine : null,
+      hraReason: hra && !hra.offLine ? HRA_NO_OFFLINE_REASON : null,
       sd2Base: sd2v == null ? null : 'whole-record-artifacts-replaced',
       lnrmssd: lnrm,
       lfhf: lfhfv
@@ -3433,7 +3466,15 @@
         /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
            band is explained where it sits. `null` on a published record means the spectrum ran. */
         frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf, windows: r.specWindows ?? null, basis: r.specBasis ?? null, spanSec: r.specSpanSec ?? null, reason: r.hrvReason ?? null },
-        poincare: { sd1: r.sd1, sd2: r.sd2, sdsd: r.sdsd ?? null, sd2Base: r.sd2Base ?? null }
+        poincare: {
+          sd1: r.sd1,
+          sd2: r.sd2,
+          sdsd: r.sdsd ?? null,
+          sd2Base: r.sd2Base ?? null,
+          guzikIndex: r.guzikIndex ?? null,
+          portaIndex: r.portaIndex ?? null,
+          ...(r.guzikIndex == null && r.hraReason ? { hraReason: r.hraReason } : {})
+        }
       },
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
          rather than an empty array a consumer would read as "measured, and flat". */
@@ -3601,6 +3642,7 @@
     rmssd,
     pnn50,
     pnn20,
+    hraIndices,
     nn50c,
     sdsd,
     _pdPairs,
