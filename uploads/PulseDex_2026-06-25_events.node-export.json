@@ -134,7 +134,11 @@
       "reason": null,
       "lfPeakHz": 0.14,
       "hfPeakHz": 0.3969,
-      "vhf": 2
+      "vhf": 2,
+      "ulf": null,
+      "ulfSpanH": 1.5,
+      "ulfBins": null,
+      "ulfReason": "the record spans 1.5 h, and the ULF band needs at least 24 h"
     },
     "poincare": {
       "sd1": 30.27,
