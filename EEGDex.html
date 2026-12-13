@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="94bf57ed3f14" data-compute-hash="f47d4ca3812d">
+<html lang="en" data-manifest-hash="b9f969663cbe" data-compute-hash="0a9ed15d7889">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hUfnP0+vc4Irpn2s5CfCqK226kEE3PPvwEOivkEVgqg=' 'sha256-hc+otVqGqCbn2zgNqRAsiDWS5lemBh6s8XbHvoJFUl4=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qA6GQQYJmnE+PCPzCm80wfpr6JUBQ289LVmRx9YEpgc=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1qNgjyyIb67Ff5+G/lR45L7aG3QJBz7DqWMPiOuIWRw=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8ctDZHZjZA/eiZu99V9ItBZd2sglYepGB+Gj7W2k0G8=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hUfnP0+vc4Irpn2s5CfCqK226kEE3PPvwEOivkEVgqg=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.10.0</title>
@@ -6029,6 +6029,8 @@ var EEG_REGISTRY = {
     cite:'Awakening count from the staged series, over the strict bounds that WASO sums. NOTHING has yet measured this fit\'s wake runs against the simulator\'s planted truth, so the number carries the suite\'s own tier' },
   stageTransitions: { label:'Transitions', unit:'count', goodDirection:'neutral', depth:'research', evidence:'heuristic',
     cite:'Transition counts from the staged series, with their pair count as the population. No agreement against a scored reference is measured, so the counts carry the suite\'s own tier' },
+  stageBandPowers: { label:'Stage bands', unit:'%', goodDirection:'neutral', depth:'research', evidence:'heuristic',
+    cite:'Band shares conditioned on the staged series. The shares are the established band readout, but the stage that selects each epoch comes from this suite\'s own fit, which no scored reference has measured, so the row carries the suite\'s own tier' },
   stageShifts: { label:'Shifts', unit:'count', goodDirection:'down', depth:'advanced', evidence:'heuristic',
     cite:'Stage-shift count from the staged series. The fragmentation figure once quoted here measured the band-power rule set, which is gone, and NOTHING has yet measured this fit\'s transition count against the simulator\'s planted truth — so the number carries the suite\'s own tier and names no agreement' },
   remPeriods: { label:'REM Per', unit:'count', goodDirection:'neutral', depth:'advanced', evidence:'experimental',
@@ -6126,6 +6128,9 @@ var EEG_LABEL_ALIAS = {
   'stage transition counts':'stageTransitions',
   'transitions':'stageTransitions',
   'counts of each stage-to-stage step between adjacent scored epochs':'stageTransitions',
+  'band shares by stage':'stageBandPowers',
+  'stage bands':'stageBandPowers',
+  'each stage\'s median relative power in the five engine bands, over that stage\'s scored epochs':'stageBandPowers',
   'stage shifts':'stageShifts',
   'shifts':'stageShifts',
   'count of stage transitions over the scored series':'stageShifts',
@@ -12535,6 +12540,50 @@ global.EegRegistry = {
     return { counts: counts, pairs: pairs, reason: null };
   }
 
+  /* MET-9b · THE BAND SHARES OF EACH STAGE, over that stage's own scored epochs. Each share is the
+     percent median (the unit `nightBands` publishes `rel` in), across the epochs the stage series scored as that stage, of the epoch's relative power
+     in one of the five `BANDS`. The epoch shares come from `epochBands`, so a holed epoch is already
+     null there and drops out here; it never reads as a zero share.
+
+     ∅ · A STAGE WITH NO EPOCH IS NOT A ROW OF ZEROS. It reads `rel: null` with `epochs: 0` and the
+     reason `no-epoch-of-stage`. A night where no scored epoch carries bands reads `byStage: null`.
+     Fewer epochs annotate rather than refuse (owner ruling 2026-09-17): `epochs` travels beside each
+     row, so a reader sees a share over three epochs as a share over three epochs. */
+  function stageBands(bands, stages) {
+    if (!bands || !stages || bands.length !== stages.length) return { byStage: null, reason: 'no-epoch-bands' };
+    var byStage = {},
+      any = 0,
+      i,
+      j,
+      k,
+      bk = Object.keys(BANDS);
+    for (i = 0; i < TRANSITION_KEYS.length; i++) {
+      var key = TRANSITION_KEYS[i],
+        rows = [];
+      for (j = 0; j < stages.length; j++) {
+        if (stages[j] === key && bands[j] && bands[j].rel) rows.push(bands[j].rel);
+      }
+      if (!rows.length) {
+        byStage[key] = { epochs: 0, rel: null, reason: 'no-epoch-of-stage' };
+        continue;
+      }
+      any += rows.length;
+      var rel = {};
+      for (k = 0; k < bk.length; k++) {
+        rel[bk[k]] = pct1(
+          median(
+            rows.map(function (r) {
+              return r[bk[k]];
+            })
+          )
+        );
+      }
+      byStage[key] = { epochs: rows.length, rel: rel, reason: null };
+    }
+    if (!any) return { byStage: null, reason: 'no-scored-epoch-with-bands' };
+    return { byStage: byStage, reason: null };
+  }
+
   function sleepArchitecture(stages) {
     stages = stages || [];
     var recordEpochs = stages.length;
@@ -12952,6 +13001,8 @@ global.EegRegistry = {
       architectureUnscoredEpochs: nNull,
       /* MET-9a · the transition counts over the same nulled series, with their population and reason. */
       stageTransitions: archPair.transitions,
+      /* MET-9b · the five band shares of each stage over the same nulled series, with their epoch counts. */
+      stageBands: stageBands(bands, staged),
       /* The SWA fall across NREM stretches, measured over the per-epoch bands this function
          already computed, so the night is spectrally analysed exactly once. */
       swa: swaTrend(bands, stages),
@@ -14856,6 +14907,8 @@ global.EegRegistry = {
         remPeriods: arch.remPeriods == null ? null : arch.remPeriods,
         /* MET-9a · a compatible ADDITION: the counts, their population and the reason when they are null. */
         stageTransitions: summary.stageTransitions || { counts: null, pairs: null, reason: 'not-computed' },
+        /* MET-9b · a compatible ADDITION: each stage's band shares with its epoch count and reason. */
+        stageBandPowers: summary.stageBands || { byStage: null, reason: 'not-computed' },
         architectureAbsence: summary.architectureAbsence || {},
         /* A density with its population beside it: the staged NREM minutes it is a rate over, the
            detections it counted, and the reason when it answers nothing. */
@@ -14962,6 +15015,7 @@ global.EegRegistry = {
       },
       architectureAbsence: sl.architectureAbsence || {},
       stageTransitions: sl.stageTransitions || null,
+      stageBands: sl.stageBandPowers || null,
       spindles: {
         density: eegKeep(sl.spindleDensity),
         byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,
@@ -15219,6 +15273,7 @@ global.EegRegistry = {
     nightPlan: nightPlan,
     epochAbsence: epochAbsence,
     sleepArchitecture: sleepArchitecture,
+    stageBands: stageBands,
     epochRunShares: epochRunShares,
     epochMainsShare: epochMainsShare,
     swaTrend: swaTrend,
