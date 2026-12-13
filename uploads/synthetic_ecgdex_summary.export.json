@@ -121,6 +121,8 @@
       "sd2": 30.83,
       "sdsd": 36.53,
       "sd2Base": "whole-record-gaps-removed",
+      "guzikIndex": 49.3,
+      "portaIndex": 44.8,
       "sd1sd2": 0.838,
       "ellipseArea": 2502,
       "representativeWindow": false,

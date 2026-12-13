@@ -53,6 +53,22 @@
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
     pnn20: { label: 'pNN20', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN20 — % successive RR > 20 ms (Mietus 2002, Heart, doi:10.1136/heart.88.4.378)' },
     sdsd: { label: 'SDSD', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDSD — SD of successive RR differences, the spread SD1 is built from (Task Force 1996)' },
+    guzikIndex: {
+      label: 'Guzik index',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Heart-rate asymmetry — share of the RR Poincaré spread above the line of identity (Guzik 2006, Biomed Tech, doi:10.1515/BMT.2006.054)'
+    },
+    portaIndex: {
+      label: 'Porta index',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Heart-rate asymmetry — share of the off-line RR Poincaré points below the line of identity (Porta 2008, Am J Physiol Regul Integr Comp Physiol, doi:10.1152/ajpregu.00129.2008)'
+    },
     sdann: { label: 'SDANN', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDANN — SD of 5-min mean RR (Task Force 1996)' },
     sdnnIdx: { label: 'SDNN index', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDNN index — mean of 5-min SDNNs (Task Force 1996)' },
     triIdx: { label: 'Tri Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'HRV triangular index — geometric measure (Task Force 1996)' },
@@ -289,6 +305,10 @@
     'pnn50 (med)': 'pnn50',
     pnn20: 'pnn20',
     sdsd: 'sdsd',
+    'guzik index': 'guzikIndex',
+    guzikindex: 'guzikIndex',
+    'porta index': 'portaIndex',
+    portaindex: 'portaIndex',
     sdann: 'sdann',
     'sdnn index': 'sdnnIdx',
     'tri index': 'triIdx',

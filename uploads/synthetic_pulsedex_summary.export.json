@@ -109,6 +109,10 @@
   "sd1": 30.62,
   "sd2": 35.1,
   "sdsd": 43.3,
+  "guzikIndex": 50,
+  "portaIndex": 52.4,
+  "hraOffLine": 1799,
+  "hraReason": null,
   "sd2Base": "whole-record-artifacts-replaced",
   "lnrmssd": 3.768,
   "lfhf": 0.001
