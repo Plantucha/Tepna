@@ -93,8 +93,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "a0b5a87c2f62",
-        "computeHash": "e77bb221f030"
+        "manifestHash": "7c7c427aae96",
+        "computeHash": "55b06be96f62"
       },
       "evidence": {
         "envelopeRef": null,
@@ -123,8 +123,8 @@
       },
       "sourceChannel": "unknown:ppg",
       "code": {
-        "manifestHash": "a0b5a87c2f62",
-        "computeHash": "e77bb221f030"
+        "manifestHash": "7c7c427aae96",
+        "computeHash": "55b06be96f62"
       },
       "evidence": {
         "envelopeRef": null,
@@ -579,7 +579,12 @@
     ],
     "timingSource": "device+host",
     "axisDrawn": false,
-    "axisQuantizedShare": 0.5925
+    "axisQuantizedShare": 0.5925,
+    "piP5Pct": 1.23,
+    "piP50Pct": 1.23,
+    "piP95Pct": 1.23,
+    "piEpochs": 1,
+    "piPercentileReason": null
   },
   "hrv": {
     "time": {

@@ -29,6 +29,37 @@
     /* ── MEASURED — direct optical reading / quality statistic ─────────────── */
     hr: { label: 'Pulse HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean heart rate — direct from pulse-peak intervals' },
     pi: { label: 'Perfusion Idx', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'AC/DC perfusion index — direct optical contact measure' },
+    /* MET-10a (owner order 2026-12-12, board #15054) · the night's distribution of the per-epoch
+       perfusion index. `measured`: each is an order statistic of the direct AC/DC reading above, with
+       no model between them. `piEpochs` in the same block is the population; a null names its cause in
+       `piPercentileReason`. */
+    piP5: {
+      label: 'Perfusion Idx p5',
+      emittedAt: 'quality.piP5Pct',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '5th percentile of the per-epoch AC/DC perfusion index, linear between order statistics — direct optical contact measure'
+    },
+    piP50: {
+      label: 'Perfusion Idx median',
+      emittedAt: 'quality.piP50Pct',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Median of the per-epoch AC/DC perfusion index — direct optical contact measure'
+    },
+    piP95: {
+      label: 'Perfusion Idx p95',
+      emittedAt: 'quality.piP95Pct',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '95th percentile of the per-epoch AC/DC perfusion index, linear between order statistics — direct optical contact measure'
+    },
     riseTime: { label: 'Rise time', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Foot→systolic-peak rise time — direct pulse-wave timing' },
     motion: { label: 'Motion-rejected', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'ACC+GYRO motion-gated rejection — direct quality stat' },
     analyzable: { label: '% Analyzable', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of recording analyzable — direct coverage' },
@@ -681,6 +712,12 @@
     hf: 'hf',
     'lf/hf': 'lfhf',
     lfhf: 'lfhf',
+    'pi p5': 'piP5',
+    'perfusion index p5': 'piP5',
+    'pi median': 'piP50',
+    'perfusion index median': 'piP50',
+    'pi p95': 'piP95',
+    'perfusion index p95': 'piP95',
     'resp rate': 'respRate',
     'respiration rate': 'respRate',
     'respiratory rate': 'respRate',
