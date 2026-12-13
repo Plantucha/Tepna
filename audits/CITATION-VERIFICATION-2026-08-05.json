@@ -1060,6 +1060,18 @@
       "verifiedOn": "2026-12-10",
       "resolver": "zenodo.org/api/records (author-time, by hand for THIRD-PARTY.md; creator Planicka, Michal; published 2026-12-09)"
     },
+    "10.3109/07420529908998724": {
+      "firstAuthor": "Van Someren",
+      "year": "1999",
+      "container": "Chronobiology International",
+      "verifiedOn": "2026-12-12"
+    },
+    "10.1016/j.mex.2016.05.006": {
+      "firstAuthor": "Blume",
+      "year": "2016",
+      "container": "MethodsX",
+      "verifiedOn": "2026-12-12"
+    },
     "10.1371/journal.pone.0022922": {
       "firstAuthor": "van Hees",
       "year": "2011",
@@ -1085,5 +1097,6 @@
   "_backfillNote3": "2026-11-25 — three DOIs added for the published thresholds of the EEG feature block, which carried none (residue row 2026-11-25-the-eeg-stage-formula-thresholds-carry-no-citation, @kestrel board #8722). Resolved at author time against the resolver named in _resolver: Massimini 2004 reads first author Massimini, Marcello, The Journal of Neuroscience 24:6862-6870; Lacourse 2019 reads Lacourse, Karine, Journal of Neuroscience Methods 316:3-11; Davidson 2025 reads Davidson, Shaun, SLEEP 48, zsaf063. Each record carries a Crossref author, so no entry takes an alias.",
   "_backfillNote4": "2026-11-27 — five DOIs added from a Chinese- and Russian-language literature scout the owner ran (Kestrel, owner request in chat). Resolved at author time against the resolver named in _resolver: Zeng 2025 reads first author Zeng, Wenmei, Nature and Science of Sleep 17:1557-1570; Huang 2025 reads Huang, Jie, Smart Wearable Technology 2 (issued 2025-12-29); Liu 2018 reads Liu, Feifei, Journal of Healthcare Engineering 2018:9050812; Allan 2016 reads Allan, D. W., Gyroscopy and Navigation 7:1-17; Siraya 2020 reads Siraya, T. N., Gyroscopy and Navigation 11:105-114. Each record carries a Crossref author, so no entry takes an alias. A sixth candidate (Zhong 2018, 10.6040/j.issn.1673-3770.0.2017.535) does not resolve at this resolver and stays out.",
   "_backfillNote5": "2026-12-12 — two DOIs added for the MotionDex ENMO and MAD statistics (MET-3, Kestrel). Resolved at author time against the resolver named in _resolver: van Hees 2013 reads first author van Hees, Vincent T., PLoS ONE 8:e61691 (issued 2013-04-23); Vähä-Ypyä reads Vähä‐Ypyä, Henri, Clinical Physiology and Functional Imaging 35:64-70 (issued online 2014-01-07, the volume year 2015). The family name keeps Crossref's U+2010 hyphen.",
-  "_backfillNote6": "2026-12-12 — one DOI added for the MotionDex non-wear share (MET-7a, Kestrel). Resolved at author time against the resolver named in _resolver: van Hees 2011 reads first author van Hees, Vincent T., PLoS ONE 6(7):e22922 (issued 2011-07-29). The block criterion (30 min, SD under 3.0 mg or range under 50 mg on two of three axes) was read in the article text."
+  "_backfillNote6": "2026-12-12 — one DOI added for the MotionDex non-wear share (MET-7a, Kestrel). Resolved at author time against the resolver named in _resolver: van Hees 2011 reads first author van Hees, Vincent T., PLoS ONE 6(7):e22922 (issued 2011-07-29). The block criterion (30 min, SD under 3.0 mg or range under 50 mg on two of three axes) was read in the article text.",
+  "_backfillNote7": "2026-12-12 — two DOIs added for the MotionDex nonparametric rest-activity set (MET-7b, Kestrel). Resolved at author time against the resolver named in _resolver: Van Someren 1999 reads first author Van Someren, Chronobiology International 16(4):505-518; Blume 2016 reads first author Blume, MethodsX 3:430-435. The IS, IV and RA formulas were read in the Blume 2016 article text (PMC4890079)."
 }
