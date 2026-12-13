@@ -483,3 +483,11 @@ def test_a_path_with_no_existing_parent_below_the_root_asks_about_the_root(monke
     seen = _fake_usage(monkeypatch, 100 * _GiB, 50 * _GiB)
     diskguard.disk_report("/no-such-top-dir-846/a/b")
     assert seen == ["/"], seen
+
+
+def test_a_window_one_night_wider_than_the_nights_held_prunes_nothing():
+    """keep 4 over 3 nights: the stale count is 3 - 4, never a negative slice that drops the newest."""
+    nights = ["2026-07-01", "2026-07-02", "2026-07-03"]
+    assert diskguard.plan_prune(nights, keep_nights=4) == []
+    assert diskguard.plan_prune(nights, keep_nights=3) == []
+    assert diskguard.plan_prune(nights, keep_nights=1) == ["2026-07-01", "2026-07-02"]

@@ -169,10 +169,10 @@ def plan_prune(
     if keep_nights is None or keep_nights <= 0:
         return []
     dated = [n for n in nights if _calendar_day(n) and (today is None or n <= today)]
-    if len(dated) <= keep_nights:
-        return []
     protect = protect or set()
-    stale = dated[:-keep_nights]  # newest keep_nights are retained; the rest are stale
+    # The newest keep_nights are retained; the rest are stale. The count is explicit, so no guard
+    # duplicates what a slice already does (a `len <= keep` early return had an equivalent mutant).
+    stale = dated[: max(len(dated) - keep_nights, 0)]
     return [n for n in stale if n not in protect]
 
 
