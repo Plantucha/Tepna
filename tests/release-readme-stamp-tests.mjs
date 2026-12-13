@@ -7,7 +7,7 @@
    writer's own output. */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readmeAudit, syncStamp, SYNC_STAMP_RE } from '../tools/release.mjs';
+import { readmeAudit, stampCitation, syncStamp, SYNC_STAMP_RE } from '../tools/release.mjs';
 
 let pass = 0;
 const fails = [];
@@ -55,6 +55,20 @@ ok(rm && rm.readme === '(marker missing)' && rm.apply === null, 'a missing marke
 // 5 · the real README carries a stamp the cut can read (else the cut would silently skip it)
 const readme = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
 ok(SYNC_STAMP_RE.test(readme), 'README.md carries a sync stamp in the form the cut reads');
+
+// 6 · the cut stamps the version and the release day into the citation file, and nothing else
+const cff = 'cff-version: 1.2.0\ntitle: "X"\nversion: 1.0.0\ndate-released: "2026-06-18"\nlicense: Apache-2.0\n';
+ok(
+  stampCitation(cff, '1.1.0', '2026-12-12') === 'cff-version: 1.2.0\ntitle: "X"\nversion: 1.1.0\ndate-released: "2026-12-12"\nlicense: Apache-2.0\n',
+  'stampCitation writes the version and the release day in place and leaves cff-version alone'
+);
+ok(stampCitation('version: 1.0.0\n', '1.1.0', '2026-12-12') === 'version: 1.1.0\n', 'a file without date-released gets no such field');
+ok(stampCitation(cff, '1.0.0', '2026-06-18') === cff, 'equal values leave the file byte-equal');
+ok(stampCitation('date-released: 2026-06-18\n', '1.1.0', '2026-12-12') === 'date-released: "2026-12-12"\n', 'an unquoted day is read and written quoted');
+
+// 7 · the real citation file carries both fields in the form the cut reads (else the cut would skip one)
+const realCff = stampCitation(readFileSync(fileURLToPath(new URL('../CITATION.cff', import.meta.url)), 'utf8'), '0.0.1', '1999-01-01');
+ok(realCff.includes('\nversion: 0.0.1\n') && realCff.includes('\ndate-released: "1999-01-01"\n'), 'CITATION.cff carries a version and a release day the cut can stamp');
 
 if (fails.length) {
   console.error(`release-readme-stamp: ${fails.length} FAILED, ${pass} passed`);
