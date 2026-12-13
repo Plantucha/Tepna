@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import re
+import datetime
 import shutil
 import time
 
@@ -30,16 +31,18 @@ def disk_report(path: str, min_free_gb: float = 0.0) -> dict:
     """Free/total bytes for the filesystem holding `path`, plus a `low` flag when free < min_free_gb.
 
     `path` need not exist yet — we walk up to the nearest existing parent so a not-yet-created root still
-    reports the filesystem it will live on (rather than raising)."""
-    probe = path
+    reports the filesystem it will live on (rather than raising). A relative path resolves against the
+    working directory first, so its walk lands on that volume, never on "/" (Shrike report 846 S2)."""
+    probe = os.path.abspath(path)  # absolute, so each dirname step ends on "/" and never on ""
     # BOUNDED by the path's own depth, never a hand-advanced `while`: every step drops one component, so
-    # depth + 1 steps always reach "/" — and a mutated loop condition then times out a test (UNDECIDED,
-    # which the mutation gate refuses) instead of failing it (CLAUDE.md §🧪).
-    for _ in range(path.count(os.sep) + 1):
-        if not probe or os.path.exists(probe):
-            break
-        probe = os.path.dirname(probe) or "/"  # walk up; a relative path bottoms out at "/", which exists
-    u = shutil.disk_usage(probe or "/")
+    # depth steps reach "/" — and a mutated loop condition then times out a test (UNDECIDED, which the
+    # mutation gate refuses) instead of failing it (CLAUDE.md §🧪).
+    # NO `break`: once the probe exists, each later step leaves it where it is. A `break` here had an
+    # equivalent mutant (`continue` does the same nothing), and this form has none.
+    for _ in range(probe.count(os.sep)):
+        if not os.path.exists(probe):
+            probe = os.path.dirname(probe)
+    u = shutil.disk_usage(probe)
     free_gb = u.free / _GiB
     return {
         "free_gb": round(free_gb, 2),
@@ -141,32 +144,62 @@ def active_nights(captures_dir: str, settle_sec: float, _now=time.time) -> set[s
     return out
 
 
-def plan_prune(nights: list[str], keep_nights: int, protect: set[str] | None = None) -> list[str]:
-    """Which nights to delete: everything OLDER than the newest `keep_nights`, minus any in `protect`
-    (always at least tonight's date, so an in-progress capture is never swept). Oldest-first.
+def _calendar_day(name: str) -> bool:
+    """True when a date-shaped name is a real calendar day. `_NIGHT_RE` checks the shape only."""
+    try:
+        datetime.date.fromisoformat(name)
+    except ValueError:
+        return False
+    return True
+
+
+def plan_prune(
+    nights: list[str], keep_nights: int, protect: set[str] | None = None, today: str | None = None
+) -> list[str]:
+    """Which nights to delete: everything OLDER than the newest `keep_nights`, minus any in `protect`.
+    The plan protects nothing by itself, so the CALLER puts tonight's date in `protect`. Oldest-first.
 
     keep_nights <= 0 disables pruning entirely (returns []): deleting a user's recordings must be an
-    explicit, configured choice, never a silent default."""
-    if keep_nights is None or keep_nights <= 0 or len(nights) <= keep_nights:
+    explicit, configured choice, never a silent default.
+
+    ONLY A NIGHT HOLDS A RETENTION SLOT (Shrike report 846 S1). A date-shaped name that is no calendar
+    day (`2026-13-45`), or one dated after `today` (a clock fault, a restored tree, a hand-made dir),
+    is not a night this policy kept. It takes no slot, so it cannot push a real night out of the
+    window, and it is never stale, so the plan never deletes it."""
+    if keep_nights is None or keep_nights <= 0:
         return []
+    dated = [n for n in nights if _calendar_day(n) and (today is None or n <= today)]
     protect = protect or set()
-    stale = nights[:-keep_nights]  # newest keep_nights are retained; the rest are stale
+    # The newest keep_nights are retained; the rest are stale. The count is explicit, so no guard
+    # duplicates what a slice already does (a `len <= keep` early return had an equivalent mutant).
+    stale = dated[: max(len(dated) - keep_nights, 0)]
     return [n for n in stale if n not in protect]
 
 
 def prune_old_nights(
-    captures_dir: str, keep_nights: int, protect: set[str] | None = None, _rm=shutil.rmtree
+    captures_dir: str,
+    keep_nights: int,
+    protect: set[str] | None = None,
+    _rm=shutil.rmtree,
+    *,
+    today: str | None = None,
+    failed: dict[str, str] | None = None,
 ) -> list[str]:
     """Execute plan_prune() against the real tree: rmtree each stale night, return the ones removed. A
     delete that fails (permission/race) is skipped, not fatal — freeing space must never crash capture.
-    `_rm` is injectable so the planning can be exercised without touching disk."""
+    `_rm` is injectable so the planning can be exercised without touching disk.
+
+    A FAILED DELETE IS NOT "NOTHING TO PRUNE" (Shrike report 846 F1). The caller hands in `failed`, and
+    each night whose delete failed lands there with the error text, so the status can name it."""
     removed = []
-    for n in plan_prune(list_nights(captures_dir), keep_nights, protect):
+    for n in plan_prune(list_nights(captures_dir), keep_nights, protect, today):
         try:
             _rm(os.path.join(captures_dir, n))
             removed.append(n)
-        except OSError:
-            pass  # THE APPEND IS INSIDE THE TRY, deliberately: a night whose delete failed is not
-            # reported as removed, so the returned list is what actually went. Freeing space
-            # must never crash capture (docstring above), but it must not lie about it either
+        except OSError as e:
+            # THE APPEND IS INSIDE THE TRY, deliberately: a night whose delete failed is not reported
+            # as removed, so the returned list is what actually went. Freeing space must never crash
+            # capture (docstring above), but it must not lie about it either.
+            if failed is not None:
+                failed[n] = str(e)
     return removed

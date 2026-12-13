@@ -480,3 +480,80 @@ def test_the_poller_reports_a_stall_with_no_notifier_configured(tmp_path, monkey
         _run(capture.archive_poller({"archive": {"enabled": True, "target": dict(RSYNC)}}, str(tmp_path)))
     assert capture.STATUS["archive"]["stalled_protection"][0]["night"] == "2026-10-27"
     assert any("held active by a lone writer" in r.getMessage() for r in caplog.records)
+
+
+# ── Shrike report 846: the volume, the window and a failed delete ────────────────────────────────────
+
+
+def _local_cfg(keep):
+    return {"storage": {"keep_nights": keep, "min_free_gb": 0, "poll_sec": 1}, "archive": {"enabled": False}}
+
+
+def test_the_storage_poller_reads_the_captures_volume_and_names_a_failed_delete(tmp_path, monkeypatch, caplog):
+    """S2: retention deletes under `captures`, so the free figure answers for that volume, both before
+    and after the prune. F1: a delete that fails is not "nothing to prune" — `prune_failed` names it."""
+    cap = _nights(tmp_path, ("2026-07-01", "2026-07-02", "2026-07-03"))
+    monkeypatch.setattr(capture, "_now", lambda: _dt.datetime(2026, 7, 4, 22, 0, 0))
+    real, asked = capture.diskguard.disk_report, []
+
+    def spy(path, min_free_gb=0.0):
+        asked.append(path)
+        return real(path, min_free_gb)
+
+    monkeypatch.setattr(capture.diskguard, "disk_report", spy)
+    os.chmod(str(cap), 0o555)  # the night dirs cannot leave a read-only parent
+    caplog.set_level(logging.WARNING, logger=capture.log.name)
+    try:
+        _stop_after(monkeypatch, 1)
+        _run(capture.storage_poller(_local_cfg(1), str(tmp_path)))
+    finally:
+        os.chmod(str(cap), 0o755)
+    s = capture.STATUS["storage"]
+    assert asked and set(asked) == {str(cap)}, asked
+    assert s["pruned"] == [] and sorted(s["prune_failed"]) == ["2026-07-01", "2026-07-02"]
+    assert all(s["prune_failed"].values())
+    said = [r.getMessage() for r in caplog.records if "could not be deleted" in r.getMessage()]
+    assert len(said) == 1 and said[0].startswith("storage: 2 night(s) past the 1-night retention"), said
+    assert "2026-07-01 (" in said[0] and "), 2026-07-02 (" in said[0], said
+    assert capture.diskguard.list_nights(str(cap)) == ["2026-07-01", "2026-07-02", "2026-07-03"]
+
+
+def test_every_delete_that_went_leaves_prune_failed_empty(tmp_path, monkeypatch):
+    cap = _nights(tmp_path, ("2026-07-01", "2026-07-02", "2026-07-03"))
+    monkeypatch.setattr(capture, "_now", lambda: _dt.datetime(2026, 7, 4, 22, 0, 0))
+    _stop_after(monkeypatch, 1)
+    _run(capture.storage_poller(_local_cfg(1), str(tmp_path)))
+    assert capture.STATUS["storage"]["pruned"] == ["2026-07-01", "2026-07-02"]
+    assert capture.STATUS["storage"]["prune_failed"] == {}
+    assert capture.diskguard.list_nights(str(cap)) == ["2026-07-03"]
+
+
+def test_a_future_dated_dir_takes_no_retention_slot_from_a_real_night(tmp_path, monkeypatch):
+    """S1: a dir dated after tonight (a clock fault, a restored tree) is no night this policy kept. It
+    must not push 07-02 out of a two-night window, and the poller must never delete it."""
+    cap = _nights(tmp_path, ("2026-07-01", "2026-07-02", "2026-07-03", "2027-01-01"))
+    monkeypatch.setattr(capture, "_now", lambda: _dt.datetime(2026, 7, 4, 22, 0, 0))
+    _stop_after(monkeypatch, 1)
+    _run(capture.storage_poller(_local_cfg(2), str(tmp_path)))
+    assert capture.STATUS["storage"]["pruned"] == ["2026-07-01"]
+    assert capture.diskguard.list_nights(str(cap)) == ["2026-07-02", "2026-07-03", "2027-01-01"]
+
+
+def test_a_future_dated_dir_takes_no_slot_in_the_held_count_either(tmp_path, monkeypatch):
+    """The held count and the remote ask read the same window as the delete."""
+    # marked as mirrored, so only the window (never the unmarked set) keeps 07-02 and 2027-01-01 out
+    names = ("2026-07-01", "2026-07-02", "2026-07-03", "2027-01-01")
+    cap = _nights(tmp_path, names, marked=("2026-07-01", "2026-07-02", "2027-01-01"))
+    monkeypatch.setattr(capture, "_now", lambda: _dt.datetime(2026, 7, 4, 22, 0, 0))
+    asked = []
+
+    async def fake_confirm(captures, nights, target, timeout=300.0):
+        asked.append(list(nights))
+        return set(nights)  # the NAS confirms nothing
+
+    monkeypatch.setattr(capture.storage_targets, "confirm_nights", fake_confirm)
+    _stop_after(monkeypatch, 1)
+    _run(capture.storage_poller(_cfg(2), str(tmp_path)))
+    assert asked == [["2026-07-01"]]
+    assert capture.STATUS["storage"]["retention_held"] == ["2026-07-01"]
+    assert capture.diskguard.list_nights(str(cap))[0] == "2026-07-01"

@@ -442,6 +442,7 @@ def test_a_fresh_stream_file_is_found_with_its_age(tmp_path):
 
 
 def test_a_file_in_the_captures_root_belongs_to_no_night(tmp_path):
+    (tmp_path / "2026-12-08").mkdir()  # one settled night, so the guard reads a tree it can judge
     (tmp_path / "README.txt").write_text("x\n")
     assert sg.newest_recording(str(tmp_path), 900.0) is None
 
@@ -477,6 +478,7 @@ def test_every_tree_the_box_pulls_into_sits_outside_the_question(tmp_path):
         d.mkdir()
         assert sg.is_recording_name(name), name
         (d / name).write_text("x\n")
+    (tmp_path / "2026-12-08").mkdir()
     assert sg.newest_recording(str(tmp_path), 900.0) is None
 
 
@@ -485,6 +487,7 @@ def test_a_sibling_folder_holding_a_stream_file_is_still_no_night(tmp_path):
     d = tmp_path / "incoming"
     d.mkdir()
     (d / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
+    (tmp_path / "2026-12-08").mkdir()
     assert sg.newest_recording(str(tmp_path), 900.0) is None
 
 
@@ -525,18 +528,81 @@ def test_a_file_that_cannot_be_stat_ed_refuses(tmp_path, monkeypatch):
     night.mkdir()
     (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
 
-    def boom(_p):
-        raise OSError("EIO")
+    real = os.stat
 
-    monkeypatch.setattr(sg.os.path, "getmtime", boom)
-    with pytest.raises(sg.TreeUnreadable):
+    def boom(p, *a, **k):
+        if str(p).endswith(".txt"):
+            raise OSError("EIO")
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(sg.os, "stat", boom)
+    with pytest.raises(sg.TreeUnreadable, match="EIO"):
         sg.newest_recording(str(tmp_path), 900.0)
+
+
+def test_a_file_that_refuses_its_stat_refuses_even_where_isfile_would_say_false(tmp_path):
+    """Shrike report 852 S3: a night folder with read but no search permission lists its names and
+    fails every stat inside it. `os.path.isfile` answered False, and the file left as a directory."""
+    night = tmp_path / "2026-12-09"
+    night.mkdir()
+    (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
+    os.chmod(str(night), 0o444)
+    try:
+        with pytest.raises(sg.TreeUnreadable):
+            sg.newest_recording(str(tmp_path), 900.0)
+    finally:
+        os.chmod(str(night), 0o755)
+
+
+def test_a_night_folder_that_refuses_its_stat_refuses_rather_than_leaving_the_population(tmp_path, monkeypatch):
+    """`list_nights` filters with `isdir`, which answers False on an error, so the night left the set."""
+    (tmp_path / "2026-12-08").mkdir()
+    (tmp_path / "2026-12-09").mkdir()
+    (tmp_path / "notes").mkdir()
+    real = os.stat
+
+    def boom(p, *a, **k):
+        if str(p).endswith("2026-12-09"):
+            raise OSError("EIO")
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(sg.os, "stat", boom)
+    with pytest.raises(sg.TreeUnreadable, match="2026-12-09: EIO"):
+        sg.newest_recording(str(tmp_path), 900.0)
+
+
+def test_a_root_with_no_night_folder_reads_nothing_and_refuses(tmp_path):
+    """Shrike report 852 S1: zero nights read is no evidence of a quiet box, and a wrong path reads
+    exactly like that."""
+    (tmp_path / "notes").mkdir()
+    with pytest.raises(sg.NoNightRead):
+        sg.newest_recording(str(tmp_path), 900.0)
+
+
+def test_the_counts_name_each_night_folder_and_recording_file_read(tmp_path):
+    for n in ("2026-12-08", "2026-12-09"):
+        (tmp_path / n).mkdir()
+    old = 1_700_000_000
+    for f in ("Polar_VeritySense_AAAA_20261209051321_PPG.txt", "Polar_H10_BBBB_20261209051321_ECG.txt"):
+        p = tmp_path / "2026-12-09" / f
+        p.write_text("x\n")
+        os.utime(str(p), (old, old))
+    (tmp_path / "2026-12-09" / "Tepna_20261209051321_LINK.csv").write_text("x\n")
+    (tmp_path / "2026-12-09" / "Polar_H10_BBBB_20261209051321_ACC.txt").mkdir()  # a dir is no file
+    seen = {}
+    assert sg.newest_recording(str(tmp_path), 900.0, seen=seen) is None
+    assert seen == {"nights": 2, "files": 2}
 
 
 def test_main_names_every_verdict_and_keeps_4_for_the_recording(tmp_path, capsys):
     assert sg.main([]) == 2 and "usage:" in capsys.readouterr().out
     assert sg.main([str(tmp_path), "soon"]) == 2
     assert "number of minutes" in capsys.readouterr().out
+    for bad in ("-5", "0", "nan"):  # every age compares False against these: a pass over everything
+        assert sg.main([str(tmp_path), bad]) == 2, bad
+        assert "more than 0 minutes" in capsys.readouterr().out
+    assert sg.main([str(tmp_path), "15"]) == 3
+    assert "NO NIGHT FOLDER WAS READ" in capsys.readouterr().out
 
     night = tmp_path / "2026-12-09"
     night.mkdir()
@@ -544,6 +610,7 @@ def test_main_names_every_verdict_and_keeps_4_for_the_recording(tmp_path, capsys
     assert sg.main([str(tmp_path), "15"]) == 0
     out = capsys.readouterr().out
     assert "no DEVICE-CAPTURE file changed in the last 15 min" in out and "LINK" in out
+    assert "read 1 night folder(s) and 0 recording file(s)" in out
 
     (night / "Polar_VeritySense_AAAA_20261209051321_PPG.txt").write_text("x\n")
     assert sg.main([str(tmp_path), "15"]) == 4, "4, never 1: an uncaught exception already owns 1"
