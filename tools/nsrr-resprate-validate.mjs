@@ -110,6 +110,10 @@ export function spectralPeakBrpm(data, fs, lo, hi, bins) {
       bestF = f;
     }
   }
+  /* Shrike report 810 S1: a flat window has zero power in every bin, and power 0 beat the -1 seed, so
+     the first bin won and a dead belt read 6.00 brpm. Two dead belts then agreed and passed the
+     control. No power anywhere is no peak, so the window is null. */
+  if (!(bestP > 0)) return null;
   return bestF == null ? null : +(bestF * 60).toFixed(2);
 }
 
@@ -128,6 +132,20 @@ export function referenceBrpm(sig) {
   }
   if (!per.length) return null;
   return median(per);
+}
+
+/* Shrike report 810 S2: the causes of an exclusion, first match wins, so they sum to it. */
+export function exclusionCauses(rows) {
+  const out = { errored: 0, noBelt: 0, noProxy: 0, oneBelt: 0, disagree: 0 };
+  for (const r of rows || []) {
+    if (!r) continue;
+    if (r.err) out.errored++;
+    else if (r.ref == null) out.noBelt++;
+    else if (r.proxy == null || r.delta == null) out.noProxy++;
+    else if (r.ctrlAbsDiff == null) out.oneBelt++;
+    else if (r.ctrlAbsDiff > CTRL_MAX_BRPM) out.disagree++;
+  }
+  return out;
 }
 
 export function median(v) {
@@ -232,11 +250,16 @@ export function liveStat(rows) {
   const all = (rows || []).filter((r) => r && !r.err);
   const p = all.filter((r) => r.delta != null && r.ctrlAbsDiff != null && r.ctrlAbsDiff <= CTRL_MAX_BRPM);
   const d = p.map((r) => r.delta);
+  /* Shrike report 810 F1: this was 1.96 sd/sqrt(n), the interval of the MEAN, beside a MEDIAN. It is
+     now the median's standard error by the pool's estimator (`medianHalfWidth` in
+     nsrr-score-pool.mjs: 1.253 sigma/sqrt(n), sigma from the IQR). The pool is not imported: a pool
+     worker loads this scorer. A zero IQR refuses rather than claim infinite precision. */
   let hw = null;
   if (d.length >= 5) {
-    const mu = d.reduce((a, b) => a + b, 0) / d.length;
-    const sd = Math.sqrt(d.reduce((a, b) => a + (b - mu) * (b - mu), 0) / (d.length - 1));
-    hw = +((1.96 * sd) / Math.sqrt(d.length)).toFixed(4);
+    const v = d.slice().sort((a, b) => a - b);
+    const q = (f) => v[Math.min(v.length - 1, Math.floor(f * v.length))];
+    const sigma = (q(0.75) - q(0.25)) / 1.349;
+    hw = sigma > 0 ? +((1.253 * sigma) / Math.sqrt(v.length)).toFixed(4) : null;
   }
   const det = [];
   if (p.length) {
@@ -256,8 +279,28 @@ export function liveStat(rows) {
     const say = (v) => (v == null ? 'not computable (under 3 records, or a constant series)' : String(v));
     det.push('rank agreement estimate-to-reference ' + say(rho) + '  ·  CONTROL belt-to-belt ' + say(ctrl));
   }
+  /* Shrike report 810 S2: every exclusion read "belts disagree". A record with one belt, no proxy or
+     no belt fell in the same count, and a record that errored had no count here. Each cause now has
+     its own count, and the causes sum to the exclusions. */
+  const why = exclusionCauses(rows);
   const drop = all.length - p.length;
-  if (drop > 0) det.push(drop + ' record(s) excluded — belts disagree > ' + CTRL_MAX_BRPM + ' brpm, reference not trustworthy there');
+  if (drop > 0 || why.errored > 0)
+    det.push(
+      drop +
+        ' record(s) excluded — ' +
+        why.disagree +
+        ' belts disagree > ' +
+        CTRL_MAX_BRPM +
+        ' brpm · ' +
+        why.oneBelt +
+        ' one belt, no control · ' +
+        why.noProxy +
+        ' no proxy · ' +
+        why.noBelt +
+        ' no belt reference; ' +
+        why.errored +
+        ' record(s) errored before scoring'
+    );
   return { label: 'median (proxy − belt reference), brpm', value: median(d), halfWidth: hw, n: d.length, detail: det };
 }
 
@@ -349,6 +392,8 @@ function selftest() {
   /* §∅ — an unresolvable window is null, never a number */
   A('reference: too-short window is null, not a guess', spectralPeakBrpm([1, 2, 3, 4], 2, 0.1, 0.5, 50) === null);
   A('reference: empty input is null', spectralPeakBrpm([], 2, 0.1, 0.5, 50) === null);
+  A('reference: a flat window is null, never the 6 brpm first bin (810 S1)', spectralPeakBrpm(new Array(200).fill(3), 2, 0.1, 0.5, 50) === null);
+  A('reference: a flat belt gives no reference', referenceBrpm({ data: new Float32Array(2 * 3600 * 10).fill(1), fs: 10 }) === null);
   A('reference: fs of 0 is null, not a division', spectralPeakBrpm([1, 2, 3], 0, 0.1, 0.5, 50) === null);
 
   /* the box-filter decimator actually averages, and drops the ragged tail rather than padding it */
@@ -359,7 +404,20 @@ function selftest() {
   const mk = (delta, ctrl) => ({ delta, ctrlAbsDiff: ctrl, proxy: 10, ref: 10 - delta });
   const st = liveStat([mk(-3, 0.1), mk(-3, 0.1), mk(-3, 0.1), mk(-3, 0.1), mk(-3, 0.1), mk(+99, 5)]);
   A('liveStat: excludes a record whose belts disagree', st.n === 5 && st.value === -3);
-  A('liveStat: publishes a between-record half-width once n>=5', st.halfWidth != null);
+  A('liveStat: publishes a between-record half-width once n>=5', liveStat([mk(-3, 0.1), mk(-2, 0.1), mk(-4, 0.1), mk(-3, 0.1), mk(-1, 0.1)]).halfWidth != null);
+  A('liveStat: a zero-spread sample refuses a half-width', st.halfWidth === null);
+  /* Shrike report 810 F1: one large difference among small ones. The mean interval read about 18. */
+  const sk = liveStat([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 100].map((g) => mk(g, 0.1)));
+  A('liveStat: the half-width belongs to the median, not the mean (810 F1)', sk.value === 0 && sk.halfWidth > 0 && sk.halfWidth < 1, String(sk.halfWidth));
+  /* Shrike report 810 S2 */
+  const causes = [mk(-3, 0.1), mk(9, 5), { ...mk(-3, null) }, { proxy: null, ref: 12, delta: null, ctrlAbsDiff: 0.1 }, { proxy: 10, ref: null, delta: null, ctrlAbsDiff: null }, { err: 'boom' }];
+  const ec = exclusionCauses(causes);
+  A('exclusionCauses: each absence has its own count (810 S2)', ec.disagree === 1 && ec.oneBelt === 1 && ec.noProxy === 1 && ec.noBelt === 1 && ec.errored === 1, JSON.stringify(ec));
+  A(
+    'liveStat: the exclusion line names every cause and sums to the drop',
+    liveStat(causes).detail.some((x) => /^4 record\(s\) excluded — 1 belts disagree .* 1 one belt, no control · 1 no proxy · 1 no belt reference; 1 record\(s\) errored/.test(x)),
+    JSON.stringify(liveStat(causes).detail)
+  );
   A('liveStat: refuses a half-width below the floor', liveStat([mk(-3, 0.1), mk(-3, 0.1)]).halfWidth === null);
   A(
     'liveStat: reports what it excluded rather than dropping it silently',

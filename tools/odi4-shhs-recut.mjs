@@ -90,6 +90,12 @@ export function agreement(pairs) {
    tools (`nsrr-oxydex-odi.mjs` imports it). */
 export const COVERAGE_FLOOR_PCT = 95;
 
+/* Shrike 814 F1. Every "median" and percentile here is one order statistic, `quant` at floor(f·n) of the
+   sorted list: on an even n the median is the upper middle value, not the mean of the two middle values.
+   The published numbers keep that rule; the record states it so a reader does not assume the other one. */
+export const MEDIAN_RULE =
+  'median, p5 and p95 = the order statistic at index floor(f·n) of the sorted list (f = 0.5, 0.05, 0.95); on an even n the median is the upper middle value, never the mean of the two middle values';
+
 export const STRATA = [
   ['none', 0, 5],
   ['mild', 5, 15],
@@ -127,7 +133,7 @@ export function recut(rows) {
     strata[name] = { n: g.length, meanBias: mean(g.map((r) => r.odi4 - r.scoredAHI)), medianBias: quant(sorted(g.map((r) => r.odi4 - r.scoredAHI)), 0.5), meanAhi: mean(g.map((r) => r.scoredAHI)) };
   }
   const cov = sorted(ok.filter((r) => fin(r.coveragePct)).map((r) => r.coveragePct));
-  const coverage = { n: cov.length, median: quant(cov, 0.5), p5: quant(cov, 0.05), min: cov.length ? cov[0] : null, below95: cov.filter((c) => c < 95).length };
+  const coverage = { n: cov.length, median: quant(cov, 0.5), p5: quant(cov, 0.05), min: cov.length ? cov[0] : null, below95: cov.filter((c) => c < COVERAGE_FLOOR_PCT).length };
   const sat = ok.filter((r) => fin(r.t90) && fin(r.meanSpo2) && fin(r.coveragePct));
   const t90New = sat.map((r) => r.t90);
   const t90Old = sat.map((r) => (r.t90 * r.coveragePct) / 100 + (1 - r.coveragePct / 100) * 100);
@@ -190,11 +196,15 @@ export function claimsOf(R) {
     medianRatioVsDesat: f(t.vsExpertDesat.medianRatio, 3),
     olsSlopeVsDesat: f(t.vsExpertDesat.olsSlope, 3),
     r2VsDesat: f(t.vsExpertDesat.r2, 3),
+    coverageN: R.coverage.n,
     coverageMedianPct: f(R.coverage.median, 2),
     coverageP5Pct: f(R.coverage.p5, 2),
     coverageMinPct: f(R.coverage.min, 2),
     coverageBelow95: R.coverage.below95,
     coverageBelow95Pct: R.coverage.n ? f((100 * R.coverage.below95) / R.coverage.n, 1) : null,
+    belowFloorVsScoredAhi: R.table3AtFloor.belowFloor,
+    coverageNotMeasuredVsScoredAhi: R.table3AtFloor.coverageNotMeasured,
+    saturationN: R.saturation.t90.fixed.n,
     t90MedianPct: f(R.saturation.t90.fixed.median, 2),
     t90InflationMedianPoints: f(R.saturation.t90.inflationPoints.median, 2),
     meanSpo2Median: f(R.saturation.meanSpo2.fixed.median, 2),
@@ -289,6 +299,30 @@ function selftest() {
     'claims: every value is a number or null, never NaN',
     Object.values(C).every((v) => v === null || (typeof v === 'number' && Number.isFinite(v)))
   );
+  ok(
+    'claims: coverage and saturation state their populations (Shrike 814 S1)',
+    C.coverageN === 40 && C.saturationN === 40 && C.belowFloorVsScoredAhi === 10 && C.coverageNotMeasuredVsScoredAhi === 0,
+    JSON.stringify({ c: C.coverageN, s: C.saturationN, b: C.belowFloorVsScoredAhi, u: C.coverageNotMeasuredVsScoredAhi })
+  );
+  {
+    // A row with coverage 90 and no AHI enters coverageBelow95 and stays out of the vs-AHI floor split.
+    const R2 = recut([...rows, { id: 'nc', odi4: 3, scoredAHI: 10, expertDesat4Idx: 4, t90: 10, meanSpo2: 95 }, { id: 'na', odi4: 3, coveragePct: 90 }]);
+    const C2 = claimsOf(R2);
+    ok(
+      'claims: coverageN 41 and saturationN 40 of 42 records; 1 vs-AHI row not measured; below-floor 11 overall, 10 vs AHI',
+      C2.nRecords === 42 && C2.coverageN === 41 && C2.saturationN === 40 && C2.coverageNotMeasuredVsScoredAhi === 1 && C2.coverageBelow95 === 11 && C2.belowFloorVsScoredAhi === 10,
+      JSON.stringify({ n: C2.nRecords, c: C2.coverageN, s: C2.saturationN, u: C2.coverageNotMeasuredVsScoredAhi, b: C2.coverageBelow95, bf: C2.belowFloorVsScoredAhi })
+    );
+    // The coverage count reads the exported floor: 96 % sits above 95 and under a floor of 97.
+    const R3 = recut([{ id: 'a', odi4: 3, scoredAHI: 10, coveragePct: 96 }]);
+    ok('coverage: below95 reads COVERAGE_FLOOR_PCT, and 96 % is not below it', R3.coverage.below95 === (96 < COVERAGE_FLOOR_PCT ? 1 : 0) && R3.coverage.below95 === 0);
+    // MEDIAN_RULE: on an even n the median is the upper middle value.
+    const R4 = recut([
+      { id: 'a', odi4: 3, scoredAHI: 10, coveragePct: 90 },
+      { id: 'b', odi4: 3, scoredAHI: 10, coveragePct: 99 }
+    ]);
+    ok('median rule: two coverages 90 and 99 give a median of 99 (upper middle), as MEDIAN_RULE states', R4.coverage.median === 99 && /upper middle/.test(MEDIAN_RULE), String(R4.coverage.median));
+  }
   const empty = recut([{ id: 'x', err: 'e' }]);
   ok('an empty run yields nulls, never zeros standing in for absence', empty.table3.vsScoredAhi.bias === null && empty.coverage.median === null && empty.records.ok === 0);
   console.log(fail ? `${fail} failed of ${ran}` : `all ${ran} selftests passed`);
@@ -325,6 +359,7 @@ function main(argv) {
       note: 'digest = sha256[0:12] over the pool results file bytes (the per-record rows this re-cut reads) — recorded-only, since the corpus itself is not in the tree; the pool run reproduces over the same corpus at the producer this record names, resolved the way producerCommitNote says and never from the sha alone'
     },
     publishedIn: 'papers/odi4-ahi-bias.html §3.2 (re-cut correction block, 2026-09-22) · docs/SHHS-COHORT-REFERENCE.md',
+    medianRule: MEDIAN_RULE,
     claims: { note: 'values EXACTLY as the prose states them (published precision), so CLAIM … FROM … #claims/<key> compares equal; full precision is under result', ...claimsOf(R) },
     result: R
   };
