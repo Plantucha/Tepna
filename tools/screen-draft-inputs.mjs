@@ -80,7 +80,9 @@ export function parseCall(call) {
   return { callee, method: callee.split('.').pop(), args: splitArgs(m[2]) };
 }
 
-const isStringLit = (a) => /^(['"])[\s\S]*\1$/.test(a);
+/* A TEMPLATE LITERAL IS A STRING TOO (Shrike report 680 S2). The test took ' and " only, so prompt
+   text in backticks reached no check at all, though `splitArgs` already tracks the backtick. */
+const isStringLit = (a) => /^(['"`])[\s\S]*\1$/.test(a);
 const litText = (a) => a.slice(1, -1);
 /* Code-shaped: `foo(` … or a bracketed array literal. Deliberately NOT a general "looks like JS"
    test — a loose one would flag ordinary sentences and turn the screen into noise, which is how a
@@ -131,10 +133,29 @@ export function screen(drafts) {
   });
 }
 
-export function collect(dir, { read = readFileSync, list = readdirSync } = {}) {
-  const out = [];
-  for (const f of list(dir).filter((x) => x.endsWith('.drafts.js'))) for (const d of parseDrafts(read(join(dir, f), 'utf8'))) out.push({ ...d, file: f });
-  return out;
+/* 🔴 THE PILE, WITH WHAT IT COULD NOT READ (Shrike report 680 S1). `parseDrafts` skips a `mutant:`
+   block it cannot parse, and `screen` skips a call `parseCall` cannot split, so a pile of unreadable
+   drafts used to print "screened 0" beside the "no concerns" line. The census counts the blocks
+   offered, the drafts parsed and the calls screened, so each gap has a number. */
+export function censusPile(dir, { read = readFileSync, list = readdirSync } = {}) {
+  const drafts = [];
+  const unparsed = [];
+  let files = 0;
+  let blocks = 0;
+  for (const f of list(dir).filter((x) => x.endsWith('.drafts.js'))) {
+    files++;
+    const text = read(join(dir, f), 'utf8');
+    const offered = text.split('/* mutant:').length - 1;
+    const parsed = parseDrafts(text);
+    blocks += offered;
+    if (parsed.length < offered) unparsed.push({ file: f, offered, parsed: parsed.length });
+    for (const d of parsed) drafts.push({ ...d, file: f });
+  }
+  const unscreenable = drafts.filter((d) => !parseCall(d.call)).length;
+  return { files, blocks, drafts, unparsed, unscreenable, screened: drafts.length - unscreenable };
+}
+export function collect(dir, io = {}) {
+  return censusPile(dir, io).drafts;
 }
 
 export function selftest() {
@@ -210,6 +231,45 @@ export function selftest() {
 
   ok('splitArgs respects nesting and does not split inside a string', splitArgs('[1,2],"a,b",{k:1}').length === 3, String(splitArgs('[1,2],"a,b",{k:1}').length));
   ok('parseCall returns null for a non-call expression', parseCall('1 + 2') === null);
+  /* Shrike report 680 S2: a template literal reaches the checks. */
+  ok(
+    'a template-literal argument is screened like a quoted one',
+    screen([{ file: 'w', call: 'Reg.badgeFor(`call Reg.badgeFor with a label`)', mutant: 'm' }]).some((f) => f.check === 'SELF-REFERENTIAL')
+  );
+  /* Shrike report 680 S1: the census names the blocks it could not read. */
+  const good = '/* mutant: m1\n  const out = A.f("x");\n  T.eq("l", JSON.stringify(out), "y");\n';
+  const torn = '/* mutant: m2\n  nothing a parser can read\n';
+  const pile = censusPile('d', { list: () => ['a.drafts.js', 'b.drafts.js', 'notes.txt'], read: (f) => (f.endsWith('a.drafts.js') ? good + torn : 'x = 1;\n') });
+  ok(
+    'the census counts offered blocks, parsed drafts and the files it read',
+    pile.files === 2 && pile.blocks === 2 && pile.drafts.length === 1 && pile.screened === 1,
+    JSON.stringify({ files: pile.files, blocks: pile.blocks, drafts: pile.drafts.length, screened: pile.screened })
+  );
+  ok(
+    'a block the parser could not read is named with its file',
+    pile.unparsed.length === 1 && pile.unparsed[0].file === 'a.drafts.js' && pile.unparsed[0].offered === 2,
+    JSON.stringify(pile.unparsed)
+  );
+  const odd = '/* mutant: m3\n  const out = 1 + 2;\n  T.eq("l", JSON.stringify(out), "3");\n';
+  const oddPile = censusPile('d', { list: () => ['c.drafts.js'], read: () => odd });
+  ok('a parsed draft whose call cannot be split counts as unscreenable', oddPile.drafts.length === 1 && oddPile.unscreenable === 1 && oddPile.screened === 0, JSON.stringify(oddPile));
+  /* Shrike report 680 S3: the exit codes. */
+  const io = (files) => ({ list: () => Object.keys(files), read: (f) => files[f.split('/').pop()] });
+  const quiet = () => {};
+  ok('an empty pile exits 2, never 0', main(['--dir', 'd'], { io: io({}), log: quiet }) === 2);
+  ok('an empty pile exits 2 under --strict too', main(['--dir', 'd', '--strict'], { io: io({}), log: quiet }) === 2);
+  ok('a pile of only unreadable blocks exits 2', main(['--dir', 'd'], { io: io({ 'a.drafts.js': torn }), log: quiet }) === 2);
+  ok('a clean pile exits 0', main(['--dir', 'd'], { io: io({ 'a.drafts.js': good }), log: quiet }) === 0);
+  ok('a partly unreadable pile exits 1 under --strict', main(['--dir', 'd', '--strict'], { io: io({ 'a.drafts.js': good + torn }), log: quiet }) === 1);
+  const absent = {
+    list: () => {
+      const e = new Error('ENOENT: no such file or directory');
+      e.code = 'ENOENT';
+      throw e;
+    },
+    read: () => ''
+  };
+  ok('a directory that will not read exits 2 with its errno', main(['--dir', 'd'], { io: absent, log: quiet }) === 2);
 
   console.log(fail === 0 ? `\n✓ all ${pass} selftests passed` : `\n✗ selftest — ${pass} passed, ${fail} failed`);
   return fail === 0 ? 0 : 1;
@@ -225,18 +285,33 @@ const valueOf = (argv, k) => {
   return i >= 0 ? argv[i + 1] : null;
 };
 
-export function main(argv = []) {
+export function main(argv = [], { io = {}, log = console.log } = {}) {
   if (argv.includes('--selftest')) return selftest();
   const dir = valueOf(argv, '--dir') || join(process.cwd(), '.git', 'tepna-mutation');
-  const drafts = collect(dir);
-  const flags = screen(drafts);
-  console.log(`screened ${drafts.length} drafted calls from ${dir}`);
-  if (!flags.length) console.log('no input-shaped concerns found — NOT a statement that the drafts are adoptable');
-  for (const f of flags) console.log(`  ⚑ ${f.check.padEnd(18)} ${f.file}\n      ${f.call}\n      ${f.why}`);
-  console.log(`\n${flags.length} flagged for a HUMAN READ. This screen does not decide adoptability.`);
-  return argv.includes('--strict') && flags.length ? 1 : 0;
+  /* 🔴 A DIRECTORY THAT WILL NOT READ, OR A PILE WITH NOTHING SCREENED, EXAMINED NOTHING (Shrike
+     report 680 S1, S3). The default path sits under `.git/` and a clean checkout does not hold it,
+     so the bare run used to throw; an empty pile exited 0 even under `--strict`. Both exit 2 now. */
+  let pile;
+  try {
+    pile = censusPile(dir, io);
+  } catch (e) {
+    log(`refused: ${dir} would not read (${(e && e.code) || String((e && e.message) || e)}), so nothing was screened`);
+    return 2;
+  }
+  const flags = screen(pile.drafts);
+  log(`screened ${pile.screened} drafted call(s) from ${dir} · ${pile.blocks} block(s) offered in ${pile.files} file(s)`);
+  for (const u of pile.unparsed) log(`  \u2298 ${u.file}: ${u.offered - u.parsed} of ${u.offered} block(s) did not parse, so they were not screened`);
+  if (pile.unscreenable) log(`  \u2298 ${pile.unscreenable} parsed draft(s) carry a call this screen cannot split, so they were not screened`);
+  if (!pile.screened) {
+    log('nothing was screened — this is not a clean pile, it is an unexamined one');
+    return 2;
+  }
+  const unread = pile.blocks - pile.screened;
+  if (!flags.length) log(`no input-shaped concerns found in the ${pile.screened} screened call(s) — NOT a statement that the drafts are adoptable`);
+  for (const f of flags) log(`  ⚑ ${f.check.padEnd(18)} ${f.file}\n      ${f.call}\n      ${f.why}`);
+  log(`\n${flags.length} flagged for a HUMAN READ${unread ? `, ${unread} block(s) unscreened` : ''}. This screen does not decide adoptability.`);
+  return argv.includes('--strict') && (flags.length || unread) ? 1 : 0;
 }
-
 if (isCliEntry(import.meta.url)) {
   /* EVERY FLAG THIS TOOL READS, DECLARED, and only at the CLI entry: `main` stays callable from the
      suite with any array, because a guard inside it would exit the test runner. `tools/argv-survey.mjs`

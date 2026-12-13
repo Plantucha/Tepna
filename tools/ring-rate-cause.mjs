@@ -149,7 +149,9 @@ export function skippedStepsOf(counts, modalNs) {
   let steps = 0;
   let jumps = 0;
   let back = 0;
-  if (!Number.isFinite(modalNs) || modalNs <= 0) return { skippedSteps: 0, devJumps: 0, devBackwards: 0 };
+  /* ∅ (Shrike report 675 F1) — with no modal step no delta is a whole number of steps, so the skip
+     arithmetic never ran. Its three counts are unmeasured, never a zero skip count. */
+  if (!Number.isFinite(modalNs) || modalNs <= 0) return { skippedSteps: null, devJumps: null, devBackwards: null };
   for (const [d, c] of counts) {
     if (d === modalNs) continue;
     if (d < 0) {
@@ -233,10 +235,15 @@ export function decompose({ n, hostSpanMs, devSpanMs, stepNomMs, stepTrueMs, gap
     'host-stamp-jitter': jitterPpm,
     'end-window-median': endWindowPpm
   };
+  /* 🔴 NO RATE, NO CAUSE (Shrike report 675 S1). The cause names what drives the PUBLISHED rate.
+     A fragment whose axis refused (2 anchors, say) published no rate, and the span identity alone
+     used to name `host-stamp-jitter` at 2003 ppm beside `axisPpm: null`. The terms stay as
+     measurements of the span; the cause needs a rate to explain. */
+  const rated = Number.isFinite(axisPpm);
   let cause = null;
   let mag = -1;
   for (const [k, v] of Object.entries(terms)) {
-    if (termsMeasured && Number.isFinite(v) && Math.abs(v) > mag) {
+    if (rated && termsMeasured && Number.isFinite(v) && Math.abs(v) > mag) {
       mag = Math.abs(v);
       cause = k;
     }
@@ -420,9 +427,9 @@ export function fragmentRow(raw, DexClock, f) {
     distinctDevDeltas: raw.distinctDevDeltas,
     deltaKeysCapped: raw.deltaKeysCapped,
     skippedSteps: skipped,
-    skippedStepsFile: raw.skippedSteps || 0,
-    devJumps: raw.devJumps || 0,
-    devBackwards: raw.devBackwards || 0,
+    skippedStepsFile: Number.isFinite(raw.skippedSteps) ? raw.skippedSteps : null,
+    devJumps: Number.isFinite(raw.devJumps) ? raw.devJumps : null,
+    devBackwards: Number.isFinite(raw.devBackwards) ? raw.devBackwards : null,
     ...gaps,
     axisPpm: ha && Number.isFinite(ha.ppm) ? ha.ppm : null,
     axisOk: !!(ha && ha.ok),
@@ -632,6 +639,9 @@ export function runCause({ uploads = CORPUS.dir, night = null, limit = null, log
       frags.push(fragmentRow(raw, DexClock, f));
       raw = null;
     }
+    /* A FRAGMENT THAT WOULD NOT STAT IS AN UNREAD FRAGMENT (Shrike report 675 S2), counted like one
+       that would not parse, so the run cannot exit 0 over a night it read only in part. */
+    if (got.unstattable > 0) unreadableNights.push({ night: el.night, errno: `${got.unstattable} fragment(s) would not stat` });
     if (!frags.length) {
       excludedNights.push(el.night);
       continue;
@@ -799,7 +809,11 @@ function selftest() {
     ),
     { skippedSteps: 0, devJumps: 3, devBackwards: 0 }
   );
-  eq('no modal step means no skip arithmetic at all', skippedStepsOf(new Map([[1, 1]]), null), { skippedSteps: 0, devJumps: 0, devBackwards: 0 });
+  eq('no modal step means no skip arithmetic at all, and its counts are unmeasured (Shrike 675 F1)', skippedStepsOf(new Map([[1, 1]]), null), {
+    skippedSteps: null,
+    devJumps: null,
+    devBackwards: null
+  });
 
   /* THE DELIVERED INTERVAL. A plain span/(n-1) counts a dropout as rate, which is the arithmetic
      that makes a 20 s fragment read tens of thousands of ppm. */
@@ -839,6 +853,12 @@ function selftest() {
     [null, null, false, null, null, null]
   );
   eq('…and the skip term is unmeasured too, never a 0 ppm (Shrike 451 A1)', unstepped['device-counted-skips'], null);
+  const refusedAxis = decompose({ n: 400, hostSpanMs: 3180, devSpanMs: 3173.6, stepNomMs: step, stepTrueMs: step, gapMs: 0, skippedSteps: 0, axisPpm: null });
+  eq(
+    'an axis that published no rate gets no cause, though its span terms stay measured (Shrike 675 S1)',
+    [refusedAxis.termsMeasured, refusedAxis.cause, refusedAxis.causePpm, Number.isFinite(refusedAxis['host-stamp-jitter'])],
+    [true, null, null, true]
+  );
   const noSkip = decompose({ n, hostSpanMs: (n - 1) * 7.9425, devSpanMs: (n - 1) * step, stepNomMs: step, stepTrueMs: 7.9425, gapMs: 0, skippedSteps: null, axisPpm: -1300 });
   eq('an underivable skip count leaves the skip term and the residual null', [noSkip['device-counted-skips'], noSkip['host-stamp-jitter'], noSkip.termsMeasured], [null, null, true]);
   eq('a measured step says its terms were measured', pure.termsMeasured, true);

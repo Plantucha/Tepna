@@ -146,7 +146,9 @@ export function summarise(rows) {
         lombMs: lombMs == null ? null : +lombMs.toFixed(1),
         lombCalls: realm === 'clean' ? null : median(r.map((x) => x.lombCalls)),
         peakRssMB: median(r.map((x) => x.peakRssMB)),
-        sharePct: realm === 'clean' ? null : sharePct(lombMs, totalMs),
+        /* Shrike report 893 F2: the headline is the median of the per-run shares, so it and the
+           spread below describe one estimand. A ratio of the two medians can fall outside every run. */
+        sharePct: realm === 'clean' || median(perRunShares) == null ? null : +median(perRunShares).toFixed(2),
         /* The SPREAD is this instrument's own resolution. A delta no larger than it is unresolved,
            so the overhead leg below reports the number and says whether the run could see it. */
         spreadMs: spread(r.map((x) => x.totalMs)),
@@ -249,6 +251,16 @@ export function decide(meds, pop) {
     return {
       status: 'UNKNOWN',
       reason: `${why}, so the ${ecg} % share is the cost of a transform that produced no band, and it cannot decide the revisit condition`,
+      result: { nodes, criterion: CRITERION }
+    };
+  }
+  /* Shrike report 893 F1: the spread is this instrument's resolution (above), so a share within one
+     spread of the bar is unresolved, never a PASS or a SHORTFALL by a hair. */
+  const res = em.productPathSharePctSpread;
+  if (Number.isFinite(res) && Math.abs(ecg - CRITERION.threshold) <= res) {
+    return {
+      status: 'UNKNOWN',
+      reason: `the ${ecg} % share sits within its own ${res} pp run spread of the ${CRITERION.threshold} % bar, so the run cannot resolve the revisit condition`,
       result: { nodes, criterion: CRITERION }
     };
   }
@@ -681,6 +693,30 @@ function selftest() {
     { node: 'ecg', realm: 'clean', totalMs: 1030, lombMs: null, lombCalls: null, peakRssMB: 900, digest: 'a' }
   ];
   const meds = summarise(rows);
+  /* Shrike report 893 F2: three runs of unequal cost. The runs read 10, 50 and 20 %; the ratio of medians reads 30 %. */
+  const uneven = summarise([
+    { node: 'ecg', realm: 'main', totalMs: 100, lombMs: 10, lombCalls: 1, peakRssMB: 1, digest: 'a' },
+    { node: 'ecg', realm: 'main', totalMs: 200, lombMs: 100, lombCalls: 1, peakRssMB: 1, digest: 'a' },
+    { node: 'ecg', realm: 'main', totalMs: 300, lombMs: 60, lombCalls: 1, peakRssMB: 1, digest: 'a' }
+  ]).ecg.main;
+  ok('the headline share is the median run, inside the range its spread describes', uneven.sharePct === 20 && uneven.sharePctSpread === 40, JSON.stringify([uneven.sharePct, uneven.sharePctSpread]));
+  /* Shrike report 893 F1: a share within its own spread of the bar is unresolved, either side. */
+  const near = (a, b) =>
+    decide(
+      summarise([
+        { node: 'ecg', realm: 'main', totalMs: 1000, lombMs: a, lombCalls: 300, peakRssMB: 1, digest: 'a' },
+        { node: 'ecg', realm: 'main', totalMs: 1000, lombMs: b, lombCalls: 300, peakRssMB: 1, digest: 'a' }
+      ]),
+      { checked: 2, eligible: 2, excluded: 0 }
+    );
+  const below = near(336, 356);
+  ok('a share just below the bar inside its 2 pp spread is UNKNOWN, never a SHORTFALL', below.status === 'UNKNOWN' && /2 pp run spread/.test(below.reason), `${below.status} ${below.reason}`);
+  ok('a share just above the bar inside its spread is UNKNOWN, never a PASS', near(344, 364).status === 'UNKNOWN', near(344, 364).status);
+  ok(
+    'CONTROL · a share clear of the bar by more than its spread still decides',
+    near(300, 310).status === 'SHORTFALL' && near(400, 410).status === 'PASS',
+    `${near(300, 310).status}/${near(400, 410).status}`
+  );
   ok('the product-path share is the main arm', meds.ecg.main.sharePct === 65.98, meds.ecg.main.sharePct);
   ok('the clean arm carries no share, because it carries no instrument', meds.ecg.clean.sharePct === null, meds.ecg.clean.sharePct);
   const hot = decide(meds, { checked: 3, eligible: 3, excluded: 0 });
