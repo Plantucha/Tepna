@@ -15,7 +15,7 @@
    Evidence (brief §3):
      measured     : raw RR statistics + coverage/quality — Pulse HR, Mean/Median/Min/Max RR,
                     Q1/Q3, NN50, Mode, AMo50, MxDMn, CV, N, coverage, artifacts
-     validated    : established HRV — SDNN, rMSSD, pNN50, SDANN, SDNN index, ln rMSSD,
+     validated    : established HRV — SDNN, rMSSD, pNN50, pNN20, SDSD, SDANN, SDNN index, ln rMSSD,
                     Tri Index, all spectral power + LF/HF + nu, SD1/SD2/area, Baevsky SI
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
@@ -51,6 +51,8 @@
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — readiness HRV scale' },
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
+    pnn20: { label: 'pNN20', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN20 — % successive RR > 20 ms (Mietus 2002, Heart, doi:10.1136/heart.88.4.378)' },
+    sdsd: { label: 'SDSD', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDSD — SD of successive RR differences, the spread SD1 is built from (Task Force 1996)' },
     sdann: { label: 'SDANN', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDANN — SD of 5-min mean RR (Task Force 1996)' },
     sdnnIdx: { label: 'SDNN index', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDNN index — mean of 5-min SDNNs (Task Force 1996)' },
     triIdx: { label: 'Tri Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'HRV triangular index — geometric measure (Task Force 1996)' },
@@ -69,7 +71,14 @@
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised LF power (Task Force 1996)' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-axis (≈ RMSSD/√2)' },
-    sd2: { label: 'SD2', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD2 — long-axis dispersion' },
+    sd2: {
+      label: 'SD2',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'validated',
+      cite: 'Poincaré SD2 = √(2·SDNN² − SD1²) — long-axis dispersion; base: the whole cleaned record, artifact beats replaced in place (export field sd2Base)'
+    },
     sd1sd2: { label: 'SD1/SD2', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1/SD2 ratio — short/long balance' },
     ellArea: { label: 'Ellipse Area', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'π·SD1·SD2 — Poincaré complexity proxy' },
     si: { label: 'Baevsky SI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Baevsky stress index — established autonomic-load index' },
@@ -262,6 +271,8 @@
     lnrmssd: 'lnRMSSD',
     pnn50: 'pnn50',
     'pnn50 (med)': 'pnn50',
+    pnn20: 'pnn20',
+    sdsd: 'sdsd',
     sdann: 'sdann',
     'sdnn index': 'sdnnIdx',
     'tri index': 'triIdx',

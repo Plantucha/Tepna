@@ -111,6 +111,7 @@
       "rmssd": 42.8,
       "sdnn": 24.35,
       "pnn50": 0,
+      "pnn20": 94.3,
       "hr": 66.9,
       "meanRR": 897.1,
       "lnRMSSD": 3.784,
@@ -120,7 +121,7 @@
       "nRemoved": 0,
       "epochs": 19,
       "units": "ms",
-      "windowNote": "rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)"
+      "windowNote": "rmssd/sdnn/pnn50/pnn20/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)"
     },
     "frequency": {
       "lf": 0.158,
@@ -134,7 +135,9 @@
     },
     "poincare": {
       "sd1": 30.27,
-      "sd2": 16.43
+      "sd2": 16.43,
+      "sdsd": 42.81,
+      "sd2Base": "whole-record-artifacts-replaced"
     }
   },
   "timeseries": {

@@ -93,6 +93,7 @@
       "sdnn": 28.4,
       "rmssd": 36.2,
       "pnn50": 10.3,
+      "pnn20": 77.6,
       "nn50": 6,
       "cv": 2.82,
       "minRR": 963,
@@ -117,6 +118,8 @@
     "poincare": {
       "sd1": 25.83,
       "sd2": 30.83,
+      "sdsd": 36.53,
+      "sd2Base": "whole-record-gaps-removed",
       "sd1sd2": 0.838,
       "ellipseArea": 2502,
       "representativeWindow": false,

@@ -127,6 +127,19 @@
     }
     return p ? (n / p) * 100 : null;
   };
+  /* MET-8a — pNN20 (Mietus et al. 2002, Heart, doi:10.1136/heart.88.4.378): the `pnn50` pair
+     population with a 20 ms threshold. A pair across a removed member leaves the numerator AND the
+     denominator; no measured pair is null, never 0. */
+  const pnn20 = (a, brk) => {
+    let n = 0,
+      p = 0;
+    for (let i = 1; i < a.length; i++) {
+      if (brk && brk[i]) continue;
+      p++;
+      if (Math.abs(a[i] - a[i - 1]) > 20) n++;
+    }
+    return p ? (n / p) * 100 : null;
+  };
   const nn50c = (a, brk) => {
     let n = 0;
     for (let i = 1; i < a.length; i++) if (!(brk && brk[i]) && Math.abs(a[i] - a[i - 1]) > 50) n++;
@@ -2707,7 +2720,8 @@
     const meanRR = mean(a),
       sdnn = _pdRefuses ? null : std(a),
       rm = _pdRefuses ? null : rmssd(a, _brk),
-      pn = _pdRefuses ? null : pnn50(a, _brk);
+      pn = _pdRefuses ? null : pnn50(a, _brk),
+      pn20 = _pdRefuses ? null : pnn20(a, _brk);
     const hr = +(60000 / meanRR).toFixed(1);
 
     let win = null,
@@ -2959,6 +2973,7 @@
       sdnn: sdnn == null ? null : +sdnn.toFixed(2),
       rmssd: rm == null ? null : +rm.toFixed(2),
       pnn50: pn == null ? null : +pn.toFixed(1),
+      pnn20: pn20 == null ? null : +pn20.toFixed(1),
       /* PZ-1 (220 F1, F3) — the pairs `rmssd` and `pnn50` read, and the pairs they skipped because
          each straddles a removed member. `pairsStraddling` is null when an upstream step dropped
          members it did not place (§∅). `nRemoved` sums the removals measured before the cleaner. */
@@ -3025,6 +3040,12 @@
       psnsBal: ans.psnsBal,
       sd1: sd1v,
       sd2: sd2v,
+      /* MET-8a — SDSD is the spread SD1 and SD2 are built from, so it refuses on the same refusal.
+         `sd2Base` names the series SD2's SDNN reads: the WHOLE cleaned record, where `artifactClean`
+         wrote a replacement value over each flagged beat and kept the length. A tool that removes
+         those beats in place of replacing them reads a different SD2 on the same record. */
+      sdsd: _pdRefuses || sdsdv == null ? null : +sdsdv.toFixed(2),
+      sd2Base: sd2v == null ? null : 'whole-record-artifacts-replaced',
       lnrmssd: lnrm,
       lfhf: lfhfv
     };
@@ -3319,6 +3340,7 @@
           rmssd: r.rmssd,
           sdnn: r.sdnn,
           pnn50: r.pnn50,
+          pnn20: r.pnn20 ?? null,
           hr: r.hr,
           meanRR: r.meanRR,
           lnRMSSD: r.lnrmssd,
@@ -3333,12 +3355,12 @@
           epochs: Array.isArray(r.windows) ? r.windows.length : null,
           units: 'ms',
           windowNote:
-            'rmssd/sdnn/pnn50/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
+            'rmssd/sdnn/pnn50/pnn20/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
         },
         /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
            band is explained where it sits. `null` on a published record means the spectrum ran. */
         frequency: { lf: r.lf, hf: r.hf, vlf: r.vlf, lfhf: r.lfhf, windows: r.specWindows ?? null, basis: r.specBasis ?? null, spanSec: r.specSpanSec ?? null, reason: r.hrvReason ?? null },
-        poincare: { sd1: r.sd1, sd2: r.sd2 }
+        poincare: { sd1: r.sd1, sd2: r.sd2, sdsd: r.sdsd ?? null, sd2Base: r.sd2Base ?? null }
       },
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
          rather than an empty array a consumer would read as "measured, and flat". */
@@ -3505,6 +3527,7 @@
     std,
     rmssd,
     pnn50,
+    pnn20,
     nn50c,
     sdsd,
     _pdPairs,

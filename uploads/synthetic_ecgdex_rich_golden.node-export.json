@@ -79,8 +79,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "3ba8e9dd5b48",
-        "computeHash": "c6e54369e1e4"
+        "manifestHash": "87fc0182d32a",
+        "computeHash": "9ca94ed03560"
       },
       "evidence": {
         "envelopeRef": null,
@@ -109,8 +109,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "3ba8e9dd5b48",
-        "computeHash": "c6e54369e1e4"
+        "manifestHash": "87fc0182d32a",
+        "computeHash": "9ca94ed03560"
       },
       "evidence": {
         "envelopeRef": null,
@@ -139,8 +139,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "3ba8e9dd5b48",
-        "computeHash": "c6e54369e1e4"
+        "manifestHash": "87fc0182d32a",
+        "computeHash": "9ca94ed03560"
       },
       "evidence": {
         "envelopeRef": null,
@@ -676,6 +676,7 @@
       "sdnn": 28.4,
       "rmssd": 36.2,
       "pnn50": 10.3,
+      "pnn20": 77.6,
       "sdnnIndex": null,
       "wholeRecordHR": 59.6,
       "wholeRecordSDNN": 28.4,
