@@ -166746,6 +166746,17 @@
           callers.length === 0 || L.indexOf('dex-escape.js') >= 0,
           'callers ' + callers.join(', ') + ' without dex-escape.js'
         );
+        /* Shrike 555: the same shape for the signal-quality spine. ecgdex-dsp.js throws by name at
+           `ECGDex.compute` when `SQTable` is absent, and ECG_REALM and OXY_ECG_REALM loaded it
+           without sq-table.js. Two tools died there (gen-ecg-night-pair, measurement-walk). */
+        var sqCallers = L.filter(function (f) {
+          return f !== 'sq-table.js' && /-dsp\.js$/.test(f) && /\bSQTable\b/.test(code(ALL[f]));
+        });
+        T.ok(
+          k + ': a realm that loads an SQTable-reading DSP also loads sq-table.js',
+          sqCallers.length === 0 || L.indexOf('sq-table.js') >= 0,
+          'DSPs ' + sqCallers.join(', ') + ' without sq-table.js'
+        );
       });
 
       /* ── A REALM MUST NOT LOAD A MODULE ITS NODE'S BUNDLE OMITS ─────────────────────────────────

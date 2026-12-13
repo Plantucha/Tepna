@@ -173,9 +173,6 @@ function realm() {
   ctx.__DEX_NAMESPACED__ = true;
   // clock.js BEFORE ecgdex-dsp.js — the DSP aliases DexClock.parseTimestamp at load.
   for (const f of ECG_REALM) vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, f), 'utf8')), ctx, { filename: f });
-  /* sq-table.js IS NOT IN `ECG_REALM`, and the export builder reads it at the call. Without it this
-     tool threw at `ecgSignalQuality` and could not write its fixture (found in unit KL-4c-2). */
-  if (!ctx.SQTable && !ECG_REALM.includes('sq-table.js')) vm.runInContext(DexBuild.classicify(fs.readFileSync(path.join(REPO, 'sq-table.js'), 'utf8')), ctx, { filename: 'sq-table.js' });
   /* THE STAGE NETWORK OF THE NODE (unit KL-4c-2). `ECGDSP.analyze` reads it through a global at call
      time, and a realm without it publishes no stage. This realm loads the feature block and the
      shipped weight file, so the analysis here gives the stage answer that the page gives. */
@@ -215,9 +212,27 @@ console.log(
     `events ${(exp.ganglior_events || []).length} · apnea ${exp.apnea ? 'present' : 'ABSENT'} · ` +
     `cardiorespiratory ${exp.cardiorespiratory ? 'present' : 'ABSENT'} · sleepStages ${exp.timeseries && exp.timeseries.sleepStages ? 'present' : 'ABSENT'}`
 );
+/* THE OTHER SIDE OF THE PAIR IS READ, NOT ONLY RESTATED (Shrike 555-4). `SPO2_NIGHT.t0Ms` restates
+   the night that make-synthetic-inputs.mjs writes. The OxyDex fixture built from this pair records
+   that night's t0 as read from the CSV, so this run's start must sit exactly one device offset after
+   it. A drift in either constant now refuses here, before any write. */
+const PAIR = path.join(REPO, 'uploads', 'OxyDex_synthetic_ecg_paired_summary.json');
+const pairT0 = fs.existsSync(PAIR) ? (JSON.parse(fs.readFileSync(PAIR, 'utf8'))[0] || {}).t0Ms : undefined;
+const wantStart = typeof pairT0 === 'number' ? pairT0 + ECG.startOffsetSec * 1000 : null;
+const gotStart = exp.recording ? exp.recording.startEpochMs : null;
+if (wantStart === null || gotStart !== wantStart) {
+  console.error(
+    wantStart === null
+      ? `✗ the paired OxyDex fixture ${path.relative(REPO, PAIR)} is absent or carries no t0Ms, so the pair clock cannot be read`
+      : `✗ the ECG export starts at ${gotStart}, but the paired SpO2 night starts at ${pairT0} plus ${ECG.startOffsetSec} s = ${wantStart}`
+  );
+  process.exit(1);
+}
 if (CHECK) {
-  console.log(same ? '✓ check — the committed export matches this run' : oldText === null ? '▸ check — no committed export yet' : '✗ check — the committed export would MOVE');
-  process.exit(same || oldText === null ? 0 : 1);
+  /* AN ABSENT EXPORT IS NOT A PASS (Shrike 555-5). The check compared nothing, so it exits 1 and
+     says so, and a caller that reads only the exit code sees the deleted fixture. */
+  console.log(same ? '✓ check — the committed export matches this run' : oldText === null ? '✗ check — no committed export, so nothing was compared' : '✗ check — the committed export would MOVE');
+  process.exit(same ? 0 : 1);
 }
 fs.writeFileSync(OUT, json);
 console.log(`${old === json ? '=' : '▸'} wrote ${path.relative(REPO, OUT)} (${json.length} bytes)`);
