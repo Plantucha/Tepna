@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="12ce3c8bf7ea" data-compute-hash="5ca8492fd892">
+<html lang="en" data-manifest-hash="94bf57ed3f14" data-compute-hash="f47d4ca3812d">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-22Ok/BvC+JY0bJT29N+TzjvhUKDbe0gBu4TIQ1MjH80=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-Ibl5DXzoHks9NCpl7t/YDl+kV6qy7kH/XmOHKML6wC4=' 'sha256-Io65ejzJ2x1U8qAh8od5UpXFk2ro9Xn7dYg2GZqJui8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GMOcnpJQes/qG8GoSza2HUvQxiCn+iu8sCW8oVBEbEo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Mf78yle3e8/2MuiQ5OnAmT1ZuO0mkRLkxjPbkW3CQGM=' 'sha256-U80u+H4Z496CXKsor7wNVVBn/U9b4qm4aEGz4xepqgo=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dylVbsIdt9zlUDhqhCff5XzXUuY7eunmq8Yr6nB9QyM=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hUfnP0+vc4Irpn2s5CfCqK226kEE3PPvwEOivkEVgqg=' 'sha256-hc+otVqGqCbn2zgNqRAsiDWS5lemBh6s8XbHvoJFUl4=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-qA6GQQYJmnE+PCPzCm80wfpr6JUBQ289LVmRx9YEpgc=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v3.10.0</title>
@@ -6060,6 +6060,10 @@ var EEG_REGISTRY = {
     cite:'REM latency from the staged hypnogram — it inherits the stager\'s REM tier, and a night with no REM epoch reports the absence with its own reason' },
   waso: { label:'WASO', unit:'min', goodDirection:'down', depth:'basic', evidence:'experimental',
     cite:'Wake after sleep onset from the staged hypnogram. The bounds are STRICT, so wake before onset and wake after the final sleep epoch are not WASO' },
+  awakenings: { label:'Awak', unit:'count', goodDirection:'down', depth:'advanced', evidence:'heuristic',
+    cite:'Awakening count from the staged series, over the strict bounds that WASO sums. NOTHING has yet measured this fit\'s wake runs against the simulator\'s planted truth, so the number carries the suite\'s own tier' },
+  stageTransitions: { label:'Transitions', unit:'count', goodDirection:'neutral', depth:'research', evidence:'heuristic',
+    cite:'Transition counts from the staged series, with their pair count as the population. No agreement against a scored reference is measured, so the counts carry the suite\'s own tier' },
   stageShifts: { label:'Shifts', unit:'count', goodDirection:'down', depth:'advanced', evidence:'heuristic',
     cite:'Stage-shift count from the staged series. The fragmentation figure once quoted here measured the band-power rule set, which is gone, and NOTHING has yet measured this fit\'s transition count against the simulator\'s planted truth — so the number carries the suite\'s own tier and names no agreement' },
   remPeriods: { label:'REM Per', unit:'count', goodDirection:'neutral', depth:'advanced', evidence:'experimental',
@@ -6152,6 +6156,11 @@ var EEG_LABEL_ALIAS = {
   'minutes from the first sleep epoch to the first epoch scored rem':'remLatency',
   'wake after sleep onset':'waso',
   'minutes scored wake strictly between the first and last sleep epoch':'waso',
+  'awak':'awakenings',
+  'count of wake runs between sleep onset and the final sleep epoch':'awakenings',
+  'stage transition counts':'stageTransitions',
+  'transitions':'stageTransitions',
+  'counts of each stage-to-stage step between adjacent scored epochs':'stageTransitions',
   'stage shifts':'stageShifts',
   'shifts':'stageShifts',
   'count of stage transitions over the scored series':'stageShifts',
@@ -12527,11 +12536,38 @@ global.EegRegistry = {
      `n1Pct`, `n2Pct` and `n3Pct` went with the band-power stager: a three-way NREM split is a claim
      about a model that never fitted one, and publishing it under a four-class stager would read as
      a split this node measured. */
-  var ARCH_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct', 'wakePct', 'latencySleepMin', 'latencyRemMin', 'wasoMin', 'stageShifts', 'remPeriods'];
+  var ARCH_KEYS = ['TST', 'SE', 'lightPct', 'deepPct', 'remPct', 'wakePct', 'latencySleepMin', 'latencyRemMin', 'wasoMin', 'awakenings', 'stageShifts', 'remPeriods'];
   var REM_GAP_EP = 10; // 5 min at a 30 s epoch
 
   function isSleepStage(st) {
     return st === 'light' || st === 'deep' || st === 'REM';
+  }
+
+  var TRANSITION_KEYS = ['wake', 'light', 'deep', 'REM'];
+
+  /* ∅ · NO PAIR IS NOT A ZERO MATRIX. Two scored epochs that never sit side by side give a table of
+     zeros over a population of none, so the counts read null with `no-adjacent-scored-pair`. */
+  function stageTransitions(stages, scored) {
+    if (scored < 2) return { counts: null, pairs: null, reason: 'under-two-scored-epochs' };
+    var counts = {},
+      pairs = 0,
+      a,
+      b,
+      i,
+      j;
+    for (i = 0; i < TRANSITION_KEYS.length; i++) {
+      counts[TRANSITION_KEYS[i]] = {};
+      for (j = 0; j < TRANSITION_KEYS.length; j++) counts[TRANSITION_KEYS[i]][TRANSITION_KEYS[j]] = 0;
+    }
+    for (i = 1; i < stages.length; i++) {
+      a = stages[i - 1];
+      b = stages[i];
+      if (a == null || b == null) continue;
+      counts[a][b]++;
+      pairs++;
+    }
+    if (!pairs) return { counts: null, pairs: 0, reason: 'no-adjacent-scored-pair' };
+    return { counts: counts, pairs: pairs, reason: null };
   }
 
   function sleepArchitecture(stages) {
@@ -12574,17 +12610,24 @@ global.EegRegistry = {
       recordEpochs: recordEpochs,
       sleepEpochs: asleep,
       onsetEpoch: first < 0 ? null : first,
-      unkeyedEpochs: unkeyed
+      unkeyedEpochs: unkeyed,
+      /* MET-9a · THE STAGE TRANSITION COUNTS: `counts[from][to]` over each pair of ADJACENT scored
+         epochs, self-transitions included, so a row sums to the epochs of that stage that a scored
+         epoch followed. `pairs` is the population. A pair that touches an unscored epoch is not a
+         transition anybody saw, so it is in no cell and not in `pairs`. */
+      transitions: { counts: null, pairs: null, reason: null }
     };
     /* EG-7 · a scored epoch whose name is none of the four keys is in `scored` and in no tally, so TST, SE and
        every share would read over a population that lost it, and nothing would say so. Refuse the numbers and
        name the cause, the same refusal the stager applies to a model file that names a class it does not know. */
     if (unkeyed) {
       for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'unknown-stage-name';
+      out.transitions.reason = 'unknown-stage-name';
       return out;
     }
     if (!scored) {
       for (i = 0; i < ARCH_KEYS.length; i++) absence[ARCH_KEYS[i]] = 'no-scored-epoch';
+      out.transitions.reason = 'no-scored-epoch';
       return out;
     }
     var minPerEp = EPOCH_SEC / 60;
@@ -12625,6 +12668,7 @@ global.EegRegistry = {
       absence.latencySleepMin = 'no-sleep-onset';
       absence.latencyRemMin = 'no-sleep-onset';
       absence.wasoMin = 'no-sleep-onset';
+      absence.awakenings = 'no-sleep-onset';
     } else {
       /* ELAPSED epochs to the first sleep epoch, so an unscorable epoch before onset still costs
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
@@ -12644,7 +12688,21 @@ global.EegRegistry = {
       var waso = 0;
       for (i = first + 1; i < last; i++) if (stages[i] === 'wake') waso++;
       arch.wasoMin = +(waso * minPerEp).toFixed(1);
+      /* MET-9a · AWAKENINGS COUNT THE WAKE RUNS THAT WASO SUMS, over the same strict bounds. A run is a
+         maximal stretch of wake epochs, so one wake epoch is one awakening and a long wake is one too.
+         An unscored epoch BREAKS a run, exactly as it breaks the run that `stageShifts` counts: the
+         wake after a span nobody staged is a fresh run, never a continuation of the one before it. */
+      var awak = 0,
+        inWake = false;
+      for (i = first + 1; i < last; i++) {
+        if (stages[i] === 'wake') {
+          if (!inWake) awak++;
+          inWake = true;
+        } else inWake = false;
+      }
+      arch.awakenings = awak;
     }
+    out.transitions = stageTransitions(stages, scored);
     if (scored < 2) absence.stageShifts = 'under-two-scored-epochs';
     else {
       var shifts = 0,
@@ -12927,6 +12985,8 @@ global.EegRegistry = {
       architectureAbsence: archPair.absence,
       /* The epochs the architecture did NOT count, so TST and SE read against a stated denominator. */
       architectureUnscoredEpochs: nNull,
+      /* MET-9a · the transition counts over the same nulled series, with their population and reason. */
+      stageTransitions: archPair.transitions,
       /* The SWA fall across NREM stretches, measured over the per-epoch bands this function
          already computed, so the night is spectrally analysed exactly once. */
       swa: swaTrend(bands, stages),
@@ -14826,8 +14886,11 @@ global.EegRegistry = {
         latencySleepMin: arch.latencySleepMin == null ? null : arch.latencySleepMin,
         latencyRemMin: arch.latencyRemMin == null ? null : arch.latencyRemMin,
         wasoMin: arch.wasoMin == null ? null : arch.wasoMin,
+        awakenings: arch.awakenings == null ? null : arch.awakenings,
         stageShifts: arch.stageShifts == null ? null : arch.stageShifts,
         remPeriods: arch.remPeriods == null ? null : arch.remPeriods,
+        /* MET-9a · a compatible ADDITION: the counts, their population and the reason when they are null. */
+        stageTransitions: summary.stageTransitions || { counts: null, pairs: null, reason: 'not-computed' },
         architectureAbsence: summary.architectureAbsence || {},
         /* A density with its population beside it: the staged NREM minutes it is a rate over, the
            detections it counted, and the reason when it answers nothing. */
@@ -14928,10 +14991,12 @@ global.EegRegistry = {
         latencySleepMin: eegKeep(sl.latencySleepMin),
         latencyRemMin: eegKeep(sl.latencyRemMin),
         wasoMin: eegKeep(sl.wasoMin),
+        awakenings: eegKeep(sl.awakenings),
         stageShifts: eegKeep(sl.stageShifts),
         remPeriods: eegKeep(sl.remPeriods)
       },
       architectureAbsence: sl.architectureAbsence || {},
+      stageTransitions: sl.stageTransitions || null,
       spindles: {
         density: eegKeep(sl.spindleDensity),
         byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,
@@ -15288,7 +15353,7 @@ __exports.EEGDSP = window.EEGDSP;
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
 
-  /* The eleven architecture rows, in the order a reader walks a night: how much, how well, of what,
+  /* The twelve architecture rows, in the order a reader walks a night: how much, how well, of what,
      how long until, how broken. Each entry is [registry abbr, key, decimals, suffix]. The abbr IS
      the badge key, so a row whose label is not a registry abbr would mint nothing and the coverage
      gate would catch it. */
@@ -15302,6 +15367,7 @@ __exports.EEGDSP = window.EEGDSP;
     ['SOL', 'latencySleepMin', 1, ' min'],
     ['REM Lat', 'latencyRemMin', 1, ' min'],
     ['WASO', 'wasoMin', 1, ' min'],
+    ['Awak', 'awakenings', 0, ''],
     ['Shifts', 'stageShifts', 0, ''],
     ['REM Per', 'remPeriods', 0, '']
   ];
