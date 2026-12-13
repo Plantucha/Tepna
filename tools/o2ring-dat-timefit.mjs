@@ -22,11 +22,32 @@
  *   10-byte header · 3-byte records [spo2, pulse, motion] at 1 Hz · 0xFF 0xFF trailer.
  * SpO2 93-99, pulse 54-82, motion 0-5 on a real night — the byte roles are unambiguous from their ranges.
  *
- * Usage: node tools/o2ring-dat-timefit.mjs --dat <_STORED.dat> --spo2 <_SPO2.csv> [--maxlag 600]
+ * WHY THIS IS NOT A §7 `DexClock.hostAxis` (Shrike 588). The Clock Contract §7 governs a stream whose
+ * rows carry TWO stamps, host and device, on the SAME row. The .dat carries neither: its records are
+ * bare 1 Hz triplets with no per-row stamp, host or device. The SPO2.csv carries one host stamp per row
+ * and no device stamp. So no row pairs `{ devMs, hostMs }`, and `hostAxis` has no anchor to take.
+ * `datStartHostMs` is therefore ONE OFFSET for the whole session, not an axis: it places .dat sample 0
+ * on the host clock and assumes the ring's 1 Hz tick for the rest. A rate error inside the session is
+ * outside what this fit can see, and the second-quantised .dat could not resolve one anyway.
+ *
+ * CONVERGENCE NEEDS AN OVERLAP FLOOR (Shrike 588 S2). `bestLag` accepts a lag over as little as
+ * `LAG_MIN_N` = 60 s of overlap, which is enough to RANK lags. It is not enough to CONFIRM a clock
+ * measurement: two legs over one minute can agree by chance. `converged` therefore also needs each leg
+ * to rest on at least `CONVERGE_MIN_N` = 300 s of overlap, the same five minutes `trio-batch.mjs` asks of
+ * each input before it fits. `--json` prints the floor beside the result.
+ *
+ * Usage: node tools/o2ring-dat-timefit.mjs --dat <_STORED.dat> --spo2 <_SPO2.csv> [--maxlag 600] [--json]
  * ═══════════════════════════════════════════════════════════════════════════════════════════
  */
 import fs from 'node:fs';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+
+/** The fewest overlapping seconds over which `bestLag` scores a lag at all. */
+export const LAG_MIN_N = 60;
+/** The fewest overlapping seconds each leg needs before a fit can read `converged`. */
+export const CONVERGE_MIN_N = 300;
+/** The SPO2.csv columns this tool reads, by header name. `Motion` is read when present. */
+export const SPO2_COLUMNS = { time: 'Time', spo2: 'Oxygen Level', pr: 'Pulse Rate', motion: 'Motion' };
 
 const arg = (k) => {
   const i = process.argv.indexOf(k);
@@ -44,21 +65,47 @@ export function readDat(path) {
   return out;
 }
 
-/** Parse the ViHealth SPO2.csv → [{tMs, spo2, pr, motion}]. Time col is `HH:MM:SS DD/MM/YYYY` local. */
+/** Parse the ViHealth SPO2.csv → [{tMs, spo2, pr, motion}]. Time col is `HH:MM:SS DD/MM/YYYY` local.
+ *  The columns are found BY HEADER NAME (`SPO2_COLUMNS`), as `o2ring-finger-roundtrip.mjs` reads the
+ *  same file. A file whose first line lacks `Time`, `Oxygen Level` or `Pulse Rate` THROWS with the
+ *  missing names: a positional read of an unknown layout would fit the wrong column without a word.
+ *  `motion` is null when the file has no `Motion` column. An empty or non-numeric cell is null (§∅). */
 export function readSpo2Csv(path) {
-  const L = fs.readFileSync(path, 'utf8').split('\n');
+  return parseSpo2Csv(fs.readFileSync(path, 'utf8'));
+}
+
+/** The text form of `readSpo2Csv`. PURE. */
+export function parseSpo2Csv(text) {
+  const L = String(text).replace(/^﻿/, '').split(/\r?\n/);
+  const hdr = (L[0] || '').split(',').map((h) => h.trim());
+  const col = (name) => hdr.indexOf(name);
+  const iT = col(SPO2_COLUMNS.time),
+    iS = col(SPO2_COLUMNS.spo2),
+    iP = col(SPO2_COLUMNS.pr),
+    iM = col(SPO2_COLUMNS.motion);
+  const missing = [
+    [iT, SPO2_COLUMNS.time],
+    [iS, SPO2_COLUMNS.spo2],
+    [iP, SPO2_COLUMNS.pr]
+  ]
+    .filter(([i]) => i < 0)
+    .map(([, n]) => n);
+  if (missing.length) throw new Error(`SPO2.csv header lacks ${missing.map((n) => JSON.stringify(n)).join(', ')} — first line ${JSON.stringify((L[0] || '').slice(0, 80))}`);
+  const num = (s) => {
+    if (s == null || String(s).trim() === '') return null;
+    const v = Number(s);
+    return Number.isFinite(v) ? v : null;
+  };
   const out = [];
-  for (let i = 0; i < L.length; i++) {
+  for (let i = 1; i < L.length; i++) {
     const ln = L[i];
-    if (!ln || ln.startsWith('Time') || ln[0] === '#') continue;
+    if (!ln || ln[0] === '#') continue;
     const p = ln.split(',');
-    if (p.length < 3) continue;
-    const m = /^(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})/.exec(p[0]);
+    const m = /^(\d{2}):(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})/.exec((p[iT] || '').trim());
     if (!m) continue;
     // Clock Contract §5: components verbatim → Date.UTC (floating wall clock), read back with getUTC*.
     const tMs = Date.UTC(+m[6], +m[5] - 1, +m[4], +m[1], +m[2], +m[3]);
-    const spo2 = Number(p[1]);
-    out.push({ tMs, spo2: Number.isFinite(spo2) ? spo2 : null, pr: Number(p[2]) });
+    out.push({ tMs, spo2: num(p[iS]), pr: num(p[iP]), motion: iM < 0 ? null : num(p[iM]) });
   }
   return out;
 }
@@ -78,11 +125,13 @@ export function bestLag(datSpo2, csvSpo2, maxLag) {
       if (j < 0 || j >= datSpo2.length) continue;
       const a = csvSpo2[i],
         d = datSpo2[j];
-      if (a == null || d == null || a <= 0 || d <= 0) continue;
+      /* A NaN sample is an ABSENT sample (§∅): `NaN <= 0` is false, so without the finite test it
+         entered `n` and turned `sad` into NaN for the whole lag (Shrike 588 F2). */
+      if (!Number.isFinite(a) || !Number.isFinite(d) || a <= 0 || d <= 0) continue;
       sad += Math.abs(a - d);
       n++;
     }
-    if (n < 60) continue; // need at least a minute of overlap to trust a lag
+    if (n < LAG_MIN_N) continue; // need at least a minute of overlap to rank a lag
     const mean = sad / n;
     if (mean < best) {
       best = mean;
@@ -124,6 +173,14 @@ export function bestLag(datSpo2, csvSpo2, maxLag) {
    value that maximises convergence — 20 s and 30 s both score higher — which is exactly why it is
    the one to take. */
 export const AGREE_TOL_S = 8;
+
+/** `--maxlag` → a whole number of seconds ≥ 1, 600 when absent, or null to refuse. PURE. */
+export function parseMaxLag(raw) {
+  if (raw == null) return 600;
+  if (!/^\d+$/.test(String(raw).trim())) return null;
+  const v = Number(raw);
+  return Number.isSafeInteger(v) && v >= 1 ? v : null;
+}
 
 /** Does the FITTED lag disagree with the offset the ring REPORTS? PURE.
  *  FINISHED-WORK §B4's cross-check: `rtclog`'s readback is what the ring SAYS its clock is off by;
@@ -277,6 +334,43 @@ function selftest() {
   ok('no readback ⇒ null, never false', timefitDisagrees(-9, null, 0) === null);
   ok('no fit ⇒ null, never false', timefitDisagrees(null, -9, 0) === null);
 
+  /* ── SHRIKE 588 ──────────────────────────────────────────────────────────────────────────────
+     S2: two agreeing interior legs over 120 s of overlap pass the 60 s ranking floor and must NOT
+     read converged. The same pair over 400 s does (the `twoLeg` case above). */
+  const short = wobble(120, 0);
+  const shortFit = fitDatToSpo2Csv({
+    dat: short.map((v) => ({ spo2: v, pr: v - 30, motion: 0 })),
+    csv: short.map((v, i) => ({ spo2: v, pr: v - 30, tMs: 1e12 + i * 1000 })),
+    maxLag: 30
+  });
+  ok(
+    '588 S2 · two agreeing legs over 120 s are ok but NOT converged',
+    shortFit.ok === true && shortFit.agree === true && shortFit.converged === false && shortFit.shortOverlap === true,
+    JSON.stringify({ ok: shortFit.ok, agree: shortFit.agree, converged: shortFit.converged, n: shortFit.spo2 && shortFit.spo2.n })
+  );
+  ok('588 S2 · …and the floor travels on the result', shortFit.convergeMinN === CONVERGE_MIN_N && CONVERGE_MIN_N === 300);
+  ok('588 S2 · the 400 s pair is not short', twoLeg.shortOverlap === false && twoLeg.spo2.n >= CONVERGE_MIN_N);
+  /* F1: the columns are read by header name, whatever their order. */
+  const reordered = parseSpo2Csv('Pulse Rate,Motion,Time,Oxygen Level\r\n61,3,17:45:20 12/09/2026,97\r\n62,,17:45:21 12/09/2026,96\r\n');
+  ok('588 F1 · a reordered header is read by name', reordered.length === 2 && reordered[0].spo2 === 97 && reordered[0].pr === 61 && reordered[0].motion === 3, JSON.stringify(reordered[0]));
+  ok('588 F1 · an empty Motion cell is null, not 0', reordered[1].motion === null);
+  const vendor = parseSpo2Csv('﻿Time,Oxygen Level,Pulse Rate\n17:45:20 12/09/2026,97,61\n');
+  ok('588 F1 · no Motion column ⇒ motion null; a BOM is ignored', vendor.length === 1 && vendor[0].motion === null && vendor[0].spo2 === 97, JSON.stringify(vendor));
+  let threw = null;
+  try {
+    parseSpo2Csv('Time,SpO2,PR\n17:45:20 12/09/2026,97,61\n');
+  } catch (e) {
+    threw = e.message;
+  }
+  ok('588 F1 · a header without the named columns refuses, naming them', threw != null && /Oxygen Level/.test(threw) && /Pulse Rate/.test(threw), threw || 'did not throw');
+  /* F2: a NaN sample is absent. 200 NaN seconds in a 400 s overlap leave n at 200, not 400. */
+  const withNaN = farA.slice();
+  for (let i = 0; i < 200; i++) withNaN[i] = Number.NaN;
+  const nanFit = bestLag(withNaN, farA, 5);
+  ok('588 F2 · NaN samples are not counted in n', nanFit && nanFit.n === 200 && Number.isFinite(nanFit.meanAbsErr), JSON.stringify(nanFit));
+  ok('588 F2 · --maxlag refuses a non-number, zero and a fraction', parseMaxLag('abc') === null && parseMaxLag('0') === null && parseMaxLag('1.5') === null && parseMaxLag('-5') === null);
+  ok('588 F2 · …and reads a whole number, with 600 when absent', parseMaxLag('120') === 120 && parseMaxLag(null) === 600);
+
   console.log(fail ? `\n${fail} FAILURE(S)` : `\n${pass} assertions — all green`);
   return fail ? 1 : 0;
 }
@@ -334,10 +428,16 @@ export function fitDatToSpo2Csv({ dat, csv, maxLag = 600 }) {
      CONVERGED therefore demands what a single leg cannot supply: two independent columns, both
      strictly inside the window, agreeing. That is the condition a downstream hook should require
      before recording a fit as a clock measurement. */
-  const converged = !!(okSpo2 && okPulse && agree === true);
+  /* AND EACH LEG RESTS ON `CONVERGE_MIN_N` SECONDS (Shrike 588 S2). Two legs over the 60 s ranking
+     floor can agree by chance, and a consumer that branches on `converged` records the fit as a clock
+     measurement. `shortOverlap` names the case, so a caller can tell it from a disagreement. */
+  const shortOverlap = !!(okSpo2 && okPulse && Math.min(okSpo2.n, okPulse.n) < CONVERGE_MIN_N);
+  const converged = !!(okSpo2 && okPulse && agree === true && !shortOverlap);
   return {
     ok: !!chosen,
     converged,
+    convergeMinN: CONVERGE_MIN_N,
+    shortOverlap,
     reason: chosen ? null : 'neither column yielded a fit',
     spo2,
     pulse,
@@ -349,16 +449,33 @@ export function fitDatToSpo2Csv({ dat, csv, maxLag = 600 }) {
 }
 
 if (isCliEntry(import.meta.url)) {
+  refuseUnknownArgvOrExit(process.argv.slice(2), { valued: ['--dat', '--spo2', '--maxlag'], boolean: ['--selftest', '--json'] }, { tool: 'o2ring-dat-timefit' });
   if (process.argv.includes('--selftest')) process.exit(selftest());
   const datP = arg('--dat'),
     csvP = arg('--spo2');
   if (!datP || !csvP) {
-    console.log('usage: --dat <_STORED.dat> --spo2 <_SPO2.csv>');
+    console.log('usage: --dat <_STORED.dat> --spo2 <_SPO2.csv> [--maxlag <whole seconds ≥ 1>] [--json]');
     process.exit(2);
   }
-  const maxLag = Number(arg('--maxlag') || 600);
-  const dat = readDat(datP),
+  /* `Number('abc')` is NaN, and a NaN window scans no lag at all (Shrike 588 F2). Refuse it. */
+  const maxLagRaw = arg('--maxlag');
+  const maxLag = parseMaxLag(maxLagRaw);
+  if (maxLag == null) {
+    console.error(`✗ o2ring-dat-timefit: --maxlag must be a whole number of seconds ≥ 1, got ${JSON.stringify(maxLagRaw)}`);
+    process.exit(2);
+  }
+  let dat, csv;
+  try {
+    dat = readDat(datP);
     csv = readSpo2Csv(csvP);
+  } catch (e) {
+    /* A file this tool cannot read is a refusal with a reason, in the same JSON shape `nightqc.py`
+       parses, never a stack trace on stderr with an empty stdout. */
+    const reason = `input unreadable — ${String(e.message).slice(0, 160)}`;
+    if (process.argv.includes('--json')) process.stdout.write(JSON.stringify({ ok: false, converged: false, convergeMinN: CONVERGE_MIN_N, reason }) + '\n');
+    else console.error(`✗ o2ring-dat-timefit: ${reason}`);
+    process.exit(1);
+  }
   const fit = fitDatToSpo2Csv({ dat, csv, maxLag });
   if (process.argv.includes('--json')) {
     // Callers (nightqc's RTC digest hook, a trio-batch enrichment pass) parse this shape directly.
@@ -367,6 +484,8 @@ if (isCliEntry(import.meta.url)) {
       JSON.stringify({
         ok: fit.ok,
         converged: fit.converged,
+        convergeMinN: CONVERGE_MIN_N,
+        shortOverlap: fit.shortOverlap ?? false,
         reason: fit.reason,
         datSec: dat.length,
         csvSec: csv.length,

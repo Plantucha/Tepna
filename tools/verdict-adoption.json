@@ -2444,9 +2444,16 @@
    "note": "the paper reference-invocation ratchet (residue 2026-11-08-treatment-response-lists-references-its-body-never-invokes, census board #4531). PASS/FAIL over every papers/*.html reference list: a listed external entry whose surname the body never writes must sit in the frozen baseline tools/paper-reference-baseline.json, and that baseline may only shrink (--base). A paper whose body carries a numbered citation leaves the population as bracket-channel, because position invokes an entry without naming it; an entry with no readable surname leaves it as surname-unreadable. Both exclusions withhold judgement, so neither can manufacture a finding. No paper with a list, or no external entry anywhere, is NOT_RUN and exits 2 \u2014 a census that examined nothing is not a pass."
   },
   "tools/pat-axis-leg-audit.mjs": {
-   "bin": "word-only",
-   "status": "exempt",
-   "reason": "selftest assertion printer \u2014 the machine-readable result is the exit code and the `all N selftests passed` line that selftest-all parses; not a verdict about data"
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/pat-axis-leg-audit.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "PASS iff the median over checked files of each file\u2019s within-5-min-bin residual (pre-fix fallback idx/fs vs relSec interpolation) is <= NOMINAL_MAX_MS = 2 ms, the hostAxis stamp quantum. The expression under test is the pre-fix worker, kept verbatim; the live pat-feasibility-worker.js interpolates since 2026-09-14, so a FAIL sizes what the fallback costs, not a live defect. Population = files named; a file leaves by name: parse-failed, no-relsec, axis-unknown (axis shorter than the record or non-finite), no-step-free-bin (a relSec step over 1 s drops its bin). NOT_RUN when none is checked; exit 0 PASS, 1 FAIL, 2 otherwise. --verdict-sample is synthetic. Was word-only/exempt until Shrike 595 S3 (WXT-7, Wren, 2026-12-13)."
   },
   "tools/pat-buzz-stability.mjs": {
    "bin": "word-only",
