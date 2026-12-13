@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "5d04122e4b08"
+      "pulsedex-dsp.js": "a5f1a3f15a4a"
     }
   },
   "yield": {
@@ -823,11 +823,18 @@
       "old": "0805ae0940e5",
       "new": "5d04122e4b08",
       "reason": "MET-8d adds the multiscale entropy complexity index; the paper-scale re-run held 233 tx / 239 flat"
+    },
+    {
+      "date": "2026-12-13",
+      "file": "pulsedex-dsp.js",
+      "old": "5d04122e4b08",
+      "new": "a5f1a3f15a4a",
+      "reason": "MET-8e adds the LF and HF peak frequencies and the VHF band; the paper-scale re-run held 233 tx / 239 flat"
     }
   ],
-  "measuredAt": "2026-12-13T06:39:53.387Z",
+  "measuredAt": "2026-12-13T08:54:33.585Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "78dcd3df8"
+    "commit": "46dea836b"
   }
 }
