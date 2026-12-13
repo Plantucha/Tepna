@@ -124,7 +124,10 @@ export function checkLeads(leads, src) {
   return { kept, dropped, torn };
 }
 
-export function verdictFor(label, leads, { kept, dropped, torn = 0 }, commit = '') {
+/* `abstained` carries the repo-source abstentions (`repoSource().abstained`). Each one names a rule that
+   examined nothing, so a run with any abstention cannot PASS: it reads UNKNOWN and names each one
+   (Shrike 1062 S1). The parameter is optional and last, so older callers keep their verdict. */
+export function verdictFor(label, leads, { kept, dropped, torn = 0 }, commit = '', abstained = []) {
   const eligible = leads.length - torn;
   const excluded = eligible - kept.length;
   const empty = leads.length === 0;
@@ -136,29 +139,39 @@ export function verdictFor(label, leads, { kept, dropped, torn = 0 }, commit = '
   // A lead git could not read, or a line that did not parse, is a lead the filter did not decide.
   const unread = 'unreadable' in dropped ? dropped.unreadable : 0;
   const undecided = unread > 0 || torn > 0;
+  const abstaining = abstained.length > 0;
   const notRun = empty || noneRead;
   return Verdict.make({
     gate: GATE,
-    status: notRun ? 'NOT_RUN' : allDropped || undecided ? 'UNKNOWN' : 'PASS',
+    status: notRun ? 'NOT_RUN' : allDropped || undecided || abstaining ? 'UNKNOWN' : 'PASS',
     population: { checked: kept.length, eligible, excluded },
     criterion: { name: 'quote_mismatch_leads_passed', threshold: 0, unit: 'leads', direction: 'lte' },
-    result: notRun ? null : { kept: kept.length, dropped, tornLines: torn },
+    result: notRun ? null : { kept: kept.length, dropped, tornLines: torn, abstained: [...abstained] },
     evidence: notRun ? [] : [label, 'tools/qwen-lead-check.mjs'],
-    reason: empty
-      ? 'the leads file held no lead'
-      : noneRead
-        ? `every line of the leads file failed to parse (${torn} torn), so no lead was read`
-        : allDropped
-          ? `every lead was dropped before the check (${Object.entries(dropped)
-              .map(([k, n]) => `${k} ${n}`)
-              .join(', ')}${torn ? `; ${torn} line(s) torn` : ''}), so no lead was left to judge`
-          : undecided
-            ? `${unread} lead(s) failed their git read and ${torn} line(s) did not parse, so the filter did not decide them`
-            : null,
+    reason: withAbstentions(
+      empty
+        ? 'the leads file held no lead'
+        : noneRead
+          ? `every line of the leads file failed to parse (${torn} torn), so no lead was read`
+          : allDropped
+            ? `every lead was dropped before the check (${Object.entries(dropped)
+                .map(([k, n]) => `${k} ${n}`)
+                .join(', ')}${torn ? `; ${torn} line(s) torn` : ''}), so no lead was left to judge`
+            : undecided
+              ? `${unread} lead(s) failed their git read and ${torn} line(s) did not parse, so the filter did not decide them`
+              : null,
+      abstained
+    ),
     producedBy: /^[0-9a-f]{7,40}$/.test(commit)
       ? { tool: 'tools/qwen-lead-check.mjs', commit }
       : { tool: 'tools/qwen-lead-check.mjs', commit: null, commitReason: 'the tool did not run in a checkout' }
   });
+}
+
+/* The reason a verdict carries: the run's own reason, then each abstention, joined by "; ". */
+function withAbstentions(base, abstained) {
+  const all = [...(base === null ? [] : [base]), ...abstained];
+  return all.length ? all.join('; ') : null;
 }
 
 /* `{ ok: true, text }`, or `{ ok: false, absent, error }`. `absent` is true only when git itself says
@@ -352,6 +365,32 @@ function selftest() {
     ck('a file of torn lines only is NOT_RUN with result null', [vn.status, vn.result, /torn/.test(vn.reason), Verdict.validate(vn).ok], ['NOT_RUN', null, true, true]);
     ck('a clean run stays PASS with tornLines 0', [v.status, v.result.tornLines], ['PASS', 0]);
   }
+  // Shrike 1062 S1: a repo-source abstention names a rule that examined nothing, so the run cannot PASS.
+  {
+    const a1 = 'rule 6 examined nothing: RESIDUE.md did not read (EIO)';
+    const a2 = 'rule 7 examined nothing: the outbox did not read (EACCES)';
+    const va = verdictFor('a', leads, r, 'abc1234', [a1]);
+    ck(
+      'one abstention turns a surviving lead into UNKNOWN that names it',
+      [va.status, va.population, va.reason, va.result.abstained, Verdict.validate(va).ok],
+      ['UNKNOWN', v.population, a1, [a1], true]
+    );
+    ck('two abstentions join with one separator', verdictFor('a', leads, r, 'abc1234', [a1, a2]).reason, `${a1}; ${a2}`);
+    const vu = verdictFor('u', leads, { ...r, dropped: { unreadable: 1 } }, 'abc1234', [a2]);
+    ck('an abstention follows the run reason', vu.reason, `1 lead(s) failed their git read and 0 line(s) did not parse, so the filter did not decide them; ${a2}`);
+    const ve = verdictFor('e', [], { kept: [], dropped: {} }, 'abc1234', [a1]);
+    ck('a NOT_RUN keeps its status and still names the abstention', [ve.status, ve.result, ve.reason], ['NOT_RUN', null, `the leads file held no lead; ${a1}`]);
+    ck('a clean run carries an empty abstention list and no reason', [v.status, v.result.abstained, v.reason], ['PASS', [], null]);
+    // The CLI passes repoSource().abstained on: an outbox path that is a file reads ENOTDIR (rule 7).
+    const self = fileURLToPath(import.meta.url);
+    const out = execFileSync(process.execPath, [self, self], {
+      encoding: 'utf8',
+      env: { ...process.env, SHRIKE_OUTBOX: self },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    const cli = JSON.parse(out);
+    ck('the CLI verdict names an outbox that did not read', [cli.status, /rule 7 examined nothing: the outbox did not read \(ENOTDIR\)/.test(cli.reason)], ['NOT_RUN', true]);
+  }
   ck('absence grep sees ?? 0 and not ?? 0.5', [LENSES.absence.re.test('x ?? 0;'), LENSES.absence.re.test('x ?? 0.5;')], [true, false]);
   ck('clock grep skips toLocaleString with timeZone', [LENSES.clock.re.test("d.toLocaleString('en', { timeZone: 'UTC' })"), LENSES.clock.re.test('d.toLocaleString()')], [false, true]);
   console.log(fail === 0 ? `all ${ok} selftests passed` : `${ok} passed, ${fail} failed`);
@@ -380,7 +419,7 @@ if (isCliEntry(import.meta.url)) {
     if (oi >= 0) writeFileSync(argv[oi + 1], res.kept.map((l) => JSON.stringify(l)).join('\n') + (res.kept.length ? '\n' : ''));
     const sha = gitRead(['rev-parse', '--short=9', 'HEAD']);
     const commit = sha.ok ? sha.text.trim() : '';
-    const v = verdictFor(path, leads, res, commit);
+    const v = verdictFor(path, leads, res, commit, src.abstained);
     const chk = Verdict.validate(v);
     if (!chk.ok) {
       console.error(`qwen-lead-check: verdict invalid: ${chk.errors.join('; ')}`);
