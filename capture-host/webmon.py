@@ -74,6 +74,18 @@ _MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
 # (see the block above `_tl_cache`), and a constant a test cannot import is a constant nothing guards.
 _TL_CACHE_TTL_S = 300.0
 _BH_CACHE_TTL_S = 300.0  # the Batteries card's history: levels move in 10 % steps over days
+
+
+def _with_age(out: dict, built: float, now: float, ttl_s: float) -> dict:
+    """A cached body with its age beside it (Shrike report 861 S1).
+
+    A cache hit inside the TTL was byte-identical to the fresh build, so a page polling every minute
+    could not tell a body built now from one built 290 s ago. The bound was real and invisible. The
+    age and the window travel with every answer, fresh (age 0) or cached, on the monotonic clock the
+    cache itself keys on."""
+    return {**out, "cache": {"age_s": round(now - built, 6), "ttl_s": ttl_s}}
+
+
 _TL_CACHE_MAX = 8
 # The night-folder shape, for the probe endpoint's name check. `nights_index` keeps the same pattern
 # for its own listing; this one guards a WRITE, so it lives beside the handler that performs it.
@@ -348,10 +360,15 @@ def make_app(
     # fine on a trusted home LAN). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
     # constant time so the check leaks no timing signal about the secret.
     _token = (cfg.get("web") or {}).get("token")
+    # ONE GET IS ON THE CONTROL SURFACE (Shrike report 861 S2): the card page renders the card key,
+    # a credential. "GET reads stay open" is a rule for readings; the key is not one, and this file
+    # already refuses to echo the webhook URL to the LAN for the same reason. With a token set the page
+    # needs it, exactly as rotating the card does. With no token nothing changes.
+    _gated_gets = frozenset({"/api/seal/card"})
 
     @web.middleware
     async def _auth(request, handler):
-        if _token and request.method == "POST":
+        if _token and (request.method == "POST" or request.path in _gated_gets):
             supplied = request.headers.get("X-Tepna-Token")
             auth = request.headers.get("Authorization", "")
             if not supplied and auth.startswith("Bearer "):
@@ -1792,7 +1809,8 @@ def make_app(
 
     async def seal_card_get(_req):
         """GET /api/seal/card — RE-DISPLAY the patient card (CAPTURE-NIGHT-SEAL §13 (2), "lost card").
-        The box already holds the plaintext; showing it again adds no exposure. 404 until the seal
+        The box already holds the plaintext, so a local console adds no exposure; the LAN is another
+        matter, and with `web.token` set this page needs the token (`_gated_gets`). 404 until the seal
         poller is armed (no keys exist before then, and none are minted here)."""
         st = status.get("seal") or {}
         if not st.get("armed"):
@@ -2084,7 +2102,7 @@ def make_app(
         now = asyncio.get_event_loop().time()
         hit = _tl_cache.get(key)
         if hit and now - hit[0] < _TL_CACHE_TTL_S:
-            return web.json_response(hit[1])
+            return web.json_response(_with_age(hit[1], hit[0], now, _TL_CACHE_TTL_S))
         try:
             out = await asyncio.to_thread(
                 _timeline.build, os.path.join(captures, night), cfg.get("devices", []), buckets
@@ -2097,7 +2115,7 @@ def make_app(
         # only so a long-lived process cannot accumulate entries for every night it is ever asked for.
         if len(_tl_cache) > _TL_CACHE_MAX:
             del _tl_cache[min(_tl_cache, key=lambda k: _tl_cache[k][0])]
-        return web.json_response(out)
+        return web.json_response(_with_age(out, now, now, _TL_CACHE_TTL_S))
 
     # ── Battery history (the monitor's Batteries card) ──────────────────────────────────────────
     # Seven days of LINK rows, reduced to one lowest-reading point per device per hour. Cached: the
@@ -2109,13 +2127,13 @@ def make_app(
         now = asyncio.get_event_loop().time()
         hit = _bh_cache.get("v")
         if hit and now - hit[0] < _BH_CACHE_TTL_S:
-            return web.json_response(hit[1])
+            return web.json_response(_with_age(hit[1], hit[0], now, _BH_CACHE_TTL_S))
         try:
             out = await asyncio.to_thread(battery_history.build, captures)
         except Exception as e:  # a display aid must never 500 the monitor
             return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
         _bh_cache["v"] = (now, out)
-        return web.json_response(out)
+        return web.json_response(_with_age(out, now, now, _BH_CACHE_TTL_S))
 
     def _probe_night_dir(night: str) -> "tuple[str, str] | None":
         """`(night, path)` for a probe request, or `None` when the name is not a night folder here.

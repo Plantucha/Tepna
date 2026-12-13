@@ -138,7 +138,12 @@ def test_a_cached_hit_returns_the_stored_PAYLOAD_not_its_timestamp(tmp_path):
 
     first, second = _serve(app, go)
     assert calls["n"] == 1, "the second request inside the window must not rebuild"
+    # Shrike report 861 S1: the body carries its age, so a cached answer is no longer byte-identical to
+    # a fresh one. A fresh build is age 0; the hit is older than that and inside the window.
+    fresh, hit = first.pop("cache"), second.pop("cache")
     assert first == second == {"night": NIGHT, "marker": "built-once"}
+    assert fresh == {"age_s": 0.0, "ttl_s": webmon._TL_CACHE_TTL_S}, fresh
+    assert 0.0 < hit["age_s"] < hit["ttl_s"] == webmon._TL_CACHE_TTL_S, hit
 
 
 def test_a_different_bucket_count_is_a_different_cache_entry(tmp_path):
