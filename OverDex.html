@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b7bbfb64d958" data-compute-hash="aeb582018978"><head>
+<html lang="en" data-manifest-hash="9d4c43120d90" data-compute-hash="9862f1b58cca"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-RajX/DUn/APvfmRGwEXixaVj9DQa/nqd95lZkLSZi4Q=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vfz2dtpsEbdMjNEJMywFZYNRTCaF2qxWM+mnZ8+JT/4=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-bHwLLiNUEUFnjWhG46oUTLhHkZlw1Mr11y2cLekOJfw=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2+7LrAgqBlxaGe/MvP2QQzanC2V04tCSLzul6bPqE5I=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-6OIlyyHr69Qe/mC21IlDgseIgGXAK1PQuf0ZROFGNZg=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-9K5vI7+Za4ahUm7Vu5NdTzF4F+fOSR/sYSbiRB3tvfc=' 'sha256-A11RLp5JiJ9VFNjUsDoY01Y3XMFAgeFm/1B/ZiDy5zM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-AbXHbXnJTzFyixsnvNRrIzEAPKTNkAXdqvubOq+U1Vg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NHGXfs1PJPrwErl+0NgAukWM50xt6EQ7WGJk2uSZn0s=' 'sha256-RajX/DUn/APvfmRGwEXixaVj9DQa/nqd95lZkLSZi4Q=' 'sha256-Ty5sbmjrYDif1HD/obwEp7p6XtZVUcgPeg5bshSHXHk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcAiQCGjQZaoEEl6bRhmxl0CmXi3roDjeq+Z8nofK/A=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-Y2VUzjQ7QIWPre21UN8bowxRdlUY1gKPfE4i75ofzl8=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-cCUdkpYGtPrd3a7HjJtXdyn4PXpkMyDrpdUaUyUIg6o=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-dLwBcPNfvfIC3wQYORnsmdZ4z8oA9YdXWceLMtqw6Sk=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-nWFHo/NQykqYlUdPk713twWgYs18MK+LInwxxmjQCKA=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pFBLV9fSZzJbHKaOqc74U2h1hqaWsZx9OO9K+3ZjVFU=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-siuGyTbzmwoBV3OA0SQ5qDCENPq6Bk+LHHvG4MxauiA=' 'sha256-v4zRXPRV/V210oNrnlUU1+q9+nyv8EYQ9YYHXaWyjos=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vS8du0DQ6DK0Vgs2GgMWvIiH0vibrNi9BDI/c5jag1M=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -35876,6 +35876,78 @@ __exports.HRVDex = window.HRVDex;
     const pct = (/** @type {number} */ c) => +((c / words) * 100).toFixed(1);
     return { p0V: pct(c0), p1V: pct(c1), p2LV: pct(cL), p2UV: pct(cU), words, reason: null };
   };
+  /* MET-8d — multiscale entropy (Costa et al. 2002, Phys Rev Lett, doi:10.1103/PhysRevLett.89.068102).
+     The series is coarse-grained at scales 1 to MSE_SCALES by the mean of non-overlapping runs of
+     tau intervals, and each scale gets a sample entropy with m = 2 and r = 0.15 × the SD of the
+     analysed stretch, fixed across scales. The complexity index is the sum over the scales, the
+     short-scale area of Costa et al. 2005 (Phys Rev E, doi:10.1103/PhysRevE.71.021906).
+     A coarse-grained mean across a removed member mixes beats that never followed each other, so
+     the figure reads ONE unbroken stretch: the longest one, cut to its central MSE_MAX_N intervals
+     to bound the O(N²) cost. Each scale must keep MSE_MIN_POINTS points. A stretch too short for
+     that, a flat stretch, or a scale with no matched template is null with its reason, never 0. */
+  const MSE_SCALES = 5;
+  const MSE_MIN_POINTS = 200;
+  const MSE_MAX_N = 6000;
+  const MSE_R = 0.15;
+  /** @param {ArrayLike<number>} x @param {number} r @returns {number|null} */
+  const _mseSampEn = (x, r) => {
+    const n = x.length;
+    let B = 0,
+      A = 0;
+    for (let i = 0; i < n - 2; i++) {
+      for (let j = i + 1; j < n - 2; j++) {
+        if (Math.abs(x[i] - x[j]) > r || Math.abs(x[i + 1] - x[j + 1]) > r) continue;
+        B++;
+        if (Math.abs(x[i + 2] - x[j + 2]) <= r) A++;
+      }
+    }
+    return B && A ? -Math.log(A / B) : null;
+  };
+  /** @param {ArrayLike<number>} a @param {ArrayLike<number>|null} [mask] */
+  const multiscaleEntropy = (a, mask) => {
+    let bs = 0,
+      bl = 0,
+      s = 0;
+    for (let i = 1; i <= a.length; i++) {
+      if (i < a.length && !(mask && mask[i])) continue;
+      if (i - s > bl) {
+        bl = i - s;
+        bs = s;
+      }
+      s = i;
+    }
+    const need = MSE_SCALES * MSE_MIN_POINTS;
+    if (bl < need)
+      return { curve: null, ci: null, n: bl, reason: 'the longest unbroken stretch holds ' + bl + ' intervals, and scale ' + MSE_SCALES + ' needs ' + need + ' to keep ' + MSE_MIN_POINTS + ' points' };
+    const n = Math.min(bl, MSE_MAX_N),
+      off = bs + ((bl - n) >> 1);
+    const x = Array.prototype.slice.call(a, off, off + n);
+    let mu = 0;
+    for (const v of x) mu += v;
+    mu /= n;
+    let ss = 0;
+    for (const v of x) ss += (v - mu) * (v - mu);
+    const sd = Math.sqrt(ss / (n - 1));
+    if (!(sd > 0)) return { curve: null, ci: null, n, reason: 'every interval in the analysed stretch is equal, so the tolerance r is 0' };
+    const r = MSE_R * sd;
+    /** @type {(number|null)[]} */
+    const curve = [];
+    for (let tau = 1; tau <= MSE_SCALES; tau++) {
+      const y = [];
+      for (let j = 0; j + tau <= n; j += tau) {
+        let m = 0;
+        for (let k = 0; k < tau; k++) m += x[j + k];
+        y.push(m / tau);
+      }
+      const se = _mseSampEn(y, r);
+      curve.push(se == null ? null : +se.toFixed(3));
+    }
+    const miss = curve.indexOf(null);
+    if (miss >= 0) return { curve, ci: null, n, reason: 'no template pair matched at scale ' + (miss + 1) + ', so its sample entropy is undefined' };
+    let ci = 0;
+    for (const v of curve) ci += /** @type {number} */ (v);
+    return { curve, ci: +ci.toFixed(3), n, reason: null };
+  };
   const pnn20 = (a, brk) => {
     let n = 0,
       p = 0;
@@ -38707,6 +38779,9 @@ __exports.HRVDex = window.HRVDex;
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
        the app road. The refusal then carries the record's own reason. */
     const symDyn = _pdRefuses && repSeg === a ? { p0V: null, p1V: null, p2LV: null, p2UV: null, words: null, reason: _drop.reason } : symbolicDynamics(repSeg, repBrk);
+    /* MET-8d — multiscale entropy reads the whole record, split at each removed member. A refused
+       record refuses it, and the refusal carries the record's own reason. */
+    const mse = _pdRefuses ? { curve: null, ci: null, n: null, reason: _drop.reason } : multiscaleEntropy(a, _brk);
     /* ∅ The Poincare pair refuses with the trio above. `sd2(null, r)` reads
        `Math.sqrt(Math.max(0, 2*s*s - r*r/2))`, and `null * null === 0`, so an unguarded refusal
        publishes SD2 = 0 beside a real SD1 — a pair no ellipse can hold, because SD2 never sits under
@@ -38888,6 +38963,10 @@ __exports.HRVDex = window.HRVDex;
       symDynReason: symDyn.reason,
       symDynWindow: repSeg === a ? 'whole-record' : 'representative-5min',
       symDynWindowTMin: repTMin,
+      mseCI: mse.ci,
+      mseCurve: mse.curve,
+      mseN: mse.n,
+      mseReason: mse.reason,
       lnrmssd: lnrm,
       lfhf: lfhfv
     };
@@ -39220,6 +39299,12 @@ __exports.HRVDex = window.HRVDex;
           window: r.symDynWindow ?? null,
           windowTMin: r.symDynWindowTMin ?? null,
           ...(r.symDyn0V == null && r.symDynReason ? { reason: r.symDynReason } : {})
+        },
+        mse: {
+          mseCI: r.mseCI ?? null,
+          curve: r.mseCurve ?? null,
+          n: r.mseN ?? null,
+          ...(r.mseCI == null && r.mseReason ? { reason: r.mseReason } : {})
         }
       },
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
@@ -39390,6 +39475,7 @@ __exports.HRVDex = window.HRVDex;
     pnn20,
     hraIndices,
     symbolicDynamics,
+    multiscaleEntropy,
     nn50c,
     sdsd,
     _pdPairs,
@@ -55772,6 +55858,78 @@ __exports.PpgDex = window.PpgDex;
     const pct = (/** @type {number} */ c) => +((c / words) * 100).toFixed(1);
     return { p0V: pct(c0), p1V: pct(c1), p2LV: pct(cL), p2UV: pct(cU), words, reason: null };
   };
+  /* MET-8d — multiscale entropy (Costa et al. 2002, Phys Rev Lett, doi:10.1103/PhysRevLett.89.068102).
+     The series is coarse-grained at scales 1 to MSE_SCALES by the mean of non-overlapping runs of
+     tau intervals, and each scale gets a sample entropy with m = 2 and r = 0.15 × the SD of the
+     analysed stretch, fixed across scales. The complexity index is the sum over the scales, the
+     short-scale area of Costa et al. 2005 (Phys Rev E, doi:10.1103/PhysRevE.71.021906).
+     A coarse-grained mean across a removed member mixes beats that never followed each other, so
+     the figure reads ONE unbroken stretch: the longest one, cut to its central MSE_MAX_N intervals
+     to bound the O(N²) cost. Each scale must keep MSE_MIN_POINTS points. A stretch too short for
+     that, a flat stretch, or a scale with no matched template is null with its reason, never 0. */
+  const MSE_SCALES = 5;
+  const MSE_MIN_POINTS = 200;
+  const MSE_MAX_N = 6000;
+  const MSE_R = 0.15;
+  /** @param {ArrayLike<number>} x @param {number} r @returns {number|null} */
+  const _mseSampEn = (x, r) => {
+    const n = x.length;
+    let B = 0,
+      A = 0;
+    for (let i = 0; i < n - 2; i++) {
+      for (let j = i + 1; j < n - 2; j++) {
+        if (Math.abs(x[i] - x[j]) > r || Math.abs(x[i + 1] - x[j + 1]) > r) continue;
+        B++;
+        if (Math.abs(x[i + 2] - x[j + 2]) <= r) A++;
+      }
+    }
+    return B && A ? -Math.log(A / B) : null;
+  };
+  /** @param {ArrayLike<number>} a @param {ArrayLike<number>|null} [mask] */
+  const multiscaleEntropy = (a, mask) => {
+    let bs = 0,
+      bl = 0,
+      s = 0;
+    for (let i = 1; i <= a.length; i++) {
+      if (i < a.length && !(mask && mask[i])) continue;
+      if (i - s > bl) {
+        bl = i - s;
+        bs = s;
+      }
+      s = i;
+    }
+    const need = MSE_SCALES * MSE_MIN_POINTS;
+    if (bl < need)
+      return { curve: null, ci: null, n: bl, reason: 'the longest unbroken stretch holds ' + bl + ' intervals, and scale ' + MSE_SCALES + ' needs ' + need + ' to keep ' + MSE_MIN_POINTS + ' points' };
+    const n = Math.min(bl, MSE_MAX_N),
+      off = bs + ((bl - n) >> 1);
+    const x = Array.prototype.slice.call(a, off, off + n);
+    let mu = 0;
+    for (const v of x) mu += v;
+    mu /= n;
+    let ss = 0;
+    for (const v of x) ss += (v - mu) * (v - mu);
+    const sd = Math.sqrt(ss / (n - 1));
+    if (!(sd > 0)) return { curve: null, ci: null, n, reason: 'every interval in the analysed stretch is equal, so the tolerance r is 0' };
+    const r = MSE_R * sd;
+    /** @type {(number|null)[]} */
+    const curve = [];
+    for (let tau = 1; tau <= MSE_SCALES; tau++) {
+      const y = [];
+      for (let j = 0; j + tau <= n; j += tau) {
+        let m = 0;
+        for (let k = 0; k < tau; k++) m += x[j + k];
+        y.push(m / tau);
+      }
+      const se = _mseSampEn(y, r);
+      curve.push(se == null ? null : +se.toFixed(3));
+    }
+    const miss = curve.indexOf(null);
+    if (miss >= 0) return { curve, ci: null, n, reason: 'no template pair matched at scale ' + (miss + 1) + ', so its sample entropy is undefined' };
+    let ci = 0;
+    for (const v of curve) ci += /** @type {number} */ (v);
+    return { curve, ci: +ci.toFixed(3), n, reason: null };
+  };
   const pnn20 = (a, skip) => {
     let n = 0,
       d = 0;
@@ -60130,6 +60288,8 @@ __exports.PpgDex = window.PpgDex;
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
     // MET-8c — symbolic dynamics reads the same window and the same splice mask as SampEn.
     const symDyn = symbolicDynamics(repSeg, repSplice);
+    // MET-8d — multiscale entropy reads the gap-free whole record, split at each splice.
+    const mse = multiscaleEntropy(_rrOnly, _rrSplice);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
        then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
@@ -60664,6 +60824,10 @@ __exports.PpgDex = window.PpgDex;
       symDynWords: _zs(symDyn.words),
       symDynReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : symDyn.reason,
       symDynWindow: repIdx != null ? 'representative-5min' : 'whole-record',
+      mseCI: _zs(mse.ci),
+      mseCurve: _zs(mse.curve),
+      mseN: mse.n,
+      mseReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : mse.reason,
       triIdx: _iv(triIdx),
       tinn: _iv(tinnMs),
       dc: _zs(dc),
@@ -62507,6 +62671,12 @@ __exports.PpgDex = window.PpgDex;
             window: r.symDynWindow ?? null,
             ...(r.symDyn0V == null && r.symDynReason ? { reason: r.symDynReason } : {})
           },
+          mse: {
+            mseCI: r.mseCI ?? null,
+            curve: r.mseCurve ?? null,
+            n: r.mseN ?? null,
+            ...(r.mseCI == null && r.mseReason ? { reason: r.mseReason } : {})
+          },
           decelCapacity: r.dc,
           accelCapacity: r.ac,
           fragmentationPIP: r.pip,
@@ -63051,6 +63221,7 @@ __exports.PpgDex = window.PpgDex;
     pnn20,
     hraIndices,
     symbolicDynamics,
+    multiscaleEntropy,
     /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
        empty pair population. Both behaviours were reachable only through a full `analyze` run, which
        cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
