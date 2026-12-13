@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="6bc67b1ec19c" data-compute-hash="ecaa7f722d03">
+<html lang="en" data-manifest-hash="82f8ee989462" data-compute-hash="10a3a4cd0238">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-098nTY0OT8MjFPKMppb4LDlKJ0CfcxC9qWvVzOEpCTU=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-JjlbxUxb3kB8+H56xQo8S3DehJnfor4Hoa2WlK+eli0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xnlG2OA/vWM/dqYCosRXCO/epJ2WKYTKW00X1Vw+jz8=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fe/j3nMFAkEYrAX9M/3lqgO0wZukgpLxHZZwXVDfw+w=' 'sha256-JjlbxUxb3kB8+H56xQo8S3DehJnfor4Hoa2WlK+eli0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TbHreCtYTUh4q5doUMIPLfD7D9tAFf7X9PCfKmzXHdQ=' 'sha256-UU+RDFofD8ZjFbA6CgGk7V9YArZw1lrhJIGMJLDRfAU=' 'sha256-W9igypfzYafCBexFE23yP9bxoLZokpv0ajfAO2Pbs3s=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGk/yBv1IGg7+01r1Oa5uu8Tvqr6rkgUIW4jjjV4M90=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-oK8FPrP8twqsjyECv+YPFOP70G8aCZoCRHumgYmU+Cs=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-pw9btR7TEf4XXAk0l0ghLDq13r/njpwI2wzrBPYK6Yw=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-ugBBgeFng7X5XQa75sbW48K2voVEX0+ZPxoBi762MDU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-vZnBUZPXNs6PmCrWOd1xb0vG0nhKGvFIGdIrfzAG2iY=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.10.0</title>
@@ -8380,6 +8380,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       evidence: 'emerging',
       cite: 'Symbolic dynamics — share of 3-beat NN words with two changes in opposite directions, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
     },
+    ulf: {
+      label: 'ULF Power',
+      unit: 'ms²',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'ULF power — the band at or below 0.003 Hz, from a record of at least 24 h (Shaffer 2017, Front Public Health, doi:10.3389/fpubh.2017.00258), over 60 s bin means'
+    },
     lfPeakHz: {
       label: 'LF peak',
       unit: 'Hz',
@@ -8690,6 +8698,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     symdyn2lv: 'symDyn2LV',
     'symdyn 2uv': 'symDyn2UV',
     symdyn2uv: 'symDyn2UV',
+    'ulf power': 'ulf',
     'lf peak': 'lfPeakHz',
     'hf peak': 'hfPeakHz',
     'vhf power': 'vhf',
@@ -14367,6 +14376,88 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      the figure reads ONE unbroken stretch: the longest one, cut to its central MSE_MAX_N intervals
      to bound the O(N²) cost. Each scale must keep MSE_MIN_POINTS points. A stretch too short for
      that, a flat stretch, or a scale with no matched template is null with its reason, never 0. */
+  /* MET-8f — ULF power, the band at or below 0.003 Hz. It needs a record of at least 24 h (Shaffer
+     2017, Front Public Health, doi:10.3389/fpubh.2017.00258, after the Task Force 1996). A shorter
+     record holds no ULF figure, so the value is null and names the span.
+     METHOD. The node averages the intervals in 60 s bins and runs a Lomb–Scargle periodogram over
+     the bin means, on the grid k / span up to the bins' own Nyquist, 1/120 Hz. Parseval calibrates
+     the sum against the variance of the bin means, and ULF is the share at or below 0.003 Hz. A 60 s
+     mean keeps about 95 % of the amplitude at 0.003 Hz, and more below it. An empty bin is absent,
+     never a zero, and the Lomb–Scargle periodogram needs no even spacing. So a dropout reduces the
+     bin count, which travels beside the value, and refuses nothing. */
+  const ULF_HI_HZ = 0.003;
+  const ULF_MIN_SPAN_S = 86400;
+  const ULF_BIN_S = 60;
+  /** @param {ArrayLike<number>} rr @param {ArrayLike<number>} tSec @returns {{ulf: number|null, spanH: number|null, bins: number|null, reason: string|null}} */
+  const ulfPower = (rr, tSec) => {
+    const n = Math.min(rr ? rr.length : 0, tSec ? tSec.length : 0);
+    if (n < 2) return { ulf: null, spanH: null, bins: null, reason: 'fewer than 2 timed intervals, so the record spans no time' };
+    const t0 = tSec[0],
+      span = tSec[n - 1] - t0,
+      spanH = +(span / 3600).toFixed(1);
+    if (!(span >= ULF_MIN_SPAN_S)) return { ulf: null, spanH, bins: null, reason: 'the record spans ' + spanH + ' h, and the ULF band needs at least 24 h' };
+    const nb = Math.floor(span / ULF_BIN_S) + 1,
+      sum = new Float64Array(nb),
+      tSum = new Float64Array(nb),
+      cnt = new Uint32Array(nb);
+    for (let i = 0; i < n; i++) {
+      if (!isFinite(rr[i]) || !isFinite(tSec[i])) continue;
+      const k = Math.floor((tSec[i] - t0) / ULF_BIN_S);
+      sum[k] += rr[i];
+      tSum[k] += tSec[i] - t0;
+      cnt[k]++;
+    }
+    const x = [],
+      tb = [];
+    for (let k = 0; k < nb; k++)
+      if (cnt[k]) {
+        x.push(sum[k] / cnt[k]);
+        tb.push(tSum[k] / cnt[k]);
+      }
+    const m = x.length;
+    let mu = 0;
+    for (let i = 0; i < m; i++) mu += x[i];
+    mu /= m;
+    let variance = 0;
+    for (let i = 0; i < m; i++) {
+      x[i] -= mu;
+      variance += x[i] * x[i];
+    }
+    variance /= m;
+    if (!(variance > 0)) return { ulf: 0, spanH, bins: m, reason: null }; // every bin mean is equal: a measured zero, like a flat band
+    const df = 1 / span,
+      K = Math.floor(1 / (2 * ULF_BIN_S) / df);
+    let tot = 0,
+      low = 0;
+    for (let k = 1; k <= K; k++) {
+      const f = k / span, // a division, so the 0.003 Hz edge lands on the grid exactly
+        w = 2 * Math.PI * f;
+      let s2 = 0,
+        c2 = 0;
+      for (let i = 0; i < m; i++) {
+        s2 += Math.sin(2 * w * tb[i]);
+        c2 += Math.cos(2 * w * tb[i]);
+      }
+      const tau = Math.atan2(s2, c2) / (2 * w);
+      let xc = 0,
+        xs = 0,
+        cc = 0,
+        ss = 0;
+      for (let i = 0; i < m; i++) {
+        const c = Math.cos(w * (tb[i] - tau)),
+          s = Math.sin(w * (tb[i] - tau));
+        xc += x[i] * c;
+        xs += x[i] * s;
+        cc += c * c;
+        ss += s * s;
+      }
+      const P = 0.5 * ((xc * xc) / (cc || 1) + (xs * xs) / (ss || 1));
+      tot += P;
+      if (f <= ULF_HI_HZ) low += P;
+    }
+    return { ulf: tot > 0 ? Math.round((low / tot) * variance) : 0, spanH, bins: m, reason: null };
+  };
+
   const MSE_SCALES = 5;
   const MSE_MIN_POINTS = 200;
   const MSE_MAX_N = 6000;
@@ -18847,6 +18938,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const symDyn = symbolicDynamics(repSeg, repSplice);
     // MET-8d — multiscale entropy reads the gap-free whole record, split at each splice.
     const mse = multiscaleEntropy(_rrOnly, _rrSplice);
+    const ulfR = zeroSpan ? { ulf: null, spanH: null, bins: null, reason: 'zero-span' } : ulfPower(_rrOnly, _rrT); // MET-8f
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
        then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
@@ -19342,6 +19434,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       lfPeakReason: zeroSpan ? 'zero-span' : spec.lfPeakHz != null ? null : spec.lfPeakReason || spec.bandsAbsentReason || null,
       hfPeakReason: zeroSpan ? 'zero-span' : spec.hfPeakHz != null ? null : spec.hfPeakReason || spec.bandsAbsentReason || null,
       vhfReason: zeroSpan ? 'zero-span' : spec.vhf != null ? null : spec.vhfReason || spec.bandsAbsentReason || null,
+      /* MET-8f — ULF over the whole record, behind its 24 h span gate. */
+      ulf: ulfR.ulf,
+      ulfSpanH: ulfR.spanH,
+      ulfBins: ulfR.bins,
+      ulfReason: ulfR.reason,
       respRate: spec.respRate,
       /* The reason travels with the refusal, so a surface prints WHY rather than a blank. The epoch
          path builds its own `spec`, so an absent median carries its own sentence. */
@@ -21220,6 +21317,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           ...(r.lfPeakHz == null && r.lfPeakReason ? { lfPeakReason: r.lfPeakReason } : {}),
           ...(r.hfPeakHz == null && r.hfPeakReason ? { hfPeakReason: r.hfPeakReason } : {}),
           ...(r.vhf == null && r.vhfReason ? { vhfReason: r.vhfReason } : {}),
+          ulf: r.ulf ?? null,
+          ulfSpanH: r.ulfSpanH ?? null,
+          ulfBins: r.ulfBins ?? null,
+          ...(r.ulf == null && r.ulfReason ? { ulfReason: r.ulfReason } : {}),
           hfnu: r.hfnu,
           respRate: r.respRate,
           respRateEpochStats: r.respStats || null,
@@ -21793,6 +21894,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     hraIndices,
     symbolicDynamics,
     multiscaleEntropy,
+    ulfPower,
     /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
        empty pair population. Both behaviours were reachable only through a full `analyze` run, which
        cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */
@@ -25564,6 +25666,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           ...(r.lfPeakHz == null && r.lfPeakReason ? { lfPeakReason: r.lfPeakReason } : {}),
           ...(r.hfPeakHz == null && r.hfPeakReason ? { hfPeakReason: r.hfPeakReason } : {}),
           ...(r.vhf == null && r.vhfReason ? { vhfReason: r.vhfReason } : {}),
+          ulf: r.ulf ?? null,
+          ulfSpanH: r.ulfSpanH ?? null,
+          ulfBins: r.ulfBins ?? null,
+          ...(r.ulf == null && r.ulfReason ? { ulfReason: r.ulfReason } : {}),
           window: r.specWindow || null,
           /* ∅ S3 — the basis and its window population ride beside the bands, so a consumer tells a
              night's median from a two-window one, and a refused block from a measured zero. */
