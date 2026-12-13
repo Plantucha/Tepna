@@ -816,3 +816,13 @@ def test_a_store_that_is_not_utf8_is_refused_as_malformed(tmp_path):
     (kd / sealbox.CARD_STORE_NAME).write_bytes(b'{"keyId": 1, "keys": {"1": "\xff"}}')
     with pytest.raises(sealbox.SealBoxError, match="unreadable or malformed"):
         sealbox.load_or_create_card_store(str(kd))
+
+
+def test_a_store_saved_with_a_utf8_bom_still_loads(tmp_path):
+    """The read takes bytes, so JSON detects the codec itself; an editor's byte-order mark is not a loss."""
+    kd = tmp_path / "keys"
+    store, _ = sealbox.load_or_create_card_store(str(kd))
+    p = kd / sealbox.CARD_STORE_NAME
+    p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
+    again, created = sealbox.load_or_create_card_store(str(kd))
+    assert again == store and created is False
