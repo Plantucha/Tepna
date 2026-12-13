@@ -82,7 +82,7 @@ export const TOOLS = [
   }
 ];
 
-export function runTool(name, args) {
+export function runTool(name, args, { impl = undefined } = {}) {
   try {
     if (name === 'read_file') {
       const p = jail(args.path);
@@ -100,9 +100,11 @@ export function runTool(name, args) {
     if (name === 'doc_search') {
       const r = boundedChild('node', [join(HERE, 'doc-search.mjs'), String(args.query || '')], {
         ms: 60000,
-        label: 'the doc_search call'
+        label: 'the doc_search call',
+        ...(impl ? { impl } : {})
       });
       if (!r.ok) return 'TOOL ERROR: ' + r.reason;
+      if (!r.wrote) return 'TOOL ERROR: the doc_search call exited 0 and printed nothing, so the search did not run'; // Shrike 511
       return r.out.split('\n').slice(0, 14).join('\n');
     }
     if (name === 'grep_repo') {
@@ -275,6 +277,8 @@ function selftest() {
     c ? ok++ : (fail++, console.error('✗ ' + n));
   };
   ck('jail: inside ok', jail('tools/doc-search.mjs') !== null);
+  ck('doc_search: a child that printed nothing is a TOOL ERROR, never an empty result (Shrike 511)', /^TOOL ERROR: .*printed nothing/.test(runTool('doc_search', { query: 'q' }, { impl: () => '' })));
+  ck('doc_search: a child that printed text hands it back', runTool('doc_search', { query: 'q' }, { impl: () => 'a\nb' }) === 'a\nb');
   ck('jail: escape refused', jail('../../etc/passwd') === null);
   ck('jail: absolute escape refused', jail('/etc/passwd') === null);
   ck('jail: root itself ok', jail('.') === ROOT);

@@ -74,7 +74,9 @@ export function childFailureReason(err, ms, label) {
 }
 
 /* Run a synchronous child and keep both outcomes readable.
-     { ok: true,  out, ms }            the child answered; `out` is its stdout
+     { ok: true,  out, ms, wrote }     the child exited 0; `out` is its stdout and `wrote` its length.
+                                       `wrote: 0` is a child that printed nothing. A caller that
+                                       expects text reads it as no answer (Shrike 511).
      { ok: false, out: null, reason, partial }  it did not answer; `reason` names the breach and
                                        `partial` is whatever it wrote before it, or null
    It never throws for the child's own failure, because a caller that wanted a throw already had one.
@@ -89,7 +91,7 @@ export function boundedChild(
   const t0 = Date.now();
   try {
     const out = impl(file, args, { cwd, env, encoding, maxBuffer, stdio, timeout: bound });
-    return { ok: true, out, partial: null, ms: Date.now() - t0, reason: null, status: 0, killed: false, timedOut: false };
+    return { ok: true, out, wrote: out == null ? 0 : out.length, partial: null, ms: Date.now() - t0, reason: null, status: 0, killed: false, timedOut: false };
   } catch (err) {
     /* `status` and `killed` travel with the breach, because ONE CALLER CANNOT ASK THE REASON STRING.
        `git grep` exits 1 to say "no matches", which is an ANSWER and not a failure, so `qwen-agent.mjs`
@@ -101,10 +103,11 @@ export function boundedChild(
        2026-11-15, `suite-determinism` normalized every failing test suite to the empty string, so two
        failing legs agreed perfectly about nothing. `err.stdout` is what `execFileSync` captured before
        it threw, and it is absent on a child that wrote nothing or was killed early. */
-    const partial = err && typeof err.stdout === 'string' && err.stdout !== '' ? err.stdout : null;
+    const partial = err && err.stdout != null && (typeof err.stdout === 'string' || Buffer.isBuffer(err.stdout)) && err.stdout.length > 0 ? err.stdout : null; // a Buffer too, for a caller that reads bytes
     return {
       ok: false,
       out: null,
+      wrote: null,
       partial,
       ms: Date.now() - t0,
       reason: childFailureReason(err, bound, who),
@@ -113,8 +116,9 @@ export function boundedChild(
       /* `timedOut` is the only honest breach test, because the two timeout shapes disagree on both of
          the fields above: a killed child reads `killed: true` with no status, and a child that exited
          under the cap reads `killed: false` with `status: 0`. A caller asking "did it answer or did it
-         run out of time" reads THIS. */
-      timedOut: !!(err && (err.code === 'ETIMEDOUT' || err.killed || err.signal === 'SIGTERM'))
+         run out of time" reads THIS. The cap sends SIGTERM, so a child reaped by another signal, as the
+         OOM killer's SIGKILL, is killed and did NOT time out (Shrike 511). */
+      timedOut: !!(err && (err.code === 'ETIMEDOUT' || err.signal === 'SIGTERM'))
     };
   }
 }
@@ -272,6 +276,29 @@ if (isCliEntry(import.meta.url)) {
   /* ── an empty answer is an ANSWER, never a breach ── */
   const empty = boundedChild('node', [], { ms: 1000, impl: () => '' });
   ok('a child that answers with nothing is still ok', empty.ok === true && empty.out === '' && empty.reason === null);
+  ok('…and says it wrote nothing, so a caller that expects text can tell (Shrike 511)', empty.wrote === 0, String(empty.wrote));
+  ok('a child that answered says how much it wrote', good.wrote === 5, String(good.wrote));
+  const reaped = boundedChild('node', [], {
+    ms: 1000,
+    impl: () => {
+      throw Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGKILL', status: null });
+    }
+  });
+  ok('a child reaped by SIGKILL is killed and did not time out (Shrike 511)', reaped.killed === true && reaped.timedOut === false && reaped.wrote === null, JSON.stringify(reaped));
+  const capped = boundedChild('node', [], {
+    ms: 1000,
+    impl: () => {
+      throw Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGTERM', status: null });
+    }
+  });
+  ok('a child the cap stopped with SIGTERM timed out', capped.timedOut === true, JSON.stringify(capped));
+  const bytes = boundedChild('node', [], {
+    ms: 1000,
+    impl: () => {
+      throw Object.assign(new Error('Command failed'), { status: 2, stdout: Buffer.from('half') });
+    }
+  });
+  ok('a Buffer capture survives as partial, for a caller that reads bytes', Buffer.isBuffer(bytes.partial) && bytes.partial.toString() === 'half', String(bytes.partial));
 
   /* ── REAL CHILDREN. These three spawn, because an injected `impl` cannot show that the deadline sits
      on a path control can reach. Each one is adversarial: it never gives the answer the caller wants. */
