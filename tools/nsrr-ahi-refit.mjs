@@ -43,16 +43,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { PRODUCER_COMMIT_NOTE } from './fold-generation.mjs';
 
 const argv = process.argv.slice(2);
+/* Shrike report 802 F3: the reader took only `--name=value`, so `--out out.json` wrote nothing and
+   exited 0. The space form reads too; `main` refuses a number flag that is not a finite count. */
 const opt = (name, dflt) => {
   const hit = argv.find((a) => a.startsWith(`--${name}=`));
-  return hit ? hit.slice(name.length + 3) : dflt;
+  if (hit) return hit.slice(name.length + 3);
+  const at = argv.indexOf(`--${name}`);
+  return at >= 0 && at + 1 < argv.length ? argv[at + 1] : dflt;
 };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -77,6 +81,10 @@ const AHI_DEFS = [
 const MIN_HOLDOUT_SUBJECTS = Number(opt('min-holdout', '300'));
 const BOOT_REPS = Number(opt('boot', '2000'));
 const BOOT_SEED = opt('seed', 'ahi-refit-2026-10-13');
+/* Shrike report 802 F1: a resample whose correlation is null leaves no delta, so the achieved
+   count can fall far under the request. Pre-stated here, before any run: an interval that kept
+   under 90 % of its requested resamples decides nothing. */
+const MIN_BOOT_SHARE = 0.9;
 const BAND = 'spearman rho gain over the shipped estimator on held-out records, 95 % CI excludes 0 under a subject-clustered bootstrap';
 
 const HARMONIZED = opt('harmonized', '/mnt/nas/nsrr/shhs/datasets/shhs-harmonized-dataset-0.21.0.csv');
@@ -213,6 +221,7 @@ export function clusterBootstrapDeltaCI(clusters, reps, seedStr) {
   deltas.sort((x, y) => x - y);
   return {
     reps: deltas.length,
+    requested: reps,
     lo: percentile(deltas, 0.025),
     hi: percentile(deltas, 0.975),
     median: percentile(deltas, 0.5)
@@ -462,6 +471,7 @@ export function refitVerdict(res, prov, Verdict, cfg) {
     rhoRefit: round(res.rho.refit),
     rhoDelta: round(res.rho.delta),
     ci95: res.rho.ci ? [round(res.rho.ci.lo), round(res.rho.ci.hi)] : null,
+    ciResamples: res.rho.ci ? { achieved: res.rho.ci.reps, requested: res.rho.ci.requested ?? null } : null,
     holdoutSubjects: res.holdout.subjectsUsed,
     fitSubjects: res.fit.subjectsUsed,
     refitKulkas: res.coefficients.refitKulkas.map(round),
@@ -478,6 +488,17 @@ export function refitVerdict(res, prov, Verdict, cfg) {
       status: 'UNDERPOWERED',
       result,
       reason: `the hold-out carries ${res.holdout.subjectsUsed} subjects for this column, under the pre-stated floor of ${minHold}, so the 95 % CI cannot decide the band`
+    });
+  }
+  const ci = res.rho.ci;
+  if (ci && !(Number.isFinite(ci.requested) && ci.requested > 0 && ci.reps >= Math.ceil(MIN_BOOT_SHARE * ci.requested))) {
+    return Verdict.make({
+      ...base,
+      status: 'UNKNOWN',
+      result,
+      reason: Number.isFinite(ci.requested)
+        ? `the 95 % CI rests on ${ci.reps} of ${ci.requested} requested resamples, under the pre-stated ${MIN_BOOT_SHARE * 100} % floor, so it cannot decide the band`
+        : `the 95 % CI states ${ci.reps} resamples and no requested count, so the ${MIN_BOOT_SHARE * 100} % floor cannot be checked`
     });
   }
   if (res.rho.ci && res.rho.ci.lo > 0) {
@@ -517,7 +538,7 @@ function sampleVerdict(Verdict) {
     holdout: { rowsOffered: 10, rowsUsed: 8, subjectsUsed: 8, excludedNoReference: 1, excludedNoPredictor: 1 },
     fit: { subjectsUsed: 12 },
     coefficients: { refitKulkas: [-1, 0.9, 0.5, 0.2] },
-    rho: { shipped: 0.7, refit: 0.72, delta: 0.02, ci: { lo: -0.01, hi: 0.05, median: 0.02, reps: 2000 } },
+    rho: { shipped: 0.7, refit: 0.72, delta: 0.02, ci: { lo: -0.01, hi: 0.05, median: 0.02, reps: 2000, requested: 2000 } },
     odi4Form: { rhoShipped: 0.68, rhoRefit: 0.68, rankIdenticalToOdi4Unclamped: true }
   };
   return refitVerdict(res, { tool: 'tools/nsrr-ahi-refit.mjs', commit: headCommit() || null, commitReason: 'not a checkout' }, Verdict, { minHoldout: 4 });
@@ -525,6 +546,10 @@ function sampleVerdict(Verdict) {
 
 // ── main ───────────────────────────────────────────────────────────────────────────────────────
 async function main() {
+  if (!(Number.isInteger(BOOT_REPS) && BOOT_REPS > 0) || !(Number.isInteger(MIN_HOLDOUT_SUBJECTS) && MIN_HOLDOUT_SUBJECTS > 0)) {
+    console.error(`\u2715 --boot and --min-holdout take a positive whole count (read ${BOOT_REPS} and ${MIN_HOLDOUT_SUBJECTS})`);
+    return 2;
+  }
   if (!SCORED) {
     console.error('usage: node tools/nsrr-ahi-refit.mjs --scored=a.json[,b.json] [--harmonized=<csv>] [--out=<json>] [--boot=N] [--seed=S] [--min-holdout=N]');
     return 2;
@@ -636,7 +661,14 @@ async function main() {
   }
   const statuses = summary.verdicts.map((v) => v.status);
   console.log(`  verdicts: ${statuses.join(' · ')}`);
-  return statuses.some((s) => s === 'FAIL') ? 1 : 0;
+  return exitFor(statuses);
+}
+
+/* Shrike report 802 F2: NOT_RUN, UNDERPOWERED and UNKNOWN refuse, and a refusal is not a pass. A
+   run where every definition refused exits 2, the sibling effort-typing tool's convention. */
+export function exitFor(statuses) {
+  if (statuses.some((s) => s === 'FAIL')) return 1;
+  return statuses.some((s) => s === 'PASS' || s === 'SHORTFALL') ? 0 : 2;
 }
 
 /** The values EXACTLY as the prose states them, so a `CLAIM … FROM … #claims/<key>` compares equal.
@@ -657,6 +689,8 @@ export function claimsOf(summary) {
     c[`${k}RhoDelta`] = r3(d.rho.delta);
     c[`${k}CiLo`] = d.rho.ci ? r3(d.rho.ci.lo) : null;
     c[`${k}CiHi`] = d.rho.ci ? r3(d.rho.ci.hi) : null;
+    /* Shrike report 802 F1: the resamples the interval kept, beside the requested `bootstrapReps`. */
+    c[`${k}CiReps`] = d.rho.ci ? d.rho.ci.reps : null;
     c[`${k}RhoOdi3Alone`] = d.singlePredictorRho ? r3(d.singlePredictorRho.odi3) : null;
   }
   const v = summary.verdicts.map((x) => x.status);
@@ -835,11 +869,31 @@ function selftest() {
   ok(Verdict.validate(vUnder).ok, `the UNDERPOWERED verdict validates: ${Verdict.validate(vUnder).errors.join('; ')}`);
   const flatRes = JSON.parse(JSON.stringify(res));
   flatRes.rho.delta = -0.01;
-  flatRes.rho.ci = { lo: -0.05, hi: 0.03, median: -0.01, reps: 200 };
+  flatRes.rho.ci = { lo: -0.05, hi: 0.03, median: -0.01, reps: 200, requested: 200 };
   flatRes.coefficients.refitKulkas = res.coefficients.refitKulkas;
   const vShort = refitVerdict(flatRes, prov, Verdict, { minHoldout: 10 });
   ok(vShort.status === 'SHORTFALL', 'a CI containing 0 is a SHORTFALL, never a PASS');
   ok(Verdict.validate(vShort).ok, `the SHORTFALL verdict validates: ${Verdict.validate(vShort).errors.join('; ')}`);
+  /* Shrike report 802 F1: a PASS interval that kept 40 of 2000 resamples decides nothing. */
+  const thinRes = JSON.parse(JSON.stringify(res));
+  thinRes.rho.ci = { lo: 0.01, hi: 0.05, median: 0.03, reps: 40, requested: 2000 };
+  const vThin = refitVerdict(thinRes, prov, Verdict, { minHoldout: 10 });
+  ok(vThin.status === 'UNKNOWN' && /40 of 2000/.test(vThin.reason) && Verdict.validate(vThin).ok, `a thin interval is UNKNOWN, never a PASS (${vThin.status})`);
+  thinRes.rho.ci = { lo: 0.01, hi: 0.05, median: 0.03, reps: 1800, requested: 2000 };
+  ok(refitVerdict(thinRes, prov, Verdict, { minHoldout: 10 }).status === 'PASS', 'CONTROL · 90 % of the request still decides');
+  thinRes.rho.ci = { lo: 0.01, hi: 0.05, median: 0.03, reps: 1799, requested: 2000 };
+  ok(refitVerdict(thinRes, prov, Verdict, { minHoldout: 10 }).status === 'UNKNOWN', 'one resample under 90 % is UNKNOWN');
+  ok(clusterBootstrapDeltaCI([], 7, 's').requested === 7, 'the interval states the count it requested');
+  /* Shrike report 802 F2: a run that decided nothing exits 2. */
+  ok(exitFor(['PASS', 'NOT_RUN']) === 0 && exitFor(['SHORTFALL']) === 0, 'a decided run exits 0');
+  ok(exitFor(['PASS', 'FAIL']) === 1, 'a FAIL exits 1');
+  ok(exitFor(['NOT_RUN', 'UNDERPOWERED', 'UNKNOWN']) === 2 && exitFor([]) === 2, 'a run that decided nothing exits 2');
+  /* Shrike report 802 F3: the space form reads, and a bad count refuses before any work. */
+  const runFlags = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...a], { encoding: 'utf8' });
+  const spaced = runFlags('--boot', '0');
+  ok(spaced.status === 2 && /read 0 and/.test(spaced.stderr), `"--boot 0" reads the space form and refuses (exit ${spaced.status})`);
+  const notNum = runFlags('--min-holdout=lots');
+  ok(notNum.status === 2 && /read 2000 and NaN/.test(notNum.stderr), `a non-number count refuses (exit ${notNum.status})`);
   const vNot = refitVerdict({ ...res, error: 'no record', rho: { shipped: null, refit: null, delta: null, ci: null } }, prov, Verdict, { minHoldout: 10 });
   ok(vNot.status === 'NOT_RUN' && vNot.result === null, 'a definition with nothing to compare is NOT_RUN with a null result');
   ok(Verdict.validate(vNot).ok, `the NOT_RUN verdict validates: ${Verdict.validate(vNot).errors.join('; ')}`);

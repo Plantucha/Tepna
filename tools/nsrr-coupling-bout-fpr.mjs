@@ -143,19 +143,48 @@ export function streamsFromXml(xml) {
   const desat = [];
   let endSec = 0;
   let sleepSec = 0;
+  /* Shrike report 804 S2: a resp or desat block whose <Start> does not parse left the stream with no
+     count, so the record lost an event and its FPR moved in silence. A respiratory event with no
+     <Duration> entered as NaN with no count either. Both counts now ride the record. */
+  let unreadStart = 0;
+  let respNoDuration = 0;
   for (const b of String(xml).match(BLOCK_RE) || []) {
     const concept = tag(b, 'EventConcept') || '';
     const start = parseFloat(tag(b, 'Start'));
     const dur = parseFloat(tag(b, 'Duration'));
-    if (!Number.isFinite(start)) continue;
+    if (!Number.isFinite(start)) {
+      if (RESP_RE.test(concept) || DESAT_RE.test(concept)) unreadStart++;
+      continue;
+    }
     if (Number.isFinite(dur) && start + dur > endSec) endSec = start + dur;
+    if (RESP_RE.test(concept) && !Number.isFinite(dur)) respNoDuration++;
     if (RESP_RE.test(concept)) resp.push({ tMs: start * 1000, durSec: dur });
     else if (DESAT_RE.test(concept)) desat.push({ tMs: start * 1000 });
     else if (STAGE_RE.test(concept) && !/^Wake/i.test(concept) && Number.isFinite(dur)) sleepSec += dur;
   }
   resp.sort((a, b) => a.tMs - b.tMs);
   desat.sort((a, b) => a.tMs - b.tMs);
-  return { resp, desat, spanMs: endSec * 1000, tstHours: sleepSec / 3600 };
+  return { resp, desat, spanMs: endSec * 1000, tstHours: sleepSec / 3600, unreadStart, respNoDuration };
+}
+
+/* Shrike report 804 F2: with one record in the order, `(i + 1) % length` is `i`, so the crossed leg
+   compared a record with itself and reported the coupled rate as an FPR. No partner, no crossed leg. */
+export function crossPartner(order, i) {
+  const j = (i + 1) % order.length;
+  return j === i ? null : order[j];
+}
+
+/* Shrike report 804 F1: an empty discovery and a run that scored no record both exited 0. The rule
+   matches nsrr-effort-typing's `exitCodeFor`: nothing offered or nothing scored exits 2. */
+export function exitFor(offered, scored) {
+  return offered === 0 || scored === 0 ? 2 : 0;
+}
+
+/* Shrike report 804 F2: a count flag takes a whole number, and `--n` needs two records to cross. */
+export function flagError(n, trials) {
+  if (!(Number.isInteger(n) && n >= 2)) return '--n takes a whole count of at least 2 (read ' + n + '): the crossed leg needs a second record';
+  if (!(Number.isInteger(trials) && trials >= 1)) return '--trials takes a whole count of at least 1 (read ' + trials + ')';
+  return null;
 }
 
 /* ── the rate profile and the two synthetic draws ──────────────────────────────────────────── */
@@ -479,6 +508,19 @@ function selftest() {
   const s = streamsFromXml(xml);
   ok(s.resp.length === 2 && s.desat.length === 1, 'xml: 2 resp + 1 desat');
   ok(s.spanMs === 3660000 && Math.abs(s.tstHours - 1) < 1e-9, 'xml: span 3660 s, TST 1 h (Wake excluded)');
+  // Shrike report 804 S2: an unreadable <Start> and an absent <Duration> keep a count
+  ok(s.unreadStart === 0 && s.respNoDuration === 0, 'xml: CONTROL · a clean file counts no loss');
+  const lossy = streamsFromXml(
+    xml.replace('<Start>400</Start><Duration>15</Duration>', '<Start>n/a</Start><Duration>15</Duration>').replace('<Start>100</Start><Duration>20</Duration>', '<Start>100</Start>') +
+      '<ScoredEvent><EventConcept>Stage 2 sleep|2</EventConcept><Start></Start><Duration>30</Duration></ScoredEvent>'
+  );
+  ok(lossy.unreadStart === 1 && lossy.resp.length === 1, 'xml: an unreadable resp <Start> is counted, got ' + lossy.unreadStart);
+  ok(lossy.respNoDuration === 1, 'xml: a resp event with no <Duration> is counted, got ' + lossy.respNoDuration);
+  ok(streamsFromXml(xml.replace('<Start>130</Start>', '<Start>?</Start>')).unreadStart === 1, 'xml: an unreadable desat <Start> is counted');
+  // Shrike report 804 F1 and F2
+  ok(crossPartner(['a'], 0) === null && crossPartner(['a', 'b'], 1) === 'a' && crossPartner(['a', 'b'], 0) === 'b', 'crossPartner: one record has no partner');
+  ok(exitFor(0, 0) === 2 && exitFor(5, 0) === 2 && exitFor(5, 3) === 0, 'exitFor: nothing offered or scored exits 2');
+  ok(flagError(1, 10) != null && flagError(2.5, 10) != null && flagError(NaN, 10) != null && flagError(2, 0) != null && flagError(2, 10) === null, 'flagError: --n under 2 or a non-count refuses');
   // fano: a Poisson-like uniform draw ≈ 1; a bouted stream ≫ 1
   const rand = rng(7);
   const span = 8 * 3600000;
@@ -546,11 +588,16 @@ function main(argv) {
   };
   const opts = { trials: +arg('--trials', 10), sigmaMs: +arg('--sigma', 90) * 1000, seed: +arg('--seed', 20260920) };
   const n = +arg('--n', 400);
+  const bad = flagError(n, opts.trials);
+  if (bad) {
+    console.error('\u2715 ' + bad);
+    return 2;
+  }
   const annDir = arg('--anns', DEFAULT_ANNS);
   const { ids, searched } = discover(annDir);
   if (!ids.length) {
-    console.log('SKIP — no NSRR annotations found. Searched:\n  ' + searched.join('\n  ') + '\nNo metrics reported; this tool never fetches.');
-    return 0;
+    console.log('NOT RUN — no NSRR annotations found. Searched:\n  ' + searched.join('\n  ') + '\nNo metrics reported; this tool never fetches.');
+    return exitFor(0, 0);
   }
   const order = shuffledOrder(ids, 'f8').slice(0, n);
   const EC = loadCoupling();
@@ -560,24 +607,51 @@ function main(argv) {
     return s;
   };
   const rows = [];
+  const skipped = { unreadStart: 0, short: 0 };
+  let respNoDuration = 0;
   let prev = null;
   const t0 = Date.now();
   for (let i = 0; i < order.length; i++) {
     const rec = load(order[i]);
-    if (!rec.spanMs || rec.resp.length < 5) {
+    /* Shrike report 804 S2: a record that lost an event to an unreadable <Start> has a count and a
+       profile the study cannot trust, so it leaves the run by name. */
+    if (rec.unreadStart > 0) {
+      skipped.unreadStart++;
       prev = rec;
       continue;
     }
-    const next = load(order[(i + 1) % order.length]);
+    if (!rec.spanMs || rec.resp.length < 5) {
+      skipped.short++;
+      prev = rec;
+      continue;
+    }
+    respNoDuration += rec.respNoDuration;
+    const partner = crossPartner(order, i);
+    const next = partner == null ? null : load(partner);
     rows.push(measureRecord(EC, rec, next, opts));
     prev = rec;
     if ((i + 1) % 50 === 0) process.stderr.write('  ' + (i + 1) + '/' + order.length + ' · ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s\n');
   }
   void prev;
   const sum = summarise(rows);
-  if (argv.includes('--json')) console.log(JSON.stringify({ opts, bands: BANDS, summary: sum, records: rows }, null, 1));
-  else console.log(report(sum, opts));
-  return 0;
+  const population = { offered: order.length, scored: rows.length, skippedUnreadStart: skipped.unreadStart, skippedShort: skipped.short, respEventsNoDuration: respNoDuration };
+  if (argv.includes('--json')) console.log(JSON.stringify({ opts, bands: BANDS, population, summary: sum, records: rows }, null, 1));
+  else
+    console.log(
+      report(sum, opts) +
+        '\n  population: ' +
+        population.offered +
+        ' offered · ' +
+        population.scored +
+        ' scored · ' +
+        population.skippedUnreadStart +
+        ' left out for an unreadable event <Start> · ' +
+        population.skippedShort +
+        ' under 5 resp events or no span · ' +
+        respNoDuration +
+        ' resp events with no <Duration>'
+    );
+  return exitFor(order.length, rows.length);
 }
 
 if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));
