@@ -688,14 +688,14 @@
       kMax = -Infinity;
     for (const v of a) {
       const k = Math.round(v / binW);
-      f.set(k, (f.get(k) || 0) + 1);
+      f.set(k, (f.get(k) || 0) + 1); // absence-ok: an empty bin counts zero intervals
       if (k < kMin) kMin = k;
       if (k > kMax) kMax = k;
     }
     let X = kMin,
       Y = 0;
     for (let k = kMin; k <= kMax; k++) {
-      const c = f.get(k) || 0;
+      const c = f.get(k) || 0; // absence-ok: an empty bin counts zero intervals
       if (c > Y) {
         X = k;
         Y = c;
@@ -707,7 +707,7 @@
       let e = 0;
       for (let k = kMin; k < X; k++) {
         const q = k <= N ? 0 : (Y * (k - N)) / (X - N);
-        const d = (f.get(k) || 0) - q;
+        const d = (f.get(k) || 0) - q; // absence-ok: an empty bin counts zero intervals
         e += d * d;
       }
       if (e < errN) {
@@ -721,7 +721,7 @@
       let e = 0;
       for (let k = X + 1; k <= kMax; k++) {
         const q = k >= M ? 0 : (Y * (M - k)) / (M - X);
-        const d = (f.get(k) || 0) - q;
+        const d = (f.get(k) || 0) - q; // absence-ok: an empty bin counts zero intervals
         e += d * d;
       }
       if (e < errM) {
