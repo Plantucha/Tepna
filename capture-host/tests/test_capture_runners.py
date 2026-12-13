@@ -10184,6 +10184,132 @@ def test_A_CARRIED_GRID_BRIDGES_A_RECONNECT_GAP_INSTEAD_OF_RESTARTING_THE_TIMELI
     assert restarted[0] < last, "control failed: a rebuilt grid should restart below the carried one"
 
 
+def test_a_RESTARTED_daemon_continues_the_resumed_file_s_ppg_timeline():
+    """🔴 Shrike report 853 S1. A daemon restart inside the resume window adopts tonight's set and
+    appends, but the new process builds a NEW grid, and a new grid starts `ns` at 0 — the overlap the
+    test above names, reached through a restart instead of a rebuild. `resume` seeds the grid from the
+    file's last row: its sensor ns and the host stamp it was written at."""
+    import datetime as dt
+
+    import writers
+
+    g = capture.O2PpgGrid()
+    t = dt.datetime(2026, 9, 12, 1, 0, 0)
+    step = 1.0 / g.nominal_fs
+    step_ns = int(round(step * 1e9))
+    before = []
+    for k in range(5):
+        before += g.frame(t + dt.timedelta(seconds=k * 127 * step), 127)
+    last_at = t + dt.timedelta(seconds=4 * 127 * step)  # a frame's last sample sits at its arrival
+    last_ms = writers._phone_ms(last_at)
+
+    # A restart that took 28 s: the next frame's first sample sits 28 s after the sample that would
+    # have followed the last row. The whole 28 s is an honest gap, counted to the sample.
+    slow = capture.O2PpgGrid()
+    slow.resume(before[-1], last_ms)
+    after = slow.frame(last_at + dt.timedelta(seconds=28.0 + 127 * step), 127)
+    assert slow.gaps == 1 and slow.lost == round(28.0 / step), (slow.gaps, slow.lost)
+    assert after[0] == before[-1] + step_ns * (1 + slow.lost), (after[0], before[-1])
+
+    # A restart faster than the gap floor: the resumed grid IS a fresh grid anchored one step after
+    # the last row, so over the same frames it writes the same timeline shifted by that row's ns, and
+    # it measures the same rate. The first frame lands on time; the rest run 1 % fast for 40 s, past
+    # the estimator's 30 s floor.
+    fast = capture.O2PpgGrid()
+    fast.resume(before[-1], last_ms)
+    fresh = capture.O2PpgGrid()
+    real = step / 1.01
+    got, ref = [], []
+    for k in range(1, 41 * 125 // 127):
+        arr = last_at + dt.timedelta(seconds=127 * step + (k - 1) * 127 * real)
+        got += fast.frame(arr, 127)
+        ref += fresh.frame(arr, 127)
+    shift = before[-1] + step_ns
+    assert got == [v + shift for v in ref], "a resumed grid must continue exactly as a fresh one would"
+    assert fast.step_s == fresh.step_s and fast.step_s < step, (fast.step_s, fresh.step_s, step)
+    assert fast.gaps == 0 and got[0] == shift, (fast.gaps, got[0], shift)
+
+
+def test_a_RESTARTED_ring_runner_keeps_one_ppg_timeline_in_the_resumed_file(tmp_path, monkeypatch, caplog):
+    """Shrike report 853 S1, end to end. Two `run_oxyii` calls are two processes: each builds its own
+    grid. The second adopts the first set and appends to its `_PPG.txt`, so its `sensor timestamp [ns]`
+    must carry on above the first call's last row, never restart near 0."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    capture._CLOCK_ABSENT.clear()
+    secs = [900]
+
+    def reply():
+        secs[0] += 1
+        hdr = bytearray(24)
+        hdr[5] = hdr[10] = 1  # worn
+        hdr[6], hdr[8], hdr[13] = 96, 55, 90
+        hdr[0:4] = secs[0].to_bytes(4, "little")
+        n = 120
+        return oxyii.encode(oxyii.OP_LIVE, bytes(hdr) + n.to_bytes(2, "little") + bytes(range(1, n + 1)))
+
+    def _one_episode():
+        capture._STOP.clear()
+        c = FakeGattClient()
+        c.on_live = lambda data: c.notify(0, reply()) if data[1] == oxyii.OP_LIVE else None
+        _inject_connect_scan(monkeypatch, c)
+        _stop_after(monkeypatch, 4)
+        _run(capture.run_oxyii(_o2dev(name="Ring", streams=["spo2", "ppg"]), str(tmp_path)))
+
+    def _ns():
+        (ppg,) = list((tmp_path / "captures").rglob("*_PPG.txt"))
+        rows = [ln.split(";") for ln in ppg.read_text().splitlines() if ln and ln[0].isdigit()]
+        return [int(r[1]) for r in rows]
+
+    _one_episode()
+    first = _ns()
+    assert len(first) >= 120, len(first)  # one whole frame at least, so the file holds a timeline
+    with caplog.at_level(logging.INFO):
+        _one_episode()
+    both = _ns()
+    assert len(both) > len(first), "the second call appended nothing, so it proves nothing"
+    assert all(b > a for a, b in zip(both, both[1:])), "the resumed file holds two timelines"
+    assert any("PPG grid continues the resumed file" in r.getMessage() for r in caplog.records)
+
+
+def test_a_reconnect_INSIDE_one_runner_carries_its_own_grid_and_reads_no_file(tmp_path, monkeypatch, caplog):
+    """The other arm of 853 S1's seed. A reconnect inside one process resumes the set with a grid that
+    already holds a timeline, so the runner must carry it and must not re-seed it from the file."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    capture._CLOCK_ABSENT.clear()
+    capture._STOP.clear()
+    secs, episodes = [900], []
+    c = FakeGattClient()
+
+    def on(data):
+        if data[1] != oxyii.OP_LIVE:
+            return
+        secs[0] += 1
+        hdr = bytearray(24)
+        hdr[5] = hdr[10] = 1
+        hdr[6], hdr[8], hdr[13] = 96, 55, 90
+        hdr[0:4] = secs[0].to_bytes(4, "little")
+        c.notify(0, oxyii.encode(oxyii.OP_LIVE, bytes(hdr) + (120).to_bytes(2, "little") + bytes(range(1, 121))))
+        c._connected = False  # one frame, then the link drops and the runner reconnects
+        episodes.append(1)
+
+    c.on_live = on
+    _rearming_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 8)
+    with caplog.at_level(logging.INFO):
+        _run(capture.run_oxyii(_o2dev(name="Ring", streams=["spo2", "ppg"]), str(tmp_path)))
+    (ppg,) = list((tmp_path / "captures").rglob("*_PPG.txt"))
+    ns = [int(ln.split(";")[1]) for ln in ppg.read_text().splitlines() if ln and ln[0].isdigit()]
+    msgs = [r.getMessage() for r in caplog.records]
+    assert len(episodes) >= 2 and len(ns) >= 240, (len(episodes), len(ns))
+    assert any("resuming file-set" in m for m in msgs), "the second connect must resume the set"
+    assert all(b > a for a, b in zip(ns, ns[1:])), "the carried grid wrote two timelines"
+    assert not any("PPG grid continues the resumed file" in m for m in msgs), "a carried grid was re-seeded"
+
+
 # ── ∅ an ABSENT device stamp must never become a clock (the 26.7-year skew) ────────────────────────
 def test_AN_IMPLAUSIBLE_SKEW_NEVER_TRIGGERS_A_RESYNC():
     """🔴 A re-sync DROPS THE LINK, which mints a new file-set. Acting on a physically impossible skew
