@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a0b5a87c2f62" data-compute-hash="e77bb221f030">
+<html lang="en" data-manifest-hash="7c7c427aae96" data-compute-hash="55b06be96f62">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/7UZwVYJmwho93kX/wNrG9S7qprHKZk6Y5Ltk4to6fQ=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-gGmw/YW+HD8eEQUHYih2033PVtdsvw6Gft1MVcgINwM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-seuSmINoiM377IiE848hssaBm+pWO2+hGBr29wGxdfU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0GsYtNX2HCsVGgm88Fl8lAeh+KYDGJDH/3nmZTTne0A=' 'sha256-1Llspc8CgSLktPlnq9oViWYXfnoMlH/VLlm5EgPrGzY=' 'sha256-1uEIptYozYcFJB3f1qmZFGxPR1wXgT6Xj1PGcFNWCMk=' 'sha256-45IZNhthqEYuwfu8VKrZM827nLilOhkLXpKeCdhUp2c=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-AFCtP53HOBIem8yrvMd8yV9VKPeC8aiXjq2o70NuL6I=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-ctCROwUUL+znSJR4iXgFhxbqHPDZAp+2bFIMAUAkvPQ=' 'sha256-eXotCo/mx8zeJj3Vtf19Fx0PDu7pZNvsRoPlwIOSwrE=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lj6RlamF+C+WLBPWt5mCKwigf+cxRkY7UgGTircbNQo=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pmIOjSa+sFHBMuGJiCutdvCG465JMIxUSVc/IXZFs0Y=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-s4yWLPHlLg9wzUueZ6wKK3I8D509gkolZisae6pGWFg=' 'sha256-seuSmINoiM377IiE848hssaBm+pWO2+hGBr29wGxdfU=' 'sha256-vF+vpMQoNRQWcdgXhwbznCHKF3UqXw+Oqe5Ptn3xYb4=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-ysGc2bbueRVOq7XduxfOdvoQ/Wa+gwCixOamR3owFd4=' 'sha256-ytf3+vs38VzG4+cKeyf1NeDp2spxKGuNIEIJbI+ZCcs=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.10.0</title>
@@ -8987,6 +8987,37 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* ── MEASURED — direct optical reading / quality statistic ─────────────── */
     hr: { label: 'Pulse HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean heart rate — direct from pulse-peak intervals' },
     pi: { label: 'Perfusion Idx', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'AC/DC perfusion index — direct optical contact measure' },
+    /* MET-10a (owner order 2026-12-12, board #15054) · the night's distribution of the per-epoch
+       perfusion index. `measured`: each is an order statistic of the direct AC/DC reading above, with
+       no model between them. `piEpochs` in the same block is the population; a null names its cause in
+       `piPercentileReason`. */
+    piP5: {
+      label: 'Perfusion Idx p5',
+      emittedAt: 'quality.piP5Pct',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '5th percentile of the per-epoch AC/DC perfusion index, linear between order statistics — direct optical contact measure'
+    },
+    piP50: {
+      label: 'Perfusion Idx median',
+      emittedAt: 'quality.piP50Pct',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Median of the per-epoch AC/DC perfusion index — direct optical contact measure'
+    },
+    piP95: {
+      label: 'Perfusion Idx p95',
+      emittedAt: 'quality.piP95Pct',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: '95th percentile of the per-epoch AC/DC perfusion index, linear between order statistics — direct optical contact measure'
+    },
     riseTime: { label: 'Rise time', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Foot→systolic-peak rise time — direct pulse-wave timing' },
     motion: { label: 'Motion-rejected', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'ACC+GYRO motion-gated rejection — direct quality stat' },
     analyzable: { label: '% Analyzable', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of recording analyzable — direct coverage' },
@@ -9639,6 +9670,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     hf: 'hf',
     'lf/hf': 'lfhf',
     lfhf: 'lfhf',
+    'pi p5': 'piP5',
+    'perfusion index p5': 'piP5',
+    'pi median': 'piP50',
+    'perfusion index median': 'piP50',
+    'pi p95': 'piP95',
+    'perfusion index p95': 'piP95',
     'resp rate': 'respRate',
     'respiration rate': 'respRate',
     'respiratory rate': 'respRate',
@@ -19655,6 +19692,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     P(80, 'Epochs…');
     const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit);
+    /* MET-10a · THE NIGHT'S PERFUSION-INDEX DISTRIBUTION. The 5th, 50th and 95th percentiles of the
+       per-epoch perfusion index, over the epochs whose own span gave a finite index (`perfWindow`
+       returns null over a span with no finite sample, and that epoch leaves the population). The
+       percentile interpolates linearly between order statistics at rank (n − 1)·q, the numpy default,
+       so a comparator that reads the same epoch series reads the same value. `piEpochs` is the
+       population. No floor: a short night keeps its percentiles and its small `piEpochs` beside them
+       (reduced coverage annotates). A night with no epoch, or none with a finite index, is null under
+       `piPercentileReason`. */
+    const _piEp = [];
+    for (let k = 0; k < epochs.length; k++) if (Number.isFinite(epochs[k].pi)) _piEp.push(epochs[k].pi);
+    _piEp.sort((x, y) => x - y);
+    const _piQ = (q) => {
+      const rk = (_piEp.length - 1) * q,
+        lo = Math.floor(rk);
+      return lo + 1 < _piEp.length ? _piEp[lo] + (rk - lo) * (_piEp[lo + 1] - _piEp[lo]) : _piEp[lo];
+    };
+    const piPercentileReason = !epochs.length ? 'no-epochs' : !_piEp.length ? 'no-finite-pi' : null;
 
     // quality
     /* §∅ — A MEAN OVER AN EMPTY BEAT POPULATION IS UNMEASURED, NEVER 0. `sqi` carries one entry per
@@ -20566,6 +20620,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       morph,
       morphReason,
       perfusionIndex: perfWindow(),
+      // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
+      piP5Pct: piPercentileReason ? null : _piQ(0.05),
+      piP50Pct: piPercentileReason ? null : _piQ(0.5),
+      piP95Pct: piPercentileReason ? null : _piQ(0.95),
+      piEpochs: _piEp.length,
+      piPercentileReason,
       events,
       // clock fmt helpers exposed for render/export
       _fmt: { fmtClock, fmtClockSec, fmtDate, fmtDateTime }
@@ -22410,6 +22470,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         timingSource: r.timingSource || null,
         axisDrawn: r.axisDrawn == null ? null : r.axisDrawn,
         axisQuantizedShare: nz(r.axisQuantizedShare),
+        /* MET-10a · the 5th, 50th and 95th percentiles of the per-epoch perfusion index, rounded to
+           0.01 % as the epoch series is, the epoch population beside them, and
+           `piPercentileReason` unconditional, null on a measured night. */
+        piP5Pct: r.piP5Pct != null ? +r.piP5Pct.toFixed(2) : null,
+        piP50Pct: r.piP50Pct != null ? +r.piP50Pct.toFixed(2) : null,
+        piP95Pct: r.piP95Pct != null ? +r.piP95Pct.toFixed(2) : null,
+        piEpochs: r.piEpochs != null ? r.piEpochs : null,
+        piPercentileReason: r.piPercentileReason != null ? r.piPercentileReason : null,
         // Which RATE reference governed an O2Ring finger recording ('device-crystal' = the 125.000 ADC
         // clock with the `156` beat markers deflated; 'host-disciplined' = the host-referenced row axis).
         // O2RING-ADAPTIVE-TIMEBASE. Additive + CONDITIONAL: a Verity (r.timebase == null) omits the key,
