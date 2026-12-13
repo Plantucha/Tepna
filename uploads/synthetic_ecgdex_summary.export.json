@@ -105,6 +105,7 @@
       "sdnnIndex": null,
       "lnRMSSD": 3.589,
       "triangularIndex": 7.38,
+      "tinn": 93.8,
       "wholeRecordHR": 59.6,
       "wholeRecordSDNN": 28.4,
       "wholeRecordRMSSD": 36.2,
@@ -143,7 +144,9 @@
     },
     "nonlinear": {
       "dfaAlpha1": 0.178,
+      "dfaAlpha2": null,
       "sampleEntropy": 0.009,
+      "dfaAlpha2Reason": "fewer than 64 intervals in the analysed window — no full box at the largest scale of the long-term exponent",
       "decelCapacity": 14.32,
       "accelCapacity": -21.29,
       "fragmentationPIP": 43.3,

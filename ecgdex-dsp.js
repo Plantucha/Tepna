@@ -1815,9 +1815,8 @@
 
      An absent or all-zero mask is ONE stretch, so a contiguous record is byte-identical — the mask
      parameter is last and optional for that reason (the shared assertions are the contract). */
-  function dfaAlpha1(a, splice) {
+  function _dfaScaling(a, splice, nLo, nHi, minBoxes) {
     const N = a.length;
-    if (N < 16) return null;
     /* The stretch boundaries, as [start, end) index pairs. A flag at 0 cuts before the first element,
        which is the same stretch, so the scan starts at 1. */
     const runs = [];
@@ -1844,14 +1843,16 @@
     }
     const logn = [],
       logF = [];
-    for (let n = 4; n <= 16; n++) {
+    for (let n = nLo; n <= nHi; n++) {
       let sumSq = 0,
-        cnt = 0;
+        cnt = 0,
+        boxes = 0;
       const xs = [];
       for (let i = 0; i < n; i++) xs.push(i);
       for (const y of prof) {
         const nB = Math.floor(y.length / n);
         if (nB < 1) continue; // a stretch shorter than the scale holds no box at it
+        boxes += nB;
         for (let b = 0; b < nB; b++) {
           const seg = y.slice(b * n, (b + 1) * n);
           const { slope, intercept } = linfit(xs, seg);
@@ -1862,7 +1863,9 @@
           }
         }
       }
-      if (cnt === 0) continue; // ∅ no stretch reached this scale, so the scale was never measured
+      /* ∅ no stretch reached this scale, so the scale was never measured. With `minBoxes` 1 this is
+         the old `cnt === 0` test: each box adds n > 0 residues. */
+      if (boxes < minBoxes) continue;
       const F = Math.sqrt(sumSq / cnt);
       // ∅ a residue below the floor is no fluctuation, so the scale gives no point (RR_VAR_MIN_MS2)
       if (F * F >= RR_VAR_MIN_MS2) {
@@ -1872,6 +1875,20 @@
     }
     if (logn.length < 3) return null;
     return +linfit(logn, logF).slope.toFixed(3);
+  }
+  /* DFA α1, the short-term exponent over box sizes 4 to 16 beats. The old body, unchanged. */
+  function dfaAlpha1(a, splice) {
+    if (a.length < 16) return null;
+    return _dfaScaling(a, splice, 4, 16, 1);
+  }
+  /* MET-8b — DFA α2, the long-term exponent over box sizes 16 to 64 beats (Peng et al. 1995, Chaos,
+     doi:10.1063/1.166141). It reads the same series and the same stretch mask as α1. A scale gives a
+     point only when the stretches hold at least `DFA_A2_MIN_BOXES` boxes at it, so a 64-beat box is
+     never one sample of one box. Fewer than 64 intervals hold no full box at the largest scale. */
+  const DFA_A2_MIN_BOXES = 4;
+  function dfaAlpha2(a, splice) {
+    if (a.length < 64) return null;
+    return _dfaScaling(a, splice, 16, 64, DFA_A2_MIN_BOXES);
   }
 
   /* §∅ EC-7 — A TEMPLATE VECTOR THAT STRADDLES A SPLICE IS NOT A TEMPLATE. Sample entropy counts
@@ -1926,6 +1943,66 @@
       if (f[k] > maxC) maxC = f[k];
     });
     return +(a.length / maxC).toFixed(2);
+  }
+
+  /* MET-8b — TINN, the base width of the triangle fitted by least squares to the NN interval histogram
+     (Task Force of the ESC and NASPE 1996, Circulation, doi:10.1161/01.CIR.93.5.1043). The bins are the 1/128 s bins
+     `triangularIndex` uses, and it reads the same intervals. The apex sits on the first fullest bin.
+     The fit has two halves that do not share a term: the left base point N only moves the error over
+     the bins below the apex, and the right base point M only moves the error above it. So each half
+     is searched on its own, and the first best point wins a tie. TINN = (M − N) · bin width, in ms.
+     An empty base has no histogram, so the value is null. One occupied bin gives N and M one bin each
+     side of the apex: the two-bin floor of this resolution, 15.6 ms. */
+  function tinn(a) {
+    if (!a.length) return null;
+    const binW = 1000 / 128;
+    const f = new Map();
+    let kMin = Infinity,
+      kMax = -Infinity;
+    for (const v of a) {
+      const k = Math.round(v / binW);
+      f.set(k, (f.get(k) || 0) + 1);
+      if (k < kMin) kMin = k;
+      if (k > kMax) kMax = k;
+    }
+    let X = kMin,
+      Y = 0;
+    for (let k = kMin; k <= kMax; k++) {
+      const c = f.get(k) || 0;
+      if (c > Y) {
+        X = k;
+        Y = c;
+      }
+    }
+    let bestN = X - 1,
+      errN = Infinity;
+    for (let N = kMin - 1; N < X; N++) {
+      let e = 0;
+      for (let k = kMin; k < X; k++) {
+        const q = k <= N ? 0 : (Y * (k - N)) / (X - N);
+        const d = (f.get(k) || 0) - q;
+        e += d * d;
+      }
+      if (e < errN) {
+        errN = e;
+        bestN = N;
+      }
+    }
+    let bestM = X + 1,
+      errM = Infinity;
+    for (let M = X + 1; M <= kMax + 1; M++) {
+      let e = 0;
+      for (let k = X + 1; k <= kMax; k++) {
+        const q = k >= M ? 0 : (Y * (M - k)) / (M - X);
+        const d = (f.get(k) || 0) - q;
+        e += d * d;
+      }
+      if (e < errM) {
+        errM = e;
+        bestM = M;
+      }
+    }
+    return +((bestM - bestN) * binW).toFixed(1);
   }
 
   /* §∅ — `spansGap[i]` marks element i as NOT an RR interval (the per-INTERVAL mask, not the
@@ -4398,6 +4475,7 @@
        DISTRIBUTION figure, so it comes off `repBase`, which holds the same values with the omission
        never allowed to empty the record. */
     const dfa1 = dfaAlpha1(repSeg, repSplice);
+    const dfa2 = dfaAlpha2(repSeg, repSplice);
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
@@ -4421,6 +4499,16 @@
           : _repLongest < 6
             ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — fewer than the three box scales a scaling exponent is fitted over'
             : 'no box scale produced a fluctuation above the variance floor, so the exponent has no two points to join';
+    /* MET-8b — the α2 refusal names its cause the way the α1 one does. Its smallest three scales are
+       n = 16, 17 and 18, so no stretch of 18 intervals means no box at three scales. */
+    const dfa2Reason =
+      dfa2 != null
+        ? null
+        : repSeg.length < 64
+          ? 'fewer than 64 intervals in the analysed window — no full box at the largest scale of the long-term exponent'
+          : _repLongest < 18
+            ? 'the longest unbroken stretch between dropouts is ' + _repLongest + ' interval(s) — fewer than the three box scales the long-term exponent is fitted over'
+            : 'fewer than three box scales from 16 to 64 beats held ' + DFA_A2_MIN_BOXES + ' boxes above the variance floor';
     /* m = 2, so a whole template vector is 3 CONSECUTIVE intervals. */
     const sampenReason =
       sampen != null
@@ -4433,6 +4521,7 @@
     // ∅ The HRV triangular index is a HISTOGRAM over RR intervals, so a 74 s absence is not one of
     // its bins — the same argument `meanRR`/`sdnn` make from `_base` 300 lines above.
     const triIdx = triangularIndex(_base);
+    const tinnMs = tinn(_base);
     const dc = prsaCapacity(nn, 1, nnSpansGap),
       ac = prsaCapacity(nn, -1, nnSpansGap);
     const frag = fragmentation(nn, nnSpansGap) || { pip: null, ials: null, pss: null };
@@ -4902,14 +4991,17 @@
       lfnu: _zs(nuOf(spec.lf, spec.hf)),
       // non-linear
       dfa1: _zs(dfa1),
+      dfa2: _zs(dfa2),
       sampen: _zs(sampen),
       /* §∅ a null carries a NAMED reason, never a borrowed one — and `repLongestRun` is the figure
          both reasons are decided from, published so a reader can check the decision. A zero-span
          record refuses both above, so it names that refusal and never the dropout reason. */
       dfa1Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa1Reason,
+      dfa2Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa2Reason,
       sampenReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : sampenReason,
       repLongestRun: repSeg.length ? _repLongest : null,
       triIdx: _iv(triIdx),
+      tinn: _iv(tinnMs),
       dc: _zs(dc),
       ac: _zs(ac),
       pip: _zs(frag.pip),
@@ -6693,6 +6785,7 @@
           sdnnIndex: r.sdnnIdx,
           lnRMSSD: r.lnrmssd,
           triangularIndex: r.triIdx,
+          tinn: r.tinn ?? null,
           wholeRecordHR: r.hr,
           wholeRecordSDNN: r.sdnn,
           wholeRecordRMSSD: r.rmssd,
@@ -6733,8 +6826,10 @@
         },
         nonlinear: {
           dfaAlpha1: r.dfa1,
+          dfaAlpha2: r.dfa2 ?? null,
           sampleEntropy: r.sampen,
           ...(r.dfa1 == null && r.dfa1Reason ? { dfaAlpha1Reason: r.dfa1Reason } : {}),
+          ...(r.dfa2 == null && r.dfa2Reason ? { dfaAlpha2Reason: r.dfa2Reason } : {}),
           ...(r.sampen == null && r.sampenReason ? { sampleEntropyReason: r.sampenReason } : {}),
           decelCapacity: r.dc,
           accelCapacity: r.ac,
@@ -7214,6 +7309,7 @@
        raw-ECG run, which cannot pin a hand-derived histogram. Reaching them directly is what makes a
        known-answer possible. Additive export; nothing else consumes these. */
     triangularIndex,
+    tinn,
     fragmentation,
     /* Same reason as the two above (`ecgdex-hrv-geometry`): measured PSEUDO-TESTED, and the only
        route to it was a full raw-ECG `analyze` run, which cannot pin a hand-derived thirds split.
@@ -7298,6 +7394,7 @@
     detectCVHR,
     cardiorespCoupling,
     dfaAlpha1,
+    dfaAlpha2,
     sampEn,
     parseTimestamp
   };

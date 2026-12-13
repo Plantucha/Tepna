@@ -480,11 +480,12 @@
      n = 16 needs 64 beats, and the three-point minimum below needs 24. */
   const DFA_MIN_BOXES = 4;
 
-  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis]
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}|undefined} basis
+      @param {number} nLo @param {number} nHi @param {number} nMin — the box-width range and the beat floor.
       `basis` is an OPTIONAL out-object (new param last, so every existing caller is unchanged). It
       carries what the fit was drawn from, and a reason when the answer is null — an absent alpha
       names its cause rather than reading as a flat scaling exponent. */
-  function dfaAlpha1(a, basis) {
+  function _dfaScaling(a, basis, nLo, nHi, nMin) {
     const N = a.length;
     const _b = basis || null;
     if (_b) {
@@ -493,7 +494,7 @@
       _b.minBoxes = DFA_MIN_BOXES;
       _b.reason = null;
     }
-    if (N < 16) {
+    if (N < nMin) {
       if (_b) _b.reason = 'short-series';
       return null;
     }
@@ -506,7 +507,7 @@
     } // integrated profile
     const logn = [],
       logF = [];
-    for (let n = 4; n <= 16; n++) {
+    for (let n = nLo; n <= nHi; n++) {
       const nB = Math.floor(N / n);
       if (nB < DFA_MIN_BOXES) continue;
       let sumSq = 0,
@@ -535,6 +536,18 @@
       return null;
     }
     return +linfit(logn, logF).slope.toFixed(3);
+  }
+  /* DFA α1, box widths 4 to 16 beats, with the old 16-beat floor. The old body, unchanged. */
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis] */
+  function dfaAlpha1(a, basis) {
+    return _dfaScaling(a, basis, 4, 16, 16);
+  }
+  /* MET-8b — DFA α2, the long-term exponent over box widths 16 to 64 beats (Peng et al. 1995, Chaos,
+     doi:10.1063/1.166141). The four-box rule above holds at every scale, so n = 16 needs 64 beats and
+     the three-point minimum needs 72. Fewer than 64 beats give the reason 'short-series'. */
+  /** @param {number[]} a @param {{beats?:number,scales?:number,minBoxes?:number,reason?:string|null}} [basis] */
+  function dfaAlpha2(a, basis) {
+    return _dfaScaling(a, basis, 16, 64, 64);
   }
 
   // Sample Entropy (m=2, r=0.2*SDNN) — canonical, excludes self-matches.
@@ -657,6 +670,66 @@
       if (f[k] > maxC) maxC = f[k];
     });
     return +(a.length / maxC).toFixed(2);
+  }
+
+  /* MET-8b — TINN, the base width of the triangle fitted by least squares to the RR interval histogram
+     (Task Force of the ESC and NASPE 1996, Circulation, doi:10.1161/01.CIR.93.5.1043). The bins are the 1/128 s bins
+     `triangularIndex` uses, and it reads the same intervals. The apex sits on the first fullest bin.
+     The fit has two halves that do not share a term: the left base point N only moves the error over
+     the bins below the apex, and the right base point M only moves the error above it. So each half
+     is searched on its own, and the first best point wins a tie. TINN = (M − N) · bin width, in ms.
+     An empty base has no histogram, so the value is null. One occupied bin gives N and M one bin each
+     side of the apex: the two-bin floor of this resolution, 15.6 ms. */
+  function tinn(a) {
+    if (!a.length) return null;
+    const binW = 1000 / 128;
+    const f = new Map();
+    let kMin = Infinity,
+      kMax = -Infinity;
+    for (const v of a) {
+      const k = Math.round(v / binW);
+      f.set(k, (f.get(k) || 0) + 1);
+      if (k < kMin) kMin = k;
+      if (k > kMax) kMax = k;
+    }
+    let X = kMin,
+      Y = 0;
+    for (let k = kMin; k <= kMax; k++) {
+      const c = f.get(k) || 0;
+      if (c > Y) {
+        X = k;
+        Y = c;
+      }
+    }
+    let bestN = X - 1,
+      errN = Infinity;
+    for (let N = kMin - 1; N < X; N++) {
+      let e = 0;
+      for (let k = kMin; k < X; k++) {
+        const q = k <= N ? 0 : (Y * (k - N)) / (X - N);
+        const d = (f.get(k) || 0) - q;
+        e += d * d;
+      }
+      if (e < errN) {
+        errN = e;
+        bestN = N;
+      }
+    }
+    let bestM = X + 1,
+      errM = Infinity;
+    for (let M = X + 1; M <= kMax + 1; M++) {
+      let e = 0;
+      for (let k = X + 1; k <= kMax; k++) {
+        const q = k >= M ? 0 : (Y * (M - k)) / (M - X);
+        const d = (f.get(k) || 0) - q;
+        e += d * d;
+      }
+      if (e < errM) {
+        errM = e;
+        bestM = M;
+      }
+    }
+    return +((bestM - bestN) * binW).toFixed(1);
   }
 
   // Task Force 1996 states geometric methods need "a reasonable number of RR intervals" — at least
@@ -3562,10 +3635,12 @@
     absIdx,
     linfit,
     dfaAlpha1,
+    dfaAlpha2,
     sampEn,
     fragmentation,
     prsaCapacity,
     triangularIndex,
+    tinn,
     triIdxNormApplies,
     triIdxGrade,
     TRI_MIN_SPAN_MIN,

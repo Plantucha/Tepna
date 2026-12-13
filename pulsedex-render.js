@@ -449,6 +449,14 @@ function renderTable(r) {
       (r.dfa1 !== null && r.dfa1 > 1.2 ? 'Above range (rigid / over-correlated)' : 'Short-term fractal scaling (Peng, box 4–16)') + (r.longRec ? ' · rep. window' : '')
     ],
     [
+      'DFA α2',
+      r.dfa2 == null ? '—' : r.dfa2,
+      '—',
+      '—',
+      'neutral',
+      (r.dfa2 == null ? 'Long-term fractal scaling — not computed: ' + (r.dfa2Reason || 'no basis recorded') : 'Long-term fractal scaling (Peng, box 16–64)') + (r.longRec ? ' · rep. window' : '')
+    ],
+    [
       'SampEn',
       r.sampen === null ? '—' : r.sampen,
       '—',
@@ -471,6 +479,7 @@ function renderTable(r) {
           (r.triIdxSpanMin == null ? 'unknown' : r.triIdxSpanMin + ' min') +
           '; under the 20 min the ≥15 norm requires, so the value is shown but not graded'
     ],
+    ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the RR histogram (geometric)'],
     ['Decel Cap', r.dc === null ? '—' : r.dc, 'ms', '>4.5', r.dc === null ? 'neutral' : r.dc >= 4.5 ? 'ok' : r.dc >= 2.5 ? 'warn' : 'bad', 'PRSA deceleration capacity (vagal, mortality marker)'],
     ['Accel Cap', r.ac === null ? '—' : r.ac, 'ms', '< −4.5', 'neutral', 'PRSA acceleration capacity (sympathetic)'],
     [
@@ -566,8 +575,10 @@ const EXTRA_COLS = [
   'ln(rMSSD)',
   'Baevsky SI',
   'DFA a1',
+  'DFA a2',
   'SampEn',
   'Tri Index',
+  'TINN',
   'Decel Cap',
   'Accel Cap',
   'PIP %',
@@ -621,8 +632,10 @@ function wtRowObj(r) {
     'ln(rMSSD)': r.lnrmssd,
     'Baevsky SI': r.si,
     'DFA a1': r.dfa1 == null ? '' : r.dfa1,
+    'DFA a2': r.dfa2 == null ? '' : r.dfa2,
     SampEn: r.sampen == null ? '' : r.sampen,
     'Tri Index': r.triIdx,
+    TINN: r.tinn == null ? '' : r.tinn,
     'Decel Cap': r.dc == null ? '' : r.dc,
     'Accel Cap': r.ac == null ? '' : r.ac,
     'PIP %': r.pip == null ? '' : r.pip,
