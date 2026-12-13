@@ -101,7 +101,9 @@ export function summarise(jobs) {
     e.runs.push(run);
     if (Number.isFinite(wait) && wait >= 0) e.queues.push(wait);
     e.n++;
-    if (j.conclusion && j.conclusion !== 'success') e.fails++;
+    /* A cancelled job is censored, not failed (Shrike 512): a superseding push cancels a job that
+       may have been about to pass. The `cancelled` column counts it. */
+    if (j.conclusion && j.conclusion !== 'success' && j.conclusion !== 'cancelled') e.fails++;
     /* A CANCELLED JOB'S DURATION IS A LOWER BOUND, NOT A DURATION. A job killed at its own
        `timeout-minutes` reports `cancelled` at almost exactly the cap, so its real runtime is
        unknown and at least that long. Counted separately because a max computed over censored
@@ -116,9 +118,11 @@ export function summarise(jobs) {
     p90: pct(e.runs, 90),
     max: pct(e.runs, 100),
     waitP50: pct(e.queues, 50),
+    waitN: e.queues.length,
     failRate: e.n ? e.fails / e.n : 0,
     cancels: e.cancels,
-    /* The max is a lower bound as soon as ONE row was cancelled: that row may have been the tail. */
+    /* The max is a lower bound as soon as ONE row was cancelled: that row may have been the tail.
+       The p50 and the p90 move with every censored row too, so the render marks all three. */
     maxIsLowerBound: e.cancels > 0
   }));
   rows.sort((a, b) => (b.p90 ?? 0) - (a.p90 ?? 0));
@@ -143,17 +147,28 @@ export function isReusedRun(jobs) {
    slowest changes nothing. Reported per RUN and then summarised, because the slowest job differs
    between runs and taking the max of the per-job maxima would overstate it. */
 export function criticalPath(runsById) {
+  /* Shrike 512: a run that holds a CANCELLED job has a critical path of at least what it shows, and
+     maybe more, because the cancelled job stopped early. Such a run stays in the sample and is
+     counted, and the render marks every figure as a lower bound. A backwards stamp is dropped, as
+     `summarise` drops it. */
   const perRun = [];
+  let censored = 0;
   for (const jobs of runsById.values()) {
-    const durs = jobs.filter((j) => j.started_at && j.completed_at && j.conclusion !== 'skipped').map((j) => ({ name: j.name, sec: (new Date(j.completed_at) - new Date(j.started_at)) / 1000 }));
+    const durs = jobs
+      .filter((j) => j.started_at && j.completed_at && j.conclusion !== 'skipped')
+      .map((j) => ({ name: j.name, sec: (new Date(j.completed_at) - new Date(j.started_at)) / 1000, cancelled: j.conclusion === 'cancelled' }))
+      .filter((d) => Number.isFinite(d.sec) && d.sec >= 0);
     if (!durs.length) continue;
     const slowest = durs.reduce((a, b) => (b.sec > a.sec ? b : a));
     perRun.push(slowest);
+    if (durs.some((d) => d.cancelled)) censored++;
   }
   const counts = new Map();
   for (const s of perRun) counts.set(s.name, (counts.get(s.name) || 0) + 1);
   return {
     n: perRun.length,
+    censored,
+    lowerBound: censored > 0,
     p50: pct(
       perRun.map((s) => s.sec),
       50
@@ -168,6 +183,30 @@ export function criticalPath(runsById) {
     ),
     owners: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n }))
   };
+}
+
+/* CLAUDE.md §5 measured main's merge cadence at a median 7.2 min. Printing the comparison rather
+   than the duration alone is the point: a p90 above that number means the branch is stale before it
+   is green more often than not, which is the race in one line. */
+const CADENCE_S = 7.2 * 60;
+
+/* The critical-path lines of the report, pure so the selftest can read them (Shrike 512). Each figure
+   carries a `≥` when a sampled run held a cancelled job, and the run count sits beside them. A
+   lower-bound p90 under the cadence proves nothing, so that sentence says so. */
+export function criticalPathLines(cp, fmt) {
+  const lb = cp.lowerBound ? '≥ ' : '';
+  const lines = [
+    `p50 **${lb}${fmt(cp.p50)}** · p90 **${lb}${fmt(cp.p90)}** · max **${lb}${fmt(cp.max)}** over ${cp.n} run(s)${cp.censored ? `; ${cp.censored} of them held a cancelled job, so each figure is a lower bound` : ''}`
+  ];
+  if (cp.p90 != null)
+    lines.push(
+      cp.p90 > CADENCE_S
+        ? `> ⚠️ p90 (${lb}${fmt(cp.p90)}) exceeds main's measured **7.2 min** median merge cadence — a PR is more likely than not to go stale before it is green.`
+        : cp.lowerBound
+          ? `> p90 (${lb}${fmt(cp.p90)}) reads inside main's measured 7.2 min median merge cadence, but it is a lower bound, so the true p90 may exceed it.`
+          : `> p90 (${fmt(cp.p90)}) is inside main's measured 7.2 min median merge cadence.`
+    );
+  return lines;
 }
 
 /* THE POPULATION IS A CHOICE, SO THE QUERY IS A PURE FUNCTION OF IT. Built here rather than
@@ -285,6 +324,34 @@ if (has('--selftest')) {
   );
   ok('criticalPath is a MAX per run, never a sum', cp.p50 === 200, String(cp.p50));
   ok('…and names which job owned it, and how often', cp.owners.length === 2 && cp.owners.every((o) => o.n === 1));
+  {
+    /* Shrike 512: a cancelled job censors its run, and a backwards stamp is dropped. */
+    const C = (n, a, b) => Object.assign(J(n, a, b), { conclusion: 'cancelled' });
+    const cc = criticalPath(
+      new Map([
+        ['r1', [J('a', 0, 60), C('b', 0, 600)]],
+        ['r2', [J('a', 0, 300), J('b', 0, 100)]],
+        ['r3', [J('a', 0, 120), J('b', 200, 100)]]
+      ])
+    );
+    ok('a run with a cancelled job counts as censored, and the figures are a lower bound', cc.censored === 1 && cc.lowerBound === true && cc.n === 3, JSON.stringify({ c: cc.censored, n: cc.n }));
+    ok('a backwards stamp never enters the critical path', cc.p50 === 300 && criticalPath(new Map([['r', [J('b', 200, 100)]]])).n === 0, String(cc.p50));
+    const L = criticalPathLines(cc, (x) => x + 's');
+    ok(
+      'the critical path prints a ≥ on every figure and the run count beside them',
+      L[0] === 'p50 **≥ 300s** · p90 **≥ 600s** · max **≥ 600s** over 3 run(s); 1 of them held a cancelled job, so each figure is a lower bound',
+      L[0]
+    );
+    ok('a lower-bound p90 over the cadence still says the PR goes stale', /exceeds main/.test(L[1]), L[1]);
+    const low = criticalPathLines({ n: 2, censored: 1, lowerBound: true, p50: 100, p90: 200, max: 200 }, (x) => x + 's');
+    ok('a lower-bound p90 under the cadence never claims the PR is inside it', /is a lower bound, so the true p90 may exceed it/.test(low[1]) && !/ is inside/.test(low[1]), low[1]);
+    const clean = criticalPathLines({ n: 2, censored: 0, lowerBound: false, p50: 100, p90: 200, max: 200 }, (x) => x + 's');
+    ok('an uncensored sample prints no ≥', clean[0] === 'p50 **100s** · p90 **200s** · max **200s** over 2 run(s)' && / is inside/.test(clean[1]), clean.join(' | '));
+    const sr = summarise([J('a', 0, 10), C('a', 0, 20), Object.assign(J('a', 0, 5), { conclusion: 'failure' })])[0];
+    ok('a cancelled job is no failure: the fail rate counts the one real failure', Math.abs(sr.failRate - 1 / 3) < 1e-9 && sr.cancels === 1, JSON.stringify(sr));
+    const sw = summarise([Object.assign(J('a', 30, 90), { run_created_at: new Date(1e12).toISOString() }), J('a', 0, 10)])[0];
+    ok('the wait p50 carries its own population', sw.waitN === 1 && sw.n === 2, JSON.stringify(sw));
+  }
   ok('criticalPath ignores skipped jobs', criticalPath(new Map([['r1', [J('a', 0, 60), Object.assign(J('b', 0, 9999), { conclusion: 'skipped' })]]])).p50 === 60);
 
   /* THE POPULATION LEGS. The defect was a sample that reached two jobs no rows, so these assert what
@@ -411,7 +478,8 @@ if (win) out.push(`Sample window ${win.from} → ${win.to}. An event older than 
 if (reusedDropped) out.push(`${reusedDropped} reused run(s) dropped: their heavy jobs skipped on a tree a green pull_request run had tested (\`tools/ci-tree-reuse.mjs\`).`);
 out.push('');
 out.push(`**Critical path** (the slowest job in each run — this, not the sum, is what a PR waits for):`);
-out.push(`p50 **${fmtDur(cp.p50)}** · p90 **${fmtDur(cp.p90)}** · max **${fmtDur(cp.max)}**`);
+const [cpLine, cadenceLine] = criticalPathLines(cp, fmtDur);
+out.push(cpLine);
 out.push('');
 out.push(
   `Owned by: ${
@@ -422,25 +490,18 @@ out.push(
   }`
 );
 out.push('');
-/* CLAUDE.md §5 measured main's merge cadence at a median 7.2 min. Printing the comparison rather
-   than the duration alone is the point: a p90 above that number means the branch is stale before it
-   is green more often than not, which is the race in one line. */
-const CADENCE_S = 7.2 * 60;
-if (cp.p90 != null)
-  out.push(
-    cp.p90 > CADENCE_S
-      ? `> ⚠️ p90 (${fmtDur(cp.p90)}) exceeds main's measured **7.2 min** median merge cadence — a PR is more likely than not to go stale before it is green.`
-      : `> p90 (${fmtDur(cp.p90)}) is inside main's measured 7.2 min median merge cadence.`
-  );
+if (cadenceLine) out.push(cadenceLine);
 out.push('');
 out.push('| job | n | p50 | p90 | max | wait p50 | fail rate | cancelled |');
 out.push('|---|---:|---:|---:|---:|---:|---:|---:|');
 for (const r of rows)
   out.push(
-    `| \`${r.name}\` | ${r.n} | ${fmtDur(r.p50)} | ${fmtDur(r.p90)} | ${r.maxIsLowerBound ? '≥ ' : ''}${fmtDur(r.max)} | ${fmtDur(r.waitP50)} | ${(r.failRate * 100).toFixed(0)}% | ${r.cancels} |`
+    `| \`${r.name}\` | ${r.n} | ${r.maxIsLowerBound ? '≥ ' : ''}${fmtDur(r.p50)} | ${r.maxIsLowerBound ? '≥ ' : ''}${fmtDur(r.p90)} | ${r.maxIsLowerBound ? '≥ ' : ''}${fmtDur(r.max)} | ${fmtDur(r.waitP50)}${r.waitN < r.n ? ` (n=${r.waitN})` : ''} | ${(r.failRate * 100).toFixed(0)}% | ${r.cancels} |`
   );
 out.push('');
-out.push('_A `≥` on the max means at least one sampled run was CANCELLED, so the true tail is unknown and at least that long. Size a cap from a sample with none._');
+out.push(
+  '_A `≥` means at least one sampled run was CANCELLED, so the true figure is unknown and at least that long. Size a cap from a sample with none. A cancelled run counts in `cancelled`, not in `fail rate`. A `wait p50` with its own `n` reads over the rows that carried a run-creation stamp._'
+);
 out.push(
   '_`wait p50` is run-creation → job start: runner queueing PLUS any `needs:` dependency, so a fast job can show a long wait and be healthy. Sorted by p90, because the merge window is lost by the slow runs, not the typical ones._'
 );
