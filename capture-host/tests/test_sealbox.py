@@ -8,6 +8,7 @@ of the contract."""
 import datetime as dt
 import hashlib
 import json
+import logging
 import os
 import stat
 
@@ -89,6 +90,64 @@ def test_the_card_store_is_created_once_and_rotation_keeps_every_old_key(tmp_pat
     os.unlink(os.path.join(kd, sealbox.CARD_STORE_NAME))  # rotation with no file on disk still writes one
     again = sealbox.rotate_card(kd, rotated)
     assert again["keyId"] == 3 and sealbox.load_or_create_card_store(kd)[0]["keyId"] == 3
+
+
+def test_a_failed_rotation_write_keeps_the_old_store(tmp_path, monkeypatch):
+    """Shrike report 844 F2: the old store survives a write that fails, so no card key is lost."""
+    kd = str(tmp_path / "keys")
+    store, _ = sealbox.load_or_create_card_store(kd, rng=lambda n: bytes(range(n)))
+    path = os.path.join(kd, sealbox.CARD_STORE_NAME)
+    monkeypatch.setattr(sealbox, "_write_private_0600", lambda p, d: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        sealbox.rotate_card(kd, store, rng=lambda n: bytes([7] * n))
+    monkeypatch.undo()
+    kept, made = sealbox.load_or_create_card_store(kd)
+    assert os.path.exists(path) and not made and kept == store
+
+
+def test_an_absent_store_beside_a_signing_key_refuses_and_mints_nothing(tmp_path):
+    """Shrike report 844 F2: a lost store is an operator action, never a fresh keyId 1."""
+    kd = str(tmp_path / "keys")
+    sealbox.load_or_create_signing_key(kd)
+    path = os.path.join(kd, sealbox.CARD_STORE_NAME)
+    os.unlink(path)
+    with pytest.raises(sealbox.SealBoxError, match="absent beside an existing signing key"):
+        sealbox.load_or_create_card_store(kd)
+    assert not os.path.exists(path)
+
+
+def test_the_first_run_mints_the_store_before_the_key(tmp_path, monkeypatch):
+    kd = str(tmp_path / "keys")
+    order = []
+    real_store, real_gen = sealbox.load_or_create_card_store, sealbox._seal.generate_signing_key
+    monkeypatch.setattr(
+        sealbox, "load_or_create_card_store", lambda d, **kw: (order.append("store"), real_store(d, **kw))[1]
+    )
+    monkeypatch.setattr(sealbox._seal, "generate_signing_key", lambda: (order.append("key"), real_gen())[1])
+    _, made = sealbox.load_or_create_signing_key(kd)
+    assert made and order == ["store", "key"]
+    store, made_store = real_store(kd)
+    assert store["keyId"] == 1 and not made_store
+
+
+def test_a_first_run_cut_after_the_store_completes_and_keeps_that_store(tmp_path):
+    kd = str(tmp_path / "keys")
+    store, _ = sealbox.load_or_create_card_store(kd, rng=lambda n: bytes(range(n)))
+    rotated = sealbox.rotate_card(kd, store, rng=lambda n: bytes([7] * n))
+    _, made = sealbox.load_or_create_signing_key(kd)
+    again, made_store = sealbox.load_or_create_card_store(kd)
+    assert made and not made_store and again == rotated
+
+
+def test_a_present_but_broken_store_does_not_stop_the_first_key(tmp_path):
+    """The first run reads the store only when it is absent; a broken one refuses later, at its own loader."""
+    kd = str(tmp_path / "keys")
+    os.makedirs(kd)
+    open(os.path.join(kd, sealbox.CARD_STORE_NAME), "w").write("{broken")
+    _, made = sealbox.load_or_create_signing_key(kd)
+    assert made
+    with pytest.raises(sealbox.SealBoxError, match="malformed"):
+        sealbox.load_or_create_card_store(kd)
 
 
 def test_a_malformed_or_short_card_store_is_refused(tmp_path):
@@ -287,7 +346,33 @@ def test_a_first_seal_that_does_not_verify_is_not_left_in_the_outbox(tmp_path, m
     kd, ob, k, store, night = _box(tmp_path)
     monkeypatch.setattr(sealbox._unseal, "verdict", lambda *a, **kw: {"status": "FAIL", "reason": "payload: planted"})
     o = _run(tmp_path, ob, k, store, night)
-    assert o["status"] == "FAIL" and not os.path.exists(os.path.join(ob, "box1-2026-09-19.tepna"))
+    final = os.path.join(ob, "box1-2026-09-19.tepna")
+    assert o["status"] == "FAIL" and not os.path.exists(final) and not os.path.exists(final + ".part")
+
+
+def test_a_first_seal_never_holds_its_outbox_name_while_the_reader_runs(tmp_path, monkeypatch):
+    """Shrike report 844 F1: a synced client must never see an unverified first seal under its name."""
+    kd, ob, k, store, night = _box(tmp_path)
+    final = os.path.join(ob, "box1-2026-09-19.tepna")
+    seen = {}
+    real = sealbox._unseal.verdict
+
+    def verdict_(target, **kw):
+        seen["final_during_read"] = os.path.exists(final)
+        seen["target"] = target
+        return real(target, **kw)
+
+    monkeypatch.setattr(sealbox._unseal, "verdict", verdict_)
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS" and seen == {"final_during_read": False, "target": final + ".part"}
+
+
+def test_a_first_seal_whose_reader_raises_leaves_no_part_file(tmp_path, monkeypatch):
+    kd, ob, k, store, night = _box(tmp_path)
+    monkeypatch.setattr(sealbox._unseal, "verdict", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("boom")))
+    o = _run(tmp_path, ob, k, store, night)
+    final = os.path.join(ob, "box1-2026-09-19.tepna")
+    assert o["status"] == "UNKNOWN" and not os.path.exists(final + ".part") and not os.path.exists(final)
 
 
 def test_not_run_and_unknown_shapes(tmp_path, monkeypatch):
@@ -546,7 +631,7 @@ def _spy(monkeypatch):
     return calls
 
 
-def test_a_first_seal_is_written_STRAIGHT_to_its_final_name_with_every_fact_passed_through(
+def test_a_first_seal_is_written_to_a_part_name_and_moved_after_the_reader_with_every_fact_passed_through(
     tmp_path, monkeypatch, caplog
 ):
     kd, ob, k, store, night = _box(tmp_path)
@@ -557,7 +642,13 @@ def test_a_first_seal_is_written_STRAIGHT_to_its_final_name_with_every_fact_pass
     assert o["status"] == "PASS" and o["result"]["reader"] == "PASS"
     assert o["producedBy"]["commit"] == "abc1234"
     sc = calls["seal"]
-    assert sc["target"] == final and sc["night"] == "2026-09-19" and sc["consent"] == "yes" and sc["revision"] == 1
+    assert (
+        sc["target"] == final + ".part"
+        and sc["night"] == "2026-09-19"
+        and sc["consent"] == "yes"
+        and sc["revision"] == 1
+    )
+    assert os.path.exists(final) and not os.path.exists(final + ".part")
     assert sc["extra_info"] == sealbox.extra_info(
         {"seal": {"research_consent": True}}, version="2.6.0", commit="abc1234", revision=1
     )
@@ -679,3 +770,59 @@ def test_the_sealed_files_digest_streams_and_matches_a_one_shot_hash(tmp_path):
     empty = tmp_path / "empty.tepna"
     empty.write_bytes(b"")
     assert sealbox._sha256_file(str(empty)) == hashlib.sha256(b"").hexdigest()
+
+
+def test_the_first_run_store_is_a_private_dir_and_an_exact_indented_record(tmp_path, caplog):
+    kd = tmp_path / "keys"
+    old = os.umask(0o022)
+    try:
+        with caplog.at_level(logging.INFO, logger="tepna.sealbox"):
+            store, created = sealbox.load_or_create_card_store(str(kd))
+    finally:
+        os.umask(old)
+    path = kd / sealbox.CARD_STORE_NAME
+    assert created and stat.S_IMODE(os.stat(kd).st_mode) == 0o700
+    assert set(store) == {"keyId", "keys", "createdAt", "rotatedAt"} and store["rotatedAt"] == []
+    assert path.read_text(encoding="utf-8") == json.dumps(store, indent=1)
+    assert f"seal: generated card key 1 at {path}" in [r.getMessage() for r in caplog.records]
+
+
+def test_the_first_signing_key_logs_its_path_and_fingerprint(tmp_path, caplog):
+    kd = str(tmp_path / "keys")
+    with caplog.at_level(logging.INFO, logger="tepna.sealbox"):
+        key, created = sealbox.load_or_create_signing_key(kd)
+    fp = F.fingerprint(seal.public_raw(key))
+    want = f"seal: generated the box signing key at {os.path.join(kd, sealbox.SIGNING_NAME)} (fingerprint {fp})"
+    assert created and want in [r.getMessage() for r in caplog.records]
+
+
+def test_a_second_rotation_keeps_the_first_rotation_stamp(tmp_path, caplog):
+    kd = str(tmp_path / "keys")
+    store, _ = sealbox.load_or_create_card_store(kd)
+    once = sealbox.rotate_card(kd, store)
+    with caplog.at_level(logging.WARNING, logger="tepna.sealbox"):
+        twice = sealbox.rotate_card(kd, once)
+    assert len(once["rotatedAt"]) == 1 and twice["rotatedAt"][:1] == once["rotatedAt"]
+    assert len(twice["rotatedAt"]) == 2 and twice["keyId"] == 3
+    with open(os.path.join(kd, sealbox.CARD_STORE_NAME), encoding="utf-8") as fh:
+        assert fh.read() == json.dumps(twice, indent=1)
+    want = "seal: card ROTATED to keyId 3 \u2014 nights sealed from now on need the new card"
+    assert want in [r.getMessage() for r in caplog.records]
+
+
+def test_a_store_that_is_not_utf8_is_refused_as_malformed(tmp_path):
+    kd = tmp_path / "keys"
+    kd.mkdir()
+    (kd / sealbox.CARD_STORE_NAME).write_bytes(b'{"keyId": 1, "keys": {"1": "\xff"}}')
+    with pytest.raises(sealbox.SealBoxError, match="unreadable or malformed"):
+        sealbox.load_or_create_card_store(str(kd))
+
+
+def test_a_store_saved_with_a_utf8_bom_still_loads(tmp_path):
+    """The read takes bytes, so JSON detects the codec itself; an editor's byte-order mark is not a loss."""
+    kd = tmp_path / "keys"
+    store, _ = sealbox.load_or_create_card_store(str(kd))
+    p = kd / sealbox.CARD_STORE_NAME
+    p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
+    again, created = sealbox.load_or_create_card_store(str(kd))
+    assert again == store and created is False
