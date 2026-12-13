@@ -723,7 +723,12 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # tests/test_capture_runners.py judges the config layer, the environment fallback and the quiet
     # unarmed case. +1, the whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note
     # above.
-    assert n == 374, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 374 → 375 on 2026-12-13 (Shrike report 853 S1): `O2PpgGrid.resume` seeds the ring's synthesized
+    # PPG grid from the last row of a file a daemon restart resumes, so `sensor timestamp [ns]` carries
+    # on instead of starting again near 0. tests/test_capture_runners.py judges it at the grid and
+    # through two runner calls. +1, the whole delta. `moduleFunctionsAtDeclaration` stays where it is,
+    # per the note above.
+    assert n == 375, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

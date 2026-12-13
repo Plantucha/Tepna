@@ -5147,6 +5147,9 @@ _CLOCKLESS_BY_DESIGN = {
     "test_a_clockless_file_falls_back_to_the_session_span_and_SAYS_SO": "its claim IS that a clockless file falls back and reports `span_basis: session`",
     # #4458 survivor kill: the pooled span runs from a filename stamp to an mtime, so no device clock takes part.
     "test_a_sidecar_next_door_does_not_join_a_cross_midnight_pool": "session-span pool from filename stamps and mtimes; the claim is that a sidecar does not stretch it",
+    # Shrike report 857 S1: the claim is that the verdict copies the summary's writer-offset frame. The
+    # frame comes from the DECLARED offset passed in, so no device clock takes part.
+    "test_the_verdict_names_the_timeline_its_span_lives_in": "the frame comes from the declared writer offset; the claim is that the verdict copies it",
 }
 
 
@@ -8045,3 +8048,31 @@ def test_qc_digest_NAMES_AN_UNMEASURED_DRIFT_EVEN_WITH_NO_REASON_FIELD():
         "devices": [{"name": "O2Ring", "coverage": {"spo2": 0.9}, "rtc": {"reads": 1, "drift_s": None}}],
     }
     assert "RTC unmeasured" in nightqc.qc_digest(summ)
+
+
+def test_the_verdict_names_the_timeline_its_span_lives_in(tmp_path, _tz):
+    """Shrike report 857 S1. Across a DST seam the writer offset refuses one value and the summary
+    says its instants are FLOATING. The decision object copied the span and dropped the frame, so its
+    reader could not tell which timeline the span measured. Both frames, and the summary's scope and
+    session basis, now reach the verdict as the summary wrote them."""
+    night = str(tmp_path / "2026-07-19")
+    os.makedirs(night)
+    t = _stamp_epoch() + 10
+    for name, rows in [
+        ("Polar_H10_02849638_20260719220000_ECG.txt", 100),
+        ("Wellue_O2Ring-S_S8AW_20260719220000_SPO2.csv", 900),
+    ]:
+        _utime(_cap(night, name, rows), t)
+    refused = dict(nightqc.declared_offset(0.0), offset_sec=None, basis=None, reason="a DST seam")
+    seen = {}
+    for label, off in (("floating", refused), ("absolute", nightqc.declared_offset(0.0))):
+        s = nightqc.summarize(night, _devices(), None, writer_offset=off)
+        r = nightqc.qc_verdict(s, _devices(), night_dir=night)["result"]
+        assert r["writer_offset"]["frame"] == label, r["writer_offset"]
+        assert r["writer_offset"] == s["writer_offset"]
+        seen[label] = r
+    # The summary keys arrive as written, not as constants: plant distinct values and read them back.
+    s = dict(s, session_basis={"plant": 1}, scope_suspect="plant")
+    r = nightqc.qc_verdict(s, _devices(), night_dir=night)["result"]
+    assert (r["session_basis"], r["scope_suspect"]) == ({"plant": 1}, "plant"), r
+    assert seen["floating"]["writer_offset"]["offset_sec"] is None

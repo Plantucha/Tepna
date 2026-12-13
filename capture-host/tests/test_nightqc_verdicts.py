@@ -497,3 +497,19 @@ def test_an_absent_device_whose_NAME_CARRIES_A_COLON_is_still_excluded_whole():
     o = nightqc.qc_verdict(_summary(missing=["Ring:A:spo2"]), devs)
     assert o["status"] == "PASS", o["reason"]
     assert o["result"]["absent"] == ["Ring:A"] and o["result"]["missing"] == []
+
+
+def test_each_reason_list_joins_its_entries_with_one_separator():
+    """Mutation survivors on PR #7765: three `"; ".join(...)` sites in `qc_verdict` only ever met a
+    one-entry list, so a mangled separator passed. Two entries in each list pin the exact text."""
+    fail = nightqc.qc_verdict(_summary(missing=["H10:acc"], degraded=["H10:ecg 31%"]), DEV)
+    assert fail["status"] == "FAIL"
+    assert fail["reason"] == "missing: H10:acc; degraded (< 50 %): H10:ecg 31%"
+
+    unread = nightqc.qc_verdict(_summary(unreadable=["H10:acc (a.txt)", "H10:ecg (b.txt)"]), DEV)
+    assert unread["status"] == "UNKNOWN"
+    assert unread["reason"].endswith("delivered nor missing: H10:acc (a.txt); H10:ecg (b.txt)"), unread["reason"]
+
+    gaps = nightqc.qc_verdict(_summary(gaps_in_night=["23:10->01:40 gap", "03:00->04:10 gap"]), DEV)
+    assert gaps["status"] == "SHORTFALL"
+    assert gaps["reason"].endswith("daemon start): 23:10->01:40 gap; 03:00->04:10 gap"), gaps["reason"]
