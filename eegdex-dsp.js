@@ -744,6 +744,50 @@
     return { counts: counts, pairs: pairs, reason: null };
   }
 
+  /* MET-9b · THE BAND SHARES OF EACH STAGE, over that stage's own scored epochs. Each share is the
+     percent median (the unit `nightBands` publishes `rel` in), across the epochs the stage series scored as that stage, of the epoch's relative power
+     in one of the five `BANDS`. The epoch shares come from `epochBands`, so a holed epoch is already
+     null there and drops out here; it never reads as a zero share.
+
+     ∅ · A STAGE WITH NO EPOCH IS NOT A ROW OF ZEROS. It reads `rel: null` with `epochs: 0` and the
+     reason `no-epoch-of-stage`. A night where no scored epoch carries bands reads `byStage: null`.
+     Fewer epochs annotate rather than refuse (owner ruling 2026-09-17): `epochs` travels beside each
+     row, so a reader sees a share over three epochs as a share over three epochs. */
+  function stageBands(bands, stages) {
+    if (!bands || !stages || bands.length !== stages.length) return { byStage: null, reason: 'no-epoch-bands' };
+    var byStage = {},
+      any = 0,
+      i,
+      j,
+      k,
+      bk = Object.keys(BANDS);
+    for (i = 0; i < TRANSITION_KEYS.length; i++) {
+      var key = TRANSITION_KEYS[i],
+        rows = [];
+      for (j = 0; j < stages.length; j++) {
+        if (stages[j] === key && bands[j] && bands[j].rel) rows.push(bands[j].rel);
+      }
+      if (!rows.length) {
+        byStage[key] = { epochs: 0, rel: null, reason: 'no-epoch-of-stage' };
+        continue;
+      }
+      any += rows.length;
+      var rel = {};
+      for (k = 0; k < bk.length; k++) {
+        rel[bk[k]] = pct1(
+          median(
+            rows.map(function (r) {
+              return r[bk[k]];
+            })
+          )
+        );
+      }
+      byStage[key] = { epochs: rows.length, rel: rel, reason: null };
+    }
+    if (!any) return { byStage: null, reason: 'no-scored-epoch-with-bands' };
+    return { byStage: byStage, reason: null };
+  }
+
   function sleepArchitecture(stages) {
     stages = stages || [];
     var recordEpochs = stages.length;
@@ -1161,6 +1205,8 @@
       architectureUnscoredEpochs: nNull,
       /* MET-9a · the transition counts over the same nulled series, with their population and reason. */
       stageTransitions: archPair.transitions,
+      /* MET-9b · the five band shares of each stage over the same nulled series, with their epoch counts. */
+      stageBands: stageBands(bands, staged),
       /* The SWA fall across NREM stretches, measured over the per-epoch bands this function
          already computed, so the night is spectrally analysed exactly once. */
       swa: swaTrend(bands, stages),
@@ -3065,6 +3111,8 @@
         remPeriods: arch.remPeriods == null ? null : arch.remPeriods,
         /* MET-9a · a compatible ADDITION: the counts, their population and the reason when they are null. */
         stageTransitions: summary.stageTransitions || { counts: null, pairs: null, reason: 'not-computed' },
+        /* MET-9b · a compatible ADDITION: each stage's band shares with its epoch count and reason. */
+        stageBandPowers: summary.stageBands || { byStage: null, reason: 'not-computed' },
         architectureAbsence: summary.architectureAbsence || {},
         /* A density with its population beside it: the staged NREM minutes it is a rate over, the
            detections it counted, and the reason when it answers nothing. */
@@ -3171,6 +3219,7 @@
       },
       architectureAbsence: sl.architectureAbsence || {},
       stageTransitions: sl.stageTransitions || null,
+      stageBands: sl.stageBandPowers || null,
       spindles: {
         density: eegKeep(sl.spindleDensity),
         byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,
@@ -3428,6 +3477,7 @@
     nightPlan: nightPlan,
     epochAbsence: epochAbsence,
     sleepArchitecture: sleepArchitecture,
+    stageBands: stageBands,
     epochRunShares: epochRunShares,
     epochMainsShare: epochMainsShare,
     swaTrend: swaTrend,

@@ -144,7 +144,7 @@
       <div class="data-pill"><span class="data-dot"></span> Reference Guide</div>
       <div class="sidebar-data-info">
         EEGDex v0.1.0 · generated from eegdex.manifest.json<br>
-        37 metrics · 4 sections
+        38 metrics · 4 sections
       </div>
     </div>
   </div>
@@ -157,7 +157,7 @@
     <h1 class="ph-title">Metrics, Formulas &amp;<br><span>Normal Values</span></h1>
     <p class="ph-desc">Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.</p>
     <p class="ph-desc" style="margin-top:8px;font-size:12px;color:var(--text3)">
-      37 metrics total: 13 Core · 19 Advanced · 5 Research
+      38 metrics total: 13 Core · 19 Advanced · 6 Research
     </p>
   </div>
 
@@ -176,7 +176,7 @@
       <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
     </svg>
     Quick Jump Index
-    <span class="qj-count">37 metrics · 4 sections</span>
+    <span class="qj-count">38 metrics · 4 sections</span>
     <svg class="qj-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="6 9 12 15 18 9"/>
     </svg>
@@ -216,7 +216,7 @@
           Sleep Architecture
         </div>
         <div class="qj-links"><a href="#sleep" class="qj-sec">Sleep Architecture</a></div>
-        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Calm</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
+        <div class="qj-metrics"><a href="#sleep" class="qm">REM %</a><a href="#sleep" class="qm">Spindles</a><a href="#sleep" class="qm">FAA</a><a href="#sleep" class="qm">Calm</a><a href="#sleep" class="qm">Hypnogram</a><a href="#sleep" class="qm">TST</a><a href="#sleep" class="qm">SE</a><a href="#sleep" class="qm">Deep %</a><a href="#sleep" class="qm">Light %</a><a href="#sleep" class="qm">Wake %</a><a href="#sleep" class="qm">SOL</a><a href="#sleep" class="qm">REM Lat</a><a href="#sleep" class="qm">WASO</a><a href="#sleep" class="qm">Awak</a><a href="#sleep" class="qm">Transitions</a><a href="#sleep" class="qm">Stage bands</a><a href="#sleep" class="qm">Shifts</a><a href="#sleep" class="qm">REM Per</a><a href="#sleep" class="qm">SWA Decay</a><a href="#sleep" class="qm">NREM delta power</a></div>
       </div>
 
       <div class="qj-group">
@@ -770,6 +770,24 @@
     </div>
     
     <span class="ev-corner ev-heuristic" title="Transitions — Transition counts from the staged series, with their pair count as the population. No agreement against a scored reference is measured, so the counts carry the suite's own tier"></span>
+  </div>
+
+  <div class="mc" data-tier="research">
+    <div class="mh">
+      <div class="mi">
+        <span class="ma">Stage bands</span>
+        <span class="mf">Each stage's median relative power in the five engine bands, over that stage's scored epochs</span>
+      </div>
+      <span class="mt tr">Research</span>
+    </div>
+    
+    <div class="fb">
+      <div class="fl">Formula</div>
+      <div class="ft">for each stage, the median over its scored epochs with a spectrum of P(band) / Σ P(f) over (0, 45] Hz, for delta, theta, alpha, sigma and beta; the epoch count travels beside each row</div>
+      
+    </div>
+    
+    <span class="ev-corner ev-heuristic" title="Stage bands — Band shares conditioned on the staged series. The shares are the established band readout, but the stage that selects each epoch comes from this suite's own fit, which no scored reference has measured, so the row carries the suite's own tier"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
