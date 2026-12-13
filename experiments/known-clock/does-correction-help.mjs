@@ -3,7 +3,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-const C = createRequire('/run/media/michal/647A504F7A50205A/wt-knownclock/x.js')('/run/media/michal/647A504F7A50205A/wt-knownclock/clock.js');
+/* The substrate directory. Build it with `node tools/known-clock-substrate.mjs --from <captures> --to <dir>`.
+   It was a fixed path under /tmp until 2026-12-12, and a reboot removed it. */
+const KC_CORPUS = process.env.KC_CORPUS;
+if (!KC_CORPUS) {
+  console.error('Set KC_CORPUS to the directory that tools/known-clock-substrate.mjs built. Nothing was read.');
+  process.exit(2);
+}
+const C = createRequire(import.meta.url)('../../clock.js');
 const ISO = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/;
 const hs = (s) => {
   const m = ISO.exec(s.trim());
@@ -31,7 +38,7 @@ const mono = (a) => {
    itself resolved (|ppm| > sigma_y). Then: does a SHORT-span estimate get closer to that truth than
    applying no correction at all (i.e. 0 ppm)? */
 const out = [];
-for (const f of files('/tmp/kc-corpus')) {
+for (const f of files(KC_CORPUS)) {
   const dev = /O2Ring/i.test(f) ? 'O2Ring' : /Verity/i.test(f) ? 'Verity' : /H10/i.test(f) ? 'H10' : 'other';
   if (dev === 'O2Ring') continue;
   const byM = new Map();

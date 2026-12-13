@@ -3,8 +3,15 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-const req = createRequire('/run/media/michal/647A504F7A50205A/wt-knownclock/x.js');
-const C = req('/run/media/michal/647A504F7A50205A/wt-knownclock/clock.js');
+/* The substrate directory. Build it with `node tools/known-clock-substrate.mjs --from <captures> --to <dir>`.
+   It was a fixed path under /tmp until 2026-12-12, and a reboot removed it. */
+const KC_CORPUS = process.env.KC_CORPUS;
+if (!KC_CORPUS) {
+  console.error('Set KC_CORPUS to the directory that tools/known-clock-substrate.mjs built. Nothing was read.');
+  process.exit(2);
+}
+const req = createRequire(import.meta.url);
+const C = req('../../clock.js');
 const ISO = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/;
 const hs = (s) => {
   const m = ISO.exec(s.trim());
@@ -30,7 +37,7 @@ const mono = (a) => {
 };
 const SPANS = [300, 600, 1200, 2400, 4800, 9600, 19200, 28800]; // s — 2400 is the shipped ECGDex gate
 const rows = [];
-for (const f of files('/tmp/kc-corpus')) {
+for (const f of files(KC_CORPUS)) {
   const dev = /O2Ring/i.test(f) ? 'O2Ring' : /Verity/i.test(f) ? 'Verity' : /H10/i.test(f) ? 'H10' : 'other';
   if (dev === 'O2Ring') continue; // drawn axis — not a clock, excluded by construction
   const byM = new Map();

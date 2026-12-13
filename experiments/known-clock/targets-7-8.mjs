@@ -3,7 +3,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-const C = createRequire('/run/media/michal/647A504F7A50205A/wt-knownclock/x.js')('/run/media/michal/647A504F7A50205A/wt-knownclock/clock.js');
+/* The substrate directory. Build it with `node tools/known-clock-substrate.mjs --from <captures> --to <dir>`.
+   It was a fixed path under /tmp until 2026-12-12, and a reboot removed it. */
+const KC_CORPUS = process.env.KC_CORPUS;
+if (!KC_CORPUS) {
+  console.error('Set KC_CORPUS to the directory that tools/known-clock-substrate.mjs built. Nothing was read.');
+  process.exit(2);
+}
+const C = createRequire(import.meta.url)('../../clock.js');
 const ISO = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/;
 const hs = (s) => {
   const m = ISO.exec(s.trim());
@@ -62,8 +69,8 @@ const med = (a) => q(a, 0.5);
    residual series on a shared 1 s host-time grid. */
 console.log('=== TARGET 8 · host-induced artifacts (common-mode test) ===');
 const pairs = [];
-for (const d of readdirSync('/tmp/kc-corpus').sort()) {
-  const dir = join('/tmp/kc-corpus', d);
+for (const d of readdirSync(KC_CORPUS).sort()) {
+  const dir = join(KC_CORPUS, d);
   let st;
   try {
     st = statSync(dir);
@@ -128,8 +135,8 @@ else {
 /* TARGET 7 — SENSOR-SPECIFIC NOISE, at MATCHED span so span cannot masquerade as device. */
 console.log('\n=== TARGET 7 · sensor-specific noise (matched span) ===');
 const rows = [];
-for (const d of readdirSync('/tmp/kc-corpus').sort()) {
-  const dir = join('/tmp/kc-corpus', d);
+for (const d of readdirSync(KC_CORPUS).sort()) {
+  const dir = join(KC_CORPUS, d);
   let st;
   try {
     st = statSync(dir);
