@@ -10750,14 +10750,17 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     _retention_block_warned = False
     while not _STOP.is_set():
         try:
-            rep = diskguard.disk_report(root, min_free_gb)
+            # THE CAPTURES VOLUME, not the root's (Shrike report 846 S2): retention deletes under
+            # `captures`, so the free figure and the low-space alert answer for that disk.
+            rep = diskguard.disk_report(captures, min_free_gb)
             # Protect every night still being WRITTEN, not just _now()'s date: a session running past
             # midnight keeps appending to its start-date folder, and pruning by wall-clock date could
             # sweep that live directory the moment the clock rolls. _now()'s date is a floor so a
             # brand-new night with no files yet (not yet "active") is still never a prune candidate.
             # OFF THE LOOP (§L3): this is a listdir+getmtime over every file of every night, on the
             # same loop that stamps the BLE notifications.
-            protect = await asyncio.to_thread(diskguard.active_nights, captures, settle) | {_now().strftime("%Y-%m-%d")}
+            today = _now().strftime("%Y-%m-%d")
+            protect = await asyncio.to_thread(diskguard.active_nights, captures, settle) | {today}
             # RETENTION IS GATED ON A SECOND COPY (VIGIL-OVERNIGHT-FINDINGS §P3.2). plan_prune deletes by
             # AGE alone, which treats "old" as "safe to lose". It is not: on 2026-07-25 this box had
             # `dest_present:false` — 4 of 10 nights with no marker at all, and the other 6 marked
@@ -10782,14 +10785,27 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                 # would actually take, so a 58-night box costs at most a few dry-runs per poll, not 58.
                 unmarked = await asyncio.to_thread(nightarchive.unarchived_nights, captures, None)
                 candidates = [
-                    n for n in diskguard.plan_prune(diskguard.list_nights(captures), keep_nights, protect | unmarked)
+                    n
+                    for n in diskguard.plan_prune(
+                        diskguard.list_nights(captures), keep_nights, protect | unmarked, today
+                    )
                 ]
                 assert archive_target is not None  # archive_enabled without dest ⇒ a target
                 blocked = unmarked | await storage_targets.confirm_nights(captures, candidates, archive_target)
                 protect |= blocked
             # rmtree of a whole night — ~1500 files, ~2 GB — is filesystem work, not arithmetic.
             # disk_report() stays inline (a single statvfs); only the delete is off-loaded.
-            pruned = await asyncio.to_thread(diskguard.prune_old_nights, captures, keep_nights, protect)
+            prune_failed: dict[str, str] = {}
+            pruned = await asyncio.to_thread(
+                diskguard.prune_old_nights, captures, keep_nights, protect, today=today, failed=prune_failed
+            )
+            if prune_failed:
+                log.warning(
+                    "storage: %d night(s) past the %d-night retention could not be deleted: %s",
+                    len(prune_failed),
+                    keep_nights,
+                    ", ".join(f"{n} ({why})" for n, why in sorted(prune_failed.items())),
+                )
             if pruned:
                 log.info(
                     "storage: pruned %d night(s) past the %d-night retention: %s",
@@ -10799,7 +10815,9 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                 )
             # Only count nights retention WOULD have taken but for the missing mirror — a young night is
             # protected by age anyway and is not evidence of a backup problem.
-            would_prune = set(diskguard.plan_prune(diskguard.list_nights(captures), keep_nights, protect - blocked))
+            would_prune = set(
+                diskguard.plan_prune(diskguard.list_nights(captures), keep_nights, protect - blocked, today)
+            )
             held = sorted(would_prune & blocked)
             if held and not _retention_block_warned:
                 _retention_block_warned = True
@@ -10814,8 +10832,11 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                 )
             elif not held:
                 _retention_block_warned = False
-            rep = diskguard.disk_report(root, min_free_gb)  # re-read after any prune so status is current
+            rep = diskguard.disk_report(captures, min_free_gb)  # re-read after any prune so status is current
             rep["pruned"] = pruned
+            # A delete that failed is not "nothing to prune": both read `pruned: []`, and only one fills
+            # the disk (Shrike report 846 F1). Night → the error text, {} when every delete went.
+            rep["prune_failed"] = prune_failed
             rep["keep_nights"] = keep_nights
             # The monitor must be able to distinguish "retention has nothing to do" from "retention is
             # being HELD" — they look identical in `pruned: []`, and only one of them fills the disk.

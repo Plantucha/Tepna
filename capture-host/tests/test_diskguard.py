@@ -1,6 +1,7 @@
 # tepna-capture — tests/test_diskguard.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 import os
+import shutil
 
 import diskguard
 
@@ -432,3 +433,53 @@ def test_as_gb_rounds_for_display_and_passes_absence_through():
     assert diskguard.as_gb(0) == 0.0
     assert diskguard.as_gb(1_325_598_474) == 1.23  # 1.2345 GiB — a third decimal would read 1.234
     assert diskguard.as_gb(2 * _GiB) == 2.0
+
+
+# ── Shrike report 846 ────────────────────────────────────────────────────────────────────────────────
+
+
+def test_a_relative_path_asks_about_the_working_directory_volume_not_the_root(tmp_path, monkeypatch):
+    """S2: `dirname("x")` is `""`, so the old walk asked about "/" for any relative path. The path
+    resolves against the working directory first, so the walk lands on that volume."""
+    seen = _fake_usage(monkeypatch, 100 * _GiB, 50 * _GiB)
+    monkeypatch.chdir(tmp_path)
+    diskguard.disk_report("no-such-relative-dir/a/b")
+    assert seen == [str(tmp_path)], seen
+
+
+def test_a_name_that_is_no_calendar_day_takes_no_slot_and_is_never_deleted():
+    """S1: `_NIGHT_RE` checks the shape. `2026-13-45` sorts after every real night and `0000-00-00`
+    before, so one would push a real night out of the window and the other would be swept."""
+    nights = ["0000-00-00", "2026-07-01", "2026-07-02", "2026-07-03", "2026-13-45"]
+    assert diskguard.plan_prune(nights, keep_nights=2) == ["2026-07-01"]
+    assert diskguard.plan_prune(nights, keep_nights=3) == []
+
+
+def test_a_night_dated_after_today_takes_no_slot_and_is_never_stale():
+    nights = ["2026-07-01", "2026-07-02", "2026-07-03", "2027-01-01"]
+    assert diskguard.plan_prune(nights, keep_nights=2, today="2026-07-04") == ["2026-07-01"]
+    assert diskguard.plan_prune(nights, keep_nights=2, today="2026-07-03") == ["2026-07-01"]
+    assert diskguard.plan_prune(nights, keep_nights=2) == ["2026-07-01", "2026-07-02"]  # no today: no floor
+    assert diskguard.plan_prune(nights, keep_nights=3, today="2026-07-04") == []
+
+
+def test_prune_old_nights_names_each_failed_delete_with_its_error(tmp_path):
+    cap = tmp_path / "captures"
+    _mk_nights(str(cap), ["2026-07-01", "2026-07-02", "2026-07-03", "2027-01-01"])
+
+    def boom(p):
+        if p.endswith("2026-07-01"):
+            raise OSError("busy")
+        shutil.rmtree(p)
+
+    failed = {}
+    removed = diskguard.prune_old_nights(str(cap), keep_nights=1, _rm=boom, today="2026-07-04", failed=failed)
+    assert removed == ["2026-07-02"] and failed == {"2026-07-01": "busy"}
+    assert diskguard.list_nights(str(cap)) == ["2026-07-01", "2026-07-03", "2027-01-01"]
+
+
+def test_a_path_with_no_existing_parent_below_the_root_asks_about_the_root(monkeypatch):
+    """The walk runs out of components on "/", which exists: the root volume is the honest answer."""
+    seen = _fake_usage(monkeypatch, 100 * _GiB, 50 * _GiB)
+    diskguard.disk_report("/no-such-top-dir-846/a/b")
+    assert seen == ["/"], seen

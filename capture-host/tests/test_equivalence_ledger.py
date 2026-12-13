@@ -272,7 +272,7 @@ RATCHET = {
     "cpap_spool_decode.py": 1,
     "cpap_stream.py": 4,
     "cpapdex-dsp.js": 25,
-    "diskguard.py": 2,
+    "diskguard.py": 1,
     "ecgdex-dsp.js": 1,
     "glucodex-dsp.js": 48,
     "hrvdex-dsp.js": 62,
