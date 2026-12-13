@@ -79,8 +79,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6bc67b1ec19c",
-        "computeHash": "ecaa7f722d03"
+        "manifestHash": "82f8ee989462",
+        "computeHash": "10a3a4cd0238"
       },
       "evidence": {
         "envelopeRef": null,
@@ -109,8 +109,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6bc67b1ec19c",
-        "computeHash": "ecaa7f722d03"
+        "manifestHash": "82f8ee989462",
+        "computeHash": "10a3a4cd0238"
       },
       "evidence": {
         "envelopeRef": null,
@@ -139,8 +139,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "6bc67b1ec19c",
-        "computeHash": "ecaa7f722d03"
+        "manifestHash": "82f8ee989462",
+        "computeHash": "10a3a4cd0238"
       },
       "evidence": {
         "envelopeRef": null,
@@ -698,6 +698,10 @@
       "hfPeakHz": 0.2208,
       "vhf": null,
       "vhfReason": "the series Nyquist (0.497 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
+      "ulf": null,
+      "ulfSpanH": 0,
+      "ulfBins": null,
+      "ulfReason": "the record spans 0 h, and the ULF band needs at least 24 h",
       "window": "wholeRecord",
       "basis": "whole-record",
       "windows": 0,

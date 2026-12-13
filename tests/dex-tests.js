@@ -161615,6 +161615,203 @@
         T.ok('PulseDex.pdComputeResult exposed', false, 'not exported in this lane');
       }
     });
+    /* MET-8f — ULF power on ECGDex and PulseDex, behind its 24 h span gate. A reference periodogram
+       over 60 s bin means checks the DSP figure, and it shares no code with the DSPs. A record under
+       24 h holds no ULF band, so the value is null with the span named, never 0. */
+    group('ECGDex + PulseDex MET-8f — ULF power behind the 24 h span gate, null with a named reason', 'ecgdex-dsp · pulsedex-dsp · met-8 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      T.ok('ECGDSP exposes ulfPower', !!(E && typeof E.ulfPower === 'function'), E ? typeof E.ulfPower : 'no ECGDSP');
+      T.ok('PulseDex._bare exposes ulfPower', !!(P && typeof P.ulfPower === 'function'), P ? typeof P.ulfPower : 'no PulseDex');
+      // RR in ms over hours: a ULF sinusoid of period perS and amplitude aU, plus a faster term
+      var mk = function (hours, aU, perS, aF, gap) {
+        var rr = [],
+          t = [],
+          s = 0;
+        while (s < hours * 3600) {
+          var v = 900 + aU * Math.sin((2 * Math.PI * s) / perS) + aF * Math.sin(2 * Math.PI * 0.005 * s) + 4 * Math.sin(rr.length * 1.3);
+          if (!(gap && s >= gap[0] && s < gap[1])) {
+            rr.push(v);
+            t.push(s);
+          }
+          s += v / 1000;
+        }
+        return { rr: rr, t: t };
+      };
+      // the reference: 60 s bin means, mean removed, the plain Lomb–Scargle on the grid k / span
+      var refULF = function (rr, t) {
+        var span = t[t.length - 1] - t[0],
+          bins = {};
+        rr.forEach(function (v, i) {
+          var k = Math.floor((t[i] - t[0]) / 60);
+          var b = bins[k] || (bins[k] = [0, 0, 0]);
+          b[0] += v;
+          b[1] += t[i] - t[0];
+          b[2]++;
+        });
+        var ks = Object.keys(bins)
+          .map(Number)
+          .sort(function (a, b) {
+            return a - b;
+          });
+        var x = ks.map(function (k) {
+            return bins[k][0] / bins[k][2];
+          }),
+          tb = ks.map(function (k) {
+            return bins[k][1] / bins[k][2];
+          });
+        var mu =
+          x.reduce(function (a, b) {
+            return a + b;
+          }, 0) / x.length;
+        x = x.map(function (v) {
+          return v - mu;
+        });
+        var vr =
+          x.reduce(function (a, b) {
+            return a + b * b;
+          }, 0) / x.length;
+        var tot = 0,
+          low = 0;
+        for (var k = 1; k / span <= 1 / 120; k++) {
+          var w = (2 * Math.PI * k) / span,
+            s2 = 0,
+            c2 = 0,
+            i;
+          for (i = 0; i < x.length; i++) {
+            s2 += Math.sin(2 * w * tb[i]);
+            c2 += Math.cos(2 * w * tb[i]);
+          }
+          var tau = Math.atan2(s2, c2) / (2 * w),
+            a = 0,
+            b = 0,
+            aa = 0,
+            bb = 0;
+          for (i = 0; i < x.length; i++) {
+            var c = Math.cos(w * (tb[i] - tau)),
+              sn = Math.sin(w * (tb[i] - tau));
+            a += x[i] * c;
+            b += x[i] * sn;
+            aa += c * c;
+            bb += sn * sn;
+          }
+          var p = (a * a) / aa + (b * b) / bb;
+          tot += p;
+          if (k / span <= 0.003) low += p;
+        }
+        return { ulf: Math.round((low / tot) * vr), bins: x.length };
+      };
+      if (E && P && typeof E.ulfPower === 'function' && typeof P.ulfPower === 'function') {
+        var d = mk(25, 40, 7200, 30);
+        var ref = refULF(d.rr, d.t);
+        var ue = E.ulfPower(d.rr, d.t),
+          up = P.ulfPower(d.rr, d.t);
+        T.eq('ECGDex · 25 h: ULF equals the reference periodogram over 60 s bin means', ue.ulf, ref.ulf);
+        T.eq('PulseDex · 25 h: ULF equals the reference periodogram over 60 s bin means', up.ulf, ref.ulf);
+        T.ok('ECGDex · a 40 ms ULF sinusoid reads about 800 ms², the faster term outside it', Math.abs(ue.ulf - 800) <= 40, ue.ulf);
+        T.eq('ECGDex · 25 h: the span, the bin count and no reason travel beside it', [ue.spanH, ue.bins, ue.reason].join('|'), '25|' + ref.bins + '|');
+        T.eq('PulseDex · the two nodes agree to the field', JSON.stringify(up), JSON.stringify(ue));
+        var o = mk(25, 0, 7200, 40);
+        var uo = E.ulfPower(o.rr, o.t);
+        T.ok('ECGDex · power only at 0.005 Hz leaves the ULF band near empty', uo.ulf >= 0 && uo.ulf < 20, uo.ulf + ' vs ref ' + refULF(o.rr, o.t).ulf);
+        T.eq('ECGDex · power only at 0.005 Hz still matches the reference', uo.ulf, refULF(o.rr, o.t).ulf);
+        var g = mk(26, 40, 7200, 30, [36000, 46800]);
+        var ug = E.ulfPower(g.rr, g.t),
+          rg = refULF(g.rr, g.t);
+        T.eq('ECGDex · a 3 h dropout drops its bins and keeps the value', [ug.ulf, ug.bins, ug.reason].join('|'), rg.ulf + '|' + rg.bins + '|');
+        T.ok('ECGDex · control: the dropout removed about 180 bins', ref.bins + 60 - ug.bins >= 170, ref.bins + ' vs ' + ug.bins);
+        var s = mk(23, 40, 7200, 30);
+        var us = E.ulfPower(s.rr, s.t),
+          ps = P.ulfPower(s.rr, s.t);
+        T.eq('ECGDex · a 23 h record holds no ULF band and names the span', [us.ulf, us.bins, us.reason].join('|'), '||the record spans 23 h, and the ULF band needs at least 24 h');
+        T.eq('PulseDex · a 23 h record holds no ULF band and names the span', [ps.ulf, ps.reason].join('|'), '|the record spans 23 h, and the ULF band needs at least 24 h');
+        T.eq('ECGDex · one interval spans no time', [E.ulfPower([900], [0]).ulf, E.ulfPower([900], [0]).reason].join('|'), '|fewer than 2 timed intervals, so the record spans no time');
+        T.eq('ECGDex · no intervals at all spans no time', E.ulfPower([], []).ulf, null);
+        // a sinusoid at 0.0035 Hz sits just above the band
+        var h = mk(25, 40, 1 / 0.0035, 0);
+        var uh = P.ulfPower(h.rr, h.t);
+        T.ok('PulseDex · power at 0.0035 Hz stays outside the ULF band', uh.ulf < 40, uh.ulf);
+        T.eq('PulseDex · power at 0.0035 Hz matches the reference', uh.ulf, refULF(h.rr, h.t).ulf);
+        // a sinusoid on the grid point 0.003 Hz itself sits inside the band
+        var er = [],
+          et = [];
+        for (var e = 0; e <= 90000; e++) {
+          er.push(900 + 40 * Math.sin(2 * Math.PI * 0.003 * e));
+          et.push(e);
+        }
+        var ee = E.ulfPower(er, et);
+        T.ok('ECGDex · a sinusoid at exactly 0.003 Hz counts inside the ULF band', ee.ulf > 600, ee.ulf + ' vs ref ' + refULF(er, et).ulf);
+        T.eq('ECGDex · the 0.003 Hz edge matches the reference', ee.ulf, refULF(er, et).ulf);
+        T.eq('PulseDex · the 0.003 Hz edge matches the reference', P.ulfPower(er, et).ulf, refULF(er, et).ulf);
+        // beats fill the first 10 s of an even minute and the last 10 s of an odd one, so the bin time is the beat mean
+        var cr = [],
+          ct = [];
+        for (var mi = 0; mi < 1520; mi++)
+          for (var sx = 0; sx < 10; sx++) {
+            var tt = mi * 60 + (mi % 2 ? 50 : 0) + sx;
+            cr.push(900 + 40 * Math.sin(2 * Math.PI * 0.0025 * tt));
+            ct.push(tt);
+          }
+        T.eq('ECGDex · uneven beats inside a bin: the bin time is the mean beat time', E.ulfPower(cr, ct).ulf, refULF(cr, ct).ulf);
+        T.eq('PulseDex · uneven beats inside a bin: the bin time is the mean beat time', P.ulfPower(cr, ct).ulf, refULF(cr, ct).ulf);
+        var fr = [],
+          ft = [];
+        for (var q = 0; q < 100000; q++) {
+          fr.push(900);
+          ft.push(q * 0.9);
+        }
+        T.eq('ECGDex · a flat 25 h record reads a measured 0, not a null', [E.ulfPower(fr, ft).ulf, E.ulfPower(fr, ft).reason].join('|'), '0|');
+      }
+
+      if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var r5 = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261213 }));
+        T.eq('ECGDex · a 5 min record holds no ULF and names the span', [r5.ulf, r5.ulfReason].join('|'), '|the record spans ' + r5.ulfSpanH + ' h, and the ULF band needs at least 24 h');
+        T.ok('ECGDex · control: the span is about 5 min', r5.ulfSpanH >= 0 && r5.ulfSpanH <= 0.1, r5.ulfSpanH);
+        var x5 = E.buildSummaryExport(r5, {});
+        var xf = (x5 && x5.hrv && x5.hrv.frequency) || {};
+        T.eq('ECGDex summary export · a null ULF carries its reason', [xf.ulf, xf.ulfReason].join('|'), '|' + r5.ulfReason);
+        var n5 = E.buildNodeExport(r5, { rich: true });
+        var nf5 = (n5 && n5.hrv && n5.hrv.frequency) || {};
+        T.eq('ECGDex node-export · a null ULF carries its reason', [nf5.ulf, nf5.ulfReason, nf5.ulfSpanH].join('|'), '|' + r5.ulfReason + '|' + r5.ulfSpanH);
+      } else {
+        T.ok('ECGDSP.analyze and genSynthetic exposed', false, 'not exported in this lane');
+      }
+
+      if (P && typeof P.pdComputeResult === 'function') {
+        var L = mk(25, 40, 7200, 30);
+        var pL = P.pdComputeResult({ intervals: L.rr });
+        var tL = P.beatTimes ? P.beatTimes(L.rr, null) : null;
+        T.ok('PulseDex · 25 h: ULF reads about 800 ms²', pL && Math.abs(pL.ulf - 800) <= 40, pL && pL.ulf + ' · ' + pL.ulfReason);
+        T.eq('PulseDex · 25 h: no reason, and the span travels beside it', pL && [pL.ulfReason, pL.ulfSpanH].join('|'), '|25');
+        if (tL) T.eq('PulseDex · 25 h: ULF equals ulfPower over its own beat times', pL && pL.ulf, P.ulfPower(L.rr, tL).ulf);
+        var px = P.pdBuildNodeExport(pL, { provenance: null, kernel: null });
+        var pf = (px && px.hrv && px.hrv.frequency) || {};
+        T.ok('PulseDex node-export · a measured ULF carries no reason', pf.ulf === pL.ulf && !('ulfReason' in pf), pf.ulf + ' · ' + Object.keys(pf).join(','));
+        var sh = mk(1, 40, 7200, 30).rr;
+        var pS = P.pdComputeResult({ intervals: sh });
+        T.ok(
+          'PulseDex · a 1 h record holds no ULF and names the span',
+          pS && pS.ulf === null && /^the record spans 1(\.0)? h, and the ULF band needs at least 24 h$/.test(String(pS.ulfReason)),
+          pS && pS.ulf + ' · ' + pS.ulfReason
+        );
+        var pxS = P.pdBuildNodeExport(pS, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · a null ULF carries its reason', pxS && pxS.hrv && pxS.hrv.frequency && [pxS.hrv.frequency.ulf, pxS.hrv.frequency.ulfReason].join('|'), '|' + (pS && pS.ulfReason));
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          ts = [],
+          acc = t0,
+          sr = sh.slice(0, 400);
+        for (var u = 0; u < sr.length; u++) {
+          if (u === 200) acc -= 90000; // a host step behind the beats is a clock seam
+          ts.push(acc);
+          acc += sr[u];
+        }
+        var pz = P.pdComputeResult({ vals: sr, tsMs: ts, t0Ms: t0 });
+        T.eq('PulseDex · control: the seamed record refuses as a clock seam', pz && pz.hrvReason, 'clock-seam');
+        T.eq('PulseDex · a refused record carries the record reason for ULF', pz && [pz.ulf, pz.ulfReason].join('|'), '|clock-seam');
+      } else {
+        T.ok('PulseDex.pdComputeResult exposed', false, 'not exported in this lane');
+      }
+    });
     /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
        Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
        accepts a window of at least half real samples, and it replaces every absent sample inside
