@@ -9,6 +9,13 @@ import { classifyRoot, dedupeByIdentity, dedupeRoots, digestNights, parseRoots, 
 import { diff, merge, ownedListing } from '../tools/regen-goldens-core.mjs';
 import { axisOpts, median, quantile, rPeakTimesOnAxis, rawLags, strictMatchRate } from '../tools/pat-matchrate-strict.mjs';
 import { runsSidecarPath } from '../tools/trio-fold-validity.mjs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE_T = dirname(fileURLToPath(import.meta.url));
 
 let pass = 0;
 const fails = [];
@@ -128,6 +135,71 @@ same(rawLags([1000], [2500]).length, 0, 'pat-matchrate-strict:672 a lag past the
 /* ── trio-fold-validity ── */
 same(runsSidecarPath('/n/x_ecg.txt', 'ecg'), null, 'trio-fold-validity:31 a lowercase stream name gets no guessed path');
 same(runsSidecarPath('/n/x_PPG.txt.bak', 'PPG'), null, 'trio-fold-validity:33 a path that does not END in the tail gets no guessed path');
+
+/* ── nsrr-fetch.sh (Shrike report 807 S1, S2) ──
+   A stub client stands in for the network. Each case runs the real script over a two-id cohort in a
+   temporary tree with one stream. A minimal EDF declares one signal, one record and two samples, so a
+   complete file is 516 bytes. */
+{
+  const edf = (bytes) => {
+    const b = Buffer.alloc(516, 0x20);
+    b.write('1', 236);
+    b.write('1', 252);
+    b.write('2', 256 + 216);
+    return b.subarray(0, bytes);
+  };
+  const runFetch = (mode) => {
+    const dir = mkdtempSync(join(tmpdir(), 'nsrr-fetch-'));
+    try {
+      const ids = join(dir, 'ids');
+      mkdirSync(ids);
+      for (const id of ['a', 'b']) writeFileSync(join(ids, id + '-nsrr.xml'), '');
+      writeFileSync(join(dir, 'tok'), 't\n');
+      writeFileSync(join(dir, 'ok.edf'), edf(516));
+      writeFileSync(join(dir, 'short.edf'), edf(300));
+      // The stub writes a complete EDF for id a. For id b it follows `mode`: complete, nothing, or a
+      // truncated file and then a kill of its worker, as a careless pkill would leave it.
+      const stub = join(dir, 'nsrr');
+      writeFileSync(
+        stub,
+        [
+          '#!/usr/bin/env bash',
+          'p=$2; mkdir -p "$(dirname "$p")"',
+          'case "$p" in',
+          `  */a.edf) cp "${dir}/ok.edf" "$p" ;;`,
+          `  */b.edf) case "${mode}" in ok) cp "${dir}/ok.edf" "$p" ;; noop) : ;; killed) cp "${dir}/short.edf" "$p"; kill -9 $PPID ;; esac ;;`,
+          'esac'
+        ].join('\n') + '\n'
+      );
+      chmodSync(stub, 0o755);
+      const dest = join(dir, 'dest');
+      const r = spawnSync('bash', [join(HERE_T, '..', 'tools', 'nsrr-fetch.sh')], {
+        env: { PATH: process.env.PATH, HOME: dir, N: '1', DEST: dest, IDSRC: ids, NSRR: stub, TOKEN_FILE: join(dir, 'tok') },
+        encoding: 'utf8',
+        timeout: 60000
+      });
+      let log = '';
+      try {
+        log = readFileSync(join(dest, 'shard.log'), 'utf8');
+      } catch {}
+      return { status: r.status, out: r.stdout || '', log };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const good = runFetch('ok');
+  ok(
+    good.status === 0 && /complete=2\/2/.test(good.log) && /^EXIT=0$/m.test(good.out),
+    `nsrr-fetch: a complete cohort exits 0 and says complete=2/2 — got status ${good.status}, out ${JSON.stringify(good.out)}`
+  );
+  const noop = runFetch('noop');
+  ok(noop.status === 1 && /^EXIT=1$/m.test(noop.log) && /1 of 2/.test(noop.out), `nsrr-fetch 807 S2: a no-op fetch exits 1, not 0 — got status ${noop.status}, out ${JSON.stringify(noop.out)}`);
+  const killed = runFetch('killed');
+  ok(
+    killed.status === 1 && /files=2 complete=1\/2/.test(killed.log) && /^EXIT=1$/m.test(killed.log),
+    `nsrr-fetch 807 S1: a truncated file left by a killed worker reads as 1 of 2 complete — got status ${killed.status}, log ${JSON.stringify(killed.log)}`
+  );
+}
 
 if (fails.length) {
   console.error(`corpus-tools-mutant-pins: ${fails.length} FAILED of ${pass + fails.length}`);
