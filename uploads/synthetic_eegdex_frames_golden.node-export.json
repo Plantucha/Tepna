@@ -79,8 +79,14 @@
     "latencySleepMin": null,
     "latencyRemMin": null,
     "wasoMin": null,
+    "awakenings": null,
     "stageShifts": null,
     "remPeriods": null,
+    "stageTransitions": {
+      "counts": null,
+      "pairs": null,
+      "reason": "no-scored-epoch"
+    },
     "architectureAbsence": {
       "TST": "no-scored-epoch",
       "SE": "no-scored-epoch",
@@ -91,6 +97,7 @@
       "latencySleepMin": "no-scored-epoch",
       "latencyRemMin": "no-scored-epoch",
       "wasoMin": "no-scored-epoch",
+      "awakenings": "no-scored-epoch",
       "stageShifts": "no-scored-epoch",
       "remPeriods": "no-scored-epoch"
     },
