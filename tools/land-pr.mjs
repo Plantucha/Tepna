@@ -62,7 +62,7 @@ export function decide(snap) {
   const b = snap.buckets || {};
   /* `pending` counts runs still running. A skipped or cancelled run will not conclude on its own, so it
      is not pending; it is read through `unconcluded` below, never as a pass. */
-  const pending = b.pending || 0;
+  const pending = b.pending || 0; // absence-ok: a bucket key is absent when no check run sits in it, so 0 is that count
   const unconcluded = new Set(snap.unconcluded || []);
   /* A required context counts as reported only when a run of it CONCLUDED. */
   const concluded = new Set((snap.reported || []).filter((n) => !unconcluded.has(n)));
