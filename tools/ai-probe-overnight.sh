@@ -182,8 +182,9 @@ for f in "${FILES[@]}"; do
       echo "   Its crawl, source or journal was absent, or its canary found no case to run."
       echo "   Drafting would pin outputs nothing ever checked. The probe's own lines above say which."
     else
-      echo "⛔ SKIPPED — the probe's canary refused this file (source moved since the crawl)."
-      echo "   Drafting would pin recorded outputs of code that no longer exists. Re-crawl it first."
+      echo "⛔ SKIPPED — the probe's canary ran its proven cases and saw no kill (exit 2)."
+      echo "   A moved source does not cause this, because it reads as exit 6. The probe's lines above"
+      echo "   name the missed cases. Drafting would pin outputs that a blind harness produced."
     fi
     draft_skipped=$((draft_skipped + 1))
     continue
