@@ -149,6 +149,14 @@
       "dfaAlpha2": null,
       "sampleEntropy": 0.009,
       "dfaAlpha2Reason": "fewer than 64 intervals in the analysed window — no full box at the largest scale of the long-term exponent",
+      "symbolicDynamics": {
+        "symDyn0V": 0,
+        "symDyn1V": 10.5,
+        "symDyn2LV": 49.1,
+        "symDyn2UV": 40.4,
+        "words": 57,
+        "window": "whole-record"
+      },
       "decelCapacity": 14.32,
       "accelCapacity": -21.29,
       "fragmentationPIP": 43.3,
