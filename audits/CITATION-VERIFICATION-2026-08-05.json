@@ -496,6 +496,13 @@
       "verifiedOn": "2026-12-13",
       "resolver": "api.crossref.org (author-time, by hand for ecgdex-dsp.js, pulsedex-dsp.js and both registries, unit MET-8c)"
     },
+    "10.1109/10.959324": {
+      "firstAuthor": "Porta",
+      "year": "2001",
+      "container": "IEEE Transactions on Biomedical Engineering",
+      "verifiedOn": "2026-12-13",
+      "resolver": "api.crossref.org (author-time, by hand for ecgdex-dsp.js, pulsedex-dsp.js and both registries, unit MET-8c)"
+    },
     "10.1152/ajpregu.00129.2008": {
       "firstAuthor": "Porta",
       "year": "2008",

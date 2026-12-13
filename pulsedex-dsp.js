@@ -158,6 +158,48 @@
     if (!m) return { guzik: null, porta: null, offLine: 0 };
     return { guzik: +((dAbove / dAll) * 100).toFixed(1), porta: +((down / m) * 100).toFixed(1), offLine: m };
   };
+  /* MET-8c — symbolic dynamics (Porta et al. 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324).
+     The window is quantised into SYMDYN_LEVELS equal bins over its own min to max. Each word of three
+     successive symbols falls into one family: 0V (no change), 1V (one change), 2LV (two changes in
+     the same direction) or 2UV (two changes in opposite directions). Each figure is the family's share
+     of all words. A word across a removed member is skipped, so `brk[i]` drops the word that ends at i
+     or at i + 1. A window with no range, or with no whole word, is null with its reason, never 0. */
+  const SYMDYN_LEVELS = 6;
+  const SYMDYN_SHORT_REASON = 'fewer than 3 intervals in the analysed window, so no 3-beat word exists';
+  const SYMDYN_FLAT_REASON = 'every interval in the analysed window is equal, so the 6-level quantisation has no range';
+  const SYMDYN_SPLIT_REASON = 'no 3-beat word lies inside one unbroken stretch between dropouts';
+  const symbolicDynamics = (a, brk) => {
+    const none = (reason) => ({ p0V: null, p1V: null, p2LV: null, p2UV: null, words: 0, reason });
+    const n = a.length;
+    if (n < 3) return none(SYMDYN_SHORT_REASON);
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < n; i++) {
+      if (a[i] < lo) lo = a[i];
+      if (a[i] > hi) hi = a[i];
+    }
+    if (!(hi > lo)) return none(SYMDYN_FLAT_REASON);
+    const w = (hi - lo) / SYMDYN_LEVELS;
+    const sym = (/** @type {number} */ v) => Math.min(SYMDYN_LEVELS - 1, Math.floor((v - lo) / w));
+    let c0 = 0,
+      c1 = 0,
+      cL = 0,
+      cU = 0;
+    for (let i = 2; i < n; i++) {
+      if (brk && (brk[i - 1] || brk[i])) continue;
+      const s1 = sym(a[i - 1]),
+        d1 = s1 - sym(a[i - 2]),
+        d2 = sym(a[i]) - s1;
+      if (!d1 && !d2) c0++;
+      else if (!d1 || !d2) c1++;
+      else if (d1 > 0 === d2 > 0) cL++;
+      else cU++;
+    }
+    const words = c0 + c1 + cL + cU;
+    if (!words) return none(SYMDYN_SPLIT_REASON);
+    const pct = (/** @type {number} */ c) => +((c / words) * 100).toFixed(1);
+    return { p0V: pct(c0), p1V: pct(c1), p2LV: pct(cL), p2UV: pct(cU), words, reason: null };
+  };
   const pnn20 = (a, brk) => {
     let n = 0,
       p = 0;
@@ -2222,6 +2264,7 @@
     }
     const wins = [],
       segs = [],
+      segBrks = [], // MET-8c — the removal mask of each window in `segs`, index for index
       seamWins = [],
       shortWins = [],
       runWins = [];
@@ -2236,7 +2279,7 @@
     let nUntimed = 0;
     /* NO FINITE STAMP AT ALL is not a grid with zero windows — it is a grid the node could not place.
        It reports every beat as untimed rather than an empty `wins` a reader would read as "measured". */
-    if (tEnd == null) return { wins, segs, seamWins, shortWins, runWins, nUntimed: N };
+    if (tEnd == null) return { wins, segs, segBrks, seamWins, shortWins, runWins, nUntimed: N };
     const _scan = opts && opts.scan && opts.scan.ok && opts.scan.seams && opts.scan.seams.length ? opts.scan : null;
     const _t0 = opts && opts.t0Ms != null && isFinite(opts.t0Ms) ? +opts.t0Ms : null;
     for (let w0 = 0; w0 <= tEnd; w0 += winSec) {
@@ -2303,6 +2346,7 @@
           replacedPct: _flags ? +((_nRep / seg.length) * 100).toFixed(1) : null
         });
         segs.push(seg);
+        segBrks.push(_sb);
       } else {
         /* A WINDOW UNDER THE BEAT GATE IS LISTED WITH ITS REASON (B4), in the shape `seamWins` uses.
            19 measured beats and no beat at all are different facts: the first is `short-window`, the
@@ -2310,7 +2354,7 @@
         shortWins.push({ tMin: +(w0 / 60).toFixed(1), reason: seg.length ? 'short-window' : 'no-beats', beats: seg.length });
       }
     }
-    return { wins, segs, seamWins, shortWins, runWins, nUntimed };
+    return { wins, segs, segBrks, seamWins, shortWins, runWins, nUntimed };
   }
 
   // ─── SIMPLE SVG LINE CHART (no external libs, x in minutes) ──────────────────
@@ -2831,6 +2875,8 @@
       dispSd = sdnn,
       dispPn = pn,
       repSeg = a,
+      repBrk = _brk,
+      repTMin = null,
       winSpec = null;
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
@@ -2875,6 +2921,8 @@
           }
         }
         repSeg = win.segs[bi];
+        repBrk = win.segBrks[bi];
+        repTMin = win.wins[bi].tMin;
         const sh = [],
           sl = [],
           sv = [],
@@ -2979,6 +3027,10 @@
       focus = _hrvRefused ? null : focusEst(cSd, cRm),
       coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = sdsd(a, _brk); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
+    /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
+       record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
+       the app road. The refusal then carries the record's own reason. */
+    const symDyn = _pdRefuses && repSeg === a ? { p0V: null, p1V: null, p2LV: null, p2UV: null, words: null, reason: _drop.reason } : symbolicDynamics(repSeg, repBrk);
     /* ∅ The Poincare pair refuses with the trio above. `sd2(null, r)` reads
        `Math.sqrt(Math.max(0, 2*s*s - r*r/2))`, and `null * null === 0`, so an unguarded refusal
        publishes SD2 = 0 beside a real SD1 — a pair no ellipse can hold, because SD2 never sits under
@@ -3152,6 +3204,14 @@
       hraOffLine: hra ? hra.offLine : null,
       hraReason: hra && !hra.offLine ? HRA_NO_OFFLINE_REASON : null,
       sd2Base: sd2v == null ? null : 'whole-record-artifacts-replaced',
+      symDyn0V: symDyn.p0V,
+      symDyn1V: symDyn.p1V,
+      symDyn2LV: symDyn.p2LV,
+      symDyn2UV: symDyn.p2UV,
+      symDynWords: symDyn.words,
+      symDynReason: symDyn.reason,
+      symDynWindow: repSeg === a ? 'whole-record' : 'representative-5min',
+      symDynWindowTMin: repTMin,
       lnrmssd: lnrm,
       lfhf: lfhfv
     };
@@ -3474,6 +3534,16 @@
           guzikIndex: r.guzikIndex ?? null,
           portaIndex: r.portaIndex ?? null,
           ...(r.guzikIndex == null && r.hraReason ? { hraReason: r.hraReason } : {})
+        },
+        symbolicDynamics: {
+          symDyn0V: r.symDyn0V ?? null,
+          symDyn1V: r.symDyn1V ?? null,
+          symDyn2LV: r.symDyn2LV ?? null,
+          symDyn2UV: r.symDyn2UV ?? null,
+          words: r.symDynWords ?? null,
+          window: r.symDynWindow ?? null,
+          windowTMin: r.symDynWindowTMin ?? null,
+          ...(r.symDyn0V == null && r.symDynReason ? { reason: r.symDynReason } : {})
         }
       },
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record with no analysable window carries no field,
@@ -3643,6 +3713,7 @@
     pnn50,
     pnn20,
     hraIndices,
+    symbolicDynamics,
     nn50c,
     sdsd,
     _pdPairs,

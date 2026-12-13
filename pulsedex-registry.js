@@ -69,6 +69,38 @@
       evidence: 'emerging',
       cite: 'Heart-rate asymmetry — share of the off-line RR Poincaré points below the line of identity (Porta 2008, Am J Physiol Regul Integr Comp Physiol, doi:10.1152/ajpregu.00129.2008)'
     },
+    symDyn0V: {
+      label: 'SymDyn 0V',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat RR words with no change, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn1V: {
+      label: 'SymDyn 1V',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat RR words with one change, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn2LV: {
+      label: 'SymDyn 2LV',
+      unit: '%',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat RR words with two changes in the same direction, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
+    symDyn2UV: {
+      label: 'SymDyn 2UV',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Symbolic dynamics — share of 3-beat RR words with two changes in opposite directions, 6-level quantisation (Porta 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324)'
+    },
     sdann: { label: 'SDANN', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDANN — SD of 5-min mean RR (Task Force 1996)' },
     sdnnIdx: { label: 'SDNN index', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SDNN index — mean of 5-min SDNNs (Task Force 1996)' },
     triIdx: { label: 'Tri Index', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'HRV triangular index — geometric measure (Task Force 1996)' },
@@ -309,6 +341,14 @@
     guzikindex: 'guzikIndex',
     'porta index': 'portaIndex',
     portaindex: 'portaIndex',
+    'symdyn 0v': 'symDyn0V',
+    symdyn0v: 'symDyn0V',
+    'symdyn 1v': 'symDyn1V',
+    symdyn1v: 'symDyn1V',
+    'symdyn 2lv': 'symDyn2LV',
+    symdyn2lv: 'symDyn2LV',
+    'symdyn 2uv': 'symDyn2UV',
+    symdyn2uv: 'symDyn2UV',
     sdann: 'sdann',
     'sdnn index': 'sdnnIdx',
     'tri index': 'triIdx',

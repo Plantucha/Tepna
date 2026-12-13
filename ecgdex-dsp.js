@@ -150,6 +150,48 @@
     if (!m) return { guzik: null, porta: null, offLine: 0 };
     return { guzik: +((dAbove / dAll) * 100).toFixed(1), porta: +((down / m) * 100).toFixed(1), offLine: m };
   };
+  /* MET-8c — symbolic dynamics (Porta et al. 2001, IEEE Trans Biomed Eng, doi:10.1109/10.959324).
+     The window is quantised into SYMDYN_LEVELS equal bins over its own min to max. Each word of three
+     successive symbols falls into one family: 0V (no change), 1V (one change), 2LV (two changes in
+     the same direction) or 2UV (two changes in opposite directions). Each figure is the family's share
+     of all words. A word across a removed member is skipped, so `skip[i]` drops the word that ends at i
+     or at i + 1. A window with no range, or with no whole word, is null with its reason, never 0. */
+  const SYMDYN_LEVELS = 6;
+  const SYMDYN_SHORT_REASON = 'fewer than 3 intervals in the analysed window, so no 3-beat word exists';
+  const SYMDYN_FLAT_REASON = 'every interval in the analysed window is equal, so the 6-level quantisation has no range';
+  const SYMDYN_SPLIT_REASON = 'no 3-beat word lies inside one unbroken stretch between dropouts';
+  const symbolicDynamics = (a, skip) => {
+    const none = (reason) => ({ p0V: null, p1V: null, p2LV: null, p2UV: null, words: 0, reason });
+    const n = a.length;
+    if (n < 3) return none(SYMDYN_SHORT_REASON);
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let i = 0; i < n; i++) {
+      if (a[i] < lo) lo = a[i];
+      if (a[i] > hi) hi = a[i];
+    }
+    if (!(hi > lo)) return none(SYMDYN_FLAT_REASON);
+    const w = (hi - lo) / SYMDYN_LEVELS;
+    const sym = (/** @type {number} */ v) => Math.min(SYMDYN_LEVELS - 1, Math.floor((v - lo) / w));
+    let c0 = 0,
+      c1 = 0,
+      cL = 0,
+      cU = 0;
+    for (let i = 2; i < n; i++) {
+      if (skip && (skip[i - 1] || skip[i])) continue;
+      const s1 = sym(a[i - 1]),
+        d1 = s1 - sym(a[i - 2]),
+        d2 = sym(a[i]) - s1;
+      if (!d1 && !d2) c0++;
+      else if (!d1 || !d2) c1++;
+      else if (d1 > 0 === d2 > 0) cL++;
+      else cU++;
+    }
+    const words = c0 + c1 + cL + cU;
+    if (!words) return none(SYMDYN_SPLIT_REASON);
+    const pct = (/** @type {number} */ c) => +((c / words) * 100).toFixed(1);
+    return { p0V: pct(c0), p1V: pct(c1), p2LV: pct(cL), p2UV: pct(cU), words, reason: null };
+  };
   const pnn20 = (a, skip) => {
     let n = 0,
       d = 0;
@@ -4506,6 +4548,8 @@
     const dfa1 = dfaAlpha1(repSeg, repSplice);
     const dfa2 = dfaAlpha2(repSeg, repSplice);
     const sampen = sampEn(repSeg, 2, 0.2 * /** @type {number} */ (std(repBase)), repSplice);
+    // MET-8c — symbolic dynamics reads the same window and the same splice mask as SampEn.
+    const symDyn = symbolicDynamics(repSeg, repSplice);
     /* §∅ EC-7 — THE MASK ADDS A WAY TO BE UNMEASURABLE, SO IT ADDS A REASON TO SAY SO. Splitting at
        each cut can leave every stretch shorter than the statistic needs, and the two functions above
        then answer `null` exactly as they do for a short record. A reader cannot tell those apart from
@@ -5033,6 +5077,13 @@
       dfa2Reason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : dfa2Reason,
       sampenReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : sampenReason,
       repLongestRun: repSeg.length ? _repLongest : null,
+      symDyn0V: _zs(symDyn.p0V),
+      symDyn1V: _zs(symDyn.p1V),
+      symDyn2LV: _zs(symDyn.p2LV),
+      symDyn2UV: _zs(symDyn.p2UV),
+      symDynWords: _zs(symDyn.words),
+      symDynReason: zeroSpan ? ZERO_SPAN_NONLINEAR_REASON : symDyn.reason,
+      symDynWindow: repIdx != null ? 'representative-5min' : 'whole-record',
       triIdx: _iv(triIdx),
       tinn: _iv(tinnMs),
       dc: _zs(dc),
@@ -6867,6 +6918,15 @@
           ...(r.dfa1 == null && r.dfa1Reason ? { dfaAlpha1Reason: r.dfa1Reason } : {}),
           ...(r.dfa2 == null && r.dfa2Reason ? { dfaAlpha2Reason: r.dfa2Reason } : {}),
           ...(r.sampen == null && r.sampenReason ? { sampleEntropyReason: r.sampenReason } : {}),
+          symbolicDynamics: {
+            symDyn0V: r.symDyn0V ?? null,
+            symDyn1V: r.symDyn1V ?? null,
+            symDyn2LV: r.symDyn2LV ?? null,
+            symDyn2UV: r.symDyn2UV ?? null,
+            words: r.symDynWords ?? null,
+            window: r.symDynWindow ?? null,
+            ...(r.symDyn0V == null && r.symDynReason ? { reason: r.symDynReason } : {})
+          },
           decelCapacity: r.dc,
           accelCapacity: r.ac,
           fragmentationPIP: r.pip,
@@ -7410,6 +7470,7 @@
     pnn50,
     pnn20,
     hraIndices,
+    symbolicDynamics,
     /* Additive, same rule: `nn50c` now takes the pair mask its percentage twin takes, and refuses an
        empty pair population. Both behaviours were reachable only through a full `analyze` run, which
        cannot hand the counter a crafted mask. Export-only — no call site changes, compute-inert. */

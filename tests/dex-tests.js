@@ -160905,6 +160905,171 @@
       }
     });
 
+    /* MET-8c — symbolic dynamics (Porta 2001), on ECGDex and PulseDex. Every figure here is synthetic.
+       The window is quantised into 6 equal bins over its own range, and each 3-beat word falls into
+       one of four families. A word across a removed member is skipped. A window with no range, or
+       with no whole word, is null with its reason, never 0. */
+    group('ECGDex + PulseDex MET-8c — symbolic dynamics 0V, 1V, 2LV and 2UV, null with a named reason', 'ecgdex-dsp · pulsedex-dsp · met-8 · absence', function (T) {
+      var E = env.ECGDSP || env.EcgDsp;
+      var P = (env.PulseDex && env.PulseDex._bare) || null;
+      T.ok('ECGDSP exposes symbolicDynamics', !!(E && typeof E.symbolicDynamics === 'function'), E ? typeof E.symbolicDynamics : 'no ECGDSP');
+      T.ok('PulseDex._bare exposes symbolicDynamics', !!(P && typeof P.symbolicDynamics === 'function'), P ? typeof P.symbolicDynamics : 'no PulseDex');
+      var fam = function (d) {
+        return d ? [d.p0V, d.p1V, d.p2LV, d.p2UV, d.words].join(',') : 'none';
+      };
+      [
+        ['ECGDex', E && E.symbolicDynamics],
+        ['PulseDex', P && P.symbolicDynamics]
+      ].forEach(function (row) {
+        var f =
+          typeof row[1] === 'function'
+            ? row[1]
+            : function () {
+                return null;
+              };
+        // range 1000–1060 in bins of 10 ms: symbols 0,5,0,0,0,5,3 — words 2UV, 1V, 0V, 1V, 2UV
+        var a = [1000, 1060, 1000, 1000, 1000, 1060, 1030];
+        T.eq(row[0] + ' · five words: one 0V, two 1V, no 2LV, two 2UV', fam(f(a)), '20,40,0,40,5');
+        T.eq(row[0] + ' · a measured window carries no reason', (f(a) || {}).reason, null);
+        // the maximum falls in the top bin, never a seventh: symbols 0,1,2,3,4,5,5
+        T.eq(row[0] + ' · a steady climb is 2LV, and the top value stays in bin 5', fam(f([0, 10, 20, 30, 40, 50, 60])), '0,20,80,0,5');
+        // element 2 lands after a cut, so the words that end at 2 and at 3 leave the count
+        T.eq(row[0] + ' · a cut removes the two words across it', fam(f(a, [0, 0, 1, 0, 0, 0, 0])), '33.3,33.3,0,33.3,3');
+        var s = f([1000, 1060, 1000], [0, 0, 1]);
+        T.eq(row[0] + ' · no whole word: all four are null, and the count is 0', fam(s), ',,,,0');
+        T.eq(row[0] + ' · no whole word names the dropout', s && s.reason, 'no 3-beat word lies inside one unbroken stretch between dropouts');
+        var z = f([900, 900, 900, 900]);
+        T.eq(row[0] + ' · a flat window is null, never 100 % 0V', fam(z), ',,,,0');
+        T.eq(row[0] + ' · a flat window names the missing range', z && z.reason, 'every interval in the analysed window is equal, so the 6-level quantisation has no range');
+        var q = f([900, 950]);
+        T.eq(row[0] + ' · two intervals hold no word', q && [q.p0V, q.reason].join('|'), '|fewer than 3 intervals in the analysed window, so no 3-beat word exists');
+      });
+
+      if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
+        var r = E.analyze(E.genSynthetic({ durSec: 300, seed: 20261213 }));
+        var sum = [r.symDyn0V, r.symDyn1V, r.symDyn2LV, r.symDyn2UV].reduce(function (s, v) {
+          return s + (typeof v === 'number' ? v : NaN);
+        }, 0);
+        T.ok('ECGDex · the four families are numbers that sum to 100 ± 0.2', Math.abs(sum - 100) <= 0.2, String(sum));
+        T.ok('ECGDex · the word count is positive', r.symDynWords > 0, String(r.symDynWords));
+        T.eq('ECGDex · a 5 min record reads the whole record', r.symDynWindow, 'whole-record');
+        T.eq('ECGDex · a measured record carries no reason', r.symDynReason, null);
+        var sx = E.buildSummaryExport(r, {});
+        var sd = sx && sx.hrv && sx.hrv.nonlinear && sx.hrv.nonlinear.symbolicDynamics;
+        T.eq('ECGDex summary export · nonlinear carries 0V', sd && sd.symDyn0V, r.symDyn0V);
+        T.eq('ECGDex summary export · nonlinear carries 2UV', sd && sd.symDyn2UV, r.symDyn2UV);
+        T.eq('ECGDex summary export · it names the window and the word count', sd && [sd.window, sd.words].join(','), r.symDynWindow + ',' + r.symDynWords);
+        T.ok('ECGDex summary export · a measured figure carries no reason', sd && !('reason' in sd), sd && Object.keys(sd).join(','));
+      } else {
+        T.ok('ECGDSP.analyze and genSynthetic exposed', false, 'not exported in this lane');
+      }
+
+      if (P && typeof P.pdComputeResult === 'function') {
+        var rr = [];
+        var seed = 13;
+        for (var i = 0; i < 400; i++) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          rr.push(Math.round(950 + 45 * Math.sin(i * 0.7) + ((seed / 2147483648) * 30 - 15)));
+        }
+        var pr = P.pdComputeResult({ intervals: rr });
+        var want = P.symbolicDynamics(rr);
+        T.eq('PulseDex · a short record reads the whole record', pr && [pr.symDyn0V, pr.symDyn1V, pr.symDyn2LV, pr.symDyn2UV, pr.symDynWords].join(','), fam(want));
+        T.eq('PulseDex · a short record names its window', pr && pr.symDynWindow, 'whole-record');
+        var px = P.pdBuildNodeExport(pr, { provenance: null, kernel: null });
+        var xd = px && px.hrv && px.hrv.symbolicDynamics;
+        T.eq(
+          'PulseDex node-export · hrv carries the four families',
+          xd && [xd.symDyn0V, xd.symDyn1V, xd.symDyn2LV, xd.symDyn2UV].join(','),
+          pr && [pr.symDyn0V, pr.symDyn1V, pr.symDyn2LV, pr.symDyn2UV].join(',')
+        );
+        T.ok('PulseDex node-export · a measured figure carries no reason', xd && !('reason' in xd), xd && Object.keys(xd).join(','));
+        var flat = [];
+        for (var j = 0; j < 400; j++) flat.push(1000);
+        var pf = P.pdComputeResult({ intervals: flat });
+        T.eq('PulseDex · a flat record is null', pf && pf.symDyn0V, null);
+        T.ok('PulseDex · a flat record names a reason', pf && typeof pf.symDynReason === 'string' && pf.symDynReason.length > 0, pf && String(pf.symDynReason));
+        var t0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          ts = [],
+          acc = t0;
+        for (var q = 0; q < rr.length; q++) {
+          if (q === 200) acc -= 90000; // a host step behind the beats is a clock seam
+          ts.push(acc);
+          acc += rr[q];
+        }
+        var ps = P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
+        T.eq('PulseDex · control: the seamed record refuses as a clock seam', ps && ps.hrvReason, 'clock-seam');
+        T.eq('PulseDex · a refused whole-record window carries the record reason', ps && [ps.symDyn0V, ps.symDynReason].join('|'), '|clock-seam');
+        var px2 = P.pdBuildNodeExport(ps, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · a refusal carries its reason', px2 && px2.hrv && px2.hrv.symbolicDynamics.reason, 'clock-seam');
+        var lng = [];
+        seed = 29;
+        for (var k = 0; k < 6000; k++) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          lng.push(Math.round(950 + 45 * Math.sin(k * 0.7) + 20 * Math.sin(k / 300) + ((seed / 2147483648) * 30 - 15)));
+        }
+        var pl = P.pdComputeResult({ intervals: lng });
+        T.eq('PulseDex · a long record reads the representative 5 min window', pl && pl.symDynWindow, 'representative-5min');
+        T.ok('PulseDex · the window holds far fewer words than the record', pl && pl.symDynWords > 0 && pl.symDynWords < 1000, pl && String(pl.symDynWords));
+        /* The window keeps its own removal mask. A record with a removed member at irregular places
+           reads a word count that only the window's own mask gives. */
+        var cut = [],
+          kept = [],
+          rb = [];
+        seed = 31;
+        for (var c = 0; c < 7000; c++) {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          if (seed / 2147483648 < 0.08 && kept.length) {
+            cut.push(null);
+            if (rb[rb.length - 1] !== kept.length) rb.push(kept.length);
+            continue;
+          }
+          cut.push(lng[c % 6000]);
+          kept.push(lng[c % 6000]);
+        }
+        var pc = P.pdComputeResult({ intervals: cut });
+        var kt = [],
+          kc = 0;
+        for (var v = 0; v < kept.length; v++) {
+          kt.push(kc / 1000);
+          kc += kept[v];
+        }
+        var km = new Uint8Array(kept.length);
+        rb.forEach(function (x) {
+          km[x] = 1;
+        });
+        var kw = P.windowAnalysis(kept, kt, 300, { brk: km });
+        var wi = -1;
+        if (pc && kw)
+          kw.wins.forEach(function (w, ix) {
+            if (w.tMin === pc.symDynWindowTMin) wi = ix;
+          });
+        T.ok('PulseDex · the cut record reads a window and names its start', pc && pc.symDynWindow === 'representative-5min' && wi >= 0, pc && pc.symDynWindow + ' @' + pc.symDynWindowTMin);
+        var kd = wi >= 0 ? P.symbolicDynamics(kw.segs[wi], kw.segBrks[wi]) : null;
+        T.ok(
+          'PulseDex windowAnalysis · the window mask marks the removed members inside it',
+          !!(wi >= 0 && kw.segBrks[wi] && Array.prototype.indexOf.call(kw.segBrks[wi], 1) > 0),
+          wi >= 0 ? String(kw.segBrks[wi]) : 'no window'
+        );
+        T.eq('PulseDex · the window reads its own removal mask', pc && [pc.symDyn0V, pc.symDyn1V, pc.symDyn2LV, pc.symDyn2UV, pc.symDynWords].join(','), fam(kd));
+        var px3 = P.pdBuildNodeExport(pc, { provenance: null, kernel: null });
+        T.eq('PulseDex node-export · it names the window start', px3 && px3.hrv && px3.hrv.symbolicDynamics.windowTMin, pc && pc.symDynWindowTMin);
+        var wt = [],
+          wc = 0;
+        for (var u = 0; u < 1000; u++) {
+          wt.push(wc);
+          wc += lng[u] / 1000; // beat times in seconds, as beatTimes writes them
+        }
+        var wa = P.windowAnalysis(lng.slice(0, 1000), wt, 300, { brk: new Uint8Array(1000) });
+        T.ok(
+          'PulseDex windowAnalysis · one removal mask per window',
+          wa && wa.segs.length > 0 && wa.segBrks && wa.segBrks.length === wa.segs.length,
+          wa && wa.segBrks ? wa.segBrks.length + ' of ' + wa.segs.length : 'no segBrks'
+        );
+      } else {
+        T.ok('PulseDex.pdComputeResult exposed', false, 'not exported in this lane');
+      }
+    });
+
     /* ════ ECGDex — HOW MUCH OF EACH EFFORT WINDOW WAS REAL SIGNAL (ECR-A3) ════════════════════
        Residue row `2026-12-06-ecgdex-effort-block-fills-absent-samples-with-zero`. The effort block
        accepts a window of at least half real samples, and it replaces every absent sample inside
