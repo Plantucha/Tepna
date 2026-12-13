@@ -32,7 +32,7 @@
       "kernel-constants.js": "0050ad3f9dc7",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "a5f1a3f15a4a"
+      "pulsedex-dsp.js": "792f328b0720"
     }
   },
   "yield": {
@@ -830,11 +830,18 @@
       "old": "5d04122e4b08",
       "new": "a5f1a3f15a4a",
       "reason": "MET-8e adds the LF and HF peak frequencies and the VHF band; the paper-scale re-run held 233 tx / 239 flat"
+    },
+    {
+      "date": "2026-12-13",
+      "file": "pulsedex-dsp.js",
+      "old": "a5f1a3f15a4a",
+      "new": "792f328b0720",
+      "reason": "MET-8f adds ulfPower and four ULF result keys. The yield counts did not change."
     }
   ],
-  "measuredAt": "2026-12-13T08:54:33.585Z",
+  "measuredAt": "2026-12-13T11:46:01.790Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "46dea836b"
+    "commit": "1f96f29c3"
   }
 }

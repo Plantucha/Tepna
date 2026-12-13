@@ -132,7 +132,11 @@
       "lfPeakHz": 0.1366,
       "hfPeakHz": 0.2384,
       "vhf": null,
-      "vhfReason": "the series Nyquist (0.500 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole"
+      "vhfReason": "the series Nyquist (0.500 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
+      "ulf": null,
+      "ulfSpanH": 0.5,
+      "ulfBins": null,
+      "ulfReason": "the record spans 0.5 h, and the ULF band needs at least 24 h"
     },
     "poincare": {
       "sd1": 30.62,
